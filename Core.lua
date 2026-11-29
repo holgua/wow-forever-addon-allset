@@ -1,12 +1,12 @@
--- All Set: the check, the roster, the chat line and commands
+-- AllSet: the check, the roster, the chat line and commands
 local ADDON, ns = ...
 local PR = ns.PR
 
 local WAIT = 3              -- seconds to wait for answers
 local AUTO_GAP = 10         -- at most one automatic re-check every 10 seconds
-local CHAT_TAG = "All Set: "
+local CHAT_TAG = "AllSet: "
 
-function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00All Set|r: " .. tostring(msg)) end
+function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
 
 -- Group members in group order: { unit, guid, name, class }
 function PR.Roster()
@@ -116,14 +116,14 @@ function PR.ChatLine(result)
     end
     if #missing == 0 then
         local offline = result.total - result.installed
-        if offline > 0 then return CHAT_TAG .. "everyone online has All Set." end
-        return CHAT_TAG .. "everyone has All Set."
+        if offline > 0 then return CHAT_TAG .. "everyone online has AllSet." end
+        return CHAT_TAG .. "everyone has AllSet."
     end
     local who = table.concat(missing, ", ")
     local line = CHAT_TAG .. who .. (#missing == 1 and " doesn't" or " don't")
-        .. " have All Set yet. Get it on CurseForge: search All Set, game version WoW Forever."
+        .. " have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever."
     if #line > 255 then
-        line = CHAT_TAG .. #missing .. " players don't have All Set yet. Get it on CurseForge: search All Set."
+        line = CHAT_TAG .. #missing .. " players don't have AllSet yet. Get it on CurseForge: search AllSet."
     end
     return line
 end
@@ -139,7 +139,7 @@ end
 -- Commands and add-on menu
 ---------------------------------------------------------------------------
 local HELP = {
-    "/allset  - check who in the group has All Set",
+    "/allset  - check who in the group has AllSet",
     "/allset post  - post the last result to group chat",
     "/allset hide  - close the overview",
 }
@@ -163,8 +163,8 @@ SlashCmdList.ALLSET = function(msg) PR.Slash(msg) end
 function AllSet_OnAddonCompartmentClick() PR.StartCheck(false) end
 function AllSet_OnAddonCompartmentEnter(_, button)
     GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
-    GameTooltip:SetText("All Set")
-    GameTooltip:AddLine("Click to check who in the group has All Set.", 1, 1, 1)
+    GameTooltip:SetText("AllSet")
+    GameTooltip:AddLine("Click to check who in the group has AllSet.", 1, 1, 1)
     GameTooltip:Show()
 end
 function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
@@ -184,7 +184,7 @@ local function RosterChanged()
         end
     end
     knownGUIDs = fresh
-    -- Re-check on its own only for players who have used All Set this session
+    -- Re-check on its own only for players who have used AllSet this session
     if someoneNew and PR.hasChecked and PR.GroupChannel() then
         local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or 0)))
         if not PR.autoPending then

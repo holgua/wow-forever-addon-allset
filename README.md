@@ -1,32 +1,32 @@
-# All Set
+# AllSet
 
 **Is everyone all set? Find out in one click.**
 
-All Set is a group check for WoW Forever, made for whoever leads groups of new or returning players. Type `/allset` and a small window lists everyone in your group as **installed**, **not installed** or **offline**. One click on **Post to group** tells the missing players where to get it.
+AllSet is a group check for WoW Forever, made for whoever leads groups of new or returning players. Type `/allset` and a small window lists everyone in your group as **installed**, **not installed** or **offline**. One click on **Post to group** tells the missing players where to get it.
 
 ## Install
 
-- **CurseForge app:** select your WoW Forever installation, search for **All Set**, install.
+- **CurseForge app:** select your WoW Forever installation, search for **AllSet**, install.
 - **By hand:** close the game and unzip into `World of Warcraft\_forever_\Interface\AddOns`, so you get an `AllSet` folder there.
 
-Everyone in the group needs it. Tell your group: *"Install All Set from CurseForge, game version WoW Forever."*
+Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForge, game version WoW Forever."*
 
 ## Use
 
 | Command | What it does |
 | --- | --- |
-| `/allset` | Check who has All Set and open the overview |
+| `/allset` | Check who has AllSet and open the overview |
 | `/allset post` | Post the result to group chat |
 | `/allset hide` | Close the overview |
 | `/allset help` | List the commands |
 
-You can also click All Set in the add-on menu next to the minimap.
+You can also click AllSet in the add-on menu next to the minimap.
 
-Players who are only being checked see nothing; their All Set answers on its own. After your first check, All Set checks again by itself when someone joins the group.
+Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group.
 
 ## What it shares
 
-Only that All Set is installed and its version number, sent as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**.
+Only that AllSet is installed and its version number, sent as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**.
 
 ## Good to know
 

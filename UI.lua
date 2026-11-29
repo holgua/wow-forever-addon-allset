@@ -1,4 +1,4 @@
--- All Set: the overview window (only the player who runs the check sees it)
+-- AllSet: the overview window (only the player who runs the check sees it)
 local ADDON, ns = ...
 local PR = ns.PR
 
@@ -79,9 +79,9 @@ function PR.UI_Show(result)
     local perCol = math.ceil(n / cols)
 
     if result.done then
-        frame.title:SetText(("All Set: %d of %d installed"):format(result.installed, result.total))
+        frame.title:SetText(("AllSet: %d of %d installed"):format(result.installed, result.total))
     else
-        frame.title:SetText("All Set: checking...")
+        frame.title:SetText("AllSet: checking...")
     end
 
     for i, data in ipairs(result.rows) do
