@@ -1,12 +1,33 @@
--- AllSet: the check, the roster, the chat line and commands
+-- AllSet: who has AllSet, the roster, chat lines and commands
 local ADDON, ns = ...
 local PR = ns.PR
 
 local WAIT = 3              -- seconds to wait for answers
 local AUTO_GAP = 10         -- at most one automatic re-check every 10 seconds
+local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
+local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
+
+PR.players = {}             -- [guid] = { allset = "yes" | "no", version, finalAt, offlineSince }
+PR.focus = {}               -- players who joined or came online since the last check: [guid] = true
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
+
+-- Forever (like Midnight) can hand add-ons "secret" values in restricted content; treat them as unknown.
+function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
+local Secret = PR.Secret
+
+function PR.Player(guid)
+    local p = PR.players[guid]
+    if not p then p = {}; PR.players[guid] = p end
+    return p
+end
+
+function PR.IsOnline(unit)
+    local c = UnitIsConnected(unit)
+    if Secret(c) then return true end
+    return c and true or false
+end
 
 -- Group members in group order: { unit, guid, name, class }
 function PR.Roster()
@@ -20,11 +41,60 @@ function PR.Roster()
     local roster = {}
     for _, unit in ipairs(units) do
         if UnitExists(unit) then
-            local _, class = UnitClass(unit)
-            roster[#roster + 1] = { unit = unit, guid = UnitGUID(unit), name = UnitName(unit) or unit, class = class }
+            local guid = UnitGUID(unit)
+            if guid and not Secret(guid) then
+                local _, class = UnitClass(unit)
+                roster[#roster + 1] = { unit = unit, guid = guid, name = PR.FullName(unit), class = class }
+            end
         end
     end
     return roster
+end
+
+function PR.FullName(unit)
+    local name, realm = UnitName(unit)
+    if not name or Secret(name) then return unit end
+    if realm and realm ~= "" and not Secret(realm) then return name .. "-" .. realm end
+    return name
+end
+
+function PR.UnitForGUID(guid)
+    for _, m in ipairs(PR.Roster()) do if m.guid == guid then return m.unit, m end end
+end
+
+---------------------------------------------------------------------------
+-- State of one player, as the badge and the overlay show it:
+-- "installed" | "missing" | "offline" | "checking"
+---------------------------------------------------------------------------
+function PR.State(guid, unit)
+    if unit and not PR.IsOnline(unit) then return "offline" end
+    local p = PR.players[guid]
+    if p and p.allset == "yes" then return "installed" end
+    local check = PR.check
+    if check and not check.done and check.pending[guid] then return "checking" end
+    if p and p.allset == "no" then return "missing" end
+    return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
+end
+
+local function Changed()
+    if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
+    if PR.RefreshOverlay then PR.RefreshOverlay() end
+end
+PR.Changed = Changed
+
+-- Something told us this player has AllSet: an answer, a query of their own, or their hello
+function PR.OnSeen(guid, version, checkId, isHello)
+    local p = PR.Player(guid)
+    local before = p.allset
+    p.allset = "yes"
+    if version and version ~= "" then p.version = version end
+    if before ~= "yes" then p.finalAt = GetTime() end
+    if PR.check and PR.check.pending[guid] then PR.check.pending[guid] = nil end
+    if isHello and before == "no" and PR.hasChecked then
+        local unit, m = PR.UnitForGUID(guid)
+        if m then PR.Print(m.name .. " now has AllSet.") end
+    end
+    Changed()
 end
 
 ---------------------------------------------------------------------------
@@ -42,97 +112,138 @@ function PR.StartCheck(auto)
         return
     end
 
+    if not PR.GroupChannel() then
+        if not auto then PR.Print("You're not in a group.") end
+        return
+    end
+
     PR.counter = PR.counter + 1
     local id = tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter
     local myGUID = UnitGUID("player")
-    local check = { id = id, roster = PR.Roster(), answers = {}, done = false, channel = PR.GroupChannel(), auto = auto }
-    if myGUID then check.answers[myGUID] = PR.VERSION end   -- you obviously have it
+    local check = { id = id, roster = PR.Roster(), pending = {}, done = false, channel = PR.GroupChannel(),
+                    auto = auto, focus = PR.focus, before = {} }
+    PR.focus = {}
+    for _, m in ipairs(check.roster) do
+        check.before[m.guid] = PR.players[m.guid] and PR.players[m.guid].allset
+        if m.guid ~= myGUID and PR.IsOnline(m.unit) then check.pending[m.guid] = true end
+    end
+    if myGUID then
+        local me = PR.Player(myGUID)
+        me.allset, me.version = "yes", PR.VERSION
+        me.finalAt = me.finalAt or GetTime()
+    end
     PR.check = check
     PR.hasChecked = true
     PR.lastAuto = GetTime()
+    PR.ShowBadges()
 
-    if check.channel then
-        PR.SendQuery(id, check.channel)
-        -- an automatic re-check only refreshes the window if it is already open
-        if PR.UI_Show and (not auto or (PR.UI_IsShown and PR.UI_IsShown())) then PR.UI_Show(PR.Results(check)) end
+    PR.SendQuery(id, check.channel)
+    if next(check.pending) then
+        Changed()
         C_Timer.After(WAIT, function() PR.FinishCheck(id) end)
     else
-        PR.FinishCheck(id)                                    -- solo: just you
+        PR.FinishCheck(id)                                    -- everyone else is offline: nobody to wait for
     end
-end
-
-function PR.OnAnswer(checkId, guid, version)
-    local check = PR.check
-    if check and not check.done and check.id == checkId then
-        check.answers[guid] = version or "?"
-    end
-end
-
--- One result row per player: status = "installed" | "missing" | "offline" | "checking"
-function PR.Results(check)
-    local rows, installed = {}, 0
-    for _, m in ipairs(check.roster) do
-        local status
-        local version = m.guid and check.answers[m.guid]
-        if version then
-            status = "installed"; installed = installed + 1
-        elseif UnitIsConnected and not UnitIsConnected(m.unit) then
-            status = "offline"
-        elseif check.done then
-            status = "missing"
-        else
-            status = "checking"
-        end
-        rows[#rows + 1] = { name = m.name, class = m.class, status = status, version = version }
-    end
-    return { rows = rows, installed = installed, total = #rows, done = check.done }
 end
 
 function PR.FinishCheck(id)
     local check = PR.check
     if not check or check.id ~= id or check.done then return end
     check.done = true
-    PR.last = PR.Results(check)
-    if not check.auto or (PR.UI_IsShown and PR.UI_IsShown()) then
-        if PR.UI_Show then PR.UI_Show(PR.last) end
-    elseif PR.last.installed + PR.CountStatus(PR.last, "offline") < PR.last.total then
-        PR.Print(PR.ChatLine(PR.last):sub(#CHAT_TAG + 1) .. " (/allset post to tell them)")
+    local now = GetTime()
+    for guid in pairs(check.pending) do
+        local p = PR.Player(guid)
+        if p.allset ~= "no" then p.allset = "no"; p.finalAt = now end
     end
+    PR.last = PR.Summary(check.roster)
+    if not check.auto then
+        PR.Print(PR.SummaryLine(PR.last))
+    else
+        for _, m in ipairs(check.roster) do
+            local p = PR.players[m.guid]
+            local now_ = p and p.allset
+            if check.focus[m.guid] and now_ ~= check.before[m.guid] and PR.IsOnline(m.unit) then
+                if now_ == "yes" then
+                    PR.Print(m.name .. " has AllSet.")
+                elseif now_ == "no" then
+                    PR.Print(m.name .. " doesn't have AllSet. " .. PR.PostLink())
+                end
+            end
+        end
+    end
+    Changed()
 end
 
-function PR.CountStatus(result, status)
-    local n = 0
-    for _, r in ipairs(result.rows) do if r.status == status then n = n + 1 end end
-    return n
+-- Counts and names for the chat lines
+function PR.Summary(roster)
+    local s = { total = #roster, installed = 0, missing = {}, offline = {} }
+    for _, m in ipairs(roster) do
+        local state = PR.State(m.guid, m.unit)
+        if state == "installed" then s.installed = s.installed + 1
+        elseif state == "offline" then s.offline[#s.offline + 1] = m.name
+        elseif state == "missing" then s.missing[#s.missing + 1] = m.name end
+    end
+    return s
 end
 
 ---------------------------------------------------------------------------
--- Chat line
+-- Chat lines. Nothing is ever cut short: long name lists go over several lines.
 ---------------------------------------------------------------------------
-function PR.ChatLine(result)
-    local missing = {}
-    for _, r in ipairs(result.rows) do
-        if r.status == "missing" then missing[#missing + 1] = r.name end
+function PR.PostLink()
+    if EventRegistry then return "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h" end
+    return "Type /allset post to tell the group."
+end
+
+-- Only you see this line
+function PR.SummaryLine(s)
+    if #s.missing == 0 and #s.offline == 0 then
+        return ("all %d have AllSet."):format(s.total)
     end
-    if #missing == 0 then
-        local offline = result.total - result.installed
-        if offline > 0 then return CHAT_TAG .. "everyone online has AllSet." end
-        return CHAT_TAG .. "everyone has AllSet."
+    local parts = { ("%d of %d have AllSet."):format(s.installed, s.total) }
+    if #s.missing > 0 then parts[#parts + 1] = "Not installed: " .. table.concat(s.missing, ", ") .. "." end
+    if #s.offline > 0 then parts[#parts + 1] = "Offline: " .. table.concat(s.offline, ", ") .. "." end
+    if #s.missing > 0 then parts[#parts + 1] = PR.PostLink() end
+    return table.concat(parts, " ")
+end
+
+-- What everyone in the group sees after "Post to group": one or more lines, each at most 255 characters
+function PR.PostLines(s)
+    if #s.missing == 0 then
+        if #s.offline > 0 then return { CHAT_TAG .. "everyone online has AllSet." } end
+        return { CHAT_TAG .. "everyone has AllSet." }
     end
-    local who = table.concat(missing, ", ")
-    local line = CHAT_TAG .. who .. (#missing == 1 and " doesn't" or " don't")
-        .. " have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever."
-    if #line > 255 then
-        line = CHAT_TAG .. #missing .. " players don't have AllSet yet. Get it on CurseForge: search AllSet."
+    local who = table.concat(s.missing, ", ")
+    local one = CHAT_TAG .. who .. (#s.missing == 1 and " doesn't" or " don't") .. " have AllSet yet. " .. GET_IT
+    if #one <= LINE_MAX then return { one } end
+    local lines, cur = {}, CHAT_TAG .. "Not installed yet: "
+    local first = true
+    for i, name in ipairs(s.missing) do
+        local piece = (first and "" or ", ") .. name .. (i == #s.missing and "." or "")
+        if #cur + #piece > LINE_MAX - 1 then
+            lines[#lines + 1] = cur .. ","
+            cur = CHAT_TAG .. name .. (i == #s.missing and "." or "")
+        else
+            cur = cur .. piece
+        end
+        first = false
     end
-    return line
+    lines[#lines + 1] = cur
+    lines[#lines + 1] = CHAT_TAG .. GET_IT
+    return lines
 end
 
 function PR.Post()
     if not PR.last then return PR.Print("Run a check first: /allset") end
     local channel = PR.GroupChannel()
-    local line = PR.ChatLine(PR.last)
-    if channel then SendChatMessage(line, channel) else PR.Print(line:sub(#CHAT_TAG + 1)) end
+    for _, line in ipairs(PR.PostLines(PR.last)) do
+        if channel then SendChatMessage(line, channel) else PR.Print(line:sub(#CHAT_TAG + 1)) end
+    end
+end
+
+if EventRegistry and EventRegistry.RegisterCallback then
+    EventRegistry:RegisterCallback("SetItemRef", function(_, link)
+        if type(link) == "string" and link == "addon:AllSet:post" then PR.Post() end
+    end, PR)
 end
 
 ---------------------------------------------------------------------------
@@ -140,8 +251,8 @@ end
 ---------------------------------------------------------------------------
 local HELP = {
     "/allset  - check who in the group has AllSet",
-    "/allset post  - post the last result to group chat",
-    "/allset hide  - close the overview",
+    "/allset post  - tell the group who still needs AllSet",
+    "/allset hide  - hide the badges",
 }
 
 function PR.Slash(msg)
@@ -151,7 +262,7 @@ function PR.Slash(msg)
     elseif cmd == "post" then
         PR.Post()
     elseif cmd == "hide" then
-        if PR.UI_Hide then PR.UI_Hide() end
+        PR.HideBadges()
     else
         for _, l in ipairs(HELP) do PR.Print(l) end
     end
@@ -164,54 +275,92 @@ function AllSet_OnAddonCompartmentClick() PR.StartCheck(false) end
 function AllSet_OnAddonCompartmentEnter(_, button)
     GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
     GameTooltip:SetText("AllSet")
-    GameTooltip:AddLine("Click to check who in the group has AllSet.", 1, 1, 1)
+    GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
     GameTooltip:Show()
 end
 function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
 
 ---------------------------------------------------------------------------
+-- Roster and connection changes
+---------------------------------------------------------------------------
+local known = {}            -- [guid] = online (true/false) at the last look
+
+local function ScheduleAuto()
+    if not (PR.hasChecked and PR.GroupChannel()) or PR.autoPending then return end
+    PR.autoPending = true
+    local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or 0)))
+    C_Timer.After(wait + 1, function() PR.autoPending = false; PR.StartCheck(true) end)
+end
+
+function PR.RosterChanged()
+    local fresh, now = {}, GetTime()
+    local recheck = false
+    for _, m in ipairs(PR.Roster()) do
+        local online = PR.IsOnline(m.unit)
+        fresh[m.guid] = online
+        local was = known[m.guid]
+        local p = PR.Player(m.guid)
+        if was == nil then
+            if not online then p.offlineSince = nil end   -- already offline when we first saw them: duration unknown
+            if online and PR.initialized then PR.focus[m.guid] = true; recheck = true end
+        elseif was and not online then
+            p.offlineSince = now
+            p.finalAt = now
+        elseif not was and online then
+            p.offlineSince = nil
+            PR.focus[m.guid] = true
+            recheck = true
+        end
+    end
+    known = fresh
+    if recheck then ScheduleAuto() end
+    Changed()
+end
+
+---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
-local knownGUIDs = {}
-
-local function RosterChanged()
-    local fresh = {}
-    local someoneNew = false
-    for _, m in ipairs(PR.Roster()) do
-        if m.guid then
-            fresh[m.guid] = true
-            if not knownGUIDs[m.guid] then someoneNew = true end
-        end
-    end
-    knownGUIDs = fresh
-    -- Re-check on its own only for players who have used AllSet this session
-    if someoneNew and PR.hasChecked and PR.GroupChannel() then
-        local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or 0)))
-        if not PR.autoPending then
-            PR.autoPending = true
-            C_Timer.After(wait + 1, function() PR.autoPending = false; PR.StartCheck(true) end)
-        end
-    end
+local helloAt = -100
+local function Hello()
+    if GetTime() - helloAt < 10 then return end
+    helloAt = GetTime()
+    PR.SendHello()
 end
 
 local f = CreateFrame("Frame")
 PR.frame = f
-f:RegisterEvent("ADDON_LOADED")
-f:RegisterEvent("CHAT_MSG_ADDON")
-f:RegisterEvent("GROUP_ROSTER_UPDATE")
-f:RegisterEvent("PLAYER_REGEN_ENABLED")
+for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "GROUP_JOINED", "CHAT_MSG_ADDON",
+                     "GROUP_ROSTER_UPDATE", "UNIT_CONNECTION", "PLAYER_FLAGS_CHANGED", "UNIT_FLAGS",
+                     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    f:RegisterEvent(e)
+end
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if event == "ADDON_LOADED" and a1 == ADDON then
         AllSetDB = AllSetDB or {}
         PR.db = AllSetDB
         C_ChatInfo.RegisterAddonMessagePrefix(PR.PREFIX)
-        for _, m in ipairs(PR.Roster()) do if m.guid then knownGUIDs[m.guid] = true end end
+        PR.inCombat = InCombatLockdown and InCombatLockdown() or false
+        PR.RosterChanged()
+        PR.initialized = true
+    elseif event == "PLAYER_LOGIN" then
+        if PR.ScanFrames then PR.ScanFrames() end
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
+        C_Timer.After(3, Hello)
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
         PR.OnAddonMessage(a2, a3)
-    elseif event == "GROUP_ROSTER_UPDATE" then
-        RosterChanged()
-    elseif event == "PLAYER_REGEN_ENABLED" and PR.retryAfterCombat then
-        PR.retryAfterCombat = false
-        PR.StartCheck(true)
+    elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
+        PR.RosterChanged()
+    elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
+        if PR.RefreshOverlay then PR.RefreshOverlay() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        PR.inCombat = true
+        Changed()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        PR.inCombat = false
+        Changed()
+        if PR.retryAfterCombat then
+            PR.retryAfterCombat = false
+            PR.StartCheck(true)
+        end
     end
 end)

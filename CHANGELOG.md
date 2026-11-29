@@ -4,8 +4,9 @@
 
 First release, for WoW Forever.
 
-- `/allset` checks who in your group has AllSet: installed, not installed or offline.
-- Overview window with **Check again** and **Post to group**.
-- `/allset post` tells the group who still needs to install it.
-- Checks again by itself when someone joins, if you've run a check this session.
+- `/allset` puts a badge on every player in your group frames: has AllSet, doesn't have it, offline, or checking.
+- Click a badge for that player's details: role, level, class, AllSet, location and status (online, AFK, dead, ghost, or offline and for how long). The details stay current while open.
+- One private chat line after each check, with **[Post to group]** to tell the missing players where to get it. Long lists go over several lines; nothing is cut short.
+- Checks again by itself when someone joins or comes online, if you've run a check this session. A player who installs AllSet turns green as soon as they log in.
+- Green and grey badges go away after 2 minutes; orange ones stay. Right-click a badge or type `/allset hide` to hide them all. Badges are hidden during combat.
 - Works in parties, raids and instance groups. Also in the add-on menu next to the minimap.
