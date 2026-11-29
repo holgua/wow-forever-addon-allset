@@ -1,15 +1,15 @@
--- PullReady: hidden add-on messages between group members
+-- All Set: hidden add-on messages between group members
 --
 -- Wire format (fields split by ";"):
 --   Q;<checkId>;<protocol>;<senderGUID>              query, sent by whoever runs a check
---   A;<checkId>;<protocol>;<version>;<senderGUID>     answer, sent by every PullReady that hears a query
+--   A;<checkId>;<protocol>;<version>;<senderGUID>     answer, sent by every All Set that hears a query
 -- Unknown message types are ignored, so later versions can add new ones.
 local ADDON, ns = ...
 local PR = {}
 ns.PR = PR
-_G.PullReady = PR
+_G.AllSet = PR
 
-PR.PREFIX = "PullReady"
+PR.PREFIX = "AllSet"
 PR.PROTOCOL = 1
 
 local function ReadVersion()

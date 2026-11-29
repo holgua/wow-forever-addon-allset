@@ -1,4 +1,4 @@
--- PullReady: the overview window (only the player who runs the check sees it)
+-- All Set: the overview window (only the player who runs the check sees it)
 local ADDON, ns = ...
 local PR = ns.PR
 
@@ -25,7 +25,7 @@ local function SavePosition(f)
 end
 
 local function Build()
-    frame = CreateFrame("Frame", "PullReadyFrame", UIParent, "BackdropTemplate")
+    frame = CreateFrame("Frame", "AllSetFrame", UIParent, "BackdropTemplate")
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -58,7 +58,7 @@ local function Build()
     frame.post:SetText("Post to group")
     frame.post:SetScript("OnClick", function() PR.Post() end)
 
-    tinsert(UISpecialFrames, "PullReadyFrame")   -- Esc closes it
+    tinsert(UISpecialFrames, "AllSetFrame")   -- Esc closes it
 end
 
 local function Row(i)
@@ -79,9 +79,9 @@ function PR.UI_Show(result)
     local perCol = math.ceil(n / cols)
 
     if result.done then
-        frame.title:SetText(("PullReady: %d of %d installed"):format(result.installed, result.total))
+        frame.title:SetText(("All Set: %d of %d installed"):format(result.installed, result.total))
     else
-        frame.title:SetText("PullReady: checking...")
+        frame.title:SetText("All Set: checking...")
     end
 
     for i, data in ipairs(result.rows) do
