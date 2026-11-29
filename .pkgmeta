@@ -1,0 +1,11 @@
+package-as: PullReady
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - tests
+  - docs
+  - README.md
+  - CHANGELOG.md

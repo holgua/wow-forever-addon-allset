@@ -1,0 +1,33 @@
+# Builds the add-on zip and uploads it to CurseForge and GitHub Releases when a version tag is pushed.
+# Tags: v1.0.0 = release, v1.0.0-beta1 = beta, v1.0.0-alpha1 = alpha.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # needed to create the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}       # CurseForge API token (see docs/RELEASING.md)
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the packager reads tags and history for the version and changelog
+
+      - name: Run tests
+        run: |
+          pip install lupa
+          python tests/run_tests.py
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        # If CurseForge doesn't recognise interface 16001 as WoW Forever, set the game version by hand:
+        # with:
+        #   args: -g <the WoW Forever game version shown on CurseForge>
