@@ -1,4 +1,4 @@
-package-as: PullReady
+package-as: AllSet
 
 manual-changelog:
   filename: CHANGELOG.md

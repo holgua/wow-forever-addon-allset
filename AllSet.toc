@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: All Set
+## Notes: Shows the group leader who in the group has All Set installed. /allset
+## Author: All Set contributors
+## Version: @project-version@
+## SavedVariables: AllSetDB
+## IconTexture: Interface\Icons\Ability_Warrior_BattleShout
+## AddonCompartmentFunc: AllSet_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: AllSet_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: AllSet_OnAddonCompartmentLeave
+## X-License: MIT
+## X-Website: https://www.curseforge.com/wow/addons/all-set
+
+Comm.lua
+Core.lua
+UI.lua

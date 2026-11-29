@@ -1,4 +1,4 @@
-# Releasing PullReady
+# Releasing All Set
 
 Releases are automatic: push a version tag and GitHub builds the zip and uploads it to CurseForge and GitHub Releases.
 
@@ -6,12 +6,13 @@ Releases are automatic: push a version tag and GitHub builds the zip and uploads
 
 1. **GitHub repository.** Public, containing this folder as its root (the `.toc` file at the top level).
 2. **CurseForge project.** On the CurseForge authors site, create a new World of Warcraft project:
-   - Name: PullReady
-   - Summary: "See who in your WoW Forever group has PullReady installed."
+   - Name: All Set – Group Ready Check (address `all-set`, or `allset` if taken)
+   - Summary: "See who in your WoW Forever group has All Set, and tell the rest where to get it."
+   - Categories: Guild, Chat & Communication
    - Licence: MIT
-   - Description: paste `README.md`
+   - Description: paste the text from the "CurseForge listing" tab of the design doc (or `README.md`)
    CurseForge reviews new projects before they go public.
-3. **Project ID.** Copy the project ID from the project's page and add this line to `PullReady.toc`, then commit:
+3. **Project ID.** Copy the project ID from the project's page and add this line to `AllSet.toc`, then commit:
    ```
    ## X-Curse-Project-ID: 123456
    ```

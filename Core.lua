@@ -1,12 +1,12 @@
--- PullReady: the check, the roster, the chat line and commands
+-- All Set: the check, the roster, the chat line and commands
 local ADDON, ns = ...
 local PR = ns.PR
 
 local WAIT = 3              -- seconds to wait for answers
 local AUTO_GAP = 10         -- at most one automatic re-check every 10 seconds
-local CHAT_TAG = "PullReady: "
+local CHAT_TAG = "All Set: "
 
-function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00PullReady|r: " .. tostring(msg)) end
+function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00All Set|r: " .. tostring(msg)) end
 
 -- Group members in group order: { unit, guid, name, class }
 function PR.Roster()
@@ -96,7 +96,7 @@ function PR.FinishCheck(id)
     if not check.auto or (PR.UI_IsShown and PR.UI_IsShown()) then
         if PR.UI_Show then PR.UI_Show(PR.last) end
     elseif PR.last.installed + PR.CountStatus(PR.last, "offline") < PR.last.total then
-        PR.Print(PR.ChatLine(PR.last):sub(#CHAT_TAG + 1) .. " (/pr post to tell them)")
+        PR.Print(PR.ChatLine(PR.last):sub(#CHAT_TAG + 1) .. " (/allset post to tell them)")
     end
 end
 
@@ -116,20 +116,20 @@ function PR.ChatLine(result)
     end
     if #missing == 0 then
         local offline = result.total - result.installed
-        if offline > 0 then return CHAT_TAG .. "everyone online has PullReady." end
-        return CHAT_TAG .. "everyone has PullReady."
+        if offline > 0 then return CHAT_TAG .. "everyone online has All Set." end
+        return CHAT_TAG .. "everyone has All Set."
     end
     local who = table.concat(missing, ", ")
     local line = CHAT_TAG .. who .. (#missing == 1 and " doesn't" or " don't")
-        .. " have PullReady yet. Get it on CurseForge: search PullReady, game version WoW Forever."
+        .. " have All Set yet. Get it on CurseForge: search All Set, game version WoW Forever."
     if #line > 255 then
-        line = CHAT_TAG .. #missing .. " players don't have PullReady yet. Get it on CurseForge: search PullReady."
+        line = CHAT_TAG .. #missing .. " players don't have All Set yet. Get it on CurseForge: search All Set."
     end
     return line
 end
 
 function PR.Post()
-    if not PR.last then return PR.Print("Run a check first: /pr") end
+    if not PR.last then return PR.Print("Run a check first: /allset") end
     local channel = PR.GroupChannel()
     local line = PR.ChatLine(PR.last)
     if channel then SendChatMessage(line, channel) else PR.Print(line:sub(#CHAT_TAG + 1)) end
@@ -139,9 +139,9 @@ end
 -- Commands and add-on menu
 ---------------------------------------------------------------------------
 local HELP = {
-    "/pr  - check who in the group has PullReady",
-    "/pr post  - post the last result to group chat",
-    "/pr hide  - close the overview",
+    "/allset  - check who in the group has All Set",
+    "/allset post  - post the last result to group chat",
+    "/allset hide  - close the overview",
 }
 
 function PR.Slash(msg)
@@ -157,18 +157,17 @@ function PR.Slash(msg)
     end
 end
 
-SLASH_PULLREADY1 = "/pr"
-SLASH_PULLREADY2 = "/pullready"
-SlashCmdList.PULLREADY = function(msg) PR.Slash(msg) end
+SLASH_ALLSET1 = "/allset"
+SlashCmdList.ALLSET = function(msg) PR.Slash(msg) end
 
-function PullReady_OnAddonCompartmentClick() PR.StartCheck(false) end
-function PullReady_OnAddonCompartmentEnter(_, button)
+function AllSet_OnAddonCompartmentClick() PR.StartCheck(false) end
+function AllSet_OnAddonCompartmentEnter(_, button)
     GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
-    GameTooltip:SetText("PullReady")
-    GameTooltip:AddLine("Click to check who in the group has PullReady.", 1, 1, 1)
+    GameTooltip:SetText("All Set")
+    GameTooltip:AddLine("Click to check who in the group has All Set.", 1, 1, 1)
     GameTooltip:Show()
 end
-function PullReady_OnAddonCompartmentLeave() GameTooltip:Hide() end
+function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
 
 ---------------------------------------------------------------------------
 -- Events
@@ -185,7 +184,7 @@ local function RosterChanged()
         end
     end
     knownGUIDs = fresh
-    -- Re-check on its own only for players who have used PullReady this session
+    -- Re-check on its own only for players who have used All Set this session
     if someoneNew and PR.hasChecked and PR.GroupChannel() then
         local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or 0)))
         if not PR.autoPending then
@@ -203,8 +202,8 @@ f:RegisterEvent("GROUP_ROSTER_UPDATE")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if event == "ADDON_LOADED" and a1 == ADDON then
-        PullReadyDB = PullReadyDB or {}
-        PR.db = PullReadyDB
+        AllSetDB = AllSetDB or {}
+        PR.db = AllSetDB
         C_ChatInfo.RegisterAddonMessagePrefix(PR.PREFIX)
         for _, m in ipairs(PR.Roster()) do if m.guid then knownGUIDs[m.guid] = true end end
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then

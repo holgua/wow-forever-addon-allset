@@ -1,4 +1,4 @@
--- Mock WoW client for one player (PullReady v1). Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
+-- Mock WoW client for one player (All Set v1). Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
 -- NET_SEND(prefix, msg, channel, senderName), CHAT_SEND(msg, channel).
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
@@ -85,6 +85,6 @@ C_ChatInfo = {
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
 local ns = {}
-for _, f in ipairs({ "Comm.lua", "Core.lua", "UI.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("PullReady", ns) end
-FIRE("ADDON_LOADED", "PullReady")
+for _, f in ipairs({ "Comm.lua", "Core.lua", "UI.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
+FIRE("ADDON_LOADED", "AllSet")
 PR = ns.PR

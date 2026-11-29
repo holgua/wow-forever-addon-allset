@@ -1,37 +1,43 @@
-# PullReady
+# All Set
 
-See at a glance who in your WoW Forever group has PullReady installed.
+**Is everyone all set? Find out in one click.**
 
-PullReady is the first step of a group check for leaders of beginner groups. Version 1 does one thing well: type `/pr` and a small window lists every group member as **installed**, **not installed** or **offline**. One click posts a line to group chat telling the missing players where to get it.
+All Set is a group check for WoW Forever, made for whoever leads groups of new or returning players. Type `/allset` and a small window lists everyone in your group as **installed**, **not installed** or **offline**. One click on **Post to group** tells the missing players where to get it.
 
 ## Install
 
-- **CurseForge app:** pick your WoW Forever installation, search for **PullReady**, install.
-- **By hand:** download the zip, close the game, unzip into `World of Warcraft\_forever_\Interface\AddOns` so you get a `PullReady` folder there.
+- **CurseForge app:** select your WoW Forever installation, search for **All Set**, install.
+- **By hand:** close the game and unzip into `World of Warcraft\_forever_\Interface\AddOns`, so you get an `AllSet` folder there.
 
-Everyone in the group needs it, so share the CurseForge link with your group.
+Everyone in the group needs it. Tell your group: *"Install All Set from CurseForge, game version WoW Forever."*
 
 ## Use
 
 | Command | What it does |
 | --- | --- |
-| `/pr` | Check who has PullReady and open the overview |
-| `/pr post` | Post the last result to group chat |
-| `/pr hide` | Close the overview |
-| `/pr help` | List the commands |
+| `/allset` | Check who has All Set and open the overview |
+| `/allset post` | Post the result to group chat |
+| `/allset hide` | Close the overview |
+| `/allset help` | List the commands |
 
-You can also click PullReady in the add-on menu next to the minimap.
+You can also click All Set in the add-on menu next to the minimap.
 
-Players who are only being checked see nothing; their PullReady answers on its own. After you've run a check, PullReady re-checks by itself when someone joins the group.
+Players who are only being checked see nothing; their All Set answers on its own. After your first check, All Set checks again by itself when someone joins the group.
 
 ## What it shares
 
-Only that PullReady is installed and its version number, sent as a hidden add-on message to your own group. Nothing else.
+Only that All Set is installed and its version number, sent as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**.
 
-## Limits
+## Good to know
 
-- Checks run out of combat. WoW Forever restricts add-on messages in combat, so a player fighting at that moment may show as not installed; check again after the fight.
 - WoW Forever only (interface 16001).
+- Checks run out of combat. A player who is fighting at that moment may show as not installed; check again after the fight.
+
+## Coming next
+
+- **Required add-ons:** check that everyone has the add-ons your group uses.
+- **Town check:** repairs, bag space, food, drinks, ammo, reagents, dungeon quests and level, before you leave town.
+- **Door check:** buffs, Well Fed, talent points, pets and poisons, at the dungeon entrance.
 
 ## Development
 
