@@ -1,8 +1,8 @@
--- All Set: hidden add-on messages between group members
+-- AllSet: hidden add-on messages between group members
 --
 -- Wire format (fields split by ";"):
 --   Q;<checkId>;<protocol>;<senderGUID>              query, sent by whoever runs a check
---   A;<checkId>;<protocol>;<version>;<senderGUID>     answer, sent by every All Set that hears a query
+--   A;<checkId>;<protocol>;<version>;<senderGUID>     answer, sent by every AllSet that hears a query
 -- Unknown message types are ignored, so later versions can add new ones.
 local ADDON, ns = ...
 local PR = {}

@@ -1,4 +1,4 @@
--- Mock WoW client for one player (All Set v1). Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
+-- Mock WoW client for one player (AllSet v1). Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
 -- NET_SEND(prefix, msg, channel, senderName), CHAT_SEND(msg, channel).
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }

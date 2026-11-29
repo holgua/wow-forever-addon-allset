@@ -1,4 +1,4 @@
-"""End-to-end tests for All Set: each simulated player runs its own copy of the add-on.
+"""End-to-end tests for AllSet: each simulated player runs its own copy of the add-on.
 
 Run:  pip install lupa  &&  python tests/run_tests.py
 """
@@ -117,14 +117,14 @@ def party():
 w = World(party())
 w.slash("Arin Lightbringer", "")
 win = w.window("Arin Lightbringer")
-check(win is not None and win.shown and win.title.text == "All Set: checking...", "window opens with 'checking...' straight away")
+check(win is not None and win.shown and win.title.text == "AllSet: checking...", "window opens with 'checking...' straight away")
 w.run(3.5)
 r = w.last("Arin Lightbringer")
 check(r and r["installed"] == 3 and r["total"] == 5, "party: 3 of 5 installed (%s)" % (str(r and (r["installed"], r["total"])),))
 check(r["rows"]["Dax Ironfoot"][0] == "missing", "party: player without add-on is 'missing'")
 check(r["rows"]["Eli Dawnshade"][0] == "offline", "party: offline player is 'offline'")
 check(r["rows"]["Borin Stonehand"] == ("installed", "1.0.0"), "party: version reported")
-check(win.title.text == "All Set: 3 of 5 installed", "window title: %s" % win.title.text)
+check(win.title.text == "AllSet: 3 of 5 installed", "window title: %s" % win.title.text)
 check(win.post.enabled, "Post button enabled after check")
 q = [m for s, m, ch in w.sent if m.startswith("Q;")]
 a = [m for s, m, ch in w.sent if m.startswith("A;")]
@@ -136,16 +136,16 @@ check(w.g("Arin Lightbringer").REGISTERED == "AllSet", "prefix registered")
 # Post to group
 w.slash("Arin Lightbringer", "post")
 check(len(w.chat) == 1 and w.chat[0][2] == "PARTY", "post goes to party chat")
-check(w.chat[0][1] == "All Set: Dax Ironfoot doesn't have All Set yet. Get it on CurseForge: search All Set, game version WoW Forever.",
+check(w.chat[0][1] == "AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever.",
       "chat line: " + w.chat[0][1])
 
 # 2. Everyone installed
 w2 = World([dict(name="A One", cls="MAGE", addon=True), dict(name="B Two", cls="ROGUE", addon=True)])
 w2.slash("A One", ""); w2.run(3.5); w2.slash("A One", "post")
-check(w2.chat[-1][1] == "All Set: everyone has All Set.", "all installed line")
+check(w2.chat[-1][1] == "AllSet: everyone has AllSet.", "all installed line")
 w2b = World([dict(name="A One", cls="MAGE", addon=True), dict(name="B Two", cls="ROGUE", addon=True, online=False)])
 w2b.slash("A One", ""); w2b.run(3.5); w2b.slash("A One", "post")
-check(w2b.chat[-1][1] == "All Set: everyone online has All Set.", "all online installed line")
+check(w2b.chat[-1][1] == "AllSet: everyone online has AllSet.", "all online installed line")
 
 # 3. Combat refuses the check
 w3 = World(party())
@@ -164,7 +164,7 @@ check(all(ch == "RAID" for _, _, ch in w4.sent), "raid messages go to RAID")
 check(w4.window("Raider 00 Lastname").w == 16 * 2 + 2 * 250, "raid window uses two columns")
 w4.slash("Raider 00 Lastname", "post")
 check(len(w4.chat[-1][1]) <= 255, "long chat line stays under 255 (%d)" % len(w4.chat[-1][1]))
-check(w4.chat[-1][1].startswith("All Set: 10 players don't have"), "long list falls back to a count: " + w4.chat[-1][1][:60])
+check(w4.chat[-1][1].startswith("AllSet: 10 players don't have"), "long list falls back to a count: " + w4.chat[-1][1][:60])
 
 # 5. Someone joins after a check: automatic re-check updates the open window
 w5 = World(party()[:3])
@@ -177,7 +177,7 @@ for n, lua in w5.clients.items():
 w5.run(15)
 r5 = w5.last("Arin Lightbringer")
 check(r5["total"] == 4 and r5["rows"]["Fen Swiftarrow"][0] == "installed", "auto re-check after join sees the new player")
-check(w5.window("Arin Lightbringer").title.text == "All Set: 4 of 4 installed", "open window refreshed")
+check(w5.window("Arin Lightbringer").title.text == "AllSet: 4 of 4 installed", "open window refreshed")
 q5 = [m for s, m, ch in w5.sent if m.startswith("Q;") and s == "Arin Lightbringer"]
 check(len(q5) == 2, "exactly one automatic re-check (%d queries)" % len(q5))
 check(not any(m.startswith("Q;") for s, m, ch in w5.sent if s != "Arin Lightbringer"), "players who never ran a check don't re-check")
@@ -190,7 +190,7 @@ w5.g("Arin Lightbringer").FIRE("GROUP_ROSTER_UPDATE")
 w5.run(15)
 check(not w5.window("Arin Lightbringer").shown, "closed window stays closed on auto re-check")
 note = list(w5.g("Arin Lightbringer").PRINTS.values())[-1]
-check("Gus Mudfoot doesn't have All Set yet" in note and "/allset post" in note, "local note names the new player: " + note)
+check("Gus Mudfoot doesn't have AllSet yet" in note and "/allset post" in note, "local note names the new player: " + note)
 
 # 7. Unknown message types and garbage are ignored
 w7 = World(party()[:2])
