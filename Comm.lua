@@ -3,6 +3,7 @@
 -- Wire format (fields split by ";"):
 --   Q;<checkId>;<protocol>;<senderGUID>              query, sent by whoever runs a check
 --   A;<checkId>;<protocol>;<version>;<senderGUID>     answer, sent by every AllSet that hears a query
+--   H;<protocol>;<version>;<senderGUID>               hello, sent when AllSet loads or joins a group
 -- Unknown message types are ignored, so later versions can add new ones.
 local ADDON, ns = ...
 local PR = {}
@@ -56,13 +57,22 @@ function PR.Send(msg, channel)
     if not sending then sending = true; Pump() end
 end
 
+local function MyGUID() return UnitGUID("player") or "" end
+
 function PR.SendQuery(checkId, channel)
-    PR.Send(table.concat({ "Q", checkId, PR.PROTOCOL, UnitGUID("player") or "" }, ";"), channel)
+    PR.Send(table.concat({ "Q", checkId, PR.PROTOCOL, MyGUID() }, ";"), channel)
 end
 
 local function SendAnswer(checkId, channel)
-    PR.Send(table.concat({ "A", checkId, PR.PROTOCOL, PR.VERSION, UnitGUID("player") or "" }, ";"), channel)
+    PR.Send(table.concat({ "A", checkId, PR.PROTOCOL, PR.VERSION, MyGUID() }, ";"), channel)
 end
+
+function PR.SendHello()
+    local channel = PR.GroupChannel()
+    if channel then PR.Send(table.concat({ "H", PR.PROTOCOL, PR.VERSION, MyGUID() }, ";"), channel) end
+end
+
+local function Valid(guid) return guid and guid ~= "" and guid ~= MyGUID() end
 
 -- Incoming
 function PR.OnAddonMessage(text, channel)
@@ -70,13 +80,17 @@ function PR.OnAddonMessage(text, channel)
     local kind = f[1]
     if kind == "Q" then
         local checkId, senderGUID = f[2], f[4]
-        if not checkId or senderGUID == UnitGUID("player") then return end   -- our own query
+        if not checkId or checkId == "" or not Valid(senderGUID) then return end   -- broken, or our own query
         -- Answer even in combat: Forever blocks some add-on messages in combat, but where it doesn't,
         -- the leader still sees this player correctly.
         SendAnswer(checkId, channel)
+        if PR.OnSeen then PR.OnSeen(senderGUID, nil) end          -- whoever asks has AllSet too
     elseif kind == "A" then
         local checkId, version, guid = f[2], f[4], f[5]
-        if checkId and guid and guid ~= "" and PR.OnAnswer then PR.OnAnswer(checkId, guid, version) end
+        if checkId and Valid(guid) and PR.OnSeen then PR.OnSeen(guid, version, checkId) end
+    elseif kind == "H" then
+        local version, guid = f[3], f[4]
+        if Valid(guid) and PR.OnSeen then PR.OnSeen(guid, version, nil, true) end
     end
     -- any other type: ignored on purpose
 end

@@ -1,40 +1,68 @@
--- Mock WoW client for one player (AllSet v1). Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
+-- Mock WoW client for one player. Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
 -- NET_SEND(prefix, msg, channel, senderName), CHAT_SEND(msg, channel).
+-- Roster entries: name, guid, class, online, level, role, map, near, afk, dnd, dead, ghost.
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
 SlashCmdList = {}
 UISpecialFrames = {}
 tinsert = table.insert
 LE_PARTY_CATEGORY_INSTANCE = 2
-RAID_CLASS_COLORS = {}
+BackdropTemplateMixin = {}
+RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
 
--- generic UI object
-local function Obj()
-    local o = { shown = false, ev = {}, sc = {}, enabled = true }
+-- generic UI object; unknown methods are no-ops
+local function Obj(kind, parent)
+    local o = { kind = kind, parent = parent, shown = true, ev = {}, sc = {}, children = {}, unit = false, guid = false, model = false, edges = false, state = false }
     function o:RegisterEvent(e) self.ev[e] = true end
     function o:SetScript(k, fn) self.sc[k] = fn end
+    function o:HookScript(k, fn) local old = rawget(self.sc, k); self.sc[k] = function(...) if old then old(...) end; fn(...) end end
+    function o:GetScript(k) return self.sc[k] end
     function o:SetText(t) self.text = t end
-    function o:GetText() return self.text end
+    function o:GetText() return rawget(self, "text") end
     function o:Show() self.shown = true end
     function o:Hide() self.shown = false end
     function o:IsShown() return self.shown end
-    function o:SetShown(v) self.shown = v end
-    function o:SetEnabled(v) self.enabled = v and true or false end
+    function o:IsVisible() local x = self; while x do if not rawget(x, "shown") then return false end; x = rawget(x, "parent") end; return true end
+    function o:SetShown(v) self.shown = v and true or false end
     function o:SetSize(w, h) self.w, self.h = w, h end
-    function o:GetPoint() return "CENTER", nil, "CENTER", 10, 20 end
-    function o:CreateFontString() local fs = Obj(); fs.shown = true; return fs end
+    function o:SetWidth(w) self.w = w end
+    function o:SetHeight(h) self.h = h end
+    function o:GetWidth() return rawget(self, "w") or 0 end
+    function o:GetHeight() return rawget(self, "h") or 0 end
+    function o:GetFrameLevel() return rawget(self, "level") or 1 end
+    function o:SetFrameLevel(l) self.level = l end
+    function o:GetStringHeight() local n = #(rawget(self, "text") or ""); return 12 * math.max(1, math.ceil(n / 30)) end
+    function o:SetTextColor(r, g, b) self.color = { r, g, b } end
+    function o:SetColorTexture(r, g, b) self.color = { r, g, b } end
+    function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
+    function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
+    function o:CreateMaskTexture() return Obj("MaskTexture", self) end
     return setmetatable(o, { __index = function() return function() end end })
 end
 FRAMES = {}
-function CreateFrame(kind, name)
-    local o = Obj()
+function CreateFrame(kind, name, parent)
+    local o = Obj(kind, parent)
     if kind == "Frame" and not name then FRAMES[#FRAMES + 1] = o end
+    if kind ~= "Frame" or name then o.shown = true end
     if name then _G[name] = o end
     return o
 end
-UIParent = Obj()
-GameTooltip = Obj()
+UIParent = Obj("Frame")
+GameTooltip = Obj("GameTooltip")
+GameTooltip.lines = {}
+function GameTooltip:SetText(t) self.lines = { t } end
+function GameTooltip:AddLine(t) self.lines[#self.lines + 1] = t end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
+
+function hooksecurefunc(name, fn)
+    local orig = _G[name]
+    _G[name] = function(...) local r = orig(...); fn(...); return r end
+end
+function CompactUnitFrame_SetUnit(frame, unit) frame.unit = unit end
+
+EventRegistry = { cbs = {} }
+function EventRegistry:RegisterCallback(ev, fn, owner) self.cbs[ev] = { fn = fn, owner = owner } end
+function CLICK_LINK(link) local c = EventRegistry.cbs.SetItemRef; if c then c.fn(c.owner, link) end end
 
 -- time
 TIMERS = {}
@@ -63,15 +91,28 @@ local function Member(unit)
     local k = 0
     for idx = 1, #ROSTER do if idx ~= ME then k = k + 1; if k == i then return ROSTER[idx] end end end
 end
+local function Field(u, k) local m = Member(u); return m and m[k] end
 IsInRaid = function() return RAID == true end
 IsInGroup = function(cat) if cat == LE_PARTY_CATEGORY_INSTANCE then return false end return #ROSTER > 1 end
 GetNumGroupMembers = function() return #ROSTER end
 GetNumSubgroupMembers = function() return #ROSTER - 1 end
 UnitExists = function(u) return Member(u) ~= nil end
-UnitGUID = function(u) local m = Member(u); return m and m.guid end
-UnitName = function(u) local m = Member(u); return m and m.name end
-UnitClass = function(u) local m = Member(u); return m and m.class, m and m.class end
-UnitIsConnected = function(u) local m = Member(u); return m and m.online end
+UnitGUID = function(u) return Field(u, "guid") end
+UnitName = function(u) return Field(u, "name") end
+UnitClass = function(u) local c = Field(u, "class"); return c and (c:sub(1, 1) .. c:sub(2):lower()), c end
+UnitIsConnected = function(u) return Field(u, "online") end
+UnitLevel = function(u) return Field(u, "level") or 20 end
+UnitGroupRolesAssigned = function(u) return Field(u, "role") or "NONE" end
+UnitIsAFK = function(u) return Field(u, "afk") end
+UnitIsDND = function(u) return Field(u, "dnd") end
+UnitIsDead = function(u) return Field(u, "dead") end
+UnitIsGhost = function(u) return Field(u, "ghost") end
+UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
+UnitInRange = function(u) if UnitIsUnit(u, "player") then return false, false end; return Field(u, "near") and true or false, true end
+C_Map = {
+    GetBestMapForUnit = function(u) if not Field(u, "online") then return nil end; return Field(u, "map") end,
+    GetMapInfo = function(id) return { name = id } end,
+}
 InCombatLockdown = function() return COMBAT == true end
 
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
@@ -85,6 +126,45 @@ C_ChatInfo = {
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
 local ns = {}
-for _, f in ipairs({ "Comm.lua", "Core.lua", "UI.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
+for _, f in ipairs({ "Comm.lua", "Core.lua", "Badges.lua", "Overlay.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 FIRE("ADDON_LOADED", "AllSet")
+FIRE("PLAYER_LOGIN")
 PR = ns.PR
+
+-- The game's raid-style party/raid frames: one per member, set up after login
+UNITFRAMES = {}
+function SETUP_FRAMES()
+    for _, uf in ipairs(UNITFRAMES) do uf.unit = nil; uf.shown = false end
+    local units = {}
+    if RAID then for i = 1, #ROSTER do units[#units + 1] = "raid" .. i end
+    else units[1] = "player"; for i = 1, #ROSTER - 1 do units[#units + 1] = "party" .. i end end
+    for i, unit in ipairs(units) do
+        local name = RAID and ("CompactRaidFrame" .. i) or ("CompactPartyFrameMember" .. i)
+        local uf = _G[name] or CreateFrame("Button", name, UIParent)
+        if not UNITFRAMES[i] or UNITFRAMES[i] ~= uf then UNITFRAMES[i] = uf end
+        uf.shown = true
+        CompactUnitFrame_SetUnit(uf, unit)
+    end
+end
+SETUP_FRAMES()
+
+-- Test helpers
+function BADGE_OF(guid)
+    local b = PR.BadgeFor(guid)
+    return b and b.state or nil, b and b.outline:IsShown() or false
+end
+function CLICK_BADGE(guid, button)
+    local b = PR.BadgeFor(guid)
+    if not b then return false end
+    b.sc.OnClick(b, button or "LeftButton")
+    return true
+end
+function OVERLAY()
+    local f = _G.AllSetOverlay
+    if not f:IsShown() or not rawget(f, "model") then return nil end
+    local m = f.model
+    return { name = f.name:GetText(), sub = f.sub:GetText(), verdict = f.verdict:GetText(), state = m.state,
+             k1 = f.rows[1].key:GetText(), v1 = f.rows[1].value:GetText(),
+             k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText() }
+end
+function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end

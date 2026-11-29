@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: Shows the group leader who in the group has AllSet installed. /allset
+## Notes: Shows on your group frames who has AllSet. /allset
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
@@ -13,4 +13,5 @@
 
 Comm.lua
 Core.lua
-UI.lua
+Badges.lua
+Overlay.lua
