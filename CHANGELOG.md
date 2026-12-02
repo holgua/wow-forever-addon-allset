@@ -1,5 +1,14 @@
 # AllSet
 
+## 0.7-alpha
+
+- **Every player's details show their add-ons.** "AddOns: 12 of 14 loaded", then each add-on that isn't loaded with its state (Disabled, Out of date and so on). Required add-ons that fail are orange and say "required"; one that isn't installed shows as "Missing, required".
+- `/allset require` also finds add-ons your group members have, not only your own.
+- Changing your required list sends nothing to the group: badges and details update right away from what AllSet already knows.
+- Checks are lighter: after the first check of a session, each player answers with one short message, and add-on lists are sent again only when someone's add-ons change.
+- When a player turns on an add-on or reloads with different add-ons, their details and your chat line update by themselves.
+- Players whose AllSet is older than this version show "AddOns: Unknown, older AllSet". Everyone needs this version for add-on checks; the old messages are gone.
+
 ## 0.6-alpha
 
 No changes in the game. The download no longer contains the install scripts by mistake (0.4-alpha and 0.5-alpha did), so the install scripts accept it again. From this version on, new versions are on GitHub only, not on CurseForge.

@@ -1,5 +1,6 @@
 -- Mock WoW client for one player. Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
--- NET_SEND(prefix, msg, channel, senderName), CHAT_SEND(msg, channel).
+-- NET_SEND(prefix, msg, channel, senderName, whisperTarget), CHAT_SEND(msg, channel).
+-- WHISPER_FAILS = true: the game refuses add-on whispers (a name it can't resolve).
 -- Roster entries: name, guid, class, online, level, role, map, near, afk, dnd, dead, ghost.
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
@@ -149,7 +150,7 @@ SENT_OK, REFUSED = 0, {}          -- counters for the tests: messages that left,
 local allowance, allowanceAt = {}, {}
 C_ChatInfo = {
     RegisterAddonMessagePrefix = function(p) REGISTERED = p end,
-    SendAddonMessage = function(p, m, ch)
+    SendAddonMessage = function(p, m, ch, target)
         assert(#p <= 16, "prefix too long"); assert(#m <= 255, "addon message too long: " .. #m)
         local R = Enum.SendAddonMessageResult
         if LOCKDOWN then REFUSED.lockdown = (REFUSED.lockdown or 0) + 1; return R.AddOnMessageLockdown end
@@ -159,14 +160,15 @@ C_ChatInfo = {
         if a < 1 then allowance[p] = a; REFUSED.throttle = (REFUSED.throttle or 0) + 1; return R.AddonMessageThrottle end
         allowance[p] = a - 1
         SENT_OK = SENT_OK + 1
-        NET_SEND(p, m, ch, ROSTER[ME].name)
+        if ch == "WHISPER" and (not target or target == "" or WHISPER_FAILS) then return R.GeneralError end
+        NET_SEND(p, m, ch, ROSTER[ME].name, target)
         return R.Success
     end,
 }
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
 local ns = {}
-for _, f in ipairs({ "Comm.lua", "Core.lua", "AddOns.lua", "Rules.lua", "Badges.lua", "Overlay.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
+for _, f in ipairs({ "Comm.lua", "Core.lua", "AddOns.lua", "Items.lua", "Cache.lua", "Rules.lua", "Badges.lua", "Overlay.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 PR = ns.PR
 -- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshOverlay, COUNT.Model
 COUNT = {}
@@ -213,13 +215,14 @@ function OVERLAY()
              k1 = f.rows[1].key:GetText(), v1 = f.rows[1].value:GetText(),
              k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(), group = GROUP_TEXT(f) }
 end
--- "AddOns: BugSack = Disabled; Details = Missing", or "" when the overlay shows no group
+-- "AddOns: 2 of 3 loaded: BugSack = Disabled, required; Details = Missing, required", or "" with no group
 function GROUP_TEXT(f)
     if not f.groupBox:IsShown() then return "" end
     local parts = {}
     for _, it in ipairs(f.items) do
         if it.key:IsShown() then parts[#parts + 1] = it.key:GetText() .. " = " .. it.value:GetText() end
     end
+    if #parts == 0 then return f.groupName:GetText() end
     return f.groupName:GetText() .. ": " .. table.concat(parts, "; ")
 end
 function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end
