@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.24-alpha
+
+- **The debug panel is a tree, like the Statistics tab.** Each group is a category bar you click to close or open: Player, AllSet, Cache, Rules, Bags, Durability, Reagents, Food and drink, AddOns and Cache, whole group. In Cache, every shared row (addons, unspentTalentPoints, bags, durability, reagents, food) is a subcategory of its own with the small plus/minus button. What you close stays closed, for every player and after a reload.
+- Everything the debug panel showed is still there, and every value still ends with where it came from and how old it is. What used to sit in a group's heading is now its first row: "Normal bags", "Items with durability", "Loaded add-ons", and the reagent's source and age on "Count".
+
 ## 0.23-alpha
 
 - **AllSet has a button on the minimap.** The round thumbs-up button on the edge of the minimap shows that AllSet is loaded. Click it to check the group, the same as `/allset`. Drag it to move it around the minimap; it stays where you leave it. Hide it with `/allset minimap off` and bring it back with `/allset minimap on`.
