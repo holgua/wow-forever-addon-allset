@@ -807,6 +807,14 @@ check("Status = Offline" in d["groups"][0] and "Answer = Not asked: offline" in 
 d = open_details(w32, LEAD, LEAD)
 check("Answer = Not asked: this is you" in d["groups"][1] and "Asked for = None" in d["groups"][2],
       "details: yourself: " + d["groups"][1])
+check("Within 40 yd = Unknown" in open_details(w32, LEAD, LEAD)["groups"][0], "details: within 40 yd of yourself is unknown")
+check("Within 40 yd = Yes" in open_details(w32, LEAD, "Borin Stonehand")["groups"][0],
+      "details: distance measured with UnitDistanceSquared (UnitInRange is always secret)")
+w32.g(LEAD).DISTANCE_UNCHECKED = True
+check("Within 40 yd = Unknown" in details(w32, LEAD)["groups"][0], "details: the game doesn't say: Unknown, not No")
+check(w32.overlay(LEAD)["v1"] == "Westfall", "overlay: no range note when the distance is unknown")
+w32.g(LEAD).DISTANCE_UNCHECKED = False
+open_details(w32, LEAD, LEAD)
 w32.slash(LEAD, "talentpoints off")
 check("unspent-talent-points = Off" in details(w32, LEAD)["groups"][3], "details: a rule switched off says Off")
 w32.members[1]["afk"] = True

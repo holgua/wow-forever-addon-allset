@@ -57,7 +57,7 @@ local function PlayerGroup(unit, guid, m)
         { "Level", g.level and tostring(g.level) or "Unknown" },
         { "Role", ROLE[g.role] or "No role" },
         { "Location", g.zone or "Unknown" },
-        { "Within 40 yd", YesNo(g.near) },
+        { "Within 40 yd", g.near == nil and "Unknown" or YesNo(g.near) },
         { "Status", PR.StatusText(g) },
     } }
 end

@@ -109,7 +109,15 @@ UnitIsDND = function(u) return Field(u, "dnd") end
 UnitIsDead = function(u) return Field(u, "dead") end
 UnitIsGhost = function(u) return Field(u, "ghost") end
 UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
-UnitInRange = function(u) if UnitIsUnit(u, "player") then return false, false end; return Field(u, "near") and true or false, true end
+-- Like the game: UnitInRange only ever hands add-ons secret values (SecretReturns); UnitDistanceSquared
+-- measures. DISTANCE_UNCHECKED = true: the game doesn't say (as in some instances).
+SECRET = setmetatable({}, { __tostring = function() return "secret" end })
+issecretvalue = function(v) return v == SECRET end
+UnitInRange = function(u) return SECRET, SECRET end
+UnitDistanceSquared = function(u)
+    if DISTANCE_UNCHECKED or UnitIsUnit(u, "player") then return 0, false end
+    return Field(u, "near") and 400 or 6400, true
+end
 C_Map = {
     GetBestMapForUnit = function(u) if not Field(u, "online") then return nil end; return Field(u, "map") end,
     GetMapInfo = function(id) return { name = id } end,
