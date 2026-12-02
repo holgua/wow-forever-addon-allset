@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.14-alpha
+
+- **Every add-on in a player's details.** Under "AddOns: N of M loaded" you now see all of the player's add-ons: first the ones that aren't loaded (with their state, orange when required), then every loaded one ("Loaded").
+
 ## 0.13-alpha
 
 - **`/allset debug` lets you try AllSet alone.** While you're not in a group, your own badge shows on your player frame, with the same colours as in a group. Click it for your own details: location, status, unspent talent points and add-ons. `/allset require` and `/allset talentpoints` change your badge right away, and **[Post to group]** prints only in your own chat.

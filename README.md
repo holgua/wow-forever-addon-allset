@@ -13,7 +13,7 @@ Click a badge for that player's details: role, level and class, whether they hav
 
 Unspent talent points make a player not ready too: their badge is orange and their details say how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
 
-Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge is orange and their details list the add-ons that fail. Every player's details show how many of their add-ons are loaded and which aren't.
+Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge is orange and their details list the add-ons that fail. Every player's details show how many of their add-ons are loaded, then each add-on with its state: the ones that aren't loaded first, then the loaded ones.
 
 Your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
 
