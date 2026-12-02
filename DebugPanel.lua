@@ -1,16 +1,18 @@
 -- AllSet: the debug panel, the third click (badge, overlay, the name in the overlay). Everything AllSet
--- holds about one player, yourself included (with /allset debug when you're alone), as grouped key/value rows:
---   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (each shared row's
---   status, fingerprints and times), Rules (each rule's result), Bags (every bag slot: free and total slots, type),
---   Durability (every equipped item that has durability), Reagents (the class reagent: item IDs, count, list
---   version), Food and drink (buff food, plain food, drinks, a hunter's pet food), AddOns (every add-on with its state and letter)
---   and Cache, whole group. Every value comes from the cache and carries its source and age: "· local, 41 s ago".
+-- holds about one player, yourself included (with /allset debug when you're alone), as a collapsible tree like the
+-- game's Statistics tab, one category per group:
+--   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (one subcategory per
+--   shared row: status, fingerprints and times), Rules (each rule's result), Bags (every bag slot: free and total
+--   slots, type), Durability (every equipped item that has durability), Reagents (the class reagent: item IDs, count,
+--   list version), Food and drink (buff food, plain food, drinks, a hunter's pet food), AddOns (every add-on with its state
+--   and letter) and Cache, whole group.
+-- Every value comes from the cache and carries its source and age: "· local, 41 s ago".
 -- It is for debugging, so it shows what the overlay leaves out on purpose: versions, times, fingerprints.
 -- Like the overlay it only formats; text is never cut short, and a panel taller than the screen scrolls.
 local _, ns = ...
 local PR = ns.PR
 
-local WIDTH = 360
+local WIDTH = 400
 local PAD = 12
 local ROLE = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 local STATE = { installed = "Has AllSet", missing = "No AllSet", offline = "Offline", checking = "Checking...",
@@ -92,10 +94,10 @@ local function AllSetGroup(guid)
     return { name = "AllSet", rows = rows }
 end
 
--- Each item of the group table (Items.lua): its status, value source and age, when it entered the cache, and the
--- fingerprints heard, held and asked for, each with its age. The same keys for every player.
+-- Each item of the group table (Items.lua) as its own subcategory: its status with the value's source and age, when it
+-- entered the cache, and the fingerprints heard, held and asked for, each with its age. The same keys for every player.
 local function CacheGroup(guid)
-    local rows = {}
+    local subs = {}
     for _, item in ipairs(PR.ITEMS) do
         local name = item.name
         local e = PR.CacheEntry(guid, name)
@@ -105,26 +107,24 @@ local function CacheGroup(guid)
         elseif name == "petFood" and PR.Get(guid, "game.classFile") ~= "HUNTER" then
             status = "Not sent: not a Hunter"
         end
-        rows[#rows + 1] = { name, status }
-        rows[#rows + 1] = { "Entered", e and Age(e.enteredAt) or "Never", nil, true }
+        local rows = { { "Status", status }, { "Entered", e and Age(e.enteredAt) or "Never" } }
         if item.inline then
-            rows[#rows + 1] = { "Value (inline)", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None", nil, true }
+            rows[3] = { "Value (inline)", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None" }
         else
-            rows[#rows + 1] = { "Fingerprint heard", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None",
-                                nil, true }
-            rows[#rows + 1] = { "Fingerprint held", e and e.fp or "None", nil, true }
+            rows[3] = { "Fingerprint heard", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None" }
+            rows[4] = { "Fingerprint held", e and e.fp or "None" }
             local asked = "None"
             if e and e.askedFp then
                 asked = ("%s · %s, %d %s this session"):format(e.askedFp, Age(e.askedAt), e.asks,
                                                               e.asks == 1 and "ask" or "asks")
             end
-            rows[#rows + 1] = { "Asked for", asked, nil, true }
-            rows[#rows + 1] = { "Parts", e and e.parts and ("%d of %d · first %s"):format(e.parts, e.partsTotal,
-                                                                                        Age(e.partsAt)) or "None",
-                                nil, true }
+            rows[5] = { "Asked for", asked }
+            rows[6] = { "Parts", e and e.parts and ("%d of %d · first %s"):format(e.parts, e.partsTotal, Age(e.partsAt))
+                                 or "None" }
         end
+        subs[#subs + 1] = { name = name, rows = rows }
     end
-    return { name = "Cache", rows = rows }
+    return { name = "Cache", rows = {}, subs = subs }
 end
 
 -- Each rule (Rules.lua): Pass, Fail with what fails, Off, or not judged while its row isn't here.
@@ -177,54 +177,57 @@ local function RulesGroup(guid)
             rows[#rows + 1] = { rule.name, RuleText(rule, guid, v, settings), v and FAIL or PASS }
         end
         if rule.name == "required-addons" and #settings.required > 0 then
-            rows[#rows + 1] = { "Required", table.concat(settings.required, ", "), nil, true }
+            rows[#rows + 1] = { "Required add-ons", table.concat(settings.required, ", ") }
         end
     end
     return { name = "Rules", rows = rows }
 end
 
--- Every add-on in the player's row, in their game's order: "Disabled (O)", orange when a required one fails.
--- It is one cache row, so its source and age sit on the heading.
+-- Every add-on in the player's row, in their game's order: "Disabled (O)", orange when a required one fails. The first
+-- row, "Loaded add-ons", carries the row's source and age.
 local function AddOnsGroup(guid)
     local status = PR.RowStatus(guid, "addons")
     local row = PR.Row(guid, "addons")
-    if not row then return { name = "AddOns: " .. ROW_STATUS[status], rows = {} } end
+    if not row then return { name = "AddOns", rows = { { "Loaded add-ons", ROW_STATUS[status] } } } end
     local failing = {}
     local v = PR.Violation(guid, "required-addons")
     if v then for _, x in ipairs(v.problems) do failing[x.name:lower()] = true end end
-    local rows = {}
+    local rows = { { "Loaded add-ons", ("%d of %d"):format(row.loaded, #row.list) .. Tag(guid, "addons") } }
     for _, a in ipairs(row.list) do
         rows[#rows + 1] = { a.folder, ("%s (%s)"):format(PR.AddOnStateInfo(a.letter).label, a.letter),
                             failing[a.folder:lower()] and FAIL or nil }
     end
-    return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list) .. Tag(guid, "addons"), rows = rows }
+    return { name = "AddOns", rows = rows }
 end
 
--- Every bag slot, the same keys for every player: "4 of 16 free, Bag", "4 of 24 free, Soul Bag", "No bag".
--- It is one cache row, so its source and age sit on the heading.
+-- "Normal bags" first, with the row's source and age, then every bag slot, the same keys for every player:
+-- "4 of 16 free, Bag", "4 of 24 free, Soul Bag", "No bag".
 local function BagsGroup(guid)
     local row = PR.Row(guid, "bags")
-    if not row then return { name = "Bags: " .. ROW_STATUS[PR.RowStatus(guid, "bags")], rows = {} } end
-    if not row.known then return { name = "Bags: Unknown, the game didn't say" .. Tag(guid, "bags"), rows = {} } end
-    local rows = {}
+    if not row then return { name = "Bags", rows = { { "Normal bags", ROW_STATUS[PR.RowStatus(guid, "bags")] } } } end
+    if not row.known then
+        return { name = "Bags", rows = { { "Normal bags", "Unknown, the game didn't say" .. Tag(guid, "bags") } } }
+    end
+    local rows = { { "Normal bags", PR.FreeText(row.free, row.total) .. Tag(guid, "bags") } }
     for _, slot in ipairs(PR.BAG_SLOTS) do
         local b = row.bags[slot.bag]
         rows[#rows + 1] = { slot.label, b and ("%d of %d free, %s"):format(b.free, b.total, b.name) or "No bag" }
     end
-    return { name = "Bags: " .. PR.FreeText(row.free, row.total) .. " in normal bags" .. Tag(guid, "bags"),
-             rows = rows }
+    return { name = "Bags", rows = rows }
 end
 
--- Every equipped item that has durability, in slot order: "Chest = 18 of 100 (18%) · network, 12 s ago". Each row
--- carries the source and age of the durability row it comes from; an item below the rule's minimum is orange.
--- Empty slots and items without durability are left out.
+-- "Items with durability" first, then every equipped item that has durability, in slot order:
+-- "Chest = 18 of 100 (18%) · network, 12 s ago". Each row carries the source and age of the durability row it comes
+-- from; an item below the rule's minimum is orange. Empty slots and items without durability are left out.
 local function DurabilityGroup(guid)
     local row = PR.Row(guid, "durability")
-    if not row then return { name = "Durability: " .. ROW_STATUS[PR.RowStatus(guid, "durability")], rows = {} } end
-    if not row.known then return { name = "Durability: Unknown, the game didn't say" .. Tag(guid, "durability"), rows = {} } end
-    if #row.slots == 0 then return { name = "Durability: No items with durability" .. Tag(guid, "durability"), rows = {} } end
+    local key = "Items with durability"
+    if not row then return { name = "Durability", rows = { { key, ROW_STATUS[PR.RowStatus(guid, "durability")] } } } end
+    if not row.known then
+        return { name = "Durability", rows = { { key, "Unknown, the game didn't say" .. Tag(guid, "durability") } } }
+    end
     local settings = PR.RuleSettings("durability")
-    local rows = {}
+    local rows = { { key, #row.slots .. Tag(guid, "durability") } }
     for _, s in ipairs(row.slots) do
         local low = settings.enabled and s.current * 100 < settings.min * s.max
         Row(rows, s.name, ("%d of %d (%d%%)"):format(s.current, s.max, PR.Percent(s.current, s.max)), guid, "durability",
@@ -233,14 +236,12 @@ local function DurabilityGroup(guid)
     return { name = "Durability", rows = rows }
 end
 
--- The class reagent, the same keys for every player: which reagent and its item IDs, the count, the list version.
--- It is one cache row, so its source and age sit on the heading.
+-- The class reagent, the same keys for every player: which reagent and its item IDs, the count with the row's source
+-- and age, the list version.
 local function ReagentsGroup(guid)
     local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
     local status = PR.RowStatus(guid, "reagents")
     local row = PR.Row(guid, "reagents")
-    local name = "Reagents: " .. ROW_STATUS[status] .. ((row or status == "older") and Tag(guid, "reagents") or "")
-    if not def then name = "Reagents: None for this class" end
     local items = "None"
     if def and def.ammo then items = "The ammo slot's item"
     elseif def then
@@ -254,9 +255,12 @@ local function ReagentsGroup(guid)
         elseif row.newer then count = "Unknown, newer AllSet"
         elseif not row.learned then count = "No spell uses it yet"
         else count = tostring(row.count) end
+        count = count .. Tag(guid, "reagents")
+    elseif def then
+        count = ROW_STATUS[status] .. (status == "older" and Tag(guid, "reagents") or "")
     end
     local v = PR.Violation(guid, "reagents")
-    return { name = name, rows = {
+    return { name = "Reagents", rows = {
         { "Reagent", def and def.label or "None" },
         { "Item IDs", items },
         { "Count", count, v and FAIL or nil },
@@ -280,16 +284,16 @@ end
 local function FoodGroup(guid)
     local row = PR.Row(guid, "food")
     local rows = {}
-    local name = "Food and drink"
-    if not row then name = "Food and drink: " .. ROW_STATUS[PR.RowStatus(guid, "food")]
-    elseif not row.known then name = "Food and drink: Unknown, the game didn't say" .. Tag(guid, "food")
+    if not row or not row.known then
+        local status = row and ("Unknown, the game didn't say" .. Tag(guid, "food")) or ROW_STATUS[PR.RowStatus(guid, "food")]
+        rows = { { "Buff food", status }, { "Plain food", status } }
     else
         Row(rows, "Buff food", tostring(row.buff), guid, "food")
         Row(rows, "Plain food", tostring(row.food), guid, "food")
         if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
     end
     PetFoodRow(rows, guid)
-    return { name = name, rows = rows }
+    return { name = "Food and drink", rows = rows }
 end
 
 -- The cache as a whole: how much it holds and what is on its way
@@ -320,7 +324,9 @@ local function WholeGroup()
 end
 
 -- Everything the debug panel shows for one player, or nil if they are not in the group any more. Reads nothing
--- but the cache. Groups are { name, rows = { { key, value, color ("fail" | "pass" | nil), indented } } }.
+-- but the cache. A tree like the game's Statistics tab: groups are categories
+-- { name, rows = { { key, value, color ("fail" | "pass" | nil) } }, subs = { { name, rows } } }, rows first, then the
+-- subcategories.
 function PR.DebugPanelModel(guid)
     if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
     return { name = PR.Get(guid, "game.name"), class = PR.Get(guid, "game.classFile"), groups = {
@@ -330,7 +336,11 @@ function PR.DebugPanelModel(guid)
 end
 
 ---------------------------------------------------------------------------
--- The frame: the overlay's style, one tinted box per group, scrolling when taller than the screen
+-- The frame: a collapsible tree in the style of the game's Statistics tab. Each category is a wide bar with its
+-- name in gold and a minus (open) or plus (closed) on the right; each subcategory has the small plus/minus button
+-- on the left. Keys on the left, values right-aligned. Clicking a category or subcategory opens or closes it, and
+-- what is closed stays closed (AllSetDB.debugCollapsed, by "Category" or "Category/Subcategory"). Built from plain
+-- frames, so it doesn't depend on the game's own Statistics code. Scrolls when taller than the screen.
 ---------------------------------------------------------------------------
 local f = CreateFrame("Frame", "AllSetDebugPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 f:SetSize(WIDTH, 200)
@@ -368,68 +378,148 @@ f.name:SetPoint("TOPLEFT", PAD, -PAD - 4)
 f.sub = Text(f, "GameFontHighlightSmall", INNER)
 f.sub:SetText("Debug panel")
 
--- The groups scroll below the header
+-- The tree scrolls below the header
 f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
 f.content = CreateFrame("Frame", nil, f.scroll)
 f.content:SetWidth(INNER)
 f.scroll:SetScrollChild(f.content)
 
-local BOX_INNER = INNER - 16
-local boxes, lines = {}, {}
-f.boxes, f.lines = boxes, lines
-local function Box(i)
-    if not boxes[i] then
-        local b = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+local CAT_H, SUB_H = 24, 20                  -- the smallest heights of a category bar and a subcategory line
+local ROW_X, SUB_X, SUB_ROW_X = 14, 12, 38   -- where rows, subcategory buttons and the rows under them start
+local KEY_RIGHT = math.floor(INNER * 0.46)   -- keys end here, values take the rest, right-aligned
+local VALUE_W = INNER - KEY_RIGHT - 14
+local GOLD = { 1, 0.82, 0 }
+
+local cats, subs, lines = {}, {}, {}
+f.cats, f.subs, f.lines = cats, subs, lines
+f.drawn = {}        -- what the last redraw showed, in order: { kind = "cat" | "sub" | "row", obj, path, collapsed }
+f.drawnCount = 0
+
+local function Collapsed(path)
+    local c = PR.db and PR.db.debugCollapsed
+    return c and c[path] or false
+end
+
+local Draw
+local function Toggle(button)
+    PR.db = PR.db or {}
+    PR.db.debugCollapsed = PR.db.debugCollapsed or {}
+    PR.db.debugCollapsed[button.path] = (not PR.db.debugCollapsed[button.path]) or nil
+    if f.model then Draw(f.model) end
+end
+
+-- A category: a wide bar, gold name, minus or plus on the right
+local function Cat(i)
+    if not cats[i] then
+        local b = CreateFrame("Button", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
         b:SetWidth(INNER)
         if b.SetBackdrop then
             b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-            b:SetBackdropColor(0.08, 0.08, 0.09, 1)
-            b:SetBackdropBorderColor(0.25, 0.25, 0.28, 1)
+            b:SetBackdropColor(0.20, 0.15, 0.08, 0.95)
+            b:SetBackdropBorderColor(0.55, 0.45, 0.25, 1)
         end
-        b.title = Text(f.content, "GameFontHighlight", BOX_INNER)
-        boxes[i] = b
+        if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD") end
+        b.label = Text(b, "GameFontNormal", INNER - 44)
+        b.label:SetPoint("LEFT", 10, 0)
+        b.minus = b:CreateTexture(nil, "OVERLAY")
+        b.minus:SetSize(14, 3); b.minus:SetPoint("RIGHT", -12, 0); b.minus:SetColorTexture(GOLD[1], GOLD[2], GOLD[3])
+        b.plus = b:CreateTexture(nil, "OVERLAY")              -- the upright stroke that turns the minus into a plus
+        b.plus:SetSize(3, 14); b.plus:SetPoint("CENTER", b.minus, "CENTER", 0, 0)
+        b.plus:SetColorTexture(GOLD[1], GOLD[2], GOLD[3])
+        b:SetScript("OnClick", Toggle)
+        cats[i] = b
     end
-    return boxes[i]
+    return cats[i]
 end
+
+-- A subcategory: the small plus/minus button, then the name
+local function Sub(i)
+    if not subs[i] then
+        local b = CreateFrame("Button", nil, f.content)
+        b:SetWidth(INNER - SUB_X)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 0, 0)
+        b.label = Text(b, "GameFontHighlight", INNER - SUB_X - 24)
+        b.label:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+        if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD") end
+        b:SetScript("OnClick", Toggle)
+        subs[i] = b
+    end
+    return subs[i]
+end
+
 local function Line(i)
     if not lines[i] then
-        lines[i] = { key = Text(f.content, "GameFontDisableSmall", math.floor(BOX_INNER * 0.45)),
-                     value = Text(f.content, "GameFontHighlightSmall", math.floor(BOX_INNER * 0.53), "RIGHT") }
+        lines[i] = { key = Text(f.content, "GameFontHighlightSmall", KEY_RIGHT - ROW_X),
+                     value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
     end
     return lines[i]
 end
 
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
-local function Draw(model)
-    for _, b in ipairs(boxes) do b:Hide(); b.title:Hide() end
+local y, nCat, nSub, nLine
+local function Mark(kind, obj, path, collapsed)
+    f.drawnCount = f.drawnCount + 1
+    local d = f.drawn[f.drawnCount] or {}
+    f.drawn[f.drawnCount] = d
+    d.kind, d.obj, d.path, d.collapsed = kind, obj, path, collapsed
+end
+
+local function DrawRows(rows, x, path)
+    for _, row in ipairs(rows) do
+        nLine = nLine + 1
+        local l = Line(nLine)
+        l.key:SetText(row[1])
+        l.value:SetText(row[2])
+        if row[3] == FAIL then l.value:SetTextColor(1.00, 0.60, 0.30)
+        elseif row[3] == PASS then l.value:SetTextColor(0.50, 0.88, 0.64)
+        else l.value:SetTextColor(1, 1, 1) end
+        l.key:SetWidth(KEY_RIGHT - x)
+        l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", x, y); l.key:Show()
+        l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPRIGHT", -8, y); l.value:Show()
+        y = y - math.max(H(l.key), H(l.value)) - 5
+        Mark("row", l, path)
+    end
+end
+
+function Draw(model)
+    for _, b in ipairs(cats) do b:Hide() end
+    for _, b in ipairs(subs) do b:Hide() end
     for _, l in ipairs(lines) do l.key:Hide(); l.value:Hide() end
-    local y, n = 0, 0
-    for i, group in ipairs(model.groups) do
-        local b = Box(i)
-        local top = y
-        b.from, b.to = n + 1, n + #group.rows
-        y = y - 8
-        b.title:SetText(group.name)
-        b.title:ClearAllPoints(); b.title:SetPoint("TOPLEFT", f.content, "TOPLEFT", 8, y); b.title:Show()
-        y = y - H(b.title) - 4
-        for _, row in ipairs(group.rows) do
-            n = n + 1
-            local l = Line(n)
-            l.key:SetText(row[1])
-            l.value:SetText(row[2])
-            if row[3] == "fail" then l.value:SetTextColor(1.00, 0.60, 0.30)
-            elseif row[3] == "pass" then l.value:SetTextColor(0.50, 0.88, 0.64)
-            else l.value:SetTextColor(1, 1, 1) end
-            l.key:SetWidth(math.floor(BOX_INNER * 0.45) - (row[4] and 10 or 0))
-            l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", row[4] and 18 or 8, y); l.key:Show()
-            l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPRIGHT", -8, y); l.value:Show()
-            y = y - math.max(H(l.key), H(l.value)) - 3
+    y, nCat, nSub, nLine = 0, 0, 0, 0
+    f.drawnCount = 0
+    for _, group in ipairs(model.groups) do
+        nCat = nCat + 1
+        local c = Cat(nCat)
+        local closed = Collapsed(group.name)
+        c.path = group.name
+        c.label:SetText(group.name)
+        c.plus:SetShown(closed)
+        local h = math.max(CAT_H, H(c.label) + 10)
+        c:SetHeight(h)
+        c:ClearAllPoints(); c:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, y); c:Show()
+        y = y - h - 6
+        Mark("cat", c, group.name, closed)
+        if not closed then
+            DrawRows(group.rows, ROW_X, group.name)
+            for _, sub in ipairs(group.subs or {}) do
+                nSub = nSub + 1
+                local s = Sub(nSub)
+                local path = group.name .. "/" .. sub.name
+                local subClosed = Collapsed(path)
+                s.path = path
+                s.label:SetText(sub.name)
+                s.icon:SetTexture(subClosed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+                local sh = math.max(SUB_H, H(s.label) + 4)
+                s:SetHeight(sh)
+                s:ClearAllPoints(); s:SetPoint("TOPLEFT", f.content, "TOPLEFT", SUB_X, y); s:Show()
+                y = y - sh - 4
+                Mark("sub", s, path, subClosed)
+                if not subClosed then DrawRows(sub.rows, SUB_ROW_X, path) end
+            end
+            y = y - 4
         end
-        y = y - 6
-        b:ClearAllPoints(); b:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, top)
-        b:SetHeight(top - y); b:Show()
-        y = y - 8
     end
     local contentH = -y
     f.content:SetHeight(contentH)

@@ -36,6 +36,7 @@ local function Obj(kind, parent)
     function o:GetStringHeight() local n = #(rawget(self, "text") or ""); return 12 * math.max(1, math.ceil(n / 30)) end
     function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
     function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
+    function o:SetTexture(t) self.tex = t end
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
@@ -398,25 +399,45 @@ function GROUP_TEXT(f, word)
     return ""
 end
 function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end
--- The debug panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...", ... },
--- colors = { ["Rules/required-addons"] = "fail", ... } }, or nil when it's closed
+-- The debug panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...",
+-- "Cache: [addons]; Status = Here; ...", "AddOns (closed)", ... }, colors = { ["Rules/required-addons"] = "fail",
+-- ["Cache/addons/Status"] = ... } }, or nil when it's closed. A subcategory is "[name]" before its rows.
 function CLICK_NAME() local b = _G.AllSetOverlay.nameButton; b.sc.OnClick(b, "LeftButton") end
 function DEBUG_PANEL()
     local f = _G.AllSetDebugPanel
     if not f:IsShown() or not rawget(f, "model") then return nil end
     local groups, colors = {}, {}
-    for _, b in ipairs(f.boxes) do
-        if b:IsShown() then
-            local parts = {}
-            for n = b.from, b.to do
-                local l = f.lines[n]
-                parts[#parts + 1] = l.key:GetText() .. " = " .. l.value:GetText()
-                local v = l.value
-                local c = (v.r == 1 and v.g == 0.6) and "fail" or (v.g == 0.88 and "pass") or nil
-                if c then colors[b.title:GetText() .. "/" .. l.key:GetText()] = c end
-            end
-            groups[#groups + 1] = #parts > 0 and (b.title:GetText() .. ": " .. table.concat(parts, "; ")) or b.title:GetText()
+    local cur, parts, path
+    local function Flush()
+        if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
+    end
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "cat" then
+            Flush()
+            cur, parts, path = d.obj.label:GetText() .. (d.collapsed and " (closed)" or ""), {}, d.path
+            assert(d.obj:IsShown() and d.obj.plus.shown == d.collapsed, "category bar drawn with its plus or minus")
+        elseif d.kind == "sub" then
+            parts[#parts + 1] = "[" .. d.obj.label:GetText() .. (d.collapsed and " (closed)" or "") .. "]"
+            path = d.path
+            assert(d.obj:IsShown() and d.obj.icon.tex:find(d.collapsed and "Plus" or "Minus"), "subcategory button")
+        else
+            local l = d.obj
+            parts[#parts + 1] = l.key:GetText() .. " = " .. l.value:GetText()
+            local v = l.value
+            local c = (v.r == 1 and v.g == 0.6) and "fail" or (v.g == 0.88 and "pass") or nil
+            if c then colors[d.path .. "/" .. l.key:GetText()] = c end
         end
     end
+    Flush()
     return { name = f.name:GetText(), groups = groups, colors = colors }
+end
+-- Click a category bar or subcategory in the debug panel by its path: "AddOns", "Cache/addons"
+function DEBUG_TOGGLE(path)
+    local f = _G.AllSetDebugPanel
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind ~= "row" and d.path == path then d.obj.sc.OnClick(d.obj, "LeftButton"); return true end
+    end
+    return false
 end
