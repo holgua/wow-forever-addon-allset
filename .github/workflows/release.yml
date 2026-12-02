@@ -21,6 +21,10 @@ jobs:
         with:
           fetch-depth: 0   # the packager reads tags and history for the version and changelog
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Run tests
         run: |
           pip install lupa
