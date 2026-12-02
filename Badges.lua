@@ -3,7 +3,7 @@
 --                                          orange disc with "!" and an orange frame outline
 --   offline:   grey disc with "-"           checking:      gold ring with "..."
 -- Click a badge: that player's overlay. Right-click: hide all badges.
-local ADDON, ns = ...
+local _, ns = ...
 local PR = ns.PR
 
 local FADE = 120            -- green and grey badges go away 2 minutes after they settle
@@ -105,7 +105,7 @@ local function MakeBadge(uf)
         if button == "RightButton" then PR.HideBadges() else PR.ShowOverlay(self.guid, self) end
     end)
     b:SetScript("OnEnter", function(self)
-        local unit, m = PR.UnitForGUID(self.guid)
+        local _, m = PR.UnitForGUID(self.guid)
         if not m then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(m.name)

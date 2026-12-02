@@ -44,22 +44,48 @@ function PR.GroupChannel()
     return nil
 end
 
--- Outgoing queue: one message every 0.1 s keeps us well under the add-on message throttle
+-- Outgoing queue: one message every 0.1 s. The game may refuse a message: over the per-prefix allowance
+-- (throttle) or in restricted content (lockdown). Those are sent again every second; a message still
+-- waiting after a minute is dropped, since its check is long over.
 local queue, sending = {}, false
 local SEND_GAP = 0.1
+local RETRY = 1
+local MAX_AGE = 60
+
+local resultNames
+local function Outcome(result)
+    -- Older clients return true/false (or nothing), newer ones an Enum.SendAddonMessageResult
+    if result == nil or result == true or result == 0 then return "sent" end
+    if result == false then return "retry" end
+    if not resultNames then
+        resultNames = {}
+        for name, value in pairs(Enum and Enum.SendAddonMessageResult or {}) do resultNames[value] = name end
+    end
+    local name = resultNames[result] or ""
+    if name == "Success" then return "sent" end
+    if name:find("Throttle") or name:find("Lockdown") then return "retry" end
+    return "drop"
+end
 
 local function Pump()
-    local item = table.remove(queue, 1)
+    while queue[1] and GetTime() - queue[1].at > MAX_AGE do table.remove(queue, 1) end
+    local item = queue[1]
     if not item then sending = false; return end
-    C_ChatInfo.SendAddonMessage(PR.PREFIX, item.msg, item.channel)
+    if Outcome(C_ChatInfo.SendAddonMessage(PR.PREFIX, item.msg, item.channel)) == "retry" then
+        C_Timer.After(RETRY, Pump)
+        return
+    end
+    table.remove(queue, 1)
     C_Timer.After(SEND_GAP, Pump)
 end
 
 function PR.Send(msg, channel)
     if not channel then return end
-    queue[#queue + 1] = { msg = msg, channel = channel }
+    queue[#queue + 1] = { msg = msg, channel = channel, at = GetTime() }
     if not sending then sending = true; Pump() end
 end
+
+function PR.QueueSize() return #queue end
 
 local function MyGUID() return UnitGUID("player") or "" end
 
@@ -97,6 +123,11 @@ function PR.SendRequired(checkId, names, channel)
 end
 
 local incoming = {}        -- [senderGUID] = { checkId, parts = { [i] = names }, total }
+
+-- Forget half-received lists from players who left the group
+function PR.ForgetIncoming(inGroup)
+    for guid in pairs(incoming) do if not inGroup[guid] then incoming[guid] = nil end end
+end
 
 local function Valid(guid) return guid and guid ~= "" and guid ~= MyGUID() end
 

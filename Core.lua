@@ -30,23 +30,29 @@ function PR.IsOnline(unit)
     return c and true or false
 end
 
+-- The unit ids of the group, built once: { "raid1" ... "raid40" } or { "player", "party1" ... "party4" }
+local RAID_UNITS, PARTY_UNITS = {}, { "player" }
+for i = 1, 40 do RAID_UNITS[i] = "raid" .. i end
+for i = 1, 4 do PARTY_UNITS[i + 1] = "party" .. i end
+local function GroupUnits()
+    if IsInRaid and IsInRaid() then return RAID_UNITS, math.min(40, GetNumGroupMembers() or 0) end
+    return PARTY_UNITS, math.min(5, 1 + (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0))
+end
+
+local function Member(unit, guid)
+    local _, class = UnitClass(unit)
+    return { unit = unit, guid = guid, name = PR.FullName(unit), class = class }
+end
+
 -- Group members in group order: { unit, guid, name, class }
 function PR.Roster()
-    local units = {}
-    if IsInRaid and IsInRaid() then
-        for i = 1, (GetNumGroupMembers() or 0) do units[#units + 1] = "raid" .. i end
-    else
-        units[1] = "player"
-        for i = 1, (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0) do units[#units + 1] = "party" .. i end
-    end
+    local units, n = GroupUnits()
     local roster = {}
-    for _, unit in ipairs(units) do
+    for i = 1, n do
+        local unit = units[i]
         if UnitExists(unit) then
             local guid = UnitGUID(unit)
-            if guid and not Secret(guid) then
-                local _, class = UnitClass(unit)
-                roster[#roster + 1] = { unit = unit, guid = guid, name = PR.FullName(unit), class = class }
-            end
+            if guid and not Secret(guid) then roster[#roster + 1] = Member(unit, guid) end
         end
     end
     return roster
@@ -59,8 +65,14 @@ function PR.FullName(unit)
     return name
 end
 
+-- Called twice a second while an overlay is open: finds the one unit without building the whole roster
 function PR.UnitForGUID(guid)
-    for _, m in ipairs(PR.Roster()) do if m.guid == guid then return m.unit, m end end
+    local units, n = GroupUnits()
+    for i = 1, n do
+        local unit = units[i]
+        local g = UnitGUID(unit)
+        if g == guid and not Secret(g) then return unit, Member(unit, guid) end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -82,9 +94,14 @@ function PR.State(guid, unit)
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
+-- Badges and the overlay are redrawn at most once a frame, however many answers or events arrive in it
+local overlayQueued = false
 local function Changed()
     if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
-    if PR.RefreshOverlay then PR.RefreshOverlay() end
+    if PR.RefreshOverlay and not overlayQueued then
+        overlayQueued = true
+        C_Timer.After(0, function() overlayQueued = false; PR.RefreshOverlay() end)
+    end
 end
 PR.Changed = Changed
 
@@ -96,12 +113,17 @@ function PR.OnSeen(guid, version, checkId, isHello)
     if version and version ~= "" then p.version = version end
     if before ~= "yes" then p.finalAt = GetTime() end
     local check = PR.check
-    if check and check.pending[guid] then
+    if check and not check.done and check.pending[guid] then
         check.pending[guid] = nil
         if #check.required > 0 then check.addonPending[guid] = true else p.addons = nil end
+    elseif check and check.done and checkId == check.id and check.pending[guid] then
+        -- A late answer: the game held it back (throttle, restricted content). It corrects the result.
+        check.pending[guid] = nil
+        if #check.required > 0 and not p.addons then p.addons = { names = check.required, unknown = true } end
+        PR.last = PR.Summary(check.roster)
     end
     if isHello and before == "no" and PR.hasChecked then
-        local unit, m = PR.UnitForGUID(guid)
+        local _, m = PR.UnitForGUID(guid)
         if m then PR.Print(m.name .. " now has AllSet.") end
     end
     -- A hello means AllSet just loaded: the player may have turned on or installed a required add-on
@@ -121,6 +143,7 @@ function PR.OnAddOnStates(guid, checkId, states)
     check.addonPending[guid] = nil
     if check.pending[guid] then PR.OnSeen(guid, nil, checkId) end      -- the answer itself got lost
     check.addonPending[guid] = nil
+    if check.done then PR.last = PR.Summary(check.roster) end           -- arrived late
     Changed()
 end
 
@@ -182,13 +205,17 @@ function PR.FinishCheck(id)
     if not check or check.id ~= id or check.done then return end
     check.done = true
     local now = GetTime()
+    local inGroup = {}
+    for _, m in ipairs(PR.Roster()) do inGroup[m.guid] = true end
     for guid in pairs(check.pending) do
-        local p = PR.Player(guid)
-        if p.allset ~= "no" then p.allset = "no"; p.finalAt = now end
-        p.addons = nil
+        if inGroup[guid] then                             -- players who left during the wait are forgotten
+            local p = PR.Player(guid)
+            if p.allset ~= "no" then p.allset = "no"; p.finalAt = now end
+            p.addons = nil
+        end
     end
     for guid in pairs(check.addonPending) do             -- has AllSet, but too old to know about required add-ons
-        PR.Player(guid).addons = { names = check.required, unknown = true }
+        if inGroup[guid] then PR.Player(guid).addons = { names = check.required, unknown = true } end
     end
     check.addonPending = {}
     PR.last = PR.Summary(check.roster)
@@ -417,6 +444,10 @@ function PR.RosterChanged()
         end
     end
     known = fresh
+    for guid in pairs(PR.players) do                    -- forget players who left the group
+        if fresh[guid] == nil then PR.players[guid] = nil end
+    end
+    if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
     if recheck then PR.ScheduleAuto() end
     Changed()
 end
@@ -431,6 +462,7 @@ local function Hello()
     PR.SendHello()
 end
 
+local rosterQueued = false
 local f = CreateFrame("Frame")
 PR.frame = f
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "GROUP_JOINED", "CHAT_MSG_ADDON",
@@ -453,7 +485,11 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
         PR.OnAddonMessage(a2, a3)
     elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
-        PR.RosterChanged()
+        -- These come in bursts (a raid forming fires dozens in one frame): look at the roster once per frame
+        if not rosterQueued then
+            rosterQueued = true
+            C_Timer.After(0, function() rosterQueued = false; PR.RosterChanged() end)
+        end
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
         if PR.RefreshOverlay then PR.RefreshOverlay() end
     elseif event == "PLAYER_REGEN_DISABLED" then

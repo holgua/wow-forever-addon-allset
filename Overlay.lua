@@ -2,7 +2,7 @@
 --   name, assigned role, level and class; the verdict; Location; Status;
 --   and, when a required add-on fails, an AddOns group listing only the failing ones.
 -- Text is never cut short: every line wraps and the overlay grows to fit.
-local ADDON, ns = ...
+local _, ns = ...
 local PR = ns.PR
 
 local WIDTH = 260

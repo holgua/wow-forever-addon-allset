@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.4-alpha
+
+- **No false "No AllSet" when messages are held back.** The game can refuse add-on messages when too many are sent at once or in restricted content. AllSet now sends them again instead of losing them, and an answer that arrives after the 3-second wait still turns that player's orange badge green (or "Not ready", with their add-ons). **[Post to group]** uses the corrected result.
+- Lighter in raids: a burst of group changes or answers is handled once per frame instead of once per event, and players who leave the group are forgotten.
+
 ## 0.3-alpha
 
 - **Required add-ons.** Keep a list of up to 10 add-ons everyone in your group must have: `/allset require <name>` adds one of your own add-ons (part of its name is enough), `/allset unrequire <name>` removes one, `/allset addons` shows the list. The list is saved for your account.

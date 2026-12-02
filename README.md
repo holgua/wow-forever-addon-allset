@@ -60,9 +60,10 @@ Only that AllSet is installed and its version number, and, when the player runni
 ```
 pip install lupa
 python tests/run_tests.py
+luacheck .
 ```
 
-The tests simulate whole groups (party, raid of 40, players joining, going offline and coming back, installing mid-session, combat), with every simulated player running its own copy of the add-on.
+The tests simulate whole groups (party, raid of 40, players joining, going offline and coming back, installing mid-session, combat), with every simulated player running its own copy of the add-on. They also hold AllSet to budgets: messages and bytes per check, no message over the game's add-on message limit, one roster scan and one redraw per frame however many events arrive, and memory that stays flat while players come and go.
 
 Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/packager) for every merge to main that changes the add-on; see [docs/RELEASING.md](docs/RELEASING.md).
 

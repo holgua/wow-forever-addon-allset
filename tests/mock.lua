@@ -32,8 +32,8 @@ local function Obj(kind, parent)
     function o:GetFrameLevel() return rawget(self, "level") or 1 end
     function o:SetFrameLevel(l) self.level = l end
     function o:GetStringHeight() local n = #(rawget(self, "text") or ""); return 12 * math.max(1, math.ceil(n / 30)) end
-    function o:SetTextColor(r, g, b) self.color = { r, g, b } end
-    function o:SetColorTexture(r, g, b) self.color = { r, g, b } end
+    function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
+    function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
@@ -137,20 +137,45 @@ C_AddOns.GetAddOnInfo = function(x)
 end
 C_AddOns.IsAddOnLoaded = function(x) local a = FindAddOn(x); return a ~= nil and a.state == "loaded" end
 C_AddOns.GetAddOnEnableState = function(x) local a = FindAddOn(x); if not a or a.state == "disabled" then return 0 end; return 2 end
+-- Add-on messages. Modelled on retail (The War Within / Midnight), not yet measured on Forever:
+-- each prefix may send THROTTLE_BURST messages at once and gets one more every THROTTLE_REGEN seconds;
+-- in restricted content (LOCKDOWN = true) the game refuses add-on messages.
+Enum = { SendAddonMessageResult = { Success = 0, InvalidPrefix = 1, InvalidMessage = 2, AddonMessageThrottle = 3,
+    InvalidChatType = 4, NotInGroup = 5, TargetRequired = 6, InvalidChannel = 7, ChannelThrottle = 8,
+    GeneralError = 9, NotInGuild = 10, AddOnMessageLockdown = 11 } }
+THROTTLE_BURST, THROTTLE_REGEN = 10, 1
+LOCKDOWN = false
+SENT_OK, REFUSED = 0, {}          -- counters for the tests: messages that left, refusals by reason
+local allowance, allowanceAt = {}, {}
 C_ChatInfo = {
     RegisterAddonMessagePrefix = function(p) REGISTERED = p end,
     SendAddonMessage = function(p, m, ch)
         assert(#p <= 16, "prefix too long"); assert(#m <= 255, "addon message too long: " .. #m)
+        local R = Enum.SendAddonMessageResult
+        if LOCKDOWN then REFUSED.lockdown = (REFUSED.lockdown or 0) + 1; return R.AddOnMessageLockdown end
+        local a = allowance[p] or THROTTLE_BURST
+        a = math.min(THROTTLE_BURST, a + (NOW - (allowanceAt[p] or NOW)) / THROTTLE_REGEN)
+        allowanceAt[p] = NOW
+        if a < 1 then allowance[p] = a; REFUSED.throttle = (REFUSED.throttle or 0) + 1; return R.AddonMessageThrottle end
+        allowance[p] = a - 1
+        SENT_OK = SENT_OK + 1
         NET_SEND(p, m, ch, ROSTER[ME].name)
+        return R.Success
     end,
 }
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
 local ns = {}
 for _, f in ipairs({ "Comm.lua", "Core.lua", "AddOns.lua", "Badges.lua", "Overlay.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
+PR = ns.PR
+-- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshOverlay, COUNT.Model
+COUNT = {}
+for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshOverlay", "Model" }) do
+    local orig = PR[fn]
+    PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
+end
 FIRE("ADDON_LOADED", "AllSet")
 FIRE("PLAYER_LOGIN")
-PR = ns.PR
 
 -- The game's raid-style party/raid frames: one per member, set up after login
 UNITFRAMES = {}

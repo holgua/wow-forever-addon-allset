@@ -1,0 +1,29 @@
+-- luacheck settings for AllSet (run: luacheck .). Catches stray globals, typos in API names and unused code.
+std = "lua51"
+max_line_length = 140
+exclude_files = { "tests/", ".release/" }
+ignore = {
+    "212",          -- unused argument: event handlers and hooks receive arguments they don't need
+}
+
+-- What AllSet itself puts in the global table
+globals = {
+    "AllSet",
+    "AllSetDB",
+    "SLASH_ALLSET1",
+    "AllSet_OnAddonCompartmentClick",
+    "AllSet_OnAddonCompartmentEnter",
+    "AllSet_OnAddonCompartmentLeave",
+    SlashCmdList = { other_fields = true, read_only = false },
+}
+
+-- The game's API that AllSet reads. A name missing here is a typo or a new API: add it on purpose.
+read_globals = {
+    "BackdropTemplateMixin", "C_AddOns", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit",
+    "CreateFrame", "DEFAULT_CHAT_FRAME", "Enum", "EventRegistry", "GameTooltip", "GetAddOnMetadata",
+    "GetNumGroupMembers", "GetNumSubgroupMembers", "GetTime", "InCombatLockdown", "IsInGroup", "IsInRaid",
+    "LE_PARTY_CATEGORY_INSTANCE", "RAID_CLASS_COLORS", "SendChatMessage", "UIParent", "UISpecialFrames",
+    "UnitClass", "UnitExists", "UnitGUID", "UnitGroupRolesAssigned", "UnitInRange", "UnitIsAFK",
+    "UnitIsConnected", "UnitIsDND", "UnitIsDead", "UnitIsGhost", "UnitIsUnit", "UnitLevel", "UnitName",
+    "hooksecurefunc", "issecretvalue", "tinsert",
+}
