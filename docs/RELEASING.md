@@ -29,7 +29,7 @@ Releases are automatic. Every merge to `main` that changes the add-on (any Lua f
 
 Versions are `0.N-alpha`: 0.2-alpha, 0.3-alpha and so on (0.1 was the only release before the alpha channel). The number after the dot goes up by one with every release. The tag is just the version, such as `0.12-alpha`, and becomes the add-on's version.
 
-**Alpha channel.** Until version 1, every version is uploaded to CurseForge as an alpha file (CurseForge decides the file type from "alpha" in the version). Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha**; they then get every new version as a normal update. On GitHub these are pre-releases.
+**Alpha channel.** Until version 1, every version is uploaded to CurseForge as an alpha file (CurseForge decides the file type from "alpha" in the version). Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha**; they then get every new version as a normal update. On GitHub these are pre-releases. For the fastest route, testers install from GitHub with WowUp instead; see [TESTERS.md](TESTERS.md).
 
 **Moving to version 1:** at the top of `.github/workflows/release.yml`, set `MAJOR` to `"1"` and `CHANNEL` to `""` in a pull request. The next release after the merge is 1.1, uploaded as a release file. Don't push version tags by hand.
 
