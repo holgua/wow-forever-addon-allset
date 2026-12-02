@@ -139,7 +139,7 @@ function PR.Unrequire(part)
 end
 
 ---------------------------------------------------------------------------
--- Wording for chat lines and the overlay
+-- Wording for chat lines and the panel
 ---------------------------------------------------------------------------
 -- "BugSack: Disabled, Details: Missing"
 function PR.ProblemText(probs)

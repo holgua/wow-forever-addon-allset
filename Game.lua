@@ -1,7 +1,7 @@
 -- AllSet: what the game shows about any group member, written into the cache as local rows (Cache.lua).
 -- The only file that reads a member's class, level, role, zone, distance and status from the game.
 -- Written on every roster scan (join, leave, online, offline), on flag events for that member, and twice a
--- second for the one player whose overlay or debug panel is open, right before it redraws.
+-- second for the one player whose panel is open, right before it redraws.
 local _, ns = ...
 local PR = ns.PR
 local Secret = PR.Secret
@@ -85,7 +85,7 @@ end
 --   zone (name or nil), near (within 40 yd: true, false, or nil when unknown),
 --   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
 --   offlineFor (seconds, or nil when unknown), level (or nil), class (localized), role ("TANK" ...)
-local game = {}             -- reused: the overlay asks twice a second and must not make garbage
+local game = {}             -- reused: the panel asks twice a second and must not make garbage
 function PR.GameState(guid)
     local get = PR.Get
     game.zone = get(guid, "game.zone")

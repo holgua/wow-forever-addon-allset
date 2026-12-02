@@ -7,7 +7,7 @@
 --   name    the row's name on the wire
 --   what    what the row holds, in words
 --   read    function() -> the encoded value, read on this client only
---   decode  function(value) -> what the rules and the overlay use
+--   decode  function(value) -> what the rules and the panel use
 --   inline  true: the value is so short that it travels in place of a fingerprint (answers, hellos and
 --           F messages carry "name=value"), so it is never asked for. Only letters, digits, "_" and "-",
 --           at most 8 characters
@@ -130,7 +130,7 @@ end
 
 -- { known, bags = { [bag] = { free, total, kind, name } }, free, total (normal bags), types = { { kind, name, free,
 -- total }, ... } (special bags, added up per type, in bag order). Names are looked up here, once per row, so the
--- overlay and the debug panel read only the cache.
+-- panel reads only the cache.
 local function DecodeBags(value)
     if value == "unknown" or value == nil then return { known = false, bags = {}, free = 0, total = 0, types = {} } end
     local out = { known = true, bags = {}, free = 0, total = 0, types = {} }
@@ -217,7 +217,7 @@ end
 -- (Healthstone, Soulstone, summons). Shaman: Ankh (Reincarnation). Druid: the seeds for Rebirth. Every other class
 -- sends no row. Spell and item IDs are WoW Forever's (checked against ReReagent's table, built from the Forever
 -- client data, Interface 16001).
---   label    what the overlay and chat call it
+--   label    what the panel and chat call it
 --   ammo     true: count the ammo slot's item, in the bags
 --   counts   { { item, spells } }: the item is counted (bags only) when this player knows one of its spells; every
 --            counted item adds to the one number (Rebirth: each rank's own seed, only for the ranks learned)

@@ -37,6 +37,7 @@ local function Obj(kind, parent)
     function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
     function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetTexture(t) self.tex = t end
+    function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
@@ -387,6 +388,8 @@ function DEBUG_PANEL()
             assert(d.obj:IsShown() and d.obj.icon.tex:find(d.collapsed and "Plus" or "Minus"), "subcategory button")
         else
             local l = d.obj
+            assert(rawget(l.key, "nonSpaceWrap") == false and rawget(l.value, "nonSpaceWrap") == false,
+                "keys and values wrap between words, never inside one")
             parts[#parts + 1] = l.key:GetText() .. " = " .. l.value:GetText()
             rows[d.path .. "/" .. l.key:GetText()] = l.value:GetText()
             local v = l.value

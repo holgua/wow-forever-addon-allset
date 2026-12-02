@@ -384,7 +384,7 @@ local function Text(parent, font, width, justify)
     fs:SetJustifyH(justify or "LEFT")
     fs:SetJustifyV("TOP")
     fs:SetWordWrap(true)
-    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(true) end
+    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end   -- wrap between words only, never inside one
     return fs
 end
 

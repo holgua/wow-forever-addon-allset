@@ -1,5 +1,15 @@
 # AllSet
 
+## 0.27-alpha
+
+- **One panel for every player.** A click on a badge opens that player's panel, the collapsible tree like the Statistics tab, with everything AllSet knows about them. The old details window is gone; everything it showed is in the tree. The minimap button opens your own panel.
+- The panel shows facts, not verdicts: no Rules category, no "Shown as" line and no orange values. Whether a player is ready stays on the badge and in the chat line.
+- New Talents category with the unspent talent points. Categories run Player, AllSet, Talents, Durability, Food and drink, Reagents, Bags, AddOns, then Cache and Cache, whole group, which start closed.
+- Names appear as the group frames show them ("Thorlas Verringtan", not "Thorlas-Verringtan"), in the panel, on badge tooltips and in chat lines. The panel adds "Name for whispers" with the name AllSet whispers to.
+- Every key sits in one column and long keys and values wrap between words.
+- Durability lists only the equipped items, without an "Items with durability" row.
+- `/allset debug` is gone. To see your own panel, click the minimap button.
+
 ## 0.26-alpha
 
 - **Hunter pet food is back.** 0.25-alpha was built from an older change and left out the pet food count that came with 0.24-alpha. This version has everything 0.24-alpha had.
