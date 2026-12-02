@@ -1,9 +1,20 @@
 # AllSet
 
+## 0.24-alpha
+
+- **The debug panel is a tree, like the Statistics tab.** Each group is a category bar you click to close or open: Player, AllSet, Cache, Rules, Bags, Durability, Reagents, Food and drink, AddOns and Cache, whole group. In Cache, every shared row (addons, unspentTalentPoints, bags, durability, reagents, food) is a subcategory of its own with the small plus/minus button. What you close stays closed, for every player and after a reload.
+- Everything the debug panel showed is still there, and every value still ends with where it came from and how old it is. What used to sit in a group's heading is now its first row: "Normal bags", "Items with durability", "Loaded add-ons", and the reagent's source and age on "Count".
+
+## 0.23-alpha
+
+- **AllSet has a button on the minimap.** The round thumbs-up button on the edge of the minimap shows that AllSet is loaded. Click it to check the group, the same as `/allset`. Drag it to move it around the minimap; it stays where you leave it. Hide it with `/allset minimap off` and bring it back with `/allset minimap on`.
+
 ## 0.22-alpha
 
-- **The debug panel is a tree, like the Statistics tab.** Each group is a category bar you click to close or open: Player, AllSet, Cache, Rules, Bags, Durability, Reagents, AddOns and Cache, whole group. In Cache, every shared row (addons, unspentTalentPoints, bags, durability, reagents) is a subcategory of its own with the small plus/minus button. What you close stays closed, for every player and after a reload.
-- Everything the debug panel showed is still there, and every value still ends with where it came from and how old it is. What used to sit in a group's heading is now its first row: "Normal bags", "Items with durability", "Loaded add-ons", and the reagent's source and age on "Count".
+- **Food and drink in every player's details.** A new line under "Durability" shows how much a player carries that fits their level, for example "Food and drink: 5 buff food, 20 plain food, 40 drinks". Buff food is food that makes you well fed; plain food and drinks only restore health or mana. Conjured food and water count as plain food and drinks, and food that restores both health and mana counts as plain food and as a drink. Warriors and rogues have no mana, so their line has no drinks: "10 buff food, 30 plain food". The class reagent line (Ammo, Soul Shard, Ankh, Rebirth seeds) moves below it, so every other line stays in its place for every class.
+- Only food and drink that fits the player counts: its required level is at most their level and no more than 15 levels below it, so a stack of level 1 bread doesn't count for a level 40 player, but the best water a vendor sells still counts at level 60.
+- The debug panel has a new Food and drink group with Buff food, Plain food and Drinks (no Drinks for players without mana), each with its source and age.
+- Food and drink is shared like bag space: a change goes out at most once every 30 seconds, and every check reads it fresh. It never makes a player not ready. Players whose AllSet is older show "Food and drink: Unknown, older AllSet", and players whose game isn't in English show "Unknown" for now.
 
 ## 0.21-alpha
 

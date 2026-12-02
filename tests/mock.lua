@@ -148,6 +148,10 @@ if not BAGS_MISSING then
         GetContainerNumFreeSlots = function(bag) local b = BAGS[bag]; if not b then return 0, nil end
             return b.free, b.family or 0 end,
         ContainerIDToInventoryID = function(bag) return 30 + bag end,
+        GetContainerItemInfo = function(bag, slot)
+            local c = CONTENTS[bag] and CONTENTS[bag][slot]
+            if c then return { itemID = c[1], stackCount = c[2] } end
+        end,
     }
 end
 -- Spells, reagents and ammo. Python sets SPELLS ({ [spellID] = true }), ITEMS ({ [itemID] = count in the bags}), AMMO
@@ -164,8 +168,52 @@ end
 GetInventoryItemCount = function(_, inv) if inv == 0 then return AMMO and AMMO.count or 0 end return 0 end
 local SUBCLASS = { ["1.0"] = "Bag", ["1.1"] = "Soul Bag", ["1.2"] = "Herb Bag", ["1.11"] = "Reagent Bag",
                    ["11.2"] = "Quiver", ["11.3"] = "Ammo Pouch" }
+-- Items as the game knows them: { classID, subClassID, required level, the tooltip's "Use:" line }. ITEM_DB[id].late:
+-- the game hasn't loaded it yet (no item info, the tooltip says "Retrieving item information") until Python sets
+-- ITEM_DB[id].late = nil. Levels and text as in the game's own items; 90001 is made up (health and mana at once).
+ITEM_DB = ITEM_DB or {
+    [4540] = { 0, 5, 1, "Use: Restores 61 health over 18 sec. Must remain seated while eating." },  -- Tough Hunk of Bread
+    [4542] = { 0, 5, 15, "Use: Restores 552 health over 24 sec. Must remain seated while eating." }, -- Moist Cornbread
+    [3220] = { 0, 5, 15, "Use: Restores 552 health over 24 sec. Must remain seated while eating. If you spend at least "
+               .. "10 seconds eating you will become well fed and gain 6 Stamina and Spirit for 15 min." },  -- Blood Sausage
+    [159] = { 0, 5, 1, "Use: Restores 151 mana over 18 sec. Must remain seated while drinking." },  -- Refreshing Spring Water
+    [1205] = { 0, 5, 15, "Use: Restores 835 mana over 24 sec. Must remain seated while drinking." }, -- Melon Juice
+    [2288] = { 0, 5, 5, "Use: Restores 437 mana over 24 sec. Must remain seated while drinking." },  -- Conjured Fresh Water
+    [8079] = { 0, 5, 55, "Use: Restores 4200 mana over 30 sec. Must remain seated while drinking." }, -- Conjured Crystal Water
+    [90001] = { 0, 5, 15, "Use: Restores 552 health and 835 mana over 24 sec. Must remain seated while eating." },
+    [118] = { 0, 1, 1, "Use: Restores 70 to 90 health." },                                           -- Minor Healing Potion
+    [1251] = { 0, 7, 1, "Use: Heals 66 damage over 6 sec." },                                         -- Linen Bandage
+    [2589] = { 7, 5, 0, nil },                                                                        -- Linen Cloth
+}
+-- What is in the bags: Python sets CONTENTS = { [bag] = { [slot] = { itemID, count } } }
+CONTENTS = CONTENTS or {}
+RETRIEVING_ITEM_INFO = "Retrieving item information"
+LOAD_REQUESTS = {}
+C_TooltipInfo = {
+    GetItemByID = function(id)
+        local it = ITEM_DB[id]
+        if not it then return nil end
+        if it.late then return { lines = { { leftText = RETRIEVING_ITEM_INFO } } } end
+        return { lines = { { leftText = "Item " .. id }, { leftText = "Requires Level " .. it[3] }, it[4] and { leftText = it[4] } or nil } }
+    end,
+}
+GetLocale = function() return LOCALE or "enUS" end
+UnitPowerMax = function(u, power)
+    if MANA_SECRET then return SECRET end
+    local c = select(2, UnitClass(u))
+    if power == 0 and (c == "WARRIOR" or c == "ROGUE") then return 0 end
+    return 1000
+end
 C_Item = {
+    GetItemInfo = function(id)
+        local it = ITEM_DB[id]
+        if not it or it.late then return nil end
+        return "Item " .. id, "|Hitem:" .. id .. "|h", 1, 10, it[3]
+    end,
+    RequestLoadItemDataByID = function(id) LOAD_REQUESTS[#LOAD_REQUESTS + 1] = id end,
     GetItemInfoInstant = function(id)
+        local it = ITEM_DB[id]
+        if it then return id, "", "", "", 0, it[1], it[2] end
         local b = BAGS[math.floor(id / 1000) - 30]
         if not b then return nil end
         return id, "Container", "", "INVTYPE_BAG", 0, b.class, b.sub
@@ -230,6 +278,15 @@ C_ChatInfo = {
     end,
 }
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
+
+-- The minimap (top right), its shape (MINIMAP_SHAPE, nil like the game's own round one) and the cursor
+Minimap = CreateFrame("Frame", "Minimap", UIParent)
+Minimap:SetSize(140, 140)
+function Minimap:GetCenter() return 1000, 700 end
+function Minimap:GetEffectiveScale() return 1 end
+CURSOR_X, CURSOR_Y = 0, 0
+GetCursorPosition = function() return CURSOR_X, CURSOR_Y end
+GetMinimapShape = function() return MINIMAP_SHAPE end
 
 -- The game's own player frame (top left); AllSet puts your badge on it in debug
 PlayerFrame = CreateFrame("Button", "PlayerFrame", UIParent)
@@ -296,7 +353,16 @@ function OVERLAY()
              k5 = f.rows[5].key:IsShown() and f.rows[5].key:GetText() or nil,
              v5 = f.rows[5].value:IsShown() and f.rows[5].value:GetText() or nil,
              o5 = f.rows[5].value:IsShown() and f.rows[5].value.g ~= nil and f.rows[5].value.g < 0.7 or false,
-             group = GROUP_TEXT(f, "AddOns"), bags = GROUP_TEXT(f, "Bag space") }
+             k6 = f.rows[6].key:IsShown() and f.rows[6].key:GetText() or nil,
+             v6 = f.rows[6].value:IsShown() and f.rows[6].value:GetText() or nil,
+             o6 = f.rows[6].value:IsShown() and f.rows[6].value.g ~= nil and f.rows[6].value.g < 0.7 or false,
+             group = GROUP_TEXT(f, "AddOns"), bags = GROUP_TEXT(f, "Bag space"), food = ROW_TEXT(f, "Food and drink") }
+end
+-- The value of the overlay row with this key, as drawn, or nil when there is none
+function ROW_TEXT(f, key)
+    for _, r in ipairs(f.rows) do
+        if r.key:IsShown() and r.key:GetText() == key then return r.value:GetText() end
+    end
 end
 -- The overlay group whose name starts with this word, as drawn: "AddOns: 2 of 3 loaded: BugSack = Disabled,
 -- required; Details = Missing, required", or "" when no such group is shown

@@ -31,10 +31,12 @@ New-Item -ItemType Directory -Force -Path (Join-Path $env:WOW_DIR '_forever_') |
 Run
 if ($code -eq 0 -and $out -match 'Installed AllSet' -and (Test-Path -LiteralPath $toc)) { Pass 'fresh install (AddOns folder created)' } else { Fail 'fresh install' }
 
-# The newest version is the highest number, not the first one GitHub lists (it lists 0.9 before 0.10).
+# The newest version is the highest version tag, not what GitHub's release list says (it lists 0.9 before 0.10,
+# and once left out 0.20-alpha for more than 15 minutes after it was published).
 $hdr = @{ 'User-Agent' = 'AllSet-test' }; if ($env:GITHUB_TOKEN) { $hdr['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
-$newest = Invoke-RestMethod -Uri 'https://api.github.com/repos/holgua/wow-forever-addon-allset/releases?per_page=100' -Headers $hdr |
-  ForEach-Object { $_.tag_name } | Sort-Object { [int]($_ -replace '^(\d+)\..*$', '$1') }, { [int]($_ -replace '^\d+\.(\d+).*$', '$1') } | Select-Object -Last 1
+$newest = Invoke-RestMethod -Uri 'https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags' -Headers $hdr |
+  ForEach-Object { $_ } | ForEach-Object { $_.ref -replace '^refs/tags/', '' } | Where-Object { $_ -match '^\d+\.\d+(-[a-z]+)?$' } |
+  Sort-Object { [int]($_ -replace '^(\d+)\..*$', '$1') }, { [int]($_ -replace '^\d+\.(\d+).*$', '$1') } | Select-Object -Last 1
 $installed = ((Get-Content -LiteralPath $toc) -match '^## Version: ') -replace '^## Version: ', ''
 if ($newest -and "$installed" -eq $newest) { Pass "installs the highest version ($installed)" } else { Fail "installs the highest version (got $installed, newest $newest)" }
 
@@ -74,21 +76,32 @@ Run
 Remove-Item Env:ALLSET_RELEASES_URL; Remove-Item Env:ALLSET_FORCE
 if ($code -ne 0 -and $out -match "Couldn't reach GitHub") { Pass 'non-https release list refused' } else { Fail 'non-https release list' }
 
-# Version choice on saved release lists, in GitHub's order (0.9 before 0.10), with 1.x versions with and
-# without a channel, and other files beside the zip.
-$dl = 'https://github.com/holgua/wow-forever-addon-allset/releases/download'
-function Rel($v) { "{`"tag_name`":`"$v`",`"assets`":[{`"name`":`"release.json`",`"browser_download_url`":`"$dl/$v/release.json`"},{`"name`":`"AllSet-$v-forever.zip`",`"browser_download_url`":`"$dl/$v/AllSet-$v-forever.zip`"}]}" }
+# Version choice on saved tag lists, in GitHub's order (0.10 before 0.2 before 0.20 before 0.9), with 1.x versions
+# with and without a channel, and other tags.
+function Tags { '[' + (($args | ForEach-Object { "{`"ref`":`"refs/tags/$_`",`"object`":{`"type`":`"commit`"}}" }) -join ',') + ']' }
 function Pick($json) {
-  $file = Join-Path $work 'releases.json'; Set-Content -LiteralPath $file -Value $json
+  $file = Join-Path $work 'picks.json'; Set-Content -LiteralPath $file -Value $json
   $env:ALLSET_PICK_ONLY = $file; Run; Remove-Item Env:ALLSET_PICK_ONLY
-  return $out.Trim()
+  return (($out.Trim() -split "`r?`n") | Select-Object -First 1)
 }
-$got = Pick ('[' + ((Rel '0.9-alpha'), (Rel '0.8-alpha'), (Rel '0.12-alpha'), (Rel '0.11-alpha'), (Rel '0.10-alpha') -join ',') + ']')
-if ($got -eq "$dl/0.12-alpha/AllSet-0.12-alpha-forever.zip") { Pass 'picks 0.12-alpha over 0.9-alpha' } else { Fail "picks 0.12-alpha over 0.9-alpha (got $got)" }
-$got = Pick ('[' + ((Rel '1.9'), (Rel '1.0-beta'), (Rel '0.99-alpha'), (Rel '1.10'), (Rel '1.2-beta') -join ',') + ']')
-if ($got -eq "$dl/1.10/AllSet-1.10-forever.zip") { Pass 'picks 1.10 over 1.9 and 0.99-alpha' } else { Fail "picks 1.10 (got $got)" }
-$got = Pick '[{"tag_name":"0.1","assets":[]}]'
-if (-not $got) { Pass 'no download in the list: picks nothing' } else { Fail "no download in the list (got $got)" }
+$got = Pick (Tags '0.10-alpha' '0.19-alpha' '0.2-alpha' '0.20-alpha' '0.9-alpha')
+if ($got -eq '0.20-alpha') { Pass 'picks 0.20-alpha over 0.19 and 0.9' } else { Fail "picks 0.20-alpha (got $got)" }
+$got = Pick (Tags '0.99-alpha' '1.0-beta' '1.10' '1.2-beta' '1.9' 'v2-test' 'nightly')
+if ($got -eq '1.10') { Pass 'picks 1.10 over 1.9 and 0.99-alpha' } else { Fail "picks 1.10 (got $got)" }
+$got = Pick (Tags 'nightly')
+if (-not $got) { Pass 'no version tag: picks nothing' } else { Fail "no version tag (got $got)" }
+
+# A version tagged a moment ago whose download isn't there yet: installs the one before it.
+$real = "$installed"
+$future = Join-Path $work 'future.json'
+Set-Content -LiteralPath $future -Value (Tags '99.0-alpha' '98.0-alpha' $real)
+$env:ALLSET_TAGS_FILE = $future; $env:ALLSET_FORCE = '1'
+Run
+if ($code -eq 0 -and $out -match [regex]::Escape("Downloaded AllSet-$real-forever.zip")) { Pass "newest tag still uploading: installs $real" } else { Fail 'newest tag still uploading' }
+Set-Content -LiteralPath $future -Value (Tags '99.0-alpha')
+Run
+Remove-Item Env:ALLSET_TAGS_FILE; Remove-Item Env:ALLSET_FORCE
+if ($code -ne 0 -and $out -match "Couldn't find an AllSet download" -and (Test-Path -LiteralPath $toc)) { Pass 'no download for any tag: clear error, install kept' } else { Fail 'no download for any tag' }
 
 # Finds WoW in the usual folders on a local drive without WOW_DIR, and asks which one when there are two.
 $games = Join-Path $env:SystemDrive '\Games\World of Warcraft'

@@ -284,6 +284,97 @@ local function DecodeReagents(value)
     return { known = true, learned = true, count = tonumber(n) or 0 }
 end
 
+-- Food and drink: how many items of buff food, plain food and drinks this player carries that fit their level, as
+-- "<buff>,<plain>,<drinks>": "5,20,40". Drinks are "-" for a player without mana (warriors, rogues): "10,30,-".
+-- "unknown" when the game has no container, item or tooltip API, or the client isn't in English (the item text is
+-- read in English). Stacks are added up; an item that restores health and mana counts as plain food and as a drink.
+-- What an item is comes from its "Use:" text on the game's tooltip (C_TooltipInfo.GetItemByID):
+--   food and drink say "Must remain seated while eating/drinking" (potions and bandages don't),
+--   food restores "health", a drink restores "mana", buff food says "well fed".
+-- Conjured food and water read the same as bought food and water, so they count as plain food and drinks. A buff
+-- drink (mana and "well fed") counts as buff food and as a drink.
+-- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and at most
+-- FOOD_LEVEL_WINDOW below it. Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell
+-- nothing above level 45, so a window of 15 keeps the best tier a vendor sells at every level, up to level 60.
+PR.FOOD_LEVEL_WINDOW = 15
+local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
+local foodKind = {}     -- [itemID] = { buff, food, drink, level } or false (not food or drink); only for items the game has loaded
+local foodPending = false
+local function FoodKind(itemID)
+    local known = foodKind[itemID]
+    if known ~= nil then return known end
+    local classID = select(6, C_Item.GetItemInfoInstant(itemID))
+    if classID ~= 0 then foodKind[itemID] = false; return false end   -- 0: Consumable
+    local level = select(5, C_Item.GetItemInfo(itemID))
+    local data = C_TooltipInfo.GetItemByID(itemID)
+    local text = {}
+    for _, line in ipairs(data and data.lines or {}) do
+        local t = line.leftText
+        if type(t) == "string" and not PR.Secret(t) then text[#text + 1] = t:lower() end
+    end
+    text = table.concat(text, "\n")
+    if type(level) ~= "number" or PR.Secret(level) or text == "" or (RETRIEVING_ITEM_INFO
+        and text:find(RETRIEVING_ITEM_INFO:lower(), 1, true)) then
+        if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
+        foodPending = true
+        return nil                                                   -- not loaded yet: asked for, read again later
+    end
+    local kind = false
+    if text:find("remain seated", 1, true) then
+        local buff = text:find("well fed", 1, true) ~= nil
+        local health, mana = text:find("health", 1, true) ~= nil, text:find("mana", 1, true) ~= nil
+        if buff or health or mana then
+            kind = { buff = buff, food = health and not buff, drink = mana, level = level }
+        end
+    end
+    foodKind[itemID] = kind
+    return kind
+end
+
+-- True when an item in the bags wasn't loaded at the last read: read again when the game has loaded it
+function PR.FoodPending() return foodPending end
+
+local function HasMana()
+    local max = UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
+    if type(max) == "number" and not PR.Secret(max) then return max > 0 end
+    return not NO_MANA[select(2, UnitClass("player")) or ""]
+end
+
+local function ReadFood()
+    local c = C_Container
+    if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfoInstant
+            and C_Item.GetItemInfo and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return "unknown" end
+    local locale = GetLocale and GetLocale()
+    if locale and locale ~= "enUS" and locale ~= "enGB" then return "unknown" end
+    local level = UnitLevel("player")
+    if type(level) ~= "number" or PR.Secret(level) then return "unknown" end
+    foodPending = false
+    local buff, food, drink = 0, 0, 0
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local total = c.GetContainerNumSlots(slot.bag)
+        for i = 1, (type(total) == "number" and not PR.Secret(total)) and total or 0 do
+            local info = c.GetContainerItemInfo(slot.bag, i)
+            local id, count = info and info.itemID, info and info.stackCount
+            if type(id) == "number" and type(count) == "number" and not PR.Secret(id) and not PR.Secret(count) then
+                local kind = FoodKind(id)
+                if kind and kind.level <= level and kind.level >= level - PR.FOOD_LEVEL_WINDOW then
+                    if kind.buff then buff = buff + count end
+                    if kind.food then food = food + count end
+                    if kind.drink then drink = drink + count end
+                end
+            end
+        end
+    end
+    return ("%d,%d,%s"):format(buff, food, HasMana() and tostring(drink) or "-")
+end
+
+-- { known, buff, food, drinks (nil for a player without mana) }
+local function DecodeFood(value)
+    local buff, food, drink = (value or ""):match("^(%d+),(%d+),([%d-]+)$")
+    if not buff then return { known = false } end
+    return { known = true, buff = tonumber(buff), food = tonumber(food), drinks = tonumber(drink) }
+end
+
 PR.ITEMS = {
     { name = "addons", what = "Every installed add-on: folder name and state",
       read = ReadAddOns, decode = DecodeAddOns },
@@ -295,6 +386,8 @@ PR.ITEMS = {
       frequent = true, read = ReadDurability, decode = DecodeDurability },
     { name = "reagents", what = "How many of the class's one reagent this player carries (no row for other classes)",
       inline = true, frequent = true, read = ReadReagents, decode = DecodeReagents },
+    { name = "food", what = "How many items of buff food, plain food and drinks fit the player's level",
+      frequent = true, read = ReadFood, decode = DecodeFood },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -347,7 +440,7 @@ function PR.RefreshOwnRows(only)
     return changed
 end
 
--- Read the frequent rows again (bags, durability, reagents); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, durability, reagents, food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
     local changed = false
     for _, item in ipairs(PR.ITEMS) do

@@ -9,7 +9,7 @@ AllSet is a group check for WoW Forever, made for whoever leads groups of new or
 - **Grey "-":** offline
 - **Gold ring:** checking
 
-Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost, the durability of their most worn equipped item (or which items are broken), their bag space: free slots in their normal bags, then in each type of special bag (Soul Bag, Quiver, Herb Bag and so on), and for Hunters, Warlocks, Shamans and Druids their one class reagent: Ammo, Soul Shard, Ankh or Rebirth seeds. The details stay current while they're open. Click the player's name in their details to open the **debug panel**, a collapsible tree like the game's Statistics tab, with everything AllSet knows about them: version, protocol, your last check and their answer, the shared rows and their fingerprints, each rule's result, every bag slot, the durability of every equipped item and every add-on with its state. Every value shows where it came from (your own game, or the player's AllSet over the network) and how old it is.
+Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost, the durability of their most worn equipped item (or which items are broken), how much buff food, plain food and drink they carry that fits their level (no drinks for warriors and rogues), their bag space: free slots in their normal bags, then in each type of special bag (Soul Bag, Quiver, Herb Bag and so on), and for Hunters, Warlocks, Shamans and Druids their one class reagent: Ammo, Soul Shard, Ankh or Rebirth seeds. The details stay current while they're open. Click the player's name in their details to open the **debug panel**, a collapsible tree like the game's Statistics tab, with everything AllSet knows about them: version, protocol, your last check and their answer, the shared rows and their fingerprints, each rule's result, every bag slot, the durability of every equipped item, the food and drink counts and every add-on with its state. Every value shows where it came from (your own game, or the player's AllSet over the network) and how old it is.
 
 Unspent talent points make a player not ready too: their badge is orange and their details say how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
 
@@ -41,10 +41,11 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset talentpoints on` or `off` | Whether unspent talent points make a player not ready (on at first) |
 | `/allset reagents on` or `off` | Whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready (on at first) |
 | `/allset durability on`, `off` or a percentage | The lowest durability an equipped item may have before its player is not ready (30% at first) |
+| `/allset minimap on` or `off` | Show or hide the AllSet button on the minimap |
 | `/allset debug` | While you're not in a group: your own badge on your player frame, and your details when you click it (click your name for the debug panel). Sends nothing. Ends when you join a group or reload |
 | `/allset help` | List the commands |
 
-You can also click AllSet (the thumbs-up icon) in the add-on menu next to the minimap. Right-click any badge to hide them all.
+You can also click AllSet's round thumbs-up button on the edge of the minimap, or AllSet in the add-on menu next to it, to check the group. Drag the button to move it around the minimap. Right-click any badge to hide them all.
 
 Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet turns green as soon as they log in.
 
@@ -52,7 +53,7 @@ Green and grey badges go away after 2 minutes; orange ones stay until the player
 
 ## What it shares
 
-That AllSet is installed and its version number, how many talent points you haven't spent, how many of your class reagent you carry (Hunter, Warlock, Shaman and Druid only), how many slots are free in each of your bags and what type each special bag is, the current and maximum durability of each item you wear, and every add-on you have installed with its state (loaded, disabled, out of date and so on). Your bag space, durability and add-on list go only to group members whose AllSet asks for it, after they ran a check this session; your list of required add-ons is never sent. It goes as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
+That AllSet is installed and its version number, how many talent points you haven't spent, how many of your class reagent you carry (Hunter, Warlock, Shaman and Druid only), how many slots are free in each of your bags and what type each special bag is, the current and maximum durability of each item you wear, how many items of buff food, plain food and drinks that fit your level you carry, and every add-on you have installed with its state (loaded, disabled, out of date and so on). Your bag space, durability, food and drink and add-on list go only to group members whose AllSet asks for it, after they ran a check this session; your list of required add-ons is never sent. It goes as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
 
 ## Good to know
 

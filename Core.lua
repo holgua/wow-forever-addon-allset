@@ -461,6 +461,7 @@ local HELP = {
     "/allset talentpoints on|off  - whether unspent talent points make a player not ready",
     "/allset durability on|off|<percent>  - the lowest durability an equipped item may have",
     "/allset reagents on|off  - whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready",
+    "/allset minimap on|off  - show or hide the AllSet button on the minimap",
     "/allset debug  - while you're not in a group: your own badge on your player frame",
 }
 
@@ -508,6 +509,12 @@ function PR.Slash(msg)
         PR.Print(PR.RuleEnabled("reagents")
             and "No Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready. Turn off: /allset reagents off"
             or "No Ammo, Soul Shard, Ankh or Rebirth seeds don't make a player not ready. Turn on: /allset reagents on")
+    elseif cmd == "minimap" then
+        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
+        if arg == "on" or arg == "off" then PR.SetMinimapButton(arg == "on") end
+        PR.Print(PR.db.minimap and PR.db.minimap.hide
+            and "The minimap button is hidden. Show it: /allset minimap on"
+            or "The minimap button is shown. Hide it: /allset minimap off")
     else
         for _, l in ipairs(HELP) do PR.Print(l) end
     end
@@ -517,12 +524,7 @@ SLASH_ALLSET1 = "/allset"
 SlashCmdList.ALLSET = function(msg) PR.Slash(msg) end
 
 function AllSet_OnAddonCompartmentClick() PR.StartCheck(false) end
-function AllSet_OnAddonCompartmentEnter(_, button)
-    GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
-    GameTooltip:SetText("AllSet")
-    GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
-    GameTooltip:Show()
-end
+function AllSet_OnAddonCompartmentEnter(_, button) PR.ShowTooltip(button, "ANCHOR_LEFT", false) end
 function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
 
 ---------------------------------------------------------------------------
@@ -617,7 +619,7 @@ local function RefreshTalents()
     end
 end
 
--- Bags change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
+-- Bags and food change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
 -- a change, and send an F message at most every 30 s (a check reads them fresh anyway). Nothing is sent before this
 -- player's hello. Reagents change with every shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and
 -- new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED).
@@ -635,13 +637,22 @@ local function RefreshFrequent()
     end
 end
 
+local function QueueFrequent()
+    if PR.loggedIn and not frequentQueued then
+        frequentQueued = true
+        C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)
+    end
+end
+-- An item in the bags the game hadn't loaded yet (its food and drink kind is unknown until then)
+pcall(f.RegisterEvent, f, "ITEM_DATA_LOAD_RESULT")
+
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if FREQUENT_EVENTS[event] then
-        if PR.loggedIn and not frequentQueued then
-            frequentQueued = true
-            C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)
-        end
+        QueueFrequent()
+    elseif event == "ITEM_DATA_LOAD_RESULT" then
+        if PR.FoodPending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then
+        if event == "PLAYER_LEVEL_UP" then QueueFrequent() end   -- which food and drink fit the level
         if PR.loggedIn and not talentsQueued then
             talentsQueued = true
             C_Timer.After(1, RefreshTalents)
