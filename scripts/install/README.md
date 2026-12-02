@@ -25,7 +25,7 @@ What they handle:
 - **No `AddOns` folder yet:** creates it.
 - **AllSet already installed:** says "already up to date" if it's the newest version, otherwise replaces it and says from which version to which. `ALLSET_FORCE=1` reinstalls anyway.
 - **Folder not writable:** checks before downloading and says so; on Windows, right-click the script and choose **Run as administrator**.
-- **Which version:** the highest version number (0.12-alpha before 0.9-alpha, 1.10 before 1.9), from every page of GitHub's release list, whatever order GitHub lists them in.
+- **Which version:** the highest version number among the repository's tags (0.20-alpha before 0.9-alpha, 1.10 before 1.9). Tags, not GitHub's release list, which once left out 0.20-alpha for more than 15 minutes after it was published. A version tagged a moment ago whose download isn't there yet is skipped for the one before it.
 - **No internet, GitHub limiting requests, or a damaged download:** says which and changes nothing.
 - **Failure halfway:** the new version is copied next to the old one and then swapped in, so the old version stays if anything goes wrong, including when the script is stopped mid-swap.
 - **Where the script is saved and run from** doesn't matter.
