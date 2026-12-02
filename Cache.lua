@@ -14,7 +14,7 @@
 --   game.zone, game.near, game.status, game.offlineSince                              (Game.lua, Core.lua)
 --   allset.state ("yes" | "no"), allset.version, allset.protocol (2 | "older")          (Core.lua, here)
 --   check.at, check.answer, check.badgeSince, check.watch                                (Core.lua)
---   <item> (Items.lua: addons, unspentTalentPoints): the group table, one row per player and item
+--   <item> (Items.lua: addons, unspentTalentPoints, bags, durability): the group table, one row per player and item
 --
 -- The group table. Every client keeps the fingerprints it hears (answers, hellos, F messages) in the item's
 -- entry (heard, heardAt). A client that shows something (it ran /allset this session) also keeps the rows
@@ -156,7 +156,7 @@ function PR.OnFingerprints(guid, fps, announce)
     PR.Put(guid, "allset.protocol", PR.PROTOCOL, "network")
     local p = PR.players[guid]
     -- A row the player changed (a reload, an add-on turned on): say so in chat once the new row is here.
-    -- Not for a frequent item (bags change with every loot).
+    -- Not for a frequent item (bags change with every loot, durability with every death).
     if announce and PR.hasChecked then
         for name, fp in pairs(fps) do
             local e, item = p[name], PR.ITEM_BY_NAME[name]

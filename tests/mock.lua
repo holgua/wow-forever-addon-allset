@@ -12,6 +12,7 @@ BackdropTemplateMixin = {}
 RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
 
 -- generic UI object; unknown methods are no-ops
+local function NOOP() end
 local function Obj(kind, parent)
     local o = { kind = kind, parent = parent, shown = true, ev = {}, sc = {}, children = {}, unit = false, guid = false, model = false, edges = false, state = false }
     function o:RegisterEvent(e) self.ev[e] = true end
@@ -38,7 +39,7 @@ local function Obj(kind, parent)
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
-    return setmetatable(o, { __index = function() return function() end end })
+    return setmetatable(o, { __index = function() return NOOP end })     -- one function: keeps garbage counts about AllSet
 end
 FRAMES = {}
 function CreateFrame(kind, name, parent)
@@ -159,6 +160,13 @@ C_Item = {
     end,
     GetItemSubClassInfo = function(c, sc) return SUBCLASS[c .. "." .. sc] end,
 }
+-- Equipped items with durability: Python sets DURABILITY: { [slot] = { current, max } }, or DURABILITY_MISSING (no
+-- durability API). Slots without an entry are empty or have no durability.
+DURABILITY = DURABILITY or { [1] = { 60, 60 }, [5] = { 90, 100 }, [16] = { 80, 105 } }
+if not DURABILITY_MISSING then
+    GetInventoryItemDurability = function(slot) local d = DURABILITY[slot]; if d then return d[1], d[2] end end
+end
+HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
 -- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt
@@ -269,6 +277,8 @@ function OVERLAY()
              k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(),
              k3 = f.rows[3].key:GetText(), v3 = f.rows[3].value:GetText(),
              o3 = f.rows[3].value.g ~= nil and f.rows[3].value.g < 0.7,
+             k4 = f.rows[4].key:GetText(), v4 = f.rows[4].value:GetText(),
+             o4 = f.rows[4].value.g ~= nil and f.rows[4].value.g < 0.7,
              group = GROUP_TEXT(f, "AddOns"), bags = GROUP_TEXT(f, "Bag space") }
 end
 -- The overlay group whose name starts with this word, as drawn: "AddOns: 2 of 3 loaded: BugSack = Disabled,

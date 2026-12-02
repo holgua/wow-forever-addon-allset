@@ -2,7 +2,7 @@
 -- holds about one player, yourself included (with /allset debug when you're alone), as grouped key/value rows:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (each shared row's
 --   status, fingerprints and times), Rules (each rule's result), Bags (every bag slot: free and total slots, type),
---   AddOns (every add-on with its state and letter)
+--   Durability (every equipped item that has durability), AddOns (every add-on with its state and letter)
 --   and Cache, whole group. Every value comes from the cache and carries its source and age: "· local, 41 s ago".
 -- It is for debugging, so it shows what the overlay leaves out on purpose: versions, times, fingerprints.
 -- Like the overlay it only formats; text is never cut short, and a panel taller than the screen scrolls.
@@ -131,6 +131,13 @@ local function RuleText(rule, guid, v, settings)
         local n = PR.Row(guid, "unspentTalentPoints")
         local points = n and (n == 1 and "1 point" or (n .. " points")) or "points unknown"
         return (v and "Fail: " or "Pass: ") .. points
+    elseif rule.name == "durability" then
+        local row = PR.Row(guid, "durability") or { known = false }
+        if not row.known then return "Not judged: the game didn't say" end
+        local low = row.lowest
+        if not low then return ("Pass: no items with durability (min. %d%%)"):format(settings.min) end
+        return ("%s: lowest %d%%, %s (min. %d%%)"):format(v and "Fail" or "Pass", PR.Percent(low.current, low.max),
+                                                          low.name, settings.min)
     elseif rule.always then
         return v and "Fail (always on)" or "Pass (always on)"
     end
@@ -191,6 +198,24 @@ local function BagsGroup(guid)
              rows = rows }
 end
 
+-- Every equipped item that has durability, in slot order: "Chest = 18 of 100 (18%) · network, 12 s ago". Each row
+-- carries the source and age of the durability row it comes from; an item below the rule's minimum is orange.
+-- Empty slots and items without durability are left out.
+local function DurabilityGroup(guid)
+    local row = PR.Row(guid, "durability")
+    if not row then return { name = "Durability: " .. ROW_STATUS[PR.RowStatus(guid, "durability")], rows = {} } end
+    if not row.known then return { name = "Durability: Unknown, the game didn't say" .. Tag(guid, "durability"), rows = {} } end
+    if #row.slots == 0 then return { name = "Durability: No items with durability" .. Tag(guid, "durability"), rows = {} } end
+    local settings = PR.RuleSettings("durability")
+    local rows = {}
+    for _, s in ipairs(row.slots) do
+        local low = settings.enabled and s.current * 100 < settings.min * s.max
+        Row(rows, s.name, ("%d of %d (%d%%)"):format(s.current, s.max, PR.Percent(s.current, s.max)), guid, "durability",
+            low and FAIL or nil)
+    end
+    return { name = "Durability", rows = rows }
+end
+
 -- The cache as a whole: how much it holds and what is on its way
 local function WholeGroup()
     local players, entries, byLocal, byNet = 0, 0, 0, 0
@@ -223,8 +248,8 @@ end
 function PR.DebugPanelModel(guid)
     if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
     return { name = PR.Get(guid, "game.name"), class = PR.Get(guid, "game.classFile"), groups = {
-        PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), BagsGroup(guid), AddOnsGroup(guid),
-        WholeGroup(),
+        PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), BagsGroup(guid), DurabilityGroup(guid),
+        AddOnsGroup(guid), WholeGroup(),
     } }
 end
 

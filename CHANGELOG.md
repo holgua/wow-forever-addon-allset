@@ -1,5 +1,13 @@
 # AllSet
 
+## 0.20-alpha
+
+- **Durability in every player's details.** A new line under "Unspent talent points" shows the equipped item with the lowest durability, for example "Durability: Lowest 18% (Chest)", or the broken items by name: "Broken: Feet, Hands". Players with nothing that has durability equipped show "No items with durability".
+- **Worn-out gear makes a player not ready.** An equipped item below 30% durability, or a broken one, turns the badge orange, and the line shows the minimum: "Lowest 18% (Chest), min. 30%". The chat line names the item ("Chest at 18% durability", "Feet, Hands broken"), and Post to group asks the player to repair. Set your own minimum with `/allset durability 50`, or turn it off with `/allset durability off`.
+- The debug panel has a new Durability group: every equipped item that has durability, in slot order, with its current and maximum durability, for example "Chest = 18 of 100 (18%) · network, 12 s ago". Items below the minimum are orange.
+- Durability is shared like bag space: a change (a death, a repair, new gear) goes out at most once every 30 seconds, and every check reads it fresh. Players whose AllSet is older show "Durability: Unknown, older AllSet" and aren't judged on it.
+- AllSet now keeps to the game's limit on hidden add-on messages by itself and folds new requests into ones still waiting, so a raid filling up quickly sends fewer messages and none are refused.
+
 ## 0.19-alpha
 
 - **Bag space in every player's details.** A new group under "Unspent talent points" shows how much room a player has: "Bag space: 12 of 80 free (15%)" for the backpack and every normal bag, then one line per special bag type, such as "Soul Bag: 4 of 24 free (17%)", "Quiver" or "Herb Bag". Bags of the same type are added up, and the names are the game's own words. A player with no special bags gets only the first line.

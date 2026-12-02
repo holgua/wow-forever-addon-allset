@@ -1,5 +1,6 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
---   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; the Bag space group:
+--   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; Durability (the
+--   equipped item with the lowest durability, or the broken ones); the Bag space group:
 --   free slots of the normal bags, then of each special bag type; and the AddOns group: how many add-ons are loaded
 --   and every one that isn't. A required one that fails is orange.
 -- Text is never cut short: every line wraps and the overlay grows to fit. Clicking the name opens the debug panel.
@@ -46,6 +47,25 @@ function PR.TalentPointsRow(guid, violation)
     return tostring(n), violation and true or false
 end
 
+-- "Lowest 18% (Chest)", with ", min. 30%" when the durability rule fails; "Broken: Hands, Feet" when an item is
+-- at 0; "No items with durability"; "Checking...", "Unknown, older AllSet", "Unknown". Formatted once per row.
+local durabilityText = setmetatable({}, { __mode = "k" })   -- [decoded row] = text
+function PR.DurabilityRow(guid, violation)
+    local status = PR.RowStatus(guid, "durability")
+    if status == "older" then return "Unknown, older AllSet" end
+    if status == "pending" then return "Checking..." end
+    local row = PR.Row(guid, "durability")
+    if not (row and row.known) then return "Unknown" end
+    if not durabilityText[row] then
+        local low = row.lowest
+        if not low then durabilityText[row] = "No items with durability"
+        elseif #row.broken > 0 then durabilityText[row] = "Broken: " .. table.concat(row.broken, ", ")
+        else durabilityText[row] = ("Lowest %d%% (%s)"):format(PR.Percent(low.current, low.max), low.name) end
+    end
+    if violation and #row.broken == 0 then return durabilityText[row] .. ", min. " .. violation.min .. "%", true end
+    return durabilityText[row], violation and true or false
+end
+
 -- The AddOns group: "AddOns: 56 of 58 loaded", then every add-on that isn't loaded with its state,
 -- then every loaded one.
 -- Items are { name, label, failing }; failing ones break the required-addons rule.
@@ -79,9 +99,7 @@ end
 -- "12 of 80 free (15%)". Rounded, but never 0% while a slot is free or 100% while one is taken.
 function PR.FreeText(free, total)
     if total <= 0 then return ("%d of %d free"):format(free, total) end
-    local pct = math.floor(free * 100 / total + 0.5)
-    if free > 0 and pct == 0 then pct = 1 elseif free < total and pct == 100 then pct = 99 end
-    return ("%d of %d free (%d%%)"):format(free, total, pct)
+    return ("%d of %d free (%d%%)"):format(free, total, PR.Percent(free, total))
 end
 
 -- The Bag space group: "Bag space: 12 of 80 free (15%)" for the backpack and the normal bags, then one line per
@@ -119,8 +137,10 @@ function PR.Model(guid)
         if addonViolation then verdict = "Not ready before going offline" end
     end
     local talentViolation = allset == "yes" and PR.Violation(guid, "unspent-talent-points")
-    if state == "offline" and talentViolation then verdict = "Not ready before going offline" end
+    local durabilityViolation = allset == "yes" and PR.Violation(guid, "durability")
+    if state == "offline" and (talentViolation or durabilityViolation) then verdict = "Not ready before going offline" end
     local talents, talentsFail = PR.TalentPointsRow(guid, talentViolation)
+    local durability, durabilityFail = PR.DurabilityRow(guid, durabilityViolation)
     local groups = { PR.BagsGroup(guid), PR.AddOnsGroup(guid, addonViolation) }
     local g = PR.GameState(guid)
     return {
@@ -131,7 +151,7 @@ function PR.Model(guid)
         state = state,
         verdict = verdict,
         rows = { { "Location", PR.LocationText(g) }, { "Status", PR.StatusText(g) },
-                 { "Unspent talent points", talents, talentsFail } },
+                 { "Unspent talent points", talents, talentsFail }, { "Durability", durability, durabilityFail } },
         groups = groups,
     }
 end
@@ -200,7 +220,7 @@ f.verdict:SetWordWrap(true)
 f.verdict:SetPoint("TOPLEFT", f.mark, "TOPRIGHT", 8, -5)
 
 f.rows = {}
-for i = 1, 3 do
+for i = 1, 4 do
     f.rows[i] = { key = Text("GameFontDisableSmall", math.floor(INNER * 0.36)),
                   value = Text("GameFontHighlightSmall", math.floor(INNER * 0.62), "RIGHT") }
 end
