@@ -166,6 +166,7 @@ local function SendRow(askerGUID, item)
     local unit, m = PR.UnitForGUID(askerGUID)
     if not unit or not PR.ITEM_BY_NAME[item] then return end
     local row = PR.OwnRow(item)
+    if not row.fp then return end                            -- no such row (reagents for a Warrior)
     local key = askerGUID .. "|" .. item .. "|" .. row.fp
     if lastRowTo[key] and GetTime() - lastRowTo[key] < 5 then return end
     lastRowTo[key] = GetTime()

@@ -1,7 +1,8 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
 --   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; Durability (the
 --   equipped item with the lowest durability, or the broken ones); Food and drink (buff food, plain food and drinks
---   that fit the player's level); the Bag space group:
+--   that fit the player's level); the class reagent (Ammo, Soul Shard, Ankh, Rebirth seeds: only for those classes,
+--   once a spell uses it, last so that every other key stays in its place); the Bag space group:
 --   free slots of the normal bags, then of each special bag type; and the AddOns group: how many add-ons are loaded
 --   and every one that isn't. A required one that fails is orange.
 -- Text is never cut short: every line wraps and the overlay grows to fit. Clicking the name opens the debug panel.
@@ -65,6 +66,33 @@ function PR.DurabilityRow(guid, violation)
     end
     if violation and #row.broken == 0 then return durabilityText[row] .. ", min. " .. violation.min .. "%", true end
     return durabilityText[row], violation and true or false
+end
+
+-- The class reagent row: { "Ankh", "3" }, orange when the rule fails; nil for a class without one, and while the
+-- player knows no spell that uses it. Made once per row: the overlay redraws twice a second.
+local REAGENT_STATUS = { older = "Unknown, older AllSet", pending = "Checking...", unknown = "Unknown",
+                         newer = "Unknown, newer AllSet" }
+local reagentRows = setmetatable({}, { __mode = "k" })     -- [decoded row] = { [true | false] = row }
+local reagentStatus = {}                                    -- [label] = { [status] = row }
+function PR.ReagentRow(guid, violation)
+    local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+    if not def then return nil end
+    local status = PR.RowStatus(guid, "reagents")
+    local row = PR.Row(guid, "reagents")
+    if status == "here" and row and row.known and not row.newer then
+        if not row.learned then return nil end
+        local fail = violation and true or false
+        local t = reagentRows[row]
+        if not t then t = {}; reagentRows[row] = t end
+        t[fail] = t[fail] or { def.label, tostring(row.count), fail }
+        return t[fail]
+    end
+    if status == "here" then status = (row and row.newer) and "newer" or "unknown" end
+    if not REAGENT_STATUS[status] then status = "unknown" end
+    local t = reagentStatus[def.label]
+    if not t then t = {}; reagentStatus[def.label] = t end
+    t[status] = t[status] or { def.label, REAGENT_STATUS[status] }
+    return t[status]
 end
 
 -- "5 buff food, 20 plain food, 40 drinks"; no drinks for a player without mana: "10 buff food, 30 plain food";
@@ -159,8 +187,13 @@ function PR.Model(guid)
     if state == "offline" and (talentViolation or durabilityViolation) then verdict = "Not ready before going offline" end
     local talents, talentsFail = PR.TalentPointsRow(guid, talentViolation)
     local durability, durabilityFail = PR.DurabilityRow(guid, durabilityViolation)
-    local groups = { PR.BagsGroup(guid), PR.AddOnsGroup(guid, addonViolation) }
     local g = PR.GameState(guid)
+    local reagentViolation = allset == "yes" and PR.Violation(guid, "reagents")
+    if state == "offline" and reagentViolation then verdict = "Not ready before going offline" end
+    local rows = { { "Location", PR.LocationText(g) }, { "Status", PR.StatusText(g) },
+                   { "Unspent talent points", talents, talentsFail }, { "Durability", durability, durabilityFail },
+                   { "Food and drink", PR.FoodRow(guid) }, PR.ReagentRow(guid, reagentViolation) }
+    local groups = { PR.BagsGroup(guid), PR.AddOnsGroup(guid, addonViolation) }
     return {
         name = PR.Get(guid, "game.name"),
         class = PR.Get(guid, "game.classFile"),
@@ -168,9 +201,7 @@ function PR.Model(guid)
         line = (g.level and ("Level " .. g.level) or "Level unknown") .. " " .. (g.class or ""),
         state = state,
         verdict = verdict,
-        rows = { { "Location", PR.LocationText(g) }, { "Status", PR.StatusText(g) },
-                 { "Unspent talent points", talents, talentsFail }, { "Durability", durability, durabilityFail },
-                 { "Food and drink", PR.FoodRow(guid) } },
+        rows = rows,
         groups = groups,
     }
 end
@@ -239,7 +270,7 @@ f.verdict:SetWordWrap(true)
 f.verdict:SetPoint("TOPLEFT", f.mark, "TOPRIGHT", 8, -5)
 
 f.rows = {}
-for i = 1, 5 do
+for i = 1, 6 do      -- Location, Status, Unspent talent points, Durability, Food and drink, the class reagent (some classes)
     f.rows[i] = { key = Text("GameFontDisableSmall", math.floor(INNER * 0.36)),
                   value = Text("GameFontHighlightSmall", math.floor(INNER * 0.62), "RIGHT") }
 end
@@ -289,10 +320,15 @@ local function Layout()
     f.verdictBox:SetHeight(vh)
     f.verdictBox:ClearAllPoints(); f.verdictBox:SetPoint("TOPLEFT", PAD, y)
     y = y - vh - 10
-    for _, r in ipairs(f.rows) do
-        r.key:ClearAllPoints(); r.key:SetPoint("TOPLEFT", PAD, y)
-        r.value:ClearAllPoints(); r.value:SetPoint("TOPRIGHT", -PAD, y)
-        y = y - math.max(H(r.key), H(r.value)) - 6
+    local shown = f.model and #f.model.rows or #f.rows
+    for i, r in ipairs(f.rows) do
+        if i <= shown then
+            r.key:ClearAllPoints(); r.key:SetPoint("TOPLEFT", PAD, y); r.key:Show()
+            r.value:ClearAllPoints(); r.value:SetPoint("TOPRIGHT", -PAD, y); r.value:Show()
+            y = y - math.max(H(r.key), H(r.value)) - 6
+        else
+            r.key:Hide(); r.value:Hide()
+        end
     end
     local groups = f.model and f.model.groups or {}
     for n, g in ipairs(f.groups) do

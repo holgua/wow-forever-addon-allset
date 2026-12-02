@@ -1,11 +1,18 @@
 # AllSet
 
-## 0.21-alpha
+## 0.22-alpha
 
-- **Food and drink in every player's details.** A new line under "Durability" shows how much a player carries that fits their level, for example "Food and drink: 5 buff food, 20 plain food, 40 drinks". Buff food is food that makes you well fed; plain food and drinks only restore health or mana. Conjured food and water count as plain food and drinks, and food that restores both health and mana counts as plain food and as a drink. Warriors and rogues have no mana, so their line has no drinks: "10 buff food, 30 plain food".
+- **Food and drink in every player's details.** A new line under "Durability" shows how much a player carries that fits their level, for example "Food and drink: 5 buff food, 20 plain food, 40 drinks". Buff food is food that makes you well fed; plain food and drinks only restore health or mana. Conjured food and water count as plain food and drinks, and food that restores both health and mana counts as plain food and as a drink. Warriors and rogues have no mana, so their line has no drinks: "10 buff food, 30 plain food". The class reagent line (Ammo, Soul Shard, Ankh, Rebirth seeds) moves below it, so every other line stays in its place for every class.
 - Only food and drink that fits the player counts: its required level is at most their level and no more than 15 levels below it, so a stack of level 1 bread doesn't count for a level 40 player, but the best water a vendor sells still counts at level 60.
 - The debug panel has a new Food and drink group with Buff food, Plain food and Drinks (no Drinks for players without mana), each with its source and age.
 - Food and drink is shared like bag space: a change goes out at most once every 30 seconds, and every check reads it fresh. It never makes a player not ready. Players whose AllSet is older show "Food and drink: Unknown, older AllSet", and players whose game isn't in English show "Unknown" for now.
+
+## 0.21-alpha
+
+- **Class reagents in every player's details.** Hunters, Warlocks, Shamans and Druids get one more line under "Unspent talent points" with the one reagent a dungeon run can't do without: "Ammo: 1400" (what's in the ammo slot), "Soul Shard: 14", "Ankh: 3" or "Rebirth seeds: 12". Rebirth seeds count only the seeds for the Rebirth ranks the druid knows. The line shows up once the player knows a spell that uses the reagent, so a Shaman below level 30 gets no Ankh line. Other classes have no such line.
+- A player who carries none of their reagent is not ready: orange badge, the count in orange, and "no Ankh" in your chat line. **Post to group** tells them "restock Ankh". Turn this off with `/allset reagents off`.
+- The debug panel has a new Reagents group: the reagent, its item IDs, the count and the list version.
+- The count goes out with every answer and at most every 30 seconds when it changes. A change never brings a badge back or writes a chat line. Players whose AllSet is older show "Unknown, older AllSet".
 
 ## 0.20-alpha
 
