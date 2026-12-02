@@ -136,6 +136,29 @@ if not TALENTS_MISSING then
         end,
     }
 end
+-- Bags as WoW Forever has them: backpack 0, bags 1-4, reagent bag 5. Python sets BAGS: { [bag] = { total, free,
+-- family, class, sub } } (a missing slot has no bag), or BAGS_MISSING (no container API at all).
+BAGS = BAGS or { [0] = { total = 16, free = 10 }, [1] = { total = 14, free = 4 } }
+NUM_BAG_SLOTS, NUM_REAGENTBAG_SLOTS = 4, 1
+if not BAGS_MISSING then
+    C_Container = {
+        GetContainerNumSlots = function(bag) local b = BAGS[bag]; return b and b.total or 0 end,
+        GetContainerNumFreeSlots = function(bag) local b = BAGS[bag]; if not b then return 0, nil end
+            return b.free, b.family or 0 end,
+        ContainerIDToInventoryID = function(bag) return 30 + bag end,
+    }
+end
+GetInventoryItemID = function(_, inv) local b = BAGS[inv - 30]; return b and b.class and (inv * 1000) or nil end
+local SUBCLASS = { ["1.0"] = "Bag", ["1.1"] = "Soul Bag", ["1.2"] = "Herb Bag", ["1.11"] = "Reagent Bag",
+                   ["11.2"] = "Quiver", ["11.3"] = "Ammo Pouch" }
+C_Item = {
+    GetItemInfoInstant = function(id)
+        local b = BAGS[math.floor(id / 1000) - 30]
+        if not b then return nil end
+        return id, "Container", "", "INVTYPE_BAG", 0, b.class, b.sub
+    end,
+    GetItemSubClassInfo = function(c, sc) return SUBCLASS[c .. "." .. sc] end,
+}
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
 -- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt
@@ -245,17 +268,24 @@ function OVERLAY()
              k1 = f.rows[1].key:GetText(), v1 = f.rows[1].value:GetText(),
              k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(),
              k3 = f.rows[3].key:GetText(), v3 = f.rows[3].value:GetText(),
-             o3 = f.rows[3].value.g ~= nil and f.rows[3].value.g < 0.7, group = GROUP_TEXT(f) }
+             o3 = f.rows[3].value.g ~= nil and f.rows[3].value.g < 0.7,
+             group = GROUP_TEXT(f, "AddOns"), bags = GROUP_TEXT(f, "Bag space") }
 end
--- "AddOns: 2 of 3 loaded: BugSack = Disabled, required; Details = Missing, required", or "" with no group
-function GROUP_TEXT(f)
-    if not f.groupBox:IsShown() then return "" end
-    local parts = {}
-    for _, it in ipairs(f.items) do
-        if it.key:IsShown() then parts[#parts + 1] = it.key:GetText() .. " = " .. it.value:GetText() end
+-- The overlay group whose name starts with this word, as drawn: "AddOns: 2 of 3 loaded: BugSack = Disabled,
+-- required; Details = Missing, required", or "" when no such group is shown
+function GROUP_TEXT(f, word)
+    for _, g in ipairs(f.groups) do
+        local name = g.name:GetText()
+        if g.box:IsShown() and name and name:sub(1, #word) == word then
+            local parts = {}
+            for _, it in ipairs(g.items) do
+                if it.key:IsShown() then parts[#parts + 1] = it.key:GetText() .. " = " .. it.value:GetText() end
+            end
+            if #parts == 0 then return name end
+            return name .. ": " .. table.concat(parts, "; ")
+        end
     end
-    if #parts == 0 then return f.groupName:GetText() end
-    return f.groupName:GetText() .. ": " .. table.concat(parts, "; ")
+    return ""
 end
 function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end
 -- The debug panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...", ... },

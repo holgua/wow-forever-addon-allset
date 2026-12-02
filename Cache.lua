@@ -155,11 +155,14 @@ function PR.OnFingerprints(guid, fps, announce)
     end
     PR.Put(guid, "allset.protocol", PR.PROTOCOL, "network")
     local p = PR.players[guid]
-    -- A row the player changed (a reload, an add-on turned on): say so in chat once the new row is here
+    -- A row the player changed (a reload, an add-on turned on): say so in chat once the new row is here.
+    -- Not for a frequent item (bags change with every loot).
     if announce and PR.hasChecked then
         for name, fp in pairs(fps) do
-            local e = p[name]
-            if e and e.fp and e.fp ~= fp then PR.Put(guid, "check.watch", PR.BeforeKey(guid), "network") end
+            local e, item = p[name], PR.ITEM_BY_NAME[name]
+            if e and e.fp and e.fp ~= fp and not (item and item.frequent) then
+                PR.Put(guid, "check.watch", PR.BeforeKey(guid), "network")
+            end
         end
     end
     local now = GetTime()
