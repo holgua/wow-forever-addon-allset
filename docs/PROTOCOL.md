@@ -26,23 +26,14 @@ Every installed add-on's folder name and state, sent to group members whose AllS
 
 - A new item goes in `Items.lua` with a `read` (this client only) and a `decode`. It gets a fingerprint and travels like `addons`.
 - Each message is at most 255 bytes. A long row is split into numbered parts (`<part>/<parts>`) and accepted only when all parts are in and the fingerprint matches.
-- Add new message types instead of changing old ones. Old clients ignore types they don't know.
+- A message type or field is added in `Messages.lua` and nowhere else. Add new message types instead of changing old ones. Old clients ignore types they don't know.
 - Wire protocol changes need the user's OK (project instructions).
 
 ## Messages (protocol 2)
 
-Prefix `AllSet`, fields separated by `;`. `Q`, `A`, `H`, `F` and `K` go to the group channel (PARTY, RAID or INSTANCE_CHAT); `I` is whispered to the asker, and sent to the group channel instead if the game refuses the whisper. Everything goes through a queue with 0.1 s between messages. A message the game refuses (over its per-prefix allowance, or blocked in restricted content) is sent again every second and dropped after a minute. A late answer to the latest check still counts.
+**Every message type and its fields are defined in one place: [`Messages.lua`](../Messages.lua) (`PR.MESSAGES`).** It lists each type's letter, its fields in order, who sends it, to whom and when. AllSet builds every message with `PR.Encode` and reads every message with `PR.Decode` from that table, and the tests check every message sent in every scenario against it. This page doesn't repeat the formats.
 
-| Type | Format | Sent by | When |
-| --- | --- | --- | --- |
-| Query | `Q;<checkId>;2;<GUID>` | Checker | Every check |
-| Answer | `A;<checkId>;2;<version>;<GUID>;<fingerprints>` | Every AllSet that hears a query | Right away |
-| Hello | `H;2;<version>;<GUID>;<fingerprints>` | Every AllSet | On load and on joining a group |
-| Fingerprints | `F;2;<GUID>;<fingerprints>` | Every AllSet | A row changed without a reload (an add-on loaded on demand) |
-| Ask | `K;2;<askerGUID>;<item>;<id>,<id>,...` | A client that shows something | It lacks a row with the announced fingerprint. `<id>` is the last 8 characters of a player's GUID; asks are gathered for 0.3 s and packed into as few messages as fit |
-| Row | `I;2;<GUID>;<item>;<fp>;<part>/<parts>;<value>` | The row's owner | Its id is in an ask. At most once every 5 s per asker, item and fingerprint |
-
-`<fingerprints>` is `addons=k7Qx2m`, one `name=fp` per item, comma-separated.
+Prefix `AllSet`, fields separated by `;`, at most 255 bytes. The query, answer, hello, fingerprints and ask go to the group channel (PARTY, RAID or INSTANCE_CHAT); a row is whispered to the asker, and sent to the group channel instead if the game refuses the whisper. Everything goes through a queue with 0.1 s between messages. A message the game refuses (over its per-prefix allowance, or blocked in restricted content) is sent again every second and dropped after a minute. A late answer to the latest check still counts.
 
 The `addons` row's value is every installed add-on as `folder:letter`, comma-separated, in the game's order (`BugSack:L,Details:O`). Folder names containing `,` `:` or `;` are left out.
 

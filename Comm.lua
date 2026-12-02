@@ -1,12 +1,6 @@
--- AllSet: hidden add-on messages between group members. Protocol 2 (fields split by ";"):
---   Q;<checkId>;2;<GUID>                               /allset: who has AllSet? Sent to the group
---   A;<checkId>;2;<version>;<GUID>;<fingerprints>      answer to Q, to the group
---   H;2;<version>;<GUID>;<fingerprints>                hello, when AllSet loads or joins a group
---   F;2;<GUID>;<fingerprints>                          a row changed without a reload
---   K;2;<askerGUID>;<item>;<id>,<id>,...               ask: the players with these ids send that row
---                                                      (id = the last 8 characters of their GUID)
---   I;2;<GUID>;<item>;<fp>;<part>/<parts>;<value>      a row, whispered to whoever asked, in parts of 255 bytes
--- <fingerprints> is "addons=k7Qx2m" (one name=fp per item in Items.lua). Unknown types are ignored.
+-- AllSet: hidden add-on messages between group members: the send queue, and what AllSet does with each
+-- message it hears. The message formats are defined in one place, Messages.lua (PR.MESSAGES); every
+-- message here is built with PR.Encode and read with PR.Decode. Unknown types are ignored.
 local ADDON, ns = ...
 local PR = {}
 ns.PR = PR
@@ -92,35 +86,34 @@ function PR.QueueSize() return #queue end
 
 local function MyGUID() return UnitGUID("player") or "" end
 
-function PR.ShortId(guid) return (guid or ""):sub(-8) end
-
 function PR.SendQuery(checkId, channel)
-    PR.Send(table.concat({ "Q", checkId, PR.PROTOCOL, MyGUID() }, ";"), channel)
+    PR.Send(PR.Encode("Q", { checkId = checkId, guid = MyGUID() }), channel)
 end
 
 local function SendAnswer(checkId, channel)
-    PR.Send(table.concat({ "A", checkId, PR.PROTOCOL, PR.VERSION, MyGUID(), PR.OwnFingerprints() }, ";"), channel)
+    PR.Send(PR.Encode("A", { checkId = checkId, version = PR.VERSION, guid = MyGUID(),
+                             fingerprints = PR.OwnFingerprints() }), channel)
 end
 
 function PR.SendHello()
     local channel = PR.GroupChannel()
-    if channel then PR.Send(table.concat({ "H", PR.PROTOCOL, PR.VERSION, MyGUID(), PR.OwnFingerprints() }, ";"), channel) end
+    if channel then
+        PR.Send(PR.Encode("H", { version = PR.VERSION, guid = MyGUID(), fingerprints = PR.OwnFingerprints() }), channel)
+    end
 end
 
 function PR.SendFingerprints()
     local channel = PR.GroupChannel()
-    if channel then PR.Send(table.concat({ "F", PR.PROTOCOL, MyGUID(), PR.OwnFingerprints() }, ";"), channel) end
+    if channel then PR.Send(PR.Encode("F", { guid = MyGUID(), fingerprints = PR.OwnFingerprints() }), channel) end
 end
-
-local MSG_MAX = 255
 
 -- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each
 function PR.SendAsk(item, guids, channel)
-    local head = table.concat({ "K", PR.PROTOCOL, MyGUID(), item }, ";") .. ";"
+    local head = PR.Encode("K", { guid = MyGUID(), item = item, ids = "" })        -- ends with ";"
     local cur = ""
     for _, guid in ipairs(guids) do
         local id = PR.ShortId(guid)
-        if cur ~= "" and #head + #cur + 1 + #id > MSG_MAX then PR.Send(head .. cur, channel); cur = "" end
+        if cur ~= "" and #head + #cur + 1 + #id > PR.MSG_MAX then PR.Send(head .. cur, channel); cur = "" end
         cur = cur == "" and id or (cur .. "," .. id)
     end
     if cur ~= "" then PR.Send(head .. cur, channel) end
@@ -129,9 +122,9 @@ end
 -- One of this client's rows, split so that no message is longer than the game allows
 function PR.RowMessages(item, row)
     local head = function(part, parts)
-        return table.concat({ "I", PR.PROTOCOL, MyGUID(), item, row.fp, part .. "/" .. parts }, ";") .. ";"
+        return PR.Encode("I", { guid = MyGUID(), item = item, fp = row.fp, part = part .. "/" .. parts, value = "" })
     end
-    local room = MSG_MAX - #head(99, 99)
+    local room = PR.MSG_MAX - #head(99, 99)
     local chunks, value = {}, row.value
     repeat
         chunks[#chunks + 1] = value:sub(1, room)
@@ -164,51 +157,43 @@ end
 
 local function Valid(guid) return guid and guid ~= "" and guid ~= MyGUID() end
 
--- "addons=k7Qx2m,bags=Zm81cQ" -> { addons = "k7Qx2m", bags = "Zm81cQ" }; nil from an AllSet older than protocol 2
+-- The fingerprints field as a table; nil from an AllSet older than protocol 2
 local function Fingerprints(protocol, text)
     if tonumber(protocol) ~= PR.PROTOCOL or not text then return nil end
-    local t = {}
-    for name, fp in text:gmatch("([%w_]+)=([%w_%-]+)") do t[name] = fp end
-    return t
+    return PR.DecodeFingerprints(text)
 end
 
 -- Incoming
 function PR.OnAddonMessage(text, channel)
-    local f = PR.Split(text or "", ";")
-    local kind = f[1]
+    local kind, m = PR.Decode(text)
     if kind == "Q" then
-        local checkId, senderGUID = f[2], f[4]
-        if not checkId or checkId == "" or not Valid(senderGUID) then return end   -- broken, or our own query
+        if not m.checkId or m.checkId == "" or not Valid(m.guid) then return end   -- broken, or our own query
         -- Answer even in combat: Forever blocks some add-on messages in combat, but where it doesn't,
         -- the leader still sees this player correctly.
-        SendAnswer(checkId, PR.GroupChannel() or channel)
-        if PR.OnSeen then PR.OnSeen(senderGUID, nil) end          -- whoever asks has AllSet too
+        SendAnswer(m.checkId, PR.GroupChannel() or channel)
+        if PR.OnSeen then PR.OnSeen(m.guid, nil) end          -- whoever asks has AllSet too
     elseif kind == "A" then
-        local checkId, version, guid = f[2], f[4], f[5]
-        if not (checkId and Valid(guid) and PR.OnSeen) then return end
-        PR.OnSeen(guid, version, checkId)
-        PR.OnFingerprints(guid, Fingerprints(f[3], f[6]))
+        if not (m.checkId and Valid(m.guid) and PR.OnSeen) then return end
+        PR.OnSeen(m.guid, m.version, m.checkId)
+        PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints))
     elseif kind == "H" then
-        local version, guid = f[3], f[4]
-        if not (Valid(guid) and PR.OnSeen) then return end
-        PR.OnSeen(guid, version, nil, true)
-        PR.OnFingerprints(guid, Fingerprints(f[2], f[5]), true)
+        if not (Valid(m.guid) and PR.OnSeen) then return end
+        PR.OnSeen(m.guid, m.version, nil, true)
+        PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints), true)
     elseif kind == "F" then
-        local guid = f[3]
-        local fps = Fingerprints(f[2], f[4])
-        if Valid(guid) and fps and PR.OnFingerprints then PR.OnFingerprints(guid, fps, true) end
+        local fps = Fingerprints(m.protocol, m.fingerprints)
+        if Valid(m.guid) and fps and PR.OnFingerprints then PR.OnFingerprints(m.guid, fps, true) end
     elseif kind == "K" then
-        local asker, item, ids = f[3], f[4], f[5]
-        if tonumber(f[2]) ~= PR.PROTOCOL or not Valid(asker) or not item or not ids then return end
+        if tonumber(m.protocol) ~= PR.PROTOCOL or not Valid(m.guid) or not m.item or not m.ids then return end
         local me = PR.ShortId(MyGUID())
-        for id in ids:gmatch("[^,]+") do
-            if id == me then SendRow(asker, item); break end
+        for id in m.ids:gmatch("[^,]+") do
+            if id == me then SendRow(m.guid, m.item); break end
         end
     elseif kind == "I" then
-        local guid, item, fp, partOf, value = f[3], f[4], f[5], f[6], f[7]
-        local part, total = (partOf or ""):match("^(%d+)/(%d+)$")
+        local guid, item, fp, value = m.guid, m.item, m.fp, m.value
+        local part, total = (m.part or ""):match("^(%d+)/(%d+)$")
         part, total = tonumber(part), tonumber(total)
-        if tonumber(f[2]) ~= PR.PROTOCOL or not Valid(guid) or not PR.ITEM_BY_NAME[item] or not fp or fp == ""
+        if tonumber(m.protocol) ~= PR.PROTOCOL or not Valid(guid) or not PR.ITEM_BY_NAME[item] or not fp or fp == ""
            or not part or not total or part < 1 or part > total or total > 40 or not value then return end
         local key = guid .. "|" .. item
         local r = incoming[key]
