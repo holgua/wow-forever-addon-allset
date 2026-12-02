@@ -101,6 +101,14 @@ ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
 [ $code -ne 0 ] && out_has "Couldn't find an AllSet download" && [ -f "$addons/AllSet/AllSet.toc" ] \
   && pass "no download for any tag: clear error, install kept" || fail "no download for any tag"
 
+# An outdated copy of the script stops and links the new one; a current copy carries on.
+printf '#!/bin/bash\nSCRIPT_VERSION=999\n' > "$work/newer.sh"
+ALLSET_LATEST_SCRIPT_FILE="$work/newer.sh" ALLSET_FORCE=1 run; code=$?
+[ $code -ne 0 ] && out_has "out of date" && out_has "raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-" \
+  && [ -f "$addons/AllSet/AllSet.toc" ] && pass "outdated script: says so and links the new one" || fail "outdated script"
+ALLSET_LATEST_SCRIPT_FILE="$scripts/install.sh" run; code=$?
+[ $code -eq 0 ] && ! out_has "out of date" && pass "current script: carries on" || fail "current script"
+
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
 pkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet" "$work/pkg/AllSet"; }
 check() { ALLSET_CHECK_ONLY="$work/pkg" run; }

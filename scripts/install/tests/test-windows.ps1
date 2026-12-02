@@ -103,6 +103,18 @@ Run
 Remove-Item Env:ALLSET_TAGS_FILE; Remove-Item Env:ALLSET_FORCE
 if ($code -ne 0 -and $out -match "Couldn't find an AllSet download" -and (Test-Path -LiteralPath $toc)) { Pass 'no download for any tag: clear error, install kept' } else { Fail 'no download for any tag' }
 
+# An outdated copy of the script stops and links the new one; a current copy carries on.
+$newer = Join-Path $work 'newer.cmd'
+Set-Content -LiteralPath $newer -Value '  $scriptVersion = 999'
+$env:ALLSET_LATEST_SCRIPT_FILE = $newer; $env:ALLSET_FORCE = '1'
+Run
+Remove-Item Env:ALLSET_FORCE
+if ($code -ne 0 -and $out -match 'out of date' -and $out -match 'install-allset-windows\.cmd' -and (Test-Path -LiteralPath $toc)) { Pass 'outdated script: says so and links the new one' } else { Fail 'outdated script' }
+$env:ALLSET_LATEST_SCRIPT_FILE = $installer
+Run
+Remove-Item Env:ALLSET_LATEST_SCRIPT_FILE
+if ($code -eq 0 -and $out -notmatch 'out of date') { Pass 'current script: carries on' } else { Fail 'current script' }
+
 # Finds WoW in the usual folders on a local drive without WOW_DIR, and asks which one when there are two.
 $games = Join-Path $env:SystemDrive '\Games\World of Warcraft'
 $root = Join-Path $env:SystemDrive '\World of Warcraft'

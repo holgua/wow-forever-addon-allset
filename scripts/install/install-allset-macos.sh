@@ -58,6 +58,22 @@ if [ -n "${ALLSET_PICK_ONLY:-}" ]; then
   exit 0
 fi
 
+# This copy's version. Raise it with every change to how the script works: an older copy then stops and
+# says to download the new one, instead of quietly doing what the old one did. The script never runs the new copy itself.
+SCRIPT_VERSION=2
+SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-macos.sh"
+if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
+  latest_script=$(cat "$ALLSET_LATEST_SCRIPT_FILE")   # the tests use a saved copy
+else
+  latest_script=$(curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 20 "$SCRIPT_URL" 2>/dev/null || true)
+fi
+latest_version=$(printf '%s\n' "$latest_script" | sed -n 's/^SCRIPT_VERSION=\([0-9][0-9]*\)$/\1/p' | head -1 || true)
+if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
+  echo "Error: This copy of the install script is out of date. Nothing was changed." >&2
+  echo "Download the new one and run that instead: $SCRIPT_URL" >&2
+  exit 1
+fi
+
 REPO="holgua/wow-forever-addon-allset"
 GAME_PROCESS="^World of Warcraft"
 NO_PERMISSION_HINT="Check the folder's permissions in Finder (Get Info), or ask the folder's owner to run the script."
