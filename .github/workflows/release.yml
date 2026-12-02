@@ -1,14 +1,17 @@
-# Releases AllSet automatically. Versions are ascending whole numbers (1, 2, 3); the tag is just the number.
+# Releases AllSet automatically. Versions are <major>.<N>: 0.1, 0.2 ... 0.358. N counts up by one with every release;
+# the major is MAJOR below. The tag is just the version, such as 0.12.
 #
 # 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job:
-#    tests, then the next number after the highest whole-number tag is tagged on that commit.
+#    tests, then the commit is tagged MAJOR.<highest N so far + 1> (MAJOR.1 if there is none yet).
 # 2. The "version" job then starts this workflow again on the new tag (a tag pushed with GITHUB_TOKEN
 #    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
 #    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
 #
 # Manual fallback (Actions → Release → Run workflow):
 #   on main: releases main (tags it first if it has no version yet, otherwise re-uploads that version);
-#   on a tag such as 3: re-uploads that version.
+#   on a tag such as 0.3: re-uploads that version.
+#
+# To move to version 1: change MAJOR to "1" in a pull request. The next release after the merge is 1.1.
 name: Release
 
 on:
@@ -21,6 +24,9 @@ on:
       - ".github/workflows/release.yml"
       - "!tests/**"
   workflow_dispatch:
+
+env:
+  MAJOR: "0"   # the version before the dot
 
 permissions:
   contents: write   # push the tag, create the GitHub release
@@ -51,14 +57,14 @@ jobs:
         id: tag
         run: |
           git fetch --tags --force origin
-          existing=$(git tag --points-at HEAD | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          existing=$(git tag --points-at HEAD | grep -E "^${MAJOR}\.[0-9]+$" | head -1 || true)
           if [ -n "$existing" ]; then
             echo "This commit is already version $existing."
             echo "version=$existing" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          last=$(git tag -l | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
-          next=$(( ${last:-0} + 1 ))
+          last=$(git tag -l "${MAJOR}.*" | grep -E "^${MAJOR}\.[0-9]+$" | cut -d. -f2 | sort -n | tail -1 || true)
+          next="${MAJOR}.$(( ${last:-0} + 1 ))"
           git tag "$next"
           git push origin "refs/tags/$next"
           echo "Tagged version $next."
@@ -85,8 +91,8 @@ jobs:
 
       - name: Check the tag is a version number
         run: |
-          if ! [[ "$GITHUB_REF_NAME" =~ ^[0-9]+$ ]]; then
-            echo "::error::$GITHUB_REF_NAME is not a version number (1, 2, 3)."
+          if ! [[ "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version such as 0.12."
             exit 1
           fi
 
