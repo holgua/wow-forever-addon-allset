@@ -31,6 +31,13 @@ New-Item -ItemType Directory -Force -Path (Join-Path $env:WOW_DIR '_forever_') |
 Run
 if ($code -eq 0 -and $out -match 'Installed AllSet' -and (Test-Path -LiteralPath $toc)) { Pass 'fresh install (AddOns folder created)' } else { Fail 'fresh install' }
 
+# The newest version is the highest number, not the first one GitHub lists (it lists 0.9 before 0.10).
+$hdr = @{ 'User-Agent' = 'AllSet-test' }; if ($env:GITHUB_TOKEN) { $hdr['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
+$newest = Invoke-RestMethod -Uri 'https://api.github.com/repos/holgua/wow-forever-addon-allset/releases?per_page=100' -Headers $hdr |
+  ForEach-Object { $_.tag_name } | Sort-Object { [int]($_ -replace '^(\d+)\..*$', '$1') }, { [int]($_ -replace '^\d+\.(\d+).*$', '$1') } | Select-Object -Last 1
+$installed = ((Get-Content -LiteralPath $toc) -match '^## Version: ') -replace '^## Version: ', ''
+if ($newest -and "$installed" -eq $newest) { Pass "installs the highest version ($installed)" } else { Fail "installs the highest version (got $installed, newest $newest)" }
+
 Run
 if ($code -eq 0 -and $out -match 'already installed and up to date') { Pass 'same version: nothing to do' } else { Fail 'same version' }
 

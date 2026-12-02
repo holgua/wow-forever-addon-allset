@@ -24,6 +24,14 @@ mkdir -p "$WOW_DIR/_forever_"
 run && out_has "Installed AllSet" && [ -f "$addons/AllSet/AllSet.toc" ] \
   && pass "fresh install (AddOns folder created)" || fail "fresh install"
 
+# The newest version is the highest number, not the first one GitHub lists (it lists 0.9 before 0.10).
+auth=(); [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+newest=$(curl -fsSL ${auth[@]+"${auth[@]}"} "https://api.github.com/repos/holgua/wow-forever-addon-allset/releases?per_page=100" \
+  | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' | sort -t. -k1,1n -k2,2n | tail -1)
+installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
+[ -n "$newest" ] && [ "$installed" = "$newest" ] \
+  && pass "installs the highest version ($installed)" || fail "installs the highest version (got $installed, newest $newest)"
+
 run && out_has "already installed and up to date" \
   && pass "same version: nothing to do" || fail "same version"
 

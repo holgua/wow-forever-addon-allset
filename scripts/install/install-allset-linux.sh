@@ -108,8 +108,8 @@ if pgrep -if "$GAME_PROCESS" >/dev/null 2>&1; then
   echo "Note: WoW seems to be running. After installing, type /reload in game (or log out and back in)."
 fi
 
-# Newest release first (the API lists them newest first, pre-releases included).
-official_api="https://api.github.com/repos/$REPO/releases?per_page=10"
+# All recent releases, pre-releases included.
+official_api="https://api.github.com/repos/$REPO/releases?per_page=100"
 releases_url="${ALLSET_RELEASES_URL:-$official_api}"   # the tests point this at a dead address
 auth=()
 # Only GitHub's own test machines send a token, and only to GitHub; a token in a tester's environment is never used.
@@ -118,8 +118,11 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "$relea
 fi
 releases=$(curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 ${auth[@]+"${auth[@]}"} "$releases_url" 2>/dev/null) \
   || fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
+# Pick the highest version number, not the first in the list: GitHub doesn't list 0.10 after 0.9.
 url=$(printf '%s' "$releases" | grep -o '"browser_download_url": *"[^"]*-forever\.zip"' \
-  | head -1 | sed 's/.*"\(https[^"]*\)"/\1/' || true)
+  | sed 's/.*"\(https[^"]*\)"/\1/' \
+  | awk '{ v = $0; sub(/.*\/AllSet-/, "", v); split(v, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
+  | sort -k1,1nr -k2,2nr | head -1 | cut -d' ' -f3- || true)
 [ -n "$url" ] || fail "Couldn't find an AllSet download on GitHub."
 printf '%s' "$url" | grep -Eq "$DOWNLOAD_URL_PATTERN" \
   || fail "Refusing to download from an unexpected address: $url"

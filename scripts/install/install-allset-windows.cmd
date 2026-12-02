@@ -88,8 +88,8 @@ try {
     Write-Host 'Note: WoW is running. After installing, type /reload in game (or log out and back in).'
   }
 
-  # Newest release first (the API lists them newest first, pre-releases included).
-  $officialApi = "https://api.github.com/repos/$repo/releases?per_page=10"
+  # All recent releases, pre-releases included.
+  $officialApi = "https://api.github.com/repos/$repo/releases?per_page=100"
   $releasesUrl = if ($env:ALLSET_RELEASES_URL) { $env:ALLSET_RELEASES_URL } else { $officialApi }   # the tests point this at a dead address
   $headers = @{ 'User-Agent' = 'AllSet-installer' }
   # Only GitHub's own test machines send a token, and only to GitHub; a token in a tester's environment is never used.
@@ -100,11 +100,10 @@ try {
   } catch {
     Fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
   }
-  $asset = $null
-  foreach ($r in $releases) {
-    $asset = $r.assets | Where-Object { $_.name -like '*-forever.zip' } | Select-Object -First 1
-    if ($asset) { break }
-  }
+  # Pick the highest version number, not the first in the list: GitHub doesn't list 0.10 after 0.9.
+  $asset = @($releases | ForEach-Object { $_.assets } | Where-Object { $_.name -match '^AllSet-(\d+)\.(\d+)\D.*-forever\.zip$' } |
+    Sort-Object -Descending -Property @{ Expression = { [int]($_.name -replace '^AllSet-(\d+)\..*$', '$1') } },
+                                      @{ Expression = { [int]($_.name -replace '^AllSet-\d+\.(\d+)\D.*$', '$1') } }) | Select-Object -First 1
   if (-not $asset) { Fail "Couldn't find an AllSet download on GitHub." }
   if ($asset.browser_download_url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $($asset.browser_download_url)" }
   if ($asset.size -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
