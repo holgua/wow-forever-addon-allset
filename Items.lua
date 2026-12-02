@@ -7,7 +7,10 @@
 --   name    the row's name on the wire
 --   what    what the row holds, in words
 --   read    function() -> the encoded value, read on this client only
---   decode  function(value) -> the table the rules and the overlay use
+--   decode  function(value) -> what the rules and the overlay use
+--   inline  true: the value is so short that it travels in place of a fingerprint (answers, hellos and
+--           F messages carry "name=value"), so it is never asked for. Only letters, digits, "_" and "-",
+--           at most 8 characters
 local _, ns = ...
 local PR = ns.PR
 
@@ -40,9 +43,30 @@ local function DecodeAddOns(value)
     return { list = list, byName = byName, loaded = loaded }
 end
 
+-- Unspent talent points, from the game's talent system: "0", "2", or "unknown" when the game doesn't say.
+-- WoW Forever has C_ClassTalents and C_Traits (checked in game on 2 Dec 2026: quantity is the unspent
+-- points, maxQuantity is level - 9); it has no GetTalentTabInfo and no UnitCharacterPoints.
+local function ReadUnspentTalentPoints()
+    local ct, tr = C_ClassTalents, C_Traits
+    local config = ct and ct.GetActiveConfigID and ct.GetActiveConfigID()
+    local info = config and tr and tr.GetConfigInfo and tr.GetConfigInfo(config)
+    if not (info and info.treeIDs and tr.GetTreeCurrencyInfo) then return "unknown" end
+    local total, found = 0, false
+    for _, treeID in ipairs(info.treeIDs) do
+        for _, c in ipairs(tr.GetTreeCurrencyInfo(config, treeID, false) or {}) do
+            if type(c.quantity) == "number" and not PR.Secret(c.quantity) then
+                total, found = total + c.quantity, true
+            end
+        end
+    end
+    return found and tostring(total) or "unknown"
+end
+
 PR.ITEMS = {
     { name = "addons", what = "Every installed add-on: folder name and state",
       read = ReadAddOns, decode = DecodeAddOns },
+    { name = "unspentTalentPoints", what = "How many talent points are unspent, or unknown", inline = true,
+      read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -75,18 +99,20 @@ function PR.OwnRow(name)
     if not own[name] then
         local item = PR.ITEM_BY_NAME[name]
         local value = item.read()
-        own[name] = { value = value, fp = PR.Fingerprint(value) }
+        own[name] = { value = value, fp = item.inline and value or PR.Fingerprint(value) }
     end
     return own[name]
 end
 
--- Read every row again; returns true if a fingerprint changed
-function PR.RefreshOwnRows()
+-- Read rows again (only this one when a name is given); returns true if a fingerprint changed
+function PR.RefreshOwnRows(only)
     local changed = false
     for _, item in ipairs(PR.ITEMS) do
-        local before = own[item.name] and own[item.name].fp
-        own[item.name] = nil
-        if PR.OwnRow(item.name).fp ~= before then changed = true end
+        if not only or only == item.name then
+            local before = own[item.name] and own[item.name].fp
+            own[item.name] = nil
+            if PR.OwnRow(item.name).fp ~= before then changed = true end
+        end
     end
     return changed
 end

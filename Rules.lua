@@ -28,17 +28,30 @@ PR.DEFAULT_RULES = {
           local problems = PR.AddOnProblems(guid, settings.required)
           if problems and #problems > 0 then return { rule = "required-addons", problems = problems } end
       end },
+    { name = "unspent-talent-points", uses = "unspentTalentPoints",
+      settings = { enabled = true },     -- on: any unspent talent point makes a player not ready
+      check = function(guid, settings)
+          if not settings.enabled then return nil end
+          local points = PR.Row(guid, "unspentTalentPoints")
+          if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
+      end },
 }
 
 local BY_NAME = {}
 for _, r in ipairs(PR.DEFAULT_RULES) do BY_NAME[r.name] = r end
 local current = {}          -- [rule name] = the settings table handed to check, reused (no garbage per call)
 
--- The leader's settings for a rule: their saved overrides, else a copy of the defaults
+-- The leader's settings for a rule: their saved overrides, else a copy of the defaults.
+-- A rule the leader switched off is saved in AllSetDB.off ({ [rule name] = true }).
 function PR.RuleSettings(name)
     local rule = BY_NAME[name]
     if not rule or not rule.settings then return nil end
     PR.db = PR.db or {}
+    if rule.settings.enabled ~= nil then
+        current[name] = current[name] or {}
+        current[name].enabled = not (PR.db.off and PR.db.off[name])
+        return current[name]
+    end
     if name == "required-addons" then
         if not PR.db.required then
             PR.db.required = {}
@@ -50,6 +63,17 @@ function PR.RuleSettings(name)
     end
     return rule.settings
 end
+
+-- Switch a rule that has an "enabled" setting on or off for this leader (saved)
+function PR.SetRuleEnabled(name, on)
+    PR.db = PR.db or {}
+    PR.db.off = PR.db.off or {}
+    PR.db.off[name] = (not on) or nil
+    if next(PR.db.off) == nil then PR.db.off = nil end
+    if PR.Changed then PR.Changed() end
+end
+
+function PR.RuleEnabled(name) return PR.RuleSettings(name).enabled end
 
 -- The required add-ons list (folder names), as the leader set it
 function PR.Required() return PR.RuleSettings("required-addons").required end
@@ -81,6 +105,14 @@ function PR.Violation(guid, name)
     local rule = BY_NAME[name]
     if not rule then return nil end
     return rule.check(guid, PR.RuleSettings(name))
+end
+
+-- Whether this player breaks any rule other than has-allset (makes no garbage: badges ask for 40 players)
+function PR.NotReady(guid)
+    for _, rule in ipairs(PR.DEFAULT_RULES) do
+        if not rule.always and rule.check(guid, PR.RuleSettings(rule.name)) then return true end
+    end
+    return false
 end
 
 -- Every violation for this player, in rule order (an empty table when the player passes)

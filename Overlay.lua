@@ -1,5 +1,5 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
---   name, assigned role, level and class; the verdict; Location; Status; and the AddOns group:
+--   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; and the AddOns group:
 --   how many add-ons are loaded and every one that isn't. A required one that fails is orange.
 -- Text is never cut short: every line wraps and the overlay grows to fit.
 local _, ns = ...
@@ -33,6 +33,16 @@ function PR.StatusText(g)
         return g.offlineFor and ("Offline for " .. PR.Duration(g.offlineFor)) or "Offline"
     end
     return STATUS[g.status]
+end
+
+-- "2" (failing when the rule is broken), "Checking...", "Unknown, older AllSet", "Unknown"
+function PR.TalentPointsRow(guid, violation)
+    local status = PR.RowStatus(guid, "unspentTalentPoints")
+    if status == "older" then return "Unknown, older AllSet" end
+    if status == "pending" then return "Checking..." end
+    local n = PR.Row(guid, "unspentTalentPoints")
+    if not n then return "Unknown" end
+    return tostring(n), violation and true or false
 end
 
 -- The AddOns group: "AddOns: 56 of 58 loaded", then every add-on that isn't loaded with its state.
@@ -74,6 +84,9 @@ function PR.Model(guid)
         verdict = OFFLINE_VERDICT[p and p.allset or ""] or "Not checked before going offline"
         if addonViolation then verdict = "Not ready before going offline" end
     end
+    local talentViolation = p and p.allset == "yes" and PR.Violation(guid, "unspent-talent-points")
+    if state == "offline" and talentViolation then verdict = "Not ready before going offline" end
+    local talents, talentsFail = PR.TalentPointsRow(guid, talentViolation)
     local groups = { PR.AddOnsGroup(guid, addonViolation) }
     local g = PR.GameState(unit, guid)
     return {
@@ -83,7 +96,8 @@ function PR.Model(guid)
         line = (g.level and ("Level " .. g.level) or "Level unknown") .. " " .. (g.class or ""),
         state = state,
         verdict = verdict,
-        rows = { { "Location", PR.LocationText(g) }, { "Status", PR.StatusText(g) } },
+        rows = { { "Location", PR.LocationText(g) }, { "Status", PR.StatusText(g) },
+                 { "Unspent talent points", talents, talentsFail } },
         groups = groups,
     }
 end
@@ -140,7 +154,7 @@ f.verdict:SetWordWrap(true)
 f.verdict:SetPoint("TOPLEFT", f.mark, "TOPRIGHT", 8, -5)
 
 f.rows = {}
-for i = 1, 2 do
+for i = 1, 3 do
     f.rows[i] = { key = Text("GameFontDisableSmall", math.floor(INNER * 0.36)),
                   value = Text("GameFontHighlightSmall", math.floor(INNER * 0.62), "RIGHT") }
 end
@@ -237,6 +251,7 @@ function PR.RefreshOverlay()
     for i, row in ipairs(model.rows) do
         f.rows[i].key:SetText(row[1])
         f.rows[i].value:SetText(row[2])
+        if row[3] then f.rows[i].value:SetTextColor(1.00, 0.60, 0.30) else f.rows[i].value:SetTextColor(1, 1, 1) end
     end
     local group = model.groups[1]
     if group then

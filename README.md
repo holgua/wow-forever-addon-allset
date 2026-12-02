@@ -11,6 +11,8 @@ AllSet is a group check for WoW Forever, made for whoever leads groups of new or
 
 Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost. The details stay current while they're open.
 
+Unspent talent points make a player not ready too: their badge is orange and their details say how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
+
 Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge is orange and their details list the add-ons that fail. Every player's details show how many of their add-ons are loaded and which aren't.
 
 Your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
@@ -32,6 +34,7 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset require <name>` | Add one of your add-ons to the list everyone must have (up to 10; part of the name is enough) |
 | `/allset unrequire <name>` | Remove an add-on from that list |
 | `/allset addons` | Show that list |
+| `/allset talentpoints on` or `off` | Whether unspent talent points make a player not ready (on at first) |
 | `/allset help` | List the commands |
 
 You can also click AllSet (the thumbs-up icon) in the add-on menu next to the minimap. Right-click any badge to hide them all.
@@ -42,7 +45,7 @@ Green and grey badges go away after 2 minutes; orange ones stay until the player
 
 ## What it shares
 
-That AllSet is installed and its version number, and every add-on you have installed with its state (loaded, disabled, out of date and so on). Your add-on list goes only to group members whose AllSet asks for it, after they ran a check this session; your list of required add-ons is never sent. It goes as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
+That AllSet is installed and its version number, how many talent points you haven't spent, and every add-on you have installed with its state (loaded, disabled, out of date and so on). Your add-on list goes only to group members whose AllSet asks for it, after they ran a check this session; your list of required add-ons is never sent. It goes as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
 
 ## Good to know
 

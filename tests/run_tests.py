@@ -60,6 +60,8 @@ class World:
         for folder, state in self.members[idx].get("addons", {}).items():
             installed.append(dict(folder=folder, title=folder, state=state))
         g.ADDONS = lua.table_from([lua.table_from(a) for a in installed])
+        g.UNSPENT = self.members[idx].get("unspent", 0)
+        g.TALENTS_MISSING = self.members[idx].get("no_talents", False)
         name = self.members[idx]["name"]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, sender, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
@@ -572,13 +574,92 @@ check(any(m.startswith("F;") for _, m, _ in w29.sent), "the player announces the
 check(w29.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the leader asks for the new row and turns Cira green")
 check(w29.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "one chat line: " + w29.prints(LEAD)[-1])
 
+# 30. Unspent talent points: sent inline with the fingerprints, judged on the checker
+def talent_party():
+    p = addon_party()
+    p[2]["unspent"] = 2
+    return p
+
+
+w30 = World(talent_party())
+w30.slash(LEAD, ""); w30.run(3.5)
+answers = [m for s_, m, _ in w30.sent if m.startswith("A;")]
+check(any(m.endswith(",unspentTalentPoints=2") for m in answers) and any(m.endswith(",unspentTalentPoints=0") for m in answers),
+      "unspent talent points travel in the answer: %r" % answers[:1])
+check(not any(m.startswith("K;") and ";unspentTalentPoints;" in m for _, m, _ in w30.sent),
+      "nobody asks for unspent talent points: the answer carries them")
+check(w30.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "2 unspent talent points: Cira is not ready")
+check(w30.badge(LEAD, "Borin Stonehand")[0] == "installed", "0 unspent talent points: Borin is green")
+o = w30.open(LEAD, "Cira Moonwhisper")
+check(o["verdict"] == "Not ready" and (o["k3"], o["v3"], o["o3"]) == ("Unspent talent points", "2", True),
+      "overlay: Unspent talent points 2, orange: %r" % ((o["verdict"], o["k3"], o["v3"], o["o3"]),))
+check(o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled", "the AddOns group is unchanged: " + o["group"])
+o = w30.open(LEAD, "Borin Stonehand")
+check((o["k3"], o["v3"], o["o3"]) == ("Unspent talent points", "0", False), "overlay: 0, not orange")
+o = w30.open(LEAD, "Dax Ironfoot")
+check((o["k3"], o["v3"]) == ("Unspent talent points", "Unknown"), "no AllSet: the key is in the same place, Unknown")
+o = w30.open(LEAD, "Eli Dawnshade")
+check(o["k3"] == "Unspent talent points", "offline: the key is in the same place")
+line = w30.prints(LEAD)[-1]
+check("Not ready: Cira Moonwhisper (2 unspent talent points)." in line, "chat line: " + line)
+w30.slash(LEAD, "post")
+posted = [m for _, m, _ in w30.chat]
+check("AllSet: Cira Moonwhisper: spend 2 unspent talent points." in posted, "post to group: %r" % posted)
+
+# Spending points one after the other sends one message
+gc = w30.g("Cira Moonwhisper")
+start = len(w30.sent)
+gc.UNSPENT = 1; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(0.3)
+gc.UNSPENT = 0; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(3)
+sent = [m for _, m, _ in w30.sent[start:]]
+check(len(sent) == 1 and sent[0].startswith("F;") and sent[0].endswith(",unspentTalentPoints=0"),
+      "two points spent in a row: one F message: %r" % sent)
+check(w30.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "Cira spent her points: green")
+check(w30.prints(LEAD)[-1] == "|cffffcc00AllSet|r: Cira Moonwhisper has AllSet.", "one chat line: " + w30.prints(LEAD)[-1])
+
+# A level-up mid-run
+gb = w30.g("Borin Stonehand")
+start = len(w30.sent)
+gb.UNSPENT = 1; w30.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 21); w30.run(3)
+sent = [m for _, m, _ in w30.sent[start:]]
+check(len(sent) == 1 and sent[0].startswith("F;"), "a level-up sends one message and nobody asks for a row: %r" % sent)
+check(w30.badge(LEAD, "Borin Stonehand")[0] == "notready", "after a level-up: Borin is not ready")
+check("Borin Stonehand has AllSet. 1 unspent talent point. " in w30.prints(LEAD)[-1], "chat: " + w30.prints(LEAD)[-1])
+
+# The leader switches the rule off: the number stays, the judgement goes
+w30.slash(LEAD, "talentpoints off")
+check(w30.badge(LEAD, "Borin Stonehand")[0] == "installed", "rule off: Borin is green")
+o = w30.open(LEAD, "Borin Stonehand")
+check((o["v3"], o["o3"]) == ("1", False), "rule off: the overlay still shows 1, not orange")
+check(dict(w30.g(LEAD).AllSetDB.off.items()) == {"unspent-talent-points": True}, "the switch is saved")
+check(w30.prints(LEAD)[-1].endswith("Unspent talent points don't make a player not ready. Turn on: /allset talentpoints on"),
+      w30.prints(LEAD)[-1])
+w30.slash(LEAD, "talentpoints on")
+check(w30.badge(LEAD, "Borin Stonehand")[0] == "notready" and w30.g(LEAD).AllSetDB.off is None, "rule on again")
+
+# An AllSet that doesn't know the item, and a client without the talent API
+p31 = talent_party()[:3]
+p31[2]["no_talents"] = True
+w31 = World(p31)
+gb = w31.g("Borin Stonehand")
+w31.clients["Borin Stonehand"].execute("AllSet.ITEMS[2] = nil; AllSet.ITEM_BY_NAME.unspentTalentPoints = nil")
+w31.slash(LEAD, ""); w31.run(3.5)
+o = w31.open(LEAD, "Borin Stonehand")
+check(o["v3"] == "Unknown, older AllSet" and w31.badge(LEAD, "Borin Stonehand")[0] == "installed",
+      "an AllSet without the item: Unknown, older AllSet, not judged")
+o = w31.open(LEAD, "Cira Moonwhisper")
+check(o["v3"] == "Unknown" and w31.badge(LEAD, "Cira Moonwhisper")[0] == "installed",
+      "no talent API on the client: Unknown, not judged")
+check(any(m.endswith(",unspentTalentPoints=unknown") for _, m, _ in w31.sent), "it says unknown on the wire")
+
 # ---------------------------------------------------------------------------
 # Layers: state, rules and display are separate
 # ---------------------------------------------------------------------------
 wl = World(addon_party())
 gl = wl.g(LEAD)
 rules = [r.name for r in gl.PR.DEFAULT_RULES.values()]
-check(rules == ["has-allset", "required-addons"], "default rules, in one table: %r" % rules)
+check(rules == ["has-allset", "required-addons", "unspent-talent-points"], "default rules, in one table: %r" % rules)
+check(gl.PR.DEFAULT_RULES[3].settings.enabled, "default rules: unspent talent points are on")
 check(gl.PR.DEFAULT_RULES[1].always and len(list(gl.PR.DEFAULT_RULES[2].settings.required.values())) == 0,
       "default rules: 'has AllSet' is always on, the required add-ons list starts empty")
 wl.slash(LEAD, ""); wl.run(3.5)
@@ -662,7 +743,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 2, "I": 117},
       "budget: the first check of a session is 40 messages plus 2 asks and 39 rows in 3 parts each %r" % kinds)
 check(per_sender[RL] <= 3 and max(v for k, v in per_sender.items() if k != RL) <= 4,
       "budget: first check: the checker sends at most 3 messages, everyone else at most 4")
-check(sum(len(m) for _, m, _ in msgs) <= 26000, "budget: first check in a raid of 40 is at most 26 KB, rows whispered (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 26400, "budget: first check in a raid of 40 is at most 26.4 KB, rows whispered (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -674,7 +755,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 2400, "budget: a later check is at most 2.4 KB (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 2600, "budget: a later check is at most 2.6 KB (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 

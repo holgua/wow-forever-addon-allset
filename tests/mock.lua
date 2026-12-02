@@ -116,6 +116,18 @@ C_Map = {
 }
 InCombatLockdown = function() return COMBAT == true end
 
+-- The talent system as WoW Forever has it (checked in game): one tree, one currency, quantity = unspent.
+-- Python sets UNSPENT (a number) or TALENTS_MISSING (no talent API at all).
+UNSPENT = UNSPENT or 0
+if not TALENTS_MISSING then
+    C_ClassTalents = { GetActiveConfigID = function() return 7001 end }
+    C_Traits = {
+        GetConfigInfo = function(id) return { ID = id, treeIDs = { 790 } } end,
+        GetTreeCurrencyInfo = function(_, _, _)
+            return { { traitCurrencyID = 3820, quantity = UNSPENT, spent = 13, maxQuantity = 13 + UNSPENT, spentInTree = 13 } }
+        end,
+    }
+end
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
 -- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt
@@ -218,7 +230,9 @@ function OVERLAY()
     local m = f.model
     return { name = f.name:GetText(), sub = f.sub:GetText(), verdict = f.verdict:GetText(), state = m.state,
              k1 = f.rows[1].key:GetText(), v1 = f.rows[1].value:GetText(),
-             k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(), group = GROUP_TEXT(f) }
+             k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(),
+             k3 = f.rows[3].key:GetText(), v3 = f.rows[3].value:GetText(),
+             o3 = f.rows[3].value.g ~= nil and f.rows[3].value.g < 0.7, group = GROUP_TEXT(f) }
 end
 -- "AddOns: 2 of 3 loaded: BugSack = Disabled, required; Details = Missing, required", or "" with no group
 function GROUP_TEXT(f)

@@ -29,7 +29,8 @@ PR.MESSAGES = {
                  { "protocol", "2" },
                  { "version", "the sender's AllSet version, like 0.7-alpha" },
                  { "guid", "the sender's GUID" },
-                 { "fingerprints", "one name=fp per item in Items.lua, comma-separated: addons=k7Qx2m" } } },
+                 { "fingerprints", "one name=fp per item in Items.lua, comma-separated; an inline item sends its value "
+                   .. "instead of a fingerprint: addons=k7Qx2m,unspentTalentPoints=2" } } },
     { type = "H", name = "Hello", from = "every AllSet", to = "group",
       when = "on load and on joining a group",
       fields = { { "protocol", "2" },
@@ -83,7 +84,7 @@ function PR.Decode(text)
     return def.type, t
 end
 
--- The fingerprints field: { { name, fp }, ... } <-> "addons=k7Qx2m,bags=Zm81cQ"
+-- The fingerprints field: { { name, fp }, ... } <-> "addons=k7Qx2m,unspentTalentPoints=2"
 function PR.EncodeFingerprints(list)
     local parts = {}
     for i, x in ipairs(list) do parts[i] = x[1] .. "=" .. x[2] end
