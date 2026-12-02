@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.6-alpha
+
+No changes in the game. The download no longer contains the install scripts by mistake (0.4-alpha and 0.5-alpha did), so the install scripts accept it again. From this version on, new versions are on GitHub only, not on CurseForge.
+
 ## 0.5-alpha
 
 No changes for players. Inside, AllSet now keeps three things apart: what players reported, the rules that judge it (`Rules.lua`, with the rules AllSet ships in one table) and what badges, the overlay and chat lines show. This prepares sharing more about each player later.
