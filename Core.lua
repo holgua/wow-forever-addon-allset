@@ -606,8 +606,8 @@ local function RefreshTalents()
     end
 end
 
--- Bags change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
--- a change, and send an F message at most every 30 s (a check reads them fresh anyway). Nothing is sent before this
+-- Bags and food change with every loot, durability with every death and gear change: read the frequent rows again
+-- 1 s after a change, and send an F message at most every 30 s (a check reads them fresh anyway). Nothing is sent before this
 -- player's hello.
 local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, UPDATE_INVENTORY_DURABILITY = true,
                           PLAYER_EQUIPMENT_CHANGED = true }
@@ -623,13 +623,22 @@ local function RefreshFrequent()
     end
 end
 
+local function QueueFrequent()
+    if PR.loggedIn and not frequentQueued then
+        frequentQueued = true
+        C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)
+    end
+end
+-- An item in the bags the game hadn't loaded yet (its food and drink kind is unknown until then)
+pcall(f.RegisterEvent, f, "ITEM_DATA_LOAD_RESULT")
+
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if FREQUENT_EVENTS[event] then
-        if PR.loggedIn and not frequentQueued then
-            frequentQueued = true
-            C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)
-        end
+        QueueFrequent()
+    elseif event == "ITEM_DATA_LOAD_RESULT" then
+        if PR.FoodPending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then
+        if event == "PLAYER_LEVEL_UP" then QueueFrequent() end   -- which food and drink fit the level
         if PR.loggedIn and not talentsQueued then
             talentsQueued = true
             C_Timer.After(1, RefreshTalents)

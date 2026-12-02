@@ -1,6 +1,7 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
 --   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; Durability (the
---   equipped item with the lowest durability, or the broken ones); the Bag space group:
+--   equipped item with the lowest durability, or the broken ones); Food and drink (buff food, plain food and drinks
+--   that fit the player's level); the Bag space group:
 --   free slots of the normal bags, then of each special bag type; and the AddOns group: how many add-ons are loaded
 --   and every one that isn't. A required one that fails is orange.
 -- Text is never cut short: every line wraps and the overlay grows to fit. Clicking the name opens the debug panel.
@@ -64,6 +65,23 @@ function PR.DurabilityRow(guid, violation)
     end
     if violation and #row.broken == 0 then return durabilityText[row] .. ", min. " .. violation.min .. "%", true end
     return durabilityText[row], violation and true or false
+end
+
+-- "5 buff food, 20 plain food, 40 drinks"; no drinks for a player without mana: "10 buff food, 30 plain food";
+-- "Checking...", "Unknown, older AllSet", "Unknown". Formatted once per row.
+local foodText = setmetatable({}, { __mode = "k" })   -- [decoded row] = text
+function PR.FoodRow(guid)
+    local status = PR.RowStatus(guid, "food")
+    if status == "older" then return "Unknown, older AllSet" end
+    if status == "pending" then return "Checking..." end
+    local row = PR.Row(guid, "food")
+    if not (row and row.known) then return "Unknown" end
+    if not foodText[row] then
+        local text = ("%d buff food, %d plain food"):format(row.buff, row.food)
+        if row.drinks then text = text .. (", %d %s"):format(row.drinks, row.drinks == 1 and "drink" or "drinks") end
+        foodText[row] = text
+    end
+    return foodText[row]
 end
 
 -- The AddOns group: "AddOns: 56 of 58 loaded", then every add-on that isn't loaded with its state,
@@ -151,7 +169,8 @@ function PR.Model(guid)
         state = state,
         verdict = verdict,
         rows = { { "Location", PR.LocationText(g) }, { "Status", PR.StatusText(g) },
-                 { "Unspent talent points", talents, talentsFail }, { "Durability", durability, durabilityFail } },
+                 { "Unspent talent points", talents, talentsFail }, { "Durability", durability, durabilityFail },
+                 { "Food and drink", PR.FoodRow(guid) } },
         groups = groups,
     }
 end
@@ -220,7 +239,7 @@ f.verdict:SetWordWrap(true)
 f.verdict:SetPoint("TOPLEFT", f.mark, "TOPRIGHT", 8, -5)
 
 f.rows = {}
-for i = 1, 4 do
+for i = 1, 5 do
     f.rows[i] = { key = Text("GameFontDisableSmall", math.floor(INNER * 0.36)),
                   value = Text("GameFontHighlightSmall", math.floor(INNER * 0.62), "RIGHT") }
 end

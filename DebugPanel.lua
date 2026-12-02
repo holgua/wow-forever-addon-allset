@@ -2,7 +2,8 @@
 -- holds about one player, yourself included (with /allset debug when you're alone), as grouped key/value rows:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (each shared row's
 --   status, fingerprints and times), Rules (each rule's result), Bags (every bag slot: free and total slots, type),
---   Durability (every equipped item that has durability), AddOns (every add-on with its state and letter)
+--   Durability (every equipped item that has durability), Food and drink (buff food, plain food, drinks),
+--   AddOns (every add-on with its state and letter)
 --   and Cache, whole group. Every value comes from the cache and carries its source and age: "· local, 41 s ago".
 -- It is for debugging, so it shows what the overlay leaves out on purpose: versions, times, fingerprints.
 -- Like the overlay it only formats; text is never cut short, and a panel taller than the screen scrolls.
@@ -216,6 +217,19 @@ local function DurabilityGroup(guid)
     return { name = "Durability", rows = rows }
 end
 
+-- Buff food, plain food and drinks that fit the player's level, each row with the source and age of the food row it
+-- comes from. No Drinks row for a player without mana.
+local function FoodGroup(guid)
+    local row = PR.Row(guid, "food")
+    if not row then return { name = "Food and drink: " .. ROW_STATUS[PR.RowStatus(guid, "food")], rows = {} } end
+    if not row.known then return { name = "Food and drink: Unknown, the game didn't say" .. Tag(guid, "food"), rows = {} } end
+    local rows = {}
+    Row(rows, "Buff food", tostring(row.buff), guid, "food")
+    Row(rows, "Plain food", tostring(row.food), guid, "food")
+    if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
+    return { name = "Food and drink", rows = rows }
+end
+
 -- The cache as a whole: how much it holds and what is on its way
 local function WholeGroup()
     local players, entries, byLocal, byNet = 0, 0, 0, 0
@@ -249,7 +263,7 @@ function PR.DebugPanelModel(guid)
     if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
     return { name = PR.Get(guid, "game.name"), class = PR.Get(guid, "game.classFile"), groups = {
         PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), BagsGroup(guid), DurabilityGroup(guid),
-        AddOnsGroup(guid), WholeGroup(),
+        FoodGroup(guid), AddOnsGroup(guid), WholeGroup(),
     } }
 end
 

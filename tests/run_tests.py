@@ -68,6 +68,10 @@ class World:
         if "durability" in self.members[idx]:
             g.DURABILITY = lua.table_from({k: lua.table_from(v) for k, v in self.members[idx]["durability"].items()})
         g.DURABILITY_MISSING = self.members[idx].get("no_durability", False)
+        if "contents" in self.members[idx]:
+            g.CONTENTS = lua.table_from({bag: lua.table_from({slot: lua.table_from(v) for slot, v in slots.items()})
+                                         for bag, slots in self.members[idx]["contents"].items()})
+        g.LOCALE = self.members[idx].get("locale")
         name = self.members[idx]["name"]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, sender, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
@@ -416,7 +420,7 @@ check(line == "|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed: Dax Ironfo
               "Not ready: Cira Moonwhisper (BugSack: Disabled, Details: Missing). Offline: Eli Dawnshade. " + LINK,
       "summary line with add-ons: " + line)
 k20 = kinds_of(w20.sent)
-check(k20 == {"Q": 1, "A": 2, "K": 3, "I": 6}, "a first check: query, answers, one ask per item, one row each: %r" % k20)
+check(k20 == {"Q": 1, "A": 2, "K": 4, "I": 8}, "a first check: query, answers, one ask per item, one row each: %r" % k20)
 check(all(ch == "WHISPER" for _, m, ch in w20.sent if m[0] == "I"), "rows are whispered to the asker")
 check(not any(";BugSack" in m or "Details" in m for _, m, _ in w20.sent if m[0] in "QAK"),
       "the required list never leaves the leader's client")
@@ -785,9 +789,9 @@ w32.now += 130; w32.run(0)
 cira = w32.guid("Cira Moonwhisper")
 d = open_debug_panel(w32, LEAD, "Cira Moonwhisper")
 check(d is not None and d["name"] == "Cira Moonwhisper", "debug panel: clicking the name in the overlay opens the debug panel")
-check([x.split(":")[0] for x in d["groups"]] == ["Player", "AllSet", "Cache", "Rules", "Bags", "Durability", "AddOns",
-                                                 "Cache, whole group"],
-      "debug panel: eight groups in order: %r" % [x.split(":")[0] for x in d["groups"]])
+check([x.split(":")[0] for x in d["groups"]] == ["Player", "AllSet", "Cache", "Rules", "Bags", "Durability",
+                                                 "Food and drink", "AddOns", "Cache, whole group"],
+      "debug panel: nine groups in order: %r" % [x.split(":")[0] for x in d["groups"]])
 L0, N = " · local, 0 s ago", " · network, 2 min 13 s ago"
 check(d["groups"][0] == ("Player: GUID = %s{L}; Unit = party2{L}; Class = Druid (DRUID){L}; Level = 19{L}; Role = Healer{L}; "
       "Location = Stormwind City{L}; Within 40 yd = No{L}; Status = Online{L}" % cira).replace("{L}", L0),
@@ -800,14 +804,18 @@ check(d["groups"][1] == ("AllSet: State = Has AllSet{N}; Shown as = Not ready; V
 fp = w32.g(LEAD).PR.CacheEntry(cira, "addons").fp
 bfp = w32.g(LEAD).PR.CacheEntry(cira, "bags").fp
 dfp = w32.g(LEAD).PR.CacheEntry(cira, "durability").fp
-check(d["groups"][2] == ("Cache: addons = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {fp} · 2 min 13 s ago; "
+ffp = w32.g(LEAD).PR.CacheEntry(cira, "food").fp
+N12 = " · network, 2 min 12 s ago"     # the add-on row's last part arrives a second after the others
+check(d["groups"][2] == ("Cache: addons = Here{N12}; Entered = 2 min 13 s ago; Fingerprint heard = {fp} · 2 min 13 s ago; "
       "Fingerprint held = {fp}; Asked for = {fp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
       "unspentTalentPoints = Here{N}; Entered = 2 min 13 s ago; Value (inline) = 2 · 2 min 13 s ago; "
       "bags = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {bfp} · 2 min 13 s ago; "
       "Fingerprint held = {bfp}; Asked for = {bfp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
       "durability = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {dfp} · 2 min 13 s ago; "
-      "Fingerprint held = {dfp}; Asked for = {dfp} · 2 min 13 s ago, 1 ask this session; Parts = None")
-      .replace("{N}", N).replace("{fp}", fp).replace("{bfp}", bfp).replace("{dfp}", dfp), "debug panel: Cache: " + d["groups"][2])
+      "Fingerprint held = {dfp}; Asked for = {dfp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
+      "food = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {ffp} · 2 min 13 s ago; "
+      "Fingerprint held = {ffp}; Asked for = {ffp} · 2 min 13 s ago, 1 ask this session; Parts = None")
+      .replace("{N12}", N12).replace("{N}", N).replace("{fp}", fp).replace("{bfp}", bfp).replace("{dfp}", dfp).replace("{ffp}", ffp), "debug panel: Cache: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Pass (always on); required-addons = Fail: BugSack: Disabled, Details: Missing; "
       "Required = BugSack, Details; unspent-talent-points = Fail: 2 points; "
       "durability = Pass: lowest 76%, Main Hand (min. 30%)", "debug panel: Rules, calculated: " + d["groups"][3])
@@ -816,12 +824,14 @@ check(d["groups"][4] == "Bags: 14 of 30 free (47%) in normal bags" + N + ": Back
       "debug panel: every bag slot, the same keys for every player: " + d["groups"][4])
 check(d["groups"][5] == "Durability: Head = 60 of 60 (100%){N}; Chest = 90 of 100 (90%){N}; Main Hand = 80 of 105 (76%){N}"
       .replace("{N}", N), "debug panel: every item with durability, each with its source and age: " + d["groups"][5])
-check(d["groups"][6] == "AddOns: 2 of 3 loaded" + N + ": AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
-      "debug panel: every add-on in the game's order, with its state and letter: " + d["groups"][6])
-check(d["groups"][7].startswith("Cache, whole group: Players = 5; Entries = ") and "Asks waiting = 0; Rows arriving = 0; "
-      "Messages waiting = 0" in d["groups"][7], "debug panel: the whole cache: " + d["groups"][7])
+check(d["groups"][6] == "Food and drink: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}".replace("{N}", N),
+      "debug panel: food and drink, each count with its source and age: " + d["groups"][6])
+check(d["groups"][7] == "AddOns: 2 of 3 loaded" + N12 + ": AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
+      "debug panel: every add-on in the game's order, with its state and letter: " + d["groups"][7])
+check(d["groups"][8].startswith("Cache, whole group: Players = 5; Entries = ") and "Asks waiting = 0; Rows arriving = 0; "
+      "Messages waiting = 0" in d["groups"][8], "debug panel: the whole cache: " + d["groups"][8])
 check(d["colors"] == {"AllSet/Shown as": "fail", "Rules/has-allset": "pass", "Rules/required-addons": "fail",
-                      "Rules/unspent-talent-points": "fail", "Rules/durability": "pass", "AddOns: 2 of 3 loaded" + N + "/BugSack": "fail"},
+                      "Rules/unspent-talent-points": "fail", "Rules/durability": "pass", "AddOns: 2 of 3 loaded" + N12 + "/BugSack": "fail"},
       "debug panel: failing values orange, passing rules green: %r" % d["colors"])
 d = open_debug_panel(w32, LEAD, "Dax Ironfoot")
 check(d["groups"][1].startswith("AllSet: State = No AllSet · local, 2 min 10 s ago; Shown as = No AllSet; Version = Unknown; "
@@ -830,13 +840,14 @@ check(d["groups"][1].startswith("AllSet: State = No AllSet · local, 2 min 10 s 
 check(d["groups"][2] == "Cache: addons = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; "
       "Asked for = None; Parts = None; unspentTalentPoints = None; Entered = Never; Value (inline) = None; "
       "bags = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None; "
-      "durability = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None",
+      "durability = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None; "
+      "food = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None",
       "debug panel: no rows, the same keys in the same place: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Fail (always on); required-addons = Not judged: no AllSet; Required = BugSack, Details; "
       "unspent-talent-points = Not judged: no AllSet; durability = Not judged: no AllSet",
       "debug panel: no AllSet, rules not judged: " + d["groups"][3])
-check(d["groups"][4:7] == ["Bags: None", "Durability: None", "AddOns: None"],
-      "debug panel: no bags, durability or add-on row: %r" % d["groups"][4:7])
+check(d["groups"][4:8] == ["Bags: None", "Durability: None", "Food and drink: None", "AddOns: None"],
+      "debug panel: no bags, durability, food or add-on row: %r" % d["groups"][4:8])
 d = open_debug_panel(w32, LEAD, "Eli Dawnshade")
 check("Status = Offline · local" in d["groups"][0] and "Answer = Not asked: offline · local" in d["groups"][1]
       and "Offline since = Unknown" in d["groups"][1], "debug panel: offline player: " + d["groups"][1])
@@ -868,7 +879,7 @@ w32b = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, 
 w32b.slash(SOLO, "debug")
 d = open_debug_panel(w32b, SOLO, SOLO)
 check(d is not None and d["name"] == SOLO and "Unit = player" in d["groups"][0]
-      and d["groups"][6] == "AddOns: 1 of 2 loaded · local, 0 s ago: AllSet = Loaded (L); BugSack = Disabled (O)"
+      and d["groups"][7] == "AddOns: 1 of 2 loaded · local, 0 s ago: AllSet = Loaded (L); BugSack = Disabled (O)"
       and "Value (inline) = 2" in d["groups"][2], "debug: your own debug panel: %r" % (d and d["groups"],))
 w32b.slash(SOLO, "debug")
 check(debug_panel(w32b, SOLO) is None, "debug off: your debug panel closes")
@@ -1142,6 +1153,111 @@ check(dict(g39.REFUSED.items()).get("throttle", 0) == before and g39.PR.QueueSiz
 w39.run(30)
 check(g39.PR.QueueSize() == 0 and dict(g39.REFUSED.items()).get("throttle", 0) == before, "all 25 went out, none refused")
 
+# 41. Food and drink: buff food, plain food and drinks that fit each player's level, counted on their own client
+def food_party():
+    p = party()
+    # Borin, warrior, level 20: no mana, so no drinks. Bread (level 1) is too low for him, Crystal Water too high
+    p[1]["contents"] = {0: {1: [3220, 3], 2: [4542, 10], 3: [1205, 5], 4: [4540, 20], 5: [118, 5], 6: [1251, 10]},
+                        1: {1: [2589, 20], 2: [8079, 20]}}
+    # Cira, druid, level 19: conjured water (level 5) fits, bread (level 1) doesn't; cornbread in two stacks in two bags;
+    # 90001 restores health and mana, so it counts as plain food and as a drink
+    p[2]["contents"] = {0: {1: [2288, 10], 2: [4540, 2], 3: [4542, 8], 4: [90001, 4]}, 1: {7: [4542, 4]}}
+    return p
+
+
+def food_row(w, member):
+    return next((m for s_, m, _ in reversed(w.sent) if m.startswith("I;") and ";food;" in m and s_ == member), None)
+
+
+w41 = World(food_party())
+for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
+    w41.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w41.run(4)
+w41.slash(LEAD, ""); w41.run(3.5)
+answer = next(m for s_, m, _ in w41.sent if m.startswith("A;") and s_ == "Borin Stonehand")
+check(",food=" in answer, "food: its fingerprint travels in the answer: " + answer)
+check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,10,-") and food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14"),
+      "food: one row per player, buff food, plain food, drinks; '-' for no mana: %r"
+      % [food_row(w41, "Borin Stonehand"), food_row(w41, "Cira Moonwhisper")])
+check(w41.badge(LEAD, "Borin Stonehand")[0] != "notready", "food and drink make nobody not ready")
+o = w41.open(LEAD, "Borin Stonehand")
+check(o["food"] == "3 buff food, 10 plain food", "overlay: no drinks for a player without mana: %r" % o["food"])
+o = w41.open(LEAD, "Cira Moonwhisper")
+check(o["food"] == "0 buff food, 16 plain food, 14 drinks", "overlay: Cira: %r" % o["food"])
+o = w41.open(LEAD, LEAD)
+check(o["food"] == "0 buff food, 0 plain food, 0 drinks", "overlay: yourself, nothing in your bags: %r" % o["food"])
+check(w41.open(LEAD, "Dax Ironfoot")["food"] == "Unknown", "no AllSet: Unknown")
+check(w41.open(LEAD, "Eli Dawnshade")["food"] == "Unknown", "offline, never checked: Unknown")
+d = open_debug_panel(w41, LEAD, "Borin Stonehand")
+fg = next(x for x in d["groups"] if x.startswith("Food and drink"))
+check(re.fullmatch(r"Food and drink: Buff food = 3 · network, \d+ s ago; Plain food = 10 · network, \d+ s ago", fg) is not None,
+      "debug panel: no Drinks row for a player without mana: " + fg)
+d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
+fg = next(x for x in d["groups"] if x.startswith("Food and drink"))
+check(re.fullmatch(r"Food and drink: Buff food = 0 · network, \d+ s ago; Plain food = 16 · network, \d+ s ago; "
+                   r"Drinks = 14 · network, \d+ s ago", fg) is not None, "debug panel: three counts, each with source and age: " + fg)
+
+# Eating: one F message, the leader asks, the row arrives; no chat line, no badge back
+gb41 = w41.g("Borin Stonehand")
+w41.now += 200; w41.run(0)
+prints = len(w41.prints(LEAD))
+start = len(w41.sent)
+gb41.CONTENTS[0][2][2] = 4
+w41.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w41.run(2)
+sent = [m for _, m, _ in w41.sent[start:]]
+check([m[0] for m in sent] == ["F", "K", "I"] and sent[-1].endswith(";food;" + sent[-1].split(";")[4] + ";1/1;3,4,-"),
+      "eating: one F message, the leader asks, Borin whispers the row: %r" % sent)
+open_overlay(w41, LEAD, "Borin Stonehand")
+check(w41.overlay(LEAD)["food"] == "3 buff food, 4 plain food", "overlay: after eating")
+check(len(w41.prints(LEAD)) == prints, "eating writes no chat line")
+
+# A level-up: food that was fine is now too low (cornbread, level 15, at level 31)
+w41.now += 40; w41.run(0)
+w41.members[1]["level"] = 31
+w41.sync_roster(frames=False)
+w41.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 31); w41.run(2)
+check(food_row(w41, "Borin Stonehand").endswith(";1/1;0,0,-"), "level-up: food below the window no longer counts: %r"
+      % food_row(w41, "Borin Stonehand"))
+
+# An item the game hasn't loaded yet: left out and asked for, counted once the game has it
+gc41 = w41.g("Cira Moonwhisper")
+gc41.ITEM_DB[1205].late = True
+gc41.CONTENTS[1][8] = w41.clients["Cira Moonwhisper"].table_from([1205, 6])
+w41.now += 40; w41.run(0)
+w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
+check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14") and 1205 in list(gc41.LOAD_REQUESTS.values()),
+      "an item not loaded yet is left out and asked for: %r" % food_row(w41, "Cira Moonwhisper"))
+gc41.ITEM_DB[1205].late = None
+w41.now += 40; w41.run(0)
+w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 1205, True); w41.run(2)
+check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20"), "once loaded, it counts: %r" % food_row(w41, "Cira Moonwhisper"))
+start = len(w41.sent)
+w41.now += 40; w41.run(0)
+w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 4540, True); w41.run(2)
+check(len(w41.sent) == start, "an item load with nothing waiting reads nothing and sends nothing")
+
+# The game hides the mana value (secret): the class decides
+gb41.MANA_SECRET = True
+gb41.PR.RefreshOwnRows("food")
+check(gb41.PR.OwnRow("food").value.endswith(",-"), "secret mana: a warrior still sends no drinks")
+
+# No tooltip API, a client not in English, an AllSet without the item
+p42 = party()[:3]
+p42[2]["locale"] = "deDE"
+w42 = World(p42)
+w42.clients["Borin Stonehand"].execute("C_TooltipInfo = nil")
+w42.slash(LEAD, ""); w42.run(3.5)
+check(w42.open(LEAD, "Borin Stonehand")["food"] == "Unknown" and w42.open(LEAD, "Cira Moonwhisper")["food"] == "Unknown",
+      "no tooltip API, or a client not in English: Unknown")
+fg = next(x for x in open_debug_panel(w42, LEAD, "Cira Moonwhisper")["groups"] if x.startswith("Food and drink"))
+check(fg.startswith("Food and drink: Unknown, the game didn't say · network, "), "debug panel: unknown: " + fg)
+w43 = World(party()[:3])
+w43.clients["Borin Stonehand"].execute("AllSet.ITEMS[5] = nil; AllSet.ITEM_BY_NAME.food = nil")
+w43.slash(LEAD, ""); w43.run(3.5)
+check(w43.open(LEAD, "Borin Stonehand")["food"] == "Unknown, older AllSet", "an AllSet without food: Unknown, older AllSet")
+fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Food and drink"))
+check(fg == "Food and drink: Unknown, older AllSet", "debug panel: older AllSet: " + fg)
+
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
@@ -1186,12 +1302,12 @@ per_sender = {}
 for sender, m, _ in msgs:
     kinds[m[0]] = kinds.get(m[0], 0) + 1
     per_sender[sender] = per_sender.get(sender, 0) + 1
-check(kinds == {"Q": 1, "A": 39, "K": 6, "I": 195},
-      "budget: the first check of a session is 40 messages plus 6 asks (2 per item) and 39 add-on rows in 3 parts, "
-      "39 bag rows and 39 durability rows in 1 part %r" % kinds)
-check(per_sender[RL] <= 7 and max(v for k, v in per_sender.items() if k != RL) <= 6,
-      "budget: first check: the checker sends at most 7 messages, everyone else at most 6")
-check(sum(len(m) for _, m, _ in msgs) <= 33100, "budget: first check in a raid of 40 is at most 33.1 KB, rows whispered (%d bytes)"
+check(kinds == {"Q": 1, "A": 39, "K": 8, "I": 234},
+      "budget: the first check of a session is 40 messages plus 8 asks (2 per item) and 39 add-on rows in 3 parts, "
+      "39 bag rows, 39 durability rows and 39 food rows in 1 part %r" % kinds)
+check(per_sender[RL] <= 9 and max(v for k, v in per_sender.items() if k != RL) <= 7,
+      "budget: first check: the checker sends at most 9 messages, everyone else at most 7")
+check(sum(len(m) for _, m, _ in msgs) <= 35700, "budget: first check in a raid of 40 is at most 35.7 KB, rows whispered (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -1203,7 +1319,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 3800, "budget: a later check is at most 3.8 KB (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 4300, "budget: a later check is at most 4.3 KB (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 
