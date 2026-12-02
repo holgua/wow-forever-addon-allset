@@ -34,7 +34,7 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset addons` | Show that list |
 | `/allset help` | List the commands |
 
-You can also click AllSet (the icon with three bars) in the add-on menu next to the minimap. Right-click any badge to hide them all.
+You can also click AllSet (the thumbs-up icon) in the add-on menu next to the minimap. Right-click any badge to hide them all.
 
 Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet turns green as soon as they log in.
 

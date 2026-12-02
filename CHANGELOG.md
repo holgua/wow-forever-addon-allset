@@ -2,7 +2,7 @@
 
 ## 0.9-alpha
 
-- AllSet has its own icon in the AddOns list and in the add-on menu next to the minimap: three group-frame bars with a green tick, an orange "!" and a grey "-", like its badges.
+- AllSet has its own icon in the AddOns list and in the add-on menu next to the minimap: an armoured gauntlet giving a thumbs-up.
 
 ## 0.8-alpha
 
