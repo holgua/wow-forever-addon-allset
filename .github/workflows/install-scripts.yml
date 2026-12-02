@@ -9,8 +9,11 @@ on:
     paths:
       - "scripts/install/**"
       - ".github/workflows/install-scripts.yml"
-  release:
-    types: [published]   # also check them against every new release
+  # Also check them against every new release. A "release: published" trigger never fires here, because the
+  # Release workflow publishes with GITHUB_TOKEN, which starts no other workflows; the end of its run does.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -21,12 +24,14 @@ env:
 
 jobs:
   macos:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-macos.sh
 
   linux:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +50,7 @@ jobs:
           grep 'more than one place' err.txt
 
   windows:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

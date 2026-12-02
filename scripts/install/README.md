@@ -30,7 +30,7 @@ What they handle:
 - **Failure halfway:** the new version is copied next to the old one and then swapped in, so the old version stays if anything goes wrong, including when the script is stopped mid-swap.
 - **Where the script is saved and run from** doesn't matter.
 
-`tests/` checks all of this on real Windows, macOS and Linux machines in the **Install scripts** workflow, on every change to these scripts.
+`tests/` checks all of this on real Windows, macOS and Linux machines in the **Install scripts** workflow, on every change to these scripts and after every new release.
 
 ## Security
 
