@@ -15,3 +15,12 @@ jobs:
           python-version: "3.12"
       - run: pip install lupa
       - run: python tests/run_tests.py
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install luacheck
+        run: sudo apt-get update -q && sudo apt-get install -y -q lua-check
+      - name: luacheck (settings in .luacheckrc)
+        run: luacheck . --codes

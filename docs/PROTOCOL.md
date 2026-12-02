@@ -31,7 +31,19 @@ Decided with the user on 2 Dec 2026, for every level (AllSet installed, required
 
 ## Messages (protocol 1)
 
-Prefix `AllSet`, fields separated by `;`, sent to the group channel (PARTY, RAID or INSTANCE_CHAT) through a queue with 0.1 s between messages.
+Prefix `AllSet`, fields separated by `;`, sent to the group channel (PARTY, RAID or INSTANCE_CHAT) through a queue with 0.1 s between messages. A message the game refuses (over its per-prefix allowance, or blocked in restricted content) is sent again every second and dropped after a minute. A late answer to the latest check still counts: it turns an orange "No AllSet" green.
+
+### Budget per check
+
+The tests hold every check to these numbers (raid of 40, ten long required add-on names):
+
+| | Messages |
+| --- | --- |
+| Checker | 1 query + up to 3 list parts |
+| Each other player | 1 answer + 1 add-on states |
+| Whole raid | 82 messages, at most 3.2 KB |
+
+Automatic checks run at most once every 10 seconds, so a raid forming or everyone reloading never goes over the game's allowance of about 10 messages at once and 1 a second per prefix (the retail numbers; still to be measured on Forever).
 
 | Type | Format | Sent by | When |
 | --- | --- | --- | --- |

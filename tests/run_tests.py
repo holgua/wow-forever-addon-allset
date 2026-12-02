@@ -513,6 +513,183 @@ for msg in ["R;1;1;0/1;Player-1-00000001;X", "R;1;1;2/1;Player-1-00000001;X", "R
 w27.deliver()
 check(len(w27.sent) == 0, "broken add-on messages are ignored")
 
+# ---------------------------------------------------------------------------
+# Performance: message budget, lost messages, event storms, memory
+# ---------------------------------------------------------------------------
+def refused(w):
+    total = 0
+    for lua in w.clients.values():
+        for v in lua.globals().REFUSED.values():
+            total += v
+    return total
+
+
+def counts(w, name):
+    return dict(w.g(name).COUNT.items())
+
+
+def reset_counts(w, name):
+    g = w.g(name)
+    for k in list(g.COUNT.keys()):
+        g.COUNT[k] = 0
+
+
+LONG = ["Some-Really-Long-AddOn-Folder-Name-Number-%02d" % i for i in range(10)]
+
+
+def big_raid(addons=True):
+    return [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True,
+                 addons={n: "loaded" for n in LONG} if addons else {}) for i in range(40)]
+
+
+RL = "Raider 00 Longlastname"
+
+# P1. Message budget: one check in a raid of 40 with ten long required add-ons
+wp1 = World(big_raid(), raid=True)
+for n in LONG:
+    wp1.slash(RL, "require " + n)
+wp1.run(15)
+start = len(wp1.sent)
+wp1.slash(RL, ""); wp1.run(4)
+msgs = wp1.sent[start:]
+kinds = {}
+per_sender = {}
+for sender, m, _ in msgs:
+    kinds[m[0]] = kinds.get(m[0], 0) + 1
+    per_sender[sender] = per_sender.get(sender, 0) + 1
+check(kinds == {"Q": 1, "R": 3, "A": 39, "S": 39}, "budget: one check in a raid of 40 is 82 messages %r" % kinds)
+check(per_sender[RL] <= 4 and max(v for k, v in per_sender.items() if k != RL) <= 2,
+      "budget: the checker sends at most 4 messages, everyone else at most 2")
+check(sum(len(m) for _, m, _ in msgs) <= 3200, "budget: a check in a raid of 40 is at most 3.2 KB (%d bytes)"
+      % sum(len(m) for _, m, _ in msgs))
+check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
+
+# P2. A raid forms: 38 players join, one every 2 seconds, after the leader has checked
+pr = big_raid(addons=False)
+wp2 = World(pr[:2], raid=True)
+wp2.slash(RL, ""); wp2.run(4)
+for i in range(2, 40):
+    m = dict(pr[i], online=True, guid="Player-1-%08d" % (i + 1))
+    wp2.members.append(m)
+    add_client(wp2, m["name"])
+    for name in wp2.clients:
+        wp2.fire(name, "GROUP_ROSTER_UPDATE")
+    wp2.fire(m["name"], "GROUP_JOINED")
+    wp2.run(2)
+wp2.run(30)
+queries = len([1 for _, m, _ in wp2.sent if m.startswith("Q;")])
+check(queries <= 1 + (38 * 2) // 10 + 2, "raid forming: at most one automatic check every 10 s (%d checks)" % queries)
+check(refused(wp2) == 0, "raid forming: no message refused by the game's throttle")
+check(wp2.last(RL)["installed"] == 40, "raid forming: all 40 have AllSet at the end")
+
+# P3. Everyone in a raid of 40 reloads at once (hellos) with a required list: one automatic check
+wp3 = World(big_raid(), raid=True)
+wp3.slash(RL, "require " + LONG[0]); wp3.slash(RL, ""); wp3.run(15)
+q_before = len([1 for _, m, _ in wp3.sent if m.startswith("Q;")])
+for name in list(wp3.clients):
+    if name != RL:
+        wp3.fire(name, "PLAYER_ENTERING_WORLD")
+wp3.run(20)
+q_after = len([1 for _, m, _ in wp3.sent if m.startswith("Q;")])
+check(q_after - q_before == 1, "reload storm: 39 hellos bring one automatic check (%d)" % (q_after - q_before))
+check(refused(wp3) == 0, "reload storm: no message refused by the game's throttle")
+
+# P4. Throttled messages are sent again, not lost
+wp4 = World(big_raid(), raid=True)
+for n in LONG:
+    wp4.slash(RL, "require " + n)
+wp4.run(15)
+wp4.g(RL).THROTTLE_BURST = 1          # the leader may send only one message at once
+wp4.g(RL).THROTTLE_REGEN = 0.5
+wp4.slash(RL, "") ; wp4.run(5)
+check(wp4.g(RL).REFUSED.throttle and wp4.g(RL).REFUSED.throttle > 0, "throttle: the game refused some of the leader's messages")
+s4 = len([1 for _, m, _ in wp4.sent if m.startswith("S;")])
+check(s4 == 39 and wp4.last(RL)["installed"] == 40 and wp4.last(RL)["notready"] == [],
+      "throttle: the refused messages went out later, every player answered the list (%d)" % s4)
+
+# P5. A player whose messages are blocked (restricted content) is not shown as "No AllSet" for good
+wp5 = World(addon_party()[:3])
+wp5.slash(LEAD, "require BugSack"); wp5.run(15)
+wp5.g("Cira Moonwhisper").LOCKDOWN = True
+wp5.slash(LEAD, ""); wp5.run(4)
+check(wp5.badge(LEAD, "Cira Moonwhisper")[0] == "missing", "lockdown: no answer within 3 s shows orange")
+wp5.run(10)
+wp5.g("Cira Moonwhisper").LOCKDOWN = False
+wp5.run(10)
+check(wp5.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "lockdown: the late answer and add-on states correct the badge")
+o = wp5.open(LEAD, "Cira Moonwhisper")
+check(o and o["group"] == "AddOns: BugSack = Disabled", "lockdown: the late add-on states reach the overlay")
+check(wp5.last(LEAD)["missing"] == [] and wp5.last(LEAD)["notready"] == ["Cira Moonwhisper"],
+      "lockdown: [Post to group] uses the late answer")
+wp5b = World(addon_party()[:3])
+wp5b.g("Borin Stonehand").LOCKDOWN = True
+wp5b.slash(LEAD, ""); wp5b.run(200)
+sent_b = len([1 for s, _, _ in wp5b.sent if s == "Borin Stonehand"])
+check(sent_b == 0, "lockdown: blocked messages are not sent while blocked")
+check(wp5b.g("Borin Stonehand").PR.QueueSize() == 0, "lockdown: messages blocked for over a minute are dropped")
+
+# P6. Event storm: 100 roster updates and 39 answers in one frame cost one roster scan, one badge pass, one redraw
+wp6 = World(big_raid(addons=False), raid=True)
+wp6.slash(RL, ""); wp6.run(4)
+wp6.open(RL, "Raider 05 Longlastname")
+reset_counts(wp6, RL)
+for _ in range(100):
+    wp6.g(RL).FIRE("GROUP_ROSTER_UPDATE")
+wp6.run(0)
+c = counts(wp6, RL)
+check(c.get("Roster", 0) <= 3 and c.get("UpdateBadges", 0) <= 1 and c.get("RefreshOverlay", 0) <= 1,
+      "storm: 100 roster updates in one frame: %r" % c)
+reset_counts(wp6, RL)
+wp6.g(RL).SlashCmdList.ALLSET("")
+wp6.deliver(); wp6.run(0)
+c = counts(wp6, RL)
+check(c.get("Roster", 0) <= 4 and c.get("UpdateBadges", 0) <= 2 and c.get("RefreshOverlay", 0) <= 2,
+      "storm: 39 answers in one frame: %r" % c)
+other = "Raider 07 Longlastname"
+reset_counts(wp6, other)
+wp6.run(4)
+check(counts(wp6, other).get("Roster", 0) <= 2, "storm: a player who didn't check does almost no work (%r)" % counts(wp6, other))
+
+# P7. Memory: 200 players come and go over a long evening; memory and saved variables stay small
+wp7 = World(big_raid(), raid=True)
+wp7.slash(RL, "require " + LONG[0]); wp7.slash(RL, ""); wp7.run(15)
+g7 = wp7.g(RL)
+
+
+def churn(w, rounds, base):
+    for r in range(rounds):
+        gone = w.members.pop(1)
+        w.clients.pop(gone["name"], None)
+        m = dict(name="Joiner %03d Lastname" % (base + r), cls="MAGE", addon=True, addons={LONG[0]: "loaded"}, online=True,
+                 guid="Player-2-%08d" % (base + r))
+        w.members.append(m)
+        add_client(w, m["name"])
+        w.fire(RL, "GROUP_ROSTER_UPDATE")
+        w.fire(m["name"], "GROUP_JOINED")
+        w.run(12)
+
+
+churn(wp7, 40, 0)
+g7.collectgarbage("collect"); kb1 = g7.collectgarbage("count")
+churn(wp7, 160, 40)
+g7.collectgarbage("collect"); kb2 = g7.collectgarbage("count")
+players = len(list(g7.PR.players.keys()))
+check(players <= 40, "memory: only players in the group are kept (%d)" % players)
+check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
+db = dict(g7.AllSetDB.items())
+check(list(db.keys()) == ["required"] and len(list(db["required"].values())) <= 10,
+      "saved variables: only the list of up to 10 add-ons")
+
+# P8. Garbage while an overlay is open in a raid of 40 (it redraws twice a second)
+g6 = wp6.g(RL)
+g6.collectgarbage("collect"); g6.collectgarbage("stop")
+k0 = g6.collectgarbage("count")
+for _ in range(120):
+    g6.PR.RefreshOverlay()
+kb = g6.collectgarbage("count") - k0
+g6.collectgarbage("restart")
+check(kb / 120 < 3, "garbage: an overlay redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
+
 fails = [n for ok, n in results if not ok and n]
 for ok, n in results:
     if n:

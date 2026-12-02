@@ -15,7 +15,7 @@ Version 1 (the MVP) checks whether each player has AllSet. Level 2, required add
 
 | File | What it does |
 | --- | --- |
-| `Comm.lua` | Hidden add-on messages, prefix `AllSet`, protocol 1. `Q;<checkId>;<protocol>;<senderGUID>` query, `A;<checkId>;<protocol>;<version>;<senderGUID>` answer, `H;<protocol>;<version>;<senderGUID>` hello on load and on joining a group. With a required list: `R;<checkId>;<protocol>;<part>/<parts>;<senderGUID>;<name>,<name>…` after the query (split to fit 255 bytes) and `S;<checkId>;<protocol>;<senderGUID>;<letters>` answer, one letter per add-on (L loaded, O disabled, M missing, V out of date, D/B dependency missing/disabled, E can't load). Unknown types are ignored, so new ones can be added without breaking old clients. Send queue with 0.1 s gaps. |
+| `Comm.lua` | Hidden add-on messages, prefix `AllSet`, protocol 1. `Q;<checkId>;<protocol>;<senderGUID>` query, `A;<checkId>;<protocol>;<version>;<senderGUID>` answer, `H;<protocol>;<version>;<senderGUID>` hello on load and on joining a group. With a required list: `R;<checkId>;<protocol>;<part>/<parts>;<senderGUID>;<name>,<name>…` after the query (split to fit 255 bytes) and `S;<checkId>;<protocol>;<senderGUID>;<letters>` answer, one letter per add-on (L loaded, O disabled, M missing, V out of date, D/B dependency missing/disabled, E can't load). Unknown types are ignored, so new ones can be added without breaking old clients. Send queue with 0.1 s gaps; a message the game refuses (throttle, lockdown) is retried every second for up to a minute. |
 | `AddOns.lua` | Required add-ons: the list (`AllSetDB.required`, up to 10 folder names, `/allset require`/`unrequire`/`addons`), this client's state per add-on (`C_AddOns.GetAddOnInfo`, `IsAddOnLoaded`, `GetAddOnEnableState`), state letters and their labels and chat wording. |
 | `Core.lua` | Per-player state (`PR.players[guid]`), roster, checks (3 s wait), automatic re-check on join or coming online (at most every 10 s, only after the leader ran a check this session), offline duration, chat lines, `[Post to group]` link (`addon:AllSet:post` via `EventRegistry` "SetItemRef"), slash commands, add-on menu. |
 | `Badges.lua` | Badges on `CompactUnitFrame`s (hook on `CompactUnitFrame_SetUnit` plus a scan of `CompactPartyFrameMember*`, `CompactRaidFrame*`, `CompactRaidGroup*Member*`). Green and grey fade after 2 min, orange (no AllSet, not ready) stays. Hidden in combat. Click opens the overlay, right-click hides all. |
@@ -44,9 +44,16 @@ pip install lupa
 python tests/run_tests.py
 ```
 
-`tests/mock.lua` is a fake WoW client; `tests/run_tests.py` runs one Lua runtime per simulated player with a shared fake network and clock (parties, a 40-player raid, joins, reconnects, installs mid-session, combat). Every change keeps all tests passing and adds tests for new behaviour. The **Tests** workflow runs them on every push.
+`tests/mock.lua` is a fake WoW client; `tests/run_tests.py` runs one Lua runtime per simulated player with a shared fake network and clock (parties, a 40-player raid, joins, reconnects, installs mid-session, combat). Every change keeps all tests passing and adds tests for new behaviour. The **Tests** workflow runs them and `luacheck .` (settings in `.luacheckrc`; a new game API goes in its `read_globals`) on every push.
 
-Not covered by the tests, to check in game: the `CompactUnitFrame_SetUnit` hook, `addon:` chat links, `C_Map.GetBestMapForUnit` and `UnitInRange` for party members, and the `C_AddOns` functions (states for disabled, out-of-date and load-on-demand add-ons).
+Performance budgets (the "Performance" tests at the end of `run_tests.py`; a change that breaks one needs a reason, not a higher number):
+
+- Messages: one check in a raid of 40 is at most 82 messages and 3.2 KB; the checker sends at most 4, everyone else at most 2; no scenario (raid forming, everyone reloading) is refused by the fake throttle.
+- The fake client models the game's add-on message limits (`THROTTLE_BURST` 10, `THROTTLE_REGEN` 1 s per prefix, `LOCKDOWN` for restricted content) and returns `Enum.SendAddonMessageResult`. These are retail numbers, not yet measured on Forever.
+- Work per frame: a burst of roster events or answers costs one roster scan, one badge pass and one overlay redraw (`COUNT` in the mock). Use `C_Timer.After(0, …)` to combine, never redraw per event.
+- Memory: `PR.players` holds only the current group; an overlay redraw in a raid of 40 makes less than 3 KB of garbage.
+
+Not covered by the tests, to check in game: the `CompactUnitFrame_SetUnit` hook, `addon:` chat links, `C_Map.GetBestMapForUnit` and `UnitInRange` for party members, and the `C_AddOns` functions (states for disabled, out-of-date and load-on-demand add-ons). Performance in game: the real add-on message allowance and which messages are blocked in dungeons, encounters and instance groups (what `SendAddonMessage` returns), CPU and memory per add-on with 40 badges (the game's add-on profiler), and no blocked-action or taint errors in combat from the badges on the secure group frames.
 
 ## Git and releases
 

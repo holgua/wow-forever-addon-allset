@@ -37,7 +37,7 @@ Versions are `0.N-alpha`: 0.2-alpha, 0.3-alpha and so on (0.1 was the only relea
 
 ## Before merging an add-on change
 
-- [ ] Tests pass (`python tests/run_tests.py`)
+- [ ] Tests pass (`python tests/run_tests.py`) and `luacheck .` is clean
 - [ ] Tested in game with at least 2 players, one without the add-on
 - [ ] No Lua errors (BugSack)
 - [ ] After the upload: the new version installs from the CurseForge app with WoW Forever selected
