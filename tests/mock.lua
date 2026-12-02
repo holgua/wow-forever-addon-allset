@@ -230,6 +230,15 @@ C_ChatInfo = {
 }
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
+-- The minimap (top right), its shape (MINIMAP_SHAPE, nil like the game's own round one) and the cursor
+Minimap = CreateFrame("Frame", "Minimap", UIParent)
+Minimap:SetSize(140, 140)
+function Minimap:GetCenter() return 1000, 700 end
+function Minimap:GetEffectiveScale() return 1 end
+CURSOR_X, CURSOR_Y = 0, 0
+GetCursorPosition = function() return CURSOR_X, CURSOR_Y end
+GetMinimapShape = function() return MINIMAP_SHAPE end
+
 -- The game's own player frame (top left); AllSet puts your badge on it in debug
 PlayerFrame = CreateFrame("Button", "PlayerFrame", UIParent)
 PlayerFrame.unit = "player"

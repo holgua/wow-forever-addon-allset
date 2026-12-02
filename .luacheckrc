@@ -27,5 +27,5 @@ read_globals = {
     "LE_PARTY_CATEGORY_INSTANCE", "RAID_CLASS_COLORS", "SendChatMessage", "UIParent", "UISpecialFrames",
     "UnitClass", "UnitDistanceSquared", "UnitExists", "UnitGUID", "UnitGroupRolesAssigned", "UnitIsAFK",
     "UnitIsConnected", "UnitIsDND", "UnitIsDead", "UnitIsGhost", "UnitIsUnit", "UnitLevel", "UnitName",
-    "hooksecurefunc", "issecretvalue", "tinsert",
+    "hooksecurefunc", "issecretvalue", "tinsert", "GetCursorPosition", "GetMinimapShape", "Minimap",
 }

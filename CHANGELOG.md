@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.22-alpha
+
+- **AllSet has a button on the minimap.** The round thumbs-up button on the edge of the minimap shows that AllSet is loaded. Click it to check the group, the same as `/allset`. Drag it to move it around the minimap; it stays where you leave it. Hide it with `/allset minimap off` and bring it back with `/allset minimap on`.
+
 ## 0.21-alpha
 
 - **Class reagents in every player's details.** Hunters, Warlocks, Shamans and Druids get one more line under "Unspent talent points" with the one reagent a dungeon run can't do without: "Ammo: 1400" (what's in the ammo slot), "Soul Shard: 14", "Ankh: 3" or "Rebirth seeds: 12". Rebirth seeds count only the seeds for the Rebirth ranks the druid knows. The line shows up once the player knows a spell that uses the reagent, so a Shaman below level 30 gets no Ankh line. Other classes have no such line.
