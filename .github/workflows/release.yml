@@ -4,7 +4,8 @@
 # an empty CHANNEL uploads release files.
 #
 # 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job:
-#    tests, then the commit is tagged MAJOR.<highest N so far + 1>[-CHANNEL] (N starts at 1).
+#    tests, then the commit is tagged MAJOR.<highest N so far + 1>[-CHANNEL] (N starts at 1), unless a
+#    version already contains it (its push arrived after a later one's): then nothing is released.
 # 2. The "version" job then starts this workflow again on the new tag (a tag pushed with GITHUB_TOKEN
 #    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
 #    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
@@ -67,6 +68,14 @@ jobs:
             echo "version=$existing" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # GitHub can deliver a push late: #36's arrived 17 minutes after #37's, so its older commit became
+          # 0.25-alpha after 0.24-alpha and players lost #37. A commit a released version already contains gets none.
+          newer=$(git tag --contains HEAD | grep -E "^${MAJOR}\.[0-9]+(-(alpha|beta))?$" | head -1 || true)
+          if [ -n "$newer" ]; then
+            echo "::notice::Version $newer already contains this commit, so it gets no version of its own."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           last=$(git tag -l "${MAJOR}.*" | grep -E "^${MAJOR}\.[0-9]+(-(alpha|beta))?$" | cut -d. -f2 | cut -d- -f1 | sort -n | tail -1 || true)
           next="${MAJOR}.$(( ${last:-0} + 1 ))${CHANNEL:+-$CHANNEL}"
           git tag "$next"
@@ -75,6 +84,7 @@ jobs:
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
       - name: Start the release run
+        if: steps.tag.outputs.version != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "${{ steps.tag.outputs.version }}"

@@ -1,15 +1,21 @@
 # AllSet
 
+## 0.26-alpha
+
+- **Hunter pet food is back.** 0.25-alpha was built from an older change and left out the pet food count that came with 0.24-alpha. This version has everything 0.24-alpha had.
+- A late change can no longer be released after a newer one.
+
 ## 0.25-alpha
 
-- **Hunter pet food.** A hunter's "Food and drink" line now ends with how much food their pet eats and still likes, for example "10 buff food, 30 plain food, 40 drinks, 25 pet food". The game says what the pet eats, so it follows the pet's own diet (meat, fish, bread, fruit, cheese, fungus). Food more than 20 item levels below the pet's level doesn't count, because the pet gets little happiness from it. While no pet is out the line says "no pet out".
-- The debug panel's Food and drink group has a Pet food row for hunters, with its source and age.
-- Pet food goes out with every answer and at most every 30 seconds when it changes: after loot, eating, summoning or dismissing a pet, or the pet levelling up. It never makes a player not ready. Other classes send nothing.
+- Released by mistake from an older change: the same as 0.24-alpha without hunter pet food. Update to 0.26-alpha.
 
 ## 0.24-alpha
 
 - **The debug panel is a tree, like the Statistics tab.** Each group is a category bar you click to close or open: Player, AllSet, Cache, Rules, Bags, Durability, Reagents, Food and drink, AddOns and Cache, whole group. In Cache, every shared row (addons, unspentTalentPoints, bags, durability, reagents, food) is a subcategory of its own with the small plus/minus button. What you close stays closed, for every player and after a reload.
 - Everything the debug panel showed is still there, and every value still ends with where it came from and how old it is. What used to sit in a group's heading is now its first row: "Normal bags", "Items with durability", "Loaded add-ons", and the reagent's source and age on "Count".
+- **Hunter pet food.** A hunter's "Food and drink" line now ends with how much food their pet eats and still likes, for example "10 buff food, 30 plain food, 40 drinks, 25 pet food". The game says what the pet eats, so it follows the pet's own diet (meat, fish, bread, fruit, cheese, fungus). Food more than 20 item levels below the pet's level doesn't count, because the pet gets little happiness from it. While no pet is out the line says "no pet out".
+- The debug panel's Food and drink group has a Pet food row for hunters, with its source and age.
+- Pet food goes out with every answer and at most every 30 seconds when it changes: after loot, eating, summoning or dismissing a pet, or the pet levelling up. It never makes a player not ready. Other classes send nothing.
 
 ## 0.23-alpha
 
