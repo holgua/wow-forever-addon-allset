@@ -18,12 +18,34 @@ $noPermission = 'Right-click the script and choose "Run as administrator", or ch
 
 function Fail($message) { throw $message }
 
+# The only place a download may come from: this repository's GitHub Releases.
+$downloadUrlPattern = '^https://github\.com/holgua/wow-forever-addon-allset/releases/download/[0-9A-Za-z._-]+/AllSet-[0-9A-Za-z._-]+-forever\.zip$'
+$allowedFile = '^(.+\.(lua|toc|xml|tga|blp|ttf|ogg|mp3|txt|md)|LICENSE)$'
+
+# What an unpacked AllSet download may contain: one AllSet folder with plain add-on files.
+# No links, no hidden files, nothing a computer would run outside the game.
+function Test-Package($dir) {
+  if (-not (Test-Path -LiteralPath (Join-Path $dir 'AllSet\AllSet.toc'))) { Fail "The download doesn't contain AllSet\AllSet.toc. Nothing was changed." }
+  foreach ($e in Get-ChildItem -LiteralPath $dir -Force) {
+    if ($e.Name -ne 'AllSet') { Fail "The download contains something besides the AllSet folder ($($e.Name)). Nothing was changed." }
+  }
+  foreach ($e in Get-ChildItem -LiteralPath (Join-Path $dir 'AllSet') -Recurse -Force) {
+    $rel = $e.FullName.Substring($dir.Length).TrimStart('\')
+    if ($e.Attributes -band [IO.FileAttributes]::ReparsePoint) { Fail "The download contains a link ($rel). Nothing was changed." }
+    if ($e.Name.StartsWith('.')) { Fail "The download contains a hidden file ($rel). Nothing was changed." }
+    if (-not $e.PSIsContainer -and $e.Name -notmatch $allowedFile) { Fail "The download contains a file AllSet never ships ($rel). Nothing was changed." }
+  }
+}
+
 function Read-TocVersion($toc) {
   $m = Select-String -LiteralPath $toc -Pattern '^## Version:\s*(.+)$' | Select-Object -First 1
   if ($m) { return $m.Matches[0].Groups[1].Value.Trim() } else { return 'unknown version' }
 }
 
 try {
+  # Used by the tests in tests\: check an unpacked folder and stop.
+  if ($env:ALLSET_CHECK_ONLY) { Test-Package $env:ALLSET_CHECK_ONLY; Write-Host 'Package OK'; exit 0 }
+
   $wowDir = $env:WOW_DIR
   if (-not $wowDir) {
     # Battle.net records the install folder, for example C:\Program Files (x86)\World of Warcraft\_retail_\
@@ -67,10 +89,13 @@ try {
   }
 
   # Newest release first (the API lists them newest first, pre-releases included).
+  $officialApi = "https://api.github.com/repos/$repo/releases?per_page=10"
+  $releasesUrl = if ($env:ALLSET_RELEASES_URL) { $env:ALLSET_RELEASES_URL } else { $officialApi }   # the tests point this at a dead address
   $headers = @{ 'User-Agent' = 'AllSet-installer' }
-  if ($env:GITHUB_TOKEN) { $headers['Authorization'] = "Bearer $env:GITHUB_TOKEN" }   # optional; the script checks use it
-  $releasesUrl = if ($env:ALLSET_RELEASES_URL) { $env:ALLSET_RELEASES_URL } else { "https://api.github.com/repos/$repo/releases?per_page=10" }
+  # Only GitHub's own test machines send a token, and only to GitHub; a token in a tester's environment is never used.
+  if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_TOKEN -and $releasesUrl -eq $officialApi) { $headers['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
   try {
+    if ($releasesUrl -notmatch '^https://') { throw 'not https' }
     $releases = Invoke-RestMethod -Uri $releasesUrl -Headers $headers -TimeoutSec 30
   } catch {
     Fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
@@ -81,6 +106,8 @@ try {
     if ($asset) { break }
   }
   if (-not $asset) { Fail "Couldn't find an AllSet download on GitHub." }
+  if ($asset.browser_download_url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $($asset.browser_download_url)" }
+  if ($asset.size -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
   $newVersion = $asset.name -replace '^AllSet-', '' -replace '-forever\.zip$', ''
 
   if ($oldVersion -eq $newVersion -and -not $env:ALLSET_FORCE) {
@@ -100,17 +127,25 @@ try {
     } catch {
       Fail "The download failed. Check your internet connection and try again. Nothing was changed."
     }
+    if ((Get-Item -LiteralPath $zip).Length -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
+    # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # Look inside before unpacking: only paths under AllSet/, no "..".
+    try { $archive = [IO.Compression.ZipFile]::OpenRead($zip) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
     try {
-      # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
-      Add-Type -AssemblyName System.IO.Compression.FileSystem
+      foreach ($entry in $archive.Entries) {
+        $name = $entry.FullName
+        if (-not $name.StartsWith('AllSet/')) { Fail "The download contains something outside the AllSet folder ($name). Nothing was changed." }
+        if ($name.Contains('..') -or $name.Contains('\') -or $name.Contains(':')) { Fail "The download contains an unsafe path ($name). Nothing was changed." }
+      }
+    } finally { $archive.Dispose() }
+    try {
       [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $tmp 'unzipped'))
     } catch {
       Fail "The download is damaged. Try again. Nothing was changed."
     }
+    Test-Package (Join-Path $tmp 'unzipped')
     $new = Join-Path $tmp 'unzipped\AllSet'
-    if (-not (Test-Path -LiteralPath (Join-Path $new 'AllSet.toc'))) {
-      Fail "The download doesn't contain AllSet\AllSet.toc. Nothing was changed."
-    }
 
     # Copy next to the old copy first, then swap, so a failure never leaves AllSet half installed.
     try { Copy-Item -LiteralPath $new -Destination $staged -Recurse } catch {

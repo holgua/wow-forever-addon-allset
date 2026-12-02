@@ -51,6 +51,24 @@ WOW_DIR="$work/nothing" run; code=$?
 [ $code -ne 0 ] && out_has "WoW Forever not found" \
   && pass "no WoW: clear error" || fail "no WoW"
 
+# Only https sources: a file:// address is refused like a dead one.
+printf '[{"assets":[{"browser_download_url":"file:///tmp/AllSet-9.9-forever.zip"}]}]' > "$work/fake.json"
+ALLSET_RELEASES_URL="file://$work/fake.json" ALLSET_FORCE=1 run; code=$?
+[ $code -ne 0 ] && out_has "Couldn't reach GitHub" && pass "non-https release list refused" || fail "non-https release list"
+
+# Package checks on unpacked folders: the real release passes, tampered ones don't.
+pkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet" "$work/pkg/AllSet"; }
+check() { ALLSET_CHECK_ONLY="$work/pkg" run; }
+pkg; check && out_has "Package OK" && pass "package check: real release passes" || fail "package check: real release"
+pkg; ln -s /etc/hosts "$work/pkg/AllSet/Evil.lua"
+check; [ $? -ne 0 ] && out_has "contains a link" && pass "package check: link refused" || fail "package check: link"
+pkg; touch "$work/pkg/AllSet/run.command"
+check; [ $? -ne 0 ] && out_has "never ships" && pass "package check: unexpected file type refused" || fail "package check: unexpected file type"
+pkg; touch "$work/pkg/AllSet/.hidden"
+check; [ $? -ne 0 ] && out_has "hidden file" && pass "package check: hidden file refused" || fail "package check: hidden file"
+pkg; mkdir -p "$work/pkg/Other"
+check; [ $? -ne 0 ] && out_has "besides the AllSet folder" && pass "package check: extra folder refused" || fail "package check: extra folder"
+
 chmod -R u+w "$work"; rm -rf "$work"
 echo "$failures failed"
 [ $failures -eq 0 ]

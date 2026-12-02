@@ -30,3 +30,18 @@ What they handle:
 - **Where the script is saved and run from** doesn't matter.
 
 `tests/` checks all of this on real Windows, macOS and Linux machines in the **Install scripts** workflow, on every change to these scripts and every new release.
+
+## Security
+
+The scripts run on testers' computers, so they trust as little as possible:
+
+- **Only this repository.** The download address must be `https://github.com/holgua/wow-forever-addon-allset/releases/download/…/AllSet-…-forever.zip`; anything else is refused. Only `https` is used, with TLS 1.2 or newer, including redirects.
+- **Look before unpacking.** Every path in the zip must be inside `AllSet/`, with no `..` and no links. After unpacking, the folder may only hold plain add-on files (`.lua`, `.toc`, `.xml`, `.tga`, `.blp`, `.ttf`, `.ogg`, `.mp3`, `.txt`, `.md`, `LICENSE`): no hidden files, no programs. Downloads over 20 MB are refused.
+- **Nothing runs.** The scripts only copy files into `Interface/AddOns/AllSet`. They never run anything they download, and the game runs add-on code in its own sandbox, without access to the rest of the computer.
+- **No elevated rights needed,** and none are suggested except on Windows when the WoW folder itself requires it.
+- **No secrets.** A `GITHUB_TOKEN` in a tester's environment is never sent anywhere; only GitHub's own test machines use one, and only towards `api.github.com`.
+
+What the scripts can't protect against, and how it's covered instead:
+
+- **A fake copy of a script.** Testers should only get the scripts from this repository (links in [docs/TESTERS.md](../../docs/TESTERS.md)), never from a chat attachment or another site.
+- **Someone publishing a bad release from this repository.** That needs write access to the repository; see "Repository protection" in [docs/RELEASING.md](../../docs/RELEASING.md).

@@ -59,6 +59,33 @@ $env:WOW_DIR = Join-Path $work 'nothing'
 Run
 if ($code -ne 0 -and $out -match 'WoW Forever not found') { Pass 'no WoW: clear error' } else { Fail 'no WoW' }
 
+# Only https sources.
+$env:WOW_DIR = Join-Path $work 'World of Warcraft'
+$env:ALLSET_RELEASES_URL = 'file:///C:/nothing.json'
+$env:ALLSET_FORCE = '1'
+Run
+Remove-Item Env:ALLSET_RELEASES_URL; Remove-Item Env:ALLSET_FORCE
+if ($code -ne 0 -and $out -match "Couldn't reach GitHub") { Pass 'non-https release list refused' } else { Fail 'non-https release list' }
+
+# Package checks on unpacked folders: the real release passes, tampered ones don't.
+$pkg = Join-Path $work 'pkg'
+function New-Pkg {
+  if (Test-Path -LiteralPath $pkg) { Remove-Item -LiteralPath $pkg -Recurse -Force }
+  New-Item -ItemType Directory -Path $pkg | Out-Null
+  Copy-Item -LiteralPath (Join-Path $addons 'AllSet') -Destination (Join-Path $pkg 'AllSet') -Recurse
+}
+function Check { $env:ALLSET_CHECK_ONLY = $pkg; Run; Remove-Item Env:ALLSET_CHECK_ONLY }
+New-Pkg; Check
+if ($code -eq 0 -and $out -match 'Package OK') { Pass 'package check: real release passes' } else { Fail 'package check: real release' }
+New-Pkg; New-Item -ItemType SymbolicLink -Path (Join-Path $pkg 'AllSet\Evil.lua') -Target $env:WINDIR | Out-Null; Check
+if ($code -ne 0 -and $out -match 'contains a link') { Pass 'package check: link refused' } else { Fail 'package check: link' }
+New-Pkg; New-Item -ItemType File -Path (Join-Path $pkg 'AllSet\run.exe') | Out-Null; Check
+if ($code -ne 0 -and $out -match 'never ships') { Pass 'package check: unexpected file type refused' } else { Fail 'package check: unexpected file type' }
+New-Pkg; New-Item -ItemType File -Path (Join-Path $pkg 'AllSet\.hidden') | Out-Null; Check
+if ($code -ne 0 -and $out -match 'hidden file') { Pass 'package check: hidden file refused' } else { Fail 'package check: hidden file' }
+New-Pkg; New-Item -ItemType Directory -Path (Join-Path $pkg 'Other') | Out-Null; Check
+if ($code -ne 0 -and $out -match 'besides the AllSet folder') { Pass 'package check: extra folder refused' } else { Fail 'package check: extra folder' }
+
 Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host "$failures failed"
 exit $failures
