@@ -45,6 +45,14 @@ PR.DEFAULT_RULES = {
                        broken = row.broken, min = settings.min }
           end
       end },
+    { name = "reagents", uses = "reagents",
+      settings = { enabled = true },     -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
+      check = function(guid, settings)
+          if not settings.enabled then return nil end
+          local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+          local row = def and PR.Row(guid, "reagents")
+          if row and row.learned and row.count == 0 then return { rule = "reagents", label = def.label } end
+      end },
 }
 
 local BY_NAME = {}

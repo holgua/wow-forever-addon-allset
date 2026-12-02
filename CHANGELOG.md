@@ -1,5 +1,12 @@
 # AllSet
 
+## 0.21-alpha
+
+- **Class reagents in every player's details.** Hunters, Warlocks, Shamans and Druids get one more line under "Unspent talent points" with the one reagent a dungeon run can't do without: "Ammo: 1400" (what's in the ammo slot), "Soul Shard: 14", "Ankh: 3" or "Rebirth seeds: 12". Rebirth seeds count only the seeds for the Rebirth ranks the druid knows. The line shows up once the player knows a spell that uses the reagent, so a Shaman below level 30 gets no Ankh line. Other classes have no such line.
+- A player who carries none of their reagent is not ready: orange badge, the count in orange, and "no Ankh" in your chat line. **Post to group** tells them "restock Ankh". Turn this off with `/allset reagents off`.
+- The debug panel has a new Reagents group: the reagent, its item IDs, the count and the list version.
+- The count goes out with every answer and at most every 30 seconds when it changes. A change never brings a badge back or writes a chat line. Players whose AllSet is older show "Unknown, older AllSet".
+
 ## 0.20-alpha
 
 - **Durability in every player's details.** A new line under "Unspent talent points" shows the equipped item with the lowest durability, for example "Durability: Lowest 18% (Chest)", or the broken items by name: "Broken: Feet, Hands". Players with nothing that has durability equipped show "No items with durability".

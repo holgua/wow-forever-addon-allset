@@ -149,7 +149,18 @@ if not BAGS_MISSING then
         ContainerIDToInventoryID = function(bag) return 30 + bag end,
     }
 end
-GetInventoryItemID = function(_, inv) local b = BAGS[inv - 30]; return b and b.class and (inv * 1000) or nil end
+-- Spells, reagents and ammo. Python sets SPELLS ({ [spellID] = true }), ITEMS ({ [itemID] = count in the bags}), AMMO
+-- ({ id, count } in the ammo slot, or false: the slot is empty), SPELLBOOK_MISSING (no C_SpellBook) and
+-- AMMO_SLOT_MISSING (no INVSLOT_AMMO). By default nothing is known and a Hunter has 200 arrows.
+SPELLS, ITEMS = SPELLS or {}, ITEMS or {}
+if AMMO == nil then AMMO = { id = 2512, count = 200 } end
+if not SPELLBOOK_MISSING then C_SpellBook = { IsSpellKnown = function(id) return SPELLS[id] == true end } end
+if not AMMO_SLOT_MISSING then INVSLOT_AMMO = 0 end
+GetInventoryItemID = function(_, inv)
+    if inv == 0 then return AMMO and AMMO.id or nil end
+    local b = BAGS[inv - 30]; return b and b.class and (inv * 1000) or nil
+end
+GetInventoryItemCount = function(_, inv) if inv == 0 then return AMMO and AMMO.count or 0 end return 0 end
 local SUBCLASS = { ["1.0"] = "Bag", ["1.1"] = "Soul Bag", ["1.2"] = "Herb Bag", ["1.11"] = "Reagent Bag",
                    ["11.2"] = "Quiver", ["11.3"] = "Ammo Pouch" }
 C_Item = {
@@ -159,6 +170,7 @@ C_Item = {
         return id, "Container", "", "INVTYPE_BAG", 0, b.class, b.sub
     end,
     GetItemSubClassInfo = function(c, sc) return SUBCLASS[c .. "." .. sc] end,
+    GetItemCount = function(id, bank) return ITEMS[id] or 0 end,
 }
 -- Equipped items with durability: Python sets DURABILITY: { [slot] = { current, max } }, or DURABILITY_MISSING (no
 -- durability API). Slots without an entry are empty or have no durability.
@@ -277,8 +289,12 @@ function OVERLAY()
              k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(),
              k3 = f.rows[3].key:GetText(), v3 = f.rows[3].value:GetText(),
              o3 = f.rows[3].value.g ~= nil and f.rows[3].value.g < 0.7,
-             k4 = f.rows[4].key:GetText(), v4 = f.rows[4].value:GetText(),
-             o4 = f.rows[4].value.g ~= nil and f.rows[4].value.g < 0.7,
+             k4 = f.rows[4].key:IsShown() and f.rows[4].key:GetText() or nil,
+             v4 = f.rows[4].value:IsShown() and f.rows[4].value:GetText() or nil,
+             o4 = f.rows[4].value:IsShown() and f.rows[4].value.g ~= nil and f.rows[4].value.g < 0.7 or false,
+             k5 = f.rows[5].key:IsShown() and f.rows[5].key:GetText() or nil,
+             v5 = f.rows[5].value:IsShown() and f.rows[5].value:GetText() or nil,
+             o5 = f.rows[5].value:IsShown() and f.rows[5].value.g ~= nil and f.rows[5].value.g < 0.7 or false,
              group = GROUP_TEXT(f, "AddOns"), bags = GROUP_TEXT(f, "Bag space") }
 end
 -- The overlay group whose name starts with this word, as drawn: "AddOns: 2 of 3 loaded: BugSack = Disabled,

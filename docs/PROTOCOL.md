@@ -4,7 +4,7 @@
 
 Every AllSet in the group shares the same agreed state about its own player. Think of it as one table for the whole group: one row per player and item, each row written only by that player's own AllSet, and a copy (a replica) on every client that shows something.
 
-- **What players send is defined in one place.** `Items.lua` lists the items (today four: `addons`, every installed add-on with its state, `unspentTalentPoints`, how many talent points are unspent, `bags`, free and total slots of every bag with each special bag's type, and `durability`, current and maximum durability of every equipped item that has durability). If something isn't in that table, AllSet doesn't send it.
+- **What players send is defined in one place.** `Items.lua` lists the items (today five: `addons`, every installed add-on with its state, `unspentTalentPoints`, how many talent points are unspent, `bags`, free and total slots of every bag with each special bag's type, `durability`, current and maximum durability of every equipped item that has durability, and `reagents`, how many of the class reagent a Hunter, Warlock, Shaman or Druid carries). If something isn't in that table, AllSet doesn't send it.
 - **Each row has a fingerprint.** A 6-character hash of the row's value. The same value gives the same fingerprint on every client and across reloads, so a fingerprint says whether a copy is current without sending the row.
 - **Fingerprints travel, rows are asked for.** Answers, hellos and `F` messages carry only fingerprints. A client that shows something (it ran `/allset` this session) asks for a row only when it doesn't hold one with that fingerprint. The owner whispers the row back to whoever asked.
 - **Rules judge the copies.** The checker's required list stays on the checker's client. `Rules.lua` reads the rows it holds and decides who is not ready. Changing the list sends nothing.
@@ -20,7 +20,7 @@ Decided with the user on 2 Dec 2026 (design note: https://claude.ai/artifact/7RC
 
 ### What it shares
 
-Every installed add-on's folder name and state, sent to group members whose AllSet asks for it (they ran a check this session), the free and total slots of every bag and each special bag's item class and subclass, and the current and maximum durability of every equipped item that has durability, sent the same way, and the number of unspent talent points, in every answer, hello and F message. Nothing else. The README's "What it shares" section states this and must stay true.
+Every installed add-on's folder name and state, sent to group members whose AllSet asks for it (they ran a check this session), the free and total slots of every bag and each special bag's item class and subclass, and the current and maximum durability of every equipped item that has durability, sent the same way, and the number of unspent talent points and, for a Hunter, Warlock, Shaman or Druid, the class reagent count, in every answer, hello and F message. Nothing else. The README's "What it shares" section states this and must stay true.
 
 ### Rules for new items and messages
 
@@ -54,6 +54,8 @@ The `bags` row's value is every bag slot that holds a bag as `<bag>:<free>/<tota
 
 The `durability` row's value is every equipped slot whose item has durability as `<slot>:<current>/<max>`, comma-separated, in slot order (the game's inventory slots, 1 head to 19 tabard): `1:52/60,5:18/100,10:0/35`. Empty slots and items without durability are left out, so an empty value means nothing worn has durability. `unknown` when the game has no durability API. The checker names the slots in its own language (`HEADSLOT`, `CHESTSLOT` and so on).
 
+The `reagents` row is inline: `<list>_<count>` (`1_14`), `<list>_-` when the player knows no spell that uses the reagent, `unknown` when the game doesn't say. The list version names which reagent each class counts (`PR.REAGENTS` in `Items.lua`; list 1: Hunter the ammo slot's item, Warlock Soul Shard, Shaman Ankh, Druid the seeds of the Rebirth ranks learned); a later AllSet that changes a class's reagent raises it, and an AllSet that doesn't know the number shows "Unknown, newer AllSet". Other classes leave the item out of their fingerprints.
+
 A player who answers with protocol 1 (no fingerprints) runs an AllSet older than 0.7-alpha. The checker shows "AddOns: Unknown, older AllSet".
 
 ### Budget
@@ -64,9 +66,9 @@ The tests hold every check to these numbers (raid of 40, each player with ten lo
 | --- | --- | --- |
 | Checker | 1 query + up to 2 asks per item (6) | 1 query |
 | Each other player | 1 answer + the add-on row in up to 3 parts + the bags row and the durability row in 1 part each | 1 answer |
-| Whole raid | 40 messages + 6 asks + 195 row parts, at most 33.1 KB (rows whispered) | 40 messages, at most 3.8 KB |
+| Whole raid | 40 messages + 6 asks + 195 row parts, at most 33.3 KB (rows whispered) | 40 messages, at most 4.0 KB |
 
-Raised on 2 Dec 2026 for the `bags` row and again for the `durability` row: each is one more fingerprint in every answer (12 to 18 bytes), and one more ask per batch and one more row on the first check.
+Raised on 2 Dec 2026 for the `bags` row and again for the `durability` row: each is one more fingerprint in every answer (12 to 18 bytes), and one more ask per batch and one more row on the first check. Raised again the same day for the `reagents` value, inline in the answers of four classes of nine (about 14 bytes each).
 
 The send queue keeps to the expected allowance itself (it waits instead of being refused), and an ask still waiting in the queue takes in new asks for the same row, so players joining one after the other don't each cost the checker one ask per item.
 
