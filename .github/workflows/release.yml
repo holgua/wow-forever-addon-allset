@@ -30,6 +30,7 @@ on:
 env:
   MAJOR: "0"         # the version before the dot
   CHANNEL: "alpha"   # CurseForge release type until version 1: "alpha", "beta", or "" for release
+  CURSEFORGE: "off"  # "on" uploads every release to CurseForge too; "off" makes GitHub releases only (paused 2 Dec 2026)
 
 permissions:
   contents: write   # push the tag, create the GitHub release
@@ -112,5 +113,6 @@ jobs:
         uses: BigWigsMods/packager@v2
         with:
           pandoc: false
-        # If CurseForge doesn't recognise interface 16001 as WoW Forever, set the game version by hand:
-        #   args: -g <the WoW Forever game version shown on CurseForge>
+          # -L skips the CurseForge upload; the GitHub release is made either way.
+          # If CurseForge doesn't recognise interface 16001 as WoW Forever, add: -g <the WoW Forever game version on CurseForge>
+          args: ${{ env.CURSEFORGE == 'on' && '' || '-L' }}
