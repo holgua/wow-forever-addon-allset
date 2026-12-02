@@ -57,7 +57,9 @@ try {
     Write-Host "Downloading $($asset.name)"
     $zip = Join-Path $tmp 'AllSet.zip'
     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' }
-    Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tmp 'unzipped')
+    # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $tmp 'unzipped'))
     $new = Join-Path $tmp 'unzipped\AllSet'
     if (-not (Test-Path -LiteralPath (Join-Path $new 'AllSet.toc'))) {
       throw "The download doesn't contain AllSet\AllSet.toc; nothing was changed."
