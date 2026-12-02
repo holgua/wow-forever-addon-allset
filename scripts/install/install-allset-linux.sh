@@ -39,23 +39,23 @@ check_package() {
   done < <(find "$dir/AllSet" -mindepth 1 -print0)
 }
 
-# Reads GitHub's release list and prints the download address of the highest version, such as
-# 0.12-alpha, 1.0-beta or 1.3. Not the first in the list: GitHub lists 0.9 before 0.10 and 0.12.
-pick_newest() {
-  grep -Eo '"browser_download_url": *"[^"]*/AllSet-[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?-forever\.zip"' \
-    | sed 's/.*"\(https[^"]*\)"/\1/' \
-    | awk '{ v = $0; sub(/.*\/AllSet-/, "", v); split(v, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
-    | sort -k1,1nr -k2,2nr | head -1 | cut -d' ' -f3- || true
+# Reads the repository's tag list and prints its versions, highest first: 1.10, 1.9, 1.0-beta, 0.12-alpha, 0.9-alpha.
+# Tags, not GitHub's release list: the list once left out 0.20-alpha for more than 15 minutes after it was published.
+list_versions() {
+  grep -Eo '"ref": *"refs/tags/[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?"' \
+    | sed 's/.*refs\/tags\/\([^"]*\)"/\1/' \
+    | awk '{ split($0, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
+    | sort -k1,1nr -k2,2nr -u | cut -d' ' -f3- || true
 }
 
-# Used by the tests in tests/: check an unpacked folder, or pick from a saved release list, and stop.
+# Used by the tests in tests/: check an unpacked folder, or sort a saved tag list, and stop.
 if [ -n "${ALLSET_CHECK_ONLY:-}" ]; then
   check_package "$ALLSET_CHECK_ONLY"
   echo "Package OK"
   exit 0
 fi
 if [ -n "${ALLSET_PICK_ONLY:-}" ]; then
-  pick_newest < "$ALLSET_PICK_ONLY"
+  list_versions < "$ALLSET_PICK_ONLY"
   exit 0
 fi
 shopt -s nullglob
@@ -121,44 +121,30 @@ if pgrep -if "$GAME_PROCESS" >/dev/null 2>&1; then
   echo "Note: WoW seems to be running. After installing, type /reload in game (or log out and back in)."
 fi
 
-# All recent releases, pre-releases included.
-official_api="https://api.github.com/repos/$REPO/releases?per_page=100"
-releases_url="${ALLSET_RELEASES_URL:-$official_api}"   # the tests point this at a dead address
+# Every version tag of this repository: one request, test versions included.
+official_api="https://api.github.com/repos/$REPO/git/matching-refs/tags"
+tags_url="${ALLSET_RELEASES_URL:-$official_api}"   # the tests point this at a dead address
 auth=()
 # Only GitHub's own test machines send a token, and only to GitHub; a token in a tester's environment is never used.
-if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "$releases_url" = "$official_api" ]; then
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "$tags_url" = "$official_api" ]; then
   auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
 fi
-# GitHub doesn't list releases newest first, so read every page (100 releases each, up to 1,000).
-releases=""
-page=1
-while :; do
+if [ -n "${ALLSET_TAGS_FILE:-}" ]; then
+  # The tests read a saved tag list instead; downloads still come only from this repository.
+  response="$(cat "$ALLSET_TAGS_FILE")"$'\n200'
+else
   response=$(curl -sSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 ${auth[@]+"${auth[@]}"} \
-    -w '\n%{http_code}' "$releases_url&page=$page" 2>/dev/null) \
+    -w '\n%{http_code}' "$tags_url" 2>/dev/null) \
     || fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
-  status=${response##*$'\n'}
-  case "$status" in
-    200) ;;
-    403|429) fail "GitHub is refusing to answer for now: too many requests from your network in the last hour. Try again later." ;;
-    *) fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." ;;
-  esac
-  releases="$releases${response%$'\n'*}"
-  [ "$(printf '%s' "${response%$'\n'*}" | grep -o '"tag_name"' | wc -l)" -ge 100 ] && [ "$page" -lt 10 ] || break
-  page=$((page + 1))
-done
-url=$(printf '%s' "$releases" | pick_newest)
-[ -n "$url" ] || fail "Couldn't find an AllSet download on GitHub."
-printf '%s' "$url" | grep -Eq "$DOWNLOAD_URL_PATTERN" \
-  || fail "Refusing to download from an unexpected address: $url"
-
-zip_name=$(basename "$url")
-new_version=${zip_name#AllSet-}
-new_version=${new_version%-forever.zip}
-
-if [ "$old_version" = "$new_version" ] && [ -z "${ALLSET_FORCE:-}" ]; then
-  echo "AllSet $new_version is already installed and up to date."
-  exit 0
 fi
+status=${response##*$'\n'}
+case "$status" in
+  200) ;;
+  403|429) fail "GitHub is refusing to answer for now: too many requests from your network in the last hour. Try again later." ;;
+  *) fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." ;;
+esac
+versions=$(printf '%s' "${response%$'\n'*}" | list_versions | head -5 || true)
+[ -n "$versions" ] || fail "Couldn't find an AllSet version on GitHub."
 
 tmp=$(mktemp -d)
 staged="$ADDONS/.AllSet-new.$$"
@@ -172,10 +158,28 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Downloading $zip_name"
-curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --max-filesize 20000000 \
-  "$url" -o "$tmp/AllSet.zip" 2>/dev/null \
-  || fail "The download failed. Check your internet connection and try again. Nothing was changed."
+# The highest version whose download is there. A version tagged a minute ago may still be uploading;
+# then the one before it is the newest.
+new_version=""
+for v in $versions; do
+  if [ "$old_version" = "$v" ] && [ -z "${ALLSET_FORCE:-}" ]; then
+    echo "AllSet $v is already installed and up to date."
+    exit 0
+  fi
+  url="https://github.com/$REPO/releases/download/$v/AllSet-$v-forever.zip"
+  printf '%s' "$url" | grep -Eq "$DOWNLOAD_URL_PATTERN" \
+    || fail "Refusing to download from an unexpected address: $url"
+  status=$(curl -sSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --max-filesize 20000000 \
+    -w '%{http_code}' "$url" -o "$tmp/AllSet.zip" 2>/dev/null) \
+    || fail "The download failed. Check your internet connection and try again. Nothing was changed."
+  case "$status" in
+    200) new_version=$v; break ;;
+    404) rm -f "$tmp/AllSet.zip" ;;
+    *) fail "The download failed (HTTP $status). Try again later. Nothing was changed." ;;
+  esac
+done
+[ -n "$new_version" ] || fail "Couldn't find an AllSet download on GitHub. Nothing was changed."
+echo "Downloaded AllSet-$new_version-forever.zip"
 if command -v unzip >/dev/null 2>&1; then
   # Look inside before unpacking: only paths under AllSet/, no "..", no links.
   names=$(unzip -Z1 "$tmp/AllSet.zip" 2>/dev/null) || fail "The download is damaged. Try again. Nothing was changed."
