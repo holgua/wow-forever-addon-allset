@@ -1384,6 +1384,36 @@ w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 4540, True); w41.run(2)
 check(len(w41.sent) == start, "an item load with nothing waiting reads nothing and sends nothing")
 
+# Forever's own food (Mutton Chop, level 15, for Cira at 19): the game can give the tooltip before its "Use:" line.
+# Then the item is asked for and read again, not taken for "not food" for the rest of the session.
+gc41.ITEM_DB[3770].noUse = True
+gc41.CONTENTS[1][9] = w41.clients["Cira Moonwhisper"].table_from([3770, 5])
+gc41.PR.RefreshOwnRows("food")
+check(gc41.PR.OwnRow("food").value == "0,16,20" and gc41.PR.FoodPending()
+      and 3770 in list(gc41.LOAD_REQUESTS.values()),
+      "food: no \"Use:\" line yet: left out, asked for again: %r" % gc41.PR.OwnRow("food").value)
+gc41.ITEM_DB[3770].noUse = None
+gc41.PR.RefreshOwnRows("food")
+check(gc41.PR.OwnRow("food").value == "0,21,20", "food: Mutton Chop counts once its \"Use:\" line is there: %r"
+      % gc41.PR.OwnRow("food").value)
+# Boiled Clams (level 1, buff food) is below the window at 19; at level 10 it counts as buff food
+gc41.CONTENTS[1][10] = w41.clients["Cira Moonwhisper"].table_from([5525, 3])
+gc41.PR.RefreshOwnRows("food")
+check(gc41.PR.OwnRow("food").value == "0,21,20", "food: Boiled Clams (level 1) too low at 19")
+orig_level = gc41.UnitLevel
+gc41.UnitLevel = w41.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 10 end return 1 end")
+gc41.PR.RefreshOwnRows("food")
+check(gc41.PR.OwnRow("food").value.startswith("3,"), "food: Boiled Clams is buff food: %r" % gc41.PR.OwnRow("food").value)
+# A Food & Drink item whose text never says what it restores: read 3 times, then neither, and nothing waits any more
+gc41.CONTENTS[1][11] = w41.clients["Cira Moonwhisper"].table_from([90002, 1])
+for _ in range(3):
+    gc41.PR.RefreshOwnRows("food")
+check(not gc41.PR.FoodPending(), "food: an item that restores nothing stops being asked for after 3 reads")
+gc41.CONTENTS[1][9] = None; gc41.CONTENTS[1][10] = None; gc41.CONTENTS[1][11] = None
+gc41.UnitLevel = orig_level
+gc41.PR.RefreshOwnRows("food")
+check(gc41.PR.OwnRow("food").value == "0,16,20", "food: back as before")
+
 # The game hides the mana value (secret): the class decides
 gb41.MANA_SECRET = True
 gb41.PR.RefreshOwnRows("food")

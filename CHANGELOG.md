@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.29-alpha
+
+- **Food counts again.** Food in your level range, such as Mutton Chop, showed as 0. The game can show an item's tooltip before its "Use:" line has loaded, and AllSet then took the item for "not food" for the rest of the session. Now it asks the game for the item and reads it again. AllSet also recognises food and drink by the game's own Food & Drink item type instead of the words "remain seated".
+
 ## 0.28-alpha
 
 - **Badges are AllSet's own painted icons.** Ready: the thumbs-up on green. Not ready: a thumbs-down on yellow. No AllSet: a thumbs-down on red. Checking: an hourglass on blue. Offline: plain grey. Not ready and no AllSet keep the orange frame outline.
