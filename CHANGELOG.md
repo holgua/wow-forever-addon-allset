@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.9-alpha
+
+No changes for players. Inside, every hidden message AllSet sends is defined in one place (`Messages.lua`), and the tests check every message against it. The messages on the wire are the same as in 0.8-alpha.
+
 ## 0.8-alpha
 
 - The description in the game's AddOns list says what AllSet does now: badges for has AllSet, no AllSet, not ready and offline, each player's details, and required add-ons.
