@@ -227,6 +227,7 @@ function PR.StartCheck(auto)
     end
     PR.check = check
     PR.hasChecked = true
+    PR.RefreshFrequentRows()
     PR.StoreOwnRows()
     PR.ForgetAsks()
     PR.lastAuto = GetTime()
@@ -538,7 +539,8 @@ local helloAt = -100
 local function Hello()
     if GetTime() - helloAt < 10 then return end
     helloAt = GetTime()
-    if PR.RefreshOwnRows("unspentTalentPoints") then PR.StoreOwnRows() end   -- talents may load after AllSet
+    local talents = PR.RefreshOwnRows("unspentTalentPoints")                  -- talents may load after AllSet
+    if PR.RefreshFrequentRows() or talents then PR.StoreOwnRows() end
     PR.SendHello()
 end
 
@@ -576,8 +578,28 @@ local function RefreshTalents()
     end
 end
 
+-- Bags change with every loot: read them again 1 s after a change, and send an F message at most every 30 s
+-- (a check reads them fresh anyway). Nothing is sent before this player's hello.
+local BAG_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true }
+for e in pairs(BAG_EVENTS) do pcall(f.RegisterEvent, f, e) end
+local BAGS_EVERY = 30
+local bagsQueued, bagsSentAt = false, -100
+local function RefreshBags()
+    bagsQueued = false
+    if PR.RefreshFrequentRows() then
+        PR.StoreOwnRows()
+        if helloAt >= 0 then bagsSentAt = GetTime(); PR.SendFingerprints() end
+        Changed()
+    end
+end
+
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
-    if TALENT_EVENTS[event] then
+    if BAG_EVENTS[event] then
+        if PR.loggedIn and not bagsQueued then
+            bagsQueued = true
+            C_Timer.After(math.max(1, bagsSentAt + BAGS_EVERY - GetTime()), RefreshBags)
+        end
+    elseif TALENT_EVENTS[event] then
         if PR.loggedIn and not talentsQueued then
             talentsQueued = true
             C_Timer.After(1, RefreshTalents)

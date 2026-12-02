@@ -1,7 +1,8 @@
 -- AllSet: the debug panel, the third click (badge, overlay, the name in the overlay). Everything AllSet
 -- holds about one player, yourself included (with /allset debug when you're alone), as grouped key/value rows:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (each shared row's
---   status, fingerprints and times), Rules (each rule's result), AddOns (every add-on with its state and letter)
+--   status, fingerprints and times), Rules (each rule's result), Bags (every bag slot: free and total slots, type),
+--   AddOns (every add-on with its state and letter)
 --   and Cache, whole group. Every value comes from the cache and carries its source and age: "· local, 41 s ago".
 -- It is for debugging, so it shows what the overlay leaves out on purpose: versions, times, fingerprints.
 -- Like the overlay it only formats; text is never cut short, and a panel taller than the screen scrolls.
@@ -175,6 +176,21 @@ local function AddOnsGroup(guid)
     return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list) .. Tag(guid, "addons"), rows = rows }
 end
 
+-- Every bag slot, the same keys for every player: "4 of 16 free, Bag", "4 of 24 free, Soul Bag", "No bag".
+-- It is one cache row, so its source and age sit on the heading.
+local function BagsGroup(guid)
+    local row = PR.Row(guid, "bags")
+    if not row then return { name = "Bags: " .. ROW_STATUS[PR.RowStatus(guid, "bags")], rows = {} } end
+    if not row.known then return { name = "Bags: Unknown, the game didn't say" .. Tag(guid, "bags"), rows = {} } end
+    local rows = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local b = row.bags[slot.bag]
+        rows[#rows + 1] = { slot.label, b and ("%d of %d free, %s"):format(b.free, b.total, b.name) or "No bag" }
+    end
+    return { name = "Bags: " .. PR.FreeText(row.free, row.total) .. " in normal bags" .. Tag(guid, "bags"),
+             rows = rows }
+end
+
 -- The cache as a whole: how much it holds and what is on its way
 local function WholeGroup()
     local players, entries, byLocal, byNet = 0, 0, 0, 0
@@ -207,7 +223,8 @@ end
 function PR.DebugPanelModel(guid)
     if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
     return { name = PR.Get(guid, "game.name"), class = PR.Get(guid, "game.classFile"), groups = {
-        PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), AddOnsGroup(guid), WholeGroup(),
+        PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), BagsGroup(guid), AddOnsGroup(guid),
+        WholeGroup(),
     } }
 end
 

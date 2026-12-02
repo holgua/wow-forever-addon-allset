@@ -1,6 +1,7 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
---   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; and the AddOns group:
---   how many add-ons are loaded and every one that isn't. A required one that fails is orange.
+--   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; the Bag space group:
+--   free slots of the normal bags, then of each special bag type; and the AddOns group: how many add-ons are loaded
+--   and every one that isn't. A required one that fails is orange.
 -- Text is never cut short: every line wraps and the overlay grows to fit. Clicking the name opens the debug panel.
 local _, ns = ...
 local PR = ns.PR
@@ -75,6 +76,35 @@ function PR.AddOnsGroup(guid, violation)
     return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list), items = items }
 end
 
+-- "12 of 80 free (15%)". Rounded, but never 0% while a slot is free or 100% while one is taken.
+function PR.FreeText(free, total)
+    if total <= 0 then return ("%d of %d free"):format(free, total) end
+    local pct = math.floor(free * 100 / total + 0.5)
+    if free > 0 and pct == 0 then pct = 1 elseif free < total and pct == 100 then pct = 99 end
+    return ("%d of %d free (%d%%)"):format(free, total, pct)
+end
+
+-- The Bag space group: "Bag space: 12 of 80 free (15%)" for the backpack and the normal bags, then one line per
+-- special bag type ("Soul Bag", "4 of 24 free (17%)"), bags of the same type added up. Formatted once per row:
+-- the overlay redraws twice a second.
+local BAGS_OLDER = { name = "Bag space: Unknown, older AllSet", items = {} }
+local BAGS_PENDING = { name = "Bag space: Checking...", items = {} }
+local BAGS_UNKNOWN = { name = "Bag space: Unknown", items = {} }
+local bagsFormatted = setmetatable({}, { __mode = "k" })   -- [decoded row] = group
+function PR.BagsGroup(guid)
+    local status = PR.RowStatus(guid, "bags")
+    if status == "older" then return BAGS_OLDER end
+    if status == "pending" then return BAGS_PENDING end
+    local row = PR.Row(guid, "bags")
+    if not (row and row.known) then return BAGS_UNKNOWN end
+    if not bagsFormatted[row] then
+        local items = {}
+        for _, t in ipairs(row.types) do items[#items + 1] = { t.name, PR.FreeText(t.free, t.total), false } end
+        bagsFormatted[row] = { name = "Bag space: " .. PR.FreeText(row.free, row.total), items = items }
+    end
+    return bagsFormatted[row]
+end
+
 -- Everything the overlay shows for one player, or nil if they are not in the group any more.
 -- It only formats, and reads nothing but the cache: the state comes from PR.State and PR.GameState, the
 -- judgement from the rules.
@@ -91,7 +121,7 @@ function PR.Model(guid)
     local talentViolation = allset == "yes" and PR.Violation(guid, "unspent-talent-points")
     if state == "offline" and talentViolation then verdict = "Not ready before going offline" end
     local talents, talentsFail = PR.TalentPointsRow(guid, talentViolation)
-    local groups = { PR.AddOnsGroup(guid, addonViolation) }
+    local groups = { PR.BagsGroup(guid), PR.AddOnsGroup(guid, addonViolation) }
     local g = PR.GameState(guid)
     return {
         name = PR.Get(guid, "game.name"),
@@ -175,24 +205,29 @@ for i = 1, 3 do
                   value = Text("GameFontHighlightSmall", math.floor(INNER * 0.62), "RIGHT") }
 end
 
--- Groups (only AddOns so far): a tinted box, the group's name and count, one line per item that isn't loaded
-f.groupBox = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
-f.groupBox:SetWidth(INNER)
-if f.groupBox.SetBackdrop then
-    f.groupBox:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    f.groupBox:SetBackdropColor(0.08, 0.08, 0.09, 1)
-    f.groupBox:SetBackdropBorderColor(0.25, 0.25, 0.28, 1)
-end
-f.groupBox:Hide()
-f.groupName = Text("GameFontHighlight", INNER - 16, "LEFT", f.groupBox)
-f.items = {}
-local function Item(i)
-    if not f.items[i] then
-        local key = Text("GameFontHighlightSmall", math.floor((INNER - 16) * 0.5), "LEFT", f.groupBox)
-        local value = Text("GameFontNormalSmall", math.floor((INNER - 16) * 0.48), "RIGHT", f.groupBox)
-        f.items[i] = { key = key, value = value }
+-- Groups (Bag space, AddOns): each a tinted box with the group's name and one line per item. Made on first use.
+f.groups = {}
+local function Group(n)
+    if not f.groups[n] then
+        local box = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        box:SetWidth(INNER)
+        if box.SetBackdrop then
+            box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            box:SetBackdropColor(0.08, 0.08, 0.09, 1)
+            box:SetBackdropBorderColor(0.25, 0.25, 0.28, 1)
+        end
+        box:Hide()
+        f.groups[n] = { box = box, name = Text("GameFontHighlight", INNER - 16, "LEFT", box), items = {} }
     end
-    return f.items[i]
+    return f.groups[n]
+end
+local function Item(g, i)
+    if not g.items[i] then
+        local key = Text("GameFontHighlightSmall", math.floor((INNER - 16) * 0.5), "LEFT", g.box)
+        local value = Text("GameFontNormalSmall", math.floor((INNER - 16) * 0.48), "RIGHT", g.box)
+        g.items[i] = { key = key, value = value }
+    end
+    return g.items[i]
 end
 
 local VERDICT_COLORS = {      -- background, border, text
@@ -220,26 +255,28 @@ local function Layout()
         r.value:ClearAllPoints(); r.value:SetPoint("TOPRIGHT", -PAD, y)
         y = y - math.max(H(r.key), H(r.value)) - 6
     end
-    local group = f.model and f.model.groups[1]
-    for _, it in ipairs(f.items) do it.key:Hide(); it.value:Hide() end
-    if group then
+    local groups = f.model and f.model.groups or {}
+    for n, g in ipairs(f.groups) do
+        for _, it in ipairs(g.items) do it.key:Hide(); it.value:Hide() end
+        if not groups[n] then g.box:Hide(); g.name:Hide() end
+    end
+    for n, group in ipairs(groups) do
+        local g = Group(n)
         y = y - 4
         local top = y
         y = y - 8
-        f.groupName:ClearAllPoints(); f.groupName:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 8, y); f.groupName:Show()
-        y = y - H(f.groupName) - 6
+        g.name:ClearAllPoints(); g.name:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 8, y); g.name:Show()
+        y = y - H(g.name) - 6
         for i in ipairs(group.items) do
-            local it = Item(i)
+            local it = Item(g, i)
             it.key:ClearAllPoints(); it.key:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 8, y); it.key:Show()
             it.value:ClearAllPoints(); it.value:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD - 8, y); it.value:Show()
             y = y - math.max(H(it.key), H(it.value)) - 5
         end
         y = y - 4
-        f.groupBox:ClearAllPoints(); f.groupBox:SetPoint("TOPLEFT", PAD, top)
-        f.groupBox:SetHeight(top - y); f.groupBox:Show()
+        g.box:ClearAllPoints(); g.box:SetPoint("TOPLEFT", PAD, top)
+        g.box:SetHeight(top - y); g.box:Show()
         y = y - 6
-    else
-        f.groupBox:Hide(); f.groupName:Hide()
     end
     f:SetHeight(-y + PAD - 2)
 end
@@ -271,11 +308,11 @@ function PR.RefreshOverlay()
         f.rows[i].value:SetText(row[2])
         if row[3] then f.rows[i].value:SetTextColor(1.00, 0.60, 0.30) else f.rows[i].value:SetTextColor(1, 1, 1) end
     end
-    local group = model.groups[1]
-    if group then
-        f.groupName:SetText(group.name)
+    for n, group in ipairs(model.groups) do
+        local box = Group(n)
+        box.name:SetText(group.name)
         for i, item in ipairs(group.items) do
-            local it = Item(i)
+            local it = Item(box, i)
             it.key:SetText(item[1])
             it.value:SetText(item[2])
             if item[3] then it.value:SetTextColor(1.00, 0.60, 0.30) else it.value:SetTextColor(0.85, 0.85, 0.85) end

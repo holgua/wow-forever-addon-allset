@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.19-alpha
+
+- **Bag space in every player's details.** A new group under "Unspent talent points" shows how much room a player has: "Bag space: 12 of 80 free (15%)" for the backpack and every normal bag, then one line per special bag type, such as "Soul Bag: 4 of 24 free (17%)", "Quiver" or "Herb Bag". Bags of the same type are added up, and the names are the game's own words. A player with no special bags gets only the first line.
+- The debug panel has a new Bags group: every bag slot (Backpack, Bag 1 to 4, Reagent bag) with its free and total slots and its type, or "No bag".
+- Bag space is shared like the add-on list. A change goes out at most once every 30 seconds, and every check reads it fresh. A bag change never brings a badge back or writes a chat line. Players whose AllSet is older show "Bag space: Unknown, older AllSet".
+
 ## 0.18-alpha
 
 - **The debug panel shows where every value came from and how old it is.** Each value ends with its source and age, for example "Westfall · local, 3 s ago" or "Version 0.17-alpha · network, 2 min 9 s ago". Local means your own game told AllSet; network means the player's AllSet sent it. Rule results have no age: they are worked out fresh every time.

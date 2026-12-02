@@ -177,6 +177,7 @@ function PR.OnAddonMessage(text, channel)
         if not m.checkId or m.checkId == "" or not Valid(m.guid) then return end   -- broken, or our own query
         -- Answer even in combat: Forever blocks some add-on messages in combat, but where it doesn't,
         -- the leader still sees this player correctly.
+        if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- bags: as they are right now
         SendAnswer(m.checkId, PR.GroupChannel() or channel)
         if PR.OnSeen then PR.OnSeen(m.guid, nil) end          -- whoever asks has AllSet too
     elseif kind == "A" then

@@ -11,6 +11,9 @@
 --   inline  true: the value is so short that it travels in place of a fingerprint (answers, hellos and
 --           F messages carry "name=value"), so it is never asked for. Only letters, digits, "_" and "-",
 --           at most 8 characters
+--   frequent true: the value changes all the time (bags, with every loot). Read again right before every
+--           answer and check, announced in an F message at most every 30 s (Core.lua), and a change neither
+--           brings a faded badge back nor writes a chat line (Cache.lua)
 local _, ns = ...
 local PR = ns.PR
 
@@ -62,11 +65,105 @@ local function ReadUnspentTalentPoints()
     return found and tostring(total) or "unknown"
 end
 
+-- Bag space, per bag slot: "<bag>:<free>/<total>", and ":<class>.<subclass>" (the bag's item class) for a
+-- special bag, comma-separated: "0:4/16,1:0/14,2:4/24:1.1,5:18/18:1.11". A slot without a bag is left out;
+-- "unknown" when the game has no container API. A bag is special when the game gives it a bag family (only
+-- some items fit: soul shards, herbs, arrows) or it sits in the reagent bag slot. The keyring is left out: it
+-- holds only keys. WoW Forever 1.60.1: C_Container.GetContainerNumFreeSlots (free slots and bag family) and
+-- GetContainerNumSlots, neither secret; the backpack (0), four bag slots (1-4) and a reagent bag slot (5).
+-- The bag slots, in the game's order: { { bag = 0, label = "Backpack" }, { bag = 1, label = "Bag 1" }, ...,
+-- { bag = 5, label = "Reagent bag" } }
+PR.BAG_SLOTS = {}
+do
+    local bags, reagent = tonumber(NUM_BAG_SLOTS) or 4, tonumber(NUM_REAGENTBAG_SLOTS) or 1
+    for bag = 0, bags + reagent do
+        local label
+        if bag == 0 then label = "Backpack"
+        elseif bag <= bags then label = "Bag " .. bag
+        else label = reagent > 1 and ("Reagent bag " .. (bag - bags)) or "Reagent bag" end
+        PR.BAG_SLOTS[#PR.BAG_SLOTS + 1] = { bag = bag, label = label, reagent = bag > bags }
+    end
+end
+
+local function ReadBags()
+    local c = C_Container
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown" end
+    local parts = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local bag = slot.bag
+        local total = c.GetContainerNumSlots(bag)
+        local free, family = c.GetContainerNumFreeSlots(bag)
+        if type(total) == "number" and total > 0 and not PR.Secret(total) and type(free) == "number"
+            and not PR.Secret(free) then
+            local part = ("%d:%d/%d"):format(bag, free, total)
+            local special = slot.reagent or (type(family) == "number" and not PR.Secret(family) and family ~= 0)
+            if special then
+                local inv = c.ContainerIDToInventoryID and bag > 0 and c.ContainerIDToInventoryID(bag)
+                local itemID = inv and GetInventoryItemID and GetInventoryItemID("player", inv)
+                local classID, subClassID
+                if itemID and C_Item and C_Item.GetItemInfoInstant then
+                    classID, subClassID = select(6, C_Item.GetItemInfoInstant(itemID))
+                end
+                part = part .. ":" .. ((classID and subClassID) and (classID .. "." .. subClassID) or "?")
+            end
+            parts[#parts + 1] = part
+        end
+    end
+    return table.concat(parts, ",")
+end
+
+-- The game's names for special bags (C_Item.GetItemSubClassInfo gives them in the player's language); these
+-- English ones only when it doesn't. Item class 1 is Container, 11 is Quiver.
+local BAG_TYPE_NAMES = {
+    ["1.0"] = "Bag", ["1.1"] = "Soul Bag", ["1.2"] = "Herb Bag", ["1.3"] = "Enchanting Bag", ["1.4"] = "Engineering Bag",
+    ["1.5"] = "Gem Bag", ["1.6"] = "Mining Bag", ["1.7"] = "Leatherworking Bag", ["1.8"] = "Inscription Bag",
+    ["1.9"] = "Tackle Box", ["1.10"] = "Cooking Bag", ["1.11"] = "Reagent Bag",
+    ["11.2"] = "Quiver", ["11.3"] = "Ammo Pouch",
+}
+function PR.BagTypeName(kind)
+    local classID, subClassID = (kind or ""):match("^(%d+)%.(%d+)$")
+    local name = classID and C_Item and C_Item.GetItemSubClassInfo
+        and C_Item.GetItemSubClassInfo(tonumber(classID), tonumber(subClassID))
+    if type(name) == "string" and name ~= "" then return name end
+    return BAG_TYPE_NAMES[kind] or "Special bag"
+end
+
+-- { known, bags = { [bag] = { free, total, kind, name } }, free, total (normal bags), types = { { kind, name, free,
+-- total }, ... } (special bags, added up per type, in bag order). Names are looked up here, once per row, so the
+-- overlay and the debug panel read only the cache.
+local function DecodeBags(value)
+    if value == "unknown" or value == nil then return { known = false, bags = {}, free = 0, total = 0, types = {} } end
+    local out = { known = true, bags = {}, free = 0, total = 0, types = {} }
+    local byKind = {}
+    for part in value:gmatch("[^,]+") do
+        local bag, free, total, kind = part:match("^(%d+):(%d+)/(%d+):?(.*)$")
+        if bag then
+            bag, free, total = tonumber(bag), tonumber(free), tonumber(total)
+            kind = kind ~= "" and kind or nil
+            out.bags[bag] = { free = free, total = total, kind = kind, name = PR.BagTypeName(kind or "1.0") }
+            if kind then
+                local t = byKind[kind]
+                if not t then
+                    t = { kind = kind, name = out.bags[bag].name, free = 0, total = 0 }
+                    byKind[kind] = t
+                    out.types[#out.types + 1] = t
+                end
+                t.free, t.total = t.free + free, t.total + total
+            else
+                out.free, out.total = out.free + free, out.total + total
+            end
+        end
+    end
+    return out
+end
+
 PR.ITEMS = {
     { name = "addons", what = "Every installed add-on: folder name and state",
       read = ReadAddOns, decode = DecodeAddOns },
     { name = "unspentTalentPoints", what = "How many talent points are unspent, or unknown", inline = true,
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
+    { name = "bags", what = "Free and total slots of every bag, and the type of each special bag", frequent = true,
+      read = ReadBags, decode = DecodeBags },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -113,6 +210,15 @@ function PR.RefreshOwnRows(only)
             own[item.name] = nil
             if PR.OwnRow(item.name).fp ~= before then changed = true end
         end
+    end
+    return changed
+end
+
+-- Read the frequent rows again (bags); returns true if a fingerprint changed
+function PR.RefreshFrequentRows()
+    local changed = false
+    for _, item in ipairs(PR.ITEMS) do
+        if item.frequent and PR.RefreshOwnRows(item.name) then changed = true end
     end
     return changed
 end
