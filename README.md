@@ -9,7 +9,7 @@ AllSet is a group check for WoW Forever, made for whoever leads groups of new or
 - **Grey "-":** offline
 - **Gold ring:** checking
 
-Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost. The details stay current while they're open. Click the player's name in their details to open the **debug panel**, with everything AllSet knows about them: version, protocol, your last check and their answer, the shared rows and their fingerprints, each rule's result and every add-on with its state.
+Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost. The details stay current while they're open. Click the player's name in their details to open the **debug panel**, with everything AllSet knows about them: version, protocol, your last check and their answer, the shared rows and their fingerprints, each rule's result and every add-on with its state. Every value shows where it came from (your own game, or the player's AllSet over the network) and how old it is.
 
 Unspent talent points make a player not ready too: their badge is orange and their details say how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
 

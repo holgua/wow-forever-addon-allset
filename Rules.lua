@@ -2,10 +2,10 @@
 --
 -- AllSet works in layers. Retrieving: each player's AllSet reads its own client and reports it
 -- (Items.lua defines what, Comm.lua sends it); the leader's client reads what the game shows about anyone
--- (Core.lua). State: what was reported, kept per player (PR.players, the group table in Cache.lua,
--- PR.State). Rules: this file. A rule reads a player's state and returns a violation or nothing; it
--- never reads the game, sends a message or decides how anything looks. Display: badges, the overlay and
--- chat lines show the state, and the violations on top of it.
+-- (Game.lua). State: everything is written into the cache (Cache.lua) and read only from there (PR.Get,
+-- PR.Row, PR.State). Rules: this file. A rule reads the cache and returns a violation or nothing, calculated
+-- on every call and never stored; it never reads the game, sends a message or decides how anything looks.
+-- Display: badges, the overlay and chat lines show the state, and the violations on top of it.
 local _, ns = ...
 local PR = ns.PR
 
@@ -15,12 +15,11 @@ local PR = ns.PR
 --   uses      the reported data the rule reads
 --   settings  the defaults; a leader's own changes are saved in AllSetDB and override them
 --   check     function(guid, settings) -> a violation table, or nil when the player passes. It reads the
---             player's state only (PR.players, PR.Row, PR.RowStatus)
+--             player's values in the cache only (PR.Get, PR.Row, PR.RowStatus)
 PR.DEFAULT_RULES = {
     { name = "has-allset", always = true,
       check = function(guid)
-          local p = PR.players[guid]
-          if p and p.allset == "no" then return { rule = "has-allset" } end
+          if PR.Get(guid, "allset.state") == "no" then return { rule = "has-allset" } end
       end },
     { name = "required-addons", uses = "addons",
       settings = { required = {} },     -- empty: nothing is required until a leader adds an add-on

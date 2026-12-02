@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet
 ## Notes: Badges on your group frames show who is set up: has AllSet, no AllSet, not ready (a required add-on fails, or talent points are unspent) or offline. Click a badge for that player's location, status, talent points and add-ons, and their name for the debug panel. /allset checks the group.
-## X-Notes-Checked: 0.17-alpha
+## X-Notes-Checked: 0.18-alpha
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
@@ -19,6 +19,7 @@ Core.lua
 AddOns.lua
 Items.lua
 Cache.lua
+Game.lua
 Rules.lua
 Badges.lua
 Overlay.lua

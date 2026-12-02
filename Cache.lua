@@ -1,8 +1,25 @@
--- AllSet: the group table. One row per player and item (Items.lua), each written only by its player.
--- Every client keeps the fingerprints it hears (answers, hellos, F messages). A client that shows
--- something (it ran /allset this session) also keeps the rows: it asks for a row only when it doesn't
--- hold one with the announced fingerprint, and the owner whispers it back. Players who leave the group
--- are forgotten with the rest of their state (Core.lua).
+-- AllSet: the cache. Every value the overlay, badges, chat lines, debug panel and rules use is read from here,
+-- for every player in the group, yourself included. Nothing else holds a value the UI shows.
+--
+--   PR.players[guid][key] = entry
+--   entry = { value, source = "local" | "network", enteredAt, updatedAt, ... }
+--
+-- A value gets in one of two ways. Local: this client wrote it (what the game shows about a member, Game.lua;
+-- the check and session state, Core.lua; your own shared rows, Items.lua). Network: another player's AllSet
+-- sent it (Comm.lua). Everything heard over the network lands here. Local rows that aren't shared items are
+-- never sent. The cache records where a value came from and when; it judges nothing (no expiry, no validity).
+--
+-- The keys:
+--   game.guid, game.unit, game.name, game.class, game.classFile, game.level, game.role,
+--   game.zone, game.near, game.status, game.offlineSince                              (Game.lua, Core.lua)
+--   allset.state ("yes" | "no"), allset.version, allset.protocol (2 | "older")          (Core.lua, here)
+--   check.at, check.answer, check.badgeSince, check.watch                                (Core.lua)
+--   <item> (Items.lua: addons, unspentTalentPoints): the group table, one row per player and item
+--
+-- The group table. Every client keeps the fingerprints it hears (answers, hellos, F messages) in the item's
+-- entry (heard, heardAt). A client that shows something (it ran /allset this session) also keeps the rows
+-- (value, fp): it asks for a row only when it doesn't hold one with the announced fingerprint, and the owner
+-- whispers it back. Players who leave the group are forgotten with every entry (Core.lua).
 local _, ns = ...
 local PR = ns.PR
 
@@ -10,7 +27,53 @@ local ASK_DELAY = 0.3       -- asks arriving together (39 answers) go out as one
 
 local wanted = {}           -- [item] = { [guid] = true }: rows to ask for in the next batch
 local askQueued = false
+PR.asksWaiting = 0
 
+---------------------------------------------------------------------------
+-- Entries: write and read
+---------------------------------------------------------------------------
+-- The entry for one player and key, made on first use
+function PR.Entry(guid, key)
+    local p = PR.players[guid]
+    if not p then p = {}; PR.players[guid] = p end
+    local e = p[key]
+    if not e then e = { enteredAt = GetTime() }; p[key] = e end
+    return e
+end
+
+-- Record a write on an entry: who wrote it and when (also when the value didn't change)
+local function Stamp(guid, key, e, source)
+    local now = GetTime()
+    e.source, e.updatedAt = source, now
+    PR.lastWriteAt, PR.lastWriteGUID, PR.lastWriteKey = now, guid, key
+    if source == "network" then PR.lastNetAt, PR.lastNetGUID, PR.lastNetKey = now, guid, key end
+end
+
+-- Write a value. Returns true when the value changed.
+function PR.Put(guid, key, value, source)
+    local e = PR.Entry(guid, key)
+    local changed = e.value ~= value
+    e.value = value
+    Stamp(guid, key, e, source)
+    return changed
+end
+
+-- A value, or nil when it was never written
+function PR.Get(guid, key)
+    local p = PR.players[guid]
+    local e = p and p[key]
+    if e then return e.value end
+end
+
+-- The whole entry (source, times, fingerprints), for the debug panel; nil when there is none
+function PR.CacheEntry(guid, key)
+    local p = PR.players[guid]
+    return p and p[key]
+end
+
+---------------------------------------------------------------------------
+-- The group table: asks
+---------------------------------------------------------------------------
 local function FlushAsks()
     askQueued = false
     local channel = PR.GroupChannel()
@@ -23,20 +86,21 @@ local function FlushAsks()
         if channel and #guids > 0 then PR.SendAsk(item, guids, channel) end
     end
     wanted = {}
+    PR.asksWaiting = 0
 end
 
 -- Ask for every row this player announced that we don't hold yet, once per fingerprint
 function PR.AskMissing(guid)
     local p = PR.players[guid]
-    if not (p and p.fps and PR.hasChecked) or guid == PR.myGUID then return end
-    p.asked = p.asked or {}
-    for name, fp in pairs(p.fps) do
-        local row = p.rows and p.rows[name]
-        local item = PR.ITEM_BY_NAME[name]
-        if item and not item.inline and (not row or row.fp ~= fp) and p.asked[name] ~= fp then
-            p.asked[name] = fp
-            wanted[name] = wanted[name] or {}
-            wanted[name][guid] = true
+    if not (p and PR.hasChecked) or guid == PR.myGUID then return end
+    for _, item in ipairs(PR.ITEMS) do
+        local e = p[item.name]
+        local fp = e and e.heard
+        if fp and not item.inline and e.fp ~= fp and e.askedFp ~= fp then
+            e.askedFp, e.askedAt, e.asks = fp, GetTime(), (e.asks or 0) + 1
+            wanted[item.name] = wanted[item.name] or {}
+            wanted[item.name][guid] = true
+            PR.asksWaiting = PR.asksWaiting + 1
             if not askQueued then askQueued = true; C_Timer.After(ASK_DELAY, FlushAsks) end
         end
     end
@@ -44,50 +108,72 @@ end
 
 -- A new check may ask again for rows that never arrived
 function PR.ForgetAsks()
-    for _, p in pairs(PR.players) do p.asked = nil end
+    for _, p in pairs(PR.players) do
+        for _, item in ipairs(PR.ITEMS) do
+            if p[item.name] then p[item.name].askedFp = nil end
+        end
+    end
 end
 
--- This client's own rows go straight into the table
+---------------------------------------------------------------------------
+-- The group table: writes
+---------------------------------------------------------------------------
+-- This client's own rows go straight into the table: local writes, the same path as everyone else's
 function PR.StoreOwnRows()
-    if not PR.myGUID then return end
-    local me = PR.Player(PR.myGUID)
-    me.fps, me.rows = me.fps or {}, me.rows or {}
+    local me = PR.myGUID
+    if not me then return end
+    local now = GetTime()
     for _, item in ipairs(PR.ITEMS) do
         local own = PR.OwnRow(item.name)
-        if not (me.rows[item.name] and me.rows[item.name].fp == own.fp) then
-            me.rows[item.name] = { fp = own.fp, value = item.decode(own.value) }
-        end
-        me.fps[item.name] = own.fp
+        local e = PR.Entry(me, item.name)
+        if e.fp ~= own.fp then e.value = item.decode(own.value); e.fp = own.fp end
+        e.heard, e.heardAt = own.fp, now
+        Stamp(me, item.name, e, "local")
     end
+    PR.Put(me, "allset.protocol", PR.PROTOCOL, "local")
+end
+
+-- A player's shared rows are gone (no answer to a check): what we held no longer counts
+function PR.ForgetShared(guid)
+    local p = PR.players[guid]
+    if not p then return end
+    for _, item in ipairs(PR.ITEMS) do
+        local e = p[item.name]
+        if e then e.value, e.fp, e.heard, e.parts = nil, nil, nil, nil; Stamp(guid, item.name, e, "local") end
+    end
+    if p["allset.protocol"] then PR.Put(guid, "allset.protocol", nil, "local") end
 end
 
 -- A player announced their fingerprints (nil: their AllSet is older than protocol 2).
 -- announce: a hello or F message, sent by the player on their own, not an answer to a check.
 function PR.OnFingerprints(guid, fps, announce)
-    local p = PR.Player(guid)
+    PR.Player(guid)
     if not fps then
-        p.older, p.fps = true, nil
+        PR.Put(guid, "allset.protocol", "older", "network")
         PR.Changed()
         return
     end
-    p.older = nil
+    PR.Put(guid, "allset.protocol", PR.PROTOCOL, "network")
+    local p = PR.players[guid]
     -- A row the player changed (a reload, an add-on turned on): say so in chat once the new row is here
-    if announce and PR.hasChecked and p.rows then
+    if announce and PR.hasChecked then
         for name, fp in pairs(fps) do
-            if p.rows[name] and p.rows[name].fp ~= fp then p.watch = PR.BeforeKey(guid) end
+            local e = p[name]
+            if e and e.fp and e.fp ~= fp then PR.Put(guid, "check.watch", PR.BeforeKey(guid), "network") end
         end
     end
-    p.fps = fps
-    -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept, like
-    -- every row, only on a client that shows something.
+    local now = GetTime()
     local arrived = false
-    if PR.hasChecked then
-        for name, value in pairs(fps) do
-            local item = PR.ITEM_BY_NAME[name]
-            if item and item.inline and not (p.rows and p.rows[name] and p.rows[name].fp == value) then
-                p.rows = p.rows or {}
-                p.rows[name] = { fp = value, value = item.decode(value) }
-                arrived = true
+    for _, item in ipairs(PR.ITEMS) do
+        local fp = fps[item.name]
+        local e = (fp or p[item.name]) and PR.Entry(guid, item.name)
+        if e then
+            e.heard, e.heardAt = fp, now
+            -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept,
+            -- like every row, only on a client that shows something.
+            if fp and item.inline and PR.hasChecked then
+                if e.fp ~= fp then e.value = item.decode(fp); e.fp = fp; arrived = true end
+                Stamp(guid, item.name, e, "network")
             end
         end
     end
@@ -96,26 +182,40 @@ function PR.OnFingerprints(guid, fps, announce)
     PR.Changed()
 end
 
+-- Part of a row arrived (got of total)
+function PR.OnRowPart(guid, item, got, total)
+    local p = PR.players[guid]
+    if not p or not PR.hasChecked then return end
+    local e = PR.Entry(guid, item)
+    if not e.parts or got == 1 then e.partsAt = GetTime() end
+    e.parts, e.partsTotal = got, total
+end
+
 -- A whole row arrived
 function PR.OnRow(guid, item, fp, value)
     local p = PR.players[guid]
     if not p or not PR.hasChecked then return end            -- not in the group, or we show nothing
-    p.rows = p.rows or {}
-    p.rows[item] = { fp = fp, value = PR.ITEM_BY_NAME[item].decode(value) }
+    local e = PR.Entry(guid, item)
+    e.value, e.fp, e.parts = PR.ITEM_BY_NAME[item].decode(value), fp, nil
+    Stamp(guid, item, e, "network")
     if PR.OnRowArrived then PR.OnRowArrived(guid) end
     PR.Changed()
 end
 
+---------------------------------------------------------------------------
+-- The group table: reads
+---------------------------------------------------------------------------
 -- "here" (the row matches what the player announced), "pending" (announced, not here yet),
 -- "older" (their AllSet can't send this row), "none" (no AllSet, or never heard from)
 function PR.RowStatus(guid, item)
     local p = PR.players[guid]
-    if not p or p.allset ~= "yes" then return "none" end
-    if p.older then return "older" end
-    local fp = p.fps and p.fps[item]
-    if p.fps and not fp then return "older" end           -- their AllSet doesn't know this item yet
-    local row = p.rows and p.rows[item]
-    if row and (not fp or row.fp == fp) then return "here" end
+    if not p or PR.Get(guid, "allset.state") ~= "yes" then return "none" end
+    local protocol = PR.Get(guid, "allset.protocol")
+    if protocol == "older" then return "older" end
+    local e = p[item]
+    local fp = e and e.heard
+    if protocol and not fp then return "older" end            -- their AllSet doesn't know this item yet
+    if e and e.fp and (not fp or e.fp == fp) then return "here" end
     if fp then return "pending" end
     return "none"
 end
@@ -123,5 +223,5 @@ end
 -- The decoded row (Items.lua decode), or nil when it isn't here
 function PR.Row(guid, item)
     if PR.RowStatus(guid, item) ~= "here" then return nil end
-    return PR.players[guid].rows[item].value
+    return PR.players[guid][item].value
 end

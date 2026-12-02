@@ -106,10 +106,10 @@ local function MakeBadge(uf)
         if button == "RightButton" then PR.HideBadges() else PR.ShowOverlay(self.guid, self) end
     end)
     b:SetScript("OnEnter", function(self)
-        local _, m = PR.UnitForGUID(self.guid)
-        if not m then return end
+        local name = PR.Get(self.guid, "game.name")
+        if not name then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(m.name)
+        GameTooltip:SetText(name)
         GameTooltip:AddLine(STATE_TEXT[self.state] or "", 1, 1, 1)
         GameTooltip:AddLine("Click: show details", 0.8, 0.8, 0.8)
         GameTooltip:AddLine("Right-click: hide all badges", 0.8, 0.8, 0.8)
@@ -121,8 +121,7 @@ end
 
 local function Visible(guid, state)
     if state == "missing" or state == "notready" or state == "checking" then return true end
-    local p = PR.players[guid]
-    local since = math.max(PR.shownAt or 0, (p and p.finalAt) or 0)
+    local since = math.max(PR.shownAt or 0, PR.Get(guid, "check.badgeSince") or 0)
     return GetTime() - since < FADE
 end
 
@@ -136,7 +135,7 @@ function PR.UpdateBadges()
         if PR.badgesShown and not PR.inCombat and ValidUnit(unit) and uf:IsShown() and UnitExists(unit) then
             guid = UnitGUID(unit)
             if guid and not PR.Secret(guid) then
-                state = PR.Look(guid, unit)
+                state = PR.Look(guid)
                 show = Visible(guid, state)
             end
         end

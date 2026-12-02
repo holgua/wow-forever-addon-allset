@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.18-alpha
+
+- **The debug panel shows where every value came from and how old it is.** Each value ends with its source and age, for example "Westfall · local, 3 s ago" or "Version 0.17-alpha · network, 2 min 9 s ago". Local means your own game told AllSet; network means the player's AllSet sent it. Rule results have no age: they are worked out fresh every time.
+- **"Group table" is now "Cache".** For each shared row it shows when it entered, the fingerprint heard, held and asked for (with how many asks this session), and how many parts of a row are on their way. A new last group, "Cache, whole group", shows how many players and values AllSet holds, the last write, and the asks, rows and messages still on their way.
+- Under the hood, every value the badges, details, chat lines and debug panel show is now read from one place, for you and for everyone else. Nothing changes in what AllSet sends.
+
 ## 0.17-alpha
 
 - **The details panel is now the debug panel.** Clicking a player's name in their details opens the same panel as before, now titled "Debug panel". The name's tooltip reads "Click: debug panel".
