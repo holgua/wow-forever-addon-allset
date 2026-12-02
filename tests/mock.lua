@@ -179,6 +179,10 @@ C_ChatInfo = {
 }
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
+-- The game's own player frame (top left); AllSet puts your badge on it in debug
+PlayerFrame = CreateFrame("Button", "PlayerFrame", UIParent)
+PlayerFrame.unit = "player"
+
 local ns = {}
 -- The add-on's files, in the order AllSet.toc loads them
 local files = {}
@@ -201,6 +205,7 @@ UNITFRAMES = {}
 function SETUP_FRAMES()
     for _, uf in ipairs(UNITFRAMES) do uf.unit = nil; uf.shown = false end
     local units = {}
+    if #ROSTER < 2 then return end              -- alone: the game shows no group frames
     if RAID then for i = 1, #ROSTER do units[#units + 1] = "raid" .. i end
     else units[1] = "player"; for i = 1, #ROSTER - 1 do units[#units + 1] = "party" .. i end end
     for i, unit in ipairs(units) do

@@ -351,7 +351,8 @@ check(w16.last(LEAD)["installed"] == 3 and w16.last("Borin Stonehand")["installe
 # 17. Solo
 w17 = World([dict(name="Solo Person", cls="MAGE", addon=True)])
 w17.slash("Solo Person", "")
-check(w17.prints("Solo Person")[-1].endswith("You're not in a group.") and len(w17.sent) == 0, "solo: nothing to check")
+check(w17.prints("Solo Person")[-1].endswith("You're not in a group. To see your own badge and details: /allset debug")
+      and len(w17.sent) == 0, "solo: nothing to check, debug named")
 
 # 18. Names are never cut short
 w18 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True),
@@ -693,6 +694,58 @@ check((gs.zone, gs.near, gs.status, gs.level, gs.role) == ("Westfall", True, "af
       "the game's view of a player is raw state: %r" % ((gs.zone, gs.near, gs.status, gs.level, gs.role),))
 gs = gl.PR.GameState("party4", wl.guid("Eli Dawnshade"))
 check(gs.status == "offline" and gs.zone is None, "offline: status offline, no zone")
+
+
+# 31. Debug: alone, your own badge on your player frame and your own details; nothing is sent
+SOLO = "Solo Person"
+w31 = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest",
+                  addons={"BugSack": "disabled"}, unspent=2)])
+g31 = w31.g(SOLO)
+me31 = w31.guid(SOLO)
+def player_badge():
+    g31.NOW = w31.now
+    g31.TICK()
+    b = g31.PR.BadgeFor(me31)
+    return (b.state, b.outline.IsShown(b.outline)) if b else None
+check(player_badge() is None, "debug: no badge on the player frame before debug")
+w31.slash(SOLO, "debug")
+check(g31.PR.debug and w31.prints(SOLO)[-2].endswith("Debug on: your badge is on your player frame. Turn off: /allset debug"),
+      "debug: turned on with one line: %r" % w31.prints(SOLO)[-2:])
+check(player_badge() == ("notready", True), "debug: 2 unspent talent points make you not ready: orange, outlined")
+check(w31.clients[SOLO].eval("function(g) return PR.BadgeFor(g).parent == PlayerFrame end")(me31), "debug: the badge sits on the player frame")
+check(w31.prints(SOLO)[-1] == "|cffffcc00AllSet|r: all 1 have AllSet. Not ready: Solo Person (2 unspent talent points). " + LINK,
+      "debug: the normal summary line: " + w31.prints(SOLO)[-1])
+o = w31.open(SOLO, SOLO)
+check(o is not None and o["name"] == SOLO and o["sub"] == "Damage  ·  Level 20 Mage", "debug: click opens your own details")
+check((o["k1"], o["v1"], o["k3"], o["v3"], o["o3"]) == ("Location", "Elwynn Forest", "Unspent talent points", "2", True),
+      "debug: your location and talent points: %r" % ((o["k1"], o["v1"], o["k3"], o["v3"]),))
+check(o["group"] == "AddOns: 1 of 2 loaded: BugSack = Disabled", "debug: your add-ons: " + o["group"])
+w31.slash(SOLO, "require BugSack")
+check(player_badge()[0] == "notready" and "Disabled, required" in w31.overlay(SOLO)["group"],
+      "debug: a required add-on you have disabled shows as required: " + w31.overlay(SOLO)["group"])
+w31.slash(SOLO, "talentpoints off"); w31.slash(SOLO, "unrequire BugSack")
+check(player_badge()[0] == "installed", "debug: with nothing failing your badge is green")
+n = len(w31.prints(SOLO))
+w31.slash(SOLO, "post")
+check(len(w31.chat) == 0 and len(w31.prints(SOLO)) == n + 1, "debug: [Post to group] only prints in your own chat")
+w31.run(5)
+check(len(w31.sent) == 0 and len(w31.chat) == 0, "debug: nothing was sent, no add-on message, no chat")
+w31.slash(SOLO, "debug")
+check(not g31.PR.debug, "debug off")
+check(player_badge() is None, "debug off: badge gone: %r" % (player_badge(),))
+check(w31.overlay(SOLO) is None, "debug off: details closed")
+w31.slash(SOLO, "debug")
+w31.members.append(dict(name="Pal Friend", cls="PRIEST", addon=False, online=True))
+w31.members[-1]["guid"] = "Player-1-%08d" % len(w31.members)
+w31.sync_roster()
+w31.fire(SOLO, "GROUP_ROSTER_UPDATE"); w31.run(0.1)
+check(not g31.PR.debug and w31.prints(SOLO)[-1].endswith("Debug off: you're in a group."), "debug ends when you join a group")
+b31 = g31.PR.BadgeFor(me31)
+check(b31 is None or b31.parent != g31.PlayerFrame, "in a group: no badge on the player frame")
+w31b = World(party()[:2])
+w31b.slash(LEAD, "debug")
+check(not w31b.g(LEAD).PR.debug and w31b.prints(LEAD)[-1].endswith("Debug is for when you're not in a group."),
+      "debug: refused in a group")
 
 
 # ---------------------------------------------------------------------------

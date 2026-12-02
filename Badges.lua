@@ -3,6 +3,7 @@
 --                                          orange disc with "!" and an orange frame outline
 --   offline:   grey disc with "-"           checking:      gold ring with "..."
 -- Click a badge: that player's overlay. Right-click: hide all badges.
+-- Debug (/allset debug, not in a group): your own badge on your player frame.
 local _, ns = ...
 local PR = ns.PR
 
@@ -126,10 +127,12 @@ local function Visible(guid, state)
 end
 
 function PR.UpdateBadges()
+    local playerFrame = _G.PlayerFrame
     for uf in pairs(tracked) do
         local unit = uf.unit
         local guid, state
         local show = false
+        if uf == playerFrame then unit = PR.Debugging() and "player" or nil end   -- only in debug
         if PR.badgesShown and not PR.inCombat and ValidUnit(unit) and uf:IsShown() and UnitExists(unit) then
             guid = UnitGUID(unit)
             if guid and not PR.Secret(guid) then
@@ -197,6 +200,7 @@ function PR.ScanFrames()
     for i = 1, 5 do Track(_G["CompactPartyFrameMember" .. i]) end
     for i = 1, 40 do Track(_G["CompactRaidFrame" .. i]) end
     for g = 1, 8 do for m = 1, 5 do Track(_G["CompactRaidGroup" .. g .. "Member" .. m]) end end
+    Track(_G.PlayerFrame)                                  -- your own badge in debug
     PR.QueueBadgeUpdate()
 end
 

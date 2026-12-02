@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.13-alpha
+
+- **`/allset debug` lets you try AllSet alone.** While you're not in a group, your own badge shows on your player frame, with the same colours as in a group. Click it for your own details: location, status, unspent talent points and add-ons. `/allset require` and `/allset talentpoints` change your badge right away, and **[Post to group]** prints only in your own chat.
+- Debug sends nothing. It ends when you type `/allset debug` again, join a group or reload.
+- `/allset` alone now points to `/allset debug`.
+
 ## 0.12-alpha
 
 - **Unspent talent points make a player not ready.** Their badge turns orange, their details show "Unspent talent points: 2" in orange, and your chat line and **[Post to group]** name them ("spend 2 unspent talent points"). Every player's details show the number, 0 included.
