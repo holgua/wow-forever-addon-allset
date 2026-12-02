@@ -9,8 +9,9 @@ on:
     paths:
       - "scripts/install/**"
       - ".github/workflows/install-scripts.yml"
-  # Also check them against every new release. A "release: published" trigger never fires here, because the
-  # Release workflow publishes with GITHUB_TOKEN, which starts no other workflows; the end of its run does.
+  # Also check them against every new release. The Release run that publishes is started with GITHUB_TOKEN,
+  # which starts no other workflows ("release: published" and its own end never fire). The run before it,
+  # from the push to main, does: it tags the version, so the "release" job below waits for that tag's zip.
   workflow_run:
     workflows: [Release]
     types: [completed]
@@ -23,15 +24,40 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # avoids GitHub's API rate limit on shared runners
 
 jobs:
+  release:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Wait for the new version's zip on GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git fetch --tags --force origin
+          tag=$(git tag --points-at "$SHA" | grep -E '^[0-9]+\.[0-9]+(-(alpha|beta))?$' | head -1 || true)
+          if [ -z "$tag" ]; then echo "::error::No version tag on $SHA."; exit 1; fi
+          for i in $(seq 1 60); do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null | grep -qx "AllSet-$tag-forever.zip"; then
+              echo "AllSet-$tag-forever.zip is published."; exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::AllSet-$tag-forever.zip didn't appear within 15 minutes."; exit 1
+
   macos:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
+    needs: release
+    if: always() && (github.event_name != 'workflow_run' || needs.release.result == 'success')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-macos.sh
 
   linux:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
+    needs: release
+    if: always() && (github.event_name != 'workflow_run' || needs.release.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +76,8 @@ jobs:
           grep 'more than one place' err.txt
 
   windows:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
+    needs: release
+    if: always() && (github.event_name != 'workflow_run' || needs.release.result == 'success')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
