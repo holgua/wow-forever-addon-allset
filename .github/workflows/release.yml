@@ -1,25 +1,94 @@
-# Builds the add-on zip and uploads it to CurseForge and GitHub Releases when a version tag is pushed.
-# Versions are ascending whole numbers and the tag is just the number: 1, 2, 3 ... Every tag is a release file.
+# Releases AllSet automatically. Versions are ascending whole numbers (1, 2, 3); the tag is just the number.
+#
+# 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job:
+#    tests, then the next number after the highest whole-number tag is tagged on that commit.
+# 2. The "version" job then starts this workflow again on the new tag (a tag pushed with GITHUB_TOKEN
+#    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
+#    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
+#
+# Manual fallback (Actions → Release → Run workflow):
+#   on main: releases main (tags it first if it has no version yet, otherwise re-uploads that version);
+#   on a tag such as 3: re-uploads that version.
 name: Release
 
 on:
   push:
-    tags:
-      - "[0-9]+"   # whole numbers only
+    branches: [main]
+    paths:
+      - "**.lua"
+      - "**.toc"
+      - ".pkgmeta"
+      - ".github/workflows/release.yml"
+      - "!tests/**"
+  workflow_dispatch:
 
 permissions:
-  contents: write   # needed to create the GitHub release
+  contents: write   # push the tag, create the GitHub release
+  actions: write    # start the release run on the new tag
 
 jobs:
-  release:
+  version:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-version   # one numbering at a time, so two merges never get the same number
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: |
+          pip install lupa
+          python tests/run_tests.py
+
+      - name: Tag the next version
+        id: tag
+        run: |
+          git fetch --tags --force origin
+          existing=$(git tag --points-at HEAD | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          if [ -n "$existing" ]; then
+            echo "This commit is already version $existing."
+            echo "version=$existing" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          last=$(git tag -l | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          next=$(( ${last:-0} + 1 ))
+          git tag "$next"
+          git push origin "refs/tags/$next"
+          echo "Tagged version $next."
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Start the release run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "${{ steps.tag.outputs.version }}"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-${{ github.ref_name }}
+      cancel-in-progress: false
     env:
       CF_API_KEY: ${{ secrets.CF_API_KEY }}       # CurseForge API token (see docs/RELEASING.md)
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # the packager reads tags and history for the version and changelog
+          fetch-depth: 0   # the packager reads tags and history for the version
+
+      - name: Check the tag is a version number
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^[0-9]+$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version number (1, 2, 3)."
+            exit 1
+          fi
 
       - uses: actions/setup-python@v5
         with:
@@ -32,6 +101,7 @@ jobs:
 
       - name: Package and upload
         uses: BigWigsMods/packager@v2
+        with:
+          pandoc: false
         # If CurseForge doesn't recognise interface 16001 as WoW Forever, set the game version by hand:
-        # with:
         #   args: -g <the WoW Forever game version shown on CurseForge>

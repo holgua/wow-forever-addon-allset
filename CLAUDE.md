@@ -49,7 +49,7 @@ Not covered by the tests, to check in game: the `CompactUnitFrame_SetUnit` hook,
 
 - Branch from `main` and open a pull request. Don't push to `main` directly.
 - Versions are ascending whole numbers (1, 2, 3). The tag is just the number, and `CHANGELOG.md` has one `## <number>` heading per version.
-- Don't push a version tag without the user's go-ahead: a tag publishes to CurseForge. See `docs/RELEASING.md`.
+- Releases are automatic: every merge to `main` that changes the add-on (Lua outside `tests/`, `.toc`, `.pkgmeta`, the release workflow) gets the next number and is published to CurseForge and GitHub Releases. Before merging such a change, add its `CHANGELOG.md` entry under the next number. Don't push version tags by hand. See `docs/RELEASING.md`.
 - Add user-facing changes to `CHANGELOG.md`. Keep `README.md` in step; the CurseForge description is built from it.
 - Commit messages describe what changed for the player.
 
