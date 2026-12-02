@@ -24,10 +24,12 @@ mkdir -p "$WOW_DIR/_forever_"
 run && out_has "Installed AllSet" && [ -f "$addons/AllSet/AllSet.toc" ] \
   && pass "fresh install (AddOns folder created)" || fail "fresh install"
 
-# The newest version is the highest number, not the first one GitHub lists (it lists 0.9 before 0.10).
+# The newest version is the highest version tag, not what GitHub's release list says (it lists 0.9 before 0.10,
+# and once left out 0.20-alpha for more than 15 minutes after it was published).
 auth=(); [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-newest=$(curl -fsSL ${auth[@]+"${auth[@]}"} "https://api.github.com/repos/holgua/wow-forever-addon-allset/releases?per_page=100" \
-  | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' | sort -t. -k1,1n -k2,2n | tail -1)
+curl -fsSL ${auth[@]+"${auth[@]}"} "https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags" > "$work/tags.json"
+newest=$(grep -Eo '"refs/tags/[0-9]+\.[0-9]+(-[a-z]+)?"' "$work/tags.json" | tr -d '"' | sed 's|refs/tags/||' \
+  | sort -t. -k1,1n -k2,2n | tail -1)
 installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
 [ -n "$newest" ] && [ "$installed" = "$newest" ] \
   && pass "installs the highest version ($installed)" || fail "installs the highest version (got $installed, newest $newest)"
@@ -76,21 +78,28 @@ printf '[{"assets":[{"browser_download_url":"file:///tmp/AllSet-9.9-forever.zip"
 ALLSET_RELEASES_URL="file://$work/fake.json" ALLSET_FORCE=1 run; code=$?
 [ $code -ne 0 ] && out_has "Couldn't reach GitHub" && pass "non-https release list refused" || fail "non-https release list"
 
-# Version choice on saved release lists, in GitHub's order (0.9 before 0.10), with 1.x versions with and
-# without a channel, other files beside the zip, and both compact and indented JSON.
-dl="https://github.com/holgua/wow-forever-addon-allset/releases/download"
-rel() { printf '{"tag_name":"%s","prerelease":true,"assets":[{"name":"release.json","browser_download_url":"%s/%s/release.json"},{"name":"AllSet-%s-forever.zip","browser_download_url":"%s/%s/AllSet-%s-forever.zip"}]}' "$1" "$dl" "$1" "$1" "$dl" "$1" "$1"; }
-pick() { printf '%s' "$1" > "$work/releases.json"; ALLSET_PICK_ONLY="$work/releases.json" run >/dev/null; tr -d '\r' < "$work/out.txt"; }
-list="[$(rel 0.9-alpha),$(rel 0.8-alpha),$(rel 0.12-alpha),$(rel 0.11-alpha),$(rel 0.10-alpha)]"
-[ "$(pick "$list")" = "$dl/0.12-alpha/AllSet-0.12-alpha-forever.zip" ] \
-  && pass "picks 0.12-alpha over 0.9-alpha" || fail "picks 0.12-alpha over 0.9-alpha (got $(pick "$list"))"
-list="[$(rel 1.9),$(rel 1.0-beta),$(rel 0.99-alpha),$(rel 1.10),$(rel 1.2-beta)]"
-[ "$(pick "$list")" = "$dl/1.10/AllSet-1.10-forever.zip" ] \
-  && pass "picks 1.10 over 1.9 and 0.99-alpha" || fail "picks 1.10 (got $(pick "$list"))"
+# Version choice on saved tag lists, in GitHub's order (0.10 before 0.2 before 0.20 before 0.9), with 1.x versions
+# with and without a channel, other tags, and both compact and indented JSON.
+tags() { printf '['; sep=""; for t in "$@"; do printf '%s{"ref":"refs/tags/%s","object":{"type":"commit"}}' "$sep" "$t"; sep=","; done; printf ']'; }
+pick() { printf '%s' "$1" > "$work/picks.json"; ALLSET_PICK_ONLY="$work/picks.json" run >/dev/null; tr -d '\r' < "$work/out.txt" | head -1; }
+list=$(tags 0.10-alpha 0.19-alpha 0.2-alpha 0.20-alpha 0.9-alpha)
+[ "$(pick "$list")" = "0.20-alpha" ] && pass "picks 0.20-alpha over 0.19 and 0.9" || fail "picks 0.20-alpha (got $(pick "$list"))"
+list=$(tags 0.99-alpha 1.0-beta 1.10 1.2-beta 1.9 v2-test nightly)
+[ "$(pick "$list")" = "1.10" ] && pass "picks 1.10 over 1.9 and 0.99-alpha" || fail "picks 1.10 (got $(pick "$list"))"
 indented=$(printf '%s' "$list" | python3 -m json.tool 2>/dev/null || printf '%s' "$list")
-[ "$(pick "$indented")" = "$dl/1.10/AllSet-1.10-forever.zip" ] \
-  && pass "reads indented release lists" || fail "reads indented release lists"
-[ -z "$(pick '[{"tag_name":"0.1","assets":[]}]')" ] && pass "no download in the list: picks nothing" || fail "no download in the list"
+[ "$(pick "$indented")" = "1.10" ] && pass "reads indented tag lists" || fail "reads indented tag lists"
+[ -z "$(pick "$(tags nightly)")" ] && pass "no version tag: picks nothing" || fail "no version tag"
+
+# A version tagged a moment ago whose download isn't there yet: installs the one before it.
+real=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
+tags 99.0-alpha 98.0-alpha "$real" > "$work/future.json"
+ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
+[ $code -eq 0 ] && out_has "Downloaded AllSet-$real-forever.zip" \
+  && pass "newest tag still uploading: installs $real" || fail "newest tag still uploading"
+tags 99.0-alpha > "$work/future.json"
+ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
+[ $code -ne 0 ] && out_has "Couldn't find an AllSet download" && [ -f "$addons/AllSet/AllSet.toc" ] \
+  && pass "no download for any tag: clear error, install kept" || fail "no download for any tag"
 
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
 pkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet" "$work/pkg/AllSet"; }

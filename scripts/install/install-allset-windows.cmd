@@ -38,13 +38,13 @@ function Test-Package($dir) {
   }
 }
 
-# The asset of the highest version, such as 0.12-alpha, 1.0-beta or 1.3. Not the first in the list:
-# GitHub lists 0.9 before 0.10 and 0.12.
-$versionedZip = '^AllSet-(\d+)\.(\d+)(-[0-9A-Za-z]+)?-forever\.zip$'
-function Select-Newest($releases) {
-  @($releases | ForEach-Object { $_.assets } | Where-Object { $_.name -cmatch $versionedZip } |
-    Sort-Object -Descending -Property @{ Expression = { [int]($_.name -creplace $versionedZip, '$1') } },
-                                      @{ Expression = { [int]($_.name -creplace $versionedZip, '$2') } }) | Select-Object -First 1
+# The repository's version tags, highest first: 1.10, 1.9, 1.0-beta, 0.12-alpha, 0.9-alpha.
+# Tags, not GitHub's release list: the list once left out 0.20-alpha for more than 15 minutes after it was published.
+$versionTag = '^refs/tags/((\d+)\.(\d+)(-[0-9A-Za-z]+)?)$'
+function Get-Versions($refs) {
+  @($refs | ForEach-Object { $_ } | Where-Object { $_.ref -cmatch $versionTag } | ForEach-Object {
+      [pscustomobject]@{ Version = $_.ref -creplace $versionTag, '$1'; Major = [int]($_.ref -creplace $versionTag, '$2'); Minor = [int]($_.ref -creplace $versionTag, '$3') } } |
+    Sort-Object -Descending -Property Major, Minor | ForEach-Object { $_.Version })
 }
 
 function Read-TocVersion($toc) {
@@ -53,11 +53,11 @@ function Read-TocVersion($toc) {
 }
 
 try {
-  # Used by the tests in tests\: check an unpacked folder, or pick from a saved release list, and stop.
+  # Used by the tests in tests\: check an unpacked folder, or sort a saved tag list, and stop.
   if ($env:ALLSET_CHECK_ONLY) { Test-Package $env:ALLSET_CHECK_ONLY; Write-Host 'Package OK'; exit 0 }
   if ($env:ALLSET_PICK_ONLY) {
     $saved = Get-Content -LiteralPath $env:ALLSET_PICK_ONLY -Raw | ConvertFrom-Json
-    Write-Host (Select-Newest $saved).browser_download_url; exit 0
+    Get-Versions $saved | ForEach-Object { Write-Host $_ }; exit 0
   }
 
   $wowDir = $env:WOW_DIR
@@ -115,18 +115,19 @@ try {
     Write-Host 'Note: WoW is running. After installing, type /reload in game (or log out and back in).'
   }
 
-  # All recent releases, pre-releases included.
-  $officialApi = "https://api.github.com/repos/$repo/releases?per_page=100"
-  $releasesUrl = if ($env:ALLSET_RELEASES_URL) { $env:ALLSET_RELEASES_URL } else { $officialApi }   # the tests point this at a dead address
+  # Every version tag of this repository: one request, test versions included.
+  $officialApi = "https://api.github.com/repos/$repo/git/matching-refs/tags"
+  $tagsUrl = if ($env:ALLSET_RELEASES_URL) { $env:ALLSET_RELEASES_URL } else { $officialApi }   # the tests point this at a dead address
   $headers = @{ 'User-Agent' = 'AllSet-installer' }
   # Only GitHub's own test machines send a token, and only to GitHub; a token in a tester's environment is never used.
-  if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_TOKEN -and $releasesUrl -eq $officialApi) { $headers['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
-  # GitHub doesn't list releases newest first, so read every page (100 releases each, up to 1,000).
-  $releases = @()
-  for ($page = 1; $page -le 10; $page++) {
+  if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_TOKEN -and $tagsUrl -eq $officialApi) { $headers['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
+  if ($env:ALLSET_TAGS_FILE) {
+    # The tests read a saved tag list instead; downloads still come only from this repository.
+    $refs = Get-Content -LiteralPath $env:ALLSET_TAGS_FILE -Raw | ConvertFrom-Json
+  } else {
     try {
-      if ($releasesUrl -notmatch '^https://') { throw 'not https' }
-      $answer = Invoke-RestMethod -Uri "$releasesUrl&page=$page" -Headers $headers -TimeoutSec 30
+      if ($tagsUrl -notmatch '^https://') { throw 'not https' }
+      $refs = Invoke-RestMethod -Uri $tagsUrl -Headers $headers -TimeoutSec 30
     } catch {
       $status = 0
       if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
@@ -134,65 +135,71 @@ try {
       if ($status) { Fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." }
       Fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
     }
-    $batch = @($answer | ForEach-Object { $_ })
-    $releases += $batch
-    if ($batch.Count -lt 100) { break }
   }
-  $asset = Select-Newest $releases
-  if (-not $asset) { Fail "Couldn't find an AllSet download on GitHub." }
-  if ($asset.browser_download_url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $($asset.browser_download_url)" }
-  if ($asset.size -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
-  $newVersion = $asset.name -replace '^AllSet-', '' -replace '-forever\.zip$', ''
-
-  if ($oldVersion -eq $newVersion -and -not $env:ALLSET_FORCE) {
-    Write-Host "AllSet $newVersion is already installed and up to date."
-    exit 0
-  }
+  $versions = @(Get-Versions $refs | Select-Object -First 5)
+  if ($versions.Count -eq 0) { Fail "Couldn't find an AllSet version on GitHub." }
 
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ("allset-" + [Guid]::NewGuid())
   $staged = Join-Path $addons ".AllSet-new.$PID"
   $backup = Join-Path $addons ".AllSet-old.$PID"
+  $upToDate = $false
   New-Item -ItemType Directory -Path $tmp | Out-Null
   try {
-    Write-Host "Downloading $($asset.name)"
     $zip = Join-Path $tmp 'AllSet.zip'
-    try {
-      Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' } -TimeoutSec 120
-    } catch {
-      Fail "The download failed. Check your internet connection and try again. Nothing was changed."
-    }
-    if ((Get-Item -LiteralPath $zip).Length -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
-    # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    # Look inside before unpacking: only paths under AllSet/, no "..".
-    try { $archive = [IO.Compression.ZipFile]::OpenRead($zip) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
-    try {
-      foreach ($entry in $archive.Entries) {
-        $name = $entry.FullName
-        if (-not $name.StartsWith('AllSet/')) { Fail "The download contains something outside the AllSet folder ($name). Nothing was changed." }
-        if ($name.Contains('..') -or $name.Contains('\') -or $name.Contains(':')) { Fail "The download contains an unsafe path ($name). Nothing was changed." }
+    # The highest version whose download is there. A version tagged a minute ago may still be uploading;
+    # then the one before it is the newest.
+    $newVersion = $null
+    foreach ($v in $versions) {
+      if ($oldVersion -eq $v -and -not $env:ALLSET_FORCE) { $upToDate = $true; $newVersion = $v; break }
+      $url = "https://github.com/$repo/releases/download/$v/AllSet-$v-forever.zip"
+      if ($url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $url" }
+      try {
+        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' } -TimeoutSec 120
+        $newVersion = $v; break
+      } catch {
+        $status = 0
+        if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+        if ($status -eq 404) { continue }
+        if ($status) { Fail "The download failed (HTTP $status). Try again later. Nothing was changed." }
+        Fail "The download failed. Check your internet connection and try again. Nothing was changed."
       }
-    } finally { $archive.Dispose() }
-    try {
-      [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $tmp 'unzipped'))
-    } catch {
-      Fail "The download is damaged. Try again. Nothing was changed."
     }
-    Test-Package (Join-Path $tmp 'unzipped')
-    $new = Join-Path $tmp 'unzipped\AllSet'
+    if (-not $newVersion) { Fail "Couldn't find an AllSet download on GitHub. Nothing was changed." }
+    if (-not $upToDate) {
+      Write-Host "Downloaded AllSet-$newVersion-forever.zip"
+      if ((Get-Item -LiteralPath $zip).Length -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
+      # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
+      Add-Type -AssemblyName System.IO.Compression.FileSystem
+      # Look inside before unpacking: only paths under AllSet/, no "..".
+      try { $archive = [IO.Compression.ZipFile]::OpenRead($zip) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
+      try {
+        foreach ($entry in $archive.Entries) {
+          $name = $entry.FullName
+          if (-not $name.StartsWith('AllSet/')) { Fail "The download contains something outside the AllSet folder ($name). Nothing was changed." }
+          if ($name.Contains('..') -or $name.Contains('\') -or $name.Contains(':')) { Fail "The download contains an unsafe path ($name). Nothing was changed." }
+        }
+      } finally { $archive.Dispose() }
+      try {
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $tmp 'unzipped'))
+      } catch {
+        Fail "The download is damaged. Try again. Nothing was changed."
+      }
+      Test-Package (Join-Path $tmp 'unzipped')
+      $new = Join-Path $tmp 'unzipped\AllSet'
 
-    # Copy next to the old copy first, then swap, so a failure never leaves AllSet half installed.
-    try { Copy-Item -LiteralPath $new -Destination $staged -Recurse } catch {
-      Fail "Couldn't copy the new version into $addons. $noPermission Nothing was changed."
-    }
-    if (Test-Path -LiteralPath $target) {
-      try { Rename-Item -LiteralPath $target -NewName (Split-Path -Leaf $backup) } catch {
-        Fail "Couldn't replace $target. Close WoW if it is running. $noPermission Nothing was changed."
+      # Copy next to the old copy first, then swap, so a failure never leaves AllSet half installed.
+      try { Copy-Item -LiteralPath $new -Destination $staged -Recurse } catch {
+        Fail "Couldn't copy the new version into $addons. $noPermission Nothing was changed."
       }
-    }
-    try { Rename-Item -LiteralPath $staged -NewName 'AllSet' } catch {
-      if (Test-Path -LiteralPath $backup) { Rename-Item -LiteralPath $backup -NewName 'AllSet' }
-      Fail "Couldn't install into $target. $noPermission The old version was kept."
+      if (Test-Path -LiteralPath $target) {
+        try { Rename-Item -LiteralPath $target -NewName (Split-Path -Leaf $backup) } catch {
+          Fail "Couldn't replace $target. Close WoW if it is running. $noPermission Nothing was changed."
+        }
+      }
+      try { Rename-Item -LiteralPath $staged -NewName 'AllSet' } catch {
+        if (Test-Path -LiteralPath $backup) { Rename-Item -LiteralPath $backup -NewName 'AllSet' }
+        Fail "Couldn't install into $target. $noPermission The old version was kept."
+      }
     }
   } finally {
     foreach ($d in $tmp, $staged) {
@@ -205,7 +212,8 @@ try {
     }
   }
 
-  if ($oldVersion) { Write-Host "Updated AllSet from $oldVersion to $newVersion in $target" }
+  if ($upToDate) { Write-Host "AllSet $newVersion is already installed and up to date." }
+  elseif ($oldVersion) { Write-Host "Updated AllSet from $oldVersion to $newVersion in $target" }
   else { Write-Host "Installed AllSet $newVersion in $target" }
   exit 0
 } catch {
