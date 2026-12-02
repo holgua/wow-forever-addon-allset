@@ -23,6 +23,8 @@ Version 1 (the MVP) checks whether each player has AllSet. Level 2, required add
 
 There are no libraries. Players are matched by GUID.
 
+**Ask, don't collect** (decided 2 Dec 2026, every level). The checker sends what its check needs, such as the required add-on list. Each player's AllSet works out the verdicts on its own client and answers with only those. Never send a player's full add-on list, bags or other raw data so the checker can choose what to show. Why, the message formats and the rules for new messages: `docs/PROTOCOL.md`.
+
 ## Design rules (from the user; apply to every piece of UI and chat text)
 
 - **No ellipsis.** Never cut text short. Long names, labels and values wrap; long chat lists go over several lines (each group chat line at most 255 characters). "Checking..." is a progress marker, not truncation.
