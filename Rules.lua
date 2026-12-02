@@ -5,7 +5,7 @@
 -- (Game.lua). State: everything is written into the cache (Cache.lua) and read only from there (PR.Get,
 -- PR.Row, PR.State). Rules: this file. A rule reads the cache and returns a violation or nothing, calculated
 -- on every call and never stored; it never reads the game, sends a message or decides how anything looks.
--- Display: badges, the overlay and chat lines show the state, and the violations on top of it.
+-- Display: badges and chat lines show the state with the violations on top; the panel shows the state only.
 local _, ns = ...
 local PR = ns.PR
 

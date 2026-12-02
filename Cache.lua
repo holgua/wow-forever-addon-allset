@@ -1,4 +1,4 @@
--- AllSet: the cache. Every value the overlay, badges, chat lines, debug panel and rules use is read from here,
+-- AllSet: the cache. Every value the panel, badges, chat lines and rules use is read from here,
 -- for every player in the group, yourself included. Nothing else holds a value the UI shows.
 --
 --   PR.players[guid][key] = entry

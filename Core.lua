@@ -64,7 +64,16 @@ function PR.FullName(unit)
     return name
 end
 
--- Called twice a second while an overlay is open: finds the one unit without building the whole roster
+-- The name as the game's own unit frames show it (GetUnitName with the realm, as raid frames use it): "Thorlas
+-- Verringtan". PR.FullName is the name for whispers, built from UnitName's two values; on Forever the second one may be
+-- the last name rather than a realm, which would make it "Thorlas-Verringtan" (to check in game).
+function PR.DisplayName(unit)
+    local name = GetUnitName and GetUnitName(unit, true)
+    if name and not Secret(name) and name ~= "" then return name end
+    return PR.FullName(unit)
+end
+
+-- Called twice a second while the panel is open: finds the one unit without building the whole roster
 function PR.UnitForGUID(guid)
     local units, n = GroupUnits()
     for i = 1, n do
@@ -89,7 +98,7 @@ function PR.State(guid)
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
--- What badges, the overlay and chat lines show: the state, with rule violations on top of it, calculated on
+-- What badges and chat lines show: the state, with rule violations on top of it, calculated on
 -- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
 -- durability, no class reagent).
 function PR.Look(guid)
@@ -101,16 +110,15 @@ function PR.Look(guid)
     return state
 end
 
--- Badges, the overlay and the debug panel are redrawn at most once a frame, however many answers or events arrive in it
-local overlayQueued = false
+-- Badges and the panel are redrawn at most once a frame, however many answers or events arrive in it
+local panelQueued = false
 local function Changed()
     if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
-    if PR.RefreshOverlay and not overlayQueued then
-        overlayQueued = true
+    if PR.RefreshDebugPanel and not panelQueued then
+        panelQueued = true
         C_Timer.After(0, function()
-            overlayQueued = false
-            PR.RefreshOverlay()
-            if PR.RefreshDebugPanel then PR.RefreshDebugPanel() end
+            panelQueued = false
+            PR.RefreshDebugPanel()
         end)
     end
 end
@@ -130,7 +138,7 @@ function PR.OnSeen(guid, version, checkId, isHello)
         if check.done and checkId == check.id then PR.last = PR.Summary(check.roster) end
     end
     if isHello and before == "no" and PR.hasChecked then
-        local name = PR.Get(guid, "game.name")
+        local name = PR.Get(guid, "game.displayName")
         if name then PR.Print(name .. " now has AllSet.") end
     end
     Changed()
@@ -171,7 +179,7 @@ end
 
 -- One player's line after an automatic check, or after they changed a row on their own
 local function PlayerLine(guid, required)
-    local name = PR.Get(guid, "game.name") or "?"
+    local name = PR.Get(guid, "game.displayName") or "?"
     local allset = PR.Get(guid, "allset.state")
     local v = PR.NotReadyInfo(guid)
     if allset == "yes" and v then
@@ -212,8 +220,8 @@ function PR.StartCheck(auto)
         return
     end
 
-    if not PR.GroupChannel() and not PR.debug then
-        if not auto then PR.Print("You're not in a group. To see your own badge and details: /allset debug") end
+    if not PR.GroupChannel() then
+        if not auto then PR.Print("You're not in a group. To see your own details: click the AllSet minimap button.") end
         return
     end
 
@@ -245,7 +253,7 @@ function PR.StartCheck(auto)
     PR.lastAuto = GetTime()
     PR.ShowBadges()
 
-    if check.channel then PR.SendQuery(id, check.channel) end      -- debug, alone: nobody to ask
+    PR.SendQuery(id, check.channel)
     if next(check.pending) then
         Changed()
         C_Timer.After(WAIT, function() PR.FinishCheck(id) end)
@@ -303,15 +311,16 @@ function PR.Summary(roster)
     local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {}, required = #PR.Required() }
     for _, m in ipairs(roster) do
         local state = PR.Look(m.guid)
+        local name = PR.Get(m.guid, "game.displayName") or m.name
         if state == "installed" or (state == "checking" and PR.Get(m.guid, "allset.state") == "yes") then
             s.installed = s.installed + 1
         elseif state == "notready" then
             s.installed = s.installed + 1
             local v = PR.NotReadyInfo(m.guid)
-            s.notready[#s.notready + 1] = { name = m.name, problems = v.problems, points = v.points,
+            s.notready[#s.notready + 1] = { name = name, problems = v.problems, points = v.points,
                                                  durability = v.durability, reagent = v.reagent }
-        elseif state == "offline" then s.offline[#s.offline + 1] = m.name
-        elseif state == "missing" then s.missing[#s.missing + 1] = m.name end
+        elseif state == "offline" then s.offline[#s.offline + 1] = name
+        elseif state == "missing" then s.missing[#s.missing + 1] = name end
     end
     return s
 end
@@ -425,30 +434,6 @@ if EventRegistry and EventRegistry.RegisterCallback then
 end
 
 ---------------------------------------------------------------------------
--- Debug: while you're not in a group, your own badge on your player frame and your own details.
--- Off after every reload and as soon as you join a group. Sends nothing.
----------------------------------------------------------------------------
-PR.debug = false
-
-function PR.Debugging() return PR.debug and not PR.GroupChannel() end
-
-function PR.SetDebug(on)
-    if on and PR.GroupChannel() then
-        PR.debug = false
-        return PR.Print("Debug is for when you're not in a group.")
-    end
-    PR.debug = on
-    if on then
-        PR.Print("Debug on: your badge is on your player frame. Turn off: /allset debug")
-        PR.StartCheck(false)
-    else
-        PR.Print("Debug off.")
-        if PR.HideOverlay then PR.HideOverlay() end
-        Changed()
-    end
-end
-
----------------------------------------------------------------------------
 -- Commands and add-on menu
 ---------------------------------------------------------------------------
 local HELP = {
@@ -462,7 +447,6 @@ local HELP = {
     "/allset durability on|off|<percent>  - the lowest durability an equipped item may have",
     "/allset reagents on|off  - whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready",
     "/allset minimap on|off  - show or hide the AllSet button on the minimap",
-    "/allset debug  - while you're not in a group: your own badge on your player frame",
 }
 
 function PR.Slash(msg)
@@ -479,8 +463,6 @@ function PR.Slash(msg)
         PR.Require((msg or ""):match("^%s*%S+%s*(.*)$"))
     elseif cmd == "unrequire" then
         PR.Unrequire((msg or ""):match("^%s*%S+%s*(.*)$"))
-    elseif cmd == "debug" then
-        PR.SetDebug(not PR.debug)
     elseif cmd == "talentpoints" then
         local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
         if arg == "on" or arg == "off" then PR.SetRuleEnabled("unspent-talent-points", arg == "on") end
@@ -540,10 +522,6 @@ function PR.ScheduleAuto()
 end
 
 function PR.RosterChanged()
-    if PR.debug and PR.GroupChannel() then          -- joined a group: debug ends, the group frames take over
-        PR.debug = false
-        PR.Print("Debug off: you're in a group.")
-    end
     local fresh, now = {}, GetTime()
     local recheck = false
     for _, m in ipairs(PR.Roster()) do
@@ -692,7 +670,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
         end
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
         PR.RefreshGameStatus(a1)
-        if PR.RefreshOverlay then PR.RefreshOverlay() end
+        if PR.RefreshDebugPanel then PR.RefreshDebugPanel() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         PR.inCombat = true
         Changed()
