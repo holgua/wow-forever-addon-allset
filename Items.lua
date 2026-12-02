@@ -288,23 +288,27 @@ end
 -- "<buff>,<plain>,<drinks>": "5,20,40". Drinks are "-" for a player without mana (warriors, rogues): "10,30,-".
 -- "unknown" when the game has no container, item or tooltip API, or the client isn't in English (the item text is
 -- read in English). Stacks are added up; an item that restores health and mana counts as plain food and as a drink.
--- What an item is comes from its "Use:" text on the game's tooltip (C_TooltipInfo.GetItemByID):
---   food and drink say "Must remain seated while eating/drinking" (potions and bandages don't),
---   food restores "health", a drink restores "mana", buff food says "well fed".
+-- Food and drink are the items of the game's Consumable > Food & Drink class (C_Item.GetItemInfoInstant: class 0,
+-- subclass 5); potions (1) and bandages (7) are not. What kind it is comes from its "Use:" text on the game's tooltip
+-- (C_TooltipInfo.GetItemByID): food restores "health", a drink restores "mana", buff food says "well fed". The game can
+-- hand out the tooltip before the "Use:" text has loaded: then the item is asked for and read again, up to
+-- FOOD_TRIES times, and only then taken for neither.
 -- Conjured food and water read the same as bought food and water, so they count as plain food and drinks. A buff
 -- drink (mana and "well fed") counts as buff food and as a drink.
 -- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and at most
 -- FOOD_LEVEL_WINDOW below it. Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell
 -- nothing above level 45, so a window of 15 keeps the best tier a vendor sells at every level, up to level 60.
 PR.FOOD_LEVEL_WINDOW = 15
+local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
 local foodKind = {}     -- [itemID] = { buff, food, drink, level } or false (not food or drink); only for items the game has loaded
+local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
 local foodPending, petFoodPending = false, false
 local function FoodKind(itemID)
     local known = foodKind[itemID]
     if known ~= nil then return known end
-    local classID = select(6, C_Item.GetItemInfoInstant(itemID))
-    if classID ~= 0 then foodKind[itemID] = false; return false end   -- 0: Consumable
+    local classID, subClassID = select(6, C_Item.GetItemInfoInstant(itemID))
+    if classID ~= 0 or subClassID ~= 5 then foodKind[itemID] = false; return false end   -- Consumable > Food & Drink
     local level = select(5, C_Item.GetItemInfo(itemID))
     local data = C_TooltipInfo.GetItemByID(itemID)
     local text = {}
@@ -320,11 +324,16 @@ local function FoodKind(itemID)
         return nil                                                   -- not loaded yet: asked for, read again later
     end
     local kind = false
-    if text:find("remain seated", 1, true) then
-        local buff = text:find("well fed", 1, true) ~= nil
-        local health, mana = text:find("health", 1, true) ~= nil, text:find("mana", 1, true) ~= nil
-        if buff or health or mana then
-            kind = { buff = buff, food = health and not buff, drink = mana, level = level }
+    local buff = text:find("well fed", 1, true) ~= nil
+    local health, mana = text:find("health", 1, true) ~= nil, text:find("mana", 1, true) ~= nil
+    if buff or health or mana then
+        kind = { buff = buff, food = health and not buff, drink = mana, level = level }
+    else
+        foodTries[itemID] = (foodTries[itemID] or 0) + 1
+        if foodTries[itemID] < FOOD_TRIES then                       -- the "Use:" text hasn't loaded yet
+            if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
+            foodPending = true
+            return nil
         end
     end
     foodKind[itemID] = kind

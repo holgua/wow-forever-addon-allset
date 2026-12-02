@@ -178,7 +178,7 @@ local SUBCLASS = { ["1.0"] = "Bag", ["1.1"] = "Soul Bag", ["1.2"] = "Herb Bag", 
                    ["11.2"] = "Quiver", ["11.3"] = "Ammo Pouch" }
 -- Items as the game knows them: { classID, subClassID, required level, the tooltip's "Use:" line }. ITEM_DB[id].late:
 -- the game hasn't loaded it yet (no item info, the tooltip says "Retrieving item information") until Python sets
--- ITEM_DB[id].late = nil. Levels and text as in the game's own items; 90001 is made up (health and mana at once).
+-- ITEM_DB[id].late = nil. ITEM_DB[id].noUse: item info is there, but the tooltip has no "Use:" line yet. Levels and text as in the game's own items; 90001 is made up (health and mana at once).
 ITEM_DB = ITEM_DB or {
     [4540] = { 0, 5, 1, "Use: Restores 61 health over 18 sec. Must remain seated while eating." },  -- Tough Hunk of Bread
     [4542] = { 0, 5, 15, "Use: Restores 552 health over 24 sec. Must remain seated while eating." }, -- Moist Cornbread
@@ -189,6 +189,11 @@ ITEM_DB = ITEM_DB or {
     [2288] = { 0, 5, 5, "Use: Restores 437 mana over 24 sec. Must remain seated while drinking." },  -- Conjured Fresh Water
     [8079] = { 0, 5, 55, "Use: Restores 4200 mana over 30 sec. Must remain seated while drinking." }, -- Conjured Crystal Water
     [90001] = { 0, 5, 15, "Use: Restores 552 health and 835 mana over 24 sec. Must remain seated while eating." },
+    [3770] = { 0, 5, 15, "Use: Restores 664 health over 24 sec.  Must remain seated while eating." },  -- Mutton Chop (Forever)
+    [5525] = { 0, 5, 1, "Use: Restores 72 health over 18 sec.  Must remain seated while eating. If you spend at least 10 "
+               .. "sec eating, you will become well fed and gain 1 Stamina for 15 min. Additionally, experience gained "
+               .. "from kills is increased by 5%. (1 Sec Cooldown)" },                              -- Boiled Clams (Forever)
+    [90002] = { 0, 5, 15, "Use: Feeds you." },                       -- made up: a Food & Drink item that restores nothing
     [118] = { 0, 1, 1, "Use: Restores 70 to 90 health." },                                           -- Minor Healing Potion
     [1251] = { 0, 7, 1, "Use: Heals 66 damage over 6 sec." },                                         -- Linen Bandage
     [2589] = { 7, 5, 0, nil },                                                                        -- Linen Cloth
@@ -219,7 +224,8 @@ C_TooltipInfo = {
         local it = ITEM_DB[id]
         if not it then return nil end
         if it.late then return { lines = { { leftText = RETRIEVING_ITEM_INFO } } } end
-        return { lines = { { leftText = "Item " .. id }, { leftText = "Requires Level " .. it[3] }, it[4] and { leftText = it[4] } or nil } }
+        local use = not it.noUse and it[4]
+        return { lines = { { leftText = "Item " .. id }, { leftText = "Requires Level " .. it[3] }, use and { leftText = use } or nil } }
     end,
 }
 GetLocale = function() return LOCALE or "enUS" end
