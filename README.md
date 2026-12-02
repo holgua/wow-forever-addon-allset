@@ -11,6 +11,8 @@ AllSet is a group check for WoW Forever, made for whoever leads groups of new or
 
 Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost. The details stay current while they're open.
 
+Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge is orange and their details list the add-ons that fail.
+
 Your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
 
 ## Install
@@ -27,6 +29,9 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset` | Check who has AllSet and show the badges |
 | `/allset post` | Tell the group who still needs AllSet |
 | `/allset hide` | Hide the badges |
+| `/allset require <name>` | Add one of your add-ons to the list everyone must have (up to 10; part of the name is enough) |
+| `/allset unrequire <name>` | Remove an add-on from that list |
+| `/allset addons` | Show that list |
 | `/allset help` | List the commands |
 
 You can also click AllSet in the add-on menu next to the minimap. Right-click any badge to hide them all.
@@ -37,7 +42,7 @@ Green and grey badges go away after 2 minutes; orange ones stay until the player
 
 ## What it shares
 
-Only that AllSet is installed and its version number, sent as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
+Only that AllSet is installed and its version number, and, when the player running the check has a list of required add-ons, whether each of those add-ons is loaded. Nothing about any other add-on is sent. It goes as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
 
 ## Good to know
 
@@ -47,7 +52,6 @@ Only that AllSet is installed and its version number, sent as a hidden add-on me
 
 ## Coming next
 
-- **Required add-ons:** check that everyone has the add-ons your group uses.
 - **Town check:** repairs, bag space, food, drinks, ammo, reagents and level, before you leave town.
 - **Door check:** buffs, Well Fed, talent points, pets and poisons, at the dungeon entrance.
 

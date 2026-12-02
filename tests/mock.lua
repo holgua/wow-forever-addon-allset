@@ -116,6 +116,27 @@ C_Map = {
 InCombatLockdown = function() return COMBAT == true end
 
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
+-- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
+-- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt
+local INFO = { loaded = { true }, disabled = { false, "DISABLED" }, outdated = { false, "INTERFACE_VERSION" },
+               dep_missing = { false, "DEP_MISSING" }, dep_disabled = { false, "DEP_DISABLED" },
+               ondemand = { true, "DEMAND_LOADED" }, corrupt = { false, "CORRUPT" } }
+local function FindAddOn(x)
+    if type(x) == "number" then return ADDONS[x] end
+    for _, a in ipairs(ADDONS) do if a.folder:lower() == tostring(x):lower() then return a end end
+end
+C_AddOns.GetNumAddOns = function() return #ADDONS end
+C_AddOns.GetAddOnInfo = function(x)
+    local a = FindAddOn(x)
+    if not a then
+        if type(x) == "number" then error("index out of range") end
+        return x, nil, nil, false, "MISSING", "INSECURE", false
+    end
+    local i = INFO[a.state]
+    return a.folder, a.title, "", i[1], i[2], "INSECURE", false
+end
+C_AddOns.IsAddOnLoaded = function(x) local a = FindAddOn(x); return a ~= nil and a.state == "loaded" end
+C_AddOns.GetAddOnEnableState = function(x) local a = FindAddOn(x); if not a or a.state == "disabled" then return 0 end; return 2 end
 C_ChatInfo = {
     RegisterAddonMessagePrefix = function(p) REGISTERED = p end,
     SendAddonMessage = function(p, m, ch)
@@ -126,7 +147,7 @@ C_ChatInfo = {
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
 local ns = {}
-for _, f in ipairs({ "Comm.lua", "Core.lua", "Badges.lua", "Overlay.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
+for _, f in ipairs({ "Comm.lua", "Core.lua", "AddOns.lua", "Badges.lua", "Overlay.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 FIRE("ADDON_LOADED", "AllSet")
 FIRE("PLAYER_LOGIN")
 PR = ns.PR
@@ -165,6 +186,15 @@ function OVERLAY()
     local m = f.model
     return { name = f.name:GetText(), sub = f.sub:GetText(), verdict = f.verdict:GetText(), state = m.state,
              k1 = f.rows[1].key:GetText(), v1 = f.rows[1].value:GetText(),
-             k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText() }
+             k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(), group = GROUP_TEXT(f) }
+end
+-- "AddOns: BugSack = Disabled; Details = Missing", or "" when the overlay shows no group
+function GROUP_TEXT(f)
+    if not f.groupBox:IsShown() then return "" end
+    local parts = {}
+    for _, it in ipairs(f.items) do
+        if it.key:IsShown() then parts[#parts + 1] = it.key:GetText() .. " = " .. it.value:GetText() end
+    end
+    return f.groupName:GetText() .. ": " .. table.concat(parts, "; ")
 end
 function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end

@@ -14,5 +14,6 @@
 
 Comm.lua
 Core.lua
+AddOns.lua
 Badges.lua
 Overlay.lua

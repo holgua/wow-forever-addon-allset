@@ -1,4 +1,4 @@
--- AllSet: who has AllSet, the roster, chat lines and commands
+-- AllSet: who has AllSet (and the required add-ons), the roster, chat lines and commands
 local ADDON, ns = ...
 local PR = ns.PR
 
@@ -8,7 +8,8 @@ local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
 local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
 
-PR.players = {}             -- [guid] = { allset = "yes" | "no", version, finalAt, offlineSince }
+PR.players = {}             -- [guid] = { allset = "yes" | "no", version, finalAt, offlineSince,
+                            --            addons = { names, states } | { names, unknown = true } | nil }
 PR.focus = {}               -- players who joined or came online since the last check: [guid] = true
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
@@ -64,14 +65,19 @@ end
 
 ---------------------------------------------------------------------------
 -- State of one player, as the badge and the overlay show it:
--- "installed" | "missing" | "offline" | "checking"
+-- "installed" | "notready" (has AllSet, a required add-on fails) | "missing" | "offline" | "checking"
 ---------------------------------------------------------------------------
 function PR.State(guid, unit)
     if unit and not PR.IsOnline(unit) then return "offline" end
     local p = PR.players[guid]
-    if p and p.allset == "yes" then return "installed" end
     local check = PR.check
-    if check and not check.done and check.pending[guid] then return "checking" end
+    local waiting = check and not check.done
+    if p and p.allset == "yes" then
+        if waiting and check.addonPending[guid] then return "checking" end
+        if PR.HasAddOnProblems(p) then return "notready" end
+        return "installed"
+    end
+    if waiting and check.pending[guid] then return "checking" end
     if p and p.allset == "no" then return "missing" end
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
@@ -89,11 +95,32 @@ function PR.OnSeen(guid, version, checkId, isHello)
     p.allset = "yes"
     if version and version ~= "" then p.version = version end
     if before ~= "yes" then p.finalAt = GetTime() end
-    if PR.check and PR.check.pending[guid] then PR.check.pending[guid] = nil end
+    local check = PR.check
+    if check and check.pending[guid] then
+        check.pending[guid] = nil
+        if #check.required > 0 then check.addonPending[guid] = true else p.addons = nil end
+    end
     if isHello and before == "no" and PR.hasChecked then
         local unit, m = PR.UnitForGUID(guid)
         if m then PR.Print(m.name .. " now has AllSet.") end
     end
+    -- A hello means AllSet just loaded: the player may have turned on or installed a required add-on
+    if isHello and PR.hasChecked and #PR.Required() > 0 and PR.UnitForGUID(guid) then
+        PR.focus[guid] = true
+        PR.ScheduleAuto()
+    end
+    Changed()
+end
+
+-- A player's AllSet reported the state of each required add-on
+function PR.OnAddOnStates(guid, checkId, states)
+    local check = PR.check
+    if not check or check.id ~= checkId or #check.required == 0 then return end
+    local p = PR.Player(guid)
+    p.addons = { names = check.required, states = states }
+    check.addonPending[guid] = nil
+    if check.pending[guid] then PR.OnSeen(guid, nil, checkId) end      -- the answer itself got lost
+    check.addonPending[guid] = nil
     Changed()
 end
 
@@ -120,17 +147,20 @@ function PR.StartCheck(auto)
     PR.counter = PR.counter + 1
     local id = tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter
     local myGUID = UnitGUID("player")
-    local check = { id = id, roster = PR.Roster(), pending = {}, done = false, channel = PR.GroupChannel(),
-                    auto = auto, focus = PR.focus, before = {} }
+    local required = {}
+    for i, name in ipairs(PR.Required()) do required[i] = name end
+    local check = { id = id, roster = PR.Roster(), pending = {}, addonPending = {}, done = false,
+                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, required = required }
     PR.focus = {}
     for _, m in ipairs(check.roster) do
-        check.before[m.guid] = PR.players[m.guid] and PR.players[m.guid].allset
+        check.before[m.guid] = PR.BeforeKey(PR.players[m.guid])
         if m.guid ~= myGUID and PR.IsOnline(m.unit) then check.pending[m.guid] = true end
     end
     if myGUID then
         local me = PR.Player(myGUID)
         me.allset, me.version = "yes", PR.VERSION
         me.finalAt = me.finalAt or GetTime()
+        me.addons = #required > 0 and { names = required, states = PR.AddOnStates(required) } or nil
     end
     PR.check = check
     PR.hasChecked = true
@@ -138,6 +168,7 @@ function PR.StartCheck(auto)
     PR.ShowBadges()
 
     PR.SendQuery(id, check.channel)
+    if #required > 0 then PR.SendRequired(id, required, check.channel) end
     if next(check.pending) then
         Changed()
         C_Timer.After(WAIT, function() PR.FinishCheck(id) end)
@@ -154,18 +185,25 @@ function PR.FinishCheck(id)
     for guid in pairs(check.pending) do
         local p = PR.Player(guid)
         if p.allset ~= "no" then p.allset = "no"; p.finalAt = now end
+        p.addons = nil
     end
+    for guid in pairs(check.addonPending) do             -- has AllSet, but too old to know about required add-ons
+        PR.Player(guid).addons = { names = check.required, unknown = true }
+    end
+    check.addonPending = {}
     PR.last = PR.Summary(check.roster)
     if not check.auto then
         PR.Print(PR.SummaryLine(PR.last))
     else
         for _, m in ipairs(check.roster) do
             local p = PR.players[m.guid]
-            local now_ = p and p.allset
+            local now_ = PR.BeforeKey(p)
             if check.focus[m.guid] and now_ ~= check.before[m.guid] and PR.IsOnline(m.unit) then
-                if now_ == "yes" then
-                    PR.Print(m.name .. " has AllSet.")
-                elseif now_ == "no" then
+                if p.allset == "yes" and PR.HasAddOnProblems(p) then
+                    PR.Print(m.name .. " has AllSet. " .. PR.ProblemText(PR.AddOnProblems(p)) .. ". " .. PR.PostLink())
+                elseif p.allset == "yes" then
+                    PR.Print(m.name .. (#check.required > 0 and " has AllSet and the required add-ons." or " has AllSet."))
+                elseif p.allset == "no" then
                     PR.Print(m.name .. " doesn't have AllSet. " .. PR.PostLink())
                 end
             end
@@ -174,12 +212,24 @@ function PR.FinishCheck(id)
     Changed()
 end
 
+-- What an automatic check compares to decide whether a player is worth a chat line
+function PR.BeforeKey(p)
+    if not p or not p.allset then return nil end
+    if p.allset ~= "yes" then return p.allset end
+    local probs = PR.AddOnProblems(p)
+    return "yes:" .. (probs and PR.ProblemText(probs) or "")
+end
+
 -- Counts and names for the chat lines
 function PR.Summary(roster)
-    local s = { total = #roster, installed = 0, missing = {}, offline = {} }
+    local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {},
+                required = PR.check and #PR.check.required or 0 }
     for _, m in ipairs(roster) do
         local state = PR.State(m.guid, m.unit)
         if state == "installed" then s.installed = s.installed + 1
+        elseif state == "notready" then
+            s.installed = s.installed + 1
+            s.notready[#s.notready + 1] = { name = m.name, problems = PR.AddOnProblems(PR.players[m.guid]) }
         elseif state == "offline" then s.offline[#s.offline + 1] = m.name
         elseif state == "missing" then s.missing[#s.missing + 1] = m.name end
     end
@@ -194,41 +244,86 @@ function PR.PostLink()
     return "Type /allset post to tell the group."
 end
 
+-- "Cira Moonwhisper (BugSack: Disabled, Details: Missing)"
+local function NotReadyText(list)
+    local parts = {}
+    for _, x in ipairs(list) do parts[#parts + 1] = x.name .. " (" .. PR.ProblemText(x.problems) .. ")" end
+    return table.concat(parts, ", ")
+end
+
 -- Only you see this line
 function PR.SummaryLine(s)
-    if #s.missing == 0 and #s.offline == 0 then
-        return ("all %d have AllSet."):format(s.total)
+    local andAddOns = (s.required > 0 and #s.notready == 0) and " and the required add-ons" or ""
+    if #s.missing == 0 and #s.offline == 0 and #s.notready == 0 then
+        return ("all %d have AllSet%s."):format(s.total, andAddOns)
     end
-    local parts = { ("%d of %d have AllSet."):format(s.installed, s.total) }
+    local parts = {}
+    if #s.missing == 0 and #s.offline == 0 then
+        parts[1] = ("all %d have AllSet."):format(s.total)
+    else
+        parts[1] = ("%d of %d have AllSet%s."):format(s.installed, s.total, andAddOns)
+    end
     if #s.missing > 0 then parts[#parts + 1] = "Not installed: " .. table.concat(s.missing, ", ") .. "." end
+    if #s.notready > 0 then parts[#parts + 1] = "Not ready: " .. NotReadyText(s.notready) .. "." end
     if #s.offline > 0 then parts[#parts + 1] = "Offline: " .. table.concat(s.offline, ", ") .. "." end
-    if #s.missing > 0 then parts[#parts + 1] = PR.PostLink() end
+    if #s.missing > 0 or #s.notready > 0 then parts[#parts + 1] = PR.PostLink() end
     return table.concat(parts, " ")
+end
+
+-- Lines of at most 255 characters: head, then the pieces separated by ", ", ending with "."
+-- A line that is full ends with "," and the next one starts with next.
+local function Wrap(head, pieces, next_)
+    local lines, cur = {}, head
+    for i, piece in ipairs(pieces) do
+        local text = (cur == head and "" or ", ") .. piece .. (i == #pieces and "." or "")
+        if cur ~= head and #cur + #text > LINE_MAX - 1 then
+            lines[#lines + 1] = cur .. ","
+            cur = next_ .. piece .. (i == #pieces and "." or "")
+        else
+            cur = cur .. text
+        end
+    end
+    lines[#lines + 1] = cur
+    return lines
+end
+
+-- What each player who isn't set up has to do, in the words the requirements use
+local function NotReadyLines(s)
+    local lines = {}
+    for _, x in ipairs(s.notready) do
+        local todo = {}
+        for _, prob in ipairs(x.problems) do
+            if prob.letter == "U" then
+                todo[#todo + 1] = "update AllSet"
+            else
+                todo[#todo + 1] = PR.AddOnStateInfo(prob.letter).tell:format(prob.name)
+            end
+        end
+        local head = CHAT_TAG .. x.name .. ": "
+        for _, l in ipairs(Wrap(head, todo, head)) do lines[#lines + 1] = l end
+    end
+    return lines
 end
 
 -- What everyone in the group sees after "Post to group": one or more lines, each at most 255 characters
 function PR.PostLines(s)
-    if #s.missing == 0 then
-        if #s.offline > 0 then return { CHAT_TAG .. "everyone online has AllSet." } end
-        return { CHAT_TAG .. "everyone has AllSet." }
+    if #s.missing == 0 and #s.notready == 0 then
+        local what = s.required > 0 and "AllSet and the required add-ons." or "AllSet."
+        if #s.offline > 0 then return { CHAT_TAG .. "everyone online has " .. what } end
+        return { CHAT_TAG .. "everyone has " .. what }
     end
-    local who = table.concat(s.missing, ", ")
-    local one = CHAT_TAG .. who .. (#s.missing == 1 and " doesn't" or " don't") .. " have AllSet yet. " .. GET_IT
-    if #one <= LINE_MAX then return { one } end
-    local lines, cur = {}, CHAT_TAG .. "Not installed yet: "
-    local first = true
-    for i, name in ipairs(s.missing) do
-        local piece = (first and "" or ", ") .. name .. (i == #s.missing and "." or "")
-        if #cur + #piece > LINE_MAX - 1 then
-            lines[#lines + 1] = cur .. ","
-            cur = CHAT_TAG .. name .. (i == #s.missing and "." or "")
+    local lines = {}
+    if #s.missing > 0 then
+        local who = table.concat(s.missing, ", ")
+        local one = CHAT_TAG .. who .. (#s.missing == 1 and " doesn't" or " don't") .. " have AllSet yet. " .. GET_IT
+        if #one <= LINE_MAX then
+            lines[1] = one
         else
-            cur = cur .. piece
+            lines = Wrap(CHAT_TAG .. "Not installed yet: ", s.missing, CHAT_TAG)
+            lines[#lines + 1] = CHAT_TAG .. GET_IT
         end
-        first = false
     end
-    lines[#lines + 1] = cur
-    lines[#lines + 1] = CHAT_TAG .. GET_IT
+    for _, l in ipairs(NotReadyLines(s)) do lines[#lines + 1] = l end
     return lines
 end
 
@@ -253,6 +348,9 @@ local HELP = {
     "/allset  - check who in the group has AllSet",
     "/allset post  - tell the group who still needs AllSet",
     "/allset hide  - hide the badges",
+    "/allset addons  - list the add-ons everyone must have",
+    "/allset require <name>  - add one of your add-ons to that list",
+    "/allset unrequire <name>  - remove an add-on from that list",
 }
 
 function PR.Slash(msg)
@@ -263,6 +361,12 @@ function PR.Slash(msg)
         PR.Post()
     elseif cmd == "hide" then
         PR.HideBadges()
+    elseif cmd == "addons" then
+        PR.PrintRequired()
+    elseif cmd == "require" then
+        PR.Require((msg or ""):match("^%s*%S+%s*(.*)$"))
+    elseif cmd == "unrequire" then
+        PR.Unrequire((msg or ""):match("^%s*%S+%s*(.*)$"))
     else
         for _, l in ipairs(HELP) do PR.Print(l) end
     end
@@ -285,7 +389,7 @@ function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
 ---------------------------------------------------------------------------
 local known = {}            -- [guid] = online (true/false) at the last look
 
-local function ScheduleAuto()
+function PR.ScheduleAuto()
     if not (PR.hasChecked and PR.GroupChannel()) or PR.autoPending then return end
     PR.autoPending = true
     local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or 0)))
@@ -313,7 +417,7 @@ function PR.RosterChanged()
         end
     end
     known = fresh
-    if recheck then ScheduleAuto() end
+    if recheck then PR.ScheduleAuto() end
     Changed()
 end
 
