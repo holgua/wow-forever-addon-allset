@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.15-alpha
+
+- **All details about a player, one more click away.** Click the player's name in their details to see everything AllSet knows about them, grouped: Player (GUID, unit, class, level, role, location, within 40 yd, status), AllSet (state, what their badge shows, version, protocol, your last check and their answer, times), Group table (each shared row with its fingerprints), Rules (each rule: Pass, Fail, Off or not judged, and why) and AddOns (every add-on with its state). It stays current while it's open and scrolls when it's taller than the screen. Closing the details closes it too.
+- With `/allset debug` you can open it for yourself.
+
 ## 0.14-alpha
 
 - **Every add-on in a player's details.** Under "AddOns: N of M loaded" you now see all of the player's add-ons: first the ones that aren't loaded (with their state, orange when required), then every loaded one ("Loaded").

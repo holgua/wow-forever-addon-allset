@@ -151,13 +151,17 @@ function PR.GameState(unit, guid)
     return game
 end
 
--- Badges and the overlay are redrawn at most once a frame, however many answers or events arrive in it
+-- Badges, the overlay and the details panel are redrawn at most once a frame, however many answers or events arrive in it
 local overlayQueued = false
 local function Changed()
     if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
     if PR.RefreshOverlay and not overlayQueued then
         overlayQueued = true
-        C_Timer.After(0, function() overlayQueued = false; PR.RefreshOverlay() end)
+        C_Timer.After(0, function()
+            overlayQueued = false
+            PR.RefreshOverlay()
+            if PR.RefreshDetails then PR.RefreshDetails() end
+        end)
     end
 end
 PR.Changed = Changed
@@ -255,11 +259,14 @@ function PR.StartCheck(auto)
     local id = tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter
     local myGUID = UnitGUID("player")
     local check = { id = id, roster = PR.Roster(), pending = {}, done = false,
-                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {} }
+                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, at = GetTime(),
+                    asked = {} }    -- asked: [guid] = "online" (asked) | "offline" | "you", for the details panel
     PR.focus = {}
     for _, m in ipairs(check.roster) do
         check.before[m.guid] = PR.BeforeKey(m.guid)
-        if m.guid ~= myGUID and PR.IsOnline(m.unit) then check.pending[m.guid] = true end
+        if m.guid == myGUID then check.asked[m.guid] = "you"
+        elseif PR.IsOnline(m.unit) then check.pending[m.guid] = true; check.asked[m.guid] = "online"
+        else check.asked[m.guid] = "offline" end
     end
     if myGUID then
         local me = PR.Player(myGUID)
