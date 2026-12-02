@@ -1,11 +1,11 @@
 # Builds the add-on zip and uploads it to CurseForge and GitHub Releases when a version tag is pushed.
-# Tags: v1.0.0 = release, v1.0.0-beta1 = beta, v1.0.0-alpha1 = alpha.
+# Versions are ascending whole numbers and the tag is just the number: 1, 2, 3 ... Every tag is a release file.
 name: Release
 
 on:
   push:
     tags:
-      - "v*"
+      - "[0-9]+"   # whole numbers only
 
 permissions:
   contents: write   # needed to create the GitHub release

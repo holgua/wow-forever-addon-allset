@@ -17,7 +17,7 @@ def check(cond, name):
 
 
 class World:
-    def __init__(self, members, raid=False, version="1.0.0"):
+    def __init__(self, members, raid=False, version="1"):
         # members: list of dicts name, cls, addon(bool), online(bool)
         self.now = 0.0
         self.raid = raid
@@ -148,7 +148,7 @@ class World:
 LINK = "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h"
 
 
-def add_client(w, name, version="1.0.0"):
+def add_client(w, name, version="1"):
     idx = next(i for i, m in enumerate(w.members) if m["name"] == name)
     w.clients[name] = w._client(idx, version)
     w.sync_roster()
