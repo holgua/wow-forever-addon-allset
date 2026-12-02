@@ -2,7 +2,7 @@
 
 ## 0.11-alpha
 
-- AllSet's icon is sharper at small sizes: stronger contrast, a calmer glow and a dark outline around the gauntlet.
+- AllSet's icon is sharper: the gauntlet fills more of the icon, with stronger contrast and darker corners.
 
 ## 0.10-alpha
 
