@@ -65,6 +65,9 @@ class World:
         if "bags" in self.members[idx]:
             g.BAGS = lua.table_from({k: lua.table_from(v) for k, v in self.members[idx]["bags"].items()})
         g.BAGS_MISSING = self.members[idx].get("no_bags", False)
+        if "durability" in self.members[idx]:
+            g.DURABILITY = lua.table_from({k: lua.table_from(v) for k, v in self.members[idx]["durability"].items()})
+        g.DURABILITY_MISSING = self.members[idx].get("no_durability", False)
         name = self.members[idx]["name"]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, sender, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
@@ -413,7 +416,7 @@ check(line == "|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed: Dax Ironfo
               "Not ready: Cira Moonwhisper (BugSack: Disabled, Details: Missing). Offline: Eli Dawnshade. " + LINK,
       "summary line with add-ons: " + line)
 k20 = kinds_of(w20.sent)
-check(k20 == {"Q": 1, "A": 2, "K": 2, "I": 4}, "a first check: query, answers, one ask per item, one row each: %r" % k20)
+check(k20 == {"Q": 1, "A": 2, "K": 3, "I": 6}, "a first check: query, answers, one ask per item, one row each: %r" % k20)
 check(all(ch == "WHISPER" for _, m, ch in w20.sent if m[0] == "I"), "rows are whispered to the asker")
 check(not any(";BugSack" in m or "Details" in m for _, m, _ in w20.sent if m[0] in "QAK"),
       "the required list never leaves the leader's client")
@@ -663,8 +666,10 @@ check(any(",unspentTalentPoints=unknown," in m for _, m, _ in w31.sent), "it say
 wl = World(addon_party())
 gl = wl.g(LEAD)
 rules = [r.name for r in gl.PR.DEFAULT_RULES.values()]
-check(rules == ["has-allset", "required-addons", "unspent-talent-points"], "default rules, in one table: %r" % rules)
+check(rules == ["has-allset", "required-addons", "unspent-talent-points", "durability"], "default rules, in one table: %r" % rules)
 check(gl.PR.DEFAULT_RULES[3].settings.enabled, "default rules: unspent talent points are on")
+check(gl.PR.DEFAULT_RULES[4].settings.enabled and gl.PR.DEFAULT_RULES[4].settings.min == 30,
+      "default rules: durability is on, lowest item at least 30%")
 check(gl.PR.DEFAULT_RULES[1].always and len(list(gl.PR.DEFAULT_RULES[2].settings.required.values())) == 0,
       "default rules: 'has AllSet' is always on, the required add-ons list starts empty")
 wl.slash(LEAD, ""); wl.run(3.5)
@@ -780,8 +785,9 @@ w32.now += 130; w32.run(0)
 cira = w32.guid("Cira Moonwhisper")
 d = open_debug_panel(w32, LEAD, "Cira Moonwhisper")
 check(d is not None and d["name"] == "Cira Moonwhisper", "debug panel: clicking the name in the overlay opens the debug panel")
-check([x.split(":")[0] for x in d["groups"]] == ["Player", "AllSet", "Cache", "Rules", "Bags", "AddOns", "Cache, whole group"],
-      "debug panel: seven groups in order: %r" % [x.split(":")[0] for x in d["groups"]])
+check([x.split(":")[0] for x in d["groups"]] == ["Player", "AllSet", "Cache", "Rules", "Bags", "Durability", "AddOns",
+                                                 "Cache, whole group"],
+      "debug panel: eight groups in order: %r" % [x.split(":")[0] for x in d["groups"]])
 L0, N = " · local, 0 s ago", " · network, 2 min 13 s ago"
 check(d["groups"][0] == ("Player: GUID = %s{L}; Unit = party2{L}; Class = Druid (DRUID){L}; Level = 19{L}; Role = Healer{L}; "
       "Location = Stormwind City{L}; Within 40 yd = No{L}; Status = Online{L}" % cira).replace("{L}", L0),
@@ -793,23 +799,29 @@ check(d["groups"][1] == ("AllSet: State = Has AllSet{N}; Shown as = Not ready; V
       "debug panel: AllSet, with where each value came from (Shown as is calculated): " + d["groups"][1])
 fp = w32.g(LEAD).PR.CacheEntry(cira, "addons").fp
 bfp = w32.g(LEAD).PR.CacheEntry(cira, "bags").fp
+dfp = w32.g(LEAD).PR.CacheEntry(cira, "durability").fp
 check(d["groups"][2] == ("Cache: addons = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {fp} · 2 min 13 s ago; "
       "Fingerprint held = {fp}; Asked for = {fp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
       "unspentTalentPoints = Here{N}; Entered = 2 min 13 s ago; Value (inline) = 2 · 2 min 13 s ago; "
       "bags = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {bfp} · 2 min 13 s ago; "
-      "Fingerprint held = {bfp}; Asked for = {bfp} · 2 min 13 s ago, 1 ask this session; Parts = None")
-      .replace("{N}", N).replace("{fp}", fp).replace("{bfp}", bfp), "debug panel: Cache: " + d["groups"][2])
+      "Fingerprint held = {bfp}; Asked for = {bfp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
+      "durability = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {dfp} · 2 min 13 s ago; "
+      "Fingerprint held = {dfp}; Asked for = {dfp} · 2 min 13 s ago, 1 ask this session; Parts = None")
+      .replace("{N}", N).replace("{fp}", fp).replace("{bfp}", bfp).replace("{dfp}", dfp), "debug panel: Cache: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Pass (always on); required-addons = Fail: BugSack: Disabled, Details: Missing; "
-      "Required = BugSack, Details; unspent-talent-points = Fail: 2 points", "debug panel: Rules, calculated: " + d["groups"][3])
+      "Required = BugSack, Details; unspent-talent-points = Fail: 2 points; "
+      "durability = Pass: lowest 76%, Main Hand (min. 30%)", "debug panel: Rules, calculated: " + d["groups"][3])
 check(d["groups"][4] == "Bags: 14 of 30 free (47%) in normal bags" + N + ": Backpack = 10 of 16 free, Bag; "
       "Bag 1 = 4 of 14 free, Bag; Bag 2 = No bag; Bag 3 = No bag; Bag 4 = No bag; Reagent bag = No bag",
       "debug panel: every bag slot, the same keys for every player: " + d["groups"][4])
-check(d["groups"][5] == "AddOns: 2 of 3 loaded" + N + ": AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
-      "debug panel: every add-on in the game's order, with its state and letter: " + d["groups"][5])
-check(d["groups"][6].startswith("Cache, whole group: Players = 5; Entries = ") and "Asks waiting = 0; Rows arriving = 0; "
-      "Messages waiting = 0" in d["groups"][6], "debug panel: the whole cache: " + d["groups"][6])
+check(d["groups"][5] == "Durability: Head = 60 of 60 (100%){N}; Chest = 90 of 100 (90%){N}; Main Hand = 80 of 105 (76%){N}"
+      .replace("{N}", N), "debug panel: every item with durability, each with its source and age: " + d["groups"][5])
+check(d["groups"][6] == "AddOns: 2 of 3 loaded" + N + ": AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
+      "debug panel: every add-on in the game's order, with its state and letter: " + d["groups"][6])
+check(d["groups"][7].startswith("Cache, whole group: Players = 5; Entries = ") and "Asks waiting = 0; Rows arriving = 0; "
+      "Messages waiting = 0" in d["groups"][7], "debug panel: the whole cache: " + d["groups"][7])
 check(d["colors"] == {"AllSet/Shown as": "fail", "Rules/has-allset": "pass", "Rules/required-addons": "fail",
-                      "Rules/unspent-talent-points": "fail", "AddOns: 2 of 3 loaded" + N + "/BugSack": "fail"},
+                      "Rules/unspent-talent-points": "fail", "Rules/durability": "pass", "AddOns: 2 of 3 loaded" + N + "/BugSack": "fail"},
       "debug panel: failing values orange, passing rules green: %r" % d["colors"])
 d = open_debug_panel(w32, LEAD, "Dax Ironfoot")
 check(d["groups"][1].startswith("AllSet: State = No AllSet · local, 2 min 10 s ago; Shown as = No AllSet; Version = Unknown; "
@@ -817,11 +829,14 @@ check(d["groups"][1].startswith("AllSet: State = No AllSet · local, 2 min 10 s 
       "debug panel: a player without AllSet: no answer is a local conclusion: " + d["groups"][1])
 check(d["groups"][2] == "Cache: addons = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; "
       "Asked for = None; Parts = None; unspentTalentPoints = None; Entered = Never; Value (inline) = None; "
-      "bags = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None",
+      "bags = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None; "
+      "durability = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None",
       "debug panel: no rows, the same keys in the same place: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Fail (always on); required-addons = Not judged: no AllSet; Required = BugSack, Details; "
-      "unspent-talent-points = Not judged: no AllSet", "debug panel: no AllSet, rules not judged: " + d["groups"][3])
-check(d["groups"][4] == "Bags: None" and d["groups"][5] == "AddOns: None", "debug panel: no bags or add-on row: %r" % d["groups"][4:6])
+      "unspent-talent-points = Not judged: no AllSet; durability = Not judged: no AllSet",
+      "debug panel: no AllSet, rules not judged: " + d["groups"][3])
+check(d["groups"][4:7] == ["Bags: None", "Durability: None", "AddOns: None"],
+      "debug panel: no bags, durability or add-on row: %r" % d["groups"][4:7])
 d = open_debug_panel(w32, LEAD, "Eli Dawnshade")
 check("Status = Offline · local" in d["groups"][0] and "Answer = Not asked: offline · local" in d["groups"][1]
       and "Offline since = Unknown" in d["groups"][1], "debug panel: offline player: " + d["groups"][1])
@@ -853,7 +868,7 @@ w32b = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, 
 w32b.slash(SOLO, "debug")
 d = open_debug_panel(w32b, SOLO, SOLO)
 check(d is not None and d["name"] == SOLO and "Unit = player" in d["groups"][0]
-      and d["groups"][5] == "AddOns: 1 of 2 loaded · local, 0 s ago: AllSet = Loaded (L); BugSack = Disabled (O)"
+      and d["groups"][6] == "AddOns: 1 of 2 loaded · local, 0 s ago: AllSet = Loaded (L); BugSack = Disabled (O)"
       and "Value (inline) = 2" in d["groups"][2], "debug: your own debug panel: %r" % (d and d["groups"],))
 w32b.slash(SOLO, "debug")
 check(debug_panel(w32b, SOLO) is None, "debug off: your debug panel closes")
@@ -904,7 +919,7 @@ ok, err = w33.clients[LEAD].execute("""
                     "UnitIsConnected", "UnitClass", "UnitLevel", "UnitName", "UnitGroupRolesAssigned",
                     "UnitDistanceSquared", "UnitIsAFK", "UnitIsDND", "UnitIsDead", "UnitIsGhost", "UnitIsUnit",
                     "UnitInRange", "GetNumGroupMembers", "GetNumSubgroupMembers", "IsInRaid", "IsInGroup",
-                    "C_Container", "C_Item", "GetInventoryItemID" }
+                    "C_Container", "C_Item", "GetInventoryItemID", "GetInventoryItemDurability" }
     local saved = {}
     for _, n in ipairs(names) do saved[n] = _G[n]; _G[n] = nil end
     local ok, err = pcall(function()
@@ -996,6 +1011,137 @@ w35.clients["Borin Stonehand"].execute("AllSet.ITEMS[3] = nil; AllSet.ITEM_BY_NA
 w35.slash(LEAD, ""); w35.run(3.5)
 check(w35.open(LEAD, "Borin Stonehand")["bags"] == "Bag space: Unknown, older AllSet", "an AllSet without bags: Unknown, older AllSet")
 
+# 36. Durability: each player's equipped items, judged on the checker (lowest item at least 30% by default)
+def durability_party():
+    p = party()
+    p[1]["durability"] = {1: [52, 60], 5: [18, 100], 10: [35, 35], 16: [80, 105]}
+    p[2]["durability"] = {5: [50, 100], 8: [0, 40], 10: [0, 35]}
+    return p
+
+
+w36 = World(durability_party())
+w36.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w36.run(4)
+w36.slash(LEAD, ""); w36.run(3.5)
+borin, cira = w36.guid("Borin Stonehand"), w36.guid("Cira Moonwhisper")
+answer = next(m for s_, m, _ in w36.sent if m.startswith("A;") and s_ == "Borin Stonehand")
+check(",durability=" in answer, "durability: its fingerprint travels in the answer: " + answer)
+rows = [m for s_, m, _ in w36.sent if m.startswith("I;") and ";durability;" in m]
+check(len(rows) == 2 and all(len(m) <= 255 for m in rows) and any(m.endswith(";1:52/60,5:18/100,10:35/35,16:80/105")
+                                                                  for m in rows),
+      "durability: one row in one part per player, slot:current/max: %r" % rows)
+check(w36.badge(LEAD, "Borin Stonehand")[0] == "notready", "Chest at 18%: Borin is not ready")
+check(w36.badge(LEAD, "Arin Lightbringer")[0] == "installed", "every item above 30%: green")
+o = w36.open(LEAD, "Borin Stonehand")
+check((o["verdict"], o["k4"], o["v4"], o["o4"]) == ("Not ready", "Durability", "Lowest 18% (Chest), min. 30%", True),
+      "overlay: the lowest item, with the minimum, orange: %r" % ((o["verdict"], o["k4"], o["v4"], o["o4"]),))
+check((o["k3"], o["bags"][:10], o["group"][:6]) == ("Unspent talent points", "Bag space:", "AddOns"),
+      "overlay: the other keys stay in their place")
+o = w36.open(LEAD, "Cira Moonwhisper")
+check((o["v4"], o["o4"]) == ("Broken: Feet, Hands", True), "overlay: broken items by name: %r" % ((o["v4"], o["o4"]),))
+o = w36.open(LEAD, LEAD)
+check((o["k4"], o["v4"], o["o4"]) == ("Durability", "Lowest 76% (Main Hand)", False), "overlay: yourself: %r" % ((o["v4"],)))
+o = w36.open(LEAD, "Dax Ironfoot")
+check((o["k4"], o["v4"]) == ("Durability", "Unknown"), "no AllSet: the key is in the same place, Unknown")
+o = w36.open(LEAD, "Eli Dawnshade")
+check(o["k4"] == "Durability", "offline: the key is in the same place")
+line = w36.prints(LEAD)[-1]
+check("Not ready: Borin Stonehand (Chest at 18% durability), Cira Moonwhisper (Feet, Hands broken)." in line,
+      "chat line: " + line)
+w36.slash(LEAD, "post")
+posted = [m for _, m, _ in w36.chat]
+check("AllSet: Borin Stonehand: repair (Chest at 18% durability)." in posted
+      and "AllSet: Cira Moonwhisper: repair (Feet, Hands broken)." in posted, "post to group: %r" % posted)
+d = open_debug_panel(w36, LEAD, "Borin Stonehand")
+check(re.fullmatch(r"Durability: Head = 52 of 60 \(87%\) · network, \d+ s ago; Chest = 18 of 100 \(18%\) · network, \d+ s ago; "
+                   r"Hands = 35 of 35 \(100%\) · network, \d+ s ago; Main Hand = 80 of 105 \(76%\) · network, \d+ s ago",
+                   d["groups"][5]) is not None,
+      "debug panel: one row per item with durability, in slot order, each with source and age: " + d["groups"][5])
+check(d["colors"].get("Durability/Chest") == "fail" and "Durability/Head" not in d["colors"],
+      "debug panel: the item below the minimum is orange: %r" % d["colors"])
+check("durability = Fail: lowest 18%, Chest (min. 30%)" in d["groups"][3], "debug panel: rule: " + d["groups"][3])
+
+# The leader's minimum: on, off, a percentage (saved only when it isn't 30)
+w36.slash(LEAD, "durability 15")
+check(w36.badge(LEAD, "Borin Stonehand")[0] in ("installed", None) and w36.g(LEAD).AllSetDB.durabilityMin == 15,
+      "minimum 15%: Chest at 18% passes, saved")
+check(w36.prints(LEAD)[-1].endswith("An equipped item below 15% durability makes a player not ready. "
+                                     "Turn off: /allset durability off"), "durability 15: " + w36.prints(LEAD)[-1])
+o = w36.open(LEAD, "Borin Stonehand")
+check((o["v4"], o["o4"]) == ("Lowest 18% (Chest)", False), "overlay: passing, no minimum shown: %r" % ((o["v4"], o["o4"]),))
+w36.slash(LEAD, "durability off")
+check(w36.open(LEAD, "Cira Moonwhisper")["o4"] is False and w36.badge(LEAD, "Cira Moonwhisper")[0] != "notready",
+      "rule off: broken items are shown, not judged")
+check("durability = Off" in open_debug_panel(w36, LEAD, "Cira Moonwhisper")["groups"][3], "debug panel: rule off says Off")
+w36.slash(LEAD, "durability 30")
+check(w36.g(LEAD).AllSetDB.durabilityMin is None and w36.g(LEAD).PR.RuleEnabled("durability")
+      and w36.badge(LEAD, "Borin Stonehand")[0] == "notready", "durability 30: on, the default, nothing saved")
+w36.slash(LEAD, "durability lots")
+check(w36.prints(LEAD)[-1].endswith("Durability takes on, off or a whole percentage from 1 to 100: /allset durability 30"),
+      "a wrong argument: " + w36.prints(LEAD)[-1])
+
+# A death: durability drops. One F message, the leader asks, the row arrives; no chat line
+gb36, gl36 = w36.g("Borin Stonehand"), w36.g(LEAD)
+w36.now += 200; w36.run(0)
+prints = len(w36.prints(LEAD))
+start = len(w36.sent)
+gb36.DURABILITY[5][1] = 100; gb36.DURABILITY[1][1] = 6
+w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(2)
+sent = [m for _, m, _ in w36.sent[start:]]
+check([m[0] for m in sent] == ["F", "K", "I"], "a death: one F message, the leader asks, Borin whispers the row: %r" % sent)
+o = w36.open(LEAD, "Borin Stonehand")
+check(o["v4"] == "Lowest 10% (Head), min. 30%", "overlay: the new lowest item: " + o["v4"])
+check(len(w36.prints(LEAD)) == prints, "a durability change writes no chat line")
+# Repaired: green again
+gb36.DURABILITY[1][1] = 60
+w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(31)
+check(w36.badge(LEAD, "Borin Stonehand")[0] != "notready", "repaired (30 s later at most): Borin is ready again")
+
+# No durability API, nothing equipped, an AllSet without the item
+p37 = party()[:3]
+p37[1]["no_durability"] = True
+p37[2]["durability"] = {}
+w37 = World(p37)
+w37.slash(LEAD, ""); w37.run(3.5)
+check(w37.open(LEAD, "Borin Stonehand")["v4"] == "Unknown", "no durability API: Unknown")
+d = open_debug_panel(w37, LEAD, "Borin Stonehand")
+check(d["groups"][5].startswith("Durability: Unknown, the game didn't say · network, ")
+      and "durability = Not judged: the game didn't say" in d["groups"][3], "debug panel: no durability API: %r" % d["groups"][3:6])
+check(w37.open(LEAD, "Cira Moonwhisper")["v4"] == "No items with durability", "nothing with durability equipped")
+check(open_debug_panel(w37, LEAD, "Cira Moonwhisper")["groups"][5].startswith("Durability: No items with durability · network, "),
+      "debug panel: nothing with durability equipped")
+w38 = World(party()[:3])
+w38.clients["Borin Stonehand"].execute("AllSet.ITEMS[4] = nil; AllSet.ITEM_BY_NAME.durability = nil")
+w38.slash(LEAD, ""); w38.run(3.5)
+check(w38.open(LEAD, "Borin Stonehand")["v4"] == "Unknown, older AllSet", "an AllSet without durability: Unknown, older AllSet")
+check(w38.badge(LEAD, "Borin Stonehand")[0] == "installed", "an AllSet without durability is not judged on it")
+# Rounding: never 0% while something is left, never 100% while something is missing
+pct = w38.g(LEAD).PR.Percent
+check((pct(1, 200), pct(199, 200), pct(0, 35), pct(35, 35)) == (1, 99, 0, 100), "percentages are honest at the edges")
+
+# The send queue keeps to the game's allowance and folds new asks into one still waiting
+w39 = World(party()[:3])
+g39 = w39.g(LEAD)
+w39.slash(LEAD, ""); w39.run(3.5)
+g39.LOCKDOWN = True
+start = len(w39.sent)
+T39 = w39.clients[LEAD].table_from
+g39.PR.SendAsk("bags", T39([w39.guid("Borin Stonehand")]), "PARTY")
+g39.PR.SendAsk("bags", T39([w39.guid("Cira Moonwhisper"), w39.guid("Borin Stonehand")]), "PARTY")
+check(g39.PR.QueueSize() == 1, "a second ask for the same row joins the one still waiting (%d)" % g39.PR.QueueSize())
+g39.LOCKDOWN = False
+w39.run(2)
+ks = [m for _, m, _ in w39.sent[start:] if m.startswith("K;")]
+check(len(ks) == 1 and ks[0].endswith(";" + w39.guid("Borin Stonehand")[-8:] + "," + w39.guid("Cira Moonwhisper")[-8:]),
+      "one ask for both players, each once: %r" % ks)
+before = dict(g39.REFUSED.items()).get("throttle", 0)
+for _ in range(25):
+    g39.PR.SendFingerprints()
+w39.run(1)
+check(dict(g39.REFUSED.items()).get("throttle", 0) == before and g39.PR.QueueSize() > 0,
+      "25 messages at once: the queue waits for the allowance instead of being refused")
+w39.run(30)
+check(g39.PR.QueueSize() == 0 and dict(g39.REFUSED.items()).get("throttle", 0) == before, "all 25 went out, none refused")
+
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
@@ -1040,12 +1186,12 @@ per_sender = {}
 for sender, m, _ in msgs:
     kinds[m[0]] = kinds.get(m[0], 0) + 1
     per_sender[sender] = per_sender.get(sender, 0) + 1
-check(kinds == {"Q": 1, "A": 39, "K": 4, "I": 156},
-      "budget: the first check of a session is 40 messages plus 4 asks (2 per item) and 39 add-on rows in 3 parts "
-      "and 39 bag rows in 1 part %r" % kinds)
-check(per_sender[RL] <= 5 and max(v for k, v in per_sender.items() if k != RL) <= 5,
-      "budget: first check: the checker sends at most 5 messages, everyone else at most 5")
-check(sum(len(m) for _, m, _ in msgs) <= 29200, "budget: first check in a raid of 40 is at most 29.2 KB, rows whispered (%d bytes)"
+check(kinds == {"Q": 1, "A": 39, "K": 6, "I": 195},
+      "budget: the first check of a session is 40 messages plus 6 asks (2 per item) and 39 add-on rows in 3 parts, "
+      "39 bag rows and 39 durability rows in 1 part %r" % kinds)
+check(per_sender[RL] <= 7 and max(v for k, v in per_sender.items() if k != RL) <= 6,
+      "budget: first check: the checker sends at most 7 messages, everyone else at most 6")
+check(sum(len(m) for _, m, _ in msgs) <= 33100, "budget: first check in a raid of 40 is at most 33.1 KB, rows whispered (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -1057,7 +1203,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 3100, "budget: a later check is at most 3.1 KB (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 3800, "budget: a later check is at most 3.8 KB (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 
@@ -1101,7 +1247,7 @@ for n in LONG:
 wp4.run(15)
 wp4.g(RL).THROTTLE_BURST = 1          # the leader may send only one message at once
 wp4.g(RL).THROTTLE_REGEN = 0.5
-wp4.slash(RL, "") ; wp4.run(5)
+wp4.slash(RL, "") ; wp4.run(10)     # 1 query and 6 asks, one a second once the game refuses
 check(wp4.g(RL).REFUSED.throttle and wp4.g(RL).REFUSED.throttle > 0, "throttle: the game refused some of the leader's messages")
 g4 = wp4.g(RL)
 here = len([1 for m in wp4.members if g4.PR.RowStatus(m["guid"], "addons") == "here"])

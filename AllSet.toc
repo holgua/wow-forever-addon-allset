@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: Badges on your group frames show who is set up: has AllSet, no AllSet, not ready (a required add-on fails, or talent points are unspent) or offline. Click a badge for that player's location, status, talent points, bag space and add-ons, and their name for the debug panel. /allset checks the group.
-## X-Notes-Checked: 0.19-alpha
+## Notes: Badges on your group frames show who is set up: has AllSet, no AllSet, not ready (a required add-on fails, talent points unspent, gear below 30% durability) or offline. Click a badge for location, status, talents, durability, bags and add-ons, then the name for debug. /allset checks the group.
+## X-Notes-Checked: 0.20-alpha
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB

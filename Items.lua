@@ -11,8 +11,8 @@
 --   inline  true: the value is so short that it travels in place of a fingerprint (answers, hellos and
 --           F messages carry "name=value"), so it is never asked for. Only letters, digits, "_" and "-",
 --           at most 8 characters
---   frequent true: the value changes all the time (bags, with every loot). Read again right before every
---           answer and check, announced in an F message at most every 30 s (Core.lua), and a change neither
+--   frequent true: the value changes all the time (bags with every loot, durability with every death). Read
+--           again right before every answer and check, announced in an F message at most every 30 s (Core.lua), and a change neither
 --           brings a faded badge back nor writes a chat line (Cache.lua)
 local _, ns = ...
 local PR = ns.PR
@@ -157,6 +157,61 @@ local function DecodeBags(value)
     return out
 end
 
+-- Equipment durability, per equipped item that has durability: "<slot>:<current>/<max>", comma-separated, in slot
+-- order: "1:52/60,5:18/100,10:0/35". Empty slots and items without durability (rings, trinkets, a shirt) are left
+-- out, so "" means nothing equipped has durability; "unknown" when the game has no durability API.
+-- GetInventoryItemDurability(slot) gives current and maximum for this player's own gear only; the game shows
+-- nobody else's. Slots 1 (head) to 19 (tabard), the game's INVSLOT numbers.
+local FIRST_SLOT, LAST_SLOT = 1, 19
+local function ReadDurability()
+    if not GetInventoryItemDurability then return "unknown" end
+    local parts = {}
+    for slot = FIRST_SLOT, LAST_SLOT do
+        local cur, max = GetInventoryItemDurability(slot)
+        if type(cur) == "number" and type(max) == "number" and not PR.Secret(cur) and not PR.Secret(max) and max > 0 then
+            parts[#parts + 1] = ("%d:%d/%d"):format(slot, cur, max)
+        end
+    end
+    return table.concat(parts, ",")
+end
+
+-- The slots' names: the game's own words (its global strings, in the player's language), these English ones only
+-- when it has none
+local SLOT_NAMES = {
+    [1] = { "HEADSLOT", "Head" }, [2] = { "NECKSLOT", "Neck" }, [3] = { "SHOULDERSLOT", "Shoulder" },
+    [4] = { "SHIRTSLOT", "Shirt" }, [5] = { "CHESTSLOT", "Chest" }, [6] = { "WAISTSLOT", "Waist" },
+    [7] = { "LEGSSLOT", "Legs" }, [8] = { "FEETSLOT", "Feet" }, [9] = { "WRISTSLOT", "Wrist" },
+    [10] = { "HANDSSLOT", "Hands" }, [11] = { "FINGER0SLOT", "Finger 1" }, [12] = { "FINGER1SLOT", "Finger 2" },
+    [13] = { "TRINKET0SLOT", "Trinket 1" }, [14] = { "TRINKET1SLOT", "Trinket 2" }, [15] = { "BACKSLOT", "Back" },
+    [16] = { "MAINHANDSLOT", "Main Hand" }, [17] = { "SECONDARYHANDSLOT", "Off Hand" }, [18] = { "RANGEDSLOT", "Ranged" },
+    [19] = { "TABARDSLOT", "Tabard" },
+}
+function PR.SlotName(slot)
+    local n = SLOT_NAMES[slot]
+    if not n then return "Slot " .. slot end
+    local name = _G[n[1]]
+    if type(name) == "string" and name ~= "" then return name end
+    return n[2]
+end
+
+-- { known, slots = { { slot, name, current, max }, ... } in slot order, lowest = the slot with the lowest share
+-- (the first one on a tie), broken = { names of the slots at 0 } }. Names are looked up here, once per row.
+local function DecodeDurability(value)
+    if value == "unknown" or value == nil then return { known = false, slots = {}, broken = {} } end
+    local out = { known = true, slots = {}, broken = {} }
+    for a, b, c in value:gmatch("(%d+):(%d+)/(%d+)") do
+        local slot, cur, max = tonumber(a), tonumber(b), tonumber(c)
+        if max > 0 then
+            local s = { slot = slot, name = PR.SlotName(slot), current = cur, max = max }
+            out.slots[#out.slots + 1] = s
+            if cur == 0 then out.broken[#out.broken + 1] = s.name end
+            -- cur / max < low.current / low.max, without division
+            if not out.lowest or cur * out.lowest.max < out.lowest.current * max then out.lowest = s end
+        end
+    end
+    return out
+end
+
 PR.ITEMS = {
     { name = "addons", what = "Every installed add-on: folder name and state",
       read = ReadAddOns, decode = DecodeAddOns },
@@ -164,6 +219,8 @@ PR.ITEMS = {
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
     { name = "bags", what = "Free and total slots of every bag, and the type of each special bag", frequent = true,
       read = ReadBags, decode = DecodeBags },
+    { name = "durability", what = "Current and maximum durability of every equipped item that has durability",
+      frequent = true, read = ReadDurability, decode = DecodeDurability },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -214,7 +271,7 @@ function PR.RefreshOwnRows(only)
     return changed
 end
 
--- Read the frequent rows again (bags); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, durability); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
     local changed = false
     for _, item in ipairs(PR.ITEMS) do

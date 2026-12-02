@@ -39,10 +39,15 @@ end
 -- Outgoing queue: one message every 0.1 s. The game may refuse a message: over the per-prefix allowance
 -- (throttle) or in restricted content (lockdown). Those are sent again every second; a message still
 -- waiting after a minute is dropped, since its check is long over.
+-- The queue keeps to the allowance it expects (ALLOWANCE messages at once, one more every REGEN seconds: the retail
+-- numbers, not yet measured on Forever), so it waits instead of being refused, and an ask still waiting takes in
+-- new asks for the same row (PR.SendAsk) instead of adding a message.
 local queue, sending = {}, false
 local SEND_GAP = 0.1
 local RETRY = 1
 local MAX_AGE = 60
+local ALLOWANCE, REGEN = 10, 1
+local allowance, allowanceAt = ALLOWANCE, nil
 
 local resultNames
 local function Outcome(result)
@@ -63,11 +68,20 @@ local function Pump()
     while queue[1] and GetTime() - queue[1].at > MAX_AGE do table.remove(queue, 1) end
     local item = queue[1]
     if not item then sending = false; return end
+    local now = GetTime()
+    allowance = math.min(ALLOWANCE, allowance + (allowanceAt and (now - allowanceAt) / REGEN or 0))
+    allowanceAt = now
+    if allowance < 1 then                        -- wait for the allowance instead of being refused
+        C_Timer.After((1 - allowance) * REGEN + 0.01, Pump)
+        return
+    end
     local outcome = Outcome(C_ChatInfo.SendAddonMessage(PR.PREFIX, item.msg, item.channel, item.target))
     if outcome == "retry" then
+        allowance = 0                            -- the game's allowance is smaller than expected, or lockdown
         C_Timer.After(RETRY, Pump)
         return
     end
+    allowance = allowance - 1
     table.remove(queue, 1)
     if outcome == "drop" and item.channel == "WHISPER" then
         -- The game wouldn't whisper this player (a name it can't resolve): the group channel reaches them too
@@ -76,9 +90,9 @@ local function Pump()
     C_Timer.After(SEND_GAP, Pump)
 end
 
-function PR.Send(msg, channel, target)
+function PR.Send(msg, channel, target, ask)
     if not channel then return end
-    queue[#queue + 1] = { msg = msg, channel = channel, target = target, at = GetTime() }
+    queue[#queue + 1] = { msg = msg, channel = channel, target = target, at = GetTime(), ask = ask }
     if not sending then sending = true; Pump() end
 end
 
@@ -107,16 +121,28 @@ function PR.SendFingerprints()
     if channel then PR.Send(PR.Encode("F", { guid = MyGUID(), fingerprints = PR.OwnFingerprints() }), channel) end
 end
 
--- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each
+-- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each. An ask for the same row
+-- that is still waiting in the queue takes in as many of them as fit.
 function PR.SendAsk(item, guids, channel)
     local head = PR.Encode("K", { guid = MyGUID(), item = item, ids = "" })        -- ends with ";"
+    local waiting = {}
+    for _, q in ipairs(queue) do
+        if q.ask == item and q.channel == channel then waiting[#waiting + 1] = q end
+    end
     local cur = ""
     for _, guid in ipairs(guids) do
         local id = PR.ShortId(guid)
-        if cur ~= "" and #head + #cur + 1 + #id > PR.MSG_MAX then PR.Send(head .. cur, channel); cur = "" end
-        cur = cur == "" and id or (cur .. "," .. id)
+        local merged = false
+        for _, q in ipairs(waiting) do
+            if ("," .. q.msg:sub(#head + 1) .. ","):find("," .. id .. ",", 1, true) then merged = true; break end
+            if #q.msg + 1 + #id <= PR.MSG_MAX then q.msg = q.msg .. "," .. id; merged = true; break end
+        end
+        if not merged then
+            if cur ~= "" and #head + #cur + 1 + #id > PR.MSG_MAX then PR.Send(head .. cur, channel, nil, item); cur = "" end
+            cur = cur == "" and id or (cur .. "," .. id)
+        end
     end
-    if cur ~= "" then PR.Send(head .. cur, channel) end
+    if cur ~= "" then PR.Send(head .. cur, channel, nil, item) end
 end
 
 -- One of this client's rows, split so that no message is longer than the game allows
@@ -177,7 +203,7 @@ function PR.OnAddonMessage(text, channel)
         if not m.checkId or m.checkId == "" or not Valid(m.guid) then return end   -- broken, or our own query
         -- Answer even in combat: Forever blocks some add-on messages in combat, but where it doesn't,
         -- the leader still sees this player correctly.
-        if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- bags: as they are right now
+        if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- bags, durability: as they are right now
         SendAnswer(m.checkId, PR.GroupChannel() or channel)
         if PR.OnSeen then PR.OnSeen(m.guid, nil) end          -- whoever asks has AllSet too
     elseif kind == "A" then
