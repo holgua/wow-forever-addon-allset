@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.9-alpha
+
+- AllSet has its own icon in the AddOns list and in the add-on menu next to the minimap: three group-frame bars with a green tick, an orange "!" and a grey "-", like its badges.
+
 ## 0.8-alpha
 
 - The description in the game's AddOns list says what AllSet does now: badges for has AllSet, no AllSet, not ready and offline, each player's details, and required add-ons.
