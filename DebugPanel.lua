@@ -2,6 +2,7 @@
 -- holds about one player, yourself included (with /allset debug when you're alone), as grouped key/value rows:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (each shared row's
 --   status, fingerprints and times), Rules (each rule's result), Bags (every bag slot: free and total slots, type),
+--   Reagents (the class reagent: item IDs, count, list version),
 --   AddOns (every add-on with its state and letter)
 --   and Cache, whole group. Every value comes from the cache and carries its source and age: "· local, 41 s ago".
 -- It is for debugging, so it shows what the overlay leaves out on purpose: versions, times, fingerprints.
@@ -98,7 +99,11 @@ local function CacheGroup(guid)
     for _, item in ipairs(PR.ITEMS) do
         local name = item.name
         local e = PR.CacheEntry(guid, name)
-        rows[#rows + 1] = { name, ROW_STATUS[PR.RowStatus(guid, name)] .. ((e and e.fp) and Tag(guid, name) or "") }
+        local status = ROW_STATUS[PR.RowStatus(guid, name)] .. ((e and e.fp) and Tag(guid, name) or "")
+        if name == "reagents" and not PR.REAGENTS[PR.Get(guid, "game.classFile") or ""] then
+            status = "Not sent: no reagent for this class"
+        end
+        rows[#rows + 1] = { name, status }
         rows[#rows + 1] = { "Entered", e and Age(e.enteredAt) or "Never", nil, true }
         if item.inline then
             rows[#rows + 1] = { "Value (inline)", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None", nil, true }
@@ -127,6 +132,14 @@ local function RuleText(rule, guid, v, settings)
         if v then return "Fail: " .. PR.ProblemText(v.problems) end
         if #settings.required == 0 then return "Pass: nothing required" end
         return "Pass"
+    elseif rule.name == "reagents" then
+        local row = PR.Row(guid, "reagents")
+        local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+        if v then return "Fail: no " .. def.label end
+        if row and row.known and not row.newer then
+            return row.learned and ("Pass: %d %s"):format(row.count, def.label) or "Pass: no spell uses it yet"
+        end
+        return "Pass: count unknown"
     elseif rule.name == "unspent-talent-points" then
         local n = PR.Row(guid, "unspentTalentPoints")
         local points = n and (n == 1 and "1 point" or (n .. " points")) or "points unknown"
@@ -145,6 +158,8 @@ local function RulesGroup(guid)
         local v = PR.Violation(guid, rule.name)
         if settings and settings.enabled == false then
             rows[#rows + 1] = { rule.name, "Off" }
+        elseif rule.name == "reagents" and not PR.REAGENTS[PR.Get(guid, "game.classFile") or ""] then
+            rows[#rows + 1] = { rule.name, "Not judged: no reagent for this class" }
         elseif not v and not rule.always and not hasAllSet then
             rows[#rows + 1] = { rule.name, "Not judged: no AllSet" }
         elseif not v and rule.uses and PR.RowStatus(guid, rule.uses) ~= "here" then
@@ -191,6 +206,37 @@ local function BagsGroup(guid)
              rows = rows }
 end
 
+-- The class reagent, the same keys for every player: which reagent and its item IDs, the count, the list version.
+-- It is one cache row, so its source and age sit on the heading.
+local function ReagentsGroup(guid)
+    local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+    local status = PR.RowStatus(guid, "reagents")
+    local row = PR.Row(guid, "reagents")
+    local name = "Reagents: " .. ROW_STATUS[status] .. ((row or status == "older") and Tag(guid, "reagents") or "")
+    if not def then name = "Reagents: None for this class" end
+    local items = "None"
+    if def and def.ammo then items = "The ammo slot's item"
+    elseif def then
+        local ids = {}
+        for _, c in ipairs(def.counts) do ids[#ids + 1] = tostring(c.item) end
+        items = table.concat(ids, ", ")
+    end
+    local count = "None"
+    if row then
+        if not row.known then count = "Unknown, the game didn't say"
+        elseif row.newer then count = "Unknown, newer AllSet"
+        elseif not row.learned then count = "No spell uses it yet"
+        else count = tostring(row.count) end
+    end
+    local v = PR.Violation(guid, "reagents")
+    return { name = name, rows = {
+        { "Reagent", def and def.label or "None" },
+        { "Item IDs", items },
+        { "Count", count, v and FAIL or nil },
+        { "List version", row and (row.newer and "Newer than " or "") .. PR.REAGENT_LIST or "None" },
+    } }
+end
+
 -- The cache as a whole: how much it holds and what is on its way
 local function WholeGroup()
     local players, entries, byLocal, byNet = 0, 0, 0, 0
@@ -223,7 +269,8 @@ end
 function PR.DebugPanelModel(guid)
     if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
     return { name = PR.Get(guid, "game.name"), class = PR.Get(guid, "game.classFile"), groups = {
-        PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), BagsGroup(guid), AddOnsGroup(guid),
+        PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), BagsGroup(guid), ReagentsGroup(guid),
+        AddOnsGroup(guid),
         WholeGroup(),
     } }
 end

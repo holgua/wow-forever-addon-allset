@@ -90,7 +90,8 @@ function PR.State(guid)
 end
 
 -- What badges, the overlay and chat lines show: the state, with rule violations on top of it, calculated on
--- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points).
+-- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
+-- no class reagent).
 function PR.Look(guid)
     local state = PR.State(guid)
     if state == "installed" then
@@ -135,13 +136,14 @@ function PR.OnSeen(guid, version, checkId, isHello)
     Changed()
 end
 
--- What one player breaks, for chat: { problems = add-on problems or nil, points = unspent talent points or nil },
--- or nil when they break nothing
+-- What one player breaks, for chat: { problems = add-on problems or nil, points = unspent talent points or nil,
+-- reagent = the reagent they carry none of or nil }, or nil when they break nothing
 function PR.NotReadyInfo(guid)
     local a = PR.Violation(guid, "required-addons")
     local t = PR.Violation(guid, "unspent-talent-points")
-    if not (a or t) then return nil end
-    return { problems = a and a.problems, points = t and t.points }
+    local r = PR.Violation(guid, "reagents")
+    if not (a or t or r) then return nil end
+    return { problems = a and a.problems, points = t and t.points, reagent = r and r.label }
 end
 
 -- "2 unspent talent points", "1 unspent talent point"
@@ -149,11 +151,12 @@ function PR.TalentPointsText(n)
     return n .. (n == 1 and " unspent talent point" or " unspent talent points")
 end
 
--- "BugSack: Disabled, 2 unspent talent points"
+-- "BugSack: Disabled, 2 unspent talent points, no Ankh"
 function PR.NotReadyText(info)
     local parts = {}
     if info.problems then parts[#parts + 1] = PR.ProblemText(info.problems) end
     if info.points then parts[#parts + 1] = PR.TalentPointsText(info.points) end
+    if info.reagent then parts[#parts + 1] = "no " .. info.reagent end
     return table.concat(parts, ", ")
 end
 
@@ -296,7 +299,8 @@ function PR.Summary(roster)
         elseif state == "notready" then
             s.installed = s.installed + 1
             local v = PR.NotReadyInfo(m.guid)
-            s.notready[#s.notready + 1] = { name = m.name, problems = v.problems, points = v.points }
+            s.notready[#s.notready + 1] = { name = m.name, problems = v.problems, points = v.points,
+                                            reagent = v.reagent }
         elseif state == "offline" then s.offline[#s.offline + 1] = m.name
         elseif state == "missing" then s.missing[#s.missing + 1] = m.name end
     end
@@ -367,6 +371,7 @@ local function NotReadyLines(s)
             end
         end
         if x.points then todo[#todo + 1] = "spend " .. PR.TalentPointsText(x.points) end
+        if x.reagent then todo[#todo + 1] = "restock " .. x.reagent end
         local head = CHAT_TAG .. x.name .. ": "
         for _, l in ipairs(Wrap(head, todo, head)) do lines[#lines + 1] = l end
     end
@@ -444,6 +449,7 @@ local HELP = {
     "/allset require <name>  - add one of your add-ons to that list",
     "/allset unrequire <name>  - remove an add-on from that list",
     "/allset talentpoints on|off  - whether unspent talent points make a player not ready",
+    "/allset reagents on|off  - whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready",
     "/allset debug  - while you're not in a group: your own badge on your player frame",
 }
 
@@ -469,6 +475,12 @@ function PR.Slash(msg)
         PR.Print(PR.RuleEnabled("unspent-talent-points")
             and "Unspent talent points make a player not ready. Turn off: /allset talentpoints off"
             or "Unspent talent points don't make a player not ready. Turn on: /allset talentpoints on")
+    elseif cmd == "reagents" then
+        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
+        if arg == "on" or arg == "off" then PR.SetRuleEnabled("reagents", arg == "on") end
+        PR.Print(PR.RuleEnabled("reagents")
+            and "No Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready. Turn off: /allset reagents off"
+            or "No Ammo, Soul Shard, Ankh or Rebirth seeds don't make a player not ready. Turn on: /allset reagents on")
     else
         for _, l in ipairs(HELP) do PR.Print(l) end
     end
@@ -578,9 +590,11 @@ local function RefreshTalents()
     end
 end
 
--- Bags change with every loot: read them again 1 s after a change, and send an F message at most every 30 s
--- (a check reads them fresh anyway). Nothing is sent before this player's hello.
-local BAG_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true }
+-- Bags and reagents change with every loot, shot and cast: read them again 1 s after a change, and send an F message
+-- at most every 30 s (a check reads them fresh anyway). Nothing is sent before this player's hello. A new spell can
+-- bring a reagent into use (SPELLS_CHANGED), and new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED).
+local BAG_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, SPELLS_CHANGED = true,
+                     PLAYER_EQUIPMENT_CHANGED = true }
 for e in pairs(BAG_EVENTS) do pcall(f.RegisterEvent, f, e) end
 local BAGS_EVERY = 30
 local bagsQueued, bagsSentAt = false, -100

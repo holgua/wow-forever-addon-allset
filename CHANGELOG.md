@@ -1,5 +1,12 @@
 # AllSet
 
+## 0.20-alpha
+
+- **Class reagents in every player's details.** Hunters, Warlocks, Shamans and Druids get one more line under "Unspent talent points" with the one reagent a dungeon run can't do without: "Ammo: 1400" (what's in the ammo slot), "Soul Shard: 14", "Ankh: 3" or "Rebirth seeds: 12". Rebirth seeds count only the seeds for the Rebirth ranks the druid knows. The line shows up once the player knows a spell that uses the reagent, so a Shaman below level 30 gets no Ankh line. Other classes have no such line.
+- A player who carries none of their reagent is not ready: orange badge, the count in orange, and "no Ankh" in your chat line. **Post to group** tells them "restock Ankh". Turn this off with `/allset reagents off`.
+- The debug panel has a new Reagents group: the reagent, its item IDs, the count and the list version.
+- The count goes out with every answer and at most every 30 seconds when it changes. A change never brings a badge back or writes a chat line. Players whose AllSet is older show "Unknown, older AllSet".
+
 ## 0.19-alpha
 
 - **Bag space in every player's details.** A new group under "Unspent talent points" shows how much room a player has: "Bag space: 12 of 80 free (15%)" for the backpack and every normal bag, then one line per special bag type, such as "Soul Bag: 4 of 24 free (17%)", "Quiver" or "Herb Bag". Bags of the same type are added up, and the names are the game's own words. A player with no special bags gets only the first line.

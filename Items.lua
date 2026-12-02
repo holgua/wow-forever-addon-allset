@@ -157,6 +157,78 @@ local function DecodeBags(value)
     return out
 end
 
+-- Class reagents: the one reagent per class that a dungeon run can't do without, and nothing else (decided with
+-- the user on 2 Dec 2026). Hunter: the ammo in the ammo slot (no ammo, no Auto Shot). Warlock: Soul Shard
+-- (Healthstone, Soulstone, summons). Shaman: Ankh (Reincarnation). Druid: the seeds for Rebirth. Every other class
+-- sends no row. Spell and item IDs are WoW Forever's (checked against ReReagent's table, built from the Forever
+-- client data, Interface 16001).
+--   label    what the overlay and chat call it
+--   ammo     true: count the ammo slot's item, in the bags
+--   counts   { { item, spells } }: the item is counted (bags only) when this player knows one of its spells; every
+--            counted item adds to the one number (Rebirth: each rank's own seed, only for the ranks learned)
+-- The list version starts every value: a later AllSet that changes a class's reagent raises it, and an AllSet that
+-- doesn't know the number shows "Unknown, newer AllSet" instead of reading the count as the wrong thing.
+PR.REAGENT_LIST = 1
+local SHARD_SPELLS = { 6366, 17951, 17952, 17953, 6201, 6202, 5699, 11729, 11730, 693, 20752, 20755, 20756, 20757,
+                       2362, 17727, 17728, 698, 17877, 18867, 18868, 18869, 18870, 18871, 6353, 17924, 1098, 11725,
+                       11726, 691, 713, 712, 697 }
+PR.REAGENTS = {
+    HUNTER = { label = "Ammo", ammo = true },
+    WARLOCK = { label = "Soul Shard", counts = { { item = 6265, spells = SHARD_SPELLS } } },
+    SHAMAN = { label = "Ankh", counts = { { item = 17030, spells = { 20608, 21169 } } } },
+    DRUID = { label = "Rebirth seeds", counts = {
+        { item = 17034, spells = { 20484 } },     -- Maple Seed, Rebirth rank 1 (level 20)
+        { item = 17035, spells = { 20739 } },     -- Stranglethorn Seed, rank 2 (30)
+        { item = 17036, spells = { 20742 } },     -- Ashwood Seed, rank 3 (40)
+        { item = 17037, spells = { 20747 } },     -- Hornbeam Seed, rank 4 (50)
+        { item = 17038, spells = { 20748 } },     -- Ironwood Seed, rank 5 (60)
+    } },
+}
+
+-- "<list>_<count>": "1_14"; "1_-" when this player knows none of the spells that use it; "unknown" when the game
+-- doesn't say; nil (no row) for a class without a reagent. Bags only, not the bank.
+local function ReadReagents()
+    local _, class = UnitClass("player")
+    local def = PR.REAGENTS[class or ""]
+    if not def then return nil end
+    local prefix = PR.REAGENT_LIST .. "_"
+    if def.ammo then
+        -- WoW Forever 1.60.1: the ammo slot is still to be checked in game; without it the count is unknown
+        if not (INVSLOT_AMMO and GetInventoryItemID and GetInventoryItemCount) then return "unknown" end
+        if not GetInventoryItemID("player", INVSLOT_AMMO) then return prefix .. "0" end
+        local n = GetInventoryItemCount("player", INVSLOT_AMMO)
+        if type(n) ~= "number" or PR.Secret(n) then return "unknown" end
+        return prefix .. n
+    end
+    local known = C_SpellBook and C_SpellBook.IsSpellKnown
+    local count = C_Item and C_Item.GetItemCount
+    if not (known and count) then return "unknown" end
+    local learned, total = false, 0
+    for _, c in ipairs(def.counts) do
+        local has = false
+        for _, spell in ipairs(c.spells) do
+            if known(spell) then has = true; break end
+        end
+        if has then
+            learned = true
+            local n = count(c.item, false)
+            if type(n) ~= "number" or PR.Secret(n) then return "unknown" end
+            total = total + n
+        end
+    end
+    return learned and (prefix .. total) or (prefix .. "-")
+end
+
+-- { known = false } (the game didn't say), { known, newer = true } (a list this AllSet doesn't know),
+-- { known, learned = false } (no spell that uses it), { known, learned, count }
+local function DecodeReagents(value)
+    local list, n = (value or ""):match("^(%d+)_(.+)$")
+    if not list then return { known = false } end
+    if tonumber(list) ~= PR.REAGENT_LIST then return { known = true, newer = true } end
+    if n == "-" then return { known = true, learned = false } end
+    return { known = true, learned = true, count = tonumber(n) or 0 }
+end
+
 PR.ITEMS = {
     { name = "addons", what = "Every installed add-on: folder name and state",
       read = ReadAddOns, decode = DecodeAddOns },
@@ -164,6 +236,8 @@ PR.ITEMS = {
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
     { name = "bags", what = "Free and total slots of every bag, and the type of each special bag", frequent = true,
       read = ReadBags, decode = DecodeBags },
+    { name = "reagents", what = "How many of the class's one reagent this player carries (no row for other classes)",
+      inline = true, frequent = true, read = ReadReagents, decode = DecodeReagents },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -195,8 +269,10 @@ local own = {}
 function PR.OwnRow(name)
     if not own[name] then
         local item = PR.ITEM_BY_NAME[name]
-        local value = item.read()
-        own[name] = { value = value, fp = item.inline and value or PR.Fingerprint(value) }
+        local value = item.read()        -- nil: this player has no such row (reagents for a Warrior)
+        local fp = value
+        if value ~= nil and not item.inline then fp = PR.Fingerprint(value) end
+        own[name] = { value = value, fp = fp }
     end
     return own[name]
 end
@@ -214,7 +290,7 @@ function PR.RefreshOwnRows(only)
     return changed
 end
 
--- Read the frequent rows again (bags); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, reagents); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
     local changed = false
     for _, item in ipairs(PR.ITEMS) do
@@ -226,6 +302,9 @@ end
 -- The fingerprints field of an answer, hello or F message (Messages.lua): "addons=k7Qx2m", one entry per item
 function PR.OwnFingerprints()
     local list = {}
-    for i, item in ipairs(PR.ITEMS) do list[i] = { item.name, PR.OwnRow(item.name).fp } end
+    for _, item in ipairs(PR.ITEMS) do
+        local fp = PR.OwnRow(item.name).fp
+        if fp then list[#list + 1] = { item.name, fp } end
+    end
     return PR.EncodeFingerprints(list)
 end
