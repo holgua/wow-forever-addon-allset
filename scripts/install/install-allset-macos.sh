@@ -2,9 +2,9 @@
 # Downloads the newest AllSet version (alphas included) from GitHub Releases
 # and installs it into WoW Forever's AddOns folder on macOS.
 #
-# Usage:  ./install-latest-macos.sh
+# Usage:  bash install-allset-macos.sh
 # If WoW isn't in /Applications/World of Warcraft, set WOW_DIR:
-#   WOW_DIR="/Volumes/Games/World of Warcraft" ./install-latest-macos.sh
+#   WOW_DIR="/Volumes/Games/World of Warcraft" bash install-allset-macos.sh
 set -euo pipefail
 
 REPO="holgua/wow-forever-addon-allset"
@@ -24,7 +24,9 @@ if pgrep -x "World of Warcraft" >/dev/null 2>&1; then
 fi
 
 # Newest release first (the API lists them newest first, pre-releases included).
-url=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=10" \
+auth=()   # GITHUB_TOKEN is optional; the script checks use it to avoid GitHub's rate limit
+if [ -n "${GITHUB_TOKEN:-}" ]; then auth=(-H "Authorization: Bearer $GITHUB_TOKEN"); fi
+url=$(curl -fsSL ${auth[@]+"${auth[@]}"} "https://api.github.com/repos/$REPO/releases?per_page=10" \
   | grep -o '"browser_download_url": *"[^"]*-forever\.zip"' \
   | head -1 | sed 's/.*"\(https[^"]*\)"/\1/')
 
