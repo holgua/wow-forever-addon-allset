@@ -148,6 +148,13 @@ end
 
 local incoming = {}        -- ["<guid>|<item>"] = { fp, parts = { [i] = text }, total }
 
+-- Rows half received right now, for the debug panel
+function PR.RowsArriving()
+    local n = 0
+    for _ in pairs(incoming) do n = n + 1 end
+    return n
+end
+
 -- Forget half-received rows from players who left the group
 function PR.ForgetIncoming(inGroup)
     for key in pairs(incoming) do
@@ -199,7 +206,10 @@ function PR.OnAddonMessage(text, channel)
         local r = incoming[key]
         if not r or r.fp ~= fp or r.total ~= total then r = { fp = fp, parts = {}, total = total }; incoming[key] = r end
         r.parts[part] = value
-        for i = 1, r.total do if not r.parts[i] then return end end
+        local got = 0
+        for i = 1, r.total do if r.parts[i] then got = got + 1 end end
+        if PR.OnRowPart then PR.OnRowPart(guid, item, got, r.total) end
+        if got < r.total then return end
         incoming[key] = nil
         local whole = table.concat(r.parts)
         if PR.Fingerprint(whole) ~= fp then return end          -- a part from another version of the row

@@ -1,7 +1,8 @@
 -- AllSet: the debug panel, the third click (badge, overlay, the name in the overlay). Everything AllSet
 -- holds about one player, yourself included (with /allset debug when you're alone), as grouped key/value rows:
---   Player (what the game shows), AllSet (state, version, protocol, the last check), Group table (each item's
---   row and fingerprints), Rules (each rule's result) and AddOns (every add-on with its state and letter).
+--   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (each shared row's
+--   status, fingerprints and times), Rules (each rule's result), AddOns (every add-on with its state and letter)
+--   and Cache, whole group. Every value comes from the cache and carries its source and age: "· local, 41 s ago".
 -- It is for debugging, so it shows what the overlay leaves out on purpose: versions, times, fingerprints.
 -- Like the overlay it only formats; text is never cut short, and a panel taller than the screen scrolls.
 local _, ns = ...
@@ -27,85 +28,99 @@ function PR.Ago(seconds)
 end
 
 local function YesNo(v) return v and "Yes" or "No" end
+local function Age(t) return t and PR.Ago(GetTime() - t) or "Never" end
 
--- The last check, as this client ran it: when, and what this player did in it
-local function CheckRows(rows, guid)
-    local check = PR.check
-    if not check then
-        rows[#rows + 1] = { "Last check", "None this session" }
-        return
-    end
-    rows[#rows + 1] = { "Last check", "Started " .. PR.Ago(GetTime() - check.at) }
-    local asked = check.asked and check.asked[guid]
-    local answer
-    if asked == "you" then answer = "Not asked: this is you"
-    elseif asked == "offline" then answer = "Not asked: offline"
-    elseif asked == "online" then
-        if not check.pending[guid] then answer = "Answered"
-        elseif check.done then answer = "No answer"
-        else answer = "Waiting" end
-    else answer = "Not asked: joined later" end
-    rows[#rows + 1] = { "Answer", answer }
+-- " · local, 41 s ago": where a value in the cache came from and when it was last written or received.
+-- Nothing when the cache never held it.
+local function Tag(guid, key)
+    local e = PR.CacheEntry(guid, key)
+    if not (e and e.source) then return "" end
+    return " · " .. e.source .. ", " .. PR.Ago(GetTime() - e.updatedAt)
 end
 
-local function PlayerGroup(unit, guid, m)
-    local g = PR.GameState(unit, guid)
-    return { name = "Player", rows = {
-        { "GUID", guid },
-        { "Unit", unit },
-        { "Class", (g.class or "Unknown") .. (m.class and (" (" .. m.class .. ")") or "") },
-        { "Level", g.level and tostring(g.level) or "Unknown" },
-        { "Role", ROLE[g.role] or "No role" },
-        { "Location", g.zone or "Unknown" },
-        { "Within 40 yd", g.near == nil and "Unknown" or YesNo(g.near) },
-        { "Status", PR.StatusText(g) },
-    } }
+-- One row: a value with its source and age appended
+local function Row(rows, label, value, guid, key, color)
+    rows[#rows + 1] = { label, value .. Tag(guid, key), color }
 end
 
-local function AllSetGroup(unit, guid)
-    local p = PR.players[guid] or {}
-    local look = PR.Look(guid, unit)
-    local protocol = "Unknown"
-    if p.older then protocol = "Older than " .. PR.PROTOCOL
-    elseif p.fps then protocol = tostring(PR.PROTOCOL) end
-    local rows = {
-        { "State", STATE[PR.State(guid, unit)] },
-        { "Shown as", STATE[look], (look == "notready" or look == "missing") and FAIL or nil },
-        { "Version", p.version or "Unknown" },
-        { "Protocol", protocol },
-    }
-    CheckRows(rows, guid)
-    rows[#rows + 1] = { "Badge shown since", p.finalAt and PR.Ago(GetTime() - p.finalAt) or "Not shown" }
+local CHECK_ANSWER = { you = "Not asked: this is you", offline = "Not asked: offline", waiting = "Waiting",
+                       answered = "Answered", noanswer = "No answer" }
+
+local function PlayerGroup(guid)
+    local g = PR.GameState(guid)
+    local classFile = PR.Get(guid, "game.classFile")
+    local rows = {}
+    Row(rows, "GUID", guid, guid, "game.guid")
+    Row(rows, "Unit", PR.Get(guid, "game.unit") or "Unknown", guid, "game.unit")
+    Row(rows, "Class", (g.class or "Unknown") .. (classFile and (" (" .. classFile .. ")") or ""), guid, "game.class")
+    Row(rows, "Level", g.level and tostring(g.level) or "Unknown", guid, "game.level")
+    Row(rows, "Role", ROLE[g.role] or "No role", guid, "game.role")
+    Row(rows, "Location", g.zone or "Unknown", guid, "game.zone")
+    Row(rows, "Within 40 yd", g.near == nil and "Unknown" or YesNo(g.near), guid, "game.near")
+    Row(rows, "Status", PR.StatusText(g), guid, "game.status")
+    return { name = "Player", rows = rows }
+end
+
+local function AllSetGroup(guid)
+    local look = PR.Look(guid)
+    local protocol = PR.Get(guid, "allset.protocol")
+    if protocol == "older" then protocol = "Older than " .. PR.PROTOCOL
+    elseif protocol then protocol = tostring(protocol)
+    else protocol = "Unknown" end
+    local rows = {}
+    Row(rows, "State", STATE[PR.State(guid)], guid, "allset.state")
+    rows[#rows + 1] = { "Shown as", STATE[look], (look == "notready" or look == "missing") and FAIL or nil }   -- calculated
+    Row(rows, "Version", PR.Get(guid, "allset.version") or "Unknown", guid, "allset.version")
+    Row(rows, "Protocol", protocol, guid, "allset.protocol")
+    local at = PR.Get(guid, "check.at")
+    Row(rows, "Last check", at and ("Started " .. PR.Ago(GetTime() - at))
+        or (PR.check and "None since joining" or "None this session"), guid, "check.at")
+    local answer = PR.Get(guid, "check.answer")
+    if answer == "waiting" and PR.check and PR.check.done then answer = "noanswer" end
+    Row(rows, "Answer", CHECK_ANSWER[answer] or "Not asked: joined later", guid, "check.answer")
+    local since = PR.Get(guid, "check.badgeSince")
+    Row(rows, "Badge shown since", since and PR.Ago(GetTime() - since) or "Not shown", guid, "check.badgeSince")
+    local offlineSince = PR.Get(guid, "game.offlineSince")
     local offline
-    if p.offlineSince then offline = PR.Ago(GetTime() - p.offlineSince)
-    elseif PR.IsOnline(unit) then offline = "Not offline"
+    if offlineSince then offline = PR.Ago(GetTime() - offlineSince)
+    elseif PR.Get(guid, "game.status") ~= "offline" then offline = "Not offline"
     else offline = "Unknown" end
-    rows[#rows + 1] = { "Offline since", offline }
-    rows[#rows + 1] = { "Waiting for a changed row", YesNo(p.watch ~= nil) }
+    Row(rows, "Offline since", offline, guid, "game.offlineSince")
+    Row(rows, "Waiting for a changed row", YesNo(PR.Get(guid, "check.watch") ~= nil), guid, "check.watch")
     return { name = "AllSet", rows = rows }
 end
 
--- Each item of the group table (Items.lua): its status, and the fingerprints heard, held and asked for
-local function TableGroup(guid)
-    local p = PR.players[guid] or {}
+-- Each item of the group table (Items.lua): its status, value source and age, when it entered the cache, and the
+-- fingerprints heard, held and asked for, each with its age. The same keys for every player.
+local function CacheGroup(guid)
     local rows = {}
     for _, item in ipairs(PR.ITEMS) do
         local name = item.name
-        rows[#rows + 1] = { name, ROW_STATUS[PR.RowStatus(guid, name)] }
-        local heard = p.fps and p.fps[name]
+        local e = PR.CacheEntry(guid, name)
+        rows[#rows + 1] = { name, ROW_STATUS[PR.RowStatus(guid, name)] .. ((e and e.fp) and Tag(guid, name) or "") }
+        rows[#rows + 1] = { "Entered", e and Age(e.enteredAt) or "Never", nil, true }
         if item.inline then
-            rows[#rows + 1] = { "Value (inline)", heard or "None", nil, true }
+            rows[#rows + 1] = { "Value (inline)", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None", nil, true }
         else
-            local row = p.rows and p.rows[name]
-            rows[#rows + 1] = { "Fingerprint heard", heard or "None", nil, true }
-            rows[#rows + 1] = { "Fingerprint held", row and row.fp or "None", nil, true }
-            rows[#rows + 1] = { "Asked for", p.asked and p.asked[name] or "None", nil, true }
+            rows[#rows + 1] = { "Fingerprint heard", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None",
+                                nil, true }
+            rows[#rows + 1] = { "Fingerprint held", e and e.fp or "None", nil, true }
+            local asked = "None"
+            if e and e.askedFp then
+                asked = ("%s · %s, %d %s this session"):format(e.askedFp, Age(e.askedAt), e.asks,
+                                                              e.asks == 1 and "ask" or "asks")
+            end
+            rows[#rows + 1] = { "Asked for", asked, nil, true }
+            rows[#rows + 1] = { "Parts", e and e.parts and ("%d of %d · first %s"):format(e.parts, e.partsTotal,
+                                                                                        Age(e.partsAt)) or "None",
+                                nil, true }
         end
     end
-    return { name = "Group table", rows = rows }
+    return { name = "Cache", rows = rows }
 end
 
--- Each rule (Rules.lua): Pass, Fail with what fails, Off, or not judged while its row isn't here
+-- Each rule (Rules.lua): Pass, Fail with what fails, Off, or not judged while its row isn't here.
+-- Calculated on every redraw, never stored, so nothing is appended.
 local function RuleText(rule, guid, v, settings)
     if rule.name == "required-addons" then
         if v then return "Fail: " .. PR.ProblemText(v.problems) end
@@ -122,14 +137,14 @@ local function RuleText(rule, guid, v, settings)
 end
 
 local function RulesGroup(guid)
-    local p = PR.players[guid]
+    local hasAllSet = PR.Get(guid, "allset.state") == "yes"
     local rows = {}
     for _, rule in ipairs(PR.DEFAULT_RULES) do
         local settings = PR.RuleSettings(rule.name)
         local v = PR.Violation(guid, rule.name)
         if settings and settings.enabled == false then
             rows[#rows + 1] = { rule.name, "Off" }
-        elseif not v and not rule.always and not (p and p.allset == "yes") then
+        elseif not v and not rule.always and not hasAllSet then
             rows[#rows + 1] = { rule.name, "Not judged: no AllSet" }
         elseif not v and rule.uses and PR.RowStatus(guid, rule.uses) ~= "here" then
             rows[#rows + 1] = { rule.name, NOT_JUDGED[PR.RowStatus(guid, rule.uses)]:format(rule.uses) }
@@ -143,7 +158,8 @@ local function RulesGroup(guid)
     return { name = "Rules", rows = rows }
 end
 
--- Every add-on in the player's row, in their game's order: "Disabled (O)", orange when a required one fails
+-- Every add-on in the player's row, in their game's order: "Disabled (O)", orange when a required one fails.
+-- It is one cache row, so its source and age sit on the heading.
 local function AddOnsGroup(guid)
     local status = PR.RowStatus(guid, "addons")
     local row = PR.Row(guid, "addons")
@@ -156,16 +172,42 @@ local function AddOnsGroup(guid)
         rows[#rows + 1] = { a.folder, ("%s (%s)"):format(PR.AddOnStateInfo(a.letter).label, a.letter),
                             failing[a.folder:lower()] and FAIL or nil }
     end
-    return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list), rows = rows }
+    return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list) .. Tag(guid, "addons"), rows = rows }
 end
 
--- Everything the debug panel shows for one player, or nil if they are not in the group any more.
--- Groups are { name, rows = { { key, value, color ("fail" | "pass" | nil), indented } } }.
+-- The cache as a whole: how much it holds and what is on its way
+local function WholeGroup()
+    local players, entries, byLocal, byNet = 0, 0, 0, 0
+    for _, p in pairs(PR.players) do
+        players = players + 1
+        for _, e in pairs(p) do
+            if e.source then
+                entries = entries + 1
+                if e.source == "network" then byNet = byNet + 1 else byLocal = byLocal + 1 end
+            end
+        end
+    end
+    local function Last(at, guid, key)
+        if not at then return "None" end
+        return ("%s (%s, %s)"):format(PR.Ago(GetTime() - at), key, PR.Get(guid, "game.name") or guid)
+    end
+    return { name = "Cache, whole group", rows = {
+        { "Players", tostring(players) },
+        { "Entries", ("%d: %d local, %d network"):format(entries, byLocal, byNet) },
+        { "Last write", Last(PR.lastWriteAt, PR.lastWriteGUID, PR.lastWriteKey) },
+        { "Last network write", Last(PR.lastNetAt, PR.lastNetGUID, PR.lastNetKey) },
+        { "Asks waiting", tostring(PR.asksWaiting or 0) },
+        { "Rows arriving", tostring(PR.RowsArriving and PR.RowsArriving() or 0) },
+        { "Messages waiting", tostring(PR.QueueSize and PR.QueueSize() or 0) },
+    } }
+end
+
+-- Everything the debug panel shows for one player, or nil if they are not in the group any more. Reads nothing
+-- but the cache. Groups are { name, rows = { { key, value, color ("fail" | "pass" | nil), indented } } }.
 function PR.DebugPanelModel(guid)
-    local unit, m = PR.UnitForGUID(guid)
-    if not unit then return nil end
-    return { name = m.name, class = m.class, groups = {
-        PlayerGroup(unit, guid, m), AllSetGroup(unit, guid), TableGroup(guid), RulesGroup(guid), AddOnsGroup(guid),
+    if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
+    return { name = PR.Get(guid, "game.name"), class = PR.Get(guid, "game.classFile"), groups = {
+        PlayerGroup(guid), AllSetGroup(guid), CacheGroup(guid), RulesGroup(guid), AddOnsGroup(guid), WholeGroup(),
     } }
 end
 
@@ -286,6 +328,7 @@ end
 
 function PR.RefreshDebugPanel()
     if not f:IsShown() or not f.guid then return end
+    if not PR.RefreshGameRows(f.guid) then f:Hide(); return end   -- the game rows, read again right before drawing
     local model = PR.DebugPanelModel(f.guid)
     if not model then f:Hide(); return end
     f.model = model

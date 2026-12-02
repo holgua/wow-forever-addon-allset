@@ -8,8 +8,7 @@ local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
 local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
 
-PR.players = {}             -- [guid] = { allset = "yes" | "no", version, finalAt, offlineSince,
-                            --            fps = { [item] = fp }, rows = { [item] = { fp, value } }, older, asked, watch }
+PR.players = {}             -- the cache (Cache.lua): [guid] = { [key] = entry }, only the current group
 PR.focus = {}               -- players who joined or came online since the last check: [guid] = true
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
@@ -76,86 +75,29 @@ function PR.UnitForGUID(guid)
 end
 
 ---------------------------------------------------------------------------
--- State of one player: what was reported, with no judgement.
+-- State of one player, from the cache: what was reported, with no judgement.
 -- "installed" (has AllSet) | "missing" (no AllSet) | "offline" | "checking" (no answer yet)
 ---------------------------------------------------------------------------
-function PR.State(guid, unit)
-    if unit and not PR.IsOnline(unit) then return "offline" end
-    local p = PR.players[guid]
+function PR.State(guid)
+    if PR.Get(guid, "game.status") == "offline" then return "offline" end
+    local allset = PR.Get(guid, "allset.state")
     local check = PR.check
     local waiting = check and not check.done
-    if p and p.allset == "yes" then return "installed" end
+    if allset == "yes" then return "installed" end
     if waiting and check.pending[guid] then return "checking" end
-    if p and p.allset == "no" then return "missing" end
+    if allset == "no" then return "missing" end
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
--- What badges, the overlay and chat lines show: the state, with rule violations on top of it.
--- "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points).
-function PR.Look(guid, unit)
-    local state = PR.State(guid, unit)
+-- What badges, the overlay and chat lines show: the state, with rule violations on top of it, calculated on
+-- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points).
+function PR.Look(guid)
+    local state = PR.State(guid)
     if state == "installed" then
         if #PR.Required() > 0 and PR.RowStatus(guid, "addons") == "pending" then return "checking" end
         if PR.NotReady(guid) then return "notready" end
     end
     return state
-end
-
--- What the game shows about any group member, read on this client. No formatting: display does that.
---   zone (name or nil), near (within 40 yd: true, false, or nil when unknown),
---   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
---   offlineFor (seconds, or nil when unknown), level (or nil), class (localized), role ("TANK" ...)
-local function Flag(fn, unit)
-    if not fn then return false end
-    local v = fn(unit)
-    if Secret(v) then return false end
-    return v and true or false
-end
-
-local function Zone(unit)
-    local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
-    if not mapID or Secret(mapID) then return nil end
-    local info = C_Map.GetMapInfo(mapID)
-    local where = info and info.name
-    if not where or Secret(where) or where == "" then return nil end
-    return where
-end
-
--- true or false when the game measured the distance, nil when it didn't (yourself, or it wouldn't say).
--- Not UnitInRange: on Forever (like Midnight) it always returns secret values to add-ons
--- (SecretReturns in the game's API documentation), so it could never say "within 40 yd".
-local NEAR = 40 * 40
-local function Near(unit)
-    if not UnitDistanceSquared or (UnitIsUnit and UnitIsUnit(unit, "player")) then return nil end
-    local d, checked = UnitDistanceSquared(unit)
-    if Secret(d) or Secret(checked) or not checked or type(d) ~= "number" then return nil end
-    return d <= NEAR
-end
-
-local function Status(unit, guid)
-    if not PR.IsOnline(unit) then
-        local p = PR.players[guid]
-        return "offline", p and p.offlineSince and (GetTime() - p.offlineSince) or nil
-    end
-    if Flag(UnitIsGhost, unit) then return "ghost" end
-    if Flag(UnitIsDead, unit) then return "dead" end
-    if Flag(UnitIsAFK, unit) then return "afk" end
-    if Flag(UnitIsDND, unit) then return "dnd" end
-    return "online"
-end
-
-local game = {}             -- reused: the overlay asks twice a second and must not make garbage
-function PR.GameState(unit, guid)
-    local online = PR.IsOnline(unit)
-    game.zone = online and Zone(unit) or nil
-    game.near = nil
-    if online and game.zone ~= nil then game.near = Near(unit) end
-    game.status, game.offlineFor = Status(unit, guid)
-    local level = UnitLevel(unit)
-    game.level = (level and not Secret(level) and level > 0) and level or nil
-    game.class = UnitClass(unit)
-    game.role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit) or nil
-    return game
 end
 
 -- Badges, the overlay and the debug panel are redrawn at most once a frame, however many answers or events arrive in it
@@ -175,20 +117,20 @@ PR.Changed = Changed
 
 -- Something told us this player has AllSet: an answer, a query of their own, or their hello
 function PR.OnSeen(guid, version, checkId, isHello)
-    local p = PR.Player(guid)
-    local before = p.allset
-    p.allset = "yes"
-    if version and version ~= "" then p.version = version end
-    if before ~= "yes" then p.finalAt = GetTime() end
+    local before = PR.Get(guid, "allset.state")
+    PR.Put(guid, "allset.state", "yes", "network")
+    if version and version ~= "" then PR.Put(guid, "allset.version", version, "network") end
+    if before ~= "yes" then PR.Put(guid, "check.badgeSince", GetTime(), "local") end
     local check = PR.check
     if check and check.pending[guid] then
         check.pending[guid] = nil
+        PR.Put(guid, "check.answer", "answered", "network")
         -- A late answer: the game held it back (throttle, restricted content). It corrects the result.
         if check.done and checkId == check.id then PR.last = PR.Summary(check.roster) end
     end
     if isHello and before == "no" and PR.hasChecked then
-        local _, m = PR.UnitForGUID(guid)
-        if m then PR.Print(m.name .. " now has AllSet.") end
+        local name = PR.Get(guid, "game.name")
+        if name then PR.Print(name .. " now has AllSet.") end
     end
     Changed()
 end
@@ -216,15 +158,16 @@ function PR.NotReadyText(info)
 end
 
 -- One player's line after an automatic check, or after they changed a row on their own
-local function PlayerLine(m, required)
-    local p = PR.players[m.guid]
-    local v = PR.NotReadyInfo(m.guid)
-    if p.allset == "yes" and v then
-        PR.Print(m.name .. " has AllSet. " .. PR.NotReadyText(v) .. ". " .. PR.PostLink())
-    elseif p.allset == "yes" then
-        PR.Print(m.name .. (required and " has AllSet and the required add-ons." or " has AllSet."))
-    elseif p.allset == "no" then
-        PR.Print(m.name .. " doesn't have AllSet. " .. PR.PostLink())
+local function PlayerLine(guid, required)
+    local name = PR.Get(guid, "game.name") or "?"
+    local allset = PR.Get(guid, "allset.state")
+    local v = PR.NotReadyInfo(guid)
+    if allset == "yes" and v then
+        PR.Print(name .. " has AllSet. " .. PR.NotReadyText(v) .. ". " .. PR.PostLink())
+    elseif allset == "yes" then
+        PR.Print(name .. (required and " has AllSet and the required add-ons." or " has AllSet."))
+    elseif allset == "no" then
+        PR.Print(name .. " doesn't have AllSet. " .. PR.PostLink())
     end
 end
 
@@ -232,13 +175,13 @@ end
 function PR.OnRowArrived(guid)
     local check = PR.check
     if check and check.done then PR.last = PR.Summary(check.roster) end
-    local p = PR.players[guid]
-    if p.watch ~= nil and PR.Look(guid) ~= "checking" then
-        local before = p.watch
-        p.watch = nil
-        p.finalAt = GetTime()                              -- a faded badge shows again for its 2 minutes
-        local unit, m = PR.UnitForGUID(guid)
-        if unit and PR.BeforeKey(guid) ~= before and PR.IsOnline(unit) then PlayerLine(m, #PR.Required() > 0) end
+    local before = PR.Get(guid, "check.watch")
+    if before ~= nil and PR.Look(guid) ~= "checking" then
+        PR.Put(guid, "check.watch", nil, "local")
+        PR.Put(guid, "check.badgeSince", GetTime(), "local")    -- a faded badge shows again for its 2 minutes
+        if PR.BeforeKey(guid) ~= before and PR.Get(guid, "game.status") ~= "offline" then
+            PlayerLine(guid, #PR.Required() > 0)
+        end
     end
 end
 
@@ -266,19 +209,21 @@ function PR.StartCheck(auto)
     local id = tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter
     local myGUID = UnitGUID("player")
     local check = { id = id, roster = PR.Roster(), pending = {}, done = false,
-                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, at = GetTime(),
-                    asked = {} }    -- asked: [guid] = "online" (asked) | "offline" | "you", for the debug panel
+                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, at = GetTime() }
     PR.focus = {}
     for _, m in ipairs(check.roster) do
         check.before[m.guid] = PR.BeforeKey(m.guid)
-        if m.guid == myGUID then check.asked[m.guid] = "you"
-        elseif PR.IsOnline(m.unit) then check.pending[m.guid] = true; check.asked[m.guid] = "online"
-        else check.asked[m.guid] = "offline" end
+        PR.Put(m.guid, "check.at", check.at, "local")
+        if not PR.CacheEntry(m.guid, "check.watch") then PR.Put(m.guid, "check.watch", nil, "local") end
+        -- check.answer: "you" | "offline" (not asked) | "waiting" | "answered" | "noanswer", for the debug panel
+        if m.guid == myGUID then PR.Put(m.guid, "check.answer", "you", "local")
+        elseif PR.IsOnline(m.unit) then check.pending[m.guid] = true; PR.Put(m.guid, "check.answer", "waiting", "local")
+        else PR.Put(m.guid, "check.answer", "offline", "local") end
     end
     if myGUID then
-        local me = PR.Player(myGUID)
-        me.allset, me.version = "yes", PR.VERSION
-        me.finalAt = me.finalAt or GetTime()
+        PR.Put(myGUID, "allset.state", "yes", "local")
+        PR.Put(myGUID, "allset.version", PR.VERSION, "local")
+        if not PR.Get(myGUID, "check.badgeSince") then PR.Put(myGUID, "check.badgeSince", GetTime(), "local") end
     end
     PR.check = check
     PR.hasChecked = true
@@ -305,9 +250,12 @@ function PR.FinishCheck(id)
     for _, m in ipairs(PR.Roster()) do inGroup[m.guid] = true end
     for guid in pairs(check.pending) do
         if inGroup[guid] then                             -- players who left during the wait are forgotten
-            local p = PR.Player(guid)
-            if p.allset ~= "no" then p.allset = "no"; p.finalAt = now end
-            p.fps, p.rows, p.older = nil, nil, nil
+            if PR.Get(guid, "allset.state") ~= "no" then
+                PR.Put(guid, "allset.state", "no", "local")
+                PR.Put(guid, "check.badgeSince", now, "local")
+            end
+            PR.Put(guid, "check.answer", "noanswer", "local")
+            PR.ForgetShared(guid)
         end
     end
     PR.last = PR.Summary(check.roster)
@@ -315,12 +263,12 @@ function PR.FinishCheck(id)
         PR.Print(PR.SummaryLine(PR.last))
     else
         for _, m in ipairs(check.roster) do
-            local p = PR.players[m.guid]
             if check.focus[m.guid] and PR.IsOnline(m.unit) then
-                if PR.Look(m.guid, m.unit) == "checking" then
-                    p.watch = check.before[m.guid]            -- their row is on its way: the line comes with it
+                if PR.Look(m.guid) == "checking" then
+                    -- their row is on its way: the line comes with it
+                    PR.Put(m.guid, "check.watch", check.before[m.guid], "local")
                 elseif PR.BeforeKey(m.guid) ~= check.before[m.guid] then
-                    PlayerLine(m, #PR.Required() > 0)
+                    PlayerLine(m.guid, #PR.Required() > 0)
                 end
             end
         end
@@ -330,9 +278,9 @@ end
 
 -- What an automatic check compares to decide whether a player is worth a chat line
 function PR.BeforeKey(guid)
-    local p = PR.players[guid]
-    if not p or not p.allset then return nil end
-    if p.allset ~= "yes" then return p.allset end
+    local allset = PR.Get(guid, "allset.state")
+    if not allset then return nil end
+    if allset ~= "yes" then return allset end
     local v = PR.NotReadyInfo(guid)
     return "yes:" .. (v and PR.NotReadyText(v) or "")
 end
@@ -341,8 +289,8 @@ end
 function PR.Summary(roster)
     local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {}, required = #PR.Required() }
     for _, m in ipairs(roster) do
-        local state = PR.Look(m.guid, m.unit)
-        if state == "installed" or (state == "checking" and PR.players[m.guid] and PR.players[m.guid].allset == "yes") then
+        local state = PR.Look(m.guid)
+        if state == "installed" or (state == "checking" and PR.Get(m.guid, "allset.state") == "yes") then
             s.installed = s.installed + 1
         elseif state == "notready" then
             s.installed = s.installed + 1
@@ -560,21 +508,22 @@ function PR.RosterChanged()
         local online = PR.IsOnline(m.unit)
         fresh[m.guid] = online
         local was = known[m.guid]
-        local p = PR.Player(m.guid)
+        PR.RefreshGameRows(m.guid, m.unit)
         if was == nil then
-            if not online then p.offlineSince = nil end   -- already offline when we first saw them: duration unknown
+            -- first seen: not offline, or already offline when we first saw them (duration unknown)
+            PR.Put(m.guid, "game.offlineSince", nil, "local")
             if online and PR.initialized then PR.focus[m.guid] = true; recheck = true end
         elseif was and not online then
-            p.offlineSince = now
-            p.finalAt = now
+            PR.Put(m.guid, "game.offlineSince", now, "local")
+            PR.Put(m.guid, "check.badgeSince", now, "local")
         elseif not was and online then
-            p.offlineSince = nil
+            PR.Put(m.guid, "game.offlineSince", nil, "local")
             PR.focus[m.guid] = true
             recheck = true
         end
     end
     known = fresh
-    for guid in pairs(PR.players) do                    -- forget players who left the group
+    for guid in pairs(PR.players) do                    -- the cache forgets players who left the group
         if fresh[guid] == nil then PR.players[guid] = nil end
     end
     if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
@@ -661,6 +610,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
             C_Timer.After(0, function() rosterQueued = false; PR.RosterChanged() end)
         end
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
+        PR.RefreshGameStatus(a1)
         if PR.RefreshOverlay then PR.RefreshOverlay() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         PR.inCombat = true

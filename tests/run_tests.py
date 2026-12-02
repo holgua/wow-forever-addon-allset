@@ -425,7 +425,8 @@ o = w20.open(LEAD, "Arin Lightbringer")
 check(o["verdict"] == "Has AllSet" and o["group"] == "AddOns: 4 of 4 loaded: AllSet = Loaded; BugSack = Loaded; BugGrabber = Loaded; Details = Loaded", "the leader's own row is read locally")
 o = w20.open(LEAD, "Dax Ironfoot")
 check(o["group"] == "AddOns: Unknown", "no AllSet: AddOns unknown, in the same place")
-check(w20.g("Borin Stonehand").PR.players[w20.guid("Cira Moonwhisper")].rows is None,
+e20 = w20.g("Borin Stonehand").PR.CacheEntry(w20.guid("Cira Moonwhisper"), "addons")
+check(e20 is not None and e20.heard is not None and e20.value is None and e20.fp is None,
       "players who didn't check keep fingerprints only, no rows")
 w20.slash(LEAD, "post")
 posted = [m for _, m, _ in w20.chat]
@@ -689,10 +690,10 @@ ok = wl.clients[LEAD].execute("""
     return ok
 """)
 check(ok, "rules read only the reported state: no game API, no messages, no clock")
-gs = gl.PR.GameState("party3", dax)
+gs = gl.PR.GameState(dax)
 check((gs.zone, gs.near, gs.status, gs.level, gs.role) == ("Westfall", True, "afk", 18, "DAMAGER"),
       "the game's view of a player is raw state: %r" % ((gs.zone, gs.near, gs.status, gs.level, gs.role),))
-gs = gl.PR.GameState("party4", wl.guid("Eli Dawnshade"))
+gs = gl.PR.GameState(wl.guid("Eli Dawnshade"))
 check(gs.status == "offline" and gs.zone is None, "offline: status offline, no zone")
 
 
@@ -776,37 +777,47 @@ w32.now += 130; w32.run(0)
 cira = w32.guid("Cira Moonwhisper")
 d = open_debug_panel(w32, LEAD, "Cira Moonwhisper")
 check(d is not None and d["name"] == "Cira Moonwhisper", "debug panel: clicking the name in the overlay opens the debug panel")
-check([x.split(":")[0] for x in d["groups"]] == ["Player", "AllSet", "Group table", "Rules", "AddOns"],
-      "debug panel: five groups in order: %r" % [x.split(":")[0] for x in d["groups"]])
-check(d["groups"][0] == "Player: GUID = %s; Unit = party2; Class = Druid (DRUID); Level = 19; Role = Healer; "
-      "Location = Stormwind City; Within 40 yd = No; Status = Online" % cira, "debug panel: Player: " + d["groups"][0])
-check(d["groups"][1] == "AllSet: State = Has AllSet; Shown as = Not ready; Version = 1; Protocol = 2; "
-      "Last check = Started 2 min 13 s ago; Answer = Answered; Badge shown since = 2 min 13 s ago; Offline since = Not offline; "
-      "Waiting for a changed row = No", "debug panel: AllSet: " + d["groups"][1])
-fp = w32.g(LEAD).PR.players[cira].fps["addons"]
-check(d["groups"][2] == "Group table: addons = Here; Fingerprint heard = %s; Fingerprint held = %s; Asked for = %s; "
-      "unspentTalentPoints = Here; Value (inline) = 2" % (fp, fp, fp), "debug panel: Group table: " + d["groups"][2])
+check([x.split(":")[0] for x in d["groups"]] == ["Player", "AllSet", "Cache", "Rules", "AddOns", "Cache, whole group"],
+      "debug panel: six groups in order: %r" % [x.split(":")[0] for x in d["groups"]])
+L0, N = " · local, 0 s ago", " · network, 2 min 13 s ago"
+check(d["groups"][0] == ("Player: GUID = %s{L}; Unit = party2{L}; Class = Druid (DRUID){L}; Level = 19{L}; Role = Healer{L}; "
+      "Location = Stormwind City{L}; Within 40 yd = No{L}; Status = Online{L}" % cira).replace("{L}", L0),
+      "debug panel: Player, every value read from the cache just now, locally: " + d["groups"][0])
+check(d["groups"][1] == ("AllSet: State = Has AllSet{N}; Shown as = Not ready; Version = 1{N}; Protocol = 2{N}; "
+      "Last check = Started 2 min 13 s ago · local, 2 min 13 s ago; Answer = Answered{N}; "
+      "Badge shown since = 2 min 13 s ago · local, 2 min 13 s ago; Offline since = Not offline · local, 2 min 13 s ago; "
+      "Waiting for a changed row = No · local, 2 min 13 s ago").replace("{N}", N),
+      "debug panel: AllSet, with where each value came from (Shown as is calculated): " + d["groups"][1])
+fp = w32.g(LEAD).PR.CacheEntry(cira, "addons").fp
+check(d["groups"][2] == ("Cache: addons = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {fp} · 2 min 13 s ago; "
+      "Fingerprint held = {fp}; Asked for = {fp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
+      "unspentTalentPoints = Here{N}; Entered = 2 min 13 s ago; Value (inline) = 2 · 2 min 13 s ago")
+      .replace("{N}", N).replace("{fp}", fp), "debug panel: Cache: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Pass (always on); required-addons = Fail: BugSack: Disabled, Details: Missing; "
-      "Required = BugSack, Details; unspent-talent-points = Fail: 2 points", "debug panel: Rules: " + d["groups"][3])
-check(d["groups"][4] == "AddOns: 2 of 3 loaded: AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
+      "Required = BugSack, Details; unspent-talent-points = Fail: 2 points", "debug panel: Rules, calculated: " + d["groups"][3])
+check(d["groups"][4] == "AddOns: 2 of 3 loaded" + N + ": AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
       "debug panel: every add-on in the game's order, with its state and letter: " + d["groups"][4])
+check(d["groups"][5].startswith("Cache, whole group: Players = 5; Entries = ") and "Asks waiting = 0; Rows arriving = 0; "
+      "Messages waiting = 0" in d["groups"][5], "debug panel: the whole cache: " + d["groups"][5])
 check(d["colors"] == {"AllSet/Shown as": "fail", "Rules/has-allset": "pass", "Rules/required-addons": "fail",
-                      "Rules/unspent-talent-points": "fail", "AddOns: 2 of 3 loaded/BugSack": "fail"},
+                      "Rules/unspent-talent-points": "fail", "AddOns: 2 of 3 loaded" + N + "/BugSack": "fail"},
       "debug panel: failing values orange, passing rules green: %r" % d["colors"])
 d = open_debug_panel(w32, LEAD, "Dax Ironfoot")
-check(d["groups"][1].startswith("AllSet: State = No AllSet; Shown as = No AllSet; Version = Unknown; Protocol = Unknown; ")
-      and "Answer = No answer" in d["groups"][1], "debug panel: a player without AllSet: " + d["groups"][1])
-check(d["groups"][2] == "Group table: addons = None; Fingerprint heard = None; Fingerprint held = None; Asked for = None; "
-      "unspentTalentPoints = None; Value (inline) = None", "debug panel: no rows: " + d["groups"][2])
+check(d["groups"][1].startswith("AllSet: State = No AllSet · local, 2 min 10 s ago; Shown as = No AllSet; Version = Unknown; "
+      "Protocol = Unknown; ") and "Answer = No answer · local" in d["groups"][1],
+      "debug panel: a player without AllSet: no answer is a local conclusion: " + d["groups"][1])
+check(d["groups"][2] == "Cache: addons = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; "
+      "Asked for = None; Parts = None; unspentTalentPoints = None; Entered = Never; Value (inline) = None",
+      "debug panel: no rows, the same keys in the same place: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Fail (always on); required-addons = Not judged: no AllSet; Required = BugSack, Details; "
       "unspent-talent-points = Not judged: no AllSet", "debug panel: no AllSet, rules not judged: " + d["groups"][3])
 check(d["groups"][4] == "AddOns: None", "debug panel: no add-on row: " + d["groups"][4])
 d = open_debug_panel(w32, LEAD, "Eli Dawnshade")
-check("Status = Offline" in d["groups"][0] and "Answer = Not asked: offline" in d["groups"][1]
+check("Status = Offline · local" in d["groups"][0] and "Answer = Not asked: offline · local" in d["groups"][1]
       and "Offline since = Unknown" in d["groups"][1], "debug panel: offline player: " + d["groups"][1])
 d = open_debug_panel(w32, LEAD, LEAD)
-check("Answer = Not asked: this is you" in d["groups"][1] and "Asked for = None" in d["groups"][2],
-      "debug panel: yourself: " + d["groups"][1])
+check("Answer = Not asked: this is you · local" in d["groups"][1] and "Asked for = None" in d["groups"][2]
+      and "addons = Here · local, " in d["groups"][2], "debug panel: yourself, your own rows are local: " + d["groups"][2])
 check("Within 40 yd = Unknown" in open_debug_panel(w32, LEAD, LEAD)["groups"][0], "debug panel: within 40 yd of yourself is unknown")
 check("Within 40 yd = Yes" in open_debug_panel(w32, LEAD, "Borin Stonehand")["groups"][0],
       "debug panel: distance measured with UnitDistanceSquared (UnitInRange is always secret)")
@@ -832,12 +843,71 @@ w32b = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, 
 w32b.slash(SOLO, "debug")
 d = open_debug_panel(w32b, SOLO, SOLO)
 check(d is not None and d["name"] == SOLO and "Unit = player" in d["groups"][0]
-      and d["groups"][4] == "AddOns: 1 of 2 loaded: AllSet = Loaded (L); BugSack = Disabled (O)"
+      and d["groups"][4] == "AddOns: 1 of 2 loaded · local, 0 s ago: AllSet = Loaded (L); BugSack = Disabled (O)"
       and "Value (inline) = 2" in d["groups"][2], "debug: your own debug panel: %r" % (d and d["groups"],))
 w32b.slash(SOLO, "debug")
 check(debug_panel(w32b, SOLO) is None, "debug off: your debug panel closes")
 check(len(w32b.sent) == 0, "debug: the debug panel sends nothing")
 
+
+# 33. The cache: every value the UI shows is read from it, with where it came from and when
+w33 = World(talent_party())
+w33.members[2]["addons"] = {n: "loaded" for n in ["Some-Really-Long-AddOn-Folder-Name-Number-%02d" % i for i in range(10)]}
+w33.clients["Cira Moonwhisper"] = w33._client(2, "1")
+w33.slash(LEAD, ""); w33.run(3.5)
+g33, gc33 = w33.g(LEAD), w33.g("Cira Moonwhisper")
+cira, me = w33.guid("Cira Moonwhisper"), w33.guid(LEAD)
+E = g33.PR.CacheEntry
+check(E(cira, "addons").source == "network" and E(cira, "unspentTalentPoints").source == "network"
+      and E(cira, "allset.version").source == "network" and E(cira, "allset.state").source == "network",
+      "cache: another player's rows and answer came over the network")
+check(E(me, "addons").source == "local" and E(me, "allset.state").source == "local"
+      and all(E(cira, k).source == "local" for k in ("game.zone", "game.status", "game.class", "game.level", "check.at")),
+      "cache: your own rows, the game's view and the check are local writes")
+entered = E(cira, "unspentTalentPoints").enteredAt
+w33.now += 20
+gc33.UNSPENT = 0; w33.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w33.run(3)
+e = E(cira, "unspentTalentPoints")
+check(e.enteredAt == entered and e.updatedAt > entered + 19 and e.value == 0 and e.source == "network",
+      "cache: an F message updates the entry: entered stays, updated moves, the new value is held")
+check(g33.PR.Get(cira, "unspentTalentPoints") == 0 and g33.PR.Row(cira, "unspentTalentPoints") == 0,
+      "cache: PR.Get and PR.Row read the same entry")
+# A row in parts: the entry says how many parts are here while it arrives
+msgs = list(w33.clients["Cira Moonwhisper"].eval(
+    'function() return PR.RowMessages("addons", PR.OwnRow("addons")) end')().values())
+check(len(msgs) > 1, "cache: Cira's add-on row needs %d parts" % len(msgs))
+g33.NOW = w33.now
+g33.FIRE("CHAT_MSG_ADDON", "AllSet", msgs[0], "WHISPER", "Cira Moonwhisper")
+check(E(cira, "addons").parts == 1 and E(cira, "addons").partsTotal == len(msgs), "cache: 1 part of %d here" % len(msgs))
+check(g33.PR.RowsArriving() == 1, "cache: one row arriving")
+for m_ in msgs[1:]:
+    g33.FIRE("CHAT_MSG_ADDON", "AllSet", m_, "WHISPER", "Cira Moonwhisper")
+check(E(cira, "addons").parts is None and g33.PR.RowsArriving() == 0, "cache: the whole row arrived, no parts left")
+d = open_debug_panel(w33, LEAD, "Cira Moonwhisper")
+check("Asked for = " in d["groups"][2] and "1 ask this session" in d["groups"][2], "debug panel: asks counted: " + d["groups"][2])
+check("Offline since = Not offline · local" in d["groups"][1] and "Waiting for a changed row = No · local" in d["groups"][1],
+      "debug panel: every AllSet value carries its source and age: " + d["groups"][1])
+# The rule: overlay, debug panel and rules read nothing but the cache
+w33.g(LEAD).PR.HideOverlay()
+ok, err = w33.clients[LEAD].execute("""
+    local names = { "C_Map", "C_AddOns", "C_ChatInfo", "C_ClassTalents", "C_Traits", "UnitExists", "UnitGUID",
+                    "UnitIsConnected", "UnitClass", "UnitLevel", "UnitName", "UnitGroupRolesAssigned",
+                    "UnitDistanceSquared", "UnitIsAFK", "UnitIsDND", "UnitIsDead", "UnitIsGhost", "UnitIsUnit",
+                    "UnitInRange", "GetNumGroupMembers", "GetNumSubgroupMembers", "IsInRaid", "IsInGroup" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = _G[n]; _G[n] = nil end
+    local ok, err = pcall(function()
+        for _, m in ipairs(ROSTER) do
+            assert(AllSet.Model(m.guid), "overlay model")
+            assert(AllSet.DebugPanelModel(m.guid), "debug panel model")
+            AllSet.Violations(m.guid); AllSet.Look(m.guid); AllSet.GameState(m.guid)
+        end
+        AllSet.Summary(AllSet.check.roster)
+    end)
+    for _, n in ipairs(names) do _G[n] = saved[n] end
+    return ok, err
+""")
+check(ok, "the rule: the overlay, the debug panel, the rules and the summary read only the cache, no game API (%s)" % err)
 
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory

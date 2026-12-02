@@ -76,26 +76,26 @@ function PR.AddOnsGroup(guid, violation)
 end
 
 -- Everything the overlay shows for one player, or nil if they are not in the group any more.
--- It only formats: the state comes from PR.State and PR.GameState, the judgement from the rules.
+-- It only formats, and reads nothing but the cache: the state comes from PR.State and PR.GameState, the
+-- judgement from the rules.
 function PR.Model(guid)
-    local unit, m = PR.UnitForGUID(guid)
-    if not unit then return nil end
-    local state = PR.Look(guid, unit)
-    local p = PR.players[guid]
-    local addonViolation = p and p.allset == "yes" and PR.Violation(guid, "required-addons")
+    if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
+    local state = PR.Look(guid)
+    local allset = PR.Get(guid, "allset.state")
+    local addonViolation = allset == "yes" and PR.Violation(guid, "required-addons")
     local verdict = VERDICT[state]
     if state == "offline" then
-        verdict = OFFLINE_VERDICT[p and p.allset or ""] or "Not checked before going offline"
+        verdict = OFFLINE_VERDICT[allset or ""] or "Not checked before going offline"
         if addonViolation then verdict = "Not ready before going offline" end
     end
-    local talentViolation = p and p.allset == "yes" and PR.Violation(guid, "unspent-talent-points")
+    local talentViolation = allset == "yes" and PR.Violation(guid, "unspent-talent-points")
     if state == "offline" and talentViolation then verdict = "Not ready before going offline" end
     local talents, talentsFail = PR.TalentPointsRow(guid, talentViolation)
     local groups = { PR.AddOnsGroup(guid, addonViolation) }
-    local g = PR.GameState(unit, guid)
+    local g = PR.GameState(guid)
     return {
-        name = m.name,
-        class = m.class,
+        name = PR.Get(guid, "game.name"),
+        class = PR.Get(guid, "game.classFile"),
         role = ROLE[g.role] or "No role",
         line = (g.level and ("Level " .. g.level) or "Level unknown") .. " " .. (g.class or ""),
         state = state,
@@ -246,6 +246,8 @@ end
 
 function PR.RefreshOverlay()
     if not f:IsShown() or not f.guid then return end
+    -- Location, status and distance change without events: the game rows are read again right before drawing
+    if not PR.RefreshGameRows(f.guid) then PR.HideOverlay(); return end
     local model = PR.Model(f.guid)
     if not model then PR.HideOverlay(); return end
     f.model = model
