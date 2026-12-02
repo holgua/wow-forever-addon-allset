@@ -1397,6 +1397,48 @@ check(w43.open(LEAD, "Borin Stonehand")["food"] == "Unknown, older AllSet", "an 
 fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Food and drink"))
 check(fg == "Food and drink: Unknown, older AllSet", "debug panel: older AllSet: " + fg)
 
+# 42. The minimap button: shows AllSet is loaded, a click checks the group, drag moves it, /allset minimap off hides it
+w37 = World(party()[:3])
+g37 = w37.g(LEAD)
+mb = g37.PR.MinimapButton()
+check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
+check(g37.AllSetDB.minimap is None, "minimap: nothing saved until the button is moved or hidden")
+mb.sc.OnEnter(mb)
+check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in the group has AllSet", "Drag: move around the minimap"],
+      "minimap: tooltip: %r" % list(g37.GameTooltip.lines.values()))
+g37.AllSet_OnAddonCompartmentEnter(None, None)
+check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in the group has AllSet"],
+      "minimap: the add-on menu's tooltip has no drag line: %r" % list(g37.GameTooltip.lines.values()))
+mb.sc.OnClick(mb, "LeftButton")
+w37.deliver(); w37.run(4)
+lst = w37.last(LEAD)
+check(lst is not None and lst["installed"] == 3, "minimap: a click checks the group like /allset: %r" % (lst,))
+# Drag: the cursor straight above the minimap's centre (1000, 700) puts the button at the top
+mb.sc.OnDragStart(mb)
+g37.CURSOR_X, g37.CURSOR_Y = 1000, 900
+mb.sc.OnUpdate(mb, 0.02)
+mb.sc.OnDragStop(mb)
+check(g37.AllSetDB.minimap.angle == 90 and mb.sc.OnUpdate is None, "minimap: dragging saves the angle (%r)" % g37.AllSetDB.minimap.angle)
+off = lambda a, shape=None: tuple(round(v, 1) for v in g37.PR.MinimapButtonOffset(a, 140, 140, shape))
+check(off(90) == (0, 80) and off(180) == (-80, 0) and off(45) == (56.6, 56.6),
+      "minimap: on the edge of a round minimap: %r %r %r" % (off(90), off(180), off(45)))
+check(off(45, "SQUARE") == (75, 75) and off(90, "SQUARE") == (0, 75), "minimap: along the edge of a square minimap")
+w37.slash(LEAD, "minimap off")
+check(not mb.IsShown(mb) and g37.AllSetDB.minimap.hide, "minimap off: hidden and saved")
+check(w37.prints(LEAD)[-1].endswith("The minimap button is hidden. Show it: /allset minimap on"), "minimap off: one line")
+w37.fire(LEAD, "PLAYER_LOGIN")
+check(not mb.IsShown(mb), "minimap off: stays hidden after a reload")
+w37.slash(LEAD, "minimap")
+check(w37.prints(LEAD)[-1].endswith("The minimap button is hidden. Show it: /allset minimap on"), "minimap: says whether it's shown")
+w37.slash(LEAD, "minimap on")
+check(mb.IsShown(mb) and g37.AllSetDB.minimap.hide is None and g37.AllSetDB.minimap.angle == 90,
+      "minimap on: shown again where it was")
+check(w37.prints(LEAD)[-1].endswith("The minimap button is shown. Hide it: /allset minimap off"), "minimap on: one line")
+w37.slash(LEAD, "help")
+check(any("/allset minimap on|off" in l for l in w37.prints(LEAD)), "minimap: in the command list")
+check(not any("..." in l or "…" in l for l in w37.prints(LEAD)), "minimap: no text cut short")
+
+
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------

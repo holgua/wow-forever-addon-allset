@@ -41,10 +41,11 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset talentpoints on` or `off` | Whether unspent talent points make a player not ready (on at first) |
 | `/allset reagents on` or `off` | Whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready (on at first) |
 | `/allset durability on`, `off` or a percentage | The lowest durability an equipped item may have before its player is not ready (30% at first) |
+| `/allset minimap on` or `off` | Show or hide the AllSet button on the minimap |
 | `/allset debug` | While you're not in a group: your own badge on your player frame, and your details when you click it (click your name for the debug panel). Sends nothing. Ends when you join a group or reload |
 | `/allset help` | List the commands |
 
-You can also click AllSet (the thumbs-up icon) in the add-on menu next to the minimap. Right-click any badge to hide them all.
+You can also click AllSet's round thumbs-up button on the edge of the minimap, or AllSet in the add-on menu next to it, to check the group. Drag the button to move it around the minimap. Right-click any badge to hide them all.
 
 Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet turns green as soon as they log in.
 
