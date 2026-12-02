@@ -1,0 +1,58 @@
+# AllSet
+
+A WoW Forever add-on. A group leader types `/allset` and every player on the default raid-style group frames gets a badge: has AllSet, no AllSet, offline, or checking. Clicking a badge opens that player's overlay. Every player in the group installs it. Users are group leaders who run groups of new or returning players.
+
+Version 1 (the MVP) checks one thing: whether each player has AllSet. Later levels (required add-ons, town check, door check) are designed but not built.
+
+## The game
+
+- WoW Forever launched 4 Nov 2026 on a modern Midnight-based client and add-on API. Interface number `16001`. Add-on folder: `World of Warcraft\_forever_\Interface\AddOns`.
+- Midnight add-on restrictions apply: in combat, encounters and other restricted content, some API values come back as "secret" (health, names, auras, cooldowns) and some add-on messages are blocked. Treat a secret value as unknown (`PR.Secret`).
+- Character names have a first and a last name. Both factions have Paladins and Shamans.
+- The game reports other players' zone (`C_Map.GetBestMapForUnit`), not their subzone.
+
+## Code
+
+| File | What it does |
+| --- | --- |
+| `Comm.lua` | Hidden add-on messages, prefix `AllSet`, protocol 1. `Q;<checkId>;<protocol>;<senderGUID>` query, `A;<checkId>;<protocol>;<version>;<senderGUID>` answer, `H;<protocol>;<version>;<senderGUID>` hello on load and on joining a group. Unknown types are ignored, so new ones can be added without breaking old clients. Send queue with 0.1 s gaps. |
+| `Core.lua` | Per-player state (`PR.players[guid]`), roster, checks (3 s wait), automatic re-check on join or coming online (at most every 10 s, only after the leader ran a check this session), offline duration, chat lines, `[Post to group]` link (`addon:AllSet:post` via `EventRegistry` "SetItemRef"), slash commands, add-on menu. |
+| `Badges.lua` | Badges on `CompactUnitFrame`s (hook on `CompactUnitFrame_SetUnit` plus a scan of `CompactPartyFrameMember*`, `CompactRaidFrame*`, `CompactRaidGroup*Member*`). Green and grey fade after 2 min, orange stays. Hidden in combat. Click opens the overlay, right-click hides all. |
+| `Overlay.lua` | One player's overlay: name (class colour), role, "Level N Class", verdict, Location, Status. Refreshes twice a second while open. Esc closes it. |
+
+There are no libraries. Players are matched by GUID.
+
+## Design rules (from the user; apply to every piece of UI and chat text)
+
+- **No ellipsis.** Never cut text short. Long names, labels and values wrap; long chat lists go over several lines (each group chat line at most 255 characters). "Checking..." is a progress marker, not truncation.
+- **No redundancy.** Every piece of information appears once per overlay.
+- **Precision.** Every value is precise and every label says exactly what it is: "Location: Westfall (within 40 yd)", "Status: Offline for 28 min", "Drink 4 (min. 10)".
+- **Helpful and actionable.** Show information only if it changes what the leader does. Not shown: versions, update/query/inspect times, item level, portrait, race, guild, spec.
+- **Reliable location.** A key that appears in one variant of an overlay appears in all variants, in the same place (Location and Status on every overlay). Agreed exception: the full overlay's list of open checks shows only failed checks.
+- **For an experienced leader.** No fixing advice, no explanations of add-on behaviour in the overlay.
+- **No window, no bar.** Badges and chat lines carry everything. There is no "Check again" button: the overlay must always show the latest state.
+- Use WoW Forever's own words (Durability, Drink, AddOns, Tank/Healer/Damage, AFK, Ghost).
+- Accessibility: badge states differ by shape and colour; orange, not red.
+
+## Tests
+
+```
+pip install lupa
+python tests/run_tests.py
+```
+
+`tests/mock.lua` is a fake WoW client; `tests/run_tests.py` runs one Lua runtime per simulated player with a shared fake network and clock (parties, a 40-player raid, joins, reconnects, installs mid-session, combat). Every change keeps all tests passing and adds tests for new behaviour. The **Tests** workflow runs them on every push.
+
+Not covered by the tests, to check in game: the `CompactUnitFrame_SetUnit` hook, `addon:` chat links, `C_Map.GetBestMapForUnit` and `UnitInRange` for party members.
+
+## Git and releases
+
+- Branch from `main` and open a pull request. Don't push to `main` directly.
+- Don't push a version tag without the user's go-ahead: a tag publishes to CurseForge. See `docs/RELEASING.md`.
+- Add user-facing changes to `CHANGELOG.md`. Keep `README.md` in step; the CurseForge description is built from it.
+- Commit messages describe what changed for the player.
+
+## Where the rest lives
+
+- Requirements, defaults per class and talent tree, levels 2–4: Claude Doc https://claude.ai/artifact/AqWLCvuBoZZpZN5LAMuVyM
+- UI design canvas (badges, overlays, MVP overlays): https://claude.ai/artifact/GEGfxwaGnTx7kKQ6sPsUrE
