@@ -10,6 +10,7 @@
 ## AddonCompartmentFuncOnLeave: AllSet_OnAddonCompartmentLeave
 ## X-License: MIT
 ## X-Website: https://www.curseforge.com/wow/addons/allset
+## X-Curse-Project-ID: 1846214
 
 Comm.lua
 Core.lua
