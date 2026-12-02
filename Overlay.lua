@@ -45,7 +45,8 @@ function PR.TalentPointsRow(guid, violation)
     return tostring(n), violation and true or false
 end
 
--- The AddOns group: "AddOns: 56 of 58 loaded", then every add-on that isn't loaded with its state.
+-- The AddOns group: "AddOns: 56 of 58 loaded", then every add-on that isn't loaded with its state,
+-- then every loaded one.
 -- Items are { name, label, failing }; failing ones break the required-addons rule.
 function PR.AddOnsGroup(guid, violation)
     local status = PR.RowStatus(guid, "addons")
@@ -67,6 +68,9 @@ function PR.AddOnsGroup(guid, violation)
         for _, x in ipairs(violation.problems) do
             if x.letter == "M" then items[#items + 1] = { x.name, "Missing, required", true } end
         end
+    end
+    for _, a in ipairs(row.list) do                     -- then every loaded add-on
+        if a.letter == "L" then items[#items + 1] = { a.folder, "Loaded", false } end
     end
     return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list), items = items }
 end

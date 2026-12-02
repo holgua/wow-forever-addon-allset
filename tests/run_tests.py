@@ -417,12 +417,12 @@ check(not any(";BugSack" in m or "Details" in m for _, m, _ in w20.sent if m[0] 
 o = w20.open(LEAD, "Cira Moonwhisper")
 check(o["verdict"] == "Not ready", "Cira verdict: Not ready")
 check((o["k1"], o["k2"]) == ("Location", "Status"), "Location and Status stay in place")
-check(o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required; Details = Missing, required",
-      "AddOns group: count, then what isn't loaded: " + o["group"])
+check(o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required; Details = Missing, required; AllSet = Loaded; BugGrabber = Loaded",
+      "AddOns group: count, what isn't loaded, then every loaded add-on: " + o["group"])
 o = w20.open(LEAD, "Borin Stonehand")
-check(o["verdict"] == "Has AllSet" and o["group"] == "AddOns: 4 of 4 loaded", "all loaded: only the count: " + o["group"])
+check(o["verdict"] == "Has AllSet" and o["group"] == "AddOns: 4 of 4 loaded: AllSet = Loaded; BugSack = Loaded; BugGrabber = Loaded; Details = Loaded", "all loaded: the count and every add-on: " + o["group"])
 o = w20.open(LEAD, "Arin Lightbringer")
-check(o["verdict"] == "Has AllSet" and o["group"] == "AddOns: 4 of 4 loaded", "the leader's own row is read locally")
+check(o["verdict"] == "Has AllSet" and o["group"] == "AddOns: 4 of 4 loaded: AllSet = Loaded; BugSack = Loaded; BugGrabber = Loaded; Details = Loaded", "the leader's own row is read locally")
 o = w20.open(LEAD, "Dax Ironfoot")
 check(o["group"] == "AddOns: Unknown", "no AllSet: AddOns unknown, in the same place")
 check(w20.g("Borin Stonehand").PR.players[w20.guid("Cira Moonwhisper")].rows is None,
@@ -474,7 +474,7 @@ for n in ("Aa", "Bb", "Cc", "Dd", "Ee", "Ff"):
 w23.slash(LEAD, ""); w23.run(3.5)
 o = w23.open(LEAD, "Borin Stonehand")
 check(o["group"] == "AddOns: 2 of 6 loaded: Bb = Out of date, required; Cc = Dependency missing, required; "
-      "Dd = Dependency disabled, required; Ee = Can't load, required; Ff = Missing, required",
+      "Dd = Dependency disabled, required; Ee = Can't load, required; Ff = Missing, required; AllSet = Loaded; Aa = Loaded",
       "labels in the game's words; load-on-demand counts as loaded: " + o["group"])
 w23.slash(LEAD, "post")
 check(w23.chat[-1][1] == "AllSet: Borin Stonehand: update Bb, install the add-ons Cc needs, "
@@ -520,7 +520,7 @@ w20.run(3.5)
 check(len(w20.sent) == sent_before, "changing the list sends nothing")
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the badge follows the list at once")
 o = w20.open(LEAD, "Cira Moonwhisper")
-check(o["group"] == "AddOns: 3 of 4 loaded: BugSack = Disabled", "not required any more: shown as state, not orange")
+check(o["group"] == "AddOns: 3 of 4 loaded: BugSack = Disabled; AllSet = Loaded; BugGrabber = Loaded; Details = Loaded", "not required any more: shown as state, not orange")
 w20.slash(LEAD, "unrequire details")
 w20.slash(LEAD, ""); w20.run(3.5)
 check(w20.prints(LEAD)[-1].startswith("|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed"), "empty list: version 1 line")
@@ -537,7 +537,7 @@ w26.fire(LEAD, "UNIT_CONNECTION", "party2", False)
 w26.run(60)
 o = w26.open(LEAD, "Cira Moonwhisper")
 check(o["verdict"] == "Not ready before going offline" and o["v2"] == "Offline for 1 min"
-      and o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required", "offline overlay keeps the last row")
+      and o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required; AllSet = Loaded; BugGrabber = Loaded", "offline overlay keeps the last row")
 
 # 27. Broken messages are ignored
 w27 = World(addon_party()[:2])
@@ -552,7 +552,7 @@ w27.slash(LEAD, ""); w27.run(3.5)
 bad = "I;2;%s;addons;zzzzzz;1/1;Fake:L" % w27.guid("Borin Stonehand")
 w27.g(LEAD).FIRE("CHAT_MSG_ADDON", "AllSet", bad, "WHISPER", "Someone")
 o = w27.open(LEAD, "Borin Stonehand")
-check(o["group"] == "AddOns: 4 of 4 loaded", "a row whose fingerprint doesn't match is ignored: " + o["group"])
+check(o["group"] == "AddOns: 4 of 4 loaded: AllSet = Loaded; BugSack = Loaded; BugGrabber = Loaded; Details = Loaded", "a row whose fingerprint doesn't match is ignored: " + o["group"])
 
 # 28. The game won't whisper a player: rows come over the group channel instead
 w28 = World(addon_party()[:3])
@@ -594,7 +594,7 @@ check(w30.badge(LEAD, "Borin Stonehand")[0] == "installed", "0 unspent talent po
 o = w30.open(LEAD, "Cira Moonwhisper")
 check(o["verdict"] == "Not ready" and (o["k3"], o["v3"], o["o3"]) == ("Unspent talent points", "2", True),
       "overlay: Unspent talent points 2, orange: %r" % ((o["verdict"], o["k3"], o["v3"], o["o3"]),))
-check(o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled", "the AddOns group is unchanged: " + o["group"])
+check(o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled; AllSet = Loaded; BugGrabber = Loaded", "the AddOns group is unchanged: " + o["group"])
 o = w30.open(LEAD, "Borin Stonehand")
 check((o["k3"], o["v3"], o["o3"]) == ("Unspent talent points", "0", False), "overlay: 0, not orange")
 o = w30.open(LEAD, "Dax Ironfoot")
@@ -719,7 +719,7 @@ o = w31.open(SOLO, SOLO)
 check(o is not None and o["name"] == SOLO and o["sub"] == "Damage  ·  Level 20 Mage", "debug: click opens your own details")
 check((o["k1"], o["v1"], o["k3"], o["v3"], o["o3"]) == ("Location", "Elwynn Forest", "Unspent talent points", "2", True),
       "debug: your location and talent points: %r" % ((o["k1"], o["v1"], o["k3"], o["v3"]),))
-check(o["group"] == "AddOns: 1 of 2 loaded: BugSack = Disabled", "debug: your add-ons: " + o["group"])
+check(o["group"] == "AddOns: 1 of 2 loaded: BugSack = Disabled; AllSet = Loaded", "debug: your add-ons: " + o["group"])
 w31.slash(SOLO, "require BugSack")
 check(player_badge()[0] == "notready" and "Disabled, required" in w31.overlay(SOLO)["group"],
       "debug: a required add-on you have disabled shows as required: " + w31.overlay(SOLO)["group"])
@@ -870,7 +870,7 @@ wp5.g("Cira Moonwhisper").LOCKDOWN = False
 wp5.run(10)
 check(wp5.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "lockdown: the late answer and add-on states correct the badge")
 o = wp5.open(LEAD, "Cira Moonwhisper")
-check(o and o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required", "lockdown: the late row reaches the overlay")
+check(o and o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required; AllSet = Loaded; BugGrabber = Loaded", "lockdown: the late row reaches the overlay")
 check(wp5.last(LEAD)["missing"] == [] and wp5.last(LEAD)["notready"] == ["Cira Moonwhisper"],
       "lockdown: [Post to group] uses the late answer")
 wp5b = World(addon_party()[:3])
