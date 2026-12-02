@@ -1,6 +1,6 @@
--- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a click checks the group,
--- the same as /allset. Drag it around the minimap's edge; the position is saved. /allset minimap on|off.
--- Display only: it decides nothing and reads no player state.
+-- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a click opens your own
+-- panel (for now), with everything AllSet holds about you. Drag it around the minimap's edge; the position is saved.
+-- /allset minimap on|off. Display only: it decides nothing and reads no player state.
 local _, ns = ...
 local PR = ns.PR
 
@@ -53,8 +53,12 @@ end
 function PR.ShowTooltip(owner, anchor, dragLine)
     GameTooltip:SetOwner(owner or UIParent, anchor or "ANCHOR_LEFT")
     GameTooltip:SetText("AllSet")
-    GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
-    if dragLine then GameTooltip:AddLine("Drag: move around the minimap", 1, 1, 1) end
+    if dragLine then           -- the minimap button
+        GameTooltip:AddLine("Click: everything AllSet knows about you", 1, 1, 1)
+        GameTooltip:AddLine("Drag: move around the minimap", 1, 1, 1)
+    else                       -- the add-on menu
+        GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
+    end
     GameTooltip:Show()
 end
 
@@ -87,7 +91,7 @@ local function Make()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
-    b:SetScript("OnClick", function() PR.StartCheck(false) end)
+    b:SetScript("OnClick", function(self) PR.ShowOwnDebugPanel(self, true) end)
     b:SetScript("OnEnter", function(self) PR.ShowTooltip(self, "ANCHOR_LEFT", true) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnDragStart", function(self)

@@ -102,7 +102,13 @@ GetNumGroupMembers = function() return #ROSTER end
 GetNumSubgroupMembers = function() return #ROSTER - 1 end
 UnitExists = function(u) return Member(u) ~= nil end
 UnitGUID = function(u) return Field(u, "guid") end
-UnitName = function(u) return Field(u, "name") end
+-- splitName: like Forever may do, UnitName hands back the first and the last name as two values (to check in game)
+UnitName = function(u)
+    local n = Field(u, "name")
+    if n and Field(u, "splitName") then return n:match("^(%S+) (.+)$") end
+    return n
+end
+GetUnitName = function(u, showServer) return Field(u, "name") end
 UnitClass = function(u) local c = Field(u, "class"); return c and (c:sub(1, 1) .. c:sub(2):lower()), c end
 UnitIsConnected = function(u) return Field(u, "online") end
 UnitLevel = function(u) return Field(u, "level") or 20 end
@@ -318,9 +324,9 @@ for line in io.lines(ADDON_DIR .. "/AllSet.toc") do
 end
 for _, f in ipairs(files) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 PR = ns.PR
--- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshOverlay, COUNT.Model
+-- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDebugPanel, COUNT.DebugPanelModel
 COUNT = {}
-for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshOverlay", "Model" }) do
+for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDebugPanel", "DebugPanelModel" }) do
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
 end
@@ -356,57 +362,15 @@ function CLICK_BADGE(guid, button)
     b.sc.OnClick(b, button or "LeftButton")
     return true
 end
-function OVERLAY()
-    local f = _G.AllSetOverlay
-    if not f:IsShown() or not rawget(f, "model") then return nil end
-    local m = f.model
-    return { name = f.name:GetText(), sub = f.sub:GetText(), verdict = f.verdict:GetText(), state = m.state,
-             k1 = f.rows[1].key:GetText(), v1 = f.rows[1].value:GetText(),
-             k2 = f.rows[2].key:GetText(), v2 = f.rows[2].value:GetText(),
-             k3 = f.rows[3].key:GetText(), v3 = f.rows[3].value:GetText(),
-             o3 = f.rows[3].value.g ~= nil and f.rows[3].value.g < 0.7,
-             k4 = f.rows[4].key:IsShown() and f.rows[4].key:GetText() or nil,
-             v4 = f.rows[4].value:IsShown() and f.rows[4].value:GetText() or nil,
-             o4 = f.rows[4].value:IsShown() and f.rows[4].value.g ~= nil and f.rows[4].value.g < 0.7 or false,
-             k5 = f.rows[5].key:IsShown() and f.rows[5].key:GetText() or nil,
-             v5 = f.rows[5].value:IsShown() and f.rows[5].value:GetText() or nil,
-             o5 = f.rows[5].value:IsShown() and f.rows[5].value.g ~= nil and f.rows[5].value.g < 0.7 or false,
-             k6 = f.rows[6].key:IsShown() and f.rows[6].key:GetText() or nil,
-             v6 = f.rows[6].value:IsShown() and f.rows[6].value:GetText() or nil,
-             o6 = f.rows[6].value:IsShown() and f.rows[6].value.g ~= nil and f.rows[6].value.g < 0.7 or false,
-             group = GROUP_TEXT(f, "AddOns"), bags = GROUP_TEXT(f, "Bag space"), food = ROW_TEXT(f, "Food and drink") }
-end
--- The value of the overlay row with this key, as drawn, or nil when there is none
-function ROW_TEXT(f, key)
-    for _, r in ipairs(f.rows) do
-        if r.key:IsShown() and r.key:GetText() == key then return r.value:GetText() end
-    end
-end
--- The overlay group whose name starts with this word, as drawn: "AddOns: 2 of 3 loaded: BugSack = Disabled,
--- required; Details = Missing, required", or "" when no such group is shown
-function GROUP_TEXT(f, word)
-    for _, g in ipairs(f.groups) do
-        local name = g.name:GetText()
-        if g.box:IsShown() and name and name:sub(1, #word) == word then
-            local parts = {}
-            for _, it in ipairs(g.items) do
-                if it.key:IsShown() then parts[#parts + 1] = it.key:GetText() .. " = " .. it.value:GetText() end
-            end
-            if #parts == 0 then return name end
-            return name .. ": " .. table.concat(parts, "; ")
-        end
-    end
-    return ""
-end
-function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end
+function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel() end
 -- The debug panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...",
 -- "Cache: [addons]; Status = Here; ...", "AddOns (closed)", ... }, colors = { ["Rules/required-addons"] = "fail",
--- ["Cache/addons/Status"] = ... } }, or nil when it's closed. A subcategory is "[name]" before its rows.
-function CLICK_NAME() local b = _G.AllSetOverlay.nameButton; b.sc.OnClick(b, "LeftButton") end
+-- ["Cache/addons/Status"] = ... }, rows = { ["Player/Status"] = "Online · local, 0 s ago", ... } }, or nil when it's
+-- closed. A subcategory is "[name]" before its rows.
 function DEBUG_PANEL()
     local f = _G.AllSetDebugPanel
     if not f:IsShown() or not rawget(f, "model") then return nil end
-    local groups, colors = {}, {}
+    local groups, colors, rows = {}, {}, {}
     local cur, parts, path
     local function Flush()
         if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
@@ -424,13 +388,14 @@ function DEBUG_PANEL()
         else
             local l = d.obj
             parts[#parts + 1] = l.key:GetText() .. " = " .. l.value:GetText()
+            rows[d.path .. "/" .. l.key:GetText()] = l.value:GetText()
             local v = l.value
             local c = (v.r == 1 and v.g == 0.6) and "fail" or (v.g == 0.88 and "pass") or nil
             if c then colors[d.path .. "/" .. l.key:GetText()] = c end
         end
     end
     Flush()
-    return { name = f.name:GetText(), groups = groups, colors = colors }
+    return { name = f.name:GetText(), groups = groups, colors = colors, rows = rows }
 end
 -- Click a category bar or subcategory in the debug panel by its path: "AddOns", "Cache/addons"
 function DEBUG_TOGGLE(path)

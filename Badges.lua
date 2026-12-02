@@ -2,8 +2,7 @@
 --   installed: green disc with a tick      not installed, or a required add-on fails ("not ready"):
 --                                          orange disc with "!" and an orange frame outline
 --   offline:   grey disc with "-"           checking:      gold ring with "..."
--- Click a badge: that player's overlay. Right-click: hide all badges.
--- Debug (/allset debug, not in a group): your own badge on your player frame.
+-- Click a badge: that player's panel (DebugPanel.lua). Right-click: hide all badges.
 local _, ns = ...
 local PR = ns.PR
 
@@ -34,7 +33,7 @@ local function Track(frame)
     if frame and not tracked[frame] then tracked[frame] = true end
 end
 
--- Paint a round mark (used by badges and by the overlay's verdict mark)
+-- Paint a round mark
 function PR.MakeMark(parent, size)
     local m = CreateFrame("Frame", nil, parent)
     m:SetSize(size, size)
@@ -103,10 +102,10 @@ local function MakeBadge(uf)
     Outline(b.outline, 1.00, 0.48, 0.10)
     b.outline:Hide()
     b:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then PR.HideBadges() else PR.ShowOverlay(self.guid, self) end
+        if button == "RightButton" then PR.HideBadges() else PR.ShowDebugPanel(self.guid, self) end
     end)
     b:SetScript("OnEnter", function(self)
-        local name = PR.Get(self.guid, "game.name")
+        local name = PR.Get(self.guid, "game.displayName")
         if not name then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(name)
@@ -126,12 +125,10 @@ local function Visible(guid, state)
 end
 
 function PR.UpdateBadges()
-    local playerFrame = _G.PlayerFrame
     for uf in pairs(tracked) do
         local unit = uf.unit
         local guid, state
         local show = false
-        if uf == playerFrame then unit = PR.Debugging() and "player" or nil end   -- only in debug
         if PR.badgesShown and not PR.inCombat and ValidUnit(unit) and uf:IsShown() and UnitExists(unit) then
             guid = UnitGUID(unit)
             if guid and not PR.Secret(guid) then
@@ -199,7 +196,6 @@ function PR.ScanFrames()
     for i = 1, 5 do Track(_G["CompactPartyFrameMember" .. i]) end
     for i = 1, 40 do Track(_G["CompactRaidFrame" .. i]) end
     for g = 1, 8 do for m = 1, 5 do Track(_G["CompactRaidGroup" .. g .. "Member" .. m]) end end
-    Track(_G.PlayerFrame)                                  -- your own badge in debug
     PR.QueueBadgeUpdate()
 end
 

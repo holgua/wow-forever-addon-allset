@@ -23,5 +23,4 @@ Game.lua
 Rules.lua
 Badges.lua
 Minimap.lua
-Overlay.lua
 DebugPanel.lua
