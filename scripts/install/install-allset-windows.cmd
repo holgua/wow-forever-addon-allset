@@ -8,11 +8,12 @@ exit /b %code%
 #>
 # Downloads the newest AllSet version (alphas included) from GitHub Releases and installs it
 # into WoW Forever's AddOns folder on Windows, replacing any older copy.
+# It looks where Battle.net recorded WoW, then in the usual folders on every local drive.
 # If WoW is installed somewhere unusual, set WOW_DIR to the "World of Warcraft" folder first:
 #   set WOW_DIR=D:\Games\World of Warcraft
 # ALLSET_FORCE=1 reinstalls even when the newest version is already installed.
 $ErrorActionPreference = 'Stop'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $repo = 'holgua/wow-forever-addon-allset'
 $noPermission = 'Right-click the script and choose "Run as administrator", or check the folder''s permissions.'
 
@@ -37,14 +38,27 @@ function Test-Package($dir) {
   }
 }
 
+# The asset of the highest version, such as 0.12-alpha, 1.0-beta or 1.3. Not the first in the list:
+# GitHub lists 0.9 before 0.10 and 0.12.
+$versionedZip = '^AllSet-(\d+)\.(\d+)(-[0-9A-Za-z]+)?-forever\.zip$'
+function Select-Newest($releases) {
+  @($releases | ForEach-Object { $_.assets } | Where-Object { $_.name -cmatch $versionedZip } |
+    Sort-Object -Descending -Property @{ Expression = { [int]($_.name -creplace $versionedZip, '$1') } },
+                                      @{ Expression = { [int]($_.name -creplace $versionedZip, '$2') } }) | Select-Object -First 1
+}
+
 function Read-TocVersion($toc) {
   $m = Select-String -LiteralPath $toc -Pattern '^## Version:\s*(.+)$' | Select-Object -First 1
   if ($m) { return $m.Matches[0].Groups[1].Value.Trim() } else { return 'unknown version' }
 }
 
 try {
-  # Used by the tests in tests\: check an unpacked folder and stop.
+  # Used by the tests in tests\: check an unpacked folder, or pick from a saved release list, and stop.
   if ($env:ALLSET_CHECK_ONLY) { Test-Package $env:ALLSET_CHECK_ONLY; Write-Host 'Package OK'; exit 0 }
+  if ($env:ALLSET_PICK_ONLY) {
+    $saved = Get-Content -LiteralPath $env:ALLSET_PICK_ONLY -Raw | ConvertFrom-Json
+    Write-Host (Select-Newest $saved).browser_download_url; exit 0
+  }
 
   $wowDir = $env:WOW_DIR
   if (-not $wowDir) {
@@ -53,15 +67,28 @@ try {
                      'HKLM:\SOFTWARE\Blizzard Entertainment\World of Warcraft') {
       $p = (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).InstallPath
       if ($p) {
-        $parent = Split-Path -Parent ($p.TrimEnd('\'))
-        if (Test-Path -LiteralPath (Join-Path $parent '_forever_')) { $wowDir = $parent; break }
+        $p = $p.TrimEnd('\')
+        foreach ($c in (Split-Path -Parent $p), $p) {
+          if ($c -and (Test-Path -LiteralPath (Join-Path $c '_forever_'))) { $wowDir = $c; break }
+        }
+        if ($wowDir) { break }
       }
     }
   }
   if (-not $wowDir) {
-    foreach ($c in "${env:ProgramFiles(x86)}\World of Warcraft", "$env:ProgramFiles\World of Warcraft") {
-      if ($c -and (Test-Path -LiteralPath (Join-Path $c '_forever_'))) { $wowDir = $c; break }
+    # The usual folders on every local drive.
+    $found = @()
+    foreach ($drive in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) {
+      foreach ($sub in 'Program Files (x86)\World of Warcraft', 'Program Files\World of Warcraft', 'World of Warcraft',
+                       'Games\World of Warcraft', 'Battle.net\World of Warcraft', 'Blizzard\World of Warcraft') {
+        $c = Join-Path $drive.RootDirectory.FullName $sub
+        if (Test-Path -LiteralPath (Join-Path $c '_forever_')) { $found += $c }
+      }
     }
+    if ($found.Count -gt 1) {
+      Fail ("Found WoW Forever in more than one place: " + ($found -join ', ') + ". Pick one with WOW_DIR, for example: set WOW_DIR=$($found[0])")
+    }
+    if ($found.Count -eq 1) { $wowDir = $found[0] }
   }
   if (-not $wowDir -or -not (Test-Path -LiteralPath (Join-Path $wowDir '_forever_'))) {
     Fail "WoW Forever not found. Set WOW_DIR to your World of Warcraft folder, for example: set WOW_DIR=D:\Games\World of Warcraft"
@@ -94,16 +121,24 @@ try {
   $headers = @{ 'User-Agent' = 'AllSet-installer' }
   # Only GitHub's own test machines send a token, and only to GitHub; a token in a tester's environment is never used.
   if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_TOKEN -and $releasesUrl -eq $officialApi) { $headers['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
-  try {
-    if ($releasesUrl -notmatch '^https://') { throw 'not https' }
-    $releases = Invoke-RestMethod -Uri $releasesUrl -Headers $headers -TimeoutSec 30
-  } catch {
-    Fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
+  # GitHub doesn't list releases newest first, so read every page (100 releases each, up to 1,000).
+  $releases = @()
+  for ($page = 1; $page -le 10; $page++) {
+    try {
+      if ($releasesUrl -notmatch '^https://') { throw 'not https' }
+      $answer = Invoke-RestMethod -Uri "$releasesUrl&page=$page" -Headers $headers -TimeoutSec 30
+    } catch {
+      $status = 0
+      if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+      if ($status -eq 403 -or $status -eq 429) { Fail "GitHub is refusing to answer for now: too many requests from your network in the last hour. Try again later." }
+      if ($status) { Fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." }
+      Fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
+    }
+    $batch = @($answer | ForEach-Object { $_ })
+    $releases += $batch
+    if ($batch.Count -lt 100) { break }
   }
-  # Pick the highest version number, not the first in the list: GitHub doesn't list 0.10 after 0.9.
-  $asset = @($releases | ForEach-Object { $_.assets } | Where-Object { $_.name -match '^AllSet-(\d+)\.(\d+)\D.*-forever\.zip$' } |
-    Sort-Object -Descending -Property @{ Expression = { [int]($_.name -replace '^AllSet-(\d+)\..*$', '$1') } },
-                                      @{ Expression = { [int]($_.name -replace '^AllSet-\d+\.(\d+)\D.*$', '$1') } }) | Select-Object -First 1
+  $asset = Select-Newest $releases
   if (-not $asset) { Fail "Couldn't find an AllSet download on GitHub." }
   if ($asset.browser_download_url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $($asset.browser_download_url)" }
   if ($asset.size -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
@@ -160,8 +195,13 @@ try {
       Fail "Couldn't install into $target. $noPermission The old version was kept."
     }
   } finally {
-    foreach ($d in $tmp, $staged, $backup) {
+    foreach ($d in $tmp, $staged) {
       if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    # Stopped between the two renames (window closed, Ctrl+C): put the old version back.
+    if (Test-Path -LiteralPath $backup) {
+      if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
+      else { Rename-Item -LiteralPath $backup -NewName 'AllSet' -ErrorAction SilentlyContinue }
     }
   }
 

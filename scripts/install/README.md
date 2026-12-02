@@ -10,8 +10,8 @@ Each script downloads the newest AllSet version from GitHub Releases (test versi
 
 Where they look for WoW:
 
-- **Windows:** the folder Battle.net recorded, then `C:\Program Files (x86)\World of Warcraft` and `C:\Program Files\World of Warcraft`.
-- **macOS:** `/Applications/World of Warcraft`.
+- **Windows:** the folder Battle.net recorded, then on every local drive `Program Files (x86)\World of Warcraft`, `Program Files\World of Warcraft`, `World of Warcraft`, `Games\World of Warcraft`, `Battle.net\World of Warcraft` and `Blizzard\World of Warcraft`.
+- **macOS:** `/Applications/World of Warcraft`, `~/Applications/World of Warcraft`, and on external drives `World of Warcraft`, `Applications/World of Warcraft` and `Games/World of Warcraft`.
 - **Linux:** the usual Wine prefixes: Lutris (`~/Games/<name>/drive_c/…`), `~/.wine`, Steam/Proton `compatdata`, and Bottles.
 
 If WoW is somewhere else, set `WOW_DIR` to the `World of Warcraft` folder (the one that contains `_forever_`):
@@ -21,15 +21,16 @@ If WoW is somewhere else, set `WOW_DIR` to the `World of Warcraft` folder (the o
 
 What they handle:
 
-- **WoW not found** (or, on Linux, found in more than one Wine prefix): stops and says how to set `WOW_DIR`.
+- **WoW not found, or found in more than one place:** stops and says how to set `WOW_DIR`.
 - **No `AddOns` folder yet:** creates it.
 - **AllSet already installed:** says "already up to date" if it's the newest version, otherwise replaces it and says from which version to which. `ALLSET_FORCE=1` reinstalls anyway.
 - **Folder not writable:** checks before downloading and says so; on Windows, right-click the script and choose **Run as administrator**.
-- **No internet or a damaged download:** says so and changes nothing.
-- **Failure halfway:** the new version is copied next to the old one and then swapped in, so the old version stays if anything goes wrong.
+- **Which version:** the highest version number (0.12-alpha before 0.9-alpha, 1.10 before 1.9), from every page of GitHub's release list, whatever order GitHub lists them in.
+- **No internet, GitHub limiting requests, or a damaged download:** says which and changes nothing.
+- **Failure halfway:** the new version is copied next to the old one and then swapped in, so the old version stays if anything goes wrong, including when the script is stopped mid-swap.
 - **Where the script is saved and run from** doesn't matter.
 
-`tests/` checks all of this on real Windows, macOS and Linux machines in the **Install scripts** workflow, on every change to these scripts and every new release.
+`tests/` checks all of this on real Windows, macOS and Linux machines in the **Install scripts** workflow, on every change to these scripts.
 
 ## Security
 
