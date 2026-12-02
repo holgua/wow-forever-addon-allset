@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.22-alpha
+
+- **The debug panel is a tree, like the Statistics tab.** Each group is a category bar you click to close or open: Player, AllSet, Cache, Rules, Bags, Durability, Reagents, AddOns and Cache, whole group. In Cache, every shared row (addons, unspentTalentPoints, bags, durability, reagents) is a subcategory of its own with the small plus/minus button. What you close stays closed, for every player and after a reload.
+- Everything the debug panel showed is still there, and every value still ends with where it came from and how old it is. What used to sit in a group's heading is now its first row: "Normal bags", "Items with durability", "Loaded add-ons", and the reagent's source and age on "Count".
+
 ## 0.21-alpha
 
 - **Class reagents in every player's details.** Hunters, Warlocks, Shamans and Druids get one more line under "Unspent talent points" with the one reagent a dungeon run can't do without: "Ammo: 1400" (what's in the ammo slot), "Soul Shard: 14", "Ankh: 3" or "Rebirth seeds: 12". Rebirth seeds count only the seeds for the Rebirth ranks the druid knows. The line shows up once the player knows a spell that uses the reagent, so a Shaman below level 30 gets no Ankh line. Other classes have no such line.
