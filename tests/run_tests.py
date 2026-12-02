@@ -3,6 +3,7 @@
 Run:  pip install lupa  &&  python tests/run_tests.py
 """
 import os
+import re
 import sys
 from lupa import lua51
 
@@ -804,6 +805,20 @@ for _ in range(120):
 kb = g6.collectgarbage("count") - k0
 g6.collectgarbage("restart")
 check(kb / 120 < 3, "garbage: an overlay redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
+
+# ---------------------------------------------------------------------------
+# The description in the game's AddOns list (## Notes in AllSet.toc)
+# ---------------------------------------------------------------------------
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+toc = dict(re.findall(r"^## ([\w-]+): (.*)$", open(os.path.join(ROOT, "AllSet.toc"), encoding="utf-8").read(), re.M))
+latest = re.search(r"^## (\S+)", open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read(), re.M).group(1)
+notes = toc.get("Notes", "")
+check(notes and len(notes) <= 300 and "..." not in notes and "\u2026" not in notes,
+      "toc: Notes is there, at most 300 characters, nothing cut short (%d)" % len(notes))
+check(toc.get("X-Notes-Checked") == latest,
+      "toc: Notes checked for the newest CHANGELOG version (X-Notes-Checked %s, CHANGELOG %s): "
+      "make the AllSet.toc Notes describe what AllSet does now, then set X-Notes-Checked to %s"
+      % (toc.get("X-Notes-Checked"), latest, latest))
 
 fails = [n for ok, n in results if not ok and n]
 for ok, n in results:

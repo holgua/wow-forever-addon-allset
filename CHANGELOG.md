@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.8-alpha
+
+- The description in the game's AddOns list says what AllSet does now: badges for has AllSet, no AllSet, not ready and offline, each player's details, and required add-ons.
+
 ## 0.7-alpha
 
 - **Every player's details show their add-ons.** "AddOns: 12 of 14 loaded", then each add-on that isn't loaded with its state (Disabled, Out of date and so on). Required add-ons that fail are orange and say "required"; one that isn't installed shows as "Missing, required".

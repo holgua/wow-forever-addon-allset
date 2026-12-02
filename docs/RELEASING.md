@@ -24,6 +24,7 @@ Releases are automatic: every merge to `main` that changes the add-on gets the n
 Releases are automatic. Every merge to `main` that changes the add-on (any Lua file outside `tests/`, `AllSet.toc`, `.pkgmeta` or `.github/workflows/release.yml`) is a new version. Changes to docs, tests, `README.md` or `CHANGELOG.md` alone don't make one.
 
 1. In the pull request, add the changes to `CHANGELOG.md` under a heading with the next version (one higher than the last release, for example `## 0.3-alpha`).
+   Then reread `## Notes` in `AllSet.toc` (the description in the game's AddOns list), make it describe what AllSet does in that version, and set `## X-Notes-Checked` to the same version. The tests fail until it matches the newest `CHANGELOG.md` heading.
 2. Merge it. The **Release** workflow runs the tests, tags the merge commit with the next version and starts a second **Release** run on that tag, which builds the zip and uploads it to CurseForge and GitHub Releases. If the tests fail, nothing is tagged or uploaded.
 3. On CurseForge, check the new file is listed for game version **WoW Forever**. If it isn't, set it once by hand on the file, and set `-g` in `.github/workflows/release.yml` (see the comment there) so later uploads get it automatically.
 
