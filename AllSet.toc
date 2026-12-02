@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet
 ## Notes: Badges on your group frames show who is set up: has AllSet, no AllSet, not ready (a required add-on fails) or offline. Click a badge for that player's location, status and add-ons. /allset checks the group; /allset require <add-on> adds a required add-on.
-## X-Notes-Checked: 0.10-alpha
+## X-Notes-Checked: 0.11-alpha
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
