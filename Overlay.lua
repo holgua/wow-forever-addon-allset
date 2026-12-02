@@ -11,14 +11,7 @@ local ROLE = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 local VERDICT = { installed = "Has AllSet", notready = "Not ready", missing = "No AllSet", checking = "Checking..." }
 local OFFLINE_VERDICT = { yes = "Had AllSet before going offline", no = "Didn't have AllSet before going offline" }
 
-local Secret = PR.Secret
-
-local function Flag(fn, unit)
-    if not fn then return false end
-    local v = fn(unit)
-    if Secret(v) then return false end
-    return v and true or false
-end
+local STATUS = { ghost = "Ghost", dead = "Dead", afk = "AFK", dnd = "DND", online = "Online" }
 
 function PR.Duration(seconds)
     seconds = math.max(0, math.floor(seconds))
@@ -28,67 +21,50 @@ function PR.Duration(seconds)
     return ("%d h %d min"):format(math.floor(m / 60), m % 60)
 end
 
-function PR.LocationText(unit)
-    if not PR.IsOnline(unit) then return "Unknown" end
-    local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
-    if not mapID or Secret(mapID) then return "Unknown" end
-    local info = C_Map.GetMapInfo(mapID)
-    local where = info and info.name
-    if not where or Secret(where) or where == "" then return "Unknown" end
-    if UnitInRange and not (UnitIsUnit and UnitIsUnit(unit, "player")) then
-        local inRange, checked = UnitInRange(unit)
-        if not Secret(inRange) and not Secret(checked) and checked and inRange then
-            where = where .. " (within 40 yd)"
-        end
-    end
-    return where
+-- "Westfall (within 40 yd)"
+function PR.LocationText(g)
+    if not g.zone then return "Unknown" end
+    return g.near and (g.zone .. " (within 40 yd)") or g.zone
 end
 
-function PR.StatusText(unit, guid)
-    if not PR.IsOnline(unit) then
-        local p = PR.players[guid]
-        if p and p.offlineSince then return "Offline for " .. PR.Duration(GetTime() - p.offlineSince) end
-        return "Offline"
+-- "Offline for 28 min", "Ghost", "Online"
+function PR.StatusText(g)
+    if g.status == "offline" then
+        return g.offlineFor and ("Offline for " .. PR.Duration(g.offlineFor)) or "Offline"
     end
-    if Flag(UnitIsGhost, unit) then return "Ghost" end
-    if Flag(UnitIsDead, unit) then return "Dead" end
-    if Flag(UnitIsAFK, unit) then return "AFK" end
-    if Flag(UnitIsDND, unit) then return "DND" end
-    return "Online"
+    return STATUS[g.status]
 end
 
--- Everything the overlay shows for one player, or nil if they are not in the group any more
+-- Everything the overlay shows for one player, or nil if they are not in the group any more.
+-- It only formats: the state comes from PR.State and PR.GameState, the judgement from the rules.
 function PR.Model(guid)
     local unit, m = PR.UnitForGUID(guid)
     if not unit then return nil end
-    local state = PR.State(guid, unit)
+    local state = PR.Look(guid, unit)
+    local p = PR.players[guid]
+    local addonViolation = p and p.allset == "yes" and PR.Violation(guid, "required-addons")
     local verdict = VERDICT[state]
     if state == "offline" then
-        local p = PR.players[guid]
         verdict = OFFLINE_VERDICT[p and p.allset or ""] or "Not checked before going offline"
-        if p and p.allset == "yes" and PR.HasAddOnProblems(p) then verdict = "Not ready before going offline" end
+        if addonViolation then verdict = "Not ready before going offline" end
     end
     local groups = {}
-    local p = PR.players[guid]
-    if (state == "notready" or state == "offline") and p and p.allset == "yes" and PR.HasAddOnProblems(p) then
+    if (state == "notready" or state == "offline") and addonViolation then
         local items = {}
-        for _, x in ipairs(PR.AddOnProblems(p)) do
+        for _, x in ipairs(addonViolation.problems) do
             items[#items + 1] = { x.name, PR.AddOnStateInfo(x.letter).label }
         end
         groups[1] = { name = "AddOns", items = items }
     end
-    local className = UnitClass(unit)
-    local level = UnitLevel(unit)
-    local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit)
+    local g = PR.GameState(unit, guid)
     return {
         name = m.name,
         class = m.class,
-        role = ROLE[role] or "No role",
-        line = ((level and not Secret(level) and level > 0) and ("Level " .. level) or "Level unknown")
-               .. " " .. (className or ""),
+        role = ROLE[g.role] or "No role",
+        line = (g.level and ("Level " .. g.level) or "Level unknown") .. " " .. (g.class or ""),
         state = state,
         verdict = verdict,
-        rows = { { "Location", PR.LocationText(unit) }, { "Status", PR.StatusText(unit, guid) } },
+        rows = { { "Location", PR.LocationText(g) }, { "Status", PR.StatusText(g) } },
         groups = groups,
     }
 end

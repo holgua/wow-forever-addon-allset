@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.5-alpha
+
+No changes for players. Inside, AllSet now keeps three things apart: what players reported, the rules that judge it (`Rules.lua`, with the rules AllSet ships in one table) and what badges, the overlay and chat lines show. This prepares sharing more about each player later.
+
 ## 0.4-alpha
 
 - **No false "No AllSet" when messages are held back.** The game can refuse add-on messages when too many are sent at once or in restricted content. AllSet now sends them again instead of losing them, and an answer that arrives after the 3-second wait still turns that player's orange badge green (or "Not ready", with their add-ons). **[Post to group]** uses the corrected result.

@@ -514,6 +514,48 @@ w27.deliver()
 check(len(w27.sent) == 0, "broken add-on messages are ignored")
 
 # ---------------------------------------------------------------------------
+# Layers: state, rules and display are separate
+# ---------------------------------------------------------------------------
+wl = World(addon_party())
+gl = wl.g(LEAD)
+rules = [r.name for r in gl.PR.DEFAULT_RULES.values()]
+check(rules == ["has-allset", "required-addons"], "default rules, in one table: %r" % rules)
+check(gl.PR.DEFAULT_RULES[1].always and len(list(gl.PR.DEFAULT_RULES[2].settings.required.values())) == 0,
+      "default rules: 'has AllSet' is always on, the required add-ons list starts empty")
+wl.slash(LEAD, ""); wl.run(3.5)
+cira, dax = wl.guid("Cira Moonwhisper"), wl.guid("Dax Ironfoot")
+check(wl.badge(LEAD, "Cira Moonwhisper")[0] == "installed" and len(list(gl.PR.Violations(cira).values())) == 0,
+      "fresh install: a disabled add-on nobody requires breaks no rule")
+dv = [v.rule for v in gl.PR.Violations(dax).values()]
+check(dv == ["has-allset"], "fresh install: only 'has AllSet' can turn a badge orange (%r)" % dv)
+wl.slash(LEAD, "require bugsack"); wl.run(3.5)
+check(gl.PR.State(cira, "party2") == "installed" and gl.PR.Look(cira, "party2") == "notready",
+      "state has no judgement: Cira has AllSet; the rule adds 'not ready' on top")
+v = gl.PR.Violation(cira, "required-addons")
+check(v and [(x.name, x.letter) for x in v.problems.values()] == [("BugSack", "O")], "the rule names what fails")
+check(len(list(gl.PR.DEFAULT_RULES[2].settings.required.values())) == 0
+      and list(gl.AllSetDB.required.values()) == ["BugSack"],
+      "the leader's list is saved as an override; the shipped defaults stay as they are")
+ok = wl.clients[LEAD].execute("""
+    local saved = {}
+    local names = { "C_AddOns", "C_Map", "C_ChatInfo", "UnitExists", "UnitGUID", "UnitIsConnected", "UnitClass",
+                    "UnitLevel", "UnitInRange", "UnitIsAFK", "GetNumGroupMembers", "IsInRaid", "GetTime" }
+    for _, n in ipairs(names) do saved[n] = _G[n]; _G[n] = nil end
+    local ok = pcall(function()
+        for _, m in ipairs(ROSTER) do AllSet.Violations(m.guid) end
+    end)
+    for _, n in ipairs(names) do _G[n] = saved[n] end
+    return ok
+""")
+check(ok, "rules read only the reported state: no game API, no messages, no clock")
+gs = gl.PR.GameState("party3", dax)
+check((gs.zone, gs.near, gs.status, gs.level, gs.role) == ("Westfall", True, "afk", 18, "DAMAGER"),
+      "the game's view of a player is raw state: %r" % ((gs.zone, gs.near, gs.status, gs.level, gs.role),))
+gs = gl.PR.GameState("party4", wl.guid("Eli Dawnshade"))
+check(gs.status == "offline" and gs.zone is None, "offline: status offline, no zone")
+
+
+# ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
 def refused(w):

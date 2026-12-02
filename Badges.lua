@@ -133,7 +133,7 @@ function PR.UpdateBadges()
         if PR.badgesShown and not PR.inCombat and ValidUnit(unit) and uf:IsShown() and UnitExists(unit) then
             guid = UnitGUID(unit)
             if guid and not PR.Secret(guid) then
-                state = PR.State(guid, unit)
+                state = PR.Look(guid, unit)
                 show = Visible(guid, state)
             end
         end

@@ -1,4 +1,4 @@
--- AllSet: who has AllSet (and the required add-ons), the roster, chat lines and commands
+-- AllSet: who has AllSet, the roster, what the game shows about each player, the check, chat lines and commands
 local ADDON, ns = ...
 local PR = ns.PR
 
@@ -76,8 +76,8 @@ function PR.UnitForGUID(guid)
 end
 
 ---------------------------------------------------------------------------
--- State of one player, as the badge and the overlay show it:
--- "installed" | "notready" (has AllSet, a required add-on fails) | "missing" | "offline" | "checking"
+-- State of one player: what was reported, with no judgement.
+-- "installed" (has AllSet) | "missing" (no AllSet) | "offline" | "checking" (no answer yet)
 ---------------------------------------------------------------------------
 function PR.State(guid, unit)
     if unit and not PR.IsOnline(unit) then return "offline" end
@@ -86,12 +86,69 @@ function PR.State(guid, unit)
     local waiting = check and not check.done
     if p and p.allset == "yes" then
         if waiting and check.addonPending[guid] then return "checking" end
-        if PR.HasAddOnProblems(p) then return "notready" end
         return "installed"
     end
     if waiting and check.pending[guid] then return "checking" end
     if p and p.allset == "no" then return "missing" end
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
+end
+
+-- What badges, the overlay and chat lines show: the state, with rule violations on top of it.
+-- "notready" is a player who has AllSet and breaks the required-add-ons rule.
+function PR.Look(guid, unit)
+    local state = PR.State(guid, unit)
+    if state == "installed" and PR.Violation(guid, "required-addons") then return "notready" end
+    return state
+end
+
+-- What the game shows about any group member, read on this client. No formatting: display does that.
+--   zone (name or nil), near (within 40 yd), status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
+--   offlineFor (seconds, or nil when unknown), level (or nil), class (localized), role ("TANK" ...)
+local function Flag(fn, unit)
+    if not fn then return false end
+    local v = fn(unit)
+    if Secret(v) then return false end
+    return v and true or false
+end
+
+local function Zone(unit)
+    local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
+    if not mapID or Secret(mapID) then return nil end
+    local info = C_Map.GetMapInfo(mapID)
+    local where = info and info.name
+    if not where or Secret(where) or where == "" then return nil end
+    return where
+end
+
+local function Near(unit)
+    if not UnitInRange or (UnitIsUnit and UnitIsUnit(unit, "player")) then return false end
+    local inRange, checked = UnitInRange(unit)
+    return not Secret(inRange) and not Secret(checked) and checked and inRange and true or false
+end
+
+local function Status(unit, guid)
+    if not PR.IsOnline(unit) then
+        local p = PR.players[guid]
+        return "offline", p and p.offlineSince and (GetTime() - p.offlineSince) or nil
+    end
+    if Flag(UnitIsGhost, unit) then return "ghost" end
+    if Flag(UnitIsDead, unit) then return "dead" end
+    if Flag(UnitIsAFK, unit) then return "afk" end
+    if Flag(UnitIsDND, unit) then return "dnd" end
+    return "online"
+end
+
+local game = {}             -- reused: the overlay asks twice a second and must not make garbage
+function PR.GameState(unit, guid)
+    local online = PR.IsOnline(unit)
+    game.zone = online and Zone(unit) or nil
+    game.near = online and game.zone ~= nil and Near(unit) or false
+    game.status, game.offlineFor = Status(unit, guid)
+    local level = UnitLevel(unit)
+    game.level = (level and not Secret(level) and level > 0) and level or nil
+    game.class = UnitClass(unit)
+    game.role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit) or nil
+    return game
 end
 
 -- Badges and the overlay are redrawn at most once a frame, however many answers or events arrive in it
@@ -176,7 +233,7 @@ function PR.StartCheck(auto)
                     channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, required = required }
     PR.focus = {}
     for _, m in ipairs(check.roster) do
-        check.before[m.guid] = PR.BeforeKey(PR.players[m.guid])
+        check.before[m.guid] = PR.BeforeKey(m.guid)
         if m.guid ~= myGUID and PR.IsOnline(m.unit) then check.pending[m.guid] = true end
     end
     if myGUID then
@@ -224,10 +281,11 @@ function PR.FinishCheck(id)
     else
         for _, m in ipairs(check.roster) do
             local p = PR.players[m.guid]
-            local now_ = PR.BeforeKey(p)
+            local now_ = PR.BeforeKey(m.guid)
             if check.focus[m.guid] and now_ ~= check.before[m.guid] and PR.IsOnline(m.unit) then
-                if p.allset == "yes" and PR.HasAddOnProblems(p) then
-                    PR.Print(m.name .. " has AllSet. " .. PR.ProblemText(PR.AddOnProblems(p)) .. ". " .. PR.PostLink())
+                local v = PR.Violation(m.guid, "required-addons")
+                if p.allset == "yes" and v then
+                    PR.Print(m.name .. " has AllSet. " .. PR.ProblemText(v.problems) .. ". " .. PR.PostLink())
                 elseif p.allset == "yes" then
                     PR.Print(m.name .. (#check.required > 0 and " has AllSet and the required add-ons." or " has AllSet."))
                 elseif p.allset == "no" then
@@ -240,11 +298,12 @@ function PR.FinishCheck(id)
 end
 
 -- What an automatic check compares to decide whether a player is worth a chat line
-function PR.BeforeKey(p)
+function PR.BeforeKey(guid)
+    local p = PR.players[guid]
     if not p or not p.allset then return nil end
     if p.allset ~= "yes" then return p.allset end
-    local probs = PR.AddOnProblems(p)
-    return "yes:" .. (probs and PR.ProblemText(probs) or "")
+    local v = PR.Violation(guid, "required-addons")
+    return "yes:" .. (v and PR.ProblemText(v.problems) or "")
 end
 
 -- Counts and names for the chat lines
@@ -252,11 +311,11 @@ function PR.Summary(roster)
     local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {},
                 required = PR.check and #PR.check.required or 0 }
     for _, m in ipairs(roster) do
-        local state = PR.State(m.guid, m.unit)
+        local state = PR.Look(m.guid, m.unit)
         if state == "installed" then s.installed = s.installed + 1
         elseif state == "notready" then
             s.installed = s.installed + 1
-            s.notready[#s.notready + 1] = { name = m.name, problems = PR.AddOnProblems(PR.players[m.guid]) }
+            s.notready[#s.notready + 1] = { name = m.name, problems = PR.Violation(m.guid, "required-addons").problems }
         elseif state == "offline" then s.offline[#s.offline + 1] = m.name
         elseif state == "missing" then s.missing[#s.missing + 1] = m.name end
     end

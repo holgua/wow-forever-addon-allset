@@ -50,12 +50,6 @@ end
 ---------------------------------------------------------------------------
 -- The list
 ---------------------------------------------------------------------------
-function PR.Required()
-    PR.db = PR.db or {}
-    PR.db.required = PR.db.required or {}
-    return PR.db.required
-end
-
 local function Installed()
     local list = {}
     local num = API("GetNumAddOns")
@@ -141,27 +135,8 @@ function PR.Unrequire(part)
 end
 
 ---------------------------------------------------------------------------
--- One player's result
+-- Wording for chat lines and the overlay
 ---------------------------------------------------------------------------
--- The add-ons that fail for this player, in list order: { { name, letter }, ... }, or nil if not checked
-function PR.AddOnProblems(p)
-    local a = p and p.addons
-    if not a then return nil end
-    if a.unknown then return { { name = "Required add-ons", letter = "U" } } end
-    local out = {}
-    for i, name in ipairs(a.names) do
-        local letter = a.states:sub(i, i)
-        if letter == "" then letter = "?" end
-        if letter ~= "L" then out[#out + 1] = { name = name, letter = letter } end
-    end
-    return out
-end
-
-function PR.HasAddOnProblems(p)
-    local probs = PR.AddOnProblems(p)
-    return probs ~= nil and #probs > 0
-end
-
 -- "BugSack: Disabled, Details: Missing"
 function PR.ProblemText(probs)
     local parts = {}
