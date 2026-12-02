@@ -48,7 +48,7 @@ Not covered by the tests, to check in game: the `CompactUnitFrame_SetUnit` hook,
 ## Git and releases
 
 - Branch from `main` and open a pull request. Don't push to `main` directly.
-- Versions are `0.N`: 0.1, 0.2 … 0.358, one higher with every release. The major (0) changes only when the user says so (`MAJOR` in `.github/workflows/release.yml`). The tag is just the version, and `CHANGELOG.md` has one `## <version>` heading per version.
+- Versions are `0.N-alpha` (0.2-alpha, 0.3-alpha …), one higher with every release, uploaded to CurseForge's alpha channel. The major (0) and the channel change only when the user says so, at version 1 (`MAJOR` and `CHANNEL` in `.github/workflows/release.yml`). The tag is just the version, and `CHANGELOG.md` has one `## <version>` heading per version.
 - Releases are automatic: every merge to `main` that changes the add-on (Lua outside `tests/`, `.toc`, `.pkgmeta`, the release workflow) gets the next version and is published to CurseForge and GitHub Releases. Before merging such a change, add its `CHANGELOG.md` entry under the next version. Don't push version tags by hand. See `docs/RELEASING.md`.
 - Add user-facing changes to `CHANGELOG.md`. Keep `README.md` in step; the CurseForge description is built from it.
 - Commit messages describe what changed for the player.

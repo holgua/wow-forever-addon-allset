@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.2-alpha
+
+No changes for players. First version on the CurseForge alpha channel, for testers.
+
 ## 0.1
 
 First release, for WoW Forever.
