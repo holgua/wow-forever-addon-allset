@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.28-alpha
+
+- **Badges are AllSet's own painted icons.** Ready: the thumbs-up on green. Not ready: a thumbs-down on yellow. No AllSet: a thumbs-down on red. Checking: an hourglass on blue. Offline: plain grey. Not ready and no AllSet keep the orange frame outline.
+- Badges are a little larger (20 instead of 16 pixels), so the icons stay readable.
+
 ## 0.27-alpha
 
 - **One panel for every player.** A click on a badge opens that player's panel, the collapsible tree like the Statistics tab, with everything AllSet knows about them. The old details window is gone; everything it showed is in the tree. The minimap button opens your own panel.

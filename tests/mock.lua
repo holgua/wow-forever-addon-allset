@@ -357,6 +357,10 @@ function BADGE_OF(guid)
     local b = PR.BadgeFor(guid)
     return b and b.state or nil, b and b.outline:IsShown() or false
 end
+function BADGE_ICON(guid)
+    local b = PR.BadgeFor(guid)
+    return b and b.mark.icon.tex or nil
+end
 function CLICK_BADGE(guid, button)
     local b = PR.BadgeFor(guid)
     if not b then return false end

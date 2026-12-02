@@ -4,20 +4,21 @@
 
 AllSet is a group check for WoW Forever, made for whoever leads groups of new or returning players. Type `/allset` and every player on your group frames gets a badge:
 
-- **Green tick:** has AllSet
-- **Orange "!" and an orange frame outline:** doesn't have AllSet
-- **Grey "-":** offline
-- **Gold ring:** checking
+- **Thumbs-up on green** (AllSet's icon): has AllSet and is ready
+- **Thumbs-down on yellow, with an orange frame outline:** not ready
+- **Thumbs-down on red, with an orange frame outline:** doesn't have AllSet
+- **Hourglass on blue:** checking
+- **Plain grey:** offline
 
 Click a badge to open that player's **panel**, a collapsible tree like the game's Statistics tab, with everything AllSet knows about them: their name as the group frames show it, role, level and class, where they are and whether they're online, AFK, dead or a ghost, unspent talent points, the durability of every equipped item, how much buff food, plain food and drink they carry that fits their level (no drinks for warriors and rogues; for hunters, also the food their pet eats), for Hunters, Warlocks, Shamans and Druids their one class reagent (Ammo, Soul Shard, Ankh or Rebirth seeds), their bag space and every bag slot, every add-on with its state, and what AllSet holds in its cache. The panel shows the facts; whether a player is ready is on the badge and in the chat line. Every value shows where it came from (your own game, or the player's AllSet over the network) and how old it is, and stays current while the panel is open. Click a category bar to close or open it; what you close stays closed.
 
-Unspent talent points make a player not ready too: their badge is orange and the chat line says how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
+Unspent talent points make a player not ready too: their badge shows not ready and the chat line says how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
 
 So does worn-out gear: a player whose most worn equipped item is below 30% durability, or broken, is not ready, and the chat line says which item, for example *"Chest at 18% durability"*. Set your own minimum with `/allset durability 50`, or turn it off with `/allset durability off`.
 
 So does carrying no Ammo (Hunter), no Soul Shard (Warlock), no Ankh (Shaman) or no Rebirth seeds (Druid), once the player knows a spell that uses it. Turn this off with `/allset reagents off`.
 
-Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge is orange and the chat line names the add-ons that fail. Every player's panel shows how many of their add-ons are loaded, then each add-on with its state.
+Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge shows not ready and the chat line names the add-ons that fail. Every player's panel shows how many of their add-ons are loaded, then each add-on with its state.
 
 Your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
 
@@ -46,9 +47,9 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 
 Click AllSet's round thumbs-up button on the edge of the minimap to open your own panel, with everything AllSet knows about you. Click AllSet in the add-on menu next to it to check the group. Drag the button to move it around the minimap. Right-click any badge to hide them all.
 
-Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet turns green as soon as they log in.
+Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet gets the thumbs-up as soon as they log in.
 
-Green and grey badges go away after 2 minutes; orange ones stay until the player has AllSet or you hide them. Badges are hidden during combat.
+Has AllSet and offline badges go away after 2 minutes; not ready and no AllSet badges stay until you hide them or the player is set. Badges are hidden during combat.
 
 ## What it shares
 

@@ -215,6 +215,10 @@ check(w.badge(LEAD, "Borin Stonehand") == ("installed", False), "Borin: green, n
 check(w.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "Cira: green")
 check(w.badge(LEAD, "Dax Ironfoot") == ("missing", True), "Dax: orange with frame outline")
 check(w.badge(LEAD, "Eli Dawnshade")[0] == "offline", "Eli: grey")
+MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
+check(w.g(LEAD).BADGE_ICON(w.guid("Borin Stonehand")) == MEDIA + "AllSet", "Borin's badge is the AllSet icon")
+check(w.g(LEAD).BADGE_ICON(w.guid("Dax Ironfoot")) == MEDIA + "NoAllSet", "Dax's badge is the No AllSet icon")
+check(w.g(LEAD).BADGE_ICON(w.guid("Eli Dawnshade")) == MEDIA + "Offline", "Eli's badge is the Offline icon")
 r = w.last(LEAD)
 check(r["installed"] == 3 and r["total"] == 5, "summary counts 3 of 5")
 line = w.prints(LEAD)[-1]
@@ -1771,6 +1775,26 @@ tw, th = tga[12] | tga[13] << 8, tga[14] | tga[15] << 8
 check(tga[2] == 2 and tga[16] == 32 and (tw, th) == (64, 64),
       "icon is an uncompressed 32-bit 64x64 TGA (%dx%d, %d-bit, type %d)" % (tw, th, tga[16], tga[2]))
 check(len(tga) >= 18 + tga[0] + 64 * 64 * 4, "icon TGA holds all its pixels")
+
+# Every badge state has its own icon, shipped in the add-on folder in the same format as AllSet's icon
+looks = gm.PR.BADGE_LOOK
+states = ["installed", "missing", "notready", "offline", "checking"]
+check(sorted(looks.keys()) == sorted(states), "badges: an icon for every state %s" % sorted(looks.keys()))
+paths = [looks[st] for st in states]
+check(len(set(paths)) == len(states), "badges: every state has a different icon")
+check(looks["installed"] == toc.get("IconTexture"), "badges: has AllSet shows AllSet's own icon")
+for st in states:
+    path = looks[st]
+    check(path.startswith("Interface\\AddOns\\AllSet\\Media\\"), "badges: %s icon is in the add-on's Media folder" % st)
+    f = os.path.join(ROOT, "Media", path.split("\\")[-1] + ".tga")
+    t = open(f, "rb").read() if os.path.exists(f) else b"\0" * 18
+    tw, th = t[12] | t[13] << 8, t[14] | t[15] << 8
+    check(t[2] == 2 and t[16] == 32 and (tw, th) == (64, 64) and len(t) >= 18 + t[0] + 64 * 64 * 4,
+          "badges: %s icon is an uncompressed 32-bit 64x64 TGA (%s)" % (st, os.path.basename(f)))
+mark = gm.PR.MakeMark(gm.UIParent, 24)
+for st in states:
+    gm.PR.PaintMark(mark, st)
+    check(mark.icon.tex == looks[st], "badges: a badge painted %s shows its icon" % st)
 
 fails = [n for ok, n in results if not ok and n]
 for ok, n in results:
