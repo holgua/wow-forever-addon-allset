@@ -60,6 +60,19 @@ try {
     Get-Versions $saved | ForEach-Object { Write-Host $_ }; exit 0
   }
 
+  # This copy's version. Raise it with every change to how the script works: an older copy then stops and
+  # says to download the new one, instead of quietly doing what the old one did. The script never runs the new copy itself.
+  $scriptVersion = 2
+  $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
+  $latestScript = ''
+  if ($env:ALLSET_LATEST_SCRIPT_FILE) { $latestScript = Get-Content -LiteralPath $env:ALLSET_LATEST_SCRIPT_FILE -Raw }   # the tests use a saved copy
+  else {
+    try { $latestScript = (Invoke-WebRequest -Uri $scriptUrl -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' } -TimeoutSec 20).Content } catch { }
+  }
+  if ("$latestScript" -match '(?m)^\s*\$scriptVersion = (\d+)\s*$' -and [int]$Matches[1] -gt $scriptVersion) {
+    Fail "This copy of the install script is out of date. Nothing was changed. Download the new one and run that instead: $scriptUrl"
+  }
+
   $wowDir = $env:WOW_DIR
   if (-not $wowDir) {
     # Battle.net records the install folder, for example C:\Program Files (x86)\World of Warcraft\_retail_\

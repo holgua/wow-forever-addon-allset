@@ -29,6 +29,7 @@ What they handle:
 - **No internet, GitHub limiting requests, or a damaged download:** says which and changes nothing.
 - **Failure halfway:** the new version is copied next to the old one and then swapped in, so the old version stays if anything goes wrong, including when the script is stopped mid-swap.
 - **Where the script is saved and run from** doesn't matter.
+- **An old copy of the script:** each script carries a version (`SCRIPT_VERSION`, `$scriptVersion` on Windows) and compares it with the copy on `main` first. If its own is lower, it stops, changes nothing and links the new one. It never downloads or runs a newer script by itself. Raise the number with every change to how a script works.
 
 `tests/` checks all of this on real Windows, macOS and Linux machines in the **Install scripts** workflow, on every change to these scripts and after every new release.
 
