@@ -3,7 +3,7 @@
 # and installs it into WoW Forever's AddOns folder on macOS, replacing any older copy.
 #
 # Usage:  bash install-allset-macos.sh
-# If WoW isn't in /Applications/World of Warcraft, set WOW_DIR:
+# It looks in /Applications, ~/Applications and on external drives. If WoW is elsewhere, set WOW_DIR:
 #   WOW_DIR="/Volumes/Games/World of Warcraft" bash install-allset-macos.sh
 # ALLSET_FORCE=1 reinstalls even when the newest version is already installed.
 set -euo pipefail
@@ -38,20 +38,56 @@ check_package() {
   done < <(find "$dir/AllSet" -mindepth 1 -print0)
 }
 
-# Used by the tests in tests/: check an unpacked folder and stop.
+# Reads GitHub's release list and prints the download address of the highest version, such as
+# 0.12-alpha, 1.0-beta or 1.3. Not the first in the list: GitHub lists 0.9 before 0.10 and 0.12.
+pick_newest() {
+  grep -Eo '"browser_download_url": *"[^"]*/AllSet-[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?-forever\.zip"' \
+    | sed 's/.*"\(https[^"]*\)"/\1/' \
+    | awk '{ v = $0; sub(/.*\/AllSet-/, "", v); split(v, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
+    | sort -k1,1nr -k2,2nr | head -1 | cut -d' ' -f3- || true
+}
+
+# Used by the tests in tests/: check an unpacked folder, or pick from a saved release list, and stop.
 if [ -n "${ALLSET_CHECK_ONLY:-}" ]; then
   check_package "$ALLSET_CHECK_ONLY"
   echo "Package OK"
+  exit 0
+fi
+if [ -n "${ALLSET_PICK_ONLY:-}" ]; then
+  pick_newest < "$ALLSET_PICK_ONLY"
   exit 0
 fi
 
 REPO="holgua/wow-forever-addon-allset"
 GAME_PROCESS="^World of Warcraft"
 NO_PERMISSION_HINT="Check the folder's permissions in Finder (Get Info), or ask the folder's owner to run the script."
-WOW_DIR="${WOW_DIR:-/Applications/World of Warcraft}"
 
-if [ ! -d "$WOW_DIR/_forever_" ]; then
-  echo "Error: WoW Forever not found at: $WOW_DIR/_forever_" >&2
+if [ -z "${WOW_DIR:-}" ]; then
+  found=()
+  for candidate in \
+    "/Applications/World of Warcraft" \
+    "$HOME/Applications/World of Warcraft" \
+    /Volumes/*/"World of Warcraft" \
+    /Volumes/*/Applications/"World of Warcraft" \
+    /Volumes/*/Games/"World of Warcraft"; do
+    if [ -d "$candidate/_forever_" ]; then
+      dup=""
+      for f in ${found[@]+"${found[@]}"}; do [ "$f" -ef "$candidate" ] && dup=1; done
+      [ -n "$dup" ] || found+=("$candidate")
+    fi
+  done
+  if [ ${#found[@]} -gt 1 ]; then
+    echo "Error: Found WoW Forever in more than one place:" >&2
+    printf '  %s\n' "${found[@]}" >&2
+    echo "Pick one with WOW_DIR, for example:" >&2
+    echo "  WOW_DIR=\"${found[0]}\" bash $0" >&2
+    exit 1
+  fi
+  WOW_DIR="${found[0]:-}"
+fi
+
+if [ -z "${WOW_DIR:-}" ] || [ ! -d "$WOW_DIR/_forever_" ]; then
+  echo "Error: WoW Forever not found${WOW_DIR:+ at: $WOW_DIR/_forever_}." >&2
   echo "Set WOW_DIR to your World of Warcraft folder, for example:" >&2
   echo "  WOW_DIR=\"/Volumes/Games/World of Warcraft\" bash $0" >&2
   exit 1
@@ -87,13 +123,24 @@ auth=()
 if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "$releases_url" = "$official_api" ]; then
   auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
 fi
-releases=$(curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 ${auth[@]+"${auth[@]}"} "$releases_url" 2>/dev/null) \
-  || fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
-# Pick the highest version number, not the first in the list: GitHub doesn't list 0.10 after 0.9.
-url=$(printf '%s' "$releases" | grep -o '"browser_download_url": *"[^"]*-forever\.zip"' \
-  | sed 's/.*"\(https[^"]*\)"/\1/' \
-  | awk '{ v = $0; sub(/.*\/AllSet-/, "", v); split(v, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
-  | sort -k1,1nr -k2,2nr | head -1 | cut -d' ' -f3- || true)
+# GitHub doesn't list releases newest first, so read every page (100 releases each, up to 1,000).
+releases=""
+page=1
+while :; do
+  response=$(curl -sSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 ${auth[@]+"${auth[@]}"} \
+    -w '\n%{http_code}' "$releases_url&page=$page" 2>/dev/null) \
+    || fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
+  status=${response##*$'\n'}
+  case "$status" in
+    200) ;;
+    403|429) fail "GitHub is refusing to answer for now: too many requests from your network in the last hour. Try again later." ;;
+    *) fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." ;;
+  esac
+  releases="$releases${response%$'\n'*}"
+  [ "$(printf '%s' "${response%$'\n'*}" | grep -o '"tag_name"' | wc -l)" -ge 100 ] && [ "$page" -lt 10 ] || break
+  page=$((page + 1))
+done
+url=$(printf '%s' "$releases" | pick_newest)
 [ -n "$url" ] || fail "Couldn't find an AllSet download on GitHub."
 printf '%s' "$url" | grep -Eq "$DOWNLOAD_URL_PATTERN" \
   || fail "Refusing to download from an unexpected address: $url"
@@ -110,7 +157,13 @@ fi
 tmp=$(mktemp -d)
 staged="$ADDONS/.AllSet-new.$$"
 backup="$ADDONS/.AllSet-old.$$"
-cleanup() { rm -rf "$tmp" "$staged" "$backup"; }
+# Stopped between the two moves below (Ctrl-C, a closed window): put the old version back.
+cleanup() {
+  rm -rf "$tmp" "$staged"
+  if [ -e "$backup" ]; then
+    if [ -e "$TARGET" ]; then rm -rf "$backup"; else mv "$backup" "$TARGET" 2>/dev/null || true; fi
+  fi
+}
 trap cleanup EXIT
 
 echo "Downloading $zip_name"

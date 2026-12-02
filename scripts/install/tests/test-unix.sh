@@ -59,15 +59,45 @@ WOW_DIR="$work/nothing" run; code=$?
 [ $code -ne 0 ] && out_has "WoW Forever not found" \
   && pass "no WoW: clear error" || fail "no WoW"
 
+# macOS: finds WoW in ~/Applications without WOW_DIR, and asks which one when there are two.
+case "$src" in *macos*)
+  if [ ! -e "/Applications/World of Warcraft" ]; then
+    home="$work/home"; mkdir -p "$home/Applications/World of Warcraft/_forever_"
+    (unset WOW_DIR; HOME="$home" run); code=$?
+    [ $code -eq 0 ] && [ -f "$home/Applications/World of Warcraft/_forever_/Interface/AddOns/AllSet/AllSet.toc" ] \
+      && pass "macOS: finds WoW in ~/Applications" || fail "macOS: finds WoW in ~/Applications"
+  else
+    echo "SKIP macOS ~/Applications (this machine has /Applications/World of Warcraft)"
+  fi ;;
+esac
+
 # Only https sources: a file:// address is refused like a dead one.
 printf '[{"assets":[{"browser_download_url":"file:///tmp/AllSet-9.9-forever.zip"}]}]' > "$work/fake.json"
 ALLSET_RELEASES_URL="file://$work/fake.json" ALLSET_FORCE=1 run; code=$?
 [ $code -ne 0 ] && out_has "Couldn't reach GitHub" && pass "non-https release list refused" || fail "non-https release list"
 
+# Version choice on saved release lists, in GitHub's order (0.9 before 0.10), with 1.x versions with and
+# without a channel, other files beside the zip, and both compact and indented JSON.
+dl="https://github.com/holgua/wow-forever-addon-allset/releases/download"
+rel() { printf '{"tag_name":"%s","prerelease":true,"assets":[{"name":"release.json","browser_download_url":"%s/%s/release.json"},{"name":"AllSet-%s-forever.zip","browser_download_url":"%s/%s/AllSet-%s-forever.zip"}]}' "$1" "$dl" "$1" "$1" "$dl" "$1" "$1"; }
+pick() { printf '%s' "$1" > "$work/releases.json"; ALLSET_PICK_ONLY="$work/releases.json" run >/dev/null; tr -d '\r' < "$work/out.txt"; }
+list="[$(rel 0.9-alpha),$(rel 0.8-alpha),$(rel 0.12-alpha),$(rel 0.11-alpha),$(rel 0.10-alpha)]"
+[ "$(pick "$list")" = "$dl/0.12-alpha/AllSet-0.12-alpha-forever.zip" ] \
+  && pass "picks 0.12-alpha over 0.9-alpha" || fail "picks 0.12-alpha over 0.9-alpha (got $(pick "$list"))"
+list="[$(rel 1.9),$(rel 1.0-beta),$(rel 0.99-alpha),$(rel 1.10),$(rel 1.2-beta)]"
+[ "$(pick "$list")" = "$dl/1.10/AllSet-1.10-forever.zip" ] \
+  && pass "picks 1.10 over 1.9 and 0.99-alpha" || fail "picks 1.10 (got $(pick "$list"))"
+indented=$(printf '%s' "$list" | python3 -m json.tool 2>/dev/null || printf '%s' "$list")
+[ "$(pick "$indented")" = "$dl/1.10/AllSet-1.10-forever.zip" ] \
+  && pass "reads indented release lists" || fail "reads indented release lists"
+[ -z "$(pick '[{"tag_name":"0.1","assets":[]}]')" ] && pass "no download in the list: picks nothing" || fail "no download in the list"
+
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
 pkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet" "$work/pkg/AllSet"; }
 check() { ALLSET_CHECK_ONLY="$work/pkg" run; }
 pkg; check && out_has "Package OK" && pass "package check: real release passes" || fail "package check: real release"
+pkg; mkdir -p "$work/pkg/AllSet/Media"; touch "$work/pkg/AllSet/Media/AllSet.tga"
+check && out_has "Package OK" && pass "package check: Media/AllSet.tga accepted" || fail "package check: Media/AllSet.tga"
 pkg; ln -s /etc/hosts "$work/pkg/AllSet/Evil.lua"
 check; [ $? -ne 0 ] && out_has "contains a link" && pass "package check: link refused" || fail "package check: link"
 pkg; touch "$work/pkg/AllSet/run.command"
