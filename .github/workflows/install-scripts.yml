@@ -1,6 +1,7 @@
 # Runs the install scripts in scripts/install on real macOS, Linux and Windows machines against a
-# mock WoW Forever folder, and checks that AllSet ends up installed (fresh install, replacing an old
-# install, and a clear failure when WoW isn't found).
+# mock WoW Forever folder (scripts/install/tests): fresh install, already up to date, replacing an
+# older version, no internet, AddOns folder not writable, WoW not found, and run from a folder with
+# spaces and an apostrophe in its name.
 name: Install scripts
 
 on:
@@ -23,81 +24,29 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fresh install
-        run: |
-          export WOW_DIR="$RUNNER_TEMP/World of Warcraft"
-          mkdir -p "$WOW_DIR/_forever_"
-          bash scripts/install/install-allset-macos.sh
-          test -f "$WOW_DIR/_forever_/Interface/AddOns/AllSet/AllSet.toc"
-          grep -E '^## Version: [0-9]+\.[0-9]+' "$WOW_DIR/_forever_/Interface/AddOns/AllSet/AllSet.toc"
-      - name: Replaces an old install
-        run: |
-          export WOW_DIR="$RUNNER_TEMP/World of Warcraft"
-          touch "$WOW_DIR/_forever_/Interface/AddOns/AllSet/Old.lua"
-          bash scripts/install/install-allset-macos.sh
-          test ! -e "$WOW_DIR/_forever_/Interface/AddOns/AllSet/Old.lua"
-          test -f "$WOW_DIR/_forever_/Interface/AddOns/AllSet/AllSet.toc"
-      - name: Fails clearly without WoW
-        run: |
-          if WOW_DIR="$RUNNER_TEMP/nothing" bash scripts/install/install-allset-macos.sh 2> err.txt; then exit 1; fi
-          grep 'WoW Forever not found' err.txt
+      - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-macos.sh
 
   linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-linux.sh
       - name: Finds a Lutris-style Wine prefix by itself
         run: |
           game="$HOME/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_"
           mkdir -p "$game"
           bash scripts/install/install-allset-linux.sh
           test -f "$game/Interface/AddOns/AllSet/AllSet.toc"
-          grep -E '^## Version: [0-9]+\.[0-9]+' "$game/Interface/AddOns/AllSet/AllSet.toc"
-      - name: Replaces an old install, with WOW_DIR
+      - name: Asks which one when WoW is in two Wine prefixes
         run: |
-          export WOW_DIR="$RUNNER_TEMP/World of Warcraft"
-          mkdir -p "$WOW_DIR/_forever_/Interface/AddOns/AllSet"
-          touch "$WOW_DIR/_forever_/Interface/AddOns/AllSet/Old.lua"
-          bash scripts/install/install-allset-linux.sh
-          test ! -e "$WOW_DIR/_forever_/Interface/AddOns/AllSet/Old.lua"
-          test -f "$WOW_DIR/_forever_/Interface/AddOns/AllSet/AllSet.toc"
-      - name: Fails clearly without WoW
-        run: |
-          if HOME="$RUNNER_TEMP/empty-home" bash scripts/install/install-allset-linux.sh 2> err.txt; then exit 1; fi
-          grep 'WoW Forever not found' err.txt
+          mkdir -p "$HOME/.wine/drive_c/Program Files (x86)/World of Warcraft/_forever_"
+          if bash scripts/install/install-allset-linux.sh 2> err.txt; then exit 1; fi
+          cat err.txt
+          grep 'more than one place' err.txt
 
   windows:
     runs-on: windows-latest
-    env:
-      ALLSET_NO_PAUSE: "1"   # the script waits for a key press when double-clicked
     steps:
       - uses: actions/checkout@v4
-      - name: Fresh install
-        shell: pwsh
-        run: |
-          $env:WOW_DIR = Join-Path $env:RUNNER_TEMP 'World of Warcraft'
-          New-Item -ItemType Directory -Force -Path (Join-Path $env:WOW_DIR '_forever_') | Out-Null
-          cmd /c scripts\install\install-allset-windows.cmd
-          if ($LASTEXITCODE -ne 0) { throw "script failed with $LASTEXITCODE" }
-          $toc = Join-Path $env:WOW_DIR '_forever_\Interface\AddOns\AllSet\AllSet.toc'
-          if (-not (Test-Path $toc)) { throw 'AllSet.toc missing' }
-          if (-not (Select-String -Path $toc -Pattern '^## Version: \d+\.\d+')) { throw 'no version in AllSet.toc' }
-      - name: Replaces an old install
-        shell: pwsh
-        run: |
-          $env:WOW_DIR = Join-Path $env:RUNNER_TEMP 'World of Warcraft'
-          $old = Join-Path $env:WOW_DIR '_forever_\Interface\AddOns\AllSet\Old.lua'
-          New-Item -ItemType File -Force -Path $old | Out-Null
-          cmd /c scripts\install\install-allset-windows.cmd
-          if ($LASTEXITCODE -ne 0) { throw "script failed with $LASTEXITCODE" }
-          if (Test-Path $old) { throw 'old file still there' }
-      - name: Fails clearly without WoW
-        shell: pwsh
-        run: |
-          $env:WOW_DIR = Join-Path $env:RUNNER_TEMP 'nothing'
-          $out = cmd /c scripts\install\install-allset-windows.cmd 2>&1 | Out-String
-          $code = $LASTEXITCODE
-          Write-Host $out
-          $global:LASTEXITCODE = 0
-          if ($code -eq 0) { throw 'expected a failure' }
-          if ($out -notmatch 'WoW Forever not found') { throw 'missing the "WoW Forever not found" message' }
+      - shell: pwsh
+        run: ./scripts/install/tests/test-windows.ps1
