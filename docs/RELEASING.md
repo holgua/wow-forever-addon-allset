@@ -1,6 +1,6 @@
 # Releasing AllSet
 
-Releases are automatic: push a version tag and GitHub builds the zip and uploads it to CurseForge and GitHub Releases.
+Releases are automatic: every merge to `main` that changes the add-on gets the next version number, and GitHub builds the zip and uploads it to CurseForge and GitHub Releases.
 
 ## One-time setup
 
@@ -21,19 +21,17 @@ Releases are automatic: push a version tag and GitHub builds the zip and uploads
 
 ## Every release
 
-1. Add the changes to `CHANGELOG.md` under a `## <number>` heading and commit.
-2. Tag and push:
-   ```
-   git tag 2
-   git push origin 2
-   ```
-   Versions are ascending whole numbers: 1, 2, 3 and so on, one higher than the last release. The tag is just the number, with no `v` and no suffix, and it becomes the add-on's version. Other tags don't start the workflow. Every version is uploaded as a release file.
+Releases are automatic. Every merge to `main` that changes the add-on (any Lua file outside `tests/`, `AllSet.toc`, `.pkgmeta` or `.github/workflows/release.yml`) is a new version. Changes to docs, tests, `README.md` or `CHANGELOG.md` alone don't make one.
 
-   Or on GitHub: Releases → Draft a new release, type the number as a new tag on `main`, and publish. The workflow fills in the release notes from `CHANGELOG.md` and adds the zip.
-3. Watch the **Release** workflow on GitHub's Actions tab. It runs the tests first and stops if any fail.
-4. On CurseForge, check the new file is listed for game version **WoW Forever**. If it isn't, set it once by hand on the file, and set `-g` in `.github/workflows/release.yml` (see the comment there) so later uploads get it automatically.
+1. In the pull request, add the changes to `CHANGELOG.md` under a heading with the next number (one higher than the last release, for example `## 2`).
+2. Merge it. The **Release** workflow runs the tests, tags the merge commit with the next number and starts a second **Release** run on that tag, which builds the zip and uploads it to CurseForge and GitHub Releases. If the tests fail, nothing is tagged or uploaded.
+3. On CurseForge, check the new file is listed for game version **WoW Forever**. If it isn't, set it once by hand on the file, and set `-g` in `.github/workflows/release.yml` (see the comment there) so later uploads get it automatically.
 
-## Before tagging
+Versions are ascending whole numbers: 1, 2, 3. The tag is just the number and becomes the add-on's version. Every version is uploaded as a release file. Don't push version tags by hand.
+
+**If an upload fails** (for example CurseForge was down): Actions → Release → Run workflow on `main`. It re-uploads the version the latest commit already has, or tags and releases it if it has none. To re-upload an older version, run it on that version's tag instead.
+
+## Before merging an add-on change
 
 - [ ] Tests pass (`python tests/run_tests.py`)
 - [ ] Tested in game with at least 2 players, one without the add-on

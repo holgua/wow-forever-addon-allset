@@ -60,7 +60,7 @@ python tests/run_tests.py
 
 The tests simulate whole groups (party, raid of 40, players joining, going offline and coming back, installing mid-session, combat), with every simulated player running its own copy of the add-on.
 
-Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/packager) when a version tag is pushed; see [docs/RELEASING.md](docs/RELEASING.md).
+Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/packager) for every merge to main that changes the add-on; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Licence
 
