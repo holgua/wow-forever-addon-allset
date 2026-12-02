@@ -258,11 +258,11 @@ function GROUP_TEXT(f)
     return f.groupName:GetText() .. ": " .. table.concat(parts, "; ")
 end
 function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end
--- The details panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...", ... },
+-- The debug panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...", ... },
 -- colors = { ["Rules/required-addons"] = "fail", ... } }, or nil when it's closed
 function CLICK_NAME() local b = _G.AllSetOverlay.nameButton; b.sc.OnClick(b, "LeftButton") end
-function DETAILS()
-    local f = _G.AllSetDetails
+function DEBUG_PANEL()
+    local f = _G.AllSetDebugPanel
     if not f:IsShown() or not rawget(f, "model") then return nil end
     local groups, colors = {}, {}
     for _, b in ipairs(f.boxes) do

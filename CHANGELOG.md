@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.17-alpha
+
+- **The details panel is now the debug panel.** Clicking a player's name in their details opens the same panel as before, now titled "Debug panel". The name's tooltip reads "Click: debug panel".
+
 ## 0.16-alpha
 
 - **"Within 40 yd" works.** The game never told AllSet whether a player is in range, so details never said "(within 40 yd)". AllSet now measures the distance itself. Where the game won't say, the details panel shows "Within 40 yd: Unknown" instead of "No".

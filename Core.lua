@@ -158,7 +158,7 @@ function PR.GameState(unit, guid)
     return game
 end
 
--- Badges, the overlay and the details panel are redrawn at most once a frame, however many answers or events arrive in it
+-- Badges, the overlay and the debug panel are redrawn at most once a frame, however many answers or events arrive in it
 local overlayQueued = false
 local function Changed()
     if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
@@ -167,7 +167,7 @@ local function Changed()
         C_Timer.After(0, function()
             overlayQueued = false
             PR.RefreshOverlay()
-            if PR.RefreshDetails then PR.RefreshDetails() end
+            if PR.RefreshDebugPanel then PR.RefreshDebugPanel() end
         end)
     end
 end
@@ -267,7 +267,7 @@ function PR.StartCheck(auto)
     local myGUID = UnitGUID("player")
     local check = { id = id, roster = PR.Roster(), pending = {}, done = false,
                     channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, at = GetTime(),
-                    asked = {} }    -- asked: [guid] = "online" (asked) | "offline" | "you", for the details panel
+                    asked = {} }    -- asked: [guid] = "online" (asked) | "offline" | "you", for the debug panel
     PR.focus = {}
     for _, m in ipairs(check.roster) do
         check.before[m.guid] = PR.BeforeKey(m.guid)
