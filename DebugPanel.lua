@@ -1,4 +1,4 @@
--- AllSet: the details panel, the third click (badge, overlay, the name in the overlay). Everything AllSet
+-- AllSet: the debug panel, the third click (badge, overlay, the name in the overlay). Everything AllSet
 -- holds about one player, yourself included (with /allset debug when you're alone), as grouped key/value rows:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Group table (each item's
 --   row and fingerprints), Rules (each rule's result) and AddOns (every add-on with its state and letter).
@@ -159,9 +159,9 @@ local function AddOnsGroup(guid)
     return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list), rows = rows }
 end
 
--- Everything the details panel shows for one player, or nil if they are not in the group any more.
+-- Everything the debug panel shows for one player, or nil if they are not in the group any more.
 -- Groups are { name, rows = { { key, value, color ("fail" | "pass" | nil), indented } } }.
-function PR.DetailsModel(guid)
+function PR.DebugPanelModel(guid)
     local unit, m = PR.UnitForGUID(guid)
     if not unit then return nil end
     return { name = m.name, class = m.class, groups = {
@@ -172,7 +172,7 @@ end
 ---------------------------------------------------------------------------
 -- The frame: the overlay's style, one tinted box per group, scrolling when taller than the screen
 ---------------------------------------------------------------------------
-local f = CreateFrame("Frame", "AllSetDetails", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+local f = CreateFrame("Frame", "AllSetDebugPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 f:SetSize(WIDTH, 200)
 f:SetFrameStrata("DIALOG")
 f:SetClampedToScreen(true)
@@ -184,8 +184,8 @@ if f.SetBackdrop then
     f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
     f:SetBackdropBorderColor(0.62, 0.52, 0.30)
 end
-tinsert(UISpecialFrames, "AllSetDetails")     -- Esc closes it
-PR.details = f
+tinsert(UISpecialFrames, "AllSetDebugPanel")     -- Esc closes it
+PR.debugPanel = f
 
 f.stripe = f:CreateTexture(nil, "ARTWORK")
 f.stripe:SetPoint("TOPLEFT", 4, -4); f.stripe:SetPoint("TOPRIGHT", -4, -4); f.stripe:SetHeight(3)
@@ -206,7 +206,7 @@ local INNER = WIDTH - 2 * PAD
 f.name = Text(f, "GameFontNormalLarge", INNER - 24)
 f.name:SetPoint("TOPLEFT", PAD, -PAD - 4)
 f.sub = Text(f, "GameFontHighlightSmall", INNER)
-f.sub:SetText("Details")
+f.sub:SetText("Debug panel")
 
 -- The groups scroll below the header
 f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
@@ -284,9 +284,9 @@ local function Draw(model)
     f:SetHeight(height)
 end
 
-function PR.RefreshDetails()
+function PR.RefreshDebugPanel()
     if not f:IsShown() or not f.guid then return end
-    local model = PR.DetailsModel(f.guid)
+    local model = PR.DebugPanelModel(f.guid)
     if not model then f:Hide(); return end
     f.model = model
     local color = model.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[model.class]
@@ -299,24 +299,24 @@ function PR.RefreshDetails()
 end
 
 -- Opens next to the overlay
-function PR.ShowDetails(guid)
+function PR.ShowDebugPanel(guid)
     if not guid then return end
     f.guid = guid
     f:ClearAllPoints()
     if PR.overlay and PR.overlay:IsShown() then f:SetPoint("TOPLEFT", PR.overlay, "TOPRIGHT", 8, 0)
     else f:SetPoint("CENTER") end
     f:Show()
-    PR.RefreshDetails()
+    PR.RefreshDebugPanel()
 end
 
-function PR.HideDetails() f:Hide() end
+function PR.HideDebugPanel() f:Hide() end
 
--- Closing the overlay (Esc, its close button) closes the details too
+-- Closing the overlay (Esc, its close button) closes the debug panel too
 if PR.overlay and PR.overlay.HookScript then PR.overlay:HookScript("OnHide", function() f:Hide() end) end
 
 -- Times and the game's view change without events: look twice a second, like the overlay
 local acc = 0
 f:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + (elapsed or 0)
-    if acc >= 0.5 then acc = 0; PR.RefreshDetails() end
+    if acc >= 0.5 then acc = 0; PR.RefreshDebugPanel() end
 end)
