@@ -32,7 +32,8 @@ function PR.AskMissing(guid)
     p.asked = p.asked or {}
     for name, fp in pairs(p.fps) do
         local row = p.rows and p.rows[name]
-        if PR.ITEM_BY_NAME[name] and (not row or row.fp ~= fp) and p.asked[name] ~= fp then
+        local item = PR.ITEM_BY_NAME[name]
+        if item and not item.inline and (not row or row.fp ~= fp) and p.asked[name] ~= fp then
             p.asked[name] = fp
             wanted[name] = wanted[name] or {}
             wanted[name][guid] = true
@@ -77,7 +78,21 @@ function PR.OnFingerprints(guid, fps, announce)
         end
     end
     p.fps = fps
+    -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept, like
+    -- every row, only on a client that shows something.
+    local arrived = false
+    if PR.hasChecked then
+        for name, value in pairs(fps) do
+            local item = PR.ITEM_BY_NAME[name]
+            if item and item.inline and not (p.rows and p.rows[name] and p.rows[name].fp == value) then
+                p.rows = p.rows or {}
+                p.rows[name] = { fp = value, value = item.decode(value) }
+                arrived = true
+            end
+        end
+    end
     PR.AskMissing(guid)
+    if arrived and PR.OnRowArrived then PR.OnRowArrived(guid) end
     PR.Changed()
 end
 
@@ -92,12 +107,13 @@ function PR.OnRow(guid, item, fp, value)
 end
 
 -- "here" (the row matches what the player announced), "pending" (announced, not here yet),
--- "older" (their AllSet can't send rows), "none" (no AllSet, or never heard from)
+-- "older" (their AllSet can't send this row), "none" (no AllSet, or never heard from)
 function PR.RowStatus(guid, item)
     local p = PR.players[guid]
     if not p or p.allset ~= "yes" then return "none" end
     if p.older then return "older" end
     local fp = p.fps and p.fps[item]
+    if p.fps and not fp then return "older" end           -- their AllSet doesn't know this item yet
     local row = p.rows and p.rows[item]
     if row and (not fp or row.fp == fp) then return "here" end
     if fp then return "pending" end

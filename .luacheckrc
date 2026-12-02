@@ -19,7 +19,7 @@ globals = {
 
 -- The game's API that AllSet reads. A name missing here is a typo or a new API: add it on purpose.
 read_globals = {
-    "BackdropTemplateMixin", "C_AddOns", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit",
+    "BackdropTemplateMixin", "C_AddOns", "C_ClassTalents", "C_Traits", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit",
     "CreateFrame", "DEFAULT_CHAT_FRAME", "Enum", "EventRegistry", "GameTooltip", "GetAddOnMetadata",
     "GetNumGroupMembers", "GetNumSubgroupMembers", "GetTime", "InCombatLockdown", "IsInGroup", "IsInRaid",
     "LE_PARTY_CATEGORY_INSTANCE", "RAID_CLASS_COLORS", "SendChatMessage", "UIParent", "UISpecialFrames",

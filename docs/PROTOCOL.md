@@ -4,7 +4,7 @@
 
 Every AllSet in the group shares the same agreed state about its own player. Think of it as one table for the whole group: one row per player and item, each row written only by that player's own AllSet, and a copy (a replica) on every client that shows something.
 
-- **What players send is defined in one place.** `Items.lua` lists the items (today one: `addons`, every installed add-on with its state). If something isn't in that table, AllSet doesn't send it.
+- **What players send is defined in one place.** `Items.lua` lists the items (today two: `addons`, every installed add-on with its state, and `unspentTalentPoints`, how many talent points are unspent). If something isn't in that table, AllSet doesn't send it.
 - **Each row has a fingerprint.** A 6-character hash of the row's value. The same value gives the same fingerprint on every client and across reloads, so a fingerprint says whether a copy is current without sending the row.
 - **Fingerprints travel, rows are asked for.** Answers, hellos and `F` messages carry only fingerprints. A client that shows something (it ran `/allset` this session) asks for a row only when it doesn't hold one with that fingerprint. The owner whispers the row back to whoever asked.
 - **Rules judge the copies.** The checker's required list stays on the checker's client. `Rules.lua` reads the rows it holds and decides who is not ready. Changing the list sends nothing.
@@ -20,11 +20,12 @@ Decided with the user on 2 Dec 2026 (design note: https://claude.ai/artifact/7RC
 
 ### What it shares
 
-Every installed add-on's folder name and state, sent to group members whose AllSet asks for it (they ran a check this session). Nothing else. The README's "What it shares" section states this and must stay true.
+Every installed add-on's folder name and state, sent to group members whose AllSet asks for it (they ran a check this session), and the number of unspent talent points, in every answer, hello and F message. Nothing else. The README's "What it shares" section states this and must stay true.
 
 ### Rules for new items and messages
 
 - A new item goes in `Items.lua` with a `read` (this client only) and a `decode`. It gets a fingerprint and travels like `addons`.
+- An item whose value is shorter than a fingerprint (at most 8 letters, digits, `_` or `-`) is `inline`: its value travels in place of the fingerprint (`unspentTalentPoints=2`), so nobody asks for it and a change costs one F message. Decided with the user on 2 Dec 2026.
 - Each message is at most 255 bytes. A long row is split into numbered parts (`<part>/<parts>`) and accepted only when all parts are in and the fingerprint matches.
 - A message type or field is added in `Messages.lua` and nowhere else. Add new message types instead of changing old ones. Old clients ignore types they don't know.
 - Wire protocol changes need the user's OK (project instructions).
@@ -58,6 +59,6 @@ The tests hold every check to these numbers (raid of 40, each player with ten lo
 | --- | --- | --- |
 | Checker | 1 query + up to 2 asks | 1 query |
 | Each other player | 1 answer + 1 row in up to 3 parts | 1 answer |
-| Whole raid | 40 messages + 2 asks + 117 row parts, at most 26 KB (rows whispered) | 40 messages, at most 2.4 KB |
+| Whole raid | 40 messages + 2 asks + 117 row parts, at most 26.4 KB (rows whispered) | 40 messages, at most 2.6 KB |
 
 Everyone reloading with unchanged add-ons sends 39 hellos and nothing else: same fingerprints, no asks. Automatic checks run at most once every 10 seconds, so a raid forming or everyone reloading never goes over the game's allowance of about 10 messages at once and 1 a second per prefix (the retail numbers; still to be measured on Forever).

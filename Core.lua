@@ -91,12 +91,12 @@ function PR.State(guid, unit)
 end
 
 -- What badges, the overlay and chat lines show: the state, with rule violations on top of it.
--- "notready" is a player who has AllSet and breaks the required-add-ons rule.
+-- "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points).
 function PR.Look(guid, unit)
     local state = PR.State(guid, unit)
-    if state == "installed" and #PR.Required() > 0 then
-        if PR.RowStatus(guid, "addons") == "pending" then return "checking" end   -- the rule can't judge yet
-        if PR.Violation(guid, "required-addons") then return "notready" end
+    if state == "installed" then
+        if #PR.Required() > 0 and PR.RowStatus(guid, "addons") == "pending" then return "checking" end
+        if PR.NotReady(guid) then return "notready" end
     end
     return state
 end
@@ -182,12 +182,34 @@ function PR.OnSeen(guid, version, checkId, isHello)
     Changed()
 end
 
+-- What one player breaks, for chat: { problems = add-on problems or nil, points = unspent talent points or nil },
+-- or nil when they break nothing
+function PR.NotReadyInfo(guid)
+    local a = PR.Violation(guid, "required-addons")
+    local t = PR.Violation(guid, "unspent-talent-points")
+    if not (a or t) then return nil end
+    return { problems = a and a.problems, points = t and t.points }
+end
+
+-- "2 unspent talent points", "1 unspent talent point"
+function PR.TalentPointsText(n)
+    return n .. (n == 1 and " unspent talent point" or " unspent talent points")
+end
+
+-- "BugSack: Disabled, 2 unspent talent points"
+function PR.NotReadyText(info)
+    local parts = {}
+    if info.problems then parts[#parts + 1] = PR.ProblemText(info.problems) end
+    if info.points then parts[#parts + 1] = PR.TalentPointsText(info.points) end
+    return table.concat(parts, ", ")
+end
+
 -- One player's line after an automatic check, or after they changed a row on their own
 local function PlayerLine(m, required)
     local p = PR.players[m.guid]
-    local v = PR.Violation(m.guid, "required-addons")
+    local v = PR.NotReadyInfo(m.guid)
     if p.allset == "yes" and v then
-        PR.Print(m.name .. " has AllSet. " .. PR.ProblemText(v.problems) .. ". " .. PR.PostLink())
+        PR.Print(m.name .. " has AllSet. " .. PR.NotReadyText(v) .. ". " .. PR.PostLink())
     elseif p.allset == "yes" then
         PR.Print(m.name .. (required and " has AllSet and the required add-ons." or " has AllSet."))
     elseif p.allset == "no" then
@@ -297,8 +319,8 @@ function PR.BeforeKey(guid)
     local p = PR.players[guid]
     if not p or not p.allset then return nil end
     if p.allset ~= "yes" then return p.allset end
-    local v = PR.Violation(guid, "required-addons")
-    return "yes:" .. (v and PR.ProblemText(v.problems) or "")
+    local v = PR.NotReadyInfo(guid)
+    return "yes:" .. (v and PR.NotReadyText(v) or "")
 end
 
 -- Counts and names for the chat lines
@@ -310,7 +332,8 @@ function PR.Summary(roster)
             s.installed = s.installed + 1
         elseif state == "notready" then
             s.installed = s.installed + 1
-            s.notready[#s.notready + 1] = { name = m.name, problems = PR.Violation(m.guid, "required-addons").problems }
+            local v = PR.NotReadyInfo(m.guid)
+            s.notready[#s.notready + 1] = { name = m.name, problems = v.problems, points = v.points }
         elseif state == "offline" then s.offline[#s.offline + 1] = m.name
         elseif state == "missing" then s.missing[#s.missing + 1] = m.name end
     end
@@ -328,7 +351,7 @@ end
 -- "Cira Moonwhisper (BugSack: Disabled, Details: Missing)"
 local function NotReadyText(list)
     local parts = {}
-    for _, x in ipairs(list) do parts[#parts + 1] = x.name .. " (" .. PR.ProblemText(x.problems) .. ")" end
+    for _, x in ipairs(list) do parts[#parts + 1] = x.name .. " (" .. PR.NotReadyText(x) .. ")" end
     return table.concat(parts, ", ")
 end
 
@@ -373,13 +396,14 @@ local function NotReadyLines(s)
     local lines = {}
     for _, x in ipairs(s.notready) do
         local todo = {}
-        for _, prob in ipairs(x.problems) do
+        for _, prob in ipairs(x.problems or {}) do
             if prob.letter == "U" then
                 todo[#todo + 1] = "update AllSet"
             else
                 todo[#todo + 1] = PR.AddOnStateInfo(prob.letter).tell:format(prob.name)
             end
         end
+        if x.points then todo[#todo + 1] = "spend " .. PR.TalentPointsText(x.points) end
         local head = CHAT_TAG .. x.name .. ": "
         for _, l in ipairs(Wrap(head, todo, head)) do lines[#lines + 1] = l end
     end
@@ -432,6 +456,7 @@ local HELP = {
     "/allset addons  - list the add-ons everyone must have",
     "/allset require <name>  - add one of your add-ons to that list",
     "/allset unrequire <name>  - remove an add-on from that list",
+    "/allset talentpoints on|off  - whether unspent talent points make a player not ready",
 }
 
 function PR.Slash(msg)
@@ -448,6 +473,12 @@ function PR.Slash(msg)
         PR.Require((msg or ""):match("^%s*%S+%s*(.*)$"))
     elseif cmd == "unrequire" then
         PR.Unrequire((msg or ""):match("^%s*%S+%s*(.*)$"))
+    elseif cmd == "talentpoints" then
+        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
+        if arg == "on" or arg == "off" then PR.SetRuleEnabled("unspent-talent-points", arg == "on") end
+        PR.Print(PR.RuleEnabled("unspent-talent-points")
+            and "Unspent talent points make a player not ready. Turn off: /allset talentpoints off"
+            or "Unspent talent points don't make a player not ready. Turn on: /allset talentpoints on")
     else
         for _, l in ipairs(HELP) do PR.Print(l) end
     end
@@ -513,6 +544,7 @@ local helloAt = -100
 local function Hello()
     if GetTime() - helloAt < 10 then return end
     helloAt = GetTime()
+    if PR.RefreshOwnRows("unspentTalentPoints") then PR.StoreOwnRows() end   -- talents may load after AllSet
     PR.SendHello()
 end
 
@@ -524,6 +556,9 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "G
                      "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
     f:RegisterEvent(e)
 end
+-- The talent system's events: registered only where the client has them (the game errors on unknown events)
+local TALENT_EVENTS = { PLAYER_LEVEL_UP = true, TRAIT_CONFIG_UPDATED = true, TRAIT_TREE_CURRENCY_INFO_UPDATED = true }
+for e in pairs(TALENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 -- An add-on loaded after login (load on demand): this player's add-on row may have changed
 local refreshQueued = false
 local function RefreshOwnRows()
@@ -535,8 +570,25 @@ local function RefreshOwnRows()
     end
 end
 
+-- A level-up or a talent change: read the unspent talent points again, 1 s later, so that spending five
+-- points one after the other sends one F message, not five
+local talentsQueued = false
+local function RefreshTalents()
+    talentsQueued = false
+    if PR.RefreshOwnRows("unspentTalentPoints") then
+        PR.StoreOwnRows()
+        PR.SendFingerprints()
+        Changed()
+    end
+end
+
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
-    if event == "ADDON_LOADED" and a1 ~= ADDON then
+    if TALENT_EVENTS[event] then
+        if PR.loggedIn and not talentsQueued then
+            talentsQueued = true
+            C_Timer.After(1, RefreshTalents)
+        end
+    elseif event == "ADDON_LOADED" and a1 ~= ADDON then
         if PR.loggedIn and not refreshQueued then
             refreshQueued = true
             C_Timer.After(2, RefreshOwnRows)

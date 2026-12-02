@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.12-alpha
+
+- **Unspent talent points make a player not ready.** Their badge turns orange, their details show "Unspent talent points: 2" in orange, and your chat line and **[Post to group]** name them ("spend 2 unspent talent points"). Every player's details show the number, 0 included.
+- A player who levels up or spends points is updated right away, with one short message and no new check.
+- `/allset talentpoints off` turns this off (and `on` turns it back on); the number still shows.
+- Players whose AllSet is older than this version show "Unspent talent points: Unknown, older AllSet" and aren't judged on it.
 ## 0.11-alpha
 
 - AllSet's icon is sharper: the gauntlet fills more of the icon, with stronger contrast and darker corners.
