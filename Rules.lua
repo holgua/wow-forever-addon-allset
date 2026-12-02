@@ -2,10 +2,10 @@
 --
 -- AllSet works in layers. Retrieving: each player's AllSet reads its own client and reports it
 -- (Items.lua defines what, Comm.lua sends it); the leader's client reads what the game shows about anyone
--- (Core.lua). State: what was reported, kept per player (PR.players, the group table in Cache.lua, PR.State). Rules: this file. A rule reads a
--- player's state and returns a violation or nothing; it never reads the game, sends a message or
--- decides how anything looks. Display: badges, the overlay and chat lines show the state, and the
--- violations on top of it.
+-- (Core.lua). State: what was reported, kept per player (PR.players, the group table in Cache.lua,
+-- PR.State). Rules: this file. A rule reads a player's state and returns a violation or nothing; it
+-- never reads the game, sends a message or decides how anything looks. Display: badges, the overlay and
+-- chat lines show the state, and the violations on top of it.
 local _, ns = ...
 local PR = ns.PR
 
