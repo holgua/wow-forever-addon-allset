@@ -21,19 +21,21 @@ Releases are automatic: push a version tag and GitHub builds the zip and uploads
 
 ## Every release
 
-1. Add the changes to `CHANGELOG.md` and commit.
+1. Add the changes to `CHANGELOG.md` under a `## <number>` heading and commit.
 2. Tag and push:
    ```
-   git tag v1.0.0-beta1
-   git push origin v1.0.0-beta1
+   git tag 2
+   git push origin 2
    ```
-   `-beta1` / `-alpha1` in the tag makes a beta / alpha file; a plain `v1.0.0` makes a release file.
+   Versions are ascending whole numbers: 1, 2, 3 and so on, one higher than the last release. The tag is just the number, with no `v` and no suffix, and it becomes the add-on's version. Other tags don't start the workflow. Every version is uploaded as a release file.
+
+   Or on GitHub: Releases → Draft a new release, type the number as a new tag on `main`, and publish. The workflow fills in the release notes from `CHANGELOG.md` and adds the zip.
 3. Watch the **Release** workflow on GitHub's Actions tab. It runs the tests first and stops if any fail.
 4. On CurseForge, check the new file is listed for game version **WoW Forever**. If it isn't, set it once by hand on the file, and set `-g` in `.github/workflows/release.yml` (see the comment there) so later uploads get it automatically.
 
-## Before tagging a full release
+## Before tagging
 
 - [ ] Tests pass (`python tests/run_tests.py`)
-- [ ] Beta tested in game with at least 2 players, one without the add-on
+- [ ] Tested in game with at least 2 players, one without the add-on
 - [ ] No Lua errors (BugSack)
-- [ ] Beta installs from the CurseForge app with WoW Forever selected
+- [ ] After the upload: the new version installs from the CurseForge app with WoW Forever selected
