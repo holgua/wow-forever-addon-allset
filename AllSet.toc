@@ -1,11 +1,11 @@
 ## Interface: 16001
 ## Title: AllSet
 ## Notes: Badges on your group frames show who is set up: has AllSet, no AllSet, not ready (a required add-on fails) or offline. Click a badge for that player's location, status and add-ons. /allset checks the group; /allset require <add-on> adds a required add-on.
-## X-Notes-Checked: 0.9-alpha
+## X-Notes-Checked: 0.10-alpha
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
-## IconTexture: Interface\Icons\Ability_Warrior_BattleShout
+## IconTexture: Interface\AddOns\AllSet\Media\AllSet
 ## AddonCompartmentFunc: AllSet_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: AllSet_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: AllSet_OnAddonCompartmentLeave

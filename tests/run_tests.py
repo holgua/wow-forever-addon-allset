@@ -849,6 +849,14 @@ proto = open(os.path.join(ADDON_DIR, "docs", "PROTOCOL.md")).read()
 check("Messages.lua" in proto and "Q;<checkId>" not in proto,
       "messages: docs/PROTOCOL.md points to Messages.lua instead of repeating the formats")
 
+# The add-on's own icon (AddOns list and add-on menu) ships in the add-on folder
+check(toc.get("IconTexture") == "Interface\\AddOns\\AllSet\\Media\\AllSet", "toc: icon is AllSet's own texture")
+tga = open(os.path.join(ROOT, "Media", "AllSet.tga"), "rb").read()
+tw, th = tga[12] | tga[13] << 8, tga[14] | tga[15] << 8
+check(tga[2] == 2 and tga[16] == 32 and (tw, th) == (64, 64),
+      "icon is an uncompressed 32-bit 64x64 TGA (%dx%d, %d-bit, type %d)" % (tw, th, tga[16], tga[2]))
+check(len(tga) >= 18 + tga[0] + 64 * 64 * 4, "icon TGA holds all its pixels")
+
 fails = [n for ok, n in results if not ok and n]
 for ok, n in results:
     if n:
