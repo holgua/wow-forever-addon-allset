@@ -41,3 +41,13 @@ Versions are `0.N-alpha`: 0.2-alpha, 0.3-alpha and so on (0.1 was the only relea
 - [ ] Tested in game with at least 2 players, one without the add-on
 - [ ] No Lua errors (BugSack)
 - [ ] After the upload: the new version installs from the CurseForge app with WoW Forever selected
+
+## Repository protection
+
+Every release is installed on testers' computers automatically (CurseForge alpha, WowUp, install scripts), so whoever can push to `main` or create tags can ship code to them. Keep that to the owner:
+
+- Two-factor authentication on the owner's GitHub account.
+- Settings → Rules → Rulesets: protect `main` (require a pull request, block force pushes and deletion). Don't restrict tag creation: the release workflow creates the version tags.
+- Settings → Collaborators: only people who should be able to publish.
+- Settings → Actions → General: "Allow holgua, and select non-holgua, actions" with GitHub-created actions and `BigWigsMods/packager` allowed; fork pull request workflows need approval.
+- Keep the `CF_API_KEY` token only in the repository secret.

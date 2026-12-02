@@ -20,12 +20,12 @@ If you already have AllSet from the CurseForge app, remove it there first, so on
 
 Test versions show up here once CurseForge has reviewed them, which can take from minutes to a day.
 
-## By hand on a Mac (script)
+## By hand with a script (Windows, macOS, Linux)
 
-Download [install-latest-macos.sh](https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install-latest-macos.sh), then in Terminal:
+[scripts/install](../scripts/install) has one script per system. Each installs the newest version (test versions included) in place of the old one; run it again for each new version.
 
-```
-bash ~/Downloads/install-latest-macos.sh
-```
+- **Windows:** download [install-allset-windows.cmd](https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd) and double-click it. If Windows says it protected your PC, click **More info** → **Run anyway**.
+- **macOS:** download [install-allset-macos.sh](https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-macos.sh), then in Terminal: `bash ~/Downloads/install-allset-macos.sh`
+- **Linux:** download [install-allset-linux.sh](https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh), then: `bash ~/Downloads/install-allset-linux.sh`
 
-It installs the newest version (test versions included) into `/Applications/World of Warcraft/_forever_/Interface/AddOns/AllSet`, replacing the old one. Run it again for each new version. If WoW is installed somewhere else, put `WOW_DIR="/path/to/World of Warcraft"` in front of the command.
+If WoW isn't in the usual place, see [scripts/install/README.md](../scripts/install/README.md).

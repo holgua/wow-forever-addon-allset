@@ -1,0 +1,52 @@
+# Runs the install scripts in scripts/install on real macOS, Linux and Windows machines against a
+# mock WoW Forever folder (scripts/install/tests): fresh install, already up to date, replacing an
+# older version, no internet, AddOns folder not writable, WoW not found, and run from a folder with
+# spaces and an apostrophe in its name.
+name: Install scripts
+
+on:
+  push:
+    paths:
+      - "scripts/install/**"
+      - ".github/workflows/install-scripts.yml"
+  release:
+    types: [published]   # also check them against every new release
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # avoids GitHub's API rate limit on shared runners
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-macos.sh
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-linux.sh
+      - name: Finds a Lutris-style Wine prefix by itself
+        run: |
+          game="$HOME/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_"
+          mkdir -p "$game"
+          bash scripts/install/install-allset-linux.sh
+          test -f "$game/Interface/AddOns/AllSet/AllSet.toc"
+      - name: Asks which one when WoW is in two Wine prefixes
+        run: |
+          mkdir -p "$HOME/.wine/drive_c/Program Files (x86)/World of Warcraft/_forever_"
+          if bash scripts/install/install-allset-linux.sh 2> err.txt; then exit 1; fi
+          cat err.txt
+          grep 'more than one place' err.txt
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./scripts/install/tests/test-windows.ps1

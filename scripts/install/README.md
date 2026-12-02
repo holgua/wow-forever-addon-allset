@@ -1,0 +1,47 @@
+# Install scripts
+
+Each script downloads the newest AllSet version from GitHub Releases (test versions included) and installs it into WoW Forever's `Interface/AddOns/AllSet`, replacing the old copy. Run it again for each new version. If the game is running, type `/reload` afterwards.
+
+| System | Script | How to run |
+| --- | --- | --- |
+| Windows | [install-allset-windows.cmd](install-allset-windows.cmd) | Download, then double-click. If Windows says it protected your PC, click **More info** → **Run anyway**. |
+| macOS | [install-allset-macos.sh](install-allset-macos.sh) | In Terminal: `bash ~/Downloads/install-allset-macos.sh` |
+| Linux | [install-allset-linux.sh](install-allset-linux.sh) | In a terminal: `bash ~/Downloads/install-allset-linux.sh` |
+
+Where they look for WoW:
+
+- **Windows:** the folder Battle.net recorded, then `C:\Program Files (x86)\World of Warcraft` and `C:\Program Files\World of Warcraft`.
+- **macOS:** `/Applications/World of Warcraft`.
+- **Linux:** the usual Wine prefixes: Lutris (`~/Games/<name>/drive_c/…`), `~/.wine`, Steam/Proton `compatdata`, and Bottles.
+
+If WoW is somewhere else, set `WOW_DIR` to the `World of Warcraft` folder (the one that contains `_forever_`):
+
+- Windows (Command Prompt): `set WOW_DIR=D:\Games\World of Warcraft` and then run the script from that window.
+- macOS and Linux: `WOW_DIR="/path/to/World of Warcraft" bash install-allset-macos.sh`
+
+What they handle:
+
+- **WoW not found** (or, on Linux, found in more than one Wine prefix): stops and says how to set `WOW_DIR`.
+- **No `AddOns` folder yet:** creates it.
+- **AllSet already installed:** says "already up to date" if it's the newest version, otherwise replaces it and says from which version to which. `ALLSET_FORCE=1` reinstalls anyway.
+- **Folder not writable:** checks before downloading and says so; on Windows, right-click the script and choose **Run as administrator**.
+- **No internet or a damaged download:** says so and changes nothing.
+- **Failure halfway:** the new version is copied next to the old one and then swapped in, so the old version stays if anything goes wrong.
+- **Where the script is saved and run from** doesn't matter.
+
+`tests/` checks all of this on real Windows, macOS and Linux machines in the **Install scripts** workflow, on every change to these scripts and every new release.
+
+## Security
+
+The scripts run on testers' computers, so they trust as little as possible:
+
+- **Only this repository.** The download address must be `https://github.com/holgua/wow-forever-addon-allset/releases/download/…/AllSet-…-forever.zip`; anything else is refused. Only `https` is used, with TLS 1.2 or newer, including redirects.
+- **Look before unpacking.** Every path in the zip must be inside `AllSet/`, with no `..` and no links. After unpacking, the folder may only hold plain add-on files (`.lua`, `.toc`, `.xml`, `.tga`, `.blp`, `.ttf`, `.ogg`, `.mp3`, `.txt`, `.md`, `LICENSE`): no hidden files, no programs. Downloads over 20 MB are refused.
+- **Nothing runs.** The scripts only copy files into `Interface/AddOns/AllSet`. They never run anything they download, and the game runs add-on code in its own sandbox, without access to the rest of the computer.
+- **No elevated rights needed,** and none are suggested except on Windows when the WoW folder itself requires it.
+- **No secrets.** A `GITHUB_TOKEN` in a tester's environment is never sent anywhere; only GitHub's own test machines use one, and only towards `api.github.com`.
+
+What the scripts can't protect against, and how it's covered instead:
+
+- **A fake copy of a script.** Testers should only get the scripts from this repository (links in [docs/TESTERS.md](../../docs/TESTERS.md)), never from a chat attachment or another site.
+- **Someone publishing a bad release from this repository.** That needs write access to the repository; see "Repository protection" in [docs/RELEASING.md](../../docs/RELEASING.md).
