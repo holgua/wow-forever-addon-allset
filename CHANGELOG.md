@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.11-alpha
+
+- AllSet's icon is sharper at small sizes: stronger contrast, a calmer glow and a dark outline around the gauntlet.
+
 ## 0.10-alpha
 
 - AllSet has its own icon in the AddOns list and in the add-on menu next to the minimap: an armoured gauntlet giving a thumbs-up.
