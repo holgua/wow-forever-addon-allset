@@ -1,20 +1,21 @@
--- AllSet: one badge per player on Forever's default raid-style group frames
---   installed: green disc with a tick      not installed, or a required add-on fails ("not ready"):
---                                          orange disc with "!" and an orange frame outline
---   offline:   grey disc with "-"           checking:      gold ring with "..."
+-- AllSet: one badge per player on Forever's default raid-style group frames, AllSet's own painted icons:
+--   installed: the AllSet icon, thumbs-up on green      not ready: thumbs-down on yellow, orange frame outline
+--   missing:   thumbs-down on red, orange frame outline  checking:  hourglass on blue
+--   offline:   the grey background alone
 -- Click a badge: that player's panel (DebugPanel.lua). Right-click: hide all badges.
 local _, ns = ...
 local PR = ns.PR
 
 local FADE = 120            -- green and grey badges go away 2 minutes after they settle
-local SIZE = 16
+local SIZE = 20
 
+local MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
 local LOOK = {
-    installed = { disc = { 0.07, 0.48, 0.23 }, glyph = nil,   tick = true },
-    missing   = { disc = { 1.00, 0.48, 0.10 }, glyph = "!",   glyphColor = { 0.10, 0.04, 0.00 } },
-    notready  = { disc = { 1.00, 0.48, 0.10 }, glyph = "!",   glyphColor = { 0.10, 0.04, 0.00 } },
-    offline   = { disc = { 0.36, 0.36, 0.40 }, glyph = "-",   glyphColor = { 1, 1, 1 } },
-    checking  = { disc = { 1.00, 0.82, 0.00 }, glyph = "...", glyphColor = { 1.00, 0.82, 0.00 }, ring = true },
+    installed = MEDIA .. "AllSet",
+    missing   = MEDIA .. "NoAllSet",
+    notready  = MEDIA .. "NotReady",
+    offline   = MEDIA .. "Offline",
+    checking  = MEDIA .. "Checking",
 }
 PR.BADGE_LOOK = LOOK
 
@@ -33,46 +34,17 @@ local function Track(frame)
     if frame and not tracked[frame] then tracked[frame] = true end
 end
 
--- Paint a round mark
+-- A badge's icon
 function PR.MakeMark(parent, size)
     local m = CreateFrame("Frame", nil, parent)
     m:SetSize(size, size)
-    local mask = m:CreateMaskTexture()
-    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
-    mask:SetAllPoints()
-    m.disc = m:CreateTexture(nil, "ARTWORK")
-    m.disc:SetAllPoints()
-    m.disc:AddMaskTexture(mask)
-    local innerMask = m:CreateMaskTexture()
-    innerMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
-    innerMask:SetPoint("TOPLEFT", 2, -2); innerMask:SetPoint("BOTTOMRIGHT", -2, 2)
-    m.inner = m:CreateTexture(nil, "ARTWORK", nil, 1)
-    m.inner:SetPoint("TOPLEFT", 2, -2); m.inner:SetPoint("BOTTOMRIGHT", -2, 2)
-    m.inner:AddMaskTexture(innerMask)
-    m.inner:SetColorTexture(0.10, 0.08, 0.06)
-    m.tick = m:CreateTexture(nil, "OVERLAY")
-    m.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    m.tick:SetDesaturated(true)
-    m.tick:SetVertexColor(1, 1, 1)
-    m.tick:SetPoint("CENTER", 0, 0)
-    m.tick:SetSize(size * 0.9, size * 0.9)
-    m.glyph = m:CreateFontString(nil, "OVERLAY", size >= 20 and "GameFontNormalLarge" or "GameFontNormalSmall")
-    m.glyph:SetPoint("CENTER", 0, 1)
+    m.icon = m:CreateTexture(nil, "ARTWORK")
+    m.icon:SetAllPoints()
     return m
 end
 
 function PR.PaintMark(m, state)
-    local look = LOOK[state]
-    m.disc:SetColorTexture(look.disc[1], look.disc[2], look.disc[3])
-    m.inner:SetShown(look.ring == true)
-    m.tick:SetShown(look.tick == true)
-    if look.glyph then
-        m.glyph:SetText(look.glyph)
-        m.glyph:SetTextColor(look.glyphColor[1], look.glyphColor[2], look.glyphColor[3])
-        m.glyph:Show()
-    else
-        m.glyph:Hide()
-    end
+    m.icon:SetTexture(LOOK[state])
 end
 
 local function Outline(holder, r, g, b)
