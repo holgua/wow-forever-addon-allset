@@ -1,8 +1,8 @@
 # AllSet
 
-A WoW Forever add-on. A group leader types `/allset` and every player on the default raid-style group frames gets a badge: has AllSet, no AllSet, offline, or checking. Clicking a badge opens that player's overlay. Every player in the group installs it. Users are group leaders who run groups of new or returning players.
+A WoW Forever add-on. A group leader types `/allset` and every player on the default raid-style group frames gets a badge: has AllSet, no AllSet or not ready (a required add-on fails), offline, or checking. Clicking a badge opens that player's overlay. Every player in the group installs it. Users are group leaders who run groups of new or returning players.
 
-Version 1 (the MVP) checks one thing: whether each player has AllSet. Later levels (required add-ons, town check, door check) are designed but not built.
+Version 1 (the MVP) checks whether each player has AllSet. Level 2, required add-ons, is built (0.3-alpha). Later levels (town check, door check) are designed but not built.
 
 ## The game
 
@@ -15,10 +15,11 @@ Version 1 (the MVP) checks one thing: whether each player has AllSet. Later leve
 
 | File | What it does |
 | --- | --- |
-| `Comm.lua` | Hidden add-on messages, prefix `AllSet`, protocol 1. `Q;<checkId>;<protocol>;<senderGUID>` query, `A;<checkId>;<protocol>;<version>;<senderGUID>` answer, `H;<protocol>;<version>;<senderGUID>` hello on load and on joining a group. Unknown types are ignored, so new ones can be added without breaking old clients. Send queue with 0.1 s gaps. |
+| `Comm.lua` | Hidden add-on messages, prefix `AllSet`, protocol 1. `Q;<checkId>;<protocol>;<senderGUID>` query, `A;<checkId>;<protocol>;<version>;<senderGUID>` answer, `H;<protocol>;<version>;<senderGUID>` hello on load and on joining a group. With a required list: `R;<checkId>;<protocol>;<part>/<parts>;<senderGUID>;<name>,<name>…` after the query (split to fit 255 bytes) and `S;<checkId>;<protocol>;<senderGUID>;<letters>` answer, one letter per add-on (L loaded, O disabled, M missing, V out of date, D/B dependency missing/disabled, E can't load). Unknown types are ignored, so new ones can be added without breaking old clients. Send queue with 0.1 s gaps. |
+| `AddOns.lua` | Required add-ons: the list (`AllSetDB.required`, up to 10 folder names, `/allset require`/`unrequire`/`addons`), this client's state per add-on (`C_AddOns.GetAddOnInfo`, `IsAddOnLoaded`, `GetAddOnEnableState`), state letters and their labels and chat wording. |
 | `Core.lua` | Per-player state (`PR.players[guid]`), roster, checks (3 s wait), automatic re-check on join or coming online (at most every 10 s, only after the leader ran a check this session), offline duration, chat lines, `[Post to group]` link (`addon:AllSet:post` via `EventRegistry` "SetItemRef"), slash commands, add-on menu. |
-| `Badges.lua` | Badges on `CompactUnitFrame`s (hook on `CompactUnitFrame_SetUnit` plus a scan of `CompactPartyFrameMember*`, `CompactRaidFrame*`, `CompactRaidGroup*Member*`). Green and grey fade after 2 min, orange stays. Hidden in combat. Click opens the overlay, right-click hides all. |
-| `Overlay.lua` | One player's overlay: name (class colour), role, "Level N Class", verdict, Location, Status. Refreshes twice a second while open. Esc closes it. |
+| `Badges.lua` | Badges on `CompactUnitFrame`s (hook on `CompactUnitFrame_SetUnit` plus a scan of `CompactPartyFrameMember*`, `CompactRaidFrame*`, `CompactRaidGroup*Member*`). Green and grey fade after 2 min, orange (no AllSet, not ready) stays. Hidden in combat. Click opens the overlay, right-click hides all. |
+| `Overlay.lua` | One player's overlay: name (class colour), role, "Level N Class", verdict, Location, Status, then an AddOns group with only the failing required add-ons. Refreshes twice a second while open. Esc closes it. |
 
 There are no libraries. Players are matched by GUID.
 
@@ -43,7 +44,7 @@ python tests/run_tests.py
 
 `tests/mock.lua` is a fake WoW client; `tests/run_tests.py` runs one Lua runtime per simulated player with a shared fake network and clock (parties, a 40-player raid, joins, reconnects, installs mid-session, combat). Every change keeps all tests passing and adds tests for new behaviour. The **Tests** workflow runs them on every push.
 
-Not covered by the tests, to check in game: the `CompactUnitFrame_SetUnit` hook, `addon:` chat links, `C_Map.GetBestMapForUnit` and `UnitInRange` for party members.
+Not covered by the tests, to check in game: the `CompactUnitFrame_SetUnit` hook, `addon:` chat links, `C_Map.GetBestMapForUnit` and `UnitInRange` for party members, and the `C_AddOns` functions (states for disabled, out-of-date and load-on-demand add-ons).
 
 ## Git and releases
 

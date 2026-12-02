@@ -1,5 +1,6 @@
 -- AllSet: one badge per player on Forever's default raid-style group frames
---   installed: green disc with a tick      not installed: orange disc with "!" and an orange frame outline
+--   installed: green disc with a tick      not installed, or a required add-on fails ("not ready"):
+--                                          orange disc with "!" and an orange frame outline
 --   offline:   grey disc with "-"           checking:      gold ring with "..."
 -- Click a badge: that player's overlay. Right-click: hide all badges.
 local ADDON, ns = ...
@@ -11,12 +12,13 @@ local SIZE = 16
 local LOOK = {
     installed = { disc = { 0.07, 0.48, 0.23 }, glyph = nil,   tick = true },
     missing   = { disc = { 1.00, 0.48, 0.10 }, glyph = "!",   glyphColor = { 0.10, 0.04, 0.00 } },
+    notready  = { disc = { 1.00, 0.48, 0.10 }, glyph = "!",   glyphColor = { 0.10, 0.04, 0.00 } },
     offline   = { disc = { 0.36, 0.36, 0.40 }, glyph = "-",   glyphColor = { 1, 1, 1 } },
     checking  = { disc = { 1.00, 0.82, 0.00 }, glyph = "...", glyphColor = { 1.00, 0.82, 0.00 }, ring = true },
 }
 PR.BADGE_LOOK = LOOK
 
-local STATE_TEXT = { installed = "Has AllSet", missing = "No AllSet", offline = "Offline", checking = "Checking" }
+local STATE_TEXT = { installed = "Has AllSet", missing = "No AllSet", notready = "Not ready", offline = "Offline", checking = "Checking" }
 
 local tracked = {}          -- [unit frame] = true
 local badges = {}           -- [unit frame] = badge
@@ -117,7 +119,7 @@ local function MakeBadge(uf)
 end
 
 local function Visible(guid, state)
-    if state == "missing" or state == "checking" then return true end
+    if state == "missing" or state == "notready" or state == "checking" then return true end
     local p = PR.players[guid]
     local since = math.max(PR.shownAt or 0, (p and p.finalAt) or 0)
     return GetTime() - since < FADE
@@ -141,7 +143,7 @@ function PR.UpdateBadges()
             b.guid, b.unit, b.state = guid, unit, state
             PR.PaintMark(b.mark, state)
             b:Show()
-            b.outline:SetShown(state == "missing")
+            b.outline:SetShown(state == "missing" or state == "notready")
         elseif b then
             b:Hide()
             b.outline:Hide()

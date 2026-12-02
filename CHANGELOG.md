@@ -1,5 +1,14 @@
 # AllSet
 
+## 0.3-alpha
+
+- **Required add-ons.** Keep a list of up to 10 add-ons everyone in your group must have: `/allset require <name>` adds one of your own add-ons (part of its name is enough), `/allset unrequire <name>` removes one, `/allset addons` shows the list. The list is saved for your account.
+- With a list, every check also asks each player's AllSet about those add-ons. A player who has AllSet but is missing one, or has it disabled, out of date or unable to load, gets the orange badge. Their overlay says "Not ready" and lists only the add-ons that fail, in the AddOns menu's words.
+- Your chat line names them, for example "Not ready: Cira Moonwhisper (BugSack: Disabled)". **[Post to group]** tells each of them what to do: "turn on BugSack in the AddOns menu", "install Details".
+- When a not-ready player reloads, AllSet checks again by itself, so they turn green once their add-ons are fixed.
+- Players whose AllSet is older than this version can't report add-ons; they show "Required add-ons: Unknown, older AllSet".
+- With an empty list (the default) nothing changes.
+
 ## 0.2-alpha
 
 No changes for players. First version on the CurseForge alpha channel, for testers.
