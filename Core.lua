@@ -246,8 +246,8 @@ function PR.StartCheck(auto)
         return
     end
 
-    if not PR.GroupChannel() then
-        if not auto then PR.Print("You're not in a group.") end
+    if not PR.GroupChannel() and not PR.debug then
+        if not auto then PR.Print("You're not in a group. To see your own badge and details: /allset debug") end
         return
     end
 
@@ -273,7 +273,7 @@ function PR.StartCheck(auto)
     PR.lastAuto = GetTime()
     PR.ShowBadges()
 
-    PR.SendQuery(id, check.channel)
+    if check.channel then PR.SendQuery(id, check.channel) end      -- debug, alone: nobody to ask
     if next(check.pending) then
         Changed()
         C_Timer.After(WAIT, function() PR.FinishCheck(id) end)
@@ -447,6 +447,30 @@ if EventRegistry and EventRegistry.RegisterCallback then
 end
 
 ---------------------------------------------------------------------------
+-- Debug: while you're not in a group, your own badge on your player frame and your own details.
+-- Off after every reload and as soon as you join a group. Sends nothing.
+---------------------------------------------------------------------------
+PR.debug = false
+
+function PR.Debugging() return PR.debug and not PR.GroupChannel() end
+
+function PR.SetDebug(on)
+    if on and PR.GroupChannel() then
+        PR.debug = false
+        return PR.Print("Debug is for when you're not in a group.")
+    end
+    PR.debug = on
+    if on then
+        PR.Print("Debug on: your badge is on your player frame. Turn off: /allset debug")
+        PR.StartCheck(false)
+    else
+        PR.Print("Debug off.")
+        if PR.HideOverlay then PR.HideOverlay() end
+        Changed()
+    end
+end
+
+---------------------------------------------------------------------------
 -- Commands and add-on menu
 ---------------------------------------------------------------------------
 local HELP = {
@@ -457,6 +481,7 @@ local HELP = {
     "/allset require <name>  - add one of your add-ons to that list",
     "/allset unrequire <name>  - remove an add-on from that list",
     "/allset talentpoints on|off  - whether unspent talent points make a player not ready",
+    "/allset debug  - while you're not in a group: your own badge on your player frame",
 }
 
 function PR.Slash(msg)
@@ -473,6 +498,8 @@ function PR.Slash(msg)
         PR.Require((msg or ""):match("^%s*%S+%s*(.*)$"))
     elseif cmd == "unrequire" then
         PR.Unrequire((msg or ""):match("^%s*%S+%s*(.*)$"))
+    elseif cmd == "debug" then
+        PR.SetDebug(not PR.debug)
     elseif cmd == "talentpoints" then
         local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
         if arg == "on" or arg == "off" then PR.SetRuleEnabled("unspent-talent-points", arg == "on") end
@@ -509,6 +536,10 @@ function PR.ScheduleAuto()
 end
 
 function PR.RosterChanged()
+    if PR.debug and PR.GroupChannel() then          -- joined a group: debug ends, the group frames take over
+        PR.debug = false
+        PR.Print("Debug off: you're in a group.")
+    end
     local fresh, now = {}, GetTime()
     local recheck = false
     for _, m in ipairs(PR.Roster()) do

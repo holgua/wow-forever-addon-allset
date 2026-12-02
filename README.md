@@ -35,6 +35,7 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset unrequire <name>` | Remove an add-on from that list |
 | `/allset addons` | Show that list |
 | `/allset talentpoints on` or `off` | Whether unspent talent points make a player not ready (on at first) |
+| `/allset debug` | While you're not in a group: your own badge on your player frame, and your details when you click it. Sends nothing. Ends when you join a group or reload |
 | `/allset help` | List the commands |
 
 You can also click AllSet (the thumbs-up icon) in the add-on menu next to the minimap. Right-click any badge to hide them all.
