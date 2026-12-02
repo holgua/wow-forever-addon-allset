@@ -1,68 +1,72 @@
 # How AllSet talks to the group
 
-## The approach: ask, don't collect
+## The approach: a group table
 
-Each player's AllSet answers only the question the player running the check asks. It never sends everything it could know so that the checker can pick what to show.
+Every AllSet in the group shares the same agreed state about its own player. Think of it as one table for the whole group: one row per player and item, each row written only by that player's own AllSet, and a copy (a replica) on every client that shows something.
 
-- **The checker asks.** A check sends a query, plus whatever that check needs, for example the list of required add-ons.
-- **Each player's AllSet decides.** It looks at its own client, works out the verdict for each item (loaded, disabled, missing, out of date and so on) and sends back only those verdicts.
-- **The checker shows them.** Badges, overlays and chat lines are built from the answers.
+- **What players send is defined in one place.** `Items.lua` lists the items (today one: `addons`, every installed add-on with its state). If something isn't in that table, AllSet doesn't send it.
+- **Each row has a fingerprint.** A 6-character hash of the row's value. The same value gives the same fingerprint on every client and across reloads, so a fingerprint says whether a copy is current without sending the row.
+- **Fingerprints travel, rows are asked for.** Answers, hellos and `F` messages carry only fingerprints. A client that shows something (it ran `/allset` this session) asks for a row only when it doesn't hold one with that fingerprint. The owner whispers the row back to whoever asked.
+- **Rules judge the copies.** The checker's required list stays on the checker's client. `Rules.lua` reads the rows it holds and decides who is not ready. Changing the list sends nothing.
 
-Decided with the user on 2 Dec 2026, for every level (AllSet installed, required add-ons, town check, door check).
+Decided with the user on 2 Dec 2026 (design note: https://claude.ai/artifact/7RCiZZNhNfzp9t2qAyhZE9). It replaces protocol 1's "ask, don't collect" (required list sent, verdicts answered), which nobody uses any more; protocol 1's `R` and `S` messages are gone.
 
 ### Why
 
-- **Small and reliable.** One short answer per player, even in a raid of 40. Midnight blocks some add-on messages in instances and combat, so the fewer messages a check needs, the fewer it loses. Sending everything would mean several messages per player per check for add-ons alone, and constant traffic for bags, durability, buffs and quests at the later levels.
-- **Shares only what was asked.** Anyone in the group can run a check, so a player's AllSet tells them only what the check asks about: never the full add-on list, bag contents or anything else. The README's "What it shares" section states this and must stay true.
-- **Only the player's client knows.** Whether an add-on is disabled, out of date or missing a dependency, or what is in a player's bags, can be read only by that player's own client. That client has to do the work either way.
-- **One pattern for every level.** Town and door checks use the same shape: the checker sends its settings, and each player answers with one verdict per item.
+- **One mechanism for every item.** Town and door checks add items to `Items.lua`; the cache, the asks and the rows stay the same.
+- **Cheap after the first check.** A later check is one query and one answer per player. Rows move only when a player's state changed (an add-on turned on, a reload with a different set), and only to clients that show something.
+- **Rules and display stay apart from sending.** The leader can change the required list, or later the rules, without a new round of messages.
+- **Only the player's client knows.** Whether an add-on is disabled, out of date or missing a dependency can be read only by that player's own client, so each row is written there.
 
-### What it costs
+### What it shares
 
-- A change of the checker's settings (such as the add-on list) needs a new round of questions. AllSet runs one by itself when the list changes, if the checker has already checked this session.
-- A new kind of check needs a new AllSet on every player's side. Until they update, those players show as unknown ("Unknown, older AllSet") rather than as passing.
+Every installed add-on's folder name and state, sent to group members whose AllSet asks for it (they ran a check this session). Nothing else. The README's "What it shares" section states this and must stay true.
 
-### Rules for new messages
+### Rules for new items and messages
 
-- Ask for what the check needs. Answer with verdicts, not raw data.
-- Each message is at most 255 bytes. Split a long question into numbered parts (`<part>/<parts>`). Keep answers to one message per player and check.
-- Add new message types instead of changing old ones. Old clients ignore types they don't know, and the checker shows their players as unknown.
+- A new item goes in `Items.lua` with a `read` (this client only) and a `decode`. It gets a fingerprint and travels like `addons`.
+- Each message is at most 255 bytes. A long row is split into numbered parts (`<part>/<parts>`) and accepted only when all parts are in and the fingerprint matches.
+- Add new message types instead of changing old ones. Old clients ignore types they don't know.
 - Wire protocol changes need the user's OK (project instructions).
 
-## Messages (protocol 1)
+## Messages (protocol 2)
 
-Prefix `AllSet`, fields separated by `;`, sent to the group channel (PARTY, RAID or INSTANCE_CHAT) through a queue with 0.1 s between messages. A message the game refuses (over its per-prefix allowance, or blocked in restricted content) is sent again every second and dropped after a minute. A late answer to the latest check still counts: it turns an orange "No AllSet" green.
-
-### Budget per check
-
-The tests hold every check to these numbers (raid of 40, ten long required add-on names):
-
-| | Messages |
-| --- | --- |
-| Checker | 1 query + up to 3 list parts |
-| Each other player | 1 answer + 1 add-on states |
-| Whole raid | 82 messages, at most 3.2 KB |
-
-Automatic checks run at most once every 10 seconds, so a raid forming or everyone reloading never goes over the game's allowance of about 10 messages at once and 1 a second per prefix (the retail numbers; still to be measured on Forever).
+Prefix `AllSet`, fields separated by `;`. `Q`, `A`, `H`, `F` and `K` go to the group channel (PARTY, RAID or INSTANCE_CHAT); `I` is whispered to the asker, and sent to the group channel instead if the game refuses the whisper. Everything goes through a queue with 0.1 s between messages. A message the game refuses (over its per-prefix allowance, or blocked in restricted content) is sent again every second and dropped after a minute. A late answer to the latest check still counts.
 
 | Type | Format | Sent by | When |
 | --- | --- | --- | --- |
-| Query | `Q;<checkId>;<protocol>;<senderGUID>` | Checker | Every check |
-| Answer | `A;<checkId>;<protocol>;<version>;<senderGUID>` | Every AllSet that hears a query | Right away |
-| Hello | `H;<protocol>;<version>;<senderGUID>` | Every AllSet | On load and on joining a group |
-| Required add-ons | `R;<checkId>;<protocol>;<part>/<parts>;<senderGUID>;<name>,<name>,...` | Checker | After the query, only with a non-empty list. Folder names, split into parts to fit 255 bytes |
-| Add-on states | `S;<checkId>;<protocol>;<senderGUID>;<letters>` | Every AllSet that gets all parts of an `R` | Right away |
+| Query | `Q;<checkId>;2;<GUID>` | Checker | Every check |
+| Answer | `A;<checkId>;2;<version>;<GUID>;<fingerprints>` | Every AllSet that hears a query | Right away |
+| Hello | `H;2;<version>;<GUID>;<fingerprints>` | Every AllSet | On load and on joining a group |
+| Fingerprints | `F;2;<GUID>;<fingerprints>` | Every AllSet | A row changed without a reload (an add-on loaded on demand) |
+| Ask | `K;2;<askerGUID>;<item>;<id>,<id>,...` | A client that shows something | It lacks a row with the announced fingerprint. `<id>` is the last 8 characters of a player's GUID; asks are gathered for 0.3 s and packed into as few messages as fit |
+| Row | `I;2;<GUID>;<item>;<fp>;<part>/<parts>;<value>` | The row's owner | Its id is in an ask. At most once every 5 s per asker, item and fingerprint |
 
-Add-on state letters, one per add-on in list order:
+`<fingerprints>` is `addons=k7Qx2m`, one `name=fp` per item, comma-separated.
 
-| Letter | Meaning (words of the game's AddOns menu) | Told to the player |
+The `addons` row's value is every installed add-on as `folder:letter`, comma-separated, in the game's order (`BugSack:L,Details:O`). Folder names containing `,` `:` or `;` are left out.
+
+| Letter | Meaning (words of the game's AddOns menu) |
+| --- | --- |
+| L | Loaded, or enabled and load-on-demand |
+| O | Disabled |
+| V | Out of date |
+| D | Dependency missing |
+| B | Dependency disabled |
+| E | Can't load (corrupt, incompatible, banned) |
+
+An add-on on the required list that isn't in a player's row is Missing.
+
+A player who answers with protocol 1 (no fingerprints) runs an AllSet older than 0.7-alpha. The checker shows "AddOns: Unknown, older AllSet".
+
+### Budget
+
+The tests hold every check to these numbers (raid of 40, each player with ten long add-on names):
+
+| | First check of a session | Every later check |
 | --- | --- | --- |
-| L | Loaded, or enabled and load-on-demand | Nothing |
-| O | Disabled | turn on X in the AddOns menu |
-| M | Missing | install X |
-| V | Out of date | update X |
-| D | Dependency missing | install the add-ons X needs |
-| B | Dependency disabled | turn on the add-ons X needs in the AddOns menu |
-| E | Can't load (corrupt, incompatible, banned) | reinstall X |
+| Checker | 1 query + up to 2 asks | 1 query |
+| Each other player | 1 answer + 1 row in up to 3 parts | 1 answer |
+| Whole raid | 40 messages + 2 asks + 117 row parts, at most 26 KB (rows whispered) | 40 messages, at most 2.4 KB |
 
-A player who answers `A` but no `S` within the 3-second wait runs an AllSet older than 0.3-alpha. The checker shows "Required add-ons: Unknown, older AllSet" and tells them to update AllSet.
+Everyone reloading with unchanged add-ons sends 39 hellos and nothing else: same fingerprints, no asks. Automatic checks run at most once every 10 seconds, so a raid forming or everyone reloading never goes over the game's allowance of about 10 messages at once and 1 a second per prefix (the retail numbers; still to be measured on Forever).

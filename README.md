@@ -11,7 +11,7 @@ AllSet is a group check for WoW Forever, made for whoever leads groups of new or
 
 Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost. The details stay current while they're open.
 
-Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge is orange and their details list the add-ons that fail.
+Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge is orange and their details list the add-ons that fail. Every player's details show how many of their add-ons are loaded and which aren't.
 
 Your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
 
@@ -42,7 +42,7 @@ Green and grey badges go away after 2 minutes; orange ones stay until the player
 
 ## What it shares
 
-Only that AllSet is installed and its version number, and, when the player running the check has a list of required add-ons, whether each of those add-ons is loaded. Nothing about any other add-on is sent. It goes as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
+That AllSet is installed and its version number, and every add-on you have installed with its state (loaded, disabled, out of date and so on). Your add-on list goes only to group members whose AllSet asks for it, after they ran a check this session; your list of required add-ons is never sent. It goes as a hidden add-on message to your own group. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
 
 ## Good to know
 

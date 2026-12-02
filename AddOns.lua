@@ -1,11 +1,11 @@
--- AllSet: required add-ons. The player running a check keeps a list of up to 10 add-ons (folder names);
--- every AllSet in the group reports one state per add-on, and the checker sees who isn't set up.
+-- AllSet: add-ons. This client's state per add-on (read for its addons row, Items.lua), the commands
+-- that edit the required list (a setting of the required-addons rule, Rules.lua), and the wording.
 local ADDON, ns = ...
 local PR = ns.PR
 
 PR.REQUIRED_MAX = 10
 
--- One letter per add-on on the wire. L passes; everything else is a problem.
+-- One letter per add-on in the addons row. M is never sent: an add-on that isn't in the row is missing.
 -- Labels use the words of the game's AddOns menu.
 PR.ADDON_STATES = {
     L = { label = "Loaded" },
@@ -41,12 +41,6 @@ function PR.AddOnState(name)
     return "E"
 end
 
-function PR.AddOnStates(list)
-    local t = {}
-    for i, name in ipairs(list) do t[i] = PR.AddOnState(name) end
-    return table.concat(t)
-end
-
 ---------------------------------------------------------------------------
 -- The list
 ---------------------------------------------------------------------------
@@ -68,10 +62,19 @@ end
 local function Find(part)
     local q = part:lower()
     local exact, found = nil, {}
-    for _, a in ipairs(Installed()) do
-        local f, t = a.folder:lower(), a.title:lower()
-        if f == q or t == q then exact = a.folder end
-        if f:find(q, 1, true) or t:find(q, 1, true) then found[#found + 1] = a.folder end
+    local seen = {}
+    local function Consider(folder, title)
+        local f, t = folder:lower(), title:lower()
+        if seen[f] then return end
+        if f == q or t == q then exact = folder end
+        if f:find(q, 1, true) or t:find(q, 1, true) then found[#found + 1] = folder; seen[f] = true end
+    end
+    for _, a in ipairs(Installed()) do Consider(a.folder, a.title) end
+    -- Add-ons other players in the group have, from the rows this client holds: a leader can require
+    -- an add-on they don't use themselves
+    for guid in pairs(PR.players) do
+        local row = PR.Row(guid, "addons")
+        if row then for _, a in ipairs(row.list) do Consider(a.folder, a.folder) end end
     end
     if exact then return { exact } end
     return found
@@ -87,10 +90,11 @@ local function PrintList()
 end
 PR.PrintRequired = PrintList
 
--- The list changed: if the checker has checked this session, check again so badges and overlays match it
+-- The list changed: the rule judges the rows this client already holds again; nothing is sent
 local function ListChanged()
     PrintList()
-    if PR.hasChecked and PR.GroupChannel() then PR.StartCheck(false) end
+    if PR.check and PR.check.done then PR.last = PR.Summary(PR.check.roster) end
+    PR.Changed()
 end
 
 function PR.Require(part)
@@ -101,13 +105,13 @@ function PR.Require(part)
         return PR.Print(("The list already has %d add-ons. Remove one first: /allset unrequire <name>"):format(PR.REQUIRED_MAX))
     end
     local found = Find(part)
-    if #found == 0 then return PR.Print(('No installed add-on matches "%s".'):format(part)) end
+    if #found == 0 then return PR.Print(('No add-on matches "%s", neither yours nor in your group.'):format(part)) end
     if #found > 1 then
         return PR.Print(('Several add-ons match "%s": %s. Type more of the name.'):format(part, table.concat(found, ", ")))
     end
     local name = found[1]
     if name == ADDON then return PR.Print("AllSet itself is always checked.") end
-    if name:find("[,;]") then return PR.Print(('%s can\'t be checked: its folder name contains "," or ";".'):format(name)) end
+    if name:find("[,:;]") then return PR.Print(('%s can\'t be checked: its folder name contains "," ":" or ";".'):format(name)) end
     for _, n in ipairs(list) do
         if n:lower() == name:lower() then return PR.Print(name .. " is already required.") end
     end

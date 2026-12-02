@@ -1,6 +1,6 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
---   name, assigned role, level and class; the verdict; Location; Status;
---   and, when a required add-on fails, an AddOns group listing only the failing ones.
+--   name, assigned role, level and class; the verdict; Location; Status; and the AddOns group:
+--   how many add-ons are loaded and every one that isn't. A required one that fails is orange.
 -- Text is never cut short: every line wraps and the overlay grows to fit.
 local _, ns = ...
 local PR = ns.PR
@@ -35,6 +35,32 @@ function PR.StatusText(g)
     return STATUS[g.status]
 end
 
+-- The AddOns group: "AddOns: 56 of 58 loaded", then every add-on that isn't loaded with its state.
+-- Items are { name, label, failing }; failing ones break the required-addons rule.
+function PR.AddOnsGroup(guid, violation)
+    local status = PR.RowStatus(guid, "addons")
+    if status == "older" then return { name = "AddOns: Unknown, older AllSet", items = {} } end
+    if status == "pending" then return { name = "AddOns: Checking...", items = {} } end
+    local row = PR.Row(guid, "addons")
+    if not row then return { name = "AddOns: Unknown", items = {} } end
+    local failing = {}
+    if violation then for _, x in ipairs(violation.problems) do failing[x.name:lower()] = true end end
+    local items = {}
+    for _, a in ipairs(row.list) do
+        if a.letter ~= "L" then
+            local req = failing[a.folder:lower()] or false
+            local label = PR.AddOnStateInfo(a.letter).label
+            items[#items + 1] = { a.folder, req and (label .. ", required") or label, req }
+        end
+    end
+    if violation then                                   -- required, but not installed at all
+        for _, x in ipairs(violation.problems) do
+            if x.letter == "M" then items[#items + 1] = { x.name, "Missing, required", true } end
+        end
+    end
+    return { name = ("AddOns: %d of %d loaded"):format(row.loaded, #row.list), items = items }
+end
+
 -- Everything the overlay shows for one player, or nil if they are not in the group any more.
 -- It only formats: the state comes from PR.State and PR.GameState, the judgement from the rules.
 function PR.Model(guid)
@@ -48,14 +74,7 @@ function PR.Model(guid)
         verdict = OFFLINE_VERDICT[p and p.allset or ""] or "Not checked before going offline"
         if addonViolation then verdict = "Not ready before going offline" end
     end
-    local groups = {}
-    if (state == "notready" or state == "offline") and addonViolation then
-        local items = {}
-        for _, x in ipairs(addonViolation.problems) do
-            items[#items + 1] = { x.name, PR.AddOnStateInfo(x.letter).label }
-        end
-        groups[1] = { name = "AddOns", items = items }
-    end
+    local groups = { PR.AddOnsGroup(guid, addonViolation) }
     local g = PR.GameState(unit, guid)
     return {
         name = m.name,
@@ -126,13 +145,13 @@ for i = 1, 2 do
                   value = Text("GameFontHighlightSmall", math.floor(INNER * 0.62), "RIGHT") }
 end
 
--- Groups of failing checks (only AddOns so far): a tinted box, the group's name, one line per failing item
+-- Groups (only AddOns so far): a tinted box, the group's name and count, one line per item that isn't loaded
 f.groupBox = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 f.groupBox:SetWidth(INNER)
 if f.groupBox.SetBackdrop then
     f.groupBox:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    f.groupBox:SetBackdropColor(0.11, 0.07, 0.05, 1)
-    f.groupBox:SetBackdropBorderColor(0.35, 0.18, 0.07, 1)
+    f.groupBox:SetBackdropColor(0.08, 0.08, 0.09, 1)
+    f.groupBox:SetBackdropBorderColor(0.25, 0.25, 0.28, 1)
 end
 f.groupBox:Hide()
 f.groupName = Text("GameFontHighlight", INNER - 16, "LEFT", f.groupBox)
@@ -141,7 +160,6 @@ local function Item(i)
     if not f.items[i] then
         local key = Text("GameFontHighlightSmall", math.floor((INNER - 16) * 0.5), "LEFT", f.groupBox)
         local value = Text("GameFontNormalSmall", math.floor((INNER - 16) * 0.48), "RIGHT", f.groupBox)
-        value:SetTextColor(1.00, 0.60, 0.30)
         f.items[i] = { key = key, value = value }
     end
     return f.items[i]
@@ -224,8 +242,10 @@ function PR.RefreshOverlay()
     if group then
         f.groupName:SetText(group.name)
         for i, item in ipairs(group.items) do
-            Item(i).key:SetText(item[1])
-            Item(i).value:SetText(item[2])
+            local it = Item(i)
+            it.key:SetText(item[1])
+            it.value:SetText(item[2])
+            if item[3] then it.value:SetTextColor(1.00, 0.60, 0.30) else it.value:SetTextColor(0.85, 0.85, 0.85) end
         end
     end
     Layout()

@@ -59,7 +59,7 @@ class World:
             installed.append(dict(folder=folder, title=folder, state=state))
         g.ADDONS = lua.table_from([lua.table_from(a) for a in installed])
         name = self.members[idx]["name"]
-        g.NET_SEND = lambda p, m, ch, sender: self.outbox.append((p, m, ch, sender))
+        g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, sender, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
         lua.execute(MOCK)
         return lua
@@ -110,9 +110,11 @@ class World:
 
     def deliver(self):
         while self.outbox:
-            p, m, ch, sender = self.outbox.pop(0)
+            p, m, ch, sender, target = self.outbox.pop(0)
             self.sent.append((sender, m, ch))
             for name, lua in self.clients.items():
+                if ch == "WHISPER" and name != target:
+                    continue                      # a whisper reaches only its target
                 lua.globals().NOW = self.now
                 lua.globals().FIRE("CHAT_MSG_ADDON", p, m, ch, sender)
 
@@ -190,7 +192,8 @@ check(line == "|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed: Dax Ironfo
 q = [m for s, m, ch in w.sent if m.startswith("Q;")]
 a = [m for s, m, ch in w.sent if m.startswith("A;")]
 check(len(q) == 1 and len(a) == 2, "one query, two answers (%d/%d)" % (len(q), len(a)))
-check(all(ch == "PARTY" for _, _, ch in w.sent), "messages go to PARTY")
+check(all(ch == "PARTY" for _, m, ch in w.sent if not m.startswith("I;")), "messages go to PARTY")
+check(all(ch == "WHISPER" for _, m, ch in w.sent if m.startswith("I;")), "rows are whispered")
 check(len(w.prints("Borin Stonehand")) == 0 and w.badge("Borin Stonehand", "Dax Ironfoot")[0] is None,
       "members who didn't check see nothing")
 check(w.g(LEAD).REGISTERED == "AllSet", "prefix registered")
@@ -313,7 +316,7 @@ w13 = World(raid, raid=True)
 w13.slash("Raider 00 Longlastname", ""); w13.run(3.5)
 r13 = w13.last("Raider 00 Longlastname")
 check(r13["installed"] == 30 and r13["total"] == 40, "raid: 30 of 40")
-check(all(ch == "RAID" for _, _, ch in w13.sent), "raid messages go to RAID")
+check(all(ch == "RAID" for _, m, ch in w13.sent if not m.startswith("I;")), "raid messages go to RAID")
 check(w13.g("Raider 00 Longlastname").PR.BadgeCount() == 40, "a badge on every raid frame")
 w13.slash("Raider 00 Longlastname", "post")
 posted = [m for _, m, _ in w13.chat]
@@ -356,16 +359,20 @@ check(o["name"] == "Bartholomew Thunderstrike-Argent Dawn", "long name shown in 
 w.slash(LEAD, "help")
 check("/allset post" in "".join(w.prints(LEAD)), "help lists commands")
 
-# 20. Required add-ons: the leader picks them from their own add-ons
-check(not any(m[:2] in ("R;", "S;") for _, m, _ in w.sent), "no add-on messages while the list is empty")
-
-
+# 20. Required add-ons: the leader picks them; every player's row says what they have
 def addon_party():
     p = party()
     p[0]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
     p[1]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
     p[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded"}
     return p
+
+
+def kinds_of(msgs):
+    k = {}
+    for _, m, _ in msgs:
+        k[m[0]] = k.get(m[0], 0) + 1
+    return k
 
 
 w20 = World(addon_party())
@@ -375,7 +382,7 @@ w20.slash(LEAD, "require bug")
 check(w20.prints(LEAD)[-1].endswith('Several add-ons match "bug": BugSack, BugGrabber. Type more of the name.'),
       "ambiguous name: " + w20.prints(LEAD)[-1])
 w20.slash(LEAD, "require nothing like it")
-check(w20.prints(LEAD)[-1].endswith('No installed add-on matches "nothing like it".'), "no match")
+check(w20.prints(LEAD)[-1].endswith('No add-on matches "nothing like it", neither yours nor in your group.'), "no match")
 w20.slash(LEAD, "require allset")
 check(w20.prints(LEAD)[-1].endswith("AllSet itself is always checked."), "AllSet itself can't be added")
 w20.slash(LEAD, "require bugsack")
@@ -396,18 +403,24 @@ line = w20.prints(LEAD)[-1]
 check(line == "|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed: Dax Ironfoot. "
               "Not ready: Cira Moonwhisper (BugSack: Disabled, Details: Missing). Offline: Eli Dawnshade. " + LINK,
       "summary line with add-ons: " + line)
-rs = [m for s, m, ch in w20.sent if m.startswith("R;")]
-ss = [m for s, m, ch in w20.sent if m.startswith("S;")]
-check(len(rs) == 1 and rs[0].endswith(";BugSack,Details") and ";1/1;" in rs[0], "one list message: %s" % rs)
-check(len(ss) == 2 and sorted(m[-2:] for m in ss) == ["LL", "OM"], "two state answers: %s" % ss)
+k20 = kinds_of(w20.sent)
+check(k20 == {"Q": 1, "A": 2, "K": 1, "I": 2}, "a first check: query, answers, one ask, one row each: %r" % k20)
+check(all(ch == "WHISPER" for _, m, ch in w20.sent if m[0] == "I"), "rows are whispered to the asker")
+check(not any(";BugSack" in m or "Details" in m for _, m, _ in w20.sent if m[0] in "QAK"),
+      "the required list never leaves the leader's client")
 o = w20.open(LEAD, "Cira Moonwhisper")
 check(o["verdict"] == "Not ready", "Cira verdict: Not ready")
 check((o["k1"], o["k2"]) == ("Location", "Status"), "Location and Status stay in place")
-check(o["group"] == "AddOns: BugSack = Disabled; Details = Missing", "AddOns group lists the failing add-ons: " + o["group"])
+check(o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required; Details = Missing, required",
+      "AddOns group: count, then what isn't loaded: " + o["group"])
 o = w20.open(LEAD, "Borin Stonehand")
-check(o["verdict"] == "Has AllSet" and o["group"] == "", "passing add-ons aren't listed")
+check(o["verdict"] == "Has AllSet" and o["group"] == "AddOns: 4 of 4 loaded", "all loaded: only the count: " + o["group"])
 o = w20.open(LEAD, "Arin Lightbringer")
-check(o["verdict"] == "Has AllSet" and o["group"] == "", "the leader's own add-ons are checked locally")
+check(o["verdict"] == "Has AllSet" and o["group"] == "AddOns: 4 of 4 loaded", "the leader's own row is read locally")
+o = w20.open(LEAD, "Dax Ironfoot")
+check(o["group"] == "AddOns: Unknown", "no AllSet: AddOns unknown, in the same place")
+check(w20.g("Borin Stonehand").PR.players[w20.guid("Cira Moonwhisper")].rows is None,
+      "players who didn't check keep fingerprints only, no rows")
 w20.slash(LEAD, "post")
 posted = [m for _, m, _ in w20.chat]
 check(posted == ["AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever.",
@@ -416,25 +429,31 @@ check(posted == ["AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseF
 w20.run(121)
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "not-ready badge stays like orange does")
 
-# 21. Cira turns BugSack on, installs Details and reloads: her hello brings an automatic re-check
+# 21. Cira turns BugSack on, installs Details and reloads: her hello brings the new row, no re-check
+q_before = len([1 for _, m, _ in w20.sent if m.startswith("Q;")])
 w20.members[2]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
 add_client(w20, "Cira Moonwhisper")
 w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
 w20.run(15)
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "after her reload Cira is green")
 check(w20.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "chat: " + w20.prints(LEAD)[-1])
+check(len([1 for _, m, _ in w20.sent if m.startswith("Q;")]) == q_before, "a changed row needs no new check")
 w20.slash(LEAD, ""); w20.run(3.5)
 check(w20.prints(LEAD)[-1] == "|cffffcc00AllSet|r: 3 of 5 have AllSet and the required add-ons. Not installed: Dax Ironfoot. "
       "Offline: Eli Dawnshade. " + LINK, "summary when everyone with AllSet is set up: " + w20.prints(LEAD)[-1])
+n_before = len(w20.sent)
+w20.slash(LEAD, ""); w20.run(3.5)
+check(kinds_of(w20.sent[n_before:]) == {"Q": 1, "A": 2}, "rows the leader holds aren't sent again: %r" % kinds_of(w20.sent[n_before:]))
 
-# 22. A player on an older AllSet doesn't answer the list: unknown, not ready
+# 22. A player on an older AllSet can't send rows: unknown, and not ready when add-ons are required
 w22 = World(addon_party()[:3])
-borin = w22.clients["Borin Stonehand"]
-borin.execute("ORIG = PR.OnAddonMessage; PR.OnAddonMessage = function(t, c) if t:sub(1, 2) == 'R;' then return end; return ORIG(t, c) end")
-w22.slash(LEAD, "require BugSack"); w22.slash(LEAD, ""); w22.run(3.5)
-check(w22.badge(LEAD, "Borin Stonehand")[0] == "notready", "older AllSet: not ready")
+w22.clients["Borin Stonehand"].execute("PR.PROTOCOL = 1")
+w22.slash(LEAD, ""); w22.run(3.5)
+check(w22.badge(LEAD, "Borin Stonehand")[0] == "installed", "older AllSet, no rules: has AllSet")
 o = w22.open(LEAD, "Borin Stonehand")
-check(o["group"] == "AddOns: Required add-ons = Unknown, older AllSet", "older AllSet overlay: " + o["group"])
+check(o["group"] == "AddOns: Unknown, older AllSet", "older AllSet overlay: " + o["group"])
+w22.slash(LEAD, "require BugSack")
+check(w22.badge(LEAD, "Borin Stonehand")[0] == "notready", "older AllSet with a required add-on: not ready")
 w22.slash(LEAD, "post")
 check(w22.chat[-2][1] == "AllSet: Borin Stonehand: update AllSet.", "older AllSet post: " + w22.chat[-2][1])
 check(w22.chat[-1][1] == "AllSet: Cira Moonwhisper: turn on BugSack in the AddOns menu.", "Cira post: " + w22.chat[-1][1])
@@ -448,13 +467,14 @@ for n in ("Aa", "Bb", "Cc", "Dd", "Ee", "Ff"):
     w23.slash(LEAD, "require " + n)
 w23.slash(LEAD, ""); w23.run(3.5)
 o = w23.open(LEAD, "Borin Stonehand")
-check(o["group"] == "AddOns: Bb = Out of date; Cc = Dependency missing; Dd = Dependency disabled; Ee = Can't load; Ff = Missing",
-      "labels in the game's words; load-on-demand passes: " + o["group"])
+check(o["group"] == "AddOns: 2 of 6 loaded: Bb = Out of date, required; Cc = Dependency missing, required; "
+      "Dd = Dependency disabled, required; Ee = Can't load, required; Ff = Missing, required",
+      "labels in the game's words; load-on-demand counts as loaded: " + o["group"])
 w23.slash(LEAD, "post")
 check(w23.chat[-1][1] == "AllSet: Borin Stonehand: update Bb, install the add-ons Cc needs, "
       "turn on the add-ons Dd needs in the AddOns menu, reinstall Ee, install Ff.", "post: " + w23.chat[-1][1])
 
-# 24. Ten long folder names in a raid of 40: the list goes in several messages, nothing cut short
+# 24. Ten long folder names in a raid of 40: rows in several parts, nothing cut short
 names = ["Some-Really-Long-AddOn-Folder-Name-Number-%02d" % i for i in range(10)]
 raid24 = [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True,
                addons={n: ("loaded" if (i % 3 or j % 2) else "disabled") for j, n in enumerate(names)}) for i in range(40)]
@@ -467,31 +487,39 @@ for n in names:
 w24.slash(L24, "require something")
 check(w24.prints(L24)[-1].endswith("The list already has 10 add-ons. Remove one first: /allset unrequire <name>"), "at most 10: " + w24.prints(L24)[-1])
 w24.slash(L24, ""); w24.run(3.5)
-rs = [m for s, m, ch in w24.sent if m.startswith("R;")]
-check(len(rs) >= 2 and all(len(m) <= 255 for m in rs), "list split over %d messages" % len(rs))
-check(len([1 for s, m, ch in w24.sent if m.startswith("S;")]) == 39, "39 state answers")
+rows24 = [m for s, m, ch in w24.sent if m.startswith("I;")]
+check(len(rows24) >= 78 and all(len(m) <= 255 for m in rows24), "rows split into parts of at most 255 bytes (%d)" % len(rows24))
+check(len([1 for s, m, ch in w24.sent if m.startswith("K;")]) <= 2, "39 rows asked for in at most 2 messages")
 nr = w24.last(L24)["notready"]
 check(nr == ["Raider %02d Longlastname" % i for i in range(3, 40, 3)], "raid: every third player not ready (%d)" % len(nr))
 o = w24.open(L24, "Raider 03 Longlastname")
-check(o["group"].count("= Disabled") == 5 and names[0] in o["group"], "every failing add-on listed in full")
+check(o["group"].count("= Disabled, required") == 5 and names[0] in o["group"], "every failing add-on listed in full")
 w24.slash(L24, "post")
 check(all(len(m) <= 255 for _, m, _ in w24.chat), "post lines at most 255")
 check(all(n in " ".join(m for _, m, _ in w24.chat) for n in names[0::2]), "every failing add-on posted")
 
-# 25. Removing add-ons; an empty list behaves like version 1
+# 25. Changing the list sends nothing: the rule judges the rows the leader holds again
+w20.slash(LEAD, "require BugSack")
+w20.members[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded", "Details": "loaded"}
+add_client(w20, "Cira Moonwhisper")
+w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
+w20.run(15)
+check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "Cira reloaded with BugSack off: not ready again")
 w20.slash(LEAD, "unrequire xyz")
 check(w20.prints(LEAD)[-1].endswith('No required add-on matches "xyz".'), "unrequire: no match")
-before = len([1 for _, m, _ in w20.sent if m.startswith("Q;")])
+sent_before = len(w20.sent)
 w20.slash(LEAD, "unrequire bugsack")
 check(any(l.endswith("Required add-ons (1 of 10): Details.") for l in w20.prints(LEAD)[-3:]), "unrequire removes it")
 w20.run(3.5)
-check(len([1 for _, m, _ in w20.sent if m.startswith("Q;")]) == before + 1, "changing the list after a check checks again")
-check(w20.sent[-1][1].startswith("S;") and w20.sent[-1][1].endswith(";L"), "the new check asks only for Details")
-w20.slash(LEAD, "unrequire details"); w20.run(3.5)
-sent_before = len(w20.sent)
+check(len(w20.sent) == sent_before, "changing the list sends nothing")
+check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the badge follows the list at once")
+o = w20.open(LEAD, "Cira Moonwhisper")
+check(o["group"] == "AddOns: 3 of 4 loaded: BugSack = Disabled", "not required any more: shown as state, not orange")
+w20.slash(LEAD, "unrequire details")
 w20.slash(LEAD, ""); w20.run(3.5)
-check(not any(m[:2] in ("R;", "S;") for _, m, _ in w20.sent[sent_before:]), "empty list: no add-on messages")
 check(w20.prints(LEAD)[-1].startswith("|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed"), "empty list: version 1 line")
+w20.slash(LEAD, "require questie")
+check(w20.prints(LEAD)[-1].endswith('No add-on matches "questie", neither yours nor in your group.'), "unknown add-on")
 
 # 26. Not ready, then offline
 w26 = World(addon_party()[:3])
@@ -503,15 +531,43 @@ w26.fire(LEAD, "UNIT_CONNECTION", "party2", False)
 w26.run(60)
 o = w26.open(LEAD, "Cira Moonwhisper")
 check(o["verdict"] == "Not ready before going offline" and o["v2"] == "Offline for 1 min"
-      and o["group"] == "AddOns: BugSack = Disabled", "offline overlay keeps the last add-on result")
+      and o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required", "offline overlay keeps the last row")
 
-# 27. Broken list messages are ignored
+# 27. Broken messages are ignored
 w27 = World(addon_party()[:2])
-for msg in ["R;1;1;0/1;Player-1-00000001;X", "R;1;1;2/1;Player-1-00000001;X", "R;1;1;x;Player-1-00000001;X",
-            "R;1;1;1/1;;X", "R;1;1;1/1;Player-1-00000001", "S;;;", "S;1;1;Player-1-00000001;LL"]:
+for msg in ["K;2;Player-1-00000001;addons", "K;2;;addons;00000002", "K;1;Player-1-00000001;addons;00000002",
+            "I;2;Player-1-00000001;addons;abc;0/1;X:L", "I;2;Player-1-00000001;addons;abc;2/1;X:L",
+            "I;2;Player-1-00000001;bags;abc;1/1;X:L", "I;2;;addons;abc;1/1;X:L", "F;2;Player-1-00000001",
+            "A;;;", "H;2", "Q;;2;"]:
     w27.g("Borin Stonehand").FIRE("CHAT_MSG_ADDON", "AllSet", msg, "PARTY", "Someone")
 w27.deliver()
-check(len(w27.sent) == 0, "broken add-on messages are ignored")
+check(len(w27.sent) == 0, "broken messages are ignored")
+w27.slash(LEAD, ""); w27.run(3.5)
+bad = "I;2;%s;addons;zzzzzz;1/1;Fake:L" % w27.guid("Borin Stonehand")
+w27.g(LEAD).FIRE("CHAT_MSG_ADDON", "AllSet", bad, "WHISPER", "Someone")
+o = w27.open(LEAD, "Borin Stonehand")
+check(o["group"] == "AddOns: 4 of 4 loaded", "a row whose fingerprint doesn't match is ignored: " + o["group"])
+
+# 28. The game won't whisper a player: rows come over the group channel instead
+w28 = World(addon_party()[:3])
+w28.g("Cira Moonwhisper").WHISPER_FAILS = True
+w28.slash(LEAD, "require BugSack"); w28.slash(LEAD, ""); w28.run(5)
+check(w28.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "whisper refused: Cira's row still arrives")
+check(any(m.startswith("I;") and ch == "PARTY" and s == "Cira Moonwhisper" for s, m, ch in w28.sent), "over the group channel")
+
+# 29. An add-on loads after login (load on demand): the row changes without a reload
+w29 = World(addon_party()[:3])
+w29.slash(LEAD, "require BugSack"); w29.slash(LEAD, ""); w29.run(3.5)
+check(w29.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "before: BugSack off")
+gc = w29.g("Cira Moonwhisper")
+for a in gc.ADDONS.values():
+    if a.folder == "BugSack":
+        a.state = "loaded"
+w29.fire("Cira Moonwhisper", "ADDON_LOADED", "BugSack")
+w29.run(5)
+check(any(m.startswith("F;") for _, m, _ in w29.sent), "the player announces the new fingerprint")
+check(w29.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the leader asks for the new row and turns Cira green")
+check(w29.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "one chat line: " + w29.prints(LEAD)[-1])
 
 # ---------------------------------------------------------------------------
 # Layers: state, rules and display are separate
@@ -586,7 +642,7 @@ def big_raid(addons=True):
 
 RL = "Raider 00 Longlastname"
 
-# P1. Message budget: one check in a raid of 40 with ten long required add-ons
+# P1. Message budget in a raid of 40 with ten long add-ons each (11 with AllSet)
 wp1 = World(big_raid(), raid=True)
 for n in LONG:
     wp1.slash(RL, "require " + n)
@@ -599,10 +655,23 @@ per_sender = {}
 for sender, m, _ in msgs:
     kinds[m[0]] = kinds.get(m[0], 0) + 1
     per_sender[sender] = per_sender.get(sender, 0) + 1
-check(kinds == {"Q": 1, "R": 3, "A": 39, "S": 39}, "budget: one check in a raid of 40 is 82 messages %r" % kinds)
-check(per_sender[RL] <= 4 and max(v for k, v in per_sender.items() if k != RL) <= 2,
-      "budget: the checker sends at most 4 messages, everyone else at most 2")
-check(sum(len(m) for _, m, _ in msgs) <= 3200, "budget: a check in a raid of 40 is at most 3.2 KB (%d bytes)"
+check(kinds == {"Q": 1, "A": 39, "K": 2, "I": 117},
+      "budget: the first check of a session is 40 messages plus 2 asks and 39 rows in 3 parts each %r" % kinds)
+check(per_sender[RL] <= 3 and max(v for k, v in per_sender.items() if k != RL) <= 4,
+      "budget: first check: the checker sends at most 3 messages, everyone else at most 4")
+check(sum(len(m) for _, m, _ in msgs) <= 26000, "budget: first check in a raid of 40 is at most 26 KB, rows whispered (%d bytes)"
+      % sum(len(m) for _, m, _ in msgs))
+start = len(wp1.sent)
+wp1.slash(RL, ""); wp1.run(4)
+msgs = wp1.sent[start:]
+kinds = {}
+per_sender = {}
+for sender, m, _ in msgs:
+    kinds[m[0]] = kinds.get(m[0], 0) + 1
+    per_sender[sender] = per_sender.get(sender, 0) + 1
+check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
+check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
+check(sum(len(m) for _, m, _ in msgs) <= 2400, "budget: a later check is at most 2.4 KB (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 
@@ -624,16 +693,19 @@ check(queries <= 1 + (38 * 2) // 10 + 2, "raid forming: at most one automatic ch
 check(refused(wp2) == 0, "raid forming: no message refused by the game's throttle")
 check(wp2.last(RL)["installed"] == 40, "raid forming: all 40 have AllSet at the end")
 
-# P3. Everyone in a raid of 40 reloads at once (hellos) with a required list: one automatic check
+# P3. Everyone in a raid of 40 reloads at once (hellos) with a required list: rows unchanged, nothing asked
 wp3 = World(big_raid(), raid=True)
 wp3.slash(RL, "require " + LONG[0]); wp3.slash(RL, ""); wp3.run(15)
 q_before = len([1 for _, m, _ in wp3.sent if m.startswith("Q;")])
+n_before = len(wp3.sent)
 for name in list(wp3.clients):
     if name != RL:
         wp3.fire(name, "PLAYER_ENTERING_WORLD")
 wp3.run(20)
 q_after = len([1 for _, m, _ in wp3.sent if m.startswith("Q;")])
-check(q_after - q_before == 1, "reload storm: 39 hellos bring one automatic check (%d)" % (q_after - q_before))
+k_after = len([1 for _, m, _ in wp3.sent[n_before:] if m[0] in "KI"])
+check(q_after == q_before and k_after == 0, "reload storm: 39 hellos, same fingerprints: no check, no asks (%d, %d)"
+      % (q_after - q_before, k_after))
 check(refused(wp3) == 0, "reload storm: no message refused by the game's throttle")
 
 # P4. Throttled messages are sent again, not lost
@@ -645,9 +717,10 @@ wp4.g(RL).THROTTLE_BURST = 1          # the leader may send only one message at 
 wp4.g(RL).THROTTLE_REGEN = 0.5
 wp4.slash(RL, "") ; wp4.run(5)
 check(wp4.g(RL).REFUSED.throttle and wp4.g(RL).REFUSED.throttle > 0, "throttle: the game refused some of the leader's messages")
-s4 = len([1 for _, m, _ in wp4.sent if m.startswith("S;")])
-check(s4 == 39 and wp4.last(RL)["installed"] == 40 and wp4.last(RL)["notready"] == [],
-      "throttle: the refused messages went out later, every player answered the list (%d)" % s4)
+g4 = wp4.g(RL)
+here = len([1 for m in wp4.members if g4.PR.RowStatus(m["guid"], "addons") == "here"])
+check(here == 40 and wp4.last(RL)["installed"] == 40 and wp4.last(RL)["notready"] == [],
+      "throttle: the refused messages went out later, every row arrived (%d)" % here)
 
 # P5. A player whose messages are blocked (restricted content) is not shown as "No AllSet" for good
 wp5 = World(addon_party()[:3])
@@ -660,7 +733,7 @@ wp5.g("Cira Moonwhisper").LOCKDOWN = False
 wp5.run(10)
 check(wp5.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "lockdown: the late answer and add-on states correct the badge")
 o = wp5.open(LEAD, "Cira Moonwhisper")
-check(o and o["group"] == "AddOns: BugSack = Disabled", "lockdown: the late add-on states reach the overlay")
+check(o and o["group"] == "AddOns: 2 of 3 loaded: BugSack = Disabled, required", "lockdown: the late row reaches the overlay")
 check(wp5.last(LEAD)["missing"] == [] and wp5.last(LEAD)["notready"] == ["Cira Moonwhisper"],
       "lockdown: [Post to group] uses the late answer")
 wp5b = World(addon_party()[:3])

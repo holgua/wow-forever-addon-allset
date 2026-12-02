@@ -9,7 +9,7 @@ local CHAT_TAG = "AllSet: "
 local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
 
 PR.players = {}             -- [guid] = { allset = "yes" | "no", version, finalAt, offlineSince,
-                            --            addons = { names, states } | { names, unknown = true } | nil }
+                            --            fps = { [item] = fp }, rows = { [item] = { fp, value } }, older, asked, watch }
 PR.focus = {}               -- players who joined or came online since the last check: [guid] = true
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
@@ -84,10 +84,7 @@ function PR.State(guid, unit)
     local p = PR.players[guid]
     local check = PR.check
     local waiting = check and not check.done
-    if p and p.allset == "yes" then
-        if waiting and check.addonPending[guid] then return "checking" end
-        return "installed"
-    end
+    if p and p.allset == "yes" then return "installed" end
     if waiting and check.pending[guid] then return "checking" end
     if p and p.allset == "no" then return "missing" end
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
@@ -97,7 +94,10 @@ end
 -- "notready" is a player who has AllSet and breaks the required-add-ons rule.
 function PR.Look(guid, unit)
     local state = PR.State(guid, unit)
-    if state == "installed" and PR.Violation(guid, "required-addons") then return "notready" end
+    if state == "installed" and #PR.Required() > 0 then
+        if PR.RowStatus(guid, "addons") == "pending" then return "checking" end   -- the rule can't judge yet
+        if PR.Violation(guid, "required-addons") then return "notready" end
+    end
     return state
 end
 
@@ -170,38 +170,43 @@ function PR.OnSeen(guid, version, checkId, isHello)
     if version and version ~= "" then p.version = version end
     if before ~= "yes" then p.finalAt = GetTime() end
     local check = PR.check
-    if check and not check.done and check.pending[guid] then
+    if check and check.pending[guid] then
         check.pending[guid] = nil
-        if #check.required > 0 then check.addonPending[guid] = true else p.addons = nil end
-    elseif check and check.done and checkId == check.id and check.pending[guid] then
         -- A late answer: the game held it back (throttle, restricted content). It corrects the result.
-        check.pending[guid] = nil
-        if #check.required > 0 and not p.addons then p.addons = { names = check.required, unknown = true } end
-        PR.last = PR.Summary(check.roster)
+        if check.done and checkId == check.id then PR.last = PR.Summary(check.roster) end
     end
     if isHello and before == "no" and PR.hasChecked then
         local _, m = PR.UnitForGUID(guid)
         if m then PR.Print(m.name .. " now has AllSet.") end
     end
-    -- A hello means AllSet just loaded: the player may have turned on or installed a required add-on
-    if isHello and PR.hasChecked and #PR.Required() > 0 and PR.UnitForGUID(guid) then
-        PR.focus[guid] = true
-        PR.ScheduleAuto()
-    end
     Changed()
 end
 
--- A player's AllSet reported the state of each required add-on
-function PR.OnAddOnStates(guid, checkId, states)
+-- One player's line after an automatic check, or after they changed a row on their own
+local function PlayerLine(m, required)
+    local p = PR.players[m.guid]
+    local v = PR.Violation(m.guid, "required-addons")
+    if p.allset == "yes" and v then
+        PR.Print(m.name .. " has AllSet. " .. PR.ProblemText(v.problems) .. ". " .. PR.PostLink())
+    elseif p.allset == "yes" then
+        PR.Print(m.name .. (required and " has AllSet and the required add-ons." or " has AllSet."))
+    elseif p.allset == "no" then
+        PR.Print(m.name .. " doesn't have AllSet. " .. PR.PostLink())
+    end
+end
+
+-- A row arrived: a late one corrects the last result; one the player changed gets a chat line
+function PR.OnRowArrived(guid)
     local check = PR.check
-    if not check or check.id ~= checkId or #check.required == 0 then return end
-    local p = PR.Player(guid)
-    p.addons = { names = check.required, states = states }
-    check.addonPending[guid] = nil
-    if check.pending[guid] then PR.OnSeen(guid, nil, checkId) end      -- the answer itself got lost
-    check.addonPending[guid] = nil
-    if check.done then PR.last = PR.Summary(check.roster) end           -- arrived late
-    Changed()
+    if check and check.done then PR.last = PR.Summary(check.roster) end
+    local p = PR.players[guid]
+    if p.watch ~= nil and PR.Look(guid) ~= "checking" then
+        local before = p.watch
+        p.watch = nil
+        p.finalAt = GetTime()                              -- a faded badge shows again for its 2 minutes
+        local unit, m = PR.UnitForGUID(guid)
+        if unit and PR.BeforeKey(guid) ~= before and PR.IsOnline(unit) then PlayerLine(m, #PR.Required() > 0) end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -227,10 +232,8 @@ function PR.StartCheck(auto)
     PR.counter = PR.counter + 1
     local id = tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter
     local myGUID = UnitGUID("player")
-    local required = {}
-    for i, name in ipairs(PR.Required()) do required[i] = name end
-    local check = { id = id, roster = PR.Roster(), pending = {}, addonPending = {}, done = false,
-                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, required = required }
+    local check = { id = id, roster = PR.Roster(), pending = {}, done = false,
+                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {} }
     PR.focus = {}
     for _, m in ipairs(check.roster) do
         check.before[m.guid] = PR.BeforeKey(m.guid)
@@ -240,15 +243,15 @@ function PR.StartCheck(auto)
         local me = PR.Player(myGUID)
         me.allset, me.version = "yes", PR.VERSION
         me.finalAt = me.finalAt or GetTime()
-        me.addons = #required > 0 and { names = required, states = PR.AddOnStates(required) } or nil
     end
     PR.check = check
     PR.hasChecked = true
+    PR.StoreOwnRows()
+    PR.ForgetAsks()
     PR.lastAuto = GetTime()
     PR.ShowBadges()
 
     PR.SendQuery(id, check.channel)
-    if #required > 0 then PR.SendRequired(id, required, check.channel) end
     if next(check.pending) then
         Changed()
         C_Timer.After(WAIT, function() PR.FinishCheck(id) end)
@@ -268,28 +271,20 @@ function PR.FinishCheck(id)
         if inGroup[guid] then                             -- players who left during the wait are forgotten
             local p = PR.Player(guid)
             if p.allset ~= "no" then p.allset = "no"; p.finalAt = now end
-            p.addons = nil
+            p.fps, p.rows, p.older = nil, nil, nil
         end
     end
-    for guid in pairs(check.addonPending) do             -- has AllSet, but too old to know about required add-ons
-        if inGroup[guid] then PR.Player(guid).addons = { names = check.required, unknown = true } end
-    end
-    check.addonPending = {}
     PR.last = PR.Summary(check.roster)
     if not check.auto then
         PR.Print(PR.SummaryLine(PR.last))
     else
         for _, m in ipairs(check.roster) do
             local p = PR.players[m.guid]
-            local now_ = PR.BeforeKey(m.guid)
-            if check.focus[m.guid] and now_ ~= check.before[m.guid] and PR.IsOnline(m.unit) then
-                local v = PR.Violation(m.guid, "required-addons")
-                if p.allset == "yes" and v then
-                    PR.Print(m.name .. " has AllSet. " .. PR.ProblemText(v.problems) .. ". " .. PR.PostLink())
-                elseif p.allset == "yes" then
-                    PR.Print(m.name .. (#check.required > 0 and " has AllSet and the required add-ons." or " has AllSet."))
-                elseif p.allset == "no" then
-                    PR.Print(m.name .. " doesn't have AllSet. " .. PR.PostLink())
+            if check.focus[m.guid] and PR.IsOnline(m.unit) then
+                if PR.Look(m.guid, m.unit) == "checking" then
+                    p.watch = check.before[m.guid]            -- their row is on its way: the line comes with it
+                elseif PR.BeforeKey(m.guid) ~= check.before[m.guid] then
+                    PlayerLine(m, #PR.Required() > 0)
                 end
             end
         end
@@ -308,11 +303,11 @@ end
 
 -- Counts and names for the chat lines
 function PR.Summary(roster)
-    local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {},
-                required = PR.check and #PR.check.required or 0 }
+    local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {}, required = #PR.Required() }
     for _, m in ipairs(roster) do
         local state = PR.Look(m.guid, m.unit)
-        if state == "installed" then s.installed = s.installed + 1
+        if state == "installed" or (state == "checking" and PR.players[m.guid] and PR.players[m.guid].allset == "yes") then
+            s.installed = s.installed + 1
         elseif state == "notready" then
             s.installed = s.installed + 1
             s.notready[#s.notready + 1] = { name = m.name, problems = PR.Violation(m.guid, "required-addons").problems }
@@ -529,15 +524,34 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "G
                      "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
     f:RegisterEvent(e)
 end
+-- An add-on loaded after login (load on demand): this player's add-on row may have changed
+local refreshQueued = false
+local function RefreshOwnRows()
+    refreshQueued = false
+    if PR.RefreshOwnRows() then
+        PR.StoreOwnRows()
+        PR.SendFingerprints()
+        Changed()
+    end
+end
+
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
-    if event == "ADDON_LOADED" and a1 == ADDON then
+    if event == "ADDON_LOADED" and a1 ~= ADDON then
+        if PR.loggedIn and not refreshQueued then
+            refreshQueued = true
+            C_Timer.After(2, RefreshOwnRows)
+        end
+    elseif event == "ADDON_LOADED" then
         AllSetDB = AllSetDB or {}
         PR.db = AllSetDB
+        PR.myGUID = UnitGUID("player")
         C_ChatInfo.RegisterAddonMessagePrefix(PR.PREFIX)
         PR.inCombat = InCombatLockdown and InCombatLockdown() or false
         PR.RosterChanged()
         PR.initialized = true
     elseif event == "PLAYER_LOGIN" then
+        PR.myGUID = UnitGUID("player")
+        PR.loggedIn = true
         if PR.ScanFrames then PR.ScanFrames() end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)
