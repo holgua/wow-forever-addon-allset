@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.16-alpha
+
+- **"Within 40 yd" works.** The game never told AllSet whether a player is in range, so details never said "(within 40 yd)". AllSet now measures the distance itself. Where the game won't say, the details panel shows "Within 40 yd: Unknown" instead of "No".
+
 ## 0.15-alpha
 
 - **All details about a player, one more click away.** Click the player's name in their details to see everything AllSet knows about them, grouped: Player (GUID, unit, class, level, role, location, within 40 yd, status), AllSet (state, what their badge shows, version, protocol, your last check and their answer, times), Group table (each shared row with its fingerprints), Rules (each rule: Pass, Fail, Off or not judged, and why) and AddOns (every add-on with its state). It stays current while it's open and scrolls when it's taller than the screen. Closing the details closes it too.

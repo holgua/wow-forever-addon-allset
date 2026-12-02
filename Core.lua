@@ -102,7 +102,8 @@ function PR.Look(guid, unit)
 end
 
 -- What the game shows about any group member, read on this client. No formatting: display does that.
---   zone (name or nil), near (within 40 yd), status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
+--   zone (name or nil), near (within 40 yd: true, false, or nil when unknown),
+--   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
 --   offlineFor (seconds, or nil when unknown), level (or nil), class (localized), role ("TANK" ...)
 local function Flag(fn, unit)
     if not fn then return false end
@@ -120,10 +121,15 @@ local function Zone(unit)
     return where
 end
 
+-- true or false when the game measured the distance, nil when it didn't (yourself, or it wouldn't say).
+-- Not UnitInRange: on Forever (like Midnight) it always returns secret values to add-ons
+-- (SecretReturns in the game's API documentation), so it could never say "within 40 yd".
+local NEAR = 40 * 40
 local function Near(unit)
-    if not UnitInRange or (UnitIsUnit and UnitIsUnit(unit, "player")) then return false end
-    local inRange, checked = UnitInRange(unit)
-    return not Secret(inRange) and not Secret(checked) and checked and inRange and true or false
+    if not UnitDistanceSquared or (UnitIsUnit and UnitIsUnit(unit, "player")) then return nil end
+    local d, checked = UnitDistanceSquared(unit)
+    if Secret(d) or Secret(checked) or not checked or type(d) ~= "number" then return nil end
+    return d <= NEAR
 end
 
 local function Status(unit, guid)
@@ -142,7 +148,8 @@ local game = {}             -- reused: the overlay asks twice a second and must 
 function PR.GameState(unit, guid)
     local online = PR.IsOnline(unit)
     game.zone = online and Zone(unit) or nil
-    game.near = online and game.zone ~= nil and Near(unit) or false
+    game.near = nil
+    if online and game.zone ~= nil then game.near = Near(unit) end
     game.status, game.offlineFor = Status(unit, guid)
     local level = UnitLevel(unit)
     game.level = (level and not Secret(level) and level > 0) and level or nil
