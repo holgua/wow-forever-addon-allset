@@ -19,3 +19,13 @@ If you already have AllSet from the CurseForge app, remove it there first, so on
 2. Right-click AllSet → **Release Type** → **Alpha**.
 
 Test versions show up here once CurseForge has reviewed them, which can take from minutes to a day.
+
+## By hand on a Mac (script)
+
+Download [install-latest-macos.sh](https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install-latest-macos.sh), then in Terminal:
+
+```
+bash ~/Downloads/install-latest-macos.sh
+```
+
+It installs the newest version (test versions included) into `/Applications/World of Warcraft/_forever_/Interface/AddOns/AllSet`, replacing the old one. Run it again for each new version. If WoW is installed somewhere else, put `WOW_DIR="/path/to/World of Warcraft"` in front of the command.
