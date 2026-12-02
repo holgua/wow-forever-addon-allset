@@ -91,7 +91,7 @@ end
 
 -- What badges, the overlay and chat lines show: the state, with rule violations on top of it, calculated on
 -- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
--- no class reagent).
+-- durability, no class reagent).
 function PR.Look(guid)
     local state = PR.State(guid)
     if state == "installed" then
@@ -137,13 +137,21 @@ function PR.OnSeen(guid, version, checkId, isHello)
 end
 
 -- What one player breaks, for chat: { problems = add-on problems or nil, points = unspent talent points or nil,
+-- durability = the durability violation or nil,
 -- reagent = the reagent they carry none of or nil }, or nil when they break nothing
 function PR.NotReadyInfo(guid)
     local a = PR.Violation(guid, "required-addons")
     local t = PR.Violation(guid, "unspent-talent-points")
+    local d = PR.Violation(guid, "durability")
     local r = PR.Violation(guid, "reagents")
-    if not (a or t or r) then return nil end
-    return { problems = a and a.problems, points = t and t.points, reagent = r and r.label }
+    if not (a or t or d or r) then return nil end
+    return { problems = a and a.problems, points = t and t.points, durability = d, reagent = r and r.label }
+end
+
+-- "Chest at 18% durability", "Hands, Feet broken"
+function PR.DurabilityText(v)
+    if #v.broken > 0 then return table.concat(v.broken, ", ") .. " broken" end
+    return ("%s at %d%% durability"):format(v.slot, v.percent)
 end
 
 -- "2 unspent talent points", "1 unspent talent point"
@@ -156,6 +164,7 @@ function PR.NotReadyText(info)
     local parts = {}
     if info.problems then parts[#parts + 1] = PR.ProblemText(info.problems) end
     if info.points then parts[#parts + 1] = PR.TalentPointsText(info.points) end
+    if info.durability then parts[#parts + 1] = PR.DurabilityText(info.durability) end
     if info.reagent then parts[#parts + 1] = "no " .. info.reagent end
     return table.concat(parts, ", ")
 end
@@ -300,7 +309,7 @@ function PR.Summary(roster)
             s.installed = s.installed + 1
             local v = PR.NotReadyInfo(m.guid)
             s.notready[#s.notready + 1] = { name = m.name, problems = v.problems, points = v.points,
-                                            reagent = v.reagent }
+                                                 durability = v.durability, reagent = v.reagent }
         elseif state == "offline" then s.offline[#s.offline + 1] = m.name
         elseif state == "missing" then s.missing[#s.missing + 1] = m.name end
     end
@@ -371,6 +380,7 @@ local function NotReadyLines(s)
             end
         end
         if x.points then todo[#todo + 1] = "spend " .. PR.TalentPointsText(x.points) end
+        if x.durability then todo[#todo + 1] = "repair (" .. PR.DurabilityText(x.durability) .. ")" end
         if x.reagent then todo[#todo + 1] = "restock " .. x.reagent end
         local head = CHAT_TAG .. x.name .. ": "
         for _, l in ipairs(Wrap(head, todo, head)) do lines[#lines + 1] = l end
@@ -449,6 +459,7 @@ local HELP = {
     "/allset require <name>  - add one of your add-ons to that list",
     "/allset unrequire <name>  - remove an add-on from that list",
     "/allset talentpoints on|off  - whether unspent talent points make a player not ready",
+    "/allset durability on|off|<percent>  - the lowest durability an equipped item may have",
     "/allset reagents on|off  - whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready",
     "/allset debug  - while you're not in a group: your own badge on your player frame",
 }
@@ -475,6 +486,22 @@ function PR.Slash(msg)
         PR.Print(PR.RuleEnabled("unspent-talent-points")
             and "Unspent talent points make a player not ready. Turn off: /allset talentpoints off"
             or "Unspent talent points don't make a player not ready. Turn on: /allset talentpoints on")
+    elseif cmd == "durability" then
+        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
+        local n = tonumber((arg:gsub("%%$", "")))
+        if arg == "on" or arg == "off" then
+            PR.SetRuleEnabled("durability", arg == "on")
+        elseif n and n >= 1 and n <= 100 and n == math.floor(n) then
+            PR.SetDurabilityMin(n)
+            PR.SetRuleEnabled("durability", true)
+        elseif arg ~= "" then
+            return PR.Print("Durability takes on, off or a whole percentage from 1 to 100: /allset durability 30")
+        end
+        local min = PR.RuleSettings("durability").min
+        PR.Print(PR.RuleEnabled("durability")
+            and ("An equipped item below %d%% durability makes a player not ready. Turn off: /allset durability off")
+                :format(min)
+            or "Durability doesn't make a player not ready. Turn on: /allset durability on")
     elseif cmd == "reagents" then
         local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
         if arg == "on" or arg == "off" then PR.SetRuleEnabled("reagents", arg == "on") end
@@ -590,28 +617,29 @@ local function RefreshTalents()
     end
 end
 
--- Bags and reagents change with every loot, shot and cast: read them again 1 s after a change, and send an F message
--- at most every 30 s (a check reads them fresh anyway). Nothing is sent before this player's hello. A new spell can
--- bring a reagent into use (SPELLS_CHANGED), and new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED).
-local BAG_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, SPELLS_CHANGED = true,
-                     PLAYER_EQUIPMENT_CHANGED = true }
-for e in pairs(BAG_EVENTS) do pcall(f.RegisterEvent, f, e) end
-local BAGS_EVERY = 30
-local bagsQueued, bagsSentAt = false, -100
-local function RefreshBags()
-    bagsQueued = false
+-- Bags change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
+-- a change, and send an F message at most every 30 s (a check reads them fresh anyway). Nothing is sent before this
+-- player's hello. Reagents change with every shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and
+-- new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED).
+local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, UPDATE_INVENTORY_DURABILITY = true,
+                          PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true }
+for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
+local FREQUENT_EVERY = 30
+local frequentQueued, frequentSentAt = false, -100
+local function RefreshFrequent()
+    frequentQueued = false
     if PR.RefreshFrequentRows() then
         PR.StoreOwnRows()
-        if helloAt >= 0 then bagsSentAt = GetTime(); PR.SendFingerprints() end
+        if helloAt >= 0 then frequentSentAt = GetTime(); PR.SendFingerprints() end
         Changed()
     end
 end
 
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
-    if BAG_EVENTS[event] then
-        if PR.loggedIn and not bagsQueued then
-            bagsQueued = true
-            C_Timer.After(math.max(1, bagsSentAt + BAGS_EVERY - GetTime()), RefreshBags)
+    if FREQUENT_EVENTS[event] then
+        if PR.loggedIn and not frequentQueued then
+            frequentQueued = true
+            C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)
         end
     elseif TALENT_EVENTS[event] then
         if PR.loggedIn and not talentsQueued then

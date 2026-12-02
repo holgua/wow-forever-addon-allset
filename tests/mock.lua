@@ -39,7 +39,7 @@ local function Obj(kind, parent)
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
-    return setmetatable(o, { __index = function() return NOOP end })   -- one shared no-op: no garbage per call
+    return setmetatable(o, { __index = function() return NOOP end })     -- one function: keeps garbage counts about AllSet
 end
 FRAMES = {}
 function CreateFrame(kind, name, parent)
@@ -172,6 +172,13 @@ C_Item = {
     GetItemSubClassInfo = function(c, sc) return SUBCLASS[c .. "." .. sc] end,
     GetItemCount = function(id, bank) return ITEMS[id] or 0 end,
 }
+-- Equipped items with durability: Python sets DURABILITY: { [slot] = { current, max } }, or DURABILITY_MISSING (no
+-- durability API). Slots without an entry are empty or have no durability.
+DURABILITY = DURABILITY or { [1] = { 60, 60 }, [5] = { 90, 100 }, [16] = { 80, 105 } }
+if not DURABILITY_MISSING then
+    GetInventoryItemDurability = function(slot) local d = DURABILITY[slot]; if d then return d[1], d[2] end end
+end
+HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
 -- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt
@@ -285,6 +292,9 @@ function OVERLAY()
              k4 = f.rows[4].key:IsShown() and f.rows[4].key:GetText() or nil,
              v4 = f.rows[4].value:IsShown() and f.rows[4].value:GetText() or nil,
              o4 = f.rows[4].value:IsShown() and f.rows[4].value.g ~= nil and f.rows[4].value.g < 0.7 or false,
+             k5 = f.rows[5].key:IsShown() and f.rows[5].key:GetText() or nil,
+             v5 = f.rows[5].value:IsShown() and f.rows[5].value:GetText() or nil,
+             o5 = f.rows[5].value:IsShown() and f.rows[5].value.g ~= nil and f.rows[5].value.g < 0.7 or false,
              group = GROUP_TEXT(f, "AddOns"), bags = GROUP_TEXT(f, "Bag space") }
 end
 -- The overlay group whose name starts with this word, as drawn: "AddOns: 2 of 3 loaded: BugSack = Disabled,

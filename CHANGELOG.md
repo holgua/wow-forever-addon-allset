@@ -1,11 +1,19 @@
 # AllSet
 
-## 0.20-alpha
+## 0.21-alpha
 
 - **Class reagents in every player's details.** Hunters, Warlocks, Shamans and Druids get one more line under "Unspent talent points" with the one reagent a dungeon run can't do without: "Ammo: 1400" (what's in the ammo slot), "Soul Shard: 14", "Ankh: 3" or "Rebirth seeds: 12". Rebirth seeds count only the seeds for the Rebirth ranks the druid knows. The line shows up once the player knows a spell that uses the reagent, so a Shaman below level 30 gets no Ankh line. Other classes have no such line.
 - A player who carries none of their reagent is not ready: orange badge, the count in orange, and "no Ankh" in your chat line. **Post to group** tells them "restock Ankh". Turn this off with `/allset reagents off`.
 - The debug panel has a new Reagents group: the reagent, its item IDs, the count and the list version.
 - The count goes out with every answer and at most every 30 seconds when it changes. A change never brings a badge back or writes a chat line. Players whose AllSet is older show "Unknown, older AllSet".
+
+## 0.20-alpha
+
+- **Durability in every player's details.** A new line under "Unspent talent points" shows the equipped item with the lowest durability, for example "Durability: Lowest 18% (Chest)", or the broken items by name: "Broken: Feet, Hands". Players with nothing that has durability equipped show "No items with durability".
+- **Worn-out gear makes a player not ready.** An equipped item below 30% durability, or a broken one, turns the badge orange, and the line shows the minimum: "Lowest 18% (Chest), min. 30%". The chat line names the item ("Chest at 18% durability", "Feet, Hands broken"), and Post to group asks the player to repair. Set your own minimum with `/allset durability 50`, or turn it off with `/allset durability off`.
+- The debug panel has a new Durability group: every equipped item that has durability, in slot order, with its current and maximum durability, for example "Chest = 18 of 100 (18%) · network, 12 s ago". Items below the minimum are orange.
+- Durability is shared like bag space: a change (a death, a repair, new gear) goes out at most once every 30 seconds, and every check reads it fresh. Players whose AllSet is older show "Durability: Unknown, older AllSet" and aren't judged on it.
+- AllSet now keeps to the game's limit on hidden add-on messages by itself and folds new requests into ones still waiting, so a raid filling up quickly sends fewer messages and none are refused.
 
 ## 0.19-alpha
 

@@ -34,6 +34,17 @@ PR.DEFAULT_RULES = {
           local points = PR.Row(guid, "unspentTalentPoints")
           if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
       end },
+    { name = "durability", uses = "durability",
+      settings = { enabled = true, min = 30 },   -- on: an equipped item below 30% durability makes a player not ready
+      check = function(guid, settings)
+          if not settings.enabled then return nil end
+          local row = PR.Row(guid, "durability")
+          local low = row and row.lowest
+          if low and low.current * 100 < settings.min * low.max then
+              return { rule = "durability", slot = low.name, percent = PR.Percent(low.current, low.max),
+                       broken = row.broken, min = settings.min }
+          end
+      end },
     { name = "reagents", uses = "reagents",
       settings = { enabled = true },     -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
       check = function(guid, settings)
@@ -49,7 +60,8 @@ for _, r in ipairs(PR.DEFAULT_RULES) do BY_NAME[r.name] = r end
 local current = {}          -- [rule name] = the settings table handed to check, reused (no garbage per call)
 
 -- The leader's settings for a rule: their saved overrides, else a copy of the defaults.
--- A rule the leader switched off is saved in AllSetDB.off ({ [rule name] = true }).
+-- A rule the leader switched off is saved in AllSetDB.off ({ [rule name] = true }), a lowest durability the leader
+-- set in AllSetDB.durabilityMin (a whole percentage).
 function PR.RuleSettings(name)
     local rule = BY_NAME[name]
     if not rule or not rule.settings then return nil end
@@ -57,6 +69,7 @@ function PR.RuleSettings(name)
     if rule.settings.enabled ~= nil then
         current[name] = current[name] or {}
         current[name].enabled = not (PR.db.off and PR.db.off[name])
+        if rule.settings.min then current[name].min = PR.db.durabilityMin or rule.settings.min end
         return current[name]
     end
     if name == "required-addons" then
@@ -81,6 +94,21 @@ function PR.SetRuleEnabled(name, on)
 end
 
 function PR.RuleEnabled(name) return PR.RuleSettings(name).enabled end
+
+-- Set the lowest durability the durability rule allows, 1 to 100 % (saved only when it isn't the default)
+function PR.SetDurabilityMin(percent)
+    PR.db = PR.db or {}
+    PR.db.durabilityMin = percent ~= BY_NAME.durability.settings.min and percent or nil
+    if PR.Changed then PR.Changed() end
+end
+
+-- "18%": a share of a whole, rounded, but never 0% while something is left or 100% while something is missing
+function PR.Percent(part, total)
+    if total <= 0 then return 0 end
+    local pct = math.floor(part * 100 / total + 0.5)
+    if part > 0 and pct == 0 then pct = 1 elseif part < total and pct == 100 then pct = 99 end
+    return pct
+end
 
 -- The required add-ons list (folder names), as the leader set it
 function PR.Required() return PR.RuleSettings("required-addons").required end
