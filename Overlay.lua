@@ -309,10 +309,10 @@ function PR.RefreshOverlay()
         if row[3] then f.rows[i].value:SetTextColor(1.00, 0.60, 0.30) else f.rows[i].value:SetTextColor(1, 1, 1) end
     end
     for n, group in ipairs(model.groups) do
-        local g = Group(n)
-        g.name:SetText(group.name)
+        local box = Group(n)
+        box.name:SetText(group.name)
         for i, item in ipairs(group.items) do
-            local it = Item(g, i)
+            local it = Item(box, i)
             it.key:SetText(item[1])
             it.value:SetText(item[2])
             if item[3] then it.value:SetTextColor(1.00, 0.60, 0.30) else it.value:SetTextColor(0.85, 0.85, 0.85) end
