@@ -88,6 +88,7 @@ end
 -- group
 local function Member(unit)
     if unit == "player" then return ROSTER[ME] end
+    if unit == "pet" then return PET end
     if RAID then local i = tonumber(unit:match("^raid(%d+)$")); return i and ROSTER[i] end
     local i = tonumber(unit:match("^party(%d+)$")); if not i then return nil end
     local k = 0
@@ -183,7 +184,24 @@ ITEM_DB = ITEM_DB or {
     [118] = { 0, 1, 1, "Use: Restores 70 to 90 health." },                                           -- Minor Healing Potion
     [1251] = { 0, 7, 1, "Use: Heals 66 damage over 6 sec." },                                         -- Linen Bandage
     [2589] = { 7, 5, 0, nil },                                                                        -- Linen Cloth
+    [769] = { 7, 8, 0, nil, diet = "Meat", ilvl = 7 },                                                -- Chunk of Boar Meat
+    [8365] = { 7, 8, 0, nil, diet = "Fish", ilvl = 45 },                                              -- Raw Mithril Head Trout
 }
+-- What a pet eats: the diet of each food above (pet food types, as the game names them)
+for id, d in pairs({ [4540] = "Bread", [4542] = "Bread", [3220] = "Meat", [90001] = "Bread" }) do ITEM_DB[id].diet = d end
+for id, l in pairs({ [4540] = 5, [4542] = 25, [3220] = 25 }) do ITEM_DB[id].ilvl = l end
+-- A hunter's pet: Python sets PET = { level, diet = { "Meat", "Fish" } }, or nil (no pet out); PET_API_MISSING: no C_PetInfo
+if not PET_API_MISSING then
+    C_PetInfo = {
+        GetPetFoodTypes = function() return PET and PET.diet or {} end,
+        CanPetEatItem = function(id)
+            local it = ITEM_DB[id]
+            if not (PET and it and it.diet) then return false end
+            for _, d in ipairs(PET.diet) do if d == it.diet then return true end end
+            return false
+        end,
+    }
+end
 -- What is in the bags: Python sets CONTENTS = { [bag] = { [slot] = { itemID, count } } }
 CONTENTS = CONTENTS or {}
 RETRIEVING_ITEM_INFO = "Retrieving item information"
@@ -207,7 +225,7 @@ C_Item = {
     GetItemInfo = function(id)
         local it = ITEM_DB[id]
         if not it or it.late then return nil end
-        return "Item " .. id, "|Hitem:" .. id .. "|h", 1, 10, it[3]
+        return "Item " .. id, "|Hitem:" .. id .. "|h", 1, it.ilvl or 10, it[3]
     end,
     RequestLoadItemDataByID = function(id) LOAD_REQUESTS[#LOAD_REQUESTS + 1] = id end,
     GetItemInfoInstant = function(id)

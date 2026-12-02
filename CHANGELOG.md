@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.24-alpha
+
+- **Hunter pet food.** A hunter's "Food and drink" line now ends with how much food their pet eats and still likes, for example "10 buff food, 30 plain food, 40 drinks, 25 pet food". The game says what the pet eats, so it follows the pet's own diet (meat, fish, bread, fruit, cheese, fungus). Food more than 20 item levels below the pet's level doesn't count, because the pet gets little happiness from it. While no pet is out the line says "no pet out".
+- The debug panel's Food and drink group has a Pet food row for hunters, with its source and age.
+- Pet food goes out with every answer and at most every 30 seconds when it changes: after loot, eating, summoning or dismissing a pet, or the pet levelling up. It never makes a player not ready. Other classes send nothing.
+
 ## 0.23-alpha
 
 - **AllSet has a button on the minimap.** The round thumbs-up button on the edge of the minimap shows that AllSet is loaded. Click it to check the group, the same as `/allset`. Drag it to move it around the minimap; it stays where you leave it. Hide it with `/allset minimap off` and bring it back with `/allset minimap on`.

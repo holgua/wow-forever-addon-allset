@@ -299,7 +299,7 @@ end
 PR.FOOD_LEVEL_WINDOW = 15
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
 local foodKind = {}     -- [itemID] = { buff, food, drink, level } or false (not food or drink); only for items the game has loaded
-local foodPending = false
+local foodPending, petFoodPending = false, false
 local function FoodKind(itemID)
     local known = foodKind[itemID]
     if known ~= nil then return known end
@@ -332,7 +332,7 @@ local function FoodKind(itemID)
 end
 
 -- True when an item in the bags wasn't loaded at the last read: read again when the game has loaded it
-function PR.FoodPending() return foodPending end
+function PR.FoodPending() return foodPending or petFoodPending end
 
 local function HasMana()
     local max = UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
@@ -375,6 +375,61 @@ local function DecodeFood(value)
     return { known = true, buff = tonumber(buff), food = tonumber(food), drinks = tonumber(drink) }
 end
 
+-- Hunter pet food: how many items in the bags the hunter's current pet eats and still likes, as a number: "40". "-"
+-- when no pet is out (the game says what a pet eats only while it is out), "unknown" when the game has no pet food
+-- API or doesn't say the pet's level; no row for other classes. The game decides what the pet eats
+-- (C_PetInfo.CanPetEatItem, WoW Forever 1.60.1); the answer is kept per item until the pet's diet
+-- (C_PetInfo.GetPetFoodTypes) changes. A pet gets less happiness from food far below its level and refuses it 30
+-- levels below, so an item counts when its item level is at most PET_FOOD_LEVEL_WINDOW below the pet's level.
+PR.PET_FOOD_LEVEL_WINDOW = 20
+local petEats, petDiet = {}, nil      -- [itemID] = true | false for the diet petDiet
+local function ReadPetFood()
+    if select(2, UnitClass("player")) ~= "HUNTER" then return nil end
+    local c, p = C_Container, C_PetInfo
+    if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and p and p.CanPetEatItem and p.GetPetFoodTypes
+            and C_Item and C_Item.GetItemInfo) then return "unknown" end
+    if not UnitExists("pet") then return "-" end
+    local level = UnitLevel("pet")
+    if type(level) ~= "number" or PR.Secret(level) or level <= 0 then return "unknown" end
+    local types = p.GetPetFoodTypes()
+    local diet = type(types) == "table" and table.concat(types, ",") or ""
+    if diet ~= petDiet then petEats, petDiet = {}, diet end
+    petFoodPending = false
+    local total = 0
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local slots = c.GetContainerNumSlots(slot.bag)
+        for i = 1, (type(slots) == "number" and not PR.Secret(slots)) and slots or 0 do
+            local info = c.GetContainerItemInfo(slot.bag, i)
+            local id, count = info and info.itemID, info and info.stackCount
+            if type(id) == "number" and type(count) == "number" and not PR.Secret(id) and not PR.Secret(count) then
+                local eats = petEats[id]
+                if eats == nil then
+                    local can = p.CanPetEatItem(id)
+                    if not PR.Secret(can) then eats = can == true; petEats[id] = eats end
+                end
+                if eats then
+                    local itemLevel = select(4, C_Item.GetItemInfo(id))
+                    if type(itemLevel) ~= "number" or PR.Secret(itemLevel) then
+                        if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+                        petFoodPending = true
+                    elseif itemLevel >= level - PR.PET_FOOD_LEVEL_WINDOW then
+                        total = total + count
+                    end
+                end
+            end
+        end
+    end
+    return tostring(total)
+end
+
+-- { known = false } (the game didn't say), { known, pet = false } (no pet out), { known, pet = true, count }
+local function DecodePetFood(value)
+    if value == "-" then return { known = true, pet = false } end
+    local n = tonumber(value or "")
+    if not n then return { known = false } end
+    return { known = true, pet = true, count = n }
+end
+
 PR.ITEMS = {
     { name = "addons", what = "Every installed add-on: folder name and state",
       read = ReadAddOns, decode = DecodeAddOns },
@@ -388,6 +443,8 @@ PR.ITEMS = {
       inline = true, frequent = true, read = ReadReagents, decode = DecodeReagents },
     { name = "food", what = "How many items of buff food, plain food and drinks fit the player's level",
       frequent = true, read = ReadFood, decode = DecodeFood },
+    { name = "petFood", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
+      inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -440,7 +497,7 @@ function PR.RefreshOwnRows(only)
     return changed
 end
 
--- Read the frequent rows again (bags, durability, reagents, food); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, durability, reagents, food, pet food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
     local changed = false
     for _, item in ipairs(PR.ITEMS) do

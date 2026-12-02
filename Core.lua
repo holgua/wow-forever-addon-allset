@@ -645,10 +645,16 @@ local function QueueFrequent()
 end
 -- An item in the bags the game hadn't loaded yet (its food and drink kind is unknown until then)
 pcall(f.RegisterEvent, f, "ITEM_DATA_LOAD_RESULT")
+-- A hunter's pet comes out, goes away or levels up: what it eats and likes changes (UNIT_PET for "player", UNIT_LEVEL
+-- for "pet"; both fire for every unit in the group)
+local PET_EVENTS = { UNIT_PET = "player", UNIT_LEVEL = "pet" }
+for e in pairs(PET_EVENTS) do pcall(f.RegisterEvent, f, e) end
 
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if FREQUENT_EVENTS[event] then
         QueueFrequent()
+    elseif PET_EVENTS[event] then
+        if a1 == PET_EVENTS[event] and select(2, UnitClass("player")) == "HUNTER" then QueueFrequent() end
     elseif event == "ITEM_DATA_LOAD_RESULT" then
         if PR.FoodPending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then

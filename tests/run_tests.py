@@ -72,6 +72,10 @@ class World:
             g.CONTENTS = lua.table_from({bag: lua.table_from({slot: lua.table_from(v) for slot, v in slots.items()})
                                          for bag, slots in self.members[idx]["contents"].items()})
         g.LOCALE = self.members[idx].get("locale")
+        if self.members[idx].get("pet"):
+            g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
+                                    "diet": lua.table_from(self.members[idx]["pet"][1])})
+        g.PET_API_MISSING = self.members[idx].get("no_pet_api", False)
         m = self.members[idx]
         g.SPELLS = lua.table_from({s: True for s in m.get("spells", [])})
         g.ITEMS = lua.table_from(m.get("items", {}))
@@ -824,7 +828,8 @@ check(d["groups"][2] == ("Cache: addons = Here{N12}; Entered = 2 min 13 s ago; F
       "food = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {ffp} · 2 min 13 s ago; "
       "Fingerprint held = {ffp}; Asked for = {ffp} · 2 min 13 s ago, 1 ask this session; Parts = None")
       .replace("{N12}", N12).replace("{N}", N).replace("{fp}", fp).replace("{bfp}", bfp).replace("{dfp}", dfp)
-      .replace("{ffp}", ffp), "debug panel: Cache: " + d["groups"][2])
+      .replace("{ffp}", ffp)
+      + "; petFood = Not sent: not a Hunter; Entered = Never; Value (inline) = None", "debug panel: Cache: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Pass (always on); required-addons = Fail: BugSack: Disabled, Details: Missing; "
       "Required = BugSack, Details; unspent-talent-points = Fail: 2 points; "
       "durability = Pass: lowest 76%, Main Hand (min. 30%); reagents = Pass: no spell uses it yet",
@@ -856,14 +861,15 @@ check(d["groups"][2] == "Cache: addons = None; Entered = Never; Fingerprint hear
       "bags = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None; "
       "durability = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None; "
       "reagents = None; Entered = Never; Value (inline) = None; "
-      "food = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None",
+      "food = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; Parts = None; "
+      "petFood = None; Entered = Never; Value (inline) = None",
       "debug panel: no rows, the same keys in the same place: " + d["groups"][2])
 check(d["groups"][3] == "Rules: has-allset = Fail (always on); required-addons = Not judged: no AllSet; Required = BugSack, Details; "
       "unspent-talent-points = Not judged: no AllSet; durability = Not judged: no AllSet; reagents = Not judged: no AllSet",
       "debug panel: no AllSet, rules not judged: " + d["groups"][3])
 check(d["groups"][4:9] == ["Bags: None", "Durability: None",
       "Reagents: None: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
-      "Food and drink: None", "AddOns: None"],
+      "Food and drink: None: Pet food = None", "AddOns: None"],
       "debug panel: no bags, durability, reagent, food or add-on row: %r" % d["groups"][4:9])
 d = open_debug_panel(w32, LEAD, "Eli Dawnshade")
 check("Status = Offline · local" in d["groups"][0] and "Answer = Not asked: offline · local" in d["groups"][1]
@@ -1438,6 +1444,82 @@ w37.slash(LEAD, "help")
 check(any("/allset minimap on|off" in l for l in w37.prints(LEAD)), "minimap: in the command list")
 check(not any("..." in l or "…" in l for l in w37.prints(LEAD)), "minimap: no text cut short")
 
+
+# 44. Hunter pet food: what the hunter's pet eats and still likes, in the Food and drink branch
+def pet_party():
+    p = party()[:4]
+    p[3].update(addon=True, level=40, pet=(40, ["Meat", "Fish"]))
+    # Boar meat (item level 7) is too far below a level 40 pet; sausage (25, Meat) and trout (45, Fish) count, bread
+    # isn't in the diet
+    p[3]["contents"] = {0: {1: [769, 20], 2: [3220, 5], 3: [4542, 10]}, 1: {4: [8365, 8]}}
+    return p
+
+
+w44 = World(pet_party())
+for n_ in w44.clients:
+    w44.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w44.run(4)
+w44.slash(LEAD, ""); w44.run(3.5)
+answers = {s_: m for s_, m, _ in w44.sent if m.startswith("A;")}
+check(",petFood=13" in answers["Dax Ironfoot"] and all("petFood=" not in m for s_, m in answers.items() if s_ != "Dax Ironfoot"),
+      "pet food: inline in a hunter's answer only: %r" % sorted(answers.values()))
+check(not any(";petFood;" in m for _, m, _ in w44.sent if m.startswith("K;")), "pet food: inline, nobody asks for it")
+o = w44.open(LEAD, "Dax Ironfoot")
+check(o["food"] == "0 buff food, 0 plain food, 0 drinks, 13 pet food", "overlay: pet food last on the food line: %r" % o["food"])
+check(w44.open(LEAD, "Borin Stonehand")["food"] == "0 buff food, 0 plain food", "overlay: no pet food for other classes")
+d = open_debug_panel(w44, LEAD, "Dax Ironfoot")
+fg = next(x for x in d["groups"] if x.startswith("Food and drink"))
+check(re.fullmatch(r"Food and drink: Buff food = 0 · network, \d+ s ago; Plain food = 0 · network, \d+ s ago; "
+                   r"Drinks = 0 · network, \d+ s ago; Pet food = 13 · network, \d+ s ago", fg) is not None,
+      "debug panel: Pet food in the Food and drink branch: " + fg)
+d = open_debug_panel(w44, LEAD, "Borin Stonehand")
+check("petFood = Not sent: not a Hunter" in d["groups"][2]
+      and "Pet food" not in next(x for x in d["groups"] if x.startswith("Food and drink")),
+      "debug panel: not a hunter: no Pet food row, not sent")
+
+# The pet goes away: no pet out. One F message, nothing asked, no chat line
+gd44 = w44.g("Dax Ironfoot")
+w44.now += 200; w44.run(0)
+prints = len(w44.prints(LEAD))
+start = len(w44.sent)
+gd44.PET = None
+w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
+sent = [m for _, m, _ in w44.sent[start:]]
+check(len(sent) == 1 and sent[0].startswith("F;") and "petFood=-" in sent[0], "pet dismissed: one F message: %r" % sent)
+open_overlay(w44, LEAD, "Dax Ironfoot")
+check(w44.overlay(LEAD)["food"] == "0 buff food, 0 plain food, 0 drinks, no pet out" and len(w44.prints(LEAD)) == prints,
+      "overlay: no pet out, no chat line")
+# Another pet that eats bread: the game's answer per item is asked again for the new diet
+w44.now += 40; w44.run(0)
+gd44.PET = w44.clients["Dax Ironfoot"].table_from({"level": 40, "diet": w44.clients["Dax Ironfoot"].table_from(["Bread"])})
+w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
+check(gd44.PR.OwnRow("petFood").value == "10", "a new pet with another diet: bread counts now (%s)" % gd44.PR.OwnRow("petFood").value)
+# The pet levels up past the cornbread
+w44.now += 40; w44.run(0)
+gd44.PET.level = 46
+w44.fire("Dax Ironfoot", "UNIT_LEVEL", "pet"); w44.run(2)
+check(gd44.PR.OwnRow("petFood").value == "0", "pet level 46: item level 25 is too far below (%s)" % gd44.PR.OwnRow("petFood").value)
+# Other units' pets and levels change nothing
+start = len(w44.sent)
+w44.now += 40; w44.run(0)
+w44.fire("Dax Ironfoot", "UNIT_PET", "party1"); w44.fire("Dax Ironfoot", "UNIT_LEVEL", "party2"); w44.run(2)
+check(len(w44.sent) == start and gd44.PR.OwnRow("petFood").value == "0", "another player's pet changes nothing")
+
+# No pet API, an AllSet without the item
+p45 = pet_party()
+p45[3]["no_pet_api"] = True
+w45 = World(p45)
+w45.slash(LEAD, ""); w45.run(3.5)
+check(w45.open(LEAD, "Dax Ironfoot")["food"] == "0 buff food, 0 plain food, 0 drinks, pet food unknown", "no pet API: unknown")
+fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Food and drink"))
+check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "debug panel: " + fg)
+w46 = World(pet_party())
+w46.clients["Dax Ironfoot"].execute("AllSet.ITEMS[7] = nil; AllSet.ITEM_BY_NAME.petFood = nil")
+w46.slash(LEAD, ""); w46.run(3.5)
+check(w46.open(LEAD, "Dax Ironfoot")["food"] == "0 buff food, 0 plain food, 0 drinks, pet food unknown, older AllSet",
+      "an AllSet without pet food: unknown, older AllSet")
+fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Food and drink"))
+check(fg.endswith("; Pet food = Unknown, older AllSet"), "debug panel: older AllSet: " + fg)
 
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory

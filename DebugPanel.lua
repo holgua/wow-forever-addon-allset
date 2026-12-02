@@ -3,7 +3,7 @@
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Cache (each shared row's
 --   status, fingerprints and times), Rules (each rule's result), Bags (every bag slot: free and total slots, type),
 --   Durability (every equipped item that has durability), Reagents (the class reagent: item IDs, count, list
---   version), Food and drink (buff food, plain food, drinks), AddOns (every add-on with its state and letter)
+--   version), Food and drink (buff food, plain food, drinks, a hunter's pet food), AddOns (every add-on with its state and letter)
 --   and Cache, whole group. Every value comes from the cache and carries its source and age: "· local, 41 s ago".
 -- It is for debugging, so it shows what the overlay leaves out on purpose: versions, times, fingerprints.
 -- Like the overlay it only formats; text is never cut short, and a panel taller than the screen scrolls.
@@ -102,6 +102,8 @@ local function CacheGroup(guid)
         local status = ROW_STATUS[PR.RowStatus(guid, name)] .. ((e and e.fp) and Tag(guid, name) or "")
         if name == "reagents" and not PR.REAGENTS[PR.Get(guid, "game.classFile") or ""] then
             status = "Not sent: no reagent for this class"
+        elseif name == "petFood" and PR.Get(guid, "game.classFile") ~= "HUNTER" then
+            status = "Not sent: not a Hunter"
         end
         rows[#rows + 1] = { name, status }
         rows[#rows + 1] = { "Entered", e and Age(e.enteredAt) or "Never", nil, true }
@@ -263,16 +265,31 @@ local function ReagentsGroup(guid)
 end
 
 -- Buff food, plain food and drinks that fit the player's level, each row with the source and age of the food row it
--- comes from. No Drinks row for a player without mana.
+-- comes from. No Drinks row for a player without mana. Pet food last, for a hunter only, from the petFood row.
+local PET_FOOD_STATUS = { older = "Unknown, older AllSet", pending = "Checking...", none = "None" }
+local function PetFoodRow(rows, guid)
+    if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
+    local status = PR.RowStatus(guid, "petFood")
+    local row = PR.Row(guid, "petFood")
+    if status ~= "here" or not row then
+        rows[#rows + 1] = { "Pet food", PET_FOOD_STATUS[status] or "None" }
+    elseif not row.known then Row(rows, "Pet food", "Unknown, the game didn't say", guid, "petFood")
+    elseif not row.pet then Row(rows, "Pet food", "No pet out", guid, "petFood")
+    else Row(rows, "Pet food", tostring(row.count), guid, "petFood") end
+end
 local function FoodGroup(guid)
     local row = PR.Row(guid, "food")
-    if not row then return { name = "Food and drink: " .. ROW_STATUS[PR.RowStatus(guid, "food")], rows = {} } end
-    if not row.known then return { name = "Food and drink: Unknown, the game didn't say" .. Tag(guid, "food"), rows = {} } end
     local rows = {}
-    Row(rows, "Buff food", tostring(row.buff), guid, "food")
-    Row(rows, "Plain food", tostring(row.food), guid, "food")
-    if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
-    return { name = "Food and drink", rows = rows }
+    local name = "Food and drink"
+    if not row then name = "Food and drink: " .. ROW_STATUS[PR.RowStatus(guid, "food")]
+    elseif not row.known then name = "Food and drink: Unknown, the game didn't say" .. Tag(guid, "food")
+    else
+        Row(rows, "Buff food", tostring(row.buff), guid, "food")
+        Row(rows, "Plain food", tostring(row.food), guid, "food")
+        if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
+    end
+    PetFoodRow(rows, guid)
+    return { name = name, rows = rows }
 end
 
 -- The cache as a whole: how much it holds and what is on its way

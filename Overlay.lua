@@ -1,8 +1,9 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
 --   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; Durability (the
 --   equipped item with the lowest durability, or the broken ones); Food and drink (buff food, plain food and drinks
---   that fit the player's level); the class reagent (Ammo, Soul Shard, Ankh, Rebirth seeds: only for those classes,
---   once a spell uses it, last so that every other key stays in its place); the Bag space group:
+--   that fit the player's level, and a hunter's pet food); the class reagent (Ammo, Soul Shard, Ankh, Rebirth
+--   seeds: only for those classes, once a spell uses it, last so that every other key stays in its place); the Bag
+--   space group:
 --   free slots of the normal bags, then of each special bag type; and the AddOns group: how many add-ons are loaded
 --   and every one that isn't. A required one that fails is orange.
 -- Text is never cut short: every line wraps and the overlay grows to fit. Clicking the name opens the debug panel.
@@ -95,21 +96,42 @@ function PR.ReagentRow(guid, violation)
     return t[status]
 end
 
--- "5 buff food, 20 plain food, 40 drinks"; no drinks for a player without mana: "10 buff food, 30 plain food";
--- "Checking...", "Unknown, older AllSet", "Unknown". Formatted once per row.
-local foodText = setmetatable({}, { __mode = "k" })   -- [decoded row] = text
+-- A hunter's pet food, appended to the food and drink line: ", 40 pet food", ", no pet out", ", pet food unknown";
+-- nothing for other classes. Made once per row.
+local PET_STATUS = { older = ", pet food unknown, older AllSet", pending = ", pet food checking...", none = ", pet food unknown" }
+local petText = setmetatable({}, { __mode = "k" })   -- [decoded row] = text
+local function PetFoodSuffix(guid)
+    if PR.Get(guid, "game.classFile") ~= "HUNTER" then return "" end
+    local status = PR.RowStatus(guid, "petFood")
+    if status ~= "here" then return PET_STATUS[status] end
+    local row = PR.Row(guid, "petFood")
+    if not (row and row.known) then return PET_STATUS.none end
+    if not petText[row] then
+        petText[row] = row.pet and (", %d pet food"):format(row.count) or ", no pet out"
+    end
+    return petText[row]
+end
+
+-- "5 buff food, 20 plain food, 40 drinks"; no drinks for a player without mana: "10 buff food, 30 plain food"; a
+-- hunter's pet food last: "10 buff food, 30 plain food, 40 drinks, 25 pet food"; "Checking...", "Unknown, older
+-- AllSet", "Unknown". Formatted once per row and pet food text.
+local foodText = setmetatable({}, { __mode = "k" })   -- [decoded row] = { text, [pet food text] = line }
 function PR.FoodRow(guid)
     local status = PR.RowStatus(guid, "food")
     if status == "older" then return "Unknown, older AllSet" end
     if status == "pending" then return "Checking..." end
     local row = PR.Row(guid, "food")
     if not (row and row.known) then return "Unknown" end
-    if not foodText[row] then
+    local t = foodText[row]
+    if not t then
         local text = ("%d buff food, %d plain food"):format(row.buff, row.food)
         if row.drinks then text = text .. (", %d %s"):format(row.drinks, row.drinks == 1 and "drink" or "drinks") end
-        foodText[row] = text
+        t = { text = text }
+        foodText[row] = t
     end
-    return foodText[row]
+    local pet = PetFoodSuffix(guid)
+    if not t[pet] then t[pet] = t.text .. pet end
+    return t[pet]
 end
 
 -- The AddOns group: "AddOns: 56 of 58 loaded", then every add-on that isn't loaded with its state,
