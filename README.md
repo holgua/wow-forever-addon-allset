@@ -9,7 +9,7 @@ AllSet is a group check for WoW Forever, made for whoever leads groups of new or
 - **Grey "-":** offline
 - **Gold ring:** checking
 
-Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost. The details stay current while they're open.
+Click a badge for that player's details: role, level and class, whether they have AllSet, where they are and whether they're online, AFK, dead or a ghost. The details stay current while they're open. Click the player's name in their details for everything AllSet knows about them: version, protocol, your last check and their answer, the shared rows and their fingerprints, each rule's result and every add-on with its state.
 
 Unspent talent points make a player not ready too: their badge is orange and their details say how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
 
@@ -35,7 +35,7 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset unrequire <name>` | Remove an add-on from that list |
 | `/allset addons` | Show that list |
 | `/allset talentpoints on` or `off` | Whether unspent talent points make a player not ready (on at first) |
-| `/allset debug` | While you're not in a group: your own badge on your player frame, and your details when you click it. Sends nothing. Ends when you join a group or reload |
+| `/allset debug` | While you're not in a group: your own badge on your player frame, and your details when you click it (click your name for all details). Sends nothing. Ends when you join a group or reload |
 | `/allset help` | List the commands |
 
 You can also click AllSet (the thumbs-up icon) in the add-on menu next to the minimap. Right-click any badge to hide them all.

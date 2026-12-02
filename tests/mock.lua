@@ -250,3 +250,25 @@ function GROUP_TEXT(f)
     return f.groupName:GetText() .. ": " .. table.concat(parts, "; ")
 end
 function TICK() PR.UpdateBadges(); PR.RefreshOverlay() end
+-- The details panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...", ... },
+-- colors = { ["Rules/required-addons"] = "fail", ... } }, or nil when it's closed
+function CLICK_NAME() local b = _G.AllSetOverlay.nameButton; b.sc.OnClick(b, "LeftButton") end
+function DETAILS()
+    local f = _G.AllSetDetails
+    if not f:IsShown() or not rawget(f, "model") then return nil end
+    local groups, colors = {}, {}
+    for _, b in ipairs(f.boxes) do
+        if b:IsShown() then
+            local parts = {}
+            for n = b.from, b.to do
+                local l = f.lines[n]
+                parts[#parts + 1] = l.key:GetText() .. " = " .. l.value:GetText()
+                local v = l.value
+                local c = (v.r == 1 and v.g == 0.6) and "fail" or (v.g == 0.88 and "pass") or nil
+                if c then colors[b.title:GetText() .. "/" .. l.key:GetText()] = c end
+            end
+            groups[#groups + 1] = #parts > 0 and (b.title:GetText() .. ": " .. table.concat(parts, "; ")) or b.title:GetText()
+        end
+    end
+    return { name = f.name:GetText(), groups = groups, colors = colors }
+end

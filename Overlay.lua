@@ -1,7 +1,7 @@
 -- AllSet: the overlay a badge opens. One player, always the latest state:
 --   name, assigned role, level and class; the verdict; Location; Status; Unspent talent points; and the AddOns group:
 --   how many add-ons are loaded and every one that isn't. A required one that fails is orange.
--- Text is never cut short: every line wraps and the overlay grows to fit.
+-- Text is never cut short: every line wraps and the overlay grows to fit. Clicking the name opens the details panel.
 local _, ns = ...
 local PR = ns.PR
 
@@ -144,6 +144,18 @@ local INNER = WIDTH - 2 * PAD
 f.name = Text("GameFontNormalLarge", INNER - 24)
 f.sub = Text("GameFontHighlightSmall", INNER)
 
+-- The name opens the details panel: everything AllSet holds about this player (Details.lua)
+f.nameButton = CreateFrame("Button", nil, f)
+f.nameButton:SetPoint("TOPLEFT", f.name, "TOPLEFT")
+f.nameButton:SetPoint("BOTTOMRIGHT", f.name, "BOTTOMRIGHT")
+f.nameButton:SetScript("OnClick", function() if PR.ShowDetails then PR.ShowDetails(f.guid) end end)
+f.nameButton:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Click: all details")
+    GameTooltip:Show()
+end)
+f.nameButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 f.verdictBox = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 f.verdictBox:SetWidth(INNER)
 if f.verdictBox.SetBackdrop then
@@ -235,7 +247,7 @@ end
 function PR.RefreshOverlay()
     if not f:IsShown() or not f.guid then return end
     local model = PR.Model(f.guid)
-    if not model then f:Hide(); return end
+    if not model then PR.HideOverlay(); return end
     f.model = model
     local color = model.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[model.class]
     local r, g, b = 1, 0.82, 0
@@ -272,6 +284,7 @@ end
 
 function PR.ShowOverlay(guid, anchor)
     if not guid then return end
+    if guid ~= f.guid and PR.HideDetails then PR.HideDetails() end   -- the details panel belongs to the old player
     f.guid = guid
     f:ClearAllPoints()
     if anchor then f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) else f:SetPoint("CENTER") end
@@ -279,7 +292,10 @@ function PR.ShowOverlay(guid, anchor)
     PR.RefreshOverlay()
 end
 
-function PR.HideOverlay() f:Hide() end
+function PR.HideOverlay()
+    f:Hide()
+    if PR.HideDetails then PR.HideDetails() end
+end
 
 -- Location, status and offline time change without any event we get for other players: look twice a second
 local acc = 0

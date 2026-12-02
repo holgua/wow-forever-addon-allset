@@ -748,6 +748,89 @@ check(not w31b.g(LEAD).PR.debug and w31b.prints(LEAD)[-1].endswith("Debug is for
       "debug: refused in a group")
 
 
+# 32. Details panel: the name in the overlay opens everything AllSet holds about the player
+def details(w, viewer):
+    g = w.g(viewer)
+    g.NOW = w.now
+    g.PR.RefreshDetails()
+    d = g.DETAILS()
+    return None if d is None else {"name": d.name, "groups": list(d.groups.values()), "colors": dict(d.colors.items())}
+
+
+def open_overlay(w, viewer, member):       # green and grey badges have faded by now: open the overlay directly
+    g = w.g(viewer)
+    g.NOW = w.now
+    g.PR.ShowOverlay(w.guid(member))
+
+
+def open_details(w, viewer, member):
+    open_overlay(w, viewer, member)
+    w.g(viewer).CLICK_NAME()
+    return details(w, viewer)
+
+
+w32 = World(talent_party())
+w32.slash(LEAD, "require BugSack"); w32.slash(LEAD, "require Details")
+w32.slash(LEAD, ""); w32.run(3.5)
+w32.now += 130; w32.run(0)
+cira = w32.guid("Cira Moonwhisper")
+d = open_details(w32, LEAD, "Cira Moonwhisper")
+check(d is not None and d["name"] == "Cira Moonwhisper", "details: clicking the name in the overlay opens the details panel")
+check([x.split(":")[0] for x in d["groups"]] == ["Player", "AllSet", "Group table", "Rules", "AddOns"],
+      "details: five groups in order: %r" % [x.split(":")[0] for x in d["groups"]])
+check(d["groups"][0] == "Player: GUID = %s; Unit = party2; Class = Druid (DRUID); Level = 19; Role = Healer; "
+      "Location = Stormwind City; Within 40 yd = No; Status = Online" % cira, "details: Player: " + d["groups"][0])
+check(d["groups"][1] == "AllSet: State = Has AllSet; Shown as = Not ready; Version = 1; Protocol = 2; "
+      "Last check = Started 2 min 13 s ago; Answer = Answered; Badge shown since = 2 min 13 s ago; Offline since = Not offline; "
+      "Waiting for a changed row = No", "details: AllSet: " + d["groups"][1])
+fp = w32.g(LEAD).PR.players[cira].fps["addons"]
+check(d["groups"][2] == "Group table: addons = Here; Fingerprint heard = %s; Fingerprint held = %s; Asked for = %s; "
+      "unspentTalentPoints = Here; Value (inline) = 2" % (fp, fp, fp), "details: Group table: " + d["groups"][2])
+check(d["groups"][3] == "Rules: has-allset = Pass (always on); required-addons = Fail: BugSack: Disabled, Details: Missing; "
+      "Required = BugSack, Details; unspent-talent-points = Fail: 2 points", "details: Rules: " + d["groups"][3])
+check(d["groups"][4] == "AddOns: 2 of 3 loaded: AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
+      "details: every add-on in the game's order, with its state and letter: " + d["groups"][4])
+check(d["colors"] == {"AllSet/Shown as": "fail", "Rules/has-allset": "pass", "Rules/required-addons": "fail",
+                      "Rules/unspent-talent-points": "fail", "AddOns: 2 of 3 loaded/BugSack": "fail"},
+      "details: failing values orange, passing rules green: %r" % d["colors"])
+d = open_details(w32, LEAD, "Dax Ironfoot")
+check(d["groups"][1].startswith("AllSet: State = No AllSet; Shown as = No AllSet; Version = Unknown; Protocol = Unknown; ")
+      and "Answer = No answer" in d["groups"][1], "details: a player without AllSet: " + d["groups"][1])
+check(d["groups"][2] == "Group table: addons = None; Fingerprint heard = None; Fingerprint held = None; Asked for = None; "
+      "unspentTalentPoints = None; Value (inline) = None", "details: no rows: " + d["groups"][2])
+check(d["groups"][3] == "Rules: has-allset = Fail (always on); required-addons = Not judged: no AllSet; Required = BugSack, Details; "
+      "unspent-talent-points = Not judged: no AllSet", "details: no AllSet, rules not judged: " + d["groups"][3])
+check(d["groups"][4] == "AddOns: None", "details: no add-on row: " + d["groups"][4])
+d = open_details(w32, LEAD, "Eli Dawnshade")
+check("Status = Offline" in d["groups"][0] and "Answer = Not asked: offline" in d["groups"][1]
+      and "Offline since = Unknown" in d["groups"][1], "details: offline player: " + d["groups"][1])
+d = open_details(w32, LEAD, LEAD)
+check("Answer = Not asked: this is you" in d["groups"][1] and "Asked for = None" in d["groups"][2],
+      "details: yourself: " + d["groups"][1])
+w32.slash(LEAD, "talentpoints off")
+check("unspent-talent-points = Off" in details(w32, LEAD)["groups"][3], "details: a rule switched off says Off")
+w32.members[1]["afk"] = True
+w32.sync_roster(frames=False)
+open_overlay(w32, LEAD, "Borin Stonehand")
+check(details(w32, LEAD) is None, "details: opening another player's overlay closes the old details")
+w32.g(LEAD).CLICK_NAME()
+check("Status = AFK" in details(w32, LEAD)["groups"][0], "details: live, like the overlay")
+w32.g(LEAD).PR.HideOverlay()
+check(details(w32, LEAD) is None, "details: closing the overlay closes the details")
+
+# Debug: your own details while you're alone
+w32b = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest",
+                   addons={"BugSack": "disabled"}, unspent=2)])
+w32b.slash(SOLO, "debug")
+d = open_details(w32b, SOLO, SOLO)
+check(d is not None and d["name"] == SOLO and "Unit = player" in d["groups"][0]
+      and d["groups"][4] == "AddOns: 1 of 2 loaded: AllSet = Loaded (L); BugSack = Disabled (O)"
+      and "Value (inline) = 2" in d["groups"][2], "debug: your own details: %r" % (d and d["groups"],))
+w32b.slash(SOLO, "debug")
+check(details(w32b, SOLO) is None, "debug off: your details close")
+check(len(w32b.sent) == 0, "debug: the details panel sends nothing")
+
+
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
