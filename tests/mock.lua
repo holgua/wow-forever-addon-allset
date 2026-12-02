@@ -168,7 +168,12 @@ C_ChatInfo = {
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
 
 local ns = {}
-for _, f in ipairs({ "Comm.lua", "Core.lua", "AddOns.lua", "Items.lua", "Cache.lua", "Rules.lua", "Badges.lua", "Overlay.lua" }) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
+-- The add-on's files, in the order AllSet.toc loads them
+local files = {}
+for line in io.lines(ADDON_DIR .. "/AllSet.toc") do
+    if line:match("%.lua%s*$") then files[#files + 1] = line:match("^%s*(.-)%s*$") end
+end
+for _, f in ipairs(files) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 PR = ns.PR
 -- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshOverlay, COUNT.Model
 COUNT = {}

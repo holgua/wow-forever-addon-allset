@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(HERE)
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
 results = []
+ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
 
 
 def check(cond, name):
@@ -113,6 +114,7 @@ class World:
         while self.outbox:
             p, m, ch, sender, target = self.outbox.pop(0)
             self.sent.append((sender, m, ch))
+            ALL_SENT.append((m, ch))
             for name, lua in self.clients.items():
                 if ch == "WHISPER" and name != target:
                     continue                      # a whisper reaches only its target
@@ -819,6 +821,33 @@ check(toc.get("X-Notes-Checked") == latest,
       "toc: Notes checked for the newest CHANGELOG version (X-Notes-Checked %s, CHANGELOG %s): "
       "make the AllSet.toc Notes describe what AllSet does now, then set X-Notes-Checked to %s"
       % (toc.get("X-Notes-Checked"), latest, latest))
+
+# ---------------------------------------------------------------------------
+# Messages.lua is the one definition of every message
+# ---------------------------------------------------------------------------
+gm = wp6.g(RL)
+defs = {m["type"]: m for m in (dict(x.items()) for x in gm.PR.MESSAGES.values())}
+bad, types = [], set()
+for m, ch in ALL_SENT:
+    kind = m.split(";", 1)[0]
+    d = defs.get(kind)
+    nfields = len(list(d["fields"].values())) if d else 0
+    ok = d is not None and len(m.encode()) <= 255 and m.count(";") == nfields
+    if ok:
+        _, fields = gm.PR.Decode(m)
+        ok = (gm.PR.Encode(kind, fields) == m                    # decoding and encoding again gives the same bytes
+              and (d["to"] == "whisper" or ch != "WHISPER"))      # only a whisper type is whispered
+    types.add(kind)
+    if not ok:
+        bad.append(m)
+check(len(ALL_SENT) > 1000 and not bad,
+      "messages: every one of %d messages sent in these tests matches its definition in Messages.lua %s"
+      % (len(ALL_SENT), bad[:3]))
+check(types == set(defs.keys()), "messages: the tests send every type Messages.lua defines %s" % sorted(types))
+check(gm.PR.Decode("Z;2;whatever") is None, "messages: a type Messages.lua doesn't define is ignored")
+proto = open(os.path.join(ADDON_DIR, "docs", "PROTOCOL.md")).read()
+check("Messages.lua" in proto and "Q;<checkId>" not in proto,
+      "messages: docs/PROTOCOL.md points to Messages.lua instead of repeating the formats")
 
 # The add-on's own icon (AddOns list and add-on menu) ships in the add-on folder
 check(toc.get("IconTexture") == "Interface\\AddOns\\AllSet\\Media\\AllSet", "toc: icon is AllSet's own texture")

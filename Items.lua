@@ -91,9 +91,9 @@ function PR.RefreshOwnRows()
     return changed
 end
 
--- "addons=k7Qx2m", one entry per item
+-- The fingerprints field of an answer, hello or F message (Messages.lua): "addons=k7Qx2m", one entry per item
 function PR.OwnFingerprints()
-    local parts = {}
-    for _, item in ipairs(PR.ITEMS) do parts[#parts + 1] = item.name .. "=" .. PR.OwnRow(item.name).fp end
-    return table.concat(parts, ",")
+    local list = {}
+    for i, item in ipairs(PR.ITEMS) do list[i] = { item.name, PR.OwnRow(item.name).fp } end
+    return PR.EncodeFingerprints(list)
 end
