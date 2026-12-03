@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.46-alpha
+
+- **Durability at a glance.** The details panel's Equipment category starts with a Durability row: one block per item that has durability, in slot order, red below the durability minimum (30% unless the leader set another), yellow below 50%, green otherwise. Hover a block for the item in its quality colour, *"Durability 18 / 100 (18%)"* and its item level; hover the label for the worn items, weakest first, and the rest in one line.
+- **No status icons.** The check marks, crosses and waiting icons are gone from the details panel: the colours say it.
+
 ## 0.45-alpha
 
 - **Plain food as a bar.** In the details panel Plain food is now a bar like Buff food and Drinks: *"12 left"*, full at 20 or more, red below 5, yellow below 10, green from 10, with the same check or cross.

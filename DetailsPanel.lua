@@ -5,10 +5,12 @@
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"); Buff food, Plain food and Drinks each a bar "3 left" (Drinks
 --              only with mana). A bar fills with what is left: green, yellow, red.
---   Equipment  every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
+--   Equipment  Durability first: one block per equipped item with durability, in slot order, red below the durability
+--              rule's minimum (30%), yellow below 50%, green; hover a block for the item, the label for the worn ones.
+--              Then every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
 --              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
--- colour, a coloured text and an icon say so (Holger's call, 3 Dec 2026). The same window as the debug
+-- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
 -- panel (TreePanel.lua): collapsible categories, columns, dragged anywhere and opened there from then on.
 local _, ns = ...
 local PR = ns.PR
@@ -21,6 +23,7 @@ local NOT_GIVEN = "Unknown, the game didn't say"
 
 local pool = PR.ModelPool()
 local L, Add, Bar, Look, Grp, One, Reuse = pool.L, pool.Add, pool.Bar, pool.Look, pool.Grp, pool.One, pool.Reuse
+local Segments, Seg, KeyTip = pool.Segments, pool.Seg, pool.KeyTip
 
 local function Status(guid, item) return ROW_STATUS[PR.RowStatus(guid, item)] or "None" end
 
@@ -34,19 +37,10 @@ local function PlayerGroup(guid)
     return Grp("Player", rows)
 end
 
--- The status icon column (Holger, 3 Dec 2026): on every row that says whether something needs attention, the game's
--- ready check icons, each with one meaning; a yellow row has none. Rows that say nothing of the kind (Player, Equipment)
--- leave the column empty.
-local ICON = { good = "Interface\\RaidFrame\\ReadyCheck-Ready",               -- all good
-               bad = "Interface\\RaidFrame\\ReadyCheck-NotReady",              -- fix it before the run
-               unknown = "Interface\\RaidFrame\\ReadyCheck-Waiting" }          -- unknown, or not here yet
-PR.DETAILS_ICON = ICON
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
--- A yellow bar carries no icon (Holger, 3 Dec 2026): only all good and fix it before the run
-local ICON_OF = { [GREEN] = ICON.good, [RED] = ICON.bad }
 
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
 local unspentText = {}
@@ -54,14 +48,14 @@ local function TalentsGroup(guid)
     local rows = L()
     local key = "Unspent talent points"
     if PR.RowStatus(guid, "unspentTalentPoints") ~= "here" then
-        Look(Add(rows, key, Status(guid, "unspentTalentPoints")), ICON.unknown)
+        Add(rows, key, Status(guid, "unspentTalentPoints"))
     else
         local n = PR.Row(guid, "unspentTalentPoints")
-        if not n then Look(Add(rows, key, NOT_GIVEN), ICON.unknown)
-        elseif n == 0 then Look(Add(rows, key, "None"), ICON.good, GREEN_TEXT)
+        if not n then Add(rows, key, NOT_GIVEN)
+        elseif n == 0 then Look(Add(rows, key, "None"), nil, GREEN_TEXT)
         else
             unspentText[n] = unspentText[n] or (n .. " unspent")       -- made once, not on every redraw
-            Look(Add(rows, key, unspentText[n]), ICON.bad, RED_TEXT)
+            Look(Add(rows, key, unspentText[n]), nil, RED_TEXT)
         end
     end
     return Grp("Talents", rows)
@@ -87,7 +81,7 @@ end
 local function Fullness(rows, key, free, total)
     local used = math.max(0, total - free)
     local color = PR.FullnessColor(used, total)
-    Look(Bar(rows, key, Text("free", "%d / %d free", free, total), free, total, color), ICON_OF[color])
+    Bar(rows, key, Text("free", "%d / %d free", free, total), free, total, color)
 end
 
 -- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
@@ -100,15 +94,15 @@ function PR.SupplyColor(n)
 end
 local function Supply(rows, key, n)
     local color = PR.SupplyColor(n)
-    Look(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), ICON_OF[color])
+    Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color)
 end
 
 -- Bags first, then each type of special bag in bag order; then Buff food, Plain food and Drinks (the food row)
 local function BagsGroup(guid)
     local rows = L()
     local space = PR.Row(guid, "space")
-    if not space then Look(Add(rows, "Bags", Status(guid, "space")), ICON.unknown)
-    elseif not space.known then Look(Add(rows, "Bags", NOT_GIVEN), ICON.unknown)
+    if not space then Add(rows, "Bags", Status(guid, "space"))
+    elseif not space.known then Add(rows, "Bags", NOT_GIVEN)
     else
         Fullness(rows, "Bags", space.free, space.total)
         for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total) end
@@ -116,9 +110,9 @@ local function BagsGroup(guid)
     local food = PR.Row(guid, "food")
     if not food or not food.known then
         local why = food and NOT_GIVEN or Status(guid, "food")
-        Look(Add(rows, "Buff food", why), ICON.unknown)
-        Look(Add(rows, "Plain food", why), ICON.unknown)
-        Look(Add(rows, "Drinks", why), ICON.unknown)
+        Add(rows, "Buff food", why)
+        Add(rows, "Plain food", why)
+        Add(rows, "Drinks", why)
     else
         Supply(rows, "Buff food", food.buff)
         Supply(rows, "Plain food", food.food)
@@ -141,7 +135,105 @@ local function Empty(slot, level)
     return availableText[slot]
 end
 
--- Every equipment slot in order, the same keys for every player
+-- Durability (Holger, 3 Dec 2026): one solid block per equipped item that has durability, in slot order, coloured by
+-- its share: red below the durability rule's minimum (30% unless the leader set another), yellow below 50%, green.
+-- The exact numbers are in the tooltips. A block whose durability the game didn't give is grey.
+local WORN = 50
+local GREY = { 0.5, 0.5, 0.5 }
+local function DurabilityMin()
+    local s = PR.RuleSettings and PR.RuleSettings("durability")
+    return s and s.min or 30
+end
+function PR.DurabilityColor(cur, max, min)
+    if cur * 100 < (min or DurabilityMin()) * max then return RED end
+    if cur * 100 < WORN * max then return YELLOW end
+    return GREEN
+end
+local DURABILITY_TIP = "durability"           -- the label's tooltip: a summary of every block
+local function DurabilityRow(rows, row)
+    local e = KeyTip(Segments(rows, "Durability"), DURABILITY_TIP)
+    local min = DurabilityMin()
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        local s = row.slots[slot]
+        local d = s and s.durability
+        if d then
+            Seg(e, 1, 1, PR.DurabilityColor(d[1], d[2], min), s)
+        elseif d == false then
+            Seg(e, 1, 1, GREY, s)
+        end
+    end
+    if #e[8] == 0 then e[2] = "No item with durability" end
+end
+
+-- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
+local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
+local function ItemName(guid, s)
+    local names, quals = PR.Get(guid, "game.itemNames"), PR.Get(guid, "game.itemQualities")
+    local name = s.itemID and names and names[s.itemID]
+    if not name then return s.itemID and ("Item ID " .. s.itemID) or "Unknown item" end
+    local q = quals and QUALITY[quals[s.itemID]]
+    return q and ("|cff" .. q .. name .. "|r") or name
+end
+local function Pct(d) return PR.Percent(d[1], d[2]) end
+
+-- The tooltips (only while the mouse is on them, so they may make strings). A block: the slot in grey, the item in
+-- its quality colour, "Durability 18 / 100 (18%)" in red or yellow when worn, the item level. The label: the worn
+-- items, weakest first, "Main Hand: Gut Ripper  18%", then the rest in one line, "8 more items, 92 to 100%".
+local byShare = {}
+local function Weaker(a, b)
+    local x, y = a.durability, b.durability
+    if x[1] * y[2] ~= y[1] * x[2] then return x[1] * y[2] < y[1] * x[2] end
+    return a.slot < b.slot
+end
+function PR.DetailsTooltip(tip, guid)
+    local T = GameTooltip
+    if type(tip) == "table" then
+        local s, d = tip, tip.durability
+        T:SetText(s.name, 0.6, 0.6, 0.6)
+        T:AddLine(ItemName(guid, s), 1, 1, 1)
+        if d then
+            local c = PR.DurabilityColor(d[1], d[2])
+            local r, g, b = 1, 1, 1
+            if c ~= GREEN then r, g, b = c[1], c[2], c[3] end
+            T:AddLine(("Durability %d / %d (%d%%)"):format(d[1], d[2], Pct(d)), r, g, b)
+        else
+            T:AddLine("Durability unknown", 0.6, 0.6, 0.6)
+        end
+        T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
+        return
+    end
+    T:SetText("Durability", 1, 1, 1)
+    local row = PR.Row(guid, "equipment")
+    if not (row and row.known) then return end
+    for i = #byShare, 1, -1 do byShare[i] = nil end
+    local unknown = 0
+    for _, s in pairs(row.slots) do
+        if s.durability then byShare[#byShare + 1] = s elseif s.durability == false then unknown = unknown + 1 end
+    end
+    table.sort(byShare, Weaker)
+    local rest, lo, hi = 0, nil, nil
+    for _, s in ipairs(byShare) do
+        local d = s.durability
+        local c = PR.DurabilityColor(d[1], d[2])
+        if c ~= GREEN then
+            T:AddDoubleLine(s.name .. ": " .. ItemName(guid, s), Pct(d) .. "%", 1, 1, 1, c[1], c[2], c[3])
+        else
+            rest = rest + 1
+            lo, hi = lo or Pct(d), Pct(d)
+        end
+    end
+    if rest > 0 then
+        local range = lo == hi and (lo .. "%") or (lo .. " to " .. hi .. "%")
+        local what = rest == 1 and "item" or "items"
+        if rest < #byShare then what = "more " .. what end
+        T:AddLine(("%d %s, %s"):format(rest, what, range), GREEN[1], GREEN[2], GREEN[3])
+    end
+    if unknown > 0 then
+        T:AddLine(("%d %s, durability unknown"):format(unknown, unknown == 1 and "item" or "items"), 0.6, 0.6, 0.6)
+    end
+end
+
+-- Durability first, then every equipment slot in order, the same keys for every player
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
@@ -149,6 +241,7 @@ local function EquipmentGroup(guid)
     local names = PR.Get(guid, "game.itemNames")
     local level = PR.GameState(guid).level
     local rows = L()
+    DurabilityRow(rows, row)
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s, value = row.slots[slot]
         if not s then value = Empty(slot, level)
@@ -188,8 +281,9 @@ function PR.DetailsPanelModel(guid)
 end
 
 local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", headline = " (AllSet Details Panel)",
-                            posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W, iconW = 18,
+                            posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
+                            tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             refresh = function() PR.RefreshDetailsPanel() end })
 PR.detailsPanel = f
 

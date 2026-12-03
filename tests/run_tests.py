@@ -176,8 +176,16 @@ class World:
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
         icons = {k: v.split("\\")[-1] for k, v in d.icons.items()}
         tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
+        segs = {k: [(s.r, s.g, s.b) for s in v.values()] for k, v in d.segs.items()}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars, "icons": icons, "textColors": tcolors}
+                "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs}
+
+    def hover(self, viewer, row, index):
+        """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""
+        t = self.g(viewer).DEBUG_HOVER(row, index, "AllSetDetailsPanel")
+        if t is None:
+            return None
+        return list(t.lines.values()), [tuple(round(x, 2) for x in c.values()) for c in t.colors.values()]
 
     def prints(self, name):
         return list(self.g(name).PRINTS.values())
@@ -1002,8 +1010,8 @@ check(cache.startswith("Cache: Values = %d · %d local, %d network; Size = " % t
 EVERY = r"(once|all at once|more than 10 a second|every [\d.]+ (s|min|h))"
 COUNTED = r"[\w.]+ = (0 {n}s|1 {n} · once|\d+ {n}s · " + EVERY + ")"
 SUB = lambda n: "; ".join([COUNTED.format(n=n)] * 3)
-# The last write: the names of Cira's items, which her panel looked up when it opened
-check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.itemNames, Cira Moonwhisper; "
+# The last write: the names and qualities of Cira's items, which her panel looked up when it opened (qualities last)
+check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.itemQualities, Cira Moonwhisper; "
                 r"Oldest value = 2 min 13 s ago · addons, Arin Lightbringer; "
                 r"Players in sync = 3 of 5 · Missing: Dax Ironfoot \(No AllSet\), Eli Dawnshade \(Offline\); "
                 r"\[Unknown values\]; None = ; \[Values per player\]; (?:[A-Z][a-z]+ [A-Z][a-z]+ = \d+; ){5}"
@@ -2116,11 +2124,7 @@ check(dp["groups"][0] == "Player: Name = Arin Lightbringer; Class = %s; Level = 
 check(dp["groups"][1] == "Talents: Unspent talent points = None"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
-check(dp["icons"] == {"Talents/Unspent talent points": "ReadyCheck-Ready",
-                      "Bags/Reagent Bag": "ReadyCheck-Ready", "Bags/Buff food": "ReadyCheck-Ready",
-                      "Bags/Plain food": "ReadyCheck-Ready", "Bags/Drinks": "ReadyCheck-NotReady"},
-      "details: a check or a cross on every row that is good or needs fixing, none on a yellow row, Player or "
-      "Equipment: %r" % dp["icons"])
+check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; "
       "Plain food = 10 left; Drinks = 0 left", "details: Bags: free / all slots, buff food, plain food and drinks left: " + dp["groups"][2])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
@@ -2139,7 +2143,51 @@ check(eq["Equipment/Shoulder"] == "Gear 3 (Level 27, Durability 100%)"
       and eq["Equipment/Chest"] == "Gear 5 (Level 25, Durability 20%)"
       and eq["Equipment/Finger 1"] == "Gear 11 (Level 22)" and eq["Equipment/Head"] == "Not equipped",
       "details: Equipment: name, level, durability; no durability for a ring: %r" % eq)
-check(len([k for k in eq if k.startswith("Equipment/")]) == 19, "details: every equipment slot, the same keys for everyone")
+check(dp["groups"][3].startswith("Equipment: Durability = 2 blocks; Head = ")
+      and len([k for k in eq if k.startswith("Equipment/")]) == 20,
+      "details: Durability first, then every equipment slot, the same keys for everyone")
+
+# Durability (Holger, 3 Dec 2026): one solid block per item with durability, in slot order (Shoulder 100%, Chest 20%;
+# the ring has none), red below the durability rule's minimum, yellow below 50%, green; the numbers in the tooltips
+check(dp["segs"]["Equipment/Durability"] == [GREEN, RED] and eq["Equipment/Durability"] == "2 blocks",
+      "details: Durability: a block per item with durability, in slot order: %r" % dp["segs"])
+check(w47.clients[LEAD].eval("(function() local l = AllSetDetailsPanel.drawn[1] for i = 1, AllSetDetailsPanel.drawnCount "
+                             "do local d = AllSetDetailsPanel.drawn[i] if d.kind == 'row' and d.obj.key.text == 'Durability' "
+                             "then l = d.obj end end return l.segs[1].value == l.segs[1].max and l.segs[2].value == "
+                             "l.segs[2].max and l.segs[1].w == l.segs[2].w and l.segs[1].w == (312 - 2) / 2 end)()"),
+      "details: Durability: solid blocks of equal width, 2 px apart, filling the value column")
+dc = lambda c, m, mn=None: tuple(g47.PR.DurabilityColor(c, m, mn).values())
+check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN]
+      and dc(39, 100, 40) == RED and dc(40, 100, 40) == YELLOW,
+      "details: Durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
+tip = w47.hover(LEAD, "Equipment/Durability", 2)
+check(tip == (["Chest", "|cff1eff00Gear 5|r", "Durability 20 / 100 (20%)", "Item level 25"],
+              [(0.6, 0.6, 0.6), (1, 1, 1), (0.8, 0.22, 0.18), (1, 1, 1)]),
+      "details: a block's tooltip: the slot in grey, the item in its quality colour, durability in red, item level: %r"
+      % (tip,))
+tip = w47.hover(LEAD, "Equipment/Durability", 1)
+check(tip[0][2] == "Durability 70 / 70 (100%)" and tip[1][2] == (1, 1, 1), "details: a sound item's durability in white")
+tip = w47.hover(LEAD, "Equipment/Durability", 0)
+check(tip == (["Durability", "Chest: |cff1eff00Gear 5|r  20%", "1 more item, 100%"],
+              [(1, 1, 1), (0.8, 0.22, 0.18), (0.5, 0.74, 0.29)]),
+      "details: the label's tooltip: the worn items weakest first, then the rest in one line: %r" % (tip,))
+check(w47.hover(LEAD, "Equipment/Head", 0) is None, "details: no tooltip on other rows")
+wd = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest",
+                 durability={1: [10, 50], 5: [40, 100], 7: [90, 100], 8: [49, 50], 10: [0, 30]},
+                 equipped={1: 20, 5: 20, 7: 20, 8: 20, 10: 20})])
+click_minimap(wd, SOLO)
+dw = wd.details(SOLO)
+check(dw["segs"]["Equipment/Durability"] == [RED, YELLOW, GREEN, GREEN, RED],
+      "details: Durability: Head 20%%, Chest 40%%, Legs 90%%, Feet 98%%, Hands 0%%: %r" % dw["segs"])
+tip = wd.hover(SOLO, "Equipment/Durability", 0)
+check(tip[0] == ["Durability", "Hands: |cff1eff00Gear 10|r  0%", "Head: |cff1eff00Gear 1|r  20%",
+                 "Chest: |cff1eff00Gear 5|r  40%", "2 more items, 90 to 98%"],
+      "details: the label's tooltip, weakest first: %r" % (tip,))
+wn = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=1, map="Elwynn Forest",
+                 durability={}, equipped={11: 5})])
+click_minimap(wn, SOLO)
+check(wn.details(SOLO)["rows"]["Equipment/Durability"] == "No item with durability",
+      "details: Durability without an item that has it")
 check(eq["Equipment/Finger 2"] == "Not equipped" and eq["Equipment/Trinket 1"] == "Not equipped",
       "details: at level 21 an empty ring or trinket slot is just not equipped")
 
@@ -2180,7 +2228,7 @@ g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
 check(db["rows"]["Bags/Buff food"] == "0 left" and db["bars"]["Bags/Buff food"] == (0, 20, RED)
       and db["rows"]["Bags/Plain food"] == "4 left" and db["bars"]["Bags/Plain food"] == (4, 20, RED)
-      and db["icons"]["Bags/Plain food"] == "ReadyCheck-NotReady" and "Bags/Drinks" not in db["rows"],
+      and "Bags/Drinks" not in db["rows"],
       "details: no Drinks row for a player without mana: %r" % db["groups"][2])
 check(db["rows"]["Equipment/Main Hand"].startswith("Gear 16 (Level 30, Durability "), "details: network equipment row")
 dax47 = w47.guid("Dax Ironfoot")
@@ -2190,16 +2238,14 @@ check(dd["groups"][1:] == ["Talents: Unspent talent points = Unknown",
                            "Bags: Bags = Unknown; Buff food = Unknown; Plain food = Unknown; Drinks = Unknown",
                            "Equipment: Equipped items = Unknown"],
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
-check(set(dd["icons"].values()) == {"ReadyCheck-Waiting"} and len(dd["icons"]) == 5 and not dd["textColors"],
-      "details: unknown rows carry the waiting icon, no colour: %r" % dd["icons"])
+check(not dd["icons"] and not dd["textColors"], "details: unknown rows: no icon, no colour: %r" % dd["icons"])
 # Unspent talent points: one is already too many
 wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])
 click_minimap(wt, SOLO)
 t = wt.details(SOLO)
 check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
-      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3)
-      and t["icons"]["Talents/Unspent talent points"] == "ReadyCheck-NotReady",
-      "details: unspent talent points: \"2 unspent\" in red with the not-ready icon")
+      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3) and not t["icons"],
+      "details: unspent talent points: \"2 unspent\" in red")
 
 # Where it opens: left of the debug panel, which sits below and left of the minimap button
 o = click_minimap(w47, LEAD)
