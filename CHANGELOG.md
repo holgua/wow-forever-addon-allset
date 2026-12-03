@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.71-alpha
+## 0.72-alpha
 
 - **Fixed: the paper doll's slot frames.** They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet.
+
+## 0.71-alpha
+
+- **Fixed:** the 3D character in the details panel flickered, with a black frame every second or so. The panel no longer hides the paper doll for a moment each time it updates, so the character stays on screen.
 
 ## 0.70-alpha
 

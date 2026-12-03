@@ -839,7 +839,8 @@ function PR.NewTreePanel(o)
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
             if l.keyHover then l.keyHover:Hide() end
-            if l.doll then l.doll:Hide() end
+            -- not the paper doll: hiding it for a moment makes the game reload the 3D character, a black frame on
+            -- every redraw (Holger in game, 3 Dec 2026); a line drawn without one hides it, and so does an unused line
             if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
             l.nSegs = 0
         end
@@ -890,6 +891,7 @@ function PR.NewTreePanel(o)
             blockH[nBlocks] = -y
         end
         blockFirst[nBlocks + 1] = f.drawnCount + 1
+        for i = nLine + 1, #lines do if lines[i].doll then lines[i].doll:Hide() end end
 
         -- As few columns as fit the screen's height, at most as many as fit its width
         local headH = PAD + 4 + H(f.title) + 10
