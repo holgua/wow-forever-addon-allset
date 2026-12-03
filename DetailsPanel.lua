@@ -148,7 +148,7 @@ function PR.DurabilityColor(cur, max, min)
     if cur * 100 < WORN * max then return YELLOW end
     return GREEN
 end
-local Age
+local Age, Levels
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
 local function ItemName(guid, s)
@@ -169,23 +169,40 @@ Age = function(guid, s)
     if not (req and level) then return nil end
     return math.max(0, level - req)
 end
+-- An item's age limit for its wearer's level and its rarity
+local function Limit(guid, s)
+    local quals = PR.Get(guid, "game.itemQualities")
+    return PR.AgeLimit(PR.GameState(guid).level, s.itemID and quals and quals[s.itemID])
+end
 
 -- Wear & tear (Holger, 3 Dec 2026): one share, 0 to 100%, for how much an item wants repairing or replacing; the worse
--- of what its durability has lost (100% minus durability) and its age, scaled so that the limits fall together: age 5
--- is 50% (durability 50%, where yellow starts), age 10 is where red starts (100% minus the durability rule's minimum,
--- 70% unless the leader set another), age 20 is 100%. Green up to 50%, yellow up to the red limit, red above.
+-- of what its durability has lost (100% minus durability) and its age, scaled so that the limits fall together: a
+-- quarter of the item's age limit is 50% (durability 50%, where yellow starts), half of it is where red starts (100%
+-- minus the durability rule's minimum, 70% unless the leader set another), the limit itself is 100%. Green up to 50%,
+-- yellow up to the red limit, red above.
 local WEAR_YELLOW = 50
 local function RedLimit() return math.max(WEAR_YELLOW, 100 - DurabilityMin()) end
-function PR.AgeWear(age, red)
-    red = red or RedLimit()
-    if age <= 5 then return age * WEAR_YELLOW / 5 end
-    if age <= 10 then return WEAR_YELLOW + (age - 5) * (red - WEAR_YELLOW) / 5 end
-    return math.min(100, red + (age - 10) * (100 - red) / 10)
+-- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
+-- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
+-- 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic and above 1.5.
+PR.RARITY_LIFE = { [0] = 0.75, 0.9, 1, 1.25, 1.5 }
+function PR.AgeLimit(level, quality)
+    local n = 20
+    if level and level >= 60 then n = 8 elseif level and level > 10 then n = 20 - 12 * (level - 10) / 50 end
+    local f = quality and (PR.RARITY_LIFE[quality] or (quality > 4 and PR.RARITY_LIFE[4])) or 1
+    return n * f
+end
+function PR.AgeWear(age, red, limit)
+    red, limit = red or RedLimit(), limit or 20
+    local q = limit / 4
+    if age <= q then return age * WEAR_YELLOW / q end
+    if age <= 2 * q then return WEAR_YELLOW + (age - q) * (red - WEAR_YELLOW) / q end
+    return math.min(100, red + (age - 2 * q) * (100 - red) / (2 * q))
 end
 local function DurabilityWear(d) return d[2] > 0 and 100 - d[1] * 100 / d[2] or nil end
 -- An item's wear & tear, its share from age and its share from durability (nil where it has none or it's unknown)
-function PR.WearAndTear(age, d)
-    local a = age and PR.AgeWear(age) or nil
+function PR.WearAndTear(age, d, limit)
+    local a = age and PR.AgeWear(age, nil, limit) or nil
     local w = d and DurabilityWear(d) or nil
     if a and w then return math.max(a, w), a, w end
     return a or w, a, w
@@ -195,11 +212,18 @@ function PR.WearColor(w, red)
     if w <= (red or RedLimit()) then return YELLOW end
     return RED
 end
+-- Levels as the tooltip writes them: whole, or with one decimal ("11.5 levels"); bare for the scale's inner ticks
+Levels = function(n, bare)
+    local t = math.abs(n - math.floor(n + 0.5)) < 0.05 and ("%d"):format(math.floor(n + 0.5)) or ("%.1f"):format(n)
+    if bare then return t end
+    return t .. (t == "1" and " level" or " levels")
+end
 -- A share as a whole number, rounded up, so that a share over a limit never reads as the limit itself
 local function Whole(w) return math.ceil(w - 1e-9) end
 
 -- The scale at the bottom of an item's tooltip: a strip of wear & tear from 0 to 100% in its colours, age read on top
--- (0, 5, 10, 20 levels), durability below (100%, 50%, the rule's minimum, 0%), a white mark for the item on each
+-- (0, a quarter, half and all of the item's age limit), durability below (100%, 50%, the rule's minimum, 0%),
+-- a white mark for the item on each
 local SCALE_W, SCALE_LABEL_W, SCALE_H, STRIP_H = 300, 62, 46, 6
 local SCALE_LINES = 4                  -- the empty lines under the text the scale covers
 local scale
@@ -236,8 +260,10 @@ end
 local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
 local function X(w) return SCALE_LABEL_W + w * STRIP_W / 100 end
 local STRIP_TOP = -20
-local function ShowScale(a, w)
+local function ShowScale(a, w, limit)
     local f = ScaleFrame()
+    limit = limit or 20
+    f.top[2]:SetText(Levels(limit / 4, true)); f.top[3]:SetText(Levels(limit / 2, true)); f.top[4]:SetText(Levels(limit))
     local red, min = RedLimit(), DurabilityMin()
     local at = { 0, WEAR_YELLOW, red, 100 }
     for i = 1, 3 do
@@ -266,7 +292,8 @@ local function ShowScale(a, w)
     f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
     f:Show()
 end
-PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
+PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
+    .. "Age wears faster at higher levels; better items last longer."
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
 -- in its quality colour, the item level, Wear & tear in its colour, Durability (red or yellow when worn), Age in the
@@ -278,8 +305,8 @@ function PR.DetailsTooltip(tip, guid)
         T:SetText(s.name, 0.6, 0.6, 0.6)
         T:AddLine(ItemName(guid, s), 1, 1, 1)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
-        local age = Age(guid, s)
-        local wear, a, w = PR.WearAndTear(age, d)
+        local age, limit = Age(guid, s), Limit(guid, s)
+        local wear, a, w = PR.WearAndTear(age, d, limit)
         if wear then
             local c = PR.WearColor(wear)
             T:AddDoubleLine("Wear & tear", Whole(wear) .. "%", 1, 1, 1, c[1], c[2], c[3])
@@ -300,8 +327,9 @@ function PR.DetailsTooltip(tip, guid)
         else
             T:AddDoubleLine("Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
+        T:AddDoubleLine("Worn out at", Levels(limit), 1, 1, 1, 1, 1, 1)
         T:AddLine(PR.WEAR_TEXT, 1, 0.82, 0, true)
-        ShowScale(a, w)
+        ShowScale(a, w, limit)
         return
     end
     if type(tip) == "number" then          -- an empty slot
@@ -330,7 +358,7 @@ local function DollRow(rows, guid, row)
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         if s then
-            local wear = PR.WearAndTear(Age(guid, s), s.durability)
+            local wear = PR.WearAndTear(Age(guid, s), s.durability, Limit(guid, s))
             local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
             pool.Cell(e, slot, icon, ITEM_BORDER, nil, nil, false, false, s,
                       wear and (100 - wear) / 100, wear and PR.WearColor(wear, red))
