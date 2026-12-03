@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.59-alpha
+
+- **A sharp class crest.** The class picture in the middle of the details panel's paper doll is now the game's round class crest with its gold ring, drawn at full sharpness instead of a small class icon stretched up.
+
 ## 0.58-alpha
 
 - **Switch between players in the details panel.** Tabs down the right edge of the details panel, one per group member in group order, show each player's class crest; the open player's tab is lit and the name shows on hover. Click a tab to see that player in the same place. In a raid, the tabs fill as many columns as the panel's height needs.
