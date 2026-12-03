@@ -327,12 +327,14 @@ if not ITEM_LEVEL_MISSING then
     end
 end
 NAME_LATE = NAME_LATE or {}
+REQ_LEVEL = REQ_LEVEL or {}
 local getItemInfo = C_Item.GetItemInfo
 C_Item.GetItemInfo = function(id)
     local slot = id - 50000
     if slot >= 1 and slot <= 19 then
         if NAME_LATE[id] then return nil end
-        return "Gear " .. slot, "|Hitem:" .. id .. "|h", 2, 20, 1
+        -- required level: REQ_LEVEL[id] (Python), else none (0); icon: a file ID per item
+        return "Gear " .. slot, "|Hitem:" .. id .. "|h", 2, 20, REQ_LEVEL[id] or 0, "Armor", "Misc", 1, "", 130000 + slot
     end
     return getItemInfo(id)
 end
@@ -464,7 +466,7 @@ function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPane
 function DEBUG_PANEL(frameName)
     local f = _G[frameName or "AllSetDebugPanel"]
     if not f:IsShown() or not rawget(f, "model") then return nil end
-    local groups, colors, rows, bars, icons, tcolors, segs = {}, {}, {}, {}, {}, {}, {}
+    local groups, colors, rows, bars, icons, tcolors, segs, doll = {}, {}, {}, {}, {}, {}, {}, nil
     local cur, parts, path
     local function Flush()
         if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
@@ -501,6 +503,22 @@ function DEBUG_PANEL(frameName)
                 segs[d.path .. "/" .. l.key:GetText()] = list
                 text = l.nSegs .. " blocks"
             end
+            local dl = rawget(l, "doll")
+            if dl and dl.shown then
+                -- the paper doll: { [slot] = { icon, border = { r, g, b }, text, textColor, dashed, x, y } }
+                doll = {}
+                for _, c in ipairs(l.dollCells) do
+                    if c.shown then
+                        local e = c.edges[1]
+                        local dashed = c.dashes[1].shown
+                        local b = dashed and c.dashes[1] or e
+                        doll[#doll + 1] = { icon = c.icon.tex, border = { b.r, b.g, b.b }, text = c.text.text or "",
+                                            textColor = c.text.r and { c.text.r, c.text.g, c.text.b } or false,
+                                            dashed = dashed, slot = c.slot, x = c.x, y = c.y }
+                    end
+                end
+                text = "doll"
+            end
             local icon = rawget(l, "icon")
             if icon and icon.shown then icons[d.path .. "/" .. l.key:GetText()] = icon.tex end
             local v = l.value
@@ -516,7 +534,7 @@ function DEBUG_PANEL(frameName)
     end
     Flush()
     return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars, icons = icons,
-             textColors = tcolors, segs = segs }
+             textColors = tcolors, segs = segs, doll = doll }
 end
 -- Put the mouse on a row's block (index 1, 2, ...) or on its key (index 0) in the panel named; returns GameTooltip's
 -- lines and colours, or nil when nothing there has a tooltip
@@ -527,6 +545,7 @@ function DEBUG_HOVER(rowPath, index, frameName)
         if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
             local l = d.obj
             local target = index == 0 and rawget(l, "keyHover") or (index > 0 and rawget(l, "segs") and l.segs[index])
+                           or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
             if not (target and target.shown and target.sc.OnEnter) then return nil end
             GameTooltip.lines, GameTooltip.colors = {}, {}
             target.sc.OnEnter(target)

@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.48-alpha
+
+- **Equipment as a paper doll.** The details panel shows the equipment slots the way the game's character window does, around a dark figure, below the Durability row. Each item shows its icon and its age in the corner: how many levels the player is past the level the item requires. Green up to 5, yellow up to 10, red from 11, so the red ones are the first to replace. Hover a slot for the item in its quality colour, its item level, durability and age. A slot the player is too low for has a dashed frame with the level it opens at.
+
 ## 0.47-alpha
 
 - **A header like the game's character window.** The details panel now opens with the player's round portrait, their name in gold, *"Level 22 Paladin"* with the class in its colour, and their location. The Player category is gone, so the panel starts with Talents. A small *AllSet* sits in the bottom corner.

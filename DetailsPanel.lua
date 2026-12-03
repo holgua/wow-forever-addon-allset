@@ -8,9 +8,7 @@
 --              only with mana). A bar fills with what is left: green, yellow, red.
 --   Equipment  Durability first: one block per equipped item with durability, in slot order, red below the durability
 --              rule's minimum (30%), yellow below 50%, green; hover a block for the item, the label for the worn ones.
---              Then every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27)" (durability is in the
---              Durability row only, Holger, 3 Dec 2026), or
---              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
+--              Then the paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
 -- panel (TreePanel.lua): collapsible categories, columns, dragged anywhere and opened there from then on.
@@ -170,6 +168,7 @@ local function DurabilityRow(rows, row)
     if #e[8] == 0 then e[2] = "No item with durability" end
 end
 
+local Age
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
 local function ItemName(guid, s)
@@ -180,6 +179,21 @@ local function ItemName(guid, s)
     return q and ("|cff" .. q .. name .. "|r") or name
 end
 local function Pct(d) return PR.Percent(d[1], d[2]) end
+
+-- An item's age (Holger, 3 Dec 2026): how many levels the player is past the level the item requires, so the higher,
+-- the sooner it wants replacing; nil for an item that requires no level, or whose level the game hasn't loaded yet.
+-- 0 to 5 green, 6 to 10 yellow, 11 and more red.
+Age = function(guid, s)
+    local reqs, level = PR.Get(guid, "game.itemRequiredLevels"), PR.GameState(guid).level
+    local req = s.itemID and reqs and reqs[s.itemID]
+    if not (req and req > 0 and level) then return nil end
+    return math.max(0, level - req)
+end
+function PR.AgeColor(age)
+    if age <= 5 then return GREEN end
+    if age <= 10 then return YELLOW end
+    return RED
+end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). A block: the slot in grey, the item in
 -- its quality colour, "Durability 18 / 100 (18%)" in red or yellow when worn, the item level. The label: the worn
@@ -196,15 +210,25 @@ function PR.DetailsTooltip(tip, guid)
         local s, d = tip, tip.durability
         T:SetText(s.name, 0.6, 0.6, 0.6)
         T:AddLine(ItemName(guid, s), 1, 1, 1)
+        T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
         if d then
             local c = PR.DurabilityColor(d[1], d[2])
             local r, g, b = 1, 1, 1
             if c ~= GREEN then r, g, b = c[1], c[2], c[3] end
             T:AddLine(("Durability %d / %d (%d%%)"):format(d[1], d[2], Pct(d)), r, g, b)
-        else
+        elseif d == false then
             T:AddLine("Durability unknown", 0.6, 0.6, 0.6)
         end
-        T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
+        local age = Age(guid, s)
+        if age then
+            local c = PR.AgeColor(age)
+            T:AddLine(("Age %d %s"):format(age, age == 1 and "level" or "levels"), c[1], c[2], c[3])
+        end
+        return
+    end
+    if type(tip) == "number" then          -- an empty slot
+        T:SetText(PR.SlotName(tip), 0.6, 0.6, 0.6)
+        T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
         return
     end
     T:SetText("Durability", 1, 1, 1)
@@ -238,30 +262,44 @@ function PR.DetailsTooltip(tip, guid)
     end
 end
 
--- Durability first, then every equipment slot in order, the same keys for every player
+-- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure. An
+-- item: its icon, its age in the corner, border and number green, yellow or red by age (grey for an item that
+-- requires no level, no number until the game has loaded it). An empty slot: the game's empty slot picture, dimmed; a
+-- slot no item fits yet at the player's level: a dashed grey frame and the level it opens at.
+local EMPTY_ICON = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands",
+                     "Finger", "Finger", "Trinket", "Trinket", "Chest", "MainHand", "SecondaryHand", "Ranged", "Tabard" }
+for i, n in ipairs(EMPTY_ICON) do EMPTY_ICON[i] = "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. n end
+local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local NO_AGE, EMPTY_BORDER = { 0.45, 0.45, 0.45 }, { 0.22, 0.22, 0.25 }
+local numberText = {}
+local function Number(n) numberText[n] = numberText[n] or tostring(n); return numberText[n] end
+local function DollRow(rows, guid, row)
+    local e = pool.Doll(rows)
+    local icons, level = PR.Get(guid, "game.itemIcons"), PR.GameState(guid).level
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        local s = row.slots[slot]
+        if s then
+            local age = Age(guid, s)
+            local c = age and PR.AgeColor(age)
+            local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
+            pool.Cell(e, slot, icon, c or NO_AGE, age and Number(age), c, false, false, s)
+        else
+            local first = FIRST_LEVEL[slot]
+            local later = first and level and level < first
+            pool.Cell(e, slot, EMPTY_ICON[slot], later and NO_AGE or EMPTY_BORDER, later and Number(first) or nil,
+                      later and NO_AGE or nil, later, true, slot)
+        end
+    end
+end
+
+-- Durability first, then the paper doll
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
     if not row.known then return One("Equipment", "Equipped items", NOT_GIVEN) end
-    local names = PR.Get(guid, "game.itemNames")
-    local level = PR.GameState(guid).level
     local rows = L()
     DurabilityRow(rows, row)
-    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-        local s, value = row.slots[slot]
-        if not s then value = Empty(slot, level)
-        else
-            s.detailsText = s.detailsText or {}      -- kept on the row: no new string on every redraw
-            local name = s.itemID and names and names[s.itemID]
-            value = s.detailsText[name or false]
-            if not value then
-                local item = name or (s.itemID and ("Item ID " .. s.itemID)) or "Unknown item"
-                value = ("%s (%s)"):format(item, s.itemLevel and ("Level " .. s.itemLevel) or "Level unknown")
-                s.detailsText[name or false] = value
-            end
-        end
-        Add(rows, PR.SlotName(slot), value)
-    end
+    DollRow(rows, guid, row)
     return Grp("Equipment", rows)
 end
 

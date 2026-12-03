@@ -19,7 +19,7 @@ function PR.ModelPool()
         usedE = usedE + 1
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
-        e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10] = k, v, nil, nil, nil, nil, nil, nil, nil, nil
+        e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil, nil, nil
         return e
     end
     function p.L()
@@ -59,6 +59,20 @@ function PR.ModelPool()
         s[3], s[4], s[5], s[10] = part, total, color, tip
         e[8][#e[8] + 1] = s
         return s
+    end
+    -- A row that is the game's character window's equipment slots around a figure (p.Cell adds one slot): the slot
+    -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
+    -- slot not usable yet), empty (the icon dimmed) and what its tooltip shows
+    function p.Doll(rows)
+        local e = p.Add(rows, "", "")
+        e[11] = p.L()
+        return e
+    end
+    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip)
+        local c = p.E(slot, text)
+        c[3], c[4], c[5], c[6], c[7], c[10] = icon, border, textColor, dashed, empty, tip
+        e[11][#e[11] + 1] = c
+        return c
     end
     -- What the tooltip of a row's key shows (handed to the panel's tooltip function)
     function p.KeyTip(e, tip) e[9] = tip; return e end
@@ -332,6 +346,94 @@ function PR.NewTreePanel(o)
         return l.keyHover
     end
 
+    -- The equipment slots as the game's character window places them, around a figure: left, right, then the
+    -- weapons centred below
+    local CELL, CELL_GAP, FIG_W, FIG_H = 30, 4, 120, 240
+    local DOLL_W = 300
+    local DOLL_H = 8 * (CELL + CELL_GAP) + CELL
+    local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
+    local CELL_AT = {}
+    for i, slot in ipairs(DOLL_LEFT) do CELL_AT[slot] = { 0, (i - 1) * (CELL + CELL_GAP) } end
+    for i, slot in ipairs(DOLL_RIGHT) do CELL_AT[slot] = { DOLL_W - CELL, (i - 1) * (CELL + CELL_GAP) } end
+    local bottomX = (DOLL_W - (3 * CELL + 2 * CELL_GAP)) / 2
+    for i, slot in ipairs(DOLL_BOTTOM) do CELL_AT[slot] = { bottomX + (i - 1) * (CELL + CELL_GAP), 8 * (CELL + CELL_GAP) } end
+    PR.DOLL_CELL_AT = CELL_AT
+    local DASH, DASHES = 6, { 3, 12, 21 }          -- a dashed border: three dashes on each side
+    local function Cell(l, i)
+        local doll = l.doll
+        if not l.dollCells[i] then
+            local c = CreateFrame("Frame", nil, doll)
+            c:SetSize(CELL, CELL)
+            c.icon = c:CreateTexture(nil, "ARTWORK")
+            c.icon:SetPoint("TOPLEFT", 2, -2); c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+            c.edges = {}
+            local EDGE = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
+                           { "TOPRIGHT", "BOTTOMRIGHT" } }
+            for side = 1, 4 do                     -- a solid border, 2 px
+                local t = c:CreateTexture(nil, "OVERLAY")
+                if side <= 2 then t:SetHeight(2) else t:SetWidth(2) end
+                t:SetPoint(EDGE[side][1]); t:SetPoint(EDGE[side][2])
+                c.edges[side] = t
+            end
+            c.dashes = {}
+            for side = 1, 4 do
+                for _, at in ipairs(DASHES) do
+                    local t = c:CreateTexture(nil, "OVERLAY")
+                    if side <= 2 then
+                        t:SetSize(DASH, 1)
+                        t:SetPoint(side == 1 and "TOPLEFT" or "BOTTOMLEFT", at, 0)
+                    else
+                        t:SetSize(1, DASH)
+                        t:SetPoint(side == 3 and "TOPLEFT" or "TOPRIGHT", 0, -at)
+                    end
+                    c.dashes[#c.dashes + 1] = t
+                end
+            end
+            c.text = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+            c.text:SetPoint("BOTTOMRIGHT", -2, 2)
+            c:EnableMouse(true)
+            c:SetScript("OnEnter", TipEnter)
+            c:SetScript("OnLeave", TipLeave)
+            l.dollCells[i] = c
+        end
+        return l.dollCells[i]
+    end
+    local function Doll(l)
+        if not l.doll then
+            local d = CreateFrame("Frame", nil, f.content)
+            d:SetSize(DOLL_W, DOLL_H)
+            d.figure = d:CreateTexture(nil, "BACKGROUND")
+            d.figure:SetSize(FIG_W, FIG_H)
+            d.figure:SetPoint("TOP", d, "TOP", 0, -8)
+            d.figure:SetTexture("Interface\\AddOns\\AllSet\\Media\\Silhouette")
+            l.doll, l.dollCells = d, {}
+        end
+        return l.doll
+    end
+    local function DrawDoll(l, cells)
+        local d = Doll(l)
+        for i, cell in ipairs(cells) do
+            local c = Cell(l, i)
+            local at = CELL_AT[cell[1]]
+            c.slot = cell[1]
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", d, "TOPLEFT", at[1], -at[2])
+            c.icon:SetTexture(cell[3])
+            c.icon:SetDesaturated(cell[7] and true or false)
+            c.icon:SetAlpha(cell[7] and 0.35 or 1)
+            local b = cell[4]
+            for _, t in ipairs(c.edges) do t:SetColorTexture(b[1], b[2], b[3]); t:SetShown(not cell[6]) end
+            for _, t in ipairs(c.dashes) do t:SetColorTexture(b[1], b[2], b[3]); t:SetShown(cell[6] and true or false) end
+            c.text:SetText(cell[2] or "")
+            local tc = cell[5]
+            if tc then c.text:SetTextColor(tc[1], tc[2], tc[3]) else c.text:SetTextColor(1, 1, 1) end
+            c.tip = cell[10]
+            c:Show()
+        end
+        for i = #cells + 1, #l.dollCells do l.dollCells[i]:Hide(); l.dollCells[i].tip = nil end
+        d:Show()
+    end
+
     local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
     -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
@@ -361,6 +463,7 @@ function PR.NewTreePanel(o)
             if c then l.value:SetTextColor(c[1], c[2], c[3]) else l.value:SetTextColor(1, 1, 1) end
             if row[9] ~= nil then local h = KeyHover(l); h.tip = row[9]; h:Show()
             elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+            if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
             local segs = row[8]
             l.nSegs = segs and #segs or 0
             if l.nSegs > 0 then
@@ -394,7 +497,8 @@ function PR.NewTreePanel(o)
             end
             Mark("row", l, path, nil, ROW_X)
             local bar = row[3] or l.nSegs > 0
-            y = y - math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value)) - 5
+            if row[11] then y = y - DOLL_H - 8
+            else y = y - math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value)) - 5 end
         end
     end
 
@@ -429,6 +533,10 @@ function PR.NewTreePanel(o)
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
+            if l.doll and l.doll:IsShown() then
+                l.doll:ClearAllPoints()
+                l.doll:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + (COL_W - DOLL_W) / 2, yy - 4)
+            end
             local w = l.nSegs and l.nSegs > 0 and (VALUE_W - SEG_GAP * (l.nSegs - 1)) / l.nSegs
             for i = 1, w and l.nSegs or 0 do
                 local b = l.segs[i]
@@ -453,6 +561,7 @@ function PR.NewTreePanel(o)
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
             if l.keyHover then l.keyHover:Hide() end
+            if l.doll then l.doll:Hide() end
             if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
             l.nSegs = 0
         end
