@@ -71,7 +71,10 @@ check((P.lastWriteAt, P.lastWriteGUID, P.lastWriteKey) == (100, borin, "t.k"), "
 g.NOW = 110
 same = P.Put(borin, "t.k", 5, "network")
 check(same is False and e.value == 5 and e.updatedAt == 110 and e.enteredAt == 100 and e.source == "network",
-      "cache unit: writing the same value is no change, but the write still moves updated and sets the source")
+      "cache unit: the same value from another source is no change, but a write: updated moves, the source is set")
+g.NOW = 115
+check(P.Put(borin, "t.k", 5, "network") is False and e.updatedAt == 110 and P.lastWriteAt == 110,
+      "cache unit: the same value from the same source is no write: updated and the last write don't move")
 g.NOW = 120
 check(P.Put(borin, "t.k", 6, "local") is True and P.Get(borin, "t.k") == 6 and e.enteredAt == 100,
       "cache unit: a new value is a change; entered stays")
@@ -97,8 +100,8 @@ check(P.CacheEntry(borin, "t.both").updatedAt == 140 and P.Get(borin, "t.both") 
       "cache unit: writing one player's value leaves the other's alone")
 # Counting: every write, also unchanged and nil; every read through Get, CacheEntry and RowStatus; the time of the first
 W, R = P.cacheWrites, P.cacheReads
-check(W["t.k"].n == 5 and W["t.k"].first == 100 and W["t.both"].n == 3 and W["t.both"].first == 140,
-      "cache unit: writes per key, unchanged and nil ones too, all players together, with the time of the first")
+check(W["t.k"].n == 4 and W["t.k"].first == 100 and W["t.both"].n == 3 and W["t.both"].first == 140,
+      "cache unit: writes per key (changes only, not the same value again), all players together, with the time of the first")
 reads0 = R["t.k"].n if R["t.k"] else 0
 g.NOW = 160
 P.Get(borin, "t.k"); P.CacheEntry(cira, "t.k")
@@ -428,10 +431,10 @@ rows, subs = cache_category(A)
 check(rows[0] == ("Values", "8 · 7 local, 1 network"),
       "cache numbers: values held, local and network (a key written nil holds no value): %r" % (rows[0],))
 check(rows[1] == ("Size", "77 bytes"), "cache numbers: size, strings by length and numbers 8 bytes: %r" % (rows[1],))
-check(rows[2] == ("Last update", "1 min 0 s ago · game.displayName, Arin Lightbringer"),
-      "cache numbers: the last write, also of an unchanged value: %r" % (rows[2],))
-check(rows[3] == ("Oldest value", "1 min 40 s ago · game.unit, Arin Lightbringer"),
-      "cache numbers: the value written longest ago: %r" % (rows[3],))
+check(rows[2] == ("Last update", "1 min 20 s ago · check.watch, Cira Moonwhisper"),
+      "cache numbers: the last write; writing an unchanged value again (at 1030 and 1040) is none: %r" % (rows[2],))
+check(rows[3] == ("Oldest value", "1 min 40 s ago · game.displayName, Arin Lightbringer"),
+      "cache numbers: the value written longest ago, an unchanged one written again doesn't get younger: %r" % (rows[3],))
 check(rows[4] == ("Players in sync", "1 of 3 · Missing: Borin Stonehand (no check this session), Cira Moonwhisper (Checking)"),
       "cache numbers: who is in sync and why not: %r" % (rows[4],))
 check(subs["Unknown values"] == [("None", "")], "cache numbers: no unknown values: %r" % subs["Unknown values"])
@@ -442,8 +445,8 @@ check(subs["Most read keys"] == [("allset.state", "30 reads · every 1.7 s"), ("
       "cache numbers: the three keys read most: %r" % subs["Most read keys"])
 check(subs["Least read keys"] == [("check.watch", "0 reads"), ("game.unit", "0 reads")],
       "cache numbers: the keys read least, none of them repeated from the most read: %r" % subs["Least read keys"])
-check(subs["Most written keys"] == [("game.displayName", "4 writes · every 25 s"), ("game.unit", "3 writes · every 33 s"),
-                                    ("allset.state", "2 writes · every 45 s")],
+check(subs["Most written keys"] == [("game.displayName", "3 writes · every 33 s"), ("game.unit", "3 writes · every 33 s"),
+                                    ("allset.state", "1 write · once")],
       "cache numbers: the three keys written most: %r" % subs["Most written keys"])
 check(subs["Least written keys"] == [("check.watch", "1 write · once"), ("game.level", "1 write · once")],
       "cache numbers: the keys written least: %r" % subs["Least written keys"])
@@ -514,8 +517,8 @@ check(all(P.CacheEntry(me, i).source == "local" for i in ("addons", "unspentTale
 wc7.now += 40
 wc7.slash(LEAD, ""); wc7.run(3.5)
 check(e.fp == fp0 and wc7.clients[LEAD].eval("function(v) return rawequal(v, PR.CacheEntry(PR.myGUID, 'space').value) end")(v0)
-      and e.updatedAt > entered + 39 and e.enteredAt == entered,
-      "own rows: read again before a check; an unchanged value keeps its fingerprint and isn't decoded again")
+      and e.updatedAt == entered and e.enteredAt == entered,
+      "own rows: read again before a check; an unchanged value keeps its fingerprint, isn't decoded again and isn't a write")
 # Loot fills a bag slot without an event this client acted on yet: the next check reads it
 g.BAGS[0].free = g.BAGS[0].free - 1
 wc7.now += 40

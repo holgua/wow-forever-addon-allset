@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.36-alpha
+
+- **Cache counts real changes.** A value is written to the cache only when it changes. Before, the open panel wrote every value of the player it shows twice a second, so Most written keys showed game.status, game.class and game.classFile "every 0.6 s" while nothing had changed. Now Most written keys, Last update and Oldest value say how often and when a value really changed, and a value's age in the panel ("· local, 4 min ago") is the time since it last changed. Your own rows read again before every answer, and fingerprints heard again in a hello, are no write either unless they changed.
+
 ## 0.35-alpha
 
 - **AllSet keeps up on a bad connection.** A query, an ask or a part of a row that gets lost or arrives late is made good: players whose answer didn't arrive are asked again three times, 5 seconds apart, and a row that hasn't arrived 8 seconds after it was asked for is asked for again, up to six times. A late answer still corrects the badge, and if your check said "Not installed" for that player, you get one line in chat saying they have AllSet.

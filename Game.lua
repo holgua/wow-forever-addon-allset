@@ -1,7 +1,8 @@
 -- AllSet: what the game shows about any group member, written into the cache as local rows (Cache.lua).
 -- The only file that reads a member's class, level, role, zone and status from the game.
 -- Written on every roster scan (join, leave, online, offline), on flag events for that member, and twice a
--- second for the one player whose panel is open, right before it redraws.
+-- second for the one player whose panel is open, right before it redraws. Reading is cheap; only a value that
+-- changed is a write (PR.Put), so the cache's write counts say how often the game's view really changes.
 local _, ns = ...
 local PR = ns.PR
 local Secret = PR.Secret
