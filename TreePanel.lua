@@ -107,6 +107,7 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   keyW, valueW  the widths of the key and value columns
 --   fit           no scroll bar: the window grows to the tree's height (more columns first, as for any panel)
 --   dollW, crestSize  the paper doll's width (300) and its class crest's size (128)
+--   figureW           the width of the player's 3D character between the slots (none without)
 --   iconW         the width of a column of status icons between them (none when not given)
 --   model         function(guid, closed) -> { name, class, groups = { { name, rows = { { key, value } }, subs } } } or
 --                 nil when the player isn't in the group any more; closed(path) says what is closed
@@ -470,6 +471,7 @@ function PR.NewTreePanel(o)
             c.fill:SetHeight(CELL_BAR_H)
             c.text = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
             c.text:SetPoint("BOTTOMRIGHT", -2, 2)
+            c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
             c:EnableMouse(true)
             c:SetScript("OnEnter", TipEnter)
             c:SetScript("OnLeave", TipLeave)
@@ -485,6 +487,16 @@ function PR.NewTreePanel(o)
             d.figure:SetSize(FIG_SIZE, FIG_SIZE)
             d.figure:SetPoint("CENTER", d, "TOP", 0, -FIG_Y)
             d.figure:SetTexture(CIRCLES)
+            if o.figureW then
+                -- the player's character in 3D, like the game's Character window: the whole body between the slot
+                -- columns, from the top to the bottom of the doll, below the slots (they are two levels up)
+                d.character = CreateFrame("PlayerModel", nil, d)
+                d.character:SetSize(o.figureW, DOLL_H)
+                d.character:SetPoint("TOP", d, "TOP", 0, 0)
+                d.character:SetFrameLevel((d:GetFrameLevel() or 0) + 1)
+                d.character:Hide()
+                d.character.guidShown, d.character.unitShown, d.character.gearShown = false, false, false
+            end
             l.doll, l.dollCells = d, {}
         end
         return l.doll
@@ -495,7 +507,24 @@ function PR.NewTreePanel(o)
         local class = f.model and f.model.class
         local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
         local crest = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
-        if ring and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ring) then
+        -- The character in 3D while the game draws them (the model's figureUnit), the crest otherwise (out of range,
+        -- another zone, offline). The game is given the unit again only when the player, their unit or their
+        -- equipment changes, or the character comes back into view: not on every redraw
+        local unit, ch = f.model and f.model.figureUnit, d.character
+        if ch and unit then
+            local gear = f.model.figureGear
+            if ch.guidShown ~= f.guid or ch.unitShown ~= unit or ch.gearShown ~= gear or not ch:IsShown() then
+                ch:SetUnit(unit)
+                ch:SetPortraitZoom(0)                  -- the whole body
+                ch.guidShown, ch.unitShown, ch.gearShown = f.guid, unit, gear
+            end
+            ch:Show()
+        elseif ch then
+            ch:Hide()
+        end
+        if ch and unit then
+            d.figure:Hide()
+        elseif ring and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ring) then
             if d.figure.atlas ~= ring then d.figure:SetAtlas(ring); d.figure.atlas = ring end
             d.figure:Show()
         else
