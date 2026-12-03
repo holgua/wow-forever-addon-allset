@@ -2963,6 +2963,15 @@ check(ch.kind == "PlayerModel" and ch.shown and ch.modelUnit == "player" and not
       "details: your own character in 3D between the slots, 170 x 381 (as tall as the paper doll), no crest: %r"
       % ((ch.kind, ch.shown, ch.modelUnit, dm.figure.shown, ch.w, ch.h),))
 check(ch.setUnits == 1, "details: the game is given the character once, not on every redraw: %r" % ch.setUnits)
+# Redraws never hide the character or its paper doll, not even for a moment: the game would reload the model, a black
+# frame on every redraw (Holger in game, 3 Dec 2026)
+def hides_of(*objs): return tuple(gm.rawget(o, "hides") or 0 for o in objs)
+hides0 = hides_of(dm, ch)
+for _ in range(10):
+    gm.PR.RefreshDetailsPanel()
+check(hides_of(dm, ch) == hides0 and dm.shown and ch.shown and ch.setUnits == 1,
+      "details: redraws never hide the character or the paper doll: %r -> %r"
+      % (hides0, hides_of(dm, ch)))
 # A new equipment row (a gear swap) draws the character again, with what they wear now
 wm.clients[SOLO].execute("EQUIPPED[10] = 25")
 wm.fire(SOLO, "PLAYER_EQUIPMENT_CHANGED", 10, False)

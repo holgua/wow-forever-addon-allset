@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.71-alpha
+## 0.72-alpha
 
 - **Fixed:** the AllSet tab on the character window was missing on WoW Forever. It now sits below the window's last side tab (Character, Reputation, Skills, Honor, Currency and so on), drawn like them around AllSet's icon, and opens your details panel.
+
+## 0.71-alpha
+
+- **Fixed:** the 3D character in the details panel flickered, with a black frame every second or so. The panel no longer hides the paper doll for a moment each time it updates, so the character stays on screen.
 
 ## 0.70-alpha
 
