@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.54-alpha
+
+- **Badges by themselves.** Every player in a group now gets the badges without typing `/allset`: when the group forms, when someone joins or comes back online, and after your own login or reload. The leader's AllSet checks the group and everyone else's takes part in that same check, so one check serves the whole group. When the leader doesn't have AllSet, one of the others checks a few seconds later.
+- **Chat stays quiet.** The chat lines about the group go only to whoever typed `/allset`.
+- **Shared once.** A player's bag space, equipment, food and add-on list now go to the whole group once, for everyone who needs them, instead of to each player who asks.
+
 ## 0.53-alpha
 
 - **The details panel in the game's own window.** It uses the same frame as the Character and Reputation windows: dark brown background, the name in the title bar, the portrait in the corner and the game's close button.
