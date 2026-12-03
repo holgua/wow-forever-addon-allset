@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.37-alpha
+
+- **One Equipment category.** Durability and Item level are now one category in the panel, with one row per equipment slot: the item's name, its item level and its durability, for example *"Chest: Robe of the Moccasin · iLvl 27 · 55 of 55 (100%)"*, or *"Not equipped"*. Rings, trinkets and other items without durability show only the name and item level. While your game hasn't loaded an item yet, the row shows its item ID until it has. The durability check works as before.
+- **Fewer messages.** Equipment travels as one row instead of two, so the first check of a session asks for one row fewer per player. A player on AllSet 0.36 or older shows Equipment as Unknown, older AllSet, and isn't judged on durability until they update.
+
 ## 0.36-alpha
 
 - **Cache counts real changes.** A value is written to the cache only when it changes. Before, the open panel wrote every value of the player it shows twice a second, so Most written keys showed game.status, game.class and game.classFile "every 0.6 s" while nothing had changed. Now Most written keys, Last update and Oldest value say how often and when a value really changed, and a value's age in the panel ("· local, 4 min ago") is the time since it last changed. Your own rows read again before every answer, and fingerprints heard again in a hello, are no write either unless they changed.

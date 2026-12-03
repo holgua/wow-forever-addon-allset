@@ -2,7 +2,7 @@
 -- for yourself. Everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
 -- category per group:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Talents (unspent talent points),
---   Durability (every equipped item that has durability), Item level (every equipment slot), Food and drink (buff
+--   Equipment (every equipment slot: item, item level, durability), Food and drink (buff
 --   food, plain food, drinks, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
 --   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and
 --   letter) and Cache (the cache as a whole, the same for every player: values, size, sync, unknown values, the keys
@@ -153,37 +153,41 @@ local function BagsGroup(guid)
     return Grp("Bags", rows)
 end
 
--- Every equipped item that has durability, in slot order: "Chest = 18 of 100 (18%) · network, 12 s ago", each row with
--- the source and age of the durability row it comes from. Empty slots and items without durability are left out. When
--- there is nothing to list, one row says why: "Equipped items = No items with durability", "Checking..." and so on.
-local function DurabilityGroup(guid)
-    local row = PR.Row(guid, "durability")
+-- Every equipment slot, in slot order, the same keys for every player: the item's name (its item ID while this
+-- client's game hasn't loaded it), its item level and its durability, "Chest = Robe of the Moccasin · iLvl 27 · 55 of
+-- 55 (100%)", "Finger 1 = Seal of Wrynn · iLvl 22", "Shirt = Not equipped". The first slot carries the row's source
+-- and age. When there is no row, one row says why: "Equipped items = Checking...".
+local function EquipmentGroup(guid)
+    local row = PR.Row(guid, "equipment")
     local key = "Equipped items"
-    if not row then return One("Durability", key, ROW_STATUS[PR.RowStatus(guid, "durability")]) end
-    if not row.known then return One("Durability", key, "Unknown, the game didn't say" .. Tag(guid, "durability")) end
-    if #row.slots == 0 then return One("Durability", key, "No items with durability" .. Tag(guid, "durability")) end
-    local rows = L()
-    for _, s in ipairs(row.slots) do
-        Row(rows, s.name, ("%d of %d (%d%%)"):format(s.current, s.max, PR.Percent(s.current, s.max)), guid, "durability")
-    end
-    return Grp("Durability", rows)
-end
-
--- Every equipment slot, in slot order, the same keys for every player: "Head = 24", "Shirt = Not equipped". The first
--- slot carries the row's source and age. When there is no row, one row says why: "Equipped items = Checking...".
-local function ItemLevelGroup(guid)
-    local row = PR.Row(guid, "itemLevels")
-    local key = "Equipped items"
-    if not row then return One("Item level", key, ROW_STATUS[PR.RowStatus(guid, "itemLevels")]) end
-    if not row.known then return One("Item level", key, "Unknown, the game didn't say" .. Tag(guid, "itemLevels")) end
+    if not row then return One("Equipment", key, ROW_STATUS[PR.RowStatus(guid, "equipment")]) end
+    if not row.known then return One("Equipment", key, "Unknown, the game didn't say" .. Tag(guid, "equipment")) end
+    local names = PR.Get(guid, "game.itemNames")
     local rows = L()
     for i, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-        local level, value = row.slots[slot], "Not equipped"
-        if level then value = tostring(level) elseif level == false then value = "Unknown, the game didn't say" end
-        if i == 1 then value = value .. Tag(guid, "itemLevels") end
+        local s, value = row.slots[slot], "Not equipped"
+        if s then
+            s.text = s.text or {}             -- the text is kept on the row: no new string on every redraw
+            local name = s.itemID and names and names[s.itemID]
+            value = s.text[name or false]
+            if not value then
+                local item = name or (s.itemID and ("Item ID " .. s.itemID)) or "Unknown item"
+                local level = s.itemLevel and ("iLvl " .. s.itemLevel) or "iLvl unknown"
+                local d = s.durability
+                if d then
+                    value = ("%s · %s · %d of %d (%d%%)"):format(item, level, d[1], d[2], PR.Percent(d[1], d[2]))
+                elseif d == false then
+                    value = ("%s · %s · Durability unknown"):format(item, level)
+                else
+                    value = ("%s · %s"):format(item, level)
+                end
+                s.text[name or false] = value
+            end
+        end
+        if i == 1 then value = value .. Tag(guid, "equipment") end
         Add(rows, PR.SlotName(slot), value)
     end
-    return Grp("Item level", rows)
+    return Grp("Equipment", rows)
 end
 
 -- Unspent talent points: "2 · network, 12 s ago"
@@ -369,6 +373,9 @@ local function ByCountThenName(a, b)
     return a.name < b.name
 end
 
+-- What an equipped item can lack, in the Unknown values list
+local EQUIPMENT_UNKNOWN = { { "itemID", "item ID unknown" }, { "itemLevel", "item level unknown" },
+                            { "durability", "durability unknown" } }
 local function CacheGroup(closed)
     local rows, subs = L(), L()
     if closed then return Grp("Cache", rows, subs) end
@@ -417,14 +424,18 @@ local function CacheGroup(closed)
             local e = p[item.name]
             if e and e.fp and e.unknown then
                 unknown[#unknown + 1] = E(pl.name, item.name .. " · " .. (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]))
-            elseif item.name == "itemLevels" and e and e.fp and type(e.value) == "table" and e.value.slots then
-                local slots
-                for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-                    if e.value.slots[slot] == false then
-                        slots = slots and (slots .. ", " .. PR.SlotName(slot)) or PR.SlotName(slot)
+            elseif item.name == "equipment" and e and e.fp and type(e.value) == "table" and e.value.slots then
+                -- What the game didn't give for an equipped item: "equipment · item level not loaded: Shoulder"
+                for _, what in ipairs(EQUIPMENT_UNKNOWN) do
+                    local slots
+                    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+                        local s = e.value.slots[slot]
+                        if s and s[what[1]] == false then
+                            slots = slots and (slots .. ", " .. PR.SlotName(slot)) or PR.SlotName(slot)
+                        end
                     end
+                    if slots then unknown[#unknown + 1] = E(pl.name, "equipment · " .. what[2] .. ": " .. slots) end
                 end
-                if slots then unknown[#unknown + 1] = E(pl.name, "itemLevels · item not loaded: " .. slots) end
             end
         end
     end
@@ -459,11 +470,10 @@ function PR.DebugPanelModel(guid, closed)
     local g = model.groups
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
     model.class = PR.Get(guid, "game.classFile")
-    g[1], g[2], g[3], g[4], g[5] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), DurabilityGroup(guid),
-                                   ItemLevelGroup(guid)
-    g[6], g[7], g[8], g[9] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
-    g[10] = CacheGroup(closed and closed("Cache"))
-    g[11] = nil
+    g[1], g[2], g[3], g[4] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), EquipmentGroup(guid)
+    g[5], g[6], g[7], g[8] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
+    g[9] = CacheGroup(closed and closed("Cache"))
+    g[10], g[11] = nil, nil
     return model
 end
 
@@ -758,6 +768,7 @@ end
 function PR.RefreshDebugPanel()
     if not f:IsShown() or not f.guid then return end
     if not PR.RefreshGameRows(f.guid) then f:Hide(); return end   -- the game rows, read again right before drawing
+    PR.RefreshItemNames(f.guid)
     local m = PR.DebugPanelModel(f.guid, Collapsed)
     if not m then f:Hide(); return end
     f.model = m
