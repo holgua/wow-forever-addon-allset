@@ -27,7 +27,9 @@ run && out_has "Installed AllSet" && [ -f "$addons/AllSet/AllSet.toc" ] \
 # The newest version is the highest version tag, not what GitHub's release list says (it lists 0.9 before 0.10,
 # and once left out 0.20-alpha for more than 15 minutes after it was published).
 auth=(); [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-curl -fsSL ${auth[@]+"${auth[@]}"} "https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags" > "$work/tags.json"
+tags_api="https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags"
+if command -v curl >/dev/null 2>&1; then curl -fsSL ${auth[@]+"${auth[@]}"} "$tags_api" > "$work/tags.json"
+else wget -q ${GITHUB_TOKEN:+--header="Authorization: Bearer $GITHUB_TOKEN"} -O "$work/tags.json" "$tags_api"; fi   # Linux Mint without curl
 newest=$(grep -Eo '"refs/tags/[0-9]+\.[0-9]+(-[a-z]+)?"' "$work/tags.json" | tr -d '"' | sed 's|refs/tags/||' \
   | sort -t. -k1,1n -k2,2n | tail -1)
 installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
@@ -108,6 +110,72 @@ ALLSET_LATEST_SCRIPT_FILE="$work/newer.sh" ALLSET_FORCE=1 run; code=$?
   && [ -f "$addons/AllSet/AllSet.toc" ] && pass "outdated script: says so and links the new one" || fail "outdated script"
 ALLSET_LATEST_SCRIPT_FILE="$scripts/install.sh" run; code=$?
 [ $code -eq 0 ] && ! out_has "out of date" && pass "current script: carries on" || fail "current script"
+
+# Linux: Linux Mint and Ubuntu may have wget but not curl, start scripts with sh (dash), and keep WoW in many Wine prefixes.
+case "$src" in *linux*)
+  tags "$real" > "$work/current.json"
+  if command -v wget >/dev/null 2>&1; then
+    rm -rf "$addons/AllSet"
+    ALLSET_DOWNLOADER=wget run && out_has "Installed AllSet" && [ -f "$addons/AllSet/AllSet.toc" ] \
+      && pass "wget only: fresh install" || fail "wget only: fresh install"
+    ALLSET_DOWNLOADER=wget run && out_has "already installed and up to date" \
+      && pass "wget only: same version" || fail "wget only: same version"
+    ALLSET_DOWNLOADER=wget ALLSET_RELEASES_URL="http://127.0.0.1:9/" run; code=$?
+    [ $code -ne 0 ] && out_has "Couldn't reach GitHub" && [ -f "$addons/AllSet/AllSet.toc" ] \
+      && pass "wget only: offline, clear error" || fail "wget only: offline"
+    ALLSET_DOWNLOADER=wget ALLSET_RELEASES_URL="https://127.0.0.1:9/" run; code=$?
+    [ $code -ne 0 ] && out_has "Couldn't reach GitHub" && pass "wget only: no answer, clear error" || fail "wget only: no answer"
+    tags 99.0-alpha "$real" > "$work/future.json"
+    ALLSET_DOWNLOADER=wget ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
+    [ $code -eq 0 ] && out_has "Downloaded AllSet-$real-forever.zip" \
+      && pass "wget only: newest tag still uploading" || fail "wget only: newest tag still uploading"
+  else
+    echo "SKIP wget only (no wget on this machine)"
+  fi
+  ALLSET_DOWNLOADER=none run; code=$?
+  [ $code -ne 0 ] && out_has "Needs curl or wget" && pass "neither curl nor wget: clear error" || fail "neither curl nor wget"
+  (cd "$work/elsewhere" && sh "$scripts/install.sh") > "$work/out.txt" 2>&1; code=$?
+  [ $code -eq 0 ] && out_has "already installed and up to date" && pass "started with sh: runs with bash" || fail "started with sh"
+
+  # Finds WoW by itself in each usual place, and only there.
+  sub="drive_c/Program Files (x86)/World of Warcraft"
+  for place in \
+    ".wine/$sub" \
+    "Games/battlenet/$sub" \
+    "Games/Heroic/Prefixes/default/Battle.net/$sub" \
+    ".local/share/Steam/steamapps/compatdata/123/pfx/$sub" \
+    ".steam/debian-installation/steamapps/compatdata/123/pfx/$sub" \
+    ".var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/compatdata/123/pfx/$sub" \
+    ".local/share/bottles/bottles/Battle-net/$sub" \
+    ".var/app/com.usebottles.bottles/data/bottles/bottles/Battle-net/$sub" \
+    ".PlayOnLinux/wineprefix/BattleNet/$sub" \
+    "Games/battlenet/drive_c/Program Files/World of Warcraft" \
+    "library:/second drive/SteamLibrary/steamapps/compatdata/123/pfx/$sub"; do   # a Steam library on another drive
+    home="$work/home"; rm -rf "$home" "$work/second drive"; mkdir -p "$home"
+    case "$place" in
+      library:*)
+        mkdir -p "$home/.local/share/Steam/steamapps"
+        printf '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' \
+          "$home/.local/share/Steam" "$work/second drive/SteamLibrary" > "$home/.local/share/Steam/steamapps/libraryfolders.vdf"
+        game="$work${place#library:}" ;;
+      *) game="$home/$place" ;;
+    esac
+    mkdir -p "$game/_forever_"
+    (unset WOW_DIR; HOME="$home" ALLSET_TAGS_FILE="$work/current.json" run) >/dev/null; code=$?
+    where="~/$place"; case "$place" in library:*) where="a Steam library on another drive" ;; esac
+    [ $code -eq 0 ] && [ -f "$game/_forever_/Interface/AddOns/AllSet/AllSet.toc" ] \
+      && pass "finds WoW in $where" || { cat "$work/out.txt"; fail "finds WoW in $where"; }
+  done
+  # Steam's usual symlinks (~/.steam/steam to the real Steam folder) don't count as a second place.
+  home="$work/home"; rm -rf "$home"; mkdir -p "$home/.local/share/Steam/steamapps/compatdata/1/pfx/$sub/_forever_" "$home/.steam"
+  ln -s "$home/.local/share/Steam" "$home/.steam/steam"
+  (unset WOW_DIR; HOME="$home" ALLSET_TAGS_FILE="$work/current.json" run) >/dev/null; code=$?
+  [ $code -eq 0 ] && ! out_has "more than one place" && pass "Steam symlink: one place" || fail "Steam symlink: one place"
+  mkdir -p "$home/.wine/$sub/_forever_"
+  (unset WOW_DIR; HOME="$home" ALLSET_TAGS_FILE="$work/current.json" run) >/dev/null; code=$?
+  [ $code -ne 0 ] && out_has "more than one place" && pass "two prefixes: asks which one" || fail "two prefixes: asks which one"
+  rm -rf "$home" "$work/second drive" ;;
+esac
 
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
 pkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet" "$work/pkg/AllSet"; }
