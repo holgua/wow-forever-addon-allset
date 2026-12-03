@@ -4,8 +4,8 @@
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Talents (unspent talent points),
 --   Durability (every equipped item that has durability), Item level (every equipment slot), Food and drink (buff
 --   food, plain food, drinks, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
---   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and letter), Cache (one subcategory per shared row:
---   status, fingerprints and times) and Cache, whole group. The last two start closed.
+--   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and
+--   letter), Cache (one subcategory per shared row: status, fingerprints and times) and Cache, whole group. The last two start closed.
 -- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
 -- Every value comes from the cache and carries its source and age: "· local, 41 s ago". A category whose rows all
 -- come from one cache entry carries it once, on its first row.
