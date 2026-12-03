@@ -654,11 +654,11 @@ local function ChartsFrame()
         l:SetStartPoint("TOPLEFT", f, x1, y1); l:SetEndPoint("TOPLEFT", f, x2, y2)
         l:Show()
     end
-    local texts, tused = {}, 0
+    local labels, tused = {}, 0
     function f.Text(font, x, y, text, point, width)
         tused = tused + 1
-        local t = texts[tused]
-        if not t then t = f:CreateFontString(nil, "OVERLAY", font); texts[tused] = t end
+        local t = labels[tused]
+        if not t then t = f:CreateFontString(nil, "OVERLAY", font); labels[tused] = t end
         if t.SetFontObject then t:SetFontObject(font) end
         t:SetWidth(width or 0)
         t:SetJustifyH(point and point:find("RIGHT") and "RIGHT" or point and not point:find("LEFT") and "CENTER" or "LEFT")
@@ -678,7 +678,7 @@ local function ChartsFrame()
     end
     function f.Reset()
         for i = 1, used do lines[i]:Hide() end
-        for i = 1, tused do texts[i]:Hide() end
+        for i = 1, tused do labels[i]:Hide() end
         for i = 1, rused do rects[i]:Hide() end
         used, tused, rused = 0, 0, 0
     end
@@ -718,7 +718,7 @@ end
 function PR.ShowWearCharts(guid)
     local f = ChartsFrame()
     f.Reset()
-    local red, min, level = RedLimit(), DurabilityMin(), PR.GameState(guid).level
+    local red, level = RedLimit(), PR.GameState(guid).level
     -- Left: what age leaves of an item
     local head = 0
     f.Text("GameFontNormal", 0, head, "Age share")
