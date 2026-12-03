@@ -105,6 +105,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   collapsedKey  where AllSetDB keeps what is closed ("debugCollapsed")
 --   closedAtFirst categories closed until opened ({ Cache = true })
 --   keyW, valueW  the widths of the key and value columns
+--   fit           no scroll bar: the window grows to the tree's height (more columns first, as for any panel)
+--   dollW, crestSize  the paper doll's width (300) and its class crest's size (128)
 --   iconW         the width of a column of status icons between them (none when not given)
 --   model         function(guid, closed) -> { name, class, groups = { { name, rows = { { key, value } }, subs } } } or
 --                 nil when the player isn't in the group any more; closed(path) says what is closed
@@ -121,7 +123,7 @@ function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
     local PLATE_X = 10                         -- where the keys start under a header plate
     local ICON_W, ICON = o.iconW or 0, 14
-    local COL_W = ROW_X + KEY_W + 12 + ICON_W + VALUE_W + 8
+    local COL_W = (o.plates and PLATE_X or ROW_X) + KEY_W + 12 + ICON_W + VALUE_W + 8
     local WIDTH = COL_W + 2 * PAD
     local CLOSED_AT_FIRST = o.closedAtFirst or {}
 
@@ -211,7 +213,9 @@ function PR.NewTreePanel(o)
         end
         f.title:ClearAllPoints()
         f.title:SetJustifyH("CENTER")
-        f.sub1 = Text(f, "GameFontHighlight", INNER - 2 * PORTRAIT, "CENTER")
+        local MID_W = WIDTH - 2 * (PORTRAIT - PORTRAIT_OUT + 4)   -- centred, clear of the portrait on both sides
+        f.title:SetWidth(MID_W)
+        f.sub1 = Text(f, "GameFontHighlight", MID_W, "CENTER")
         if window then                          -- the name in the title bar, the two lines below it
             f.title:SetFontObject(GameFontNormal)
             f.title:SetPoint("TOP", f, "TOP", 0, -5)
@@ -220,16 +224,13 @@ function PR.NewTreePanel(o)
             f.title:SetPoint("TOP", f, "TOP", 0, -PAD - 2)
             f.sub1:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
         end
-        f.sub2 = Text(f, "GameFontDisable", INNER - 2 * PORTRAIT, "CENTER")
+        f.sub2 = Text(f, "GameFontDisable", MID_W, "CENTER")
         f.sub2:SetPoint("TOP", f.sub1, "BOTTOM", 0, -2)
-        f.brand = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        f.brand:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -PAD, 6)
-        f.brand:SetText("AllSet")
-        BOTTOM = PAD + 10
     end
 
     -- The tree sits below the header, in a scroll frame for a screen too small for it
-    f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    -- (fit: no scroll bar, the window is as tall as the tree; Holger, 3 Dec 2026, the details panel)
+    f.scroll = CreateFrame("ScrollFrame", nil, f, not o.fit and "UIPanelScrollFrameTemplate" or nil)
     f.content = CreateFrame("Frame", nil, f.scroll)
     f.content:SetWidth(INNER)
     f.scroll:SetScrollChild(f.content)
@@ -409,8 +410,8 @@ function PR.NewTreePanel(o)
 
     -- The equipment slots as the game's character window places them, around the class crest: left, right, then the
     -- weapons centred below
-    local CELL, CELL_GAP, FIG_SIZE = 30, 4, 128
-    local DOLL_W = 300
+    local CELL, CELL_GAP, FIG_SIZE = 30, 4, o.crestSize or 128
+    local DOLL_W = o.dollW or 300
     local DOLL_H = 8 * (CELL + CELL_GAP) + CELL
     local FIG_Y = (8 * (CELL + CELL_GAP) - CELL_GAP) / 2     -- the middle of the two columns
     local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
@@ -736,8 +737,8 @@ function PR.NewTreePanel(o)
         f.content:SetWidth(contentW)
         f.content:SetHeight(tallest)
         f:SetWidth(contentW + 2 * PAD)
-        f.title:SetWidth(o.portrait and (contentW - 2 * PORTRAIT) or (contentW - 24))
-        f:SetHeight(math.min(headH + tallest + BOTTOM, maxH))
+        f.title:SetWidth(o.portrait and (contentW + 2 * PAD - 2 * (PORTRAIT - PORTRAIT_OUT + 4)) or (contentW - 24))
+        f:SetHeight(o.fit and (headH + tallest + BOTTOM) or math.min(headH + tallest + BOTTOM, maxH))
         f.scroll:ClearAllPoints()
         f.scroll:SetPoint("TOPLEFT", PAD, -headH)
         f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)

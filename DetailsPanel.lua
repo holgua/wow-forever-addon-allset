@@ -7,16 +7,15 @@
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
 --   Consumables  Buff food, Plain food, Drinks, Health potions and Mana potions each a bar "3 left" (Drinks and Mana
 --              potions only with mana), filled by what is left: green, yellow, red.
---   Equipment  Durability first: one block per equipped item with durability, in slot order, red below the durability
---              rule's minimum (30%), yellow below 50%, green; hover a block for the item, the label for the worn ones.
---              Then the paper doll: every slot where the game's character window has it, the item's icon and age
+--   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
 -- panel (TreePanel.lua): collapsible categories, columns, dragged anywhere and opened there from then on.
 local _, ns = ...
 local PR = ns.PR
 
-local KEY_W, VALUE_W = 120, 312                    -- a column 482 wide, like the debug panel's
+-- 270 px wide (Holger, 3 Dec 2026): keys 100, values 116, the paper doll 204 wide around a 96 px crest
+local KEY_W, VALUE_W, DOLL_W, CREST = 100, 116, 204, 96
 -- When a row isn't here: why, the same words as the debug panel
 local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                      none = "Unknown" }        -- no fingerprint heard: no AllSet, or no check yet
@@ -24,7 +23,6 @@ local NOT_GIVEN = "Unknown, the game didn't say"
 
 local pool = PR.ModelPool()
 local L, Add, Bar, Look, Grp, One, Reuse = pool.L, pool.Add, pool.Bar, pool.Look, pool.Grp, pool.One, pool.Reuse
-local Segments, Seg, KeyTip = pool.Segments, pool.Seg, pool.KeyTip
 
 local function Status(guid, item) return ROW_STATUS[PR.RowStatus(guid, item)] or "None" end
 
@@ -167,11 +165,9 @@ local function Empty(slot, level)
     return availableText[slot]
 end
 
--- Durability (Holger, 3 Dec 2026): one solid block per equipped item that has durability, in slot order, coloured by
--- its share: red below the durability rule's minimum (30% unless the leader set another), yellow below 50%, green.
--- The exact numbers are in the tooltips. A block whose durability the game didn't give is grey.
+-- An item's durability in its tooltip: red below the durability rule's minimum (30% unless the leader set another),
+-- yellow below 50%, green.
 local WORN = 50
-local GREY = { 0.5, 0.5, 0.5 }
 local function DurabilityMin()
     local s = PR.RuleSettings and PR.RuleSettings("durability")
     return s and s.min or 30
@@ -181,22 +177,6 @@ function PR.DurabilityColor(cur, max, min)
     if cur * 100 < WORN * max then return YELLOW end
     return GREEN
 end
-local DURABILITY_TIP = "durability"           -- the label's tooltip: a summary of every block
-local function DurabilityRow(rows, row)
-    local e = KeyTip(Segments(rows, "Durability"), DURABILITY_TIP)
-    local min = DurabilityMin()
-    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-        local s = row.slots[slot]
-        local d = s and s.durability
-        if d then
-            Seg(e, 1, 1, PR.DurabilityColor(d[1], d[2], min), s)
-        elseif d == false then
-            Seg(e, 1, 1, GREY, s)
-        end
-    end
-    if #e[8] == 0 then e[2] = "No item with durability" end
-end
-
 local Age
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
@@ -317,16 +297,9 @@ local function ShowScale(a, w)
 end
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
 
--- The tooltips (only while the mouse is on them, so they may make strings). An item (a slot or a Durability block):
--- the slot in grey, the item in its quality colour, the item level, Wear & tear in its colour, Durability (red or
--- yellow when worn), Age in the colour of its share, what wear & tear is, then the scale. The label: the worn
--- items, weakest first, "Main Hand: Gut Ripper  18%", then the rest in one line, "8 more items, 92 to 100%".
-local byShare = {}
-local function Weaker(a, b)
-    local x, y = a.durability, b.durability
-    if x[1] * y[2] ~= y[1] * x[2] then return x[1] * y[2] < y[1] * x[2] end
-    return a.slot < b.slot
-end
+-- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
+-- in its quality colour, the item level, Wear & tear in its colour, Durability (red or yellow when worn), Age in the
+-- colour of its share, what wear & tear is, then the scale.
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
     if type(tip) == "table" then
@@ -365,35 +338,6 @@ function PR.DetailsTooltip(tip, guid)
         T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
         return
     end
-    T:SetText("Durability", 1, 1, 1)
-    local row = PR.Row(guid, "equipment")
-    if not (row and row.known) then return end
-    for i = #byShare, 1, -1 do byShare[i] = nil end
-    local unknown = 0
-    for _, s in pairs(row.slots) do
-        if s.durability then byShare[#byShare + 1] = s elseif s.durability == false then unknown = unknown + 1 end
-    end
-    table.sort(byShare, Weaker)
-    local rest, lo, hi = 0, nil, nil
-    for _, s in ipairs(byShare) do
-        local d = s.durability
-        local c = PR.DurabilityColor(d[1], d[2])
-        if c ~= GREEN then
-            T:AddDoubleLine(s.name .. ": " .. ItemName(guid, s), Pct(d) .. "%", 1, 1, 1, c[1], c[2], c[3])
-        else
-            rest = rest + 1
-            lo, hi = lo or Pct(d), Pct(d)
-        end
-    end
-    if rest > 0 then
-        local range = lo == hi and (lo .. "%") or (lo .. " to " .. hi .. "%")
-        local what = rest == 1 and "item" or "items"
-        if rest < #byShare then what = "more " .. what end
-        T:AddLine(("%d %s, %s"):format(rest, what, range), GREEN[1], GREEN[2], GREEN[3])
-    end
-    if unknown > 0 then
-        T:AddLine(("%d %s, durability unknown"):format(unknown, unknown == 1 and "item" or "items"), 0.6, 0.6, 0.6)
-    end
 end
 
 -- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure. An
@@ -428,13 +372,12 @@ local function DollRow(rows, guid, row)
     end
 end
 
--- Durability first, then the paper doll
+-- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it)
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
     if not row.known then return One("Equipment", "Equipped items", NOT_GIVEN) end
     local rows = L()
-    DurabilityRow(rows, row)
     DollRow(rows, guid, row)
     return Grp("Equipment", rows)
 end
@@ -455,8 +398,9 @@ function PR.DetailsPanelModel(guid)
     return model
 end
 
-local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, plates = true,
+local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, plates = true, fit = true,
                             posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
+                            dollW = DOLL_W, crestSize = CREST,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             refresh = function() PR.RefreshDetailsPanel() end })

@@ -1,11 +1,18 @@
 # AllSet
 
-## 0.57-alpha
+## 0.58-alpha
 
 - **Health and mana potions.** The details panel has a new Consumables group with Buff food, Plain food, Drinks, Health potions and Mana potions, each a bar with *"2 left"*. A potion bar is full at 5, red with none, yellow with 1 or 2, green from 3. Players without mana (warriors, rogues) have no Mana potions row, as they have no Drinks row. The Bags group now shows only bag space.
 - A potion counts when the game files it as a potion and its "Use:" line restores health or mana, and it fits your level: required level at most yours and at most 15 below it. A Rejuvenation Potion counts as both. Healthstones, elixirs, bandages and potions that do something else (Swiftness, Troll's Blood) don't count.
 - The debug panel's Food and drink category is now Consumables, with Health potions and Mana potions rows.
 - Potions travel in the same row as food and drink, so checks send no extra messages. A player whose AllSet is older shows *"Unknown, older AllSet"* for potions.
+
+## 0.57-alpha
+
+- **A narrower details panel.** The details panel is 270 px wide instead of 506: the bars are shorter and the paper doll sits closer around a smaller class crest. Nothing in it is left out.
+- **No Durability row.** The details panel no longer has the row of durability blocks: each item's wear & tear bar in the paper doll covers it. Hover an item for its exact durability.
+- **No scroll bar.** The details panel is always as tall as its groups.
+- **No AllSet tag.** The small *AllSet* in the details panel's bottom right corner is gone.
 
 ## 0.56-alpha
 
