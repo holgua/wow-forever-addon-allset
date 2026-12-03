@@ -95,6 +95,7 @@ class World:
             g.CONTENTS = lua.table_from({bag: lua.table_from({slot: lua.table_from(v) for slot, v in slots.items()})
                                          for bag, slots in self.members[idx]["contents"].items()})
         g.LOCALE = self.members[idx].get("locale")
+        g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
                                     "diet": lua.table_from(self.members[idx]["pet"][1])})
@@ -2182,10 +2183,10 @@ check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 
 check(dp["groups"][1] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; "
       "Plain food = 10 left; Drinks = 0 left", "details: Bags: free / all slots, buff food, plain food and drinks left: " + dp["groups"][1])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-check(dp["bars"] == {"Bags/Bags": (12, 36, YELLOW), "Bags/Reagent Bag": (4, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
+check(dp["bars"] == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
                      "Bags/Plain food": (10, 20, GREEN), "Bags/Drinks": (0, 20, RED)},
-      "details: every bar fills with what is left, like a health bar: bags by free slots, buff food, plain food and "
-      "drinks by what is left up to 20: %r" % dp["bars"])
+      "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
+      "still the free ones; buff food, plain food and drinks by what is left up to 20: %r" % dp["bars"])
 sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
       "details: buff food, plain food and drinks: red below 5, yellow below 10, green from 10")
@@ -2398,13 +2399,35 @@ click_minimap(w47, LEAD)
 w47.slash(LEAD, "debug")
 check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641) and (dbf.point, dbf.x, dbf.y) == ("TOPLEFT", 900, 700),
       "details: both open where they were left")
-# Collapsing is its own too
-check(g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel"), "details: close a category")
-check(dict(g47.AllSetDB.detailsCollapsed.items()) == {"Equipment": True} and "Equipment" not in dict(
-      (g47.AllSetDB.debugCollapsed or {}).items() if g47.AllSetDB.debugCollapsed else {}),
-      "details: what is closed is saved apart from the debug panel")
-check(w47.details(LEAD)["groups"][2] == "Equipment (closed)", "details: a closed category")
-g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel")
+# The game's own window (Holger, 3 Dec 2026, like the Reputation window): ButtonFrameTemplate when the game has it, its
+# portrait, close button and inset; the name in the title bar; the panel's own dark frame without it
+ww = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest", window=True)])
+click_minimap(ww, SOLO)
+wd_ = ww.details(SOLO)
+wf = ww.g(SOLO).AllSetDetailsPanel
+check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
+      and ww.clients[SOLO].eval("AllSetDetailsPanel.close == AllSetDetailsPanel.CloseButton and AllSetDetailsPanel.portrait "
+                                "== AllSetDetailsPanel.PortraitContainer.portrait")
+      and wf.portrait.portraitUnit == "player"
+      and (wf.title.point, wf.title.y) == ("TOP", -5) and wd_["title"] == SOLO
+      and wf.Inset.point == "BOTTOMRIGHT" and not ww.g(SOLO).AllSetDebugPanel.window,
+      "details: in the game's own window, the face in its portrait, the name in its title bar; the debug panel not")
+check(not g47.AllSetDetailsPanel.window and g47.AllSetDetailsPanel.template == "BackdropTemplate",
+      "details: the panel's own dark frame when the game has no ButtonFrameTemplate")
+# The groups are the character window's header plates (Holger, 3 Dec 2026): always open, nothing to click; gold keys
+# (GameFontNormalSmall), every other row on a faint stripe, none behind the paper doll
+dpf_ = g47.AllSetDetailsPanel
+plates = [d.obj for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "cat"]
+check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and not p.minus.shown and not p.plus.shown
+                                                        and p.kind == "Frame" for p in plates),
+      "details: header plates with the names, no minus or plus, nothing to click")
+check(g47.AllSetDB.detailsCollapsed is None, "details: nothing closed, nothing saved")
+rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
+stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
+check([x[2] for x in stripes if x[0] == "Bags"] == [False, True, False, True, False]
+      and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
+      "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
+check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
 # A badge opens only that player's details panel, right of the badge until the panel is dragged
 g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
 g47.AllSetDB.detailsPos = None

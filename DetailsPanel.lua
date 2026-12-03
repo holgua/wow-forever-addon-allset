@@ -64,9 +64,9 @@ local function TalentsGroup(guid)
     return Grp("Talents", rows)
 end
 
--- Every bar fills with what the player still has, like a health bar: full and green is good, short and red is running
--- out (Holger, 3 Dec 2026). Bags: filled by free slots, "8 / 54 free"; green up to 60% full, yellow below 80%, red
--- from 80%.
+-- A fuller bar is more of the thing: a fuller bag, or more food left (Holger's user test, 3 Dec 2026: players read a
+-- short bag bar as an empty bag). Bags: filled by used slots, the text the free ones, "8 / 54 free"; green up to 60%
+-- full, yellow below 80%, red from 80%.
 function PR.FullnessColor(used, total)
     if total <= 0 or used <= 0.6 * total then return GREEN end
     if used < 0.8 * total then return YELLOW end
@@ -84,7 +84,7 @@ end
 local function Fullness(rows, key, free, total)
     local used = math.max(0, total - free)
     local color = PR.FullnessColor(used, total)
-    Bar(rows, key, Text("free", "%d / %d free", free, total), free, total, color)
+    Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color)    -- filled by what is used
 end
 
 -- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
@@ -426,7 +426,7 @@ function PR.DetailsPanelModel(guid)
     return model
 end
 
-local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true,
+local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, plates = true,
                             posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
