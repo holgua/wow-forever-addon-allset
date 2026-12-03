@@ -1437,7 +1437,7 @@ w41.now += 40; w41.run(0)
 w41.members[1]["level"] = 31
 w41.sync_roster(frames=False)
 w41.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 31); w41.run(2)
-check(food_row(w41, "Borin Stonehand").endswith(";1/1;0,0,-"), "level-up: food below the window no longer counts: %r"
+check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,0,-"), "level-up: plain food below the window no longer counts, buff food still does: %r"
       % food_row(w41, "Borin Stonehand"))
 
 # An item the game hasn't loaded yet: left out and asked for, counted once the game has it
@@ -1469,10 +1469,11 @@ gc41.ITEM_DB[3770].noUse = None
 gc41.PR.RefreshOwnRows("food")
 check(gc41.PR.OwnRow("food").value == "0,21,20", "food: Mutton Chop counts once its \"Use:\" line is there: %r"
       % gc41.PR.OwnRow("food").value)
-# Boiled Clams (level 1, buff food) is below the window at 19; at level 10 it counts as buff food
+# Boiled Clams (level 1) is buff food: it counts at any level (Holger, 3 Dec 2026), at 19 as at 10
 gc41.CONTENTS[1][10] = w41.clients["Cira Moonwhisper"].table_from([5525, 3])
 gc41.PR.RefreshOwnRows("food")
-check(gc41.PR.OwnRow("food").value == "0,21,20", "food: Boiled Clams (level 1) too low at 19")
+check(gc41.PR.OwnRow("food").value == "3,21,20", "food: Boiled Clams (level 1) counts as buff food at 19: %r"
+      % gc41.PR.OwnRow("food").value)
 orig_level = gc41.UnitLevel
 gc41.UnitLevel = w41.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 10 end return 1 end")
 gc41.PR.RefreshOwnRows("food")
@@ -1577,11 +1578,11 @@ check(",petFood=13" in answers["Dax Ironfoot"] and all("petFood=" not in m for s
       "pet food: inline in a hunter's answer only: %r" % sorted(answers.values()))
 check(not any(";petFood;" in m for _, m, _ in w44.sent if m.startswith("K;")), "pet food: inline, nobody asks for it")
 o = w44.open(LEAD, "Dax Ironfoot")
-check(G(o, "Food and drink") == "Food and drink: Buff food = 0; Plain food = 0; Drinks = 0; Pet food = 13", "overlay: pet food last on the food line: %r" % G(o, "Food and drink"))
+check(G(o, "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = 13", "overlay: pet food last on the food line: %r" % G(o, "Food and drink"))
 check(G(w44.open(LEAD, "Borin Stonehand"), "Food and drink") == "Food and drink: Buff food = 0; Plain food = 0", "overlay: no pet food for other classes")
 d = open_debug_panel(w44, LEAD, "Dax Ironfoot")
 fg = next(x for x in d["groups"] if x.startswith("Food and drink"))
-check(re.fullmatch(r"Food and drink: Buff food = 0 · network, \d+ s ago; Plain food = 0 · network, \d+ s ago; "
+check(re.fullmatch(r"Food and drink: Buff food = 5 · network, \d+ s ago; Plain food = 0 · network, \d+ s ago; "
                    r"Drinks = 0 · network, \d+ s ago; Pet food = 13 · network, \d+ s ago", fg) is not None,
       "debug panel: Pet food in the Food and drink branch: " + fg)
 open_debug_panel(w44, LEAD, "Borin Stonehand"); w44.g(LEAD).DEBUG_TOGGLE("Cache")
@@ -1600,7 +1601,7 @@ w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
 sent = [m for _, m, _ in w44.sent[start:]]
 check(len(sent) == 1 and sent[0].startswith("F;") and "petFood=-" in sent[0], "pet dismissed: one F message: %r" % sent)
 open_panel(w44, LEAD, "Dax Ironfoot")
-check(G(w44.panel(LEAD), "Food and drink") == "Food and drink: Buff food = 0; Plain food = 0; Drinks = 0; Pet food = No pet out" and len(w44.prints(LEAD)) == prints,
+check(G(w44.panel(LEAD), "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = No pet out" and len(w44.prints(LEAD)) == prints,
       "overlay: no pet out, no chat line")
 # Another pet that eats bread: the game's answer per item is asked again for the new diet
 w44.now += 40; w44.run(0)
@@ -1623,13 +1624,13 @@ p45 = pet_party()
 p45[3]["no_pet_api"] = True
 w45 = World(p45)
 w45.slash(LEAD, ""); w45.run(3.5)
-check(G(w45.open(LEAD, "Dax Ironfoot"), "Food and drink") == "Food and drink: Buff food = 0; Plain food = 0; Drinks = 0; Pet food = Unknown, the game didn't say", "no pet API: unknown")
+check(G(w45.open(LEAD, "Dax Ironfoot"), "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = Unknown, the game didn't say", "no pet API: unknown")
 fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Food and drink"))
 check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "debug panel: " + fg)
 w46 = World(pet_party())
 w46.clients["Dax Ironfoot"].execute("AllSet.ITEMS[7] = nil; AllSet.ITEM_BY_NAME.petFood = nil")
 w46.slash(LEAD, ""); w46.run(3.5)
-check(G(w46.open(LEAD, "Dax Ironfoot"), "Food and drink") == "Food and drink: Buff food = 0; Plain food = 0; Drinks = 0; Pet food = Unknown, older AllSet",
+check(G(w46.open(LEAD, "Dax Ironfoot"), "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = Unknown, older AllSet",
       "an AllSet without pet food: unknown, older AllSet")
 fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Food and drink"))
 check(fg.endswith("; Pet food = Unknown, older AllSet"), "debug panel: older AllSet: " + fg)
