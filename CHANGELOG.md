@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.71-alpha
+
+- **Fixed: the paper doll's slot frames.** They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet.
+
 ## 0.70-alpha
 
 - Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name.

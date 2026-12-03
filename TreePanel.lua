@@ -447,16 +447,85 @@ function PR.NewTreePanel(o)
         CELL_AT[slot], CELL_SIDE[slot] = { bottomX + (i - 1) * (CELL + WEAPON_GAP), WEAPONS_Y }, "bottom"
     end
     PR.DOLL_CELL_AT = CELL_AT
+    -- Each slot's frame is the one the game's own character window draws around that slot (Holger, 3 Dec 2026: Forever's
+    -- are bronze with gold studs, not the grey stone of the retail texture AllSet drew before, found in game): its
+    -- background textures are read from the game's slot button (file or atlas, part, colour, size, place) the first
+    -- time the slot is drawn, and drawn the same around AllSet's slot. Without the game's slot button
+    -- the frames of the retail character window (CharacterFrame.xml): Char-Paperdoll-Parts, left 49 x 44, right
+    -- 50 x 44, the weapons 42 x 53 with end pieces left and right
     local PARTS = "Interface\\CharacterFrame\\Char-Paperdoll-Parts"
-    -- each side's frame: size, where it sits on the slot, texture coordinates (CharacterFrame.xml)
+    local function Part(w, h, point, x, y, l, r, t, b, rel, relPoint, sub)
+        return { file = PARTS, w = w, h = h, layer = "BACKGROUND", sub = sub or -1, tc = { l, t, l, b, r, t, r, b },
+                 points = { { point, rel or 0, relPoint or point, x, y } } }
+    end
+    local LEFT_FRAME = Part(49, 44, "TOPLEFT", -4, 0, 0.20703125, 0.39843750, 0.59375000, 0.93750000)
+    local RIGHT_FRAME = Part(50, 44, "TOPRIGHT", 4, 0, 0.00390625, 0.19921875, 0.59375000, 0.93750000)
+    local BOTTOM_FRAME = Part(42, 53, "TOPLEFT", -4, 8, 0.67187500, 0.83593750, 0.00781250, 0.42187500)
     local SLOT_FRAME = {
-        left = { 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0.39843750, 0.59375000, 0.93750000 },
-        right = { 50, 44, "TOPRIGHT", 4, 0, 0.00390625, 0.19921875, 0.59375000, 0.93750000 },
-        bottom = { 42, 53, "TOPLEFT", -4, 8, 0.67187500, 0.83593750, 0.00781250, 0.42187500 },
+        left = { LEFT_FRAME }, right = { RIGHT_FRAME },
+        [16] = { BOTTOM_FRAME, Part(6, 54, "TOPRIGHT", 0, 0, 0.70703125, 0.73046875, 0.43750000, 0.85937500, 1, "TOPLEFT", 0) },
+        [17] = { BOTTOM_FRAME },
+        [18] = { BOTTOM_FRAME, Part(7, 54, "TOPLEFT", 0, 0, 0.67187500, 0.69921875, 0.43750000, 0.85937500, 1, "TOPRIGHT", 0) },
     }
-    local WEAPON_END_LEFT = { 6, 54, 0.70703125, 0.73046875, 0.43750000, 0.85937500 }
-    local WEAPON_END_RIGHT = { 7, 54, 0.67187500, 0.69921875, 0.43750000, 0.85937500 }
     PR.SLOT_FRAME = SLOT_FRAME
+    local GAME_SLOT = { "CharacterHeadSlot", "CharacterNeckSlot", "CharacterShoulderSlot", "CharacterShirtSlot",
+                        "CharacterChestSlot", "CharacterWaistSlot", "CharacterLegsSlot", "CharacterFeetSlot",
+                        "CharacterWristSlot", "CharacterHandsSlot", "CharacterFinger0Slot", "CharacterFinger1Slot",
+                        "CharacterTrinket0Slot", "CharacterTrinket1Slot", "CharacterBackSlot", "CharacterMainHandSlot",
+                        "CharacterSecondaryHandSlot", "CharacterRangedSlot", "CharacterTabardSlot" }
+    PR.GAME_SLOT = GAME_SLOT
+    -- The game's frame around one slot: its slot button's background textures, each with its points on the button or
+    -- on another of them (index); nil when the game has no such button or draws nothing behind it
+    local gameFrames = {}
+    local function ReadGameFrame(slot)
+        local b = _G[GAME_SLOT[slot]]
+        if not (b and b.GetRegions) then return nil end
+        local regions, index = { b:GetRegions() }, {}
+        local icon = b.icon or b.Icon or _G[GAME_SLOT[slot] .. "IconTexture"]
+        local n = 0
+        for _, r in ipairs(regions) do
+            local layer = r.IsObjectType and r:IsObjectType("Texture") and r ~= icon and r:GetDrawLayer()
+            if layer == "BACKGROUND" then n = n + 1; index[r] = n end
+        end
+        local parts = {}
+        for _, r in ipairs(regions) do
+            if index[r] then
+                local _, sub = r:GetDrawLayer()
+                local w, h = r:GetSize()
+                local atlas = r.GetAtlas and r:GetAtlas()
+                local file = not atlas and r:GetTexture()
+                local np = r.GetNumPoints and r:GetNumPoints() or 0
+                local part = { atlas = atlas, file = file, w = w, h = h, layer = "BACKGROUND", sub = sub,
+                               shown = not r.IsShown or r:IsShown(), points = {} }
+                if r.GetTexCoord then
+                    local tc = { r:GetTexCoord() }
+                    if #tc == 8 then part.tc = tc end
+                end
+                if r.GetVertexColor then
+                    local cr, cg, cb, ca = r:GetVertexColor()
+                    if cr then part.color = { cr, cg, cb, ca or 1 } end
+                end
+                for i = 1, np do
+                    local p, rel, rp, x, y = r:GetPoint(i)
+                    local at = (rel == nil or rel == b) and 0 or index[rel]
+                    if not at then part.points = nil; break end
+                    part.points[#part.points + 1] = { p, at, rp or p, x or 0, y or 0 }
+                end
+                if (atlas or file) and part.points and #part.points > 0 and w and h and w >= 1 and h >= 1 then
+                    parts[index[r]] = part
+                end
+            end
+        end
+        -- every part kept, and each one placed on the button or on a kept part
+        for i = 1, n do if not parts[i] then return nil end end
+        return n > 0 and parts or nil
+    end
+    local function FrameParts(slot, side)
+        local parts = gameFrames[slot]
+        if parts == nil then parts = ReadGameFrame(slot) or false; gameFrames[slot] = parts end   -- read once
+        return parts or SLOT_FRAME[slot] or SLOT_FRAME[side]
+    end
+    PR.DollFrameParts = FrameParts
     local DASH, DASHES = 7, { 3, 15, 27 }          -- a dashed border: three dashes on each side
     local CELL_BAR_H = 4
     local function Cell(l, i)
@@ -464,10 +533,7 @@ function PR.NewTreePanel(o)
         if not l.dollCells[i] then
             local c = CreateFrame("Frame", nil, doll)
             c:SetSize(CELL, CELL)
-            c.frame = c:CreateTexture(nil, "BACKGROUND", nil, -1)  -- the game's slot frame, placed by the slot's side
-            c.frame:SetTexture(PARTS)
-            c.frameEnd = c:CreateTexture(nil, "BACKGROUND")       -- a weapon's end piece
-            c.frameEnd:SetTexture(PARTS)
+            c.parts = {}                                          -- the game's slot frame (FrameParts)
             c.icon = c:CreateTexture(nil, "ARTWORK")
             c.icon:SetAllPoints()
             c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1)     -- the item button's own frame, as on every item button
@@ -538,6 +604,29 @@ function PR.NewTreePanel(o)
         end
         return l.doll
     end
+    -- A cell's frame from its parts, made again only when they change
+    local function DressFrame(c, parts)
+        for i, t in ipairs(c.parts) do if not parts[i] then t:Hide() end end
+        for i = 1, #parts do
+            if not c.parts[i] then c.parts[i] = c:CreateTexture(nil, "BACKGROUND") end
+        end
+        for i, part in ipairs(parts) do
+            local t = c.parts[i]
+            t:SetDrawLayer(part.layer, part.sub or 0)
+            if part.atlas then t:SetAtlas(part.atlas) else t:SetTexture(part.file) end
+            local tc = part.tc
+            if tc then t:SetTexCoord(tc[1], tc[2], tc[3], tc[4], tc[5], tc[6], tc[7], tc[8]) end
+            local col = part.color
+            if col then t:SetVertexColor(col[1], col[2], col[3], col[4]) else t:SetVertexColor(1, 1, 1, 1) end
+            t:SetSize(part.w, part.h)
+            t:ClearAllPoints()
+            for _, p in ipairs(part.points) do
+                t:SetPoint(p[1], p[2] == 0 and c or c.parts[p[2]], p[3], p[4], p[5])
+            end
+            t:SetShown(part.shown ~= false)
+        end
+        c.frameParts = parts
+    end
     local function DrawDoll(l, cells)
         local d = Doll(l)
         -- the Class Trial ring (188 px, Holger, 3 Dec 2026: sharp at 128) when the game has it, else the 64 px circle
@@ -575,21 +664,8 @@ function PR.NewTreePanel(o)
             c.slot = cell[1]
             c:ClearAllPoints()
             c:SetPoint("TOPLEFT", d, "TOPLEFT", at[1], -at[2])
-            local side = CELL_SIDE[cell[1]]
-            local sf = SLOT_FRAME[side]
-            c.frame:ClearAllPoints()
-            c.frame:SetSize(sf[1], sf[2])
-            c.frame:SetPoint(sf[3], c, sf[3], sf[4], sf[5])
-            c.frame:SetTexCoord(sf[6], sf[7], sf[8], sf[9])
-            local en = side == "bottom" and (cell[1] == DOLL_BOTTOM[1] and WEAPON_END_LEFT or WEAPON_END_RIGHT)
-            c.frameEnd:SetShown(en and true or false)
-            if en then
-                c.frameEnd:ClearAllPoints()
-                c.frameEnd:SetSize(en[1], en[2])
-                if en == WEAPON_END_LEFT then c.frameEnd:SetPoint("TOPRIGHT", c.frame, "TOPLEFT")
-                else c.frameEnd:SetPoint("TOPLEFT", c.frame, "TOPRIGHT") end
-                c.frameEnd:SetTexCoord(en[3], en[4], en[5], en[6])
-            end
+            local parts = FrameParts(cell[1], CELL_SIDE[cell[1]])
+            if c.frameParts ~= parts then DressFrame(c, parts) end
             c.icon:SetTexture(cell[3])
             c.icon:SetDesaturated(cell[7] and true or false)
             c.icon:SetAlpha(cell[7] and 0.35 or 1)

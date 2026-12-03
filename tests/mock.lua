@@ -37,6 +37,11 @@ function SHARED.IsObjectType(self, t) return self.kind == t or (t == "Button" an
 function SHARED.GetDrawLayer(self) return rawget(self, "layer") end
 function SHARED.GetTexture(self) return rawget(self, "tex") end
 function SHARED.GetSize(self) return rawget(self, "w"), rawget(self, "h") end
+function SHARED.GetAtlas(self) return rawget(self, "atlasName") end
+function SHARED.GetTexCoord(self)
+    local l, r, t, b = rawget(self, "tcL") or 0, rawget(self, "tcR") or 1, rawget(self, "tcT") or 0, rawget(self, "tcB") or 1
+    return l, t, l, b, r, t, r, b
+end
 function SHARED.GetNumPoints(self) return rawget(self, "point") and 1 or 0 end
 function SHARED.GetPoint(self)
     return rawget(self, "point"), rawget(self, "rel"), rawget(self, "relPoint"), rawget(self, "x"), rawget(self, "y")
@@ -85,7 +90,13 @@ local function Obj(kind, parent)
     function o:SetVertexColor(r, g, b) self.vr, self.vg, self.vb = r, g, b end
     function o:SetAlpha(a) self.alpha = a end
     function o:AddMaskTexture(m) self.mask = m end
-    function o:SetTexCoord(l, r, t, b) self.tcL, self.tcR, self.tcT, self.tcB = l, r, t, b end
+    function o:SetTexCoord(l, r, t, b, ...)
+        if select("#", ...) == 4 then         -- the eight corners: top left, bottom left, top right, bottom right
+            local _, _, rx = ...
+            l, r, t, b = l, rx, r, b
+        end
+        self.tcL, self.tcR, self.tcT, self.tcB = l, r, t, b
+    end
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
     function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
     function o:SetValue(v) self.value = v end
@@ -520,6 +531,30 @@ if CHARACTER_SHEET ~= false then
     -- Forever's frame for the item slots, above the character model (PAPERDOLL_ITEMS_FRAME = false: a client without it)
     if PAPERDOLL_ITEMS_FRAME ~= false then PaperDollItemsFrame = CreateFrame("Frame", "PaperDollItemsFrame", PaperDollFrame) end
     CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollItemsFrame or PaperDollFrame)
+    -- GAME_SLOT_FRAMES: every slot button of the character window with a frame behind it, as Forever draws them: a
+    -- bronze frame on the button, a cap below the main hand placed on that frame, the icon above them; "outside": the
+    -- head's frame placed on something AllSet can't follow (the window)
+    if GAME_SLOT_FRAMES then
+        local names = { "CharacterHeadSlot", "CharacterNeckSlot", "CharacterShoulderSlot", "CharacterShirtSlot",
+                        "CharacterChestSlot", "CharacterWaistSlot", "CharacterLegsSlot", "CharacterFeetSlot",
+                        "CharacterWristSlot", "CharacterHandsSlot", "CharacterFinger0Slot", "CharacterFinger1Slot",
+                        "CharacterTrinket0Slot", "CharacterTrinket1Slot", "CharacterBackSlot", "CharacterMainHandSlot",
+                        "CharacterSecondaryHandSlot", "CharacterRangedSlot", "CharacterTabardSlot" }
+        for slot, name in ipairs(names) do
+            local b = _G[name] or CreateFrame("Button", name, PaperDollItemsFrame or PaperDollFrame)
+            _G[name] = b
+            local icon = b:CreateTexture(nil, "BORDER"); icon:SetTexture("Interface\\FakeSlot\\Empty"); b.icon = icon
+            local frame = b:CreateTexture(nil, "BACKGROUND")
+            frame:SetTexture("Interface\\FakeForever\\SlotFrame"); frame:SetSize(45, 45)
+            frame:SetTexCoord(0.25, 0.5, 0, 0.5)
+            if slot == 1 and GAME_SLOT_FRAMES == "outside" then frame:SetPoint("CENTER", CharacterFrame, "TOPLEFT", 20, -20)
+            else frame:SetPoint("CENTER", b, "CENTER", 0, 0) end
+            if slot == 16 then
+                local cap = b:CreateTexture(nil, "BACKGROUND")
+                cap:SetAtlas("FakeForever-WeaponCap"); cap:SetSize(45, 6); cap:SetPoint("TOP", frame, "BOTTOM", 0, 1)
+            end
+        end
+    end
     -- The window's side tabs down its right edge (SIDE_TABS of them, 2 by default): a frame texture, the icon
     -- (NormalTexture), a highlight and a checked texture each, 40 px squares 8 px apart
     CharacterFrame.left, CharacterFrame.right, CharacterFrame.top, CharacterFrame.bottom = 100, 700, 800, 300
@@ -646,9 +681,20 @@ function DEBUG_PANEL(frameName)
                                   or q.shown and { q.vr, q.vg, q.vb } or false
                         doll[#doll + 1] = { icon = c.icon.tex, border = b, text = c.text.text or "",
                                             dimmed = c.icon.alpha ~= nil and c.icon.alpha < 1,
-                                            frame = c.frame.tex and { c.frame.w, c.frame.h, c.frame.point, c.frame.x,
-                                                                      c.frame.y, c.frame.tcL } or false,
-                                            frameEnd = c.frameEnd.shown and { c.frameEnd.point, c.frameEnd.tcL } or false,
+                                            -- the slot's frame: each part's texture, size, point, place, part, and
+                                            -- what it sits on (0 the slot, n the n-th part)
+                                            frame = (function()
+                                                local parts = {}
+                                                for i, t in ipairs(c.parts) do
+                                                    if t.shown then
+                                                        local on = 0
+                                                        for j, u in ipairs(c.parts) do if rawget(t, "rel") == u then on = j end end
+                                                        parts[#parts + 1] = { rawget(t, "atlasName") or rawget(t, "tex"), t.w, t.h, t.point,
+                                                                              t.x, t.y, t.tcL, on, i }
+                                                    end
+                                                end
+                                                return parts
+                                            end)(),
                                             textColor = c.text.r and { c.text.r, c.text.g, c.text.b } or false,
                                             dashed = dashed, slot = c.slot, x = c.x, y = c.y,
                                             -- the bar along the bottom: its width (0 when empty) and colour, or false
