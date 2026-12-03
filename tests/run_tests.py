@@ -2174,6 +2174,13 @@ check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(101, 272), (135, 272), (169, 272)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
+# Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns
+fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
+                             "then return l.doll.figure end end end)()")
+check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
+      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (128, 128)
+      and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -134),
+      "details: the paladin's class crest, 128 px, centred between the slots")
 PLAIN = (0.3, 0.3, 0.33)
 check(all(doll[s]["border"] == PLAIN and doll[s]["text"] == "" and doll[s]["icon"] == 130000 + s for s in (3, 5, 11)),
       "details: items in plain grey frames, no number (Holger, 3 Dec 2026): %r" % {s: doll[s] for s in (3, 5, 11)})

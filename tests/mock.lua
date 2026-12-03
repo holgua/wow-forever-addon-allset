@@ -13,6 +13,9 @@ tinsert = table.insert
 LE_PARTY_CATEGORY_INSTANCE = 2
 BackdropTemplateMixin = {}
 RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, colorStr = "ffffffff" } end })
+-- Where each class's crest sits in Interface\\TargetingFrame\\UI-Classes-Circles
+CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.25 }, PALADIN = { 0, 0.25, 0.5, 0.75 },
+                       DRUID = { 0.75, 1, 0, 0.25 } }
 -- The game draws a unit's face into a texture
 function SetPortraitTexture(tex, unit) tex.portraitUnit = unit end
 
@@ -49,6 +52,7 @@ local function Obj(kind, parent)
     function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
     function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetTexture(t) self.tex = t end
+    function o:SetTexCoord(l, r, t, b) self.tcL, self.tcR, self.tcT, self.tcB = l, r, t, b end
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
     function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
     function o:SetValue(v) self.value = v end
