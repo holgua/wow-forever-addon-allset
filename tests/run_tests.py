@@ -100,6 +100,7 @@ class World:
         g.SIDE_TABS = self.members[idx].get("side_tabs", 2)     # the character window's side tabs
         g.SIDE_TABS_FOREVER = self.members[idx].get("forever_tabs", False)   # Forever's own: how many
         g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
+        g.GAME_SLOT_FRAMES = self.members[idx].get("slot_frames", False)    # the character window's slot frames
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
                                     "diet": lua.table_from(self.members[idx]["pet"][1])})
@@ -198,12 +199,12 @@ class World:
             for c in d.doll.values():
                 doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "text": c.text, "dimmed": bool(c.dimmed),
                               "border": tuple(round(x, 2) for x in c.border.values()) if c.border else None,
-                              "frame": tuple(c.frame.values()) if c.frame else None,
-                              "frameEnd": tuple(c.frameEnd.values()) if c.frameEnd else None,
+                              "frame": [tuple(x.values()) for x in c.frame.values()],
                               "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
                               "dashed": bool(c.dashed),
                               "bar": round(c.bar, 2) if c.bar is not False else None,
-                              "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None}
+                              "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
+                              "barAt": list(c.barAt.values()) if c.barAt else None}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
                 "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
@@ -2528,16 +2529,33 @@ check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below, 37 px 4 apart as in the game: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
 # The game's own slot frames (Holger, 3 Dec 2026), as the character window draws them (CharacterFrame.xml)
-check(all(doll[s]["frame"] == (49, 44, "TOPLEFT", -4, 0, 0.20703125) for s in (1, 2, 3, 15, 5, 4, 19, 9))
-      and all(doll[s]["frame"] == (50, 44, "TOPRIGHT", 4, 0, 0.00390625) for s in (10, 6, 7, 8, 11, 12, 13, 14))
-      and all(doll[s]["frame"] == (42, 53, "TOPLEFT", -4, 8, 0.671875) for s in (16, 17, 18))
-      and doll[16]["frameEnd"] == ("TOPRIGHT", 0.70703125) and doll[17]["frameEnd"] == doll[18]["frameEnd"] == ("TOPLEFT", 0.671875)
-      and doll[1]["frameEnd"] is None
+PARTS = "Interface\\CharacterFrame\\Char-Paperdoll-Parts"
+check(all(doll[s]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] for s in (1, 2, 3, 15, 5, 4, 19, 9))
+      and all(doll[s]["frame"] == [(PARTS, 50, 44, "TOPRIGHT", 4, 0, 0.00390625, 0, 1)] for s in (10, 6, 7, 8, 11, 12, 13, 14))
+      and doll[16]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1), (PARTS, 6, 54, "TOPRIGHT", 0, 0, 0.70703125, 1, 2)]
+      and doll[17]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1)]
+      and doll[18]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1), (PARTS, 7, 54, "TOPLEFT", 0, 0, 0.671875, 1, 2)]
       and w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') then "
-                                 "local c = l.dollCells[1] return c.frame.tex == 'Interface\\\\CharacterFrame\\\\Char-Paperdoll-Parts' "
-                                 "and c.ring.tex == 'Interface\\\\Buttons\\\\UI-Quickslot2' and c.ring.w == 64 "
+                                 "local c = l.dollCells[1] return c.ring.tex == 'Interface\\\\Buttons\\\\UI-Quickslot2' and c.ring.w == 64 "
                                  "and c.quality.tex == 'Interface\\\\Common\\\\WhiteIconFrame' end end end)()"),
       "details: each slot in the game's slot frame for its side, the weapons with their end pieces, the item button ring")
+# Forever draws its own slot frames (bronze, gold studs; Holger's screenshot, 3 Dec 2026): each slot gets the frame the
+# game's own slot button has behind it, texture or atlas, part, size and place, the main hand's cap on its frame
+for frames_ in (True, "outside"):
+    wsf = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames=frames_)])
+    click_minimap(wsf, SOLO)
+    dsf = wsf.details(SOLO)["doll"]
+    FF = "Interface\\FakeForever\\SlotFrame"
+    own = (FF, 45, 45, "CENTER", 0, 0, 0.25, 0, 1)
+    if frames_ is True:
+        check(all(dsf[s]["frame"] == [own] for s in range(1, 20) if s != 16)
+              and dsf[16]["frame"] == [own, ("FakeForever-WeaponCap", 45, 6, "TOP", 0, 1, 0, 1, 2)],
+              "details: every slot in the frame the game's character window draws around it, the main hand's cap on "
+              "its frame: %r" % {s: dsf[s]["frame"] for s in (1, 10, 16)})
+    else:
+        check(dsf[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and dsf[2]["frame"] == [own],
+              "details: a game frame placed on something else (the window): that slot keeps the character window's "
+              "frame from CharacterFrame.xml, the others take the game's: %r" % [dsf[1]["frame"], dsf[2]["frame"]])
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns, while
 # the game doesn't draw the character (out of sight: the 3D character's tests are below)
 w47.clients[LEAD].execute("SEEN_UnitIsVisible = UnitIsVisible; UnitIsVisible = function() return false end")
@@ -2579,11 +2597,29 @@ check(all(doll[s]["border"] == UNCOMMON and doll[s]["text"] == "" and doll[s]["i
 # shoulders (requires 20, 70 / 70): age 1 = 11.5%, durability lost 0%: the bar 88.5% full, green;
 # chest (requires 12, 20 / 100): age 9 = 71.1%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 95.3%
 AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(100, 70 + (a - 8.68) * 30 / 8.68)
-check((doll[3]["bar"], doll[3]["barColor"]) == (round(31 * (1 - AW21(1) / 100), 2), GREEN)
-      and (doll[5]["bar"], doll[5]["barColor"]) == (round(31 * 0.2, 2), RED)
-      and (doll[11]["bar"], doll[11]["barColor"]) == (round(31 * (1 - AW21(16) / 100), 2), RED),
+check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 2), GREEN)
+      and (doll[5]["bar"], doll[5]["barColor"]) == (round(35 * 0.2, 2), RED)
+      and (doll[11]["bar"], doll[11]["barColor"]) == (round(35 * (1 - AW21(16) / 100), 2), RED),
       "details: the bar fills with what is left: shoulders 88.5%% green, chest 20%% red, ring 4.7%% red: %r"
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
+# Holger, 3 Dec 2026 (option B): the bar runs up the slot's inner side, outside the icon, as tall as the slot:
+# right of the left column, left of the right column and of the weapons
+check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37] and doll[5]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37]
+      and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 6, 37],
+      "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
+      % {s: doll[s]["barAt"] for s in (3, 5, 11)})
+# ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
+# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 5 px apart
+DB, SF = g47.PR.DOLL_BAR, g47.PR.SLOT_FRAME
+lw, lg = DB["left"][1], DB["left"][2]
+rw, rg = DB["right"][1], DB["right"][2]
+bw, bg = DB["bottom"][1], DB["bottom"][2]
+LF, RF = SF["left"][1], SF["right"][1]
+check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
+      and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
+      and -bg - bw >= -5 and -bg <= 0 and lw >= 6 and rw >= 6,
+      "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
+      % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
       and doll[1]["border"] is None and not doll[1]["dashed"] and not doll[1]["dimmed"] and doll[1]["bar"] is None,
       "details: an empty slot: the game's empty slot picture as the character window shows it, no bar: %r" % doll[1])
@@ -2623,12 +2659,16 @@ check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear 
       "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, its age "
       "limit, what wear & tear is: %r" % (tip,))
 sf = g47.PR.wearScale
-x = lambda w: 62 + w * 230 / 100
+x = lambda w: 62 + (100 - w) * 230 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(16)), 2) and not sf.durMark.shown
       and [sf.top[i].text for i in range(1, 5)] == ["0", "4.3", "8.7", "17.4 levels"]
       and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
-      and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(0), x(50), x(70)],
-      "details: the scale below the tooltip: age on top, durability below, a mark for the ring's age only")
+      and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(50), x(70), x(100)]
+      and [round(sf.bands[i].w, 2) for i in range(1, 4)] == [115, 46, 69]
+      and [sf.top[i].point for i in range(1, 5)] == ["BOTTOMRIGHT", "BOTTOM", "BOTTOM", "BOTTOMLEFT"]
+      and round(sf.top[1].x, 2) == 292 and round(sf.top[4].x, 2) == 62,
+      "details: the scale below the tooltip: green on the right, red on the left, like every wear & tear bar; age on "
+      "top, durability below, a mark for the ring's age only")
 check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
@@ -2662,9 +2702,56 @@ check(eqb is not None and eqb[0] == 38 and eqb[1] == 100 and eqb[2] == YELLOW
       "details: Wear & tear for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Wear & tear")))
 tip = w47.hover(LEAD, "Equipment/Wear & tear", 0)
-check(tip[0] == ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3",
-                 g47.PR.TOTAL_WEAR_TEXT] and tip[1] == [GREY, YELLOW, WHITE, (1, 0.3, 0.3), GOLD],
-      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled: %r" % (tip,))
+SUMMARY = ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3"]
+check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
+      and tip[1] == [GREY, YELLOW, WHITE, (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
+      and not g47.PR.wearCharts,
+      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled, Shift for more: %r" % (tip,))
+# With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
+c47 = w47.clients[LEAD]
+c47.execute("SHIFT_DOWN = true")
+t = g47.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
+lines = list(t.lines.values())
+cf = g47.PR.wearCharts
+kids = list(cf.children.values())
+shown = lambda kind: [k for k in kids if k.kind == kind and k.shown]
+texts = [k.text for k in shown("FontString")]
+dots = [k for k in shown("Texture") if k.layer == "OVERLAY" and k.w == 6]
+check(lines[:4] == SUMMARY and all(l == " " for l in lines[4:]) and len(lines) - 4 == -(-cf.h // 12)
+      and cf.shown and c47.eval("PR.wearCharts.parent == GameTooltip") and cf.w == 480
+      and (cf.point, cf.relPoint, cf.x, cf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8),
+      "details: Shift: the summary, then the charts over empty lines at the tooltip's bottom: %r" % (lines,))
+check("Age share" in texts and "Age limit at level 21" in texts
+      and "What age leaves of an item: 50% at a quarter of its age limit, 30% (the durability minimum) at half, none at "
+          "the limit. Durability lost counts straight." in texts
+      and ["Poor x0.75", "Common x0.9", "Uncommon x1", "Rare x1.25", "Epic x1.5"] == [t_ for t_ in texts if " x" in t_][::-1]
+      and ["100%", "50%", "30%", "0%"] == [t_ for t_ in texts if t_.endswith("%")]
+      and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in texts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")][:4],
+      "details: Shift: the charts' headings, text, rarity labels and ticks: %r" % texts)
+# a dot per aged item the total counts (shoulders, chest, ring), in its quality colour, and one per rarity at level 21
+check(len(dots) == 3 + 5, "details: Shift: three item dots and five at the player's level: %d" % len(dots))
+lns = shown("Line")
+gold_curve = [l for l in lns if (l.r, l.g, l.b) == (1, 0.82, 0)]
+ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
+check(len(gold_curve) == 3 and ys == sorted(ys),
+      "details: Shift: the age curve falls from 100%% left at the top to none at the bottom, like the bars: %r" % ys)
+g47.GameTooltip.sc.OnHide(g47.GameTooltip)
+check(not cf.shown, "details: Shift: the charts go with the tooltip")
+# Shift let go and pressed while the tooltip shows: filled again at once
+c47.execute("SHIFT_DOWN = false")
+t = g47.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
+g47.GameTooltip.shown = True
+c47.execute("SHIFT_DOWN = true")
+w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+lines = list(g47.GameTooltip.lines.values())
+check(lines[:4] == SUMMARY and lines[4] == " " and g47.PR.wearCharts.shown,
+      "details: pressing Shift over the tooltip shows the charts at once: %r" % (lines,))
+c47.execute("SHIFT_DOWN = false")
+w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+lines = list(g47.GameTooltip.lines.values())
+check(lines[-1] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown,
+      "details: letting go of Shift brings the short tooltip back: %r" % (lines,))
+g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
                                                          0.7, 0.55, 1, 0.55, 0.55, 0],
       "details: slot weights: head, chest, legs, main hand 1; shoulders, waist, feet, hands 0.75; trinkets 0.7; the rest "

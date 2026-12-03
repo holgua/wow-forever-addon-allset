@@ -5,6 +5,19 @@
 - **`/allset selftest`.** AllSet looks at its own screens and says in chat what is wrong, one line per check: a badge on every group frame, the minimap button on the minimap's edge, the AllSet tab below the character window's side tabs and its button on the character sheet, and your details panel (no *-0%* or other broken text, every bar as full as its number, nothing overlapping, every texture known to the game, the 3D character steady). It opens the character window and your details panel for a moment and closes them again. `/allset selftest shots` also takes a screenshot of each screen. Not in combat.
 - Behind the scenes, every screen is now drawn and checked automatically with each change, so fewer layout bugs reach the game.
 
+## 0.77-alpha
+
+- **Wear & tear, explained in the game.** Hold Shift over the Wear & tear bar above the paper doll: its tooltip shows two charts. One is what age leaves of an item, from new to worn out, with a dot for each of the player's items in its quality colour, next to durability's straight line. The other is how many levels an item lasts at each level, for each rarity, marked at the player's level. Without Shift, the tooltip's last line says so.
+- Every wear & tear bar and scale now reads the same way: more is less worn and green, less is more worn and red. An item tooltip's scale runs from worn out on the left to new on the right, like the bars.
+
+## 0.76-alpha
+
+- **A wear & tear bar you can see.** On the details panel's paper doll, each item's wear & tear bar now runs up the side of its slot, between the item and the character, as tall as the slot, instead of a thin strip along the bottom of the icon. It fills from the bottom with what is left: green, yellow or red. The icon stays uncovered. The weapons' bars are on their left.
+
+## 0.75-alpha
+
+- **Fixed: the paper doll's slot frames.** They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet.
+
 ## 0.74-alpha
 
 - The details panel's Wear & tear bar for the whole character now shows the number it fills to: what is left of your gear, "76% left", like the bars on each slot. It used to show the wear & tear, so "24%" sat on a bar three quarters full.

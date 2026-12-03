@@ -286,9 +286,10 @@ local function Whole(w)
 end
 local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
 
--- The scale at the bottom of an item's tooltip: a strip of wear & tear from 0 to 100% in its colours, age read on top
--- (0, a quarter, half and all of the item's age limit), durability below (100%, 50%, the rule's minimum, 0%),
--- a white mark for the item on each
+-- The scale at the bottom of an item's tooltip: a strip of what is left of the item, worn out on the left in red to new
+-- on the right in green, like every wear & tear bar (Holger, 3 Dec 2026: "less is more wear and red"); age read on top
+-- (all, half, a quarter of the item's age limit, 0), durability below (0%, the rule's minimum, 50%, 100%), a white mark
+-- for the item on each
 local SCALE_W, SCALE_LABEL_W, SCALE_H, STRIP_H = 300, 62, 46, 6
 local SCALE_LINES = 4                  -- the empty lines under the text the scale covers
 local scale
@@ -323,7 +324,7 @@ local function ScaleFrame()
     return f
 end
 local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
-local function X(w) return SCALE_LABEL_W + w * STRIP_W / 100 end
+local function X(w) return SCALE_LABEL_W + (100 - w) * STRIP_W / 100 end      -- w: wear & tear; 0 on the right
 local STRIP_TOP = -20
 local function ShowScale(a, w, limit)
     local f = ScaleFrame()
@@ -334,11 +335,11 @@ local function ShowScale(a, w, limit)
     for i = 1, 3 do
         local b = f.bands[i]
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", X(at[i]), STRIP_TOP)
-        b:SetWidth(X(at[i + 1]) - X(at[i]))
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", X(at[i + 1]), STRIP_TOP)
+        b:SetWidth(X(at[i]) - X(at[i + 1]))
     end
     f.bottom[3]:SetText(min .. "%")
-    local POINT = { "LEFT", "", "", "RIGHT" }
+    local POINT = { "RIGHT", "", "", "LEFT" }
     for i = 1, 4 do
         f.top[i]:ClearAllPoints(); f.bottom[i]:ClearAllPoints()
         f.top[i]:SetPoint("BOTTOM" .. POINT[i], f, "TOPLEFT", X(at[i]), STRIP_TOP + 2)
@@ -360,6 +361,7 @@ end
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.TOTAL_WEAR_TEXT = "The wear & tear of every equipped item, each counted as much as the game makes its slot worth: "
     .. "head, chest, legs and the main hand most, rings and neck least."
+PR.SHIFT_TEXT = "Shift: how it is worked out"
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
     .. "Age wears faster at higher levels; better items last longer."
 
@@ -492,6 +494,7 @@ local function BarTooltip(tip, guid)
 end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
 function PR.DetailsTipStamp(tip, guid)
+    if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
     local status = PR.RowStatus(guid, tip.item)
@@ -541,6 +544,7 @@ function PR.DetailsTooltip(tip, guid)
         return
     end
     if tip == WEAR_TIP then                -- the whole character's wear & tear
+        if PR.wearCharts then PR.wearCharts:Hide() end
         local total, slot, worst, reds, n = PR.TotalWear(guid)
         if not total then return end
         local red = RedLimit()
@@ -552,7 +556,9 @@ function PR.DetailsTooltip(tip, guid)
             ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), Whole(worst)), 1, 1, 1, 1, 1, 1)
         local rc = reds > 0 and RED_TEXT or GREEN_TEXT
         T:AddDoubleLine("Items in red", reds > 0 and ("%d of %d"):format(reds, n) or "None", 1, 1, 1, rc[1], rc[2], rc[3])
+        if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
         T:AddLine(PR.TOTAL_WEAR_TEXT, 1, 0.82, 0, true)
+        T:AddLine(PR.SHIFT_TEXT, 0.25, 0.9, 0.25)
         return
     end
     if type(tip) == "number" then          -- an empty slot
@@ -564,7 +570,7 @@ end
 
 -- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure, in the
 -- game's own slot frames. An item: its icon, framed in its quality colour from Common up as in the character window, a
--- bar along the bottom that fills with what is left of it (100% minus its wear & tear), green, yellow or red by wear &
+-- bar up the slot's inner side that fills with what is left of it (100% minus its wear & tear), green, yellow or red by wear &
 -- tear; no bar while neither its durability nor its age is known. An empty slot: the game's empty slot picture; a slot
 -- no item fits yet at the player's level: dimmed, a dashed grey frame and the level it opens at.
 local EMPTY_ICON = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands",
@@ -631,6 +637,176 @@ function PR.TotalWear(guid, row)
     if weights == 0 then return nil end
     return sum / weights, worstSlot, worst, reds, n
 end
+-- The whole character's wear & tear with Shift held (Holger, 3 Dec 2026: "all of the explainer in the tooltip on
+-- shift", then only its two charts): side by side, what age leaves of an item (its curve, worn out at the bottom in red
+-- like every wear & tear bar, durability's straight line, a dot per item of this player's in its quality colour) and
+-- the age limit by level per rarity, marked at the player's level. Laid over empty lines like the item scale.
+local CHART_COL_W, CHART_GAP, PLOT_H, LIMIT_PLOT_W = 230, 20, 110, 130
+local CHARTS_W = 2 * CHART_COL_W + CHART_GAP
+local RARITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic" }
+local charts
+local function ChartsFrame()
+    if charts then return charts end
+    local f = CreateFrame("Frame", nil, GameTooltip)
+    f:SetSize(CHARTS_W, 200)
+    local lines, used = {}, 0
+    function f.Line(x1, y1, x2, y2, c, thick)
+        used = used + 1
+        local l = lines[used]
+        if not l then l = f:CreateLine(nil, "ARTWORK"); lines[used] = l end
+        l:SetThickness(thick or 2)
+        l:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+        l:SetStartPoint("TOPLEFT", f, x1, y1); l:SetEndPoint("TOPLEFT", f, x2, y2)
+        l:Show()
+    end
+    local labels, tused = {}, 0
+    function f.Text(font, x, y, text, point, width)
+        tused = tused + 1
+        local t = labels[tused]
+        if not t then t = f:CreateFontString(nil, "OVERLAY", font); labels[tused] = t end
+        if t.SetFontObject then t:SetFontObject(font) end
+        t:SetWidth(width or 0)
+        t:SetJustifyH(point and point:find("RIGHT") and "RIGHT" or point and not point:find("LEFT") and "CENTER" or "LEFT")
+        t:SetWordWrap(width ~= nil)
+        t:ClearAllPoints(); t:SetPoint(point or "TOPLEFT", f, "TOPLEFT", x, y)
+        t:SetText(text); t:Show()
+        return t
+    end
+    local rects, rused = {}, 0
+    function f.Rect(x, y, w, h, c, layer)
+        rused = rused + 1
+        local t = rects[rused]
+        if not t then t = f:CreateTexture(nil, layer or "ARTWORK"); rects[rused] = t end
+        t:SetDrawLayer(layer or "ARTWORK")
+        t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y); t:SetSize(w, h); t:Show()
+    end
+    function f.Reset()
+        for i = 1, used do lines[i]:Hide() end
+        for i = 1, tused do labels[i]:Hide() end
+        for i = 1, rused do rects[i]:Hide() end
+        used, tused, rused = 0, 0, 0
+    end
+    f.counts = function() return used, tused, rused end
+    local function Off() f:Hide() end
+    GameTooltip:HookScript("OnHide", Off)
+    GameTooltip:HookScript("OnTooltipCleared", Off)
+    f:Hide()
+    charts = f
+    PR.wearCharts = f
+    return f
+end
+local GRID, AXIS, DOT_EDGE = { 1, 1, 1, 0.15 }, { 0.75, 0.75, 0.75 }, { 0, 0, 0 }
+local DUR_LINE = { 0.6, 0.67, 0.73 }
+local function Fraction(n)
+    if n == 0.25 then return "1/4 limit" elseif n == 0.5 then return "1/2 limit" elseif n == 1 then return "limit" end
+    return "0"
+end
+-- The items the total counts with a known age: { age, limit, share, quality }; only while the tooltip is built
+local function AgedItems(guid)
+    local row, out = PR.Row(guid, "equipment"), {}
+    if not (row and row.known) then return out end
+    local class, quals = PR.Get(guid, "game.classFile"), PR.Get(guid, "game.itemQualities")
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        local s = row.slots[slot]
+        if s and SlotWeight(slot, class) > 0 then
+            local age = Age(guid, s)
+            if age then
+                local limit = Limit(guid, s)
+                out[#out + 1] = { age = age, limit = limit, share = PR.AgeWear(age, nil, limit),
+                                  quality = s.itemID and quals and quals[s.itemID] }
+            end
+        end
+    end
+    return out
+end
+function PR.ShowWearCharts(guid)
+    local f = ChartsFrame()
+    f.Reset()
+    local red, level = RedLimit(), PR.GameState(guid).level
+    -- Left: what age leaves of an item
+    local head = 0
+    f.Text("GameFontNormal", 0, head, "Age share")
+    local t1 = f.Text("GameFontHighlightSmall", 0, head - 16, ("What age leaves of an item: %d%% at a quarter of its "
+        .. "age limit, %d%% (the durability minimum) at half, none at the limit. Durability lost counts straight.")
+        :format(100 - WEAR_YELLOW, 100 - red), "TOPLEFT", CHART_COL_W)
+    t1:SetTextColor(0.6, 0.6, 0.6)
+    -- Right: the age limit by level, per rarity
+    local rx = CHART_COL_W + CHART_GAP
+    f.Text("GameFontNormal", rx, head, level and ("Age limit at level %d"):format(level) or "Age limit")
+    local t2 = f.Text("GameFontHighlightSmall", rx, head - 16,
+        "20 levels up to level 10, down to 8 at level 60, times the item's rarity.", "TOPLEFT", CHART_COL_W)
+    t2:SetTextColor(0.6, 0.6, 0.6)
+    local top = head - 16 - math.max(t1:GetStringHeight(), t2:GetStringHeight()) - 14
+    -- the left plot: x a share of the age limit, y what is left (100% at the top)
+    local lx, lw = 30, CHART_COL_W - 40
+    local function LX(share) return lx + share * lw end
+    local function LY(left) return top - (100 - left) * PLOT_H / 100 end
+    local bands = { { 100, 100 - WEAR_YELLOW, GREEN }, { 100 - WEAR_YELLOW, 100 - red, YELLOW }, { 100 - red, 0, RED } }
+    for _, b in ipairs(bands) do
+        f.Rect(lx, LY(b[1]), lw, LY(b[1]) - LY(b[2]), { b[3][1], b[3][2], b[3][3], 0.22 }, "BACKGROUND")
+    end
+    for _, v in ipairs({ 100, 100 - WEAR_YELLOW, 100 - red, 0 }) do
+        f.Line(lx, LY(v), lx + lw, LY(v), GRID, 1)
+        f.Text("GameFontDisableSmall", lx - 3, LY(v) + 5, v .. "%", "TOPRIGHT")
+    end
+    for _, x in ipairs({ 0, 0.25, 0.5, 1 }) do
+        f.Line(LX(x), top, LX(x), LY(0), GRID, 1)
+        f.Text("GameFontDisableSmall", LX(x), LY(0) - 3, Fraction(x), x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP")
+    end
+    for i = 0, 9 do                                   -- durability: straight, dashed
+        local a, b = i / 10, i / 10 + 0.05
+        f.Line(LX(a), LY(100 - a * 100), LX(b), LY(100 - b * 100), DUR_LINE, 1.5)
+    end
+    f.Text("GameFontDisableSmall", LX(0.66), LY(38), "Durability", "BOTTOMLEFT"):SetTextColor(DUR_LINE[1], DUR_LINE[2], DUR_LINE[3])
+    local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 0 } }
+    local GOLD = { 1, 0.82, 0 }
+    for i = 1, 3 do
+        f.Line(LX(curve[i][1]), LY(curve[i][2]), LX(curve[i + 1][1]), LY(curve[i + 1][2]), GOLD, 2.5)
+    end
+    f.Text("GameFontNormalSmall", LX(0.74), LY(10), "Age", "TOPRIGHT")
+    for _, it in ipairs(AgedItems(guid)) do
+        local x, y = LX(math.min(1, it.age / it.limit)), LY(100 - it.share)
+        local c = QUALITY_RGB[it.quality] or QUALITY_RGB[1]
+        f.Rect(x - 4, y + 4, 8, 8, DOT_EDGE, "OVERLAY")
+        f.Rect(x - 3, y + 3, 6, 6, c, "OVERLAY")
+    end
+    -- the right plot: wearer level 1 to 60 across, the age limit up to 30 levels
+    local px = rx + 22
+    local function PX(lv) return px + (lv - 1) * LIMIT_PLOT_W / 59 end
+    local function PY(n) return top - (30 - n) * PLOT_H / 30 end
+    for _, n in ipairs({ 0, 10, 20, 30 }) do
+        f.Line(px, PY(n), px + LIMIT_PLOT_W, PY(n), GRID, 1)
+        f.Text("GameFontDisableSmall", px - 3, PY(n) + 5, tostring(n), "TOPRIGHT")
+    end
+    for _, lv in ipairs({ 1, 10, 30, 60 }) do
+        f.Text("GameFontDisableSmall", PX(lv), PY(0) - 3, tostring(lv), "TOP")
+    end
+    if level then f.Line(PX(math.min(60, level)), top, PX(math.min(60, level)), PY(0), AXIS, 1) end
+    local labelY                                      -- the rarity labels, one under the other, never on top
+    for q = 4, 0, -1 do
+        local c = QUALITY_RGB[q]
+        f.Line(PX(1), PY(PR.AgeLimit(1, q)), PX(10), PY(PR.AgeLimit(10, q)), c, 2)
+        f.Line(PX(10), PY(PR.AgeLimit(10, q)), PX(60), PY(PR.AgeLimit(60, q)), c, 2)
+        if level then
+            local y = PY(PR.AgeLimit(level, q))
+            f.Rect(PX(math.min(60, level)) - 3, y + 3, 6, 6, c, "OVERLAY")
+        end
+        labelY = math.min(PY(PR.AgeLimit(60, q)) + 6, labelY and labelY - 12 or 0)
+        local lab = f.Text("GameFontHighlightSmall", PX(60) + 10, labelY,
+            ("%s x%s"):format(RARITY_NAMES[q], ("%g"):format(PR.RARITY_LIFE[q])), "TOPLEFT")
+        lab:SetTextColor(c[1], c[2], c[3])
+    end
+    local height = -(PY(0)) + 16
+    f:SetSize(CHARTS_W, height)
+    for _ = 1, math.ceil(height / 12) do GameTooltip:AddLine(" ") end
+    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(CHARTS_W) end
+    f:SetParent(GameTooltip)
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+    f:Show()
+end
+
 -- What is left of a wear & tear, as the total's bar shows it: 100% minus the wear & tear the tooltip shows ("76% left")
 local leftText = {}
 local function Left(w)
@@ -735,3 +911,13 @@ function PR.ShowOwnDetailsPanel(anchor, below)
     local me = PR.ReadOwnPanelRows()
     if me then PR.ShowDetailsPanel(me, anchor, below) end
 end
+
+-- Shift pressed or let go while the whole character's wear & tear tooltip shows: filled again at once, not only on the
+-- panel's next redraw
+local shiftWatch = CreateFrame("Frame")
+shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
+shiftWatch:SetScript("OnEvent", function()
+    local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner()
+    local panel = owner and owner.tip == WEAR_TIP and owner.allsetPanel
+    if panel and panel.TipEnter and owner:IsShown() then panel.TipEnter(owner) end
+end)
