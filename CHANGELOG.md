@@ -1,11 +1,15 @@
 # AllSet
 
-## 0.59-alpha
+## 0.60-alpha
 
 - **Health and mana potions.** The details panel has a new Consumables group with Buff food, Plain food, Drinks, Health potions and Mana potions, each a bar with *"2 left"*. A potion bar is full at 5, red with none, yellow with 1 or 2, green from 3. Players without mana (warriors, rogues) have no Mana potions row, as they have no Drinks row. The Bags group now shows only bag space.
 - A potion counts when the game files it as a potion and its "Use:" line restores health or mana, and it fits your level: required level at most yours and at most 15 below it. A Rejuvenation Potion counts as both. Healthstones, elixirs, bandages and potions that do something else (Swiftness, Troll's Blood) don't count.
 - The debug panel's Food and drink category is now Consumables, with Health potions and Mana potions rows.
 - Potions travel in the same row as food and drink, so checks send no extra messages. A player whose AllSet is older shows *"Unknown, older AllSet"* for potions.
+
+## 0.59-alpha
+
+- **A sharp class crest.** The class picture in the middle of the details panel's paper doll is now the game's round class crest with its gold ring, drawn at full sharpness instead of a small class icon stretched up.
 
 ## 0.58-alpha
 
