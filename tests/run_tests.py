@@ -89,6 +89,8 @@ class World:
             g.EQUIPPED = lua.table_from(self.members[idx]["equipped"])
         g.ITEM_LEVEL_MISSING = self.members[idx].get("no_item_level", False)
         g.EQUIPMENT_MISSING = self.members[idx].get("no_equipment", False)
+        if "req" in self.members[idx]:      # the level each item ID requires, as this client's game knows it
+            g.REQ_LEVEL = lua.table_from(self.members[idx]["req"])
         if "contents" in self.members[idx]:
             g.CONTENTS = lua.table_from({bag: lua.table_from({slot: lua.table_from(v) for slot, v in slots.items()})
                                          for bag, slots in self.members[idx]["contents"].items()})
@@ -178,9 +180,15 @@ class World:
         tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
         segs = {k: [(s.r, s.g, s.b) for s in v.values()] for k, v in d.segs.items()}
         f = g.AllSetDetailsPanel
+        doll = {}
+        if d.doll:
+            for c in d.doll.values():
+                doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "border": tuple(round(x, 2) for x in c.border.values()), "text": c.text,
+                              "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
+                              "dashed": bool(c.dashed)}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
-                "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
+                "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
 
     def hover(self, viewer, row, index):
         """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""
@@ -1012,8 +1020,9 @@ check(cache.startswith("Cache: Values = %d · %d local, %d network; Size = " % t
 EVERY = r"(once|all at once|more than 10 a second|every [\d.]+ (s|min|h))"
 COUNTED = r"[\w.]+ = (0 {n}s|1 {n} · once|\d+ {n}s · " + EVERY + ")"
 SUB = lambda n: "; ".join([COUNTED.format(n=n)] * 3)
-# The last write: the names and qualities of Cira's items, which her panel looked up when it opened (qualities last)
-check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.itemQualities, Cira Moonwhisper; "
+# The last write: the names, qualities, required levels and icons of Cira's items, which her panel looked up when it
+# opened (icons last)
+check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.itemIcons, Cira Moonwhisper; "
                 r"Oldest value = 2 min 13 s ago · addons, Arin Lightbringer; "
                 r"Players in sync = 3 of 5 · Missing: Dax Ironfoot \(No AllSet\), Eli Dawnshade \(Offline\); "
                 r"\[Unknown values\]; None = ; \[Values per player\]; (?:[A-Z][a-z]+ [A-Z][a-z]+ = \d+; ){5}"
@@ -2104,6 +2113,8 @@ def details_party():
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10]}}
     p[0]["durability"] = {3: [70, 70], 5: [20, 100]}
     p[0]["equipped"] = {3: 27, 5: 25, 11: 22}
+    # the levels Arin's game says the items require: shoulders 20, chest 12, ring 5 (the others: none)
+    p[0]["req"] = {50003: 20, 50005: 12, 50011: 5}
     # Borin, warrior level 20 (no mana): no drinks row
     p[1]["contents"] = {0: {1: [4542, 4]}}
     return p
@@ -2147,12 +2158,37 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(eq["Equipment/Shoulder"] == "Gear 3 (Level 27)" and eq["Equipment/Chest"] == "Gear 5 (Level 25)"
-      and eq["Equipment/Finger 1"] == "Gear 11 (Level 22)" and eq["Equipment/Head"] == "Not equipped",
-      "details: Equipment: name and item level; durability only in the Durability row (Holger, 3 Dec 2026): %r" % eq)
-check(dp["groups"][2].startswith("Equipment: Durability = 2 blocks; Head = ")
-      and len([k for k in eq if k.startswith("Equipment/")]) == 20,
-      "details: Durability first, then every equipment slot, the same keys for everyone")
+check(dp["groups"][2] == "Equipment: Durability = 2 blocks;  = doll",
+      "details: Equipment: the Durability row, then the paper doll, no text row per slot: %r" % dp["groups"][2])
+
+# The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon, its age
+# (the player's level minus the level the item requires) in the corner, border and number green 0 to 5, yellow 6 to 10,
+# red from 11; grey and no number for an item that requires no level; an empty slot dimmed
+doll = dp["doll"]
+check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment slot: %r" % sorted(doll))
+check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
+      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [270] * 8
+      and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0, 34, 68, 102, 136, 170, 204, 238]
+      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(101, 272), (135, 272), (169, 272)],
+      "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below: %r"
+      % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
+check(doll[3]["icon"] == 130003 and doll[3]["text"] == "1" and doll[3]["border"] == GREEN and doll[3]["textColor"] == GREEN
+      and doll[5]["text"] == "9" and doll[5]["border"] == YELLOW and doll[5]["textColor"] == YELLOW
+      and doll[11]["text"] == "16" and doll[11]["border"] == RED and doll[11]["textColor"] == RED,
+      "details: an item's age at level 21: shoulders (20) 1 green, chest (12) 9 yellow, ring (5) 16 red: %r"
+      % {s: doll[s] for s in (3, 5, 11)})
+check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
+      and doll[1]["border"] == (0.22, 0.22, 0.25) and not doll[1]["dashed"],
+      "details: an empty slot: the game's empty slot picture in a dark frame: %r" % doll[1])
+ac = lambda a: tuple(g47.PR.AgeColor(a).values())
+check([ac(a) for a in (0, 5, 6, 10, 11, 30)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED],
+      "details: age 0 to 5 green, 6 to 10 yellow, from 11 red")
+tip = w47.hover(LEAD, "Equipment/", -11)
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Age 16 levels"],
+              [(0.6, 0.6, 0.6), (1, 1, 1), (1, 1, 1), (0.8, 0.22, 0.18)]),
+      "details: a slot's tooltip: slot, item, item level, no durability for a ring, age in its colour: %r" % (tip,))
+tip = w47.hover(LEAD, "Equipment/", -1)
+check(tip == (["Head", "Not equipped"], [(0.6, 0.6, 0.6), (1, 1, 1)]), "details: an empty slot's tooltip: %r" % (tip,))
 
 # Durability (Holger, 3 Dec 2026): one solid block per item with durability, in slot order (Shoulder 100%, Chest 20%;
 # the ring has none), red below the durability rule's minimum, yellow below 50%, green; the numbers in the tooltips
@@ -2168,17 +2204,18 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       and dc(39, 100, 40) == RED and dc(40, 100, 40) == YELLOW,
       "details: Durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/Durability", 2)
-check(tip == (["Chest", "|cff1eff00Gear 5|r", "Durability 20 / 100 (20%)", "Item level 25"],
-              [(0.6, 0.6, 0.6), (1, 1, 1), (0.8, 0.22, 0.18), (1, 1, 1)]),
-      "details: a block's tooltip: the slot in grey, the item in its quality colour, durability in red, item level: %r"
-      % (tip,))
+check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Durability 20 / 100 (20%)", "Age 9 levels"],
+              [(0.6, 0.6, 0.6), (1, 1, 1), (1, 1, 1), (0.8, 0.22, 0.18), (0.9, 0.72, 0.2)]),
+      "details: a block's tooltip: the slot in grey, the item in its quality colour, item level, durability in red, "
+      "age: %r" % (tip,))
 tip = w47.hover(LEAD, "Equipment/Durability", 1)
-check(tip[0][2] == "Durability 70 / 70 (100%)" and tip[1][2] == (1, 1, 1), "details: a sound item's durability in white")
+check(tip[0][3] == "Durability 70 / 70 (100%)" and tip[1][3] == (1, 1, 1) and tip[0][4] == "Age 1 level",
+      "details: a sound item's durability in white; one level: %r" % (tip,))
 tip = w47.hover(LEAD, "Equipment/Durability", 0)
 check(tip == (["Durability", "Chest: |cff1eff00Gear 5|r  20%", "1 more item, 100%"],
               [(1, 1, 1), (0.8, 0.22, 0.18), (0.5, 0.74, 0.29)]),
       "details: the label's tooltip: the worn items weakest first, then the rest in one line: %r" % (tip,))
-check(w47.hover(LEAD, "Equipment/Head", 0) is None, "details: no tooltip on other rows")
+check(w47.hover(LEAD, "Bags/Bags", 0) is None, "details: no tooltip on other rows")
 wd = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest",
                  durability={1: [10, 50], 5: [40, 100], 7: [90, 100], 8: [49, 50], 10: [0, 30]},
                  equipped={1: 20, 5: 20, 7: 20, 8: 20, 10: 20})])
@@ -2195,7 +2232,7 @@ wn = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=1, map
 click_minimap(wn, SOLO)
 check(wn.details(SOLO)["rows"]["Equipment/Durability"] == "No item with durability",
       "details: Durability without an item that has it")
-check(eq["Equipment/Finger 2"] == "Not equipped" and eq["Equipment/Trinket 1"] == "Not equipped",
+check(not doll[12]["dashed"] and not doll[13]["dashed"] and doll[12]["text"] == "",
       "details: at level 21 an empty ring or trinket slot is just not equipped")
 
 # The bars use the modern unit frames' tintable health bar fill when the game has it, the old texture when it doesn't
@@ -2212,19 +2249,22 @@ check(bar_texture(True) == "UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Statu
       "details: bars use the modern health bar atlas when the game has it")
 check(bar_texture(False) == "Interface\\TargetingFrame\\UI-StatusBar", "details: the old bar texture without it")
 
-# A slot no item fits yet at the player's level says when it can first be filled (the lowest required level on
-# WoW Forever); a slot with items from level 1 stays "Not equipped"; an item already there is shown
-for lvl, expect in ((10, {"Neck": "Available from level 13", "Finger 1": "Available from level 15",
-                          "Finger 2": "Available from level 15", "Trinket 1": "Available from level 18",
-                          "Trinket 2": "Available from level 18", "Back": "Not equipped", "Legs": "Not equipped",
-                          "Tabard": "Not equipped", "Main Hand": "Gear 16 (Level 30)"}),
-                    (2, {"Back": "Available from level 3", "Shirt": "Not equipped"}),
-                    (18, {"Neck": "Not equipped", "Finger 1": "Not equipped", "Trinket 1": "Not equipped"})):
+# A slot no item fits yet at the player's level: a dashed grey frame with the level it opens at (the lowest required
+# level on WoW Forever), "Available from level 15" in its tooltip; a slot with items from level 1 is just empty
+for lvl, dashed, plain in ((10, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18}, (15, 7, 19)), (2, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18, 15: 3}, (4,)),
+                           (18, {}, (2, 11, 13))):
     wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest")])
     click_minimap(wl, SOLO)
-    rl = wl.details(SOLO)["rows"]
-    got = {k: rl["Equipment/" + k] for k in expect}
-    check(got == expect, "details: empty slots at level %d: %r" % (lvl, got))
+    dl = wl.details(SOLO)["doll"]
+    got = {s: int(c["text"]) for s, c in dl.items() if c["dashed"]}
+    check(got == dashed and all(dl[s]["textColor"] == (0.45, 0.45, 0.45) for s in got)
+          and all(not dl[s]["dashed"] and dl[s]["text"] == "" for s in plain),
+          "details: slots not usable yet at level %d: %r" % (lvl, got))
+    if lvl == 10:
+        check(wl.hover(SOLO, "Equipment/", -11)[0] == ["Finger 1", "Available from level 15"],
+              "details: a slot not usable yet says from which level in its tooltip")
+        check(dl[16]["icon"] == 130016 and dl[16]["text"] == "" and dl[16]["border"] == (0.45, 0.45, 0.45),
+              "details: an item that requires no level: grey, no age")
 
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
@@ -2237,7 +2277,7 @@ check(db["rows"]["Bags/Buff food"] == "0 left" and db["bars"]["Bags/Buff food"] 
       and db["rows"]["Bags/Plain food"] == "4 left" and db["bars"]["Bags/Plain food"] == (4, 20, RED)
       and "Bags/Drinks" not in db["rows"],
       "details: no Drinks row for a player without mana: %r" % db["groups"][1])
-check(db["rows"]["Equipment/Main Hand"] == "Gear 16 (Level 30)", "details: network equipment row")
+check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "details: network equipment row")
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
