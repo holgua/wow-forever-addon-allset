@@ -74,49 +74,66 @@ function PR.RefreshGameRows(guid, unit)
     return true
 end
 
--- The names of the items in a member's equipment row, as this client's game knows them: game.itemNames =
--- { [item ID] = name }, for the items equipped now, and with them, by item ID, their quality (0 Poor to 7 Heirloom,
+-- The names of the items in a member's equipment row, and of the bags, food, drinks and potions in their bagList and
+-- foodList rows once fetched (the details panel's tooltips), as this client's game knows them: game.itemNames =
+-- { [item ID] = name }, for those items now, and with them, by item ID, their quality (0 Poor to 7 Heirloom,
 -- for the colour of the name, game.itemQualities), the level they require (0 for none, game.itemRequiredLevels) and
 -- their icon (a file ID, game.itemIcons), all from C_Item.GetItemInfo. Names don't change, so the game
 -- is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is written only when a
 -- name is added or an item is gone.
 -- Read for the player whose panel is open, right before it redraws.
+local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
+local NONE = {}
+local function Held(guid, item)
+    local e = PR.players[guid] and PR.players[guid][item]       -- the row held, even while a newer one is on its way
+    return e and e.fp and type(e.value) == "table" and e.value or nil
+end
 function PR.RefreshItemNames(guid)
-    local row = PR.Row(guid, "equipment")
-    if not (row and row.slots) then return end
+    for id in pairs(itemIDs) do itemIDs[id] = nil end
+    local any = false
+    local row = Held(guid, "equipment")
+    if row and row.slots then
+        for _, s in pairs(row.slots) do if s.itemID then itemIDs[s.itemID] = true; any = true end end
+    end
+    local bags = Held(guid, "bagList")
+    for _, b in ipairs(bags and bags.bags or NONE) do
+        if b.itemID and b.itemID > 0 then itemIDs[b.itemID] = true; any = true end
+    end
+    local food = Held(guid, "foodList")
+    for _, it in ipairs(food and food.items or NONE) do itemIDs[it.itemID] = true; any = true end
     local names = PR.Get(guid, "game.itemNames")
+    if not any and not names then return end
     local missing, gone = false, false
-    for _, s in pairs(row.slots) do
-        if s.itemID and not (names and names[s.itemID]) then missing = true end
+    -- An item without a name is a change only once the game has it (asked to load it meanwhile): nothing is made while
+    -- it hasn't, as an item that never loads would otherwise cost new tables on every redraw
+    for id in pairs(itemIDs) do
+        if not (names and names[id]) and C_Item and C_Item.GetItemInfo then
+            local name = C_Item.GetItemInfo(id)
+            if type(name) == "string" and not Secret(name) and name ~= "" then missing = true
+            elseif C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+        end
     end
-    if names then
-        local equipped = {}
-        for _, s in pairs(row.slots) do if s.itemID then equipped[s.itemID] = true end end
-        for id in pairs(names) do if not equipped[id] then gone = true end end
-    end
+    for id in pairs(names or NONE) do if not itemIDs[id] then gone = true end end
     if not (missing or gone) then return end
     local quals, reqs, icons = PR.Get(guid, "game.itemQualities"), PR.Get(guid, "game.itemRequiredLevels"),
                                PR.Get(guid, "game.itemIcons")
     local new, newQ, newR, newI, added = {}, {}, {}, {}, false
     local function Number(v) return type(v) == "number" and not Secret(v) and v or nil end
-    for _, s in pairs(row.slots) do
-        local id = s.itemID
-        if id and not new[id] then
-            local name, q, req, icon = names and names[id], quals and quals[id], reqs and reqs[id], icons and icons[id]
-            if not name and C_Item and C_Item.GetItemInfo then
-                local _
-                name, _, q, _, req, _, _, _, _, icon = C_Item.GetItemInfo(id)
-                if type(name) ~= "string" or Secret(name) or name == "" then
-                    name, q, req, icon = nil, nil, nil, nil
-                    if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
-                else
-                    added = true
-                end
+    for id in pairs(itemIDs) do
+        local name, q, req, icon = names and names[id], quals and quals[id], reqs and reqs[id], icons and icons[id]
+        if not name and C_Item and C_Item.GetItemInfo then
+            local _
+            name, _, q, _, req, _, _, _, _, icon = C_Item.GetItemInfo(id)
+            if type(name) ~= "string" or Secret(name) or name == "" then
+                name, q, req, icon = nil, nil, nil, nil
+                if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+            else
+                added = true
             end
-            new[id] = name
-            newQ[id], newR[id] = Number(q), Number(req)
-            newI[id] = (type(icon) == "number" or type(icon) == "string") and not Secret(icon) and icon or nil
         end
+        new[id] = name
+        newQ[id], newR[id] = Number(q), Number(req)
+        newI[id] = (type(icon) == "number" or type(icon) == "string") and not Secret(icon) and icon or nil
     end
     if added or gone then
         Put(guid, "game.itemNames", new)

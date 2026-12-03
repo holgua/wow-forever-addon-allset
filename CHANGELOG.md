@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.66-alpha
+
+- **Tooltips on every bar.** Hover a bar in the details panel to see what it counts. Bags lists each bag with its free and total slots; a special bag's bar lists only bags of that type. Buff food, Plain food, Drinks, Health potions and Mana potions list each item with its count and the level it requires, then, under *Not counted*, what the player carries that doesn't count and why: *Level 1, too low* (more than 15 levels below the player), *Level 25, too high*, or a Healthstone (*Never counted*). Item names show in their quality colour. At the bottom, the bar's colour scale with a white mark for the player.
+- These lists travel only when someone hovers a bar, and only from the player hovered. A check doesn't send them, so a raid's traffic stays as it was. The tooltip shows *Checking...* for a moment, then fills in by itself.
+
 ## 0.65-alpha
 
 - **Your character in 3D.** The middle of the details panel's paper doll now shows the player's character in 3D, like the game's character window: the whole body, wearing what they wear now, between the slot columns. When the game doesn't show that player (too far away, in another zone or offline), the class crest stays in its place, and the character comes back by itself when they are near again.

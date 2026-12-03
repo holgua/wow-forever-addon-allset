@@ -136,6 +136,7 @@ end
 -- 3 Dec 2026), so it must never be called
 function GameTooltip_InsertFrame() error("GameTooltip_InsertFrame called: arithmetic on a secret number value") end
 function GameTooltip:SetOwner(o) self.owner = o; self.lines = {}; self.colors = {} end
+function GameTooltip:GetOwner() return rawget(self, "owner") end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
 function hooksecurefunc(name, fn)
@@ -637,20 +638,21 @@ function DEBUG_PANEL(frameName)
     return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars, icons = icons,
              textColors = tcolors, segs = segs, doll = doll }
 end
--- Put the mouse on a row's block (index 1, 2, ...) or on its key (index 0) in the panel named; returns GameTooltip's
--- lines and colours, or nil when nothing there has a tooltip
-function DEBUG_HOVER(rowPath, index, frameName)
+-- Put the mouse on a row's block (index 1, 2, ...), its key (index 0) or its bar ("bar") in the panel named; returns
+-- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
+function DEBUG_HOVER(rowPath, index, frameName, stay)
     local f = _G[frameName or "AllSetDebugPanel"]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
             local l = d.obj
-            local target = index == 0 and rawget(l, "keyHover") or (index > 0 and rawget(l, "segs") and l.segs[index])
+            local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
+                           or (type(index) == "number" and index > 0 and rawget(l, "segs") and l.segs[index])
                            or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
             if not (target and target.shown and target.sc.OnEnter) then return nil end
             GameTooltip.lines, GameTooltip.colors = {}, {}
             target.sc.OnEnter(target)
-            if target.sc.OnLeave then target.sc.OnLeave(target) end
+            if target.sc.OnLeave and not stay then target.sc.OnLeave(target) end
             return { lines = GameTooltip.lines, colors = GameTooltip.colors }
         end
     end

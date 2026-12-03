@@ -293,7 +293,7 @@ local function OutOfSync(guid)
     if PR.Get(guid, "allset.protocol") == "older" then return "older AllSet" end
     local waiting, older
     for _, item in ipairs(PR.ITEMS) do
-        if Sends(guid, item.name) then
+        if not item.onDemand and Sends(guid, item.name) then      -- an onDemand row is fetched only on hover
             local status = PR.RowStatus(guid, item.name)
             if status == "older" then older = true
             elseif status ~= "here" then
