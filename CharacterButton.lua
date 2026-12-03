@@ -5,10 +5,11 @@ local _, ns = ...
 local PR = ns.PR
 
 local ICON = "Interface\\AddOns\\AllSet\\Media\\AllSet"
-local HEIGHT, ICON_SIZE, PAD, GAP = 19, 14, 4, 3
-local MIN_WIDTH = 46
--- Below the left column's last slot (Wrist), its bottom in line with Pawn's button on the right
-local BELOW_WRIST = -31
+local HEIGHT, ICON_SIZE, PAD, GAP = 24, 16, 5, 3     -- as tall as Pawn's button (48 x 24)
+local MIN_WIDTH = 48
+-- Below the left column's last slot (Wrist), where Pawn puts its own button on Forever when set to the left, so it lines
+-- up with Pawn's on the right (Pawn: TOPRIGHT of Trinket 1's BOTTOMRIGHT, 4, -18)
+local WRIST_X, WRIST_Y = -6, -18
 
 local button
 
@@ -56,7 +57,7 @@ local function Make(parent)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 
     local wrist = CharacterWristSlot
-    if wrist then b:SetPoint("BOTTOMLEFT", wrist, "BOTTOMLEFT", 0, BELOW_WRIST)
+    if wrist then b:SetPoint("TOPLEFT", wrist, "BOTTOMLEFT", WRIST_X, WRIST_Y)
     else b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 22, 14) end
 
     -- Right of the window's side tabs, level with the first; right of the window without them
@@ -69,9 +70,11 @@ local function Make(parent)
     return b
 end
 
--- The character sheet is part of the game's own UI, there from login; without it there is no button
+-- The character sheet is part of the game's own UI, there from login; without it there is no button.
 function PR.UpdateCharacterButton()
-    local sheet = PaperDollFrame
+    -- Forever's character model covers PaperDollFrame's own children (found in game, 3 Dec 2026: the button didn't
+    -- show), so the button goes on the frame that holds the item slots, as Pawn does on Forever
+    local sheet = PaperDollItemsFrame or PaperDollFrame
     if not sheet or button then return end
     button = Make(sheet)
 end

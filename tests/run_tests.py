@@ -98,6 +98,7 @@ class World:
         g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
         g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
         g.SIDE_TABS = self.members[idx].get("side_tabs", 2)     # the character window's side tabs
+        g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
                                     "diet": lua.table_from(self.members[idx]["pet"][1])})
@@ -1976,12 +1977,15 @@ check(not any("..." in l or "…" in l for l in w37.prints(LEAD)), "minimap: no 
 # 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
 # right); a click opens your own details panel next to the character window, and checks nothing
 cb = g37.PR.CharacterButton()
-check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollFrame"),
-      "character sheet: the button is on the paper doll after login")
-check(cb.point == "BOTTOMLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
-      and cb.relPoint == "BOTTOMLEFT" and cb.x == 0 and cb.y < 0,
-      "character sheet: bottom left, below the left slot column")
-check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 46,
+check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollItemsFrame"),
+      "character sheet: the button is on the frame of the item slots, above Forever's character model, after login")
+check(cb.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
+      and cb.relPoint == "BOTTOMLEFT" and cb.x == -6 and cb.y == -18 and cb.h == 24,
+      "character sheet: bottom left, below the left slot column, where Pawn's goes on the left, as tall as Pawn's")
+wpd = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_items_frame=True)])
+check(wpd.clients[SOLO].eval("AllSetCharacterButton.parent == PaperDollFrame"),
+      "character sheet: on the paper doll itself when the game has no frame for the item slots")
+check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 48,
       "character sheet: AllSet's icon and its name, wide enough for both")
 cb.sc.OnEnter(cb)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"],

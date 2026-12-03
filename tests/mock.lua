@@ -480,7 +480,9 @@ PlayerFrame.unit = "player"
 if CHARACTER_SHEET ~= false then
     CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent)
     PaperDollFrame = CreateFrame("Frame", "PaperDollFrame", CharacterFrame)
-    CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollFrame)
+    -- Forever's frame for the item slots, above the character model (PAPERDOLL_ITEMS_FRAME = false: a client without it)
+    if PAPERDOLL_ITEMS_FRAME ~= false then PaperDollItemsFrame = CreateFrame("Frame", "PaperDollItemsFrame", PaperDollFrame) end
+    CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollItemsFrame or PaperDollFrame)
     -- The window's side tabs down its right edge (SIDE_TABS of them, 2 by default): a frame texture, the icon
     -- (NormalTexture), a highlight and a checked texture each, 40 px squares 8 px apart
     CharacterFrame.left, CharacterFrame.right, CharacterFrame.top, CharacterFrame.bottom = 100, 700, 800, 300
