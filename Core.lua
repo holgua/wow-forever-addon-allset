@@ -527,6 +527,7 @@ local HELP = {
     "/allset durability on|off|<percent>  - the lowest durability an equipped item may have",
     "/allset reagents on|off  - whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready",
     "/allset minimap on|off  - show or hide the AllSet button on the minimap",
+    "/allset debug  - the debug panel for your target in the group, or for you",
 }
 
 function PR.Slash(msg)
@@ -571,6 +572,8 @@ function PR.Slash(msg)
         PR.Print(PR.RuleEnabled("reagents")
             and "No Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready. Turn off: /allset reagents off"
             or "No Ammo, Soul Shard, Ankh or Rebirth seeds don't make a player not ready. Turn on: /allset reagents on")
+    elseif cmd == "debug" then
+        PR.ShowDebugCommand()
     elseif cmd == "minimap" then
         local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
         if arg == "on" or arg == "off" then PR.SetMinimapButton(arg == "on") end

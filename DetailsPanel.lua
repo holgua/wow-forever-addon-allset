@@ -64,9 +64,9 @@ local function TalentsGroup(guid)
     return Grp("Talents", rows)
 end
 
--- Every bar fills with what the player still has, like a health bar: full and green is good, short and red is running
--- out (Holger, 3 Dec 2026). Bags: filled by free slots, "8 / 54 free"; green up to 60% full, yellow below 80%, red
--- from 80%.
+-- A fuller bar is more of the thing: a fuller bag, or more food left (Holger's user test, 3 Dec 2026: players read a
+-- short bag bar as an empty bag). Bags: filled by used slots, the text the free ones, "8 / 54 free"; green up to 60%
+-- full, yellow below 80%, red from 80%.
 function PR.FullnessColor(used, total)
     if total <= 0 or used <= 0.6 * total then return GREEN end
     if used < 0.8 * total then return YELLOW end
@@ -84,7 +84,7 @@ end
 local function Fullness(rows, key, free, total)
     local used = math.max(0, total - free)
     local color = PR.FullnessColor(used, total)
-    Bar(rows, key, Text("free", "%d / %d free", free, total), free, total, color)
+    Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color)    -- filled by what is used
 end
 
 -- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
@@ -221,6 +221,7 @@ local function Whole(w) return math.ceil(w - 1e-9) end
 -- The scale at the bottom of an item's tooltip: a strip of wear & tear from 0 to 100% in its colours, age read on top
 -- (0, 5, 10, 20 levels), durability below (100%, 50%, the rule's minimum, 0%), a white mark for the item on each
 local SCALE_W, SCALE_LABEL_W, SCALE_H, STRIP_H = 300, 62, 46, 6
+local SCALE_LINES = 4                  -- the empty lines under the text the scale covers
 local scale
 local function ScaleFrame()
     if scale then return scale end
@@ -249,6 +250,7 @@ local function ScaleFrame()
     GameTooltip:HookScript("OnTooltipCleared", Off)
     f:Hide()
     scale = f
+    PR.wearScale = f
     return f
 end
 local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
@@ -274,16 +276,15 @@ local function ShowScale(a, w)
     f.ageMark:SetShown(a ~= nil); f.durMark:SetShown(w ~= nil)
     if a then f.ageMark:ClearAllPoints(); f.ageMark:SetPoint("BOTTOM", f, "TOPLEFT", X(a), STRIP_TOP - STRIP_H + 2) end
     if w then f.durMark:ClearAllPoints(); f.durMark:SetPoint("TOP", f, "TOPLEFT", X(w), STRIP_TOP - 2) end
-    if GameTooltip_InsertFrame then
-        GameTooltip_InsertFrame(GameTooltip, f, 4)
-    else                                  -- room made with empty lines, the scale over them
-        for _ = 1, 4 do GameTooltip:AddLine(" ") end
-        if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(SCALE_W) end
-        f:SetParent(GameTooltip)
-        f:ClearAllPoints()
-        f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
-        f:Show()
-    end
+    -- Room made with empty lines, the scale laid over them. Not GameTooltip_InsertFrame: the game's code does
+    -- arithmetic on the tooltip's lines, which can be secret values, and errors once AllSet called it (Holger, in game,
+    -- 3 Dec 2026). Nothing is written to GameTooltip itself, so the game's tooltip stays untainted.
+    for _ = 1, SCALE_LINES do GameTooltip:AddLine(" ") end
+    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(SCALE_W) end
+    f:SetParent(GameTooltip)
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+    f:Show()
 end
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
 
@@ -425,7 +426,7 @@ function PR.DetailsPanelModel(guid)
     return model
 end
 
-local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true,
+local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, plates = true,
                             posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
@@ -435,21 +436,17 @@ PR.detailsPanel = f
 function PR.RefreshDetailsPanel() f.Refresh() end
 function PR.HideDetailsPanel() f:Hide() end
 
--- Until it is dragged somewhere, it sits left of the debug panel and moves with it; dragging the debug panel leaves
--- it where it is
-local function Pin()
-    if f.Saved() or not f:IsShown() then return end
-    local left, top = f:GetLeft(), f:GetTop()
-    if not (left and top) then return end
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+-- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
+-- minimap button
+function PR.ShowDetailsPanel(guid, anchor, below)
+    f:ShowFor(guid, anchor and function(panel)
+        if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
+        else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
+    end)
 end
-PR.debugPanel.onDragStart = Pin
 
--- The minimap button: your details panel on the left, your debug panel on the right
-function PR.ShowOwnPanels(anchor, below)
+-- The minimap button: your own details panel, in a group or not
+function PR.ShowOwnDetailsPanel(anchor, below)
     local me = PR.ReadOwnPanelRows()
-    if not me then return end
-    PR.ShowDebugPanel(me, anchor, below)
-    f:ShowFor(me, function(panel) panel:SetPoint("TOPRIGHT", PR.debugPanel, "TOPLEFT", -8, 0) end)
+    if me then PR.ShowDetailsPanel(me, anchor, below) end
 end

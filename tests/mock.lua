@@ -64,8 +64,20 @@ local function Obj(kind, parent)
     return setmetatable(o, { __index = function() return NOOP end })     -- one function: keeps garbage counts about AllSet
 end
 FRAMES = {}
-function CreateFrame(kind, name, parent)
+-- WINDOW_TEMPLATE = true: the game knows ButtonFrameTemplate (C_XMLUtil.GetTemplateInfo), and a frame made from it has
+-- its parts: NineSlice, Bg, the portrait in PortraitContainer, CloseButton, Inset
+function C_XMLUtil_GetTemplateInfo(t) return WINDOW_TEMPLATE and t == "ButtonFrameTemplate" and {} or nil end
+C_XMLUtil = { GetTemplateInfo = function(t) return C_XMLUtil_GetTemplateInfo(t) end }
+function ButtonFrameTemplate_HideButtonBar(f) f.buttonBarHidden = true end
+function CreateFrame(kind, name, parent, template)
     local o = Obj(kind, parent)
+    o.template = template or false
+    if template == "ButtonFrameTemplate" then
+        o.NineSlice, o.Bg, o.Inset = Obj("Frame", o), Obj("Texture", o), Obj("Frame", o)
+        o.PortraitContainer = Obj("Frame", o)
+        o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
+        o.CloseButton = Obj("Button", o)
+    end
     if kind == "Frame" and not name then FRAMES[#FRAMES + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
     if name then _G[name] = o end
@@ -86,8 +98,9 @@ function GameTooltip:AddDoubleLine(l, rt, _, _, _, r, g, b)
     self.lines[#self.lines + 1] = l .. "  " .. rt
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
 end
--- The game puts a frame in the tooltip below its lines (the item's scale): recorded, shown
-function GameTooltip_InsertFrame(tt, frame) tt.inserted = frame; frame:Show() end
+-- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
+-- 3 Dec 2026), so it must never be called
+function GameTooltip_InsertFrame() error("GameTooltip_InsertFrame called: arithmetic on a secret number value") end
 function GameTooltip:SetOwner(o) self.owner = o; self.lines = {}; self.colors = {} end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
@@ -124,6 +137,11 @@ end
 local function Member(unit)
     if unit == "player" then return ROSTER[ME] end
     if unit == "pet" then return PET end
+    if unit == "target" then           -- TARGET: a GUID; someone in the group, or anything else (no roster entry)
+        if not TARGET then return nil end
+        for _, m in ipairs(ROSTER) do if m.guid == TARGET then return m end end
+        return { guid = TARGET }
+    end
     if RAID then local i = tonumber(unit:match("^raid(%d+)$")); return i and ROSTER[i] end
     local i = tonumber(unit:match("^party(%d+)$")); if not i then return nil end
     local k = 0

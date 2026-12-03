@@ -1,5 +1,21 @@
 # AllSet
 
+## 0.53-alpha
+
+- **The details panel in the game's own window.** It uses the same frame as the Character and Reputation windows: dark brown background, the name in the title bar, the portrait in the corner and the game's close button.
+- **Groups like the character window's stats.** Talents, Bags and Equipment each have a header plate and are always open; nothing to collapse. Labels are gold and every other row sits on a faint stripe.
+- **A fuller bag bar is a fuller bag.** The bag bars now fill with the slots in use, so a nearly full bar means a nearly full bag. The text on them still says how many slots are free, *"8 / 54 free"*, and the colours stay: green up to 60% full, yellow below 80%, red from 80%.
+
+## 0.52-alpha
+
+- **Fixed:** hovering an item in the details panel no longer raises a Lua error (*"attempt to perform arithmetic on a secret number value"*). The wear & tear scale is now placed in the tooltip by AllSet itself.
+
+## 0.51-alpha
+
+- **The minimap button opens only your details panel.** The debug panel no longer opens next to it.
+- **A badge opens that player's details panel.** Click any badge to see what that player needs to know, in the same panel you get for yourself.
+- **The debug panel with `/allset debug`.** It opens for the group member you have targeted, or for you with no one targeted.
+
 ## 0.50-alpha
 
 - **The class crest in the middle.** The paper doll's slots now sit around the player's round class crest from the game, in place of the dark figure.

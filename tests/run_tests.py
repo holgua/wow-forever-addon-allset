@@ -95,6 +95,7 @@ class World:
             g.CONTENTS = lua.table_from({bag: lua.table_from({slot: lua.table_from(v) for slot, v in slots.items()})
                                          for bag, slots in self.members[idx]["contents"].items()})
         g.LOCALE = self.members[idx].get("locale")
+        g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
                                     "diet": lua.table_from(self.members[idx]["pet"][1])})
@@ -149,12 +150,16 @@ class World:
         return state, outline
 
     def open(self, viewer, member, button="LeftButton"):
-        """Click the member's badge: their panel as drawn, or None"""
+        """Click the member's badge (it opens their details panel), then open their debug panel: the debug panel as
+        drawn, or None when there is no badge or a right-click hid them"""
         g = self.g(viewer)
         g.NOW = self.now
         g.TICK()
         ok = g.CLICK_BADGE(self.guid(member), button)
-        return self.panel(viewer) if ok else None
+        if not ok or button != "LeftButton":
+            return None
+        g.PR.ShowDebugPanel(self.guid(member))
+        return self.panel(viewer)
 
     def panel(self, viewer):
         """The open panel as drawn: {name, groups (one string per category), rows ("Category/Key" -> value), colors}"""
@@ -959,7 +964,7 @@ gs = gl.PR.GameState(wl.guid("Eli Dawnshade"))
 check(gs.status == "offline" and gs.zone is None, "offline: status offline, no zone")
 
 
-# 31. Alone: the minimap button opens your own panel; nothing is sent. /allset debug is gone.
+# 31. Alone: /allset debug opens your own debug panel, the minimap button your own details panel; nothing is sent
 SOLO = "Solo Person"
 w31 = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest",
                   addons={"BugSack": "disabled"}, unspent=2)])
@@ -972,32 +977,61 @@ def click_minimap(w, who):
     g.NOW = w.now
     mb = g.PR.MinimapButton()
     mb.sc.OnClick(mb, "LeftButton")
+    return w.details(who)
+
+
+def slash_debug(w, who):
+    w.slash(who, "debug")
     return w.panel(who)
 
 
 o = click_minimap(w31, SOLO)
-check(o is not None and o["name"] == SOLO and V(o, "Player/Name") == SOLO and V(o, "Player/Location") == "Elwynn Forest",
-      "alone: the minimap button opens your own panel: %r" % (o and o["rows"],))
+check(o is not None and o["name"] == SOLO and w31.panel(SOLO) is None,
+      "alone: the minimap button opens your own details panel and not the debug panel")
+w31.g(SOLO).PR.HideDetailsPanel()
+o = slash_debug(w31, SOLO)
+check(o is not None and o["name"] == SOLO and V(o, "Player/Name") == SOLO and V(o, "Player/Location") == "Elwynn Forest"
+      and w31.details(SOLO) is None,
+      "alone: /allset debug opens your own debug panel and not the details panel: %r" % (o and o["rows"],))
 check(V(o, "AllSet/Version") == "1" and o["rows"]["Talents/Unspent talent points"] == "2 · local, 0 s ago"
       and G(o, "AddOns") == "AddOns: Loaded add-ons = 1 of 2; AllSet = Loaded (L); BugSack = Disabled (O)",
       "alone: your own rows, read locally: %r" % o["groups"])
 w31.run(5)
 check(len(w31.sent) == 0 and len(w31.chat) == 0, "alone: nothing was sent, no add-on message, no chat")
 check(g31.PR.BadgeFor(me31) is None, "alone: no badge on your player frame")
-w31.slash(SOLO, "debug")
-check(g31.PR.debug is None and "/allset debug" not in "".join(w31.prints(SOLO)), "/allset debug is gone: the help shows instead")
+check(not any("Usage" in l or "/allset  -" in l for l in w31.prints(SOLO)), "/allset debug: no help printed")
 w31.slash(SOLO, "help")
-check(not any("debug" in l for l in w31.prints(SOLO)), "help doesn't name debug")
+check(any(l.endswith("/allset debug  - the debug panel for your target in the group, or for you") for l in w31.prints(SOLO)),
+      "help names /allset debug: %r" % w31.prints(SOLO))
 w31b = World(party()[:3])
 w31b.slash(LEAD, ""); w31b.run(3.5)
 o = click_minimap(w31b, LEAD)
-check(o is not None and o["name"] == LEAD and V(o, "Player/Name") == LEAD, "in a group: the minimap button opens your own panel")
+check(o is not None and o["name"] == LEAD and w31b.panel(LEAD) is None,
+      "in a group: the minimap button opens your own details panel")
+o = slash_debug(w31b, LEAD)
+check(o is not None and o["name"] == LEAD and V(o, "Player/Name") == LEAD,
+      "in a group: /allset debug with no target opens your own debug panel")
+# /allset debug with someone in your group targeted: their debug panel; a target outside the group: yours
+g31b = w31b.g(LEAD)
+g31b.TARGET = w31b.guid("Borin Stonehand")
+o = slash_debug(w31b, LEAD)
+check(o is not None and o["name"] == "Borin Stonehand", "/allset debug: your target's debug panel: %r" % (o and o["name"],))
+g31b.TARGET = "Creature-0-1-2-3-4-5"
+o = slash_debug(w31b, LEAD)
+check(o is not None and o["name"] == LEAD, "/allset debug: a target outside the group: your own debug panel")
+g31b.TARGET = None
+# A badge click opens that player's details panel, not the debug panel
+g31b.PR.HideDebugPanel(); g31b.PR.HideDetailsPanel()
+g31b.TICK()
+check(g31b.CLICK_BADGE(w31b.guid("Borin Stonehand"), "LeftButton") and w31b.panel(LEAD) is None
+      and w31b.details(LEAD)["name"] == "Borin Stonehand",
+      "a badge click opens that player's details panel and not the debug panel")
 
 # Names: the game's own unit frames show "First Last"; UnitName may hand back the last name as a second value
 w31c = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, splitName=True),
               dict(name="Borin Stonehand", cls="WARRIOR", addon=True)])
 w31c.slash("Thorlas Verringtan", ""); w31c.run(3.5)
-o = click_minimap(w31c, "Thorlas Verringtan")
+o = slash_debug(w31c, "Thorlas Verringtan")
 check(o["name"] == "Thorlas Verringtan" and V(o, "Player/Name") == "Thorlas Verringtan"
       and w31c.g("Thorlas Verringtan").PR.Get(w31c.guid("Thorlas Verringtan"), "game.name") == "Thorlas-Verringtan",
       "the panel's name is the unit frame's (GetUnitName); the whisper name stays in the cache: %r" % o["rows"])
@@ -1832,7 +1866,7 @@ mb = g37.PR.MinimapButton()
 check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
 check(g37.AllSetDB.minimap is None, "minimap: nothing saved until the button is moved or hidden")
 mb.sc.OnEnter(mb)
-check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: everything AllSet knows about you", "Drag: move around the minimap"],
+check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel", "Drag: move around the minimap"],
       "minimap: tooltip: %r" % list(g37.GameTooltip.lines.values()))
 g37.AllSet_OnAddonCompartmentEnter(None, None)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in the group has AllSet"],
@@ -1840,8 +1874,8 @@ check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in th
 sent37 = len(w37.sent)
 mb.sc.OnClick(mb, "LeftButton")
 w37.deliver(); w37.run(4)
-check(w37.panel(LEAD)["name"] == LEAD and len(w37.sent) == sent37 and w37.last(LEAD) is None,
-      "minimap: a click opens your own panel and checks nothing")
+check(w37.details(LEAD)["name"] == LEAD and w37.panel(LEAD) is None and len(w37.sent) == sent37
+      and w37.last(LEAD) is None, "minimap: a click opens your own details panel only and checks nothing")
 g37.AllSet_OnAddonCompartmentClick()
 w37.deliver(); w37.run(4)
 lst = w37.last(LEAD)
@@ -2191,12 +2225,12 @@ w47.slash(LEAD, ""); w47.run(3.5)
 g47 = w47.g(LEAD)
 o = click_minimap(w47, LEAD)
 dp = w47.details(LEAD)
-check(o is not None and dp is not None, "details: the minimap button opens your details panel and your debug panel")
+check(o is not None and dp is not None, "details: the minimap button opens your details panel")
 # The header of the game's character windows (Holger, 3 Dec 2026): the name in gold, "Level 21 Paladin" with the class
 # in its class colour, the location below; no Player category
 check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.82, 0),
       "details: the name alone in gold: %r" % dp["title"])
-check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, V(o, "Player/Class"))
+check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
       and dp["sub2"] == "Westfall", "details: level and class, then the location: %r %r" % (dp["sub1"], dp["sub2"]))
 check(not g47.AllSetDetailsPanel.stripe.shown and g47.AllSetDetailsPanel.brand.text == "AllSet",
       "details: no class stripe, a small AllSet in the corner")
@@ -2210,10 +2244,10 @@ check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 
 check(dp["groups"][1] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; "
       "Plain food = 10 left; Drinks = 0 left", "details: Bags: free / all slots, buff food, plain food and drinks left: " + dp["groups"][1])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-check(dp["bars"] == {"Bags/Bags": (12, 36, YELLOW), "Bags/Reagent Bag": (4, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
+check(dp["bars"] == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
                      "Bags/Plain food": (10, 20, GREEN), "Bags/Drinks": (0, 20, RED)},
-      "details: every bar fills with what is left, like a health bar: bags by free slots, buff food, plain food and "
-      "drinks by what is left up to 20: %r" % dp["bars"])
+      "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
+      "still the free ones; buff food, plain food and drinks by what is left up to 20: %r" % dp["bars"])
 sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
       "details: buff food, plain food and drinks: red below 5, yellow below 10, green from 10")
@@ -2271,18 +2305,22 @@ check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None
       "details: wear & tear: the worse of age and durability lost; one alone; neither")
 WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
+SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
 check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear  88%", "Durability  None",
-               "Age  16 levels", WEAR_TEXT], [GREY, WHITE, WHITE, RED, GREY, RED, GOLD]),
+               "Age  16 levels", WEAR_TEXT] + SCALE_ROOM, [GREY, WHITE, WHITE, RED, GREY, RED, GOLD] + [GOLD] * 4),
       "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, what wear & "
       "tear is: %r" % (tip,))
-sf = g47.GameTooltip.inserted
+sf = g47.PR.wearScale
 x = lambda w: 62 + w * 230 / 100
 check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(88), 2) and not sf.durMark.shown
       and [sf.top[i].text for i in range(1, 5)] == ["0", "5", "10", "20 levels"]
       and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
       and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(0), x(50), x(70)],
       "details: the scale below the tooltip: age on top, durability below, a mark for the ring's age only")
+check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
+      and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
+      "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
 tip = w47.hover(LEAD, "Equipment/", -1)
 check(tip == (["Head", "Not equipped"], [(0.6, 0.6, 0.6), (1, 1, 1)]), "details: an empty slot's tooltip: %r" % (tip,))
 
@@ -2301,10 +2339,10 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       "details: Durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/Durability", 2)
 check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Wear & tear  80%", "Durability  20 / 100 (20%)",
-               "Age  9 levels", WEAR_TEXT], [GREY, WHITE, WHITE, RED, RED, YELLOW, GOLD]),
+               "Age  9 levels", WEAR_TEXT] + SCALE_ROOM, [GREY, WHITE, WHITE, RED, RED, YELLOW, GOLD] + [GOLD] * 4),
       "details: a block's tooltip: the slot in grey, the item in its quality colour, item level, wear & tear, "
       "durability in red, age: %r" % (tip,))
-sf = g47.GameTooltip.inserted
+sf = g47.PR.wearScale
 check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(66), 2)
       and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
 tip = w47.hover(LEAD, "Equipment/Durability", 1)
@@ -2396,17 +2434,20 @@ check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
       and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3) and not t["icons"],
       "details: unspent talent points: \"2 unspent\" in red")
 
-# Where it opens: left of the debug panel, which sits below and left of the minimap button
+# Where it opens: below and left of the minimap button, alone; /allset debug opens the debug panel in the middle
+g47.PR.HideDebugPanel()
 o = click_minimap(w47, LEAD)
 dpf, dbf = g47.AllSetDetailsPanel, g47.AllSetDebugPanel
-check(dpf.point == "TOPRIGHT" and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == AllSetDebugPanel") and dpf.relPoint == "TOPLEFT" and dpf.x == -8,
-      "details: opens left of the debug panel")
-check(dbf.point == "TOPRIGHT" and dbf.relPoint == "BOTTOMLEFT", "details: the debug panel still opens below the button")
+check(dpf.point == "TOPRIGHT" and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == AllSetMinimapButton")
+      and dpf.relPoint == "BOTTOMLEFT" and w47.panel(LEAD) is None,
+      "details: opens below and left of the minimap button, without the debug panel")
+w47.slash(LEAD, "debug")
+check(dbf.IsShown(dbf) and dbf.point == "CENTER", "details: /allset debug opens the debug panel in the middle")
 # Each is dragged on its own and keeps its own place
 dbf.left, dbf.top = 900, 700
 dpf.left, dpf.top = 400, 650
 dbf.sc.OnDragStart(dbf)
-check(dpf.point == "TOPLEFT" and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == UIParent") and (dpf.x, dpf.y) == (400, 650),
+check(dpf.point == "TOPRIGHT" and (dpf.left, dpf.top) == (400, 650),
       "details: dragging the debug panel leaves the details panel where it is")
 dbf.sc.OnDragStop(dbf)
 check(g47.AllSetDB.debugPos.x == 900 and g47.AllSetDB.detailsPos is None, "details: only the debug panel's place is saved")
@@ -2416,20 +2457,48 @@ check(g47.AllSetDB.detailsPos.x == 120 and g47.AllSetDB.detailsPos.y == 641 and 
       "details: its own place is saved apart from the debug panel's")
 g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
 click_minimap(w47, LEAD)
+w47.slash(LEAD, "debug")
 check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641) and (dbf.point, dbf.x, dbf.y) == ("TOPLEFT", 900, 700),
       "details: both open where they were left")
-# Collapsing is its own too
-check(g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel"), "details: close a category")
-check(dict(g47.AllSetDB.detailsCollapsed.items()) == {"Equipment": True} and "Equipment" not in dict(
-      (g47.AllSetDB.debugCollapsed or {}).items() if g47.AllSetDB.debugCollapsed else {}),
-      "details: what is closed is saved apart from the debug panel")
-check(w47.details(LEAD)["groups"][2] == "Equipment (closed)", "details: a closed category")
-g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel")
-# A badge opens only the debug panel
+# The game's own window (Holger, 3 Dec 2026, like the Reputation window): ButtonFrameTemplate when the game has it, its
+# portrait, close button and inset; the name in the title bar; the panel's own dark frame without it
+ww = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest", window=True)])
+click_minimap(ww, SOLO)
+wd_ = ww.details(SOLO)
+wf = ww.g(SOLO).AllSetDetailsPanel
+check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
+      and ww.clients[SOLO].eval("AllSetDetailsPanel.close == AllSetDetailsPanel.CloseButton and AllSetDetailsPanel.portrait "
+                                "== AllSetDetailsPanel.PortraitContainer.portrait")
+      and wf.portrait.portraitUnit == "player"
+      and (wf.title.point, wf.title.y) == ("TOP", -5) and wd_["title"] == SOLO
+      and wf.Inset.point == "BOTTOMRIGHT" and not ww.g(SOLO).AllSetDebugPanel.window,
+      "details: in the game's own window, the face in its portrait, the name in its title bar; the debug panel not")
+check(not g47.AllSetDetailsPanel.window and g47.AllSetDetailsPanel.template == "BackdropTemplate",
+      "details: the panel's own dark frame when the game has no ButtonFrameTemplate")
+# The groups are the character window's header plates (Holger, 3 Dec 2026): always open, nothing to click; gold keys
+# (GameFontNormalSmall), every other row on a faint stripe, none behind the paper doll
+dpf_ = g47.AllSetDetailsPanel
+plates = [d.obj for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "cat"]
+check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and not p.minus.shown and not p.plus.shown
+                                                        and p.kind == "Frame" for p in plates),
+      "details: header plates with the names, no minus or plus, nothing to click")
+check(g47.AllSetDB.detailsCollapsed is None, "details: nothing closed, nothing saved")
+rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
+stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
+check([x[2] for x in stripes if x[0] == "Bags"] == [False, True, False, True, False]
+      and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
+      "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
+check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
+# A badge opens only that player's details panel, right of the badge until the panel is dragged
 g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
-w47.now += 200
-check(w47.open(LEAD, "Borin Stonehand") is not None or g47.PR.ShowDebugPanel(borin47) is None, "a badge or the debug panel")
-check(w47.details(LEAD) is None, "details: a badge click opens only the debug panel")
+g47.AllSetDB.detailsPos = None
+w47.slash(LEAD, ""); w47.run(3.5)
+g47.NOW = w47.now; g47.TICK()
+check(g47.CLICK_BADGE(borin47, "LeftButton") and w47.details(LEAD)["name"] == "Borin Stonehand"
+      and w47.panel(LEAD) is None, "details: a badge click opens that player's details panel only")
+check(dpf.point == "TOPLEFT" and dpf.relPoint == "TOPRIGHT" and dpf.x == 8
+      and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == PR.BadgeFor('%s')" % borin47),
+      "details: opens right of the badge")
 # Garbage: a redraw makes almost none (it redraws twice a second)
 click_minimap(w47, LEAD)
 g47.collectgarbage("collect"); g47.collectgarbage("stop")

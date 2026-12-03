@@ -96,6 +96,7 @@ local PAD = 12
 local COL_GAP = 16
 local CAT_H, SUB_H = 24, 20                  -- the smallest heights of a category bar and a subcategory line
 local GOLD = { 1, 0.82, 0 }
+local WINDOW_TOP = 24                        -- the height of the title bar of the game's windows (ButtonFrameTemplate)
 
 -- A new panel. o:
 --   frameName     the global name of the frame ("AllSetDebugPanel")
@@ -110,23 +111,35 @@ local GOLD = { 1, 0.82, 0 }
 --   refresh       what redraws it twice a second (f.Refresh when not given)
 --   portrait      the header of the game's character windows: the player's round portrait over the top left corner,
 --                 the name centred in gold, the model's sub1 and sub2 lines below it, a small "AllSet" at the bottom
---                 right; without it, the headline is the name and o.headline in class colour under a class stripe
+--                 right, in the game's own window (ButtonFrameTemplate) when it has it; without it, the headline is
+--                 the name and o.headline in class colour under a class stripe
+--   plates        categories as the character window's stat groups (Holger, 3 Dec 2026): a header plate with the name
+--                 centred, always open, nothing to click; gold keys, every other row on a faint stripe
 --   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip)
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
+    local PLATE_X = 10                         -- where the keys start under a header plate
     local ICON_W, ICON = o.iconW or 0, 14
     local COL_W = ROW_X + KEY_W + 12 + ICON_W + VALUE_W + 8
     local WIDTH = COL_W + 2 * PAD
     local CLOSED_AT_FIRST = o.closedAtFirst or {}
 
-    local f = CreateFrame("Frame", o.frameName, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    -- The details panel is a window of the game's own kind (Holger, 3 Dec 2026: like the Character and Reputation
+    -- windows): ButtonFrameTemplate, its frame, dark brown background, title bar, portrait and close button. Without
+    -- the template (C_XMLUtil doesn't know it), the panel's own dark frame.
+    local window = o.portrait and C_XMLUtil and C_XMLUtil.GetTemplateInfo
+                   and C_XMLUtil.GetTemplateInfo("ButtonFrameTemplate") and true or false
+    local f = CreateFrame("Frame", o.frameName, UIParent,
+                          window and "ButtonFrameTemplate" or (BackdropTemplateMixin and "BackdropTemplate" or nil))
+    f.window = window
+    if window and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
     f:SetSize(WIDTH, 200)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:Hide()
-    if f.SetBackdrop then
+    if not window and f.SetBackdrop then
         f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                         edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
         f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
@@ -134,11 +147,10 @@ function PR.NewTreePanel(o)
     end
     tinsert(UISpecialFrames, o.frameName)     -- Esc closes it
     -- Drag it anywhere by its title or background; where it was left is saved (its top left corner) and it opens
-    -- there from then on, for every player. o.onDragStart lets another panel that sits next to it stay where it is.
+    -- there from then on, for every player.
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self)
-        if self.onDragStart then self.onDragStart() end
         self:StartMoving()
     end)
     f:SetScript("OnDragStop", function(self)
@@ -153,8 +165,12 @@ function PR.NewTreePanel(o)
 
     f.stripe = f:CreateTexture(nil, "ARTWORK")
     f.stripe:SetPoint("TOPLEFT", 4, -4); f.stripe:SetPoint("TOPRIGHT", -4, -4); f.stripe:SetHeight(3)
-    f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    f.close:SetPoint("TOPRIGHT", 2, 2)
+    if window and f.CloseButton then
+        f.close = f.CloseButton
+    else
+        f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        f.close:SetPoint("TOPRIGHT", 2, 2)
+    end
 
     local function Text(parent, font, width, justify)
         local fs = parent:CreateFontString(nil, "OVERLAY", font)
@@ -185,14 +201,25 @@ function PR.NewTreePanel(o)
             t:AddMaskTexture(m)
             return t
         end
-        f.ring = Round("ARTWORK", PORTRAIT, 1)                   -- a gold ring: a gold disc behind the portrait
-        f.ring:SetColorTexture(0.62, 0.52, 0.30)
-        f.portrait = Round("ARTWORK", PORTRAIT - 6, 2)
+        local own = window and (f.PortraitContainer and f.PortraitContainer.portrait or rawget(f, "portrait"))
+        if own then
+            f.portrait = own                    -- the template's: round, in its gold ring over the corner
+        else
+            f.ring = Round("ARTWORK", PORTRAIT, 1)               -- a gold ring: a gold disc behind the portrait
+            f.ring:SetColorTexture(0.62, 0.52, 0.30)
+            f.portrait = Round("ARTWORK", PORTRAIT - 6, 2)
+        end
         f.title:ClearAllPoints()
-        f.title:SetPoint("TOP", f, "TOP", 0, -PAD - 2)
         f.title:SetJustifyH("CENTER")
         f.sub1 = Text(f, "GameFontHighlight", INNER - 2 * PORTRAIT, "CENTER")
-        f.sub1:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
+        if window then                          -- the name in the title bar, the two lines below it
+            f.title:SetFontObject(GameFontNormal)
+            f.title:SetPoint("TOP", f, "TOP", 0, -5)
+            f.sub1:SetPoint("TOP", f, "TOP", 0, -WINDOW_TOP - 6)
+        else
+            f.title:SetPoint("TOP", f, "TOP", 0, -PAD - 2)
+            f.sub1:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
+        end
         f.sub2 = Text(f, "GameFontDisable", INNER - 2 * PORTRAIT, "CENTER")
         f.sub2:SetPoint("TOP", f.sub1, "BOTTOM", 0, -2)
         f.brand = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -213,6 +240,7 @@ function PR.NewTreePanel(o)
     f.drawnCount = 0
 
     local function Collapsed(path)
+        if o.plates then return false end
         local c = PR.db and PR.db[o.collapsedKey]
         local v = c and c[path]
         if v == nil then return CLOSED_AT_FIRST[path] or false end
@@ -230,8 +258,33 @@ function PR.NewTreePanel(o)
         if f.model then Draw(f.model) end
     end
 
-    -- A category: a wide bar, gold name, minus or plus on the right
+    -- A category: a wide bar, gold name, minus or plus on the right; or (o.plates) the character window's header plate,
+    -- the name centred, nothing to click (the game's atlas when it has it, a plate drawn like it when it doesn't)
+    local PLATE, STRIPE = "UI-Character-Info-Title", "UI-Character-Info-Line-Bounce"
+    local function Atlas(name) return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) and true end
+    local function Plate(i)
+        if not cats[i] then
+            local b = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+            b:SetWidth(INNER)
+            if Atlas(PLATE) then
+                b.plate = b:CreateTexture(nil, "BACKGROUND")
+                b.plate:SetAtlas(PLATE)
+                b.plate:SetAllPoints()
+            elseif b.SetBackdrop then
+                b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
+                b:SetBackdropColor(0.17, 0.13, 0.08, 0.98)
+                b:SetBackdropBorderColor(0.43, 0.34, 0.20, 1)
+            end
+            b.label = Text(b, "GameFontHighlight", INNER - 44, "CENTER")
+            b.label:SetPoint("CENTER", 0, 0)
+            b.minus = b:CreateTexture(nil, "OVERLAY"); b.minus:Hide()
+            b.plus = b:CreateTexture(nil, "OVERLAY"); b.plus:Hide()
+            cats[i] = b
+        end
+        return cats[i]
+    end
     local function Cat(i)
+        if o.plates then return Plate(i) end
         if not cats[i] then
             local b = CreateFrame("Button", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
             b:SetWidth(INNER)
@@ -272,8 +325,14 @@ function PR.NewTreePanel(o)
 
     local function Line(i)
         if not lines[i] then
-            lines[i] = { key = Text(f.content, "GameFontHighlightSmall", KEY_W),
+            lines[i] = { key = Text(f.content, o.plates and "GameFontNormalSmall" or "GameFontHighlightSmall", KEY_W),
                          value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
+            if o.plates then                    -- the faint stripe behind every other row
+                local t = f.content:CreateTexture(nil, "BACKGROUND")
+                if Atlas(STRIPE) then t:SetAtlas(STRIPE); t:SetAlpha(0.3) else t:SetColorTexture(1, 1, 1, 0.05) end
+                t:Hide()
+                lines[i].stripe = t
+            end
         end
         return lines[i]
     end
@@ -470,7 +529,7 @@ function PR.NewTreePanel(o)
     end
 
     local function DrawRows(rows, path)
-        for _, row in ipairs(rows) do
+        for n, row in ipairs(rows) do
             nLine = nLine + 1
             local l = Line(nLine)
             l.key:SetText(row[1])
@@ -518,10 +577,13 @@ function PR.NewTreePanel(o)
                 l.value:SetText(row[2])
                 l.value:Show()
             end
-            Mark("row", l, path, nil, ROW_X)
+            Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
             local bar = row[3] or l.nSegs > 0
+            local rowH = math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value))
+            if l.stripe then l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 8) end
             if row[11] then y = y - DOLL_H - 8
-            else y = y - math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value)) - 5 end
+            elseif o.plates then y = y - rowH - 9     -- a little more room, for the stripes
+            else y = y - rowH - 5 end
         end
     end
 
@@ -566,6 +628,11 @@ function PR.NewTreePanel(o)
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + COL_W - 8 - VALUE_W + (i - 1) * (w + SEG_GAP), yy)
             end
+            if l.stripe then
+                l.stripe:ClearAllPoints()
+                l.stripe:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX, yy + 4)
+                l.stripe:SetWidth(COL_W)
+            end
             if l.icon then
                 l.icon:ClearAllPoints()
                 l.icon:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + ROW_X + KEY_W + 12 + (ICON_W - ICON) / 2, yy)
@@ -581,6 +648,7 @@ function PR.NewTreePanel(o)
         for _, b in ipairs(subs) do b:Hide() end
         for _, l in ipairs(lines) do
             l.key:Hide(); l.value:Hide()
+            if l.stripe then l.stripe:Hide() end
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
             if l.keyHover then l.keyHover:Hide() end
@@ -638,7 +706,9 @@ function PR.NewTreePanel(o)
 
         -- As few columns as fit the screen's height, at most as many as fit its width
         local headH = PAD + 4 + H(f.title) + 10
-        if o.portrait then
+        if window then
+            headH = math.max(66, WINDOW_TOP + 6 + H(f.sub1) + 2 + H(f.sub2) + 14)
+        elseif o.portrait then
             headH = math.max(PORTRAIT - PORTRAIT_OUT + 6, PAD + 2 + H(f.title) + 3 + H(f.sub1) + 2 + H(f.sub2) + 10)
         end
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
@@ -671,6 +741,11 @@ function PR.NewTreePanel(o)
         f.scroll:ClearAllPoints()
         f.scroll:SetPoint("TOPLEFT", PAD, -headH)
         f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
+        if window and f.Inset then              -- the template's darker inset holds the tree
+            f.Inset:ClearAllPoints()
+            f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -headH + 6)
+            f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+        end
     end
 
     -- The game rows read again right before drawing; hidden when the player isn't in the group any more
@@ -723,9 +798,6 @@ function PR.NewTreePanel(o)
         f:Show()
         f.Refresh()
     end
-
-    -- Whether it is placed next to another frame rather than where it was dragged to
-    function f.Saved() local pos = PR.db and PR.db[o.posKey]; return pos and type(pos.x) == "number" end
 
     -- Times and the game's view change without events: look twice a second
     local acc = 0
