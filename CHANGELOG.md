@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.71-alpha
+
+- **Fixed:** the 3D character in the details panel flickered, with a black frame every second or so. The panel no longer hides the paper doll for a moment each time it updates, so the character stays on screen.
+
 ## 0.70-alpha
 
 - Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name.
