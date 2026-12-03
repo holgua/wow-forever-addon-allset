@@ -5,6 +5,11 @@
 -- realm), subgroup (1 to 8 in a raid).
 -- SECRET_UNITS = true: like in an encounter, the game hands back secret names, GUIDs, levels and maps for the other group
 -- members (SECRET_UNITS = "names": only names and levels, the GUIDs stay readable).
+-- The game's Lua (5.1) rounds a tiny negative number up to -0, which prints "-0"; the tests' Lua gives a plain 0
+do
+    local ceil = math.ceil
+    math.ceil = function(x) local n = ceil(x); if n == 0 and x < 0 then return -0.0 end; return n end
+end
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
 SlashCmdList = {}
@@ -36,6 +41,7 @@ end
 function SHARED.IsObjectType(self, t) return self.kind == t or (t == "Button" and self.kind == "CheckButton") end
 function SHARED.GetDrawLayer(self) return rawget(self, "layer") end
 function SHARED.GetTexture(self) return rawget(self, "tex") end
+function SHARED.GetAtlas(self) return rawget(self, "atlasName") end
 function SHARED.GetSize(self) return rawget(self, "w"), rawget(self, "h") end
 function SHARED.GetNumPoints(self) return rawget(self, "point") and 1 or 0 end
 function SHARED.GetPoint(self)
@@ -535,6 +541,32 @@ if CHARACTER_SHEET ~= false then
         t.GetNormalTexture = function() return icon end
         local hl = t:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture("Interface\\FakeSideTab\\Highlight"); t:SetHighlightTexture(hl)
         local ck = t:CreateTexture(nil, "OVERLAY"); ck:SetTexture("Interface\\FakeSideTab\\Checked"); t:SetCheckedTexture(ck)
+    end
+    -- Forever's own column (SIDE_TABS_FOREVER, as on Forever 1.60.1): CharacterFrame.ModeTabs.Tabs, the tabs three
+    -- levels below the window in a frame that clips, a little taller than wide, 2 px apart from 30 below the top, a
+    -- background atlas, an Icon and a SelectedTexture shown on the open one, no checked texture
+    if SIDE_TABS_FOREVER then
+        local modeTabs = CreateFrame("Frame", nil, CharacterFrame)
+        modeTabs.clips = true
+        modeTabs.level = 5
+        local column = CreateFrame("Frame", nil, modeTabs)
+        CharacterFrame.ModeTabs = modeTabs
+        modeTabs.Tabs = {}
+        for i = 1, SIDE_TABS_FOREVER do
+            local t = CreateFrame("CheckButton", nil, column)
+            t.level = 7
+            t:SetSize(44, 50)
+            t:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 0, -30 - (i - 1) * 52)
+            t.left, t.right, t.top, t.bottom = 700, 744, 770 - (i - 1) * 52, 720 - (i - 1) * 52
+            t.Background = t:CreateTexture(nil, "BACKGROUND"); t.Background:SetAtlas("common-sidetab")
+            t.Background:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.Icon = t:CreateTexture(nil, "ARTWORK"); t.Icon:SetAtlas("FakeForeverIcon" .. i)
+            t.Icon:SetPoint("CENTER", t, "CENTER", -2, 0)
+            t.SelectedTexture = t:CreateTexture(nil, "OVERLAY"); t.SelectedTexture:SetAtlas("common-sidetab-selected")
+            t.SelectedTexture:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.SelectedTexture.shown = i == 1
+            modeTabs.Tabs[i] = t
+        end
     end
 end
 
