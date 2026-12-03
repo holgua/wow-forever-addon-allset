@@ -1,5 +1,5 @@
 -- AllSet: what the game shows about any group member, written into the cache as local rows (Cache.lua).
--- The only file that reads a member's class, level, role, zone, distance and status from the game.
+-- The only file that reads a member's class, level, role, zone and status from the game.
 -- Written on every roster scan (join, leave, online, offline), on flag events for that member, and twice a
 -- second for the one player whose panel is open, right before it redraws.
 local _, ns = ...
@@ -20,17 +20,6 @@ local function Zone(unit)
     local where = info and info.name
     if not where or Secret(where) or where == "" then return nil end
     return where
-end
-
--- true or false when the game measured the distance, nil when it didn't (yourself, or it wouldn't say).
--- Not UnitInRange: on Forever (like Midnight) it always returns secret values to add-ons
--- (SecretReturns in the game's API documentation), so it could never say "within 40 yd".
-local NEAR = 40 * 40
-local function Near(unit)
-    if not UnitDistanceSquared or (UnitIsUnit and UnitIsUnit(unit, "player")) then return nil end
-    local d, checked = UnitDistanceSquared(unit)
-    if Secret(d) or Secret(checked) or not checked or type(d) ~= "number" then return nil end
-    return d <= NEAR
 end
 
 local function Status(unit)
@@ -54,7 +43,6 @@ function PR.RefreshGameRows(guid, unit)
     unit = unit or UnitOf(guid)
     if not unit then return false end
     local put = PR.Put
-    put(guid, "game.guid", guid, "local")
     put(guid, "game.unit", unit, "local")
     put(guid, "game.name", PR.FullName(unit), "local")
     put(guid, "game.displayName", PR.DisplayName(unit), "local")
@@ -67,9 +55,6 @@ function PR.RefreshGameRows(guid, unit)
     local status = Status(unit)
     local zone = status ~= "offline" and Zone(unit) or nil
     put(guid, "game.zone", zone, "local")
-    local near = nil
-    if zone ~= nil then near = Near(unit) end
-    put(guid, "game.near", near, "local")
     put(guid, "game.status", status, "local")
     return true
 end
@@ -82,14 +67,13 @@ function PR.RefreshGameStatus(unit)
 end
 
 -- What the game shows about a member, from the cache. No formatting: display does that.
---   zone (name or nil), near (within 40 yd: true, false, or nil when unknown),
+--   zone (name or nil),
 --   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
 --   offlineFor (seconds, or nil when unknown), level (or nil), class (localized), role ("TANK" ...)
 local game = {}             -- reused: the panel asks twice a second and must not make garbage
 function PR.GameState(guid)
     local get = PR.Get
     game.zone = get(guid, "game.zone")
-    game.near = get(guid, "game.near")
     game.status = get(guid, "game.status")
     local since = get(guid, "game.offlineSince")
     game.offlineFor = (game.status == "offline" and since) and (GetTime() - since) or nil

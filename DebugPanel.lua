@@ -9,16 +9,20 @@
 -- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
 -- Every value comes from the cache and carries its source and age: "· local, 41 s ago". A category whose rows all
 -- come from one cache entry carries it once, on its first row.
--- It only formats; text is never cut short, and a panel taller than the screen scrolls.
+-- It only formats; text is never cut short. The categories flow, in order, into as few columns as it takes to fit
+-- the screen's height, as many as the screen is wide; only a panel that still doesn't fit scrolls.
 local _, ns = ...
 local PR = ns.PR
 
-local WIDTH = 440
 local PAD = 12
+-- One column: keys from ROW_X, KEY_W wide; values right-aligned, VALUE_W wide, so that "Player-6937-01F0ADB8 · local,
+-- 0 s ago" or "32 of 54 free (59%) · local, 1 min 25 s ago" stays on one line
+local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, 170, 262
+local COL_W = ROW_X + KEY_W + 12 + VALUE_W + 8      -- 482
+local COL_GAP = 16
+local WIDTH = COL_W + 2 * PAD
 local ROLE = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
-local STATE = { installed = "Has AllSet", missing = "No AllSet", offline = "Offline", checking = "Checking..." }
 local ROW_STATUS = { here = "Here", pending = "Checking...", older = "Unknown, older AllSet", none = "None" }
-local STATUS = { ghost = "Ghost", dead = "Dead", afk = "AFK", dnd = "DND", online = "Online" }
 
 -- "less than 1 min", "28 min", "1 h 5 min"
 function PR.Duration(seconds)
@@ -29,13 +33,6 @@ function PR.Duration(seconds)
     return ("%d h %d min"):format(math.floor(m / 60), m % 60)
 end
 
--- "Offline for 28 min", "Ghost", "Online"
-function PR.StatusText(g)
-    if g.status == "offline" then
-        return g.offlineFor and ("Offline for " .. PR.Duration(g.offlineFor)) or "Offline"
-    end
-    return STATUS[g.status]
-end
 
 -- "12 of 80 free (15%)". Rounded, but never 0% while a slot is free or 100% while one is taken.
 function PR.FreeText(free, total)
@@ -52,7 +49,6 @@ function PR.Ago(seconds)
     return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
 end
 
-local function YesNo(v) return v and "Yes" or "No" end
 local function Age(t) return t and PR.Ago(GetTime() - t) or "Never" end
 
 -- The model is rebuilt every second while the panel is open, so its tables are reused instead of made new: E makes a
@@ -99,23 +95,14 @@ local function Row(rows, label, value, guid, key)
     Add(rows, label, value .. Tag(guid, key))
 end
 
-local CHECK_ANSWER = { you = "Not asked: this is you", offline = "Not asked: offline", waiting = "Waiting",
-                       answered = "Answered", noanswer = "No answer" }
-
 local function PlayerGroup(guid)
     local g = PR.GameState(guid)
-    local classFile = PR.Get(guid, "game.classFile")
     local rows = L()
     Row(rows, "Name", PR.Get(guid, "game.displayName") or "Unknown", guid, "game.displayName")
-    Row(rows, "Name for whispers", PR.Get(guid, "game.name") or "Unknown", guid, "game.name")
-    Row(rows, "GUID", guid, guid, "game.guid")
-    Row(rows, "Unit", PR.Get(guid, "game.unit") or "Unknown", guid, "game.unit")
-    Row(rows, "Class", (g.class or "Unknown") .. (classFile and (" (" .. classFile .. ")") or ""), guid, "game.class")
+    Row(rows, "Class", g.class or "Unknown", guid, "game.class")
     Row(rows, "Level", g.level and tostring(g.level) or "Unknown", guid, "game.level")
     Row(rows, "Role", ROLE[g.role] or "No role", guid, "game.role")
     Row(rows, "Location", g.zone or "Unknown", guid, "game.zone")
-    Row(rows, "Within 40 yd", g.near == nil and "Unknown" or YesNo(g.near), guid, "game.near")
-    Row(rows, "Status", PR.StatusText(g), guid, "game.status")
     return Grp("Player", rows)
 end
 
@@ -125,24 +112,13 @@ local function AllSetGroup(guid)
     elseif protocol then protocol = tostring(protocol)
     else protocol = "Unknown" end
     local rows = L()
-    Row(rows, "State", STATE[PR.State(guid)], guid, "allset.state")
-    Row(rows, "Version", PR.Get(guid, "allset.version") or "Unknown", guid, "allset.version")
-    Row(rows, "Protocol", protocol, guid, "allset.protocol")
-    local at = PR.Get(guid, "check.at")
-    Row(rows, "Last check", at and ("Started " .. PR.Ago(GetTime() - at))
-        or (PR.check and "None since joining" or "None this session"), guid, "check.at")
-    local answer = PR.Get(guid, "check.answer")
-    if answer == "waiting" and PR.check and PR.check.done then answer = "noanswer" end
-    Row(rows, "Answer", CHECK_ANSWER[answer] or "Not asked: joined later", guid, "check.answer")
-    local since = PR.Get(guid, "check.badgeSince")
-    Row(rows, "Badge shown since", since and PR.Ago(GetTime() - since) or "Not shown", guid, "check.badgeSince")
-    local offlineSince = PR.Get(guid, "game.offlineSince")
-    local offline
-    if offlineSince then offline = PR.Ago(GetTime() - offlineSince)
-    elseif PR.Get(guid, "game.status") ~= "offline" then offline = "Not offline"
-    else offline = "Unknown" end
-    Row(rows, "Offline since", offline, guid, "game.offlineSince")
-    Row(rows, "Waiting for a changed row", YesNo(PR.Get(guid, "check.watch") ~= nil), guid, "check.watch")
+    -- One row for whether AllSet is installed and which one: the version, or why there is none
+    local state, version = PR.State(guid), PR.Get(guid, "allset.version")
+    if state == "missing" then Row(rows, "Version", "Not installed", guid, "allset.state")
+    elseif version then Row(rows, "Version", version, guid, "allset.version")
+    elseif state == "checking" then Row(rows, "Version", "Checking...", guid, "allset.state")
+    else Row(rows, "Version", "Unknown", guid, "allset.version") end
+    Row(rows, "Protocol Version", protocol, guid, "allset.protocol")
     return Grp("AllSet", rows)
 end
 
@@ -196,19 +172,18 @@ local function AddOnsGroup(guid)
     return Grp("AddOns", rows)
 end
 
--- "Normal bags" first (the backpack and every normal bag together), with the row's source and age, then each special
--- bag type added up ("Soul Bag total" = "4 of 36 free (11%)"), then every bag slot, the same keys for every player:
--- "4 of 16 free, Bag", "4 of 24 free, Soul Bag", "No bag".
+-- One row per kind of bag, the slots added up: "Normal bags" first (the backpack and every normal bag), with the row's
+-- source and age, then each special bag type in bag order ("Reagent Bags" = "4 of 6 free (67%)").
+local function Plural(name) return name:find("ch$") and (name .. "es") or (name .. "s") end
 local function BagsGroup(guid)
-    local row = PR.Row(guid, "bags")
-    if not row then return One("Bags", "Normal bags", ROW_STATUS[PR.RowStatus(guid, "bags")]) end
-    if not row.known then return One("Bags", "Normal bags", "Unknown, the game didn't say" .. Tag(guid, "bags")) end
+    local row = PR.Row(guid, "space")
+    if not row then return One("Bags", "Normal bags", ROW_STATUS[PR.RowStatus(guid, "space")]) end
+    if not row.known then return One("Bags", "Normal bags", "Unknown, the game didn't say" .. Tag(guid, "space")) end
     local rows = L()
-    Add(rows, "Normal bags", PR.FreeText(row.free, row.total) .. Tag(guid, "bags"))
-    for _, t in ipairs(row.types) do Add(rows, t.name .. " total", PR.FreeText(t.free, t.total)) end
-    for _, slot in ipairs(PR.BAG_SLOTS) do
-        local b = row.bags[slot.bag]
-        Add(rows, slot.label, b and ("%d of %d free, %s"):format(b.free, b.total, b.name) or "No bag")
+    Add(rows, "Normal bags", PR.FreeText(row.free, row.total) .. Tag(guid, "space"))
+    for _, t in ipairs(row.types) do
+        t.plural = t.plural or Plural(t.name)                   -- once per row: no new string on every redraw
+        Add(rows, t.plural, PR.FreeText(t.free, t.total))
     end
     return Grp("Bags", rows)
 end
@@ -388,6 +363,20 @@ if f.SetBackdrop then
     f:SetBackdropBorderColor(0.62, 0.52, 0.30)
 end
 tinsert(UISpecialFrames, "AllSetDebugPanel")     -- Esc closes it
+-- Drag it anywhere by its title or background; where it was left is saved (AllSetDB.debugPos, its top left corner)
+-- and it opens there from then on, for every player
+f:SetMovable(true)
+f:RegisterForDrag("LeftButton")
+f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local left, top = self:GetLeft(), self:GetTop()
+    if not (left and top) then return end
+    PR.db = PR.db or {}
+    PR.db.debugPos = { x = math.floor(left + 0.5), y = math.floor(top + 0.5) }
+    self:ClearAllPoints()
+    self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", PR.db.debugPos.x, PR.db.debugPos.y)
+end)
 PR.debugPanel = f
 
 f.stripe = f:CreateTexture(nil, "ARTWORK")
@@ -405,24 +394,21 @@ local function Text(parent, font, width, justify)
     return fs
 end
 
-local INNER = WIDTH - 2 * PAD
+local INNER = COL_W
 f.name = Text(f, "GameFontNormalLarge", INNER - 24)
 f.name:SetPoint("TOPLEFT", PAD, -PAD - 4)
 f.sub = Text(f, "GameFontHighlightSmall", INNER)
 f.sub:SetText("AllSet")
 
--- The tree scrolls below the header
+-- The tree sits below the header, in a scroll frame for a screen too small for it
 f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
 f.content = CreateFrame("Frame", nil, f.scroll)
 f.content:SetWidth(INNER)
 f.scroll:SetScrollChild(f.content)
 
 local CAT_H, SUB_H = 24, 20                  -- the smallest heights of a category bar and a subcategory line
--- One column for every key: rows start at ROW_X, under a category or a subcategory alike; a subcategory's button sits
--- left of that column, its name in it.
-local ROW_X, SUB_X = 30, 8
-local KEY_RIGHT = math.floor(INNER * 0.5)    -- keys end here, values take the rest, right-aligned
-local VALUE_W = INNER - KEY_RIGHT - 14
+-- One key column in every column: rows start at ROW_X, under a category or a subcategory alike; a subcategory's button
+-- sits left of it, its name in it.
 local GOLD = { 1, 0.82, 0 }
 
 local cats, subs, lines = {}, {}, {}
@@ -491,7 +477,7 @@ end
 
 local function Line(i)
     if not lines[i] then
-        lines[i] = { key = Text(f.content, "GameFontHighlightSmall", KEY_RIGHT - ROW_X),
+        lines[i] = { key = Text(f.content, "GameFontHighlightSmall", KEY_W),
                      value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
     end
     return lines[i]
@@ -499,36 +485,74 @@ end
 
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
+-- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0, going down), then the
+-- blocks are placed in columns
 local y, nCat, nSub, nLine
-local function Mark(kind, obj, path, collapsed)
+local function Mark(kind, obj, path, collapsed, x)
     f.drawnCount = f.drawnCount + 1
     local d = f.drawn[f.drawnCount] or {}
     f.drawn[f.drawnCount] = d
-    d.kind, d.obj, d.path, d.collapsed = kind, obj, path, collapsed
+    d.kind, d.obj, d.path, d.collapsed, d.x, d.y = kind, obj, path, collapsed, x, y
 end
 
 local function DrawRows(rows, path)
-    local x = ROW_X
     for _, row in ipairs(rows) do
         nLine = nLine + 1
         local l = Line(nLine)
         l.key:SetText(row[1])
         l.value:SetText(row[2])
-        l.key:SetWidth(KEY_RIGHT - x)
-        l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", x, y); l.key:Show()
-        l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPRIGHT", -8, y); l.value:Show()
+        l.key:Show(); l.value:Show()
+        Mark("row", l, path, nil, ROW_X)
         y = y - math.max(H(l.key), H(l.value)) - 5
-        Mark("row", l, path)
     end
+end
+
+-- The blocks' heights and where each starts in f.drawn; reused, so a redraw makes no tables
+local blockH, blockFirst = {}, {}
+local nBlocks = 0
+
+-- The lowest column height that fits the blocks, in order, into at most n columns
+local function Fit(n)
+    local total, tallest = 0, 0
+    for i = 1, nBlocks do total = total + blockH[i]; tallest = math.max(tallest, blockH[i]) end
+    local limit = math.max(tallest, math.ceil(total / n))
+    while true do
+        local cols, cur, nextLimit = 1, 0, math.huge
+        for i = 1, nBlocks do
+            if cur > 0 and cur + blockH[i] > limit then
+                nextLimit = math.min(nextLimit, cur + blockH[i])
+                cols, cur = cols + 1, blockH[i]
+            else
+                cur = cur + blockH[i]
+            end
+        end
+        if cols <= n then return limit end
+        limit = nextLimit
+    end
+end
+
+local function Place(d, colX, top)
+    local yy = d.y - top
+    if d.kind == "row" then
+        local l = d.obj
+        l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
+        l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
+    else
+        d.obj:ClearAllPoints(); d.obj:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
+    end
+    d.col = colX
 end
 
 function Draw(m)
     for _, b in ipairs(cats) do b:Hide() end
     for _, b in ipairs(subs) do b:Hide() end
     for _, l in ipairs(lines) do l.key:Hide(); l.value:Hide() end
-    y, nCat, nSub, nLine = 0, 0, 0, 0
+    nCat, nSub, nLine, nBlocks = 0, 0, 0, 0
     f.drawnCount = 0
     for _, group in ipairs(m.groups) do
+        y = 0
+        nBlocks = nBlocks + 1
+        blockFirst[nBlocks] = f.drawnCount + 1
         nCat = nCat + 1
         local c = Cat(nCat)
         local closed = Collapsed(group.name)
@@ -537,12 +561,20 @@ function Draw(m)
         c.plus:SetShown(closed)
         local h = math.max(CAT_H, H(c.label) + 10)
         c:SetHeight(h)
-        c:ClearAllPoints(); c:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, y); c:Show()
+        c:Show()
+        Mark("cat", c, group.name, closed, 0)
         y = y - h - 6
-        Mark("cat", c, group.name, closed)
         if not closed then
             DrawRows(group.rows, group.name)
-            for _, sub in ipairs(group.subs or {}) do
+            for i, sub in ipairs(group.subs or {}) do
+                -- Each subcategory after the first is a block of its own, so that a long category (Cache) can go on
+                -- in the next column instead of making the panel scroll; the first stays with the category's bar
+                if i > 1 then
+                    blockH[nBlocks] = -y
+                    y = 0
+                    nBlocks = nBlocks + 1
+                    blockFirst[nBlocks] = f.drawnCount + 1
+                end
                 nSub = nSub + 1
                 local s = Sub(nSub)
                 local path = group.name .. "/" .. sub.name
@@ -552,25 +584,51 @@ function Draw(m)
                 s.icon:SetTexture(subClosed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
                 local sh = math.max(SUB_H, H(s.label) + 4)
                 s:SetHeight(sh)
-                s:ClearAllPoints(); s:SetPoint("TOPLEFT", f.content, "TOPLEFT", SUB_X, y); s:Show()
+                s:Show()
+                Mark("sub", s, path, subClosed, SUB_X)
                 y = y - sh - 4
-                Mark("sub", s, path, subClosed)
                 if not subClosed then DrawRows(sub.rows, path) end
             end
             y = y - 4
         end
+        blockH[nBlocks] = -y
     end
-    local contentH = -y
-    f.content:SetHeight(contentH)
+    blockFirst[nBlocks + 1] = f.drawnCount + 1
+
+    -- As few columns as fit the screen's height, at most as many as fit its width
     local headH = PAD + 4 + H(f.name) + 4 + H(f.sub) + 10
-    local screen = UIParent:GetHeight() or 0
-    local maxH = screen > 300 and (screen - 40) or 800
-    local height = math.min(headH + contentH + PAD, maxH)
+    local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
+    local maxH = screenH > 300 and (screenH - 40) or 800
+    local room = maxH - headH - PAD
+    local maxCols = screenW > 300 and math.floor((screenW - 40 - 2 * PAD + COL_GAP) / (COL_W + COL_GAP)) or 1
+    maxCols = math.max(1, math.min(maxCols, nBlocks))
+    local limit
+    for k = 1, maxCols do
+        limit = Fit(k)
+        if limit <= room then break end
+    end
+
+    local col, top, tallest = 0, 0, 0
+    for i = 1, nBlocks do
+        if top > 0 and top + blockH[i] > limit then col, top = col + 1, 0 end
+        local colX = col * (COL_W + COL_GAP)
+        for j = blockFirst[i], blockFirst[i + 1] - 1 do Place(f.drawn[j], colX, top) end
+        top = top + blockH[i]
+        tallest = math.max(tallest, top)
+    end
+    f.columns = col + 1
+
+    local contentW = f.columns * COL_W + (f.columns - 1) * COL_GAP
+    f.content:SetWidth(contentW)
+    f.content:SetHeight(tallest)
+    f:SetWidth(contentW + 2 * PAD)
+    f.name:SetWidth(contentW - 24)
+    f.sub:SetWidth(contentW)
+    f:SetHeight(math.min(headH + tallest + PAD, maxH))
     f.sub:ClearAllPoints(); f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -4)
     f.scroll:ClearAllPoints()
     f.scroll:SetPoint("TOPLEFT", PAD, -headH)
     f.scroll:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-    f:SetHeight(height)
 end
 
 function PR.RefreshDebugPanel()
@@ -579,7 +637,7 @@ function PR.RefreshDebugPanel()
     local m = PR.DebugPanelModel(f.guid, Collapsed)
     if not m then f:Hide(); return end
     f.model = m
-    local color = model.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[model.class]
+    local color = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
     local r, g, b = 1, 0.82, 0
     if color then r, g, b = color.r, color.g, color.b end
     f.stripe:SetColorTexture(r, g, b)
@@ -588,12 +646,16 @@ function PR.RefreshDebugPanel()
     Draw(m)
 end
 
--- Opens next to what was clicked: right of a badge, below and left of the minimap button, or in the middle
+-- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
+-- minimap button, or in the middle
 function PR.ShowDebugPanel(guid, anchor, below)
     if not guid then return end
     f.guid = guid
     f:ClearAllPoints()
-    if anchor and below then f:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
+    local pos = PR.db and PR.db.debugPos
+    if pos and type(pos.x) == "number" and type(pos.y) == "number" then
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+    elseif anchor and below then f:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
     elseif anchor then f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0)
     else f:SetPoint("CENTER") end
     f:Show()
