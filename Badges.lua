@@ -7,7 +7,10 @@
 local _, ns = ...
 local PR = ns.PR
 
-local SIZE = 20
+-- 14 px, its gold ring about 17: inside the frame's right edge, centred on the health bar, clear of the name above,
+-- the buffs and debuffs below and the centre status icons (Holger, 3 Dec 2026; at 20 px top right it covered the name
+-- and stuck out of the frame)
+local SIZE = 14
 
 local MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
 local LOOK = {
@@ -78,7 +81,7 @@ end
 local function MakeBadge(uf)
     local b = CreateFrame("Button", nil, uf)
     b:SetSize(SIZE, SIZE)
-    b:SetPoint("TOPRIGHT", uf, "TOPRIGHT", -3, -3)          -- the ring reaches about 1.5 px beyond the icon
+    b:SetPoint("RIGHT", uf.healthBar or uf, "RIGHT", -3, 0)  -- the ring reaches about 1.5 px beyond the icon
     b:SetFrameLevel((uf:GetFrameLevel() or 1) + 10)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.mark = PR.MakeMark(b, SIZE)
