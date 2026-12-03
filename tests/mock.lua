@@ -21,6 +21,32 @@ function SetPortraitTexture(tex, unit) tex.portraitUnit = unit end
 
 -- generic UI object; unknown methods are no-ops
 local function NOOP() end
+-- Methods only some tests need, shared by every object so making one costs nothing more
+SHARED = {}
+-- Where a frame sits on screen (left, right, top, bottom set by a test), what it holds, and its textures as the
+-- game hands them back (the character window's side tabs are found and copied this way)
+function SHARED.GetRight(self) return rawget(self, "right") end
+function SHARED.GetBottom(self) return rawget(self, "bottom") end
+function SHARED.GetChildren(self) return (table.unpack or unpack)(rawget(self, "frames") or {}) end
+function SHARED.GetRegions(self)
+    local r = {}
+    for _, c in ipairs(self.children) do if c.kind == "Texture" then r[#r + 1] = c end end
+    return (table.unpack or unpack)(r)
+end
+function SHARED.IsObjectType(self, t) return self.kind == t or (t == "Button" and self.kind == "CheckButton") end
+function SHARED.GetDrawLayer(self) return rawget(self, "layer") end
+function SHARED.GetTexture(self) return rawget(self, "tex") end
+function SHARED.GetSize(self) return rawget(self, "w"), rawget(self, "h") end
+function SHARED.GetNumPoints(self) return rawget(self, "point") and 1 or 0 end
+function SHARED.GetPoint(self)
+    return rawget(self, "point"), rawget(self, "rel"), rawget(self, "relPoint"), rawget(self, "x"), rawget(self, "y")
+end
+function SHARED.SetHighlightTexture(self, t) self.highlight = t end
+function SHARED.GetHighlightTexture(self) return rawget(self, "highlight") end
+function SHARED.SetCheckedTexture(self, t) self.checkedTex = t end
+function SHARED.GetCheckedTexture(self) return rawget(self, "checkedTex") end
+function SHARED.SetChecked(self, v) self.checked = v and true or false end
+function SHARED.GetChecked(self) return rawget(self, "checked") or false end
 local function Obj(kind, parent)
     local o = { kind = kind, parent = parent, shown = true, ev = {}, sc = {}, children = {}, unit = false, guid = false, model = false, edges = false, state = false }
     function o:RegisterEvent(e) self.ev[e] = true end
@@ -66,9 +92,9 @@ local function Obj(kind, parent)
     function o:SetStatusBarColor(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetStatusBarTexture(t) self.barTexture = t end
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
-    function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
+    function o:CreateTexture(_, layer) local t = Obj("Texture", self); t.layer = layer; self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
-    return setmetatable(o, { __index = function() return NOOP end })     -- one function: keeps garbage counts about AllSet
+    return setmetatable(o, { __index = function(_, k) return SHARED[k] or NOOP end })     -- one function: keeps garbage counts about AllSet
 end
 FRAMES = {}
 -- WINDOW_TEMPLATE = true: the game knows ButtonFrameTemplate (C_XMLUtil.GetTemplateInfo), and a frame made from it has
@@ -85,6 +111,7 @@ function CreateFrame(kind, name, parent, template)
         o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
         o.CloseButton = Obj("Button", o)
     end
+    if parent then parent.frames = rawget(parent, "frames") or {}; parent.frames[#parent.frames + 1] = o end
     if kind == "Frame" and not name then FRAMES[#FRAMES + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
     if name then _G[name] = o end
@@ -456,7 +483,25 @@ PlayerFrame.unit = "player"
 if CHARACTER_SHEET ~= false then
     CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent)
     PaperDollFrame = CreateFrame("Frame", "PaperDollFrame", CharacterFrame)
-    CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollFrame)
+    -- Forever's frame for the item slots, above the character model (PAPERDOLL_ITEMS_FRAME = false: a client without it)
+    if PAPERDOLL_ITEMS_FRAME ~= false then PaperDollItemsFrame = CreateFrame("Frame", "PaperDollItemsFrame", PaperDollFrame) end
+    CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollItemsFrame or PaperDollFrame)
+    -- The window's side tabs down its right edge (SIDE_TABS of them, 2 by default): a frame texture, the icon
+    -- (NormalTexture), a highlight and a checked texture each, 40 px squares 8 px apart
+    CharacterFrame.left, CharacterFrame.right, CharacterFrame.top, CharacterFrame.bottom = 100, 700, 800, 300
+    for i = 1, SIDE_TABS or 2 do
+        local t = CreateFrame("CheckButton", "FakeCharacterSideTab" .. i, CharacterFrame)
+        t:SetSize(40, 40)
+        t:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 2, -40 - (i - 1) * 48)
+        t.left, t.right, t.top, t.bottom = 702, 742, 760 - (i - 1) * 48, 720 - (i - 1) * 48
+        local frame = t:CreateTexture(nil, "BACKGROUND")
+        frame:SetTexture("Interface\\FakeSideTab\\Frame"); frame:SetSize(48, 48); frame:SetPoint("CENTER", t, "CENTER", 2, 0)
+        local icon = t:CreateTexture(nil, "ARTWORK")
+        icon:SetTexture("Interface\\FakeSideTab\\Icon" .. i); icon:SetPoint("TOPLEFT", t, "TOPLEFT", 3, -3)
+        t.GetNormalTexture = function() return icon end
+        local hl = t:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture("Interface\\FakeSideTab\\Highlight"); t:SetHighlightTexture(hl)
+        local ck = t:CreateTexture(nil, "OVERLAY"); ck:SetTexture("Interface\\FakeSideTab\\Checked"); t:SetCheckedTexture(ck)
+    end
 end
 
 local ns = {}

@@ -1,10 +1,15 @@
 # AllSet
 
-## 0.62-alpha
+## 0.63-alpha
 
 - **Slots like the character window.** The details panel's equipment slots now use the game's own slot frames from the character window, at the same size, and each item is framed in its quality colour (white, green, blue, purple) as the character window frames it. Poor items have no colour frame. Empty slots show the game's empty slot picture as the character window does.
 - **Fixed:** an item that requires no level, such as the Ring of Iron Will, had no wear & tear. Its age now counts from its item level. Shirts and tabards still have no age.
 - **Wear & tear for the whole character.** A new *Wear & tear* row above the paper doll shows one number for all equipped items, with a bar of what is left. It is a weighted average: head, chest, legs and the main hand count the most, rings and neck the least; shirt and tabard don't count. Hover it for the worst item and how many items are red.
+
+## 0.62-alpha
+
+- **An AllSet tab on the character window.** Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open.
+- **Fixed:** the AllSet button at the bottom left of the character sheet didn't show: the character model covered it. It now sits above the model, as tall as Pawn's button and level with it, and opens the details panel next to the side tabs instead of over them.
 
 ## 0.61-alpha
 
