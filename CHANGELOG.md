@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.71-alpha
+
+- **No more "-0%".** An item with no wear & tear, and a character with none, now show *0%* in the details panel and its tooltips.
+
 ## 0.69-alpha
 
 - **Pawn's upgrade arrows.** When a player has the Pawn add-on, AllSet asks Pawn about the gear in their bags. A slot with an upgrade waiting in the bags gets a green arrow in its top left corner on the paper doll, and its tooltip says so. Everyone in the group sees the arrows, also without Pawn. The debug panel lists the slots under Equipment.

@@ -5,6 +5,11 @@
 -- realm), subgroup (1 to 8 in a raid).
 -- SECRET_UNITS = true: like in an encounter, the game hands back secret names, GUIDs, levels and maps for the other group
 -- members (SECRET_UNITS = "names": only names and levels, the GUIDs stay readable).
+-- The game's Lua (5.1) rounds a tiny negative number up to -0, which prints "-0"; the tests' Lua gives a plain 0
+do
+    local ceil = math.ceil
+    math.ceil = function(x) local n = ceil(x); if n == 0 and x < 0 then return -0.0 end; return n end
+end
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
 SlashCmdList = {}

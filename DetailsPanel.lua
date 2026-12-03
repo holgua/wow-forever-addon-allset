@@ -278,7 +278,12 @@ Levels = function(n, bare)
     return t .. (t == "1" and " level" or " levels")
 end
 -- A share as a whole number, rounded up, so that a share over a limit never reads as the limit itself
-local function Whole(w) return math.ceil(w - 1e-9) end
+-- Never below 0: in the game's Lua, math.ceil of a tiny negative number is -0, which prints "-0" (Holger in game,
+-- 3 Dec 2026: "-0%" on a ring with no wear & tear)
+local function Whole(w)
+    local n = math.ceil(w - 1e-9)
+    return n > 0 and n or 0
+end
 local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
 
 -- The scale at the bottom of an item's tooltip: a strip of wear & tear from 0 to 100% in its colours, age read on top
