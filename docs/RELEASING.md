@@ -32,6 +32,15 @@ Versions are `0.N-alpha`: 0.2-alpha, 0.3-alpha and so on (0.1 was the only relea
 
 **CurseForge uploads are paused** (since 2 Dec 2026): `CURSEFORGE: "off"` at the top of `.github/workflows/release.yml`, so releases go to GitHub Releases only (WowUp and the install scripts keep working). Set it to `"on"` in a pull request to upload again; the next release after the merge goes to CurseForge.
 
+**Uploading one version to CurseForge** while uploads are paused: Actions → **Upload to CurseForge** → Run workflow, and type the version (an existing tag such as `0.61-alpha`). It builds that version's zip with the same packager, runs its tests and uploads it to CurseForge only; the GitHub release and the tags stay as they are, and the file type follows the version (alpha). A Claude thread starts it with:
+
+```
+gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/curseforge.yml/dispatches \
+  -f ref=main -f 'inputs[version]=0.61-alpha'
+```
+
+Upload a version only when Holger asks for that version. The workflow is `.github/workflows/curseforge.yml`.
+
 **Alpha channel.** Until version 1, every version is uploaded to CurseForge as an alpha file (CurseForge decides the file type from "alpha" in the version). Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha**; they then get every new version as a normal update. On GitHub these are pre-releases. For the fastest route, testers install from GitHub with WowUp instead; see [TESTERS.md](TESTERS.md).
 
 **Moving to version 1:** at the top of `.github/workflows/release.yml`, set `MAJOR` to `"1"` and `CHANNEL` to `""` in a pull request. The next release after the merge is 1.1, uploaded as a release file. Don't push version tags by hand.
