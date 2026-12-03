@@ -221,6 +221,7 @@ local function Whole(w) return math.ceil(w - 1e-9) end
 -- The scale at the bottom of an item's tooltip: a strip of wear & tear from 0 to 100% in its colours, age read on top
 -- (0, 5, 10, 20 levels), durability below (100%, 50%, the rule's minimum, 0%), a white mark for the item on each
 local SCALE_W, SCALE_LABEL_W, SCALE_H, STRIP_H = 300, 62, 46, 6
+local SCALE_LINES = 4                  -- the empty lines under the text the scale covers
 local scale
 local function ScaleFrame()
     if scale then return scale end
@@ -249,6 +250,7 @@ local function ScaleFrame()
     GameTooltip:HookScript("OnTooltipCleared", Off)
     f:Hide()
     scale = f
+    PR.wearScale = f
     return f
 end
 local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
@@ -274,16 +276,15 @@ local function ShowScale(a, w)
     f.ageMark:SetShown(a ~= nil); f.durMark:SetShown(w ~= nil)
     if a then f.ageMark:ClearAllPoints(); f.ageMark:SetPoint("BOTTOM", f, "TOPLEFT", X(a), STRIP_TOP - STRIP_H + 2) end
     if w then f.durMark:ClearAllPoints(); f.durMark:SetPoint("TOP", f, "TOPLEFT", X(w), STRIP_TOP - 2) end
-    if GameTooltip_InsertFrame then
-        GameTooltip_InsertFrame(GameTooltip, f, 4)
-    else                                  -- room made with empty lines, the scale over them
-        for _ = 1, 4 do GameTooltip:AddLine(" ") end
-        if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(SCALE_W) end
-        f:SetParent(GameTooltip)
-        f:ClearAllPoints()
-        f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
-        f:Show()
-    end
+    -- Room made with empty lines, the scale laid over them. Not GameTooltip_InsertFrame: the game's code does
+    -- arithmetic on the tooltip's lines, which can be secret values, and errors once AllSet called it (Holger, in game,
+    -- 3 Dec 2026). Nothing is written to GameTooltip itself, so the game's tooltip stays untainted.
+    for _ = 1, SCALE_LINES do GameTooltip:AddLine(" ") end
+    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(SCALE_W) end
+    f:SetParent(GameTooltip)
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+    f:Show()
 end
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
 

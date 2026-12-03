@@ -2243,18 +2243,22 @@ check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None
       "details: wear & tear: the worse of age and durability lost; one alone; neither")
 WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
+SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
 check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear  88%", "Durability  None",
-               "Age  16 levels", WEAR_TEXT], [GREY, WHITE, WHITE, RED, GREY, RED, GOLD]),
+               "Age  16 levels", WEAR_TEXT] + SCALE_ROOM, [GREY, WHITE, WHITE, RED, GREY, RED, GOLD] + [GOLD] * 4),
       "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, what wear & "
       "tear is: %r" % (tip,))
-sf = g47.GameTooltip.inserted
+sf = g47.PR.wearScale
 x = lambda w: 62 + w * 230 / 100
 check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(88), 2) and not sf.durMark.shown
       and [sf.top[i].text for i in range(1, 5)] == ["0", "5", "10", "20 levels"]
       and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
       and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(0), x(50), x(70)],
       "details: the scale below the tooltip: age on top, durability below, a mark for the ring's age only")
+check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
+      and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
+      "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
 tip = w47.hover(LEAD, "Equipment/", -1)
 check(tip == (["Head", "Not equipped"], [(0.6, 0.6, 0.6), (1, 1, 1)]), "details: an empty slot's tooltip: %r" % (tip,))
 
@@ -2273,10 +2277,10 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       "details: Durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/Durability", 2)
 check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Wear & tear  80%", "Durability  20 / 100 (20%)",
-               "Age  9 levels", WEAR_TEXT], [GREY, WHITE, WHITE, RED, RED, YELLOW, GOLD]),
+               "Age  9 levels", WEAR_TEXT] + SCALE_ROOM, [GREY, WHITE, WHITE, RED, RED, YELLOW, GOLD] + [GOLD] * 4),
       "details: a block's tooltip: the slot in grey, the item in its quality colour, item level, wear & tear, "
       "durability in red, age: %r" % (tip,))
-sf = g47.GameTooltip.inserted
+sf = g47.PR.wearScale
 check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(66), 2)
       and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
 tip = w47.hover(LEAD, "Equipment/Durability", 1)
