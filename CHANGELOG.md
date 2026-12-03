@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.65-alpha
+## 0.66-alpha
 
 - **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
+
+## 0.65-alpha
+
+- **Your character in 3D.** The middle of the details panel's paper doll now shows the player's character in 3D, like the game's character window: the whole body, wearing what they wear now, between the slot columns. When the game doesn't show that player (too far away, in another zone or offline), the class crest stays in its place, and the character comes back by itself when they are near again.
 
 ## 0.64-alpha
 

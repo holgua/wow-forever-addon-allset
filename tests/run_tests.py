@@ -52,7 +52,7 @@ class World:
                 self.clients[key_of(m)] = self._client(i, version)
 
     def _roster(self, lua, members=None):
-        keys = ("level", "role", "map", "near", "afk", "dnd", "dead", "ghost", "splitName", "realm")
+        keys = ("level", "role", "map", "near", "unseen", "afk", "dnd", "dead", "ghost", "splitName", "realm")
         rows = []
         for i, m in enumerate(members or self.members):
             d = {"name": m["name"], "guid": m["guid"], "class": m["cls"], "online": m["online"],
@@ -2478,17 +2478,23 @@ check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(68, 272), (102, 272), (136, 272)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
-# Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns
+# Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns, while
+# the game doesn't draw the character (out of sight: the 3D character's tests are below)
+w47.clients[LEAD].execute("SEEN_UnitIsVisible = UnitIsVisible; UnitIsVisible = function() return false end")
+g47.NOW = w47.now; g47.PR.RefreshDetailsPanel()
 fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                              "then return l.doll.figure end end end)()")
 check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
       and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (120, 120)
       and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -134),
       "details: the paladin's class crest, 120 px, centred between the slots")
+w47.clients[LEAD].execute("UnitIsVisible = SEEN_UnitIsVisible")
+g47.PR.RefreshDetailsPanel()
 # With the game's Class Trial ring atlas (188 px, sharp at 120; Holger picked it 3 Dec 2026) the crest is that ring;
 # the 64 px circle above stays the fallback when C_Texture doesn't know the atlas
 def doll_figure(cls, atlases):
     wr = World([dict(name=SOLO, cls=cls, addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
+    wr.clients[SOLO].execute("UnitIsVisible = nil")      # a game without it: the crest
     wr.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return (%s)[name] and {} or nil end }"
                              % ("{" + ", ".join("['%s'] = true" % a for a in atlases) + "}"))
     click_minimap(wr, SOLO)
@@ -2783,6 +2789,57 @@ click_minimap(wv, SOLO)
 figv = wv.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                              "then return l.doll.figure end end end)()")
 check(figv is not None and not figv.shown, "details: no class crest without CLASS_ICON_TCOORDS")
+
+# The character in 3D between the slots (Holger, 3 Dec 2026), like the game's Character window: the whole body,
+# 170 px wide and as tall as the doll, below the slots, while the game draws the player; the crest otherwise
+DOLL_LUA = "(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') then return l.doll end end end)()"
+wm = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest")])
+gm = wm.g(SOLO)
+click_minimap(wm, SOLO)
+for _ in range(6):
+    gm.PR.RefreshDetailsPanel()
+dm = wm.clients[SOLO].eval(DOLL_LUA)
+ch = dm.character
+check(ch.kind == "PlayerModel" and ch.shown and ch.modelUnit == "player" and not dm.figure.shown
+      and (ch.w, ch.h) == (170, 302) and (ch.point, ch.relPoint, ch.x, ch.y) == ("TOP", "TOP", 0, 0),
+      "details: your own character in 3D between the slots, 170 x 302, no crest: %r"
+      % ((ch.kind, ch.shown, ch.modelUnit, dm.figure.shown, ch.w, ch.h),))
+check(ch.setUnits == 1, "details: the game is given the character once, not on every redraw: %r" % ch.setUnits)
+# A new equipment row (a gear swap) draws the character again, with what they wear now
+wm.clients[SOLO].execute("EQUIPPED[10] = 25")
+wm.fire(SOLO, "PLAYER_EQUIPMENT_CHANGED", 10, False)
+wm.run(2)
+gm.NOW = wm.now; gm.PR.RefreshDetailsPanel()
+check(ch.setUnits == 2, "details: an equipment change draws the character again: %r" % ch.setUnits)
+# Closed, nothing is drawn or loaded
+gm.PR.HideDetailsPanel()
+wm.run(5)
+check(ch.setUnits == 2 and not gm.AllSetDetailsPanel.shown, "details: no character loaded while the panel is closed")
+
+# A party member: in 3D while near, the crest while out of sight (too far, another zone) or offline, and back
+wp = World(details_party())
+gp = wp.g(LEAD)
+borin = wp.guid("Borin Stonehand")
+wp.slash(LEAD, ""); wp.run(3.5)
+gp.NOW = wp.now
+gp.PR.detailsPanel.ShowFor(gp.PR.detailsPanel, borin)
+wp.details(LEAD)
+dp = wp.clients[LEAD].eval(DOLL_LUA)
+unit = gp.PR.Get(borin, "game.unit")
+check(dp.character.shown and dp.character.modelUnit == unit and unit.startswith("party") and not dp.figure.shown,
+      "details: a party member nearby in 3D: %r" % ((dp.character.shown, dp.character.modelUnit, unit),))
+def set_member(field, value):
+    wp.clients[LEAD].execute("for _, m in ipairs(ROSTER) do if m.guid == '%s' then m.%s = %s end end"
+                             % (borin, field, value))
+    gp.PR.RefreshDetailsPanel()
+set_member("unseen", "true")
+check(not dp.character.shown and dp.figure.shown and gp.PR.Get(borin, "game.visible") is False,
+      "details: out of sight, the crest instead of the character")
+set_member("unseen", "false")
+check(dp.character.shown and not dp.figure.shown and dp.character.setUnits == 2,
+      "details: back in sight, the character is drawn again: %r" % dp.character.setUnits)
+set_member("online", "false")
+check(not dp.character.shown and dp.figure.shown, "details: offline, the crest")
 # Garbage: a redraw makes almost none (it redraws twice a second)
 click_minimap(w47, LEAD)
 g47.collectgarbage("collect"); g47.collectgarbage("stop")
