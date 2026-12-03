@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.63-alpha
+## 0.64-alpha
 
 - **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
+
+## 0.63-alpha
+
+- **Badges clear of the name.** The badge on the group frames is smaller and sits inside the frame's right edge, centred on the health bar, so it no longer covers the player's name or sticks out of the frame.
 
 ## 0.62-alpha
 

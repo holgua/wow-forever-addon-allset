@@ -368,6 +368,9 @@ mark = w.g(LEAD).PR.BadgeFor(w.guid("Borin Stonehand")).mark
 check(mark.border.tex == "Interface\\Minimap\\MiniMap-TrackingBorder" and mark.icon.mask is not None
       and mark.icon.mask.tex == "Interface\\CharacterFrame\\TempPortraitAlphaMask" and mark.bg.tex == "Interface\\Minimap\\UI-Minimap-Background",
       "badges are round like the minimap button: its gold ring and dark disc")
+bb = w.g(LEAD).PR.BadgeFor(w.guid("Borin Stonehand"))
+check((bb.point, bb.relPoint, bb.x, bb.y, bb.w) == ("RIGHT", "RIGHT", -3, 0, 14) and mark.w == 14,
+      "badges sit inside the frame's right edge, centred, 14 px: clear of the name (%r)" % ((bb.point, bb.relPoint, bb.x, bb.y, bb.w),))
 r = w.last(LEAD)
 check(r["installed"] == 3 and r["total"] == 5, "summary counts 3 of 5")
 line = w.prints(LEAD)[-1]
