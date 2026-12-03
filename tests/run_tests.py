@@ -98,6 +98,7 @@ class World:
         g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
         g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
         g.SIDE_TABS = self.members[idx].get("side_tabs", 2)     # the character window's side tabs
+        g.SIDE_TABS_FOREVER = self.members[idx].get("forever_tabs", False)   # Forever's own: how many
         g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
@@ -2106,10 +2107,47 @@ check(w3t.clients[SOLO].eval("AllSetCharacterTab.rel == FakeCharacterSideTab6"),
 w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
 c0t = w0t.clients[SOLO]
 c0t.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+check(w0t.g(SOLO).PR.CharacterTab() is None, "character tab: no side tabs yet: it waits a frame for them to be laid out")
+w0t.run(1)
 t0 = w0t.g(SOLO).PR.CharacterTab()
-check(t0 is not None and t0.point == "TOPLEFT" and c0t.eval("AllSetCharacterTab.rel == CharacterFrame") and t0.relPoint == "TOPRIGHT"
-      and t0.w == 32 and t0.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet",
-      "character tab: no side tabs to copy: a 32 px side tab of the classic look at the window's right edge")
+check(t0 is not None and t0.point == "BOTTOMLEFT" and c0t.eval("AllSetCharacterTab.rel == CharacterFrame")
+      and t0.relPoint == "BOTTOMRIGHT" and t0.w == 32 and t0.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet"
+      and t0.level > c0t.eval("CharacterFrame:GetFrameLevel()"),
+      "character tab: no side tabs to copy: a 32 px side tab of the classic look low on the window's right edge, "
+      "above the window, not under the first side tab")
+
+# 42d. Forever's own side tabs (Holger, 3 Dec 2026: the tab was missing in game): CharacterFrame.ModeTabs.Tabs, three
+# levels below the window in a frame that clips; the AllSet tab goes below the last, on the window, drawn like them
+wft = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0, forever_tabs=6)])
+cft = wft.clients[SOLO]
+gft = wft.g(SOLO)
+check(len(list(gft.PR.CharacterSideTabs(gft.CharacterFrame).values())) == 6
+      and cft.eval("PR.CharacterSideTabs(CharacterFrame)[1] == CharacterFrame.ModeTabs.Tabs[1]")
+      and cft.eval("PR.CharacterSideTabs(CharacterFrame)[6] == CharacterFrame.ModeTabs.Tabs[6]"),
+      "Forever tabs: all six found, top to bottom, from the window's own list")
+cft.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+ft = gft.PR.CharacterTab()
+check(ft is not None and cft.eval("AllSetCharacterTab.parent == CharacterFrame") and ft.w == 44 and ft.h == 50
+      and ft.level == 7, "Forever tabs: the AllSet tab on the window (not in the clipping column), their size and level")
+check(ft.point == "TOPLEFT" and cft.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]")
+      and ft.relPoint == "BOTTOMLEFT" and ft.y == -2, "Forever tabs: below the sixth, 2 apart like them")
+atl = [c.GetAtlas(c) for c in ft.children.values() if c.kind == "Texture"]
+check("common-sidetab" in atl and not any(a and a.startswith("FakeForeverIcon") for a in atl)
+      and ft.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ft.icon.layer == "ARTWORK",
+      "Forever tabs: their frame around AllSet's icon, not the last tab's icon: %r" % atl)
+check(ft.checkedTex is not None and ft.checkedTex.GetAtlas(ft.checkedTex) == "common-sidetab-selected",
+      "Forever tabs: lit with their selected look")
+gft.PR.HideDetailsPanel()
+ft.sc.OnClick(ft, "LeftButton")
+check(gft.AllSetDetailsPanel.IsShown(gft.AllSetDetailsPanel) and ft.checked
+      and cft.eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs.Tabs[1]"),
+      "Forever tabs: a click opens your own details panel right of the first tab")
+# A tab hidden (Honor before it's earned) isn't one; the AllSet tab goes below the last one shown
+cft.execute("CharacterFrame.ModeTabs.Tabs[6]:Hide(); CharacterFrame.sc.OnShow(CharacterFrame)")
+check(cft.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]"), "Forever tabs: below the last one shown")
+wft.run(1)
+check(cft.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]") and cft.eval("PR.CharacterTab() == AllSetCharacterTab"),
+      "Forever tabs: placed again a frame later, still one tab")
 
 
 # 44. Hunter pet food: what the hunter's pet eats and still likes, in the Consumables branch

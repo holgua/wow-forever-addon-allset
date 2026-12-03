@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.71-alpha
+
+- **Fixed:** the AllSet tab on the character window was missing on WoW Forever. It now sits below the window's last side tab (Character, Reputation, Skills, Honor, Currency and so on), drawn like them around AllSet's icon, and opens your details panel.
+
 ## 0.70-alpha
 
 - Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name.
