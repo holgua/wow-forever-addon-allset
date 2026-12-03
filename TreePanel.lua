@@ -134,11 +134,10 @@ function PR.NewTreePanel(o)
     end
     tinsert(UISpecialFrames, o.frameName)     -- Esc closes it
     -- Drag it anywhere by its title or background; where it was left is saved (its top left corner) and it opens
-    -- there from then on, for every player. o.onDragStart lets another panel that sits next to it stay where it is.
+    -- there from then on, for every player.
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self)
-        if self.onDragStart then self.onDragStart() end
         self:StartMoving()
     end)
     f:SetScript("OnDragStop", function(self)
@@ -723,9 +722,6 @@ function PR.NewTreePanel(o)
         f:Show()
         f.Refresh()
     end
-
-    -- Whether it is placed next to another frame rather than where it was dragged to
-    function f.Saved() local pos = PR.db and PR.db[o.posKey]; return pos and type(pos.x) == "number" end
 
     -- Times and the game's view change without events: look twice a second
     local acc = 0

@@ -54,7 +54,7 @@ function PR.ShowTooltip(owner, anchor, dragLine)
     GameTooltip:SetOwner(owner or UIParent, anchor or "ANCHOR_LEFT")
     GameTooltip:SetText("AllSet")
     if dragLine then           -- the minimap button
-        GameTooltip:AddLine("Click: everything AllSet knows about you", 1, 1, 1)
+        GameTooltip:AddLine("Click: your details panel", 1, 1, 1)
         GameTooltip:AddLine("Drag: move around the minimap", 1, 1, 1)
     else                       -- the add-on menu
         GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
@@ -91,7 +91,7 @@ local function Make()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
-    b:SetScript("OnClick", function(self) PR.ShowOwnPanels(self, true) end)
+    b:SetScript("OnClick", function(self) PR.ShowOwnDetailsPanel(self, true) end)
     b:SetScript("OnEnter", function(self) PR.ShowTooltip(self, "ANCHOR_LEFT", true) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnDragStart", function(self)
