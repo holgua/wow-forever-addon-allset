@@ -97,6 +97,8 @@ class World:
         g.LOCALE = self.members[idx].get("locale")
         g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
         g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
+        g.SIDE_TABS = self.members[idx].get("side_tabs", 2)     # the character window's side tabs
+        g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
                                     "diet": lua.table_from(self.members[idx]["pet"][1])})
@@ -2009,12 +2011,15 @@ check(not any("..." in l or "…" in l for l in w37.prints(LEAD)), "minimap: no 
 # 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
 # right); a click opens your own details panel next to the character window, and checks nothing
 cb = g37.PR.CharacterButton()
-check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollFrame"),
-      "character sheet: the button is on the paper doll after login")
-check(cb.point == "BOTTOMLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
-      and cb.relPoint == "BOTTOMLEFT" and cb.x == 0 and cb.y < 0,
-      "character sheet: bottom left, below the left slot column")
-check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 46,
+check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollItemsFrame"),
+      "character sheet: the button is on the frame of the item slots, above Forever's character model, after login")
+check(cb.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
+      and cb.relPoint == "BOTTOMLEFT" and cb.x == -6 and cb.y == -18 and cb.h == 24,
+      "character sheet: bottom left, below the left slot column, where Pawn's goes on the left, as tall as Pawn's")
+wpd = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_items_frame=True)])
+check(wpd.clients[SOLO].eval("AllSetCharacterButton.parent == PaperDollFrame"),
+      "character sheet: on the paper doll itself when the game has no frame for the item slots")
+check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 48,
       "character sheet: AllSet's icon and its name, wide enough for both")
 cb.sc.OnEnter(cb)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"],
@@ -2028,14 +2033,71 @@ w37.deliver(); w37.run(4)
 dp37 = g37.AllSetDetailsPanel
 check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37 and w37.panel(LEAD) is None,
       "character sheet: a click opens your own details panel only and checks nothing")
-check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == CharacterFrame")
-      and dp37.relPoint == "TOPRIGHT", "character sheet: the details panel opens to the right of the character window")
+check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == FakeCharacterSideTab1")
+      and dp37.relPoint == "TOPRIGHT", "character sheet: the details panel opens right of the character window's side tabs")
 w37.clients[LEAD].execute("CB_BEFORE = PR.CharacterButton()")
 w37.fire(LEAD, "PLAYER_LOGIN")
 check(w37.clients[LEAD].eval("PR.CharacterButton() == CB_BEFORE"), "character sheet: one button, not a new one per login")
 wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_character_sheet=True)])
 check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterButton is None,
       "character sheet: a client without it gets no button and no error")
+wnt = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
+bnt = wnt.g(SOLO).PR.CharacterButton()
+bnt.sc.OnClick(bnt, "LeftButton")
+check(wnt.clients[SOLO].eval("AllSetDetailsPanel.rel == CharacterFrame"),
+      "character sheet: without side tabs, the details panel opens right of the character window")
+
+# 42c. The character window's side tabs: an AllSet tab below the last one, copied from it (frame, highlight, checked)
+# around AllSet's icon; a click opens your own details panel next to the tabs and lights the tab, a second closes it
+c37 = w37.clients[LEAD]
+check(g37.PR.CharacterTab() is None, "character tab: made only when the character window first opens")
+c37.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+ct = g37.PR.CharacterTab()
+check(ct is not None and c37.eval("AllSetCharacterTab.parent == CharacterFrame") and ct.w == 40 and ct.h == 40,
+      "character tab: on the character window, the size of its side tabs")
+check(ct.point == "TOPLEFT" and c37.eval("AllSetCharacterTab.rel == FakeCharacterSideTab2") and ct.relPoint == "BOTTOMLEFT"
+      and ct.x == 0 and ct.y == -8, "character tab: below the last side tab, as far from it as the tabs are apart")
+texs = [c.tex for c in ct.children.values() if c.kind == "Texture"]
+check("Interface\\FakeSideTab\\Frame" in texs and "Interface\\AddOns\\AllSet\\Media\\AllSet" in texs
+      and not any(t and t.startswith("Interface\\FakeSideTab\\Icon") for t in texs),
+      "character tab: the side tab's frame around AllSet's icon, not the other tab's icon: %r" % texs)
+check(ct.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ct.icon.layer == "ARTWORK"
+      and c37.eval("AllSetCharacterTab.icon.rel == AllSetCharacterTab"), "character tab: the icon where the side tab has its own")
+check(ct.highlight.tex == "Interface\\FakeSideTab\\Highlight" and ct.checkedTex.tex == "Interface\\FakeSideTab\\Checked",
+      "character tab: the side tab's highlight and checked look")
+ct.sc.OnEnter(ct)
+check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"], "character tab: tooltip")
+g37.PR.HideDetailsPanel()
+sent37 = len(w37.sent)
+ct.sc.OnClick(ct, "LeftButton")
+dp37 = g37.AllSetDetailsPanel
+check(dp37.IsShown(dp37) and w37.details(LEAD)["name"] == LEAD and ct.checked and len(w37.sent) == sent37,
+      "character tab: a click opens your own details panel, lights the tab and sends nothing")
+check(dp37.point == "TOPLEFT" and c37.eval("AllSetDetailsPanel.rel == FakeCharacterSideTab1") and dp37.relPoint == "TOPRIGHT",
+      "character tab: the panel opens right of the side tabs, level with the first")
+ct.sc.OnClick(ct, "LeftButton")
+check(not dp37.IsShown(dp37) and not ct.checked, "character tab: a second click closes it and the tab goes dark")
+g37.PR.ShowOwnDetailsPanel(None, False)
+ct.sc.OnUpdate(ct, 0.3)
+check(ct.checked, "character tab: lit while your panel is open, however it was opened")
+g37.PR.HideDetailsPanel()
+ct.sc.OnUpdate(ct, 0.3)
+check(not ct.checked, "character tab: dark once it is closed")
+c37.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+check(c37.eval("PR.CharacterTab() == AllSetCharacterTab") and c37.eval("AllSetCharacterTab.rel == FakeCharacterSideTab2"),
+      "character tab: one tab, placed again each time the window opens")
+check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 2, "character tab: its own tab isn't taken for a side tab")
+# More tabs (a higher level): still below the last; none to copy: the classic side tab's look at the window's edge
+w3t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=6)])
+w3t.clients[SOLO].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+check(w3t.clients[SOLO].eval("AllSetCharacterTab.rel == FakeCharacterSideTab6"), "character tab: below the sixth of six side tabs")
+w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
+c0t = w0t.clients[SOLO]
+c0t.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+t0 = w0t.g(SOLO).PR.CharacterTab()
+check(t0 is not None and t0.point == "TOPLEFT" and c0t.eval("AllSetCharacterTab.rel == CharacterFrame") and t0.relPoint == "TOPRIGHT"
+      and t0.w == 32 and t0.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet",
+      "character tab: no side tabs to copy: a 32 px side tab of the classic look at the window's right edge")
 
 
 # 44. Hunter pet food: what the hunter's pet eats and still likes, in the Consumables branch

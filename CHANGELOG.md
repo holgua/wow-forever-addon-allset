@@ -1,8 +1,13 @@
 # AllSet
 
-## 0.62-alpha
+## 0.63-alpha
 
 - **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
+
+## 0.62-alpha
+
+- **An AllSet tab on the character window.** Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open.
+- **Fixed:** the AllSet button at the bottom left of the character sheet didn't show: the character model covered it. It now sits above the model, as tall as Pawn's button and level with it, and opens the details panel next to the side tabs instead of over them.
 
 ## 0.61-alpha
 
