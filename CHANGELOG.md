@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.68-alpha
+
+- **Tooltips on every bar.** Hover a bar in the details panel to see what it counts. Bags lists each bag with its free and total slots; a special bag's bar lists only bags of that type. Buff food, Plain food, Drinks, Health potions and Mana potions list each item with its count and the level it requires, then, under *Not counted*, what the player carries that doesn't count and why: *Level 1, too low* (more than 15 levels below the player), *Level 25, too high*, or a Healthstone (*Never counted*). Item names show in their quality colour. At the bottom, the bar's colour scale with a white mark for the player.
+- These lists travel only when someone hovers a bar, and only from the player hovered. A check doesn't send them, so a raid's traffic stays as it was. The tooltip shows *Checking...* for a moment, then fills in by itself.
+
 ## 0.67-alpha
 
 - **Slots like the character window.** The details panel's equipment slots now use the game's own slot frames from the character window, at the same size, and each item is framed in its quality colour (white, green, blue, purple) as the character window frames it. Poor items have no colour frame. Empty slots show the game's empty slot picture as the character window does.

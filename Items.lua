@@ -14,6 +14,9 @@
 --   frequent true: the value changes all the time (bags with every loot, equipment with every death and
 --           gear change). Read again right before every answer and check, announced in an F message at
 --           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
+--   onDemand true: only the details panel's tooltips use it (Holger, 3 Dec 2026). Its fingerprint travels like any
+--           other, but a client asks for the row only while the mouse is on a bar that shows it (PR.AskOnDemand), never
+--           in a check: a raid of 40 would otherwise send twice as much while playing
 local _, ns = ...
 local PR = ns.PR
 
@@ -88,25 +91,36 @@ do
     end
 end
 
+-- One bag slot: its slots and free slots, the bag's item ID (0 for the backpack, nil when the game doesn't say) and,
+-- for a special bag, its type ("<class>.<subclass>", "?" when the game doesn't say); nil when the slot holds no bag
+local function BagInfo(slot)
+    local c, bag = C_Container, slot.bag
+    local n = c.GetContainerNumSlots(bag)
+    local f, family = c.GetContainerNumFreeSlots(bag)
+    if not (type(n) == "number" and n > 0 and not PR.Secret(n) and type(f) == "number" and not PR.Secret(f)) then return end
+    local inv = c.ContainerIDToInventoryID and bag > 0 and c.ContainerIDToInventoryID(bag)
+    local itemID = bag == 0 and 0 or (inv and GetInventoryItemID and GetInventoryItemID("player", inv))
+    if PR.Secret(itemID) or type(itemID) ~= "number" then itemID = nil end
+    local kind
+    if slot.reagent or (type(family) == "number" and not PR.Secret(family) and family ~= 0) then
+        local classID, subClassID
+        if itemID and itemID > 0 and C_Item and C_Item.GetItemInfoInstant then
+            classID, subClassID = select(6, C_Item.GetItemInfoInstant(itemID))
+        end
+        kind = (classID and subClassID) and (classID .. "." .. subClassID) or "?"
+    end
+    return n, f, itemID, kind
+end
+
 local function ReadBags()
     local c = C_Container
     if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown-api" end
     local free, total = 0, 0
     local kinds, byKind = {}, {}
     for _, slot in ipairs(PR.BAG_SLOTS) do
-        local bag = slot.bag
-        local n = c.GetContainerNumSlots(bag)
-        local f, family = c.GetContainerNumFreeSlots(bag)
-        if type(n) == "number" and n > 0 and not PR.Secret(n) and type(f) == "number" and not PR.Secret(f) then
-            local special = slot.reagent or (type(family) == "number" and not PR.Secret(family) and family ~= 0)
-            if special then
-                local inv = c.ContainerIDToInventoryID and bag > 0 and c.ContainerIDToInventoryID(bag)
-                local itemID = inv and GetInventoryItemID and GetInventoryItemID("player", inv)
-                local classID, subClassID
-                if itemID and C_Item and C_Item.GetItemInfoInstant then
-                    classID, subClassID = select(6, C_Item.GetItemInfoInstant(itemID))
-                end
-                local kind = (classID and subClassID) and (classID .. "." .. subClassID) or "?"
+        local n, f, _, kind = BagInfo(slot)
+        if n then
+            if kind then
                 local t = byKind[kind]
                 if not t then
                     t = { kind = kind, free = 0, total = 0 }
@@ -124,6 +138,23 @@ local function ReadBags()
     return table.concat(parts, ",")
 end
 
+-- Each bag on its own, for the Bags bars' tooltips (onDemand, Holger, 3 Dec 2026): "<bag>:<item ID>:<free>/<total>",
+-- and ":<class>.<subclass>" after a special bag (the same test as the space row), comma-separated in bag order:
+-- "0:0:2/16,1:4245:2/14,5:22250:4/12:1.11". The backpack's item ID is 0, "?" when the game doesn't say.
+local function ReadBagList()
+    local c = C_Container
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown-api" end
+    local parts = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local n, f, itemID, kind = BagInfo(slot)
+        if n then
+            parts[#parts + 1] = ("%d:%s:%d/%d%s"):format(slot.bag, itemID and tostring(itemID) or "?", f, n,
+                                                         kind and (":" .. kind) or "")
+        end
+    end
+    return table.concat(parts, ",")
+end
+
 -- The game's names for special bags (C_Item.GetItemSubClassInfo gives them in the player's language); these
 -- English ones only when it doesn't. Item class 1 is Container, 11 is Quiver.
 local BAG_TYPE_NAMES = {
@@ -138,6 +169,23 @@ function PR.BagTypeName(kind)
         and C_Item.GetItemSubClassInfo(tonumber(classID), tonumber(subClassID))
     if type(name) == "string" and name ~= "" then return name end
     return BAG_TYPE_NAMES[kind] or "Special bag"
+end
+
+-- { known, bags = { { bag, label, itemID (0 the backpack, nil unknown), free, total, kind (nil for a normal bag) } } }
+local function DecodeBagList(value)
+    if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
+    local label = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do label[slot.bag] = slot.label end
+    local out = { known = true, bags = {} }
+    for part in value:gmatch("[^,]+") do
+        local bag, id, free, total, kind = part:match("^(%d+):([%d?]+):(%d+)/(%d+):?([%d.?]*)$")
+        if bag then
+            bag = tonumber(bag)
+            out.bags[#out.bags + 1] = { bag = bag, label = label[bag] or ("Bag " .. bag), itemID = tonumber(id),
+                                        free = tonumber(free), total = tonumber(total), kind = kind ~= "" and kind or nil }
+        end
+    end
+    return out
 end
 
 -- { known, free, total (normal bags), types = { { kind, name, free, total }, ... } (special bags per type, in bag
@@ -351,6 +399,7 @@ local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
 local foodKind = {}     -- [itemID] = { buff, food, drink, health, mana, level } or false (none of them); only for items the game has loaded
 local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
+local healthstone = {}   -- [itemID] = true: a Healthstone, never counted, listed in the foodList row
 local foodPending, petFoodPending = false, false
 -- The tooltip words FoodKind looks for, per game language (GetLocale), lower case. German from the Forever 1.60.1
 -- client's own text, quoted by German item databases (3 Dec 2026): food "Stellt im Verlauf von 18 Sek. 76 Punkt(e)
@@ -404,7 +453,10 @@ local function FoodKind(itemID)
     end
     local kind = false
     if potion then
-        if words.healthstone and text:find(words.healthstone, 1, true) then foodKind[itemID] = false; return false end
+        if words.healthstone and text:find(words.healthstone, 1, true) then
+            foodKind[itemID], healthstone[itemID] = false, true
+            return false
+        end
         local health = text:find(restoresHealth) ~= nil
         local mana = text:find(restoresMana) ~= nil
         if health or mana then kind = { health = health, mana = mana, level = level } end
@@ -434,7 +486,9 @@ local function HasMana()
     return not NO_MANA[select(2, UnitClass("player")) or ""]
 end
 
-local function ReadFood()
+-- Every stack in the bags: each(itemID, count, kind, fits) for food, drinks, potions and Healthstones (kind false for a
+-- Healthstone), in bag order. Returns nil, or why the value is unknown.
+local function ScanFood(each)
     local c = C_Container
     if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfoInstant
             and C_Item.GetItemInfo and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return "unknown-api" end
@@ -443,7 +497,6 @@ local function ReadFood()
     if PR.Secret(level) then return "unknown-secret" end
     if type(level) ~= "number" then return "unknown" end
     foodPending = false
-    local buff, food, drink, health, mana = 0, 0, 0, 0, 0
     for _, slot in ipairs(PR.BAG_SLOTS) do
         local total = c.GetContainerNumSlots(slot.bag)
         for i = 1, (type(total) == "number" and not PR.Secret(total)) and total or 0 do
@@ -451,21 +504,78 @@ local function ReadFood()
             local id, count = info and info.itemID, info and info.stackCount
             if type(id) == "number" and type(count) == "number" and not PR.Secret(id) and not PR.Secret(count) then
                 local kind = FoodKind(id)
-                local fits = kind and kind.level <= level
-                    and (kind.buff or kind.level >= level - PR.FOOD_LEVEL_WINDOW)
-                if fits then
-                    if kind.buff then buff = buff + count end
-                    if kind.food then food = food + count end
-                    if kind.drink then drink = drink + count end
-                    if kind.health then health = health + count end
-                    if kind.mana then mana = mana + count end
+                if kind then
+                    local why = kind.level > level and "h"
+                        or (not kind.buff and kind.level < level - PR.FOOD_LEVEL_WINDOW and "l") or nil
+                    each(id, count, kind, why)
+                elseif healthstone[id] then
+                    each(id, count, false, "s")
                 end
             end
         end
     end
+end
+
+local function ReadFood()
+    local buff, food, drink, health, mana = 0, 0, 0, 0, 0
+    local unknown = ScanFood(function(_, count, kind, why)
+        if why then return end
+        if kind.buff then buff = buff + count end
+        if kind.food then food = food + count end
+        if kind.drink then drink = drink + count end
+        if kind.health then health = health + count end
+        if kind.mana then mana = mana + count end
+    end)
+    if unknown then return unknown end
     local hasMana = HasMana()
     return ("%d,%d,%s,%d,%s"):format(buff, food, hasMana and tostring(drink) or "-", health,
                                      hasMana and tostring(mana) or "-")
+end
+
+-- Each food, drink, potion and Healthstone in the bags, for the Consumables bars' tooltips (onDemand, Holger, 3 Dec
+-- 2026): "<item ID>:<count>:<kinds>", and ":<why>" after one that doesn't count, comma-separated, stacks of the same item
+-- added up, in bag order: "4542:8:f,3220:4:bf,1205:6:d,4540:20:f:l,929:2:h,5512:1:h:s". Kinds: b buff food, f plain
+-- food, d drink, h health potion, m mana potion (d and m only for a player with mana); why: l more than
+-- FOOD_LEVEL_WINDOW levels below the player, h above the player's level, s a Healthstone. The same scan as the food
+-- row, so the two always agree; "-" for no such item.
+local function ReadFoodList()
+    local order, byID = {}, {}
+    local hasMana = HasMana()
+    local unknown = ScanFood(function(id, count, kind, why)
+        local e = byID[id]
+        if not e then
+            local k = not kind and "h" or ((kind.buff and "b" or "") .. (kind.food and "f" or "")
+                .. (kind.drink and hasMana and "d" or "") .. (kind.health and "h" or "") .. (kind.mana and hasMana and "m" or ""))
+            if k == "" then return end
+            e = { id = id, count = 0, kinds = k, why = why }
+            byID[id] = e
+            order[#order + 1] = e
+        end
+        e.count = e.count + count
+    end)
+    if unknown then return unknown end
+    if #order == 0 then return "-" end
+    local parts = {}
+    for i, e in ipairs(order) do
+        parts[i] = ("%d:%d:%s%s"):format(e.id, e.count, e.kinds, e.why and (":" .. e.why) or "")
+    end
+    return table.concat(parts, ",")
+end
+
+-- { known, items = { { itemID, count, buff, food, drink, health, mana, why }, ... } }, why nil when it counts
+local function DecodeFoodList(value)
+    if value == nil or value:match("^unknown") then return { known = false, items = {} } end
+    local out = { known = true, items = {} }
+    for part in value:gmatch("[^,]+") do
+        local id, count, kinds, why = part:match("^(%d+):(%d+):(%a+):?(%a?)$")
+        if id then
+            out.items[#out.items + 1] = { itemID = tonumber(id), count = tonumber(count), why = why ~= "" and why or nil,
+                buff = kinds:find("b", 1, true) ~= nil, food = kinds:find("f", 1, true) ~= nil,
+                drink = kinds:find("d", 1, true) ~= nil, health = kinds:find("h", 1, true) ~= nil,
+                mana = kinds:find("m", 1, true) ~= nil }
+        end
+    end
+    return out
 end
 
 -- { known, buff, food, drinks (nil for a player without mana), potions (false for a row from before potions),
@@ -550,6 +660,10 @@ PR.ITEMS = {
       frequent = true, read = ReadFood, decode = DecodeFood },
     { name = "petFood", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
+    { name = "bagList", what = "Each bag: its item ID, free and total slots, and a special bag's type",
+      frequent = true, onDemand = true, read = ReadBagList, decode = DecodeBagList },
+    { name = "foodList", what = "Each food, drink, potion and Healthstone in the bags: count, kind and why it doesn't count",
+      frequent = true, onDemand = true, read = ReadFoodList, decode = DecodeFoodList },
 }
 
 PR.ITEM_BY_NAME = {}
