@@ -1,11 +1,17 @@
 # AllSet
 
-## 0.58-alpha
+## 0.59-alpha
 
 - **Health and mana potions.** The details panel has a new Consumables group with Buff food, Plain food, Drinks, Health potions and Mana potions, each a bar with *"2 left"*. A potion bar is full at 5, red with none, yellow with 1 or 2, green from 3. Players without mana (warriors, rogues) have no Mana potions row, as they have no Drinks row. The Bags group now shows only bag space.
 - A potion counts when the game files it as a potion and its "Use:" line restores health or mana, and it fits your level: required level at most yours and at most 15 below it. A Rejuvenation Potion counts as both. Healthstones, elixirs, bandages and potions that do something else (Swiftness, Troll's Blood) don't count.
 - The debug panel's Food and drink category is now Consumables, with Health potions and Mana potions rows.
 - Potions travel in the same row as food and drink, so checks send no extra messages. A player whose AllSet is older shows *"Unknown, older AllSet"* for potions.
+
+## 0.58-alpha
+
+- **Switch between players in the details panel.** Tabs down the right edge of the details panel, one per group member in group order, show each player's class crest; the open player's tab is lit and the name shows on hover. Click a tab to see that player in the same place. In a raid, the tabs fill as many columns as the panel's height needs.
+- **Fixed:** the player's name was hidden behind the window's title bar.
+- **Easier to read bars.** The text on the bag and food bars is outlined, so it stays readable where the bar's fill ends.
 
 ## 0.57-alpha
 

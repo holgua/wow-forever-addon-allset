@@ -382,6 +382,35 @@ local function EquipmentGroup(guid)
     return Grp("Equipment", rows)
 end
 
+-- The group's members as side tabs (Holger, 3 Dec 2026), in group order, from the cache; none for a player alone
+local UNIT_ORDER = { player = 0 }
+for i = 1, 4 do UNIT_ORDER["party" .. i] = i end
+for i = 1, 40 do UNIT_ORDER["raid" .. i] = i end
+local tabs, tabPool = {}, {}
+local function ByUnit(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.guid < b.guid
+end
+local function Tabs(open)
+    local n = 0
+    for guid in pairs(PR.players) do
+        local unit = PR.Get(guid, "game.unit")
+        if unit then
+            n = n + 1
+            local t = tabPool[n] or {}
+            tabPool[n] = t
+            t.guid, t.order, t.open = guid, UNIT_ORDER[unit] or 99, guid == open
+            t.class = PR.Get(guid, "game.classFile")
+            t.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
+            tabs[n] = t
+        end
+    end
+    for i = #tabs, n + 1, -1 do tabs[i] = nil end
+    if n < 2 then for i = n, 1, -1 do tabs[i] = nil end end
+    table.sort(tabs, ByUnit)
+    return tabs
+end
+
 -- Everything the details panel shows for one player, or nil if they are not in the group any more
 local model = { groups = {} }
 function PR.DetailsPanelModel(guid)
@@ -395,6 +424,7 @@ function PR.DetailsPanelModel(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
     model.sub2 = state.zone or "Location unknown"
     g[1], g[2], g[3], g[4], g[5] = TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid), EquipmentGroup(guid), nil
+    model.tabs = Tabs(guid)
     return model
 end
 
