@@ -1,5 +1,12 @@
 # AllSet
 
+## 0.57-alpha
+
+- **A narrower details panel.** The details panel is 270 px wide instead of 506: the bars are shorter and the paper doll sits closer around a smaller class crest. Nothing in it is left out.
+- **No Durability row.** The details panel no longer has the row of durability blocks: each item's wear & tear bar in the paper doll covers it. Hover an item for its exact durability.
+- **No scroll bar.** The details panel is always as tall as its groups.
+- **No AllSet tag.** The small *AllSet* in the details panel's bottom right corner is gone.
+
 ## 0.56-alpha
 
 - **AllSet on the character sheet.** A small AllSet button sits at the bottom left of the character window's paper doll, across from where Pawn puts its button. Click it to open your own details panel next to the character window.
