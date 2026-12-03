@@ -62,6 +62,8 @@ The `petFood` row is inline and sent only by hunters: the number of items in the
 
 The `reagents` row is inline: `<list>_<count>` (`1_14`), `<list>_-` when the player knows no spell that uses the reagent, `unknown` when the game doesn't say. The list version names which reagent each class counts (`PR.REAGENTS` in `Items.lua`; list 1: Hunter the ammo slot's item, Warlock Soul Shard, Shaman Ankh, Druid the seeds of the Rebirth ranks learned); a later AllSet that changes a class's reagent raises it, and an AllSet that doesn't know the number shows "Unknown, newer AllSet". Other classes leave the item out of their fingerprints.
 
+Any item's value can be `unknown`, or `unknown-<why>` when the owner's AllSet knows why (since 0.33-alpha): `unknown-api` (the game has no API for it), `unknown-secret` (the game gave a secret value), `unknown-locale` (read from English item text on a client in another language). The checker decodes all of them as unknown and shows the reason in the panel's Cache category; a reason it doesn't know reads like plain `unknown`. An inline item carries the reason in its fingerprint field like any other value.
+
 A player who answers with protocol 1 (no fingerprints) runs an AllSet older than 0.7-alpha. The checker shows "AddOns: Unknown, older AllSet".
 
 ### Budget

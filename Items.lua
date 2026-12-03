@@ -53,16 +53,16 @@ local function ReadUnspentTalentPoints()
     local ct, tr = C_ClassTalents, C_Traits
     local config = ct and ct.GetActiveConfigID and ct.GetActiveConfigID()
     local info = config and tr and tr.GetConfigInfo and tr.GetConfigInfo(config)
-    if not (info and info.treeIDs and tr.GetTreeCurrencyInfo) then return "unknown" end
-    local total, found = 0, false
+    if not (info and info.treeIDs and tr.GetTreeCurrencyInfo) then return "unknown-api" end
+    local total, found, secret = 0, false, false
     for _, treeID in ipairs(info.treeIDs) do
         for _, c in ipairs(tr.GetTreeCurrencyInfo(config, treeID, false) or {}) do
-            if type(c.quantity) == "number" and not PR.Secret(c.quantity) then
-                total, found = total + c.quantity, true
-            end
+            if PR.Secret(c.quantity) then secret = true
+            elseif type(c.quantity) == "number" then total, found = total + c.quantity, true end
         end
     end
-    return found and tostring(total) or "unknown"
+    if found then return tostring(total) end
+    return secret and "unknown-secret" or "unknown"
 end
 
 -- Bag space, added up on this client per kind of bag: "<free>/<total>" for the normal bags (the backpack and every
@@ -90,7 +90,7 @@ end
 
 local function ReadBags()
     local c = C_Container
-    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown" end
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown-api" end
     local free, total = 0, 0
     local kinds, byKind = {}, {}
     for _, slot in ipairs(PR.BAG_SLOTS) do
@@ -165,7 +165,7 @@ end
 -- nobody else's. Slots 1 (head) to 19 (tabard), the game's INVSLOT numbers.
 local FIRST_SLOT, LAST_SLOT = 1, 19
 local function ReadDurability()
-    if not GetInventoryItemDurability then return "unknown" end
+    if not GetInventoryItemDurability then return "unknown-api" end
     local parts = {}
     for slot = FIRST_SLOT, LAST_SLOT do
         local cur, max = GetInventoryItemDurability(slot)
@@ -219,7 +219,7 @@ end
 -- (C_Item.GetDetailedItemLevelInfo on the equipped item's link), read for this player's own gear only. Slots 1 (head)
 -- to 19 (tabard), as the durability row.
 local function ReadItemLevels()
-    if not (GetInventoryItemLink and C_Item and C_Item.GetDetailedItemLevelInfo) then return "unknown" end
+    if not (GetInventoryItemLink and C_Item and C_Item.GetDetailedItemLevelInfo) then return "unknown-api" end
     local parts = {}
     for slot = FIRST_SLOT, LAST_SLOT do
         local link = GetInventoryItemLink("player", slot)
@@ -286,15 +286,16 @@ local function ReadReagents()
     local prefix = PR.REAGENT_LIST .. "_"
     if def.ammo then
         -- WoW Forever 1.60.1: the ammo slot is still to be checked in game; without it the count is unknown
-        if not (INVSLOT_AMMO and GetInventoryItemID and GetInventoryItemCount) then return "unknown" end
+        if not (INVSLOT_AMMO and GetInventoryItemID and GetInventoryItemCount) then return "unknown-api" end
         if not GetInventoryItemID("player", INVSLOT_AMMO) then return prefix .. "0" end
         local n = GetInventoryItemCount("player", INVSLOT_AMMO)
-        if type(n) ~= "number" or PR.Secret(n) then return "unknown" end
+        if PR.Secret(n) then return "unknown-secret" end
+        if type(n) ~= "number" then return "unknown" end
         return prefix .. n
     end
     local known = C_SpellBook and C_SpellBook.IsSpellKnown
     local count = C_Item and C_Item.GetItemCount
-    if not (known and count) then return "unknown" end
+    if not (known and count) then return "unknown-api" end
     local learned, total = false, 0
     for _, c in ipairs(def.counts) do
         local has = false
@@ -304,7 +305,8 @@ local function ReadReagents()
         if has then
             learned = true
             local n = count(c.item, false)
-            if type(n) ~= "number" or PR.Secret(n) then return "unknown" end
+            if PR.Secret(n) then return "unknown-secret" end
+            if type(n) ~= "number" then return "unknown" end
             total = total + n
         end
     end
@@ -391,11 +393,12 @@ end
 local function ReadFood()
     local c = C_Container
     if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfoInstant
-            and C_Item.GetItemInfo and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return "unknown" end
+            and C_Item.GetItemInfo and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return "unknown-api" end
     local locale = GetLocale and GetLocale()
-    if locale and locale ~= "enUS" and locale ~= "enGB" then return "unknown" end
+    if locale and locale ~= "enUS" and locale ~= "enGB" then return "unknown-locale" end
     local level = UnitLevel("player")
-    if type(level) ~= "number" or PR.Secret(level) then return "unknown" end
+    if PR.Secret(level) then return "unknown-secret" end
+    if type(level) ~= "number" then return "unknown" end
     foodPending = false
     local buff, food, drink = 0, 0, 0
     for _, slot in ipairs(PR.BAG_SLOTS) do
@@ -437,10 +440,11 @@ local function ReadPetFood()
     if select(2, UnitClass("player")) ~= "HUNTER" then return nil end
     local c, p = C_Container, C_PetInfo
     if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and p and p.CanPetEatItem and p.GetPetFoodTypes
-            and C_Item and C_Item.GetItemInfo) then return "unknown" end
+            and C_Item and C_Item.GetItemInfo) then return "unknown-api" end
     if not UnitExists("pet") then return "-" end
     local level = UnitLevel("pet")
-    if type(level) ~= "number" or PR.Secret(level) or level <= 0 then return "unknown" end
+    if PR.Secret(level) then return "unknown-secret" end
+    if type(level) ~= "number" or level <= 0 then return "unknown" end
     local types = p.GetPetFoodTypes()
     local diet = type(types) == "table" and table.concat(types, ",") or ""
     if diet ~= petDiet then petEats, petDiet = {}, diet end
@@ -501,6 +505,20 @@ PR.ITEMS = {
 
 PR.ITEM_BY_NAME = {}
 for _, item in ipairs(PR.ITEMS) do PR.ITEM_BY_NAME[item.name] = item end
+
+-- Every item's value can be "unknown" when the game doesn't give it, with why after a hyphen when this client knows:
+-- "unknown-api" (the game has no API for it), "unknown-secret" (a secret value, Midnight's restricted content),
+-- "unknown-locale" (read from item text in English, the client isn't). The reason travels with the value and its
+-- fingerprint; decoders see plain "unknown". PR.UNKNOWN_WHY has the panel's words; a reason not in it (a newer
+-- AllSet's) reads like plain "unknown".
+PR.UNKNOWN_WHY = { [""] = "the game didn't say", api = "the game has no API for it", secret = "secret value",
+                   locale = "game not in English" }
+-- The decoded value, and why it is unknown ("" when the reason isn't given) or nil when it isn't
+function PR.DecodeRow(item, raw)
+    local why = type(raw) == "string" and raw:match("^unknown%-?([%w]*)$")
+    if why then return item.decode("unknown"), why end
+    return item.decode(raw), nil
+end
 
 -- A 6-character fingerprint of a value: the same value always gives the same fingerprint, on every
 -- client and across reloads. Two 32-bit string hashes, 18 bits of each, in 64 safe characters.

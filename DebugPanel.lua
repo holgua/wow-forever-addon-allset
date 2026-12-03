@@ -5,7 +5,8 @@
 --   Durability (every equipped item that has durability), Item level (every equipment slot), Food and drink (buff
 --   food, plain food, drinks, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
 --   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and
---   letter), Cache (one subcategory per shared row: status, fingerprints and times) and Cache, whole group. The last two start closed.
+--   letter) and Cache (the cache as a whole, the same for every player: values, size, sync, unknown values, the keys
+--   read and written most and least). Cache starts closed.
 -- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
 -- Every value comes from the cache and carries its source and age: "· local, 41 s ago". A category whose rows all
 -- come from one cache entry carries it once, on its first row.
@@ -49,7 +50,6 @@ function PR.Ago(seconds)
     return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
 end
 
-local function Age(t) return t and PR.Ago(GetTime() - t) or "Never" end
 
 -- The model is rebuilt every second while the panel is open, so its tables are reused instead of made new: E makes a
 -- row, L a list, Grp a category. Everything taken is given back when the next model starts (Reuse).
@@ -120,43 +120,6 @@ local function AllSetGroup(guid)
     else Row(rows, "Version", "Unknown", guid, "allset.version") end
     Row(rows, "Protocol Version", protocol, guid, "allset.protocol")
     return Grp("AllSet", rows)
-end
-
--- Each item of the group table (Items.lua) as its own subcategory: its status with the value's source and age, when it
--- entered the cache, and the fingerprints heard, held and asked for, each with its age. The same keys for every player.
--- Built only while the category is open.
-local function CacheGroup(guid, closed)
-    local subs = L()
-    if closed then return Grp("Cache", L(), subs) end
-    for _, item in ipairs(PR.ITEMS) do
-        local name = item.name
-        local e = PR.CacheEntry(guid, name)
-        local status = ROW_STATUS[PR.RowStatus(guid, name)] .. ((e and e.fp) and Tag(guid, name) or "")
-        if name == "reagents" and not PR.REAGENTS[PR.Get(guid, "game.classFile") or ""] then
-            status = "Not sent: no reagent for this class"
-        elseif name == "petFood" and PR.Get(guid, "game.classFile") ~= "HUNTER" then
-            status = "Not sent: not a Hunter"
-        end
-        local rows = L()
-        Add(rows, "Status", status)
-        Add(rows, "Entered", e and Age(e.enteredAt) or "Never")
-        if item.inline then
-            Add(rows, "Value (inline)", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None")
-        else
-            Add(rows, "Fingerprint heard", e and e.heard and (e.heard .. " · " .. Age(e.heardAt)) or "None")
-            Add(rows, "Fingerprint held", e and e.fp or "None")
-            local asked = "None"
-            if e and e.askedFp then
-                asked = ("%s · %s, %d %s this session"):format(e.askedFp, Age(e.askedAt), e.asks,
-                                                              e.asks == 1 and "ask" or "asks")
-            end
-            Add(rows, "Asked for", asked)
-            Add(rows, "Parts", e and e.parts and ("%d of %d · first %s"):format(e.parts, e.partsTotal, Age(e.partsAt))
-                               or "None")
-        end
-        subs[#subs + 1] = Grp(name, rows)
-    end
-    return Grp("Cache", L(), subs)
 end
 
 -- Every add-on in the player's row, in their game's order: "Disabled (O)". The first row, "Loaded add-ons", carries
@@ -295,38 +258,197 @@ local function FoodGroup(guid)
     return Grp("Food and drink", rows)
 end
 
--- The cache as a whole: how much it holds and what is on its way. Built only while the category is open.
-local function Last(at, guid, key)
-    if not at then return "None" end
-    return ("%s (%s, %s)"):format(PR.Ago(GetTime() - at), key, PR.Get(guid, "game.displayName") or guid)
+-- The Cache category: the cache as a whole, the same for every player's panel. Built only while it is open, from the
+-- entries themselves (PR.countReads is off meanwhile: looking doesn't count as a read).
+--   Values           every entry that holds a written value, and how many of them are local and network
+--   Size             the bytes the values hold: a string its length, a number 8, true/false 1, a table its keys and
+--                    values; an estimate of the data, not of the game's memory for it
+--   Last update      the last write, its key and player; Oldest value: the entry written longest ago
+--   Players in sync  players whose every row is held as they announced it; the others with why
+--   Unknown values   per player, each row whose value the game didn't give, with why
+--   Values per player, then the three most and least read and written keys, with how often on average
+local function Name(guid)
+    local p = PR.players[guid]
+    local e = p and (p["game.displayName"] or p["game.name"])
+    return e and e.value or guid
 end
-local function WholeGroup(closed)
-    local rows = L()
-    if closed then return Grp("Cache, whole group", rows) end
-    local players, all, byLocal, byNet = 0, 0, 0, 0
-    for _, p in pairs(PR.players) do
-        players = players + 1
-        for _, e in pairs(p) do
-            if e.source then
-                all = all + 1
-                if e.source == "network" then byNet = byNet + 1 else byLocal = byLocal + 1 end
+
+local function Bytes(v, seen)
+    local t = type(v)
+    if t == "string" then return #v end
+    if t == "number" then return 8 end
+    if t == "boolean" then return 1 end
+    if t ~= "table" or seen[v] then return 0 end
+    seen[v] = true
+    local n = 0
+    for k, x in pairs(v) do n = n + Bytes(k, seen) + Bytes(x, seen) end
+    return n
+end
+local function Size(bytes)
+    if bytes < 1024 then return bytes .. (bytes == 1 and " byte" or " bytes") end
+    return ("%.1f KB"):format(bytes / 1024)
+end
+
+-- Whether this player sends the item at all: the reagent only for a class with one, pet food only for a Hunter
+local function Sends(guid, name)
+    local e = PR.players[guid]["game.classFile"]
+    local class = e and e.value or ""
+    if name == "reagents" then return PR.REAGENTS[class] ~= nil end
+    if name == "petFood" then return class == "HUNTER" end
+    return true
+end
+
+-- Why a player isn't in sync, or nil when every row they send is held as they announced it
+local function OutOfSync(guid)
+    if guid == PR.myGUID then return nil end
+    local state = PR.State(guid)
+    if state == "offline" then return "Offline" end
+    if state == "missing" then return "No AllSet" end
+    if state == "checking" then return "Checking" end
+    if PR.Get(guid, "allset.protocol") == "older" then return "older AllSet" end
+    local waiting, older
+    for _, item in ipairs(PR.ITEMS) do
+        if Sends(guid, item.name) then
+            local status = PR.RowStatus(guid, item.name)
+            if status == "older" then older = true
+            elseif status ~= "here" then
+                waiting = waiting and (waiting .. ", " .. item.name) or item.name
             end
         end
     end
-    Add(rows, "Players", tostring(players))
-    Add(rows, "Entries", ("%d: %d local, %d network"):format(all, byLocal, byNet))
-    Add(rows, "Last write", Last(PR.lastWriteAt, PR.lastWriteGUID, PR.lastWriteKey))
-    Add(rows, "Last network write", Last(PR.lastNetAt, PR.lastNetGUID, PR.lastNetKey))
-    Add(rows, "Asks waiting", tostring(PR.asksWaiting or 0))
-    Add(rows, "Rows arriving", tostring(PR.RowsArriving and PR.RowsArriving() or 0))
-    Add(rows, "Messages waiting", tostring(PR.QueueSize and PR.QueueSize() or 0))
-    return Grp("Cache, whole group", rows)
+    if waiting then return PR.hasChecked and ("waiting for " .. waiting) or "no check this session" end
+    if older then return "older AllSet" end
+end
+
+-- How often on average since the first one: "every 30 s", "every 4 min", "once"
+local function Every(c, now)
+    if c.n == 1 then return "once" end
+    local gap = (now - c.first) / c.n
+    if gap <= 0 then return "all at once" end
+    if gap < 0.1 then return "more than 10 a second" end
+    if gap < 10 then
+        local text = ("%.1f"):format(gap):gsub("%.0$", "")
+        return "every " .. text .. " s"
+    end
+    if gap < 120 then return ("every %d s"):format(math.floor(gap + 0.5)) end
+    if gap < 7200 then return ("every %d min"):format(math.floor(gap / 60 + 0.5)) end
+    return ("every %d h"):format(math.floor(gap / 3600 + 0.5))
+end
+
+-- The three keys read (or written) most and least: "412 reads · every 1 s". Every key the cache holds now counts,
+-- with 0 when it was never read; a key in Most isn't repeated in Least.
+local TOP = 3
+local function Counted(counts, present, noun, nouns)
+    local keys = {}
+    for key in pairs(present) do keys[#keys + 1] = key end
+    for key in pairs(counts) do if not present[key] then keys[#keys + 1] = key end end
+    local function n(key) return counts[key] and counts[key].n or 0 end
+    table.sort(keys, function(x, y) if n(x) ~= n(y) then return n(x) > n(y) end return x < y end)
+    local most, least = L(), L()
+    local shown = {}
+    local function Line(rows, key)
+        local c = counts[key]
+        if not c then Add(rows, key, "0 " .. nouns); return end
+        Add(rows, key, ("%d %s · %s"):format(c.n, c.n == 1 and noun or nouns, Every(c, GetTime())))
+    end
+    for i = 1, math.min(TOP, #keys) do Line(most, keys[i]); shown[keys[i]] = true end
+    table.sort(keys, function(x, y) if n(x) ~= n(y) then return n(x) < n(y) end return x < y end)
+    for _, key in ipairs(keys) do
+        if #least == TOP then break end
+        if not shown[key] then Line(least, key) end
+    end
+    if #most == 0 then Add(most, "None", "") end
+    if #least == 0 then Add(least, "None", "") end
+    return most, least
+end
+
+local function ByCountThenName(a, b)
+    if a.n ~= b.n then return a.n > b.n end
+    return a.name < b.name
+end
+
+local function CacheGroup(closed)
+    local rows, subs = L(), L()
+    if closed then return Grp("Cache", rows, subs) end
+    PR.countReads = false
+    local now = GetTime()
+    local all, byLocal, byNet, bytes, seen = 0, 0, 0, 0, {}
+    local oldest, oldestGUID, oldestKey
+    local players, present = {}, {}
+    local unknown = {}
+    for guid, p in pairs(PR.players) do
+        local n = 0
+        for key, e in pairs(p) do
+            present[key] = true
+            if e.source then
+                n = n + 1
+                if e.source == "network" then byNet = byNet + 1 else byLocal = byLocal + 1 end
+                bytes = bytes + Bytes(e.value, seen)
+                if not oldest or e.updatedAt < oldest or (e.updatedAt == oldest and key < oldestKey) then
+                    oldest, oldestGUID, oldestKey = e.updatedAt, guid, key
+                end
+            end
+        end
+        all = all + n
+        players[#players + 1] = { guid = guid, name = Name(guid), n = n }
+    end
+    Add(rows, "Values", ("%d · %d local, %d network"):format(all, byLocal, byNet))
+    Add(rows, "Size", Size(bytes))
+    Add(rows, "Last update", PR.lastWriteAt and PR.players[PR.lastWriteGUID or ""]
+        and ("%s · %s, %s"):format(PR.Ago(now - PR.lastWriteAt), PR.lastWriteKey, Name(PR.lastWriteGUID)) or "None")
+    Add(rows, "Oldest value", oldest and ("%s · %s, %s"):format(PR.Ago(now - oldest), oldestKey, Name(oldestGUID))
+        or "None")
+
+    table.sort(players, ByCountThenName)
+    local inSync, missing = 0, nil
+    for _, pl in ipairs(players) do
+        local why = OutOfSync(pl.guid)
+        if why then
+            local text = ("%s (%s)"):format(pl.name, why)
+            missing = missing and (missing .. ", " .. text) or text
+        else
+            inSync = inSync + 1
+        end
+        -- Unknown values: the rows whose value the game didn't give, and items not loaded yet
+        local p = PR.players[pl.guid]
+        for _, item in ipairs(PR.ITEMS) do
+            local e = p[item.name]
+            if e and e.fp and e.unknown then
+                unknown[#unknown + 1] = E(pl.name, item.name .. " · " .. (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]))
+            elseif item.name == "itemLevels" and e and e.fp and type(e.value) == "table" and e.value.slots then
+                local slots
+                for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+                    if e.value.slots[slot] == false then
+                        slots = slots and (slots .. ", " .. PR.SlotName(slot)) or PR.SlotName(slot)
+                    end
+                end
+                if slots then unknown[#unknown + 1] = E(pl.name, "itemLevels · item not loaded: " .. slots) end
+            end
+        end
+    end
+    Add(rows, "Players in sync", ("%d of %d"):format(inSync, #players) .. (missing and (" · Missing: " .. missing) or ""))
+
+    local u = L()
+    for i, e in ipairs(unknown) do u[i] = e end
+    if #u == 0 then Add(u, "None", "") end
+    subs[#subs + 1] = Grp("Unknown values", u)
+    local per = L()
+    for _, pl in ipairs(players) do Add(per, pl.name, tostring(pl.n)) end
+    subs[#subs + 1] = Grp("Values per player", per)
+    local mostRead, leastRead = Counted(PR.cacheReads, present, "read", "reads")
+    local mostWritten, leastWritten = Counted(PR.cacheWrites, present, "write", "writes")
+    subs[#subs + 1] = Grp("Most read keys", mostRead)
+    subs[#subs + 1] = Grp("Least read keys", leastRead)
+    subs[#subs + 1] = Grp("Most written keys", mostWritten)
+    subs[#subs + 1] = Grp("Least written keys", leastWritten)
+    PR.countReads = true
+    return Grp("Cache", rows, subs)
 end
 
 -- Everything the panel shows for one player, or nil if they are not in the group any more. Reads nothing but the
 -- cache. A tree like the game's Statistics tab: groups are categories
 -- { name, rows = { { key, value } }, subs = { { name, rows } } }, rows first, then the subcategories. closed(name)
--- says which categories are closed: the two cache categories aren't built then. The tables are reused: a model is
+-- says which categories are closed: the Cache category isn't built then. The tables are reused: a model is
 -- valid until the next one is made.
 local model = { groups = {} }
 function PR.DebugPanelModel(guid, closed)
@@ -338,8 +460,8 @@ function PR.DebugPanelModel(guid, closed)
     g[1], g[2], g[3], g[4], g[5] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), DurabilityGroup(guid),
                                    ItemLevelGroup(guid)
     g[6], g[7], g[8], g[9] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
-    g[10] = CacheGroup(guid, closed and closed("Cache"))
-    g[11] = WholeGroup(closed and closed("Cache, whole group"))
+    g[10] = CacheGroup(closed and closed("Cache"))
+    g[11] = nil
     return model
 end
 
@@ -417,7 +539,7 @@ f.drawn = {}        -- what the last redraw showed, in order: { kind = "cat" | "
 f.drawnCount = 0
 
 -- What starts closed until it is opened: the cache itself is for debugging AllSet, not the player
-local CLOSED_AT_FIRST = { ["Cache"] = true, ["Cache, whole group"] = true }
+local CLOSED_AT_FIRST = { ["Cache"] = true }
 local function Collapsed(path)
     local c = PR.db and PR.db.debugCollapsed
     local v = c and c[path]

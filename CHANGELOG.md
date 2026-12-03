@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.33-alpha
+
+- **A Cache category you can read.** The panel's two cache categories are now one, Cache, the same in every player's panel. It answers: how many values AllSet holds (local and network) and how much space they take, when the last value was written and which value is oldest, which players are in sync and why the others aren't ("Missing: Brannock (No AllSet)"), which values the game didn't give and why ("food · game not in English", "unspentTalentPoints · secret value", "itemLevels · item not loaded: Shoulder"), how many values each player has, and the three keys read and written most and least, with how often ("durability: 38 writes · every 30 s"). The per-row fingerprints, asks and parts are gone; a Network category will follow.
+- When the game doesn't give a value, each player's AllSet now also sends why.
+
 ## 0.32-alpha
 
 - **Buff food counts at any level.** Forever's cooked buff food (Boiled Clams, Westfall Stew, Redridge Goulash and so on) mostly requires level 1 or 5, so a level 22 player's buff food showed as 0. Any food that makes you well fed now counts as buff food, whatever its level. Plain food and drinks still count only when they require at most 15 levels below yours.
