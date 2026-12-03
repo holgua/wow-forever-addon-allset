@@ -2316,6 +2316,25 @@ check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
       and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (96, 96)
       and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -134),
       "details: the paladin's class crest, 96 px, centred between the slots")
+# With the game's Class Trial ring atlas (188 px, sharp at 96; Holger picked it 3 Dec 2026) the crest is that ring;
+# the 64 px circle above stays the fallback when C_Texture doesn't know the atlas
+def doll_figure(cls, atlases):
+    wr = World([dict(name=SOLO, cls=cls, addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
+    wr.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return (%s)[name] and {} or nil end }"
+                             % ("{" + ", ".join("['%s'] = true" % a for a in atlases) + "}"))
+    click_minimap(wr, SOLO)
+    wr.details(SOLO)
+    return wr.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
+                                 "then return l.doll.figure end end end)()")
+fig = doll_figure("WARLOCK", ["ClassTrial-Warlock-Ring"])
+check(fig.atlasName == "ClassTrial-Warlock-Ring" and not isinstance(fig.tex, str) and fig.shown
+      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 1, 0, 1) and (fig.w, fig.h) == (96, 96),
+      "details: the warlock's Class Trial ring between the slots when the game has the atlas: %r"
+      % ((fig.atlasName, fig.tex, fig.shown, fig.tcL, fig.tcR, fig.w) if fig else None,))
+fig = doll_figure("PALADIN", [])
+check(not isinstance(fig.atlasName, str) and fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown,
+      "details: the class circle when the game has no Class Trial ring: %r"
+      % ((fig.atlasName, fig.tex, fig.shown) if fig else None,))
 PLAIN = (0.3, 0.3, 0.33)
 check(all(doll[s]["border"] == PLAIN and doll[s]["text"] == "" and doll[s]["icon"] == 130000 + s for s in (3, 5, 11)),
       "details: items in plain grey frames, no number (Holger, 3 Dec 2026): %r" % {s: doll[s] for s in (3, 5, 11)})

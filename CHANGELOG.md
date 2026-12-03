@@ -1,9 +1,13 @@
 # AllSet
 
-## 0.59-alpha
+## 0.60-alpha
 
 - **Wear & tear by level and rarity.** An item now wears out by age faster at higher levels: it is worn out 20 levels behind its wearer up to level 10, and that limit shrinks to 8 levels at level 60. Better items last longer: Poor items wear out at 0.75 of the limit, Common at 0.9, Uncommon at 1, Rare at 1.25, Epic and above at 1.5.
 - **Worn out at.** An item's tooltip shows the age at which it is worn out ("Worn out at 17.4 levels"), and the scale's age ticks move with it.
+
+## 0.59-alpha
+
+- **A sharp class crest.** The class picture in the middle of the details panel's paper doll is now the game's round class crest with its gold ring, drawn at full sharpness instead of a small class icon stretched up.
 
 ## 0.58-alpha
 
