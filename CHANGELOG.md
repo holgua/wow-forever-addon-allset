@@ -1,9 +1,13 @@
 # AllSet
 
-## 0.59-alpha
+## 0.60-alpha
 
 - **An AllSet tab on the character window.** Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open.
 - The AllSet button at the bottom left of the character sheet now opens the details panel next to those side tabs instead of over them.
+
+## 0.59-alpha
+
+- **A sharp class crest.** The class picture in the middle of the details panel's paper doll is now the game's round class crest with its gold ring, drawn at full sharpness instead of a small class icon stretched up.
 
 ## 0.58-alpha
 

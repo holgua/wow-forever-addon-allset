@@ -30,11 +30,20 @@ auth=(); [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_T
 tags_api="https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags"
 if command -v curl >/dev/null 2>&1; then curl -fsSL ${auth[@]+"${auth[@]}"} "$tags_api" > "$work/tags.json"
 else wget -q ${GITHUB_TOKEN:+--header="Authorization: Bearer $GITHUB_TOKEN"} -O "$work/tags.json" "$tags_api"; fi   # Linux Mint without curl
-newest=$(grep -Eo '"refs/tags/[0-9]+\.[0-9]+(-[a-z]+)?"' "$work/tags.json" | tr -d '"' | sed 's|refs/tags/||' \
-  | sort -t. -k1,1n -k2,2n | tail -1)
+# A release whose zip is still uploading doesn't count: the script rightly installs the one before it
+# (a merge to main during this run once failed the test with "got 0.57-alpha, newest 0.58-alpha").
+has_zip() {
+  local url="https://github.com/holgua/wow-forever-addon-allset/releases/download/$1/AllSet-$1-forever.zip"
+  if command -v curl >/dev/null 2>&1; then curl -fsIL -o /dev/null "$url"; else wget -q --spider "$url"; fi
+}
+newest=""
+for tag in $(grep -Eo '"refs/tags/[0-9]+\.[0-9]+(-[a-z]+)?"' "$work/tags.json" | tr -d '"' | sed 's|refs/tags/||' \
+  | sort -t. -k1,1n -k2,2n | tail -3 | sort -t. -k1,1nr -k2,2nr); do
+  if has_zip "$tag"; then newest="$tag"; break; fi
+done
 installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
 [ -n "$newest" ] && [ "$installed" = "$newest" ] \
-  && pass "installs the highest version ($installed)" || fail "installs the highest version (got $installed, newest $newest)"
+  && pass "installs the highest version ($installed)" || fail "installs the highest version (got $installed, newest with a zip $newest)"
 
 run && out_has "already installed and up to date" \
   && pass "same version: nothing to do" || fail "same version"

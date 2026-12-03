@@ -34,11 +34,19 @@ if ($code -eq 0 -and $out -match 'Installed AllSet' -and (Test-Path -LiteralPath
 # The newest version is the highest version tag, not what GitHub's release list says (it lists 0.9 before 0.10,
 # and once left out 0.20-alpha for more than 15 minutes after it was published).
 $hdr = @{ 'User-Agent' = 'AllSet-test' }; if ($env:GITHUB_TOKEN) { $hdr['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
+# A release whose zip is still uploading doesn't count: the script rightly installs the one before it
+# (a merge to main during this run once failed the test with "got 0.57-alpha, newest 0.58-alpha").
 $newest = Invoke-RestMethod -Uri 'https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags' -Headers $hdr |
   ForEach-Object { $_ } | ForEach-Object { $_.ref -replace '^refs/tags/', '' } | Where-Object { $_ -match '^\d+\.\d+(-[a-z]+)?$' } |
-  Sort-Object { [int]($_ -replace '^(\d+)\..*$', '$1') }, { [int]($_ -replace '^\d+\.(\d+).*$', '$1') } | Select-Object -Last 1
+  Sort-Object { [int]($_ -replace '^(\d+)\..*$', '$1') }, { [int]($_ -replace '^\d+\.(\d+).*$', '$1') } -Descending |
+  Select-Object -First 3 |
+  Where-Object {
+    try { Invoke-WebRequest -Method Head -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-test' } `
+        -Uri "https://github.com/holgua/wow-forever-addon-allset/releases/download/$_/AllSet-$_-forever.zip" | Out-Null; $true }
+    catch { $false }
+  } | Select-Object -First 1
 $installed = ((Get-Content -LiteralPath $toc) -match '^## Version: ') -replace '^## Version: ', ''
-if ($newest -and "$installed" -eq $newest) { Pass "installs the highest version ($installed)" } else { Fail "installs the highest version (got $installed, newest $newest)" }
+if ($newest -and "$installed" -eq $newest) { Pass "installs the highest version ($installed)" } else { Fail "installs the highest version (got $installed, newest with a zip $newest)" }
 
 Run
 if ($code -eq 0 -and $out -match 'already installed and up to date') { Pass 'same version: nothing to do' } else { Fail 'same version' }
