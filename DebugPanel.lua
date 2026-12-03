@@ -2,8 +2,8 @@
 -- for yourself. Everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
 -- category per group:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Talents (unspent talent points),
---   Equipment (every equipment slot: item, item level, durability), Consumables (buff
---   food, plain food, drinks, health potions, mana potions, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
+--   Equipment (every equipment slot: item, item level, durability), Consumables (buff food, plain food, drinks,
+--   health potions, mana potions, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
 --   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and
 --   letter) and Cache (the cache as a whole, the same for every player: values, size, sync, unknown values, the keys
 --   read and written most and least) and Network (this client's add-on messages: load, response times, problems,
@@ -207,7 +207,8 @@ local function ReagentsGroup(guid)
 end
 
 -- Buff food, plain food, drinks, health potions and mana potions that fit the player's level, each row with the source
--- and age of the food row it comes from. No Drinks and no Mana potions row for a player without mana. Pet food last, for a hunter only, from the petFood row.
+-- and age of the food row it comes from. No Drinks and no Mana potions row for a player without mana. Pet food last,
+-- for a hunter only, from the petFood row.
 local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
