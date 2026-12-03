@@ -201,10 +201,10 @@ local function Pump()
     C_Timer.After(SEND_GAP, Pump)
 end
 
--- rowBytes: on the last part of a row, the bytes of all its parts; query: on a query, its check's id
-Enqueue = function(msg, channel, target, ask, rowBytes, query)
+-- rowSize: on the last part of a row, the bytes of all its parts; query: on a query, its check's id
+Enqueue = function(msg, channel, target, ask, rowSize, query)
     if not channel then return end
-    queue[#queue + 1] = { msg = msg, channel = channel, target = target, at = GetTime(), ask = ask, rowBytes = rowBytes,
+    queue[#queue + 1] = { msg = msg, channel = channel, target = target, at = GetTime(), ask = ask, rowBytes = rowSize,
                           query = query }
     if not sending then sending = true; Pump() end
 end
