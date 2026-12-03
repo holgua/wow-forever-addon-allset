@@ -3,6 +3,10 @@ local ADDON, ns = ...
 local PR = ns.PR
 
 local WAIT = 3              -- seconds to wait for answers
+local ASK_AGAIN = 5         -- players whose answer didn't arrive are asked again every 5 s after the check,
+local ASK_TIMES = 3         -- up to 3 times (a lost or slow message): a late answer corrects the result
+local HEARTBEAT = 60        -- every AllSet in a group sends a hello every 60 s, changed or not
+local SILENT = 150          -- an AllSet not heard from for 2 heartbeats and a half is asked again (a check of its own)
 local AUTO_GAP = 10         -- at most one automatic re-check every 10 seconds
 local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
@@ -43,23 +47,25 @@ local function Member(unit, guid)
     return { unit = unit, guid = guid, name = PR.FullName(unit), class = class }
 end
 
--- Group members in group order: { unit, guid, name, class }
+-- Group members in group order: { unit, guid, name, class }. Second value: false when the game kept a member's GUID
+-- secret (an encounter), so that someone is missing from the list who is still in the group.
 function PR.Roster()
     local units, n = GroupUnits()
-    local roster = {}
+    local roster, complete = {}, true
     for i = 1, n do
         local unit = units[i]
         if UnitExists(unit) then
             local guid = UnitGUID(unit)
-            if guid and not Secret(guid) then roster[#roster + 1] = Member(unit, guid) end
+            if guid and not Secret(guid) then roster[#roster + 1] = Member(unit, guid) else complete = false end
         end
     end
-    return roster
+    return roster, complete
 end
 
+-- The name for whispers, "Name" or "Name-Realm"; nil while the game keeps it secret
 function PR.FullName(unit)
     local name, realm = UnitName(unit)
-    if not name or Secret(name) then return unit end
+    if not name or Secret(name) then return nil end
     if realm and realm ~= "" and not Secret(realm) then return name .. "-" .. realm end
     return name
 end
@@ -70,7 +76,7 @@ end
 function PR.DisplayName(unit)
     local name = GetUnitName and GetUnitName(unit, true)
     if name and not Secret(name) and name ~= "" then return name end
-    return PR.FullName(unit)
+    return PR.FullName(unit)                  -- nil while secret
 end
 
 -- Called twice a second while the panel is open: finds the one unit without building the whole roster
@@ -110,6 +116,8 @@ function PR.Look(guid)
     return state
 end
 
+local PlayerLine           -- below: one player's line in chat
+
 -- Badges and the panel are redrawn at most once a frame, however many answers or events arrive in it
 local panelQueued = false
 local function Changed()
@@ -124,7 +132,8 @@ local function Changed()
 end
 PR.Changed = Changed
 
--- Something told us this player has AllSet: an answer, a query of their own, or their hello
+-- Something told us this player has AllSet: an answer, a query of their own, or their hello.
+-- Returns true for a late answer that turns a player shown without AllSet into one with it, after the result was printed.
 function PR.OnSeen(guid, version, checkId, isHello)
     -- A player the cache doesn't hold: one who just joined (the roster event may come after their hello) or one who
     -- just left (a late message). The next roster scan keeps the one and forgets the other.
@@ -134,17 +143,28 @@ function PR.OnSeen(guid, version, checkId, isHello)
     if version and version ~= "" then PR.Put(guid, "allset.version", version, "network") end
     if before ~= "yes" then PR.Put(guid, "check.badgeSince", GetTime(), "local") end
     local check = PR.check
+    local late = false
     if check and check.pending[guid] then
         check.pending[guid] = nil
         PR.Put(guid, "check.answer", "answered", "network")
-        -- A late answer: the game held it back (throttle, restricted content). It corrects the result.
-        if check.done and checkId == check.id then PR.last = PR.Summary(check.roster) end
+        -- A late answer: the game held it back (throttle, restricted content, a slow or lossy connection). It corrects
+        -- the result, and a check whose line said "Not installed" gets a line about this player.
+        if check.done and checkId == check.id then
+            PR.last = PR.Summary(check.roster)
+            late = before == "no" and not check.auto
+        end
     end
     if isHello and before == "no" and PR.hasChecked then
         local name = PR.Get(guid, "game.displayName")
         if name then PR.Print(name .. " now has AllSet.") end
     end
     Changed()
+    return late
+end
+
+-- A late answer from a player the printed result named as not installed: one line, once their rows are judged
+function PR.OnLateAnswer(guid)
+    if PR.Look(guid) == "checking" then PR.Put(guid, "check.watch", "no", "local") else PlayerLine(guid, #PR.Required() > 0) end
 end
 
 -- What one player breaks, for chat: { problems = add-on problems or nil, points = unspent talent points or nil,
@@ -181,7 +201,7 @@ function PR.NotReadyText(info)
 end
 
 -- One player's line after an automatic check, or after they changed a row on their own
-local function PlayerLine(guid, required)
+PlayerLine = function(guid, required)
     local name = PR.Get(guid, "game.displayName") or "?"
     local allset = PR.Get(guid, "allset.state")
     local v = PR.NotReadyInfo(guid)
@@ -213,13 +233,15 @@ end
 ---------------------------------------------------------------------------
 PR.counter = 0
 
-function PR.StartCheck(auto)
+-- auto: an automatic check (a join, a player online again). only: { [guid] = true }, a check of these players alone
+-- (their AllSet went silent): only they are asked, everyone else keeps what we know.
+function PR.StartCheck(auto, only)
     if InCombatLockdown and InCombatLockdown() then
         if auto then PR.retryAfterCombat = true else PR.Print("Not during combat. Try again after the fight.") end
         return
     end
     if PR.check and not PR.check.done then               -- one check at a time
-        if auto then C_Timer.After(WAIT + 0.5, function() PR.StartCheck(true) end) end
+        if auto then C_Timer.After(WAIT + 0.5, function() PR.StartCheck(true, only) end) end
         return
     end
 
@@ -232,17 +254,23 @@ function PR.StartCheck(auto)
     local id = tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter
     local myGUID = UnitGUID("player")
     local check = { id = id, roster = PR.Roster(), pending = {}, done = false,
-                    channel = PR.GroupChannel(), auto = auto, focus = PR.focus, before = {}, at = GetTime() }
-    PR.focus = {}
+                    channel = PR.GroupChannel(), auto = auto, focus = only or PR.focus, before = {}, at = GetTime() }
+    if not only then PR.focus = {} end
+    local asked = {}
     for _, m in ipairs(check.roster) do
         check.before[m.guid] = PR.BeforeKey(m.guid)
-        PR.Put(m.guid, "check.at", check.at, "local")
-        if not PR.CacheEntry(m.guid, "check.watch") then PR.Put(m.guid, "check.watch", nil, "local") end
-        -- check.answer: "you" | "offline" (not asked) | "waiting" | "answered" | "noanswer", for the debug panel
-        if m.guid == myGUID then PR.Put(m.guid, "check.answer", "you", "local")
-        elseif PR.IsOnline(m.unit) then check.pending[m.guid] = true; PR.Put(m.guid, "check.answer", "waiting", "local")
-        else PR.Put(m.guid, "check.answer", "offline", "local") end
+        if not only or only[m.guid] then
+            PR.Put(m.guid, "check.at", check.at, "local")
+            if not PR.CacheEntry(m.guid, "check.watch") then PR.Put(m.guid, "check.watch", nil, "local") end
+            -- check.answer: "you" | "offline" (not asked) | "waiting" | "answered" | "noanswer", for the debug panel
+            if m.guid == myGUID then PR.Put(m.guid, "check.answer", "you", "local")
+            elseif PR.IsOnline(m.unit) then
+                check.pending[m.guid] = true; asked[#asked + 1] = m.guid
+                PR.Put(m.guid, "check.answer", "waiting", "local")
+            else PR.Put(m.guid, "check.answer", "offline", "local") end
+        end
     end
+    if only and #asked == 0 then return end
     if myGUID then
         PR.Put(myGUID, "allset.state", "yes", "local")
         PR.Put(myGUID, "allset.version", PR.VERSION, "local")
@@ -256,7 +284,7 @@ function PR.StartCheck(auto)
     PR.lastAuto = GetTime()
     PR.ShowBadges()
 
-    PR.SendQuery(id, check.channel)
+    PR.SendQuery(id, only and asked)
     if next(check.pending) then
         Changed()
         C_Timer.After(WAIT, function() PR.FinishCheck(id) end)
@@ -283,6 +311,7 @@ function PR.FinishCheck(id)
         end
     end
     PR.last = PR.Summary(check.roster)
+    PR.QueryAgain(id, 1)
     if not check.auto then
         PR.Print(PR.SummaryLine(PR.last))
     else
@@ -300,6 +329,22 @@ function PR.FinishCheck(id)
     Changed()
 end
 
+-- Players online whose answer hasn't arrived are asked again, ASK_AGAIN seconds apart, ASK_TIMES times: a query or an
+-- answer may have been lost, or the player was behind a loading screen. Only they answer.
+function PR.QueryAgain(id, n)
+    C_Timer.After(ASK_AGAIN, function()
+        local check = PR.check
+        if not check or check.id ~= id or n > ASK_TIMES then return end
+        local guids = {}
+        for _, m in ipairs(PR.Roster()) do
+            if check.pending[m.guid] and PR.IsOnline(m.unit) then guids[#guids + 1] = m.guid end
+        end
+        if #guids == 0 then return end
+        PR.SendQuery(id, guids)
+        PR.QueryAgain(id, n + 1)
+    end)
+end
+
 -- What an automatic check compares to decide whether a player is worth a chat line
 function PR.BeforeKey(guid)
     local allset = PR.Get(guid, "allset.state")
@@ -314,7 +359,7 @@ function PR.Summary(roster)
     local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {}, required = #PR.Required() }
     for _, m in ipairs(roster) do
         local state = PR.Look(m.guid)
-        local name = PR.Get(m.guid, "game.displayName") or m.name
+        local name = PR.Get(m.guid, "game.displayName") or m.name or m.unit
         if state == "installed" or (state == "checking" and PR.Get(m.guid, "allset.state") == "yes") then
             s.installed = s.installed + 1
         elseif state == "notready" then
@@ -385,9 +430,10 @@ local function NotReadyLines(s)
     for _, x in ipairs(s.notready) do
         local todo = {}
         for _, prob in ipairs(x.problems or {}) do
+            -- N: their AllSet is newer than the leader's, nothing for them to do
             if prob.letter == "U" then
                 todo[#todo + 1] = "update AllSet"
-            else
+            elseif prob.letter ~= "N" then
                 todo[#todo + 1] = PR.AddOnStateInfo(prob.letter).tell:format(prob.name)
             end
         end
@@ -395,7 +441,9 @@ local function NotReadyLines(s)
         if x.durability then todo[#todo + 1] = "repair (" .. PR.DurabilityText(x.durability) .. ")" end
         if x.reagent then todo[#todo + 1] = "restock " .. x.reagent end
         local head = CHAT_TAG .. x.name .. ": "
-        for _, l in ipairs(Wrap(head, todo, head)) do lines[#lines + 1] = l end
+        if #todo > 0 then
+            for _, l in ipairs(Wrap(head, todo, head)) do lines[#lines + 1] = l end
+        end
     end
     return lines
 end
@@ -527,7 +575,8 @@ end
 function PR.RosterChanged()
     local fresh, now = {}, GetTime()
     local recheck = false
-    for _, m in ipairs(PR.Roster()) do
+    local roster, complete = PR.Roster()
+    for _, m in ipairs(roster) do
         local online = PR.IsOnline(m.unit)
         fresh[m.guid] = online
         local was = known[m.guid]
@@ -545,6 +594,10 @@ function PR.RosterChanged()
             recheck = true
         end
     end
+    if not complete then
+        -- The game hides some members' GUIDs (an encounter): nobody can be told apart as gone, so nobody is forgotten
+        for guid, online in pairs(known) do if fresh[guid] == nil then fresh[guid] = online end end
+    end
     known = fresh
     for guid in pairs(PR.players) do                    -- the cache forgets players who left the group
         if fresh[guid] == nil then PR.players[guid] = nil end
@@ -555,11 +608,44 @@ function PR.RosterChanged()
 end
 
 ---------------------------------------------------------------------------
+-- An AllSet that goes silent: online, but nothing heard from it for SILENT seconds (every AllSet sends a hello every
+-- HEARTBEAT seconds). A client that shows something asks those players again, in a check of their own; no answer makes
+-- them No AllSet, like any check. Not while messages are blocked here (restricted content): then nobody hears anybody.
+---------------------------------------------------------------------------
+function PR.WatchSilence()
+    if not (PR.hasChecked and PR.GroupChannel()) then return end
+    local now = GetTime()
+    if PR.lockdownAt and now - PR.lockdownAt < SILENT then return end
+    if PR.inCombat or (PR.check and not PR.check.done) then return end
+    -- Silence counts only from when this client was last awake: after a sleeping computer or a long freeze its clock
+    -- jumps, and the others' hellos haven't had a chance to arrive yet
+    local since = PR.awakeSince or 0
+    local silent
+    for _, m in ipairs(PR.Roster()) do
+        local guid = m.guid
+        if guid ~= PR.myGUID and PR.Get(guid, "allset.state") == "yes" and PR.IsOnline(m.unit)
+           and now - math.max(since, PR.Get(guid, "allset.heardAt") or PR.Get(guid, "check.at") or now) >= SILENT then
+            silent = silent or {}
+            silent[guid] = true
+        end
+    end
+    if silent then PR.StartCheck(true, silent) end
+end
+
+---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
-local helloAt = -100
+local helloAt, helloQueued = -100, false
 local function Hello()
-    if GetTime() - helloAt < 10 then return end
+    -- At most one hello every 10 s; one asked for sooner goes out when the 10 s are over (a loading screen right
+    -- after joining a group: the group's messages during it were missed, and the hello is how they find out)
+    if GetTime() - helloAt < 10 then
+        if not helloQueued then
+            helloQueued = true
+            C_Timer.After(helloAt + 10 - GetTime(), function() helloQueued = false; Hello() end)
+        end
+        return
+    end
     helloAt = GetTime()
     local talents = PR.RefreshOwnRows("unspentTalentPoints")                  -- talents may load after AllSet
     if PR.RefreshFrequentRows() or talents then PR.StoreOwnRows() end
@@ -668,6 +754,17 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     elseif event == "PLAYER_LOGIN" then
         PR.myGUID = UnitGUID("player")
         PR.loggedIn = true
+        -- The heartbeat: a hello every HEARTBEAT seconds while in a group, so that a lost hello or F message is made good
+        -- within a minute and the group can tell this AllSet is still there; and a look for AllSets that went silent
+        local lastBeat = GetTime()
+        local function Beat()
+            C_Timer.After(HEARTBEAT, Beat)
+            if GetTime() - lastBeat > HEARTBEAT * 1.5 then PR.awakeSince = GetTime() end   -- the clock jumped
+            lastBeat = GetTime()
+            if PR.GroupChannel() then Hello() end
+            PR.WatchSilence()
+        end
+        C_Timer.After(HEARTBEAT, Beat)
         if PR.ScanFrames then PR.ScanFrames() end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)

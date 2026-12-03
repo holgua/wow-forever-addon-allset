@@ -13,12 +13,16 @@ local function Flag(fn, unit)
     return v and true or false
 end
 
+-- A value the game keeps secret (an encounter) leaves the cached one as it is: unknown for now isn't a new value
+local KEEP = {}
 local function Zone(unit)
     local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
-    if not mapID or Secret(mapID) then return nil end
+    if Secret(mapID) then return KEEP end
+    if not mapID then return nil end
     local info = C_Map.GetMapInfo(mapID)
     local where = info and info.name
-    if not where or Secret(where) or where == "" then return nil end
+    if Secret(where) then return KEEP end
+    if not where or where == "" then return nil end
     return where
 end
 
@@ -38,24 +42,30 @@ local function UnitOf(guid)
     return PR.UnitForGUID(guid)
 end
 
+local function Put(guid, key, value)
+    if value ~= KEEP then PR.Put(guid, key, value, "local") end
+end
+local function Known(v) if Secret(v) then return KEEP end return v end
+
 -- Read everything the game shows about one member into the cache. Returns false when they aren't in the group.
+
 function PR.RefreshGameRows(guid, unit)
     unit = unit or UnitOf(guid)
     if not unit then return false end
-    local put = PR.Put
-    put(guid, "game.unit", unit, "local")
-    put(guid, "game.name", PR.FullName(unit), "local")
-    put(guid, "game.displayName", PR.DisplayName(unit), "local")
+    Put(guid, "game.unit", unit)
+    Put(guid, "game.name", PR.FullName(unit) or KEEP)
+    Put(guid, "game.displayName", PR.DisplayName(unit) or KEEP)
     local class, classFile = UnitClass(unit)
-    put(guid, "game.class", class, "local")
-    put(guid, "game.classFile", classFile, "local")
-    local level = UnitLevel(unit)
-    put(guid, "game.level", (level and not Secret(level) and level > 0) and level or nil, "local")
-    put(guid, "game.role", UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit) or nil, "local")
+    Put(guid, "game.class", Known(class))
+    Put(guid, "game.classFile", Known(classFile))
+    local level = Known(UnitLevel(unit))
+    if level ~= KEEP and not (level and level > 0) then level = nil end
+    Put(guid, "game.level", level)
+    Put(guid, "game.role", UnitGroupRolesAssigned and Known(UnitGroupRolesAssigned(unit)) or nil)
     local status = Status(unit)
     local zone = status ~= "offline" and Zone(unit) or nil
-    put(guid, "game.zone", zone, "local")
-    put(guid, "game.status", status, "local")
+    Put(guid, "game.zone", zone)
+    Put(guid, "game.status", status)
     return true
 end
 

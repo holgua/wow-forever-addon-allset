@@ -35,7 +35,18 @@ Every installed add-on's folder name and state, sent to group members whose AllS
 
 **Every message type and its fields are defined in one place: [`Messages.lua`](../Messages.lua) (`PR.MESSAGES`).** It lists each type's letter, its fields in order, who sends it, to whom and when. AllSet builds every message with `PR.Encode` and reads every message with `PR.Decode` from that table, and the tests check every message sent in every scenario against it. This page doesn't repeat the formats.
 
-Prefix `AllSet`, fields separated by `;`, at most 255 bytes. The query, answer, hello, fingerprints and ask go to the group channel (PARTY, RAID or INSTANCE_CHAT); a row is whispered to the asker, and sent to the group channel instead if the game refuses the whisper. Everything goes through a queue with 0.1 s between messages. A message the game refuses (over its per-prefix allowance, or blocked in restricted content) is sent again every second and dropped after a minute. A late answer to the latest check still counts.
+Prefix `AllSet`, fields separated by `;`, at most 255 bytes. The query, answer, hello, fingerprints and ask go to the group channel (PARTY, RAID or INSTANCE_CHAT); a row is whispered to the asker, and sent to the group channel instead if the game refuses the whisper. Everything goes through a queue with 0.1 s between messages. A message the game refuses (over its per-prefix allowance, or blocked in restricted content) is sent again every second and dropped after a minute; a hello or `F` message is never dropped (a boss fight can block messages for minutes), and a new one takes the place of one still waiting. The group channel is chosen when a message leaves, not when it is queued (a party may have become a raid, where PARTY reaches only your own subgroup). A late answer to the latest check still counts.
+
+### When messages get lost or late
+
+Add-on messages can be lost (a loading screen, a disconnect, restricted content) or late. Everything that matters is made good, without a new check:
+
+- **The heartbeat.** Every AllSet in a group sends a hello every 60 seconds, changed or not. It carries the version and every fingerprint, so a lost hello or `F` message is made good within a minute. A hello asked for within 10 seconds of the last one waits until the 10 seconds are over; it isn't dropped.
+- **Queries asked again.** After the 3-second wait, players online whose answer didn't arrive are asked again three times, 5 seconds apart, with a query that names them (`ids`): only they answer. A late answer corrects the result.
+- **Asks asked again.** A row that hasn't arrived 8 seconds after it was asked for is asked for again, up to six times per fingerprint. A hello also brings back the asks for rows still missing: the player may have been behind a loading screen when they were sent.
+- **Rows in parts** are kept per fingerprint, so parts of an older and a newer version arriving mixed up both complete, and the older one never replaces the newer one. A row whose parts stop arriving is forgotten after 30 seconds; the next ask brings it whole.
+- **A silent AllSet.** A client that shows something asks a player again, in a check of their own, when nothing has been heard from their AllSet for 150 seconds (2.5 heartbeats) while they are online. No answer makes them No AllSet. Not while this client's own messages are blocked (then nobody hears anybody), and not right after its clock jumped (a computer waking from sleep).
+- **Protocols.** An answer, hello or `F` message with a newer protocol than this AllSet's shows that player as "Unknown, newer AllSet"; nothing is asked or posted for them.
 
 The `addons` row's value is every installed add-on as `folder:letter`, comma-separated, in the game's order (`BugSack:L,Details:O`). Folder names containing `,` `:` or `;` are left out.
 
@@ -80,4 +91,4 @@ Raised on 2 Dec 2026 for the `bags` row and again for the `durability` row: each
 
 The send queue keeps to the expected allowance itself (it waits instead of being refused), and an ask still waiting in the queue takes in new asks for the same row, so players joining one after the other don't each cost the checker one ask per item.
 
-Everyone reloading with unchanged add-ons sends 39 hellos and nothing else: same fingerprints, no asks. Automatic checks run at most once every 10 seconds, so a raid forming or everyone reloading never goes over the game's allowance of about 10 messages at once and 1 a second per prefix (the retail numbers; still to be measured on Forever).
+The heartbeat adds one hello per player and minute (a raid of 40: 40 messages a minute, about 6 KB, spread over the minute). Everyone reloading with unchanged add-ons sends 39 hellos and nothing else: same fingerprints, no asks. Automatic checks run at most once every 10 seconds, so a raid forming or everyone reloading never goes over the game's allowance of about 10 messages at once and 1 a second per prefix (the retail numbers; still to be measured on Forever).

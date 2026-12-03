@@ -231,14 +231,17 @@ wc3.run(1)
 check(len(asks(wc3, n)) == 1 and e.asks == 2 and e.askedFp == "ZZZZZZ", "fingerprints: ... and goes out as one ask")
 check(P.RowStatus(borin, "addons") == "pending" and e.fp == fps_b["addons"],
       "fingerprints: the row Borin sends back isn't the one announced: still pending, the row held stays")
-# No answer to an ask: not asked again until the next check
+# No answer to an ask (lost on the way): asked again every 8 s, at most 6 times per fingerprint
 wc3.run(30)
-check(len(asks(wc3, n)) == 1, "fingerprints: an ask with no answer isn't repeated within the check")
+check(len(asks(wc3, n)) == 4, "fingerprints: an ask with no answer is asked again every 8 s (%d)" % len(asks(wc3, n)))
+hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
+wc3.run(40)
+check(len(asks(wc3, n)) == 6 and e.asks == 7, "fingerprints: ... at most 6 times (%d, %d)" % (len(asks(wc3, n)), e.asks))
 n = len(wc3.sent)
 wc3.slash(LEAD, "")
 hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
 wc3.run(3.5)
-check(len(asks(wc3, n)) == 1 and e.asks == 3, "fingerprints: a new check asks again for a row that never came")
+check(len(asks(wc3, n)) == 1 and e.asks == 8, "fingerprints: a new check asks again for a row that never came")
 # Your own rows are never asked for
 n = len(wc3.sent)
 me_e = P.CacheEntry(me, "addons")
@@ -306,14 +309,16 @@ check(e.parts == len(parts) - 1 and P.RowStatus(cira, "addons") == "pending" and
       "parts: one part missing: the row isn't here, the parts so far are counted")
 arrive(parts[-1:])
 check(P.RowStatus(cira, "addons") == "here" and e.parts is None, "parts: the missing part completes the row")
-# Parts of two versions of the row: a part of another fingerprint starts the row again
+# Parts of two versions of the row: kept apart, so that neither undoes the other
 other = parts[0].replace(";" + e.fp + ";", ";AAAAAA;", 1)
 drop_row()
 arrive([parts[0], parts[1], other])
-check(e.parts == 1 and P.RowsArriving() == 1, "parts: a part of another version of the row starts it again")
-arrive(parts)
-check(P.RowStatus(cira, "addons") == "here" and e.parts is None and P.RowsArriving() == 0,
-      "parts: the version announced arrives whole after that")
+check(P.RowsArriving() == 2, "parts: a part of another version of the row is kept apart (%d)" % P.RowsArriving())
+arrive(parts[2:])
+check(P.RowStatus(cira, "addons") == "here" and e.parts is None and P.RowsArriving() == 1,
+      "parts: the version announced arrives whole, its earlier parts kept")
+wc4.run(31)
+check(P.RowsArriving() == 0, "parts: the other version's part is forgotten 30 s after it came")
 # Every part here, but the whole doesn't give its fingerprint (a part changed on the way): not applied, nothing left over
 drop_row()
 bad = parts[:-1] + [parts[-1][:-1] + ("x" if parts[-1][-1] != "x" else "y")]

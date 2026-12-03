@@ -23,7 +23,8 @@ local COL_W = ROW_X + KEY_W + 12 + VALUE_W + 8      -- 482
 local COL_GAP = 16
 local WIDTH = COL_W + 2 * PAD
 local ROLE = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
-local ROW_STATUS = { here = "Here", pending = "Checking...", older = "Unknown, older AllSet", none = "None" }
+local ROW_STATUS = { here = "Here", pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
+                     none = "None" }
 
 -- "less than 1 min", "28 min", "1 h 5 min"
 function PR.Duration(seconds)
@@ -109,6 +110,7 @@ end
 local function AllSetGroup(guid)
     local protocol = PR.Get(guid, "allset.protocol")
     if protocol == "older" then protocol = "Older than " .. PR.PROTOCOL
+    elseif protocol == "newer" then protocol = "Newer than " .. PR.PROTOCOL
     elseif protocol then protocol = tostring(protocol)
     else protocol = "Unknown" end
     local rows = L()
@@ -232,7 +234,7 @@ end
 
 -- Buff food, plain food and drinks that fit the player's level, each row with the source and age of the food row it
 -- comes from. No Drinks row for a player without mana. Pet food last, for a hunter only, from the petFood row.
-local PET_FOOD_STATUS = { older = "Unknown, older AllSet", pending = "Checking...", none = "None" }
+local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
     local status = PR.RowStatus(guid, "petFood")

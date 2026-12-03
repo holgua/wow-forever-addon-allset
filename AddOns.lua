@@ -16,6 +16,7 @@ PR.ADDON_STATES = {
     B = { label = "Dependency disabled", tell = "turn on the add-ons %s needs in the AddOns menu" },
     E = { label = "Can't load",          tell = "reinstall %s" },
     U = { label = "Unknown, older AllSet" },             -- never sent: the player's AllSet didn't answer
+    N = { label = "Unknown, newer AllSet" },             -- never sent: the player's AllSet speaks a newer protocol
 }
 local UNKNOWN_LETTER = { label = "Not loaded", tell = "reinstall %s" }   -- a letter from a newer AllSet
 

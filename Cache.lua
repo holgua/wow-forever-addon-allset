@@ -25,6 +25,8 @@ local _, ns = ...
 local PR = ns.PR
 
 local ASK_DELAY = 0.3       -- asks arriving together (39 answers) go out as one or two messages
+local ASK_AGAIN = 8         -- a row asked for that isn't here 8 s later is asked for again (the ask or a part got lost),
+local ASK_TRIES = 6         -- up to 6 times per fingerprint
 
 local wanted = {}           -- [item] = { [guid] = true }: rows to ask for in the next batch
 local askQueued = false
@@ -103,20 +105,44 @@ local function FlushAsks()
     PR.asksWaiting = 0
 end
 
--- Ask for every row this player announced that we don't hold yet, once per fingerprint
+local againQueued = false
+local AskAgain
+
+local function Ask(guid, item, e, fp)
+    if e.askedFp ~= fp then e.tries = 0 end
+    e.askedFp, e.askedAt, e.asks, e.tries = fp, GetTime(), (e.asks or 0) + 1, (e.tries or 0) + 1
+    wanted[item] = wanted[item] or {}
+    wanted[item][guid] = true
+    PR.asksWaiting = PR.asksWaiting + 1
+    if not askQueued then askQueued = true; C_Timer.After(ASK_DELAY, FlushAsks) end
+    if not againQueued then againQueued = true; C_Timer.After(ASK_AGAIN, AskAgain) end
+end
+
+-- Rows asked for that haven't arrived: ask again, ASK_AGAIN seconds after the last ask, at most ASK_TRIES times
+AskAgain = function()
+    againQueued = false
+    if not PR.hasChecked then return end
+    local now, waiting = GetTime(), false
+    for guid, p in pairs(PR.players) do
+        for _, item in ipairs(PR.ITEMS) do
+            local e = p[item.name]
+            if e and e.askedFp and e.askedFp == e.heard and e.fp ~= e.heard and (e.tries or 0) < ASK_TRIES then
+                if now - (e.askedAt or 0) >= ASK_AGAIN - 0.01 then Ask(guid, item.name, e, e.askedFp) end
+                waiting = true
+            end
+        end
+    end
+    if waiting and not againQueued then againQueued = true; C_Timer.After(ASK_AGAIN, AskAgain) end
+end
+
+-- Ask for every row this player announced that we don't hold yet, once per fingerprint (asked again if it doesn't come)
 function PR.AskMissing(guid)
     local p = PR.players[guid]
     if not (p and PR.hasChecked) or guid == PR.myGUID then return end
     for _, item in ipairs(PR.ITEMS) do
         local e = p[item.name]
         local fp = e and e.heard
-        if fp and not item.inline and e.fp ~= fp and e.askedFp ~= fp then
-            e.askedFp, e.askedAt, e.asks = fp, GetTime(), (e.asks or 0) + 1
-            wanted[item.name] = wanted[item.name] or {}
-            wanted[item.name][guid] = true
-            PR.asksWaiting = PR.asksWaiting + 1
-            if not askQueued then askQueued = true; C_Timer.After(ASK_DELAY, FlushAsks) end
-        end
+        if fp and not item.inline and e.fp ~= fp and e.askedFp ~= fp then Ask(guid, item.name, e, fp) end
     end
 end
 
@@ -161,13 +187,15 @@ function PR.ForgetShared(guid)
     if p["allset.protocol"] then PR.Put(guid, "allset.protocol", nil, "local") end
 end
 
--- A player announced their fingerprints (nil: their AllSet is older than protocol 2).
+-- A player announced their fingerprints (nil: their AllSet is older than protocol 2, "newer": newer than this one).
 -- announce: a hello or F message, sent by the player on their own, not an answer to a check.
-function PR.OnFingerprints(guid, fps, announce)
+-- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
+-- our asks too: rows still missing are asked for again.
+function PR.OnFingerprints(guid, fps, announce, hello)
     if not PR.players[guid] and PR.QueueRosterScan then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
     PR.Player(guid)
-    if not fps then
-        PR.Put(guid, "allset.protocol", "older", "network")
+    if not fps or fps == "newer" then
+        PR.Put(guid, "allset.protocol", fps or "older", "network")
         PR.Changed()
         return
     end
@@ -190,6 +218,7 @@ function PR.OnFingerprints(guid, fps, announce)
         local e = (fp or p[item.name]) and PR.Entry(guid, item.name)
         if e then
             e.heard, e.heardAt = fp, now
+            if hello then e.askedFp = nil end
             -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept,
             -- like every row, only on a client that shows something.
             if fp and item.inline and PR.hasChecked then
@@ -204,10 +233,11 @@ function PR.OnFingerprints(guid, fps, announce)
 end
 
 -- Part of a row arrived (got of total)
-function PR.OnRowPart(guid, item, got, total)
+function PR.OnRowPart(guid, item, got, total, fp)
     local p = PR.players[guid]
     if not p or not PR.hasChecked then return end
     local e = PR.Entry(guid, item)
+    if e.fp and e.fp == e.heard and fp ~= e.heard then return end   -- an older version, late: we hold the newest
     if not e.parts or got == 1 then e.partsAt = GetTime() end
     e.parts, e.partsTotal = got, total
 end
@@ -236,13 +266,14 @@ end
 -- The group table: reads
 ---------------------------------------------------------------------------
 -- "here" (the row matches what the player announced), "pending" (announced, not here yet),
--- "older" (their AllSet can't send this row), "none" (no AllSet, or never heard from)
+-- "older" (their AllSet can't send this row), "newer" (their AllSet speaks a newer protocol than this one),
+-- "none" (no AllSet, or never heard from)
 function PR.RowStatus(guid, item)
     if PR.countReads then Count(PR.cacheReads, item) end
     local p = PR.players[guid]
     if not p or PR.Get(guid, "allset.state") ~= "yes" then return "none" end
     local protocol = PR.Get(guid, "allset.protocol")
-    if protocol == "older" then return "older" end
+    if protocol == "older" or protocol == "newer" then return protocol end
     local e = p[item]
     local fp = e and e.heard
     if protocol and not fp then return "older" end            -- their AllSet doesn't know this item yet
