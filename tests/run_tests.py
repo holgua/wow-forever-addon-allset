@@ -2439,19 +2439,19 @@ check(dp["groups"][3] == "Equipment:  = doll" and "Equipment/Durability" not in 
 doll = dp["doll"]
 check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment slot: %r" % sorted(doll))
 check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
-      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [174] * 8
+      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [204] * 8
       and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0, 34, 68, 102, 136, 170, 204, 238]
-      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(53, 272), (87, 272), (121, 272)],
+      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(68, 272), (102, 272), (136, 272)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns
 fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                              "then return l.doll.figure end end end)()")
 check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
-      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (96, 96)
+      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (120, 120)
       and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -134),
-      "details: the paladin's class crest, 96 px, centred between the slots")
-# With the game's Class Trial ring atlas (188 px, sharp at 96; Holger picked it 3 Dec 2026) the crest is that ring;
+      "details: the paladin's class crest, 120 px, centred between the slots")
+# With the game's Class Trial ring atlas (188 px, sharp at 120; Holger picked it 3 Dec 2026) the crest is that ring;
 # the 64 px circle above stays the fallback when C_Texture doesn't know the atlas
 def doll_figure(cls, atlases):
     wr = World([dict(name=SOLO, cls=cls, addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
@@ -2463,7 +2463,7 @@ def doll_figure(cls, atlases):
                                  "then return l.doll.figure end end end)()")
 fig = doll_figure("WARLOCK", ["ClassTrial-Warlock-Ring"])
 check(fig.atlasName == "ClassTrial-Warlock-Ring" and not isinstance(fig.tex, str) and fig.shown
-      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 1, 0, 1) and (fig.w, fig.h) == (96, 96),
+      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 1, 0, 1) and (fig.w, fig.h) == (120, 120),
       "details: the warlock's Class Trial ring between the slots when the game has the atlas: %r"
       % ((fig.atlasName, fig.tex, fig.shown, fig.tcL, fig.tcR, fig.w) if fig else None,))
 fig = doll_figure("PALADIN", [])
@@ -2550,10 +2550,10 @@ tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][3:6] == ["Wear & tear  12%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
       "details: a sound item's durability in white; one level: %r" % (tip,))
 check(w47.hover(LEAD, "Bags/Bags", 0) is None, "details: no tooltip on other rows")
-# 270 px wide (Holger, 3 Dec 2026): keys 100, values 116, the paper doll 204 wide, the name clear of the portrait
+# 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait
 dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
-check(dpw.w == 270 and dpw.title.w == 270 - 2 * 56,
-      "details: 270 px wide, the name centred between the portrait and the close button: %r" % ((dpw.w, dpw.title.w),))
+check(dpw.w == 300 and dpw.title.w == 300 - 2 * 56,
+      "details: 300 px wide, the name centred between the portrait and the close button: %r" % ((dpw.w, dpw.title.w),))
 check(dpw.scroll.template is False and dpw.h > dpw.content.h
       and w47.clients[LEAD].eval("AllSetDebugPanel == nil or AllSetDebugPanel.scroll.template == 'UIPanelScrollFrameTemplate'"),
       "details: no scroll bar (Holger, 3 Dec 2026), the window as tall as its groups: %r" % ((dpw.h, dpw.content.h),))

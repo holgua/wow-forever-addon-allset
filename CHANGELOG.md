@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.64-alpha
+
+- **A wider details panel.** The details panel is 300 px wide instead of 270: longer bars, more room for the labels, and the paper doll's slots further apart around a larger class crest.
+
 ## 0.63-alpha
 
 - **Badges clear of the name.** The badge on the group frames is smaller and sits inside the frame's right edge, centred on the health bar, so it no longer covers the player's name or sticks out of the frame.
