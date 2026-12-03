@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.62-alpha
+
+- **Slots like the character window.** The details panel's equipment slots now use the game's own slot frames from the character window, at the same size, and each item is framed in its quality colour (white, green, blue, purple) as the character window frames it. Poor items have no colour frame. Empty slots show the game's empty slot picture as the character window does.
+- **Fixed:** an item that requires no level, such as the Ring of Iron Will, had no wear & tear. Its age now counts from its item level. Shirts and tabards still have no age.
+- **Wear & tear for the whole character.** A new *Wear & tear* row above the paper doll shows one number for all equipped items, with a bar of what is left. It is a weighted average: head, chest, legs and the main hand count the most, rings and neck the least; shirt and tabard don't count. Hover it for the worst item and how many items are red.
+
 ## 0.61-alpha
 
 - **Wear & tear by level and rarity.** An item now wears out by age faster at higher levels: it is worn out 20 levels behind its wearer up to level 10, and that limit shrinks to 8 levels at level 60. Better items last longer: Poor items wear out at 0.75 of the limit, Common at 0.9, Uncommon at 1, Rare at 1.25, Epic and above at 1.5.

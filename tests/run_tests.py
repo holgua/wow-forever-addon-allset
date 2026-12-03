@@ -189,7 +189,10 @@ class World:
         doll = {}
         if d.doll:
             for c in d.doll.values():
-                doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "border": tuple(round(x, 2) for x in c.border.values()), "text": c.text,
+                doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "text": c.text, "dimmed": bool(c.dimmed),
+                              "border": tuple(round(x, 2) for x in c.border.values()) if c.border else None,
+                              "frame": tuple(c.frame.values()) if c.frame else None,
+                              "frameEnd": tuple(c.frameEnd.values()) if c.frameEnd else None,
                               "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
                               "dashed": bool(c.dashed),
                               "bar": round(c.bar, 2) if c.bar is not False else None,
@@ -2348,7 +2351,7 @@ check(dp["groups"][2] == "Consumables: Buff food = 51 left; Plain food = 10 left
       "Health potions = 2 left; Mana potions = 6 left",
       "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][2])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-check(dp["bars"] == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
+check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Health potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN)},
@@ -2364,9 +2367,9 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][3] == "Equipment:  = doll" and "Equipment/Durability" not in eq,
-      "details: Equipment: only the paper doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r"
-      % dp["groups"][3])
+check(dp["groups"][3] == "Equipment: Wear & tear = 62%;  = doll" and "Equipment/Durability" not in eq,
+      "details: Equipment: the whole character's wear & tear and the paper doll, no Durability row (Holger, 3 Dec 2026), "
+      "no text row per slot: %r" % dp["groups"][3])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
 # grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
@@ -2374,17 +2377,28 @@ check(dp["groups"][3] == "Equipment:  = doll" and "Equipment/Durability" not in 
 doll = dp["doll"]
 check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment slot: %r" % sorted(doll))
 check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
-      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [174] * 8
-      and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0, 34, 68, 102, 136, 170, 204, 238]
-      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(53, 272), (87, 272), (121, 272)],
-      "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below: %r"
+      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [167] * 8
+      and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [41 * i for i in range(8)]
+      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(41, 336), (83, 336), (125, 336)],
+      "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below, 37 px 4 apart as in the game: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
+# The game's own slot frames (Holger, 3 Dec 2026), as the character window draws them (CharacterFrame.xml)
+check(all(doll[s]["frame"] == (49, 44, "TOPLEFT", -4, 0, 0.20703125) for s in (1, 2, 3, 15, 5, 4, 19, 9))
+      and all(doll[s]["frame"] == (50, 44, "TOPRIGHT", 4, 0, 0.00390625) for s in (10, 6, 7, 8, 11, 12, 13, 14))
+      and all(doll[s]["frame"] == (42, 53, "TOPLEFT", -4, 8, 0.671875) for s in (16, 17, 18))
+      and doll[16]["frameEnd"] == ("TOPRIGHT", 0.70703125) and doll[17]["frameEnd"] == doll[18]["frameEnd"] == ("TOPLEFT", 0.671875)
+      and doll[1]["frameEnd"] is None
+      and w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') then "
+                                 "local c = l.dollCells[1] return c.frame.tex == 'Interface\\\\CharacterFrame\\\\Char-Paperdoll-Parts' "
+                                 "and c.ring.tex == 'Interface\\\\Buttons\\\\UI-Quickslot2' and c.ring.w == 64 "
+                                 "and c.quality.tex == 'Interface\\\\Common\\\\WhiteIconFrame' end end end)()"),
+      "details: each slot in the game's slot frame for its side, the weapons with their end pieces, the item button ring")
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns
 fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                              "then return l.doll.figure end end end)()")
 check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
       and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (96, 96)
-      and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -134),
+      and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -162),
       "details: the paladin's class crest, 96 px, centred between the slots")
 # With the game's Class Trial ring atlas (188 px, sharp at 96; Holger picked it 3 Dec 2026) the crest is that ring;
 # the 64 px circle above stays the fallback when C_Texture doesn't know the atlas
@@ -2405,21 +2419,23 @@ fig = doll_figure("PALADIN", [])
 check(not isinstance(fig.atlasName, str) and fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown,
       "details: the class circle when the game has no Class Trial ring: %r"
       % ((fig.atlasName, fig.tex, fig.shown) if fig else None,))
-PLAIN = (0.3, 0.3, 0.33)
-check(all(doll[s]["border"] == PLAIN and doll[s]["text"] == "" and doll[s]["icon"] == 130000 + s for s in (3, 5, 11)),
-      "details: items in plain grey frames, no number (Holger, 3 Dec 2026): %r" % {s: doll[s] for s in (3, 5, 11)})
+UNCOMMON = (0.12, 1.0, 0.0)
+check(all(doll[s]["border"] == UNCOMMON and doll[s]["text"] == "" and doll[s]["icon"] == 130000 + s
+          and not doll[s]["dimmed"] for s in (3, 5, 11)),
+      "details: items framed in their quality colour as in the character window, no number: %r"
+      % {s: doll[s] for s in (3, 5, 11)})
 # at level 21 the age limit of an Uncommon item is 20 - 12 * 11 / 50 = 17.36 levels (a quarter 4.34):
 # shoulders (requires 20, 70 / 70): age 1 = 11.5%, durability lost 0%: the bar 88.5% full, green;
 # chest (requires 12, 20 / 100): age 9 = 71.1%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 95.3%
 AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(100, 70 + (a - 8.68) * 30 / 8.68)
-check((doll[3]["bar"], doll[3]["barColor"]) == (round(26 * (1 - AW21(1) / 100), 2), GREEN)
-      and (doll[5]["bar"], doll[5]["barColor"]) == (round(26 * 0.2, 2), RED)
-      and (doll[11]["bar"], doll[11]["barColor"]) == (round(26 * (1 - AW21(16) / 100), 2), RED),
+check((doll[3]["bar"], doll[3]["barColor"]) == (round(31 * (1 - AW21(1) / 100), 2), GREEN)
+      and (doll[5]["bar"], doll[5]["barColor"]) == (round(31 * 0.2, 2), RED)
+      and (doll[11]["bar"], doll[11]["barColor"]) == (round(31 * (1 - AW21(16) / 100), 2), RED),
       "details: the bar fills with what is left: shoulders 88.5%% green, chest 20%% red, ring 4.7%% red: %r"
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
-      and doll[1]["border"] == (0.22, 0.22, 0.25) and not doll[1]["dashed"] and doll[1]["bar"] is None,
-      "details: an empty slot: the game's empty slot picture in a dark frame, no bar: %r" % doll[1])
+      and doll[1]["border"] is None and not doll[1]["dashed"] and not doll[1]["dimmed"] and doll[1]["bar"] is None,
+      "details: an empty slot: the game's empty slot picture as the character window shows it, no bar: %r" % doll[1])
 aw = lambda a, red=None: g47.PR.AgeWear(a, red)
 check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 73, 88, 100, 100]
       and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],
@@ -2485,6 +2501,23 @@ tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][3:6] == ["Wear & tear  12%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
       "details: a sound item's durability in white; one level: %r" % (tip,))
 check(w47.hover(LEAD, "Bags/Bags", 0) is None, "details: no tooltip on other rows")
+# The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
+# shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
+tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
+eqb = dp["bars"].get("Equipment/Wear & tear")
+check(eqb is not None and round(eqb[0], 2) == round(100 - tot, 2) and eqb[1] == 100 and eqb[2] == YELLOW
+      and dp["rows"]["Equipment/Wear & tear"] == "62%"
+      and list(dp["rows"]).index("Equipment/Wear & tear") < list(dp["rows"]).index("Equipment/"),
+      "details: Wear & tear for the whole character, a bar of what is left above the paper doll: %r %r"
+      % (eqb, dp["rows"].get("Equipment/Wear & tear")))
+tip = w47.hover(LEAD, "Equipment/Wear & tear", 0)
+check(tip[0] == ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3",
+                 g47.PR.TOTAL_WEAR_TEXT] and tip[1] == [GREY, YELLOW, WHITE, (1, 0.3, 0.3), GOLD],
+      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled: %r" % (tip,))
+check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
+                                                         0.7, 0.55, 1, 0.55, 0.55, 0],
+      "details: slot weights: head, chest, legs, main hand 1; shoulders, waist, feet, hands 0.75; trinkets 0.7; the rest "
+      "0.55; shirt and tabard 0")
 # 270 px wide (Holger, 3 Dec 2026): keys 100, values 116, the paper doll 204 wide, the name clear of the portrait
 dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
 check(dpw.w == 270 and dpw.title.w == 270 - 2 * 56,
@@ -2553,18 +2586,38 @@ for lvl, dashed, plain in ((10, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18}, (15, 7,
     click_minimap(wl, SOLO)
     dl = wl.details(SOLO)["doll"]
     got = {s: int(c["text"]) for s, c in dl.items() if c["dashed"]}
-    check(got == dashed and all(dl[s]["textColor"] == (0.45, 0.45, 0.45) for s in got)
+    check(got == dashed and all(dl[s]["textColor"] == (0.45, 0.45, 0.45) and dl[s]["dimmed"] for s in got)
           and all(not dl[s]["dashed"] and dl[s]["text"] == "" for s in plain),
           "details: slots not usable yet at level %d: %r" % (lvl, got))
     if lvl == 10:
         check(wl.hover(SOLO, "Equipment/", -11)[0] == ["Finger 1", "Available from level 15"],
               "details: a slot not usable yet says from which level in its tooltip")
-        check(dl[16]["icon"] == 130016 and dl[16]["text"] == "" and dl[16]["border"] == (0.3, 0.3, 0.33),
-              "details: an item that requires no level: a plain frame: %r" % dl[16])
+        check(dl[16]["icon"] == 130016 and dl[16]["text"] == "" and dl[16]["border"] is not None,
+              "details: an item that requires no level: framed like any other: %r" % dl[16])
         tip = wl.hover(SOLO, "Equipment/", -16)
-        check(tip[0][3:6] == ["Wear & tear  Unknown", "Durability  None", "Age  None"] if dl[16]["bar"] is None
-              else tip[0][5] == "Age  None", "details: no required level: Age None: %r" % (tip,))
+        check(tip[0][5] == "Age  0 levels",
+              "details: no required level: aged from its item level, 30 at level 10: none: %r" % (tip,))
 
+# Each item framed in its quality colour from Common up, as the character window does; a Poor item has no frame; a
+# better item lasts longer (Holger, 3 Dec 2026)
+wq = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, map="Elwynn Forest",
+                equipped={1: 24, 4: 1, 5: 27, 16: 30})])
+wq.clients[SOLO].execute("QUALITY_OF[50016] = 0; QUALITY_OF[50005] = 3; QUALITY_OF[50001] = 4")
+click_minimap(wq, SOLO)
+dq = wq.details(SOLO)["doll"]
+check(dq[16]["border"] is None and dq[5]["border"] == (0.0, 0.44, 0.87) and dq[1]["border"] == (0.64, 0.21, 0.93),
+      "details: a Poor item unframed, a Rare one in blue, an Epic one in purple: %r"
+      % {s: dq[s]["border"] for s in (1, 5, 16)})
+tq = {s: [l for l in wq.hover(SOLO, "Equipment/", -s)[0] if l.startswith("Worn out at")] for s in (1, 5, 16)}
+# An item that requires no level (the Ring of Iron Will on Forever, Holger in game, 3 Dec 2026) is aged from its item
+# level: the helm, item level 24, is 6 levels old at 30; a shirt has no age
+th = wq.hover(SOLO, "Equipment/", -1)[0]
+ts = wq.hover(SOLO, "Equipment/", -4)[0]
+check(th[5] == "Age  6 levels" and th[3].startswith("Wear & tear  ") and th[3] != "Wear & tear  Unknown"
+      and ts[3:6] == ["Wear & tear  Unknown", "Durability  None", "Age  None"],
+      "details: no required level: age from the item level; a shirt none: %r %r" % (th, ts))
+check(tq == {5: ["Worn out at  19 levels"], 16: ["Worn out at  11.4 levels"], 1: ["Worn out at  22.8 levels"]},
+      "details: at level 30 an Uncommon item is worn out at 15.2 levels, Poor 11.4, Rare 19, Epic 22.8: %r" % tq)
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
@@ -2655,7 +2708,7 @@ rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "ro
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
       and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True, False]
-      and [x[2] for x in stripes if x[0] == "Equipment"] == [False],
+      and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
 check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
 # A badge opens only that player's details panel, right of the badge until the panel is dragged
