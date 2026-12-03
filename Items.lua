@@ -323,33 +323,40 @@ local function DecodeReagents(value)
     return { known = true, learned = true, count = tonumber(n) or 0 }
 end
 
--- Food and drink: how many items of buff food, plain food and drinks this player carries that fit their level, as
--- "<buff>,<plain>,<drinks>": "5,20,40". Drinks are "-" for a player without mana (warriors, rogues): "10,30,-".
+-- Food, drink and potions: how many items of buff food, plain food, drinks, health potions and mana potions this
+-- player carries that fit their level, as "<buff>,<plain>,<drinks>,<health potions>,<mana potions>": "5,20,40,3,2".
+-- Drinks and mana potions are "-" for a player without mana (warriors, rogues): "10,30,-,2,-". Before potions, the
+-- row had only the first three; such a row decodes with potions unknown.
 -- "unknown" when the game has no container, item or tooltip API, or the client isn't in English (the item text is
 -- read in English). Stacks are added up; an item that restores health and mana counts as plain food and as a drink.
 -- Food and drink are the items of the game's Consumable > Food & Drink class (C_Item.GetItemInfoInstant: class 0,
--- subclass 5); potions (1) and bandages (7) are not. What kind it is comes from its "Use:" text on the game's tooltip
--- (C_TooltipInfo.GetItemByID): food restores "health", a drink restores "mana", buff food says "well fed". The game can
--- hand out the tooltip before the "Use:" text has loaded: then the item is asked for and read again, up to
--- FOOD_TRIES times, and only then taken for neither.
+-- subclass 5), potions those of Consumable > Potion (1); bandages (7) and elixirs (2) are neither. What kind it is comes
+-- from its "Use:" text on the game's tooltip (C_TooltipInfo.GetItemByID): food restores "health", a drink restores
+-- "mana", buff food says "well fed"; a health potion "restores" health, a mana potion "restores" mana, on the same
+-- line (a potion that regenerates health over an hour, Troll's Blood, is no health potion), one that restores both
+-- (Rejuvenation) counts in both. Healthstones are not potions (Holger, 3 Dec 2026: a warlock makes them on the spot),
+-- whatever class the game files them under. The game can hand out the tooltip before the "Use:" text has loaded: then
+-- the item is asked for and read again, up to FOOD_TRIES times, and only then taken for neither.
 -- Conjured food and water read the same as bought food and water, so they count as plain food and drinks. A buff
 -- drink (mana and "well fed") counts as buff food and as a drink.
 -- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and, for plain
--- food and drinks, at most FOOD_LEVEL_WINDOW below it. Buff food counts at any level (Holger, 3 Dec 2026): Forever's
--- cooked buff food mostly requires level 1 or 5, and it is carried for Well Fed, not for the health it restores.
--- Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell nothing above level 45, so a
--- window of 15 keeps the best tier a vendor sells at every level, up to level 60.
+-- food, drinks and potions, at most FOOD_LEVEL_WINDOW below it. Buff food counts at any level (Holger, 3 Dec 2026):
+-- Forever's cooked buff food mostly requires level 1 or 5, and it is carried for Well Fed, not for the health it
+-- restores. Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell nothing above level 45,
+-- so a window of 15 keeps the best tier a vendor sells at every level, up to level 60; healing and mana potions come
+-- in tiers at most 14 levels apart (healing 1, 3, 12, 21, 35, 45; mana 5, 14, 22, 31, 41, 49).
 PR.FOOD_LEVEL_WINDOW = 15
 local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
-local foodKind = {}     -- [itemID] = { buff, food, drink, level } or false (not food or drink); only for items the game has loaded
+local foodKind = {}     -- [itemID] = { buff, food, drink, health, mana, level } or false (none of them); only for items the game has loaded
 local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
 local foodPending, petFoodPending = false, false
 local function FoodKind(itemID)
     local known = foodKind[itemID]
     if known ~= nil then return known end
     local classID, subClassID = select(6, C_Item.GetItemInfoInstant(itemID))
-    if classID ~= 0 or subClassID ~= 5 then foodKind[itemID] = false; return false end   -- Consumable > Food & Drink
+    local potion = classID == 0 and subClassID == 1                                         -- Consumable > Potion
+    if not potion and (classID ~= 0 or subClassID ~= 5) then foodKind[itemID] = false; return false end   -- > Food & Drink
     local level = select(5, C_Item.GetItemInfo(itemID))
     local data = C_TooltipInfo.GetItemByID(itemID)
     local text = {}
@@ -365,11 +372,17 @@ local function FoodKind(itemID)
         return nil                                                   -- not loaded yet: asked for, read again later
     end
     local kind = false
-    local buff = text:find("well fed", 1, true) ~= nil
-    local health, mana = text:find("health", 1, true) ~= nil, text:find("mana", 1, true) ~= nil
-    if buff or health or mana then
-        kind = { buff = buff, food = health and not buff, drink = mana, level = level }
+    if potion then
+        if text:find("healthstone", 1, true) then foodKind[itemID] = false; return false end
+        local health = text:find("restores[^\n]*health") ~= nil
+        local mana = text:find("restores[^\n]*mana") ~= nil
+        if health or mana then kind = { health = health, mana = mana, level = level } end
     else
+        local buff = text:find("well fed", 1, true) ~= nil
+        local health, mana = text:find("health", 1, true) ~= nil, text:find("mana", 1, true) ~= nil
+        if buff or health or mana then kind = { buff = buff, food = health and not buff, drink = mana, level = level } end
+    end
+    if not kind then
         foodTries[itemID] = (foodTries[itemID] or 0) + 1
         if foodTries[itemID] < FOOD_TRIES then                       -- the "Use:" text hasn't loaded yet
             if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
@@ -400,7 +413,7 @@ local function ReadFood()
     if PR.Secret(level) then return "unknown-secret" end
     if type(level) ~= "number" then return "unknown" end
     foodPending = false
-    local buff, food, drink = 0, 0, 0
+    local buff, food, drink, health, mana = 0, 0, 0, 0, 0
     for _, slot in ipairs(PR.BAG_SLOTS) do
         local total = c.GetContainerNumSlots(slot.bag)
         for i = 1, (type(total) == "number" and not PR.Secret(total)) and total or 0 do
@@ -414,18 +427,26 @@ local function ReadFood()
                     if kind.buff then buff = buff + count end
                     if kind.food then food = food + count end
                     if kind.drink then drink = drink + count end
+                    if kind.health then health = health + count end
+                    if kind.mana then mana = mana + count end
                 end
             end
         end
     end
-    return ("%d,%d,%s"):format(buff, food, HasMana() and tostring(drink) or "-")
+    local hasMana = HasMana()
+    return ("%d,%d,%s,%d,%s"):format(buff, food, hasMana and tostring(drink) or "-", health,
+                                     hasMana and tostring(mana) or "-")
 end
 
--- { known, buff, food, drinks (nil for a player without mana) }
+-- { known, buff, food, drinks (nil for a player without mana), potions (false for a row from before potions),
+--   healthPotions, manaPotions (nil for a player without mana) }
 local function DecodeFood(value)
-    local buff, food, drink = (value or ""):match("^(%d+),(%d+),([%d-]+)$")
+    value = value or ""
+    local buff, food, drink, health, mana = value:match("^(%d+),(%d+),([%d-]+),(%d+),([%d-]+)$")
+    if not buff then buff, food, drink = value:match("^(%d+),(%d+),([%d-]+)$") end
     if not buff then return { known = false } end
-    return { known = true, buff = tonumber(buff), food = tonumber(food), drinks = tonumber(drink) }
+    return { known = true, buff = tonumber(buff), food = tonumber(food), drinks = tonumber(drink),
+             potions = health ~= nil, healthPotions = tonumber(health), manaPotions = tonumber(mana) }
 end
 
 -- Hunter pet food: how many items in the bags the hunter's current pet eats and still likes, as a number: "40". "-"
@@ -495,7 +516,7 @@ PR.ITEMS = {
       frequent = true, read = ReadEquipment, decode = DecodeEquipment },
     { name = "reagents", what = "How many of the class's one reagent this player carries (no row for other classes)",
       inline = true, frequent = true, read = ReadReagents, decode = DecodeReagents },
-    { name = "food", what = "How many items of buff food, plain food and drinks fit the player's level",
+    { name = "food", what = "How many items of buff food, plain food, drinks, health and mana potions fit the player's level",
       frequent = true, read = ReadFood, decode = DecodeFood },
     { name = "petFood", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
@@ -565,7 +586,7 @@ function PR.RefreshOwnRows(only)
     return changed
 end
 
--- Read the frequent rows again (bags, equipment, reagents, food, pet food); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, equipment, reagents, food and potions, pet food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
     local changed = false
     for _, item in ipairs(PR.ITEMS) do

@@ -2,8 +2,8 @@
 -- for yourself. Everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
 -- category per group:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Talents (unspent talent points),
---   Equipment (every equipment slot: item, item level, durability), Food and drink (buff
---   food, plain food, drinks, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
+--   Equipment (every equipment slot: item, item level, durability), Consumables (buff
+--   food, plain food, drinks, health potions, mana potions, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
 --   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and
 --   letter) and Cache (the cache as a whole, the same for every player: values, size, sync, unknown values, the keys
 --   read and written most and least) and Network (this client's add-on messages: load, response times, problems,
@@ -206,8 +206,8 @@ local function ReagentsGroup(guid)
     return Grp("Reagents", rows)
 end
 
--- Buff food, plain food and drinks that fit the player's level, each row with the source and age of the food row it
--- comes from. No Drinks row for a player without mana. Pet food last, for a hunter only, from the petFood row.
+-- Buff food, plain food, drinks, health potions and mana potions that fit the player's level, each row with the source
+-- and age of the food row it comes from. No Drinks and no Mana potions row for a player without mana. Pet food last, for a hunter only, from the petFood row.
 local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
@@ -225,13 +225,21 @@ local function FoodGroup(guid)
         local status = row and ("Unknown, the game didn't say" .. Tag(guid, "food")) or ROW_STATUS[PR.RowStatus(guid, "food")]
         Add(rows, "Buff food", status)
         Add(rows, "Plain food", status)
+        Add(rows, "Health potions", status)
     else
         Row(rows, "Buff food", tostring(row.buff), guid, "food")
         Row(rows, "Plain food", tostring(row.food), guid, "food")
         if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
+        if not row.potions then                                              -- an AllSet from before potions
+            Row(rows, "Health potions", ROW_STATUS.older, guid, "food")
+            if row.drinks then Row(rows, "Mana potions", ROW_STATUS.older, guid, "food") end
+        else
+            Row(rows, "Health potions", tostring(row.healthPotions), guid, "food")
+            if row.manaPotions then Row(rows, "Mana potions", tostring(row.manaPotions), guid, "food") end
+        end
     end
     PetFoodRow(rows, guid)
-    return Grp("Food and drink", rows)
+    return Grp("Consumables", rows)
 end
 
 -- The Cache category: the cache as a whole, the same for every player's panel. Built only while it is open, from the

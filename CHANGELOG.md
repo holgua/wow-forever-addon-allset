@@ -1,5 +1,12 @@
 # AllSet
 
+## 0.55-alpha
+
+- **Health and mana potions.** The details panel has a new Consumables group with Buff food, Plain food, Drinks, Health potions and Mana potions, each a bar with *"2 left"*. A potion bar is full at 5, red with none, yellow with 1 or 2, green from 3. Players without mana (warriors, rogues) have no Mana potions row, as they have no Drinks row. The Bags group now shows only bag space.
+- A potion counts when the game files it as a potion and its "Use:" line restores health or mana, and it fits your level: required level at most yours and at most 15 below it. A Rejuvenation Potion counts as both. Healthstones, elixirs, bandages and potions that do something else (Swiftness, Troll's Blood) don't count.
+- The debug panel's Food and drink category is now Consumables, with Health potions and Mana potions rows.
+- Potions travel in the same row as food and drink, so checks send no extra messages. A player whose AllSet is older shows *"Unknown, older AllSet"* for potions.
+
 ## 0.54-alpha
 
 - **Badges by themselves.** Every player in a group now gets the badges without typing `/allset`: when the group forms, when someone joins or comes back online, and after your own login or reload. The leader's AllSet checks the group and everyone else's takes part in that same check, so one check serves the whole group. When the leader doesn't have AllSet, one of the others checks a few seconds later.
