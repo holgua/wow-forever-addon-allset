@@ -65,9 +65,12 @@ local function ReadUnspentTalentPoints()
     return found and tostring(total) or "unknown"
 end
 
--- Bag space, per bag slot: "<bag>:<free>/<total>", and ":<class>.<subclass>" (the bag's item class) for a
--- special bag, comma-separated: "0:4/16,1:0/14,2:4/24:1.1,5:18/18:1.11". A slot without a bag is left out;
--- "unknown" when the game has no container API. A bag is special when the game gives it a bag family (only
+-- Bag space, added up on this client per kind of bag: "<free>/<total>" for the normal bags (the backpack and every
+-- normal bag together), then ",<class>.<subclass>:<free>/<total>" (the bag's item class) for each type of special
+-- bag, in bag order, its bags added up: "8/30,1.1:4/24,1.11:18/18". "?" for a special bag whose type the game
+-- doesn't say. Item space since 0.30-alpha (Holger, 3 Dec 2026); it replaces bags, one row per bag slot, so an
+-- AllSet of 0.29-alpha or older shows it as Unknown, older AllSet, and the other way round. "unknown" when the game
+-- has no container API. A bag is special when the game gives it a bag family (only
 -- some items fit: soul shards, herbs, arrows) or it sits in the reagent bag slot. The keyring is left out: it
 -- holds only keys. WoW Forever 1.60.1: C_Container.GetContainerNumFreeSlots (free slots and bag family) and
 -- GetContainerNumSlots, neither secret; the backpack (0), four bag slots (1-4) and a reagent bag slot (5).
@@ -88,14 +91,13 @@ end
 local function ReadBags()
     local c = C_Container
     if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown" end
-    local parts = {}
+    local free, total = 0, 0
+    local kinds, byKind = {}, {}
     for _, slot in ipairs(PR.BAG_SLOTS) do
         local bag = slot.bag
-        local total = c.GetContainerNumSlots(bag)
-        local free, family = c.GetContainerNumFreeSlots(bag)
-        if type(total) == "number" and total > 0 and not PR.Secret(total) and type(free) == "number"
-            and not PR.Secret(free) then
-            local part = ("%d:%d/%d"):format(bag, free, total)
+        local n = c.GetContainerNumSlots(bag)
+        local f, family = c.GetContainerNumFreeSlots(bag)
+        if type(n) == "number" and n > 0 and not PR.Secret(n) and type(f) == "number" and not PR.Secret(f) then
             local special = slot.reagent or (type(family) == "number" and not PR.Secret(family) and family ~= 0)
             if special then
                 local inv = c.ContainerIDToInventoryID and bag > 0 and c.ContainerIDToInventoryID(bag)
@@ -104,11 +106,21 @@ local function ReadBags()
                 if itemID and C_Item and C_Item.GetItemInfoInstant then
                     classID, subClassID = select(6, C_Item.GetItemInfoInstant(itemID))
                 end
-                part = part .. ":" .. ((classID and subClassID) and (classID .. "." .. subClassID) or "?")
+                local kind = (classID and subClassID) and (classID .. "." .. subClassID) or "?"
+                local t = byKind[kind]
+                if not t then
+                    t = { kind = kind, free = 0, total = 0 }
+                    byKind[kind] = t
+                    kinds[#kinds + 1] = t
+                end
+                t.free, t.total = t.free + f, t.total + n
+            else
+                free, total = free + f, total + n
             end
-            parts[#parts + 1] = part
         end
     end
+    local parts = { ("%d/%d"):format(free, total) }
+    for _, t in ipairs(kinds) do parts[#parts + 1] = ("%s:%d/%d"):format(t.kind, t.free, t.total) end
     return table.concat(parts, ",")
 end
 
@@ -128,30 +140,19 @@ function PR.BagTypeName(kind)
     return BAG_TYPE_NAMES[kind] or "Special bag"
 end
 
--- { known, bags = { [bag] = { free, total, kind, name } }, free, total (normal bags), types = { { kind, name, free,
--- total }, ... } (special bags, added up per type, in bag order). Names are looked up here, once per row, so the
--- panel reads only the cache.
+-- { known, free, total (normal bags), types = { { kind, name, free, total }, ... } (special bags per type, in bag
+-- order) }. Names are looked up here, once per row, so the panel reads only the cache.
 local function DecodeBags(value)
-    if value == "unknown" or value == nil then return { known = false, bags = {}, free = 0, total = 0, types = {} } end
-    local out = { known = true, bags = {}, free = 0, total = 0, types = {} }
-    local byKind = {}
+    if value == "unknown" or value == nil then return { known = false, free = 0, total = 0, types = {} } end
+    local out = { known = true, free = 0, total = 0, types = {} }
     for part in value:gmatch("[^,]+") do
-        local bag, free, total, kind = part:match("^(%d+):(%d+)/(%d+):?(.*)$")
-        if bag then
-            bag, free, total = tonumber(bag), tonumber(free), tonumber(total)
-            kind = kind ~= "" and kind or nil
-            out.bags[bag] = { free = free, total = total, kind = kind, name = PR.BagTypeName(kind or "1.0") }
-            if kind then
-                local t = byKind[kind]
-                if not t then
-                    t = { kind = kind, name = out.bags[bag].name, free = 0, total = 0 }
-                    byKind[kind] = t
-                    out.types[#out.types + 1] = t
-                end
-                t.free, t.total = t.free + free, t.total + total
-            else
-                out.free, out.total = out.free + free, out.total + total
-            end
+        local kind, free, total = part:match("^([%d.?]+):(%d+)/(%d+)$")
+        if not kind then
+            free, total = part:match("^(%d+)/(%d+)$")
+            if free then out.free, out.total = tonumber(free), tonumber(total) end
+        else
+            out.types[#out.types + 1] = { kind = kind, name = PR.BagTypeName(kind), free = tonumber(free),
+                                          total = tonumber(total) }
         end
     end
     return out
@@ -444,7 +445,7 @@ PR.ITEMS = {
       read = ReadAddOns, decode = DecodeAddOns },
     { name = "unspentTalentPoints", what = "How many talent points are unspent, or unknown", inline = true,
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
-    { name = "bags", what = "Free and total slots of every bag, and the type of each special bag", frequent = true,
+    { name = "space", what = "Free and total slots of the normal bags, and of each type of special bag", frequent = true,
       read = ReadBags, decode = DecodeBags },
     { name = "durability", what = "Current and maximum durability of every equipped item that has durability",
       frequent = true, read = ReadDurability, decode = DecodeDurability },

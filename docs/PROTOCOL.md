@@ -4,7 +4,7 @@
 
 Every AllSet in the group shares the same agreed state about its own player. Think of it as one table for the whole group: one row per player and item, each row written only by that player's own AllSet, and a copy (a replica) on every client that shows something.
 
-- **What players send is defined in one place.** `Items.lua` lists the items (today seven: `addons`, every installed add-on with its state, `unspentTalentPoints`, how many talent points are unspent, `bags`, free and total slots of every bag with each special bag's type, `durability`, current and maximum durability of every equipped item that has durability, `reagents`, how many of the class reagent a Hunter, Warlock, Shaman or Druid carries, `food`, how many items of buff food, plain food and drinks fit the player's level, and `petFood`, how many items a hunter's pet eats). If something isn't in that table, AllSet doesn't send it.
+- **What players send is defined in one place.** `Items.lua` lists the items (today seven: `addons`, every installed add-on with its state, `unspentTalentPoints`, how many talent points are unspent, `space`, free and total slots of the normal bags and of each type of special bag, added up, `durability`, current and maximum durability of every equipped item that has durability, `reagents`, how many of the class reagent a Hunter, Warlock, Shaman or Druid carries, `food`, how many items of buff food, plain food and drinks fit the player's level, and `petFood`, how many items a hunter's pet eats). If something isn't in that table, AllSet doesn't send it.
 - **Each row has a fingerprint.** A 6-character hash of the row's value. The same value gives the same fingerprint on every client and across reloads, so a fingerprint says whether a copy is current without sending the row.
 - **Fingerprints travel, rows are asked for.** Answers, hellos and `F` messages carry only fingerprints. A client that shows something (it ran `/allset` this session) asks for a row only when it doesn't hold one with that fingerprint. The owner whispers the row back to whoever asked.
 - **Rules judge the copies.** The checker's required list stays on the checker's client. `Rules.lua` reads the rows it holds and decides who is not ready. Changing the list sends nothing.
@@ -26,7 +26,7 @@ Every installed add-on's folder name and state, sent to group members whose AllS
 
 - A new item goes in `Items.lua` with a `read` (this client only) and a `decode`. It gets a fingerprint and travels like `addons`.
 - An item whose value is shorter than a fingerprint (at most 8 letters, digits, `_` or `-`) is `inline`: its value travels in place of the fingerprint (`unspentTalentPoints=2`), so nobody asks for it and a change costs one F message. Decided with the user on 2 Dec 2026.
-- An item whose value changes all the time is `frequent` (`bags` and `food` with every loot, `durability` with every death or repair): it is read again right before every answer and check, its change is announced in an F message at most every 30 seconds, and a change brings no faded badge back and writes no chat line.
+- An item whose value changes all the time is `frequent` (`space` and `food` with every loot, `durability` with every death or repair): it is read again right before every answer and check, its change is announced in an F message at most every 30 seconds, and a change brings no faded badge back and writes no chat line.
 - Each message is at most 255 bytes. A long row is split into numbered parts (`<part>/<parts>`) and accepted only when all parts are in and the fingerprint matches.
 - A message type or field is added in `Messages.lua` and nowhere else. Add new message types instead of changing old ones. Old clients ignore types they don't know.
 - Wire protocol changes need the user's OK (project instructions).
@@ -50,7 +50,7 @@ The `addons` row's value is every installed add-on as `folder:letter`, comma-sep
 
 An add-on on the required list that isn't in a player's row is Missing.
 
-The `bags` row's value is every bag slot that holds a bag as `<bag>:<free>/<total>`, with `:<class>.<subclass>` (the bag's item class) for a special bag, comma-separated: `0:4/16,1:0/14,2:4/24:1.1,5:18/18:1.11`. A bag is special when the game gives it a bag family (only some items fit) or it sits in the reagent bag slot. The keyring is left out. `unknown` when the game has no container API. The checker turns class and subclass into the game's own name (`C_Item.GetItemSubClassInfo`: Soul Bag, Quiver, Ammo Pouch).
+The `space` row's value is the bag space added up on the owner's client: `<free>/<total>` for the normal bags (the backpack and every normal bag together), then `,<class>.<subclass>:<free>/<total>` for each type of special bag (the bag's item class) in bag order, its bags added up: `8/30,1.1:4/24,1.11:18/18`; `?` for a special bag whose type the game doesn't say, `unknown` without the container API. A bag is special when the game gives it a bag family or it sits in the reagent bag slot. It replaced the `bags` row (one entry per bag slot) in 0.30-alpha, with the user's OK (3 Dec 2026): an AllSet that knows only one of the two shows the other's bag space as Unknown, older AllSet, because unknown item names are ignored.
 
 The `durability` row's value is every equipped slot whose item has durability as `<slot>:<current>/<max>`, comma-separated, in slot order (the game's inventory slots, 1 head to 19 tabard): `1:52/60,5:18/100,10:0/35`. Empty slots and items without durability are left out, so an empty value means nothing worn has durability. `unknown` when the game has no durability API. The checker names the slots in its own language (`HEADSLOT`, `CHESTSLOT` and so on).
 
@@ -69,7 +69,7 @@ The tests hold every check to these numbers (raid of 40, each player with ten lo
 | | First check of a session | Every later check |
 | --- | --- | --- |
 | Checker | 1 query + up to 2 asks per item (8) | 1 query |
-| Each other player | 1 answer + the add-on row in up to 3 parts + the bags row, the durability row and the food row in 1 part each | 1 answer |
+| Each other player | 1 answer + the add-on row in up to 3 parts + the space row, the durability row and the food row in 1 part each | 1 answer |
 | Whole raid | 40 messages + 8 asks + 234 row parts, at most 35.9 KB (rows whispered) | 40 messages, at most 4.5 KB |
 
 Raised on 2 Dec 2026 for the `bags` row and again for the `durability` row: each is one more fingerprint in every answer (12 to 18 bytes), and one more ask per batch and one more row on the first check. Raised again the same day for the `reagents` value, inline in the answers of four classes of nine (about 14 bytes each), and for the `food` row, one more fingerprint in every answer (12 bytes) and one more ask and row on the first check.

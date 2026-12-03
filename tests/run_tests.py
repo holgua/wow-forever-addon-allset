@@ -250,16 +250,20 @@ def G(o, name):
 
 o = w.open(LEAD, "Borin Stonehand")
 check(o and o["name"] == "Borin Stonehand" and (V(o, "Player/Role"), V(o, "Player/Level"), V(o, "Player/Class"))
-      == ("Damage", "20", "Warrior (WARRIOR)"), "panel: name, role, level, class")
-check(V(o, "AllSet/State") == "Has AllSet", "Borin: Has AllSet")
-check((V(o, "Player/Location"), V(o, "Player/Within 40 yd"), V(o, "Player/Status")) == ("Westfall", "Yes", "Online"),
-      "Borin: location, within 40 yd, status")
+      == ("Damage", "20", "Warrior"), "panel: name, role, level, class (only the game's own word)")
+check(V(o, "AllSet/Version") == "1", "Borin: has AllSet, its version")
+check(V(o, "Player/Location") == "Westfall", "Borin: location")
+check(not any(k in o["rows"] for k in ("AllSet/State", "AllSet/Last check", "AllSet/Answer", "AllSet/Badge shown since",
+                                       "AllSet/Offline since", "AllSet/Waiting for a changed row", "AllSet/Protocol",
+                                       "Player/Name for whispers", "Player/GUID", "Player/Unit", "Player/Within 40 yd",
+                                       "Player/Status")),
+      "panel: none of the rows Holger dropped on 3 Dec 2026")
 o = w.open(LEAD, "Cira Moonwhisper")
-check(V(o, "Player/Location") == "Stormwind City" and V(o, "Player/Within 40 yd") == "No", "Cira: Stormwind City, not near")
+check(V(o, "Player/Location") == "Stormwind City", "Cira: Stormwind City")
 o = w.open(LEAD, "Dax Ironfoot")
-check(V(o, "AllSet/State") == "No AllSet" and V(o, "Player/Status") == "AFK", "Dax: No AllSet, AFK")
+check(V(o, "AllSet/Version") == "Not installed", "Dax: AllSet not installed")
 o = w.open(LEAD, "Eli Dawnshade")
-check(V(o, "AllSet/State") == "Offline" and V(o, "Player/Location") == "Unknown" and V(o, "Player/Status") == "Offline",
+check(V(o, "AllSet/Version") == "Unknown" and V(o, "Player/Location") == "Unknown",
       "Eli: offline before any check, duration unknown: %r" % o["rows"])
 o = w.open(LEAD, "Arin Lightbringer")
 check(V(o, "Player/Role") == "Tank" and V(o, "Player/Location") == "Westfall", "your own panel")
@@ -270,7 +274,8 @@ check(not any(k.startswith("Rules") for k in o["rows"]) and "AllSet/Shown as" no
 w.open(LEAD, "Dax Ironfoot")
 w.members[3]["afk"] = False
 w.sync_roster(frames=False)
-check(V(w.panel(LEAD), "Player/Status") == "Online", "the panel updates without a new check")
+w.panel(LEAD)
+check(w.g(LEAD).PR.Get(w.guid("Dax Ironfoot"), "game.status") == "online", "the cache updates without a new check, while the panel is open")
 
 # 4. Post to group
 w.slash(LEAD, "post")
@@ -312,8 +317,7 @@ o = w.open(LEAD, "Borin Stonehand")
 check(o is None, "Borin's grey badge has faded after 2 min (nothing to click)")
 w.slash(LEAD, ""); w.run(3.5)
 o = w.open(LEAD, "Borin Stonehand")
-check(V(o, "AllSet/State") == "Offline" and V(o, "Player/Status") == "Offline for 5 min" and V(o, "Player/Location") == "Unknown"
-      and V(o, "AllSet/Version") == "1", "offline panel: what we knew stays: %r" % o["rows"])
+check(V(o, "Player/Location") == "Unknown" and V(o, "AllSet/Version") == "1", "offline panel: what we knew stays: %r" % o["rows"])
 
 # 9. Someone without AllSet joins: automatic check, orange badge, one line with the post link
 w9 = World(party()[:3])
@@ -585,8 +589,7 @@ w26.sync_roster(frames=False)
 w26.fire(LEAD, "UNIT_CONNECTION", "party2", False)
 w26.run(60)
 o = w26.open(LEAD, "Cira Moonwhisper")
-check(V(o, "Player/Status") == "Offline for 1 min"
-      and G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
+check(G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
       "offline: the panel keeps the last row")
 
 # 27. Broken messages are ignored
@@ -742,8 +745,8 @@ ok = wl.clients[LEAD].execute("""
 """)
 check(ok, "rules read only the reported state: no game API, no messages, no clock")
 gs = gl.PR.GameState(dax)
-check((gs.zone, gs.near, gs.status, gs.level, gs.role) == ("Westfall", True, "afk", 18, "DAMAGER"),
-      "the game's view of a player is raw state: %r" % ((gs.zone, gs.near, gs.status, gs.level, gs.role),))
+check((gs.zone, gs.status, gs.level, gs.role) == ("Westfall", "afk", 18, "DAMAGER"),
+      "the game's view of a player is raw state: %r" % ((gs.zone, gs.status, gs.level, gs.role),))
 gs = gl.PR.GameState(wl.guid("Eli Dawnshade"))
 check(gs.status == "offline" and gs.zone is None, "offline: status offline, no zone")
 
@@ -765,9 +768,9 @@ def click_minimap(w, who):
 
 
 o = click_minimap(w31, SOLO)
-check(o is not None and o["name"] == SOLO and V(o, "Player/Unit") == "player" and V(o, "Player/Location") == "Elwynn Forest",
+check(o is not None and o["name"] == SOLO and V(o, "Player/Name") == SOLO and V(o, "Player/Location") == "Elwynn Forest",
       "alone: the minimap button opens your own panel: %r" % (o and o["rows"],))
-check(V(o, "AllSet/State") == "Has AllSet" and o["rows"]["Talents/Unspent talent points"] == "2 · local, 0 s ago"
+check(V(o, "AllSet/Version") == "1" and o["rows"]["Talents/Unspent talent points"] == "2 · local, 0 s ago"
       and G(o, "AddOns") == "AddOns: Loaded add-ons = 1 of 2; AllSet = Loaded (L); BugSack = Disabled (O)",
       "alone: your own rows, read locally: %r" % o["groups"])
 w31.run(5)
@@ -780,7 +783,7 @@ check(not any("debug" in l for l in w31.prints(SOLO)), "help doesn't name debug"
 w31b = World(party()[:3])
 w31b.slash(LEAD, ""); w31b.run(3.5)
 o = click_minimap(w31b, LEAD)
-check(o is not None and o["name"] == LEAD and V(o, "Player/Unit") == "player", "in a group: the minimap button opens your own panel")
+check(o is not None and o["name"] == LEAD and V(o, "Player/Name") == LEAD, "in a group: the minimap button opens your own panel")
 
 # Names: the game's own unit frames show "First Last"; UnitName may hand back the last name as a second value
 w31c = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, splitName=True),
@@ -788,8 +791,8 @@ w31c = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, splitNa
 w31c.slash("Thorlas Verringtan", ""); w31c.run(3.5)
 o = click_minimap(w31c, "Thorlas Verringtan")
 check(o["name"] == "Thorlas Verringtan" and V(o, "Player/Name") == "Thorlas Verringtan"
-      and V(o, "Player/Name for whispers") == "Thorlas-Verringtan",
-      "the panel's name is the unit frame's (GetUnitName); the whisper name is listed apart: %r" % o["rows"])
+      and w31c.g("Thorlas Verringtan").PR.Get(w31c.guid("Thorlas Verringtan"), "game.name") == "Thorlas-Verringtan",
+      "the panel's name is the unit frame's (GetUnitName); the whisper name stays in the cache: %r" % o["rows"])
 
 # 32. The panel: everything AllSet holds about the player, as a tree, plain state only
 def debug_panel(w, viewer):
@@ -824,14 +827,10 @@ d = debug_panel(w32, LEAD)
 check(d["name"] == "Cira Moonwhisper", "panel: the player's name")
 check([x.split(":")[0] for x in d["groups"]] == CATEGORIES, "panel: ten categories in order: %r" % [x.split(":")[0] for x in d["groups"]])
 L0, N = " · local, 0 s ago", " · network, 2 min 13 s ago"
-check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Name for whispers = Cira Moonwhisper{L}; GUID = %s{L}; "
-      "Unit = party2{L}; Class = Druid (DRUID){L}; Level = 19{L}; Role = Healer{L}; "
-      "Location = Stormwind City{L}; Within 40 yd = No{L}; Status = Online{L}" % cira).replace("{L}", L0),
+check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; Level = 19{L}; Role = Healer{L}; "
+      "Location = Stormwind City{L}").replace("{L}", L0),
       "panel: Player, every value read from the cache just now, locally: " + d["groups"][0])
-check(d["groups"][1] == ("AllSet: State = Has AllSet{N}; Version = 1{N}; Protocol = 2{N}; "
-      "Last check = Started 2 min 13 s ago · local, 2 min 13 s ago; Answer = Answered{N}; "
-      "Badge shown since = 2 min 13 s ago · local, 2 min 13 s ago; Offline since = Not offline · local, 2 min 13 s ago; "
-      "Waiting for a changed row = No · local, 2 min 13 s ago").replace("{N}", N),
+check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 2{N}").replace("{N}", N),
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
 check(d["groups"][2] == "Talents: Unspent talent points = 2" + N, "panel: talents: " + d["groups"][2])
 check(d["groups"][3] == "Durability: Head = 60 of 60 (100%){N}; Chest = 90 of 100 (90%){N}; Main Hand = 80 of 105 (76%){N}"
@@ -841,21 +840,20 @@ check(d["groups"][4] == "Food and drink: Buff food = 0{N}; Plain food = 0{N}; Dr
 check(d["groups"][5] == "Reagents: Reagent = Rebirth seeds; Item IDs = 17034, 17035, 17036, 17037, 17038; "
       "Count = No spell uses it yet" + N + "; List version = 1",
       "panel: the class reagent, before Rebirth is learned: " + d["groups"][5])
-check(d["groups"][6] == "Bags: Normal bags = 14 of 30 free (47%)" + N + "; Backpack = 10 of 16 free, Bag; "
-      "Bag 1 = 4 of 14 free, Bag; Bag 2 = No bag; Bag 3 = No bag; Bag 4 = No bag; Reagent bag = No bag",
-      "panel: every bag slot, the same keys for every player: " + d["groups"][6])
+check(d["groups"][6] == "Bags: Normal bags = 14 of 30 free (47%)" + N,
+      "panel: one row per kind of bag, no special bags: " + d["groups"][6])
 N12 = " · network, 2 min 12 s ago"     # the add-on row's last part arrives a second after the others
 check(d["groups"][7] == "AddOns: Loaded add-ons = 2 of 3" + N12 + "; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
       "panel: every add-on in the game's order, with its state and letter, nothing about what's required: " + d["groups"][7])
 fp = g32.PR.CacheEntry(cira, "addons").fp
-bfp = g32.PR.CacheEntry(cira, "bags").fp
+bfp = g32.PR.CacheEntry(cira, "space").fp
 dfp = g32.PR.CacheEntry(cira, "durability").fp
 ffp = g32.PR.CacheEntry(cira, "food").fp
 check(d["groups"][8] == ("Cache: [addons]; Status = Here{N12}; Entered = 2 min 13 s ago; "
       "Fingerprint heard = {fp} · 2 min 13 s ago; "
       "Fingerprint held = {fp}; Asked for = {fp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
       "[unspentTalentPoints]; Status = Here{N}; Entered = 2 min 13 s ago; Value (inline) = 2 · 2 min 13 s ago; "
-      "[bags]; Status = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {bfp} · 2 min 13 s ago; "
+      "[space]; Status = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {bfp} · 2 min 13 s ago; "
       "Fingerprint held = {bfp}; Asked for = {bfp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
       "[durability]; Status = Here{N}; Entered = 2 min 13 s ago; Fingerprint heard = {dfp} · 2 min 13 s ago; "
       "Fingerprint held = {dfp}; Asked for = {dfp} · 2 min 13 s ago, 1 ask this session; Parts = None; "
@@ -870,12 +868,11 @@ check(d["groups"][9].startswith("Cache, whole group: Players = 5; Entries = ") a
 check(d["colors"] == {}, "panel: no colours for pass or fail: %r" % d["colors"])
 check(w32.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "the badge still shows the rules: Cira is not ready")
 d = open_panel(w32, LEAD, "Dax Ironfoot")
-check(d["groups"][1].startswith("AllSet: State = No AllSet · local, 2 min 10 s ago; Version = Unknown; "
-      "Protocol = Unknown; ") and "Answer = No answer · local" in d["groups"][1],
-      "panel: a player without AllSet: no answer is a local conclusion: " + d["groups"][1])
+check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ago; Protocol Version = Unknown",
+      "panel: a player without AllSet: not installed, a local conclusion: " + d["groups"][1])
 check(d["groups"][8] == "Cache: [addons]; Status = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; "
       "Asked for = None; Parts = None; [unspentTalentPoints]; Status = None; Entered = Never; Value (inline) = None; "
-      "[bags]; Status = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; "
+      "[space]; Status = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; "
       "Parts = None; [durability]; Status = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; "
       "Asked for = None; Parts = None; [reagents]; Status = None; Entered = Never; Value (inline) = None; "
       "[food]; Status = None; Entered = Never; Fingerprint heard = None; Fingerprint held = None; Asked for = None; "
@@ -887,20 +884,17 @@ check(d["groups"][2:8] == ["Talents: Unspent talent points = None", "Durability:
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
       "panel: no talents, durability, food, reagent, bags or add-on row: %r" % d["groups"][2:8])
 d = open_panel(w32, LEAD, "Eli Dawnshade")
-check("Status = Offline · local" in d["groups"][0] and "Answer = Not asked: offline · local" in d["groups"][1]
-      and "Offline since = Unknown" in d["groups"][1], "panel: offline player: " + d["groups"][1])
+check(d["groups"][1] == "AllSet: Version = Unknown; Protocol Version = Unknown", "panel: offline player: " + d["groups"][1])
 d = open_panel(w32, LEAD, LEAD)
-check("Answer = Not asked: this is you · local" in d["groups"][1] and "Asked for = None" in d["groups"][8]
+check(d["groups"][1].startswith("AllSet: Version = 1 · local") and "Asked for = None" in d["groups"][8]
       and "[addons]; Status = Here · local, " in d["groups"][8], "panel: yourself, your own rows are local: " + d["groups"][8])
-check("Within 40 yd = Unknown" in open_panel(w32, LEAD, LEAD)["groups"][0], "panel: within 40 yd of yourself is unknown")
-check("Within 40 yd = Yes" in open_panel(w32, LEAD, "Borin Stonehand")["groups"][0],
-      "panel: distance measured with UnitDistanceSquared (UnitInRange is always secret)")
-g32.DISTANCE_UNCHECKED = True
-check("Within 40 yd = Unknown" in debug_panel(w32, LEAD)["groups"][0], "panel: the game doesn't say: Unknown, not No")
-g32.DISTANCE_UNCHECKED = False
+check(g32.PR.Get(w32.guid("Borin Stonehand"), "game.near") is None and g32.PR.Get(cira, "game.guid") is None,
+      "cache: no distance and no GUID copy any more")
+open_panel(w32, LEAD, "Borin Stonehand")
 w32.members[1]["afk"] = True
 w32.sync_roster(frames=False)
-check("Status = AFK" in debug_panel(w32, LEAD)["groups"][0], "panel: live, without a new check")
+debug_panel(w32, LEAD)
+check(g32.PR.Get(w32.guid("Borin Stonehand"), "game.status") == "afk", "cache: status still read, live, for the badges")
 open_panel(w32, LEAD, "Cira Moonwhisper")
 check(debug_panel(w32, LEAD)["name"] == "Cira Moonwhisper", "panel: opening another player's panel replaces it")
 # The tree: categories and subcategories open and close like the game's Statistics tab, and stay closed
@@ -969,7 +963,7 @@ check(E(cira, "addons").parts is None and g33.PR.RowsArriving() == 0, "cache: th
 open_debug_panel(w33, LEAD, "Cira Moonwhisper"); g33.DEBUG_TOGGLE("Cache")
 d = w33.panel(LEAD)
 check("Asked for = " in d["groups"][8] and "1 ask this session" in d["groups"][8], "panel: asks counted: " + d["groups"][8])
-check("Offline since = Not offline · local" in d["groups"][1] and "Waiting for a changed row = No · local" in d["groups"][1],
+check(re.fullmatch(r"AllSet: Version = 1 · network, \d+ s ago; Protocol Version = 2 · network, \d+ s ago", d["groups"][1]) is not None,
       "debug panel: every AllSet value carries its source and age: " + d["groups"][1])
 # The rule: the panel and the rules read nothing but the cache
 w33.g(LEAD).PR.HideDebugPanel()
@@ -1010,15 +1004,15 @@ w34.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w34.run(4)
 w34.slash(LEAD, ""); w34.run(3.5)
 borin = w34.guid("Borin Stonehand")
 answer = next(m for s_, m, _ in w34.sent if m.startswith("A;") and s_ == "Borin Stonehand")
-check(",bags=" in answer, "bag space: its fingerprint travels in the answer: " + answer)
-rows = [m for s_, m, _ in w34.sent if m.startswith("I;") and ";bags;" in m]
+check(",space=" in answer, "bag space: its fingerprint travels in the answer: " + answer)
+rows = [m for s_, m, _ in w34.sent if m.startswith("I;") and ";space;" in m]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows), "bag space: one row in one part per player, asked for: %r" % rows)
 o = w34.open(LEAD, "Borin Stonehand")
-check(G(o, "Bags") == "Bags: Normal bags = 12 of 36 free (33%); Soul Bag total = 10 of 36 free (28%); "
-      "Quiver total = 18 of 18 free (100%); Reagent Bag total = 29 of 30 free (97%); "
-      "Backpack = 2 of 16 free, Bag; Bag 1 = 10 of 20 free, Bag; Bag 2 = 4 of 24 free, Soul Bag; "
-      "Bag 3 = 18 of 18 free, Quiver; Bag 4 = 6 of 12 free, Soul Bag; Reagent bag = 29 of 30 free, Reagent Bag",
-      "panel: normal bags together, special bags per type (two soul bags added up), then every slot: " + G(o, "Bags"))
+check(G(o, "Bags") == "Bags: Normal bags = 12 of 36 free (33%); Soul Bags = 10 of 36 free (28%); "
+      "Quivers = 18 of 18 free (100%); Reagent Bags = 29 of 30 free (97%)",
+      "panel: one row per kind of bag, two soul bags added up, no row per bag: " + G(o, "Bags"))
+check(rows[0].endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") or any(m.endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") for m in rows),
+      "bag space: added up on the sender, one total per kind of bag: %r" % rows)
 check(o["rows"]["Bags/Normal bags"].startswith("12 of 36 free (33%) · network, "), "the row's source and age on the first row")
 o = w34.open(LEAD, "Cira Moonwhisper")
 check(G(o, "Bags") == "Bags: Normal bags = Unknown, the game didn't say", "panel: a client without the container API: " + G(o, "Bags"))
@@ -1027,7 +1021,16 @@ check(G(o, "Bags") == "Bags: Normal bags = None", "panel: no AllSet: the key is 
 o = w34.open(LEAD, "Eli Dawnshade")
 check(G(o, "Bags").startswith("Bags: Normal bags = "), "panel: offline: the key is in the same place: " + G(o, "Bags"))
 o = w34.open(LEAD, LEAD)
-check(G(o, "Bags").startswith("Bags: Normal bags = 14 of 30 free (47%); Backpack = "), "panel: yourself, no special bags: " + G(o, "Bags"))
+check(G(o, "Bags") == "Bags: Normal bags = 14 of 30 free (47%)", "panel: yourself, no special bags: " + G(o, "Bags"))
+# An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
+w34b = World(party()[:2])
+w34b.clients["Borin Stonehand"].execute("table.remove(AllSet.ITEMS, 3); AllSet.ITEM_BY_NAME.space = nil")
+w34b.slash(LEAD, ""); w34b.run(3.5)
+check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Normal bags = Unknown, older AllSet"
+      and not any(";space;" in m for _, m, _ in w34b.sent if m.startswith("K;")),
+      "bag space: an older AllSet shows Unknown, older AllSet")
+check(w34b.g(LEAD).PR.ITEM_BY_NAME.space.decode("8/30,?:4/6").types[1].name == "Special bag",
+      "bag space: a special bag the game doesn't name")
 
 # Looting: bags change all the time. One F message at most every 30 s, no chat line, no badge coming back
 gb34, gl34 = w34.g("Borin Stonehand"), w34.g(LEAD)
@@ -1168,8 +1171,8 @@ w39.slash(LEAD, ""); w39.run(3.5)
 g39.LOCKDOWN = True
 start = len(w39.sent)
 T39 = w39.clients[LEAD].table_from
-g39.PR.SendAsk("bags", T39([w39.guid("Borin Stonehand")]), "PARTY")
-g39.PR.SendAsk("bags", T39([w39.guid("Cira Moonwhisper"), w39.guid("Borin Stonehand")]), "PARTY")
+g39.PR.SendAsk("space", T39([w39.guid("Borin Stonehand")]), "PARTY")
+g39.PR.SendAsk("space", T39([w39.guid("Cira Moonwhisper"), w39.guid("Borin Stonehand")]), "PARTY")
 check(g39.PR.QueueSize() == 1, "a second ask for the same row joins the one still waiting (%d)" % g39.PR.QueueSize())
 g39.LOCKDOWN = False
 w39.run(2)
@@ -1560,6 +1563,90 @@ check(G(w46.open(LEAD, "Dax Ironfoot"), "Food and drink") == "Food and drink: Bu
       "an AllSet without pet food: unknown, older AllSet")
 fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Food and drink"))
 check(fg.endswith("; Pet food = Unknown, older AllSet"), "debug panel: older AllSet: " + fg)
+
+# ---------------------------------------------------------------------------
+# 45. The panel in columns: as few as fit the screen's height, as many as fit its width; it can be moved
+# ---------------------------------------------------------------------------
+w45 = World(party())
+w45.slash(LEAD, ""); w45.run(3.5)
+g45 = w45.g(LEAD)
+p45 = g45.AllSetDebugPanel
+
+
+def layout(w, viewer):
+    """Each drawn category, row and subcategory: (kind, column x, top y, height), plus the panel's column count"""
+    g = w.g(viewer)
+    g.NOW = w.now
+    g.PR.RefreshDebugPanel()
+    f = g.AllSetDebugPanel
+    out = []
+    for i in range(1, f.drawnCount + 1):
+        d = f.drawn[i]
+        if d.kind == "row":
+            h = max(d.obj.key.GetStringHeight(d.obj.key), d.obj.value.GetStringHeight(d.obj.value))
+            out.append((d.kind, d.col, -d.obj.key.y, h, d.obj.key.x, d.obj.value.x))
+        else:
+            out.append((d.kind, d.col, -d.obj.y, d.obj.h, d.obj.x, None))
+    return out, f.columns
+
+
+def no_overlap(items):
+    by_col = {}
+    for kind, col, top, h, _, _ in items:
+        by_col.setdefault(col, []).append((top, top + h))
+    for spans in by_col.values():
+        spans.sort()
+        for a, b in zip(spans, spans[1:]):
+            if b[0] < a[1]:
+                return False
+    return True
+
+
+g45.PR.ShowDebugPanel(w45.guid("Cira Moonwhisper"))
+check(g45.DEBUG_TOGGLE("Cache") and g45.DEBUG_TOGGLE("Cache, whole group"), "panel: open the cache categories")
+items, cols = layout(w45, LEAD)
+cols_open = cols
+check(cols >= 2, "panel: with every category open on a 1600x900 screen, more than one column (%d)" % cols)
+check(no_overlap(items), "panel: nothing in a column overlaps")
+tallest = max(top + h for _, _, top, h, _, _ in items)
+check(p45.h <= 900 - 40 and tallest <= p45.h, "panel: no taller than the screen, %d of %d" % (p45.h, 900 - 40))
+check(p45.w == cols * 482 + (cols - 1) * 16 + 24, "panel: as wide as its columns (%d)" % p45.w)
+order = [col for kind, col, *_ in items if kind == "cat"]
+check(order == sorted(order), "panel: categories keep their order, column by column: %r" % order)
+keys = {x for kind, col, _, _, x, _ in items if kind == "row"}
+check(keys == {c + 30 for k, c, *_ in items}, 
+      "panel: one key column per column: %r" % sorted(keys))
+check(all(v == col + 482 - 8 for kind, col, _, _, _, v in items if kind == "row"), "panel: values end at the column's right edge")
+d = w45.panel(LEAD)
+check(V(d, "Bags/Normal bags") is not None and all(
+    g45.AllSetDebugPanel.drawn[i].obj.value.GetStringHeight(g45.AllSetDebugPanel.drawn[i].obj.value) == 12
+    for i in range(1, g45.AllSetDebugPanel.drawnCount + 1)
+    if g45.AllSetDebugPanel.drawn[i].kind == "row" and g45.AllSetDebugPanel.drawn[i].path in ("Player", "Bags", "Durability")),
+      "panel: Player, Durability and Bags values with source and age each stay on one line: %r"
+      % [(V and d["rows"].get(k)) for k in d["rows"] if k.split("/")[0] in ("Player", "Bags", "Durability")])
+# A tall screen: one column; a small one: as many as the width allows, then it scrolls
+g45.UIParent.h = 4000
+check(layout(w45, LEAD)[1] == 1, "panel: a screen tall enough: one column")
+g45.UIParent.h = 400
+g45.UIParent.w = 1100
+items, cols = layout(w45, LEAD)
+check(cols == 2 and no_overlap(items) and p45.h == 400 - 40, "panel: a small screen: two columns fit its width, it scrolls")
+g45.UIParent.h, g45.UIParent.w = 900, 1600
+# Closing categories makes it narrower again
+g45.DEBUG_TOGGLE("Cache"); g45.DEBUG_TOGGLE("Cache, whole group"); g45.DEBUG_TOGGLE("AddOns")
+closed_cols = layout(w45, LEAD)[1]
+check(closed_cols < cols_open, "panel: fewer columns with categories closed (%d, open %d)" % (closed_cols, cols_open))
+g45.DEBUG_TOGGLE("AddOns")
+
+# Moving it: dragged by its title, it stays where it was left, for every player and after a reload
+check(p45.sc.OnDragStart is not None and p45.sc.OnDragStop is not None, "panel: can be dragged")
+p45.left, p45.top = 300.4, 700.6
+p45.sc.OnDragStop(p45)
+check(g45.AllSetDB.debugPos.x == 300 and g45.AllSetDB.debugPos.y == 701, "panel: where it was dropped is saved")
+g45.PR.HideDebugPanel()
+w45.open(LEAD, "Borin Stonehand")
+check(p45.point == "TOPLEFT" and p45.relPoint == "BOTTOMLEFT" and (p45.x, p45.y) == (300, 701),
+      "panel: opens where it was left, not next to the badge")
 
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory

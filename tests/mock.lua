@@ -33,7 +33,14 @@ local function Obj(kind, parent)
     function o:GetHeight() return rawget(self, "h") or 0 end
     function o:GetFrameLevel() return rawget(self, "level") or 1 end
     function o:SetFrameLevel(l) self.level = l end
-    function o:GetStringHeight() local n = #(rawget(self, "text") or ""); return 12 * math.max(1, math.ceil(n / 30)) end
+    -- 12 per line, about 5.5 wide per character: a line holds as much as the width set allows (30 characters without one)
+    function o:GetStringHeight()
+        local n, w = #(rawget(self, "text") or ""), rawget(self, "w")
+        return 12 * math.max(1, math.ceil(n / (w and math.max(1, math.floor(w / 5.5)) or 30)))
+    end
+    function o:SetPoint(point, rel, relPoint, x, y) self.point, self.relPoint, self.x, self.y = point, relPoint, x, y end
+    function o:GetLeft() return rawget(self, "left") end
+    function o:GetTop() return rawget(self, "top") end
     function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
     function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetTexture(t) self.tex = t end
@@ -52,6 +59,7 @@ function CreateFrame(kind, name, parent)
     return o
 end
 UIParent = Obj("Frame")
+UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen
 GameTooltip = Obj("GameTooltip")
 GameTooltip.lines = {}
 function GameTooltip:SetText(t) self.lines = { t } end
