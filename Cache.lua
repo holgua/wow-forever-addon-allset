@@ -114,6 +114,7 @@ local AskAgain
 
 local function Ask(guid, item, e, fp)
     if e.askedFp ~= fp then e.tries = 0 end
+    if e.askStartFp ~= fp then e.askStartFp, e.askStartAt = fp, GetTime() end    -- the Row response time starts
     e.askedFp, e.askedAt, e.asks, e.tries = fp, GetTime(), (e.asks or 0) + 1, (e.tries or 0) + 1
     wanted[item] = wanted[item] or {}
     wanted[item][guid] = true
@@ -262,6 +263,10 @@ function PR.OnRow(guid, item, fp, value)
     local e = PR.Entry(guid, item)
     if fp ~= e.heard then e.parts = nil; return end
     local changed = e.fp ~= fp or e.source ~= "network" or not e.updatedAt
+    if e.askStartFp == fp and e.askStartAt then                   -- a row we asked for is here: how long it took
+        if PR.NoteRowTime then PR.NoteRowTime(guid, item, GetTime() - e.askStartAt) end
+        e.askStartFp, e.askStartAt = nil, nil
+    end
     e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], value)
     e.fp, e.parts = fp, nil
     if changed then Stamp(guid, item, e, "network") end

@@ -37,6 +37,85 @@ function PR.GroupChannel()
     return nil
 end
 
+---------------------------------------------------------------------------
+-- Network statistics, for the panel's Network category. Counted as messages leave and arrive, with no table made
+-- per message: the last minute is 60 one-second buckets, reused; everything else is a number per kind.
+--   Load: messages, rows (whole rows, all their parts) and bytes, sent and received; a message this client sent
+--   that the game echoes back to it isn't counted as received.
+--   Response time, measured on this client's clock only (clocks aren't synced): Answer, from this client's query
+--   (Q) leaving until a player's answer (A) arrives; Row, from this client first asking for a row (K) with that
+--   fingerprint until its last part (I) has arrived and the row is whole. Average and worst since the add-on loaded.
+--   Problems: messages the game refused for the throttle (each refusal; it is sent again a second later) and
+--   messages given up (still waiting after a minute, or refused for good).
+--   Largest messages: the longest message of each type, sent or received, since the add-on loaded.
+---------------------------------------------------------------------------
+local BUCKETS = 60
+local bucketAt, sentN, recvN, sentB, recvB, rowsSent, rowsRecv, rowBytes = {}, {}, {}, {}, {}, {}, {}, {}
+for i = 1, BUCKETS do
+    bucketAt[i], sentN[i], recvN[i], sentB[i], recvB[i], rowsSent[i], rowsRecv[i], rowBytes[i] = -1, 0, 0, 0, 0, 0, 0, 0
+end
+local netStart = GetTime()
+
+local function Bucket()
+    local s = math.floor(GetTime())
+    local i = s % BUCKETS + 1
+    if bucketAt[i] ~= s then
+        bucketAt[i], sentN[i], recvN[i], sentB[i], recvB[i], rowsSent[i], rowsRecv[i], rowBytes[i] = s, 0, 0, 0, 0, 0, 0, 0
+    end
+    return i
+end
+
+PR.net = {
+    throttled = 0, throttledAt = nil, dropped = 0, droppedAt = nil,
+    answer = { n = 0, sum = 0 },          -- worst, worstGUID, worstName
+    row = { n = 0, sum = 0 },             -- worst, worstGUID, worstName, worstItem
+    largest = {},                         -- [the type letter's byte] = { kind (the letter), bytes, guid, name, item }
+}
+
+local function NameOf(guid)
+    local p = guid and PR.players and PR.players[guid]
+    local e = p and (p["game.displayName"] or p["game.name"])
+    return e and e.value
+end
+
+local function Largest(kind, bytes, guid, item)
+    local l = PR.net.largest[kind]
+    if l and l.bytes >= bytes then return end
+    if not l then l = {}; PR.net.largest[kind] = l end
+    l.kind, l.bytes, l.guid, l.name, l.item = string.char(kind), bytes, guid, NameOf(guid), item
+end
+
+local function Note(stat, seconds, guid, item)
+    stat.n, stat.sum = stat.n + 1, stat.sum + seconds
+    if not stat.worst or seconds > stat.worst then
+        stat.worst, stat.worstGUID, stat.worstName, stat.worstItem = seconds, guid, NameOf(guid), item
+    end
+end
+
+-- A row this client asked for is whole: seconds since it was first asked for (Cache.lua)
+function PR.NoteRowTime(guid, item, seconds) Note(PR.net.row, seconds, guid, item) end
+
+-- The last minute (or the time since the add-on loaded, if shorter): { seconds, sent, received, sentBytes,
+-- receivedBytes, rowsSent, rowsReceived, rowBytes }, written into t
+function PR.NetLoad(t)
+    local now = GetTime()
+    local from = math.floor(now) - BUCKETS + 1
+    t.seconds = math.max(1, math.min(BUCKETS, now - netStart))
+    t.sent, t.received, t.sentBytes, t.receivedBytes, t.rowsSent, t.rowsReceived, t.rowBytes = 0, 0, 0, 0, 0, 0, 0
+    for i = 1, BUCKETS do
+        if bucketAt[i] >= from then
+            t.sent, t.received = t.sent + sentN[i], t.received + recvN[i]
+            t.sentBytes, t.receivedBytes = t.sentBytes + sentB[i], t.receivedBytes + recvB[i]
+            t.rowsSent, t.rowsReceived, t.rowBytes = t.rowsSent + rowsSent[i], t.rowsReceived + rowsRecv[i],
+                                                     t.rowBytes + rowBytes[i]
+        end
+    end
+    return t
+end
+
+-- The queries this client sent: [checkId] = when the last query of that check left
+local querySentAt = {}
+
 -- Outgoing queue: one message every 0.1 s. The game may refuse a message: over the per-prefix allowance
 -- (throttle) or in restricted content (lockdown). Those are sent again every second; a message still
 -- waiting after a minute is dropped, since its check is long over. A hello or F message is never dropped (a boss fight
@@ -52,11 +131,14 @@ local MAX_AGE = 60
 local ALLOWANCE, REGEN = 10, 1
 local allowance, allowanceAt = ALLOWANCE, nil
 
+local Enqueue
+local function MyGUID() return UnitGUID("player") or "" end
+
 local resultNames
 local function Outcome(result)
     -- Older clients return true/false (or nothing), newer ones an Enum.SendAddonMessageResult
     if result == nil or result == true or result == 0 then return "sent" end
-    if result == false then return "retry" end
+    if result == false then return "throttle" end
     if not resultNames then
         resultNames = {}
         for name, value in pairs(Enum and Enum.SendAddonMessageResult or {}) do resultNames[value] = name end
@@ -64,12 +146,16 @@ local function Outcome(result)
     local name = resultNames[result] or ""
     if name == "Success" then return "sent" end
     if name:find("Lockdown") then PR.lockdownAt = GetTime() end    -- restricted content: nobody hears anybody
-    if name:find("Throttle") or name:find("Lockdown") then return "retry" end
+    if name:find("Throttle") then return "throttle" end
+    if name:find("Lockdown") then return "retry" end
     return "drop"
 end
 
 local function Pump()
-    while queue[1] and not queue[1].announce and GetTime() - queue[1].at > MAX_AGE do table.remove(queue, 1) end
+    while queue[1] and not queue[1].announce and GetTime() - queue[1].at > MAX_AGE do
+        table.remove(queue, 1)
+        PR.net.dropped, PR.net.droppedAt = PR.net.dropped + 1, GetTime()
+    end
     local item = queue[1]
     if not item then sending = false; return end
     local now = GetTime()
@@ -87,7 +173,8 @@ local function Pump()
         return
     end
     local outcome = Outcome(C_ChatInfo.SendAddonMessage(PR.PREFIX, item.msg, channel, item.target))
-    if outcome == "retry" then
+    if outcome == "throttle" then PR.net.throttled, PR.net.throttledAt = PR.net.throttled + 1, now end
+    if outcome == "retry" or outcome == "throttle" then
         allowance = 0                            -- the game's allowance is smaller than expected, or lockdown
         C_Timer.After(RETRY, Pump)
         return
@@ -96,16 +183,33 @@ local function Pump()
     table.remove(queue, 1)
     if outcome == "drop" and item.channel == "WHISPER" then
         -- The game wouldn't whisper this player (a name it can't resolve): the group channel reaches them too
-        PR.Send(item.msg, PR.GROUP)
+        Enqueue(item.msg, PR.GROUP, nil, nil, item.rowBytes)
+    elseif outcome == "drop" then
+        PR.net.dropped, PR.net.droppedAt = PR.net.dropped + 1, now
+    else
+        local b, bytes = Bucket(), #item.msg
+        sentN[b], sentB[b] = sentN[b] + 1, sentB[b] + bytes
+        if item.rowBytes then rowsSent[b], rowBytes[b] = rowsSent[b] + 1, rowBytes[b] + item.rowBytes end
+        if item.query then querySentAt[item.query] = now end
+        local kind = item.msg:byte(1)
+        local l = PR.net.largest[kind]
+        if not l or bytes > l.bytes then
+            local _, m = PR.Decode(item.msg)
+            Largest(kind, bytes, MyGUID(), m and m.item)
+        end
     end
     C_Timer.After(SEND_GAP, Pump)
 end
 
-function PR.Send(msg, channel, target, ask)
+-- rowBytes: on the last part of a row, the bytes of all its parts; query: on a query, its check's id
+Enqueue = function(msg, channel, target, ask, rowBytes, query)
     if not channel then return end
-    queue[#queue + 1] = { msg = msg, channel = channel, target = target, at = GetTime(), ask = ask }
+    queue[#queue + 1] = { msg = msg, channel = channel, target = target, at = GetTime(), ask = ask, rowBytes = rowBytes,
+                          query = query }
     if not sending then sending = true; Pump() end
 end
+
+function PR.Send(msg, channel, target, ask) Enqueue(msg, channel, target, ask) end
 
 -- A hello or F message: the newest fingerprints. One still waiting in the queue takes them instead (a hello stays a
 -- hello, so that its version is heard too).
@@ -130,19 +234,21 @@ function PR.QueueSize(all)
     return n
 end
 
-local function MyGUID() return UnitGUID("player") or "" end
-
 -- A query to the whole group, or again to the players with these GUIDs only (their answer didn't arrive)
 function PR.SendQuery(checkId, guids)
     local ids = {}
     for i, guid in ipairs(guids or {}) do ids[i] = PR.ShortId(guid) end
     local head = PR.Encode("Q", { checkId = checkId, guid = MyGUID(), ids = "" })
-    local cur = ""
-    for _, id in ipairs(ids) do                  -- as few messages as fit 255 bytes each
-        if cur ~= "" and #head + #cur + 1 + #id > PR.MSG_MAX then PR.Send(head .. cur, PR.GROUP); cur = "" end
-        cur = cur == "" and id or (cur .. "," .. id)
+    local id = tostring(checkId)
+    for k, at in pairs(querySentAt) do                     -- answers to a check over 2 min ago aren't timed any more
+        if GetTime() - at > 120 then querySentAt[k] = nil end
     end
-    if cur ~= "" or #ids == 0 then PR.Send(head .. cur, PR.GROUP) end
+    local cur = ""
+    for _, short in ipairs(ids) do               -- as few messages as fit 255 bytes each
+        if cur ~= "" and #head + #cur + 1 + #short > PR.MSG_MAX then Enqueue(head .. cur, PR.GROUP, nil, nil, nil, id); cur = "" end
+        cur = cur == "" and short or (cur .. "," .. short)
+    end
+    if cur ~= "" or #ids == 0 then Enqueue(head .. cur, PR.GROUP, nil, nil, nil, id) end
 end
 
 local function SendAnswer(checkId)
@@ -207,8 +313,11 @@ local function SendRow(askerGUID, item)
     local key = askerGUID .. "|" .. item .. "|" .. row.fp
     if lastRowTo[key] and GetTime() - lastRowTo[key] < 5 then return end
     lastRowTo[key] = GetTime()
-    for _, msg in ipairs(PR.RowMessages(item, row)) do
-        if target then PR.Send(msg, "WHISPER", target) else PR.Send(msg, PR.GROUP) end
+    local msgs, bytes = PR.RowMessages(item, row), 0
+    for _, msg in ipairs(msgs) do bytes = bytes + #msg end
+    for i, msg in ipairs(msgs) do
+        local last = i == #msgs and bytes or nil                 -- the row counts as sent when its last part leaves
+        if target then Enqueue(msg, "WHISPER", target, nil, last) else Enqueue(msg, PR.GROUP, nil, nil, last) end
     end
 end
 
@@ -229,6 +338,23 @@ function PR.RowsArriving()
     local n = 0
     for _ in pairs(incoming) do n = n + 1 end
     return n
+end
+
+-- Each row half received right now: fn(guid, item, parts here, parts in all), for the debug panel
+function PR.EachRowArriving(fn)
+    for key, r in pairs(incoming) do
+        local guid, item = key:match("^(.-)|(.-)|")
+        local got = 0
+        for i = 1, r.total do if r.parts[i] then got = got + 1 end end
+        fn(guid, item, got, r.total)
+    end
+end
+
+-- When the oldest message waiting to be sent was queued (nil when none is waiting)
+function PR.QueueOldest()
+    local oldest
+    for _, q in ipairs(queue) do if not oldest or q.at < oldest then oldest = q.at end end
+    return oldest
 end
 
 -- Forget half-received rows from players who left the group
@@ -257,6 +383,13 @@ end
 -- Incoming
 function PR.OnAddonMessage(text, channel)
     local kind, m = PR.Decode(text)
+    if kind and m.guid == MyGUID() then return end            -- our own, echoed back: every type carries the sender
+    local b, bytes = Bucket(), #(text or "")
+    recvN[b], recvB[b] = recvN[b] + 1, recvB[b] + bytes
+    if kind then
+        local l = PR.net.largest[text:byte(1)]
+        if not l or bytes > l.bytes then Largest(text:byte(1), bytes, m.guid, m.item) end
+    end
     -- Any message from another player's AllSet: it is still there (Core.lua watches for one that goes silent)
     if kind and Valid(m.guid) and PR.players[m.guid] then PR.Put(m.guid, "allset.heardAt", GetTime(), "network") end
     if kind == "Q" then
@@ -270,6 +403,8 @@ function PR.OnAddonMessage(text, channel)
         if PR.OnSeen then PR.OnSeen(m.guid, nil) end          -- whoever asks has AllSet too
     elseif kind == "A" then
         if not (m.checkId and Valid(m.guid) and PR.OnSeen) then return end
+        local asked = querySentAt[m.checkId]
+        if asked then Note(PR.net.answer, GetTime() - asked, m.guid) end
         local late = PR.OnSeen(m.guid, m.version, m.checkId)
         PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints))
         if late and PR.OnLateAnswer then PR.OnLateAnswer(m.guid) end
@@ -294,8 +429,8 @@ function PR.OnAddonMessage(text, channel)
            or not part or not total or part < 1 or part > total or total > 40 or not value then return end
         local key = guid .. "|" .. item .. "|" .. fp
         local r = incoming[key]
-        if not r or r.total ~= total then r = { parts = {}, total = total }; incoming[key] = r; Expire(key, r) end
-        r.parts[part], r.at = value, GetTime()
+        if not r or r.total ~= total then r = { parts = {}, sizes = {}, total = total }; incoming[key] = r; Expire(key, r) end
+        r.parts[part], r.sizes[part], r.at = value, #text, GetTime()
         local got = 0
         for i = 1, r.total do if r.parts[i] then got = got + 1 end end
         if PR.OnRowPart then PR.OnRowPart(guid, item, got, r.total, fp) end
@@ -306,6 +441,10 @@ function PR.OnAddonMessage(text, channel)
             if PR.OnRowLost then PR.OnRowLost(guid, item) end
             return
         end
+        local size = 0
+        for i = 1, r.total do size = size + r.sizes[i] end
+        local bk = Bucket()
+        rowsRecv[bk], rowBytes[bk] = rowsRecv[bk] + 1, rowBytes[bk] + size
         if PR.OnRow then PR.OnRow(guid, item, fp, whole) end
     end
     -- any other type: ignored on purpose

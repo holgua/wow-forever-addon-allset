@@ -6,7 +6,8 @@
 --   food, plain food, drinks, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
 --   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and
 --   letter) and Cache (the cache as a whole, the same for every player: values, size, sync, unknown values, the keys
---   read and written most and least). Cache starts closed.
+--   read and written most and least) and Network (this client's add-on messages: load, response times, problems,
+--   the largest messages). Cache and Network start closed.
 -- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
 -- Every value comes from the cache and carries its source and age: "· local, 41 s ago". A category whose rows all
 -- come from one cache entry carries it once, on its first row.
@@ -458,6 +459,118 @@ local function CacheGroup(closed)
     return Grp("Cache", rows, subs)
 end
 
+-- The Network category: this client's add-on messages, the same for every player's panel. Built only while it is open.
+-- The numbers come from Comm.lua (PR.net, PR.NetLoad); response times are measured on this client's clock only.
+--   Load, last minute   messages, whole rows and bytes per second, sent and received; the average row (all its parts)
+--   Response time       Answer: query to answer; Row: first ask to the row's last part. Average and worst, with who
+--   Problems            refusals for the throttle, messages given up, the send queue, rows asked for that aren't
+--                       here, rows half received: "None" when there are none
+--   Largest messages    the three message types with the longest message, its size and whose it was
+local netLoad = {}
+
+-- "0.8", "12", "0.02", "less than 0.01": a rate per second, never shown as 0 when something was counted
+local function Rate(x)
+    if x == 0 then return "0" end
+    if x < 0.01 then return "less than 0.01" end
+    local text = x < 0.1 and ("%.2f"):format(x) or ("%.1f"):format(x)
+    return (text:gsub("%.0+$", ""))
+end
+
+local function Sec(x) return ("%.1f s"):format(x) end
+
+-- The player a statistic is about: their name now, or the name they had then (they may have left)
+local function Who(guid, name)
+    if guid and PR.players[guid] then return Name(guid) end
+    return name or guid or "Unknown"
+end
+
+local function Times(n, at, now)
+    if n == 0 then return "None" end
+    return ("%d %s · last %s"):format(n, n == 1 and "time" or "times", PR.Ago(now - at))
+end
+
+local function ResponseTime(stat, withItem)
+    if stat.n == 0 then return "None" end
+    local who = Who(stat.worstGUID, stat.worstName)
+    if withItem then who = stat.worstItem .. ", " .. who end
+    return ("%s average · %s worst, %s"):format(Sec(stat.sum / stat.n), Sec(stat.worst), who)
+end
+
+-- Joins "Name (a, b)" parts with ", "
+local function Append(text, part) return text and (text .. ", " .. part) or part end
+
+local arriving
+local function Arriving(guid, item, got, total)
+    arriving = Append(arriving, ("%s (%s, %d of %d parts)"):format(Who(guid), item, got, total))
+end
+
+local function BySize(a, b)
+    if a.bytes ~= b.bytes then return a.bytes > b.bytes end
+    return a.kind < b.kind
+end
+local largest = {}
+
+local function NetworkGroup(closed)
+    local subs = L()
+    if closed then return Grp("Network", L(), subs) end
+    PR.countReads = false
+    local now, net = GetTime(), PR.net
+    PR.NetLoad(netLoad)
+    local sec = netLoad.seconds
+    local rows = L()
+    Add(rows, "Messages", ("%s/s sent · %s/s received"):format(Rate(netLoad.sent / sec), Rate(netLoad.received / sec)))
+    Add(rows, "Rows", ("%s/s sent · %s/s received"):format(Rate(netLoad.rowsSent / sec), Rate(netLoad.rowsReceived / sec)))
+    Add(rows, "Traffic", ("%s KB/s sent · %s KB/s received"):format(Rate(netLoad.sentBytes / 1024 / sec),
+                                                                   Rate(netLoad.receivedBytes / 1024 / sec)))
+    local nRows = netLoad.rowsSent + netLoad.rowsReceived
+    Add(rows, "Average row", nRows > 0 and Size(math.floor(netLoad.rowBytes / nRows + 0.5)) or "None")
+    subs[#subs + 1] = Grp("Load, last minute", rows)
+
+    rows = L()
+    Add(rows, "Answer", ResponseTime(net.answer))
+    Add(rows, "Row", ResponseTime(net.row, true))
+    subs[#subs + 1] = Grp("Response time", rows)
+
+    rows = L()
+    Add(rows, "Throttled", Times(net.throttled, net.throttledAt, now))
+    Add(rows, "Dropped", Times(net.dropped, net.droppedAt, now))
+    local waiting, oldest = PR.QueueSize(), PR.QueueOldest()
+    Add(rows, "Waiting to send", waiting == 0 and "None" or ("%d %s · oldest queued %s"):format(waiting,
+        waiting == 1 and "message" or "messages", PR.Ago(now - oldest)))
+    -- Rows asked for that aren't here yet: per player, the items
+    local open
+    for guid, p in pairs(PR.players) do
+        local items
+        for _, item in ipairs(PR.ITEMS) do
+            local e = p[item.name]
+            if e and e.askedFp and e.askedFp == e.heard and e.fp ~= e.heard then items = Append(items, item.name) end
+        end
+        if items then open = Append(open, ("%s (%s)"):format(Name(guid), items)) end
+    end
+    Add(rows, "Open asks", open or "None")
+    arriving = nil
+    PR.EachRowArriving(Arriving)
+    Add(rows, "Rows arriving", arriving or "None")
+    arriving = nil
+    subs[#subs + 1] = Grp("Problems", rows)
+
+    rows = L()
+    for i = #largest, 1, -1 do largest[i] = nil end
+    for _, l in pairs(net.largest) do largest[#largest + 1] = l end
+    table.sort(largest, BySize)
+    for i = 1, math.min(3, #largest) do
+        local l = largest[i]
+        local def = PR.MESSAGE_BY_TYPE[l.kind]
+        local who = Who(l.guid, l.name)
+        Add(rows, ("%s (%s)"):format(def and def.name or l.kind, l.kind),
+            ("%s · %s"):format(Size(l.bytes), l.item and (l.item .. ", " .. who) or who))
+    end
+    if #rows == 0 then Add(rows, "None", "") end
+    subs[#subs + 1] = Grp("Largest messages", rows)
+    PR.countReads = true
+    return Grp("Network", L(), subs)
+end
+
 -- Everything the panel shows for one player, or nil if they are not in the group any more. Reads nothing but the
 -- cache. A tree like the game's Statistics tab: groups are categories
 -- { name, rows = { { key, value } }, subs = { { name, rows } } }, rows first, then the subcategories. closed(name)
@@ -473,7 +586,8 @@ function PR.DebugPanelModel(guid, closed)
     g[1], g[2], g[3], g[4] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), EquipmentGroup(guid)
     g[5], g[6], g[7], g[8] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
     g[9] = CacheGroup(closed and closed("Cache"))
-    g[10], g[11] = nil, nil
+    g[10] = NetworkGroup(closed and closed("Network"))
+    g[11] = nil
     return model
 end
 
@@ -529,10 +643,9 @@ local function Text(parent, font, width, justify)
 end
 
 local INNER = COL_W
-f.name = Text(f, "GameFontNormalLarge", INNER - 24)
-f.name:SetPoint("TOPLEFT", PAD, -PAD - 4)
-f.sub = Text(f, "GameFontHighlightSmall", INNER)
-f.sub:SetText("AllSet")
+-- One headline: the player and the window, "Thorlas Verringtan (AllSet Debug Panel)", in the player's class colour
+f.title = Text(f, "GameFontNormalLarge", INNER - 24)
+f.title:SetPoint("TOPLEFT", PAD, -PAD - 4)
 
 -- The tree sits below the header, in a scroll frame for a screen too small for it
 f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
@@ -550,8 +663,8 @@ f.cats, f.subs, f.lines = cats, subs, lines
 f.drawn = {}        -- what the last redraw showed, in order: { kind = "cat" | "sub" | "row", obj, path, collapsed }
 f.drawnCount = 0
 
--- What starts closed until it is opened: the cache itself is for debugging AllSet, not the player
-local CLOSED_AT_FIRST = { ["Cache"] = true }
+-- What starts closed until it is opened: the cache and the network are for debugging AllSet, not the player
+local CLOSED_AT_FIRST = { ["Cache"] = true, ["Network"] = true }
 local function Collapsed(path)
     local c = PR.db and PR.db.debugCollapsed
     local v = c and c[path]
@@ -730,7 +843,7 @@ function Draw(m)
     blockFirst[nBlocks + 1] = f.drawnCount + 1
 
     -- As few columns as fit the screen's height, at most as many as fit its width
-    local headH = PAD + 4 + H(f.name) + 4 + H(f.sub) + 10
+    local headH = PAD + 4 + H(f.title) + 10
     local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
     local maxH = screenH > 300 and (screenH - 40) or 800
     local room = maxH - headH - PAD
@@ -756,10 +869,8 @@ function Draw(m)
     f.content:SetWidth(contentW)
     f.content:SetHeight(tallest)
     f:SetWidth(contentW + 2 * PAD)
-    f.name:SetWidth(contentW - 24)
-    f.sub:SetWidth(contentW)
+    f.title:SetWidth(contentW - 24)
     f:SetHeight(math.min(headH + tallest + PAD, maxH))
-    f.sub:ClearAllPoints(); f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -4)
     f.scroll:ClearAllPoints()
     f.scroll:SetPoint("TOPLEFT", PAD, -headH)
     f.scroll:SetPoint("BOTTOMRIGHT", -PAD, PAD)
@@ -776,8 +887,8 @@ function PR.RefreshDebugPanel()
     local r, g, b = 1, 0.82, 0
     if color then r, g, b = color.r, color.g, color.b end
     f.stripe:SetColorTexture(r, g, b)
-    f.name:SetText(m.name)
-    f.name:SetTextColor(r, g, b)
+    f.title:SetText(m.name .. " (AllSet Debug Panel)")
+    f.title:SetTextColor(r, g, b)
     Draw(m)
 end
 

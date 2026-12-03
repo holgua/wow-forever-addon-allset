@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.38-alpha
+
+- **A Network category in the panel.** Closed at first, like Cache, and the same in every player's panel. It shows AllSet's own messages: how many it sent and received per second in the last minute, how many whole rows and how many KB, and the average size of a row; how long answers take to arrive after a check and how long a row takes from the ask until it is complete, on average and at worst, with whose; problems (messages the game throttled, messages given up, messages waiting to be sent, rows asked for that haven't come, rows half received), each "None" when there is none; and the three largest messages by type.
+- **The panel's headline says what it is:** "Thorlas Verringtan (AllSet Debug Panel)", on one line, instead of the name with "AllSet" below it.
+
 ## 0.37-alpha
 
 - **One Equipment category.** Durability and Item level are now one category in the panel, with one row per equipment slot: the item's name, its item level and its durability, for example *"Chest: Robe of the Moccasin · iLvl 27 · 55 of 55 (100%)"*, or *"Not equipped"*. Rings, trinkets and other items without durability show only the name and item level. While your game hasn't loaded an item yet, the row shows its item ID until it has. The durability check works as before.
