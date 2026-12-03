@@ -34,14 +34,14 @@ PR.DEFAULT_RULES = {
           local points = PR.Row(guid, "unspentTalentPoints")
           if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
       end },
-    { name = "durability", uses = "durability",
+    { name = "durability", uses = "equipment",
       settings = { enabled = true, min = 30 },   -- on: an equipped item below 30% durability makes a player not ready
       check = function(guid, settings)
           if not settings.enabled then return nil end
-          local row = PR.Row(guid, "durability")
-          local low = row and row.lowest
-          if low and low.current * 100 < settings.min * low.max then
-              return { rule = "durability", slot = low.name, percent = PR.Percent(low.current, low.max),
+          local row = PR.Row(guid, "equipment")
+          local low = row and row.lowest and row.lowest.durability
+          if low and low[1] * 100 < settings.min * low[2] then
+              return { rule = "durability", slot = row.lowest.name, percent = PR.Percent(low[1], low[2]),
                        broken = row.broken, min = settings.min }
           end
       end },

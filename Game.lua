@@ -1,5 +1,6 @@
 -- AllSet: what the game shows about any group member, written into the cache as local rows (Cache.lua).
--- The only file that reads a member's class, level, role, zone and status from the game.
+-- The only file that reads a member's class, level, role, zone and status from the game, and the names of the items
+-- in their equipment row.
 -- Written on every roster scan (join, leave, online, offline), on flag events for that member, and twice a
 -- second for the one player whose panel is open, right before it redraws. Reading is cheap; only a value that
 -- changed is a write (PR.Put), so the cache's write counts say how often the game's view really changes.
@@ -68,6 +69,44 @@ function PR.RefreshGameRows(guid, unit)
     Put(guid, "game.zone", zone)
     Put(guid, "game.status", status)
     return true
+end
+
+-- The names of the items in a member's equipment row, as this client's game knows them: game.itemNames =
+-- { [item ID] = name }, for the items equipped now. Names don't change, so the game is asked only for an ID that has
+-- none yet (and to load it when it hasn't), and the cache is written only when a name is added or an item is gone.
+-- Read for the player whose panel is open, right before it redraws.
+function PR.RefreshItemNames(guid)
+    local row = PR.Row(guid, "equipment")
+    if not (row and row.slots) then return end
+    local names = PR.Get(guid, "game.itemNames")
+    local missing, gone = false, false
+    for _, s in pairs(row.slots) do
+        if s.itemID and not (names and names[s.itemID]) then missing = true end
+    end
+    if names then
+        local equipped = {}
+        for _, s in pairs(row.slots) do if s.itemID then equipped[s.itemID] = true end end
+        for id in pairs(names) do if not equipped[id] then gone = true end end
+    end
+    if not (missing or gone) then return end
+    local new, added = {}, false
+    for _, s in pairs(row.slots) do
+        local id = s.itemID
+        if id and not new[id] then
+            local name = names and names[id]
+            if not name and C_Item and C_Item.GetItemInfo then
+                name = C_Item.GetItemInfo(id)
+                if type(name) ~= "string" or Secret(name) or name == "" then
+                    name = nil
+                    if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+                else
+                    added = true
+                end
+            end
+            new[id] = name
+        end
+    end
+    if added or gone then Put(guid, "game.itemNames", new) end
 end
 
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status

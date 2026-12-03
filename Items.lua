@@ -11,8 +11,8 @@
 --   inline  true: the value is so short that it travels in place of a fingerprint (answers, hellos and
 --           F messages carry "name=value"), so it is never asked for. Only letters, digits, "_" and "-",
 --           at most 8 characters
---   frequent true: the value changes all the time (bags with every loot, durability with every death, item levels
---           with every gear change). Read again right before every answer and check, announced in an F message at
+--   frequent true: the value changes all the time (bags with every loot, equipment with every death and
+--           gear change). Read again right before every answer and check, announced in an F message at
 --           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
 local _, ns = ...
 local PR = ns.PR
@@ -158,19 +158,38 @@ local function DecodeBags(value)
     return out
 end
 
--- Equipment durability, per equipped item that has durability: "<slot>:<current>/<max>", comma-separated, in slot
--- order: "1:52/60,5:18/100,10:0/35". Empty slots and items without durability (rings, trinkets, a shirt) are left
--- out, so "" means nothing equipped has durability; "unknown" when the game has no durability API.
--- GetInventoryItemDurability(slot) gives current and maximum for this player's own gear only; the game shows
--- nobody else's. Slots 1 (head) to 19 (tabard), the game's INVSLOT numbers.
+-- Equipment: every equipped item, "<slot>:<item ID>:<item level>:<durability>", comma-separated, in slot order:
+-- "1:16846:24:45/50,11:9533:22:-,16:12345:31:80/80". Durability is "<current>/<max>", "-" for an item without
+-- durability (rings, trinkets, a shirt). "?" in place of the item ID, item level or durability when the game didn't
+-- give it (an item level the game hasn't loaded yet, a secret value). Empty slots are left out, so "" means nothing is
+-- equipped; "unknown" when the game has no API for equipped items (durability is "?" when only the durability API
+-- is missing, the item level "?" when only the item level API is). Read for this player's own gear only: the item ID
+-- (GetInventoryItemID), the item level the tooltip shows (C_Item.GetDetailedItemLevelInfo on the item's link) and
+-- current and maximum durability (GetInventoryItemDurability). Slots 1 (head) to 19 (tabard), the game's INVSLOT
+-- numbers. Replaced the durability and itemLevels rows in 0.37-alpha.
 local FIRST_SLOT, LAST_SLOT = 1, 19
-local function ReadDurability()
-    if not GetInventoryItemDurability then return "unknown-api" end
+local function Known(v) return type(v) == "number" and not PR.Secret(v) end
+local function ReadEquipment()
+    if not (GetInventoryItemLink and GetInventoryItemID) then return "unknown-api" end
+    local levelOf = C_Item and C_Item.GetDetailedItemLevelInfo
     local parts = {}
     for slot = FIRST_SLOT, LAST_SLOT do
-        local cur, max = GetInventoryItemDurability(slot)
-        if type(cur) == "number" and type(max) == "number" and not PR.Secret(cur) and not PR.Secret(max) and max > 0 then
-            parts[#parts + 1] = ("%d:%d/%d"):format(slot, cur, max)
+        local link = GetInventoryItemLink("player", slot)
+        local id = GetInventoryItemID("player", slot)
+        if link ~= nil or id ~= nil then
+            local level = levelOf and type(link) == "string" and not PR.Secret(link) and levelOf(link)
+            if not Known(level) then
+                level = "?"
+                if C_Item and C_Item.RequestLoadItemDataByID and Known(id) then C_Item.RequestLoadItemDataByID(id) end
+            end
+            local durability = "?"
+            if GetInventoryItemDurability then
+                local cur, max = GetInventoryItemDurability(slot)
+                if Known(cur) and Known(max) and max > 0 then durability = cur .. "/" .. max
+                elseif not (PR.Secret(cur) or PR.Secret(max)) then durability = "-" end
+            end
+            parts[#parts + 1] = ("%d:%s:%s:%s"):format(slot, Known(id) and tostring(id) or "?", tostring(level),
+                                                      durability)
         end
     end
     return table.concat(parts, ",")
@@ -195,56 +214,37 @@ function PR.SlotName(slot)
     return n[2]
 end
 
--- { known, slots = { { slot, name, current, max }, ... } in slot order, lowest = the slot with the lowest share
--- (the first one on a tie), broken = { names of the slots at 0 } }. Names are looked up here, once per row.
-local function DecodeDurability(value)
-    if value == "unknown" or value == nil then return { known = false, slots = {}, broken = {} } end
-    local out = { known = true, slots = {}, broken = {} }
-    for a, b, c in value:gmatch("(%d+):(%d+)/(%d+)") do
-        local slot, cur, max = tonumber(a), tonumber(b), tonumber(c)
-        if max > 0 then
-            local s = { slot = slot, name = PR.SlotName(slot), current = cur, max = max }
-            out.slots[#out.slots + 1] = s
-            if cur == 0 then out.broken[#out.broken + 1] = s.name end
-            -- cur / max < low.current / low.max, without division
-            if not out.lowest or cur * out.lowest.max < out.lowest.current * max then out.lowest = s end
-        end
-    end
-    return out
-end
-
--- Item level per equipped item: "<slot>:<item level>", comma-separated, in slot order: "1:24,5:27,16:30". Empty slots
--- are left out, so "" means nothing is equipped; "?" in place of the level while the game hasn't loaded that item yet;
--- "unknown" when the game has no item level API. The level is the one the game shows on the tooltip
--- (C_Item.GetDetailedItemLevelInfo on the equipped item's link), read for this player's own gear only. Slots 1 (head)
--- to 19 (tabard), as the durability row.
-local function ReadItemLevels()
-    if not (GetInventoryItemLink and C_Item and C_Item.GetDetailedItemLevelInfo) then return "unknown-api" end
-    local parts = {}
-    for slot = FIRST_SLOT, LAST_SLOT do
-        local link = GetInventoryItemLink("player", slot)
-        if type(link) == "string" and not PR.Secret(link) then
-            local level = C_Item.GetDetailedItemLevelInfo(link)
-            if type(level) == "number" and not PR.Secret(level) then
-                parts[#parts + 1] = ("%d:%d"):format(slot, level)
-            else
-                if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(link) end
-                parts[#parts + 1] = slot .. ":?"
-            end
-        end
-    end
-    return table.concat(parts, ",")
-end
-
--- { known, slots = { [slot] = item level, or false while the game hadn't loaded the item } }; a slot not in slots is
--- empty. PR.EQUIPMENT_SLOTS lists every slot in order with its name, the same keys for every player.
+-- PR.EQUIPMENT_SLOTS lists every slot in order, the same keys for every player
 PR.EQUIPMENT_SLOTS = {}
 for slot = FIRST_SLOT, LAST_SLOT do PR.EQUIPMENT_SLOTS[#PR.EQUIPMENT_SLOTS + 1] = slot end
-local function DecodeItemLevels(value)
-    if value == "unknown" or value == nil then return { known = false, slots = {} } end
-    local out = { known = true, slots = {} }
-    for a, b in value:gmatch("(%d+):([%d?]+)") do
-        out.slots[tonumber(a)] = tonumber(b) or false
+
+-- { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability } }, lowest, broken }. A slot not in slots
+-- is empty. itemID and itemLevel are numbers, or false when the game didn't give them; durability is
+-- { current, max }, false when the game didn't give it, nil for an item without durability. lowest = the slot with the
+-- lowest share of its durability (the first one on a tie), broken = { names of the slots at 0 }, in slot order.
+-- Names are looked up here, once per row.
+local function DecodeEquipment(value)
+    if value == "unknown" or value == nil then return { known = false, slots = {}, broken = {} } end
+    local out = { known = true, slots = {}, broken = {} }
+    for entry in value:gmatch("[^,]+") do
+        local a, id, level, dur = entry:match("^(%d+):([%d?]+):([%d?]+):([%d?/-]+)$")
+        local slot = tonumber(a)
+        if slot then
+            local s = { slot = slot, name = PR.SlotName(slot), itemID = tonumber(id) or false,
+                        itemLevel = tonumber(level) or false }
+            local cur, max = dur:match("^(%d+)/(%d+)$")
+            cur, max = tonumber(cur), tonumber(max)
+            if max and max > 0 then
+                s.durability = { cur, max }
+                if cur == 0 then out.broken[#out.broken + 1] = s.name end
+                -- cur / max < lowest's, without division
+                local low = out.lowest and out.lowest.durability
+                if not low or cur * low[2] < low[1] * max then out.lowest = s end
+            elseif dur == "?" then
+                s.durability = false
+            end
+            out.slots[slot] = s
+        end
     end
     return out
 end
@@ -491,16 +491,14 @@ PR.ITEMS = {
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
     { name = "space", what = "Free and total slots of the normal bags, and of each type of special bag", frequent = true,
       read = ReadBags, decode = DecodeBags },
-    { name = "durability", what = "Current and maximum durability of every equipped item that has durability",
-      frequent = true, read = ReadDurability, decode = DecodeDurability },
+    { name = "equipment", what = "Every equipped item: slot, item ID, item level and durability",
+      frequent = true, read = ReadEquipment, decode = DecodeEquipment },
     { name = "reagents", what = "How many of the class's one reagent this player carries (no row for other classes)",
       inline = true, frequent = true, read = ReadReagents, decode = DecodeReagents },
     { name = "food", what = "How many items of buff food, plain food and drinks fit the player's level",
       frequent = true, read = ReadFood, decode = DecodeFood },
     { name = "petFood", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
-    { name = "itemLevels", what = "The item level of every equipped item, by slot",
-      frequent = true, read = ReadItemLevels, decode = DecodeItemLevels },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -567,7 +565,7 @@ function PR.RefreshOwnRows(only)
     return changed
 end
 
--- Read the frequent rows again (bags, durability, item levels, reagents, food, pet food); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, equipment, reagents, food, pet food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
     local changed = false
     for _, item in ipairs(PR.ITEMS) do

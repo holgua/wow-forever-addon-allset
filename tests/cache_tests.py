@@ -159,17 +159,17 @@ for m_ in old_addons_msgs:
     hear_raw(wc2, LEAD, "Borin Stonehand", m_)
 check(P.RowStatus(borin, "addons") == "here" and P.Row(borin, "addons").loaded == 3 and e.fp == fps["addons"],
       "row status: an older row arriving late doesn't replace the one announced")
-# His AllSet doesn't know an item (an AllSet before itemLevels)
-partial = {k: v for k, v in fps.items() if k != "itemLevels"}
+# His AllSet doesn't know an item (an AllSet before equipment)
+partial = {k: v for k, v in fps.items() if k != "equipment"}
 hear(wc2, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(partial))
-check(P.RowStatus(borin, "itemLevels") == "older" and P.Row(borin, "itemLevels") is None
+check(P.RowStatus(borin, "equipment") == "older" and P.Row(borin, "equipment") is None
       and P.RowStatus(borin, "addons") == "here",
       "row status: an item missing from the fingerprints is older; the other items stay here")
 hear(wc2, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(fps))
-check(P.RowStatus(borin, "itemLevels") == "here", "row status: older -> here once the item is announced again")
+check(P.RowStatus(borin, "equipment") == "here", "row status: older -> here once the item is announced again")
 # An AllSet before protocol 2: every row older
 P.OnFingerprints(borin, None)
-check(all(P.RowStatus(borin, i) == "older" for i in ("addons", "space", "itemLevels")) and P.Row(borin, "addons") is None,
+check(all(P.RowStatus(borin, i) == "older" for i in ("addons", "space", "equipment")) and P.Row(borin, "addons") is None,
       "row status: here -> older for every item when the player's AllSet is older than protocol 2")
 n = len(wc2.sent)
 hear(wc2, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fps_text(fps))
@@ -420,7 +420,7 @@ def cache_category(guid):
     P.countReads = False
     m = P.DebugPanelModel(guid, lambda name: False)
     P.countReads = True
-    grp = m.groups[10]
+    grp = m.groups[9]
     rows = [(r[1], r[2]) for r in grp.rows.values()]
     subs = {s.name: [(r[1], r[2]) for r in s.rows.values()] for s in grp.subs.values()}
     return rows, subs
@@ -484,7 +484,7 @@ sent = {i: ("unknown-api" if i == "unspentTalentPoints" else "fp%04d" % n_) for 
 P.OnFingerprints(hal, lua_table(wc6, LEAD, sent))
 for i, fp in sent.items():
     if i != "unspentTalentPoints":
-        P.OnRow(hal, i, fp, "unknown-secret" if i == "durability" else "unknown")
+        P.OnRow(hal, i, fp, "unknown-secret" if i == "equipment" else "unknown")
 rows, subs = cache_category(A)
 check(rows[4][1].startswith("2 of 8 · Missing: ") and "Gale Waiting (waiting for addons, space)" in rows[4][1]
       and "Hal Insync" not in rows[4][1],
@@ -492,7 +492,7 @@ check(rows[4][1].startswith("2 of 8 · Missing: ") and "Gale Waiting (waiting fo
 expected = []
 for i in ITEMS:
     if i in sent:
-        why = {"unspentTalentPoints": "the game has no API for it", "durability": "secret value"}.get(i, "the game didn't say")
+        why = {"unspentTalentPoints": "the game has no API for it", "equipment": "secret value"}.get(i, "the game didn't say")
         expected.append(("Hal Insync", "%s · %s" % (i, why)))
 check(subs["Unknown values"] == expected, "cache numbers: every unknown value with why, in the items' order: %r"
       % subs["Unknown values"])
@@ -512,7 +512,7 @@ e = P.CacheEntry(me, "space")
 fp0, v0, entered = e.fp, e.value, e.enteredAt
 check(e.source == "local" and e.fp == e.heard == own_fps(wc7, LEAD)["space"] and P.RowStatus(me, "space") == "here",
       "own rows: your own rows are local writes, held as announced")
-check(all(P.CacheEntry(me, i).source == "local" for i in ("addons", "unspentTalentPoints", "durability", "itemLevels")),
+check(all(P.CacheEntry(me, i).source == "local" for i in ("addons", "unspentTalentPoints", "equipment")),
       "own rows: every item of your own is in the cache")
 wc7.now += 40
 wc7.slash(LEAD, ""); wc7.run(3.5)

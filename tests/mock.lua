@@ -199,6 +199,11 @@ if not SPELLBOOK_MISSING then C_SpellBook = { IsSpellKnown = function(id) return
 if not AMMO_SLOT_MISSING then INVSLOT_AMMO = 0 end
 GetInventoryItemID = function(_, inv)
     if inv == 0 then return AMMO and AMMO.id or nil end
+    if inv >= 1 and inv <= 19 then
+        if EQUIPMENT_MISSING then return nil end
+        if EQUIPPED[inv] ~= nil or DURABILITY[inv] ~= nil then return 50000 + inv end
+        return nil
+    end
     local b = BAGS[inv - 30]; return b and b.class and (inv * 1000) or nil
 end
 GetInventoryItemCount = function(_, inv) if inv == 0 then return AMMO and AMMO.count or 0 end return 0 end
@@ -281,22 +286,39 @@ C_Item = {
     GetItemCount = function(id, bank) return ITEMS[id] or 0 end,
 }
 -- Equipped items with durability: Python sets DURABILITY: { [slot] = { current, max } }, or DURABILITY_MISSING (no
--- durability API). Slots without an entry are empty or have no durability.
+-- durability API). A slot in DURABILITY is equipped.
 DURABILITY = DURABILITY or { [1] = { 60, 60 }, [5] = { 90, 100 }, [16] = { 80, 105 } }
 if not DURABILITY_MISSING then
     GetInventoryItemDurability = function(slot) local d = DURABILITY[slot]; if d then return d[1], d[2] end end
 end
 -- Equipped items' item levels: Python sets EQUIPPED: { [slot] = item level, or false while the game hasn't loaded the
--- item }, or ITEM_LEVEL_MISSING (no item level API). Slots without an entry are empty.
+-- item }, or ITEM_LEVEL_MISSING (no item level API), EQUIPMENT_MISSING (no API for equipped items at all). A slot in
+-- neither EQUIPPED nor DURABILITY is empty; one only in DURABILITY has item level 20. The item in slot n has item ID
+-- 50000 + n and is called "Gear n" on every client, unless Python puts its ID in NAME_LATE: this client's game hasn't
+-- loaded its name yet.
 EQUIPPED = EQUIPPED or { [1] = 24, [5] = 27, [16] = 30 }
-GetInventoryItemLink = function(_, slot)
-    if EQUIPPED[slot] ~= nil then return "|Hitem:" .. (50000 + slot) .. "|h[Item " .. slot .. "]|h" end
+local function Equipped(slot) return EQUIPPED[slot] ~= nil or DURABILITY[slot] ~= nil end
+if not EQUIPMENT_MISSING then
+    GetInventoryItemLink = function(_, slot)
+        if slot >= 1 and slot <= 19 and Equipped(slot) then return "|Hitem:" .. (50000 + slot) .. "|h[Item " .. slot .. "]|h" end
+    end
 end
 if not ITEM_LEVEL_MISSING then
     C_Item.GetDetailedItemLevelInfo = function(link)
         local slot = tonumber(link:match("item:(%d+)")) - 50000
+        if EQUIPPED[slot] == nil and DURABILITY[slot] then return 20 end
         return EQUIPPED[slot] or nil
     end
+end
+NAME_LATE = NAME_LATE or {}
+local getItemInfo = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(id)
+    local slot = id - 50000
+    if slot >= 1 and slot <= 19 then
+        if NAME_LATE[id] then return nil end
+        return "Gear " .. slot, "|Hitem:" .. id .. "|h", 2, 20, 1
+    end
+    return getItemInfo(id)
 end
 HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
