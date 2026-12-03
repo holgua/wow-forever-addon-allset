@@ -82,6 +82,8 @@ local function Obj(kind, parent)
     function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetTexture(t) self.tex = t; self.atlasName = nil end
     function o:SetAtlas(a) self.atlasName = a; self.tex = nil; self.tcL, self.tcR, self.tcT, self.tcB = 0, 1, 0, 1 end
+    function o:SetVertexColor(r, g, b) self.vr, self.vg, self.vb = r, g, b end
+    function o:SetAlpha(a) self.alpha = a end
     function o:AddMaskTexture(m) self.mask = m end
     function o:SetTexCoord(l, r, t, b) self.tcL, self.tcR, self.tcT, self.tcB = l, r, t, b end
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
@@ -418,13 +420,14 @@ if not ITEM_LEVEL_MISSING then
 end
 NAME_LATE = NAME_LATE or {}
 REQ_LEVEL = REQ_LEVEL or {}
+QUALITY_OF = QUALITY_OF or {}      -- an item's quality: QUALITY_OF[id] (Python), else Uncommon
 local getItemInfo = C_Item.GetItemInfo
 C_Item.GetItemInfo = function(id)
     local slot = id - 50000
     if slot >= 1 and slot <= 19 then
         if NAME_LATE[id] then return nil end
         -- required level: REQ_LEVEL[id] (Python), else none (0); icon: a file ID per item
-        return "Gear " .. slot, "|Hitem:" .. id .. "|h", 2, 20, REQ_LEVEL[id] or 0, "Armor", "Misc", 1, "", 130000 + slot
+        return "Gear " .. slot, "|Hitem:" .. id .. "|h", QUALITY_OF[id] or 2, 20, REQ_LEVEL[id] or 0, "Armor", "Misc", 1, "", 130000 + slot
     end
     return getItemInfo(id)
 end
@@ -621,14 +624,20 @@ function DEBUG_PANEL(frameName)
             end
             local dl = rawget(l, "doll")
             if dl and dl.shown then
-                -- the paper doll: { [slot] = { icon, border = { r, g, b }, text, textColor, dashed, x, y } }
+                -- the paper doll: { [slot] = { icon, border = { r, g, b } (the quality frame's or the dashes' colour)
+                -- or false, text, textColor, dashed, dimmed, x, y } }
                 doll = {}
                 for _, c in ipairs(l.dollCells) do
                     if c.shown then
-                        local e = c.edges[1]
+                        local q = c.quality
                         local dashed = c.dashes[1].shown
-                        local b = dashed and c.dashes[1] or e
-                        doll[#doll + 1] = { icon = c.icon.tex, border = { b.r, b.g, b.b }, text = c.text.text or "",
+                        local b = dashed and { c.dashes[1].r, c.dashes[1].g, c.dashes[1].b }
+                                  or q.shown and { q.vr, q.vg, q.vb } or false
+                        doll[#doll + 1] = { icon = c.icon.tex, border = b, text = c.text.text or "",
+                                            dimmed = c.icon.alpha ~= nil and c.icon.alpha < 1,
+                                            frame = c.frame.tex and { c.frame.w, c.frame.h, c.frame.point, c.frame.x,
+                                                                      c.frame.y, c.frame.tcL } or false,
+                                            frameEnd = c.frameEnd.shown and { c.frameEnd.point, c.frameEnd.tcL } or false,
                                             textColor = c.text.r and { c.text.r, c.text.g, c.text.b } or false,
                                             dashed = dashed, slot = c.slot, x = c.x, y = c.y,
                                             -- the bar along the bottom: its width (0 when empty) and colour, or false

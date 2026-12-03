@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.67-alpha
+
+- **Slots like the character window.** The details panel's equipment slots now use the game's own slot frames from the character window, at the same size, and each item is framed in its quality colour (white, green, blue, purple) as the character window frames it. Poor items have no colour frame. Empty slots show the game's empty slot picture as the character window does.
+- **Fixed:** an item that requires no level, such as the Ring of Iron Will, had no wear & tear. Its age now counts from its item level. Shirts and tabards still have no age.
+- **Wear & tear for the whole character.** A new *Wear & tear* row above the paper doll shows one number for all equipped items, with a bar of what is left. It is a weighted average: head, chest, legs and the main hand count the most, rings and neck the least; shirt and tabard don't count. Hover it for the worst item and how many items are red.
+
 ## 0.66-alpha
 
 - **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
