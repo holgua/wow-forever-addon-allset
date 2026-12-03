@@ -4,6 +4,10 @@
 
 - **Fixed: the paper doll's slot frames.** They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet.
 
+## 0.74-alpha
+
+- The details panel's Wear & tear bar for the whole character now shows the number it fills to: what is left of your gear, "76% left", like the bars on each slot. It used to show the wear & tear, so "24%" sat on a bar three quarters full.
+
 ## 0.73-alpha
 
 - **No more "-0%".** An item with no wear & tear, and a character with none, now show *0%* in the details panel and its tooltips.
