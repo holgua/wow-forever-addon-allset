@@ -2746,6 +2746,13 @@ for lvl, dashed, plain in ((10, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18}, (15, 7,
         tip = wl.hover(SOLO, "Equipment/", -16)
         check(tip[0][5] == "Age  0 levels",
               "details: no required level: aged from its item level, 30 at level 10: none: %r" % (tip,))
+        # No wear & tear prints "0%", never "-0%" (Holger in game, 3 Dec 2026: the game's Lua rounds a tiny negative
+        # number up to -0)
+        wl.g(SOLO).DURABILITY[16][1] = 105
+        wl.fire(SOLO, "UPDATE_INVENTORY_DURABILITY"); wl.run(2)
+        tip = wl.hover(SOLO, "Equipment/", -16)
+        check(tip[0][3:6] == ["Wear & tear  0%", "Durability  105 / 105 (100%)", "Age  0 levels"],
+              "details: an item with no wear & tear shows 0%%, not -0%%: %r" % (tip,))
 
 # Each item framed in its quality colour from Common up, as the character window does; a Poor item has no frame; a
 # better item lasts longer (Holger, 3 Dec 2026)
@@ -2885,6 +2892,10 @@ click_minimap(w47, LEAD)
 w47.slash(LEAD, "debug")
 check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641) and (dbf.point, dbf.x, dbf.y) == ("TOPLEFT", 900, 700),
       "details: both open where they were left")
+# A saved place keeps only the corner, never a width: dragged and opened again, still 300 px (Holger in game, 3 Dec 2026,
+# thought it looked 270; his screenshot measures 300)
+check(dpf.w == 300 and sorted(g47.AllSetDB.detailsPos.keys()) == ["x", "y"],
+      "details: still 300 px wide after a drag and reopening: %r" % ((dpf.w, list(g47.AllSetDB.detailsPos.keys())),))
 # The game's own window (Holger, 3 Dec 2026, like the Reputation window): ButtonFrameTemplate when the game has it, its
 # portrait, close button and inset; the name in the title bar; the panel's own dark frame without it
 ww = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest", window=True)])

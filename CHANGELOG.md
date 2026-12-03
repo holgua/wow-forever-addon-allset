@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.73-alpha
+
+- **No more "-0%".** An item with no wear & tear, and a character with none, now show *0%* in the details panel and its tooltips.
+
 ## 0.72-alpha
 
 - **Fixed:** the AllSet tab on the character window was missing on WoW Forever. It now sits below the window's last side tab (Character, Reputation, Skills, Honor, Currency and so on), drawn like them around AllSet's icon, and opens your details panel.
