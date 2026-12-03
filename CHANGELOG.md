@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.31-alpha
+
+- **Item level in every player's panel.** A new Item level category, below Durability, lists every equipment slot in order, Head to Tabard, with the item level of what is worn there, for example "Main Hand = 31", or "Not equipped" for an empty slot. The levels come from each player's own AllSet, like durability, and stay current while the panel is open: a gear change goes out at most once every 30 seconds. Item level is shown, never judged. Players whose AllSet is older show "Equipped items: Unknown, older AllSet".
+
 ## 0.30-alpha
 
 - **The panel fills your screen in columns.** The categories flow into as many columns as it takes to fit your screen's height, so you don't have to scroll. Values are wider, so "· local, 0 s ago" no longer wraps onto a second line.
