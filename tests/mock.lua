@@ -314,7 +314,7 @@ ITEM_DB = ITEM_DB or {
     [2456] = { 0, 1, 5, "Use: Restores 90 to 150 mana and health." },                                 -- Minor Rejuvenation Potion
     [2459] = { 0, 1, 5, "Use: Increases run speed by 50% for 15 sec." },                              -- Swiftness Potion
     [3382] = { 0, 1, 2, "Use: Regenerate 2 health every 5 sec for 1 hour." },                          -- Weak Troll's Blood Potion
-    [5512] = { 0, 1, 1, "Use: Instantly restores 100 health.", name = "Minor Healthstone" },          -- as if filed as a potion
+    [5512] = { 0, 1, 1, "Use: Instantly restores 100 health." },                -- Minor Healthstone, filed as a potion
     [2454] = { 0, 2, 2, "Use: Increases Strength by 4 for 1 hour." },                                 -- Elixir of Lion's Strength
     [1251] = { 0, 7, 1, "Use: Heals 66 damage over 6 sec." },                                         -- Linen Bandage
     -- German items (LOCALE "deDE"): only text quoted from German item databases built from the Forever 1.60.1 client
@@ -335,6 +335,7 @@ ITEM_DB[4540].de = "Benutzen: Stellt im Verlauf von 18 Sek. 76 Punkt(e) Gesundhe
     .. "sitzen bleiben."                                                     -- Zähes Brot (the spell "Essen", 433)
 ITEM_DB[2288].de = "Benutzen: Stellt im Verlauf von 21 Sek. insgesamt 436,8 Mana wieder her. Ihr müsst beim Trinken "
     .. "sitzen bleiben."                                                     -- Herbeigezaubertes frisches Wasser
+ITEM_DB[5512].de = "Benutzen: Stellt sofort 100 Punkt(e) Gesundheit wieder her."  -- made up: a Healthstone filed as a potion
 ITEM_DB[118].de = "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her. (2 Min. Abklingzeit)"  -- Schwacher Heiltrank
 for id, l in pairs({ [4540] = 5, [4542] = 25, [3220] = 25 }) do ITEM_DB[id].ilvl = l end
 -- A hunter's pet: Python sets PET = { level, diet = { "Meat", "Fish" } }, or nil (no pet out); PET_API_MISSING: no C_PetInfo
