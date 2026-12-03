@@ -2232,7 +2232,7 @@ check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.8
       "details: the name alone in gold: %r" % dp["title"])
 check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
       and dp["sub2"] == "Westfall", "details: level and class, then the location: %r %r" % (dp["sub1"], dp["sub2"]))
-check(not g47.AllSetDetailsPanel.stripe.shown and g47.AllSetDetailsPanel.brand is None,
+check(not g47.AllSetDetailsPanel.stripe.shown and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
 DETAILS = ["Talents", "Bags", "Equipment"]
