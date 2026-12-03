@@ -4,8 +4,9 @@
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
---              special bag ("Reagent Bag: 4 / 6 free"); Buff food, Plain food and Drinks each a bar "3 left" (Drinks
---              only with mana). A bar fills with what is left: green, yellow, red.
+--              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
+--   Consumables  Buff food, Plain food, Drinks, Health potions and Mana potions each a bar "3 left" (Drinks and Mana
+--              potions only with mana), filled by what is left: green, yellow, red.
 --   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
@@ -98,7 +99,19 @@ local function Supply(rows, key, n)
     Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color)
 end
 
--- Bags first, then each type of special bag in bag order; then Buff food, Plain food and Drinks (the food row)
+-- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
+-- red at none, yellow at 1 or 2, green from 3. Fewer than food: a potion is drunk at most once every 2 minutes.
+local POTIONS_FULL = 5
+function PR.PotionColor(n)
+    if n < 1 then return RED end
+    if n < 3 then return YELLOW end
+    return GREEN
+end
+local function Potions(rows, key, n)
+    Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, PR.PotionColor(n))
+end
+
+-- Bags first, then each type of special bag in bag order
 local function BagsGroup(guid)
     local rows = L()
     local space = PR.Row(guid, "space")
@@ -108,18 +121,34 @@ local function BagsGroup(guid)
         Fullness(rows, "Bags", space.free, space.total)
         for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total) end
     end
+    return Grp("Bags", rows)
+end
+
+-- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Health potions and Mana
+-- potions, all from the food row. No Drinks and no Mana potions without mana.
+local function ConsumablesGroup(guid)
+    local rows = L()
     local food = PR.Row(guid, "food")
     if not food or not food.known then
         local why = food and NOT_GIVEN or Status(guid, "food")
         Add(rows, "Buff food", why)
         Add(rows, "Plain food", why)
         Add(rows, "Drinks", why)
+        Add(rows, "Health potions", why)
+        Add(rows, "Mana potions", why)
     else
         Supply(rows, "Buff food", food.buff)
         Supply(rows, "Plain food", food.food)
         if food.drinks then Supply(rows, "Drinks", food.drinks) end         -- no Drinks without mana
+        if not food.potions then                                            -- an AllSet from before potions
+            Add(rows, "Health potions", ROW_STATUS.older)
+            if food.drinks then Add(rows, "Mana potions", ROW_STATUS.older) end
+        else
+            Potions(rows, "Health potions", food.healthPotions)
+            if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions) end
+        end
     end
-    return Grp("Bags", rows)
+    return Grp("Consumables", rows)
 end
 
 -- The lowest level any item for these slots requires on WoW Forever, from the item lists of the WoW Forever wiki
@@ -422,7 +451,7 @@ function PR.DetailsPanelModel(guid)
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
     model.sub2 = state.zone or "Location unknown"
-    g[1], g[2], g[3], g[4] = TalentsGroup(guid), BagsGroup(guid), EquipmentGroup(guid), nil
+    g[1], g[2], g[3], g[4], g[5] = TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid), EquipmentGroup(guid), nil
     model.tabs = Tabs(guid)
     return model
 end
