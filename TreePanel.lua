@@ -226,10 +226,6 @@ function PR.NewTreePanel(o)
         end
         f.sub2 = Text(f, "GameFontDisable", MID_W, "CENTER")
         f.sub2:SetPoint("TOP", f.sub1, "BOTTOM", 0, -2)
-        f.brand = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        f.brand:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -PAD, 6)
-        f.brand:SetText("AllSet")
-        BOTTOM = PAD + 10
     end
 
     -- The tree sits below the header, in a scroll frame for a screen too small for it
