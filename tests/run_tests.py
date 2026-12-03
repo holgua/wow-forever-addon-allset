@@ -2123,7 +2123,7 @@ check(dp["icons"] == {"Talents/Unspent talent points": "ReadyCheck-Ready",
       "food or Equipment: %r" % dp["icons"])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; Plain food = 10; "
       "Drinks = 0 left", "details: Bags: free / all slots, buff food and drinks left, plain food: " + dp["groups"][2])
-GREEN, YELLOW, RED = (0.10, 0.75, 0.10), (1, 0.82, 0), (0.85, 0.10, 0.10)
+GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check(dp["bars"] == {"Bags/Bags": (12, 36, YELLOW), "Bags/Reagent Bag": (4, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
                      "Bags/Drinks": (0, 20, RED)},
       "details: every bar fills with what is left, like a health bar: bags by free slots, buff food and drinks by what "
@@ -2142,6 +2142,20 @@ check(eq["Equipment/Shoulder"] == "Gear 3 (Level 27, Durability 100%)"
 check(len([k for k in eq if k.startswith("Equipment/")]) == 19, "details: every equipment slot, the same keys for everyone")
 check(eq["Equipment/Finger 2"] == "Not equipped" and eq["Equipment/Trinket 1"] == "Not equipped",
       "details: at level 21 an empty ring or trinket slot is just not equipped")
+
+# The bars use the modern unit frames' tintable health bar fill when the game has it, the old texture when it doesn't
+def bar_texture(atlas):
+    wb = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
+    if atlas:
+        wb.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return name == "
+                                 "'UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status' and {} or nil end }")
+    click_minimap(wb, SOLO)
+    wb.details(SOLO)
+    return wb.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do "
+                                 "if l.bar then return l.bar.barTexture end end end)()")
+check(bar_texture(True) == "UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status",
+      "details: bars use the modern health bar atlas when the game has it")
+check(bar_texture(False) == "Interface\\TargetingFrame\\UI-StatusBar", "details: the old bar texture without it")
 
 # A slot no item fits yet at the player's level says when it can first be filled (the lowest required level on
 # WoW Forever); a slot with items from level 1 stays "Not equipped"; an item already there is shown
