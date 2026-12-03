@@ -167,6 +167,7 @@ UnitIsAFK = function(u) return Field(u, "afk") end
 UnitIsDND = function(u) return Field(u, "dnd") end
 UnitIsDead = function(u) return Field(u, "dead") end
 UnitIsGhost = function(u) return Field(u, "ghost") end
+UnitIsGroupLeader = function(u) return u == "player" and ME == (LEADER_INDEX or 1) end
 UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
 -- Like the game: UnitInRange only ever hands add-ons secret values (SecretReturns); UnitDistanceSquared
 -- measures. DISTANCE_UNCHECKED = true: the game doesn't say (as in some instances).

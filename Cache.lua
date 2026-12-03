@@ -26,6 +26,8 @@ local _, ns = ...
 local PR = ns.PR
 
 local ASK_DELAY = 0.3       -- asks arriving together (39 answers) go out as one or two messages
+local ASK_LATER = 1.5       -- the asks of a client that didn't send the query: 1.5 to 2.5 s
+local ASK_SPREAD = 1
 local ASK_AGAIN = 8         -- a row asked for that isn't here 8 s later is asked for again (the ask or a part got lost),
 local ASK_TRIES = 6         -- up to 6 times per fingerprint
 
@@ -119,7 +121,13 @@ local function Ask(guid, item, e, fp)
     wanted[item] = wanted[item] or {}
     wanted[item][guid] = true
     PR.asksWaiting = PR.asksWaiting + 1
-    if not askQueued then askQueued = true; C_Timer.After(ASK_DELAY, FlushAsks) end
+    -- The player who checks (typed /allset, or leads the group) asks first; everyone else waits a little longer, so
+    -- that they hear that ask (or the row itself, which comes to the whole group) and don't send their own (PR.OnAskHeard)
+    local first = PR.typed or (PR.IsLeader and PR.IsLeader())
+    if not askQueued then
+        askQueued = true
+        C_Timer.After(first and ASK_DELAY or (ASK_LATER + math.random() * ASK_SPREAD), FlushAsks)
+    end
     if not againQueued then againQueued = true; C_Timer.After(ASK_AGAIN, AskAgain) end
 end
 
@@ -138,6 +146,58 @@ AskAgain = function()
         end
     end
     if waiting and not againQueued then againQueued = true; C_Timer.After(ASK_AGAIN, AskAgain) end
+end
+
+-- Another player asked for a row (ids: short GUIDs of its owners): it comes to the whole group, so a row we lack and
+-- were about to ask for counts as asked (asked again later if it doesn't arrive)
+local function Covered(guid, item, fp)
+    local e = PR.players[guid] and PR.players[guid][item]
+    if not (e and fp and e.fp ~= fp) then return end
+    if wanted[item] and wanted[item][guid] then
+        wanted[item][guid] = nil
+        PR.asksWaiting = math.max(0, PR.asksWaiting - 1)
+    end
+    if e.askedFp ~= fp then e.tries = 0 end
+    if e.askStartFp ~= fp then e.askStartFp, e.askStartAt = fp, GetTime() end
+    e.askedFp, e.askedAt, e.coveredAt = fp, GetTime(), GetTime()
+    if not againQueued then againQueued = true; C_Timer.After(ASK_AGAIN, AskAgain) end
+end
+
+function PR.OnAskHeard(item, ids)
+    if not PR.hasChecked or not PR.ITEM_BY_NAME[item] then return end
+    local set = {}
+    for id in ids:gmatch("[^,]+") do set[id] = true end
+    for guid, p in pairs(PR.players) do
+        local e = p[item]
+        if e and set[PR.ShortId(guid)] then Covered(guid, item, e.heard) end
+    end
+end
+
+-- An ask of ours about to leave (queued at the time given): the short ids of the players whose row nobody else has
+-- asked for or started sending since, comma-separated, or nil when there are none left
+function PR.StillToAsk(item, ids, queuedAt)
+    local keep, seen = {}, {}
+    for guid, p in pairs(PR.players) do
+        local id, e = PR.ShortId(guid), p[item]
+        if not seen[id] and ("," .. ids .. ","):find("," .. id .. ",", 1, true) and e and e.heard and e.fp ~= e.heard
+           and not (e.coveredAt and e.coveredAt >= queuedAt) then
+            seen[id] = true
+            keep[#keep + 1] = id
+        end
+    end
+    if #keep == 0 then return nil end
+    table.sort(keep)
+    return table.concat(keep, ",")
+end
+
+-- Whether a row heard on its way is worth keeping: from a player in the group, on a client that shows something, and
+-- not one we hold already, nor another version while we hold the one announced (rows go to the whole group, so most
+-- of what passes by is for someone else)
+function PR.WantsRow(guid, item, fp)
+    local p = PR.players[guid]
+    if not p or not PR.hasChecked then return false end
+    local e = p[item]
+    return not (e and (e.fp == fp or (e.fp and e.fp == e.heard)))
 end
 
 -- Ask for every row this player announced that we don't hold yet, once per fingerprint (asked again if it doesn't come)
@@ -246,6 +306,7 @@ function PR.OnRowPart(guid, item, got, total, fp)
     local e = PR.Entry(guid, item)
     if e.fp and e.fp == e.heard and fp ~= e.heard then return end   -- an older version, late: we hold the newest
     if not e.parts or got == 1 then e.partsAt = GetTime() end
+    if fp == e.heard then Covered(guid, item, fp) end        -- on its way: no need to ask
     e.parts, e.partsTotal = got, total
 end
 

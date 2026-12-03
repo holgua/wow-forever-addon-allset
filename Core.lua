@@ -8,12 +8,22 @@ local ASK_TIMES = 3         -- up to 3 times (a lost or slow message): a late an
 local HEARTBEAT = 60        -- every AllSet in a group sends a hello every 60 s, changed or not
 local SILENT = 150          -- an AllSet not heard from for 2 heartbeats and a half is asked again (a check of its own)
 local AUTO_GAP = 10         -- at most one automatic re-check every 10 seconds
+local AUTO_LEAD = 1         -- an automatic check starts 1 s after a join on the leader's client (later if it checked in
+local AUTO_OTHERS = 12      -- the last 10 s), 12 to 15 s after it on everyone else's: so the leader's query comes first,
+local AUTO_SPREAD = 3       -- and everyone takes part in it (when the leader has no AllSet, one of the others' does)
+local AUTO_OWN = 3          -- after this client's own login or reload, 3 to 6 s: nobody else checks for it
 local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
 local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
 
 PR.players = {}             -- the cache (Cache.lua): [guid] = { [key] = entry }, only the current group
 PR.focus = {}               -- players who joined or came online since the last check: [guid] = true
+PR.typed = false            -- this player typed /allset (or chose AllSet in the add-on menu) this session: chat lines
+local lastFullQuery = -1e9  -- when the last check of the whole group started, ours or another player's
+local early = {}            -- [checkId] = { [guid] = true }: answers heard before their query (a shared check)
+
+local function Leader() return UnitIsGroupLeader and UnitIsGroupLeader("player") or false end
+PR.IsLeader = Leader
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
 
@@ -155,7 +165,11 @@ function PR.OnSeen(guid, version, checkId, isHello)
             late = before == "no" and not check.auto
         end
     end
-    if isHello and before == "no" and PR.hasChecked then
+    if checkId and checkId ~= "" and not (check and check.id == checkId) then
+        early[checkId] = early[checkId] or {}
+        early[checkId][guid] = true
+    end
+    if isHello and before == "no" and PR.typed then
         local name = PR.Get(guid, "game.displayName")
         if name then PR.Print(name .. " now has AllSet.") end
     end
@@ -203,6 +217,7 @@ end
 
 -- One player's line after an automatic check, or after they changed a row on their own
 PlayerLine = function(guid, required)
+    if not PR.typed then return end                      -- chat lines only for the player who checks
     local name = PR.Get(guid, "game.displayName") or "?"
     local allset = PR.Get(guid, "allset.state")
     local v = PR.NotReadyInfo(guid)
@@ -235,13 +250,18 @@ end
 PR.counter = 0
 
 -- auto: an automatic check (a join, a player online again). only: { [guid] = true }, a check of these players alone
--- (their AllSet went silent): only they are asked, everyone else keeps what we know.
-function PR.StartCheck(auto, only)
+-- (their AllSet went silent): only they are asked, everyone else keeps what we know. shared: the id of another
+-- player's check of the whole group, just heard: this client takes part in it without a query of its own (the answers
+-- go to the whole group), so that one query gives every player in the group their badges.
+function PR.StartCheck(auto, only, shared)
     if InCombatLockdown and InCombatLockdown() then
+        if shared then return end
         if auto then PR.retryAfterCombat = true else PR.Print("Not during combat. Try again after the fight.") end
         return
     end
-    if PR.check and not PR.check.done then               -- one check at a time
+    if not auto then PR.typed = true end
+    -- One check at a time; /allset takes over from another player's check this client takes part in
+    if PR.check and not PR.check.done and (auto or not PR.check.shared) then
         if auto then C_Timer.After(WAIT + 0.5, function() PR.StartCheck(true, only) end) end
         return
     end
@@ -252,10 +272,11 @@ function PR.StartCheck(auto, only)
     end
 
     PR.counter = PR.counter + 1
-    local id = tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter
+    local id = shared or (tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter)
     local myGUID = UnitGUID("player")
     local check = { id = id, roster = PR.Roster(), pending = {}, done = false,
-                    channel = PR.GroupChannel(), auto = auto, focus = only or PR.focus, before = {}, at = GetTime() }
+                    channel = PR.GroupChannel(), auto = auto, focus = only or PR.focus, before = {}, at = GetTime(),
+                    shared = shared ~= nil }
     if not only then PR.focus = {} end
     local asked = {}
     for _, m in ipairs(check.roster) do
@@ -271,6 +292,12 @@ function PR.StartCheck(auto, only)
             else PR.Put(m.guid, "check.answer", "offline", "local") end
         end
     end
+    if shared and early[shared] then                     -- answers that came in before we heard the query
+        for guid in pairs(early[shared]) do
+            if check.pending[guid] then check.pending[guid] = nil; PR.Put(guid, "check.answer", "answered", "network") end
+        end
+    end
+    early = {}
     if only and #asked == 0 then return end
     if myGUID then
         PR.Put(myGUID, "allset.state", "yes", "local")
@@ -285,7 +312,8 @@ function PR.StartCheck(auto, only)
     PR.lastAuto = GetTime()
     PR.ShowBadges()
 
-    PR.SendQuery(id, only and asked)
+    if not only then lastFullQuery = GetTime() end
+    if not shared then PR.SendQuery(id, only and asked) end
     if next(check.pending) then
         Changed()
         C_Timer.After(WAIT, function() PR.FinishCheck(id) end)
@@ -312,7 +340,7 @@ function PR.FinishCheck(id)
         end
     end
     PR.last = PR.Summary(check.roster)
-    PR.QueryAgain(id, 1)
+    if not check.shared then PR.QueryAgain(id, 1) end
     if not check.auto then
         PR.Print(PR.SummaryLine(PR.last))
     else
@@ -566,11 +594,31 @@ function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
 ---------------------------------------------------------------------------
 local known = {}            -- [guid] = online (true/false) at the last look
 
-function PR.ScheduleAuto()
-    if not (PR.hasChecked and PR.GroupChannel()) or PR.autoPending then return end
+-- Every AllSet in a group checks it on its own when a player joins or comes online, so that every player has badges
+-- without typing /allset. The leader's goes first; the others wait a little longer and, when they hear a query
+-- meanwhile, take part in that check instead of sending their own (PR.OnQueryHeard).
+-- own: after this client's login or reload
+function PR.ScheduleAuto(own)
+    if not PR.GroupChannel() or PR.autoPending then return end
     PR.autoPending = true
-    local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or 0)))
-    C_Timer.After(wait + 1, function() PR.autoPending = false; PR.StartCheck(true) end)
+    local since = GetTime()
+    local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or -AUTO_GAP)))
+    local extra = Leader() and AUTO_LEAD or ((own and AUTO_OWN or AUTO_OTHERS) + math.random() * AUTO_SPREAD)
+    C_Timer.After(wait + extra, function()
+        PR.autoPending = false
+        if lastFullQuery >= since then return end         -- another player's check, shared, covered it
+        PR.StartCheck(true)
+    end)
+end
+
+-- Another player's query to the whole group: this client takes part in that check, unless it is in one already
+-- (the player who asks has AllSet: they count as answered)
+function PR.OnQueryHeard(checkId, guid)
+    lastFullQuery = GetTime()
+    if PR.check and not PR.check.done then return end
+    early[checkId] = early[checkId] or {}
+    early[checkId][guid] = true
+    PR.StartCheck(true, nil, checkId)
 end
 
 function PR.RosterChanged()
@@ -614,7 +662,7 @@ end
 -- them No AllSet, like any check. Not while messages are blocked here (restricted content): then nobody hears anybody.
 ---------------------------------------------------------------------------
 function PR.WatchSilence()
-    if not (PR.hasChecked and PR.GroupChannel()) then return end
+    if not ((PR.typed or Leader()) and PR.GroupChannel()) then return end
     local now = GetTime()
     if PR.lockdownAt and now - PR.lockdownAt < SILENT then return end
     if PR.inCombat or (PR.check and not PR.check.done) then return end
@@ -769,6 +817,8 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
         if PR.ScanFrames then PR.ScanFrames() end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)
+        -- Logged in or reloaded in a group: the badges come by themselves (a loading screen between zones isn't one)
+        if event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and PR.initialized then PR.ScheduleAuto(true) end
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
         PR.OnAddonMessage(a2, a3)
     elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then

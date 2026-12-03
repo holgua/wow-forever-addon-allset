@@ -212,12 +212,13 @@ wc3.slash(LEAD, ""); wc3.run(3.5)
 check(t.fp == "0" and t.value == 0 and t.source == "network", "fingerprints: an inline value is the row once you check")
 check(len(asks(wc3, n, item="unspentTalentPoints")) == 0, "fingerprints: an inline item is never asked for")
 check(e.asks == 1 and e.askedFp == fps_b["addons"] and e.fp == fps_b["addons"], "fingerprints: a new one is asked for once")
-check(not any(s == "Cira Moonwhisper" and m.startswith("K;") for s, m, _ in wc3.sent),
-      "fingerprints: a player who never checked asks for nothing")
+check(not any(s == "Cira Moonwhisper" and m.startswith("K;") and m.split(";")[-1].find(borin[-8:]) >= 0
+               for s, m, _ in wc3.sent),
+      "fingerprints: a player who takes part in the check doesn't ask for a row the leader asked for")
 gc = wc3.g("Cira Moonwhisper")
 ce = gc.PR.CacheEntry(borin, "addons")
-check(ce is not None and ce.heard == fps_b["addons"] and ce.fp is None and ce.value is None,
-      "fingerprints: a player who never checked keeps the fingerprints, not the rows")
+check(ce is not None and ce.heard == fps_b["addons"] and ce.fp == fps_b["addons"] and ce.value is not None,
+      "fingerprints: ... and holds it once it comes to the group")
 # The same fingerprints again (an answer, a hello, an F message): nothing asked
 n = len(wc3.sent)
 for kind in ("F", "H"):
@@ -331,7 +332,9 @@ check(P.RowStatus(cira, "addons") == "pending" and e.value is None and e.fp is N
 check(e.parts is None and P.RowsArriving() == 0, "parts: ... and leaves no part count behind (parts %r)" % e.parts)
 # Parts from a player we don't show anything for, or who isn't in the group: ignored
 gb = wc4.g("Borin Stonehand")
-check(gb.PR.CacheEntry(cira, "addons").fp is None or not gb.PR.hasChecked, "parts: setup")
+gb.PR.hasChecked = False                       # a client that shows nothing yet (before any check of the group)
+gb.PR.ForgetShared(cira)
+check(gb.PR.CacheEntry(cira, "addons").fp is None and not gb.PR.hasChecked, "parts: setup")
 for m_ in parts:
     gb.FIRE("CHAT_MSG_ADDON", "AllSet", m_, "PARTY", "Cira Moonwhisper")
 wc4.deliver()
