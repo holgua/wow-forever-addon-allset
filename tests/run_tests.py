@@ -361,6 +361,10 @@ MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
 check(w.g(LEAD).BADGE_ICON(w.guid("Borin Stonehand")) == MEDIA + "AllSet", "Borin's badge is the AllSet icon")
 check(w.g(LEAD).BADGE_ICON(w.guid("Dax Ironfoot")) == MEDIA + "NoAllSet", "Dax's badge is the No AllSet icon")
 check(w.g(LEAD).BADGE_ICON(w.guid("Eli Dawnshade")) == MEDIA + "Offline", "Eli's badge is the Offline icon")
+mark = w.g(LEAD).PR.BadgeFor(w.guid("Borin Stonehand")).mark
+check(mark.border.tex == "Interface\\Minimap\\MiniMap-TrackingBorder" and mark.icon.mask is not None
+      and mark.icon.mask.tex == "Interface\\CharacterFrame\\TempPortraitAlphaMask" and mark.bg.tex == "Interface\\Minimap\\UI-Minimap-Background",
+      "badges are round like the minimap button: its gold ring and dark disc")
 r = w.last(LEAD)
 check(r["installed"] == 3 and r["total"] == 5, "summary counts 3 of 5")
 line = w.prints(LEAD)[-1]
