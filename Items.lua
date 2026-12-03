@@ -11,9 +11,9 @@
 --   inline  true: the value is so short that it travels in place of a fingerprint (answers, hellos and
 --           F messages carry "name=value"), so it is never asked for. Only letters, digits, "_" and "-",
 --           at most 8 characters
---   frequent true: the value changes all the time (bags with every loot, durability with every death). Read
---           again right before every answer and check, announced in an F message at most every 30 s (Core.lua), and a change neither
---           brings a faded badge back nor writes a chat line (Cache.lua)
+--   frequent true: the value changes all the time (bags with every loot, durability with every death, item levels
+--           with every gear change). Read again right before every answer and check, announced in an F message at
+--           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
 local _, ns = ...
 local PR = ns.PR
 
@@ -208,6 +208,42 @@ local function DecodeDurability(value)
             -- cur / max < low.current / low.max, without division
             if not out.lowest or cur * out.lowest.max < out.lowest.current * max then out.lowest = s end
         end
+    end
+    return out
+end
+
+-- Item level per equipped item: "<slot>:<item level>", comma-separated, in slot order: "1:24,5:27,16:30". Empty slots
+-- are left out, so "" means nothing is equipped; "?" in place of the level while the game hasn't loaded that item yet;
+-- "unknown" when the game has no item level API. The level is the one the game shows on the tooltip
+-- (C_Item.GetDetailedItemLevelInfo on the equipped item's link), read for this player's own gear only. Slots 1 (head)
+-- to 19 (tabard), as the durability row.
+local function ReadItemLevels()
+    if not (GetInventoryItemLink and C_Item and C_Item.GetDetailedItemLevelInfo) then return "unknown" end
+    local parts = {}
+    for slot = FIRST_SLOT, LAST_SLOT do
+        local link = GetInventoryItemLink("player", slot)
+        if type(link) == "string" and not PR.Secret(link) then
+            local level = C_Item.GetDetailedItemLevelInfo(link)
+            if type(level) == "number" and not PR.Secret(level) then
+                parts[#parts + 1] = ("%d:%d"):format(slot, level)
+            else
+                if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(link) end
+                parts[#parts + 1] = slot .. ":?"
+            end
+        end
+    end
+    return table.concat(parts, ",")
+end
+
+-- { known, slots = { [slot] = item level, or false while the game hadn't loaded the item } }; a slot not in slots is
+-- empty. PR.EQUIPMENT_SLOTS lists every slot in order with its name, the same keys for every player.
+PR.EQUIPMENT_SLOTS = {}
+for slot = FIRST_SLOT, LAST_SLOT do PR.EQUIPMENT_SLOTS[#PR.EQUIPMENT_SLOTS + 1] = slot end
+local function DecodeItemLevels(value)
+    if value == "unknown" or value == nil then return { known = false, slots = {} } end
+    local out = { known = true, slots = {} }
+    for a, b in value:gmatch("(%d+):([%d?]+)") do
+        out.slots[tonumber(a)] = tonumber(b) or false
     end
     return out
 end
@@ -454,6 +490,8 @@ PR.ITEMS = {
       frequent = true, read = ReadFood, decode = DecodeFood },
     { name = "petFood", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
+    { name = "itemLevels", what = "The item level of every equipped item, by slot",
+      frequent = true, read = ReadItemLevels, decode = DecodeItemLevels },
 }
 
 PR.ITEM_BY_NAME = {}
@@ -506,7 +544,7 @@ function PR.RefreshOwnRows(only)
     return changed
 end
 
--- Read the frequent rows again (bags, durability, reagents, food, pet food); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, durability, item levels, reagents, food, pet food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
     local changed = false
     for _, item in ipairs(PR.ITEMS) do

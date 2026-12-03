@@ -2,8 +2,8 @@
 -- for yourself. Everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
 -- category per group:
 --   Player (what the game shows), AllSet (state, version, protocol, the last check), Talents (unspent talent points),
---   Durability (every equipped item that has durability), Food and drink (buff food, plain food, drinks, a hunter's pet
---   food), Reagents (the class reagent: item IDs, count, list version), Bags (normal bags together, each special bag
+--   Durability (every equipped item that has durability), Item level (every equipment slot), Food and drink (buff
+--   food, plain food, drinks, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version), Bags (normal bags together, each special bag
 --   type, every bag slot), AddOns (every add-on with its state and letter), Cache (one subcategory per shared row:
 --   status, fingerprints and times) and Cache, whole group. The last two start closed.
 -- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
@@ -229,6 +229,23 @@ local function DurabilityGroup(guid)
     return Grp("Durability", rows)
 end
 
+-- Every equipment slot, in slot order, the same keys for every player: "Head = 24", "Shirt = Not equipped". The first
+-- slot carries the row's source and age. When there is no row, one row says why: "Equipped items = Checking...".
+local function ItemLevelGroup(guid)
+    local row = PR.Row(guid, "itemLevels")
+    local key = "Equipped items"
+    if not row then return One("Item level", key, ROW_STATUS[PR.RowStatus(guid, "itemLevels")]) end
+    if not row.known then return One("Item level", key, "Unknown, the game didn't say" .. Tag(guid, "itemLevels")) end
+    local rows = L()
+    for i, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        local level, value = row.slots[slot], "Not equipped"
+        if level then value = tostring(level) elseif level == false then value = "Unknown, the game didn't say" end
+        if i == 1 then value = value .. Tag(guid, "itemLevels") end
+        Add(rows, PR.SlotName(slot), value)
+    end
+    return Grp("Item level", rows)
+end
+
 -- Unspent talent points: "2 · network, 12 s ago"
 local function TalentsGroup(guid)
     local status = PR.RowStatus(guid, "unspentTalentPoints")
@@ -344,10 +361,10 @@ function PR.DebugPanelModel(guid, closed)
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
     model.class = PR.Get(guid, "game.classFile")
     g[1], g[2], g[3], g[4], g[5] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), DurabilityGroup(guid),
-                                   FoodGroup(guid)
-    g[6], g[7], g[8] = ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
-    g[9] = CacheGroup(guid, closed and closed("Cache"))
-    g[10] = WholeGroup(closed and closed("Cache, whole group"))
+                                   ItemLevelGroup(guid)
+    g[6], g[7], g[8], g[9] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
+    g[10] = CacheGroup(guid, closed and closed("Cache"))
+    g[11] = WholeGroup(closed and closed("Cache, whole group"))
     return model
 end
 

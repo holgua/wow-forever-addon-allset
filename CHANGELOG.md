@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.30-alpha
+
+- **Item level in every player's panel.** A new Item level category, below Durability, lists every equipment slot in order, Head to Tabard, with the item level of what is worn there, for example "Main Hand = 31", or "Not equipped" for an empty slot. The levels come from each player's own AllSet, like durability, and stay current while the panel is open: a gear change goes out at most once every 30 seconds. Item level is shown, never judged. Players whose AllSet is older show "Equipped items: Unknown, older AllSet".
+
 ## 0.29-alpha
 
 - **Food counts again.** Food in your level range, such as Mutton Chop, showed as 0. The game can show an item's tooltip before its "Use:" line has loaded, and AllSet then took the item for "not food" for the rest of the session. Now it asks the game for the item and reads it again. AllSet also recognises food and drink by the game's own Food & Drink item type instead of the words "remain seated".

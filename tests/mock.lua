@@ -258,6 +258,18 @@ DURABILITY = DURABILITY or { [1] = { 60, 60 }, [5] = { 90, 100 }, [16] = { 80, 1
 if not DURABILITY_MISSING then
     GetInventoryItemDurability = function(slot) local d = DURABILITY[slot]; if d then return d[1], d[2] end end
 end
+-- Equipped items' item levels: Python sets EQUIPPED: { [slot] = item level, or false while the game hasn't loaded the
+-- item }, or ITEM_LEVEL_MISSING (no item level API). Slots without an entry are empty.
+EQUIPPED = EQUIPPED or { [1] = 24, [5] = 27, [16] = 30 }
+GetInventoryItemLink = function(_, slot)
+    if EQUIPPED[slot] ~= nil then return "|Hitem:" .. (50000 + slot) .. "|h[Item " .. slot .. "]|h" end
+end
+if not ITEM_LEVEL_MISSING then
+    C_Item.GetDetailedItemLevelInfo = function(link)
+        local slot = tonumber(link:match("item:(%d+)")) - 50000
+        return EQUIPPED[slot] or nil
+    end
+end
 HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
 C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
