@@ -59,7 +59,11 @@ local function Make(parent)
     if wrist then b:SetPoint("BOTTOMLEFT", wrist, "BOTTOMLEFT", 0, BELOW_WRIST)
     else b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 22, 14) end
 
-    b:SetScript("OnClick", function(self) PR.ShowOwnDetailsPanel(CharacterFrame or self, false) end)
+    -- Right of the window's side tabs, level with the first; right of the window without them
+    b:SetScript("OnClick", function(self)
+        local tabs = CharacterFrame and PR.CharacterSideTabs(CharacterFrame)
+        PR.ShowOwnDetailsPanel(tabs and tabs[1] or CharacterFrame or self, false)
+    end)
     b:SetScript("OnEnter", Tooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b

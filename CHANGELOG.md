@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.59-alpha
+
+- **An AllSet tab on the character window.** Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open.
+- The AllSet button at the bottom left of the character sheet now opens the details panel next to those side tabs instead of over them.
+
 ## 0.58-alpha
 
 - **Switch between players in the details panel.** Tabs down the right edge of the details panel, one per group member in group order, show each player's class crest; the open player's tab is lit and the name shows on hover. Click a tab to see that player in the same place. In a raid, the tabs fill as many columns as the panel's height needs.
