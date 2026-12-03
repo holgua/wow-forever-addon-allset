@@ -375,8 +375,9 @@ end
 -- player carries that fit their level, as "<buff>,<plain>,<drinks>,<health potions>,<mana potions>": "5,20,40,3,2".
 -- Drinks and mana potions are "-" for a player without mana (warriors, rogues): "10,30,-,2,-". Before potions, the
 -- row had only the first three; such a row decodes with potions unknown.
--- "unknown" when the game has no container, item or tooltip API, or the client isn't in English (the item text is
--- read in English). Stacks are added up; an item that restores health and mana counts as plain food and as a drink.
+-- "unknown" when the game has no container, item or tooltip API, or the client's language has no words in
+-- PR.TOOLTIP_WORDS (English and German so far; the item text is read in the game's language). Stacks are added up;
+-- an item that restores health and mana counts as plain food and as a drink.
 -- Food and drink are the items of the game's Consumable > Food & Drink class (C_Item.GetItemInfoInstant: class 0,
 -- subclass 5), potions those of Consumable > Potion (1); bandages (7) and elixirs (2) are neither. What kind it is comes
 -- from its "Use:" text on the game's tooltip (C_TooltipInfo.GetItemByID): food restores "health", a drink restores
@@ -400,6 +401,36 @@ local foodKind = {}     -- [itemID] = { buff, food, drink, health, mana, level }
 local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
 local healthstone = {}   -- [itemID] = true: a Healthstone, never counted, listed in the foodList row
 local foodPending, petFoodPending = false, false
+-- The tooltip words FoodKind looks for, per game language (GetLocale), lower case. German from the Forever 1.60.1
+-- client's own text, quoted by German item databases (3 Dec 2026): food "Stellt im Verlauf von 18 Sek. 76 Punkt(e)
+-- Gesundheit wieder her.", water "... Punkt(e) Mana wieder her.", buff food "... werdet Ihr satt und erhaltet ...",
+-- potions "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her.". German puts the amount and the word between
+-- "Stellt" and "wieder her", so a potion's line must hold both ends.
+--   health, mana   plain text that says what it restores
+--   wellFed        a pattern for buff food ("satt" as a whole word, not in "Sattel")
+--   restores, restoresEnd   a potion restores health or mana: "restores" before the word, "restoresEnd" (if any) after
+--   healthstone    plain text in a Healthstone's name, for a game that files Healthstones as potions; none for German
+--                  until its Healthstone name is checked in game (Healthstones are no Potion on Classic anyway)
+-- A game language not listed here sends "unknown-locale".
+local ENGLISH = { health = "health", mana = "mana", wellFed = "well fed", restores = "restores",
+                  healthstone = "healthstone" }
+PR.TOOLTIP_WORDS = {
+    enUS = ENGLISH, enGB = ENGLISH,
+    deDE = { health = "gesundheit", mana = "mana", wellFed = "%f[%a]satt%f[%A]", restores = "stellt",
+             restoresEnd = "wieder her" },
+}
+local words, restoresHealth, restoresMana
+local function Words()
+    local w = PR.TOOLTIP_WORDS[GetLocale and GetLocale() or "enUS"]
+    if w and w ~= words then
+        words = w
+        local tail = w.restoresEnd and ("[^\n]*" .. w.restoresEnd) or ""
+        restoresHealth = w.restores .. "[^\n]*" .. w.health .. tail
+        restoresMana = w.restores .. "[^\n]*" .. w.mana .. tail
+    end
+    return w
+end
+
 local function FoodKind(itemID)
     local known = foodKind[itemID]
     if known ~= nil then return known end
@@ -422,13 +453,13 @@ local function FoodKind(itemID)
     end
     local kind = false
     if potion then
-        if text:find("healthstone", 1, true) then foodKind[itemID] = false; healthstone[itemID] = true; return false end
-        local health = text:find("restores[^\n]*health") ~= nil
-        local mana = text:find("restores[^\n]*mana") ~= nil
+        if words.healthstone and text:find(words.healthstone, 1, true) then foodKind[itemID] = false; healthstone[itemID] = true; return false end
+        local health = text:find(restoresHealth) ~= nil
+        local mana = text:find(restoresMana) ~= nil
         if health or mana then kind = { health = health, mana = mana, level = level } end
     else
-        local buff = text:find("well fed", 1, true) ~= nil
-        local health, mana = text:find("health", 1, true) ~= nil, text:find("mana", 1, true) ~= nil
+        local buff = text:find(words.wellFed) ~= nil
+        local health, mana = text:find(words.health, 1, true) ~= nil, text:find(words.mana, 1, true) ~= nil
         if buff or health or mana then kind = { buff = buff, food = health and not buff, drink = mana, level = level } end
     end
     if not kind then
@@ -458,8 +489,7 @@ local function ScanFood(each)
     local c = C_Container
     if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfoInstant
             and C_Item.GetItemInfo and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return "unknown-api" end
-    local locale = GetLocale and GetLocale()
-    if locale and locale ~= "enUS" and locale ~= "enGB" then return "unknown-locale" end
+    if not Words() then return "unknown-locale" end
     local level = UnitLevel("player")
     if PR.Secret(level) then return "unknown-secret" end
     if type(level) ~= "number" then return "unknown" end
@@ -638,11 +668,12 @@ for _, item in ipairs(PR.ITEMS) do PR.ITEM_BY_NAME[item.name] = item end
 
 -- Every item's value can be "unknown" when the game doesn't give it, with why after a hyphen when this client knows:
 -- "unknown-api" (the game has no API for it), "unknown-secret" (a secret value, Midnight's restricted content),
--- "unknown-locale" (read from item text in English, the client isn't). The reason travels with the value and its
+-- "unknown-locale" (read from item text, and PR.TOOLTIP_WORDS has no words for the client's language). The reason
+-- travels with the value and its
 -- fingerprint; decoders see plain "unknown". PR.UNKNOWN_WHY has the panel's words; a reason not in it (a newer
 -- AllSet's) reads like plain "unknown".
 PR.UNKNOWN_WHY = { [""] = "the game didn't say", api = "the game has no API for it", secret = "secret value",
-                   locale = "game not in English" }
+                   locale = "game not in English or German" }
 -- The decoded value, and why it is unknown ("" when the reason isn't given) or nil when it isn't
 function PR.DecodeRow(item, raw)
     local why = type(raw) == "string" and raw:match("^unknown%-?([%w]*)$")

@@ -1,9 +1,13 @@
 # AllSet
 
-## 0.66-alpha
+## 0.68-alpha
 
 - **Tooltips on every bar.** Hover a bar in the details panel to see what it counts. Bags lists each bag with its free and total slots; a special bag's bar lists only bags of that type. Buff food, Plain food, Drinks, Health potions and Mana potions list each item with its count and the level it requires, then, under *Not counted*, what the player carries that doesn't count and why: *Level 1, too low* (more than 15 levels below the player), *Level 25, too high*, or a Healthstone (*Never counted*). Item names show in their quality colour. At the bottom, the bar's colour scale with a white mark for the player.
 - These lists travel only when someone hovers a bar, and only from the player hovered. A check doesn't send them, so a raid's traffic stays as it was. The tooltip shows *Checking...* for a moment, then fills in by itself.
+
+## 0.66-alpha
+
+- **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
 
 ## 0.65-alpha
 
