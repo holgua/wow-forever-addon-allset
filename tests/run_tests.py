@@ -2116,18 +2116,18 @@ check(dp["groups"][0] == "Player: Name = Arin Lightbringer; Class = %s; Level = 
 check(dp["groups"][1] == "Talents: Unspent talent points = None"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
-check(dp["icons"] == {"Talents/Unspent talent points": "ReadyCheck-Ready", "Bags/Bags": "UI-Dialog-Icon-AlertNew",
+check(dp["icons"] == {"Talents/Unspent talent points": "ReadyCheck-Ready",
                       "Bags/Reagent Bag": "ReadyCheck-Ready", "Bags/Buff food": "ReadyCheck-Ready",
                       "Bags/Drinks": "ReadyCheck-NotReady"},
-      "details: a status icon on every row that says whether it needs attention, none on Player, Plain food or "
-      "Equipment: %r" % dp["icons"])
-check(dp["groups"][2] == "Bags: Bags = 24 / 36 full; Reagent Bag = 2 / 6 full; Buff food = 51 left; Plain food = 10; "
-      "Drinks = 0 left", "details: Bags: used / all slots, buff food and drinks left, plain food: " + dp["groups"][2])
+      "details: a check or a cross on every row that is good or needs fixing, none on a yellow row, Player, Plain "
+      "food or Equipment: %r" % dp["icons"])
+check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; Plain food = 10; "
+      "Drinks = 0 left", "details: Bags: free / all slots, buff food and drinks left, plain food: " + dp["groups"][2])
 GREEN, YELLOW, RED = (0.10, 0.75, 0.10), (1, 0.82, 0), (0.85, 0.10, 0.10)
-check(dp["bars"] == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN), "Bags/Buff food": (0, 20, GREEN),
-                     "Bags/Drinks": (20, 20, RED)},
-      "details: every bar fills as it needs attention: bags by used slots, buff food and drinks by what is missing up "
-      "to 20; plain food stays text: %r" % dp["bars"])
+check(dp["bars"] == {"Bags/Bags": (12, 36, YELLOW), "Bags/Reagent Bag": (4, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
+                     "Bags/Drinks": (0, 20, RED)},
+      "details: every bar fills with what is left, like a health bar: bags by free slots, buff food and drinks by what "
+      "is left up to 20; plain food stays text: %r" % dp["bars"])
 sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
       "details: buff food and drinks: red below 5, yellow below 10, green from 10")
@@ -2164,7 +2164,7 @@ w47.slash(LEAD, ""); w47.run(3.5)
 borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
-check(db["rows"]["Bags/Buff food"] == "0 left" and db["bars"]["Bags/Buff food"] == (20, 20, RED)
+check(db["rows"]["Bags/Buff food"] == "0 left" and db["bars"]["Bags/Buff food"] == (0, 20, RED)
       and db["rows"]["Bags/Plain food"] == "4" and "Bags/Drinks" not in db["rows"],
       "details: no Drinks row for a player without mana: %r" % db["groups"][2])
 check(db["rows"]["Equipment/Main Hand"].startswith("Gear 16 (Level 30, Durability "), "details: network equipment row")

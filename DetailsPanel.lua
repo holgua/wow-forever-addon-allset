@@ -2,9 +2,9 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. Categories:
 --   Player     Name, Class, Level, Location
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red
---   Bags       Bags: a bar "46 / 54 full" (used slots of the backpack and every normal bag together), one per type of
---              special bag ("Reagent Bag: 2 / 6 full"); Buff food a bar "3 left", Plain food "12", Drinks a bar "25 left"
---              (only with mana). A bar fills as it needs attention: green, yellow, red.
+--   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
+--              special bag ("Reagent Bag: 4 / 6 free"); Buff food a bar "3 left", Plain food "12", Drinks a bar "25 left"
+--              (only with mana). A bar fills with what is left: green, yellow, red.
 --   Equipment  every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
 --              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
@@ -35,16 +35,16 @@ local function PlayerGroup(guid)
 end
 
 -- The status icon column (Holger, 3 Dec 2026): on every row that says whether something needs attention, the game's
--- ready check icons and its alert icon, each with one meaning. Rows that say nothing of the kind (Player, Plain food,
+-- ready check icons, each with one meaning; a yellow row has none. Rows that say nothing of the kind (Player, Plain food,
 -- Equipment) leave the column empty.
 local ICON = { good = "Interface\\RaidFrame\\ReadyCheck-Ready",               -- all good
-               low = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew",         -- getting low: fix it soon
                bad = "Interface\\RaidFrame\\ReadyCheck-NotReady",              -- fix it before the run
                unknown = "Interface\\RaidFrame\\ReadyCheck-Waiting" }          -- unknown, or not here yet
 PR.DETAILS_ICON = ICON
 local GREEN, YELLOW, RED = { 0.10, 0.75, 0.10 }, { 1, 0.82, 0 }, { 0.85, 0.10, 0.10 }        -- the bars
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
-local ICON_OF = { [GREEN] = ICON.good, [YELLOW] = ICON.low, [RED] = ICON.bad }
+-- A yellow bar carries no icon (Holger, 3 Dec 2026): only all good and fix it before the run
+local ICON_OF = { [GREEN] = ICON.good, [RED] = ICON.bad }
 
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
 local unspentText = {}
@@ -65,8 +65,9 @@ local function TalentsGroup(guid)
     return Grp("Talents", rows)
 end
 
--- Every bar's fill means "needs attention" and its colour says how much (Holger, 3 Dec 2026).
--- Bags: filled by used slots, "46 / 54 full"; green up to 60% full, yellow below 80%, red from 80%.
+-- Every bar fills with what the player still has, like a health bar: full and green is good, short and red is running
+-- out (Holger, 3 Dec 2026). Bags: filled by free slots, "8 / 54 free"; green up to 60% full, yellow below 80%, red
+-- from 80%.
 function PR.FullnessColor(used, total)
     if total <= 0 or used <= 0.6 * total then return GREEN end
     if used < 0.8 * total then return YELLOW end
@@ -84,11 +85,11 @@ end
 local function Fullness(rows, key, free, total)
     local used = math.max(0, total - free)
     local color = PR.FullnessColor(used, total)
-    Look(Bar(rows, key, Text("full", "%d / %d full", used, total), used, total, color), ICON_OF[color])
+    Look(Bar(rows, key, Text("free", "%d / %d free", free, total), free, total, color), ICON_OF[color])
 end
 
--- Buff food and drinks: filled by what is missing up to SUPPLY_FULL, "3 left"; red below 5, yellow below 10, green
--- from 10. Empty at 20 or more.
+-- Buff food and drinks: filled by what is left up to SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow
+-- below 10, green from 10.
 local SUPPLY_FULL = 20
 function PR.SupplyColor(n)
     if n < 5 then return RED end
@@ -97,7 +98,7 @@ function PR.SupplyColor(n)
 end
 local function Supply(rows, key, n)
     local color = PR.SupplyColor(n)
-    Look(Bar(rows, key, Text("left", "%d left", n), math.max(0, SUPPLY_FULL - n), SUPPLY_FULL, color), ICON_OF[color])
+    Look(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), ICON_OF[color])
 end
 
 -- Bags first, then each type of special bag in bag order; then Buff food, Plain food and Drinks (the food row)
