@@ -3477,10 +3477,15 @@ def churn(w, rounds, base):
         w.run(12)
 
 
-churn(wp7, 40, 0)
-g7.collectgarbage("collect"); kb1 = g7.collectgarbage("count")
-churn(wp7, 160, 40)
-g7.collectgarbage("collect"); kb2 = g7.collectgarbage("count")
+# Collected every 20 joins, as the game's garbage collector runs all the time: 160 joins without a collection pile up
+# enough short-lived strings to double Lua's string table (8192 slots, 32 KB more, which a collection never gives
+# back), a one-off of the test's heap, not memory AllSet keeps per join (found when SelfTest.lua added its strings)
+for r in range(0, 40, 20):
+    churn(wp7, 20, r); g7.collectgarbage("collect")
+kb1 = g7.collectgarbage("count")
+for r in range(40, 200, 20):
+    churn(wp7, 20, r); g7.collectgarbage("collect")
+kb2 = g7.collectgarbage("count")
 players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)
 check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
