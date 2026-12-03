@@ -45,7 +45,7 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 | `/allset minimap on` or `off` | Show or hide the AllSet button on the minimap |
 | `/allset help` | List the commands |
 
-Click AllSet's round thumbs-up button on the edge of the minimap to open your own panel, with everything AllSet knows about you. Click AllSet in the add-on menu next to it to check the group. Drag the button to move it around the minimap. Right-click any badge to hide them all.
+Click AllSet's round thumbs-up button on the edge of the minimap to open your own **details panel** and, to its right, your own panel with everything AllSet knows about you. The details panel shows only what you need to know: your name, class, level and location; unspent talent points; free slots in your normal bags and in each type of special bag, your food and drinks; and each equipment slot's item with its level and durability, for example *Sterling Silver Shoulders (Level 27, Durability 100%)*. Drag each panel on its own; each opens where you left it. Click AllSet in the add-on menu next to it to check the group. Drag the button to move it around the minimap. Right-click any badge to hide them all.
 
 Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet gets the thumbs-up as soon as they log in.
 

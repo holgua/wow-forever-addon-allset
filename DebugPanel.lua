@@ -16,13 +16,9 @@
 local _, ns = ...
 local PR = ns.PR
 
-local PAD = 12
 -- One column: keys from ROW_X, KEY_W wide; values right-aligned, VALUE_W wide, so that "Player-6937-01F0ADB8 · local,
 -- 0 s ago" or "32 of 54 free (59%) · local, 1 min 25 s ago" stays on one line
-local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, 170, 262
-local COL_W = ROW_X + KEY_W + 12 + VALUE_W + 8      -- 482
-local COL_GAP = 16
-local WIDTH = COL_W + 2 * PAD
+local KEY_W, VALUE_W = 170, 262                    -- a column 482 wide
 local ROLE = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 local ROW_STATUS = { here = "Here", pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                      none = "None" }
@@ -53,36 +49,9 @@ function PR.Ago(seconds)
 end
 
 
--- The model is rebuilt every second while the panel is open, so its tables are reused instead of made new: E makes a
--- row, L a list, Grp a category. Everything taken is given back when the next model starts (Reuse).
-local entries, lists, usedE, usedL = {}, {}, 0, 0
-local function E(k, v)
-    usedE = usedE + 1
-    local e = entries[usedE]
-    if not e then e = {}; entries[usedE] = e end
-    e[1], e[2] = k, v
-    return e
-end
-local function L()
-    usedL = usedL + 1
-    local t = lists[usedL]
-    if not t then t = {}; lists[usedL] = t end
-    for i = #t, 1, -1 do t[i] = nil end
-    t.name, t.rows, t.subs = nil, nil, nil
-    return t
-end
-local function Add(rows, k, v) rows[#rows + 1] = E(k, v) end
-local function Grp(name, rows, subs)
-    local g = L()
-    g.name, g.rows, g.subs = name, rows, subs
-    return g
-end
-local function One(name, k, v)          -- a category with a single row
-    local rows = L()
-    Add(rows, k, v)
-    return Grp(name, rows)
-end
-local function Reuse() usedE, usedL = 0, 0 end
+-- The model's tables are reused (TreePanel.lua): E makes a row, L a list, Grp a category
+local pool = PR.ModelPool()
+local E, L, Add, Grp, One, Reuse = pool.E, pool.L, pool.Add, pool.Grp, pool.One, pool.Reuse
 
 -- " · local, 41 s ago": where a value in the cache came from and when it was last written or received.
 -- Nothing when the cache never held it.
@@ -591,342 +560,44 @@ function PR.DebugPanelModel(guid, closed)
     return model
 end
 
----------------------------------------------------------------------------
--- The frame: a collapsible tree in the style of the game's Statistics tab. Each category is a wide bar with its
--- name in gold and a minus (open) or plus (closed) on the right; each subcategory has the small plus/minus button
--- on the left. Keys on the left, values right-aligned. Clicking a category or subcategory opens or closes it, and
--- what is closed stays closed (AllSetDB.debugCollapsed, by "Category" or "Category/Subcategory"). Built from plain
--- frames, so it doesn't depend on the game's own Statistics code. Scrolls when taller than the screen.
----------------------------------------------------------------------------
-local f = CreateFrame("Frame", "AllSetDebugPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-f:SetSize(WIDTH, 200)
-f:SetFrameStrata("DIALOG")
-f:SetClampedToScreen(true)
-f:EnableMouse(true)
-f:Hide()
-if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                    edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
-    f:SetBackdropBorderColor(0.62, 0.52, 0.30)
-end
-tinsert(UISpecialFrames, "AllSetDebugPanel")     -- Esc closes it
--- Drag it anywhere by its title or background; where it was left is saved (AllSetDB.debugPos, its top left corner)
--- and it opens there from then on, for every player
-f:SetMovable(true)
-f:RegisterForDrag("LeftButton")
-f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-f:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local left, top = self:GetLeft(), self:GetTop()
-    if not (left and top) then return end
-    PR.db = PR.db or {}
-    PR.db.debugPos = { x = math.floor(left + 0.5), y = math.floor(top + 0.5) }
-    self:ClearAllPoints()
-    self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", PR.db.debugPos.x, PR.db.debugPos.y)
-end)
+-- The frame (TreePanel.lua). The Cache and Network categories start closed: they are for debugging AllSet, not the
+-- player.
+local f = PR.NewTreePanel({ frameName = "AllSetDebugPanel", headline = " (AllSet Debug Panel)", posKey = "debugPos",
+                            collapsedKey = "debugCollapsed", closedAtFirst = { ["Cache"] = true, ["Network"] = true },
+                            keyW = KEY_W, valueW = VALUE_W,
+                            model = function(guid, closed) return PR.DebugPanelModel(guid, closed) end,
+                            refresh = function() PR.RefreshDebugPanel() end })
 PR.debugPanel = f
 
-f.stripe = f:CreateTexture(nil, "ARTWORK")
-f.stripe:SetPoint("TOPLEFT", 4, -4); f.stripe:SetPoint("TOPRIGHT", -4, -4); f.stripe:SetHeight(3)
-f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-f.close:SetPoint("TOPRIGHT", 2, 2)
-
-local function Text(parent, font, width, justify)
-    local fs = parent:CreateFontString(nil, "OVERLAY", font)
-    fs:SetWidth(width)
-    fs:SetJustifyH(justify or "LEFT")
-    fs:SetJustifyV("TOP")
-    fs:SetWordWrap(true)
-    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end   -- wrap between words only, never inside one
-    return fs
-end
-
-local INNER = COL_W
--- One headline: the player and the window, "Thorlas Verringtan (AllSet Debug Panel)", in the player's class colour
-f.title = Text(f, "GameFontNormalLarge", INNER - 24)
-f.title:SetPoint("TOPLEFT", PAD, -PAD - 4)
-
--- The tree sits below the header, in a scroll frame for a screen too small for it
-f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-f.content = CreateFrame("Frame", nil, f.scroll)
-f.content:SetWidth(INNER)
-f.scroll:SetScrollChild(f.content)
-
-local CAT_H, SUB_H = 24, 20                  -- the smallest heights of a category bar and a subcategory line
--- One key column in every column: rows start at ROW_X, under a category or a subcategory alike; a subcategory's button
--- sits left of it, its name in it.
-local GOLD = { 1, 0.82, 0 }
-
-local cats, subs, lines = {}, {}, {}
-f.cats, f.subs, f.lines = cats, subs, lines
-f.drawn = {}        -- what the last redraw showed, in order: { kind = "cat" | "sub" | "row", obj, path, collapsed }
-f.drawnCount = 0
-
--- What starts closed until it is opened: the cache and the network are for debugging AllSet, not the player
-local CLOSED_AT_FIRST = { ["Cache"] = true, ["Network"] = true }
-local function Collapsed(path)
-    local c = PR.db and PR.db.debugCollapsed
-    local v = c and c[path]
-    if v == nil then return CLOSED_AT_FIRST[path] or false end
-    return v
-end
-
-local Draw
-local function Toggle(button)
-    PR.db = PR.db or {}
-    PR.db.debugCollapsed = PR.db.debugCollapsed or {}
-    local closed = not Collapsed(button.path)
-    if closed == (CLOSED_AT_FIRST[button.path] or false) then closed = nil end   -- back to how it starts: nothing saved
-    PR.db.debugCollapsed[button.path] = closed
-    if f.model then Draw(f.model) end
-end
-
--- A category: a wide bar, gold name, minus or plus on the right
-local function Cat(i)
-    if not cats[i] then
-        local b = CreateFrame("Button", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
-        b:SetWidth(INNER)
-        if b.SetBackdrop then
-            b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-            b:SetBackdropColor(0.20, 0.15, 0.08, 0.95)
-            b:SetBackdropBorderColor(0.55, 0.45, 0.25, 1)
-        end
-        if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD") end
-        b.label = Text(b, "GameFontNormal", INNER - 44)
-        b.label:SetPoint("LEFT", 10, 0)
-        b.minus = b:CreateTexture(nil, "OVERLAY")
-        b.minus:SetSize(14, 3); b.minus:SetPoint("RIGHT", -12, 0); b.minus:SetColorTexture(GOLD[1], GOLD[2], GOLD[3])
-        b.plus = b:CreateTexture(nil, "OVERLAY")              -- the upright stroke that turns the minus into a plus
-        b.plus:SetSize(3, 14); b.plus:SetPoint("CENTER", b.minus, "CENTER", 0, 0)
-        b.plus:SetColorTexture(GOLD[1], GOLD[2], GOLD[3])
-        b:SetScript("OnClick", Toggle)
-        cats[i] = b
-    end
-    return cats[i]
-end
-
--- A subcategory: the small plus/minus button, then the name
-local function Sub(i)
-    if not subs[i] then
-        local b = CreateFrame("Button", nil, f.content)
-        b:SetWidth(INNER - SUB_X)
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 0, 0)
-        b.label = Text(b, "GameFontHighlight", INNER - ROW_X)
-        b.label:SetPoint("LEFT", b, "LEFT", ROW_X - SUB_X, 0)
-        if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD") end
-        b:SetScript("OnClick", Toggle)
-        subs[i] = b
-    end
-    return subs[i]
-end
-
-local function Line(i)
-    if not lines[i] then
-        lines[i] = { key = Text(f.content, "GameFontHighlightSmall", KEY_W),
-                     value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
-    end
-    return lines[i]
-end
-
-local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
-
--- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0, going down), then the
--- blocks are placed in columns
-local y, nCat, nSub, nLine
-local function Mark(kind, obj, path, collapsed, x)
-    f.drawnCount = f.drawnCount + 1
-    local d = f.drawn[f.drawnCount] or {}
-    f.drawn[f.drawnCount] = d
-    d.kind, d.obj, d.path, d.collapsed, d.x, d.y = kind, obj, path, collapsed, x, y
-end
-
-local function DrawRows(rows, path)
-    for _, row in ipairs(rows) do
-        nLine = nLine + 1
-        local l = Line(nLine)
-        l.key:SetText(row[1])
-        l.value:SetText(row[2])
-        l.key:Show(); l.value:Show()
-        Mark("row", l, path, nil, ROW_X)
-        y = y - math.max(H(l.key), H(l.value)) - 5
-    end
-end
-
--- The blocks' heights and where each starts in f.drawn; reused, so a redraw makes no tables
-local blockH, blockFirst = {}, {}
-local nBlocks = 0
-
--- The lowest column height that fits the blocks, in order, into at most n columns
-local function Fit(n)
-    local total, tallest = 0, 0
-    for i = 1, nBlocks do total = total + blockH[i]; tallest = math.max(tallest, blockH[i]) end
-    local limit = math.max(tallest, math.ceil(total / n))
-    while true do
-        local cols, cur, nextLimit = 1, 0, math.huge
-        for i = 1, nBlocks do
-            if cur > 0 and cur + blockH[i] > limit then
-                nextLimit = math.min(nextLimit, cur + blockH[i])
-                cols, cur = cols + 1, blockH[i]
-            else
-                cur = cur + blockH[i]
-            end
-        end
-        if cols <= n then return limit end
-        limit = nextLimit
-    end
-end
-
-local function Place(d, colX, top)
-    local yy = d.y - top
-    if d.kind == "row" then
-        local l = d.obj
-        l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
-        l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
-    else
-        d.obj:ClearAllPoints(); d.obj:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
-    end
-    d.col = colX
-end
-
-function Draw(m)
-    for _, b in ipairs(cats) do b:Hide() end
-    for _, b in ipairs(subs) do b:Hide() end
-    for _, l in ipairs(lines) do l.key:Hide(); l.value:Hide() end
-    nCat, nSub, nLine, nBlocks = 0, 0, 0, 0
-    f.drawnCount = 0
-    for _, group in ipairs(m.groups) do
-        y = 0
-        nBlocks = nBlocks + 1
-        blockFirst[nBlocks] = f.drawnCount + 1
-        nCat = nCat + 1
-        local c = Cat(nCat)
-        local closed = Collapsed(group.name)
-        c.path = group.name
-        c.label:SetText(group.name)
-        c.plus:SetShown(closed)
-        local h = math.max(CAT_H, H(c.label) + 10)
-        c:SetHeight(h)
-        c:Show()
-        Mark("cat", c, group.name, closed, 0)
-        y = y - h - 6
-        if not closed then
-            DrawRows(group.rows, group.name)
-            for i, sub in ipairs(group.subs or {}) do
-                -- Each subcategory after the first is a block of its own, so that a long category (Cache) can go on
-                -- in the next column instead of making the panel scroll; the first stays with the category's bar
-                if i > 1 then
-                    blockH[nBlocks] = -y
-                    y = 0
-                    nBlocks = nBlocks + 1
-                    blockFirst[nBlocks] = f.drawnCount + 1
-                end
-                nSub = nSub + 1
-                local s = Sub(nSub)
-                local path = group.name .. "/" .. sub.name
-                local subClosed = Collapsed(path)
-                s.path = path
-                s.label:SetText(sub.name)
-                s.icon:SetTexture(subClosed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-                local sh = math.max(SUB_H, H(s.label) + 4)
-                s:SetHeight(sh)
-                s:Show()
-                Mark("sub", s, path, subClosed, SUB_X)
-                y = y - sh - 4
-                if not subClosed then DrawRows(sub.rows, path) end
-            end
-            y = y - 4
-        end
-        blockH[nBlocks] = -y
-    end
-    blockFirst[nBlocks + 1] = f.drawnCount + 1
-
-    -- As few columns as fit the screen's height, at most as many as fit its width
-    local headH = PAD + 4 + H(f.title) + 10
-    local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
-    local maxH = screenH > 300 and (screenH - 40) or 800
-    local room = maxH - headH - PAD
-    local maxCols = screenW > 300 and math.floor((screenW - 40 - 2 * PAD + COL_GAP) / (COL_W + COL_GAP)) or 1
-    maxCols = math.max(1, math.min(maxCols, nBlocks))
-    local limit
-    for k = 1, maxCols do
-        limit = Fit(k)
-        if limit <= room then break end
-    end
-
-    local col, top, tallest = 0, 0, 0
-    for i = 1, nBlocks do
-        if top > 0 and top + blockH[i] > limit then col, top = col + 1, 0 end
-        local colX = col * (COL_W + COL_GAP)
-        for j = blockFirst[i], blockFirst[i + 1] - 1 do Place(f.drawn[j], colX, top) end
-        top = top + blockH[i]
-        tallest = math.max(tallest, top)
-    end
-    f.columns = col + 1
-
-    local contentW = f.columns * COL_W + (f.columns - 1) * COL_GAP
-    f.content:SetWidth(contentW)
-    f.content:SetHeight(tallest)
-    f:SetWidth(contentW + 2 * PAD)
-    f.title:SetWidth(contentW - 24)
-    f:SetHeight(math.min(headH + tallest + PAD, maxH))
-    f.scroll:ClearAllPoints()
-    f.scroll:SetPoint("TOPLEFT", PAD, -headH)
-    f.scroll:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-end
-
-function PR.RefreshDebugPanel()
-    if not f:IsShown() or not f.guid then return end
-    if not PR.RefreshGameRows(f.guid) then f:Hide(); return end   -- the game rows, read again right before drawing
-    PR.RefreshItemNames(f.guid)
-    local m = PR.DebugPanelModel(f.guid, Collapsed)
-    if not m then f:Hide(); return end
-    f.model = m
-    local color = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
-    local r, g, b = 1, 0.82, 0
-    if color then r, g, b = color.r, color.g, color.b end
-    f.stripe:SetColorTexture(r, g, b)
-    f.title:SetText(m.name .. " (AllSet Debug Panel)")
-    f.title:SetTextColor(r, g, b)
-    Draw(m)
-end
+function PR.RefreshDebugPanel() f.Refresh() end
 
 -- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
 -- minimap button, or in the middle
 function PR.ShowDebugPanel(guid, anchor, below)
-    if not guid then return end
-    f.guid = guid
-    f:ClearAllPoints()
-    local pos = PR.db and PR.db.debugPos
-    if pos and type(pos.x) == "number" and type(pos.y) == "number" then
-        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
-    elseif anchor and below then f:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
-    elseif anchor then f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0)
-    else f:SetPoint("CENTER") end
-    f:Show()
-    PR.RefreshDebugPanel()
+    f:ShowFor(guid, anchor and function(panel)
+        if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
+        else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
+    end)
 end
 
 function PR.HideDebugPanel() f:Hide() end
 
--- Your own panel (the minimap button), in a group or not: your own rows read fresh and stored, the game's view of you
--- read, nothing sent.
-function PR.ShowOwnDebugPanel(anchor, below)
+-- Your own rows read fresh and stored, the game's view of you read, nothing sent. False when the game doesn't know
+-- you yet.
+function PR.ReadOwnPanelRows()
     local me = UnitGUID("player")
-    if not me then return end
+    if not me then return nil end
     PR.myGUID = PR.myGUID or me
     PR.RefreshFrequentRows()
     PR.StoreOwnRows()
     PR.Put(me, "allset.state", "yes", "local")
     PR.Put(me, "allset.version", PR.VERSION, "local")
-    if not PR.RefreshGameRows(me) then return end
-    PR.ShowDebugPanel(me, anchor, below)
+    if not PR.RefreshGameRows(me) then return nil end
+    return me
 end
 
--- Times and the game's view change without events: look twice a second
-local acc = 0
-f:SetScript("OnUpdate", function(_, elapsed)
-    acc = acc + (elapsed or 0)
-    if acc >= 0.5 then acc = 0; PR.RefreshDebugPanel() end
-end)
+-- Your own debug panel, in a group or not
+function PR.ShowOwnDebugPanel(anchor, below)
+    local me = PR.ReadOwnPanelRows()
+    if me then PR.ShowDebugPanel(me, anchor, below) end
+end

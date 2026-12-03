@@ -91,7 +91,7 @@ local function Make()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
-    b:SetScript("OnClick", function(self) PR.ShowOwnDebugPanel(self, true) end)
+    b:SetScript("OnClick", function(self) PR.ShowOwnPanels(self, true) end)
     b:SetScript("OnEnter", function(self) PR.ShowTooltip(self, "ANCHOR_LEFT", true) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnDragStart", function(self)

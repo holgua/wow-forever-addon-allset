@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.39-alpha
+
+- **A details panel.** The minimap button now opens two panels for you: the new details panel on the left and the panel with everything AllSet knows on the right. The details panel shows only what you need to know, without sources, ages or versions: Player (name, class, level, location), Talents (unspent talent points), Bags (*"Bags: 32 of 54 free"*, one row per type of special bag such as *"Reagent Bag: 4 of 6 free"*, *"Food: 51x Buff, 10x Plain"*, *"Drinks: 0x Mana"*, no Drinks for a player without mana) and Equipment (every slot, for example *"Shoulder: Sterling Silver Shoulders (Level 27, Durability 100%)"*, or *"Not equipped"*). It is a first version; it will become the panel players see by default. Like the other panel, its categories open and close, and it can be dragged anywhere; each panel keeps its own place and opens there from then on. A badge still opens the full panel.
+
 ## 0.38-alpha
 
 - **A Network category in the panel.** Closed at first, like Cache, and the same in every player's panel. It shows AllSet's own messages: how many it sent and received per second in the last minute, how many whole rows and how many KB, and the average size of a row; how long answers take to arrive after a check and how long a row takes from the ask until it is complete, on average and at worst, with whose; problems (messages the game throttled, messages given up, messages waiting to be sent, rows asked for that haven't come, rows half received), each "None" when there is none; and the three largest messages by type.

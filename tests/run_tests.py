@@ -165,6 +165,16 @@ class World:
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "colors": dict(d.colors.items())}
 
+    def details(self, viewer):
+        """The open details panel as drawn, like panel()"""
+        g = self.g(viewer)
+        g.NOW = self.now
+        g.PR.RefreshDetailsPanel()
+        d = g.DEBUG_PANEL("AllSetDetailsPanel")
+        if d is None:
+            return None
+        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items())}
+
     def prints(self, name):
         return list(self.g(name).PRINTS.values())
 
@@ -2066,6 +2076,109 @@ def garbage46(fn):
 kb46 = garbage46(g46.PR.OnAddonMessage) - garbage46(g46.PR.Decode)
 check(kb46 < 1, "network: counting 500 messages makes no garbage (%.2f KB)" % kb46)
 g46.DEBUG_TOGGLE("Network"); g46.PR.HideDebugPanel()
+
+# ---------------------------------------------------------------------------
+# 47. The details panel: what a player needs to know, from the cache, without sources, ages or versions. The minimap
+# button opens it left of the debug panel; each is dragged on its own.
+# ---------------------------------------------------------------------------
+def details_party():
+    p = party()
+    # Arin, paladin level 21 (mana): two normal bags and a reagent bag, buff and plain food, no drinks; shoulders
+    # with durability, a ring without
+    p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
+                    5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
+    p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10]}}
+    p[0]["durability"] = {3: [70, 70], 5: [20, 100]}
+    p[0]["equipped"] = {3: 27, 5: 25, 11: 22}
+    # Borin, warrior level 20 (no mana): no drinks row
+    p[1]["contents"] = {0: {1: [4542, 4]}}
+    return p
+
+
+w47 = World(details_party())
+for n_ in (LEAD, "Borin Stonehand"):
+    w47.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w47.run(4)
+w47.slash(LEAD, ""); w47.run(3.5)
+g47 = w47.g(LEAD)
+o = click_minimap(w47, LEAD)
+dp = w47.details(LEAD)
+check(o is not None and dp is not None, "details: the minimap button opens your details panel and your debug panel")
+check(dp["title"] == LEAD + " (AllSet Details Panel)" and dp["name"] == LEAD, "details: headline: %r" % dp["title"])
+DETAILS = ["Player", "Talents", "Bags", "Equipment"]
+check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: four categories in order: %r" % dp["groups"])
+check(dp["groups"][0] == "Player: Name = Arin Lightbringer; Class = %s; Level = 21; Location = Westfall"
+      % V(o, "Player/Class"), "details: Player: " + dp["groups"][0])
+check(dp["groups"][1] == "Talents: Unspent talent points = 0", "details: Talents: " + dp["groups"][1])
+check(dp["groups"][2] == "Bags: Bags = 12 of 36 free; Reagent Bag = 4 of 6 free; Food = 51x Buff, 10x Plain; "
+      "Drinks = 0x Mana", "details: Bags: " + dp["groups"][2])
+eq = dp["rows"]
+check(eq["Equipment/Shoulder"] == "Gear 3 (Level 27, Durability 100%)"
+      and eq["Equipment/Chest"] == "Gear 5 (Level 25, Durability 20%)"
+      and eq["Equipment/Finger 1"] == "Gear 11 (Level 22)" and eq["Equipment/Head"] == "Not equipped",
+      "details: Equipment: name, level, durability; no durability for a ring: %r" % eq)
+check(len([k for k in eq if k.startswith("Equipment/")]) == 19, "details: every equipment slot, the same keys for everyone")
+check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
+
+# Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
+w47.slash(LEAD, ""); w47.run(3.5)
+borin47 = w47.guid("Borin Stonehand")
+g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
+db = w47.details(LEAD)
+check(db["rows"]["Bags/Food"] == "0x Buff, 4x Plain" and "Bags/Drinks" not in db["rows"],
+      "details: no Drinks row for a player without mana: %r" % db["groups"][2])
+check(db["rows"]["Equipment/Main Hand"].startswith("Gear 16 (Level 30, Durability "), "details: network equipment row")
+dax47 = w47.guid("Dax Ironfoot")
+g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
+dd = w47.details(LEAD)
+check(dd["groups"][1:] == ["Talents: Unspent talent points = None", "Bags: Bags = None; Food = None; Drinks = None",
+                           "Equipment: Equipped items = None"],
+      "details: a player without AllSet: every key says None: %r" % dd["groups"])
+
+# Where it opens: left of the debug panel, which sits below and left of the minimap button
+o = click_minimap(w47, LEAD)
+dpf, dbf = g47.AllSetDetailsPanel, g47.AllSetDebugPanel
+check(dpf.point == "TOPRIGHT" and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == AllSetDebugPanel") and dpf.relPoint == "TOPLEFT" and dpf.x == -8,
+      "details: opens left of the debug panel")
+check(dbf.point == "TOPRIGHT" and dbf.relPoint == "BOTTOMLEFT", "details: the debug panel still opens below the button")
+# Each is dragged on its own and keeps its own place
+dbf.left, dbf.top = 900, 700
+dpf.left, dpf.top = 400, 650
+dbf.sc.OnDragStart(dbf)
+check(dpf.point == "TOPLEFT" and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == UIParent") and (dpf.x, dpf.y) == (400, 650),
+      "details: dragging the debug panel leaves the details panel where it is")
+dbf.sc.OnDragStop(dbf)
+check(g47.AllSetDB.debugPos.x == 900 and g47.AllSetDB.detailsPos is None, "details: only the debug panel's place is saved")
+dpf.left, dpf.top = 120.4, 640.6
+dpf.sc.OnDragStart(dpf); dpf.sc.OnDragStop(dpf)
+check(g47.AllSetDB.detailsPos.x == 120 and g47.AllSetDB.detailsPos.y == 641 and g47.AllSetDB.debugPos.x == 900,
+      "details: its own place is saved apart from the debug panel's")
+g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
+click_minimap(w47, LEAD)
+check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641) and (dbf.point, dbf.x, dbf.y) == ("TOPLEFT", 900, 700),
+      "details: both open where they were left")
+# Collapsing is its own too
+check(g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel"), "details: close a category")
+check(dict(g47.AllSetDB.detailsCollapsed.items()) == {"Equipment": True} and "Equipment" not in dict(
+      (g47.AllSetDB.debugCollapsed or {}).items() if g47.AllSetDB.debugCollapsed else {}),
+      "details: what is closed is saved apart from the debug panel")
+check(w47.details(LEAD)["groups"][3] == "Equipment (closed)", "details: a closed category")
+g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel")
+# A badge opens only the debug panel
+g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
+w47.now += 200
+check(w47.open(LEAD, "Borin Stonehand") is not None or g47.PR.ShowDebugPanel(borin47) is None, "a badge or the debug panel")
+check(w47.details(LEAD) is None, "details: a badge click opens only the debug panel")
+# Garbage: a redraw makes almost none (it redraws twice a second)
+click_minimap(w47, LEAD)
+g47.collectgarbage("collect"); g47.collectgarbage("stop")
+k0 = g47.collectgarbage("count")
+for _ in range(120):
+    g47.PR.RefreshDetailsPanel()
+kb = g47.collectgarbage("count") - k0
+g47.collectgarbage("restart")
+check(kb / 120 < 1, "details: a redraw makes less than 1 KB of garbage (%.2f KB)" % (kb / 120))
+g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
 
 # The cache on its own: unit tests for Cache.lua
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
