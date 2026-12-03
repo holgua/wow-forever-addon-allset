@@ -50,7 +50,7 @@ Click AllSet's round thumbs-up button on the edge of the minimap to open your ow
 
 Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet gets the thumbs-up as soon as they log in.
 
-Has AllSet and offline badges go away after 2 minutes; not ready and no AllSet badges stay until you hide them or the player is set. Badges are hidden during combat.
+Every badge stays as long as the player is in your group, so you can always click it for their details; right-click hides them all. Badges are hidden during combat.
 
 ## What it shares
 
