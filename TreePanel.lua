@@ -63,16 +63,16 @@ function PR.ModelPool()
     -- A row that is the game's character window's equipment slots around the player's class crest (p.Cell adds one slot): the slot
     -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
     -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar along its bottom: how full (0 to
-    -- 1, nil for none) and its colour
+    -- 1, nil for none) and its colour, and upgrade (Pawn's upgrade arrow in its top left corner)
     function p.Doll(rows)
         local e = p.Add(rows, "", "")
         e[11] = p.L()
         return e
     end
-    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor)
+    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor, upgrade)
         local c = p.E(slot, text)
         c[3], c[4], c[5], c[6], c[7], c[10] = icon, border, textColor, dashed, empty, tip
-        c[8], c[9] = bar, barColor
+        c[8], c[9], c[12] = bar, barColor, upgrade or false
         e[11][#e[11] + 1] = c
         return c
     end
@@ -118,7 +118,10 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 the name and o.headline in class colour under a class stripe
 --   plates        categories as the character window's stat groups (Holger, 3 Dec 2026): a header plate with the name
 --                 centred, always open, nothing to click; gold keys, every other row on a faint stripe
---   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip)
+--   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip;
+--                 a bar row's KeyTip is on its bar too)
+--   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
+--                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
@@ -344,6 +347,17 @@ function PR.NewTreePanel(o)
         return lines[i]
     end
 
+    -- Tooltips: the game's GameTooltip, filled by o.tooltip with what the model handed over (self.tip)
+    local function TipEnter(self)
+        if not (o.tooltip and self.tip ~= nil and GameTooltip) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if o.tipStamp then self.stampA, self.stampB = o.tipStamp(self.tip, f.guid) end
+        o.tooltip(self.tip, f.guid)
+        GameTooltip:Show()
+    end
+    f.TipEnter = TipEnter
+    local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
+
     -- A value shown as a bar, as low as a row of text: the unit frames' health bar fill on a dark track with a thin
     -- dark border, the text centred on it. Made the first time a row needs one.
     local BAR_H = 14
@@ -369,19 +383,15 @@ function PR.NewTreePanel(o)
             local file, size = b.text:GetFont()       -- outlined: readable over the fill's bright edge (found in game)
             if file then b.text:SetFont(file, size, "OUTLINE") end
             b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+            b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
+            b:SetScript("OnEnter", TipEnter)
+            b:SetScript("OnLeave", TipLeave)
+            b.allsetPanel = f
             l.bar = b
         end
         return l.bar
     end
 
-    -- Tooltips: the game's GameTooltip, filled by o.tooltip with what the model handed over (self.tip)
-    local function TipEnter(self)
-        if not (o.tooltip and self.tip ~= nil and GameTooltip) then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        o.tooltip(self.tip, f.guid)
-        GameTooltip:Show()
-    end
-    local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
 
     -- A row's segments: small bars made the first time a row needs that many, each with its own tooltip
     local SEG_GAP = 2
@@ -410,6 +420,7 @@ function PR.NewTreePanel(o)
             h:EnableMouse(true)
             h:SetScript("OnEnter", TipEnter)
             h:SetScript("OnLeave", TipLeave)
+            h.allsetPanel = f
             l.keyHover = h
         end
         return l.keyHover
@@ -487,6 +498,14 @@ function PR.NewTreePanel(o)
             c.fill = c:CreateTexture(nil, "OVERLAY", nil, 1)
             c.fill:SetPoint("BOTTOMLEFT", 3, 3)
             c.fill:SetHeight(CELL_BAR_H)
+            c.arrow = c:CreateTexture(nil, "OVERLAY", nil, 2)  -- an upgrade in the bags: the game's green bag arrow
+            c.arrow:SetSize(14, 14)
+            c.arrow:SetPoint("TOPLEFT", 1, -1)
+            if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-greenarrow") then
+                c.arrow:SetAtlas("bags-greenarrow")
+            else
+                c.arrow:SetTexture("Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow")
+            end
             c.text = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
             c.text:SetPoint("BOTTOMRIGHT", -3, 3)
             c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
@@ -593,6 +612,7 @@ function PR.NewTreePanel(o)
             else
                 c.fill:Hide()
             end
+            c.arrow:SetShown(cell[12] and true or false)
             c.tip = cell[10]
             c:Show()
         end
@@ -660,10 +680,11 @@ function PR.NewTreePanel(o)
                 b:SetValue(row[3])
                 b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
                 b.text:SetText(row[2])
+                b.tip = row[9]
                 b:Show()
                 l.value:SetText(""); l.value:Hide()
             else
-                if l.bar then l.bar:Hide() end
+                if l.bar then l.bar:Hide(); l.bar.tip = nil end
                 l.value:SetText(row[2])
                 l.value:Show()
             end
@@ -942,6 +963,13 @@ function PR.NewTreePanel(o)
         end
         Draw(m)
         DrawTabs(m)
+        -- A tooltip of ours still open: filled again when what it shows changed (a row fetched on hover arrived)
+        local tip = GameTooltip
+        local owner = o.tipStamp and tip and tip.GetOwner and tip:IsShown() and tip:GetOwner()
+        if owner and owner.allsetPanel == f and owner.tip ~= nil and owner:IsShown() then
+            local a, b2 = o.tipStamp(owner.tip, f.guid)
+            if a ~= owner.stampA or b2 ~= owner.stampB then TipEnter(owner) end
+        end
     end
 
     -- Opens where it was last dragged to; until then where place(f) puts it, or in the middle

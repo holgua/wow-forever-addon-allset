@@ -80,10 +80,10 @@ local function Text(kind, fmt, a, b)
     if not v then v = fmt:format(a, b); t[k] = v end
     return v
 end
-local function Fullness(rows, key, free, total)
+local function Fullness(rows, key, free, total, tip)
     local used = math.max(0, total - free)
     local color = PR.FullnessColor(used, total)
-    Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color)    -- filled by what is used
+    pool.KeyTip(Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color), tip)  -- filled by what is used
 end
 
 -- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
@@ -94,9 +94,9 @@ function PR.SupplyColor(n)
     if n < 10 then return YELLOW end
     return GREEN
 end
-local function Supply(rows, key, n)
+local function Supply(rows, key, n, tip)
     local color = PR.SupplyColor(n)
-    Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), tip)
 end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
@@ -107,8 +107,28 @@ function PR.PotionColor(n)
     if n < 3 then return YELLOW end
     return GREEN
 end
-local function Potions(rows, key, n)
-    Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, PR.PotionColor(n))
+local function Potions(rows, key, n, tip)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, PR.PotionColor(n)), tip)
+end
+
+-- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
+-- which part of it, and its colour scale. Made once.
+local TIP = {
+    bags = { item = "bagList", title = "Bags", scale = "bags" },
+    buff = { item = "foodList", title = "Buff food", kind = "buff", scale = "supply" },
+    food = { item = "foodList", title = "Plain food", kind = "food", scale = "supply" },
+    drink = { item = "foodList", title = "Drinks", kind = "drink", scale = "supply" },
+    health = { item = "foodList", title = "Health potions", kind = "health", scale = "potions" },
+    mana = { item = "foodList", title = "Mana potions", kind = "mana", scale = "potions" },
+}
+local specialTip = {}       -- [bag type] = the tooltip of that type's bar
+local function SpecialTip(t)
+    local tip = specialTip[t.kind]
+    if not tip or tip.title ~= t.name then
+        tip = { item = "bagList", title = t.name, bagKind = t.kind, scale = "bags" }
+        specialTip[t.kind] = tip
+    end
+    return tip
 end
 
 -- Bags first, then each type of special bag in bag order
@@ -118,8 +138,8 @@ local function BagsGroup(guid)
     if not space then Add(rows, "Bags", Status(guid, "space"))
     elseif not space.known then Add(rows, "Bags", NOT_GIVEN)
     else
-        Fullness(rows, "Bags", space.free, space.total)
-        for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total) end
+        Fullness(rows, "Bags", space.free, space.total, TIP.bags)
+        for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total, SpecialTip(t)) end
     end
     return Grp("Bags", rows)
 end
@@ -137,15 +157,15 @@ local function ConsumablesGroup(guid)
         Add(rows, "Health potions", why)
         Add(rows, "Mana potions", why)
     else
-        Supply(rows, "Buff food", food.buff)
-        Supply(rows, "Plain food", food.food)
-        if food.drinks then Supply(rows, "Drinks", food.drinks) end         -- no Drinks without mana
+        Supply(rows, "Buff food", food.buff, TIP.buff)
+        Supply(rows, "Plain food", food.food, TIP.food)
+        if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
         if not food.potions then                                            -- an AllSet from before potions
             Add(rows, "Health potions", ROW_STATUS.older)
             if food.drinks then Add(rows, "Mana potions", ROW_STATUS.older) end
         else
-            Potions(rows, "Health potions", food.healthPotions)
-            if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions) end
+            Potions(rows, "Health potions", food.healthPotions, TIP.health)
+            if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana) end
         end
     end
     return Grp("Consumables", rows)
@@ -332,21 +352,162 @@ local function ShowScale(a, w, limit)
     f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
     f:Show()
 end
+PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.TOTAL_WEAR_TEXT = "The wear & tear of every equipped item, each counted as much as the game makes its slot worth: "
     .. "head, chest, legs and the main hand most, rings and neck least."
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
     .. "Age wears faster at higher levels; better items last longer."
+
+-- The bars' tooltips (Holger, 3 Dec 2026): what the bar counts, item by item, then its colour scale with this player
+-- marked. The list is a row of its own (bagList, foodList), fetched only while the mouse is on the bar
+-- (PR.AskOnDemand): "Checking..." until it is here.
+local BAR_SCALES = {          -- bands (from, to, colour), the tick labels at 0, the 1st and 2nd edge and the end
+    bags = { max = 100, at = { 0, 60, 80, 100 }, colors = { GREEN, YELLOW, RED }, ticks = { "0% used", "60%", "80%", "100%" } },
+    supply = { max = SUPPLY_FULL, at = { 0, 5, 10, SUPPLY_FULL }, colors = { RED, YELLOW, GREEN },
+               ticks = { "0", "5", "10", SUPPLY_FULL .. " or more" } },
+    potions = { max = POTIONS_FULL, at = { 0, 1, 3, POTIONS_FULL }, colors = { RED, YELLOW, GREEN },
+                ticks = { "0", "1", "3", POTIONS_FULL .. " or more" } },
+}
+local BAR_SCALE_W, BAR_STRIP_W, BAR_SCALE_LINES = 240, 224, 2
+local barScale
+local function BarScaleFrame()
+    if barScale then return barScale end
+    local f = CreateFrame("Frame", nil, GameTooltip)
+    f:SetSize(BAR_SCALE_W, 26)
+    f.bands, f.ticks = {}, {}
+    for i = 1, 3 do
+        local t = f:CreateTexture(nil, "ARTWORK")
+        t:SetHeight(STRIP_H)
+        f.bands[i] = t
+    end
+    for i = 1, 4 do f.ticks[i] = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall") end
+    f.mark = f:CreateTexture(nil, "OVERLAY"); f.mark:SetColorTexture(1, 1, 1); f.mark:SetSize(2, 10)
+    local function Off() f:Hide() end
+    GameTooltip:HookScript("OnHide", Off)
+    GameTooltip:HookScript("OnTooltipCleared", Off)
+    f:Hide()
+    barScale = f
+    PR.barScale = f
+    return f
+end
+local function ShowBarScale(kind, value)
+    local sc, f = BAR_SCALES[kind], BarScaleFrame()
+    local function BX(v) return 8 + math.min(v, sc.max) * BAR_STRIP_W / sc.max end
+    for i = 1, 3 do
+        local b, c = f.bands[i], sc.colors[i]
+        b:SetColorTexture(c[1], c[2], c[3])
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", BX(sc.at[i]), -2)
+        b:SetWidth(BX(sc.at[i + 1]) - BX(sc.at[i]))
+    end
+    local POINT = { "TOPLEFT", "TOP", "TOP", "TOPRIGHT" }
+    for i = 1, 4 do
+        local t = f.ticks[i]
+        t:SetText(sc.ticks[i])
+        t:ClearAllPoints()
+        t:SetPoint(POINT[i], f, "TOPLEFT", BX(sc.at[i]), -2 - STRIP_H - 2)
+    end
+    f.value = value
+    f.mark:SetShown(value ~= nil)
+    if value then f.mark:ClearAllPoints(); f.mark:SetPoint("TOP", f, "TOPLEFT", BX(value), 0) end
+    for _ = 1, BAR_SCALE_LINES do GameTooltip:AddLine(" ") end
+    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(BAR_SCALE_W) end
+    f:SetParent(GameTooltip)
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+    f:Show()
+end
+
+local GREY = 0.5
+local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
+local WHY = { l = "too low", h = "too high" }
+local function BagsTooltip(T, guid, tip, list)
+    local any = false
+    for _, b in ipairs(list.bags) do
+        if b.kind == tip.bagKind then
+            local name = b.itemID and b.itemID > 0 and ItemName(guid, b) or b.label
+            T:AddDoubleLine(name, ("%d / %d free"):format(b.free, b.total), 1, 1, 1, 1, 1, 1)
+            any = true
+        end
+    end
+    if not any then T:AddLine("None", GREY, GREY, GREY) end
+end
+local function FoodTooltip(T, guid, tip, list)
+    local reqs = PR.Get(guid, "game.itemRequiredLevels")
+    local any, out = false, false
+    for _, it in ipairs(list.items) do
+        if it[tip.kind] and not it.why then
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(reqs and reqs[it.itemID]),
+                            1, 1, 1, 1, 1, 1)
+            any = true
+        elseif it[tip.kind] then out = true end
+    end
+    if not any then T:AddLine("None", GREY, GREY, GREY) end
+    if not out then return end
+    T:AddLine("Not counted", 1, 0.82, 0)
+    local names = PR.Get(guid, "game.itemNames")
+    for _, it in ipairs(list.items) do
+        if it[tip.kind] and it.why then
+            local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
+            local why = it.why == "s" and "Never counted"
+                or (reqs and reqs[it.itemID] and (Level(reqs[it.itemID]) .. ", " .. WHY[it.why]))
+                or (WHY[it.why]:gsub("^%l", string.upper))
+            T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
+        end
+    end
+end
+-- Where this player is on the bar's scale: used slots in percent, or how many are left
+local function BarValue(guid, tip)
+    if tip.scale == "bags" then
+        local space = PR.Row(guid, "space")
+        if not (space and space.known) then return nil end
+        local free, total = space.free, space.total
+        if tip.bagKind then
+            free, total = nil, nil
+            for _, t in ipairs(space.types) do if t.kind == tip.bagKind then free, total = t.free, t.total end end
+        end
+        return total and total > 0 and (total - free) * 100 / total or nil
+    end
+    local food = PR.Row(guid, "food")
+    if not (food and food.known) then return nil end
+    local n = ({ buff = food.buff, food = food.food, drink = food.drinks, health = food.healthPotions,
+                 mana = food.manaPotions })[tip.kind]
+    return n
+end
+local function BarTooltip(tip, guid)
+    local T = GameTooltip
+    T:SetText(tip.title, 1, 1, 1)
+    local status = PR.RowStatus(guid, tip.item)
+    local list = status == "here" and PR.Row(guid, tip.item)
+    if not list then T:AddLine(ROW_STATUS[status] or "Unknown", GREY, GREY, GREY)
+    elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
+    elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
+    else FoodTooltip(T, guid, tip, list) end
+    ShowBarScale(tip.scale, BarValue(guid, tip))
+end
+-- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
+function PR.DetailsTipStamp(tip, guid)
+    if type(tip) ~= "table" or not tip.item then return nil, nil end
+    PR.AskOnDemand(guid, tip.item)
+    local status = PR.RowStatus(guid, tip.item)
+    local e = status == "here" and PR.players[guid] and PR.players[guid][tip.item]
+    local names = PR.CacheEntry(guid, "game.itemNames")
+    return e and e.fp or status, names and names.updatedAt
+end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
 -- in its quality colour, the item level, Wear & tear in its colour, Durability (red or yellow when worn), Age in the
 -- colour of its share, what wear & tear is, then the scale.
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
+    if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
         T:SetText(s.name, 0.6, 0.6, 0.6)
         T:AddLine(ItemName(guid, s), 1, 1, 1)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
+        local up = PR.Row(guid, "pawn")
+        if up and up.known and up.slots[s.slot] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
         local age, limit = Age(guid, s), Limit(guid, s)
         local wear, a, w = PR.WearAndTear(age, d, limit)
         if wear then
@@ -412,6 +573,8 @@ local function DollRow(rows, guid, row)
     local e = pool.Doll(rows)
     local icons, level = PR.Get(guid, "game.itemIcons"), PR.GameState(guid).level
     local quals = PR.Get(guid, "game.itemQualities")
+    local up = PR.Row(guid, "pawn")
+    local upgrades = up and up.known and up.slots
     local red = RedLimit()
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
@@ -420,7 +583,7 @@ local function DollRow(rows, guid, row)
             local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
             local q = s.itemID and quals and quals[s.itemID]
             pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
-                      wear and (100 - wear) / 100, wear and PR.WearColor(wear, red))
+                      wear and (100 - wear) / 100, wear and PR.WearColor(wear, red), upgrades and upgrades[slot])
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
@@ -542,6 +705,7 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, p
                             dollW = DOLL_W, crestSize = CREST, figureW = FIGURE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
+                            tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
                             refresh = function() PR.RefreshDetailsPanel() end })
 PR.detailsPanel = f
 

@@ -115,6 +115,8 @@ class World:
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
         lua.execute(MOCK)
+        if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
+            lua.execute(m["lua"])
         return lua
 
     def g(self, name):
@@ -1104,12 +1106,13 @@ check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 2{N}").repl
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
 check(d["groups"][2] == "Talents: Unspent talent points = 2" + N, "panel: talents: " + d["groups"][2])
 N12 = " · network, 2 min 12 s ago"     # the last rows arrive a second after the others: the send queue keeps to 1 a second
-check(d["groups"][3] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
+check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
       "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 90 of 100 (90%); Waist = Not equipped; "
       "Legs = Not equipped; Feet = Not equipped; Wrist = Not equipped; Hands = Not equipped; Finger 1 = Not equipped; "
       "Finger 2 = Not equipped; Trinket 1 = Not equipped; Trinket 2 = Not equipped; Back = Not equipped; "
       "Main Hand = Gear 16 · iLvl 30 · 80 of 105 (76%); Off Hand = Not equipped; Ranged = Not equipped; "
-      "Tabard = Not equipped").replace("{N}", N),
+      "Tabard = Not equipped").replace("{N}", N)
+      and d["groups"][3].split("; Pawn upgrades = ")[1].startswith("No Pawn · network, "),
       "panel: equipment, every slot in order: item, item level, durability, Not equipped for an empty one: "
       + d["groups"][3])
 check(d["groups"][4] == "Consumables: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}; Health potions = 0{N}; Mana potions = 0{N}".replace("{N}", N),
@@ -1226,7 +1229,7 @@ check(d["groups"][7] == "AddOns (closed)" and "[Values per player (closed)]" in 
       "panel: closed stays closed for the next player")
 g32.DEBUG_TOGGLE("AddOns"); g32.DEBUG_TOGGLE("Cache/Values per player")
 d = debug_panel(w32, LEAD)
-check(d["groups"][7].startswith("AddOns: Loaded add-ons = ") and "[Values per player]; Cira" in d["groups"][8]
+check(d["groups"][7].startswith("AddOns: Loaded add-ons = ") and re.search(r"\[Values per player\]; [A-Z]", d["groups"][8])
       and dict(g32.AllSetDB.debugCollapsed.items()) == {"Cache": False},
       "panel: clicking again opens them")
 g32.DEBUG_TOGGLE("Cache")
@@ -1421,7 +1424,7 @@ check(not any(";durability;" in m or ";itemLevels;" in m for _, m, _ in w36.sent
 check(w36.badge(LEAD, "Borin Stonehand")[0] == "notready", "Chest at 18%: Borin is not ready")
 check(w36.badge(LEAD, "Arin Lightbringer")[0] == "installed", "every item above 30%: green")
 o = w36.open(LEAD, "Borin Stonehand")
-check(G(o, "Equipment") == "Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 (87%); Neck = Not equipped; "
+check(G(o, "Equipment").split("; Pawn upgrades = ")[0] == "Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 (87%); Neck = Not equipped; "
       "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 (18%); Waist = Not equipped; "
       "Legs = Not equipped; Feet = Not equipped; Wrist = Not equipped; Hands = Gear 10 · iLvl 20 · 35 of 35 (100%); "
       "Finger 1 = Not equipped; Finger 2 = Not equipped; Trinket 1 = Not equipped; Trinket 2 = Not equipped; "
@@ -1506,7 +1509,7 @@ check(w37.open(LEAD, "Cira Moonwhisper")["rows"]["Equipment/Equipped items"].sta
       "no API for equipped items: Unknown, the game didn't say")
 d = w37.open(LEAD, "Dax Ironfoot")
 check(re.match(r"Not equipped · network, ", d["rows"]["Equipment/Head"])
-      and all(v == "Not equipped" for k, v in d["rows"].items() if k.startswith("Equipment/") and k != "Equipment/Head"),
+      and all(v == "Not equipped" for k, v in d["rows"].items() if k.startswith("Equipment/") and k not in ("Equipment/Head", "Equipment/Pawn upgrades")),
       "nothing equipped: every slot Not equipped: " + d["groups"][3])
 w37.g(LEAD).PR.ShowDebugPanel(w37.guid(LEAD)); w37.g(LEAD).DEBUG_TOGGLE("Cache")
 cache = w37.panel(LEAD)["groups"][8]
@@ -2608,7 +2611,7 @@ check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(
 tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][3:6] == ["Wear & tear  12%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
       "details: a sound item's durability in white; one level: %r" % (tip,))
-check(w47.hover(LEAD, "Bags/Bags", 0) is None, "details: no tooltip on other rows")
+check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
@@ -2727,6 +2730,67 @@ check(th[5] == "Age  6 levels" and th[3].startswith("Wear & tear  ") and th[3] !
 check(tq == {5: ["Worn out at  19 levels"], 16: ["Worn out at  11.4 levels"], 1: ["Worn out at  22.8 levels"]},
       "details: at level 30 an Uncommon item is worn out at 15.2 levels, Poor 11.4, Rare 19, Epic 22.8: %r" % tq)
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
+
+# Pawn's upgrade arrows (Holger, 3 Dec 2026): with Pawn installed, AllSet asks it about the gear in the bags and marks the
+# slot each upgrade would replace; the slots travel as one inline value, so the leader sees them without Pawn
+PAWN = """
+PawnIsInitialized = true
+PAWN_UP = { [60001] = "|Hitem:50011|h", [60002] = false, [60004] = "|Hitem:50008|h", [60005] = false }
+function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
+function PawnIsItemAnUpgrade(item)
+    local u = PAWN_UP[item.ID]
+    if u == nil then return nil end
+    return { { LocalizedScaleName = "Retribution", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
+end
+GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60002] = { "INVTYPE_HEAD", 18 }, [60003] = { "INVTYPE_TRINKET", 10 },
+            [60004] = { "INVTYPE_FEET", 40 }, [60005] = { "INVTYPE_FINGER", 20 } }
+"""
+pawn_party = [dict(name="Borin Stonehand", cls="WARRIOR", addon=True, role="DAMAGER", level=20, map="Westfall"),
+              dict(name="Arin Lightbringer", cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall",
+                   equipped={3: 27, 5: 25, 11: 30, 12: 22},
+                   contents={0: {1: [60001, 1], 2: [60002, 1], 3: [60003, 1], 4: [60004, 1]}}, lua=PAWN)]
+wp = World(pawn_party)
+wp.slash("Borin Stonehand", "")
+wp.run(30)
+up = wp.clients[LEAD].eval("PR.OwnRow('pawn').value")
+check(up == g47.PR.ToBase36(1 + 1024) and up == "sh",
+      "pawn: the ring replaces Finger 1, the helm fills the empty head; the trinket is no upgrade, the boots too high: %r" % up)
+wp.clients[LEAD].execute("CONTENTS[0][5] = { 60005, 1 }")
+check(wp.clients[LEAD].eval("PR.RefreshOwnRows('pawn') and PR.OwnRow('pawn').value") == g47.PR.ToBase36(1 + 1024 + 2048),
+      "pawn: a second ring that replaces nothing named goes to the ring slot with the lower item level, Finger 2 here")
+wp.clients[LEAD].execute("CONTENTS[0][5] = nil; PR.RefreshOwnRows('pawn')")
+dpp = click_minimap(wp, LEAD)
+arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
+                               "if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do "
+                               "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
+check(sorted(arrows.values()) == [1, 11], "pawn: the arrow on Head and Finger 1 only: %r" % list(arrows.values()))
+tip = wp.hover(LEAD, "Equipment/", -11)
+check(tip[0][3] == g47.PR.UPGRADE_TEXT and tip[1][3] == (0.25, 0.9, 0.25)
+      and g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -3)[0],
+      "pawn: the slot's tooltip says an upgrade is in the bags, in green, under the item level: %r" % (tip,))
+bg = wp.guid(LEAD)
+check(wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') "
+                                          "return r and r.pawn and r.slots[1] and r.slots[11] and not r.slots[3] end)()" % bg),
+      "pawn: a leader without Pawn knows the slots from the inline value: %r"
+      % (wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') local t = {} "
+                                            "if r then for k in pairs(r.slots or {}) do t[#t+1] = k end end "
+                                            "return tostring(PR.RowStatus('%s', 'pawn')) .. ' ' .. table.concat(t, ',') end)()"
+                                            % (bg, bg)),))
+check(wp.clients["Borin Stonehand"].eval("PR.OwnRow('pawn').value") == "-", "pawn: without Pawn: -")
+dec = lambda v: g47.PR.ITEM_BY_NAME["pawn"].decode(v)
+check(not dec("-").pawn and dec("-").known and dec("0").pawn and not list(dec("0").slots.keys())
+      and not dec("unknown").known and sorted(dec("sh").slots.keys()) == [1, 11],
+      "pawn: decode no Pawn, none, unknown, slots: %r" % ([(dec(v).known, dec(v).pawn, sorted(dec(v).slots.keys()))
+                                                          for v in ("-", "0", "unknown", "sh")],))
+check(all(len(g47.PR.ToBase36(m)) <= 8 for m in (0, 2 ** 19 - 1)), "pawn: every slot set fits an inline value")
+wp.clients[LEAD].execute("PR.ShowDebugCommand()")
+dbp = wp.panel(LEAD)
+check(re.match(r"Head, Finger 1 · local, ", dbp["rows"].get("Equipment/Pawn upgrades", "")),
+      "pawn: the debug panel lists the slots: %r" % dbp["rows"].get("Equipment/Pawn upgrades"))
+wp.clients["Borin Stonehand"].execute("PR.ShowDebugCommand()")
+check(re.match(r"No Pawn · local, ", wp.panel("Borin Stonehand")["rows"].get("Equipment/Pawn upgrades", "")),
+      "pawn: the debug panel says No Pawn without it")
+
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
 w47.slash(LEAD, ""); w47.run(3.5)
@@ -2907,6 +2971,151 @@ g47.collectgarbage("restart")
 check(kb / 120 < 1, "details: a redraw makes less than 1 KB of garbage (%.2f KB)" % (kb / 120))
 g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
 
+# 47b. The bars' tooltips (Holger, 3 Dec 2026): each bar lists what it counts, item by item, and what doesn't count,
+# then its colour scale. The lists are rows of their own (bagList, foodList), fetched only while the mouse is on a bar:
+# a check never asks for them
+def tips_party():
+    p = party()
+    # Borin, warrior level 20 (no mana): backpack, a 20-slot bag and a reagent bag; buff food (Blood Sausage, level 15),
+    # Cornbread (15) in two bags, Bread (level 1, too low), Melon Juice (a drink: no mana, left out), Minor Healing
+    # Potion (1, too low), Healing Potion (12), a Healthstone (never counted), Greater Healing Potion (21, too high),
+    # a bandage (not food at all)
+    p[1]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
+                    5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
+    p[1]["contents"] = {0: {1: [3220, 3], 2: [4542, 10], 3: [1205, 5], 4: [4540, 20], 5: [118, 5], 6: [1251, 10],
+                            7: [929, 2], 8: [5512, 1], 9: [1710, 1]}, 1: {1: [4542, 4]}}
+    return p
+
+
+def tip_lines(w, viewer, row):
+    """The tooltip of a bar in the open details panel, with the mouse staying on it"""
+    t = w.g(viewer).DEBUG_HOVER(row, "bar", "AllSetDetailsPanel", True)
+    return None if t is None else list(t.lines.values())
+
+
+def tip_now(w, viewer):
+    """The tooltip as it is now, after the panel's next redraw"""
+    w.details(viewer)
+    return list(w.g(viewer).GameTooltip.lines.values())
+
+
+def kinds_sent(w, start, item=None):
+    return [m for _, m, _ in w.sent[start:] if item is None or (";" + item + ";") in m]
+
+
+w47b = World(tips_party())
+for n_ in (LEAD, "Borin Stonehand"):
+    w47b.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w47b.run(4)
+gb47b = w47b.g("Borin Stonehand")
+check(gb47b.PR.OwnRow("foodList").value == "3220:3:b,4542:14:f,4540:20:f:l,118:5:h:l,929:2:h,5512:1:h:s,1710:1:h:h",
+      "tooltips: the food list: every food, drink and potion with its count, kinds and why it doesn't count, stacks "
+      "added up, no drinks without mana, Healthstones never counted, no bandage: %s" % gb47b.PR.OwnRow("foodList").value)
+check(gb47b.PR.OwnRow("food").value == "3,14,-,2,-", "tooltips: the food row counts what the list says counts: %s"
+      % gb47b.PR.OwnRow("food").value)
+check(gb47b.PR.OwnRow("bagList").value == "0:0:2/16,1:?:10/20,5:35000:4/6:1.11",
+      "tooltips: the bag list: each bag, its item ID (0 the backpack, ? unknown), free and total slots, a special "
+      "bag's type: %s" % gb47b.PR.OwnRow("bagList").value)
+start = len(w47b.sent)
+w47b.slash(LEAD, ""); w47b.run(30)
+check(not kinds_sent(w47b, start, "bagList") and not kinds_sent(w47b, start, "foodList"),
+      "tooltips: a check never asks for the lists")
+g47b = w47b.g(LEAD)
+B = w47b.guid("Borin Stonehand")
+check(g47b.PR.RowStatus(B, "foodList") == "pending" and g47b.PR.RowStatus(B, "food") == "here",
+      "tooltips: the list's fingerprint is heard, its row isn't fetched")
+g47b.TICK()
+g47b.PR.ShowDetailsPanel(B)
+w47b.details(LEAD)
+# Cache: a player is in sync without the lists
+start = len(w47b.sent)
+t = tip_lines(w47b, LEAD, "Consumables/Plain food")
+check(t == ["Plain food", "Checking...", " ", " "], "tooltips: until the list is here: Checking... and the scale: %r" % t)
+w47b.run(2)
+asked = kinds_sent(w47b, start)
+check([m.split(";")[0] for m in asked] == ["K", "I"] and ";foodList;" in asked[0],
+      "tooltips: the mouse on the bar asks for that player's list alone, and it comes: %r" % asked)
+t = tip_now(w47b, LEAD)
+check(t == ["Plain food", "|cffffffffItem 4542|r |cffffffff×14|r  Level 15", "Not counted",
+            "Item 4540 ×20  Level 1, too low", " ", " "],
+      "tooltips: once here, the tooltip fills again by itself: what counts, its count and level, then what doesn't "
+      "and why: %r" % t)
+check(g47b.PR.barScale.value == 14 and g47b.PR.barScale.shown, "tooltips: the scale marks how many are left (%r)"
+      % g47b.PR.barScale.value)
+check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
+      "tooltips: food's scale runs from 0 to 20 or more")
+g47b.GameTooltip.Hide(g47b.GameTooltip)
+t = tip_lines(w47b, LEAD, "Consumables/Health potions")
+check(t == ["Health potions", "|cffffffffItem 929|r |cffffffff×2|r  Level 12", "Not counted",
+            "Item 118 ×5  Level 1, too low", "Item 5512 ×1  Never counted", "Item 1710 ×1  Level 21, too high",
+            " ", " "],
+      "tooltips: health potions, from the same list without asking again; a Healthstone never counts, a potion above "
+      "the player's level doesn't either: %r" % t)
+check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more",
+      "tooltips: potions' scale runs from 0 to 5 or more")
+g47b.GameTooltip.Hide(g47b.GameTooltip)
+t = tip_lines(w47b, LEAD, "Consumables/Buff food")
+check(t == ["Buff food", "|cffffffffItem 3220|r |cffffffff×3|r  Level 15", " ", " "], "tooltips: buff food: %r" % t)
+g47b.GameTooltip.Hide(g47b.GameTooltip)
+start = len(w47b.sent)
+t = tip_lines(w47b, LEAD, "Bags/Bags")
+w47b.run(2)
+t = tip_now(w47b, LEAD)
+check(t == ["Bags", "Backpack  2 / 16 free", "Bag 1  10 / 20 free", " ", " "],
+      "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag: %r" % t)
+check(abs(g47b.PR.barScale.value - 24 * 100 / 36) < 0.01 and g47b.PR.barScale.ticks[1].text == "0% used",
+      "tooltips: the bag scale marks the share used")
+check([m.split(";")[0] for m in kinds_sent(w47b, start)] == ["K", "I"], "tooltips: the bag list asked for once")
+g47b.GameTooltip.Hide(g47b.GameTooltip)
+t = tip_lines(w47b, LEAD, "Bags/Reagent Bag")
+check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", " ", " "], "tooltips: a special bag lists its bags only: %r" % t)
+g47b.GameTooltip.Hide(g47b.GameTooltip)
+
+# A change while nobody looks costs one F message, no row; the next look asks for the new one
+gb47b.CONTENTS[0][2][2] = 9
+w47b.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
+start = len(w47b.sent)
+w47b.run(40)
+check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
+      "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
+t = tip_lines(w47b, LEAD, "Consumables/Plain food")
+check(t[1] == "Checking...", "tooltips: an older list isn't shown as the current one: %r" % t)
+w47b.run(2)
+t = tip_now(w47b, LEAD)
+check(t[1] == "|cffffffffItem 4542|r |cffffffff×13|r  Level 15", "tooltips: the new list: %r" % t)
+g47b.GameTooltip.Hide(g47b.GameTooltip)
+# Your own panel: your own lists, nothing sent
+start = len(w47b.sent)
+g47b.PR.ShowDetailsPanel(g47b.PR.myGUID)
+w47b.details(LEAD)
+t = tip_lines(w47b, LEAD, "Consumables/Health potions")
+w47b.run(2)
+check(t[0] == "Health potions" and t[1] != "Checking..." and not kinds_sent(w47b, start, "foodList"),
+      "tooltips: your own list is at hand, nothing asked: %r" % t)
+g47b.GameTooltip.Hide(g47b.GameTooltip)
+# The Cache category: lists never fetched don't make a player out of sync
+g47b.PR.HideDetailsPanel()
+open_panel(w47b, LEAD, LEAD)
+g47b.DEBUG_TOGGLE("Cache")
+d = open_panel(w47b, LEAD, LEAD)
+check("Players in sync = 3 of 5" in d["groups"][8], "tooltips: lists not fetched don't count against sync: "
+      + d["groups"][8][:200])
+g47b.DEBUG_TOGGLE("Cache")
+g47b.PR.HideDebugPanel()
+# An AllSet without the lists: Unknown, older AllSet
+w47c = World(tips_party())
+w47c.clients["Borin Stonehand"].execute(
+    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].onDemand then AllSet.ITEM_BY_NAME[AllSet.ITEMS[i].name] = nil; "
+    "table.remove(AllSet.ITEMS, i) end end")
+w47c.slash(LEAD, ""); w47c.run(3.5)
+g47c = w47c.g(LEAD)
+g47c.TICK()
+g47c.PR.ShowDetailsPanel(w47c.guid("Borin Stonehand"))
+w47c.details(LEAD)
+t = tip_lines(w47c, LEAD, "Consumables/Plain food")
+check(t == ["Plain food", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
+g47c.GameTooltip.Hide(g47c.GameTooltip)
+
 # The cache on its own: unit tests for Cache.lua
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
 exec(compile(open(CACHE_TESTS).read(), CACHE_TESTS, "exec"))
@@ -2961,7 +3170,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 37900, "budget: first check in a raid of 40 is at most 37.9 KB (health and mana potions in the food row, 3 Dec 2026), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 39300, "budget: first check in a raid of 40 is at most 39.3 KB (the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -2973,7 +3182,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 4900, "budget: a later check is at most 4.9 KB (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 6100, "budget: a later check is at most 6.1 KB (the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value) (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 
@@ -3172,7 +3381,7 @@ def mismatches(w, viewer):
             continue
         owner = w.g(k)
         for item in g.PR.ITEMS.values():
-            if not owner.PR.ITEM_BY_NAME[item.name]:
+            if not owner.PR.ITEM_BY_NAME[item.name] or item.onDemand:     # fetched only on hover (test 47b)
                 continue
             own = owner.PR.OwnRow(item.name).fp
             if own is None:

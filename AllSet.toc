@@ -5,6 +5,7 @@
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
+## OptionalDeps: Pawn
 ## IconTexture: Interface\AddOns\AllSet\Media\AllSet
 ## AddonCompartmentFunc: AllSet_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: AllSet_OnAddonCompartmentEnter

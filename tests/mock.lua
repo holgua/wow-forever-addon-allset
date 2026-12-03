@@ -138,6 +138,7 @@ end
 -- 3 Dec 2026), so it must never be called
 function GameTooltip_InsertFrame() error("GameTooltip_InsertFrame called: arithmetic on a secret number value") end
 function GameTooltip:SetOwner(o) self.owner = o; self.lines = {}; self.colors = {} end
+function GameTooltip:GetOwner() return rawget(self, "owner") end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
 function hooksecurefunc(name, fn)
@@ -266,7 +267,7 @@ if not BAGS_MISSING then
         ContainerIDToInventoryID = function(bag) return 30 + bag end,
         GetContainerItemInfo = function(bag, slot)
             local c = CONTENTS[bag] and CONTENTS[bag][slot]
-            if c then return { itemID = c[1], stackCount = c[2] } end
+            if c then return { itemID = c[1], stackCount = c[2], hyperlink = "|Hitem:" .. c[1] .. "|h" } end
         end,
     }
 end
@@ -377,14 +378,22 @@ UnitPowerMax = function(u, power)
     if power == 0 and (c == "WARRIOR" or c == "ROGUE") then return 0 end
     return 1000
 end
+-- Gear in the bags: GEAR_DB[itemID] = { equip location, required level } (Python or a test sets it)
+GEAR_DB = GEAR_DB or {}
 C_Item = {
     GetItemInfo = function(id)
+        if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
+        local gear = GEAR_DB[id]
+        if gear then return "Bag gear " .. id, "|Hitem:" .. id .. "|h", 2, 20, gear[2] end
         local it = ITEM_DB[id]
         if not it or it.late then return nil end
         return "Item " .. id, "|Hitem:" .. id .. "|h", 1, it.ilvl or 10, it[3]
     end,
     RequestLoadItemDataByID = function(id) LOAD_REQUESTS[#LOAD_REQUESTS + 1] = id end,
     GetItemInfoInstant = function(id)
+        if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
+        local gear = GEAR_DB[id]
+        if gear then return id, "Armor", "", gear[1], 0, 4, 0 end
         local it = ITEM_DB[id]
         if it then return id, "", "", "", 0, it[1], it[2] end
         local b = BAGS[math.floor(id / 1000) - 30]
@@ -424,6 +433,7 @@ REQ_LEVEL = REQ_LEVEL or {}
 QUALITY_OF = QUALITY_OF or {}      -- an item's quality: QUALITY_OF[id] (Python), else Uncommon
 local getItemInfo = C_Item.GetItemInfo
 C_Item.GetItemInfo = function(id)
+    if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
     local slot = id - 50000
     if slot >= 1 and slot <= 19 then
         if NAME_LATE[id] then return nil end
@@ -665,20 +675,21 @@ function DEBUG_PANEL(frameName)
     return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars, icons = icons,
              textColors = tcolors, segs = segs, doll = doll }
 end
--- Put the mouse on a row's block (index 1, 2, ...) or on its key (index 0) in the panel named; returns GameTooltip's
--- lines and colours, or nil when nothing there has a tooltip
-function DEBUG_HOVER(rowPath, index, frameName)
+-- Put the mouse on a row's block (index 1, 2, ...), its key (index 0) or its bar ("bar") in the panel named; returns
+-- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
+function DEBUG_HOVER(rowPath, index, frameName, stay)
     local f = _G[frameName or "AllSetDebugPanel"]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
             local l = d.obj
-            local target = index == 0 and rawget(l, "keyHover") or (index > 0 and rawget(l, "segs") and l.segs[index])
+            local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
+                           or (type(index) == "number" and index > 0 and rawget(l, "segs") and l.segs[index])
                            or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
             if not (target and target.shown and target.sc.OnEnter) then return nil end
             GameTooltip.lines, GameTooltip.colors = {}, {}
             target.sc.OnEnter(target)
-            if target.sc.OnLeave then target.sc.OnLeave(target) end
+            if target.sc.OnLeave and not stay then target.sc.OnLeave(target) end
             return { lines = GameTooltip.lines, colors = GameTooltip.colors }
         end
     end
