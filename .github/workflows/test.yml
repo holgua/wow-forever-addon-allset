@@ -4,6 +4,7 @@ on:
   push:
     branches: ["**"]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]   # labeled: the no-tests-needed label is read again
 
 jobs:
   test:
@@ -24,3 +25,17 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q lua-check
       - name: luacheck (settings in .luacheckrc)
         run: luacheck . --codes
+
+  # A change to code comes with a change under tests/, or the label no-tests-needed for a pure refactor
+  # (scripts/tests_changed.py; "Which tests a change needs" in CLAUDE.md)
+  tests-changed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Code changes come with test changes
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: python scripts/tests_changed.py origin/${{ github.base_ref }}

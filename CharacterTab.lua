@@ -8,35 +8,60 @@ local PR = ns.PR
 
 local ICON = "Interface\\AddOns\\AllSet\\Media\\AllSet"
 local SLACK = 8                    -- how far off the window's right edge a side tab may start
-local MIN_SIZE, MAX_SIZE = 20, 80  -- a side tab is a square button about this big
-local DEFAULT_GAP = 4
+local MIN_SIZE, MAX_SIZE = 20, 80  -- a side tab is a button about this big
+local MAX_ASPECT = 1.5             -- and about square (Forever's are a little taller than wide)
+local DEFAULT_GAP = 2              -- Forever's own spacing
 
 local tab
 
--- A shown, square button that starts at the window's right edge, within its height
+-- How a frame's coordinates compare with the window's (a tab column may have a scale of its own)
+local function Scale(f, window)
+    if f.GetEffectiveScale and window.GetEffectiveScale then
+        local a, b = f:GetEffectiveScale(), window:GetEffectiveScale()
+        if a and b and b > 0 then return a / b end
+    end
+    return 1
+end
+
+local function IsShownButton(b)
+    return type(b) == "table" and b ~= tab and b.IsObjectType and b:IsObjectType("Button") and b.IsShown and b:IsShown()
+           and b:GetTop() ~= nil
+end
+
+-- A shown, square-ish button that starts at the window's right edge, within its height
 local function IsSideTab(b, window)
-    if b == tab or not (b.IsObjectType and b:IsObjectType("Button")) or not b:IsShown() then return false end
+    if not IsShownButton(b) then return false end
     local l, r, t, bt = b:GetLeft(), b:GetRight(), b:GetTop(), b:GetBottom()
     local wr, wt, wb = window:GetRight(), window:GetTop(), window:GetBottom()
     if not (l and r and t and bt and wr and wt and wb) then return false end
+    local k = Scale(b, window)
+    l, r, t, bt = l * k, r * k, t * k, bt * k
     local w, h = r - l, t - bt
-    return l >= wr - SLACK and l <= wr + SLACK and w >= MIN_SIZE and w <= MAX_SIZE and math.abs(w - h) <= SLACK
-           and t <= wt + SLACK and bt >= wb - SLACK
+    return l >= wr - SLACK and l <= wr + SLACK and w >= MIN_SIZE and w <= MAX_SIZE and h >= MIN_SIZE and h <= MAX_SIZE
+           and math.max(w, h) <= MAX_ASPECT * math.min(w, h) and t <= wt + SLACK and bt >= wb - SLACK
 end
 
--- The side tabs, top to bottom: children of the window and of its child frames
+-- The side tabs, top to bottom. Forever keeps its own list (CharacterFrame.ModeTabs.Tabs, found 3 Dec 2026: the
+-- tabs sit three levels below the window, deeper than AllSet looked, so it found none and hid its tab behind the
+-- first); otherwise the window's buttons that look like side tabs, four levels deep
 local found = {}
-local function Collect(window, parent, depth, ...)
+local function Collect(window, depth, ...)
     for i = 1, select("#", ...) do
         local c = select(i, ...)
         if IsSideTab(c, window) then found[#found + 1] = c
-        elseif depth < 2 and c.GetChildren then Collect(window, c, depth + 1, c:GetChildren()) end
+        elseif depth < 4 and c.GetChildren then Collect(window, depth + 1, c:GetChildren()) end
     end
 end
+local function ByTop(a, b) return a:GetTop() * Scale(a, CharacterFrame or a) > b:GetTop() * Scale(b, CharacterFrame or b) end
 function PR.CharacterSideTabs(window)
     for i = #found, 1, -1 do found[i] = nil end
-    if window and window.GetChildren then Collect(window, window, 1, window:GetChildren()) end
-    table.sort(found, function(a, b) return a:GetTop() > b:GetTop() end)
+    if not (window and window.GetChildren) then return found end
+    local list = type(window.ModeTabs) == "table" and window.ModeTabs.Tabs
+    if type(list) == "table" then
+        for _, b in pairs(list) do if IsShownButton(b) then found[#found + 1] = b end end
+    end
+    if #found == 0 then Collect(window, 1, window:GetChildren()) end
+    table.sort(found, ByTop)
     return found
 end
 
@@ -99,7 +124,7 @@ local function Dress(b, model)
         local r = select(i, model:GetRegions())
         if r.IsObjectType and r:IsObjectType("Texture") and r ~= hl and r ~= ck and r ~= pushed and r ~= disabled then
             local t = CopyTexture(r, b, map)
-            if r == icon then t:SetTexture(ICON); b.icon = t end
+            if r == icon then t:SetTexture(ICON); t:SetTexCoord(0, 1, 0, 1); b.icon = t end
             t:SetShown(r:IsShown())
             copies[#copies + 1] = r
         end
@@ -116,6 +141,11 @@ local function Dress(b, model)
     end
     if ck and b.SetCheckedTexture then
         local t = CopyTexture(ck, b, map); CopyPoints(ck, t, model, b, map); b:SetCheckedTexture(t)
+    elseif model.SelectedTexture and map[model.SelectedTexture] then
+        -- A side tab that shows its own texture when selected (the game's side tab template) instead of a checked one
+        local t = map[model.SelectedTexture]
+        t:Show()
+        b:SetCheckedTexture(t)
     end
 end
 
@@ -124,21 +154,32 @@ local function OwnPanelOpen()
     return p and p:IsShown() and p.guid ~= nil and p.guid == UnitGUID("player") or false
 end
 
--- Below the last side tab, as far from it as the tabs are from each other
-local function Place(window)
-    local tabs = PR.CharacterSideTabs(window)
+-- Below the last side tab, as far from it as the tabs are from each other; with none, low on the window's right
+-- edge, where no side tab is
+local function Place(window, tabs)
     local last, prev = tabs[#tabs], tabs[#tabs - 1]
     tab:ClearAllPoints()
-    if not last then tab:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, -36); tab.panelAnchor = tab; return end
+    if not last then
+        tab:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", 0, 36)
+        tab.panelAnchor = tab
+        return
+    end
     local gap = prev and prev:GetBottom() and last:GetTop() and (prev:GetBottom() - last:GetTop()) or DEFAULT_GAP
     tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)
     tab.panelAnchor = tabs[1]
 end
 
-local function Make(window)
-    local tabs = PR.CharacterSideTabs(window)
-    local last = tabs[#tabs]
-    local b = CreateFrame("CheckButton", "AllSetCharacterTab", last and last:GetParent() or window)
+-- On the window itself, not on the tabs' own frame (it may clip what is outside its tabs), at the tabs' level and
+-- scale so it is drawn like them and over the window's edge
+local function Make(window, last)
+    local b = CreateFrame("CheckButton", "AllSetCharacterTab", window)
+    if last then
+        if b.SetFrameStrata and last.GetFrameStrata and last:GetFrameStrata() then b:SetFrameStrata(last:GetFrameStrata()) end
+        b:SetFrameLevel(last:GetFrameLevel())
+        if b.SetScale and Scale(last, window) ~= 1 then b:SetScale(Scale(last, window)) end
+    else
+        b:SetFrameLevel(window:GetFrameLevel() + 10)
+    end
     b:RegisterForClicks("LeftButtonUp")
     Dress(b, last)
     b:SetScript("OnClick", function(self)
@@ -165,14 +206,22 @@ local function Make(window)
     return b
 end
 
--- Made the first time the character window opens (its tabs are laid out by then), placed again every time: the game
--- adds tabs as a character levels
-function PR.UpdateCharacterTab()
+-- Made the first time the character window opens with its tabs laid out (if they aren't yet, a frame later), placed
+-- again every time and a frame after: the game adds tabs as a character levels, and may lay them out late
+function PR.UpdateCharacterTab(late)
     local window = CharacterFrame
     if not window then return end
-    tab = tab or Make(window)
-    Place(window)
+    local tabs = PR.CharacterSideTabs(window)
+    if not tab then
+        if #tabs == 0 and not late then
+            C_Timer.After(0, function() PR.UpdateCharacterTab(true) end)
+            return
+        end
+        tab = Make(window, tabs[#tabs])
+    end
+    Place(window, tabs)
     tab:SetChecked(OwnPanelOpen())
+    if not late then C_Timer.After(0, function() PR.UpdateCharacterTab(true) end) end
 end
 
 function PR.CharacterTab() return tab end
