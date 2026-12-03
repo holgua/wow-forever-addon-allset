@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.31-alpha
+## 0.32-alpha
 
 - **Buff food counts at any level.** Forever's cooked buff food (Boiled Clams, Westfall Stew, Redridge Goulash and so on) mostly requires level 1 or 5, so a level 22 player's buff food showed as 0. Any food that makes you well fed now counts as buff food, whatever its level. Plain food and drinks still count only when they require at most 15 levels below yours.
+
+## 0.31-alpha
+
+- **Item level in every player's panel.** A new Item level category, below Durability, lists every equipment slot in order, Head to Tabard, with the item level of what is worn there, for example "Main Hand = 31", or "Not equipped" for an empty slot. The levels come from each player's own AllSet, like durability, and stay current while the panel is open: a gear change goes out at most once every 30 seconds. Item level is shown, never judged. Players whose AllSet is older show "Equipped items: Unknown, older AllSet".
 
 ## 0.30-alpha
 
