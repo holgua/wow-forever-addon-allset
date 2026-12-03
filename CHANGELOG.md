@@ -1,8 +1,13 @@
 # AllSet
 
-## 0.61-alpha
+## 0.62-alpha
 
 - **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
+
+## 0.61-alpha
+
+- **Wear & tear by level and rarity.** An item now wears out by age faster at higher levels: it is worn out 20 levels behind its wearer up to level 10, and that limit shrinks to 8 levels at level 60. Better items last longer: Poor items wear out at 0.75 of the limit, Common at 0.9, Uncommon at 1, Rare at 1.25, Epic and above at 1.5.
+- **Worn out at.** An item's tooltip shows the age at which it is worn out ("Worn out at 17.4 levels"), and the scale's age ticks move with it.
 
 ## 0.60-alpha
 
