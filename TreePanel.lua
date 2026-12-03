@@ -407,7 +407,6 @@ function PR.NewTreePanel(o)
     local function KeyHover(l)
         if not l.keyHover then
             local h = CreateFrame("Frame", nil, f.content)
-            h:SetAllPoints(l.key)
             h:EnableMouse(true)
             h:SetScript("OnEnter", TipEnter)
             h:SetScript("OnLeave", TipLeave)
@@ -416,38 +415,57 @@ function PR.NewTreePanel(o)
         return l.keyHover
     end
 
-    -- The equipment slots as the game's character window places them, around the class crest: left, right, then the
-    -- weapons centred below
-    local CELL, CELL_GAP, FIG_SIZE = 30, 4, o.crestSize or 128
+    -- The equipment slots as the game's character window places them and draws them (Holger, 3 Dec 2026: the game's
+    -- own slot frames), around the class crest: left, right, then the weapons centred below. The sizes are the game's
+    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart, each in its frame from
+    -- Char-Paperdoll-Parts (left 49 x 44, right 50 x 44, the weapons 42 x 53 with end pieces left and right).
+    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 5, o.crestSize or 128
     local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
     local DOLL_W = o.dollW or 300
-    local DOLL_H = 8 * (CELL + CELL_GAP) + CELL
+    local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
+    local DOLL_H = WEAPONS_Y + CELL + 8
     local FIG_Y = (8 * (CELL + CELL_GAP) - CELL_GAP) / 2     -- the middle of the two columns
     local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
-    local CELL_AT = {}
-    for i, slot in ipairs(DOLL_LEFT) do CELL_AT[slot] = { 0, (i - 1) * (CELL + CELL_GAP) } end
-    for i, slot in ipairs(DOLL_RIGHT) do CELL_AT[slot] = { DOLL_W - CELL, (i - 1) * (CELL + CELL_GAP) } end
-    local bottomX = (DOLL_W - (3 * CELL + 2 * CELL_GAP)) / 2
-    for i, slot in ipairs(DOLL_BOTTOM) do CELL_AT[slot] = { bottomX + (i - 1) * (CELL + CELL_GAP), 8 * (CELL + CELL_GAP) } end
+    local CELL_AT, CELL_SIDE = {}, {}
+    for i, slot in ipairs(DOLL_LEFT) do CELL_AT[slot], CELL_SIDE[slot] = { 0, (i - 1) * (CELL + CELL_GAP) }, "left" end
+    for i, slot in ipairs(DOLL_RIGHT) do
+        CELL_AT[slot], CELL_SIDE[slot] = { DOLL_W - CELL, (i - 1) * (CELL + CELL_GAP) }, "right"
+    end
+    local bottomX = math.floor((DOLL_W - (3 * CELL + 2 * WEAPON_GAP)) / 2)
+    for i, slot in ipairs(DOLL_BOTTOM) do
+        CELL_AT[slot], CELL_SIDE[slot] = { bottomX + (i - 1) * (CELL + WEAPON_GAP), WEAPONS_Y }, "bottom"
+    end
     PR.DOLL_CELL_AT = CELL_AT
-    local DASH, DASHES = 6, { 3, 12, 21 }          -- a dashed border: three dashes on each side
+    local PARTS = "Interface\\CharacterFrame\\Char-Paperdoll-Parts"
+    -- each side's frame: size, where it sits on the slot, texture coordinates (CharacterFrame.xml)
+    local SLOT_FRAME = {
+        left = { 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0.39843750, 0.59375000, 0.93750000 },
+        right = { 50, 44, "TOPRIGHT", 4, 0, 0.00390625, 0.19921875, 0.59375000, 0.93750000 },
+        bottom = { 42, 53, "TOPLEFT", -4, 8, 0.67187500, 0.83593750, 0.00781250, 0.42187500 },
+    }
+    local WEAPON_END_LEFT = { 6, 54, 0.70703125, 0.73046875, 0.43750000, 0.85937500 }
+    local WEAPON_END_RIGHT = { 7, 54, 0.67187500, 0.69921875, 0.43750000, 0.85937500 }
+    PR.SLOT_FRAME = SLOT_FRAME
+    local DASH, DASHES = 7, { 3, 15, 27 }          -- a dashed border: three dashes on each side
     local CELL_BAR_H = 4
     local function Cell(l, i)
         local doll = l.doll
         if not l.dollCells[i] then
             local c = CreateFrame("Frame", nil, doll)
             c:SetSize(CELL, CELL)
+            c.frame = c:CreateTexture(nil, "BACKGROUND", nil, -1)  -- the game's slot frame, placed by the slot's side
+            c.frame:SetTexture(PARTS)
+            c.frameEnd = c:CreateTexture(nil, "BACKGROUND")       -- a weapon's end piece
+            c.frameEnd:SetTexture(PARTS)
             c.icon = c:CreateTexture(nil, "ARTWORK")
-            c.icon:SetPoint("TOPLEFT", 2, -2); c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-            c.edges = {}
-            local EDGE = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
-                           { "TOPRIGHT", "BOTTOMRIGHT" } }
-            for side = 1, 4 do                     -- a solid border, 2 px
-                local t = c:CreateTexture(nil, "OVERLAY")
-                if side <= 2 then t:SetHeight(2) else t:SetWidth(2) end
-                t:SetPoint(EDGE[side][1]); t:SetPoint(EDGE[side][2])
-                c.edges[side] = t
-            end
+            c.icon:SetAllPoints()
+            c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1)     -- the item button's own frame, as on every item button
+            c.ring:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+            c.ring:SetSize(64, 64)
+            c.ring:SetPoint("CENTER", 0, -1)
+            c.quality = c:CreateTexture(nil, "OVERLAY")           -- the item's quality colour, as in the character window
+            c.quality:SetTexture("Interface\\Common\\WhiteIconFrame")
+            c.quality:SetAllPoints()
             c.dashes = {}
             for side = 1, 4 do
                 for _, at in ipairs(DASHES) do
@@ -463,14 +481,14 @@ function PR.NewTreePanel(o)
                 end
             end
             c.track = c:CreateTexture(nil, "OVERLAY")          -- the bar along the bottom, on a dark track
-            c.track:SetPoint("BOTTOMLEFT", 2, 2); c.track:SetPoint("BOTTOMRIGHT", -2, 2)
+            c.track:SetPoint("BOTTOMLEFT", 3, 3); c.track:SetPoint("BOTTOMRIGHT", -3, 3)
             c.track:SetHeight(CELL_BAR_H)
             c.track:SetColorTexture(0, 0, 0, 0.85)
             c.fill = c:CreateTexture(nil, "OVERLAY", nil, 1)
-            c.fill:SetPoint("BOTTOMLEFT", 2, 2)
+            c.fill:SetPoint("BOTTOMLEFT", 3, 3)
             c.fill:SetHeight(CELL_BAR_H)
             c.text = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-            c.text:SetPoint("BOTTOMRIGHT", -2, 2)
+            c.text:SetPoint("BOTTOMRIGHT", -3, 3)
             c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
             c:EnableMouse(true)
             c:SetScript("OnEnter", TipEnter)
@@ -538,19 +556,38 @@ function PR.NewTreePanel(o)
             c.slot = cell[1]
             c:ClearAllPoints()
             c:SetPoint("TOPLEFT", d, "TOPLEFT", at[1], -at[2])
+            local side = CELL_SIDE[cell[1]]
+            local sf = SLOT_FRAME[side]
+            c.frame:ClearAllPoints()
+            c.frame:SetSize(sf[1], sf[2])
+            c.frame:SetPoint(sf[3], c, sf[3], sf[4], sf[5])
+            c.frame:SetTexCoord(sf[6], sf[7], sf[8], sf[9])
+            local en = side == "bottom" and (cell[1] == DOLL_BOTTOM[1] and WEAPON_END_LEFT or WEAPON_END_RIGHT)
+            c.frameEnd:SetShown(en and true or false)
+            if en then
+                c.frameEnd:ClearAllPoints()
+                c.frameEnd:SetSize(en[1], en[2])
+                if en == WEAPON_END_LEFT then c.frameEnd:SetPoint("TOPRIGHT", c.frame, "TOPLEFT")
+                else c.frameEnd:SetPoint("TOPLEFT", c.frame, "TOPRIGHT") end
+                c.frameEnd:SetTexCoord(en[3], en[4], en[5], en[6])
+            end
             c.icon:SetTexture(cell[3])
             c.icon:SetDesaturated(cell[7] and true or false)
             c.icon:SetAlpha(cell[7] and 0.35 or 1)
             local b = cell[4]
-            for _, t in ipairs(c.edges) do t:SetColorTexture(b[1], b[2], b[3]); t:SetShown(not cell[6]) end
-            for _, t in ipairs(c.dashes) do t:SetColorTexture(b[1], b[2], b[3]); t:SetShown(cell[6] and true or false) end
+            c.quality:SetShown(b and not cell[6] and true or false)
+            if b then c.quality:SetVertexColor(b[1], b[2], b[3]) end
+            for _, t in ipairs(c.dashes) do
+                if b then t:SetColorTexture(b[1], b[2], b[3]) end
+                t:SetShown(cell[6] and true or false)
+            end
             c.text:SetText(cell[2] or "")
             local tc = cell[5]
             if tc then c.text:SetTextColor(tc[1], tc[2], tc[3]) else c.text:SetTextColor(1, 1, 1) end
             local fill, fc = cell[8], cell[9]
             c.track:SetShown(fill ~= nil)
             if fill and fill > 0 then
-                c.fill:SetWidth((CELL - 4) * math.min(fill, 1))
+                c.fill:SetWidth((CELL - 6) * math.min(fill, 1))
                 c.fill:SetColorTexture(fc[1], fc[2], fc[3])
                 c.fill:Show()
             else
@@ -590,7 +627,13 @@ function PR.NewTreePanel(o)
             end
             local c = row[7]
             if c then l.value:SetTextColor(c[1], c[2], c[3]) else l.value:SetTextColor(1, 1, 1) end
-            if row[9] ~= nil then local h = KeyHover(l); h.tip = row[9]; h:Show()
+            if row[9] ~= nil then
+                local h = KeyHover(l)
+                h.tip = row[9]
+                h:ClearAllPoints()                 -- the key, and the bar with it on a bar row: the whole row
+                h:SetPoint("TOPLEFT", l.key, "TOPLEFT")
+                h:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT")
+                h:Show()
             elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
             local segs = row[8]
