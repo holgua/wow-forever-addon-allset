@@ -274,6 +274,16 @@ ITEM_DB = ITEM_DB or {
                .. "from kills is increased by 5%. (1 Sec Cooldown)" },                              -- Boiled Clams (Forever)
     [90002] = { 0, 5, 15, "Use: Feeds you." },                       -- made up: a Food & Drink item that restores nothing
     [118] = { 0, 1, 1, "Use: Restores 70 to 90 health." },                                           -- Minor Healing Potion
+    [858] = { 0, 1, 3, "Use: Restores 140 to 180 health." },                                         -- Lesser Healing Potion
+    [929] = { 0, 1, 12, "Use: Restores 280 to 360 health." },                                         -- Healing Potion
+    [1710] = { 0, 1, 21, "Use: Restores 455 to 585 health." },                                        -- Greater Healing Potion
+    [2455] = { 0, 1, 5, "Use: Restores 140 to 180 mana." },                                           -- Minor Mana Potion
+    [3385] = { 0, 1, 14, "Use: Restores 280 to 360 mana." },                                          -- Lesser Mana Potion
+    [2456] = { 0, 1, 5, "Use: Restores 90 to 150 mana and health." },                                 -- Minor Rejuvenation Potion
+    [2459] = { 0, 1, 5, "Use: Increases run speed by 50% for 15 sec." },                              -- Swiftness Potion
+    [3382] = { 0, 1, 2, "Use: Regenerate 2 health every 5 sec for 1 hour." },                          -- Weak Troll's Blood Potion
+    [5512] = { 0, 1, 1, "Use: Instantly restores 100 health.", name = "Minor Healthstone" },          -- as if filed as a potion
+    [2454] = { 0, 2, 2, "Use: Increases Strength by 4 for 1 hour." },                                 -- Elixir of Lion's Strength
     [1251] = { 0, 7, 1, "Use: Heals 66 damage over 6 sec." },                                         -- Linen Bandage
     [2589] = { 7, 5, 0, nil },                                                                        -- Linen Cloth
     [769] = { 7, 8, 0, nil, diet = "Meat", ilvl = 7 },                                                -- Chunk of Boar Meat
@@ -304,7 +314,7 @@ C_TooltipInfo = {
         if not it then return nil end
         if it.late then return { lines = { { leftText = RETRIEVING_ITEM_INFO } } } end
         local use = not it.noUse and it[4]
-        return { lines = { { leftText = "Item " .. id }, { leftText = "Requires Level " .. it[3] }, use and { leftText = use } or nil } }
+        return { lines = { { leftText = it.name or ("Item " .. id) }, { leftText = "Requires Level " .. it[3] }, use and { leftText = use } or nil } }
     end,
 }
 GetLocale = function() return LOCALE or "enUS" end

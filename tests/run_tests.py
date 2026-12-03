@@ -1068,7 +1068,7 @@ def open_panel(w, viewer, member):       # green and grey badges have faded by n
 
 
 open_debug_panel = open_panel
-CATEGORIES = ["Player", "AllSet", "Talents", "Equipment", "Food and drink", "Reagents", "Bags", "AddOns", "Cache",
+CATEGORIES = ["Player", "AllSet", "Talents", "Equipment", "Consumables", "Reagents", "Bags", "AddOns", "Cache",
               "Network (closed)"]
 
 w32 = World(talent_party())
@@ -1104,7 +1104,7 @@ check(d["groups"][3] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%)
       "Tabard = Not equipped").replace("{N}", N),
       "panel: equipment, every slot in order: item, item level, durability, Not equipped for an empty one: "
       + d["groups"][3])
-check(d["groups"][4] == "Food and drink: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}".replace("{N}", N),
+check(d["groups"][4] == "Consumables: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}; Health potions = 0{N}; Mana potions = 0{N}".replace("{N}", N),
       "panel: food and drink, each count with its source and age: " + d["groups"][4])
 check(d["groups"][5] == "Reagents: Reagent = Rebirth seeds; Item IDs = 17034, 17035, 17036, 17037, 17038; "
       "Count = No spell uses it yet" + N + "; List version = 1",
@@ -1156,7 +1156,7 @@ check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ag
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
 check(head(d["groups"][8]) == head(cache), "panel: the Cache category is the same in every player's panel: " + d["groups"][8])
 check(d["groups"][2:8] == ["Talents: Unspent talent points = None", "Equipment: Equipped items = None",
-      "Food and drink: Buff food = None; Plain food = None; Pet food = None",
+      "Consumables: Buff food = None; Plain food = None; Health potions = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
       "panel: no talents, equipment, food, reagent, bags or add-on row: %r" % d["groups"][2:8])
@@ -1733,7 +1733,7 @@ w40d.slash(LEAD, ""); w40d.run(3.5)
 check(V(w40d.open(LEAD, "Borin Stonehand"), "Reagents/Count") == "Unknown, older AllSet" and w40d.badge(LEAD, "Borin Stonehand")[0] == "installed",
       "an AllSet without reagents: Unknown, older AllSet, not judged")
 
-# 41. Food and drink: buff food, plain food and drinks that fit each player's level, counted on their own client
+# 41. Consumables: buff food, plain food and drinks that fit each player's level, counted on their own client
 def food_party():
     p = party()
     # Borin, warrior, level 20: no mana, so no drinks. Bread (level 1) is too low for him, Crystal Water too high
@@ -1756,27 +1756,28 @@ w41.run(4)
 w41.slash(LEAD, ""); w41.run(3.5)
 answer = next(m for s_, m, _ in w41.sent if m.startswith("A;") and s_ == "Borin Stonehand")
 check(",food=" in answer, "food: its fingerprint travels in the answer: " + answer)
-check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,10,-") and food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14"),
+check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,10,-,0,-") and food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14,0,0"),
       "food: one row per player, buff food, plain food, drinks; '-' for no mana: %r"
       % [food_row(w41, "Borin Stonehand"), food_row(w41, "Cira Moonwhisper")])
 check(w41.badge(LEAD, "Borin Stonehand")[0] != "notready", "food and drink make nobody not ready")
 o = w41.open(LEAD, "Borin Stonehand")
-check(G(o, "Food and drink") == "Food and drink: Buff food = 3; Plain food = 10", "overlay: no drinks for a player without mana: %r" % G(o, "Food and drink"))
+check(G(o, "Consumables") == "Consumables: Buff food = 3; Plain food = 10; Health potions = 0", "overlay: no drinks for a player without mana: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, "Cira Moonwhisper")
-check(G(o, "Food and drink") == "Food and drink: Buff food = 0; Plain food = 16; Drinks = 14", "overlay: Cira: %r" % G(o, "Food and drink"))
+check(G(o, "Consumables") == "Consumables: Buff food = 0; Plain food = 16; Drinks = 14; Health potions = 0; Mana potions = 0", "overlay: Cira: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, LEAD)
-check(G(o, "Food and drink") == "Food and drink: Buff food = 0; Plain food = 0; Drinks = 0", "overlay: yourself, nothing in your bags: %r" % G(o, "Food and drink"))
-_g = G(w41.open(LEAD, "Dax Ironfoot"), "Food and drink")
-check(_g == "Food and drink: Buff food = None; Plain food = None; Pet food = None", "no AllSet, a hunter: None: %r" % _g)
-check(G(w41.open(LEAD, "Eli Dawnshade"), "Food and drink") == "Food and drink: Buff food = None; Plain food = None", "offline, never checked: None")
+check(G(o, "Consumables") == "Consumables: Buff food = 0; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0", "overlay: yourself, nothing in your bags: %r" % G(o, "Consumables"))
+_g = G(w41.open(LEAD, "Dax Ironfoot"), "Consumables")
+check(_g == "Consumables: Buff food = None; Plain food = None; Health potions = None; Pet food = None", "no AllSet, a hunter: None: %r" % _g)
+check(G(w41.open(LEAD, "Eli Dawnshade"), "Consumables") == "Consumables: Buff food = None; Plain food = None; Health potions = None", "offline, never checked: None")
 d = open_debug_panel(w41, LEAD, "Borin Stonehand")
-fg = next(x for x in d["groups"] if x.startswith("Food and drink"))
-check(re.fullmatch(r"Food and drink: Buff food = 3 · network, \d+ s ago; Plain food = 10 · network, \d+ s ago", fg) is not None,
+fg = next(x for x in d["groups"] if x.startswith("Consumables"))
+check(re.fullmatch(r"Consumables: Buff food = 3 · network, \d+ s ago; Plain food = 10 · network, \d+ s ago; Health potions = 0 · network, \d+ s ago", fg) is not None,
       "debug panel: no Drinks row for a player without mana: " + fg)
 d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
-fg = next(x for x in d["groups"] if x.startswith("Food and drink"))
-check(re.fullmatch(r"Food and drink: Buff food = 0 · network, \d+ s ago; Plain food = 16 · network, \d+ s ago; "
-                   r"Drinks = 14 · network, \d+ s ago", fg) is not None, "debug panel: three counts, each with source and age: " + fg)
+fg = next(x for x in d["groups"] if x.startswith("Consumables"))
+check(re.fullmatch(r"Consumables: Buff food = 0 · network, \d+ s ago; Plain food = 16 · network, \d+ s ago; "
+                   r"Drinks = 14 · network, \d+ s ago; Health potions = 0 · network, \d+ s ago; "
+                   r"Mana potions = 0 · network, \d+ s ago", fg) is not None, "debug panel: five counts, each with source and age: " + fg)
 
 # Eating: one F message, the leader asks, the row arrives; no chat line, no badge back
 gb41 = w41.g("Borin Stonehand")
@@ -1786,10 +1787,10 @@ start = len(w41.sent)
 gb41.CONTENTS[0][2][2] = 4
 w41.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w41.run(2)
 sent = [m for _, m, _ in news(w41.sent[start:])]
-check([m[0] for m in sent] == ["F", "K", "I"] and sent[-1].endswith(";food;" + sent[-1].split(";")[4] + ";1/1;3,4,-"),
+check([m[0] for m in sent] == ["F", "K", "I"] and sent[-1].endswith(";food;" + sent[-1].split(";")[4] + ";1/1;3,4,-,0,-"),
       "eating: one F message, the leader asks, Borin whispers the row: %r" % sent)
 open_panel(w41, LEAD, "Borin Stonehand")
-check(G(w41.panel(LEAD), "Food and drink") == "Food and drink: Buff food = 3; Plain food = 4", "overlay: after eating")
+check(G(w41.panel(LEAD), "Consumables") == "Consumables: Buff food = 3; Plain food = 4; Health potions = 0", "overlay: after eating")
 check(len(w41.prints(LEAD)) == prints, "eating writes no chat line")
 
 # A level-up: food that was fine is now too low (cornbread, level 15, at level 31)
@@ -1797,7 +1798,7 @@ w41.now += 40; w41.run(0)
 w41.members[1]["level"] = 31
 w41.sync_roster(frames=False)
 w41.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 31); w41.run(2)
-check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,0,-"), "level-up: plain food below the window no longer counts, buff food still does: %r"
+check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,0,-,0,-"), "level-up: plain food below the window no longer counts, buff food still does: %r"
       % food_row(w41, "Borin Stonehand"))
 
 # An item the game hasn't loaded yet: left out and asked for, counted once the game has it
@@ -1806,12 +1807,12 @@ gc41.ITEM_DB[1205].late = True
 gc41.CONTENTS[1][8] = w41.clients["Cira Moonwhisper"].table_from([1205, 6])
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
-check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14") and 1205 in list(gc41.LOAD_REQUESTS.values()),
+check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14,0,0") and 1205 in list(gc41.LOAD_REQUESTS.values()),
       "an item not loaded yet is left out and asked for: %r" % food_row(w41, "Cira Moonwhisper"))
 gc41.ITEM_DB[1205].late = None
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 1205, True); w41.run(2)
-check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20"), "once loaded, it counts: %r" % food_row(w41, "Cira Moonwhisper"))
+check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20,0,0"), "once loaded, it counts: %r" % food_row(w41, "Cira Moonwhisper"))
 start = len(w41.sent)
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 4540, True); w41.run(2)
@@ -1822,17 +1823,17 @@ check(len(news(w41.sent[start:])) == 0, "an item load with nothing waiting reads
 gc41.ITEM_DB[3770].noUse = True
 gc41.CONTENTS[1][9] = w41.clients["Cira Moonwhisper"].table_from([3770, 5])
 gc41.PR.RefreshOwnRows("food")
-check(gc41.PR.OwnRow("food").value == "0,16,20" and gc41.PR.FoodPending()
+check(gc41.PR.OwnRow("food").value == "0,16,20,0,0" and gc41.PR.FoodPending()
       and 3770 in list(gc41.LOAD_REQUESTS.values()),
       "food: no \"Use:\" line yet: left out, asked for again: %r" % gc41.PR.OwnRow("food").value)
 gc41.ITEM_DB[3770].noUse = None
 gc41.PR.RefreshOwnRows("food")
-check(gc41.PR.OwnRow("food").value == "0,21,20", "food: Mutton Chop counts once its \"Use:\" line is there: %r"
+check(gc41.PR.OwnRow("food").value == "0,21,20,0,0", "food: Mutton Chop counts once its \"Use:\" line is there: %r"
       % gc41.PR.OwnRow("food").value)
 # Boiled Clams (level 1) is buff food: it counts at any level (Holger, 3 Dec 2026), at 19 as at 10
 gc41.CONTENTS[1][10] = w41.clients["Cira Moonwhisper"].table_from([5525, 3])
 gc41.PR.RefreshOwnRows("food")
-check(gc41.PR.OwnRow("food").value == "3,21,20", "food: Boiled Clams (level 1) counts as buff food at 19: %r"
+check(gc41.PR.OwnRow("food").value == "3,21,20,0,0", "food: Boiled Clams (level 1) counts as buff food at 19: %r"
       % gc41.PR.OwnRow("food").value)
 orig_level = gc41.UnitLevel
 gc41.UnitLevel = w41.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 10 end return 1 end")
@@ -1846,7 +1847,54 @@ check(not gc41.PR.FoodPending(), "food: an item that restores nothing stops bein
 gc41.CONTENTS[1][9] = None; gc41.CONTENTS[1][10] = None; gc41.CONTENTS[1][11] = None
 gc41.UnitLevel = orig_level
 gc41.PR.RefreshOwnRows("food")
-check(gc41.PR.OwnRow("food").value == "0,16,20", "food: back as before")
+check(gc41.PR.OwnRow("food").value == "0,16,20,0,0", "food: back as before")
+
+# Health and mana potions (Holger, 3 Dec 2026): Consumable > Potion items whose "Use:" line restores health or mana, at
+# most 15 levels below the player, counted in the food row. Cira is a level 19 druid.
+_cc = w41.clients["Cira Moonwhisper"]
+_potions = {5: [929, 3], 6: [858, 5], 7: [1710, 2], 8: [2455, 2], 9: [2456, 1], 10: [2459, 4], 11: [3382, 6],
+            12: [5512, 1], 13: [2454, 3], 14: [1251, 10]}
+for slot_, item_ in _potions.items():
+    gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
+for _ in range(3):                                   # the potions that restore nothing are read 3 times, then left
+    gc41.PR.RefreshOwnRows("food")
+check(gc41.PR.OwnRow("food").value == "0,16,20,4,3",
+      "potions: 3 Healing Potions (level 12) and a Rejuvenation Potion are health potions, 2 Minor Mana Potions and the "
+      "Rejuvenation Potion mana potions; a Lesser Healing Potion (3) is too low, a Greater one (21) too high; Swiftness, "
+      "Troll's Blood (regenerates), a Healthstone, an elixir and a bandage are no potions: %r" % gc41.PR.OwnRow("food").value)
+check(not gc41.PR.FoodPending(), "potions: nothing left waiting after 3 reads")
+for slot_ in _potions:                               # out of the bags and back in: a change to announce
+    gc41.CONTENTS[0][slot_] = None
+gc41.PR.RefreshOwnRows("food")
+for slot_, item_ in _potions.items():
+    gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
+w41.now += 40; w41.run(0)
+w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
+check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20,4,3"), "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
+gl41 = w41.g(LEAD)
+gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
+dc = w41.details(LEAD)
+check(dc["rows"]["Consumables/Health potions"] == "4 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
+      and dc["bars"]["Consumables/Health potions"][:2] == (4, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
+      "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
+d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
+fg = next(x for x in d["groups"] if x.startswith("Consumables"))
+check(re.search(r"; Health potions = 4 · network, \d+ s ago; Mana potions = 3 · network, \d+ s ago$", fg) is not None,
+      "potions: the debug panel's counts with source and age: %r" % fg)
+# A food row from an AllSet before potions: three counts, the potion rows say older AllSet
+_cc.execute("AllSet.readFood = AllSet.ITEM_BY_NAME.food.read; AllSet.ITEM_BY_NAME.food.read = function() return '0,16,20' end")
+w41.now += 40; w41.run(0)
+w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
+gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
+dc = w41.details(LEAD)
+check(dc["rows"]["Consumables/Drinks"] == "20 left" and dc["rows"]["Consumables/Health potions"] == "Unknown, older AllSet"
+      and dc["rows"]["Consumables/Mana potions"] == "Unknown, older AllSet",
+      "potions: a row without potions from an older AllSet: %r" % dc["groups"])
+_cc.execute("AllSet.ITEM_BY_NAME.food.read = AllSet.readFood")
+for slot_ in _potions:
+    gc41.CONTENTS[0][slot_] = None
+gc41.PR.RefreshOwnRows("food")
+check(gc41.PR.OwnRow("food").value == "0,16,20,0,0", "potions: back as before")
 
 # The game hides the mana value (secret): the class decides
 gb41.MANA_SECRET = True
@@ -1866,17 +1914,17 @@ check(re.search(r"\[Unknown values\]; (Borin Stonehand = food · the game has no
                 r"Borin Stonehand = food · the game has no API for it); \[Values per player\]", cache) is not None,
       "panel: Cache: one row per unknown value: the player, the key and why: " + cache)
 w42.g(LEAD).DEBUG_TOGGLE("Cache"); w42.g(LEAD).PR.HideDebugPanel()
-check(V(w42.open(LEAD, "Borin Stonehand"), "Food and drink/Buff food") == "Unknown, the game didn't say"
-      and V(w42.open(LEAD, "Cira Moonwhisper"), "Food and drink/Buff food") == "Unknown, the game didn't say",
+check(V(w42.open(LEAD, "Borin Stonehand"), "Consumables/Buff food") == "Unknown, the game didn't say"
+      and V(w42.open(LEAD, "Cira Moonwhisper"), "Consumables/Buff food") == "Unknown, the game didn't say",
       "no tooltip API, or a client not in English: Unknown")
-fg = next(x for x in open_debug_panel(w42, LEAD, "Cira Moonwhisper")["groups"] if x.startswith("Food and drink"))
-check(fg.startswith("Food and drink: Buff food = Unknown, the game didn't say · network, "), "debug panel: unknown: " + fg)
+fg = next(x for x in open_debug_panel(w42, LEAD, "Cira Moonwhisper")["groups"] if x.startswith("Consumables"))
+check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · network, "), "debug panel: unknown: " + fg)
 w43 = World(party()[:3])
 w43.clients["Borin Stonehand"].execute("AllSet.ITEMS[6] = nil; AllSet.ITEM_BY_NAME.food = nil")
 w43.slash(LEAD, ""); w43.run(3.5)
-check(G(w43.open(LEAD, "Borin Stonehand"), "Food and drink") == "Food and drink: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet", "an AllSet without food: Unknown, older AllSet")
-fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Food and drink"))
-check(fg == "Food and drink: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet", "debug panel: older AllSet: " + fg)
+check(G(w43.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Health potions = Unknown, older AllSet", "an AllSet without food: Unknown, older AllSet")
+fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Consumables"))
+check(fg == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Health potions = Unknown, older AllSet", "debug panel: older AllSet: " + fg)
 
 # 42. The minimap button: shows AllSet is loaded, a click opens your own panel, drag moves it, /allset minimap off hides it
 w37 = World(party()[:3])
@@ -1956,7 +2004,7 @@ check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterBu
       "character sheet: a client without it gets no button and no error")
 
 
-# 44. Hunter pet food: what the hunter's pet eats and still likes, in the Food and drink branch
+# 44. Hunter pet food: what the hunter's pet eats and still likes, in the Consumables branch
 def pet_party():
     p = party()[:4]
     p[3].update(addon=True, level=40, pet=(40, ["Meat", "Fish"]))
@@ -1976,17 +2024,18 @@ check(",petFood=13" in answers["Dax Ironfoot"] and all("petFood=" not in m for s
       "pet food: inline in a hunter's answer only: %r" % sorted(answers.values()))
 check(not any(";petFood;" in m for _, m, _ in w44.sent if m.startswith("K;")), "pet food: inline, nobody asks for it")
 o = w44.open(LEAD, "Dax Ironfoot")
-check(G(o, "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = 13", "overlay: pet food last on the food line: %r" % G(o, "Food and drink"))
-check(G(w44.open(LEAD, "Borin Stonehand"), "Food and drink") == "Food and drink: Buff food = 0; Plain food = 0", "overlay: no pet food for other classes")
+check(G(o, "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = 13", "overlay: pet food last on the food line: %r" % G(o, "Consumables"))
+check(G(w44.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = 0; Plain food = 0; Health potions = 0", "overlay: no pet food for other classes")
 d = open_debug_panel(w44, LEAD, "Dax Ironfoot")
-fg = next(x for x in d["groups"] if x.startswith("Food and drink"))
-check(re.fullmatch(r"Food and drink: Buff food = 5 · network, \d+ s ago; Plain food = 0 · network, \d+ s ago; "
-                   r"Drinks = 0 · network, \d+ s ago; Pet food = 13 · network, \d+ s ago", fg) is not None,
-      "debug panel: Pet food in the Food and drink branch: " + fg)
+fg = next(x for x in d["groups"] if x.startswith("Consumables"))
+check(re.fullmatch(r"Consumables: Buff food = 5 · network, \d+ s ago; Plain food = 0 · network, \d+ s ago; "
+                   r"Drinks = 0 · network, \d+ s ago; Health potions = 0 · network, \d+ s ago; "
+                   r"Mana potions = 0 · network, \d+ s ago; Pet food = 13 · network, \d+ s ago", fg) is not None,
+      "debug panel: Pet food in the Consumables branch: " + fg)
 open_debug_panel(w44, LEAD, "Borin Stonehand"); w44.g(LEAD).DEBUG_TOGGLE("Cache")
 d = w44.panel(LEAD)
 check("Players in sync = 4 of 4;" in d["groups"][8]
-      and "Pet food" not in next(x for x in d["groups"] if x.startswith("Food and drink")),
+      and "Pet food" not in next(x for x in d["groups"] if x.startswith("Consumables")),
       "debug panel: not a hunter: no Pet food row, not sent: %r" % d["groups"][8])
 
 # The pet goes away: no pet out. One F message, nothing asked, no chat line
@@ -1999,7 +2048,7 @@ w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
 sent = [m for _, m, _ in w44.sent[start:]]
 check(len(sent) == 1 and sent[0].startswith("F;") and "petFood=-" in sent[0], "pet dismissed: one F message: %r" % sent)
 open_panel(w44, LEAD, "Dax Ironfoot")
-check(G(w44.panel(LEAD), "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = No pet out" and len(w44.prints(LEAD)) == prints,
+check(G(w44.panel(LEAD), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = No pet out" and len(w44.prints(LEAD)) == prints,
       "overlay: no pet out, no chat line")
 # Another pet that eats bread: the game's answer per item is asked again for the new diet
 w44.now += 40; w44.run(0)
@@ -2022,15 +2071,15 @@ p45 = pet_party()
 p45[3]["no_pet_api"] = True
 w45 = World(p45)
 w45.slash(LEAD, ""); w45.run(3.5)
-check(G(w45.open(LEAD, "Dax Ironfoot"), "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = Unknown, the game didn't say", "no pet API: unknown")
-fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Food and drink"))
+check(G(w45.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = Unknown, the game didn't say", "no pet API: unknown")
+fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "debug panel: " + fg)
 w46 = World(pet_party())
 w46.clients["Dax Ironfoot"].execute("AllSet.ITEMS[7] = nil; AllSet.ITEM_BY_NAME.petFood = nil")
 w46.slash(LEAD, ""); w46.run(3.5)
-check(G(w46.open(LEAD, "Dax Ironfoot"), "Food and drink") == "Food and drink: Buff food = 5; Plain food = 0; Drinks = 0; Pet food = Unknown, older AllSet",
+check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = Unknown, older AllSet",
       "an AllSet without pet food: unknown, older AllSet")
-fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Food and drink"))
+fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(fg.endswith("; Pet food = Unknown, older AllSet"), "debug panel: older AllSet: " + fg)
 
 # ---------------------------------------------------------------------------
@@ -2257,7 +2306,8 @@ def details_party():
     # with durability, a ring without
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
-    p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10]}}
+    # Healing Potion (level 12) and Lesser Mana Potion (14) fit level 21, Minor Mana Potion (5) is too low
+    p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
     p[0]["durability"] = {3: [70, 70], 5: [20, 100]}
     p[0]["equipped"] = {3: 27, 5: 25, 11: 22}
     # the levels Arin's game says the items require: shoulders 20, chest 12, ring 5 (the others: none)
@@ -2285,19 +2335,28 @@ check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colo
 check(not g47.AllSetDetailsPanel.stripe.shown and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
-DETAILS = ["Talents", "Bags", "Equipment"]
-check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: three categories in order: %r" % dp["groups"])
+DETAILS = ["Talents", "Bags", "Consumables", "Equipment"]
+check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: four categories in order: %r" % dp["groups"])
 check(dp["groups"][0] == "Talents: Unspent talent points = None"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][0])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
-check(dp["groups"][1] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; "
-      "Plain food = 10 left; Drinks = 0 left", "details: Bags: free / all slots, buff food, plain food and drinks left: " + dp["groups"][1])
+check(dp["groups"][1] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
+      "details: Bags: free / all slots, bag space only: " + dp["groups"][1])
+# Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
+check(dp["groups"][2] == "Consumables: Buff food = 51 left; Plain food = 10 left; Drinks = 0 left; "
+      "Health potions = 2 left; Mana potions = 6 left",
+      "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][2])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-check(dp["bars"] == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
-                     "Bags/Plain food": (10, 20, GREEN), "Bags/Drinks": (0, 20, RED)},
+check(dp["bars"] == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
+                     "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
+                     "Consumables/Drinks": (0, 20, RED), "Consumables/Health potions": (2, 5, YELLOW),
+                     "Consumables/Mana potions": (5, 5, GREEN)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
-      "still the free ones; buff food, plain food and drinks by what is left up to 20: %r" % dp["bars"])
+      "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
+pc = lambda n: tuple(g47.PR.PotionColor(n).values())
+check([pc(n) for n in (0, 1, 2, 3, 5, 9)] == [RED, YELLOW, YELLOW, GREEN, GREEN, GREEN],
+      "details: potions: red at none, yellow at 1 or 2, green from 3")
 sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
       "details: buff food, plain food and drinks: red below 5, yellow below 10, green from 10")
@@ -2305,9 +2364,9 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][2] == "Equipment:  = doll" and "Equipment/Durability" not in eq,
+check(dp["groups"][3] == "Equipment:  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: only the paper doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r"
-      % dp["groups"][2])
+      % dp["groups"][3])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
 # grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
@@ -2497,16 +2556,19 @@ w47.slash(LEAD, ""); w47.run(3.5)
 borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
-check(db["rows"]["Bags/Buff food"] == "0 left" and db["bars"]["Bags/Buff food"] == (0, 20, RED)
-      and db["rows"]["Bags/Plain food"] == "4 left" and db["bars"]["Bags/Plain food"] == (4, 20, RED)
-      and "Bags/Drinks" not in db["rows"],
-      "details: no Drinks row for a player without mana: %r" % db["groups"][1])
+check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
+      and db["rows"]["Consumables/Plain food"] == "4 left" and db["bars"]["Consumables/Plain food"] == (4, 20, RED)
+      and db["rows"]["Consumables/Health potions"] == "0 left" and db["bars"]["Consumables/Health potions"] == (0, 5, RED)
+      and "Consumables/Drinks" not in db["rows"] and "Consumables/Mana potions" not in db["rows"],
+      "details: no Drinks and no Mana potions row for a player without mana: %r" % db["groups"][2])
 check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "details: network equipment row")
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
 check(dd["groups"] == ["Talents: Unspent talent points = Unknown",
-                           "Bags: Bags = Unknown; Buff food = Unknown; Plain food = Unknown; Drinks = Unknown",
+                           "Bags: Bags = Unknown",
+                           "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
+                           "Health potions = Unknown; Mana potions = Unknown",
                            "Equipment: Equipped items = Unknown"],
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
 check(not dd["icons"] and not dd["textColors"], "details: unknown rows: no icon, no colour: %r" % dd["icons"])
@@ -2575,7 +2637,8 @@ check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and not
 check(g47.AllSetDB.detailsCollapsed is None, "details: nothing closed, nothing saved")
 rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
-check([x[2] for x in stripes if x[0] == "Bags"] == [False, True, False, True, False]
+check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
+      and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True, False]
       and [x[2] for x in stripes if x[0] == "Equipment"] == [False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
 check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
@@ -2670,7 +2733,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 37700, "budget: first check in a raid of 40 is at most 37.7 KB, rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 37900, "budget: first check in a raid of 40 is at most 37.9 KB (health and mana potions in the food row, 3 Dec 2026), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
