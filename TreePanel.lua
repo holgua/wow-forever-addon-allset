@@ -19,7 +19,7 @@ function PR.ModelPool()
         usedE = usedE + 1
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
-        e[1], e[2], e[3], e[4], e[5], e[6], e[7] = k, v, nil, nil, nil, nil, nil
+        e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10] = k, v, nil, nil, nil, nil, nil, nil, nil, nil
         return e
     end
     function p.L()
@@ -47,6 +47,21 @@ function PR.ModelPool()
         e[6], e[7] = icon, color
         return e
     end
+    -- A row whose value is a row of small bars side by side, one per thing (Durability: one per item), each filled
+    -- part of total in color; p.Seg adds one. tip is handed to the panel's tooltip function when the mouse is on it.
+    function p.Segments(rows, k)
+        local e = p.Add(rows, k, "")
+        e[8] = p.L()
+        return e
+    end
+    function p.Seg(e, part, total, color, tip)
+        local s = p.E(nil, nil)
+        s[3], s[4], s[5], s[10] = part, total, color, tip
+        e[8][#e[8] + 1] = s
+        return s
+    end
+    -- What the tooltip of a row's key shows (handed to the panel's tooltip function)
+    function p.KeyTip(e, tip) e[9] = tip; return e end
     function p.Grp(name, rows, subs)
         local g = p.L()
         g.name, g.rows, g.subs = name, rows, subs
@@ -77,6 +92,7 @@ local GOLD = { 1, 0.82, 0 }
 --   model         function(guid, closed) -> { name, class, groups = { { name, rows = { { key, value } }, subs } } } or
 --                 nil when the player isn't in the group any more; closed(path) says what is closed
 --   refresh       what redraws it twice a second (f.Refresh when not given)
+--   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip)
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
@@ -241,6 +257,48 @@ function PR.NewTreePanel(o)
         return l.bar
     end
 
+    -- Tooltips: the game's GameTooltip, filled by o.tooltip with what the model handed over (self.tip)
+    local function TipEnter(self)
+        if not (o.tooltip and self.tip ~= nil and GameTooltip) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        o.tooltip(self.tip, f.guid)
+        GameTooltip:Show()
+    end
+    local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
+
+    -- A row's segments: small bars made the first time a row needs that many, each with its own tooltip
+    local SEG_GAP = 2
+    local function Seg(l, i)
+        l.segs = l.segs or {}
+        if not l.segs[i] then
+            local b = CreateFrame("StatusBar", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+            b:SetHeight(BAR_H)
+            b:SetStatusBarTexture(BarTexture())
+            if b.SetBackdrop then
+                b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+                b:SetBackdropColor(0, 0, 0, 0.6)
+                b:SetBackdropBorderColor(0, 0, 0, 1)
+            end
+            b:EnableMouse(true)
+            b:SetScript("OnEnter", TipEnter)
+            b:SetScript("OnLeave", TipLeave)
+            l.segs[i] = b
+        end
+        return l.segs[i]
+    end
+    -- An invisible frame over a key, for its tooltip
+    local function KeyHover(l)
+        if not l.keyHover then
+            local h = CreateFrame("Frame", nil, f.content)
+            h:SetAllPoints(l.key)
+            h:EnableMouse(true)
+            h:SetScript("OnEnter", TipEnter)
+            h:SetScript("OnLeave", TipLeave)
+            l.keyHover = h
+        end
+        return l.keyHover
+    end
+
     local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
     -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
@@ -268,7 +326,27 @@ function PR.NewTreePanel(o)
             end
             local c = row[7]
             if c then l.value:SetTextColor(c[1], c[2], c[3]) else l.value:SetTextColor(1, 1, 1) end
-            if row[3] then
+            if row[9] ~= nil then local h = KeyHover(l); h.tip = row[9]; h:Show()
+            elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+            local segs = row[8]
+            l.nSegs = segs and #segs or 0
+            if l.nSegs > 0 then
+                local w = (VALUE_W - SEG_GAP * (l.nSegs - 1)) / l.nSegs
+                for i, s in ipairs(segs) do
+                    local b = Seg(l, i)
+                    b:SetWidth(w)
+                    b:SetMinMaxValues(0, math.max(1, s[4]))
+                    b:SetValue(s[3])
+                    b:SetStatusBarColor(s[5][1], s[5][2], s[5][3])
+                    b.tip = s[10]
+                    b:Show()
+                end
+            end
+            for i = l.nSegs + 1, l.segs and #l.segs or 0 do l.segs[i]:Hide(); l.segs[i].tip = nil end
+            if l.nSegs > 0 then
+                if l.bar then l.bar:Hide() end
+                l.value:SetText(""); l.value:Hide()
+            elseif row[3] then
                 local b = Bar(l)
                 b:SetMinMaxValues(0, math.max(1, row[4]))
                 b:SetValue(row[3])
@@ -282,7 +360,8 @@ function PR.NewTreePanel(o)
                 l.value:Show()
             end
             Mark("row", l, path, nil, ROW_X)
-            y = y - math.max(H(l.key), (row[3] or row[6]) and BAR_H or 0, row[3] and 0 or H(l.value)) - 5
+            local bar = row[3] or l.nSegs > 0
+            y = y - math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value)) - 5
         end
     end
 
@@ -317,6 +396,12 @@ function PR.NewTreePanel(o)
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
+            local w = l.nSegs and l.nSegs > 0 and (VALUE_W - SEG_GAP * (l.nSegs - 1)) / l.nSegs
+            for i = 1, w and l.nSegs or 0 do
+                local b = l.segs[i]
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + COL_W - 8 - VALUE_W + (i - 1) * (w + SEG_GAP), yy)
+            end
             if l.icon then
                 l.icon:ClearAllPoints()
                 l.icon:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + ROW_X + KEY_W + 12 + (ICON_W - ICON) / 2, yy)
@@ -334,6 +419,9 @@ function PR.NewTreePanel(o)
             l.key:Hide(); l.value:Hide()
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
+            if l.keyHover then l.keyHover:Hide() end
+            if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
+            l.nSegs = 0
         end
         nCat, nSub, nLine, nBlocks = 0, 0, 0, 0
         f.drawnCount = 0

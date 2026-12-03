@@ -69,8 +69,18 @@ UIParent = Obj("Frame")
 UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen
 GameTooltip = Obj("GameTooltip")
 GameTooltip.lines = {}
-function GameTooltip:SetText(t) self.lines = { t } end
-function GameTooltip:AddLine(t) self.lines[#self.lines + 1] = t end
+GameTooltip.colors = {}
+-- lines: the text of each line (a double line as "left  right"); colors: { r, g, b } of each (of the right side)
+function GameTooltip:SetText(t, r, g, b) self.lines = { t }; self.colors = { { r or 1, g or 0.82, b or 0 } } end
+function GameTooltip:AddLine(t, r, g, b)
+    self.lines[#self.lines + 1] = t
+    self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
+end
+function GameTooltip:AddDoubleLine(l, rt, _, _, _, r, g, b)
+    self.lines[#self.lines + 1] = l .. "  " .. rt
+    self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
+end
+function GameTooltip:SetOwner(o) self.owner = o; self.lines = {}; self.colors = {} end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
 function hooksecurefunc(name, fn)
@@ -452,7 +462,7 @@ function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPane
 function DEBUG_PANEL(frameName)
     local f = _G[frameName or "AllSetDebugPanel"]
     if not f:IsShown() or not rawget(f, "model") then return nil end
-    local groups, colors, rows, bars, icons, tcolors = {}, {}, {}, {}, {}, {}
+    local groups, colors, rows, bars, icons, tcolors, segs = {}, {}, {}, {}, {}, {}, {}
     local cur, parts, path
     local function Flush()
         if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
@@ -478,6 +488,17 @@ function DEBUG_PANEL(frameName)
                 text = bar.text:GetText()
                 bars[d.path .. "/" .. l.key:GetText()] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b }
             end
+            if (rawget(l, "nSegs") or 0) > 0 then
+                assert(not l.value.shown and not (bar and bar.shown), "a row of blocks shows no text or bar beside it")
+                local list = {}
+                for j = 1, l.nSegs do
+                    local b = l.segs[j]
+                    assert(b.shown and b.w and b.w > 0, "every block drawn with a width")
+                    list[j] = { r = b.r, g = b.g, b = b.b, value = b.value, max = b.max, w = b.w, x = b.x }
+                end
+                segs[d.path .. "/" .. l.key:GetText()] = list
+                text = l.nSegs .. " blocks"
+            end
             local icon = rawget(l, "icon")
             if icon and icon.shown then icons[d.path .. "/" .. l.key:GetText()] = icon.tex end
             local v = l.value
@@ -493,7 +514,24 @@ function DEBUG_PANEL(frameName)
     end
     Flush()
     return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars, icons = icons,
-             textColors = tcolors }
+             textColors = tcolors, segs = segs }
+end
+-- Put the mouse on a row's block (index 1, 2, ...) or on its key (index 0) in the panel named; returns GameTooltip's
+-- lines and colours, or nil when nothing there has a tooltip
+function DEBUG_HOVER(rowPath, index, frameName)
+    local f = _G[frameName or "AllSetDebugPanel"]
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
+            local l = d.obj
+            local target = index == 0 and rawget(l, "keyHover") or (index > 0 and rawget(l, "segs") and l.segs[index])
+            if not (target and target.shown and target.sc.OnEnter) then return nil end
+            GameTooltip.lines, GameTooltip.colors = {}, {}
+            target.sc.OnEnter(target)
+            if target.sc.OnLeave then target.sc.OnLeave(target) end
+            return { lines = GameTooltip.lines, colors = GameTooltip.colors }
+        end
+    end
 end
 -- Click a category bar or subcategory in the debug panel (or the panel named) by its path: "AddOns", "Cache/addons"
 function DEBUG_TOGGLE(path, frameName)
