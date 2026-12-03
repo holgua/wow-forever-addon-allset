@@ -1909,22 +1909,56 @@ gb41.MANA_SECRET = True
 gb41.PR.RefreshOwnRows("food")
 check(gb41.PR.OwnRow("food").value.endswith(",-"), "secret mana: a warrior still sends no drinks")
 
-# No tooltip API, a client not in English, an AllSet without the item
+# A German client (deDE): the same counts from the game's German text, quoted from the Forever 1.60.1 client's items.
+# Cira, druid: at level 10 bread (1), fresh water (5) and a Minor Healing Potion (1) fit. At level 45 Clamlette Surprise (buff food, 40), Conjured Sparkling Water (45) and a Greater Mana
+# Potion (31) fit, the bread, water and healing potion are too low.
+p_de = party()[:3]
+p_de[2]["locale"] = "deDE"
+p_de[2]["contents"] = {0: {1: [4540, 6], 2: [2288, 8], 3: [118, 2], 5: [90003, 3], 6: [8078, 12],
+                           7: [6149, 4]}}
+w_de = World(p_de)
+g_de = w_de.g("Cira Moonwhisper")
+_lvl = w_de.clients["Cira Moonwhisper"].eval("function(l) return function(u) if u == 'player' then return l end "
+                                              "return 1 end end")
+g_de.UnitLevel = _lvl(10)
+g_de.PR.RefreshOwnRows("food")
+check(g_de.PR.OwnRow("food").value == "0,6,8,2,0",
+      "German client at level 10: Zähes Brot is plain food, frisches Wasser a drink, Schwacher Heiltrank a health "
+      "potion: %r" % g_de.PR.OwnRow("food").value)
+g_de.UnitLevel = _lvl(45)
+g_de.PR.RefreshOwnRows("food")
+check(g_de.PR.OwnRow("food").value == "3,0,12,0,4",
+      "German client at level 45: Muschelette Surprise (\"werdet Ihr satt\") is buff food, Sprudelwasser a drink, "
+      "Großer Manatrank a mana potion (\"Stellt ... Mana wieder her\"): %r" % g_de.PR.OwnRow("food").value)
+g_de.UnitLevel = _lvl(10)
+w_de.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", True, False); w_de.run(4)
+w_de.slash(LEAD, ""); w_de.run(3.5)
+check(food_row(w_de, "Cira Moonwhisper").endswith(";0,6,8,2,0"),
+      "German client: the row on the wire is the same numbers an English client sends: %r"
+      % food_row(w_de, "Cira Moonwhisper"))
+_o = w_de.open(LEAD, "Cira Moonwhisper")
+check((V(_o, "Consumables/Plain food"), V(_o, "Consumables/Drinks"), V(_o, "Consumables/Health potions"))
+      == ("6", "8", "2"), "an English leader sees a German player's counts: %r" % G(_o, "Consumables"))
+_de_words = w_de.clients["Cira Moonwhisper"].eval("AllSet.TOOLTIP_WORDS.deDE.wellFed")
+check(not g_de.string.find("ein sattel aus leder", _de_words) and g_de.string.find("werdet ihr satt und", _de_words),
+      "German buff food: \"satt\" as a whole word, not inside \"Sattel\"")
+
+# No tooltip API, a client in a language without tooltip words (French), an AllSet without the item
 p42 = party()[:3]
-p42[2]["locale"] = "deDE"
+p42[2]["locale"] = "frFR"
 w42 = World(p42)
 w42.clients["Borin Stonehand"].execute("C_TooltipInfo = nil")
 w42.slash(LEAD, ""); w42.run(3.5)
 w42.g(LEAD).PR.ShowDebugPanel(w42.guid(LEAD)); w42.g(LEAD).DEBUG_TOGGLE("Cache")
 cache = w42.panel(LEAD)["groups"][8]
 check(re.search(r"\[Unknown values\]; (Borin Stonehand = food · the game has no API for it; "
-                r"Cira Moonwhisper = food · game not in English|Cira Moonwhisper = food · game not in English; "
+                r"Cira Moonwhisper = food · game not in English or German|Cira Moonwhisper = food · game not in English or German; "
                 r"Borin Stonehand = food · the game has no API for it); \[Values per player\]", cache) is not None,
       "panel: Cache: one row per unknown value: the player, the key and why: " + cache)
 w42.g(LEAD).DEBUG_TOGGLE("Cache"); w42.g(LEAD).PR.HideDebugPanel()
 check(V(w42.open(LEAD, "Borin Stonehand"), "Consumables/Buff food") == "Unknown, the game didn't say"
       and V(w42.open(LEAD, "Cira Moonwhisper"), "Consumables/Buff food") == "Unknown, the game didn't say",
-      "no tooltip API, or a client not in English: Unknown")
+      "no tooltip API, or a client not in English or German: Unknown")
 fg = next(x for x in open_debug_panel(w42, LEAD, "Cira Moonwhisper")["groups"] if x.startswith("Consumables"))
 check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · network, "), "debug panel: unknown: " + fg)
 w43 = World(party()[:3])
