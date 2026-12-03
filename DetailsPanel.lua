@@ -559,7 +559,7 @@ end
 
 -- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure, in the
 -- game's own slot frames. An item: its icon, framed in its quality colour from Common up as in the character window, a
--- bar along the bottom that fills with what is left of it (100% minus its wear & tear), green, yellow or red by wear &
+-- bar up the slot's inner side that fills with what is left of it (100% minus its wear & tear), green, yellow or red by wear &
 -- tear; no bar while neither its durability nor its age is known. An empty slot: the game's empty slot picture; a slot
 -- no item fits yet at the player's level: dimmed, a dashed grey frame and the level it opens at.
 local EMPTY_ICON = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands",

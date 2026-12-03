@@ -200,7 +200,8 @@ class World:
                               "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
                               "dashed": bool(c.dashed),
                               "bar": round(c.bar, 2) if c.bar is not False else None,
-                              "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None}
+                              "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
+                              "barAt": list(c.barAt.values()) if c.barAt else None}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
                 "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
@@ -2539,11 +2540,17 @@ check(all(doll[s]["border"] == UNCOMMON and doll[s]["text"] == "" and doll[s]["i
 # shoulders (requires 20, 70 / 70): age 1 = 11.5%, durability lost 0%: the bar 88.5% full, green;
 # chest (requires 12, 20 / 100): age 9 = 71.1%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 95.3%
 AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(100, 70 + (a - 8.68) * 30 / 8.68)
-check((doll[3]["bar"], doll[3]["barColor"]) == (round(31 * (1 - AW21(1) / 100), 2), GREEN)
-      and (doll[5]["bar"], doll[5]["barColor"]) == (round(31 * 0.2, 2), RED)
-      and (doll[11]["bar"], doll[11]["barColor"]) == (round(31 * (1 - AW21(16) / 100), 2), RED),
+check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 2), GREEN)
+      and (doll[5]["bar"], doll[5]["barColor"]) == (round(35 * 0.2, 2), RED)
+      and (doll[11]["bar"], doll[11]["barColor"]) == (round(35 * (1 - AW21(16) / 100), 2), RED),
       "details: the bar fills with what is left: shoulders 88.5%% green, chest 20%% red, ring 4.7%% red: %r"
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
+# Holger, 3 Dec 2026 (option B): the bar runs up the slot's inner side, outside the icon, as tall as the slot:
+# right of the left column, left of the right column and of the weapons
+check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37] and doll[5]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37]
+      and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 6, 37],
+      "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
+      % {s: doll[s]["barAt"] for s in (3, 5, 11)})
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
       and doll[1]["border"] is None and not doll[1]["dashed"] and not doll[1]["dimmed"] and doll[1]["bar"] is None,
       "details: an empty slot: the game's empty slot picture as the character window shows it, no bar: %r" % doll[1])

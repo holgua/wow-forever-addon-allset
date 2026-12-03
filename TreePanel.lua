@@ -62,7 +62,7 @@ function PR.ModelPool()
     end
     -- A row that is the game's character window's equipment slots around the player's class crest (p.Cell adds one slot): the slot
     -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
-    -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar along its bottom: how full (0 to
+    -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar up its inner side: how full (0 to
     -- 1, nil for none) and its colour, and upgrade (Pawn's upgrade arrow in its top left corner)
     function p.Doll(rows)
         local e = p.Add(rows, "", "")
@@ -458,7 +458,11 @@ function PR.NewTreePanel(o)
     local WEAPON_END_RIGHT = { 7, 54, 0.67187500, 0.69921875, 0.43750000, 0.85937500 }
     PR.SLOT_FRAME = SLOT_FRAME
     local DASH, DASHES = 7, { 3, 15, 27 }          -- a dashed border: three dashes on each side
-    local CELL_BAR_H = 4
+    -- The wear & tear bar (Holger, 3 Dec 2026, option B: the bar along the bottom got lost on busy icons): up the slot's
+    -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom;
+    -- the weapons' bar on their left, in the 5 px between them. Width, and the gap to the icon
+    local CELL_BAR = { left = { 6, 1 }, right = { 6, 1 }, bottom = { 5, 0 } }
+    PR.DOLL_BAR = CELL_BAR
     local function Cell(l, i)
         local doll = l.doll
         if not l.dollCells[i] then
@@ -491,13 +495,9 @@ function PR.NewTreePanel(o)
                     c.dashes[#c.dashes + 1] = t
                 end
             end
-            c.track = c:CreateTexture(nil, "OVERLAY")          -- the bar along the bottom, on a dark track
-            c.track:SetPoint("BOTTOMLEFT", 3, 3); c.track:SetPoint("BOTTOMRIGHT", -3, 3)
-            c.track:SetHeight(CELL_BAR_H)
-            c.track:SetColorTexture(0, 0, 0, 0.85)
+            c.track = c:CreateTexture(nil, "OVERLAY")          -- the bar up the inner side, outside the icon, on a dark track
+            c.track:SetColorTexture(0, 0, 0, 0.9)
             c.fill = c:CreateTexture(nil, "OVERLAY", nil, 1)
-            c.fill:SetPoint("BOTTOMLEFT", 3, 3)
-            c.fill:SetHeight(CELL_BAR_H)
             c.arrow = c:CreateTexture(nil, "OVERLAY", nil, 2)  -- an upgrade in the bags: the game's green bag arrow
             c.arrow:SetSize(14, 14)
             c.arrow:SetPoint("TOPLEFT", 1, -1)
@@ -605,8 +605,19 @@ function PR.NewTreePanel(o)
             if tc then c.text:SetTextColor(tc[1], tc[2], tc[3]) else c.text:SetTextColor(1, 1, 1) end
             local fill, fc = cell[8], cell[9]
             c.track:SetShown(fill ~= nil)
+            if fill ~= nil and c.barSide ~= side then
+                local bw, gap = CELL_BAR[side][1], CELL_BAR[side][2]
+                c.track:ClearAllPoints()
+                c.track:SetSize(bw, CELL)
+                if side == "left" then c.track:SetPoint("TOPLEFT", c, "TOPRIGHT", gap, 0)
+                else c.track:SetPoint("TOPRIGHT", c, "TOPLEFT", -gap, 0) end
+                c.fill:ClearAllPoints()
+                c.fill:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 1, 1)
+                c.fill:SetWidth(bw - 2)
+                c.barSide = side
+            end
             if fill and fill > 0 then
-                c.fill:SetWidth((CELL - 6) * math.min(fill, 1))
+                c.fill:SetHeight((CELL - 2) * math.min(fill, 1))
                 c.fill:SetColorTexture(fc[1], fc[2], fc[3])
                 c.fill:Show()
             else
