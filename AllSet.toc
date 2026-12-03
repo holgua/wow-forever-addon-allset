@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet
 ## Notes: Badges appear on your group frames by themselves and show who is set up: has AllSet, no AllSet, not ready (a required add-on fails, talent points unspent, gear below 30% durability, no class reagent) or offline. Click a badge for a player's details, the minimap button or character tab for yours.
-## X-Notes-Checked: 0.70-alpha
+## X-Notes-Checked: 0.77-alpha
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB

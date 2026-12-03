@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.77-alpha
+
+- **Wear & tear, explained in the game.** Hold Shift over the Wear & tear bar above the paper doll: its tooltip shows two charts. One is what age leaves of an item, from new to worn out, with a dot for each of the player's items in its quality colour, next to durability's straight line. The other is how many levels an item lasts at each level, for each rarity, marked at the player's level. Without Shift, the tooltip's last line says so.
+- Every wear & tear bar and scale now reads the same way: more is less worn and green, less is more worn and red. An item tooltip's scale runs from worn out on the left to new on the right, like the bars.
+
 ## 0.70-alpha
 
 - Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name.

@@ -25,6 +25,12 @@ local function NOOP() end
 SHARED = {}
 -- Where a frame sits on screen (left, right, top, bottom set by a test), what it holds, and its textures as the
 -- game hands them back (the character window's side tabs are found and copied this way)
+-- a Line: its ends as { point, relativeTo, x, y } (shared, so every fake frame stays as small as before)
+function SHARED.CreateLine(self, _, layer) local l = self:CreateTexture(nil, layer); l.kind = "Line"; return l end
+function SHARED.SetStartPoint(self, p, rel, x, y) self.from = { p, rel, x, y } end
+function SHARED.SetEndPoint(self, p, rel, x, y) self.to = { p, rel, x, y } end
+function SHARED.SetThickness(self, t) self.thickness = t end
+function SHARED.SetDrawLayer(self, l) self.layer = l end
 function SHARED.GetRight(self) return rawget(self, "right") end
 function SHARED.GetBottom(self) return rawget(self, "bottom") end
 function SHARED.GetChildren(self) return (table.unpack or unpack)(rawget(self, "frames") or {}) end
@@ -119,6 +125,8 @@ function CreateFrame(kind, name, parent, template)
     if name then _G[name] = o end
     return o
 end
+SHIFT_DOWN = false
+function IsShiftKeyDown() return SHIFT_DOWN end
 UIParent = Obj("Frame")
 UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen
 GameTooltip = Obj("GameTooltip")
