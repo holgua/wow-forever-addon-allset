@@ -328,7 +328,8 @@ end
 -- Drinks and mana potions are "-" for a player without mana (warriors, rogues): "10,30,-,2,-". Before potions, the
 -- row had only the first three; such a row decodes with potions unknown.
 -- "unknown" when the game has no container, item or tooltip API, or the client's language has no words in
--- PR.TOOLTIP_WORDS (English and German so far; the item text is read in the game's language). Stacks are added up; an item that restores health and mana counts as plain food and as a drink.
+-- PR.TOOLTIP_WORDS (English and German so far; the item text is read in the game's language). Stacks are added up;
+-- an item that restores health and mana counts as plain food and as a drink.
 -- Food and drink are the items of the game's Consumable > Food & Drink class (C_Item.GetItemInfoInstant: class 0,
 -- subclass 5), potions those of Consumable > Potion (1); bandages (7) and elixirs (2) are neither. What kind it is comes
 -- from its "Use:" text on the game's tooltip (C_TooltipInfo.GetItemByID): food restores "health", a drink restores
@@ -556,7 +557,8 @@ for _, item in ipairs(PR.ITEMS) do PR.ITEM_BY_NAME[item.name] = item end
 
 -- Every item's value can be "unknown" when the game doesn't give it, with why after a hyphen when this client knows:
 -- "unknown-api" (the game has no API for it), "unknown-secret" (a secret value, Midnight's restricted content),
--- "unknown-locale" (read from item text, and PR.TOOLTIP_WORDS has no words for the client's language). The reason travels with the value and its
+-- "unknown-locale" (read from item text, and PR.TOOLTIP_WORDS has no words for the client's language). The reason
+-- travels with the value and its
 -- fingerprint; decoders see plain "unknown". PR.UNKNOWN_WHY has the panel's words; a reason not in it (a newer
 -- AllSet's) reads like plain "unknown".
 PR.UNKNOWN_WHY = { [""] = "the game didn't say", api = "the game has no API for it", secret = "secret value",
