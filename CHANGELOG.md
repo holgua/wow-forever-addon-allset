@@ -5,6 +5,10 @@
 - **`/allset selftest`.** AllSet looks at its own screens and says in chat what is wrong, one line per check: a badge on every group frame, the minimap button on the minimap's edge, the AllSet tab below the character window's side tabs and its button on the character sheet, and your details panel (no *-0%* or other broken text, every bar as full as its number, nothing overlapping, every texture known to the game, the 3D character steady). It opens the character window and your details panel for a moment and closes them again. `/allset selftest shots` also takes a screenshot of each screen. Not in combat.
 - Behind the scenes, every screen is now drawn and checked automatically with each change, so fewer layout bugs reach the game.
 
+## 0.74-alpha
+
+- The details panel's Wear & tear bar for the whole character now shows the number it fills to: what is left of your gear, "76% left", like the bars on each slot. It used to show the wear & tear, so "24%" sat on a bar three quarters full.
+
 ## 0.73-alpha
 
 - **No more "-0%".** An item with no wear & tear, and a character with none, now show *0%* in the details panel and its tooltips.
