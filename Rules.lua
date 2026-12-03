@@ -122,6 +122,7 @@ function PR.AddOnProblems(guid, required)
     if #required == 0 then return nil end
     local status = PR.RowStatus(guid, "addons")
     if status == "older" then return { { name = "Required add-ons", letter = "U" } } end
+    if status == "newer" then return { { name = "Required add-ons", letter = "N" } } end
     local row = PR.Row(guid, "addons")
     if not row then return nil end
     local out = {}

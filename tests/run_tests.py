@@ -3,6 +3,7 @@
 Run:  pip install lupa  &&  python tests/run_tests.py
 """
 import os
+import random
 import re
 import sys
 from lupa import lua51
@@ -18,13 +19,27 @@ def check(cond, name):
     results.append((bool(cond), name))
 
 
+def key_of(m):
+    """A member's name for whispers and the World's key: "Name", or "Name-Realm" for a player from another realm"""
+    return m["name"] + ("-" + m["realm"] if m.get("realm") else "")
+
+
 class World:
-    def __init__(self, members, raid=False, version="1"):
-        # members: list of dicts name, cls, addon(bool), online(bool)
+    def __init__(self, members, raid=False, version="1", net=None):
+        # members: list of dicts name, cls, addon(bool), online(bool), realm, subgroup
+        # net: a flaky or slow network: dict(loss=0.2 (each message to each receiver), latency=(0.5, 3.0) seconds,
+        # seed=1). Messages with different latencies overtake each other. None: instant, in order, never lost.
         self.now = 0.0
         self.raid = raid
         self.members = members
-        self.outbox = []
+        self.outbox = []        # sent this frame, not yet on the wire
+        self.wire = []          # (due, seq, receiver, p, m, ch, sender): on their way to one receiver
+        self.seq = 0
+        self.net = net or {}
+        self.rng = random.Random(self.net.get("seed", 1))
+        self.lost = 0
+        self.loading = set()    # clients behind a loading screen: they miss every message
+        self.suspended = {}     # clients whose computer sleeps: their timers stop, messages wait for them
         self.chat = []          # (sender, msg, channel)
         self.sent = []          # all addon messages
         self.clients = {}
@@ -33,13 +48,14 @@ class World:
             m["guid"] = "Player-1-%08d" % (i + 1)
         for i, m in enumerate(members):
             if m["addon"] and m["online"]:
-                self.clients[m["name"]] = self._client(i, version)
+                self.clients[key_of(m)] = self._client(i, version)
 
     def _roster(self, lua):
-        keys = ("level", "role", "map", "near", "afk", "dnd", "dead", "ghost", "splitName")
+        keys = ("level", "role", "map", "near", "afk", "dnd", "dead", "ghost", "splitName", "realm")
         rows = []
-        for m in self.members:
-            d = {"name": m["name"], "guid": m["guid"], "class": m["cls"], "online": m["online"]}
+        for i, m in enumerate(self.members):
+            d = {"name": m["name"], "guid": m["guid"], "class": m["cls"], "online": m["online"],
+                 "subgroup": m.get("subgroup", i // 5 + 1)}
             for k in keys:
                 if k in m:
                     d[k] = m[k]
@@ -86,8 +102,8 @@ class World:
             g.AMMO = lua.table_from(m["ammo"]) if m["ammo"] else False
         g.SPELLBOOK_MISSING = m.get("no_spellbook", False)
         g.AMMO_SLOT_MISSING = m.get("no_ammo_slot", False)
-        name = self.members[idx]["name"]
-        g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, sender, target))
+        name = key_of(self.members[idx])
+        g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
         lua.execute(MOCK)
         return lua
@@ -97,7 +113,8 @@ class World:
 
     def sync_roster(self, frames=True):
         for name, lua in self.clients.items():
-            idx = next(i for i, m in enumerate(self.members) if m["name"] == name)
+            idx = next(i for i, m in enumerate(self.members) if key_of(m) == name)
+            lua.globals().RAID = self.raid
             lua.globals().ROSTER = self._roster(lua)
             lua.globals().ME = idx + 1
             if frames:
@@ -110,7 +127,7 @@ class World:
         self.deliver()
 
     def guid(self, member):
-        return next(m["guid"] for m in self.members if m["name"] == member)
+        return next(m["guid"] for m in self.members if key_of(m) == member)
 
     def badge(self, viewer, member):
         g = self.g(viewer)
@@ -141,34 +158,97 @@ class World:
     def prints(self, name):
         return list(self.g(name).PRINTS.values())
 
+    def member(self, key):
+        return next(m for m in self.members if key_of(m) == key)
+
+    def _reaches(self, sender, receiver, ch, target):
+        """Whether a message on this channel reaches this receiver, as the game routes it"""
+        if receiver == sender:
+            return ch != "WHISPER"                # the game echoes group messages to their sender
+        if ch == "WHISPER":
+            return receiver == target             # a whisper reaches only its target ("Name" or "Name-Realm")
+        idx = {key_of(m): i for i, m in enumerate(self.members)}
+        if sender not in idx or receiver not in idx:
+            return False                          # not in the group (any more)
+        if ch == "PARTY" and self.raid:           # in a raid, PARTY reaches only your own subgroup
+            sub = lambda k: self.members[idx[k]].get("subgroup", idx[k] // 5 + 1)
+            return sub(sender) == sub(receiver)
+        return True
+
     def deliver(self):
-        while self.outbox:
-            p, m, ch, sender, target = self.outbox.pop(0)
-            self.sent.append((sender, m, ch))
-            ALL_SENT.append((m, ch))
-            for name, lua in self.clients.items():
-                if ch == "WHISPER" and name != target:
-                    continue                      # a whisper reaches only its target
-                lua.globals().NOW = self.now
-                lua.globals().FIRE("CHAT_MSG_ADDON", p, m, ch, sender)
+        """Put this frame's messages on the wire and hand over every message that has arrived by now"""
+        while True:
+            while self.outbox:
+                p, m, ch, sender, target = self.outbox.pop(0)
+                self.sent.append((sender, m, ch))
+                ALL_SENT.append((m, ch))
+                for name in list(self.clients):
+                    if not self._reaches(sender, name, ch, target):
+                        continue
+                    if name != sender and self.rng.random() < self.net.get("loss", 0):
+                        self.lost += 1
+                        continue
+                    lat = self.net.get("latency")
+                    due = self.now + (self.rng.uniform(*lat) if lat and name != sender else 0)
+                    self.seq += 1
+                    self.wire.append((due, self.seq, name, p, m, ch, sender))
+            due = [x for x in self.wire if x[0] <= self.now + 1e-9 and x[2] not in self.suspended]
+            if not due:
+                break
+            x = min(due)
+            self.wire.remove(x)
+            _, _, name, p, m, ch, sender = x
+            lua = self.clients.get(name)
+            if lua is None or name in self.loading:
+                continue                          # left the game, or behind a loading screen: missed
+            lua.globals().NOW = self.now
+            lua.globals().FIRE("CHAT_MSG_ADDON", p, m, ch, sender)
 
     def run(self, seconds):
         end = self.now + seconds
         self.deliver()
         while True:
-            dues = [(lua.globals().NEXT_DUE(), n) for n, lua in self.clients.items()]
+            dues = [(lua.globals().NEXT_DUE(), n) for n, lua in self.clients.items() if n not in self.suspended]
             dues = [(d, n) for d, n in dues if d is not None and d <= end + 1e-9]
-            if not dues:
+            wire = [x[0] for x in self.wire if x[0] <= end + 1e-9 and x[2] not in self.suspended and x[0] > self.now]
+            if not dues and not wire:
                 break
-            d, n = min(dues)
-            self.now = max(self.now, d)
+            t = min([d for d, _ in dues] + wire)
+            self.now = max(self.now, t)
             for lua in self.clients.values():
                 lua.globals().NOW = self.now
-            self.clients[n].globals().RUN_DUE()
+            for d, n in dues:
+                if d <= self.now + 1e-9:
+                    self.clients[n].globals().RUN_DUE()
+                    break
             self.deliver()
         self.now = end
         for lua in self.clients.values():
             lua.globals().NOW = self.now
+
+    def run_only(self, name):
+        """Run this client's timers that are due by now, and nobody else's"""
+        g = self.g(name)
+        g.NOW = self.now
+        g.RUN_DUE()
+        self.deliver()
+
+    def suspend(self, name):
+        """The player's computer sleeps: its timers stop and messages wait for it"""
+        self.suspended[name] = self.now
+
+    def resume(self, name):
+        """It wakes up: every timer that came due while it slept runs at once, then the waiting messages arrive"""
+        self.suspended.pop(name)
+        g = self.g(name)
+        g.NOW = self.now
+        g.RUN_DUE()
+        self.deliver()
+
+    def settled(self):
+        """Nothing left on the wire and no client with a message in its send queue"""
+        return not self.wire and not self.outbox and all(
+            lua.globals().PR.QueueSize() == 0 for lua in self.clients.values())
 
     def slash(self, name, msg):
         g = self.g(name)
@@ -189,8 +269,18 @@ class World:
 LINK = "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h"
 
 
+def routine(m):
+    """The heartbeat (a hello every 60 s) and a query asked again of players whose answer didn't arrive"""
+    return m.startswith("H;") or (m.startswith("Q;") and m.split(";")[4] != "")
+
+
+def news(sent):
+    """Messages sent, without the routine ones: (sender, message, channel)"""
+    return [x for x in sent if not routine(x[1])]
+
+
 def add_client(w, name, version="1"):
-    idx = next(i for i, m in enumerate(w.members) if m["name"] == name)
+    idx = next(i for i, m in enumerate(w.members) if key_of(m) == name)
     w.clients[name] = w._client(idx, version)
     w.sync_roster()
 
@@ -668,7 +758,7 @@ gc = w30.g("Cira Moonwhisper")
 start = len(w30.sent)
 gc.UNSPENT = 1; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(0.3)
 gc.UNSPENT = 0; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(3)
-sent = [m for _, m, _ in w30.sent[start:]]
+sent = [m for _, m, _ in news(w30.sent[start:])]
 check(len(sent) == 1 and sent[0].startswith("F;") and ",unspentTalentPoints=0," in sent[0],
       "two points spent in a row: one F message: %r" % sent)
 check(w30.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "Cira spent her points: green")
@@ -678,7 +768,7 @@ check(w30.prints(LEAD)[-1] == "|cffffcc00AllSet|r: Cira Moonwhisper has AllSet."
 gb = w30.g("Borin Stonehand")
 start = len(w30.sent)
 gb.UNSPENT = 1; w30.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 21); w30.run(3)
-sent = [m for _, m, _ in w30.sent[start:]]
+sent = [m for _, m, _ in news(w30.sent[start:])]
 check(len(sent) == 1 and sent[0].startswith("F;"), "a level-up sends one message and nobody asks for a row: %r" % sent)
 check(w30.badge(LEAD, "Borin Stonehand")[0] == "notready", "after a level-up: Borin is not ready")
 check("Borin Stonehand has AllSet. 1 unspent talent point. " in w30.prints(LEAD)[-1], "chat: " + w30.prints(LEAD)[-1])
@@ -816,7 +906,8 @@ CATEGORIES = ["Player", "AllSet", "Talents", "Durability", "Item level", "Food a
 w32 = World(talent_party())
 w32.slash(LEAD, "require BugSack"); w32.slash(LEAD, "require Details")
 w32.slash(LEAD, ""); w32.run(3.5)
-w32.now += 130; w32.run(0)
+w32.now += 130                             # the others' heartbeats (which confirm every value) don't come in between
+w32.run_only(LEAD)
 cira = w32.guid("Cira Moonwhisper")
 g32 = w32.g(LEAD)
 check(w32.open(LEAD, "Cira Moonwhisper") is not None, "a click on Cira's orange badge opens her panel")
@@ -877,7 +968,7 @@ check(d["groups"][9] == ("Cache: [addons]; Status = Here{N}; Entered = 2 min 13 
          "Fingerprint held = {ifp}; Asked for = {ifp} · 2 min 13 s ago, 1 ask this session; Parts = None")
       .replace("{N}", N).replace("{ifp}", ifp), "panel: Cache: " + d["groups"][9])
 check(d["groups"][10].startswith("Cache, whole group: Players = 5; Entries = ") and "Asks waiting = 0; Rows arriving = 0; "
-      "Messages waiting = 0" in d["groups"][10], "panel: the whole cache: " + d["groups"][10])
+      "Messages waiting = %d" % g32.PR.QueueSize() in d["groups"][10], "panel: the whole cache: " + d["groups"][10])
 check(d["colors"] == {}, "panel: no colours for pass or fail: %r" % d["colors"])
 check(w32.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "the badge still shows the rules: Cira is not ready")
 d = open_panel(w32, LEAD, "Dax Ironfoot")
@@ -1056,7 +1147,7 @@ prints = len(w34.prints(LEAD))
 start = len(w34.sent)
 gb34.BAGS[0].free = 1; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(0.5)
 gb34.BAGS[0].free = 0; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(2)
-sent = [(s_, m) for s_, m, _ in w34.sent[start:]]
+sent = [(s_, m) for s_, m, _ in news(w34.sent[start:])]
 check([m[0] for _, m in sent] == ["F", "K", "I"], "a loot: one F message, the leader asks, Borin whispers the row: %r" % sent)
 o = open_panel(w34, LEAD, "Borin Stonehand")
 check(V(o, "Bags/Normal bags") == "10 of 36 free (28%)", "panel: the new bag space: " + G(o, "Bags"))
@@ -1148,7 +1239,7 @@ prints = len(w36.prints(LEAD))
 start = len(w36.sent)
 gb36.DURABILITY[5][1] = 100; gb36.DURABILITY[1][1] = 6
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(2)
-sent = [m for _, m, _ in w36.sent[start:]]
+sent = [m for _, m, _ in news(w36.sent[start:])]
 check([m[0] for m in sent] == ["F", "K", "I"], "a death: one F message, the leader asks, Borin whispers the row: %r" % sent)
 o = open_panel(w36, LEAD, "Borin Stonehand")
 check(V(o, "Durability/Head") == "6 of 60 (10%)" and V(o, "Durability/Chest") == "100 of 100 (100%)",
@@ -1239,7 +1330,7 @@ prints = len(w39b.prints(LEAD))
 start = len(w39b.sent)
 gb39.EQUIPPED[1] = None; gb39.EQUIPPED[2] = 25; gb39.EQUIPPED[16] = 33
 w39b.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED"); w39b.run(2)
-sent = [m for _, m, _ in w39b.sent[start:]]
+sent = [m for _, m, _ in news(w39b.sent[start:])]
 check([m[0] for m in sent] == ["F", "K", "I"], "new gear: one F message, the leader asks, Borin whispers the row: %r" % sent)
 o = open_panel(w39b, LEAD, "Borin Stonehand")
 check((V(o, "Item level/Head"), V(o, "Item level/Neck"), V(o, "Item level/Main Hand")) == ("Not equipped", "25", "33"),
@@ -1425,7 +1516,7 @@ prints = len(w41.prints(LEAD))
 start = len(w41.sent)
 gb41.CONTENTS[0][2][2] = 4
 w41.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w41.run(2)
-sent = [m for _, m, _ in w41.sent[start:]]
+sent = [m for _, m, _ in news(w41.sent[start:])]
 check([m[0] for m in sent] == ["F", "K", "I"] and sent[-1].endswith(";food;" + sent[-1].split(";")[4] + ";1/1;3,4,-"),
       "eating: one F message, the leader asks, Borin whispers the row: %r" % sent)
 open_panel(w41, LEAD, "Borin Stonehand")
@@ -1455,7 +1546,7 @@ check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20"), "once loaded, 
 start = len(w41.sent)
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 4540, True); w41.run(2)
-check(len(w41.sent) == start, "an item load with nothing waiting reads nothing and sends nothing")
+check(len(news(w41.sent[start:])) == 0, "an item load with nothing waiting reads nothing and sends nothing")
 
 # Forever's own food (Mutton Chop, level 15, for Cira at 19): the game can give the tooltip before its "Use:" line.
 # Then the item is asked for and read again, not taken for "not food" for the rest of the session.
@@ -1855,7 +1946,8 @@ wp5b.g("Borin Stonehand").LOCKDOWN = True
 wp5b.slash(LEAD, ""); wp5b.run(200)
 sent_b = len([1 for s, _, _ in wp5b.sent if s == "Borin Stonehand"])
 check(sent_b == 0, "lockdown: blocked messages are not sent while blocked")
-check(wp5b.g("Borin Stonehand").PR.QueueSize() == 0, "lockdown: messages blocked for over a minute are dropped")
+check(wp5b.g("Borin Stonehand").PR.QueueSize(False) == 0,
+      "lockdown: messages blocked for over a minute are dropped, all but the newest hello")
 
 # P6. Event storm: 100 roster updates and 39 answers in one frame cost one roster scan, one badge pass, one redraw
 wp6 = World(big_raid(addons=False), raid=True)

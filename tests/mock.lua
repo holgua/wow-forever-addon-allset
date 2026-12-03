@@ -1,7 +1,10 @@
 -- Mock WoW client for one player. Python sets: ROSTER, ME, RAID, NOW, COMBAT, VERSION_STR,
 -- NET_SEND(prefix, msg, channel, senderName, whisperTarget), CHAT_SEND(msg, channel).
 -- WHISPER_FAILS = true: the game refuses add-on whispers (a name it can't resolve).
--- Roster entries: name, guid, class, online, level, role, map, near, afk, dnd, dead, ghost.
+-- Roster entries: name, guid, class, online, level, role, map, near, afk, dnd, dead, ghost, realm (a player from another
+-- realm), subgroup (1 to 8 in a raid).
+-- SECRET_UNITS = true: like in an encounter, the game hands back secret names, GUIDs, levels and maps for the other group
+-- members (SECRET_UNITS = "names": only names and levels, the GUIDs stay readable).
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
 SlashCmdList = {}
@@ -110,17 +113,33 @@ IsInGroup = function(cat) if cat == LE_PARTY_CATEGORY_INSTANCE then return false
 GetNumGroupMembers = function() return #ROSTER end
 GetNumSubgroupMembers = function() return #ROSTER - 1 end
 UnitExists = function(u) return Member(u) ~= nil end
-UnitGUID = function(u) return Field(u, "guid") end
--- splitName: like Forever may do, UnitName hands back the first and the last name as two values (to check in game)
+SECRET = setmetatable({}, { __tostring = function() return "secret" end })
+issecretvalue = function(v) return v == SECRET end
+-- An other member's value while the game keeps it secret (SECRET_UNITS)
+local function Hidden(u, guidToo)
+    if not SECRET_UNITS or Member(u) == nil or Member(u) == ROSTER[ME] then return false end
+    return SECRET_UNITS ~= "names" or not guidToo
+end
+UnitGUID = function(u) if Hidden(u, true) then return SECRET end return Field(u, "guid") end
+-- splitName: like Forever may do, UnitName hands back the first and the last name as two values (to check in game).
+-- realm: a player from another realm; UnitName gives the realm as its second value, GetUnitName(u, true) "Name-Realm".
 UnitName = function(u)
+    if Hidden(u) then return SECRET, SECRET end
     local n = Field(u, "name")
+    if n and Field(u, "realm") then return n, Field(u, "realm") end
     if n and Field(u, "splitName") then return n:match("^(%S+) (.+)$") end
     return n
 end
-GetUnitName = function(u, showServer) return Field(u, "name") end
+GetUnitName = function(u, showServer)
+    if Hidden(u) then return SECRET end
+    local n, realm = Field(u, "name"), Field(u, "realm")
+    if n and realm and showServer then return n .. "-" .. realm end
+    return n
+end
+GetRaidRosterInfo = function(i) local m = RAID and ROSTER[i]; if m then return m.name, 0, m.subgroup end end
 UnitClass = function(u) local c = Field(u, "class"); return c and (c:sub(1, 1) .. c:sub(2):lower()), c end
 UnitIsConnected = function(u) return Field(u, "online") end
-UnitLevel = function(u) return Field(u, "level") or 20 end
+UnitLevel = function(u) if Hidden(u) then return SECRET end return Field(u, "level") or 20 end
 UnitGroupRolesAssigned = function(u) return Field(u, "role") or "NONE" end
 UnitIsAFK = function(u) return Field(u, "afk") end
 UnitIsDND = function(u) return Field(u, "dnd") end
@@ -129,15 +148,16 @@ UnitIsGhost = function(u) return Field(u, "ghost") end
 UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
 -- Like the game: UnitInRange only ever hands add-ons secret values (SecretReturns); UnitDistanceSquared
 -- measures. DISTANCE_UNCHECKED = true: the game doesn't say (as in some instances).
-SECRET = setmetatable({}, { __tostring = function() return "secret" end })
-issecretvalue = function(v) return v == SECRET end
 UnitInRange = function(u) return SECRET, SECRET end
 UnitDistanceSquared = function(u)
     if DISTANCE_UNCHECKED or UnitIsUnit(u, "player") then return 0, false end
     return Field(u, "near") and 400 or 6400, true
 end
 C_Map = {
-    GetBestMapForUnit = function(u) if not Field(u, "online") then return nil end; return Field(u, "map") end,
+    GetBestMapForUnit = function(u)
+        if Hidden(u) then return SECRET end
+        if not Field(u, "online") then return nil end; return Field(u, "map")
+    end,
     GetMapInfo = function(id) return { name = id } end,
 }
 InCombatLockdown = function() return COMBAT == true end
@@ -317,6 +337,11 @@ C_ChatInfo = {
         assert(#p <= 16, "prefix too long"); assert(#m <= 255, "addon message too long: " .. #m)
         local R = Enum.SendAddonMessageResult
         if LOCKDOWN then REFUSED.lockdown = (REFUSED.lockdown or 0) + 1; return R.AddOnMessageLockdown end
+        -- The game refuses a channel the player isn't in: RAID outside a raid, PARTY or RAID alone
+        if (ch == "RAID" and not RAID) or ((ch == "PARTY" or ch == "RAID") and #ROSTER < 2) then
+            REFUSED.channel = (REFUSED.channel or 0) + 1
+            return ch == "RAID" and R.InvalidChatType or R.NotInGroup
+        end
         local a = allowance[p] or THROTTLE_BURST
         a = math.min(THROTTLE_BURST, a + (NOW - (allowanceAt[p] or NOW)) / THROTTLE_REGEN)
         allowanceAt[p] = NOW

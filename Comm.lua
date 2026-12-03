@@ -29,6 +29,7 @@ function PR.Split(s, sep)
 end
 
 -- Which channel reaches the whole group
+PR.GROUP = "GROUP"          -- for PR.Send: the group channel at the moment the message leaves (a party may become a raid)
 function PR.GroupChannel()
     if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
     if IsInRaid and IsInRaid() then return "RAID" end
@@ -38,7 +39,9 @@ end
 
 -- Outgoing queue: one message every 0.1 s. The game may refuse a message: over the per-prefix allowance
 -- (throttle) or in restricted content (lockdown). Those are sent again every second; a message still
--- waiting after a minute is dropped, since its check is long over.
+-- waiting after a minute is dropped, since its check is long over. A hello or F message is never dropped (a boss fight
+-- can block messages for minutes, and the fingerprints are still news after it), and only the newest one waits: a new
+-- one takes the place of one still waiting.
 -- The queue keeps to the allowance it expects (ALLOWANCE messages at once, one more every REGEN seconds: the retail
 -- numbers, not yet measured on Forever), so it waits instead of being refused, and an ask still waiting takes in
 -- new asks for the same row (PR.SendAsk) instead of adding a message.
@@ -60,12 +63,13 @@ local function Outcome(result)
     end
     local name = resultNames[result] or ""
     if name == "Success" then return "sent" end
+    if name:find("Lockdown") then PR.lockdownAt = GetTime() end    -- restricted content: nobody hears anybody
     if name:find("Throttle") or name:find("Lockdown") then return "retry" end
     return "drop"
 end
 
 local function Pump()
-    while queue[1] and GetTime() - queue[1].at > MAX_AGE do table.remove(queue, 1) end
+    while queue[1] and not queue[1].announce and GetTime() - queue[1].at > MAX_AGE do table.remove(queue, 1) end
     local item = queue[1]
     if not item then sending = false; return end
     local now = GetTime()
@@ -75,7 +79,14 @@ local function Pump()
         C_Timer.After((1 - allowance) * REGEN + 0.01, Pump)
         return
     end
-    local outcome = Outcome(C_ChatInfo.SendAddonMessage(PR.PREFIX, item.msg, item.channel, item.target))
+    local channel = item.channel
+    if channel == PR.GROUP then channel = PR.GroupChannel() end
+    if not channel then                          -- no longer in a group: nobody to send it to
+        table.remove(queue, 1)
+        C_Timer.After(SEND_GAP, Pump)
+        return
+    end
+    local outcome = Outcome(C_ChatInfo.SendAddonMessage(PR.PREFIX, item.msg, channel, item.target))
     if outcome == "retry" then
         allowance = 0                            -- the game's allowance is smaller than expected, or lockdown
         C_Timer.After(RETRY, Pump)
@@ -85,7 +96,7 @@ local function Pump()
     table.remove(queue, 1)
     if outcome == "drop" and item.channel == "WHISPER" then
         -- The game wouldn't whisper this player (a name it can't resolve): the group channel reaches them too
-        PR.Send(item.msg, PR.GroupChannel())
+        PR.Send(item.msg, PR.GROUP)
     end
     C_Timer.After(SEND_GAP, Pump)
 end
@@ -96,30 +107,52 @@ function PR.Send(msg, channel, target, ask)
     if not sending then sending = true; Pump() end
 end
 
-function PR.QueueSize() return #queue end
+-- A hello or F message: the newest fingerprints. One still waiting in the queue takes them instead (a hello stays a
+-- hello, so that its version is heard too).
+local function Announce(kind)
+    if not PR.GroupChannel() then return end
+    local fields = { version = PR.VERSION, guid = UnitGUID("player") or "", fingerprints = PR.OwnFingerprints() }
+    for _, q in ipairs(queue) do
+        if q.announce then
+            if kind == "H" then q.announce = "H" end
+            q.msg = PR.Encode(q.announce, fields)
+            return
+        end
+    end
+    PR.Send(PR.Encode(kind, fields), PR.GROUP)
+    if queue[#queue] then queue[#queue].announce = kind end
+end
+
+-- Messages waiting to be sent (all = false: not counting a hello or F message, which is never dropped)
+function PR.QueueSize(all)
+    local n = 0
+    for _, q in ipairs(queue) do if all ~= false or not q.announce then n = n + 1 end end
+    return n
+end
 
 local function MyGUID() return UnitGUID("player") or "" end
 
-function PR.SendQuery(checkId, channel)
-    PR.Send(PR.Encode("Q", { checkId = checkId, guid = MyGUID() }), channel)
-end
-
-local function SendAnswer(checkId, channel)
-    PR.Send(PR.Encode("A", { checkId = checkId, version = PR.VERSION, guid = MyGUID(),
-                             fingerprints = PR.OwnFingerprints() }), channel)
-end
-
-function PR.SendHello()
-    local channel = PR.GroupChannel()
-    if channel then
-        PR.Send(PR.Encode("H", { version = PR.VERSION, guid = MyGUID(), fingerprints = PR.OwnFingerprints() }), channel)
+-- A query to the whole group, or again to the players with these GUIDs only (their answer didn't arrive)
+function PR.SendQuery(checkId, guids)
+    local ids = {}
+    for i, guid in ipairs(guids or {}) do ids[i] = PR.ShortId(guid) end
+    local head = PR.Encode("Q", { checkId = checkId, guid = MyGUID(), ids = "" })
+    local cur = ""
+    for _, id in ipairs(ids) do                  -- as few messages as fit 255 bytes each
+        if cur ~= "" and #head + #cur + 1 + #id > PR.MSG_MAX then PR.Send(head .. cur, PR.GROUP); cur = "" end
+        cur = cur == "" and id or (cur .. "," .. id)
     end
+    if cur ~= "" or #ids == 0 then PR.Send(head .. cur, PR.GROUP) end
 end
 
-function PR.SendFingerprints()
-    local channel = PR.GroupChannel()
-    if channel then PR.Send(PR.Encode("F", { guid = MyGUID(), fingerprints = PR.OwnFingerprints() }), channel) end
+local function SendAnswer(checkId)
+    PR.Send(PR.Encode("A", { checkId = checkId, version = PR.VERSION, guid = MyGUID(),
+                             fingerprints = PR.OwnFingerprints() }), PR.GROUP)
 end
+
+function PR.SendHello() Announce("H") end
+
+function PR.SendFingerprints() Announce("F") end
 
 -- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each. An ask for the same row
 -- that is still waiting in the queue takes in as many of them as fit.
@@ -165,15 +198,29 @@ local lastRowTo = {}       -- ["<asker>|<item>|<fp>"] = time: one answer per ask
 local function SendRow(askerGUID, item)
     local unit, m = PR.UnitForGUID(askerGUID)
     if not unit or not PR.ITEM_BY_NAME[item] then return end
+    -- The name for the whisper: the game's, or the one cached before it turned secret (an encounter); else the group
+    local target = m.name or PR.Get(askerGUID, "game.name")
     local row = PR.OwnRow(item)
     if not row.fp then return end                            -- no such row (reagents for a Warrior)
     local key = askerGUID .. "|" .. item .. "|" .. row.fp
     if lastRowTo[key] and GetTime() - lastRowTo[key] < 5 then return end
     lastRowTo[key] = GetTime()
-    for _, msg in ipairs(PR.RowMessages(item, row)) do PR.Send(msg, "WHISPER", m.name) end
+    for _, msg in ipairs(PR.RowMessages(item, row)) do
+        if target then PR.Send(msg, "WHISPER", target) else PR.Send(msg, PR.GROUP) end
+    end
 end
 
-local incoming = {}        -- ["<guid>|<item>"] = { fp, parts = { [i] = text }, total }
+-- ["<guid>|<item>|<fp>"] = { parts = { [i] = text }, total, at }: one per fingerprint, so that parts of an older and a
+-- newer value arriving mixed up (the row changed while it was on its way) both complete instead of undoing each other.
+-- A row that stops arriving (a part lost) is forgotten after INCOMING_MAX seconds; an ask sent again brings it whole.
+local incoming = {}
+local INCOMING_MAX = 30
+local function Expire(key, r)
+    C_Timer.After(INCOMING_MAX, function()
+        if incoming[key] ~= r then return end
+        if GetTime() - r.at >= INCOMING_MAX - 0.01 then incoming[key] = nil else Expire(key, r) end
+    end)
+end
 
 -- Rows half received right now, for the debug panel
 function PR.RowsArriving()
@@ -191,33 +238,46 @@ end
 
 local function Valid(guid) return guid and guid ~= "" and guid ~= MyGUID() end
 
--- The fingerprints field as a table; nil from an AllSet older than protocol 2
+-- The fingerprints field as a table; nil from an AllSet older than protocol 2, "newer" from one newer than this one
 local function Fingerprints(protocol, text)
-    if tonumber(protocol) ~= PR.PROTOCOL or not text then return nil end
+    protocol = tonumber(protocol)
+    if protocol and protocol > PR.PROTOCOL then return "newer" end
+    if protocol ~= PR.PROTOCOL or not text then return nil end
     return PR.DecodeFingerprints(text)
+end
+
+-- Whether a query is for this player: to everyone, or naming this player (asked again, the answer didn't arrive)
+local function ForMe(ids)
+    if not ids or ids == "" then return true end
+    return ("," .. ids .. ","):find("," .. PR.ShortId(MyGUID()) .. ",", 1, true) ~= nil
 end
 
 -- Incoming
 function PR.OnAddonMessage(text, channel)
     local kind, m = PR.Decode(text)
+    -- Any message from another player's AllSet: it is still there (Core.lua watches for one that goes silent)
+    if kind and Valid(m.guid) and PR.players[m.guid] then PR.Put(m.guid, "allset.heardAt", GetTime(), "network") end
     if kind == "Q" then
         if not m.checkId or m.checkId == "" or not Valid(m.guid) then return end   -- broken, or our own query
         -- Answer even in combat: Forever blocks some add-on messages in combat, but where it doesn't,
         -- the leader still sees this player correctly.
-        if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- bags, durability: as they are right now
-        SendAnswer(m.checkId, PR.GroupChannel() or channel)
+        if ForMe(m.ids) then
+            if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- bags, durability: as they are right now
+            SendAnswer(m.checkId)
+        end
         if PR.OnSeen then PR.OnSeen(m.guid, nil) end          -- whoever asks has AllSet too
     elseif kind == "A" then
         if not (m.checkId and Valid(m.guid) and PR.OnSeen) then return end
-        PR.OnSeen(m.guid, m.version, m.checkId)
+        local late = PR.OnSeen(m.guid, m.version, m.checkId)
         PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints))
+        if late and PR.OnLateAnswer then PR.OnLateAnswer(m.guid) end
     elseif kind == "H" then
         if not (Valid(m.guid) and PR.OnSeen) then return end
         PR.OnSeen(m.guid, m.version, nil, true)
-        PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints), true)
+        PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints), true, true)
     elseif kind == "F" then
         local fps = Fingerprints(m.protocol, m.fingerprints)
-        if Valid(m.guid) and fps and PR.OnFingerprints then PR.OnFingerprints(m.guid, fps, true) end
+        if Valid(m.guid) and type(fps) == "table" and PR.OnFingerprints then PR.OnFingerprints(m.guid, fps, true) end
     elseif kind == "K" then
         if tonumber(m.protocol) ~= PR.PROTOCOL or not Valid(m.guid) or not m.item or not m.ids then return end
         local me = PR.ShortId(MyGUID())
@@ -230,17 +290,17 @@ function PR.OnAddonMessage(text, channel)
         part, total = tonumber(part), tonumber(total)
         if tonumber(m.protocol) ~= PR.PROTOCOL or not Valid(guid) or not PR.ITEM_BY_NAME[item] or not fp or fp == ""
            or not part or not total or part < 1 or part > total or total > 40 or not value then return end
-        local key = guid .. "|" .. item
+        local key = guid .. "|" .. item .. "|" .. fp
         local r = incoming[key]
-        if not r or r.fp ~= fp or r.total ~= total then r = { fp = fp, parts = {}, total = total }; incoming[key] = r end
-        r.parts[part] = value
+        if not r or r.total ~= total then r = { parts = {}, total = total }; incoming[key] = r; Expire(key, r) end
+        r.parts[part], r.at = value, GetTime()
         local got = 0
         for i = 1, r.total do if r.parts[i] then got = got + 1 end end
-        if PR.OnRowPart then PR.OnRowPart(guid, item, got, r.total) end
+        if PR.OnRowPart then PR.OnRowPart(guid, item, got, r.total, fp) end
         if got < r.total then return end
         incoming[key] = nil
         local whole = table.concat(r.parts)
-        if PR.Fingerprint(whole) ~= fp then return end          -- a part from another version of the row
+        if PR.Fingerprint(whole) ~= fp then return end          -- broken: a part that doesn't belong
         if PR.OnRow then PR.OnRow(guid, item, fp, whole) end
     end
     -- any other type: ignored on purpose

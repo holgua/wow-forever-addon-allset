@@ -22,7 +22,9 @@ PR.MESSAGES = {
       when = "every check (/allset, or automatic on a join)",
       fields = { { "checkId", "this check's id, digits" },
                  { "protocol", "2" },
-                 { "guid", "the checker's GUID" } } },
+                 { "guid", "the checker's GUID" },
+                 { "ids", "empty: everyone answers; or the players asked again because their answer didn't arrive: the last 8 "
+                   .. "characters of each GUID, comma-separated" } } },
     { type = "A", name = "Answer", from = "every AllSet that hears a query", to = "group",
       when = "right away",
       fields = { { "checkId", "the id of the query it answers" },
