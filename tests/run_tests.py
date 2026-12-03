@@ -977,7 +977,7 @@ cache = d["groups"][9]
 count = w32.clients[LEAD].eval("""function()
     local all, loc, net = 0, 0, 0
     for _, p in pairs(AllSet.players) do for _, e in pairs(p) do
-        if e.source then all = all + 1; if e.source == "network" then net = net + 1 else loc = loc + 1 end end
+        if e.source and e.value ~= nil then all = all + 1; if e.source == "network" then net = net + 1 else loc = loc + 1 end end
     end end
     return all, loc, net end""")()
 check(cache.startswith("Cache: Values = %d · %d local, %d network; Size = " % tuple(count)),
@@ -988,8 +988,7 @@ SUB = lambda n: "; ".join([COUNTED.format(n=n)] * 3)
 check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.\w+, [\w ]+; "
                 r"Oldest value = 2 min 13 s ago · addons, Arin Lightbringer; "
                 r"Players in sync = 3 of 5 · Missing: Dax Ironfoot \(No AllSet\), Eli Dawnshade \(Offline\); "
-                r"\[Unknown values\]; None = ; \[Values per player\]; Arin Lightbringer = \d+; Cira Moonwhisper = \d+; "
-                r"Borin Stonehand = \d+; Dax Ironfoot = \d+; Eli Dawnshade = \d+; "
+                r"\[Unknown values\]; None = ; \[Values per player\]; (?:[A-Z][a-z]+ [A-Z][a-z]+ = \d+; ){5}"
                 r"\[Most read keys\]; " + SUB("read") + r"; \[Least read keys\]; " + SUB("read") +
                 r"; \[Most written keys\]; " + SUB("write") + r"; \[Least written keys\]; " + SUB("write") + "$",
                 cache) is not None,
@@ -1049,7 +1048,7 @@ check(d["groups"][8] == "AddOns (closed)" and "[Values per player (closed)]" in 
       "panel: closed stays closed for the next player")
 g32.DEBUG_TOGGLE("AddOns"); g32.DEBUG_TOGGLE("Cache/Values per player")
 d = debug_panel(w32, LEAD)
-check(d["groups"][8].startswith("AddOns: Loaded add-ons = ") and "[Values per player]; Arin" in d["groups"][9]
+check(d["groups"][8].startswith("AddOns: Loaded add-ons = ") and "[Values per player]; Cira" in d["groups"][9]
       and dict(g32.AllSetDB.debugCollapsed.items()) == {"Cache": False},
       "panel: clicking again opens them")
 g32.DEBUG_TOGGLE("Cache")
@@ -1877,6 +1876,10 @@ g45.PR.HideDebugPanel()
 w45.open(LEAD, "Borin Stonehand")
 check(p45.point == "TOPLEFT" and p45.relPoint == "BOTTOMLEFT" and (p45.x, p45.y) == (300, 701),
       "panel: opens where it was left, not next to the badge")
+
+# The cache on its own: unit tests for Cache.lua
+CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
+exec(compile(open(CACHE_TESTS).read(), CACHE_TESTS, "exec"))
 
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory

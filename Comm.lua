@@ -302,7 +302,10 @@ function PR.OnAddonMessage(text, channel)
         if got < r.total then return end
         incoming[key] = nil
         local whole = table.concat(r.parts)
-        if PR.Fingerprint(whole) ~= fp then return end          -- broken: a part that doesn't belong
+        if PR.Fingerprint(whole) ~= fp then                     -- a part from another version of the row
+            if PR.OnRowLost then PR.OnRowLost(guid, item) end
+            return
+        end
         if PR.OnRow then PR.OnRow(guid, item, fp, whole) end
     end
     -- any other type: ignored on purpose

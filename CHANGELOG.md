@@ -1,6 +1,6 @@
 # AllSet
 
-## 0.34-alpha
+## 0.35-alpha
 
 - **AllSet keeps up on a bad connection.** A query, an ask or a part of a row that gets lost or arrives late is made good: players whose answer didn't arrive are asked again three times, 5 seconds apart, and a row that hasn't arrived 8 seconds after it was asked for is asked for again, up to six times. A late answer still corrects the badge, and if your check said "Not installed" for that player, you get one line in chat saying they have AllSet.
 - **A heartbeat.** Every AllSet in a group sends its hello once a minute, whether or not anything changed. A lost hello, a lost update or a player who zoned during a check is made good within a minute.
@@ -8,6 +8,12 @@
 - **Boss fights don't lose updates.** An update blocked by the game for longer than a minute still goes out when the game allows it again.
 - **Raids, realms and encounters.** Messages waiting to be sent when a party becomes a raid now go to the raid, not to your old subgroup. Players from other realms with the same name are told apart, and their rows are asked for once. In an encounter, when the game hides names and GUIDs, AllSet keeps what it knew instead of forgetting the group or showing "raid4" as a name.
 - **A player whose AllSet is newer than yours** is shown as "Unknown, newer AllSet" instead of "older", and is never told to update.
+
+## 0.34-alpha
+
+- **A changed row can't be replaced by an older copy.** When a player changed something (turned an add-on on, looted) while their previous row was still on its way, the older copy could arrive last and replace the new one. Their panel then showed the old values and waited for a row that wasn't asked for again until the next check. Now only the row the player announced last is kept.
+- **Players who left stay gone.** A message a player sent just before leaving the group no longer brings them back into the Cache category.
+- **Cache counts only what holds a value.** Values, Values per player and Oldest value no longer count keys that were cleared (such as a player's rows after they stopped answering).
 
 ## 0.33-alpha
 
