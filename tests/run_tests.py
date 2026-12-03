@@ -2510,7 +2510,7 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][3] == "Equipment: Wear & tear = 62%;  = doll" and "Equipment/Durability" not in eq,
+check(dp["groups"][3] == "Equipment: Wear & tear = 38% left;  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: the whole character's wear & tear and the paper doll, no Durability row (Holger, 3 Dec 2026), "
       "no text row per slot: %r" % dp["groups"][3])
 
@@ -2654,10 +2654,10 @@ check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no 
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
 eqb = dp["bars"].get("Equipment/Wear & tear")
-check(eqb is not None and round(eqb[0], 2) == round(100 - tot, 2) and eqb[1] == 100 and eqb[2] == YELLOW
-      and dp["rows"]["Equipment/Wear & tear"] == "62%"
+check(eqb is not None and eqb[0] == 38 and eqb[1] == 100 and eqb[2] == YELLOW
+      and dp["rows"]["Equipment/Wear & tear"] == "38% left"
       and list(dp["rows"]).index("Equipment/Wear & tear") < list(dp["rows"]).index("Equipment/"),
-      "details: Wear & tear for the whole character, a bar of what is left above the paper doll: %r %r"
+      "details: Wear & tear for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Wear & tear")))
 tip = w47.hover(LEAD, "Equipment/Wear & tear", 0)
 check(tip[0] == ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3",
