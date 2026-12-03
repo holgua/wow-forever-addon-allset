@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.47-alpha
+
+- **A header like the game's character window.** The details panel now opens with the player's round portrait, their name in gold, *"Level 22 Paladin"* with the class in its colour, and their location. The Player category is gone, so the panel starts with Talents. A small *AllSet* sits in the bottom corner.
+- **Durability in one place.** The equipment rows show the item and its level, for example *"Sterling Silver Shoulders (Level 27)"*. Durability is only in the Durability row.
+
 ## 0.46-alpha
 
 - **Durability at a glance.** The details panel's Equipment category starts with a Durability row: one block per item that has durability, in slot order, red below the durability minimum (30% unless the leader set another), yellow below 50%, green otherwise. Hover a block for the item in its quality colour, *"Durability 18 / 100 (18%)"* and its item level; hover the label for the worn items, weakest first, and the rest in one line.

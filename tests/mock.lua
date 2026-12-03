@@ -12,7 +12,9 @@ UISpecialFrames = {}
 tinsert = table.insert
 LE_PARTY_CATEGORY_INSTANCE = 2
 BackdropTemplateMixin = {}
-RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
+RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, colorStr = "ffffffff" } end })
+-- The game draws a unit's face into a texture
+function SetPortraitTexture(tex, unit) tex.portraitUnit = unit end
 
 -- generic UI object; unknown methods are no-ops
 local function NOOP() end
