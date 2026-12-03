@@ -29,4 +29,5 @@ read_globals = {
     "UnitClass", "UnitExists", "UnitGUID", "UnitGroupRolesAssigned", "UnitIsAFK",
     "UnitIsConnected", "UnitIsDND", "UnitIsDead", "UnitIsGhost", "UnitIsUnit", "UnitLevel", "UnitName",
     "hooksecurefunc", "issecretvalue", "tinsert", "GetCursorPosition", "GetMinimapShape", "Minimap",
+    "CharacterFrame", "CharacterWristSlot", "PaperDollFrame",
 }
