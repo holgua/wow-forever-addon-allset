@@ -10,8 +10,8 @@
 -- never sent. The cache records where a value came from and when; it judges nothing (no expiry, no validity).
 --
 -- The keys:
---   game.guid, game.unit, game.name, game.class, game.classFile, game.level, game.role,
---   game.zone, game.near, game.status, game.offlineSince                              (Game.lua, Core.lua)
+--   game.unit, game.name (for whispers), game.displayName, game.class, game.classFile, game.level, game.role,
+--   game.zone, game.status, game.offlineSince                              (Game.lua, Core.lua)
 --   allset.state ("yes" | "no"), allset.version, allset.protocol (2 | "older")          (Core.lua, here)
 --   check.at, check.answer, check.badgeSince, check.watch                                (Core.lua)
 --   <item> (Items.lua: addons, unspentTalentPoints, bags, durability): the group table, one row per player and item

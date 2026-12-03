@@ -1,5 +1,13 @@
 # AllSet
 
+## 0.30-alpha
+
+- **The panel fills your screen in columns.** The categories flow into as many columns as it takes to fit your screen's height, so you don't have to scroll. Values are wider, so "· local, 0 s ago" no longer wraps onto a second line.
+- **Move the panel** by dragging it. It opens where you left it from then on, for every player and after a reload.
+- **One row per kind of bag.** Bags shows "Normal bags", then one row per type of special bag ("Soul Bags", "Quivers", "Reagent Bags"), each added up. Every player's AllSet now adds up its bags before sending, so a player on 0.29-alpha or older shows "Unknown, older AllSet" under Bags until they update.
+- **A shorter Player category:** Name, Class (the game's word only, "Paladin"), Level, Role and Location. Name for whispers, GUID, Unit, Within 40 yd and Status are gone, and AllSet no longer measures the distance.
+- **A shorter AllSet category:** Version (the version number, or "Not installed") and Protocol Version. State, Last check, Answer, Badge shown since, Offline since and Waiting for a changed row are gone.
+
 ## 0.29-alpha
 
 - **Food counts again.** Food in your level range, such as Mutton Chop, showed as 0. The game can show an item's tooltip before its "Use:" line has loaded, and AllSet then took the item for "not food" for the rest of the session. Now it asks the game for the item and reads it again. AllSet also recognises food and drink by the game's own Food & Drink item type instead of the words "remain seated".
