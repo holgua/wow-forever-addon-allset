@@ -626,16 +626,18 @@ function PR.TotalWear(guid, row)
     if weights == 0 then return nil end
     return sum / weights, worstSlot, worst, reds, n
 end
-local percentText = {}
-local function Percent(w)
-    local n = Whole(w)
-    percentText[n] = percentText[n] or (n .. "%")
-    return percentText[n]
+-- What is left of a wear & tear, as the total's bar shows it: 100% minus the wear & tear the tooltip shows ("76% left")
+local leftText = {}
+local function Left(w)
+    local n = 100 - Whole(w)
+    leftText[n] = leftText[n] or (n .. "% left")
+    return n, leftText[n]
 end
 
 -- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
--- wear & tear in a row above it (Holger, 3 Dec 2026): a bar filled by the wear & tear, the number on it, in its colour
--- (Holger, 3 Dec 2026: "24%" on a bar three quarters full didn't add up; a fuller bar is more of the thing)
+-- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, like the slot bars ("less is worse"), with
+-- that number on it, "76% left", in the wear & tear's colour (Holger, 3 Dec 2026: "24%" on a bar three quarters full
+-- didn't add up)
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
@@ -643,7 +645,8 @@ local function EquipmentGroup(guid)
     local rows = L()
     local total = PR.TotalWear(guid, row)
     if total then
-        pool.KeyTip(Bar(rows, "Wear & tear", Percent(total), total, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
+        local left, text = Left(total)
+        pool.KeyTip(Bar(rows, "Wear & tear", text, left, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
     else
         Add(rows, "Wear & tear", "Unknown")
     end
