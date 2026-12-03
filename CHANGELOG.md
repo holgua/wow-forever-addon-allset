@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.43-alpha
+
+- **Bars fill with what you have left.** In the details panel every bar now works like a health bar: full and green is good, short and red is running out. Bags read *"8 / 54 free"* and fill by free slots; Buff food and Drinks fill by what is left (full at 20 or more). The colours change at the same points as before.
+- **Fewer icons.** A yellow row has no icon now; the check and the cross stay, and so does the waiting icon for a value that is unknown or not here yet.
+
 ## 0.42-alpha
 
 - **Status icons in the details panel.** A narrow column between label and value shows the game's ready check icons on every row that says whether something needs attention: a green check (all good), a yellow alert (getting low, fix it soon), a red cross (fix it before the run) or the waiting icon (unknown, or not here yet). Rows that don't say that, such as Plain food or Equipment, leave it empty.
