@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.69-alpha
+
+- **Pawn's upgrade arrows.** When a player has the Pawn add-on, AllSet asks Pawn about the gear in their bags. A slot with an upgrade waiting in the bags gets a green arrow in its top left corner on the paper doll, and its tooltip says so. Everyone in the group sees the arrows, also without Pawn. The debug panel lists the slots under Equipment.
+
 ## 0.68-alpha
 
 - **Tooltips on every bar.** Hover a bar in the details panel to see what it counts. Bags lists each bag with its free and total slots; a special bag's bar lists only bags of that type. Buff food, Plain food, Drinks, Health potions and Mana potions list each item with its count and the level it requires, then, under *Not counted*, what the player carries that doesn't count and why: *Level 1, too low* (more than 15 levels below the player), *Level 25, too high*, or a Healthstone (*Never counted*). Item names show in their quality colour. At the bottom, the bar's colour scale with a white mark for the player.

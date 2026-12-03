@@ -127,6 +127,23 @@ end
 -- client's game hasn't loaded it), its item level and its durability, "Chest = Robe of the Moccasin · iLvl 27 · 55 of
 -- 55 (100%)", "Finger 1 = Seal of Wrynn · iLvl 22", "Shirt = Not equipped". The first slot carries the row's source
 -- and age. When there is no row, one row says why: "Equipped items = Checking...".
+local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
+-- The slots an item in the bags is a Pawn upgrade for (the pawn row): "Head, Finger 1", "None", or "No Pawn"
+local function UpgradesRow(rows, guid)
+    local status = PR.RowStatus(guid, "pawn")
+    local row = PR.Row(guid, "pawn")
+    if status ~= "here" or not row then Add(rows, "Pawn upgrades", PET_FOOD_STATUS[status] or "None"); return end
+    if not row.known then Row(rows, "Pawn upgrades", "Unknown, the game didn't say", guid, "pawn"); return end
+    if not row.pawn then Row(rows, "Pawn upgrades", "No Pawn", guid, "pawn"); return end
+    if not row.text then
+        local names = {}
+        for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+            if row.slots[slot] then names[#names + 1] = PR.SlotName(slot) end
+        end
+        row.text = #names > 0 and table.concat(names, ", ") or "None"
+    end
+    Row(rows, "Pawn upgrades", row.text, guid, "pawn")
+end
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     local key = "Equipped items"
@@ -157,6 +174,7 @@ local function EquipmentGroup(guid)
         if i == 1 then value = value .. Tag(guid, "equipment") end
         Add(rows, PR.SlotName(slot), value)
     end
+    UpgradesRow(rows, guid)
     return Grp("Equipment", rows)
 end
 
@@ -209,7 +227,6 @@ end
 -- Buff food, plain food, drinks, health potions and mana potions that fit the player's level, each row with the source
 -- and age of the food row it comes from. No Drinks and no Mana potions row for a player without mana. Pet food last,
 -- for a hunter only, from the petFood row.
-local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
     local status = PR.RowStatus(guid, "petFood")
