@@ -14,8 +14,8 @@
 local _, ns = ...
 local PR = ns.PR
 
--- 270 px wide (Holger, 3 Dec 2026): keys 100, values 116, the paper doll 204 wide around a 96 px crest
-local KEY_W, VALUE_W, DOLL_W, CREST = 100, 116, 204, 96
+-- 300 px wide (Holger, 3 Dec 2026; 270 before): keys 110, values 136, the paper doll 234 wide around a 120 px crest
+local KEY_W, VALUE_W, DOLL_W, CREST = 110, 136, 234, 120
 -- When a row isn't here: why, the same words as the debug panel
 local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                      none = "Unknown" }        -- no fingerprint heard: no AllSet, or no check yet

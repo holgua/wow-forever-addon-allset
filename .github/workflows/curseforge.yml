@@ -1,0 +1,66 @@
+# Uploads one chosen version of AllSet to CurseForge, on request. Normal releases go to GitHub Releases only
+# (CURSEFORGE: "off" in release.yml); this is the way to put a version on CurseForge without turning that on.
+#
+# Actions → "Upload to CurseForge" → Run workflow, and type the version, such as 0.61-alpha.
+# From a terminal or a Claude thread:
+#   gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/curseforge.yml/dispatches \
+#     -f ref=main -f 'inputs[version]=0.61-alpha'
+#
+# It builds the zip from that version's tag with the same packager as release.yml and uploads it to CurseForge
+# only: the GitHub release and the tags are left as they are. The file type on CurseForge follows the version
+# (alpha for 0.N-alpha). Needs the CF_API_KEY repository secret (see docs/RELEASING.md).
+name: Upload to CurseForge
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to upload, such as 0.61-alpha (an existing tag)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: curseforge-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}   # GITHUB_OAUTH is left unset, so the packager skips GitHub Releases
+    steps:
+      - name: Check the version and the token
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(-(alpha|beta))?$ ]]; then
+            echo "::error::\"$VERSION\" is not a version such as 0.61-alpha."
+            exit 1
+          fi
+          if [ -z "$CF_API_KEY" ]; then
+            echo "::error::The CF_API_KEY repository secret is missing, so nothing can be uploaded to CurseForge (see docs/RELEASING.md)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.version }}   # fails here when the version has no tag
+          fetch-depth: 0                          # the packager reads tags and history for the version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: |
+          pip install lupa
+          python tests/run_tests.py
+
+      - name: Package and upload to CurseForge
+        uses: BigWigsMods/packager@v2
+        with:
+          pandoc: false
+          # If CurseForge doesn't recognise interface 16001 as WoW Forever, add: -g <the WoW Forever game version on CurseForge>
+          args: ""
