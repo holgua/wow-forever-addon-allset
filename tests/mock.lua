@@ -82,6 +82,8 @@ function GameTooltip:AddDoubleLine(l, rt, _, _, _, r, g, b)
     self.lines[#self.lines + 1] = l .. "  " .. rt
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
 end
+-- The game puts a frame in the tooltip below its lines (the item's scale): recorded, shown
+function GameTooltip_InsertFrame(tt, frame) tt.inserted = frame; frame:Show() end
 function GameTooltip:SetOwner(o) self.owner = o; self.lines = {}; self.colors = {} end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
@@ -514,7 +516,10 @@ function DEBUG_PANEL(frameName)
                         local b = dashed and c.dashes[1] or e
                         doll[#doll + 1] = { icon = c.icon.tex, border = { b.r, b.g, b.b }, text = c.text.text or "",
                                             textColor = c.text.r and { c.text.r, c.text.g, c.text.b } or false,
-                                            dashed = dashed, slot = c.slot, x = c.x, y = c.y }
+                                            dashed = dashed, slot = c.slot, x = c.x, y = c.y,
+                                            -- the bar along the bottom: its width (0 when empty) and colour, or false
+                                            bar = c.track.shown and (c.fill.shown and c.fill.w or 0),
+                                            barColor = c.fill.shown and { c.fill.r, c.fill.g, c.fill.b } or false }
                     end
                 end
                 text = "doll"

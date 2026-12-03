@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.49-alpha
+
+- **Wear & tear on every item.** Each item on the paper doll has a bar along its bottom instead of a number, in a plain grey frame. The bar shows what is left of the item: it shrinks as the item wears out or falls behind, green up to 50% wear & tear, yellow up to 70%, red above. Wear & tear is the worse of two things: the durability the item has lost, and its age, how many levels it is behind its wearer (age 5 counts as 50%, age 10 as 70%, age 20 as 100%). So an item that is new but broken is as urgent as an old item that was just repaired.
+- **The tooltip explains it.** Hover an item for its wear & tear, durability and age, one line on what wear & tear is, and a small scale that shows where the item sits on age and on durability.
+
 ## 0.48-alpha
 
 - **Equipment as a paper doll.** The details panel shows the equipment slots the way the game's character window does, around a dark figure, below the Durability row. Each item shows its icon and its age in the corner: how many levels the player is past the level the item requires. Green up to 5, yellow up to 10, red from 11, so the red ones are the first to replace. Hover a slot for the item in its quality colour, its item level, durability and age. A slot the player is too low for has a dashed frame with the level it opens at.
