@@ -1,5 +1,19 @@
 # AllSet
 
+## 0.34-alpha
+
+- **AllSet keeps up on a bad connection.** A query, an ask or a part of a row that gets lost or arrives late is made good: players whose answer didn't arrive are asked again three times, 5 seconds apart, and a row that hasn't arrived 8 seconds after it was asked for is asked for again, up to six times. A late answer still corrects the badge, and if your check said "Not installed" for that player, you get one line in chat saying they have AllSet.
+- **A heartbeat.** Every AllSet in a group sends its hello once a minute, whether or not anything changed. A lost hello, a lost update or a player who zoned during a check is made good within a minute.
+- **An AllSet that goes silent is noticed.** When nothing has been heard from a player's AllSet for about 2.5 minutes while they are online, your AllSet asks them again; no answer turns their badge to No AllSet, with one line in chat. Not while the game blocks every add-on message (restricted content), and not right after your computer wakes from sleep.
+- **Boss fights don't lose updates.** An update blocked by the game for longer than a minute still goes out when the game allows it again.
+- **Raids, realms and encounters.** Messages waiting to be sent when a party becomes a raid now go to the raid, not to your old subgroup. Players from other realms with the same name are told apart, and their rows are asked for once. In an encounter, when the game hides names and GUIDs, AllSet keeps what it knew instead of forgetting the group or showing "raid4" as a name.
+- **A player whose AllSet is newer than yours** is shown as "Unknown, newer AllSet" instead of "older", and is never told to update.
+
+## 0.33-alpha
+
+- **A Cache category you can read.** The panel's two cache categories are now one, Cache, the same in every player's panel. It answers: how many values AllSet holds (local and network) and how much space they take, when the last value was written and which value is oldest, which players are in sync and why the others aren't ("Missing: Brannock (No AllSet)"), which values the game didn't give and why ("food · game not in English", "unspentTalentPoints · secret value", "itemLevels · item not loaded: Shoulder"), how many values each player has, and the three keys read and written most and least, with how often ("durability: 38 writes · every 30 s"). The per-row fingerprints, asks and parts are gone; a Network category will follow.
+- When the game doesn't give a value, each player's AllSet now also sends why.
+
 ## 0.32-alpha
 
 - **Buff food counts at any level.** Forever's cooked buff food (Boiled Clams, Westfall Stew, Redridge Goulash and so on) mostly requires level 1 or 5, so a level 22 player's buff food showed as 0. Any food that makes you well fed now counts as buff food, whatever its level. Plain food and drinks still count only when they require at most 15 levels below yours.

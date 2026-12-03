@@ -14,7 +14,8 @@
 --   game.zone, game.status, game.offlineSince                              (Game.lua, Core.lua)
 --   allset.state ("yes" | "no"), allset.version, allset.protocol (2 | "older")          (Core.lua, here)
 --   check.at, check.answer, check.badgeSince, check.watch                                (Core.lua)
---   <item> (Items.lua: addons, unspentTalentPoints, bags, durability): the group table, one row per player and item
+--   <item> (Items.lua): the group table, one row per player and item; entry.unknown says why its value is unknown
+--   ("api", "secret", "locale", "" for no reason given; nil when it is known)
 --
 -- The group table. Every client keeps the fingerprints it hears (answers, hellos, F messages) in the item's
 -- entry (heard, heardAt). A client that shows something (it ran /allset this session) also keeps the rows
@@ -43,12 +44,23 @@ function PR.Entry(guid, key)
     return e
 end
 
+-- Reads and writes per key, all players together, since the add-on loaded: PR.cacheReads[key] and
+-- PR.cacheWrites[key] = { n, first } (the time of the first). For the panel's Cache category. A read only counts:
+-- the clock is read once per key, not on every read. PR.countReads is false while the panel works out that
+-- category, so that looking doesn't count.
+PR.cacheReads, PR.cacheWrites, PR.countReads = {}, {}, true
+local function Count(t, key)
+    local c = t[key]
+    if c then c.n = c.n + 1
+    else t[key] = { n = 1, first = GetTime() } end
+end
+
 -- Record a write on an entry: who wrote it and when (also when the value didn't change)
 local function Stamp(guid, key, e, source)
     local now = GetTime()
     e.source, e.updatedAt = source, now
     PR.lastWriteAt, PR.lastWriteGUID, PR.lastWriteKey = now, guid, key
-    if source == "network" then PR.lastNetAt, PR.lastNetGUID, PR.lastNetKey = now, guid, key end
+    Count(PR.cacheWrites, key)
 end
 
 -- Write a value. Returns true when the value changed.
@@ -62,6 +74,7 @@ end
 
 -- A value, or nil when it was never written
 function PR.Get(guid, key)
+    if PR.countReads then Count(PR.cacheReads, key) end
     local p = PR.players[guid]
     local e = p and p[key]
     if e then return e.value end
@@ -69,6 +82,7 @@ end
 
 -- The whole entry (source, times, fingerprints), for the debug panel; nil when there is none
 function PR.CacheEntry(guid, key)
+    if PR.countReads then Count(PR.cacheReads, key) end
     local p = PR.players[guid]
     return p and p[key]
 end
@@ -152,7 +166,7 @@ function PR.StoreOwnRows()
     for _, item in ipairs(PR.ITEMS) do
         local own = PR.OwnRow(item.name)
         local e = PR.Entry(me, item.name)
-        if e.fp ~= own.fp then e.value = item.decode(own.value); e.fp = own.fp end
+        if e.fp ~= own.fp then e.value, e.unknown = PR.DecodeRow(item, own.value); e.fp = own.fp end
         e.heard, e.heardAt = own.fp, now
         Stamp(me, item.name, e, "local")
     end
@@ -165,7 +179,10 @@ function PR.ForgetShared(guid)
     if not p then return end
     for _, item in ipairs(PR.ITEMS) do
         local e = p[item.name]
-        if e then e.value, e.fp, e.heard, e.parts = nil, nil, nil, nil; Stamp(guid, item.name, e, "local") end
+        if e then
+            e.value, e.fp, e.heard, e.parts, e.unknown = nil, nil, nil, nil, nil
+            Stamp(guid, item.name, e, "local")
+        end
     end
     if p["allset.protocol"] then PR.Put(guid, "allset.protocol", nil, "local") end
 end
@@ -204,7 +221,7 @@ function PR.OnFingerprints(guid, fps, announce, hello)
             -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept,
             -- like every row, only on a client that shows something.
             if fp and item.inline and PR.hasChecked then
-                if e.fp ~= fp then e.value = item.decode(fp); e.fp = fp; arrived = true end
+                if e.fp ~= fp then e.value, e.unknown = PR.DecodeRow(item, fp); e.fp = fp; arrived = true end
                 Stamp(guid, item.name, e, "network")
             end
         end
@@ -231,7 +248,8 @@ function PR.OnRow(guid, item, fp, value)
     local e = PR.Entry(guid, item)
     -- An older version arriving late (overtaken by the newer one on the way): the row we hold is the announced one
     if e.fp and e.fp == e.heard and fp ~= e.heard then return end
-    e.value, e.fp, e.parts = PR.ITEM_BY_NAME[item].decode(value), fp, nil
+    e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], value)
+    e.fp, e.parts = fp, nil
     Stamp(guid, item, e, "network")
     if PR.OnRowArrived then PR.OnRowArrived(guid) end
     PR.Changed()
@@ -244,6 +262,7 @@ end
 -- "older" (their AllSet can't send this row), "newer" (their AllSet speaks a newer protocol than this one),
 -- "none" (no AllSet, or never heard from)
 function PR.RowStatus(guid, item)
+    if PR.countReads then Count(PR.cacheReads, item) end
     local p = PR.players[guid]
     if not p or PR.Get(guid, "allset.state") ~= "yes" then return "none" end
     local protocol = PR.Get(guid, "allset.protocol")

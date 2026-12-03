@@ -19,7 +19,8 @@ PR.MSG_MAX = 255
 
 PR.MESSAGES = {
     { type = "Q", name = "Query", from = "the checker", to = "group",
-      when = "every check (/allset, or automatic on a join)",
+      when = "every check (/allset, automatic on a join, or a player whose AllSet went silent); again to the players "
+          .. "whose answer didn't arrive, 3 times 5 s apart",
       fields = { { "checkId", "this check's id, digits" },
                  { "protocol", "2" },
                  { "guid", "the checker's GUID" },
@@ -34,7 +35,7 @@ PR.MESSAGES = {
                  { "fingerprints", "one name=fp per item in Items.lua, comma-separated; an inline item sends its value "
                    .. "instead of a fingerprint: addons=k7Qx2m,unspentTalentPoints=2" } } },
     { type = "H", name = "Hello", from = "every AllSet", to = "group",
-      when = "on load and on joining a group",
+      when = "on load, on joining a group, and every 60 s while in a group (the heartbeat)",
       fields = { { "protocol", "2" },
                  { "version", "the sender's AllSet version" },
                  { "guid", "the sender's GUID" },
