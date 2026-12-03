@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.64-alpha
+## 0.65-alpha
 
 - **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
+
+## 0.64-alpha
+
+- **A wider details panel.** The details panel is 300 px wide instead of 270: longer bars, more room for the labels, and the paper doll's slots further apart around a larger class crest.
 
 ## 0.63-alpha
 
