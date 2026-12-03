@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.58-alpha
+
+- **Switch between players in the details panel.** Tabs down the right edge of the details panel, one per group member in group order, show each player's class crest; the open player's tab is lit and the name shows on hover. Click a tab to see that player in the same place. In a raid, the tabs fill as many columns as the panel's height needs.
+- **Fixed:** the player's name was hidden behind the window's title bar.
+- **Easier to read bars.** The text on the bag and food bars is outlined, so it stays readable where the bar's fill ends.
+
 ## 0.57-alpha
 
 - **A narrower details panel.** The details panel is 270 px wide instead of 506: the bars are shorter and the paper doll sits closer around a smaller class crest. Nothing in it is left out.

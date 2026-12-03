@@ -217,6 +217,11 @@ function PR.NewTreePanel(o)
         f.title:SetWidth(MID_W)
         f.sub1 = Text(f, "GameFontHighlight", MID_W, "CENTER")
         if window then                          -- the name in the title bar, the two lines below it
+            -- on a layer above the template's frame, whose title bar art covers the window's own text (found in game)
+            f.titleLayer = CreateFrame("Frame", nil, f)
+            f.titleLayer:SetAllPoints()
+            f.titleLayer:SetFrameLevel(f:GetFrameLevel() + 20)
+            f.title:SetParent(f.titleLayer)
             f.title:SetFontObject(GameFontNormal)
             f.title:SetPoint("TOP", f, "TOP", 0, -5)
             f.sub1:SetPoint("TOP", f, "TOP", 0, -WINDOW_TOP - 6)
@@ -360,6 +365,8 @@ function PR.NewTreePanel(o)
                 b:SetBackdropBorderColor(0, 0, 0, 1)
             end
             b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            local file, size = b.text:GetFont()       -- outlined: readable over the fill's bright edge (found in game)
+            if file then b.text:SetFont(file, size, "OUTLINE") end
             b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
             l.bar = b
         end
@@ -738,7 +745,8 @@ function PR.NewTreePanel(o)
         f.content:SetHeight(tallest)
         f:SetWidth(contentW + 2 * PAD)
         f.title:SetWidth(o.portrait and (contentW + 2 * PAD - 2 * (PORTRAIT - PORTRAIT_OUT + 4)) or (contentW - 24))
-        f:SetHeight(o.fit and (headH + tallest + BOTTOM) or math.min(headH + tallest + BOTTOM, maxH))
+        f.height = o.fit and (headH + tallest + BOTTOM) or math.min(headH + tallest + BOTTOM, maxH)
+        f:SetHeight(f.height)
         f.scroll:ClearAllPoints()
         f.scroll:SetPoint("TOPLEFT", PAD, -headH)
         f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
@@ -747,6 +755,74 @@ function PR.NewTreePanel(o)
             f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -headH + 6)
             f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
         end
+    end
+
+    -- Side tabs (the model's tabs: guid, class, name, open), one per group member down the right edge, like the
+    -- character window's tabs: the class crest, lit for the open player, the name on hover; clicking one shows that
+    -- player in the same place. As many columns as the window's height needs (two in a raid of 40).
+    local TAB, TAB_GAP, TAB_TOP = 32, 3, 40
+    f.tabs = {}
+    local function TabClick(b)
+        if b.guid and b.guid ~= f.guid then f.guid, f.portraitFor = b.guid, nil; f.Refresh() end
+    end
+    local function TabEnter(b)
+        if not b.name then return end
+        local c = RAID_CLASS_COLORS and b.class and RAID_CLASS_COLORS[b.class]
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        GameTooltip:SetText(b.name, c and c.r or 1, c and c.g or 1, c and c.b or 1)
+        GameTooltip:Show()
+    end
+    local TAB_EDGE = { { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+                       { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }
+    local function Tab(i)
+        local b = f.tabs[i]
+        if b then return b end
+        b = CreateFrame("Button", nil, f)
+        b:SetSize(TAB, TAB)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints()
+        b.bg:SetColorTexture(0.09, 0.07, 0.04)
+        b.edges = {}
+        for k, e in ipairs(TAB_EDGE) do               -- top, bottom and the outer side; the inner side joins the window
+            local t = b:CreateTexture(nil, "BORDER")
+            t:SetPoint(e[1]); t:SetPoint(e[2])
+            if e[3] then t:SetWidth(2) else t:SetHeight(2) end
+            b.edges[k] = t
+        end
+        b.crest = b:CreateTexture(nil, "ARTWORK")
+        b.crest:SetPoint("TOPLEFT", 4, -4); b.crest:SetPoint("BOTTOMRIGHT", -5, 4)
+        b.crest:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+        b:SetScript("OnClick", TabClick)
+        b:SetScript("OnEnter", TabEnter)
+        b:SetScript("OnLeave", TipLeave)
+        f.tabs[i] = b
+        return b
+    end
+    local function DrawTabs(m)
+        local list = m.tabs
+        local n = list and #list or 0
+        local perCol = math.max(1, math.floor(((f.height or 0) - TAB_TOP + TAB_GAP) / (TAB + TAB_GAP)))
+        for i = 1, n do
+            local t, b = list[i], Tab(i)
+            local col, row = math.floor((i - 1) / perCol), (i - 1) % perCol
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", f, "TOPRIGHT", -2 + col * (TAB + TAB_GAP), -TAB_TOP - row * (TAB + TAB_GAP))
+            b.guid, b.name = t.guid, t.name
+            if b.class ~= t.class then
+                b.class = t.class
+                local tc = CLASS_ICON_TCOORDS and t.class and CLASS_ICON_TCOORDS[t.class]
+                if tc then b.crest:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); b.crest:Show() else b.crest:Hide() end
+            end
+            if b.open ~= t.open then
+                b.open = t.open
+                local r, g, bl = 0.43, 0.34, 0.20                      -- the window's bronze; gold for the open one
+                if t.open then r, g, bl = 1, 0.82, 0 end
+                for _, e in ipairs(b.edges) do e:SetColorTexture(r, g, bl) end
+                b.bg:SetColorTexture(t.open and 0.25 or 0.09, t.open and 0.19 or 0.07, t.open and 0.11 or 0.04)
+            end
+            b:Show()
+        end
+        for i = n + 1, #f.tabs do f.tabs[i]:Hide() end
     end
 
     -- The game rows read again right before drawing; hidden when the player isn't in the group any more
@@ -783,6 +859,7 @@ function PR.NewTreePanel(o)
             f.title:SetTextColor(r, g, b)
         end
         Draw(m)
+        DrawTabs(m)
     end
 
     -- Opens where it was last dragged to; until then where place(f) puts it, or in the middle
