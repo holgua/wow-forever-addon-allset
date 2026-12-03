@@ -1,14 +1,14 @@
 -- AllSet: the details panel, what a player needs to know about one player, without the debug panel's sources, ages,
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. Categories:
 --   Player     Name, Class, Level, Location
---   Talents    Unspent talent points
+--   Talents    Unspent talent points: "None" in green or "2 unspent" in red
 --   Bags       Bags: a bar "46 / 54 full" (used slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 2 / 6 full"); Buff food a bar "3 left", Plain food "12", Drinks a bar "25 left"
 --              (only with mana). A bar fills as it needs attention: green, yellow, red.
 --   Equipment  every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
 --              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
--- Reads only the cache, formats only: no rule results, no colours for pass or fail (the bag bars' colours say how
--- full, Holger's call). The same window as the debug
+-- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
+-- colour, a coloured text and an icon say so (Holger's call, 3 Dec 2026). The same window as the debug
 -- panel (TreePanel.lua): collapsible categories, columns, dragged anywhere and opened there from then on.
 local _, ns = ...
 local PR = ns.PR
@@ -16,11 +16,11 @@ local PR = ns.PR
 local KEY_W, VALUE_W = 120, 312                    -- a column 482 wide, like the debug panel's
 -- When a row isn't here: why, the same words as the debug panel
 local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
-                     none = "None" }
+                     none = "Unknown" }        -- no fingerprint heard: no AllSet, or no check yet
 local NOT_GIVEN = "Unknown, the game didn't say"
 
 local pool = PR.ModelPool()
-local L, Add, Bar, Grp, One, Reuse = pool.L, pool.Add, pool.Bar, pool.Grp, pool.One, pool.Reuse
+local L, Add, Bar, Look, Grp, One, Reuse = pool.L, pool.Add, pool.Bar, pool.Look, pool.Grp, pool.One, pool.Reuse
 
 local function Status(guid, item) return ROW_STATUS[PR.RowStatus(guid, item)] or "None" end
 
@@ -34,19 +34,39 @@ local function PlayerGroup(guid)
     return Grp("Player", rows)
 end
 
+-- The status icon column (Holger, 3 Dec 2026): on every row that says whether something needs attention, the game's
+-- ready check icons and its alert icon, each with one meaning. Rows that say nothing of the kind (Player, Plain food,
+-- Equipment) leave the column empty.
+local ICON = { good = "Interface\\RaidFrame\\ReadyCheck-Ready",               -- all good
+               low = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew",         -- getting low: fix it soon
+               bad = "Interface\\RaidFrame\\ReadyCheck-NotReady",              -- fix it before the run
+               unknown = "Interface\\RaidFrame\\ReadyCheck-Waiting" }          -- unknown, or not here yet
+PR.DETAILS_ICON = ICON
+local GREEN, YELLOW, RED = { 0.10, 0.75, 0.10 }, { 1, 0.82, 0 }, { 0.85, 0.10, 0.10 }        -- the bars
+local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
+local ICON_OF = { [GREEN] = ICON.good, [YELLOW] = ICON.low, [RED] = ICON.bad }
+
+-- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
+local unspentText = {}
 local function TalentsGroup(guid)
-    local value
-    if PR.RowStatus(guid, "unspentTalentPoints") ~= "here" then value = Status(guid, "unspentTalentPoints")
+    local rows = L()
+    local key = "Unspent talent points"
+    if PR.RowStatus(guid, "unspentTalentPoints") ~= "here" then
+        Look(Add(rows, key, Status(guid, "unspentTalentPoints")), ICON.unknown)
     else
         local n = PR.Row(guid, "unspentTalentPoints")
-        value = n and tostring(n) or NOT_GIVEN
+        if not n then Look(Add(rows, key, NOT_GIVEN), ICON.unknown)
+        elseif n == 0 then Look(Add(rows, key, "None"), ICON.good, GREEN_TEXT)
+        else
+            unspentText[n] = unspentText[n] or (n .. " unspent")       -- made once, not on every redraw
+            Look(Add(rows, key, unspentText[n]), ICON.bad, RED_TEXT)
+        end
     end
-    return One("Talents", "Unspent talent points", value)
+    return Grp("Talents", rows)
 end
 
 -- Every bar's fill means "needs attention" and its colour says how much (Holger, 3 Dec 2026).
 -- Bags: filled by used slots, "46 / 54 full"; green up to 60% full, yellow below 80%, red from 80%.
-local GREEN, YELLOW, RED = { 0.10, 0.75, 0.10 }, { 1, 0.82, 0 }, { 0.85, 0.10, 0.10 }
 function PR.FullnessColor(used, total)
     if total <= 0 or used <= 0.6 * total then return GREEN end
     if used < 0.8 * total then return YELLOW end
@@ -63,7 +83,8 @@ local function Text(kind, fmt, a, b)
 end
 local function Fullness(rows, key, free, total)
     local used = math.max(0, total - free)
-    Bar(rows, key, Text("full", "%d / %d full", used, total), used, total, PR.FullnessColor(used, total))
+    local color = PR.FullnessColor(used, total)
+    Look(Bar(rows, key, Text("full", "%d / %d full", used, total), used, total, color), ICON_OF[color])
 end
 
 -- Buff food and drinks: filled by what is missing up to SUPPLY_FULL, "3 left"; red below 5, yellow below 10, green
@@ -75,15 +96,16 @@ function PR.SupplyColor(n)
     return GREEN
 end
 local function Supply(rows, key, n)
-    Bar(rows, key, Text("left", "%d left", n), math.max(0, SUPPLY_FULL - n), SUPPLY_FULL, PR.SupplyColor(n))
+    local color = PR.SupplyColor(n)
+    Look(Bar(rows, key, Text("left", "%d left", n), math.max(0, SUPPLY_FULL - n), SUPPLY_FULL, color), ICON_OF[color])
 end
 
 -- Bags first, then each type of special bag in bag order; then Buff food, Plain food and Drinks (the food row)
 local function BagsGroup(guid)
     local rows = L()
     local space = PR.Row(guid, "space")
-    if not space then Add(rows, "Bags", Status(guid, "space"))
-    elseif not space.known then Add(rows, "Bags", NOT_GIVEN)
+    if not space then Look(Add(rows, "Bags", Status(guid, "space")), ICON.unknown)
+    elseif not space.known then Look(Add(rows, "Bags", NOT_GIVEN), ICON.unknown)
     else
         Fullness(rows, "Bags", space.free, space.total)
         for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total) end
@@ -91,9 +113,9 @@ local function BagsGroup(guid)
     local food = PR.Row(guid, "food")
     if not food or not food.known then
         local why = food and NOT_GIVEN or Status(guid, "food")
-        Add(rows, "Buff food", why)
+        Look(Add(rows, "Buff food", why), ICON.unknown)
         Add(rows, "Plain food", why)
-        Add(rows, "Drinks", why)
+        Look(Add(rows, "Drinks", why), ICON.unknown)
     else
         Supply(rows, "Buff food", food.buff)
         Add(rows, "Plain food", Text("n", "%d", food.food))
@@ -163,7 +185,7 @@ function PR.DetailsPanelModel(guid)
 end
 
 local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", headline = " (AllSet Details Panel)",
-                            posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
+                            posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W, iconW = 18,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             refresh = function() PR.RefreshDetailsPanel() end })
 PR.detailsPanel = f

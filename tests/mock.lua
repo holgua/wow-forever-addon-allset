@@ -451,7 +451,7 @@ function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPane
 function DEBUG_PANEL(frameName)
     local f = _G[frameName or "AllSetDebugPanel"]
     if not f:IsShown() or not rawget(f, "model") then return nil end
-    local groups, colors, rows, bars = {}, {}, {}, {}
+    local groups, colors, rows, bars, icons, tcolors = {}, {}, {}, {}, {}, {}
     local cur, parts, path
     local function Flush()
         if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
@@ -477,6 +477,12 @@ function DEBUG_PANEL(frameName)
                 text = bar.text:GetText()
                 bars[d.path .. "/" .. l.key:GetText()] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b }
             end
+            local icon = rawget(l, "icon")
+            if icon and icon.shown then icons[d.path .. "/" .. l.key:GetText()] = icon.tex end
+            local v = l.value
+            if v.shown and v.r and not (v.r == 1 and v.g == 1 and v.b == 1) then
+                tcolors[d.path .. "/" .. l.key:GetText()] = { v.r, v.g, v.b }
+            end
             parts[#parts + 1] = l.key:GetText() .. " = " .. text
             rows[d.path .. "/" .. l.key:GetText()] = text
             local v = l.value
@@ -485,7 +491,8 @@ function DEBUG_PANEL(frameName)
         end
     end
     Flush()
-    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars }
+    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars, icons = icons,
+             textColors = tcolors }
 end
 -- Click a category bar or subcategory in the debug panel (or the panel named) by its path: "AddOns", "Cache/addons"
 function DEBUG_TOGGLE(path, frameName)

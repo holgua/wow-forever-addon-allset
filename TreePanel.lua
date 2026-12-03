@@ -19,7 +19,7 @@ function PR.ModelPool()
         usedE = usedE + 1
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
-        e[1], e[2], e[3], e[4], e[5] = k, v, nil, nil, nil
+        e[1], e[2], e[3], e[4], e[5], e[6], e[7] = k, v, nil, nil, nil, nil, nil
         return e
     end
     function p.L()
@@ -30,12 +30,22 @@ function PR.ModelPool()
         t.name, t.rows, t.subs = nil, nil, nil
         return t
     end
-    function p.Add(rows, k, v) rows[#rows + 1] = p.E(k, v) end
+    -- A row; returns it, so that p.Look can give it a status icon and a text colour
+    function p.Add(rows, k, v)
+        local e = p.E(k, v)
+        rows[#rows + 1] = e
+        return e
+    end
     -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it
     function p.Bar(rows, k, text, part, total, color)
-        local e = p.E(k, text)
+        local e = p.Add(rows, k, text)
         e[3], e[4], e[5] = part, total, color
-        rows[#rows + 1] = e
+        return e
+    end
+    -- A row's status icon (a texture path, shown in the icon column) and its value's text colour ({ r, g, b })
+    function p.Look(e, icon, color)
+        e[6], e[7] = icon, color
+        return e
     end
     function p.Grp(name, rows, subs)
         local g = p.L()
@@ -63,13 +73,15 @@ local GOLD = { 1, 0.82, 0 }
 --   collapsedKey  where AllSetDB keeps what is closed ("debugCollapsed")
 --   closedAtFirst categories closed until opened ({ Cache = true })
 --   keyW, valueW  the widths of the key and value columns
+--   iconW         the width of a column of status icons between them (none when not given)
 --   model         function(guid, closed) -> { name, class, groups = { { name, rows = { { key, value } }, subs } } } or
 --                 nil when the player isn't in the group any more; closed(path) says what is closed
 --   refresh       what redraws it twice a second (f.Refresh when not given)
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
-    local COL_W = ROW_X + KEY_W + 12 + VALUE_W + 8
+    local ICON_W, ICON = o.iconW or 0, 14
+    local COL_W = ROW_X + KEY_W + 12 + ICON_W + VALUE_W + 8
     local WIDTH = COL_W + 2 * PAD
     local CLOSED_AT_FIRST = o.closedAtFirst or {}
 
@@ -239,6 +251,15 @@ function PR.NewTreePanel(o)
             local l = Line(nLine)
             l.key:SetText(row[1])
             l.key:Show()
+            if row[6] then
+                if not l.icon then l.icon = f.content:CreateTexture(nil, "ARTWORK"); l.icon:SetSize(ICON, ICON) end
+                l.icon:SetTexture(row[6])
+                l.icon:Show()
+            elseif l.icon then
+                l.icon:Hide()
+            end
+            local c = row[7]
+            if c then l.value:SetTextColor(c[1], c[2], c[3]) else l.value:SetTextColor(1, 1, 1) end
             if row[3] then
                 local b = Bar(l)
                 b:SetMinMaxValues(0, math.max(1, row[4]))
@@ -253,7 +274,7 @@ function PR.NewTreePanel(o)
                 l.value:Show()
             end
             Mark("row", l, path, nil, ROW_X)
-            y = y - math.max(H(l.key), row[3] and BAR_H or H(l.value)) - 5
+            y = y - math.max(H(l.key), (row[3] or row[6]) and BAR_H or 0, row[3] and 0 or H(l.value)) - 5
         end
     end
 
@@ -288,6 +309,10 @@ function PR.NewTreePanel(o)
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
+            if l.icon then
+                l.icon:ClearAllPoints()
+                l.icon:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + ROW_X + KEY_W + 12 + (ICON_W - ICON) / 2, yy)
+            end
         else
             d.obj:ClearAllPoints(); d.obj:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
         end
@@ -297,7 +322,11 @@ function PR.NewTreePanel(o)
     function Draw(m)
         for _, b in ipairs(cats) do b:Hide() end
         for _, b in ipairs(subs) do b:Hide() end
-        for _, l in ipairs(lines) do l.key:Hide(); l.value:Hide(); if l.bar then l.bar:Hide() end end
+        for _, l in ipairs(lines) do
+            l.key:Hide(); l.value:Hide()
+            if l.bar then l.bar:Hide() end
+            if l.icon then l.icon:Hide() end
+        end
         nCat, nSub, nLine, nBlocks = 0, 0, 0, 0
         f.drawnCount = 0
         for _, group in ipairs(m.groups) do
