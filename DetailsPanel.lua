@@ -1,13 +1,15 @@
 -- AllSet: the details panel, what a player needs to know about one player, without the debug panel's sources, ages,
--- versions and network. For now the minimap button opens it for yourself, left of your debug panel. Categories:
---   Player     Name, Class, Level, Location
+-- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
+-- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
+-- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"); Buff food, Plain food and Drinks each a bar "3 left" (Drinks
 --              only with mana). A bar fills with what is left: green, yellow, red.
 --   Equipment  Durability first: one block per equipped item with durability, in slot order, red below the durability
 --              rule's minimum (30%), yellow below 50%, green; hover a block for the item, the label for the worn ones.
---              Then every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
+--              Then every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27)" (durability is in the
+--              Durability row only, Holger, 3 Dec 2026), or
 --              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
@@ -27,14 +29,17 @@ local Segments, Seg, KeyTip = pool.Segments, pool.Seg, pool.KeyTip
 
 local function Status(guid, item) return ROW_STATUS[PR.RowStatus(guid, item)] or "None" end
 
-local function PlayerGroup(guid)
-    local g = PR.GameState(guid)
-    local rows = L()
-    Add(rows, "Name", PR.Get(guid, "game.displayName") or "Unknown")
-    Add(rows, "Class", g.class or "Unknown")
-    Add(rows, "Level", g.level and tostring(g.level) or "Unknown")
-    Add(rows, "Location", g.zone or "Unknown")
-    return Grp("Player", rows)
+-- The header's line below the name, "Level 22 Paladin", the class in its class colour: made again only when the
+-- level or class changes
+local sub = {}
+local function LevelClass(level, class, classFile)
+    if sub.level == level and sub.class == class and sub.classFile == classFile then return sub.text end
+    sub.level, sub.class, sub.classFile = level, class, classFile
+    local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    local name = class or "Unknown class"
+    if c and c.colorStr then name = "|c" .. c.colorStr .. name .. "|r" end
+    sub.text = (level and ("Level " .. level) or "Level unknown") .. " " .. name
+    return sub.text
 end
 
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
@@ -251,15 +256,7 @@ local function EquipmentGroup(guid)
             value = s.detailsText[name or false]
             if not value then
                 local item = name or (s.itemID and ("Item ID " .. s.itemID)) or "Unknown item"
-                local ilvl = s.itemLevel and ("Level " .. s.itemLevel) or "Level unknown"
-                local d = s.durability
-                if d then
-                    value = ("%s (%s, Durability %d%%)"):format(item, ilvl, PR.Percent(d[1], d[2]))
-                elseif d == false then
-                    value = ("%s (%s, Durability unknown)"):format(item, ilvl)
-                else
-                    value = ("%s (%s)"):format(item, ilvl)
-                end
+                value = ("%s (%s)"):format(item, s.itemLevel and ("Level " .. s.itemLevel) or "Level unknown")
                 s.detailsText[name or false] = value
             end
         end
@@ -276,11 +273,15 @@ function PR.DetailsPanelModel(guid)
     local g = model.groups
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
     model.class = PR.Get(guid, "game.classFile")
-    g[1], g[2], g[3], g[4] = PlayerGroup(guid), TalentsGroup(guid), BagsGroup(guid), EquipmentGroup(guid)
+    model.unit = PR.Get(guid, "game.unit")
+    local state = PR.GameState(guid)
+    model.sub1 = LevelClass(state.level, state.class, model.class)
+    model.sub2 = state.zone or "Location unknown"
+    g[1], g[2], g[3], g[4] = TalentsGroup(guid), BagsGroup(guid), EquipmentGroup(guid), nil
     return model
 end
 
-local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", headline = " (AllSet Details Panel)",
+local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true,
                             posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,

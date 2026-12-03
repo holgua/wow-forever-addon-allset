@@ -177,8 +177,10 @@ class World:
         icons = {k: v.split("\\")[-1] for k, v in d.icons.items()}
         tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
         segs = {k: [(s.r, s.g, s.b) for s in v.values()] for k, v in d.segs.items()}
+        f = g.AllSetDetailsPanel
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs}
+                "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
+                "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
 
     def hover(self, viewer, row, index):
         """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""
@@ -2116,17 +2118,23 @@ g47 = w47.g(LEAD)
 o = click_minimap(w47, LEAD)
 dp = w47.details(LEAD)
 check(o is not None and dp is not None, "details: the minimap button opens your details panel and your debug panel")
-check(dp["title"] == LEAD + " (AllSet Details Panel)" and dp["name"] == LEAD, "details: headline: %r" % dp["title"])
-DETAILS = ["Player", "Talents", "Bags", "Equipment"]
-check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: four categories in order: %r" % dp["groups"])
-check(dp["groups"][0] == "Player: Name = Arin Lightbringer; Class = %s; Level = 21; Location = Westfall"
-      % V(o, "Player/Class"), "details: Player: " + dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None"
+# The header of the game's character windows (Holger, 3 Dec 2026): the name in gold, "Level 21 Paladin" with the class
+# in its class colour, the location below; no Player category
+check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.82, 0),
+      "details: the name alone in gold: %r" % dp["title"])
+check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, V(o, "Player/Class"))
+      and dp["sub2"] == "Westfall", "details: level and class, then the location: %r %r" % (dp["sub1"], dp["sub2"]))
+check(not g47.AllSetDetailsPanel.stripe.shown and g47.AllSetDetailsPanel.brand.text == "AllSet",
+      "details: no class stripe, a small AllSet in the corner")
+check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
+DETAILS = ["Talents", "Bags", "Equipment"]
+check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: three categories in order: %r" % dp["groups"])
+check(dp["groups"][0] == "Talents: Unspent talent points = None"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
-      "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
+      "details: no unspent talent points: None, in green: %r" % dp["groups"][0])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
-check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; "
-      "Plain food = 10 left; Drinks = 0 left", "details: Bags: free / all slots, buff food, plain food and drinks left: " + dp["groups"][2])
+check(dp["groups"][1] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; "
+      "Plain food = 10 left; Drinks = 0 left", "details: Bags: free / all slots, buff food, plain food and drinks left: " + dp["groups"][1])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check(dp["bars"] == {"Bags/Bags": (12, 36, YELLOW), "Bags/Reagent Bag": (4, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
                      "Bags/Plain food": (10, 20, GREEN), "Bags/Drinks": (0, 20, RED)},
@@ -2139,11 +2147,10 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(eq["Equipment/Shoulder"] == "Gear 3 (Level 27, Durability 100%)"
-      and eq["Equipment/Chest"] == "Gear 5 (Level 25, Durability 20%)"
+check(eq["Equipment/Shoulder"] == "Gear 3 (Level 27)" and eq["Equipment/Chest"] == "Gear 5 (Level 25)"
       and eq["Equipment/Finger 1"] == "Gear 11 (Level 22)" and eq["Equipment/Head"] == "Not equipped",
-      "details: Equipment: name, level, durability; no durability for a ring: %r" % eq)
-check(dp["groups"][3].startswith("Equipment: Durability = 2 blocks; Head = ")
+      "details: Equipment: name and item level; durability only in the Durability row (Holger, 3 Dec 2026): %r" % eq)
+check(dp["groups"][2].startswith("Equipment: Durability = 2 blocks; Head = ")
       and len([k for k in eq if k.startswith("Equipment/")]) == 20,
       "details: Durability first, then every equipment slot, the same keys for everyone")
 
@@ -2210,7 +2217,7 @@ check(bar_texture(False) == "Interface\\TargetingFrame\\UI-StatusBar", "details:
 for lvl, expect in ((10, {"Neck": "Available from level 13", "Finger 1": "Available from level 15",
                           "Finger 2": "Available from level 15", "Trinket 1": "Available from level 18",
                           "Trinket 2": "Available from level 18", "Back": "Not equipped", "Legs": "Not equipped",
-                          "Tabard": "Not equipped", "Main Hand": "Gear 16 (Level 30, Durability 76%)"}),
+                          "Tabard": "Not equipped", "Main Hand": "Gear 16 (Level 30)"}),
                     (2, {"Back": "Available from level 3", "Shirt": "Not equipped"}),
                     (18, {"Neck": "Not equipped", "Finger 1": "Not equipped", "Trinket 1": "Not equipped"})):
     wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest")])
@@ -2229,12 +2236,12 @@ db = w47.details(LEAD)
 check(db["rows"]["Bags/Buff food"] == "0 left" and db["bars"]["Bags/Buff food"] == (0, 20, RED)
       and db["rows"]["Bags/Plain food"] == "4 left" and db["bars"]["Bags/Plain food"] == (4, 20, RED)
       and "Bags/Drinks" not in db["rows"],
-      "details: no Drinks row for a player without mana: %r" % db["groups"][2])
-check(db["rows"]["Equipment/Main Hand"].startswith("Gear 16 (Level 30, Durability "), "details: network equipment row")
+      "details: no Drinks row for a player without mana: %r" % db["groups"][1])
+check(db["rows"]["Equipment/Main Hand"] == "Gear 16 (Level 30)", "details: network equipment row")
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
-check(dd["groups"][1:] == ["Talents: Unspent talent points = Unknown",
+check(dd["groups"] == ["Talents: Unspent talent points = Unknown",
                            "Bags: Bags = Unknown; Buff food = Unknown; Plain food = Unknown; Drinks = Unknown",
                            "Equipment: Equipped items = Unknown"],
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
@@ -2274,7 +2281,7 @@ check(g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel"), "details: close a cat
 check(dict(g47.AllSetDB.detailsCollapsed.items()) == {"Equipment": True} and "Equipment" not in dict(
       (g47.AllSetDB.debugCollapsed or {}).items() if g47.AllSetDB.debugCollapsed else {}),
       "details: what is closed is saved apart from the debug panel")
-check(w47.details(LEAD)["groups"][3] == "Equipment (closed)", "details: a closed category")
+check(w47.details(LEAD)["groups"][2] == "Equipment (closed)", "details: a closed category")
 g47.DEBUG_TOGGLE("Equipment", "AllSetDetailsPanel")
 # A badge opens only the debug panel
 g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()

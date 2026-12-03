@@ -92,6 +92,9 @@ local GOLD = { 1, 0.82, 0 }
 --   model         function(guid, closed) -> { name, class, groups = { { name, rows = { { key, value } }, subs } } } or
 --                 nil when the player isn't in the group any more; closed(path) says what is closed
 --   refresh       what redraws it twice a second (f.Refresh when not given)
+--   portrait      the header of the game's character windows: the player's round portrait over the top left corner,
+--                 the name centred in gold, the model's sub1 and sub2 lines below it, a small "AllSet" at the bottom
+--                 right; without it, the headline is the name and o.headline in class colour under a class stripe
 --   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip)
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
@@ -151,6 +154,36 @@ function PR.NewTreePanel(o)
     -- One headline: the player and the window, "Thorlas Verringtan (AllSet Debug Panel)", in the player's class colour
     f.title = Text(f, "GameFontNormalLarge", INNER - 24)
     f.title:SetPoint("TOPLEFT", PAD, -PAD - 4)
+    -- Or the character window's header: portrait, name, then the two lines below it, centred
+    local PORTRAIT, PORTRAIT_OUT, BOTTOM = 64, 12, PAD
+    if o.portrait then
+        f.stripe:Hide()
+        local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+        local function Round(layer, size, sub)
+            local t = f:CreateTexture(nil, layer, nil, sub)
+            t:SetSize(size, size)
+            t:SetPoint("CENTER", f, "TOPLEFT", PORTRAIT / 2 - PORTRAIT_OUT, PORTRAIT_OUT - PORTRAIT / 2)
+            local m = f:CreateMaskTexture()
+            m:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(t)
+            t:AddMaskTexture(m)
+            return t
+        end
+        f.ring = Round("ARTWORK", PORTRAIT, 1)                   -- a gold ring: a gold disc behind the portrait
+        f.ring:SetColorTexture(0.62, 0.52, 0.30)
+        f.portrait = Round("ARTWORK", PORTRAIT - 6, 2)
+        f.title:ClearAllPoints()
+        f.title:SetPoint("TOP", f, "TOP", 0, -PAD - 2)
+        f.title:SetJustifyH("CENTER")
+        f.sub1 = Text(f, "GameFontHighlight", INNER - 2 * PORTRAIT, "CENTER")
+        f.sub1:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
+        f.sub2 = Text(f, "GameFontDisable", INNER - 2 * PORTRAIT, "CENTER")
+        f.sub2:SetPoint("TOP", f.sub1, "BOTTOM", 0, -2)
+        f.brand = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        f.brand:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -PAD, 6)
+        f.brand:SetText("AllSet")
+        BOTTOM = PAD + 10
+    end
 
     -- The tree sits below the header, in a scroll frame for a screen too small for it
     f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
@@ -473,9 +506,12 @@ function PR.NewTreePanel(o)
 
         -- As few columns as fit the screen's height, at most as many as fit its width
         local headH = PAD + 4 + H(f.title) + 10
+        if o.portrait then
+            headH = math.max(PORTRAIT - PORTRAIT_OUT + 6, PAD + 2 + H(f.title) + 3 + H(f.sub1) + 2 + H(f.sub2) + 10)
+        end
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
         local maxH = screenH > 300 and (screenH - 40) or 800
-        local room = maxH - headH - PAD
+        local room = maxH - headH - BOTTOM
         local maxCols = screenW > 300 and math.floor((screenW - 40 - 2 * PAD + COL_GAP) / (COL_W + COL_GAP)) or 1
         maxCols = math.max(1, math.min(maxCols, nBlocks))
         local limit
@@ -498,11 +534,11 @@ function PR.NewTreePanel(o)
         f.content:SetWidth(contentW)
         f.content:SetHeight(tallest)
         f:SetWidth(contentW + 2 * PAD)
-        f.title:SetWidth(contentW - 24)
-        f:SetHeight(math.min(headH + tallest + PAD, maxH))
+        f.title:SetWidth(o.portrait and (contentW - 2 * PORTRAIT) or (contentW - 24))
+        f:SetHeight(math.min(headH + tallest + BOTTOM, maxH))
         f.scroll:ClearAllPoints()
         f.scroll:SetPoint("TOPLEFT", PAD, -headH)
-        f.scroll:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+        f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
     end
 
     -- The game rows read again right before drawing; hidden when the player isn't in the group any more
@@ -516,15 +552,35 @@ function PR.NewTreePanel(o)
         local color = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
         local r, g, b = 1, 0.82, 0
         if color then r, g, b = color.r, color.g, color.b end
-        f.stripe:SetColorTexture(r, g, b)
-        f.title:SetText(m.name .. o.headline)
-        f.title:SetTextColor(r, g, b)
+        if o.portrait then
+            f.title:SetText(m.name)
+            f.title:SetTextColor(1, 0.82, 0)
+            f.sub1:SetText(m.sub1 or "")
+            f.sub2:SetText(m.sub2 or "")
+            -- The face only when the player changes (the game draws it), the class icon when there is no unit
+            if f.portraitFor ~= f.guid then
+                f.portraitFor = f.guid
+                if m.unit and SetPortraitTexture then
+                    f.portrait:SetTexCoord(0, 1, 0, 1)
+                    SetPortraitTexture(f.portrait, m.unit)
+                else
+                    local tc = CLASS_ICON_TCOORDS and m.class and CLASS_ICON_TCOORDS[m.class]
+                    f.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+                    if tc then f.portrait:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
+                end
+            end
+        else
+            f.stripe:SetColorTexture(r, g, b)
+            f.title:SetText(m.name .. o.headline)
+            f.title:SetTextColor(r, g, b)
+        end
         Draw(m)
     end
 
     -- Opens where it was last dragged to; until then where place(f) puts it, or in the middle
     function f.ShowFor(_, guid, place)
         if not guid then return end
+        if f.guid ~= guid then f.portraitFor = nil end
         f.guid = guid
         f:ClearAllPoints()
         local pos = PR.db and PR.db[o.posKey]
