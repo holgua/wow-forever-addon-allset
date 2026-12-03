@@ -444,6 +444,14 @@ GetMinimapShape = function() return MINIMAP_SHAPE end
 PlayerFrame = CreateFrame("Button", "PlayerFrame", UIParent)
 PlayerFrame.unit = "player"
 
+-- The game's character window: the paper doll (Character tab) and its left column's last slot (CHARACTER_SHEET = false:
+-- a client without them)
+if CHARACTER_SHEET ~= false then
+    CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent)
+    PaperDollFrame = CreateFrame("Frame", "PaperDollFrame", CharacterFrame)
+    CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollFrame)
+end
+
 local ns = {}
 -- The add-on's files, in the order AllSet.toc loads them
 local files = {}
