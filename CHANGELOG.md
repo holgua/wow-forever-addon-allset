@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.62-alpha
+
+- **A wider details panel.** The details panel is 300 px wide instead of 270: longer bars, more room for the labels, and the paper doll's slots further apart around a larger class crest.
+
 ## 0.61-alpha
 
 - **Wear & tear by level and rarity.** An item now wears out by age faster at higher levels: it is worn out 20 levels behind its wearer up to level 10, and that limit shrinks to 8 levels at level 60. Better items last longer: Poor items wear out at 0.75 of the limit, Common at 0.9, Uncommon at 1, Rare at 1.25, Epic and above at 1.5.
