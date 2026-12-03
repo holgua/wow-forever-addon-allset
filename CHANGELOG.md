@@ -1,10 +1,14 @@
 # AllSet
 
-## 0.65-alpha
+## 0.66-alpha
 
 - **Slots like the character window.** The details panel's equipment slots now use the game's own slot frames from the character window, at the same size, and each item is framed in its quality colour (white, green, blue, purple) as the character window frames it. Poor items have no colour frame. Empty slots show the game's empty slot picture as the character window does.
 - **Fixed:** an item that requires no level, such as the Ring of Iron Will, had no wear & tear. Its age now counts from its item level. Shirts and tabards still have no age.
 - **Wear & tear for the whole character.** A new *Wear & tear* row above the paper doll shows one number for all equipped items, with a bar of what is left. It is a weighted average: head, chest, legs and the main hand count the most, rings and neck the least; shirt and tabard don't count. Hover it for the worst item and how many items are red.
+
+## 0.65-alpha
+
+- **Your character in 3D.** The middle of the details panel's paper doll now shows the player's character in 3D, like the game's character window: the whole body, wearing what they wear now, between the slot columns. When the game doesn't show that player (too far away, in another zone or offline), the class crest stays in its place, and the character comes back by itself when they are near again.
 
 ## 0.64-alpha
 
