@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.76-alpha
+
+- **A wear & tear bar you can see.** On the details panel's paper doll, each item's wear & tear bar now runs up the side of its slot, between the item and the character, as tall as the slot, instead of a thin strip along the bottom of the icon. It fills from the bottom with what is left: green, yellow or red. The icon stays uncovered. The weapons' bars are on their left.
+
 ## 0.75-alpha
 
 - **Fixed: the paper doll's slot frames.** They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet.

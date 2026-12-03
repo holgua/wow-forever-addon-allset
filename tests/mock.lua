@@ -729,8 +729,11 @@ function DEBUG_PANEL(frameName)
                                             end)(),
                                             textColor = c.text.r and { c.text.r, c.text.g, c.text.b } or false,
                                             dashed = dashed, slot = c.slot, x = c.x, y = c.y,
-                                            -- the bar along the bottom: its width (0 when empty) and colour, or false
-                                            bar = c.track.shown and (c.fill.shown and c.fill.w or 0),
+                                            -- the bar up the inner side: its height (0 when empty) and colour, or false;
+                                            -- where its track is: point, the cell's point, x, width, height
+                                            bar = c.track.shown and (c.fill.shown and c.fill.h or 0),
+                                            barAt = c.track.shown and { c.track.point, c.track.relPoint, c.track.x,
+                                                                        c.track.w, c.track.h } or false,
                                             barColor = c.fill.shown and { c.fill.r, c.fill.g, c.fill.b } or false }
                     end
                 end
