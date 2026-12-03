@@ -571,14 +571,8 @@ PR.debugPanel = f
 
 function PR.RefreshDebugPanel() f.Refresh() end
 
--- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
--- minimap button, or in the middle
-function PR.ShowDebugPanel(guid, anchor, below)
-    f:ShowFor(guid, anchor and function(panel)
-        if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
-        else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
-    end)
-end
+-- Opens where it was last dragged to; until then in the middle
+function PR.ShowDebugPanel(guid) f:ShowFor(guid) end
 
 function PR.HideDebugPanel() f:Hide() end
 
@@ -596,8 +590,13 @@ function PR.ReadOwnPanelRows()
     return me
 end
 
--- Your own debug panel, in a group or not
-function PR.ShowOwnDebugPanel(anchor, below)
+-- /allset debug: the debug panel for your target when it is someone in your group, otherwise your own, in a group
+-- or not
+function PR.ShowDebugCommand()
+    local target = UnitGUID("target")
+    if target and not PR.Secret(target) and target ~= UnitGUID("player") and PR.players[target] then
+        return PR.ShowDebugPanel(target)
+    end
     local me = PR.ReadOwnPanelRows()
-    if me then PR.ShowDebugPanel(me, anchor, below) end
+    if me then PR.ShowDebugPanel(me) end
 end

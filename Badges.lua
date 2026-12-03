@@ -74,7 +74,7 @@ local function MakeBadge(uf)
     Outline(b.outline, 1.00, 0.48, 0.10)
     b.outline:Hide()
     b:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then PR.HideBadges() else PR.ShowDebugPanel(self.guid, self) end
+        if button == "RightButton" then PR.HideBadges() else PR.ShowDetailsPanel(self.guid, self) end
     end)
     b:SetScript("OnEnter", function(self)
         local name = PR.Get(self.guid, "game.displayName")

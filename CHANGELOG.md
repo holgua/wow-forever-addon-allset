@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.50-alpha
+
+- **The minimap button opens only your details panel.** The debug panel no longer opens next to it.
+- **A badge opens that player's details panel.** Click any badge to see what that player needs to know, in the same panel you get for yourself.
+- **The debug panel with `/allset debug`.** It opens for the group member you have targeted, or for you with no one targeted.
+
 ## 0.49-alpha
 
 - **Wear & tear on every item.** Each item on the paper doll has a bar along its bottom instead of a number, in a plain grey frame. The bar shows what is left of the item: it shrinks as the item wears out or falls behind, green up to 50% wear & tear, yellow up to 70%, red above. Wear & tear is the worse of two things: the durability the item has lost, and its age, how many levels it is behind its wearer (age 5 counts as 50%, age 10 as 70%, age 20 as 100%). So an item that is new but broken is as urgent as an old item that was just repaired.
