@@ -173,7 +173,9 @@ class World:
         d = g.DEBUG_PANEL("AllSetDetailsPanel")
         if d is None:
             return None
-        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items())}
+        bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
+        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
+                "bars": bars}
 
     def prints(self, name):
         return list(self.g(name).PRINTS.values())
@@ -2110,14 +2112,37 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: four categor
 check(dp["groups"][0] == "Player: Name = Arin Lightbringer; Class = %s; Level = 21; Location = Westfall"
       % V(o, "Player/Class"), "details: Player: " + dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = 0", "details: Talents: " + dp["groups"][1])
-check(dp["groups"][2] == "Bags: Bags = 12 of 36 free; Reagent Bag = 4 of 6 free; Food = 51x Buff, 10x Plain; "
-      "Drinks = 0x Mana", "details: Bags: " + dp["groups"][2])
+check(dp["groups"][2] == "Bags: Bags = 24 / 36; Reagent Bag = 2 / 6; Food = 51x Buff, 10x Plain; "
+      "Drinks = 0x Mana", "details: Bags: used slots / all slots: " + dp["groups"][2])
+GREEN, YELLOW, RED = (0.10, 0.75, 0.10), (1, 0.82, 0), (0.85, 0.10, 0.10)
+check(dp["bars"] == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN)},
+      "details: bag rows are bars filled by used slots, coloured by how full; food and drinks stay text: %r" % dp["bars"])
+fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
+check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
+      "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
 check(eq["Equipment/Shoulder"] == "Gear 3 (Level 27, Durability 100%)"
       and eq["Equipment/Chest"] == "Gear 5 (Level 25, Durability 20%)"
       and eq["Equipment/Finger 1"] == "Gear 11 (Level 22)" and eq["Equipment/Head"] == "Not equipped",
       "details: Equipment: name, level, durability; no durability for a ring: %r" % eq)
 check(len([k for k in eq if k.startswith("Equipment/")]) == 19, "details: every equipment slot, the same keys for everyone")
+check(eq["Equipment/Finger 2"] == "Not equipped" and eq["Equipment/Trinket 1"] == "Not equipped",
+      "details: at level 21 an empty ring or trinket slot is just not equipped")
+
+# A slot no item fits yet at the player's level says when it can first be filled (the lowest required level on
+# WoW Forever); a slot with items from level 1 stays "Not equipped"; an item already there is shown
+for lvl, expect in ((10, {"Neck": "Available from level 13", "Finger 1": "Available from level 15",
+                          "Finger 2": "Available from level 15", "Trinket 1": "Available from level 18",
+                          "Trinket 2": "Available from level 18", "Back": "Not equipped", "Legs": "Not equipped",
+                          "Tabard": "Not equipped", "Main Hand": "Gear 16 (Level 30, Durability 76%)"}),
+                    (2, {"Back": "Available from level 3", "Shirt": "Not equipped"}),
+                    (18, {"Neck": "Not equipped", "Finger 1": "Not equipped", "Trinket 1": "Not equipped"})):
+    wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest")])
+    click_minimap(wl, SOLO)
+    rl = wl.details(SOLO)["rows"]
+    got = {k: rl["Equipment/" + k] for k in expect}
+    check(got == expect, "details: empty slots at level %d: %r" % (lvl, got))
+
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why

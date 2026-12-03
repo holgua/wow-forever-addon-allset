@@ -19,7 +19,7 @@ function PR.ModelPool()
         usedE = usedE + 1
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
-        e[1], e[2] = k, v
+        e[1], e[2], e[3], e[4], e[5] = k, v, nil, nil, nil
         return e
     end
     function p.L()
@@ -31,6 +31,12 @@ function PR.ModelPool()
         return t
     end
     function p.Add(rows, k, v) rows[#rows + 1] = p.E(k, v) end
+    -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it
+    function p.Bar(rows, k, text, part, total, color)
+        local e = p.E(k, text)
+        e[3], e[4], e[5] = part, total, color
+        rows[#rows + 1] = e
+    end
     function p.Grp(name, rows, subs)
         local g = p.L()
         g.name, g.rows, g.subs = name, rows, subs
@@ -195,6 +201,26 @@ function PR.NewTreePanel(o)
         return lines[i]
     end
 
+    -- A value shown as a bar, as low as a row of text: the unit frames' status bar texture on a dark track with a thin
+    -- dark border, the text centred on it. Made the first time a row needs one.
+    local BAR_H = 14
+    local function Bar(l)
+        if not l.bar then
+            local b = CreateFrame("StatusBar", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+            b:SetSize(VALUE_W, BAR_H)
+            b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+            if b.SetBackdrop then
+                b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+                b:SetBackdropColor(0, 0, 0, 0.6)
+                b:SetBackdropBorderColor(0, 0, 0, 1)
+            end
+            b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+            l.bar = b
+        end
+        return l.bar
+    end
+
     local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
     -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
@@ -212,10 +238,22 @@ function PR.NewTreePanel(o)
             nLine = nLine + 1
             local l = Line(nLine)
             l.key:SetText(row[1])
-            l.value:SetText(row[2])
-            l.key:Show(); l.value:Show()
+            l.key:Show()
+            if row[3] then
+                local b = Bar(l)
+                b:SetMinMaxValues(0, math.max(1, row[4]))
+                b:SetValue(row[3])
+                b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
+                b.text:SetText(row[2])
+                b:Show()
+                l.value:SetText(""); l.value:Hide()
+            else
+                if l.bar then l.bar:Hide() end
+                l.value:SetText(row[2])
+                l.value:Show()
+            end
             Mark("row", l, path, nil, ROW_X)
-            y = y - math.max(H(l.key), H(l.value)) - 5
+            y = y - math.max(H(l.key), row[3] and BAR_H or H(l.value)) - 5
         end
     end
 
@@ -249,6 +287,7 @@ function PR.NewTreePanel(o)
             local l = d.obj
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
+            if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
         else
             d.obj:ClearAllPoints(); d.obj:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
         end
@@ -258,7 +297,7 @@ function PR.NewTreePanel(o)
     function Draw(m)
         for _, b in ipairs(cats) do b:Hide() end
         for _, b in ipairs(subs) do b:Hide() end
-        for _, l in ipairs(lines) do l.key:Hide(); l.value:Hide() end
+        for _, l in ipairs(lines) do l.key:Hide(); l.value:Hide(); if l.bar then l.bar:Hide() end end
         nCat, nSub, nLine, nBlocks = 0, 0, 0, 0
         f.drawnCount = 0
         for _, group in ipairs(m.groups) do

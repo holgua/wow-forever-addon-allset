@@ -2,11 +2,13 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. Categories:
 --   Player     Name, Class, Level, Location
 --   Talents    Unspent talent points
---   Bags       Bags "32 of 54 free" (the backpack and every normal bag together), one row per type of special bag
---              ("Reagent Bag: 4 of 6 free"), Food "51x Buff, 10x Plain", Drinks "0x Mana" (only with mana)
+--   Bags       Bags: a bar "22 / 54" (used slots of the backpack and every normal bag together), one per type of
+--              special bag ("Reagent Bag: 2 / 6"), green, yellow or red by how full; Food "51x Buff, 10x Plain",
+--              Drinks "0x Mana" (only with mana)
 --   Equipment  every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
---              "Not equipped"
--- Reads only the cache, formats only: no rule results, no colours for pass or fail. The same window as the debug
+--              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
+-- Reads only the cache, formats only: no rule results, no colours for pass or fail (the bag bars' colours say how
+-- full, Holger's call). The same window as the debug
 -- panel (TreePanel.lua): collapsible categories, columns, dragged anywhere and opened there from then on.
 local _, ns = ...
 local PR = ns.PR
@@ -18,7 +20,7 @@ local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", n
 local NOT_GIVEN = "Unknown, the game didn't say"
 
 local pool = PR.ModelPool()
-local L, Add, Grp, One, Reuse = pool.L, pool.Add, pool.Grp, pool.One, pool.Reuse
+local L, Add, Bar, Grp, One, Reuse = pool.L, pool.Add, pool.Bar, pool.Grp, pool.One, pool.Reuse
 
 local function Status(guid, item) return ROW_STATUS[PR.RowStatus(guid, item)] or "None" end
 
@@ -42,24 +44,32 @@ local function TalentsGroup(guid)
     return One("Talents", "Unspent talent points", value)
 end
 
--- "32 of 54 free": the slots added up, no share
-local freeText = {}         -- ["free/total"] = text: made once, not on every redraw
-local function Free(free, total)
-    local k = free * 65536 + total
-    local t = freeText[k]
-    if not t then t = ("%d of %d free"):format(free, total); freeText[k] = t end
-    return t
+-- How full: "22 / 54" (used slots / all slots) on a bar filled as far, green up to 60% full, yellow below 80%, red
+-- from 80% (Holger, 3 Dec 2026)
+local GREEN, YELLOW, RED = { 0.10, 0.75, 0.10 }, { 1, 0.82, 0 }, { 0.85, 0.10, 0.10 }
+function PR.FullnessColor(used, total)
+    if total <= 0 or used <= 0.6 * total then return GREEN end
+    if used < 0.8 * total then return YELLOW end
+    return RED
+end
+local usedText = {}         -- [used, total] = "22 / 54": made once, not on every redraw
+local function Fullness(rows, key, free, total)
+    local used = math.max(0, total - free)
+    local k = used * 65536 + total
+    local t = usedText[k]
+    if not t then t = ("%d / %d"):format(used, total); usedText[k] = t end
+    Bar(rows, key, t, used, total, PR.FullnessColor(used, total))
 end
 
--- Bags first, then each type of special bag in bag order, then Food and Drinks (the food row)
+-- Bags first, then each type of special bag in bag order, as bars; then Food and Drinks (the food row) as text
 local function BagsGroup(guid)
     local rows = L()
     local space = PR.Row(guid, "space")
     if not space then Add(rows, "Bags", Status(guid, "space"))
     elseif not space.known then Add(rows, "Bags", NOT_GIVEN)
     else
-        Add(rows, "Bags", Free(space.free, space.total))
-        for _, t in ipairs(space.types) do Add(rows, t.name, Free(t.free, t.total)) end
+        Fullness(rows, "Bags", space.free, space.total)
+        for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total) end
     end
     local food = PR.Row(guid, "food")
     if not food or not food.known then
@@ -77,29 +87,45 @@ local function BagsGroup(guid)
     return Grp("Bags", rows)
 end
 
+-- The lowest level any item for these slots requires on WoW Forever, from the item lists of the WoW Forever wiki
+-- (wowforever.wiki.fextralife.com: Necklaces 13 to 60, Rings 15 to 60, Trinkets 18 to 60, Cloaks 3 to 60; 3 Dec 2026).
+-- An empty slot below that level says when it can first be filled. The other slots have items from level 1, or no
+-- known minimum: "Not equipped".
+local FIRST_LEVEL = { [2] = 13, [11] = 15, [12] = 15, [13] = 18, [14] = 18, [15] = 3 }
+PR.SLOT_FIRST_LEVEL = FIRST_LEVEL
+local availableText = {}        -- [slot] = "Available from level 15": made once
+local function Empty(slot, level)
+    local first = FIRST_LEVEL[slot]
+    if not (first and level and level < first) then return "Not equipped" end
+    availableText[slot] = availableText[slot] or ("Available from level %d"):format(first)
+    return availableText[slot]
+end
+
 -- Every equipment slot in order, the same keys for every player
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
     if not row.known then return One("Equipment", "Equipped items", NOT_GIVEN) end
     local names = PR.Get(guid, "game.itemNames")
+    local level = PR.GameState(guid).level
     local rows = L()
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-        local s, value = row.slots[slot], "Not equipped"
-        if s then
+        local s, value = row.slots[slot]
+        if not s then value = Empty(slot, level)
+        else
             s.detailsText = s.detailsText or {}      -- kept on the row: no new string on every redraw
             local name = s.itemID and names and names[s.itemID]
             value = s.detailsText[name or false]
             if not value then
                 local item = name or (s.itemID and ("Item ID " .. s.itemID)) or "Unknown item"
-                local level = s.itemLevel and ("Level " .. s.itemLevel) or "Level unknown"
+                local ilvl = s.itemLevel and ("Level " .. s.itemLevel) or "Level unknown"
                 local d = s.durability
                 if d then
-                    value = ("%s (%s, Durability %d%%)"):format(item, level, PR.Percent(d[1], d[2]))
+                    value = ("%s (%s, Durability %d%%)"):format(item, ilvl, PR.Percent(d[1], d[2]))
                 elseif d == false then
-                    value = ("%s (%s, Durability unknown)"):format(item, level)
+                    value = ("%s (%s, Durability unknown)"):format(item, ilvl)
                 else
-                    value = ("%s (%s)"):format(item, level)
+                    value = ("%s (%s)"):format(item, ilvl)
                 end
                 s.detailsText[name or false] = value
             end

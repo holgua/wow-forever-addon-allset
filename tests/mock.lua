@@ -48,6 +48,9 @@ local function Obj(kind, parent)
     function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetTexture(t) self.tex = t end
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
+    function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
+    function o:SetValue(v) self.value = v end
+    function o:SetStatusBarColor(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
@@ -448,7 +451,7 @@ function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPane
 function DEBUG_PANEL(frameName)
     local f = _G[frameName or "AllSetDebugPanel"]
     if not f:IsShown() or not rawget(f, "model") then return nil end
-    local groups, colors, rows = {}, {}, {}
+    local groups, colors, rows, bars = {}, {}, {}, {}
     local cur, parts, path
     local function Flush()
         if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
@@ -467,15 +470,22 @@ function DEBUG_PANEL(frameName)
             local l = d.obj
             assert(rawget(l.key, "nonSpaceWrap") == false and rawget(l.value, "nonSpaceWrap") == false,
                 "keys and values wrap between words, never inside one")
-            parts[#parts + 1] = l.key:GetText() .. " = " .. l.value:GetText()
-            rows[d.path .. "/" .. l.key:GetText()] = l.value:GetText()
+            local bar = rawget(l, "bar")
+            local text = l.value:GetText()
+            if bar and bar.shown then
+                assert(not l.value.shown, "a bar's row shows no text value beside it")
+                text = bar.text:GetText()
+                bars[d.path .. "/" .. l.key:GetText()] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b }
+            end
+            parts[#parts + 1] = l.key:GetText() .. " = " .. text
+            rows[d.path .. "/" .. l.key:GetText()] = text
             local v = l.value
             local c = (v.r == 1 and v.g == 0.6) and "fail" or (v.g == 0.88 and "pass") or nil
             if c then colors[d.path .. "/" .. l.key:GetText()] = c end
         end
     end
     Flush()
-    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows }
+    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars }
 end
 -- Click a category bar or subcategory in the debug panel (or the panel named) by its path: "AddOns", "Cache/addons"
 function DEBUG_TOGGLE(path, frameName)
