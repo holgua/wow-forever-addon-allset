@@ -1917,7 +1917,7 @@ check(gb41.PR.OwnRow("food").value.endswith(",-"), "secret mana: a warrior still
 # Potion (31) fit, the bread, water and healing potion are too low.
 p_de = party()[:3]
 p_de[2]["locale"] = "deDE"
-p_de[2]["contents"] = {0: {1: [4540, 6], 2: [2288, 8], 3: [118, 2], 5: [90003, 3], 6: [8078, 12],
+p_de[2]["contents"] = {0: {1: [4540, 6], 2: [2288, 8], 3: [118, 2], 4: [5512, 1], 5: [90003, 3], 6: [8078, 12],
                            7: [6149, 4]}}
 w_de = World(p_de)
 g_de = w_de.g("Cira Moonwhisper")
@@ -1927,7 +1927,10 @@ g_de.UnitLevel = _lvl(10)
 g_de.PR.RefreshOwnRows("food")
 check(g_de.PR.OwnRow("food").value == "0,6,8,2,0",
       "German client at level 10: Zähes Brot is plain food, frisches Wasser a drink, Schwacher Heiltrank a health "
-      "potion: %r" % g_de.PR.OwnRow("food").value)
+      "potion, a Healthstone filed as a potion none (by its item ID, whatever its German name): %r" % g_de.PR.OwnRow("food").value)
+check(sorted(k for k, _ in w_de.g("Cira Moonwhisper").AllSet.HEALTHSTONES.items()) ==
+      [5509, 5510, 5511, 5512, 9421, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013],
+      "Healthstones: every rank and both Improved Healthstone versions, by item ID")
 g_de.UnitLevel = _lvl(45)
 g_de.PR.RefreshOwnRows("food")
 check(g_de.PR.OwnRow("food").value == "3,0,12,0,4",

@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.70-alpha
+
+- Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name.
+
 ## 0.69-alpha
 
 - **Pawn's upgrade arrows.** When a player has the Pawn add-on, AllSet asks Pawn about the gear in their bags. A slot with an upgrade waiting in the bags gets a green arrow in its top left corner on the paper doll, and its tooltip says so. Everyone in the group sees the arrows, also without Pawn. The debug panel lists the slots under Equipment.
