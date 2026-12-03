@@ -351,7 +351,7 @@ local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
 local foodKind = {}     -- [itemID] = { buff, food, drink, health, mana, level } or false (none of them); only for items the game has loaded
 local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
-local foodPending, petFoodPending = false, false
+local foodPending, petFoodPending, upgradesPending = false, false, false
 -- The tooltip words FoodKind looks for, per game language (GetLocale), lower case. German from the Forever 1.60.1
 -- client's own text, quoted by German item databases (3 Dec 2026): food "Stellt im Verlauf von 18 Sek. 76 Punkt(e)
 -- Gesundheit wieder her.", water "... Punkt(e) Mana wieder her.", buff food "... werdet Ihr satt und erhaltet ...",
@@ -426,7 +426,7 @@ local function FoodKind(itemID)
 end
 
 -- True when an item in the bags wasn't loaded at the last read: read again when the game has loaded it
-function PR.FoodPending() return foodPending or petFoodPending end
+function PR.FoodPending() return foodPending or petFoodPending or upgradesPending end
 
 local function HasMana()
     local max = UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
@@ -535,6 +535,110 @@ local function DecodePetFood(value)
     return { known = true, pet = true, count = n }
 end
 
+-- The equipment slots an item in the bags is a Pawn upgrade for (Holger, 3 Dec 2026: Pawn's upgrade arrow on the paper
+-- doll). Pawn is another add-on; when it is installed, AllSet asks it, through its global functions, about every item
+-- in the bags whose level the player has: PawnGetItemData and PawnIsItemAnUpgrade, whose answer names the equipped
+-- item it would replace. That item's slot gets the arrow; for an empty slot, or when Pawn names none, the slots the
+-- item fits (its inventory type), an empty one first, else the one with the lowest item level. Sent as one number,
+-- a bit per slot 1 to 19, in base 36 ("0": no upgrade); "-" without Pawn.
+local INVTYPE_SLOTS = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 }, INVTYPE_CHEST = { 5 },
+    INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 },
+    INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
+    INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_SHIELD = { 17 },
+    INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
+    INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 }, INVTYPE_TABARD = { 19 },
+}
+PR.INVTYPE_SLOTS = INVTYPE_SLOTS
+local function ItemIDOf(link) return type(link) == "string" and tonumber(link:match("item:(%d+)")) end
+local function UpgradeSlot(equipLoc, replaces)
+    local fits = INVTYPE_SLOTS[equipLoc]
+    if not fits then return nil end
+    local replacedID = ItemIDOf(replaces)
+    if replacedID then
+        for _, slot in ipairs(fits) do
+            if GetInventoryItemID("player", slot) == replacedID then return slot end
+        end
+    end
+    local best, bestLevel
+    for _, slot in ipairs(fits) do
+        local id = GetInventoryItemID("player", slot)
+        if not id then return slot end
+        local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+        local lvl = link and C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link) or 0
+        if not best or lvl < bestLevel then best, bestLevel = slot, lvl end
+    end
+    return best
+end
+local function ReadUpgrades()
+    local getData, isUpgrade = _G.PawnGetItemData, _G.PawnIsItemAnUpgrade
+    if not (getData and isUpgrade) then return "-" end
+    local c = C_Container
+    if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfo
+            and C_Item.GetItemInfoInstant and GetInventoryItemID) then return "unknown-api" end
+    if _G.PawnIsInitialized == false then upgradesPending = true; return "0" end
+    upgradesPending = false
+    local found, level = {}, UnitLevel("player")
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local slots = c.GetContainerNumSlots(slot.bag)
+        for i = 1, (type(slots) == "number" and not PR.Secret(slots)) and slots or 0 do
+            local info = c.GetContainerItemInfo(slot.bag, i)
+            local link = info and info.hyperlink
+            if type(link) == "string" and not PR.Secret(link) then
+                local _, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
+                if INVTYPE_SLOTS[equipLoc] then
+                    local _, _, _, _, minLevel = C_Item.GetItemInfo(link)
+                    if minLevel == nil then
+                        upgradesPending = true
+                    elseif type(level) ~= "number" or minLevel <= level then
+                        local ok, item = pcall(getData, link)
+                        if ok and item and item.Link == nil then
+                            upgradesPending = true        -- Pawn has no stats for it yet
+                        elseif ok and item then
+                            local ok2, info2, levelIncrease = pcall(isUpgrade, item)
+                            local replaces = ok2 and type(info2) == "table" and info2[1] and info2[1].ExistingItemLink
+                            local pawnCommon = _G.PawnCommon
+                            local byLevel = levelIncrease and type(pawnCommon) == "table" and pawnCommon.ShowItemLevelUpgrades
+                            if ok2 and (info2 ~= nil or byLevel) then
+                                local at = UpgradeSlot(equipLoc, replaces)
+                                if at then found[at] = true end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local mask, b = 0, 1
+    for slot = 1, 19 do
+        if found[slot] then mask = mask + b end
+        b = b * 2
+    end
+    return PR.ToBase36(mask)
+end
+function PR.ToBase36(n)
+    local out = ""
+    repeat
+        local d = n % 36
+        out = ("0123456789abcdefghijklmnopqrstuvwxyz"):sub(d + 1, d + 1) .. out
+        n = math.floor(n / 36)
+    until n == 0
+    return out
+end
+-- { known = true, pawn = false } without Pawn, else { known = true, pawn = true, slots = { [slot] = true } }
+local function DecodeUpgrades(value)
+    if value == "-" then return { known = true, pawn = false, slots = {} } end
+    if value == "unknown" then return { known = false, slots = {} } end
+    local mask = type(value) == "string" and value:match("^[0-9a-z]+$") and tonumber(value, 36)
+    if not mask then return { known = false, slots = {} } end
+    local slots = {}
+    for slot = 1, 19 do
+        if mask % 2 == 1 then slots[slot] = true end
+        mask = math.floor(mask / 2)
+    end
+    return { known = true, pawn = true, slots = slots }
+end
+
 PR.ITEMS = {
     { name = "addons", what = "Every installed add-on: folder name and state",
       read = ReadAddOns, decode = DecodeAddOns },
@@ -550,6 +654,8 @@ PR.ITEMS = {
       frequent = true, read = ReadFood, decode = DecodeFood },
     { name = "petFood", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
+    { name = "pawn", what = "The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn",
+      inline = true, frequent = true, read = ReadUpgrades, decode = DecodeUpgrades },
 }
 
 PR.ITEM_BY_NAME = {}

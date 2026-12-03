@@ -63,16 +63,16 @@ function PR.ModelPool()
     -- A row that is the game's character window's equipment slots around the player's class crest (p.Cell adds one slot): the slot
     -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
     -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar along its bottom: how full (0 to
-    -- 1, nil for none) and its colour
+    -- 1, nil for none) and its colour, and upgrade (Pawn's upgrade arrow in its top left corner)
     function p.Doll(rows)
         local e = p.Add(rows, "", "")
         e[11] = p.L()
         return e
     end
-    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor)
+    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor, upgrade)
         local c = p.E(slot, text)
         c[3], c[4], c[5], c[6], c[7], c[10] = icon, border, textColor, dashed, empty, tip
-        c[8], c[9] = bar, barColor
+        c[8], c[9], c[12] = bar, barColor, upgrade or false
         e[11][#e[11] + 1] = c
         return c
     end
@@ -487,6 +487,14 @@ function PR.NewTreePanel(o)
             c.fill = c:CreateTexture(nil, "OVERLAY", nil, 1)
             c.fill:SetPoint("BOTTOMLEFT", 3, 3)
             c.fill:SetHeight(CELL_BAR_H)
+            c.arrow = c:CreateTexture(nil, "OVERLAY", nil, 2)  -- an upgrade in the bags: the game's green bag arrow
+            c.arrow:SetSize(14, 14)
+            c.arrow:SetPoint("TOPLEFT", 1, -1)
+            if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-greenarrow") then
+                c.arrow:SetAtlas("bags-greenarrow")
+            else
+                c.arrow:SetTexture("Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow")
+            end
             c.text = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
             c.text:SetPoint("BOTTOMRIGHT", -3, 3)
             c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
@@ -593,6 +601,7 @@ function PR.NewTreePanel(o)
             else
                 c.fill:Hide()
             end
+            c.arrow:SetShown(cell[12] and true or false)
             c.tip = cell[10]
             c:Show()
         end

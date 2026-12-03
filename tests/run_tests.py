@@ -115,6 +115,8 @@ class World:
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
         lua.execute(MOCK)
+        if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
+            lua.execute(m["lua"])
         return lua
 
     def g(self, name):
@@ -1104,12 +1106,13 @@ check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 2{N}").repl
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
 check(d["groups"][2] == "Talents: Unspent talent points = 2" + N, "panel: talents: " + d["groups"][2])
 N12 = " · network, 2 min 12 s ago"     # the last rows arrive a second after the others: the send queue keeps to 1 a second
-check(d["groups"][3] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
+check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
       "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 90 of 100 (90%); Waist = Not equipped; "
       "Legs = Not equipped; Feet = Not equipped; Wrist = Not equipped; Hands = Not equipped; Finger 1 = Not equipped; "
       "Finger 2 = Not equipped; Trinket 1 = Not equipped; Trinket 2 = Not equipped; Back = Not equipped; "
       "Main Hand = Gear 16 · iLvl 30 · 80 of 105 (76%); Off Hand = Not equipped; Ranged = Not equipped; "
-      "Tabard = Not equipped").replace("{N}", N),
+      "Tabard = Not equipped").replace("{N}", N)
+      and d["groups"][3].split("; Pawn upgrades = ")[1].startswith("No Pawn · network, "),
       "panel: equipment, every slot in order: item, item level, durability, Not equipped for an empty one: "
       + d["groups"][3])
 check(d["groups"][4] == "Consumables: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}; Health potions = 0{N}; Mana potions = 0{N}".replace("{N}", N),
@@ -1421,7 +1424,7 @@ check(not any(";durability;" in m or ";itemLevels;" in m for _, m, _ in w36.sent
 check(w36.badge(LEAD, "Borin Stonehand")[0] == "notready", "Chest at 18%: Borin is not ready")
 check(w36.badge(LEAD, "Arin Lightbringer")[0] == "installed", "every item above 30%: green")
 o = w36.open(LEAD, "Borin Stonehand")
-check(G(o, "Equipment") == "Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 (87%); Neck = Not equipped; "
+check(G(o, "Equipment").split("; Pawn upgrades = ")[0] == "Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 (87%); Neck = Not equipped; "
       "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 (18%); Waist = Not equipped; "
       "Legs = Not equipped; Feet = Not equipped; Wrist = Not equipped; Hands = Gear 10 · iLvl 20 · 35 of 35 (100%); "
       "Finger 1 = Not equipped; Finger 2 = Not equipped; Trinket 1 = Not equipped; Trinket 2 = Not equipped; "
@@ -1506,7 +1509,7 @@ check(w37.open(LEAD, "Cira Moonwhisper")["rows"]["Equipment/Equipped items"].sta
       "no API for equipped items: Unknown, the game didn't say")
 d = w37.open(LEAD, "Dax Ironfoot")
 check(re.match(r"Not equipped · network, ", d["rows"]["Equipment/Head"])
-      and all(v == "Not equipped" for k, v in d["rows"].items() if k.startswith("Equipment/") and k != "Equipment/Head"),
+      and all(v == "Not equipped" for k, v in d["rows"].items() if k.startswith("Equipment/") and k not in ("Equipment/Head", "Equipment/Pawn upgrades")),
       "nothing equipped: every slot Not equipped: " + d["groups"][3])
 w37.g(LEAD).PR.ShowDebugPanel(w37.guid(LEAD)); w37.g(LEAD).DEBUG_TOGGLE("Cache")
 cache = w37.panel(LEAD)["groups"][8]
@@ -2725,6 +2728,67 @@ check(tq == {5: ["Worn out at  19 levels"], 16: ["Worn out at  11.4 levels"], 1:
       "details: at level 30 an Uncommon item is worn out at 15.2 levels, Poor 11.4, Rare 19, Epic 22.8: %r" % tq)
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
+# Pawn's upgrade arrows (Holger, 3 Dec 2026): with Pawn installed, AllSet asks it about the gear in the bags and marks the
+# slot each upgrade would replace; the slots travel as one inline value, so the leader sees them without Pawn
+PAWN = """
+PawnIsInitialized = true
+PAWN_UP = { [60001] = "|Hitem:50011|h", [60002] = false, [60004] = "|Hitem:50008|h", [60005] = false }
+function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
+function PawnIsItemAnUpgrade(item)
+    local u = PAWN_UP[item.ID]
+    if u == nil then return nil end
+    return { { LocalizedScaleName = "Retribution", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
+end
+GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60002] = { "INVTYPE_HEAD", 18 }, [60003] = { "INVTYPE_TRINKET", 10 },
+            [60004] = { "INVTYPE_FEET", 40 }, [60005] = { "INVTYPE_FINGER", 20 } }
+"""
+pawn_party = [dict(name="Borin Stonehand", cls="WARRIOR", addon=True, role="DAMAGER", level=20, map="Westfall"),
+              dict(name="Arin Lightbringer", cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall",
+                   equipped={3: 27, 5: 25, 11: 30, 12: 22},
+                   contents={0: {1: [60001, 1], 2: [60002, 1], 3: [60003, 1], 4: [60004, 1]}}, lua=PAWN)]
+wp = World(pawn_party)
+wp.slash("Borin Stonehand", "")
+wp.run(30)
+up = wp.clients[LEAD].eval("PR.OwnRow('pawn').value")
+check(up == g47.PR.ToBase36(1 + 1024) and up == "sh",
+      "pawn: the ring replaces Finger 1, the helm fills the empty head; the trinket is no upgrade, the boots too high: %r" % up)
+wp.clients[LEAD].execute("CONTENTS[0][5] = { 60005, 1 }")
+check(wp.clients[LEAD].eval("PR.RefreshOwnRows('pawn') and PR.OwnRow('pawn').value") == g47.PR.ToBase36(1 + 1024 + 2048),
+      "pawn: a second ring that replaces nothing named goes to the ring slot with the lower item level, Finger 2 here")
+wp.clients[LEAD].execute("CONTENTS[0][5] = nil; PR.RefreshOwnRows('pawn')")
+dpp = click_minimap(wp, LEAD)
+arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
+                               "if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do "
+                               "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
+check(sorted(arrows.values()) == [1, 11], "pawn: the arrow on Head and Finger 1 only: %r" % list(arrows.values()))
+tip = wp.hover(LEAD, "Equipment/", -11)
+check(tip[0][3] == g47.PR.UPGRADE_TEXT and tip[1][3] == (0.25, 0.9, 0.25)
+      and g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -3)[0],
+      "pawn: the slot's tooltip says an upgrade is in the bags, in green, under the item level: %r" % (tip,))
+bg = wp.guid(LEAD)
+check(wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') "
+                                          "return r and r.pawn and r.slots[1] and r.slots[11] and not r.slots[3] end)()" % bg),
+      "pawn: a leader without Pawn knows the slots from the inline value: %r"
+      % (wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') local t = {} "
+                                            "if r then for k in pairs(r.slots or {}) do t[#t+1] = k end end "
+                                            "return tostring(PR.RowStatus('%s', 'pawn')) .. ' ' .. table.concat(t, ',') end)()"
+                                            % (bg, bg)),))
+check(wp.clients["Borin Stonehand"].eval("PR.OwnRow('pawn').value") == "-", "pawn: without Pawn: -")
+dec = lambda v: g47.PR.ITEM_BY_NAME["pawn"].decode(v)
+check(not dec("-").pawn and dec("-").known and dec("0").pawn and not list(dec("0").slots.keys())
+      and not dec("unknown").known and sorted(dec("sh").slots.keys()) == [1, 11],
+      "pawn: decode no Pawn, none, unknown, slots: %r" % ([(dec(v).known, dec(v).pawn, sorted(dec(v).slots.keys()))
+                                                          for v in ("-", "0", "unknown", "sh")],))
+check(all(len(g47.PR.ToBase36(m)) <= 8 for m in (0, 2 ** 19 - 1)), "pawn: every slot set fits an inline value")
+wp.clients[LEAD].execute("PR.ShowDebugCommand()")
+dbp = wp.panel(LEAD)
+check(re.match(r"Head, Finger 1 · local, ", dbp["rows"].get("Equipment/Pawn upgrades", "")),
+      "pawn: the debug panel lists the slots: %r" % dbp["rows"].get("Equipment/Pawn upgrades"))
+wp.clients["Borin Stonehand"].execute("PR.ShowDebugCommand()")
+check(re.match(r"No Pawn · local, ", wp.panel("Borin Stonehand")["rows"].get("Equipment/Pawn upgrades", "")),
+      "pawn: the debug panel says No Pawn without it")
+
+
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
 w47.slash(LEAD, ""); w47.run(3.5)
 borin47 = w47.guid("Borin Stonehand")
@@ -2958,7 +3022,8 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 37900, "budget: first check in a raid of 40 is at most 37.9 KB (health and mana potions in the food row, 3 Dec 2026), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 38000, "budget: first check in a raid of 40 is at most 38.0 KB (health and mana potions in the food row, 3 Dec 2026; "
+      "the inline pawn value in every answer, 3 Dec 2026), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)

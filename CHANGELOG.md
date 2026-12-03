@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.69-alpha
+
+- **Pawn's upgrade arrows.** When a player has the Pawn add-on, AllSet asks Pawn about the gear in their bags. A slot with an upgrade waiting in the bags gets a green arrow in its top left corner on the paper doll, and its tooltip says so. Everyone in the group sees the arrows, also without Pawn. The debug panel lists the slots under Equipment.
+
 ## 0.67-alpha
 
 - **Slots like the character window.** The details panel's equipment slots now use the game's own slot frames from the character window, at the same size, and each item is framed in its quality colour (white, green, blue, purple) as the character window frames it. Poor items have no colour frame. Empty slots show the game's empty slot picture as the character window does.

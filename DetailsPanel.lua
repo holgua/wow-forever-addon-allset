@@ -332,6 +332,7 @@ local function ShowScale(a, w, limit)
     f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
     f:Show()
 end
+PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.TOTAL_WEAR_TEXT = "The wear & tear of every equipped item, each counted as much as the game makes its slot worth: "
     .. "head, chest, legs and the main hand most, rings and neck least."
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
@@ -347,6 +348,8 @@ function PR.DetailsTooltip(tip, guid)
         T:SetText(s.name, 0.6, 0.6, 0.6)
         T:AddLine(ItemName(guid, s), 1, 1, 1)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
+        local up = PR.Row(guid, "pawn")
+        if up and up.known and up.slots[s.slot] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
         local age, limit = Age(guid, s), Limit(guid, s)
         local wear, a, w = PR.WearAndTear(age, d, limit)
         if wear then
@@ -412,6 +415,8 @@ local function DollRow(rows, guid, row)
     local e = pool.Doll(rows)
     local icons, level = PR.Get(guid, "game.itemIcons"), PR.GameState(guid).level
     local quals = PR.Get(guid, "game.itemQualities")
+    local up = PR.Row(guid, "pawn")
+    local upgrades = up and up.known and up.slots
     local red = RedLimit()
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
@@ -420,7 +425,7 @@ local function DollRow(rows, guid, row)
             local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
             local q = s.itemID and quals and quals[s.itemID]
             pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
-                      wear and (100 - wear) / 100, wear and PR.WearColor(wear, red))
+                      wear and (100 - wear) / 100, wear and PR.WearColor(wear, red), upgrades and upgrades[slot])
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
