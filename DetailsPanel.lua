@@ -181,22 +181,115 @@ end
 local function Pct(d) return PR.Percent(d[1], d[2]) end
 
 -- An item's age (Holger, 3 Dec 2026): how many levels the player is past the level the item requires, so the higher,
--- the sooner it wants replacing; nil for an item that requires no level, or whose level the game hasn't loaded yet.
--- 0 to 5 green, 6 to 10 yellow, 11 and more red.
+-- the sooner it wants replacing; false for an item that requires no level, nil while the game hasn't loaded it.
 Age = function(guid, s)
     local reqs, level = PR.Get(guid, "game.itemRequiredLevels"), PR.GameState(guid).level
     local req = s.itemID and reqs and reqs[s.itemID]
-    if not (req and req > 0 and level) then return nil end
+    if req == 0 then return false end
+    if not (req and level) then return nil end
     return math.max(0, level - req)
 end
-function PR.AgeColor(age)
-    if age <= 5 then return GREEN end
-    if age <= 10 then return YELLOW end
+
+-- Wear & tear (Holger, 3 Dec 2026): one share, 0 to 100%, for how much an item wants repairing or replacing; the worse
+-- of what its durability has lost (100% minus durability) and its age, scaled so that the limits fall together: age 5
+-- is 50% (durability 50%, where yellow starts), age 10 is where red starts (100% minus the durability rule's minimum,
+-- 70% unless the leader set another), age 20 is 100%. Green up to 50%, yellow up to the red limit, red above.
+local WEAR_YELLOW = 50
+local function RedLimit() return math.max(WEAR_YELLOW, 100 - DurabilityMin()) end
+function PR.AgeWear(age, red)
+    red = red or RedLimit()
+    if age <= 5 then return age * WEAR_YELLOW / 5 end
+    if age <= 10 then return WEAR_YELLOW + (age - 5) * (red - WEAR_YELLOW) / 5 end
+    return math.min(100, red + (age - 10) * (100 - red) / 10)
+end
+local function DurabilityWear(d) return d[2] > 0 and 100 - d[1] * 100 / d[2] or nil end
+-- An item's wear & tear, its share from age and its share from durability (nil where it has none or it's unknown)
+function PR.WearAndTear(age, d)
+    local a = age and PR.AgeWear(age) or nil
+    local w = d and DurabilityWear(d) or nil
+    if a and w then return math.max(a, w), a, w end
+    return a or w, a, w
+end
+function PR.WearColor(w, red)
+    if w <= WEAR_YELLOW then return GREEN end
+    if w <= (red or RedLimit()) then return YELLOW end
     return RED
 end
+-- A share as a whole number, rounded up, so that a share over a limit never reads as the limit itself
+local function Whole(w) return math.ceil(w - 1e-9) end
 
--- The tooltips (only while the mouse is on them, so they may make strings). A block: the slot in grey, the item in
--- its quality colour, "Durability 18 / 100 (18%)" in red or yellow when worn, the item level. The label: the worn
+-- The scale at the bottom of an item's tooltip: a strip of wear & tear from 0 to 100% in its colours, age read on top
+-- (0, 5, 10, 20 levels), durability below (100%, 50%, the rule's minimum, 0%), a white mark for the item on each
+local SCALE_W, SCALE_LABEL_W, SCALE_H, STRIP_H = 300, 62, 46, 6
+local scale
+local function ScaleFrame()
+    if scale then return scale end
+    local f = CreateFrame("Frame", nil, GameTooltip)
+    f:SetSize(SCALE_W, SCALE_H)
+    local function Label(font) return f:CreateFontString(nil, "OVERLAY", font) end
+    f.ageLabel = Label("GameFontHighlightSmall"); f.ageLabel:SetPoint("LEFT", f, "TOPLEFT", 0, -9)
+    f.ageLabel:SetText("Age")
+    f.durLabel = Label("GameFontHighlightSmall"); f.durLabel:SetPoint("LEFT", f, "TOPLEFT", 0, -37)
+    f.durLabel:SetText("Durability")
+    f.bands, f.top, f.bottom = {}, {}, {}
+    for i, c in ipairs({ GREEN, YELLOW, RED }) do
+        local t = f:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(c[1], c[2], c[3])
+        t:SetHeight(STRIP_H)
+        f.bands[i] = t
+    end
+    for i = 1, 4 do f.top[i] = Label("GameFontDisableSmall"); f.bottom[i] = Label("GameFontDisableSmall") end
+    f.top[1]:SetText("0"); f.top[2]:SetText("5"); f.top[3]:SetText("10"); f.top[4]:SetText("20 levels")
+    f.bottom[1]:SetText("100%"); f.bottom[2]:SetText("50%"); f.bottom[4]:SetText("0%")
+    f.ageMark = f:CreateTexture(nil, "OVERLAY"); f.ageMark:SetColorTexture(1, 1, 1); f.ageMark:SetSize(2, 9)
+    f.durMark = f:CreateTexture(nil, "OVERLAY"); f.durMark:SetColorTexture(1, 1, 1); f.durMark:SetSize(2, 9)
+    -- a tooltip the game or another add-on shows next does not keep it
+    local function Off() f:Hide() end
+    GameTooltip:HookScript("OnHide", Off)
+    GameTooltip:HookScript("OnTooltipCleared", Off)
+    f:Hide()
+    scale = f
+    return f
+end
+local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
+local function X(w) return SCALE_LABEL_W + w * STRIP_W / 100 end
+local STRIP_TOP = -20
+local function ShowScale(a, w)
+    local f = ScaleFrame()
+    local red, min = RedLimit(), DurabilityMin()
+    local at = { 0, WEAR_YELLOW, red, 100 }
+    for i = 1, 3 do
+        local b = f.bands[i]
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", X(at[i]), STRIP_TOP)
+        b:SetWidth(X(at[i + 1]) - X(at[i]))
+    end
+    f.bottom[3]:SetText(min .. "%")
+    local POINT = { "LEFT", "", "", "RIGHT" }
+    for i = 1, 4 do
+        f.top[i]:ClearAllPoints(); f.bottom[i]:ClearAllPoints()
+        f.top[i]:SetPoint("BOTTOM" .. POINT[i], f, "TOPLEFT", X(at[i]), STRIP_TOP + 2)
+        f.bottom[i]:SetPoint("TOP" .. POINT[i], f, "TOPLEFT", X(at[i]), STRIP_TOP - STRIP_H - 2)
+    end
+    f.ageMark:SetShown(a ~= nil); f.durMark:SetShown(w ~= nil)
+    if a then f.ageMark:ClearAllPoints(); f.ageMark:SetPoint("BOTTOM", f, "TOPLEFT", X(a), STRIP_TOP - STRIP_H + 2) end
+    if w then f.durMark:ClearAllPoints(); f.durMark:SetPoint("TOP", f, "TOPLEFT", X(w), STRIP_TOP - 2) end
+    if GameTooltip_InsertFrame then
+        GameTooltip_InsertFrame(GameTooltip, f, 4)
+    else                                  -- room made with empty lines, the scale over them
+        for _ = 1, 4 do GameTooltip:AddLine(" ") end
+        if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(SCALE_W) end
+        f:SetParent(GameTooltip)
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+        f:Show()
+    end
+end
+PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
+
+-- The tooltips (only while the mouse is on them, so they may make strings). An item (a slot or a Durability block):
+-- the slot in grey, the item in its quality colour, the item level, Wear & tear in its colour, Durability (red or
+-- yellow when worn), Age in the colour of its share, what wear & tear is, then the scale. The label: the worn
 -- items, weakest first, "Main Hand: Gut Ripper  18%", then the rest in one line, "8 more items, 92 to 100%".
 local byShare = {}
 local function Weaker(a, b)
@@ -211,19 +304,30 @@ function PR.DetailsTooltip(tip, guid)
         T:SetText(s.name, 0.6, 0.6, 0.6)
         T:AddLine(ItemName(guid, s), 1, 1, 1)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
+        local age = Age(guid, s)
+        local wear, a, w = PR.WearAndTear(age, d)
+        if wear then
+            local c = PR.WearColor(wear)
+            T:AddDoubleLine("Wear & tear", Whole(wear) .. "%", 1, 1, 1, c[1], c[2], c[3])
+        else
+            T:AddDoubleLine("Wear & tear", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+        end
         if d then
             local c = PR.DurabilityColor(d[1], d[2])
             local r, g, b = 1, 1, 1
             if c ~= GREEN then r, g, b = c[1], c[2], c[3] end
-            T:AddLine(("Durability %d / %d (%d%%)"):format(d[1], d[2], Pct(d)), r, g, b)
-        elseif d == false then
-            T:AddLine("Durability unknown", 0.6, 0.6, 0.6)
+            T:AddDoubleLine("Durability", ("%d / %d (%d%%)"):format(d[1], d[2], Pct(d)), 1, 1, 1, r, g, b)
+        else
+            T:AddDoubleLine("Durability", d == false and "Unknown" or "None", 1, 1, 1, 0.6, 0.6, 0.6)
         end
-        local age = Age(guid, s)
         if age then
-            local c = PR.AgeColor(age)
-            T:AddLine(("Age %d %s"):format(age, age == 1 and "level" or "levels"), c[1], c[2], c[3])
+            local c = PR.WearColor(a)
+            T:AddDoubleLine("Age", ("%d %s"):format(age, age == 1 and "level" or "levels"), 1, 1, 1, c[1], c[2], c[3])
+        else
+            T:AddDoubleLine("Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
+        T:AddLine(PR.WEAR_TEXT, 1, 0.82, 0, true)
+        ShowScale(a, w)
         return
     end
     if type(tip) == "number" then          -- an empty slot
@@ -263,31 +367,33 @@ function PR.DetailsTooltip(tip, guid)
 end
 
 -- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure. An
--- item: its icon, its age in the corner, border and number green, yellow or red by age (grey for an item that
--- requires no level, no number until the game has loaded it). An empty slot: the game's empty slot picture, dimmed; a
--- slot no item fits yet at the player's level: a dashed grey frame and the level it opens at.
+-- item: its icon in a plain grey frame, a bar along the bottom that fills with what is left of it (100% minus its wear &
+-- tear), green, yellow or red by wear & tear; no bar while neither its durability nor its age is known. An empty slot:
+-- the game's empty slot picture, dimmed; a slot no item fits yet at the player's level: a dashed grey frame and the
+-- level it opens at.
 local EMPTY_ICON = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands",
                      "Finger", "Finger", "Trinket", "Trinket", "Chest", "MainHand", "SecondaryHand", "Ranged", "Tabard" }
 for i, n in ipairs(EMPTY_ICON) do EMPTY_ICON[i] = "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. n end
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
-local NO_AGE, EMPTY_BORDER = { 0.45, 0.45, 0.45 }, { 0.22, 0.22, 0.25 }
+local ITEM_BORDER, LATER, EMPTY_BORDER = { 0.30, 0.30, 0.33 }, { 0.45, 0.45, 0.45 }, { 0.22, 0.22, 0.25 }
 local numberText = {}
 local function Number(n) numberText[n] = numberText[n] or tostring(n); return numberText[n] end
 local function DollRow(rows, guid, row)
     local e = pool.Doll(rows)
     local icons, level = PR.Get(guid, "game.itemIcons"), PR.GameState(guid).level
+    local red = RedLimit()
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         if s then
-            local age = Age(guid, s)
-            local c = age and PR.AgeColor(age)
+            local wear = PR.WearAndTear(Age(guid, s), s.durability)
             local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
-            pool.Cell(e, slot, icon, c or NO_AGE, age and Number(age), c, false, false, s)
+            pool.Cell(e, slot, icon, ITEM_BORDER, nil, nil, false, false, s,
+                      wear and (100 - wear) / 100, wear and PR.WearColor(wear, red))
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
-            pool.Cell(e, slot, EMPTY_ICON[slot], later and NO_AGE or EMPTY_BORDER, later and Number(first) or nil,
-                      later and NO_AGE or nil, later, true, slot)
+            pool.Cell(e, slot, EMPTY_ICON[slot], later and LATER or EMPTY_BORDER, later and Number(first) or nil,
+                      later and LATER or nil, later, true, slot)
         end
     end
 end

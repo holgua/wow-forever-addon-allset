@@ -185,7 +185,9 @@ class World:
             for c in d.doll.values():
                 doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "border": tuple(round(x, 2) for x in c.border.values()), "text": c.text,
                               "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
-                              "dashed": bool(c.dashed)}
+                              "dashed": bool(c.dashed),
+                              "bar": round(c.bar, 2) if c.bar is not False else None,
+                              "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
                 "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
@@ -2161,9 +2163,9 @@ eq = dp["rows"]
 check(dp["groups"][2] == "Equipment: Durability = 2 blocks;  = doll",
       "details: Equipment: the Durability row, then the paper doll, no text row per slot: %r" % dp["groups"][2])
 
-# The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon, its age
-# (the player's level minus the level the item requires) in the corner, border and number green 0 to 5, yellow 6 to 10,
-# red from 11; grey and no number for an item that requires no level; an empty slot dimmed
+# The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
+# grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
+# & tear: green up to 50%, yellow up to 70% (100% minus the durability rule's minimum), red above; an empty slot dimmed
 doll = dp["doll"]
 check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment slot: %r" % sorted(doll))
 check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
@@ -2172,21 +2174,47 @@ check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(101, 272), (135, 272), (169, 272)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
-check(doll[3]["icon"] == 130003 and doll[3]["text"] == "1" and doll[3]["border"] == GREEN and doll[3]["textColor"] == GREEN
-      and doll[5]["text"] == "9" and doll[5]["border"] == YELLOW and doll[5]["textColor"] == YELLOW
-      and doll[11]["text"] == "16" and doll[11]["border"] == RED and doll[11]["textColor"] == RED,
-      "details: an item's age at level 21: shoulders (20) 1 green, chest (12) 9 yellow, ring (5) 16 red: %r"
-      % {s: doll[s] for s in (3, 5, 11)})
+PLAIN = (0.3, 0.3, 0.33)
+check(all(doll[s]["border"] == PLAIN and doll[s]["text"] == "" and doll[s]["icon"] == 130000 + s for s in (3, 5, 11)),
+      "details: items in plain grey frames, no number (Holger, 3 Dec 2026): %r" % {s: doll[s] for s in (3, 5, 11)})
+# at level 21: shoulders (requires 20, 70 / 70): age 1 = 10%, durability lost 0%: 10%, the bar 90% full, green;
+# chest (requires 12, 20 / 100): age 9 = 66%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 88%
+check((doll[3]["bar"], doll[3]["barColor"]) == (round(26 * 0.9, 2), GREEN)
+      and (doll[5]["bar"], doll[5]["barColor"]) == (round(26 * 0.2, 2), RED)
+      and (doll[11]["bar"], doll[11]["barColor"]) == (round(26 * 0.12, 2), RED),
+      "details: the bar fills with what is left: shoulders 90%% green, chest 20%% red, ring 12%% red: %r"
+      % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
-      and doll[1]["border"] == (0.22, 0.22, 0.25) and not doll[1]["dashed"],
-      "details: an empty slot: the game's empty slot picture in a dark frame: %r" % doll[1])
-ac = lambda a: tuple(g47.PR.AgeColor(a).values())
-check([ac(a) for a in (0, 5, 6, 10, 11, 30)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED],
-      "details: age 0 to 5 green, 6 to 10 yellow, from 11 red")
+      and doll[1]["border"] == (0.22, 0.22, 0.25) and not doll[1]["dashed"] and doll[1]["bar"] is None,
+      "details: an empty slot: the game's empty slot picture in a dark frame, no bar: %r" % doll[1])
+aw = lambda a, red=None: g47.PR.AgeWear(a, red)
+check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 73, 88, 100, 100]
+      and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],
+      "details: age as wear & tear: 10%% a level up to 5, then to the red limit at 10, then to 100%% at 20: %r"
+      % [aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)])
+wc = lambda w: tuple(g47.PR.WearColor(w).values())
+check([wc(w) for w in (0, 50, 50.5, 70, 70.5, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED],
+      "details: wear & tear green up to 50%, yellow up to 70%, red above")
+check([wc(aw(a)) for a in (0, 5, 6, 10, 11, 30)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED],
+      "details: by age alone: 0 to 5 green, 6 to 10 yellow, from 11 red, as before")
+wt = lambda age, d: [round(x, 2) if x is not None else None for x in g47.PR.WearAndTear(age, d)]
+check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None) == [88, 88, None]
+      and wt(None, w47.clients[LEAD].eval("{29, 100}")) == [71, None, 71] and wt(False, None) == [None, None, None],
+      "details: wear & tear: the worse of age and durability lost; one alone; neither")
+WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
+GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 tip = w47.hover(LEAD, "Equipment/", -11)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Age 16 levels"],
-              [(0.6, 0.6, 0.6), (1, 1, 1), (1, 1, 1), (0.8, 0.22, 0.18)]),
-      "details: a slot's tooltip: slot, item, item level, no durability for a ring, age in its colour: %r" % (tip,))
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear  88%", "Durability  None",
+               "Age  16 levels", WEAR_TEXT], [GREY, WHITE, WHITE, RED, GREY, RED, GOLD]),
+      "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, what wear & "
+      "tear is: %r" % (tip,))
+sf = g47.GameTooltip.inserted
+x = lambda w: 62 + w * 230 / 100
+check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(88), 2) and not sf.durMark.shown
+      and [sf.top[i].text for i in range(1, 5)] == ["0", "5", "10", "20 levels"]
+      and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
+      and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(0), x(50), x(70)],
+      "details: the scale below the tooltip: age on top, durability below, a mark for the ring's age only")
 tip = w47.hover(LEAD, "Equipment/", -1)
 check(tip == (["Head", "Not equipped"], [(0.6, 0.6, 0.6), (1, 1, 1)]), "details: an empty slot's tooltip: %r" % (tip,))
 
@@ -2204,12 +2232,15 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       and dc(39, 100, 40) == RED and dc(40, 100, 40) == YELLOW,
       "details: Durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/Durability", 2)
-check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Durability 20 / 100 (20%)", "Age 9 levels"],
-              [(0.6, 0.6, 0.6), (1, 1, 1), (1, 1, 1), (0.8, 0.22, 0.18), (0.9, 0.72, 0.2)]),
-      "details: a block's tooltip: the slot in grey, the item in its quality colour, item level, durability in red, "
-      "age: %r" % (tip,))
+check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Wear & tear  80%", "Durability  20 / 100 (20%)",
+               "Age  9 levels", WEAR_TEXT], [GREY, WHITE, WHITE, RED, RED, YELLOW, GOLD]),
+      "details: a block's tooltip: the slot in grey, the item in its quality colour, item level, wear & tear, "
+      "durability in red, age: %r" % (tip,))
+sf = g47.GameTooltip.inserted
+check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(66), 2)
+      and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
 tip = w47.hover(LEAD, "Equipment/Durability", 1)
-check(tip[0][3] == "Durability 70 / 70 (100%)" and tip[1][3] == (1, 1, 1) and tip[0][4] == "Age 1 level",
+check(tip[0][3:6] == ["Wear & tear  10%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
       "details: a sound item's durability in white; one level: %r" % (tip,))
 tip = w47.hover(LEAD, "Equipment/Durability", 0)
 check(tip == (["Durability", "Chest: |cff1eff00Gear 5|r  20%", "1 more item, 100%"],
@@ -2263,8 +2294,11 @@ for lvl, dashed, plain in ((10, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18}, (15, 7,
     if lvl == 10:
         check(wl.hover(SOLO, "Equipment/", -11)[0] == ["Finger 1", "Available from level 15"],
               "details: a slot not usable yet says from which level in its tooltip")
-        check(dl[16]["icon"] == 130016 and dl[16]["text"] == "" and dl[16]["border"] == (0.45, 0.45, 0.45),
-              "details: an item that requires no level: grey, no age")
+        check(dl[16]["icon"] == 130016 and dl[16]["text"] == "" and dl[16]["border"] == (0.3, 0.3, 0.33),
+              "details: an item that requires no level: a plain frame: %r" % dl[16])
+        tip = wl.hover(SOLO, "Equipment/", -16)
+        check(tip[0][3:6] == ["Wear & tear  Unknown", "Durability  None", "Age  None"] if dl[16]["bar"] is None
+              else tip[0][5] == "Age  None", "details: no required level: Age None: %r" % (tip,))
 
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 

@@ -62,15 +62,17 @@ function PR.ModelPool()
     end
     -- A row that is the game's character window's equipment slots around a figure (p.Cell adds one slot): the slot
     -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
-    -- slot not usable yet), empty (the icon dimmed) and what its tooltip shows
+    -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar along its bottom: how full (0 to
+    -- 1, nil for none) and its colour
     function p.Doll(rows)
         local e = p.Add(rows, "", "")
         e[11] = p.L()
         return e
     end
-    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip)
+    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor)
         local c = p.E(slot, text)
         c[3], c[4], c[5], c[6], c[7], c[10] = icon, border, textColor, dashed, empty, tip
+        c[8], c[9] = bar, barColor
         e[11][#e[11] + 1] = c
         return c
     end
@@ -359,6 +361,7 @@ function PR.NewTreePanel(o)
     for i, slot in ipairs(DOLL_BOTTOM) do CELL_AT[slot] = { bottomX + (i - 1) * (CELL + CELL_GAP), 8 * (CELL + CELL_GAP) } end
     PR.DOLL_CELL_AT = CELL_AT
     local DASH, DASHES = 6, { 3, 12, 21 }          -- a dashed border: three dashes on each side
+    local CELL_BAR_H = 4
     local function Cell(l, i)
         local doll = l.doll
         if not l.dollCells[i] then
@@ -389,6 +392,13 @@ function PR.NewTreePanel(o)
                     c.dashes[#c.dashes + 1] = t
                 end
             end
+            c.track = c:CreateTexture(nil, "OVERLAY")          -- the bar along the bottom, on a dark track
+            c.track:SetPoint("BOTTOMLEFT", 2, 2); c.track:SetPoint("BOTTOMRIGHT", -2, 2)
+            c.track:SetHeight(CELL_BAR_H)
+            c.track:SetColorTexture(0, 0, 0, 0.85)
+            c.fill = c:CreateTexture(nil, "OVERLAY", nil, 1)
+            c.fill:SetPoint("BOTTOMLEFT", 2, 2)
+            c.fill:SetHeight(CELL_BAR_H)
             c.text = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
             c.text:SetPoint("BOTTOMRIGHT", -2, 2)
             c:EnableMouse(true)
@@ -427,6 +437,15 @@ function PR.NewTreePanel(o)
             c.text:SetText(cell[2] or "")
             local tc = cell[5]
             if tc then c.text:SetTextColor(tc[1], tc[2], tc[3]) else c.text:SetTextColor(1, 1, 1) end
+            local fill, fc = cell[8], cell[9]
+            c.track:SetShown(fill ~= nil)
+            if fill and fill > 0 then
+                c.fill:SetWidth((CELL - 4) * math.min(fill, 1))
+                c.fill:SetColorTexture(fc[1], fc[2], fc[3])
+                c.fill:Show()
+            else
+                c.fill:Hide()
+            end
             c.tip = cell[10]
             c:Show()
         end
