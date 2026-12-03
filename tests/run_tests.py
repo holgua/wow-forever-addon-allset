@@ -426,6 +426,17 @@ check(wc.badge("Borin Stonehand", "Cira Moonwhisper")[0] == "installed" and wc.b
       and wc.badge(LEAD, "Borin Stonehand")[0] == "installed",
       "auto: after a reload, that player's badges come within a few seconds, and everyone else's too")
 check(full_queries(wc) == ["Borin Stonehand"], "auto: one query, from the player who reloaded: %r" % full_queries(wc))
+# /allset takes over from a check this client only takes part in: its own query, and the chat lines are its own
+wt = World(party()[:3])
+wt.slash(LEAD, ""); wt.run(0.5)
+check(wt.clients["Borin Stonehand"].eval("PR.check ~= nil and PR.check.shared and not PR.check.done")
+      and full_queries(wt) == [LEAD], "takeover: setup, Borin takes part in the leader's check")
+wt.slash("Borin Stonehand", ""); wt.run(4)
+check(full_queries(wt) == [LEAD, "Borin Stonehand"] and wt.clients["Borin Stonehand"].eval("not PR.check.shared"),
+      "takeover: /allset during a check taken part in sends a query of its own: %r" % full_queries(wt))
+check(len(wt.prints("Borin Stonehand")) > 0 and wt.prints("Borin Stonehand")[-1].startswith("|cffffcc00AllSet|r: ")
+      and wt.badge("Borin Stonehand", "Cira Moonwhisper")[0] == "installed",
+      "takeover: ... and Borin gets the chat line: %r" % wt.prints("Borin Stonehand"))
 
 # 2. The panel a badge opens
 def V(o, path):
@@ -2578,6 +2589,22 @@ check(g47.CLICK_BADGE(borin47, "LeftButton") and w47.details(LEAD)["name"] == "B
 check(dpf.point == "TOPLEFT" and dpf.relPoint == "TOPRIGHT" and dpf.x == 8
       and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == PR.BadgeFor('%s')" % borin47),
       "details: opens right of the badge")
+# No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
+# CLASS_ICON_TCOORDS: no class crest between the slots
+wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None)])
+wu.clients[SOLO].execute("SetPortraitTexture = nil")
+click_minimap(wu, SOLO)
+check(wu.details(SOLO)["sub2"] == "Location unknown", "details: no zone: Location unknown: %r" % wu.details(SOLO)["sub2"])
+pu = wu.g(SOLO).AllSetDetailsPanel.portrait
+check(pu.tex == "Interface\\TargetingFrame\\UI-Classes-Circles"
+      and (pu.tcL, pu.tcR, pu.tcT, pu.tcB) == (0, 0.25, 0.5, 0.75),
+      "details: without SetPortraitTexture the portrait is the paladin's class icon: %r" % ((pu.tex, pu.tcL, pu.tcR, pu.tcT, pu.tcB),))
+wv = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest")])
+wv.clients[SOLO].execute("CLASS_ICON_TCOORDS = nil")
+click_minimap(wv, SOLO)
+figv = wv.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
+                             "then return l.doll.figure end end end)()")
+check(figv is not None and not figv.shown, "details: no class crest without CLASS_ICON_TCOORDS")
 # Garbage: a redraw makes almost none (it redraws twice a second)
 click_minimap(w47, LEAD)
 g47.collectgarbage("collect"); g47.collectgarbage("stop")
@@ -3161,6 +3188,8 @@ check(h3.prints(LEAD)[p_before:] == ["|cffffcc00AllSet|r: Borin Stonehand doesn'
       "silent: one chat line %r" % h3.prints(LEAD)[p_before:])
 qs = [m for _, m, _ in h3.sent[n_before:] if m.startswith("Q;")]
 check(qs and all(m.split(";")[4] == "00000002" for m in qs), "silent: only Borin is asked %r" % qs)
+check(not any(s_ != LEAD and m.startswith("Q;") for s_, m, _ in h3.sent[n_before:]),
+      "silent: only the leader watches for silent AllSets, not Cira or Dax, who never typed /allset")
 check(looks(h3, LEAD) == {LEAD: "installed", BORIN: "missing", CIRA: "installed", DAX: "missing"},
       "silent: the others stay as they were %r" % looks(h3, LEAD))
 add_client(h3, BORIN); h3.fire(BORIN, "PLAYER_ENTERING_WORLD"); h3.run(5)
