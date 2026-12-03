@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.55-alpha
+
+- **Round badges.** The badges on the group frames now look like AllSet's minimap button: the icon in a circle with the game's gold ring around it. The states, colours and icons stay the same.
+- **Badges stay.** A badge no longer fades: green and grey ones used to go 2 minutes after a check. Every player keeps their badge as long as they are in the group, so you can always click it for their details. Right-click still hides them all.
+
 ## 0.54-alpha
 
 - **Badges by themselves.** Every player in a group now gets the badges without typing `/allset`: when the group forms, when someone joins or comes back online, and after your own login or reload. The leader's AllSet checks the group and everyone else's takes part in that same check, so one check serves the whole group. When the leader doesn't have AllSet, one of the others checks a few seconds later.

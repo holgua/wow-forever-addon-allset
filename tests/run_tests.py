@@ -361,6 +361,10 @@ MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
 check(w.g(LEAD).BADGE_ICON(w.guid("Borin Stonehand")) == MEDIA + "AllSet", "Borin's badge is the AllSet icon")
 check(w.g(LEAD).BADGE_ICON(w.guid("Dax Ironfoot")) == MEDIA + "NoAllSet", "Dax's badge is the No AllSet icon")
 check(w.g(LEAD).BADGE_ICON(w.guid("Eli Dawnshade")) == MEDIA + "Offline", "Eli's badge is the Offline icon")
+mark = w.g(LEAD).PR.BadgeFor(w.guid("Borin Stonehand")).mark
+check(mark.border.tex == "Interface\\Minimap\\MiniMap-TrackingBorder" and mark.icon.mask is not None
+      and mark.icon.mask.tex == "Interface\\CharacterFrame\\TempPortraitAlphaMask" and mark.bg.tex == "Interface\\Minimap\\UI-Minimap-Background",
+      "badges are round like the minimap button: its gold ring and dark disc")
 r = w.last(LEAD)
 check(r["installed"] == 3 and r["total"] == 5, "summary counts 3 of 5")
 line = w.prints(LEAD)[-1]
@@ -474,10 +478,13 @@ check(w.chat[0][1] == "AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on C
 w.g(LEAD).CLICK_LINK("addon:AllSet:post"); w.deliver()
 check(len(w.chat) == 2, "clicking [Post to group] in your chat posts too")
 
-# 5. Fading: green and grey go after 2 minutes, orange stays
+# 5. No fading: every badge stays (it is the way into the player's details)
 w.run(121)
-check(w.badge(LEAD, "Borin Stonehand")[0] is None and w.badge(LEAD, "Eli Dawnshade")[0] is None, "green and grey fade after 2 min")
+check(w.badge(LEAD, "Borin Stonehand")[0] == "installed" and w.badge(LEAD, "Eli Dawnshade")[0] == "offline",
+      "green and grey stay after 2 min")
 check(w.badge(LEAD, "Dax Ironfoot")[0] == "missing", "orange stays")
+w.run(3600)
+check(w.badge(LEAD, "Borin Stonehand")[0] == "installed", "and an hour later")
 
 # 6. Dax installs AllSet and logs back in: his hello turns him green, no check needed
 w.members[3]["addon"] = True
@@ -503,7 +510,7 @@ w.sync_roster(frames=False)
 w.fire(LEAD, "UNIT_CONNECTION", "party1", False)
 w.run(5 * 60)
 o = w.open(LEAD, "Borin Stonehand")
-check(o is None, "Borin's grey badge has faded after 2 min (nothing to click)")
+check(o is not None, "Borin's grey badge stays: clicking it opens his panel")
 w.slash(LEAD, ""); w.run(3.5)
 o = w.open(LEAD, "Borin Stonehand")
 check(V(o, "Player/Location") == "Unknown" and V(o, "AllSet/Version") == "1", "offline panel: what we knew stays: %r" % o["rows"])
@@ -1348,7 +1355,7 @@ check([m[0] for _, m in sent] == ["F", "K", "I"], "a loot: one F message, the le
 o = open_panel(w34, LEAD, "Borin Stonehand")
 check(V(o, "Bags/Normal bags") == "10 of 36 free (28%)", "panel: the new bag space: " + G(o, "Bags"))
 check(gl34.PR.Get(borin, "check.badgeSince") == since and len(w34.prints(LEAD)) == prints,
-      "a bag change brings no faded badge back and writes no chat line")
+      "a bag change writes no chat line")
 start = len(w34.sent)
 gb34.BAGS[1].free = 9; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(10)
 check(not any(m.startswith("F;") for _, m, _ in w34.sent[start:]), "another loot 10 s later: nothing sent yet")
