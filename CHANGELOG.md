@@ -1,8 +1,16 @@
 # AllSet
 
-## 0.74-alpha
+## 0.75-alpha
 
 - **Fixed: the paper doll's slot frames.** They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet.
+
+## 0.73-alpha
+
+- **No more "-0%".** An item with no wear & tear, and a character with none, now show *0%* in the details panel and its tooltips.
+
+## 0.72-alpha
+
+- **Fixed:** the AllSet tab on the character window was missing on WoW Forever. It now sits below the window's last side tab (Character, Reputation, Skills, Honor, Currency and so on), drawn like them around AllSet's icon, and opens your details panel.
 
 ## 0.71-alpha
 
