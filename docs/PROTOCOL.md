@@ -26,7 +26,7 @@ Every installed add-on's folder name and state, sent to the group when a member'
 
 - A new item goes in `Items.lua` with a `read` (this client only) and a `decode`. It gets a fingerprint and travels like `addons`.
 - An item whose value is shorter than a fingerprint (at most 8 letters, digits, `_` or `-`) is `inline`: its value travels in place of the fingerprint (`unspentTalentPoints=2`), so nobody asks for it and a change costs one F message. Decided with the user on 2 Dec 2026.
-- An item whose value changes all the time is `frequent` (`space` and `food` with every loot, `equipment` with every death, repair or gear change): it is read again right before every answer and check, its change is announced in an F message at most every 30 seconds, and a change brings no faded badge back and writes no chat line.
+- An item whose value changes all the time is `frequent` (`space` and `food` with every loot, `equipment` with every death, repair or gear change): it is read again right before every answer and check, its change is announced in an F message at most every 30 seconds, and a change writes no chat line.
 - Each message is at most 255 bytes. A long row is split into numbered parts (`<part>/<parts>`) and accepted only when all parts are in and the fingerprint matches.
 - A message type or field is added in `Messages.lua` and nowhere else. Add new message types instead of changing old ones. Old clients ignore types they don't know.
 - Wire protocol changes need the user's OK (project instructions).

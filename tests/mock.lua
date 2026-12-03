@@ -52,6 +52,7 @@ local function Obj(kind, parent)
     function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
     function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetTexture(t) self.tex = t end
+    function o:AddMaskTexture(m) self.mask = m end
     function o:SetTexCoord(l, r, t, b) self.tcL, self.tcR, self.tcT, self.tcB = l, r, t, b end
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
     function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end

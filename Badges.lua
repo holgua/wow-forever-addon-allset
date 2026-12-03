@@ -1,4 +1,5 @@
--- AllSet: one badge per player on Forever's default raid-style group frames, AllSet's own painted icons:
+-- AllSet: one badge per player on Forever's default raid-style group frames, AllSet's own painted icons, round in the
+-- minimap button's gold ring:
 --   installed: the AllSet icon, thumbs-up on green      not ready: thumbs-down on yellow, orange frame outline
 --   missing:   thumbs-down on red, orange frame outline  checking:  hourglass on blue
 --   offline:   the grey background alone
@@ -6,7 +7,6 @@
 local _, ns = ...
 local PR = ns.PR
 
-local FADE = 120            -- green and grey badges go away 2 minutes after they settle
 local SIZE = 20
 
 local MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
@@ -34,12 +34,27 @@ local function Track(frame)
     if frame and not tracked[frame] then tracked[frame] = true end
 end
 
--- A badge's icon
+-- A badge's icon, round like the minimap button (Holger, 3 Dec 2026): the icon in a circular mask on the minimap's
+-- dark disc, inside the game's gold tracking-button ring. size: the icon's width; the ring reaches a little beyond it.
+-- The same geometry as Minimap.lua's button, scaled (there: icon 20 in a 31 button, ring 53 from the button's corner).
 function PR.MakeMark(parent, size)
+    local k = size / 20
     local m = CreateFrame("Frame", nil, parent)
     m:SetSize(size, size)
+    m.bg = m:CreateTexture(nil, "BACKGROUND")
+    m.bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    m.bg:SetSize(24 * k, 24 * k)
+    m.bg:SetPoint("CENTER")
     m.icon = m:CreateTexture(nil, "ARTWORK")
     m.icon:SetAllPoints()
+    local mask = m:CreateMaskTexture()
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(m.icon)
+    m.icon:AddMaskTexture(mask)
+    m.border = m:CreateTexture(nil, "OVERLAY")
+    m.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    m.border:SetSize(53 * k, 53 * k)
+    m.border:SetPoint("TOPLEFT", m, "TOPLEFT", -5.5 * k, 5.5 * k)
     return m
 end
 
@@ -63,7 +78,7 @@ end
 local function MakeBadge(uf)
     local b = CreateFrame("Button", nil, uf)
     b:SetSize(SIZE, SIZE)
-    b:SetPoint("TOPRIGHT", uf, "TOPRIGHT", -2, -2)
+    b:SetPoint("TOPRIGHT", uf, "TOPRIGHT", -3, -3)          -- the ring reaches about 1.5 px beyond the icon
     b:SetFrameLevel((uf:GetFrameLevel() or 1) + 10)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.mark = PR.MakeMark(b, SIZE)
@@ -90,12 +105,6 @@ local function MakeBadge(uf)
     return b
 end
 
-local function Visible(guid, state)
-    if state == "missing" or state == "notready" or state == "checking" then return true end
-    local since = math.max(PR.shownAt or 0, PR.Get(guid, "check.badgeSince") or 0)
-    return GetTime() - since < FADE
-end
-
 function PR.UpdateBadges()
     for uf in pairs(tracked) do
         local unit = uf.unit
@@ -105,7 +114,7 @@ function PR.UpdateBadges()
             guid = UnitGUID(unit)
             if guid and not PR.Secret(guid) then
                 state = PR.Look(guid)
-                show = Visible(guid, state)
+                show = true                -- every badge stays, never fades (Holger, 3 Dec 2026)
             end
         end
         local b = badges[uf]
@@ -133,7 +142,6 @@ function PR.ShowBadges()
     PR.ScanFrames()
     PR.badgesShown = true
     PR.shownAt = GetTime()
-    C_Timer.After(FADE + 0.1, PR.QueueBadgeUpdate)
     PR.QueueBadgeUpdate()
 end
 
@@ -141,15 +149,6 @@ function PR.HideBadges()
     PR.badgesShown = false
     PR.UpdateBadges()
 end
-
--- Badges whose fade time is reached are removed on the next update; make sure one happens
-local fadeTicker = CreateFrame("Frame")
-local elapsedSum = 0
-fadeTicker:SetScript("OnUpdate", function(_, elapsed)
-    if not PR.badgesShown then return end
-    elapsedSum = elapsedSum + (elapsed or 0)
-    if elapsedSum >= 5 then elapsedSum = 0; PR.UpdateBadges() end
-end)
 
 -- Find the group frames: every frame the game hands a unit to, plus the ones that exist already
 local hooked = false

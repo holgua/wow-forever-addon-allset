@@ -2,7 +2,7 @@
 
 **Is everyone all set? Find out in one click.**
 
-AllSet is a group check for WoW Forever, made for whoever leads groups of new or returning players. In a group, every player on your group frames gets a badge by itself, when the group forms, someone joins or comes back online, or you log in or reload. Type `/allset` to check again any time:
+AllSet is a group check for WoW Forever, made for whoever leads groups of new or returning players. In a group, every player on your group frames gets a round badge by itself, when the group forms, someone joins or comes back online, or you log in or reload. Type `/allset` to check again any time:
 
 - **Thumbs-up on green** (AllSet's icon): has AllSet and is ready
 - **Thumbs-down on yellow, with an orange frame outline:** not ready
@@ -50,7 +50,7 @@ Click AllSet's round thumbs-up button on the edge of the minimap to open your ow
 
 Players who are only being checked see nothing; their AllSet answers on its own. After your first check, AllSet checks again by itself when someone joins the group or comes online, and a player who installs AllSet gets the thumbs-up as soon as they log in.
 
-Has AllSet and offline badges go away after 2 minutes; not ready and no AllSet badges stay until you hide them or the player is set. Badges are hidden during combat.
+Every badge stays as long as the player is in your group, so you can always click it for their details; right-click hides them all. Badges are hidden during combat.
 
 ## What it shares
 
