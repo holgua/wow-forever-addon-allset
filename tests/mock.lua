@@ -475,7 +475,7 @@ function DEBUG_PANEL()
         end
     end
     Flush()
-    return { name = f.name:GetText(), groups = groups, colors = colors, rows = rows }
+    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows }
 end
 -- Click a category bar or subcategory in the debug panel by its path: "AddOns", "Cache/addons"
 function DEBUG_TOGGLE(path)

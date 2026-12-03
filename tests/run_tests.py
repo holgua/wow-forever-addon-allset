@@ -162,7 +162,7 @@ class World:
         d = g.DEBUG_PANEL()
         if d is None:
             return None
-        return {"name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
+        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "colors": dict(d.colors.items())}
 
     def prints(self, name):
@@ -931,7 +931,8 @@ def open_panel(w, viewer, member):       # green and grey badges have faded by n
 
 
 open_debug_panel = open_panel
-CATEGORIES = ["Player", "AllSet", "Talents", "Equipment", "Food and drink", "Reagents", "Bags", "AddOns", "Cache"]
+CATEGORIES = ["Player", "AllSet", "Talents", "Equipment", "Food and drink", "Reagents", "Bags", "AddOns", "Cache",
+              "Network (closed)"]
 
 w32 = World(talent_party())
 w32.slash(LEAD, "require BugSack"); w32.slash(LEAD, "require Details")
@@ -942,13 +943,14 @@ cira = w32.guid("Cira Moonwhisper")
 g32 = w32.g(LEAD)
 check(w32.open(LEAD, "Cira Moonwhisper") is not None, "a click on Cira's orange badge opens her panel")
 d = open_panel(w32, LEAD, "Cira Moonwhisper")
-check(d["groups"][8:] == ["Cache (closed)"], "the Cache category starts closed: %r" % d["groups"][8:])
+check(d["groups"][8:] == ["Cache (closed)", "Network (closed)"], "Cache and Network start closed: %r" % d["groups"][8:])
 check(g32.DEBUG_TOGGLE("Cache"), "open it")
 check(dict(g32.AllSetDB.debugCollapsed.items()) == {"Cache": False},
       "opened ones that start closed are saved as open: %r" % dict(g32.AllSetDB.debugCollapsed.items()))
 d = debug_panel(w32, LEAD)
-check(d["name"] == "Cira Moonwhisper", "panel: the player's name")
-check([x.split(":")[0] for x in d["groups"]] == CATEGORIES, "panel: nine categories in order: %r" % [x.split(":")[0] for x in d["groups"]])
+check(d["title"] == "Cira Moonwhisper (AllSet Debug Panel)" and d["name"] == "Cira Moonwhisper",
+      "panel: one headline, the player and the window: %r" % d["title"])
+check([x.split(":")[0] for x in d["groups"]] == CATEGORIES, "panel: ten categories in order: %r" % [x.split(":")[0] for x in d["groups"]])
 L0, N = " · local, 2 min 13 s ago", " · network, 2 min 13 s ago"
 check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; Level = 19{L}; Role = Healer{L}; "
       "Location = Stormwind City{L}").replace("{L}", L0),
@@ -1953,6 +1955,118 @@ w45.open(LEAD, "Borin Stonehand")
 check(p45.point == "TOPLEFT" and p45.relPoint == "BOTTOMLEFT" and (p45.x, p45.y) == (300, 701),
       "panel: opens where it was left, not next to the badge")
 
+# 46. The Network category: this client's add-on messages, the same for every player's panel, closed at first
+# ---------------------------------------------------------------------------
+w46 = World(party())
+g46 = w46.g(LEAD)
+w46.slash(LEAD, ""); w46.run(10)
+open_panel(w46, LEAD, "Borin Stonehand")
+check(debug_panel(w46, LEAD)["groups"][9] == "Network (closed)", "network: the category starts closed")
+check(g46.DEBUG_TOGGLE("Network"), "network: open it")
+d46 = debug_panel(w46, LEAD)
+net = d46["groups"][9]
+check(re.match(r"Network: \[Load, last minute\]; Messages = .*; Rows = .*; Traffic = .*; Average row = .*; "
+               r"\[Response time\]; Answer = .*; Row = .*; \[Problems\]; Throttled = .*; Dropped = .*; "
+               r"Waiting to send = .*; Open asks = .*; Rows arriving = .*; \[Largest messages\]; .*$", net) is not None,
+      "network: four subcategories with their rows, in order: " + net)
+R46 = lambda key: d46["rows"]["Network/" + key]
+# Load: counted on this client, the echo of its own group messages not counted as received
+mine = [x for x in w46.sent if x[0] == LEAD]
+load = w46.clients[LEAD].eval("function() local t = AllSet.NetLoad({}) return t.seconds, t.sent, t.received, t.rowsSent, t.rowsReceived end")()
+check(load[1] == len(mine) and load[1] > 0, "network: every message this client sent is counted (%d of %d)" % (load[1], len(mine)))
+lasts = [m for snd, m, ch in w46.sent if snd != LEAD and m.startswith("I;") and re.search(r";(\d+)/\1;", m)]
+check(load[4] == len(lasts) and load[4] > 0 and load[3] == 0,
+      "network: whole rows received are counted once each, none sent (%d received, %d last parts)" % (load[4], len(lasts)))
+others = [m for snd, m, ch in w46.sent if snd != LEAD and not m.startswith("I;")]
+check(load[2] == len(others) + len([m for snd, m, ch in w46.sent if snd != LEAD and m.startswith("I;")]),
+      "network: every message from the others is counted as received, the echo of our own isn't (%d)" % load[2])
+check(R46("Load, last minute/Messages").endswith("/s received") and re.match(r"^[\d.]+/s sent · [\d.]+/s received$",
+      R46("Load, last minute/Messages")), "network: messages per second: " + R46("Load, last minute/Messages"))
+check(re.match(r"^0/s sent · [\d.]+/s received$", R46("Load, last minute/Rows")), "network: rows: " + R46("Load, last minute/Rows"))
+check(re.match(r"^[\d.]+ KB/s sent · [\d.]+ KB/s received$", R46("Load, last minute/Traffic")),
+      "network: traffic: " + R46("Load, last minute/Traffic"))
+check(re.match(r"^\d+ bytes$", R46("Load, last minute/Average row")), "network: average row: " + R46("Load, last minute/Average row"))
+# Response time: query to answer, first ask to the row's last part, on this client's clock
+ans = R46("Response time/Answer")
+check(re.match(r"^\d+\.\d s average · \d+\.\d s worst, (Borin Stonehand|Cira Moonwhisper)$", ans), "network: answer time: " + ans)
+row = R46("Response time/Row")
+check(re.match(r"^\d+\.\d s average · \d+\.\d s worst, \w+, (Borin Stonehand|Cira Moonwhisper)$", row), "network: row time: " + row)
+av, worst = [float(x) for x in re.findall(r"(\d+\.\d) s", row)]
+check(0 < av <= worst < 10, "network: rows come within seconds in a healthy party (%r)" % row)
+# Problems: all None in a healthy party
+check([R46("Problems/" + k) for k in ("Throttled", "Dropped", "Waiting to send", "Open asks", "Rows arriving")] == ["None"] * 5,
+      "network: no problems in a healthy party: %r" % net)
+# Largest messages: three types, longest first, with whose they were
+big = re.findall(r"\[Largest messages\]; (.*)$", net)[0].split("; ")
+sizes = [int(re.search(r"= (\d+) bytes", x).group(1)) for x in big]
+rowbig = [x for x in big if x.startswith("Row (I) = ")]
+check(len(big) == 3 and sizes == sorted(sizes, reverse=True) and len(rowbig) == 1
+      and re.match(r"^Row \(I\) = \d+ bytes · \w+, (Borin Stonehand|Cira Moonwhisper)$", rowbig[0]),
+      "network: the three message types with the longest message, longest first, with whose (and which row): %r" % big)
+longest_row = max(len(m) for snd, m, ch in w46.sent if m.startswith("I;"))
+longest_any = max(len(m) for snd, m, ch in w46.sent)
+check(int(re.search(r"= (\d+) bytes", rowbig[0]).group(1)) == longest_row and sizes[0] == longest_any,
+      "network: the sizes are the longest messages sent and heard (%r, %d, %d)" % (big, longest_row, longest_any))
+# Older than a minute: the load goes back to 0
+w46.run(70)
+d46 = debug_panel(w46, LEAD)
+check(R46("Load, last minute/Rows") == "0/s sent · 0/s received" and R46("Load, last minute/Average row") == "None",
+      "network: a minute later no row is in the load: " + R46("Load, last minute/Rows"))
+check(R46("Response time/Answer") == ans, "network: response times are kept for the session")
+
+# Throttled: each refusal, with when the last one was
+before46 = dict(g46.REFUSED.items()).get("throttle", 0)
+g46.THROTTLE_BURST, g46.THROTTLE_REGEN = 1, 0.5
+for item in ("addons", "space", "food", "equipment"):        # four asks at once: the game takes one
+    g46.PR.SendAsk(item, w46.clients[LEAD].table_from([w46.guid("Borin Stonehand")]), "PARTY")
+w46.run(10)
+g46.THROTTLE_BURST, g46.THROTTLE_REGEN = 10, 1
+n46 = dict(g46.REFUSED.items()).get("throttle", 0) - before46
+d46 = debug_panel(w46, LEAD)
+check(n46 > 0 and re.match(r"^%d times? · last \d+ s ago$" % n46, R46("Problems/Throttled")),
+      "network: every refusal for the throttle is counted (%d): %s" % (n46, R46("Problems/Throttled")))
+
+# Waiting to send, Dropped: blocked for over a minute, an ask waits and is given up
+g46.LOCKDOWN = True
+g46.PR.SendAsk("addons", w46.clients[LEAD].table_from([w46.guid("Borin Stonehand")]), "PARTY")
+w46.run(5)
+d46 = debug_panel(w46, LEAD)
+check(re.match(r"^\d+ messages? · oldest queued [45] s ago$", R46("Problems/Waiting to send")),
+      "network: a message waiting to be sent: " + R46("Problems/Waiting to send"))
+w46.run(65)
+g46.LOCKDOWN = False
+w46.run(2)
+d46 = debug_panel(w46, LEAD)
+check(re.match(r"^\d+ times? · last \d+ s ago$", R46("Problems/Dropped")) and R46("Problems/Waiting to send") == "None",
+      "network: a message given up after a minute: " + R46("Problems/Dropped"))
+
+# Open asks and rows arriving: a row that doesn't come, and one half here
+borin46, cira46 = w46.guid("Borin Stonehand"), w46.guid("Cira Moonwhisper")
+g46.PR.OnAddonMessage(g46.PR.Encode("F", w46.clients[LEAD].table_from({"guid": cira46, "fingerprints": "addons=zzzzzz"})), "PARTY")
+g46.PR.OnAddonMessage(g46.PR.Encode("I", w46.clients[LEAD].table_from(
+    {"guid": borin46, "item": "space", "fp": "yyyyyy", "part": "1/2", "value": "x"})), "WHISPER")
+w46.run(2)
+d46 = debug_panel(w46, LEAD)
+check(R46("Problems/Open asks") == "Cira Moonwhisper (addons)", "network: a row asked for that doesn't come: " + R46("Problems/Open asks"))
+check(R46("Problems/Rows arriving") == "Borin Stonehand (space, 1 of 2 parts)",
+      "network: a row half received: " + R46("Problems/Rows arriving"))
+w46.run(40)
+d46 = debug_panel(w46, LEAD)
+check(R46("Problems/Rows arriving") == "None", "network: a half row is forgotten after 30 s")
+# No table per message: counting a message makes no garbage. An unknown type, so only reading it (PR.Decode, measured
+# on its own) and the counting run.
+def garbage46(fn):
+    g46.collectgarbage("collect"); g46.collectgarbage("stop")
+    k = g46.collectgarbage("count")
+    for _ in range(500):
+        fn("Z;2;nothing", "PARTY")
+    kb = g46.collectgarbage("count") - k
+    g46.collectgarbage("restart")
+    return kb
+kb46 = garbage46(g46.PR.OnAddonMessage) - garbage46(g46.PR.Decode)
+check(kb46 < 1, "network: counting 500 messages makes no garbage (%.2f KB)" % kb46)
+g46.DEBUG_TOGGLE("Network"); g46.PR.HideDebugPanel()
+
 # The cache on its own: unit tests for Cache.lua
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
 exec(compile(open(CACHE_TESTS).read(), CACHE_TESTS, "exec"))
@@ -2153,6 +2267,15 @@ for _ in range(120):
 kb = g6.collectgarbage("count") - k0
 g6.collectgarbage("restart")
 check(kb / 120 < 3, "garbage: an overlay redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
+g6.DEBUG_TOGGLE("Network")
+g6.collectgarbage("collect"); g6.collectgarbage("stop")
+k0 = g6.collectgarbage("count")
+for _ in range(120):
+    g6.PR.RefreshDebugPanel()
+kb = g6.collectgarbage("count") - k0
+g6.collectgarbage("restart")
+g6.DEBUG_TOGGLE("Network")
+check(kb / 120 < 3, "garbage: with the Network category open, a redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
 
 # ---------------------------------------------------------------------------
 # Network and cache corner cases: what happens in real groups
