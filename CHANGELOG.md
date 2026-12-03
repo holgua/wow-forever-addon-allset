@@ -1,10 +1,14 @@
 # AllSet
 
-## 0.50-alpha
+## 0.51-alpha
 
 - **The minimap button opens only your details panel.** The debug panel no longer opens next to it.
 - **A badge opens that player's details panel.** Click any badge to see what that player needs to know, in the same panel you get for yourself.
 - **The debug panel with `/allset debug`.** It opens for the group member you have targeted, or for you with no one targeted.
+
+## 0.50-alpha
+
+- **The class crest in the middle.** The paper doll's slots now sit around the player's round class crest from the game, in place of the dark figure.
 
 ## 0.49-alpha
 

@@ -60,7 +60,7 @@ function PR.ModelPool()
         e[8][#e[8] + 1] = s
         return s
     end
-    -- A row that is the game's character window's equipment slots around a figure (p.Cell adds one slot): the slot
+    -- A row that is the game's character window's equipment slots around the player's class crest (p.Cell adds one slot): the slot
     -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
     -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar along its bottom: how full (0 to
     -- 1, nil for none) and its colour
@@ -347,11 +347,12 @@ function PR.NewTreePanel(o)
         return l.keyHover
     end
 
-    -- The equipment slots as the game's character window places them, around a figure: left, right, then the
+    -- The equipment slots as the game's character window places them, around the class crest: left, right, then the
     -- weapons centred below
-    local CELL, CELL_GAP, FIG_W, FIG_H = 30, 4, 120, 240
+    local CELL, CELL_GAP, FIG_SIZE = 30, 4, 128
     local DOLL_W = 300
     local DOLL_H = 8 * (CELL + CELL_GAP) + CELL
+    local FIG_Y = (8 * (CELL + CELL_GAP) - CELL_GAP) / 2     -- the middle of the two columns
     local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
     local CELL_AT = {}
     for i, slot in ipairs(DOLL_LEFT) do CELL_AT[slot] = { 0, (i - 1) * (CELL + CELL_GAP) } end
@@ -411,16 +412,19 @@ function PR.NewTreePanel(o)
         if not l.doll then
             local d = CreateFrame("Frame", nil, f.content)
             d:SetSize(DOLL_W, DOLL_H)
-            d.figure = d:CreateTexture(nil, "BACKGROUND")
-            d.figure:SetSize(FIG_W, FIG_H)
-            d.figure:SetPoint("TOP", d, "TOP", 0, -8)
-            d.figure:SetTexture("Interface\\AddOns\\AllSet\\Media\\Silhouette")
+            d.figure = d:CreateTexture(nil, "BACKGROUND")      -- the player's class crest, centred between the slots
+            d.figure:SetSize(FIG_SIZE, FIG_SIZE)
+            d.figure:SetPoint("CENTER", d, "TOP", 0, -FIG_Y)
+            d.figure:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
             l.doll, l.dollCells = d, {}
         end
         return l.doll
     end
     local function DrawDoll(l, cells)
         local d = Doll(l)
+        local crest = CLASS_ICON_TCOORDS and f.model and f.model.class and CLASS_ICON_TCOORDS[f.model.class]
+        d.figure:SetShown(crest ~= nil)
+        if crest then d.figure:SetTexCoord(crest[1], crest[2], crest[3], crest[4]) end
         for i, cell in ipairs(cells) do
             local c = Cell(l, i)
             local at = CELL_AT[cell[1]]
