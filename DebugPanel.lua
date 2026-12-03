@@ -260,7 +260,7 @@ end
 
 -- The Cache category: the cache as a whole, the same for every player's panel. Built only while it is open, from the
 -- entries themselves (PR.countReads is off meanwhile: looking doesn't count as a read).
---   Values           every entry that holds a written value, and how many of them are local and network
+--   Values           every entry that holds a written value (not nil), and how many of them are local and network
 --   Size             the bytes the values hold: a string its length, a number 8, true/false 1, a table its keys and
 --                    values; an estimate of the data, not of the game's memory for it
 --   Last update      the last write, its key and player; Oldest value: the entry written longest ago
@@ -380,7 +380,7 @@ local function CacheGroup(closed)
         local n = 0
         for key, e in pairs(p) do
             present[key] = true
-            if e.source then
+            if e.source and e.value ~= nil then             -- a key written nil holds no value
                 n = n + 1
                 if e.source == "network" then byNet = byNet + 1 else byLocal = byLocal + 1 end
                 bytes = bytes + Bytes(e.value, seen)
