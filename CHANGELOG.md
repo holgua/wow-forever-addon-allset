@@ -5,6 +5,30 @@
 - **Wear & tear, explained in the game.** Hold Shift over the Wear & tear bar above the paper doll: its tooltip shows two charts. One is what age leaves of an item, from new to worn out, with a dot for each of the player's items in its quality colour, next to durability's straight line. The other is how many levels an item lasts at each level, for each rarity, marked at the player's level. Without Shift, the tooltip's last line says so.
 - Every wear & tear bar and scale now reads the same way: more is less worn and green, less is more worn and red. An item tooltip's scale runs from worn out on the left to new on the right, like the bars.
 
+## 0.76-alpha
+
+- **A wear & tear bar you can see.** On the details panel's paper doll, each item's wear & tear bar now runs up the side of its slot, between the item and the character, as tall as the slot, instead of a thin strip along the bottom of the icon. It fills from the bottom with what is left: green, yellow or red. The icon stays uncovered. The weapons' bars are on their left.
+
+## 0.75-alpha
+
+- **Fixed: the paper doll's slot frames.** They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet.
+
+## 0.74-alpha
+
+- The details panel's Wear & tear bar for the whole character now shows the number it fills to: what is left of your gear, "76% left", like the bars on each slot. It used to show the wear & tear, so "24%" sat on a bar three quarters full.
+
+## 0.73-alpha
+
+- **No more "-0%".** An item with no wear & tear, and a character with none, now show *0%* in the details panel and its tooltips.
+
+## 0.72-alpha
+
+- **Fixed:** the AllSet tab on the character window was missing on WoW Forever. It now sits below the window's last side tab (Character, Reputation, Skills, Honor, Currency and so on), drawn like them around AllSet's icon, and opens your details panel.
+
+## 0.71-alpha
+
+- **Fixed:** the 3D character in the details panel flickered, with a black frame every second or so. The panel no longer hides the paper doll for a moment each time it updates, so the character stays on screen.
+
 ## 0.70-alpha
 
 - Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name.

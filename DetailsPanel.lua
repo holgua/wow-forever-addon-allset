@@ -278,7 +278,12 @@ Levels = function(n, bare)
     return t .. (t == "1" and " level" or " levels")
 end
 -- A share as a whole number, rounded up, so that a share over a limit never reads as the limit itself
-local function Whole(w) return math.ceil(w - 1e-9) end
+-- Never below 0: in the game's Lua, math.ceil of a tiny negative number is -0, which prints "-0" (Holger in game,
+-- 3 Dec 2026: "-0%" on a ring with no wear & tear)
+local function Whole(w)
+    local n = math.ceil(w - 1e-9)
+    return n > 0 and n or 0
+end
 local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
 
 -- The scale at the bottom of an item's tooltip: a strip of what is left of the item, worn out on the left in red to new
@@ -565,7 +570,7 @@ end
 
 -- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure, in the
 -- game's own slot frames. An item: its icon, framed in its quality colour from Common up as in the character window, a
--- bar along the bottom that fills with what is left of it (100% minus its wear & tear), green, yellow or red by wear &
+-- bar up the slot's inner side that fills with what is left of it (100% minus its wear & tear), green, yellow or red by wear &
 -- tear; no bar while neither its durability nor its age is known. An empty slot: the game's empty slot picture; a slot
 -- no item fits yet at the player's level: dimmed, a dashed grey frame and the level it opens at.
 local EMPTY_ICON = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands",
@@ -802,15 +807,18 @@ function PR.ShowWearCharts(guid)
     f:Show()
 end
 
-local percentText = {}
-local function Percent(w)
-    local n = Whole(w)
-    percentText[n] = percentText[n] or (n .. "%")
-    return percentText[n]
+-- What is left of a wear & tear, as the total's bar shows it: 100% minus the wear & tear the tooltip shows ("76% left")
+local leftText = {}
+local function Left(w)
+    local n = 100 - Whole(w)
+    leftText[n] = leftText[n] or (n .. "% left")
+    return n, leftText[n]
 end
 
 -- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
--- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, the wear & tear on it, in its colour
+-- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, like the slot bars ("less is worse"), with
+-- that number on it, "76% left", in the wear & tear's colour (Holger, 3 Dec 2026: "24%" on a bar three quarters full
+-- didn't add up)
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
@@ -818,7 +826,8 @@ local function EquipmentGroup(guid)
     local rows = L()
     local total = PR.TotalWear(guid, row)
     if total then
-        pool.KeyTip(Bar(rows, "Wear & tear", Percent(total), 100 - total, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
+        local left, text = Left(total)
+        pool.KeyTip(Bar(rows, "Wear & tear", text, left, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
     else
         Add(rows, "Wear & tear", "Unknown")
     end
