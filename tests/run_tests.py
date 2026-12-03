@@ -2255,8 +2255,9 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][2] == "Equipment: Durability = 2 blocks;  = doll",
-      "details: Equipment: the Durability row, then the paper doll, no text row per slot: %r" % dp["groups"][2])
+check(dp["groups"][2] == "Equipment:  = doll" and "Equipment/Durability" not in eq,
+      "details: Equipment: only the paper doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r"
+      % dp["groups"][2])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
 # grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
@@ -2264,18 +2265,18 @@ check(dp["groups"][2] == "Equipment: Durability = 2 blocks;  = doll",
 doll = dp["doll"]
 check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment slot: %r" % sorted(doll))
 check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
-      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [270] * 8
+      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [174] * 8
       and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0, 34, 68, 102, 136, 170, 204, 238]
-      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(101, 272), (135, 272), (169, 272)],
+      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(53, 272), (87, 272), (121, 272)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns
 fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                              "then return l.doll.figure end end end)()")
 check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
-      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (128, 128)
+      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (96, 96)
       and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -134),
-      "details: the paladin's class crest, 128 px, centred between the slots")
+      "details: the paladin's class crest, 96 px, centred between the slots")
 PLAIN = (0.3, 0.3, 0.33)
 check(all(doll[s]["border"] == PLAIN and doll[s]["text"] == "" and doll[s]["icon"] == 130000 + s for s in (3, 5, 11)),
       "details: items in plain grey frames, no number (Holger, 3 Dec 2026): %r" % {s: doll[s] for s in (3, 5, 11)})
@@ -2324,51 +2325,29 @@ check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
 tip = w47.hover(LEAD, "Equipment/", -1)
 check(tip == (["Head", "Not equipped"], [(0.6, 0.6, 0.6), (1, 1, 1)]), "details: an empty slot's tooltip: %r" % (tip,))
 
-# Durability (Holger, 3 Dec 2026): one solid block per item with durability, in slot order (Shoulder 100%, Chest 20%;
-# the ring has none), red below the durability rule's minimum, yellow below 50%, green; the numbers in the tooltips
-check(dp["segs"]["Equipment/Durability"] == [GREEN, RED] and eq["Equipment/Durability"] == "2 blocks",
-      "details: Durability: a block per item with durability, in slot order: %r" % dp["segs"])
-check(w47.clients[LEAD].eval("(function() local l = AllSetDetailsPanel.drawn[1] for i = 1, AllSetDetailsPanel.drawnCount "
-                             "do local d = AllSetDetailsPanel.drawn[i] if d.kind == 'row' and d.obj.key.text == 'Durability' "
-                             "then l = d.obj end end return l.segs[1].value == l.segs[1].max and l.segs[2].value == "
-                             "l.segs[2].max and l.segs[1].w == l.segs[2].w and l.segs[1].w == (312 - 2) / 2 end)()"),
-      "details: Durability: solid blocks of equal width, 2 px apart, filling the value column")
+# An item's durability in its tooltip: red below the durability rule's minimum, yellow below 50%, green
 dc = lambda c, m, mn=None: tuple(g47.PR.DurabilityColor(c, m, mn).values())
 check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN]
       and dc(39, 100, 40) == RED and dc(40, 100, 40) == YELLOW,
-      "details: Durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
-tip = w47.hover(LEAD, "Equipment/Durability", 2)
+      "details: durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
+tip = w47.hover(LEAD, "Equipment/", -5)
 check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Wear & tear  80%", "Durability  20 / 100 (20%)",
                "Age  9 levels", WEAR_TEXT] + SCALE_ROOM, [GREY, WHITE, WHITE, RED, RED, YELLOW, GOLD] + [GOLD] * 4),
-      "details: a block's tooltip: the slot in grey, the item in its quality colour, item level, wear & tear, "
-      "durability in red, age: %r" % (tip,))
+      "details: a worn item's tooltip: durability in red: %r" % (tip,))
 sf = g47.PR.wearScale
 check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(66), 2)
       and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
-tip = w47.hover(LEAD, "Equipment/Durability", 1)
+tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][3:6] == ["Wear & tear  10%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
       "details: a sound item's durability in white; one level: %r" % (tip,))
-tip = w47.hover(LEAD, "Equipment/Durability", 0)
-check(tip == (["Durability", "Chest: |cff1eff00Gear 5|r  20%", "1 more item, 100%"],
-              [(1, 1, 1), (0.8, 0.22, 0.18), (0.5, 0.74, 0.29)]),
-      "details: the label's tooltip: the worn items weakest first, then the rest in one line: %r" % (tip,))
 check(w47.hover(LEAD, "Bags/Bags", 0) is None, "details: no tooltip on other rows")
-wd = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest",
-                 durability={1: [10, 50], 5: [40, 100], 7: [90, 100], 8: [49, 50], 10: [0, 30]},
-                 equipped={1: 20, 5: 20, 7: 20, 8: 20, 10: 20})])
-click_minimap(wd, SOLO)
-dw = wd.details(SOLO)
-check(dw["segs"]["Equipment/Durability"] == [RED, YELLOW, GREEN, GREEN, RED],
-      "details: Durability: Head 20%%, Chest 40%%, Legs 90%%, Feet 98%%, Hands 0%%: %r" % dw["segs"])
-tip = wd.hover(SOLO, "Equipment/Durability", 0)
-check(tip[0] == ["Durability", "Hands: |cff1eff00Gear 10|r  0%", "Head: |cff1eff00Gear 1|r  20%",
-                 "Chest: |cff1eff00Gear 5|r  40%", "2 more items, 90 to 98%"],
-      "details: the label's tooltip, weakest first: %r" % (tip,))
-wn = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=1, map="Elwynn Forest",
-                 durability={}, equipped={11: 5})])
-click_minimap(wn, SOLO)
-check(wn.details(SOLO)["rows"]["Equipment/Durability"] == "No item with durability",
-      "details: Durability without an item that has it")
+# 270 px wide (Holger, 3 Dec 2026): keys 100, values 116, the paper doll 204 wide, the name clear of the portrait
+dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
+check(dpw.w == 270 and dpw.title.w == 270 - 2 * 56,
+      "details: 270 px wide, the name centred between the portrait and the close button: %r" % ((dpw.w, dpw.title.w),))
+check(dpw.scroll.template is False and dpw.h > dpw.content.h
+      and w47.clients[LEAD].eval("AllSetDebugPanel == nil or AllSetDebugPanel.scroll.template == 'UIPanelScrollFrameTemplate'"),
+      "details: no scroll bar (Holger, 3 Dec 2026), the window as tall as its groups: %r" % ((dpw.h, dpw.content.h),))
 check(not doll[12]["dashed"] and not doll[13]["dashed"] and doll[12]["text"] == "",
       "details: at level 21 an empty ring or trinket slot is just not equipped")
 
@@ -2486,7 +2465,7 @@ check(g47.AllSetDB.detailsCollapsed is None, "details: nothing closed, nothing s
 rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True, False, True, False]
-      and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
+      and [x[2] for x in stripes if x[0] == "Equipment"] == [False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
 check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
 # A badge opens only that player's details panel, right of the badge until the panel is dragged

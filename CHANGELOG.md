@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.55-alpha
+
+- **A narrower details panel.** The details panel is 270 px wide instead of 506: the bars are shorter and the paper doll sits closer around a smaller class crest. Nothing in it is left out.
+- **No Durability row.** The details panel no longer has the row of durability blocks: each item's wear & tear bar in the paper doll covers it. Hover an item for its exact durability.
+- **No scroll bar.** The details panel is always as tall as its groups.
+
 ## 0.54-alpha
 
 - **Badges by themselves.** Every player in a group now gets the badges without typing `/allset`: when the group forms, when someone joins or comes back online, and after your own login or reload. The leader's AllSet checks the group and everyone else's takes part in that same check, so one check serves the whole group. When the leader doesn't have AllSet, one of the others checks a few seconds later.
