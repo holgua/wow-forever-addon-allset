@@ -1,6 +1,6 @@
 # AllSet
 
-## 0.71-alpha
+## 0.72-alpha
 
 - **No more "-0%".** An item with no wear & tear, and a character with none, now show *0%* in the details panel and its tooltips.
 
