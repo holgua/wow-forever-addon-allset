@@ -296,9 +296,10 @@ end
 -- FOOD_TRIES times, and only then taken for neither.
 -- Conjured food and water read the same as bought food and water, so they count as plain food and drinks. A buff
 -- drink (mana and "well fed") counts as buff food and as a drink.
--- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and at most
--- FOOD_LEVEL_WINDOW below it. Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell
--- nothing above level 45, so a window of 15 keeps the best tier a vendor sells at every level, up to level 60.
+-- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and, for plain
+-- food and drinks, at most FOOD_LEVEL_WINDOW below it. Buff food counts at any level (Holger, 3 Dec 2026): Forever's
+-- cooked buff food mostly requires level 1 or 5, and it is carried for Well Fed, not for the health it restores.
+-- Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell nothing above level 45, so a window of 15 keeps the best tier a vendor sells at every level, up to level 60.
 PR.FOOD_LEVEL_WINDOW = 15
 local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
@@ -367,7 +368,9 @@ local function ReadFood()
             local id, count = info and info.itemID, info and info.stackCount
             if type(id) == "number" and type(count) == "number" and not PR.Secret(id) and not PR.Secret(count) then
                 local kind = FoodKind(id)
-                if kind and kind.level <= level and kind.level >= level - PR.FOOD_LEVEL_WINDOW then
+                local fits = kind and kind.level <= level
+                    and (kind.buff or kind.level >= level - PR.FOOD_LEVEL_WINDOW)
+                if fits then
                     if kind.buff then buff = buff + count end
                     if kind.food then food = food + count end
                     if kind.drink then drink = drink + count end

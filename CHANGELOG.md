@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.31-alpha
+
+- **Buff food counts at any level.** Forever's cooked buff food (Boiled Clams, Westfall Stew, Redridge Goulash and so on) mostly requires level 1 or 5, so a level 22 player's buff food showed as 0. Any food that makes you well fed now counts as buff food, whatever its level. Plain food and drinks still count only when they require at most 15 levels below yours.
+
 ## 0.30-alpha
 
 - **The panel fills your screen in columns.** The categories flow into as many columns as it takes to fit your screen's height, so you don't have to scroll. Values are wider, so "· local, 0 s ago" no longer wraps onto a second line.
