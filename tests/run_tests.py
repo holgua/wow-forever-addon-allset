@@ -100,6 +100,7 @@ class World:
         g.SIDE_TABS = self.members[idx].get("side_tabs", 2)     # the character window's side tabs
         g.SIDE_TABS_FOREVER = self.members[idx].get("forever_tabs", False)   # Forever's own: how many
         g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
+        g.GAME_SLOT_FRAMES = self.members[idx].get("slot_frames", False)    # the character window's slot frames
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
                                     "diet": lua.table_from(self.members[idx]["pet"][1])})
@@ -196,8 +197,7 @@ class World:
             for c in d.doll.values():
                 doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "text": c.text, "dimmed": bool(c.dimmed),
                               "border": tuple(round(x, 2) for x in c.border.values()) if c.border else None,
-                              "frame": tuple(c.frame.values()) if c.frame else None,
-                              "frameEnd": tuple(c.frameEnd.values()) if c.frameEnd else None,
+                              "frame": [tuple(x.values()) for x in c.frame.values()],
                               "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
                               "dashed": bool(c.dashed),
                               "bar": round(c.bar, 2) if c.bar is not False else None,
@@ -2511,7 +2511,7 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][3] == "Equipment: Wear & tear = 62%;  = doll" and "Equipment/Durability" not in eq,
+check(dp["groups"][3] == "Equipment: Wear & tear = 38% left;  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: the whole character's wear & tear and the paper doll, no Durability row (Holger, 3 Dec 2026), "
       "no text row per slot: %r" % dp["groups"][3])
 
@@ -2527,16 +2527,33 @@ check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below, 37 px 4 apart as in the game: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
 # The game's own slot frames (Holger, 3 Dec 2026), as the character window draws them (CharacterFrame.xml)
-check(all(doll[s]["frame"] == (49, 44, "TOPLEFT", -4, 0, 0.20703125) for s in (1, 2, 3, 15, 5, 4, 19, 9))
-      and all(doll[s]["frame"] == (50, 44, "TOPRIGHT", 4, 0, 0.00390625) for s in (10, 6, 7, 8, 11, 12, 13, 14))
-      and all(doll[s]["frame"] == (42, 53, "TOPLEFT", -4, 8, 0.671875) for s in (16, 17, 18))
-      and doll[16]["frameEnd"] == ("TOPRIGHT", 0.70703125) and doll[17]["frameEnd"] == doll[18]["frameEnd"] == ("TOPLEFT", 0.671875)
-      and doll[1]["frameEnd"] is None
+PARTS = "Interface\\CharacterFrame\\Char-Paperdoll-Parts"
+check(all(doll[s]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] for s in (1, 2, 3, 15, 5, 4, 19, 9))
+      and all(doll[s]["frame"] == [(PARTS, 50, 44, "TOPRIGHT", 4, 0, 0.00390625, 0, 1)] for s in (10, 6, 7, 8, 11, 12, 13, 14))
+      and doll[16]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1), (PARTS, 6, 54, "TOPRIGHT", 0, 0, 0.70703125, 1, 2)]
+      and doll[17]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1)]
+      and doll[18]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1), (PARTS, 7, 54, "TOPLEFT", 0, 0, 0.671875, 1, 2)]
       and w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') then "
-                                 "local c = l.dollCells[1] return c.frame.tex == 'Interface\\\\CharacterFrame\\\\Char-Paperdoll-Parts' "
-                                 "and c.ring.tex == 'Interface\\\\Buttons\\\\UI-Quickslot2' and c.ring.w == 64 "
+                                 "local c = l.dollCells[1] return c.ring.tex == 'Interface\\\\Buttons\\\\UI-Quickslot2' and c.ring.w == 64 "
                                  "and c.quality.tex == 'Interface\\\\Common\\\\WhiteIconFrame' end end end)()"),
       "details: each slot in the game's slot frame for its side, the weapons with their end pieces, the item button ring")
+# Forever draws its own slot frames (bronze, gold studs; Holger's screenshot, 3 Dec 2026): each slot gets the frame the
+# game's own slot button has behind it, texture or atlas, part, size and place, the main hand's cap on its frame
+for frames_ in (True, "outside"):
+    wsf = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames=frames_)])
+    click_minimap(wsf, SOLO)
+    dsf = wsf.details(SOLO)["doll"]
+    FF = "Interface\\FakeForever\\SlotFrame"
+    own = (FF, 45, 45, "CENTER", 0, 0, 0.25, 0, 1)
+    if frames_ is True:
+        check(all(dsf[s]["frame"] == [own] for s in range(1, 20) if s != 16)
+              and dsf[16]["frame"] == [own, ("FakeForever-WeaponCap", 45, 6, "TOP", 0, 1, 0, 1, 2)],
+              "details: every slot in the frame the game's character window draws around it, the main hand's cap on "
+              "its frame: %r" % {s: dsf[s]["frame"] for s in (1, 10, 16)})
+    else:
+        check(dsf[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and dsf[2]["frame"] == [own],
+              "details: a game frame placed on something else (the window): that slot keeps the character window's "
+              "frame from CharacterFrame.xml, the others take the game's: %r" % [dsf[1]["frame"], dsf[2]["frame"]])
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns, while
 # the game doesn't draw the character (out of sight: the 3D character's tests are below)
 w47.clients[LEAD].execute("SEEN_UnitIsVisible = UnitIsVisible; UnitIsVisible = function() return false end")
@@ -2589,14 +2606,15 @@ check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37] and doll[5]["barAt"]
       and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 6, 37],
       "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
       % {s: doll[s]["barAt"] for s in (3, 5, 11)})
-# ... and on the slot's own frame, clear of the icon and of the next slot: the left frame runs from -4 to 45, the right
-# one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 5 px apart
+# ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
+# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 5 px apart
 DB, SF = g47.PR.DOLL_BAR, g47.PR.SLOT_FRAME
 lw, lg = DB["left"][1], DB["left"][2]
 rw, rg = DB["right"][1], DB["right"][2]
 bw, bg = DB["bottom"][1], DB["bottom"][2]
-check(37 + lg >= 37 and 37 + lg + lw <= SF["left"][4] + SF["left"][1]
-      and -rg - rw >= 37 + SF["right"][4] - SF["right"][1] and -rg <= 0
+LF, RF = SF["left"][1], SF["right"][1]
+check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
+      and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
       and -bg - bw >= -5 and -bg <= 0 and lw >= 6 and rw >= 6,
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
@@ -2672,10 +2690,10 @@ check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no 
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
 eqb = dp["bars"].get("Equipment/Wear & tear")
-check(eqb is not None and round(eqb[0], 2) == round(100 - tot, 2) and eqb[1] == 100 and eqb[2] == YELLOW
-      and dp["rows"]["Equipment/Wear & tear"] == "62%"
+check(eqb is not None and eqb[0] == 38 and eqb[1] == 100 and eqb[2] == YELLOW
+      and dp["rows"]["Equipment/Wear & tear"] == "38% left"
       and list(dp["rows"]).index("Equipment/Wear & tear") < list(dp["rows"]).index("Equipment/"),
-      "details: Wear & tear for the whole character, a bar of what is left above the paper doll: %r %r"
+      "details: Wear & tear for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Wear & tear")))
 tip = w47.hover(LEAD, "Equipment/Wear & tear", 0)
 check(tip[0] == ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3",
