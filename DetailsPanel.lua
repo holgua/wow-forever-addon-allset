@@ -2,9 +2,9 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. Categories:
 --   Player     Name, Class, Level, Location
 --   Talents    Unspent talent points
---   Bags       Bags: a bar "22 / 54" (used slots of the backpack and every normal bag together), one per type of
---              special bag ("Reagent Bag: 2 / 6"), green, yellow or red by how full; Food "51x Buff, 10x Plain",
---              Drinks "0x Mana" (only with mana)
+--   Bags       Bags: a bar "46 / 54 full" (used slots of the backpack and every normal bag together), one per type of
+--              special bag ("Reagent Bag: 2 / 6 full"); Buff food a bar "3 left", Plain food "12", Drinks a bar "25 left"
+--              (only with mana). A bar fills as it needs attention: green, yellow, red.
 --   Equipment  every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
 --              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
 -- Reads only the cache, formats only: no rule results, no colours for pass or fail (the bag bars' colours say how
@@ -44,24 +44,41 @@ local function TalentsGroup(guid)
     return One("Talents", "Unspent talent points", value)
 end
 
--- How full: "22 / 54" (used slots / all slots) on a bar filled as far, green up to 60% full, yellow below 80%, red
--- from 80% (Holger, 3 Dec 2026)
+-- Every bar's fill means "needs attention" and its colour says how much (Holger, 3 Dec 2026).
+-- Bags: filled by used slots, "46 / 54 full"; green up to 60% full, yellow below 80%, red from 80%.
 local GREEN, YELLOW, RED = { 0.10, 0.75, 0.10 }, { 1, 0.82, 0 }, { 0.85, 0.10, 0.10 }
 function PR.FullnessColor(used, total)
     if total <= 0 or used <= 0.6 * total then return GREEN end
     if used < 0.8 * total then return YELLOW end
     return RED
 end
-local usedText = {}         -- [used, total] = "22 / 54": made once, not on every redraw
+local texts = {}            -- [kind][number(s)] = text: made once, not on every redraw
+local function Text(kind, fmt, a, b)
+    local t = texts[kind]
+    if not t then t = {}; texts[kind] = t end
+    local k = a * 65536 + (b or 0)
+    local v = t[k]
+    if not v then v = fmt:format(a, b); t[k] = v end
+    return v
+end
 local function Fullness(rows, key, free, total)
     local used = math.max(0, total - free)
-    local k = used * 65536 + total
-    local t = usedText[k]
-    if not t then t = ("%d / %d"):format(used, total); usedText[k] = t end
-    Bar(rows, key, t, used, total, PR.FullnessColor(used, total))
+    Bar(rows, key, Text("full", "%d / %d full", used, total), used, total, PR.FullnessColor(used, total))
 end
 
--- Bags first, then each type of special bag in bag order, as bars; then Food and Drinks (the food row) as text
+-- Buff food and drinks: filled by what is missing up to SUPPLY_FULL, "3 left"; red below 5, yellow below 10, green
+-- from 10. Empty at 20 or more.
+local SUPPLY_FULL = 20
+function PR.SupplyColor(n)
+    if n < 5 then return RED end
+    if n < 10 then return YELLOW end
+    return GREEN
+end
+local function Supply(rows, key, n)
+    Bar(rows, key, Text("left", "%d left", n), math.max(0, SUPPLY_FULL - n), SUPPLY_FULL, PR.SupplyColor(n))
+end
+
+-- Bags first, then each type of special bag in bag order; then Buff food, Plain food and Drinks (the food row)
 local function BagsGroup(guid)
     local rows = L()
     local space = PR.Row(guid, "space")
@@ -74,15 +91,13 @@ local function BagsGroup(guid)
     local food = PR.Row(guid, "food")
     if not food or not food.known then
         local why = food and NOT_GIVEN or Status(guid, "food")
-        Add(rows, "Food", why)
+        Add(rows, "Buff food", why)
+        Add(rows, "Plain food", why)
         Add(rows, "Drinks", why)
     else
-        food.foodText = food.foodText or ("%dx Buff, %dx Plain"):format(food.buff, food.food)   -- kept on the row
-        Add(rows, "Food", food.foodText)
-        if food.drinks then
-            food.drinksText = food.drinksText or ("%dx Mana"):format(food.drinks)
-            Add(rows, "Drinks", food.drinksText)
-        end
+        Supply(rows, "Buff food", food.buff)
+        Add(rows, "Plain food", Text("n", "%d", food.food))
+        if food.drinks then Supply(rows, "Drinks", food.drinks) end         -- no Drinks without mana
     end
     return Grp("Bags", rows)
 end

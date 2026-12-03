@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.41-alpha
+
+- **Food and drink bars.** In the details panel every bar now fills as something needs attention. Bags read *"46 / 54 full"*. Buff food and Drinks are bars too, with *"3 left"* on them: the bar fills as they run out (empty at 20 or more), red below 5, yellow below 10, green from 10. Plain food is a number. No Drinks row for a player without mana.
+
 ## 0.40-alpha
 
 - **Empty slots say when they can be filled.** In the details panel, an empty Neck, Finger, Trinket or Back slot shows *"Available from level 15"* instead of *"Not equipped"* while the player is below the lowest level any item for that slot requires on WoW Forever: Neck 13, Finger 15, Trinket 18, Back 3. Other empty slots still say *"Not equipped"*.
