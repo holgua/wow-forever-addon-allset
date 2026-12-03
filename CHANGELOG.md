@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.40-alpha
+
+- **Empty slots say when they can be filled.** In the details panel, an empty Neck, Finger, Trinket or Back slot shows *"Available from level 15"* instead of *"Not equipped"* while the player is below the lowest level any item for that slot requires on WoW Forever: Neck 13, Finger 15, Trinket 18, Back 3. Other empty slots still say *"Not equipped"*.
+- **Bag fullness bars.** In the details panel, Bags and each type of special bag are now a bar as low as a line of text, filled by how many slots are taken, with *"22 / 54"* (taken slots / all slots) on it: green up to 60% full, yellow below 80%, red from 80%. Food and Drinks stay text.
+
 ## 0.39-alpha
 
 - **A details panel.** The minimap button now opens two panels for you: the new details panel on the left and the panel with everything AllSet knows on the right. The details panel shows only what you need to know, without sources, ages or versions: Player (name, class, level, location), Talents (unspent talent points), Bags (*"Bags: 32 of 54 free"*, one row per type of special bag such as *"Reagent Bag: 4 of 6 free"*, *"Food: 51x Buff, 10x Plain"*, *"Drinks: 0x Mana"*, no Drinks for a player without mana) and Equipment (every slot, for example *"Shoulder: Sterling Silver Shoulders (Level 27, Durability 100%)"*, or *"Not equipped"*). It is a first version; it will become the panel players see by default. Like the other panel, its categories open and close, and it can be dragged anywhere; each panel keeps its own place and opens there from then on. A badge still opens the full panel.
