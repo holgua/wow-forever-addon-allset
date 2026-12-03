@@ -114,6 +114,8 @@ class World:
         self.known[name] = self.members[idx]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
+        if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
+            lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         lua.execute(MOCK)
         if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
             lua.execute(m["lua"])
@@ -3820,6 +3822,14 @@ mark = gm.PR.MakeMark(gm.UIParent, 24)
 for st in states:
     gm.PR.PaintMark(mark, st)
     check(mark.icon.tex == looks[st], "badges: a badge painted %s shows its icon" % st)
+
+# ---------------------------------------------------------------------------
+# The visual tests: every screen drawn in the test client, checked for what a player would see wrong, and written to
+# tests/visual/out/screens.json for tests/visual_report.py (the pictures and the golden ones)
+# ---------------------------------------------------------------------------
+sys.path.insert(0, HERE)
+import visual  # noqa: E402
+visual.run(globals())
 
 fails = [n for ok, n in results if not ok and n]
 for ok, n in results:
