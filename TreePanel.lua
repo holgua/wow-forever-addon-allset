@@ -418,6 +418,7 @@ function PR.NewTreePanel(o)
     -- The equipment slots as the game's character window places them, around the class crest: left, right, then the
     -- weapons centred below
     local CELL, CELL_GAP, FIG_SIZE = 30, 4, o.crestSize or 128
+    local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
     local DOLL_W = o.dollW or 300
     local DOLL_H = 8 * (CELL + CELL_GAP) + CELL
     local FIG_Y = (8 * (CELL + CELL_GAP) - CELL_GAP) / 2     -- the middle of the two columns
@@ -483,16 +484,25 @@ function PR.NewTreePanel(o)
             d.figure = d:CreateTexture(nil, "BACKGROUND")      -- the player's class crest, centred between the slots
             d.figure:SetSize(FIG_SIZE, FIG_SIZE)
             d.figure:SetPoint("CENTER", d, "TOP", 0, -FIG_Y)
-            d.figure:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+            d.figure:SetTexture(CIRCLES)
             l.doll, l.dollCells = d, {}
         end
         return l.doll
     end
     local function DrawDoll(l, cells)
         local d = Doll(l)
-        local crest = CLASS_ICON_TCOORDS and f.model and f.model.class and CLASS_ICON_TCOORDS[f.model.class]
-        d.figure:SetShown(crest ~= nil)
-        if crest then d.figure:SetTexCoord(crest[1], crest[2], crest[3], crest[4]) end
+        -- the Class Trial ring (188 px, Holger, 3 Dec 2026: sharp at 128) when the game has it, else the 64 px circle
+        local class = f.model and f.model.class
+        local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
+        local crest = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
+        if ring and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ring) then
+            if d.figure.atlas ~= ring then d.figure:SetAtlas(ring); d.figure.atlas = ring end
+            d.figure:Show()
+        else
+            if d.figure.atlas then d.figure:SetTexture(CIRCLES); d.figure.atlas = nil end
+            d.figure:SetShown(crest ~= nil)
+            if crest then d.figure:SetTexCoord(crest[1], crest[2], crest[3], crest[4]) end
+        end
         for i, cell in ipairs(cells) do
             local c = Cell(l, i)
             local at = CELL_AT[cell[1]]
