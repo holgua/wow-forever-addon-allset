@@ -41,6 +41,9 @@ local function Obj(kind, parent)
     function o:GetHeight() return rawget(self, "h") or 0 end
     function o:GetFrameLevel() return rawget(self, "level") or 1 end
     function o:SetFrameLevel(l) self.level = l end
+    function o:SetParent(p) self.parent = p end
+    function o:GetFont() return "Fonts\\FRIZQT__.TTF", 10, "" end
+    function o:SetFont(file, size, flags) self.font, self.fontSize, self.fontFlags = file, size, flags end
     -- 12 per line, about 5.5 wide per character: a line holds as much as the width set allows (30 characters without one)
     function o:GetStringHeight()
         local n, w = #(rawget(self, "text") or ""), rawget(self, "w")

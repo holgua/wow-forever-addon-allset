@@ -2387,6 +2387,42 @@ check(dpw.w == 270 and dpw.title.w == 270 - 2 * 56,
 check(dpw.scroll.template is False and dpw.h > dpw.content.h
       and w47.clients[LEAD].eval("AllSetDebugPanel == nil or AllSetDebugPanel.scroll.template == 'UIPanelScrollFrameTemplate'"),
       "details: no scroll bar (Holger, 3 Dec 2026), the window as tall as its groups: %r" % ((dpw.h, dpw.content.h),))
+# Side tabs (Holger, 3 Dec 2026): one per member down the right edge, group order, the class crest, the open one lit
+tabs_ = lambda w, n: [t for t in list(w.clients[n].eval("AllSetDetailsPanel.tabs").values()) if t.shown]
+tb = tabs_(w47, LEAD)
+check([t.name for t in tb] == [m["name"] for m in details_party()]
+      and [t["class"] for t in tb] == [m["cls"] for m in details_party()]
+      and [t.open for t in tb] == [True, False, False, False, False],
+      "details: a tab per member in group order, yours open: %r" % [(t.name, t.open) for t in tb])
+tc = g47.CLASS_ICON_TCOORDS["DRUID"]
+check((tb[2].crest.tcL, tb[2].crest.tcR, tb[2].crest.tcT, tb[2].crest.tcB) == tuple(tc.values())
+      and (tb[0].edges[1].r, tb[0].edges[1].g, tb[0].edges[1].b) == (1, 0.82, 0) and (tb[1].edges[1].r, tb[1].edges[1].g, tb[1].edges[1].b) == (0.43, 0.34, 0.2),
+      "details: a tab shows the class crest; the open one has a gold edge, the others bronze")
+check((tb[0].point, tb[0].relPoint, tb[0].x, tb[0].y) == ("TOPLEFT", "TOPRIGHT", -2, -40)
+      and (tb[1].x, tb[1].y) == (-2, -75), "details: the tabs down the right edge: %r" % [(t.x, t.y) for t in tb[:2]])
+x0, y0 = dpw.x, dpw.y
+tb[2].sc.OnClick(tb[2], "LeftButton")
+dc_ = w47.details(LEAD)
+check(dc_["name"] == "Cira Moonwhisper" and [t.open for t in tabs_(w47, LEAD)] == [False, False, True, False, False]
+      and (dpw.x, dpw.y) == (x0, y0), "details: clicking a tab shows that player in the same place: %r" % dc_["name"])
+tb[2].sc.OnEnter(tb[2])
+check(g47.GameTooltip.lines[1] == "Cira Moonwhisper", "details: a tab's tooltip names the player")
+tb[2].sc.OnLeave(tb[2])
+tb[0].sc.OnClick(tb[0], "LeftButton")
+check(w47.details(LEAD)["name"] == LEAD, "details: and back")
+ws_ = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
+click_minimap(ws_, SOLO)
+check(tabs_(ws_, SOLO) == [], "details: no tabs for a player alone")
+wr_ = World([dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True) for i in range(40)], raid=True)
+wr_.run(4)
+click_minimap(wr_, "Raider 00 Longlastname")
+tr_ = tabs_(wr_, "Raider 00 Longlastname")
+hr_ = wr_.clients["Raider 00 Longlastname"].eval("AllSetDetailsPanel.height")
+cols_ = sorted({t.x for t in tr_})
+check(len(tr_) == 40 and [t.name for t in tr_] == ["Raider %02d Longlastname" % i for i in range(40)]
+      and len(cols_) == -(-40 // ((int(hr_) - 40 + 3) // 35)) and cols_ == [-2 + 35 * i for i in range(len(cols_))],
+      "details: a raid of 40 in as many columns of tabs as the window's height needs, group order: %d tabs, "
+      "columns %r, height %r" % (len(tr_), cols_, hr_))
 check(not doll[12]["dashed"] and not doll[13]["dashed"] and doll[12]["text"] == "",
       "details: at level 21 an empty ring or trinket slot is just not equipped")
 
@@ -2491,6 +2527,12 @@ check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
       and (wf.title.point, wf.title.y) == ("TOP", -5) and wd_["title"] == SOLO
       and wf.Inset.point == "BOTTOMRIGHT" and not ww.g(SOLO).AllSetDebugPanel.window,
       "details: in the game's own window, the face in its portrait, the name in its title bar; the debug panel not")
+check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent == AllSetDetailsPanel.titleLayer")
+      and wf.titleLayer.level > wf.GetFrameLevel(wf),
+      "details: the name on a layer above the template's title bar art, which covered it in game")
+dpf0_ = g47.AllSetDetailsPanel
+bt_ = [d.obj.bar.text for d in list(dpf0_.drawn.values())[:dpf0_.drawnCount] if d.kind == "row" and d.obj.bar and d.obj.bar.shown]
+check(bt_ and all(t.fontFlags == "OUTLINE" for t in bt_), "details: the text on the bars outlined, readable over the fill")
 check(not g47.AllSetDetailsPanel.window and g47.AllSetDetailsPanel.template == "BackdropTemplate",
       "details: the panel's own dark frame when the game has no ButtonFrameTemplate")
 # The groups are the character window's header plates (Holger, 3 Dec 2026): always open, nothing to click; gold keys
