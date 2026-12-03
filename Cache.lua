@@ -207,8 +207,18 @@ function PR.AskMissing(guid)
     for _, item in ipairs(PR.ITEMS) do
         local e = p[item.name]
         local fp = e and e.heard
-        if fp and not item.inline and e.fp ~= fp and e.askedFp ~= fp then Ask(guid, item.name, e, fp) end
+        if fp and not item.inline and not item.onDemand and e.fp ~= fp and e.askedFp ~= fp then Ask(guid, item.name, e, fp) end
     end
+end
+
+-- An onDemand row (Items.lua) is asked for only here: while the mouse is on a bar that shows it (the details panel's
+-- tooltips, Holger, 3 Dec 2026), once per fingerprint, asked again like any row if it doesn't come
+function PR.AskOnDemand(guid, item)
+    local p = PR.players[guid]
+    if not (p and PR.hasChecked) or guid == PR.myGUID then return end
+    local e = p[item]
+    local fp = e and e.heard
+    if fp and e.fp ~= fp and e.askedFp ~= fp then Ask(guid, item, e, fp) end
 end
 
 -- A new check may ask again for rows that never arrived
