@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.61-alpha
+
+- **German game clients.** Food, drinks and potions are now counted on a game running in German too (they showed *"Unknown, game not in English"* before). AllSet reads the German item text ("Gesundheit", "Mana", "satt", "Stellt … wieder her"); German and English players in one group send the same numbers. A game in another language still shows *"Unknown, game not in English or German"*.
+
 ## 0.60-alpha
 
 - **Health and mana potions.** The details panel has a new Consumables group with Buff food, Plain food, Drinks, Health potions and Mana potions, each a bar with *"2 left"*. A potion bar is full at 5, red with none, yellow with 1 or 2, green from 3. Players without mana (warriors, rogues) have no Mana potions row, as they have no Drinks row. The Bags group now shows only bag space.

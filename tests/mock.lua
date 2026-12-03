@@ -285,12 +285,27 @@ ITEM_DB = ITEM_DB or {
     [5512] = { 0, 1, 1, "Use: Instantly restores 100 health.", name = "Minor Healthstone" },          -- as if filed as a potion
     [2454] = { 0, 2, 2, "Use: Increases Strength by 4 for 1 hour." },                                 -- Elixir of Lion's Strength
     [1251] = { 0, 7, 1, "Use: Heals 66 damage over 6 sec." },                                         -- Linen Bandage
+    -- German items (LOCALE "deDE"): only text quoted from German item databases built from the Forever 1.60.1 client
+    [90003] = { 0, 5, 40, de = "Benutzen: Stellt im Verlauf von 30 Sek. 232 Punkt(e) Gesundheit wieder her. Ihr müsst beim "
+                .. "Essen sitzen bleiben. Wenn Ihr mindestens 10 Sekunden lang mit Essen verbringt, werdet Ihr satt und "
+                .. "erhaltet 15 Min. lang 12 Punkt(e) Ausdauer und Willenskraft." },  -- Muschelette Surprise (ID made up)
+    [8078] = { 0, 5, 45, de = "Benutzen: Stellt im Verlauf von 30 Sek. 489 Punkt(e) Mana wieder her. Ihr müsst beim "
+               .. "Trinken sitzen bleiben." },                                       -- Herbeigezaubertes Sprudelwasser
+    [6149] = { 0, 1, 31, de = "Benutzen: Stellt 700 bis 900 Punkt(e) Mana wieder her. (2 Min. Abklingzeit)" },  -- Großer Manatrank
     [2589] = { 7, 5, 0, nil },                                                                        -- Linen Cloth
     [769] = { 7, 8, 0, nil, diet = "Meat", ilvl = 7 },                                                -- Chunk of Boar Meat
     [8365] = { 7, 8, 0, nil, diet = "Fish", ilvl = 45 },                                              -- Raw Mithril Head Trout
 }
 -- What a pet eats: the diet of each food above (pet food types, as the game names them)
 for id, d in pairs({ [4540] = "Bread", [4542] = "Bread", [3220] = "Meat", [90001] = "Bread" }) do ITEM_DB[id].diet = d end
+-- The German text of English items above
+ITEM_DB[4540].de = "Benutzen: Stellt im Verlauf von 18 Sek. 76 Punkt(e) Gesundheit wieder her. Ihr müsst beim Essen "
+    .. "sitzen bleiben."                                                     -- Zähes Brot (the spell "Essen", 433)
+ITEM_DB[2288].de = "Benutzen: Stellt im Verlauf von 21 Sek. insgesamt 436,8 Mana wieder her. Ihr müsst beim Trinken "
+    .. "sitzen bleiben."                                                     -- Herbeigezaubertes frisches Wasser
+ITEM_DB[118].de = "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her. (2 Min. Abklingzeit)"  -- Schwacher Heiltrank
+ITEM_DB[5512].de = "Benutzen: Stellt sofort 100 Punkt(e) Gesundheit wieder her."  -- made up: a Healthstone filed as a potion
+ITEM_DB[5512].deName = "Schwacher Gesundheitsstein"
 for id, l in pairs({ [4540] = 5, [4542] = 25, [3220] = 25 }) do ITEM_DB[id].ilvl = l end
 -- A hunter's pet: Python sets PET = { level, diet = { "Meat", "Fish" } }, or nil (no pet out); PET_API_MISSING: no C_PetInfo
 if not PET_API_MISSING then
@@ -313,6 +328,11 @@ C_TooltipInfo = {
         local it = ITEM_DB[id]
         if not it then return nil end
         if it.late then return { lines = { { leftText = RETRIEVING_ITEM_INFO } } } end
+        if LOCALE == "deDE" then
+            local use = not it.noUse and it.de
+            return { lines = { { leftText = it.deName or ("Gegenstand " .. id) }, { leftText = "Benötigt Stufe " .. it[3] },
+                               use and { leftText = use } or nil } }
+        end
         local use = not it.noUse and it[4]
         return { lines = { { leftText = it.name or ("Item " .. id) }, { leftText = "Requires Level " .. it[3] }, use and { leftText = use } or nil } }
     end,
