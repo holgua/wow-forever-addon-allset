@@ -299,7 +299,8 @@ end
 -- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and, for plain
 -- food and drinks, at most FOOD_LEVEL_WINDOW below it. Buff food counts at any level (Holger, 3 Dec 2026): Forever's
 -- cooked buff food mostly requires level 1 or 5, and it is carried for Well Fed, not for the health it restores.
--- Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell nothing above level 45, so a window of 15 keeps the best tier a vendor sells at every level, up to level 60.
+-- Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell nothing above level 45, so a
+-- window of 15 keeps the best tier a vendor sells at every level, up to level 60.
 PR.FOOD_LEVEL_WINDOW = 15
 local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
