@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.71-alpha
+## 0.72-alpha
 
 - **A wear & tear bar you can see.** On the details panel's paper doll, each item's wear & tear bar now runs up the side of its slot, between the item and the character, as tall as the slot, instead of a thin strip along the bottom of the icon. It fills from the bottom with what is left: green, yellow or red. The icon stays uncovered. The weapons' bars are on their left.
+
+## 0.71-alpha
+
+- **Fixed:** the 3D character in the details panel flickered, with a black frame every second or so. The panel no longer hides the paper doll for a moment each time it updates, so the character stays on screen.
 
 ## 0.70-alpha
 
