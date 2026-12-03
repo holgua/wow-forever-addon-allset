@@ -96,6 +96,7 @@ class World:
                                          for bag, slots in self.members[idx]["contents"].items()})
         g.LOCALE = self.members[idx].get("locale")
         g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
+        g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
                                     "diet": lua.table_from(self.members[idx]["pet"][1])})
@@ -1911,6 +1912,37 @@ check(w37.prints(LEAD)[-1].endswith("The minimap button is shown. Hide it: /alls
 w37.slash(LEAD, "help")
 check(any("/allset minimap on|off" in l for l in w37.prints(LEAD)), "minimap: in the command list")
 check(not any("..." in l or "…" in l for l in w37.prints(LEAD)), "minimap: no text cut short")
+
+# 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
+# right); a click opens your own details panel next to the character window, and checks nothing
+cb = g37.PR.CharacterButton()
+check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollFrame"),
+      "character sheet: the button is on the paper doll after login")
+check(cb.point == "BOTTOMLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
+      and cb.relPoint == "BOTTOMLEFT" and cb.x == 0 and cb.y < 0,
+      "character sheet: bottom left, below the left slot column")
+check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 46,
+      "character sheet: AllSet's icon and its name, wide enough for both")
+cb.sc.OnEnter(cb)
+check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"],
+      "character sheet: tooltip: %r" % list(g37.GameTooltip.lines.values()))
+g37.PR.HideDetailsPanel()
+g37.AllSetDB.detailsPos = None
+sent37 = len(w37.sent)
+g37.NOW = w37.now
+cb.sc.OnClick(cb, "LeftButton")
+w37.deliver(); w37.run(4)
+dp37 = g37.AllSetDetailsPanel
+check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37 and w37.panel(LEAD) is None,
+      "character sheet: a click opens your own details panel only and checks nothing")
+check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == CharacterFrame")
+      and dp37.relPoint == "TOPRIGHT", "character sheet: the details panel opens to the right of the character window")
+w37.clients[LEAD].execute("CB_BEFORE = PR.CharacterButton()")
+w37.fire(LEAD, "PLAYER_LOGIN")
+check(w37.clients[LEAD].eval("PR.CharacterButton() == CB_BEFORE"), "character sheet: one button, not a new one per login")
+wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_character_sheet=True)])
+check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterButton is None,
+      "character sheet: a client without it gets no button and no error")
 
 
 # 44. Hunter pet food: what the hunter's pet eats and still likes, in the Food and drink branch

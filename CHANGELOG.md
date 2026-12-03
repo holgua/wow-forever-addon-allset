@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.56-alpha
+
+- **AllSet on the character sheet.** A small AllSet button sits at the bottom left of the character window's paper doll, across from where Pawn puts its button. Click it to open your own details panel next to the character window.
+
 ## 0.55-alpha
 
 - **Round badges.** The badges on the group frames now look like AllSet's minimap button: the icon in a circle with the game's gold ring around it. The states, colours and icons stay the same.
