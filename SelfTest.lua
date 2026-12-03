@@ -1,0 +1,313 @@
+-- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens your
+-- details panel and the character window for a moment, reads back where the game put each frame, and checks what the
+-- test client can't: the game's own frames (group frames, side tabs, the minimap), its textures, and the 3D character.
+-- "/allset selftest shots" also takes a screenshot of each screen (the game's Screenshots folder).
+-- Display only: it reads frames and changes nothing but what it opens and closes again.
+local _, ns = ...
+local PR = ns.PR
+
+local results, shots, running
+
+local function Report(ok, text) results[#results + 1] = { ok = ok and true or false, text = text } end
+
+-- Where a frame or region is on screen, in screen pixels: { left, bottom, right, top }, or nil
+local function Rect(o)
+    if not (o and o.GetRect) then return nil end
+    local l, b, w, h = o:GetRect()
+    if not (l and b and w and h) then return nil end
+    local s = o.GetEffectiveScale and o:GetEffectiveScale() or 1
+    return { l * s, b * s, (l + w) * s, (b + h) * s }
+end
+local function Overlap(a, b, slack)
+    return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
+end
+local function Inside(a, b, slack)
+    return a[1] >= b[1] - slack and a[2] >= b[2] - slack and a[3] <= b[3] + slack and a[4] <= b[4] + slack
+end
+local function Visible(o) return o and o.IsVisible and o:IsVisible() end
+local function Secret(v) return issecretvalue and issecretvalue(v) end
+
+-- Every shown frame and region below a frame
+local function Walk(frame, onFrame, onRegion)
+    if not Visible(frame) then return end
+    onFrame(frame)
+    if frame.GetRegions then
+        for i = 1, select("#", frame:GetRegions()) do
+            local r = select(i, frame:GetRegions())
+            if Visible(r) then onRegion(r, frame) end
+        end
+    end
+    if frame.GetChildren then
+        for i = 1, select("#", frame:GetChildren()) do Walk(select(i, frame:GetChildren()), onFrame, onRegion) end
+    end
+end
+
+local function Plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- What is wrong with a text a player reads, or nil
+local function TextFault(t)
+    t = Plain(t)
+    if t:find("%-0%f[^%d.,]") or t:find("%-0[.,]0+%f[^%d]") then return "minus zero" end
+    if t:find("%f[%a]nil%f[%A]") then return "nil" end
+    if t:find("%f[%a]n[ai][nf]%f[%A]") or t:find("%f[%a]NaN%f[%A]") or t:find("#IND") or t:find("#INF") then
+        return "not a number"
+    end
+    if t:find("table: ") or t:find("function: ") then return "a Lua value" end
+    if t:find("%%[-+ #0-9.]*[dsfgiqx]") then return "a format code" end
+    if (t:find("%.%.%.") or t:find("\226\128\166")) and t ~= "Checking..." then return "an ellipsis" end
+end
+-- How full a bar should be for the number on it, or nil when AllSet has no such bar
+local function Expected(t, hi)
+    t = Plain(t)
+    local free, total = t:match("^(%d+) / (%d+) free$")
+    if free then return total + 0 > 0 and (total - free) / total or 0 end
+    local pct = t:match("^(%d+)%%$") or t:match("^(%d+)%% left$")
+    if pct then return pct / 100 end
+    local left = t:match("^(%d+) left$")
+    if left then return hi > 0 and math.min(left + 0, hi) / hi or 0 end
+end
+
+-- A frame's texts, bars, textures and same-size neighbours, checked; returns how many of each were looked at
+local function CheckFrame(name, frame)
+    local texts, bars, atlases, frames = {}, {}, {}, {}
+    local textFaults, barFaults, atlasFaults, overlaps = {}, {}, {}, {}
+    Walk(frame, function(f)
+        if f.IsObjectType and f:IsObjectType("StatusBar") then bars[#bars + 1] = f end
+        frames[#frames + 1] = f
+    end, function(r)
+        if r.IsObjectType and r:IsObjectType("FontString") then
+            local t = r:GetText()
+            if t and not Secret(t) and t ~= "" then
+                texts[#texts + 1] = r
+                local fault = TextFault(t)
+                if fault then textFaults[#textFaults + 1] = ("%s in \"%s\""):format(fault, Plain(t)) end
+            end
+        elseif r.GetAtlas then
+            local a = r:GetAtlas()
+            if a and not Secret(a) then
+                atlases[#atlases + 1] = a
+                if C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(a) then
+                    atlasFaults[#atlasFaults + 1] = a
+                end
+            end
+        end
+    end)
+    for _, b in ipairs(bars) do
+        local text = b.text and b.text.GetText and b.text:GetText()
+        local lo, hi = b:GetMinMaxValues()
+        local v = b:GetValue()
+        if text and lo and hi and v and hi > lo and not Secret(v) then
+            local want = Expected(text, hi)
+            local share = (v - lo) / (hi - lo)
+            if want and math.abs(share - want) > 0.015 then
+                barFaults[#barFaults + 1] = ("\"%s\" on a bar %d%% full"):format(Plain(text), math.floor(share * 100 + 0.5))
+            end
+        end
+    end
+    -- frames of the same size under the same parent (slots, tabs) never overlap; nor do two texts
+    local rects = {}
+    for _, f in ipairs(frames) do rects[f] = Rect(f) end
+    for i, a in ipairs(frames) do
+        local ra = rects[a]
+        if ra and ra[3] - ra[1] >= 10 and ra[4] - ra[2] >= 10 then
+            for j = i + 1, #frames do
+                local b = frames[j]
+                local rb = rects[b]
+                if rb and b:GetParent() == a:GetParent() and math.abs((ra[3] - ra[1]) - (rb[3] - rb[1])) < 0.5
+                   and math.abs((ra[4] - ra[2]) - (rb[4] - rb[2])) < 0.5 and Overlap(ra, rb, 1) then
+                    overlaps[#overlaps + 1] = ("two %dx%d frames"):format(ra[3] - ra[1], ra[4] - ra[2])
+                end
+            end
+        end
+    end
+    for i = 1, #texts do
+        local ra = Rect(texts[i])
+        for j = i + 1, #texts do
+            local rb = Rect(texts[j])
+            if ra and rb and Overlap(ra, rb, 1) then
+                overlaps[#overlaps + 1] = ("\"%s\" over \"%s\""):format(Plain(texts[i]:GetText()), Plain(texts[j]:GetText()))
+            end
+        end
+    end
+    local function List(t) return table.concat(t, "; ", 1, math.min(#t, 3)) .. (#t > 3 and ("; and %d more"):format(#t - 3) or "") end
+    Report(#textFaults == 0, #textFaults == 0 and ("%s: %d texts, none shows minus zero, nil or an ellipsis"):format(name, #texts)
+        or ("%s: %s"):format(name, List(textFaults)))
+    if #bars > 0 then
+        Report(#barFaults == 0, #barFaults == 0 and ("%s: %d bars, each as full as its number says"):format(name, #bars)
+            or ("%s: %s"):format(name, List(barFaults)))
+    end
+    Report(#overlaps == 0, #overlaps == 0 and ("%s: nothing overlaps"):format(name)
+        or ("%s: overlapping, %s"):format(name, List(overlaps)))
+    if #atlases > 0 and C_Texture and C_Texture.GetAtlasInfo then
+        Report(#atlasFaults == 0, #atlasFaults == 0 and ("%s: %d textures, the game knows each"):format(name, #atlases)
+            or ("%s: textures the game doesn't know, %s"):format(name, List(atlasFaults)))
+    end
+    local r, screen = Rect(frame), Rect(UIParent)
+    if r and screen then
+        Report(Inside(r, screen, 1), ("%s: %s the screen"):format(name, Inside(r, screen, 1) and "inside" or "not inside"))
+    end
+end
+
+local function Shot() if shots and Screenshot then Screenshot(); shots = shots + 1 end end
+
+-- The steps, each run after the one before has had time to draw
+local steps = {}
+steps[#steps + 1] = function()
+    -- Badges: one on every group member's group frame, inside it
+    if not (IsInGroup and IsInGroup()) then
+        Report(true, "Badges: not in a group, not looked at")
+        return 0
+    end
+    local n, bad = 0, {}
+    for guid in pairs(PR.players or {}) do
+        local b = PR.BadgeFor and PR.BadgeFor(guid)
+        local who = PR.Get and PR.Get(guid, "game.name") or guid
+        if not Visible(b) then
+            bad[#bad + 1] = ("%s has none"):format(who)
+        else
+            n = n + 1
+            local rb, ru = Rect(b), Rect(b:GetParent())
+            if not (rb and ru and Inside(rb, ru, 1)) then bad[#bad + 1] = ("%s's sticks out of the frame"):format(who) end
+        end
+    end
+    Report(#bad == 0, #bad == 0 and ("Badges: on %d group frames, each inside its frame"):format(n)
+        or ("Badges: %s"):format(table.concat(bad, "; ")))
+    Shot()
+    return 0.3
+end
+steps[#steps + 1] = function()
+    -- The minimap button: on the minimap's edge
+    local b = PR.MinimapButton and PR.MinimapButton()
+    if PR.db and PR.db.minimap and PR.db.minimap.hide then
+        Report(true, "Minimap button: hidden (/allset minimap on), not looked at")
+    elseif not Visible(b) then
+        Report(false, "Minimap button: not shown")
+    else
+        local rb, rm = Rect(b), Rect(Minimap)
+        if rb and rm then
+            local dx, dy = (rb[1] + rb[3] - rm[1] - rm[3]) / 2, (rb[2] + rb[4] - rm[2] - rm[4]) / 2
+            local d, radius = math.sqrt(dx * dx + dy * dy), (rm[3] - rm[1]) / 2
+            local onEdge = d >= radius - 25 and d <= radius * 1.5 + 25
+            Report(onEdge, onEdge and "Minimap button: on the minimap's edge"
+                or ("Minimap button: %d px from the minimap's centre, its edge is at %d"):format(d, radius))
+        else
+            Report(false, "Minimap button: no place on screen")
+        end
+    end
+    return 0
+end
+local openedCharacter
+steps[#steps + 1] = function()
+    if not CharacterFrame then
+        Report(true, "Character window: the game has none, not looked at")
+        return 0
+    end
+    if not CharacterFrame:IsShown() and ToggleCharacter then
+        ToggleCharacter("PaperDollFrame")
+        openedCharacter = true
+    end
+    return 0.5
+end
+steps[#steps + 1] = function()
+    if not (CharacterFrame and CharacterFrame:IsShown()) then return 0 end
+    local tab = PR.CharacterTab and PR.CharacterTab()
+    local tabs = PR.CharacterSideTabs and PR.CharacterSideTabs(CharacterFrame) or {}
+    local last = tabs[#tabs]
+    if not Visible(tab) then
+        Report(false, ("Character window: AllSet's side tab not shown (%d side tabs found)"):format(#tabs))
+    elseif last then
+        local rt, rl = Rect(tab), Rect(last)
+        local ok = rt and rl and rt[4] <= rl[2] + 1 and math.abs(rt[1] - rl[1]) <= 2
+        for _, t in ipairs(tabs) do
+            local r = Rect(t)
+            if r and rt and Overlap(r, rt, 1) then ok = false end
+        end
+        Report(ok, ok and ("Character window: AllSet's tab below the last of %d side tabs"):format(#tabs)
+            or ("Character window: AllSet's tab not below the last of %d side tabs"):format(#tabs))
+    else
+        Report(Visible(tab), "Character window: no side tabs found, AllSet's tab at the window's top right")
+    end
+    local button = _G.AllSetCharacterButton
+    if button then
+        local rb, rw = Rect(button), Rect(CharacterFrame)
+        local ok = Visible(button) and rb and rw and Inside(rb, rw, 1)
+        Report(ok, ok and "Character window: AllSet's button on the character sheet"
+            or "Character window: AllSet's button not shown inside the window")
+    end
+    Shot()
+    return 0.2
+end
+steps[#steps + 1] = function()
+    if openedCharacter and CharacterFrame and CharacterFrame:IsShown() and ToggleCharacter then ToggleCharacter("PaperDollFrame") end
+    openedCharacter = nil
+    PR.ShowOwnDetailsPanel()
+    PR.RefreshDetailsPanel()
+    return 0.6
+end
+-- The 3D character: it must not be hidden for a moment while the panel redraws (the game reloads it: a black frame)
+local hides, watched = 0, {}
+local function CountHide() if running then hides = hides + 1 end end
+local function Model(frame)
+    local found
+    Walk(frame, function(f) if not found and f.IsObjectType and f:IsObjectType("PlayerModel") then found = f end end,
+        function() end)
+    return found
+end
+steps[#steps + 1] = function()
+    local f = PR.detailsPanel
+    if not Visible(f) then
+        Report(false, "Details panel: didn't open")
+        return 0
+    end
+    CheckFrame("Details panel", f)
+    Shot()
+    local m = Model(f)
+    hides = 0
+    local o = m
+    while o and o ~= f do
+        if not watched[o] and o.HookScript then o:HookScript("OnHide", CountHide); watched[o] = true end
+        o = o:GetParent()
+    end
+    return m and 2 or 0
+end
+steps[#steps + 1] = function()
+    local m = Model(PR.detailsPanel)
+    if m then
+        Report(hides == 0 and Visible(m), hides == 0 and "3D character: on screen through 4 redraws, never hidden"
+            or ("3D character: hidden %d times in 2 s while the panel redrew (it flickers)"):format(hides))
+    else
+        Report(true, "3D character: not shown for you (the class crest instead), not looked at")
+    end
+    PR.HideDetailsPanel()
+    return 0
+end
+
+local function Finish()
+    running = false
+    local failed = 0
+    PR.Print(("Self-test, %d checks:"):format(#results))
+    for _, r in ipairs(results) do
+        if not r.ok then failed = failed + 1 end
+        PR.Print((r.ok and "|cff40ff40Pass|r " or "|cffff4040Fail|r ") .. r.text)
+    end
+    PR.Print(("%d passed, %d failed."):format(#results - failed, failed)
+        .. (shots and shots > 0 and (" Screenshots: %d, in the game's Screenshots folder."):format(shots) or ""))
+    PR.selfTest = results
+end
+
+function PR.SelfTest(arg)
+    if running then return PR.Print("The self-test is still running.") end
+    if InCombatLockdown and InCombatLockdown() then
+        return PR.Print("No self-test in combat: it opens windows. Try again after the fight.")
+    end
+    results, running = {}, true
+    shots = (arg == "shots") and 0 or nil
+    local i = 0
+    local function Next()
+        i = i + 1
+        if not steps[i] then return Finish() end
+        local ok, wait = pcall(steps[i])
+        if not ok then Report(false, ("Step %d stopped: %s"):format(i, tostring(wait))); wait = 0 end
+        C_Timer.After(wait or 0, Next)
+    end
+    Next()
+end

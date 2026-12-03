@@ -30,7 +30,7 @@ function SHARED.GetBottom(self) return rawget(self, "bottom") end
 function SHARED.GetChildren(self) return (table.unpack or unpack)(rawget(self, "frames") or {}) end
 function SHARED.GetRegions(self)
     local r = {}
-    for _, c in ipairs(self.children) do if c.kind == "Texture" then r[#r + 1] = c end end
+    for _, c in ipairs(self.children) do if c.kind == "Texture" or (RECORD and c.kind == "FontString") then r[#r + 1] = c end end
     return (table.unpack or unpack)(r)
 end
 function SHARED.IsObjectType(self, t) return self.kind == t or (t == "Button" and self.kind == "CheckButton") end
@@ -50,6 +50,11 @@ end
 function SHARED.SetBackdrop(self, b) if RECORD then self.backdrop = b end end
 function SHARED.SetBackdropColor(self, r, g, b, a) if RECORD then self.backdropColor = { r, g, b, a or 1 } end end
 function SHARED.SetBackdropBorderColor(self, r, g, b, a) if RECORD then self.backdropBorder = { r, g, b, a or 1 } end end
+-- Where the game put a frame, and what a status bar holds (the visual tests: /allset selftest in the test client)
+function SHARED.GetRect(self) if RECORD then return VISUAL_RECT(self) end end
+function SHARED.GetMinMaxValues(self) return rawget(self, "min"), rawget(self, "max") end
+function SHARED.GetValue(self) return rawget(self, "value") end
+function SHARED.GetParent(self) return rawget(self, "parent") end
 function SHARED.SetClampedToScreen(self, v) if RECORD then self.clamped = v end end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
 function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end

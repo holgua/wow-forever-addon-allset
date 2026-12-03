@@ -29,3 +29,4 @@ CharacterTab.lua
 TreePanel.lua
 DebugPanel.lua
 DetailsPanel.lua
+SelfTest.lua

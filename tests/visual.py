@@ -181,6 +181,35 @@ def run(ns):
     add("character-window-open", "Character window: AllSet's tab clicked, your details panel beside it, the tab lit",
         dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
 
+    # /allset selftest in the test client: everything passes; with AllSet's side tab gone it says so
+    def selftest():
+        n = len(g.PRINTS)
+        w.slash(LEAD, "selftest")
+        w.run(6)
+        out = [l.split(": ", 1)[1] for l in list(g.PRINTS.values())[n:]]
+        print("\n".join(out)) if os.environ.get("SELFTEST_PRINT") else None
+        return out
+    g.PR.HideDetailsPanel()
+    lines = selftest()
+    fails = [l for l in lines if "Fail" in l]
+    ok(len(lines) > 8 and lines[-1].endswith(" 0 failed.") and not fails,
+       "/allset selftest: every check passes on the test client's screens %s" % (fails or lines[-1:]))
+    tab = g.PR.CharacterTab()
+    tab.Hide(tab)
+    lines = selftest()
+    tab.Show(tab)
+    ok(any("Fail" in l and "AllSet's side tab not shown" in l for l in lines) and lines[-1].endswith(" 1 failed."),
+       "/allset selftest: a missing side tab is a failure %s" % [l for l in lines if "Fail" in l])
+    c.execute("PR.Slash('selftest')")
+    c.execute("PR.Slash('selftest')")
+    ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset selftest: one at a time")
+    w.run(6)
+    g.COMBAT = True
+    n_ = len(g.PRINTS)
+    w.slash(LEAD, "selftest")
+    ok(len(g.PRINTS) == n_ + 1 and "No self-test in combat" in list(g.PRINTS.values())[-1], "/allset selftest: none in combat")
+    g.COMBAT = False
+
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)
     details(w, LEAD, LEAD, "minimap")

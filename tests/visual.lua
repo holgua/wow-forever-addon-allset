@@ -377,3 +377,10 @@ function TOOLTIP_JSON()
     return out
 end
 function RAW(o, k) return rawget(o, k) end
+
+-- Where the game put an object, as GetRect hands it back: left, bottom, width, height
+function VISUAL_RECT(o)
+    rects, busy = {}, {}
+    local r = RECT(o)
+    if r then return r[1], r[2], r[3] - r[1], r[4] - r[2] end
+end
