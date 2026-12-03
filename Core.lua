@@ -237,7 +237,7 @@ function PR.OnRowArrived(guid)
     local before = PR.Get(guid, "check.watch")
     if before ~= nil and PR.Look(guid) ~= "checking" then
         PR.Put(guid, "check.watch", nil, "local")
-        PR.Put(guid, "check.badgeSince", GetTime(), "local")    -- a faded badge shows again for its 2 minutes
+        PR.Put(guid, "check.badgeSince", GetTime(), "local")    -- when this player's look last changed (debug panel)
         if PR.BeforeKey(guid) ~= before and PR.Get(guid, "game.status") ~= "offline" then
             PlayerLine(guid, #PR.Required() > 0)
         end
