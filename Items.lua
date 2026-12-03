@@ -453,7 +453,10 @@ local function FoodKind(itemID)
     end
     local kind = false
     if potion then
-        if words.healthstone and text:find(words.healthstone, 1, true) then foodKind[itemID] = false; healthstone[itemID] = true; return false end
+        if words.healthstone and text:find(words.healthstone, 1, true) then
+            foodKind[itemID], healthstone[itemID] = false, true
+            return false
+        end
         local health = text:find(restoresHealth) ~= nil
         local mana = text:find(restoresMana) ~= nil
         if health or mana then kind = { health = health, mana = mana, level = level } end
