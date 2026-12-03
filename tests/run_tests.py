@@ -174,8 +174,10 @@ class World:
         if d is None:
             return None
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
+        icons = {k: v.split("\\")[-1] for k, v in d.icons.items()}
+        tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars}
+                "bars": bars, "icons": icons, "textColors": tcolors}
 
     def prints(self, name):
         return list(self.g(name).PRINTS.values())
@@ -2111,7 +2113,14 @@ DETAILS = ["Player", "Talents", "Bags", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: four categories in order: %r" % dp["groups"])
 check(dp["groups"][0] == "Player: Name = Arin Lightbringer; Class = %s; Level = 21; Location = Westfall"
       % V(o, "Player/Class"), "details: Player: " + dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = 0", "details: Talents: " + dp["groups"][1])
+check(dp["groups"][1] == "Talents: Unspent talent points = None"
+      and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
+      "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
+check(dp["icons"] == {"Talents/Unspent talent points": "ReadyCheck-Ready", "Bags/Bags": "UI-Dialog-Icon-AlertNew",
+                      "Bags/Reagent Bag": "ReadyCheck-Ready", "Bags/Buff food": "ReadyCheck-Ready",
+                      "Bags/Drinks": "ReadyCheck-NotReady"},
+      "details: a status icon on every row that says whether it needs attention, none on Player, Plain food or "
+      "Equipment: %r" % dp["icons"])
 check(dp["groups"][2] == "Bags: Bags = 24 / 36 full; Reagent Bag = 2 / 6 full; Buff food = 51 left; Plain food = 10; "
       "Drinks = 0 left", "details: Bags: used / all slots, buff food and drinks left, plain food: " + dp["groups"][2])
 GREEN, YELLOW, RED = (0.10, 0.75, 0.10), (1, 0.82, 0), (0.85, 0.10, 0.10)
@@ -2162,9 +2171,20 @@ check(db["rows"]["Equipment/Main Hand"].startswith("Gear 16 (Level 30, Durabilit
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
-check(dd["groups"][1:] == ["Talents: Unspent talent points = None", "Bags: Bags = None; Buff food = None; Plain food = None; Drinks = None",
-                           "Equipment: Equipped items = None"],
-      "details: a player without AllSet: every key says None: %r" % dd["groups"])
+check(dd["groups"][1:] == ["Talents: Unspent talent points = Unknown",
+                           "Bags: Bags = Unknown; Buff food = Unknown; Plain food = Unknown; Drinks = Unknown",
+                           "Equipment: Equipped items = Unknown"],
+      "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
+check(set(dd["icons"].values()) == {"ReadyCheck-Waiting"} and len(dd["icons"]) == 4 and not dd["textColors"],
+      "details: unknown rows carry the waiting icon, no colour: %r" % dd["icons"])
+# Unspent talent points: one is already too many
+wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])
+click_minimap(wt, SOLO)
+t = wt.details(SOLO)
+check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
+      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3)
+      and t["icons"]["Talents/Unspent talent points"] == "ReadyCheck-NotReady",
+      "details: unspent talent points: \"2 unspent\" in red with the not-ready icon")
 
 # Where it opens: left of the debug panel, which sits below and left of the minimap button
 o = click_minimap(w47, LEAD)

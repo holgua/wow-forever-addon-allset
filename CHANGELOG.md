@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.42-alpha
+
+- **Status icons in the details panel.** A narrow column between label and value shows the game's ready check icons on every row that says whether something needs attention: a green check (all good), a yellow alert (getting low, fix it soon), a red cross (fix it before the run) or the waiting icon (unknown, or not here yet). Rows that don't say that, such as Plain food or Equipment, leave it empty.
+- **Unspent talent points in colour.** *"None"* in green, or *"2 unspent"* in red: one unspent point is already too many.
+- A row the details panel has no value for says *"Unknown"* instead of *"None"*, so it can't be mistaken for "no unspent talent points".
+
 ## 0.41-alpha
 
 - **Food and drink bars.** In the details panel every bar now fills as something needs attention. Bags read *"46 / 54 full"*. Buff food and Drinks are bars too, with *"3 left"* on them: the bar fills as they run out (empty at 20 or more), red below 5, yellow below 10, green from 10. Plain food is a number. No Drinks row for a player without mana.
