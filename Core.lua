@@ -427,10 +427,10 @@ local function NotReadyLines(s)
     for _, x in ipairs(s.notready) do
         local todo = {}
         for _, prob in ipairs(x.problems or {}) do
+            -- N: their AllSet is newer than the leader's, nothing for them to do
             if prob.letter == "U" then
                 todo[#todo + 1] = "update AllSet"
-            elseif prob.letter == "N" then              -- their AllSet is newer than the leader's: nothing for them to do
-            else
+            elseif prob.letter ~= "N" then
                 todo[#todo + 1] = PR.AddOnStateInfo(prob.letter).tell:format(prob.name)
             end
         end

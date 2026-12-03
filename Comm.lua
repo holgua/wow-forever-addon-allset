@@ -119,8 +119,8 @@ local function Announce(kind)
             return
         end
     end
-    PR.Send(PR.Encode(kind, fields), PR.GROUP)
-    if queue[#queue] then queue[#queue].announce = kind end
+    queue[#queue + 1] = { msg = PR.Encode(kind, fields), channel = PR.GROUP, at = GetTime(), announce = kind }
+    if not sending then sending = true; Pump() end
 end
 
 -- Messages waiting to be sent (all = false: not counting a hello or F message, which is never dropped)
@@ -170,6 +170,8 @@ function PR.SendAsk(item, guids, channel)
             if ("," .. q.msg:sub(#head + 1) .. ","):find("," .. id .. ",", 1, true) then merged = true; break end
             if #q.msg + 1 + #id <= PR.MSG_MAX then q.msg = q.msg .. "," .. id; merged = true; break end
         end
+        -- Two players whose GUIDs end the same (from different realms) share an id: it is asked for once, both answer
+        if not merged and ("," .. cur .. ","):find("," .. id .. ",", 1, true) then merged = true end
         if not merged then
             if cur ~= "" and #head + #cur + 1 + #id > PR.MSG_MAX then PR.Send(head .. cur, channel, nil, item); cur = "" end
             cur = cur == "" and id or (cur .. "," .. id)

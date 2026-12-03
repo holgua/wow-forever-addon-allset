@@ -40,20 +40,21 @@ class World:
         self.lost = 0
         self.loading = set()    # clients behind a loading screen: they miss every message
         self.suspended = {}     # clients whose computer sleeps: their timers stop, messages wait for them
+        self.known = {}         # every client's member, also while they are out of the group
         self.chat = []          # (sender, msg, channel)
         self.sent = []          # all addon messages
         self.clients = {}
         for i, m in enumerate(members):
             m.setdefault("online", True)
-            m["guid"] = "Player-1-%08d" % (i + 1)
+            m.setdefault("guid", "Player-1-%08d" % (i + 1))
         for i, m in enumerate(members):
             if m["addon"] and m["online"]:
                 self.clients[key_of(m)] = self._client(i, version)
 
-    def _roster(self, lua):
+    def _roster(self, lua, members=None):
         keys = ("level", "role", "map", "near", "afk", "dnd", "dead", "ghost", "splitName", "realm")
         rows = []
-        for i, m in enumerate(self.members):
+        for i, m in enumerate(members or self.members):
             d = {"name": m["name"], "guid": m["guid"], "class": m["cls"], "online": m["online"],
                  "subgroup": m.get("subgroup", i // 5 + 1)}
             for k in keys:
@@ -103,6 +104,7 @@ class World:
         g.SPELLBOOK_MISSING = m.get("no_spellbook", False)
         g.AMMO_SLOT_MISSING = m.get("no_ammo_slot", False)
         name = key_of(self.members[idx])
+        self.known[name] = self.members[idx]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
         lua.execute(MOCK)
@@ -113,7 +115,14 @@ class World:
 
     def sync_roster(self, frames=True):
         for name, lua in self.clients.items():
-            idx = next(i for i, m in enumerate(self.members) if key_of(m) == name)
+            idx = next((i for i, m in enumerate(self.members) if key_of(m) == name), None)
+            if idx is None:                       # out of the group: alone
+                lua.globals().RAID = False
+                lua.globals().ROSTER = lua.table_from([self._roster(lua, [self.known[name]])[1]])
+                lua.globals().ME = 1
+                if frames:
+                    lua.globals().SETUP_FRAMES()
+                continue
             lua.globals().RAID = self.raid
             lua.globals().ROSTER = self._roster(lua)
             lua.globals().ME = idx + 1
@@ -127,7 +136,7 @@ class World:
         self.deliver()
 
     def guid(self, member):
-        return next(m["guid"] for m in self.members if key_of(m) == member)
+        return next(m["guid"] for m in self.members + list(self.known.values()) if key_of(m) == member)
 
     def badge(self, viewer, member):
         g = self.g(viewer)
@@ -271,7 +280,7 @@ LINK = "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h"
 
 def routine(m):
     """The heartbeat (a hello every 60 s) and a query asked again of players whose answer didn't arrive"""
-    return m.startswith("H;") or (m.startswith("Q;") and m.split(";")[4] != "")
+    return m.startswith("H;") or (m.startswith("Q;") and m.count(";") > 3 and m.split(";")[4] != "")
 
 
 def news(sent):
@@ -2010,6 +2019,395 @@ for _ in range(120):
 kb = g6.collectgarbage("count") - k0
 g6.collectgarbage("restart")
 check(kb / 120 < 3, "garbage: an overlay redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
+
+# ---------------------------------------------------------------------------
+# Network and cache corner cases: what happens in real groups
+# ---------------------------------------------------------------------------
+def turn_on(w, who, folder):
+    """The player turns an add-on on and it loads (load on demand): their addons row changes without a reload"""
+    for a in w.g(who).ADDONS.values():
+        if a.folder == folder:
+            a.state = "loaded"
+    w.fire(who, "ADDON_LOADED", folder)
+
+
+def looks(w, viewer):
+    """What the viewer's badges and chat say about every member"""
+    g = w.g(viewer)
+    g.NOW = w.now
+    return {key_of(m): g.PR.Look(m["guid"]) for m in w.members}
+
+
+def mismatches(w, viewer):
+    """Rows the viewer should hold and doesn't: (member, item) for every item the owner announced that this viewer knows,
+    held with the owner's own fingerprint right now"""
+    g = w.g(viewer)
+    bad = []
+    for m in w.members:
+        k = key_of(m)
+        if k == viewer or k not in w.clients or not m["online"]:
+            continue
+        owner = w.g(k)
+        for item in g.PR.ITEMS.values():
+            if not owner.PR.ITEM_BY_NAME[item.name]:
+                continue
+            own = owner.PR.OwnRow(item.name).fp
+            if own is None:
+                continue
+            e = g.PR.CacheEntry(m["guid"], item.name)
+            if g.PR.RowStatus(m["guid"], item.name) != "here" or e.fp != own:
+                bad.append((k, item.name))
+    return bad
+
+
+def stuck(w, viewer):
+    """Work left over on the viewer's client: asks waiting, rows half arrived, messages in the queue"""
+    g = w.g(viewer)
+    return g.PR.asksWaiting, g.PR.RowsArriving(), g.PR.QueueSize(False)
+
+
+def roster_update(w):
+    w.sync_roster()
+    for n in list(w.clients):
+        w.fire(n, "GROUP_ROSTER_UPDATE")
+
+
+CIRA, BORIN, DAX, ELI = "Cira Moonwhisper", "Borin Stonehand", "Dax Ironfoot", "Eli Dawnshade"
+TRUTH = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing", ELI: "offline"}
+
+# C1. The leader changes mid-run: a player who never checked becomes the checker. Their cache held fingerprints only;
+# the first check asks for every row, and they see what the old leader sees.
+c1 = World(addon_party())
+c1.slash(LEAD, "require BugSack"); c1.slash(LEAD, ""); c1.run(4)
+turn_on(c1, CIRA, "BugGrabber"); c1.run(5)          # an F message: the new leader hears it, holds no row
+check(c1.g(BORIN).PR.CacheEntry(c1.guid(CIRA), "addons").fp is None, "leader change: before, Borin holds no rows")
+c1.slash(BORIN, "require BugSack"); c1.slash(BORIN, ""); c1.run(4)
+check(looks(c1, BORIN) == looks(c1, LEAD) == TRUTH, "leader change: the new leader sees what the old one sees %r"
+      % looks(c1, BORIN))
+check(mismatches(c1, BORIN) == [] and mismatches(c1, LEAD) == [], "leader change: both hold every row as it is now %r"
+      % mismatches(c1, BORIN))
+# A leader who joined last checks at once, before any hello reached them
+c1.members[4] = dict(name="Fen Ashgrove", cls="MAGE", addon=True, online=True, guid="Player-1-00000099", map="Westfall",
+                     addons={"BugSack": "loaded"})       # Fen takes the offline Eli's place
+add_client(c1, "Fen Ashgrove"); roster_update(c1)
+c1.slash("Fen Ashgrove", "require BugSack"); c1.slash("Fen Ashgrove", ""); c1.run(4)
+fen_truth = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing", "Fen Ashgrove": "installed"}
+check(looks(c1, "Fen Ashgrove") == fen_truth and mismatches(c1, "Fen Ashgrove") == [],
+      "leader change: a leader who joined last sees everyone %r" % looks(c1, "Fen Ashgrove"))
+
+# C2. The party becomes a raid and a player moves to another subgroup: unit ids change (party2 becomes raid4), the group
+# channel changes (PARTY reaches only your own subgroup in a raid). An F message waiting in the queue goes to the raid.
+c2 = World(addon_party()[:3] + [dict(name="Fen Ashgrove", cls="MAGE", addon=True, map="Westfall", addons={"BugSack": "loaded"})])
+c2.slash(LEAD, "require BugSack"); c2.slash(LEAD, ""); c2.run(4)
+c2.g(CIRA).LOCKDOWN = True
+turn_on(c2, CIRA, "BugSack"); c2.run(3)               # her F waits in her queue, still meant for the party
+c2.raid = True
+cira2 = c2.members.pop(2)
+cira2["subgroup"] = 2
+c2.members.append(cira2)                              # raid order: Cira is raid4 now, alone in group 2
+for m in c2.members[:3]:
+    m["subgroup"] = 1
+roster_update(c2); c2.run(1)
+c2.g(CIRA).LOCKDOWN = False; c2.run(5)
+check(c2.badge(LEAD, CIRA)[0] == "installed", "raid: the F message queued in the party reaches the leader in the raid")
+check(all(ch == "RAID" for s_, m, ch in c2.sent if s_ == CIRA and m[0] == "F"), "raid: it went out on RAID")
+o = c2.open(LEAD, CIRA)
+check(o and o["name"] == CIRA and V(o, "Player/Class") == "Druid", "raid: her badge is on her raid frame and opens her panel")
+c2.slash(LEAD, ""); c2.run(4)
+check(looks(c2, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "installed", "Fen Ashgrove": "installed"}
+      and mismatches(c2, LEAD) == [], "raid: a check reaches every subgroup %r" % looks(c2, LEAD))
+check(c2.g(LEAD).PR.Get(c2.guid(CIRA), "game.unit") == "raid4", "raid: the cache follows her to raid4")
+
+# C3. A player leaves and rejoins within seconds: the cache forgets her and builds her again with one automatic check
+c3 = World(addon_party()[:4])
+c3.slash(LEAD, "require BugSack"); c3.slash(LEAD, ""); c3.run(15)
+p_before = len(c3.prints(LEAD))
+q_before = len([1 for _, m, _ in news(c3.sent) if m.startswith("Q;")])
+gone = c3.members.pop(2); roster_update(c3); c3.run(2)
+check(c3.g(LEAD).PR.players[c3.guid(CIRA)] is None, "leave: the cache forgets her")
+c3.members.insert(2, gone); roster_update(c3); c3.fire(CIRA, "GROUP_JOINED"); c3.run(20)
+check(looks(c3, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing"}
+      and mismatches(c3, LEAD) == [], "rejoin: she is judged again, every row back %r" % looks(c3, LEAD))
+check(len([1 for _, m, _ in news(c3.sent) if m.startswith("Q;")]) == q_before + 1, "rejoin: one automatic check")
+check(len(c3.prints(LEAD)) == p_before + 1 and CIRA in c3.prints(LEAD)[-1], "rejoin: one chat line about her %r"
+      % c3.prints(LEAD)[p_before:])
+
+# C4. Players from other realms, and two players with the same name: told apart by GUID, whispered as Name-Realm.
+# Their GUIDs end the same, so an ask for one is an ask for both: each row still lands with its owner.
+c4 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True, addons={"BugSack": "loaded"}),
+            dict(name="Borin Stonehand", cls="WARRIOR", addon=True, realm="ArgentDawn", guid="Player-11-0000BEEF",
+                 addons={"BugSack": "loaded"}),
+            dict(name="Borin Stonehand", cls="WARRIOR", addon=True, realm="Silvermoon", guid="Player-22-0000BEEF",
+                 addons={"BugSack": "disabled"})])
+c4.slash(LEAD, "require BugSack"); c4.slash(LEAD, ""); c4.run(4)
+AD, SM = "Borin Stonehand-ArgentDawn", "Borin Stonehand-Silvermoon"
+check(looks(c4, LEAD) == {LEAD: "installed", AD: "installed", SM: "notready"} and mismatches(c4, LEAD) == [],
+      "realms: same name, each judged on their own row %r" % looks(c4, LEAD))
+check(c4.last(LEAD)["notready"] == [SM], "realms: chat names the player with the realm %r" % c4.last(LEAD)["notready"])
+check({ch for _, m, ch in c4.sent if m[0] == "I"} == {"WHISPER"}
+      and not any(m.endswith("0000BEEF,0000BEEF") for _, m, _ in c4.sent)
+      and c4.g(AD).PR.Get(c4.guid(LEAD), "game.name") == "Arin Lightbringer", "realms: rows are whispered, the shared id asked for once")
+o = c4.open(LEAD, SM)
+check(o and o["name"] == SM and V(o, "AddOns/BugSack") == "Disabled (O)", "realms: the panel shows the right one")
+
+# C5. Loading screens: a player behind one misses every message. A check, an ask or a row sent meanwhile is made good:
+# the query is asked again, the hello after the loading screen brings the asks back, even right after joining.
+c5 = World(addon_party()[:3])
+c5.slash(LEAD, "require BugSack")
+c5.fire(BORIN, "GROUP_JOINED"); c5.run(3.1)          # Borin's hello: just sent
+c5.loading.add(BORIN)
+c5.slash(LEAD, ""); c5.run(3.5)
+check(c5.badge(LEAD, BORIN)[0] == "missing", "loading screen: no answer within 3 s")
+c5.loading.discard(BORIN); c5.fire(BORIN, "PLAYER_ENTERING_WORLD"); c5.run(15)
+check(looks(c5, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"} and mismatches(c5, LEAD) == [],
+      "loading screen: after it, Borin answers and every row arrives %r" % looks(c5, LEAD))
+# An ask sent while the owner is loading
+c5b = World(addon_party()[:3])
+c5b.slash(LEAD, "require BugSack"); c5b.slash(LEAD, ""); c5b.run(0.2)
+c5b.loading.add(CIRA); c5b.run(2)
+check(c5b.g(LEAD).PR.RowStatus(c5b.guid(CIRA), "addons") == "pending", "loading screen: the ask went unheard")
+c5b.loading.discard(CIRA); c5b.fire(CIRA, "PLAYER_ENTERING_WORLD"); c5b.run(5)
+check(mismatches(c5b, LEAD) == [] and c5b.badge(LEAD, CIRA)[0] == "notready" and stuck(c5b, LEAD) == (0, 0, 0),
+      "loading screen: her hello brings the ask back, every row arrives %r" % mismatches(c5b, LEAD))
+
+# C6. Combat and encounters. The game hides names and GUIDs: a roster update forgets nobody and names stay. A row asked
+# for in an encounter is whispered to the name from the cache. Messages blocked for a whole boss fight (90 s) still go out.
+c6 = World(addon_party()[:3])
+c6.slash(LEAD, "require BugSack"); c6.slash(LEAD, ""); c6.run(4)
+for n in c6.clients:
+    c6.g(n).SECRET_UNITS = True
+c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.run(1)
+check(len(list(c6.g(LEAD).PR.players.keys())) == 3 and looks(c6, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"},
+      "encounter: secret GUIDs forget nobody %r" % looks(c6, LEAD))
+for n in c6.clients:
+    c6.g(n).SECRET_UNITS = "names"
+c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.fire(CIRA, "GROUP_ROSTER_UPDATE"); c6.run(1)
+o = c6.open(LEAD, CIRA)
+check(o and o["name"] == CIRA and V(o, "Player/Level") == "19" and V(o, "Player/Location") == "Stormwind City",
+      "encounter: secret names, levels and maps leave the known ones %r" % (o and o["rows"]))
+turn_on(c6, CIRA, "BugSack"); c6.run(5)
+check(c6.badge(LEAD, CIRA)[0] == "installed", "encounter: Cira's row is whispered to the leader's name from her cache")
+for n in c6.clients:
+    c6.g(n).SECRET_UNITS = False
+c6.g(BORIN).LOCKDOWN = True
+c6.g(BORIN).DURABILITY[5][1] = 10
+c6.fire(BORIN, "UPDATE_INVENTORY_DURABILITY"); c6.run(90)
+check(c6.badge(LEAD, BORIN)[0] == "installed", "boss fight: Borin's F message is blocked")
+c6.g(BORIN).LOCKDOWN = False; c6.run(5)
+check(c6.badge(LEAD, BORIN)[0] == "notready", "boss fight: after 90 s blocked, the F message still goes out")
+
+# C7. A disconnect and reconnect within seconds: the game never shows them offline, their AllSet restarts. Rows
+# that were asked for meanwhile come with the hello; no chat line, the badge stays.
+c7 = World(addon_party()[:3])
+c7.slash(LEAD, "require BugSack"); c7.slash(LEAD, ""); c7.run(0.2)
+p_before = len(c7.prints(LEAD))
+del c7.clients[BORIN]; c7.run(2)
+add_client(c7, BORIN); c7.fire(BORIN, "PLAYER_ENTERING_WORLD"); c7.run(15)
+check(mismatches(c7, LEAD) == [] and stuck(c7, LEAD) == (0, 0, 0), "reconnect: every row arrives %r" % mismatches(c7, LEAD))
+check(c7.badge(LEAD, BORIN)[0] == "installed", "reconnect: Borin has AllSet")
+
+# C8. Two checks at the same time, and one starting while the other's rows are still arriving
+c8 = World(addon_party())
+c8.slash(LEAD, "require BugSack"); c8.slash(BORIN, "require Details")
+c8.slash(LEAD, ""); c8.slash(BORIN, ""); c8.run(1); c8.slash(CIRA, ""); c8.run(15)
+check(looks(c8, LEAD) == TRUTH and looks(c8, BORIN)[CIRA] == "notready" and looks(c8, CIRA)[BORIN] == "installed",
+      "overlapping checks: each leader judges with their own list %r %r" % (looks(c8, LEAD), looks(c8, BORIN)))
+check(all(mismatches(c8, n) == [] for n in (LEAD, BORIN, CIRA)), "overlapping checks: everyone holds every row")
+check(refused(c8) == 0, "overlapping checks: nothing refused by the throttle")
+
+# C9. A row changes while it is on its way in parts: an older and a newer version arrive mixed up. Both complete; the
+# older one never replaces the newer one, and nothing is left half arrived.
+c9 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True),
+            dict(name="Borin Stonehand", cls="WARRIOR", addon=True, addons={n: "loaded" for n in LONG})])
+c9.slash(LEAD, ""); c9.run(4)
+gb9, ga9 = c9.g(BORIN), c9.g(LEAD)
+old = list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values())
+for a in gb9.ADDONS.values():
+    if a.folder == LONG[3]:
+        a.state = "disabled"
+gb9.PR.RefreshOwnRows("addons"); gb9.PR.StoreOwnRows()
+new = list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values())
+check(len(old) == 3 and len(new) == 3, "parts: the row comes in 3 parts")
+ga9.PR.OnFingerprints(c9.guid(BORIN), ga9.PR.DecodeFingerprints(gb9.PR.OwnFingerprints()), True)   # the F message
+for msg in [old[0], new[0], old[1], new[1], new[2], old[2]]:
+    ga9.FIRE("CHAT_MSG_ADDON", "AllSet", msg, "WHISPER", BORIN)
+check(mismatches(c9, LEAD) == [] and ga9.PR.RowsArriving() == 0,
+      "parts: mixed up, the newer value is held, nothing half arrived %r" % mismatches(c9, LEAD))
+row9 = ga9.PR.Row(c9.guid(BORIN), "addons")
+check(row9 and row9.byName[LONG[3].lower()] == "O", "parts: the value is the newer one, whole")
+broken = new[1].replace(LONG[5], LONG[6])
+ga9.FIRE("CHAT_MSG_ADDON", "AllSet", new[0], "WHISPER", BORIN)
+ga9.FIRE("CHAT_MSG_ADDON", "AllSet", broken, "WHISPER", BORIN)
+ga9.FIRE("CHAT_MSG_ADDON", "AllSet", new[2], "WHISPER", BORIN)
+row9 = ga9.PR.Row(c9.guid(BORIN), "addons")
+check(row9 and row9.byName[LONG[5].lower()] == "L", "parts: a part that doesn't fit the fingerprint is "
+      "thrown away")
+ga9.FIRE("CHAT_MSG_ADDON", "AllSet", old[0], "WHISPER", BORIN)          # a stray part of the old version, late
+c9.run(31)
+check(ga9.PR.RowsArriving() == 0, "parts: a row that stops arriving is forgotten after 30 s")
+
+# C10. Fingerprint collisions. Two values with the same fingerprint would hide a change for good, so the fingerprint has
+# 36 bits and every small change to a row (a count or durability point up or down, one add-on's state) gives a new one.
+gf = c9.g(LEAD)
+FP = gf.PR.Fingerprint
+seen, coll = {}, 0
+for a in range(0, 41):
+    for b in range(0, 41):
+        for c in range(0, 41):
+            v = "%d,%d,%d" % (a, b, c)
+            f = FP(v)
+            if f in seen and seen[f] != v:
+                coll += 1
+            seen[f] = v
+check(coll == 0, "fingerprints: every food row from 0,0,0 to 40,40,40 has its own (%d collisions in %d)" % (coll, len(seen)))
+base = [(1, 52, 60), (3, 40, 50), (5, 18, 100), (7, 60, 75), (8, 33, 40), (10, 0, 35), (16, 80, 105), (17, 70, 85)]
+near = 0
+for i in range(len(base)):
+    for j in range(len(base)):
+        for di in range(-5, 6):
+            for dj in range(-5, 6):
+                if (di, dj) == (0, 0) or (i == j and di + dj == 0):
+                    continue
+                vals = [list(x) for x in base]
+                vals[i][1] = max(0, vals[i][1] + di)
+                vals[j][1] = max(0, vals[j][1] + dj)
+                orig = ",".join("%d:%d/%d" % x for x in base)
+                changed = ",".join("%d:%d/%d" % tuple(x) for x in vals)
+                if changed != orig and FP(changed) == FP(orig):
+                    near += 1
+check(near == 0, "fingerprints: no change of one or two durability values collides (%d)" % near)
+row = ",".join("%s:L" % n for n in LONG)
+check(all(FP(row) != FP(row.replace(n + ":L", n + ":" + x)) for n in LONG for x in "OVDBE"),
+      "fingerprints: one add-on's state changed always gives a new fingerprint")
+
+# C11. Different protocols in one group, as during a release: an AllSet with a newer protocol is shown as such (not
+# "older", nothing for its player to do); a newer AllSet on protocol 2 with an item this one doesn't know works as usual
+c11 = World(addon_party()[:3])
+c11.clients[BORIN].execute("PR.PROTOCOL = 3")
+c11.clients[CIRA].execute('''
+    local item = { name = "townCheck", what = "made up", read = function() return "Goldshire" end, decode = function(v) return v end }
+    table.insert(PR.ITEMS, item); PR.ITEM_BY_NAME.townCheck = item
+    PR.RefreshOwnRows()''')
+c11.slash(LEAD, ""); c11.run(4)
+o = c11.open(LEAD, BORIN)
+check(V(o, "AddOns/Loaded add-ons") == "Unknown, newer AllSet" and V(o, "AllSet/Protocol Version") == "Newer than 2",
+      "protocols: a newer protocol is Unknown, newer AllSet %r" % o["rows"])
+check(c11.badge(LEAD, BORIN)[0] == "installed", "protocols: without rules, a newer AllSet has AllSet")
+c11.slash(LEAD, "require BugSack")
+check(c11.badge(LEAD, BORIN)[0] == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
+c11.slash(LEAD, ""); c11.run(4); c11.slash(LEAD, "post")
+check(not any(BORIN in m for _, m, _ in c11.chat), "protocols: nothing is posted for the player with the newer AllSet %r"
+      % [m for _, m, _ in c11.chat])
+check(not any(";townCheck;" in m for _, m, _ in c11.sent) and [x for x in mismatches(c11, LEAD) if x[0] == CIRA] == []
+      and c11.badge(LEAD, CIRA)[0] == "notready", "protocols: an item this AllSet doesn't know is ignored, the rest works")
+
+# C12. Clock jumps: the leader's computer sleeps for 2 minutes right after /allset. Every timer runs at once when it wakes,
+# before the answers that waited for it: they arrive late and correct the result. Nobody is taken for silent.
+c12 = World(addon_party()[:3])
+c12.slash(LEAD, "require BugSack"); c12.suspend(LEAD); c12.g(LEAD).SlashCmdList.ALLSET(""); c12.run(120)
+c12.resume(LEAD); c12.run(15)
+check(looks(c12, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"} and mismatches(c12, LEAD) == [],
+      "clock jump: the late answers correct the result %r" % looks(c12, LEAD))
+check(c12.last(LEAD)["installed"] == 3, "clock jump: the summary too")
+q12 = len([1 for _, m, _ in c12.sent if m.startswith("Q;")])
+c12.suspend(LEAD); c12.run(400); c12.resume(LEAD); c12.run(5)
+check(len([1 for _, m, _ in c12.sent if m.startswith("Q;")]) == q12 and looks(c12, LEAD)[BORIN] == "installed",
+      "clock jump: after 6 min asleep nobody is taken for silent")
+# A member's computer sleeps with an F message waiting: it goes out when it wakes, even after more than a minute
+c12.g(CIRA).LOCKDOWN = True
+turn_on(c12, CIRA, "BugSack"); c12.run(3); c12.suspend(CIRA); c12.run(120)
+c12.g(CIRA).LOCKDOWN = False; c12.resume(CIRA); c12.run(5)
+check(c12.badge(LEAD, CIRA)[0] == "installed", "clock jump: the F message waiting on a sleeping computer still goes out")
+
+# ---------------------------------------------------------------------------
+# The heartbeat: every AllSet in a group sends a hello every 60 s, changed or not
+# ---------------------------------------------------------------------------
+# H1. A lost hello: Borin reloads with a new AllSet and his hello is lost. The next heartbeat brings the new version.
+h1 = World(addon_party()[:3])
+h1.slash(LEAD, ""); h1.run(4)
+add_client(h1, BORIN, version="2")
+h1.loading.add(LEAD); h1.fire(BORIN, "PLAYER_ENTERING_WORLD"); h1.run(4); h1.loading.discard(LEAD)
+check(h1.g(LEAD).PR.Get(h1.guid(BORIN), "allset.version") == "1", "lost hello: the leader missed it")
+h1.run(60)
+check(h1.g(LEAD).PR.Get(h1.guid(BORIN), "allset.version") == "2", "lost hello: within a minute the heartbeat brings it")
+beats = [m for s_, m, _ in h1.sent if s_ == CIRA and m.startswith("H;")]
+check(1 <= len(beats) <= 2, "heartbeat: one hello a minute (%d in 64 s)" % len(beats))
+
+# H2. A message dropped for good: Cira's F message is lost. Her next heartbeat brings the fingerprint, the leader asks.
+h2 = World(addon_party()[:3])
+h2.slash(LEAD, "require BugSack"); h2.slash(LEAD, ""); h2.run(4)
+h2.loading.add(LEAD); turn_on(h2, CIRA, "BugSack"); h2.run(3); h2.loading.discard(LEAD)
+check(h2.badge(LEAD, CIRA)[0] == "notready", "dropped F: the leader didn't hear it")
+h2.run(65)
+check(h2.badge(LEAD, CIRA)[0] == "installed" and mismatches(h2, LEAD) == [], "dropped F: the heartbeat makes it good")
+
+# H3. An AllSet that goes silent while its player stays online (an error stopped it): after 2.5 min without a hello, the
+# leader asks again; no answer turns the badge to No AllSet with one chat line. Nobody else is asked.
+h3 = World(addon_party()[:4])
+h3.slash(LEAD, ""); h3.run(4)
+del h3.clients[BORIN]
+p_before = len(h3.prints(LEAD))
+h3.run(140)
+check(looks(h3, LEAD)[BORIN] == "installed", "silent: still Has AllSet before 2.5 min")
+n_before = len(h3.sent)
+h3.run(60)
+check(h3.badge(LEAD, BORIN)[0] == "missing", "silent: then asked again, no answer: the No AllSet badge")
+check(h3.prints(LEAD)[p_before:] == ["|cffffcc00AllSet|r: Borin Stonehand doesn't have AllSet. " + LINK],
+      "silent: one chat line %r" % h3.prints(LEAD)[p_before:])
+qs = [m for _, m, _ in h3.sent[n_before:] if m.startswith("Q;")]
+check(qs and all(m.split(";")[4] == "00000002" for m in qs), "silent: only Borin is asked %r" % qs)
+check(looks(h3, LEAD) == {LEAD: "installed", BORIN: "missing", CIRA: "installed", DAX: "missing"},
+      "silent: the others stay as they were %r" % looks(h3, LEAD))
+add_client(h3, BORIN); h3.fire(BORIN, "PLAYER_ENTERING_WORLD"); h3.run(5)
+check(looks(h3, LEAD)[BORIN] == "installed" and h3.prints(LEAD)[-1].endswith("Borin Stonehand now has AllSet."),
+      "silent: back after a reload, green again")
+# Restricted content blocks every message, the leader's too: nobody is taken for silent
+h3b = World(addon_party()[:3])
+h3b.slash(LEAD, ""); h3b.run(4)
+for n in h3b.clients:
+    h3b.g(n).LOCKDOWN = True
+h3b.run(400)
+check(looks(h3b, LEAD)[BORIN] == "installed", "silent: not while the game blocks every message")
+for n in h3b.clients:
+    h3b.g(n).LOCKDOWN = False
+h3b.run(200)
+check(looks(h3b, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "installed"}, "silent: and after it nothing changed")
+
+# ---------------------------------------------------------------------------
+# A flaky and slow network: messages lost (20% per message and player), late (0.5 to 3 s) and overtaking each other.
+# A group still ends up right: every badge, every row, nothing left in asks, parts or queues.
+# ---------------------------------------------------------------------------
+FLAKY = dict(loss=0.2, latency=(0.5, 3.0))
+for seed in range(1, 6):
+    n1 = World(addon_party(), net=dict(FLAKY, seed=seed))
+    n1.slash(LEAD, "require BugSack"); n1.slash(LEAD, ""); n1.run(90)
+    check(looks(n1, LEAD) == TRUTH and mismatches(n1, LEAD) == [] and stuck(n1, LEAD) == (0, 0, 0),
+          "flaky network (seed %d): the party is right within 90 s %r %r %r"
+          % (seed, looks(n1, LEAD), mismatches(n1, LEAD), stuck(n1, LEAD)))
+    check(n1.last(LEAD)["installed"] == 3 and n1.last(LEAD)["notready"] == [CIRA],
+          "flaky network (seed %d): the summary too" % seed)
+n2 = World(big_raid(), raid=True, net=dict(FLAKY, seed=7))
+for n in LONG[:2]:
+    n2.slash(RL, "require " + n)
+n2.slash(RL, ""); n2.run(120)
+wrong = {k: v for k, v in looks(n2, RL).items() if v != "installed"}
+check(not wrong and mismatches(n2, RL) == [] and stuck(n2, RL) == (0, 0, 0),
+      "flaky network: a raid of 40 is right within 2 min (%d messages lost) %r %r %r"
+      % (n2.lost, wrong, mismatches(n2, RL)[:5], stuck(n2, RL)))
+check(refused(n2) == 0, "flaky network: nothing refused by the throttle")
+# Slow, nothing lost: answers come after the 3 s wait. The chat line said "Not installed"; each late answer adds a line.
+n3 = World(addon_party()[:3], net=dict(latency=(2.5, 3.0), seed=3))
+n3.slash(LEAD, ""); n3.run(3.2)
+check(n3.last(LEAD)["missing"] == [BORIN, CIRA], "slow network: after 3 s nobody has answered yet")
+n3.run(10)
+check(n3.last(LEAD)["missing"] == [] and n3.last(LEAD)["installed"] == 3, "slow network: the late answers correct it")
+check(sorted(n3.prints(LEAD)[-2:]) == ["|cffffcc00AllSet|r: " + BORIN + " has AllSet.", "|cffffcc00AllSet|r: " + CIRA + " has AllSet."],
+      "slow network: one line for each late answer %r" % n3.prints(LEAD)[-2:])
+# Mixed up order: an F message overtaken by an older answer still ends with the newest row
+n4 = World(addon_party()[:3], net=dict(latency=(0.1, 3.0), seed=11))
+n4.slash(LEAD, "require BugSack"); n4.slash(LEAD, ""); n4.run(1)
+turn_on(n4, CIRA, "BugSack"); n4.run(80)
+check(n4.badge(LEAD, CIRA)[0] == "installed" and mismatches(n4, LEAD) == [], "messages overtaking each other: the newest row wins")
 
 # ---------------------------------------------------------------------------
 # The description in the game's AddOns list (## Notes in AllSet.toc)
