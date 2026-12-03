@@ -41,7 +41,7 @@ local function Obj(kind, parent)
         local n, w = #(rawget(self, "text") or ""), rawget(self, "w")
         return 12 * math.max(1, math.ceil(n / (w and math.max(1, math.floor(w / 5.5)) or 30)))
     end
-    function o:SetPoint(point, rel, relPoint, x, y) self.point, self.relPoint, self.x, self.y = point, relPoint, x, y end
+    function o:SetPoint(point, rel, relPoint, x, y) self.point, self.rel, self.relPoint, self.x, self.y = point, rel, relPoint, x, y end
     function o:GetLeft() return rawget(self, "left") end
     function o:GetTop() return rawget(self, "top") end
     function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
@@ -440,13 +440,13 @@ function CLICK_BADGE(guid, button)
     b.sc.OnClick(b, button or "LeftButton")
     return true
 end
-function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel() end
--- The debug panel as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...",
+function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPanel() end
+-- The debug panel (or the panel named: DEBUG_PANEL("AllSetDetailsPanel")) as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...",
 -- "Cache: [addons]; Status = Here; ...", "AddOns (closed)", ... }, colors = { ["Rules/required-addons"] = "fail",
 -- ["Cache/addons/Status"] = ... }, rows = { ["Player/Status"] = "Online · local, 0 s ago", ... } }, or nil when it's
 -- closed. A subcategory is "[name]" before its rows.
-function DEBUG_PANEL()
-    local f = _G.AllSetDebugPanel
+function DEBUG_PANEL(frameName)
+    local f = _G[frameName or "AllSetDebugPanel"]
     if not f:IsShown() or not rawget(f, "model") then return nil end
     local groups, colors, rows = {}, {}, {}
     local cur, parts, path
@@ -477,9 +477,9 @@ function DEBUG_PANEL()
     Flush()
     return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows }
 end
--- Click a category bar or subcategory in the debug panel by its path: "AddOns", "Cache/addons"
-function DEBUG_TOGGLE(path)
-    local f = _G.AllSetDebugPanel
+-- Click a category bar or subcategory in the debug panel (or the panel named) by its path: "AddOns", "Cache/addons"
+function DEBUG_TOGGLE(path, frameName)
+    local f = _G[frameName or "AllSetDebugPanel"]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind ~= "row" and d.path == path then d.obj.sc.OnClick(d.obj, "LeftButton"); return true end

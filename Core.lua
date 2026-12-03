@@ -127,6 +127,7 @@ local function Changed()
         C_Timer.After(0, function()
             panelQueued = false
             PR.RefreshDebugPanel()
+            if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
         end)
     end
 end
@@ -775,6 +776,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
         PR.RefreshGameStatus(a1)
         if PR.RefreshDebugPanel then PR.RefreshDebugPanel() end
+        if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         PR.inCombat = true
         Changed()
