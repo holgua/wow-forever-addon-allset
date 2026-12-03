@@ -19,13 +19,16 @@ PR.MSG_MAX = 255
 
 PR.MESSAGES = {
     { type = "Q", name = "Query", from = "the checker", to = "group",
-      when = "every check (/allset, automatic on a join, or a player whose AllSet went silent); again to the players "
+      when = "every check (/allset, automatic on a join, login or reload, or a player whose AllSet went silent; every "
+          .. "AllSet that hears a query to everyone takes part in that check and sends none of its own); again to the players "
           .. "whose answer didn't arrive, 3 times 5 s apart",
       fields = { { "checkId", "this check's id, digits" },
                  { "protocol", "2" },
                  { "guid", "the checker's GUID" },
                  { "ids", "empty: everyone answers; or the players asked again because their answer didn't arrive: the last 8 "
-                   .. "characters of each GUID, comma-separated" } } },
+                   .. "characters of each GUID, comma-separated" },
+                 { "fingerprints", "the checker's own, as in the answer (everyone takes part in the check, and the checker "
+                   .. "sends no answer)" } } },
     { type = "A", name = "Answer", from = "every AllSet that hears a query", to = "group",
       when = "right away",
       fields = { { "checkId", "the id of the query it answers" },
@@ -46,13 +49,14 @@ PR.MESSAGES = {
                  { "guid", "the sender's GUID" },
                  { "fingerprints", "as in the answer" } } },
     { type = "K", name = "Ask", from = "a client that shows something", to = "group",
-      when = "it lacks a row with the announced fingerprint; asks are gathered for 0.3 s",
+      when = "it lacks a row with the announced fingerprint and hasn't heard an ask for it or its parts; asks are gathered "
+          .. "for 0.3 s by the checker, 1.5 to 2.5 s by everyone else",
       fields = { { "protocol", "2" },
                  { "guid", "the asker's GUID" },
                  { "item", "the row's name in Items.lua" },
                  { "ids", "the players who should send it: the last 8 characters of each GUID, comma-separated" } } },
-    { type = "I", name = "Row", from = "the row's owner", to = "whisper",
-      when = "its id is in an ask; at most once every 5 s per asker, item and fingerprint",
+    { type = "I", name = "Row", from = "the row's owner", to = "group",
+      when = "its id is in an ask; at most once every 5 s per item and fingerprint",
       fields = { { "protocol", "2" },
                  { "guid", "the owner's GUID" },
                  { "item", "the row's name in Items.lua" },

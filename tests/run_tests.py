@@ -370,10 +370,57 @@ q = [m for s, m, ch in w.sent if m.startswith("Q;")]
 a = [m for s, m, ch in w.sent if m.startswith("A;")]
 check(len(q) == 1 and len(a) == 2, "one query, two answers (%d/%d)" % (len(q), len(a)))
 check(all(ch == "PARTY" for _, m, ch in w.sent if not m.startswith("I;")), "messages go to PARTY")
-check(all(ch == "WHISPER" for _, m, ch in w.sent if m.startswith("I;")), "rows are whispered")
-check(len(w.prints("Borin Stonehand")) == 0 and w.badge("Borin Stonehand", "Dax Ironfoot")[0] is None,
-      "members who didn't check see nothing")
+check(all(ch == "PARTY" for _, m, ch in w.sent if m.startswith("I;")), "rows go to the whole group")
+check(len(w.prints("Borin Stonehand")) == 0 and w.badge("Borin Stonehand", "Dax Ironfoot")[0] == "missing",
+      "members who didn't type /allset take part in the check: the badges, no chat lines")
+check(not any(m.startswith("Q;") for s_, m, _ in w.sent if s_ != LEAD), "they send no query of their own")
 check(w.g(LEAD).REGISTERED == "AllSet", "prefix registered")
+
+# 1b. Badges come by themselves: a player joins, every AllSet in the group shows them, with one query for all
+def full_queries(w):
+    return [s_ for s_, m, _ in w.sent if m.startswith("Q;") and m.split(";")[4] == ""]
+
+
+wa = World(party()[:3])
+check(wa.badge("Borin Stonehand", "Cira Moonwhisper")[0] is None, "auto: no badges before anything happens in the group")
+wa.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
+wa.sync_roster()
+for n_ in list(wa.clients):
+    wa.fire(n_, "GROUP_ROSTER_UPDATE")
+wa.run(5)
+check(all(wa.badge(n_, "Hal Greaves")[0] == "missing" for n_ in wa.clients)
+      and wa.badge("Borin Stonehand", "Cira Moonwhisper")[0] == "installed"
+      and wa.badge("Cira Moonwhisper", LEAD)[0] == "installed",
+      "auto: a join gives every player in the group the badges, nobody typed /allset")
+check(full_queries(wa) == [LEAD], "auto: the leader's query, shared by everyone: %r" % full_queries(wa))
+check(all(len(wa.prints(n_)) == 0 for n_ in wa.clients), "auto: no chat lines for players who didn't type /allset")
+check(all(wa.g(n_).PR.RowStatus(wa.guid("Borin Stonehand"), "addons") == "here" for n_ in wa.clients if n_ != "Borin Stonehand"),
+      "auto: everyone holds the rows")
+# A leader without AllSet: one of the others checks, a little later
+pb = party()[:3]
+pb[0]["addon"] = False
+wb = World(pb)
+wb.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
+wb.sync_roster()
+for n_ in list(wb.clients):
+    wb.fire(n_, "GROUP_ROSTER_UPDATE")
+wb.run(5)
+check(wb.badge("Borin Stonehand", "Hal Greaves")[0] is None, "auto: without the leader's AllSet, the others wait for it")
+wb.run(15)
+check(wb.badge("Borin Stonehand", "Hal Greaves")[0] == "missing" and wb.badge("Cira Moonwhisper", LEAD)[0] == "missing"
+      and wb.badge("Cira Moonwhisper", "Borin Stonehand")[0] == "installed",
+      "auto: then one of them checks and both have badges")
+check(len(full_queries(wb)) == 1, "auto: one query for both: %r" % full_queries(wb))
+# Your own reload or login in a group: your badges come by themselves; a loading screen between zones isn't one
+wc = World(party()[:3])
+wc.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", False, False); wc.run(10)
+check(wc.badge("Borin Stonehand", "Cira Moonwhisper")[0] is None and full_queries(wc) == [],
+      "auto: a loading screen between zones checks nothing")
+wc.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", False, True); wc.run(8)
+check(wc.badge("Borin Stonehand", "Cira Moonwhisper")[0] == "installed" and wc.badge("Borin Stonehand", LEAD)[0] == "installed"
+      and wc.badge(LEAD, "Borin Stonehand")[0] == "installed",
+      "auto: after a reload, that player's badges come within a few seconds, and everyone else's too")
+check(full_queries(wc) == ["Borin Stonehand"], "auto: one query, from the player who reloaded: %r" % full_queries(wc))
 
 # 2. The panel a badge opens
 def V(o, path):
@@ -602,8 +649,9 @@ check(line == "|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed: Dax Ironfo
               "Not ready: Cira Moonwhisper (BugSack: Disabled, Details: Missing). Offline: Eli Dawnshade. " + LINK,
       "summary line with add-ons: " + line)
 k20 = kinds_of(w20.sent)
-check(k20 == {"Q": 1, "A": 2, "K": 4, "I": 8}, "a first check: query, answers, one ask per item, one row each: %r" % k20)
-check(all(ch == "WHISPER" for _, m, ch in w20.sent if m[0] == "I"), "rows are whispered to the asker")
+check(k20 == {"Q": 1, "A": 2, "K": 8, "I": 12},
+      "a first check: query, answers, one ask per item for the others' rows and one for the leader's, one row each: %r" % k20)
+check(all(ch == "PARTY" for _, m, ch in w20.sent if m[0] == "I"), "rows go to the whole group")
 check(not any(";BugSack" in m or "Details" in m for _, m, _ in w20.sent if m[0] in "QAK"),
       "the required list never leaves the leader's client")
 o = w20.open(LEAD, "Cira Moonwhisper")
@@ -618,8 +666,8 @@ check(o["rows"]["AddOns/Loaded add-ons"].startswith("4 of 4 · local, "), "the l
 o = w20.open(LEAD, "Dax Ironfoot")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = None", "no AllSet: AddOns, the key in the same place")
 e20 = w20.g("Borin Stonehand").PR.CacheEntry(w20.guid("Cira Moonwhisper"), "addons")
-check(e20 is not None and e20.heard is not None and e20.value is None and e20.fp is None,
-      "players who didn't check keep fingerprints only, no rows")
+check(e20 is not None and e20.heard is not None and e20.fp == e20.heard and e20.value is not None,
+      "players who didn't type /allset hold the rows too (they come to the whole group)")
 w20.slash(LEAD, "post")
 posted = [m for _, m, _ in w20.chat]
 check(posted == ["AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever.",
@@ -629,14 +677,15 @@ w20.run(121)
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "not-ready badge stays like orange does")
 
 # 21. Cira turns BugSack on, installs Details and reloads: her hello brings the new row, no re-check
-q_before = len([1 for _, m, _ in w20.sent if m.startswith("Q;")])
+q_before = len([1 for s_, m, _ in w20.sent if m.startswith("Q;") and s_ == LEAD])
 w20.members[2]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
 add_client(w20, "Cira Moonwhisper")
 w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
 w20.run(15)
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "after her reload Cira is green")
 check(w20.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "chat: " + w20.prints(LEAD)[-1])
-check(len([1 for _, m, _ in w20.sent if m.startswith("Q;")]) == q_before, "a changed row needs no new check")
+check(len([1 for s_, m, _ in w20.sent if m.startswith("Q;") and s_ == LEAD]) == q_before,
+      "a changed row needs no new check from the leader")
 w20.slash(LEAD, ""); w20.run(3.5)
 check(w20.prints(LEAD)[-1] == "|cffffcc00AllSet|r: 3 of 5 have AllSet and the required add-ons. Not installed: Dax Ironfoot. "
       "Offline: Eli Dawnshade. " + LINK, "summary when everyone with AllSet is set up: " + w20.prints(LEAD)[-1])
@@ -688,7 +737,8 @@ check(w24.prints(L24)[-1].endswith("The list already has 10 add-ons. Remove one 
 w24.slash(L24, ""); w24.run(3.5)
 rows24 = [m for s, m, ch in w24.sent if m.startswith("I;")]
 check(len(rows24) >= 78 and all(len(m) <= 255 for m in rows24), "rows split into parts of at most 255 bytes (%d)" % len(rows24))
-check(len([1 for s, m, ch in w24.sent if m.startswith("K;") and ";addons;" in m]) <= 2, "39 rows asked for in at most 2 messages")
+check(len([1 for s, m, ch in w24.sent if m.startswith("K;") and ";addons;" in m and s == L24]) <= 2,
+      "39 rows asked for in at most 2 messages")
 nr = w24.last(L24)["notready"]
 check(nr == ["Raider %02d Longlastname" % i for i in range(3, 40, 3)], "raid: every third player not ready (%d)" % len(nr))
 o = w24.open(L24, "Raider 03 Longlastname")
@@ -711,7 +761,7 @@ sent_before = len(w20.sent)
 w20.slash(LEAD, "unrequire bugsack")
 check(any(l.endswith("Required add-ons (1 of 10): Details.") for l in w20.prints(LEAD)[-3:]), "unrequire removes it")
 w20.run(3.5)
-check(len(w20.sent) == sent_before, "changing the list sends nothing")
+check(not any(s_ == LEAD for s_, _, _ in w20.sent[sent_before:]), "changing the list sends nothing %r" % w20.sent[sent_before:])
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the badge follows the list at once")
 o = w20.open(LEAD, "Cira Moonwhisper")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = 3 of 4; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L); "
@@ -1189,6 +1239,7 @@ msgs = list(w33.clients["Cira Moonwhisper"].eval(
     'function() return PR.RowMessages("addons", PR.OwnRow("addons")) end')().values())
 check(len(msgs) > 1, "cache: Cira's add-on row needs %d parts" % len(msgs))
 g33.NOW = w33.now
+g33.PR.players[cira].addons.fp = None          # as if it hadn't arrived yet: parts of a row held are ignored
 g33.FIRE("CHAT_MSG_ADDON", "AllSet", msgs[0], "WHISPER", "Cira Moonwhisper")
 check(E(cira, "addons").parts == 1 and E(cira, "addons").partsTotal == len(msgs), "cache: 1 part of %d here" % len(msgs))
 check(g33.PR.RowsArriving() == 1, "cache: one row arriving")
@@ -1257,7 +1308,7 @@ w34.slash(LEAD, ""); w34.run(3.5)
 borin = w34.guid("Borin Stonehand")
 answer = next(m for s_, m, _ in w34.sent if m.startswith("A;") and s_ == "Borin Stonehand")
 check(",space=" in answer, "bag space: its fingerprint travels in the answer: " + answer)
-rows = [m for s_, m, _ in w34.sent if m.startswith("I;") and ";space;" in m]
+rows = [m for s_, m, _ in w34.sent if m.startswith("I;") and ";space;" in m and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows), "bag space: one row in one part per player, asked for: %r" % rows)
 o = w34.open(LEAD, "Borin Stonehand")
 check(G(o, "Bags") == "Bags: Normal bags = 12 of 36 free (33%); Soul Bags = 10 of 36 free (28%); "
@@ -1334,7 +1385,7 @@ borin, cira = w36.guid("Borin Stonehand"), w36.guid("Cira Moonwhisper")
 answer = next(m for s_, m, _ in w36.sent if m.startswith("A;") and s_ == "Borin Stonehand")
 check(",equipment=" in answer and "durability=" not in answer and "itemLevels=" not in answer,
       "equipment: one fingerprint in the answer, none for durability or item levels: " + answer)
-rows = [m for s_, m, _ in w36.sent if m.startswith("I;") and ";equipment;" in m]
+rows = [m for s_, m, _ in w36.sent if m.startswith("I;") and ";equipment;" in m and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows)
       and any(m.endswith(";1:50001:24:52/60,5:50005:27:18/100,10:50010:20:35/35,16:50016:30:80/105") for m in rows)
       and any(m.endswith(";1:50001:24:-,5:50005:27:50/100,8:50008:20:0/40,10:50010:20:0/35,16:50016:30:-") for m in rows),
@@ -1470,6 +1521,8 @@ w39.slash(LEAD, ""); w39.run(3.5)
 g39.LOCKDOWN = True
 start = len(w39.sent)
 T39 = w39.clients[LEAD].table_from
+for n_ in ("Borin Stonehand", "Cira Moonwhisper"):      # rows the leader lacks (an ask for a row held is dropped)
+    g39.PR.players[w39.guid(n_)].space.fp = None
 g39.PR.SendAsk("space", T39([w39.guid("Borin Stonehand")]), "PARTY")
 g39.PR.SendAsk("space", T39([w39.guid("Cira Moonwhisper"), w39.guid("Borin Stonehand")]), "PARTY")
 check(g39.PR.QueueSize() == 1, "a second ask for the same row joins the one still waiting (%d)" % g39.PR.QueueSize())
@@ -2044,14 +2097,16 @@ mine = [x for x in w46.sent if x[0] == LEAD]
 load = w46.clients[LEAD].eval("function() local t = AllSet.NetLoad({}) return t.seconds, t.sent, t.received, t.rowsSent, t.rowsReceived end")()
 check(load[1] == len(mine) and load[1] > 0, "network: every message this client sent is counted (%d of %d)" % (load[1], len(mine)))
 lasts = [m for snd, m, ch in w46.sent if snd != LEAD and m.startswith("I;") and re.search(r";(\d+)/\1;", m)]
-check(load[4] == len(lasts) and load[4] > 0 and load[3] == 0,
-      "network: whole rows received are counted once each, none sent (%d received, %d last parts)" % (load[4], len(lasts)))
+own_lasts = [m for snd, m, ch in w46.sent if snd == LEAD and m.startswith("I;") and re.search(r";(\d+)/\1;", m)]
+check(load[4] == len(lasts) and load[4] > 0 and load[3] == len(own_lasts),
+      "network: whole rows received and sent are counted once each (%d received, %d last parts, %d sent)"
+      % (load[4], len(lasts), load[3]))
 others = [m for snd, m, ch in w46.sent if snd != LEAD and not m.startswith("I;")]
 check(load[2] == len(others) + len([m for snd, m, ch in w46.sent if snd != LEAD and m.startswith("I;")]),
       "network: every message from the others is counted as received, the echo of our own isn't (%d)" % load[2])
 check(R46("Load, last minute/Messages").endswith("/s received") and re.match(r"^[\d.]+/s sent · [\d.]+/s received$",
       R46("Load, last minute/Messages")), "network: messages per second: " + R46("Load, last minute/Messages"))
-check(re.match(r"^0/s sent · [\d.]+/s received$", R46("Load, last minute/Rows")), "network: rows: " + R46("Load, last minute/Rows"))
+check(re.match(r"^[\d.]+/s sent · [\d.]+/s received$", R46("Load, last minute/Rows")), "network: rows: " + R46("Load, last minute/Rows"))
 check(re.match(r"^[\d.]+ KB/s sent · [\d.]+ KB/s received$", R46("Load, last minute/Traffic")),
       "network: traffic: " + R46("Load, last minute/Traffic"))
 check(re.match(r"^\d+ bytes$", R46("Load, last minute/Average row")), "network: average row: " + R46("Load, last minute/Average row"))
@@ -2087,6 +2142,7 @@ check(R46("Response time/Answer") == ans, "network: response times are kept for 
 before46 = dict(g46.REFUSED.items()).get("throttle", 0)
 g46.THROTTLE_BURST, g46.THROTTLE_REGEN = 1, 0.5
 for item in ("addons", "space", "food", "equipment"):        # four asks at once: the game takes one
+    g46.PR.players[w46.guid("Borin Stonehand")][item].fp = None   # rows the leader lacks: an ask for a row held is dropped
     g46.PR.SendAsk(item, w46.clients[LEAD].table_from([w46.guid("Borin Stonehand")]), "PARTY")
 w46.run(10)
 g46.THROTTLE_BURST, g46.THROTTLE_REGEN = 10, 1
@@ -2097,14 +2153,17 @@ check(n46 > 0 and re.match(r"^%d times? · last \d+ s ago$" % n46, R46("Problems
 
 # Waiting to send, Dropped: blocked for over a minute, an ask waits and is given up
 g46.LOCKDOWN = True
+g46.PR.players[w46.guid("Borin Stonehand")].addons.fp = None
+g46.PR.players[w46.guid("Borin Stonehand")].addons.tries = 6    # asked often enough: not asked again meanwhile
 g46.PR.SendAsk("addons", w46.clients[LEAD].table_from([w46.guid("Borin Stonehand")]), "PARTY")
 w46.run(5)
 d46 = debug_panel(w46, LEAD)
 check(re.match(r"^\d+ messages? · oldest queued [45] s ago$", R46("Problems/Waiting to send")),
       "network: a message waiting to be sent: " + R46("Problems/Waiting to send"))
 w46.run(65)
+g46.PR.players[w46.guid("Borin Stonehand")].addons.fp = g46.PR.players[w46.guid("Borin Stonehand")].addons.heard
 g46.LOCKDOWN = False
-w46.run(2)
+w46.run(4)                                     # what queued up meanwhile goes out at the allowance, 1 a second
 d46 = debug_panel(w46, LEAD)
 check(re.match(r"^\d+ times? · last \d+ s ago$", R46("Problems/Dropped")) and R46("Problems/Waiting to send") == "None",
       "network: a message given up after a minute: " + R46("Problems/Dropped"))
@@ -2112,6 +2171,8 @@ check(re.match(r"^\d+ times? · last \d+ s ago$", R46("Problems/Dropped")) and R
 # Open asks and rows arriving: a row that doesn't come, and one half here
 borin46, cira46 = w46.guid("Borin Stonehand"), w46.guid("Cira Moonwhisper")
 g46.PR.OnAddonMessage(g46.PR.Encode("F", w46.clients[LEAD].table_from({"guid": cira46, "fingerprints": "addons=zzzzzz"})), "PARTY")
+sp46 = g46.PR.players[borin46].space
+sp46.fp, sp46.heard = None, None               # a row we hold no version of: its parts are kept as they arrive
 g46.PR.OnAddonMessage(g46.PR.Encode("I", w46.clients[LEAD].table_from(
     {"guid": borin46, "item": "space", "fp": "yyyyyy", "part": "1/2", "value": "x"})), "WHISPER")
 w46.run(2)
@@ -2490,19 +2551,20 @@ for n in LONG:
     wp1.slash(RL, "require " + n)
 wp1.run(15)
 start = len(wp1.sent)
-wp1.slash(RL, ""); wp1.run(4)
+wp1.slash(RL, ""); wp1.run(10)
 msgs = wp1.sent[start:]
 kinds = {}
 per_sender = {}
 for sender, m, _ in msgs:
     kinds[m[0]] = kinds.get(m[0], 0) + 1
     per_sender[sender] = per_sender.get(sender, 0) + 1
-check(kinds == {"Q": 1, "A": 39, "K": 8, "I": 234},
-      "budget: the first check of a session is 40 messages plus 8 asks (2 per item) and 39 add-on rows in 3 parts, "
-      "39 space rows, 39 equipment rows and 39 food rows in 1 part %r" % kinds)
-check(per_sender[RL] <= 11 and max(v for k, v in per_sender.items() if k != RL) <= 8,
-      "budget: first check: the checker sends at most 11 messages, everyone else at most 8")
-check(sum(len(m) for _, m, _ in msgs) <= 37000, "budget: first check in a raid of 40 is at most 37.0 KB, rows whispered (%d bytes)"
+check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
+      "budget: the first check of a session is 40 messages plus 12 asks (2 per item for the others' rows, 1 per item for "
+      "the checker's) and 40 add-on rows in 3 parts, 40 space rows, 40 equipment rows and 40 food rows in 1 part %r" % kinds)
+check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
+      "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
+      % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
+check(sum(len(m) for _, m, _ in msgs) <= 37700, "budget: first check in a raid of 40 is at most 37.7 KB, rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -2514,7 +2576,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 4600, "budget: a later check is at most 4.6 KB (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 4900, "budget: a later check is at most 4.9 KB (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 
@@ -2536,7 +2598,8 @@ check(queries <= 1 + (38 * 2) // 10 + 2, "raid forming: at most one automatic ch
 check(refused(wp2) == 0, "raid forming: no message refused by the game's throttle")
 check(wp2.last(RL)["installed"] == 40, "raid forming: all 40 have AllSet at the end")
 
-# P3. Everyone in a raid of 40 reloads at once (hellos) with a required list: rows unchanged, nothing asked
+# P3. Everyone in a raid of 40 goes through a loading screen at once (hellos) with a required list: rows unchanged,
+# nothing asked
 wp3 = World(big_raid(), raid=True)
 wp3.slash(RL, "require " + LONG[0]); wp3.slash(RL, ""); wp3.run(15)
 q_before = len([1 for _, m, _ in wp3.sent if m.startswith("Q;")])
@@ -2550,6 +2613,28 @@ k_after = len([1 for _, m, _ in wp3.sent[n_before:] if m[0] in "KI"])
 check(q_after == q_before and k_after == 0, "reload storm: 39 hellos, same fingerprints: no check, no asks (%d, %d)"
       % (q_after - q_before, k_after))
 check(refused(wp3) == 0, "reload storm: no message refused by the game's throttle")
+# P3b. Everyone but the leader reloads their UI at once: every reloaded AllSet starts empty and shows badges by itself.
+# The first query heard is shared by all, the rows each of them lacks come to the whole group once, the leader asks nothing.
+n_before = len(wp3.sent)
+for name in list(wp3.clients):
+    if name != RL:
+        add_client(wp3, name)
+        wp3.fire(name, "PLAYER_ENTERING_WORLD", False, True)
+wp3.run(60)
+new3 = wp3.sent[n_before:]
+fq3 = [s_ for s_, m, _ in new3 if m.startswith("Q;") and m.split(";")[4] == ""]
+check(len(fq3) == 1, "reload storm: one check for the whole raid (%d)" % len(fq3))
+check(not any(s_ == RL and m[0] == "K" for s_, m, _ in new3), "reload storm: the leader, who holds every row, asks for nothing")
+check(len([1 for _, m, _ in new3 if m[0] == "I"]) <= 2 * 240,
+      "reload storm: rows go out at most twice over (%d parts)" % len([1 for _, m, _ in new3 if m[0] == "I"]))
+r3 = "Raider 17 Longlastname"
+g3 = wp3.g(r3)
+g3.NOW = wp3.now
+held3 = [g3.PR.RowStatus(m["guid"], it) for m in wp3.members for it in ("addons", "space", "equipment", "food")]
+check(all(g3.PR.Look(m["guid"]) == "installed" for m in wp3.members) and all(h == "here" for h in held3),
+      "reload storm: a reloaded player sees the whole raid with every row (%d of %d here)"
+      % (held3.count("here"), len(held3)))
+check(refused(wp3) == 0, "reload storm: nothing refused by the game's throttle")
 
 # P4. Throttled messages are sent again, not lost
 wp4 = World(big_raid(), raid=True)
@@ -2611,7 +2696,9 @@ wp6.run(4)
 check(counts(wp6, other).get("Roster", 0) <= 2, "storm: a player who didn't check does almost no work (%r)" % counts(wp6, other))
 
 # P7. Memory: 200 players come and go over a long evening; memory and saved variables stay small
-wp7 = World(big_raid(), raid=True)
+# (a raid of 10: every joiner's AllSet now checks the group and takes every row, which a raid of 40 makes slow to simulate
+# 200 times; the leader's memory per join is what is measured)
+wp7 = World(big_raid()[:10], raid=True)
 wp7.slash(RL, "require " + LONG[0]); wp7.slash(RL, ""); wp7.run(15)
 g7 = wp7.g(RL)
 
@@ -2634,7 +2721,7 @@ g7.collectgarbage("collect"); kb1 = g7.collectgarbage("count")
 churn(wp7, 160, 40)
 g7.collectgarbage("collect"); kb2 = g7.collectgarbage("count")
 players = len(list(g7.PR.players.keys()))
-check(players <= 40, "memory: only players in the group are kept (%d)" % players)
+check(players <= 10, "memory: only players in the group are kept (%d)" % players)
 check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
 db = dict(g7.AllSetDB.items())
 check(list(db.keys()) == ["required"] and len(list(db["required"].values())) <= 10,
@@ -2718,8 +2805,8 @@ TRUTH = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing"
 # the first check asks for every row, and they see what the old leader sees.
 c1 = World(addon_party())
 c1.slash(LEAD, "require BugSack"); c1.slash(LEAD, ""); c1.run(4)
-turn_on(c1, CIRA, "BugGrabber"); c1.run(5)          # an F message: the new leader hears it, holds no row
-check(c1.g(BORIN).PR.CacheEntry(c1.guid(CIRA), "addons").fp is None, "leader change: before, Borin holds no rows")
+turn_on(c1, CIRA, "BugGrabber"); c1.run(5)          # an F message: the leader asks, the row comes to everyone
+check(c1.g(BORIN).PR.RowStatus(c1.guid(CIRA), "addons") == "here", "leader change: before, Borin holds the new row too")
 c1.slash(BORIN, "require BugSack"); c1.slash(BORIN, ""); c1.run(4)
 check(looks(c1, BORIN) == looks(c1, LEAD) == TRUTH, "leader change: the new leader sees what the old one sees %r"
       % looks(c1, BORIN))
@@ -2783,9 +2870,9 @@ AD, SM = "Borin Stonehand-ArgentDawn", "Borin Stonehand-Silvermoon"
 check(looks(c4, LEAD) == {LEAD: "installed", AD: "installed", SM: "notready"} and mismatches(c4, LEAD) == [],
       "realms: same name, each judged on their own row %r" % looks(c4, LEAD))
 check(c4.last(LEAD)["notready"] == [SM], "realms: chat names the player with the realm %r" % c4.last(LEAD)["notready"])
-check({ch for _, m, ch in c4.sent if m[0] == "I"} == {"WHISPER"}
+check({ch for _, m, ch in c4.sent if m[0] == "I"} == {"PARTY"}
       and not any(m.endswith("0000BEEF,0000BEEF") for _, m, _ in c4.sent)
-      and c4.g(AD).PR.Get(c4.guid(LEAD), "game.name") == "Arin Lightbringer", "realms: rows are whispered, the shared id asked for once")
+      and c4.g(AD).PR.Get(c4.guid(LEAD), "game.name") == "Arin Lightbringer", "realms: rows go to the group, the shared id asked for once")
 o = c4.open(LEAD, SM)
 check(o and o["name"] == SM and V(o, "AddOns/BugSack") == "Disabled (O)", "realms: the panel shows the right one")
 

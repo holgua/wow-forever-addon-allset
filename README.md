@@ -2,7 +2,7 @@
 
 **Is everyone all set? Find out in one click.**
 
-AllSet is a group check for WoW Forever, made for whoever leads groups of new or returning players. Type `/allset` and every player on your group frames gets a badge:
+AllSet is a group check for WoW Forever, made for whoever leads groups of new or returning players. In a group, every player on your group frames gets a badge by itself, when the group forms, someone joins or comes back online, or you log in or reload. Type `/allset` to check again any time:
 
 - **Thumbs-up on green** (AllSet's icon): has AllSet and is ready
 - **Thumbs-down on yellow, with an orange frame outline:** not ready
@@ -20,7 +20,7 @@ So does carrying no Ammo (Hunter), no Soul Shard (Warlock), no Ankh (Shaman) or 
 
 Does your group use add-ons everyone needs, such as a boss-mod? Add them with `/allset require <name>`. Then the check also shows who is missing one or has it turned off: their badge shows not ready and the chat line names the add-ons that fail. Every player's panel shows how many of their add-ons are loaded, then each add-on with its state.
 
-Your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
+When you type `/allset`, your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
 
 ## Install
 
@@ -54,7 +54,7 @@ Has AllSet and offline badges go away after 2 minutes; not ready and no AllSet b
 
 ## What it shares
 
-That AllSet is installed and its version number, how many talent points you haven't spent, how many of your class reagent you carry (Hunter, Warlock, Shaman and Druid only), how many slots are free in your normal bags and in each type of special bag you carry, the item ID, item level and durability of each item you wear, how many items of buff food, plain food and drinks that fit your level you carry (and, for a hunter, how much food your pet eats), and every add-on you have installed with its state (loaded, disabled, out of date and so on). Your bag space, equipment, food and drink and add-on list go only to group members whose AllSet asks for it, after they ran a check this session; your list of required add-ons is never sent. It goes as a hidden add-on message to your own group, with a short hello once a minute so the group knows your AllSet is still there. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
+That AllSet is installed and its version number, how many talent points you haven't spent, how many of your class reagent you carry (Hunter, Warlock, Shaman and Druid only), how many slots are free in your normal bags and in each type of special bag you carry, the item ID, item level and durability of each item you wear, how many items of buff food, plain food and drinks that fit your level you carry (and, for a hunter, how much food your pet eats), and every add-on you have installed with its state (loaded, disabled, out of date and so on). Your bag space, equipment, food and drink and add-on list go to your group when a member's AllSet asks for them, once for everyone who lacks them; your list of required add-ons is never sent. It goes as a hidden add-on message to your own group, with a short hello once a minute so the group knows your AllSet is still there. It never posts in chat unless you click **Post to group**. Location and status come from your own game.
 
 ## Good to know
 

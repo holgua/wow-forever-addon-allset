@@ -165,6 +165,17 @@ local function Pump()
         C_Timer.After((1 - allowance) * REGEN + 0.01, Pump)
         return
     end
+    if item.ask and PR.StillToAsk then
+        -- Someone else asked for these rows meanwhile, or they started arriving: they come to the whole group
+        local head = PR.Encode("K", { guid = MyGUID(), item = item.ask, ids = "" })
+        local ids = PR.StillToAsk(item.ask, item.msg:sub(#head + 1), item.at)
+        if not ids then
+            table.remove(queue, 1)
+            C_Timer.After(0, Pump)
+            return
+        end
+        item.msg = head .. ids
+    end
     local channel = item.channel
     if channel == PR.GROUP then channel = PR.GroupChannel() end
     if not channel then                          -- no longer in a group: nobody to send it to
@@ -234,21 +245,27 @@ function PR.QueueSize(all)
     return n
 end
 
--- A query to the whole group, or again to the players with these GUIDs only (their answer didn't arrive)
+-- A query to the whole group, with this client's fingerprints (everyone takes part in the check, the checker sends
+-- no answer), or again to the players with these GUIDs only (their answer didn't arrive): as few messages as fit 255 bytes
 function PR.SendQuery(checkId, guids)
-    local ids = {}
-    for i, guid in ipairs(guids or {}) do ids[i] = PR.ShortId(guid) end
-    local head = PR.Encode("Q", { checkId = checkId, guid = MyGUID(), ids = "" })
     local id = tostring(checkId)
     for k, at in pairs(querySentAt) do                     -- answers to a check over 2 min ago aren't timed any more
         if GetTime() - at > 120 then querySentAt[k] = nil end
     end
+    local function Query(ids, fps)
+        return PR.Encode("Q", { checkId = checkId, guid = MyGUID(), ids = ids, fingerprints = fps })
+    end
+    if not guids or #guids == 0 then
+        Enqueue(Query("", PR.OwnFingerprints()), PR.GROUP, nil, nil, nil, id)
+        return
+    end
     local cur = ""
-    for _, short in ipairs(ids) do               -- as few messages as fit 255 bytes each
-        if cur ~= "" and #head + #cur + 1 + #short > PR.MSG_MAX then Enqueue(head .. cur, PR.GROUP, nil, nil, nil, id); cur = "" end
+    for _, guid in ipairs(guids) do
+        local short = PR.ShortId(guid)
+        if cur ~= "" and #Query(cur .. "," .. short) > PR.MSG_MAX then Enqueue(Query(cur), PR.GROUP, nil, nil, nil, id); cur = "" end
         cur = cur == "" and short or (cur .. "," .. short)
     end
-    if cur ~= "" or #ids == 0 then Enqueue(head .. cur, PR.GROUP, nil, nil, nil, id) end
+    if cur ~= "" then Enqueue(Query(cur), PR.GROUP, nil, nil, nil, id) end
 end
 
 local function SendAnswer(checkId)
@@ -302,22 +319,19 @@ function PR.RowMessages(item, row)
     return msgs
 end
 
-local lastRowTo = {}       -- ["<asker>|<item>|<fp>"] = time: one answer per asker and row within 5 s
+local lastRowSent = {}     -- ["<item>|<fp>"] = time: a row goes to the group at most once every 5 s
 local function SendRow(askerGUID, item)
-    local unit, m = PR.UnitForGUID(askerGUID)
-    if not unit or not PR.ITEM_BY_NAME[item] then return end
-    -- The name for the whisper: the game's, or the one cached before it turned secret (an encounter); else the group
-    local target = m.name or PR.Get(askerGUID, "game.name")
+    if not PR.UnitForGUID(askerGUID) or not PR.ITEM_BY_NAME[item] then return end
     local row = PR.OwnRow(item)
     if not row.fp then return end                            -- no such row (reagents for a Warrior)
-    local key = askerGUID .. "|" .. item .. "|" .. row.fp
-    if lastRowTo[key] and GetTime() - lastRowTo[key] < 5 then return end
-    lastRowTo[key] = GetTime()
+    -- To the whole group, not whispered to the asker: everyone who lacks it takes it from the same messages
+    local key = item .. "|" .. row.fp
+    if lastRowSent[key] and GetTime() - lastRowSent[key] < 5 then return end
+    lastRowSent[key] = GetTime()
     local msgs, bytes = PR.RowMessages(item, row), 0
     for _, msg in ipairs(msgs) do bytes = bytes + #msg end
     for i, msg in ipairs(msgs) do
-        local last = i == #msgs and bytes or nil                 -- the row counts as sent when its last part leaves
-        if target then Enqueue(msg, "WHISPER", target, nil, last) else Enqueue(msg, PR.GROUP, nil, nil, last) end
+        Enqueue(msg, PR.GROUP, nil, nil, i == #msgs and bytes or nil)   -- the row counts as sent when its last part leaves
     end
 end
 
@@ -401,6 +415,10 @@ function PR.OnAddonMessage(text, channel)
             SendAnswer(m.checkId)
         end
         if PR.OnSeen then PR.OnSeen(m.guid, nil) end          -- whoever asks has AllSet too
+        if (not m.ids or m.ids == "") and PR.OnQueryHeard then
+            PR.OnQueryHeard(m.checkId, m.guid)
+            if m.fingerprints and PR.OnFingerprints then PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints)) end
+        end
     elseif kind == "A" then
         if not (m.checkId and Valid(m.guid) and PR.OnSeen) then return end
         local asked = querySentAt[m.checkId]
@@ -421,12 +439,14 @@ function PR.OnAddonMessage(text, channel)
         for id in m.ids:gmatch("[^,]+") do
             if id == me then SendRow(m.guid, m.item); break end
         end
+        if PR.OnAskHeard then PR.OnAskHeard(m.item, m.ids) end   -- the rows come to the group: no need to ask too
     elseif kind == "I" then
         local guid, item, fp, value = m.guid, m.item, m.fp, m.value
         local part, total = (m.part or ""):match("^(%d+)/(%d+)$")
         part, total = tonumber(part), tonumber(total)
         if tonumber(m.protocol) ~= PR.PROTOCOL or not Valid(guid) or not PR.ITEM_BY_NAME[item] or not fp or fp == ""
            or not part or not total or part < 1 or part > total or total > 40 or not value then return end
+        if PR.WantsRow and not PR.WantsRow(guid, item, fp) then return end    -- held already, or not in the group
         local key = guid .. "|" .. item .. "|" .. fp
         local r = incoming[key]
         if not r or r.total ~= total then r = { parts = {}, sizes = {}, total = total }; incoming[key] = r; Expire(key, r) end
