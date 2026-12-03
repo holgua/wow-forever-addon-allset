@@ -3,8 +3,8 @@
 --   Player     Name, Class, Level, Location
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
---              special bag ("Reagent Bag: 4 / 6 free"); Buff food a bar "3 left", Plain food "12", Drinks a bar "25 left"
---              (only with mana). A bar fills with what is left: green, yellow, red.
+--              special bag ("Reagent Bag: 4 / 6 free"); Buff food, Plain food and Drinks each a bar "3 left" (Drinks
+--              only with mana). A bar fills with what is left: green, yellow, red.
 --   Equipment  every equipment slot 1 to 19 in order: "Sterling Silver Shoulders (Level 27, Durability 100%)", or
 --              "Not equipped", or "Available from level 15" for an empty slot no item fits yet at the player's level
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
@@ -35,8 +35,8 @@ local function PlayerGroup(guid)
 end
 
 -- The status icon column (Holger, 3 Dec 2026): on every row that says whether something needs attention, the game's
--- ready check icons, each with one meaning; a yellow row has none. Rows that say nothing of the kind (Player, Plain food,
--- Equipment) leave the column empty.
+-- ready check icons, each with one meaning; a yellow row has none. Rows that say nothing of the kind (Player, Equipment)
+-- leave the column empty.
 local ICON = { good = "Interface\\RaidFrame\\ReadyCheck-Ready",               -- all good
                bad = "Interface\\RaidFrame\\ReadyCheck-NotReady",              -- fix it before the run
                unknown = "Interface\\RaidFrame\\ReadyCheck-Waiting" }          -- unknown, or not here yet
@@ -90,8 +90,8 @@ local function Fullness(rows, key, free, total)
     Look(Bar(rows, key, Text("free", "%d / %d free", free, total), free, total, color), ICON_OF[color])
 end
 
--- Buff food and drinks: filled by what is left up to SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow
--- below 10, green from 10.
+-- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
+-- SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow below 10, green from 10.
 local SUPPLY_FULL = 20
 function PR.SupplyColor(n)
     if n < 5 then return RED end
@@ -117,11 +117,11 @@ local function BagsGroup(guid)
     if not food or not food.known then
         local why = food and NOT_GIVEN or Status(guid, "food")
         Look(Add(rows, "Buff food", why), ICON.unknown)
-        Add(rows, "Plain food", why)
+        Look(Add(rows, "Plain food", why), ICON.unknown)
         Look(Add(rows, "Drinks", why), ICON.unknown)
     else
         Supply(rows, "Buff food", food.buff)
-        Add(rows, "Plain food", Text("n", "%d", food.food))
+        Supply(rows, "Plain food", food.food)
         if food.drinks then Supply(rows, "Drinks", food.drinks) end         -- no Drinks without mana
     end
     return Grp("Bags", rows)

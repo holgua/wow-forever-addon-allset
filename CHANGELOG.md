@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.45-alpha
+
+- **Plain food as a bar.** In the details panel Plain food is now a bar like Buff food and Drinks: *"12 left"*, full at 20 or more, red below 5, yellow below 10, green from 10, with the same check or cross.
+
 ## 0.44-alpha
 
 - **Bars that look like the game's.** The details panel's bars now use the fill of the game's own modern health bars, darker on the left and lighter on the right, in the game's muted green, yellow and red, instead of the older texture with a bright stripe along the top. On a client without that texture they keep the older one.

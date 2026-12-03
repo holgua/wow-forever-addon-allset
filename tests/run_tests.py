@@ -2118,19 +2118,19 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None"
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {"Talents/Unspent talent points": "ReadyCheck-Ready",
                       "Bags/Reagent Bag": "ReadyCheck-Ready", "Bags/Buff food": "ReadyCheck-Ready",
-                      "Bags/Drinks": "ReadyCheck-NotReady"},
-      "details: a check or a cross on every row that is good or needs fixing, none on a yellow row, Player, Plain "
-      "food or Equipment: %r" % dp["icons"])
-check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; Plain food = 10; "
-      "Drinks = 0 left", "details: Bags: free / all slots, buff food and drinks left, plain food: " + dp["groups"][2])
+                      "Bags/Plain food": "ReadyCheck-Ready", "Bags/Drinks": "ReadyCheck-NotReady"},
+      "details: a check or a cross on every row that is good or needs fixing, none on a yellow row, Player or "
+      "Equipment: %r" % dp["icons"])
+check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free; Buff food = 51 left; "
+      "Plain food = 10 left; Drinks = 0 left", "details: Bags: free / all slots, buff food, plain food and drinks left: " + dp["groups"][2])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check(dp["bars"] == {"Bags/Bags": (12, 36, YELLOW), "Bags/Reagent Bag": (4, 6, GREEN), "Bags/Buff food": (20, 20, GREEN),
-                     "Bags/Drinks": (0, 20, RED)},
-      "details: every bar fills with what is left, like a health bar: bags by free slots, buff food and drinks by what "
-      "is left up to 20; plain food stays text: %r" % dp["bars"])
+                     "Bags/Plain food": (10, 20, GREEN), "Bags/Drinks": (0, 20, RED)},
+      "details: every bar fills with what is left, like a health bar: bags by free slots, buff food, plain food and "
+      "drinks by what is left up to 20: %r" % dp["bars"])
 sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
-      "details: buff food and drinks: red below 5, yellow below 10, green from 10")
+      "details: buff food, plain food and drinks: red below 5, yellow below 10, green from 10")
 fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
@@ -2179,7 +2179,8 @@ borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
 check(db["rows"]["Bags/Buff food"] == "0 left" and db["bars"]["Bags/Buff food"] == (0, 20, RED)
-      and db["rows"]["Bags/Plain food"] == "4" and "Bags/Drinks" not in db["rows"],
+      and db["rows"]["Bags/Plain food"] == "4 left" and db["bars"]["Bags/Plain food"] == (4, 20, RED)
+      and db["icons"]["Bags/Plain food"] == "ReadyCheck-NotReady" and "Bags/Drinks" not in db["rows"],
       "details: no Drinks row for a player without mana: %r" % db["groups"][2])
 check(db["rows"]["Equipment/Main Hand"].startswith("Gear 16 (Level 30, Durability "), "details: network equipment row")
 dax47 = w47.guid("Dax Ironfoot")
@@ -2189,7 +2190,7 @@ check(dd["groups"][1:] == ["Talents: Unspent talent points = Unknown",
                            "Bags: Bags = Unknown; Buff food = Unknown; Plain food = Unknown; Drinks = Unknown",
                            "Equipment: Equipped items = Unknown"],
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
-check(set(dd["icons"].values()) == {"ReadyCheck-Waiting"} and len(dd["icons"]) == 4 and not dd["textColors"],
+check(set(dd["icons"].values()) == {"ReadyCheck-Waiting"} and len(dd["icons"]) == 5 and not dd["textColors"],
       "details: unknown rows carry the waiting icon, no colour: %r" % dd["icons"])
 # Unspent talent points: one is already too many
 wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])
