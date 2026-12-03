@@ -436,21 +436,17 @@ PR.detailsPanel = f
 function PR.RefreshDetailsPanel() f.Refresh() end
 function PR.HideDetailsPanel() f:Hide() end
 
--- Until it is dragged somewhere, it sits left of the debug panel and moves with it; dragging the debug panel leaves
--- it where it is
-local function Pin()
-    if f.Saved() or not f:IsShown() then return end
-    local left, top = f:GetLeft(), f:GetTop()
-    if not (left and top) then return end
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+-- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
+-- minimap button
+function PR.ShowDetailsPanel(guid, anchor, below)
+    f:ShowFor(guid, anchor and function(panel)
+        if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
+        else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
+    end)
 end
-PR.debugPanel.onDragStart = Pin
 
--- The minimap button: your details panel on the left, your debug panel on the right
-function PR.ShowOwnPanels(anchor, below)
+-- The minimap button: your own details panel, in a group or not
+function PR.ShowOwnDetailsPanel(anchor, below)
     local me = PR.ReadOwnPanelRows()
-    if not me then return end
-    PR.ShowDebugPanel(me, anchor, below)
-    f:ShowFor(me, function(panel) panel:SetPoint("TOPRIGHT", PR.debugPanel, "TOPLEFT", -8, 0) end)
+    if me then PR.ShowDetailsPanel(me, anchor, below) end
 end

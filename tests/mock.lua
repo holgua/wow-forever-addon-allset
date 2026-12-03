@@ -125,6 +125,11 @@ end
 local function Member(unit)
     if unit == "player" then return ROSTER[ME] end
     if unit == "pet" then return PET end
+    if unit == "target" then           -- TARGET: a GUID; someone in the group, or anything else (no roster entry)
+        if not TARGET then return nil end
+        for _, m in ipairs(ROSTER) do if m.guid == TARGET then return m end end
+        return { guid = TARGET }
+    end
     if RAID then local i = tonumber(unit:match("^raid(%d+)$")); return i and ROSTER[i] end
     local i = tonumber(unit:match("^party(%d+)$")); if not i then return nil end
     local k = 0

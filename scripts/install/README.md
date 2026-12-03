@@ -6,13 +6,13 @@ Each script downloads the newest AllSet version from GitHub Releases (test versi
 | --- | --- | --- |
 | Windows | [install-allset-windows.cmd](install-allset-windows.cmd) | Download, then double-click. If Windows says it protected your PC, click **More info** → **Run anyway**. |
 | macOS | [install-allset-macos.sh](install-allset-macos.sh) | In Terminal: `bash ~/Downloads/install-allset-macos.sh` |
-| Linux | [install-allset-linux.sh](install-allset-linux.sh) | In a terminal: `bash ~/Downloads/install-allset-linux.sh` |
+| Linux (Linux Mint, Ubuntu and others) | [install-allset-linux.sh](install-allset-linux.sh) | Right-click the link, **Save Link As**, then in a terminal: `bash ~/Downloads/install-allset-linux.sh` (`sh` works too). Needs curl or wget; Linux Mint and Ubuntu come with wget. |
 
 Where they look for WoW:
 
 - **Windows:** the folder Battle.net recorded, then on every local drive `Program Files (x86)\World of Warcraft`, `Program Files\World of Warcraft`, `World of Warcraft`, `Games\World of Warcraft`, `Battle.net\World of Warcraft` and `Blizzard\World of Warcraft`.
 - **macOS:** `/Applications/World of Warcraft`, `~/Applications/World of Warcraft`, and on external drives `World of Warcraft`, `Applications/World of Warcraft` and `Games/World of Warcraft`.
-- **Linux:** the usual Wine prefixes: Lutris (`~/Games/<name>/drive_c/…`), `~/.wine`, Steam/Proton `compatdata`, and Bottles.
+- **Linux:** `Program Files (x86)\World of Warcraft` or `Program Files\World of Warcraft` in the usual Wine prefixes: `~/.wine`; Lutris (`~/Games/<name>`); Heroic (`~/Games/Heroic/Prefixes/<…>/<name>`); Steam/Proton `compatdata` in the Steam folder (`~/.local/share/Steam`, `~/.steam/steam`, `~/.steam/debian-installation`, Flatpak `~/.var/app/com.valvesoftware.Steam/…`) and in every Steam library on other drives (`libraryfolders.vdf`); Bottles (`~/.local/share/bottles` and Flatpak `~/.var/app/com.usebottles.bottles/…`); Faugus (`~/Faugus/<name>`); PlayOnLinux (`~/.PlayOnLinux/wineprefix/<name>`).
 
 If WoW is somewhere else, set `WOW_DIR` to the `World of Warcraft` folder (the one that contains `_forever_`):
 
@@ -37,7 +37,7 @@ What they handle:
 
 The scripts run on testers' computers, so they trust as little as possible:
 
-- **Only this repository.** The download address must be `https://github.com/holgua/wow-forever-addon-allset/releases/download/…/AllSet-…-forever.zip`; anything else is refused. Only `https` is used, with TLS 1.2 or newer, including redirects.
+- **Only this repository.** The download address must be `https://github.com/holgua/wow-forever-addon-allset/releases/download/…/AllSet-…-forever.zip`; anything else is refused. Only `https` is used, with TLS 1.2 or newer, including redirects (with wget, which can't refuse a redirect in advance, an answer that went through a non-https address is thrown away).
 - **Look before unpacking.** Every path in the zip must be inside `AllSet/`, with no `..` and no links. After unpacking, the folder may only hold plain add-on files (`.lua`, `.toc`, `.xml`, `.tga`, `.blp`, `.ttf`, `.ogg`, `.mp3`, `.txt`, `.md`, `LICENSE`): no hidden files, no programs. Downloads over 20 MB are refused.
 - **Nothing runs.** The scripts only copy files into `Interface/AddOns/AllSet`. They never run anything they download, and the game runs add-on code in its own sandbox, without access to the rest of the computer.
 - **No elevated rights needed,** and none are suggested except on Windows when the WoW folder itself requires it.

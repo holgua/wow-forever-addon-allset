@@ -1,8 +1,14 @@
 # AllSet
 
-## 0.51-alpha
+## 0.52-alpha
 
 - **Fixed:** hovering an item in the details panel no longer raises a Lua error (*"attempt to perform arithmetic on a secret number value"*). The wear & tear scale is now placed in the tooltip by AllSet itself.
+
+## 0.51-alpha
+
+- **The minimap button opens only your details panel.** The debug panel no longer opens next to it.
+- **A badge opens that player's details panel.** Click any badge to see what that player needs to know, in the same panel you get for yourself.
+- **The debug panel with `/allset debug`.** It opens for the group member you have targeted, or for you with no one targeted.
 
 ## 0.50-alpha
 
