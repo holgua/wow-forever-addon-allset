@@ -41,6 +41,7 @@ end
 function SHARED.IsObjectType(self, t) return self.kind == t or (t == "Button" and self.kind == "CheckButton") end
 function SHARED.GetDrawLayer(self) return rawget(self, "layer") end
 function SHARED.GetTexture(self) return rawget(self, "tex") end
+function SHARED.GetAtlas(self) return rawget(self, "atlasName") end
 function SHARED.GetSize(self) return rawget(self, "w"), rawget(self, "h") end
 function SHARED.GetNumPoints(self) return rawget(self, "point") and 1 or 0 end
 function SHARED.GetPoint(self)
@@ -61,7 +62,7 @@ local function Obj(kind, parent)
     function o:SetText(t) self.text = t end
     function o:GetText() return rawget(self, "text") end
     function o:Show() self.shown = true end
-    function o:Hide() self.shown = false end
+    function o:Hide() self.shown = false; self.hides = (rawget(self, "hides") or 0) + 1 end
     function o:IsShown() return self.shown end
     function o:IsVisible() local x = self; while x do if not rawget(x, "shown") then return false end; x = rawget(x, "parent") end; return true end
     function o:SetShown(v) self.shown = v and true or false end
@@ -322,7 +323,7 @@ ITEM_DB = ITEM_DB or {
     [2456] = { 0, 1, 5, "Use: Restores 90 to 150 mana and health." },                                 -- Minor Rejuvenation Potion
     [2459] = { 0, 1, 5, "Use: Increases run speed by 50% for 15 sec." },                              -- Swiftness Potion
     [3382] = { 0, 1, 2, "Use: Regenerate 2 health every 5 sec for 1 hour." },                          -- Weak Troll's Blood Potion
-    [5512] = { 0, 1, 1, "Use: Instantly restores 100 health.", name = "Minor Healthstone" },          -- as if filed as a potion
+    [5512] = { 0, 1, 1, "Use: Instantly restores 100 health." },                -- Minor Healthstone, filed as a potion
     [2454] = { 0, 2, 2, "Use: Increases Strength by 4 for 1 hour." },                                 -- Elixir of Lion's Strength
     [1251] = { 0, 7, 1, "Use: Heals 66 damage over 6 sec." },                                         -- Linen Bandage
     -- German items (LOCALE "deDE"): only text quoted from German item databases built from the Forever 1.60.1 client
@@ -343,6 +344,7 @@ ITEM_DB[4540].de = "Benutzen: Stellt im Verlauf von 18 Sek. 76 Punkt(e) Gesundhe
     .. "sitzen bleiben."                                                     -- Zähes Brot (the spell "Essen", 433)
 ITEM_DB[2288].de = "Benutzen: Stellt im Verlauf von 21 Sek. insgesamt 436,8 Mana wieder her. Ihr müsst beim Trinken "
     .. "sitzen bleiben."                                                     -- Herbeigezaubertes frisches Wasser
+ITEM_DB[5512].de = "Benutzen: Stellt sofort 100 Punkt(e) Gesundheit wieder her."  -- made up: a Healthstone filed as a potion
 ITEM_DB[118].de = "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her. (2 Min. Abklingzeit)"  -- Schwacher Heiltrank
 for id, l in pairs({ [4540] = 5, [4542] = 25, [3220] = 25 }) do ITEM_DB[id].ilvl = l end
 -- A hunter's pet: Python sets PET = { level, diet = { "Meat", "Fish" } }, or nil (no pet out); PET_API_MISSING: no C_PetInfo
@@ -539,6 +541,32 @@ if CHARACTER_SHEET ~= false then
         t.GetNormalTexture = function() return icon end
         local hl = t:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture("Interface\\FakeSideTab\\Highlight"); t:SetHighlightTexture(hl)
         local ck = t:CreateTexture(nil, "OVERLAY"); ck:SetTexture("Interface\\FakeSideTab\\Checked"); t:SetCheckedTexture(ck)
+    end
+    -- Forever's own column (SIDE_TABS_FOREVER, as on Forever 1.60.1): CharacterFrame.ModeTabs.Tabs, the tabs three
+    -- levels below the window in a frame that clips, a little taller than wide, 2 px apart from 30 below the top, a
+    -- background atlas, an Icon and a SelectedTexture shown on the open one, no checked texture
+    if SIDE_TABS_FOREVER then
+        local modeTabs = CreateFrame("Frame", nil, CharacterFrame)
+        modeTabs.clips = true
+        modeTabs.level = 5
+        local column = CreateFrame("Frame", nil, modeTabs)
+        CharacterFrame.ModeTabs = modeTabs
+        modeTabs.Tabs = {}
+        for i = 1, SIDE_TABS_FOREVER do
+            local t = CreateFrame("CheckButton", nil, column)
+            t.level = 7
+            t:SetSize(44, 50)
+            t:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 0, -30 - (i - 1) * 52)
+            t.left, t.right, t.top, t.bottom = 700, 744, 770 - (i - 1) * 52, 720 - (i - 1) * 52
+            t.Background = t:CreateTexture(nil, "BACKGROUND"); t.Background:SetAtlas("common-sidetab")
+            t.Background:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.Icon = t:CreateTexture(nil, "ARTWORK"); t.Icon:SetAtlas("FakeForeverIcon" .. i)
+            t.Icon:SetPoint("CENTER", t, "CENTER", -2, 0)
+            t.SelectedTexture = t:CreateTexture(nil, "OVERLAY"); t.SelectedTexture:SetAtlas("common-sidetab-selected")
+            t.SelectedTexture:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.SelectedTexture.shown = i == 1
+            modeTabs.Tabs[i] = t
+        end
     end
 end
 
