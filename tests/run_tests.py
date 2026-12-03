@@ -2470,12 +2470,14 @@ check(not isinstance(fig.atlasName, str) and fig.tex == "Interface\\TargetingFra
 PLAIN = (0.3, 0.3, 0.33)
 check(all(doll[s]["border"] == PLAIN and doll[s]["text"] == "" and doll[s]["icon"] == 130000 + s for s in (3, 5, 11)),
       "details: items in plain grey frames, no number (Holger, 3 Dec 2026): %r" % {s: doll[s] for s in (3, 5, 11)})
-# at level 21: shoulders (requires 20, 70 / 70): age 1 = 10%, durability lost 0%: 10%, the bar 90% full, green;
-# chest (requires 12, 20 / 100): age 9 = 66%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 88%
-check((doll[3]["bar"], doll[3]["barColor"]) == (round(26 * 0.9, 2), GREEN)
+# at level 21 the age limit of an Uncommon item is 20 - 12 * 11 / 50 = 17.36 levels (a quarter 4.34):
+# shoulders (requires 20, 70 / 70): age 1 = 11.5%, durability lost 0%: the bar 88.5% full, green;
+# chest (requires 12, 20 / 100): age 9 = 71.1%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 95.3%
+AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(100, 70 + (a - 8.68) * 30 / 8.68)
+check((doll[3]["bar"], doll[3]["barColor"]) == (round(26 * (1 - AW21(1) / 100), 2), GREEN)
       and (doll[5]["bar"], doll[5]["barColor"]) == (round(26 * 0.2, 2), RED)
-      and (doll[11]["bar"], doll[11]["barColor"]) == (round(26 * 0.12, 2), RED),
-      "details: the bar fills with what is left: shoulders 90%% green, chest 20%% red, ring 12%% red: %r"
+      and (doll[11]["bar"], doll[11]["barColor"]) == (round(26 * (1 - AW21(16) / 100), 2), RED),
+      "details: the bar fills with what is left: shoulders 88.5%% green, chest 20%% red, ring 4.7%% red: %r"
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
       and doll[1]["border"] == (0.22, 0.22, 0.25) and not doll[1]["dashed"] and doll[1]["bar"] is None,
@@ -2494,18 +2496,31 @@ wt = lambda age, d: [round(x, 2) if x is not None else None for x in g47.PR.Wear
 check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None) == [88, 88, None]
       and wt(None, w47.clients[LEAD].eval("{29, 100}")) == [71, None, 71] and wt(False, None) == [None, None, None],
       "details: wear & tear: the worse of age and durability lost; one alone; neither")
-WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer)."
+# The age limit tightens with level and stretches with rarity (Holger, 3 Dec 2026)
+al = lambda lv, q=None: round(g47.PR.AgeLimit(lv, q), 2)
+check([al(lv) for lv in (None, 1, 10, 21, 35, 60, 70)] == [20, 20, 20, 17.36, 14, 8, 8],
+      "details: age limit 20 levels up to level 10, then down in a straight line to 8 at level 60: %r"
+      % [al(lv) for lv in (None, 1, 10, 21, 35, 60, 70)])
+check([al(35, q) for q in (0, 1, 2, 3, 4, 5, None)] == [10.5, 12.6, 14, 17.5, 21, 21, 14],
+      "details: rarity: Poor 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic and above 1.5, unknown 1")
+awl = lambda a, lim: round(g47.PR.AgeWear(a, None, lim), 2)
+check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 85, 100, 100]
+      and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 100],
+      "details: the curve scales with the limit: half at a quarter, the red limit at half, 100%% at the limit")
+WEAR_TEXT = ("Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
+             "Age wears faster at higher levels; better items last longer.")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear  88%", "Durability  None",
-               "Age  16 levels", WEAR_TEXT] + SCALE_ROOM, [GREY, WHITE, WHITE, RED, GREY, RED, GOLD] + [GOLD] * 4),
-      "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, what wear & "
-      "tear is: %r" % (tip,))
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear  96%", "Durability  None",
+               "Age  16 levels", "Worn out at  17.4 levels", WEAR_TEXT] + SCALE_ROOM,
+              [GREY, WHITE, WHITE, RED, GREY, RED, WHITE, GOLD] + [GOLD] * 4),
+      "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, its age "
+      "limit, what wear & tear is: %r" % (tip,))
 sf = g47.PR.wearScale
 x = lambda w: 62 + w * 230 / 100
-check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(88), 2) and not sf.durMark.shown
-      and [sf.top[i].text for i in range(1, 5)] == ["0", "5", "10", "20 levels"]
+check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(16)), 2) and not sf.durMark.shown
+      and [sf.top[i].text for i in range(1, 5)] == ["0", "4.3", "8.7", "17.4 levels"]
       and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
       and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(0), x(50), x(70)],
       "details: the scale below the tooltip: age on top, durability below, a mark for the ring's age only")
@@ -2522,13 +2537,14 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       "details: durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
 check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Wear & tear  80%", "Durability  20 / 100 (20%)",
-               "Age  9 levels", WEAR_TEXT] + SCALE_ROOM, [GREY, WHITE, WHITE, RED, RED, YELLOW, GOLD] + [GOLD] * 4),
+               "Age  9 levels", "Worn out at  17.4 levels", WEAR_TEXT] + SCALE_ROOM,
+              [GREY, WHITE, WHITE, RED, RED, RED, WHITE, GOLD] + [GOLD] * 4),
       "details: a worn item's tooltip: durability in red: %r" % (tip,))
 sf = g47.PR.wearScale
-check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(66), 2)
+check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(9)), 2)
       and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
 tip = w47.hover(LEAD, "Equipment/", -3)
-check(tip[0][3:6] == ["Wear & tear  10%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
+check(tip[0][3:6] == ["Wear & tear  12%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
       "details: a sound item's durability in white; one level: %r" % (tip,))
 check(w47.hover(LEAD, "Bags/Bags", 0) is None, "details: no tooltip on other rows")
 # 270 px wide (Holger, 3 Dec 2026): keys 100, values 116, the paper doll 204 wide, the name clear of the portrait
