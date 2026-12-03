@@ -2616,10 +2616,10 @@ check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no 
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
 eqb = dp["bars"].get("Equipment/Wear & tear")
-check(eqb is not None and round(eqb[0], 2) == round(100 - tot, 2) and eqb[1] == 100 and eqb[2] == YELLOW
+check(eqb is not None and round(eqb[0], 2) == round(tot, 2) and eqb[1] == 100 and eqb[2] == YELLOW
       and dp["rows"]["Equipment/Wear & tear"] == "62%"
       and list(dp["rows"]).index("Equipment/Wear & tear") < list(dp["rows"]).index("Equipment/"),
-      "details: Wear & tear for the whole character, a bar of what is left above the paper doll: %r %r"
+      "details: Wear & tear for the whole character, a bar filled by it above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Wear & tear")))
 tip = w47.hover(LEAD, "Equipment/Wear & tear", 0)
 check(tip[0] == ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3",

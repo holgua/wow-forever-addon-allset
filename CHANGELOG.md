@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.73-alpha
+
+- The details panel's Wear & tear bar for the whole character now fills to its number: 24% is a bar a quarter full. It used to fill with what was left, so 24% showed a bar three quarters full.
+
 ## 0.70-alpha
 
 - Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name.

@@ -634,7 +634,8 @@ local function Percent(w)
 end
 
 -- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
--- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, the wear & tear on it, in its colour
+-- wear & tear in a row above it (Holger, 3 Dec 2026): a bar filled by the wear & tear, the number on it, in its colour
+-- (Holger, 3 Dec 2026: "24%" on a bar three quarters full didn't add up; a fuller bar is more of the thing)
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
@@ -642,7 +643,7 @@ local function EquipmentGroup(guid)
     local rows = L()
     local total = PR.TotalWear(guid, row)
     if total then
-        pool.KeyTip(Bar(rows, "Wear & tear", Percent(total), 100 - total, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
+        pool.KeyTip(Bar(rows, "Wear & tear", Percent(total), total, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
     else
         Add(rows, "Wear & tear", "Unknown")
     end
