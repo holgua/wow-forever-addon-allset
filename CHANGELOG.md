@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.34-alpha
+
+- **A changed row can't be replaced by an older copy.** When a player changed something (turned an add-on on, looted) while their previous row was still on its way, the older copy could arrive last and replace the new one. Their panel then showed the old values and waited for a row that wasn't asked for again until the next check. Now only the row the player announced last is kept.
+- **Players who left stay gone.** A message a player sent just before leaving the group no longer brings them back into the Cache category.
+- **Cache counts only what holds a value.** Values, Values per player and Oldest value no longer count keys that were cleared (such as a player's rows after they stopped answering).
+
 ## 0.33-alpha
 
 - **A Cache category you can read.** The panel's two cache categories are now one, Cache, the same in every player's panel. It answers: how many values AllSet holds (local and network) and how much space they take, when the last value was written and which value is oldest, which players are in sync and why the others aren't ("Missing: Brannock (No AllSet)"), which values the game didn't give and why ("food · game not in English", "unspentTalentPoints · secret value", "itemLevels · item not loaded: Shoulder"), how many values each player has, and the three keys read and written most and least, with how often ("durability: 38 writes · every 30 s"). The per-row fingerprints, asks and parts are gone; a Network category will follow.

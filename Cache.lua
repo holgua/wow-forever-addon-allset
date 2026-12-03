@@ -164,6 +164,7 @@ end
 -- A player announced their fingerprints (nil: their AllSet is older than protocol 2).
 -- announce: a hello or F message, sent by the player on their own, not an answer to a check.
 function PR.OnFingerprints(guid, fps, announce)
+    if not PR.players[guid] and PR.QueueRosterScan then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
     PR.Player(guid)
     if not fps then
         PR.Put(guid, "allset.protocol", "older", "network")
@@ -211,11 +212,19 @@ function PR.OnRowPart(guid, item, got, total)
     e.parts, e.partsTotal = got, total
 end
 
--- A whole row arrived
+-- A row's parts all arrived, but together they don't give its fingerprint: nothing is applied, no parts are left
+function PR.OnRowLost(guid, item)
+    local e = PR.players[guid] and PR.players[guid][item]
+    if e then e.parts, e.partsTotal, e.partsAt = nil, nil, nil end
+end
+
+-- A whole row arrived. Only the row the player announced last is applied: a late copy of an older one (the player
+-- changed it while it was on its way) would replace the newer row, or one that isn't asked for again.
 function PR.OnRow(guid, item, fp, value)
     local p = PR.players[guid]
     if not p or not PR.hasChecked then return end            -- not in the group, or we show nothing
     local e = PR.Entry(guid, item)
+    if fp ~= e.heard then e.parts = nil; return end
     e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], value)
     e.fp, e.parts = fp, nil
     Stamp(guid, item, e, "network")

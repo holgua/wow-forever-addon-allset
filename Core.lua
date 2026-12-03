@@ -126,6 +126,9 @@ PR.Changed = Changed
 
 -- Something told us this player has AllSet: an answer, a query of their own, or their hello
 function PR.OnSeen(guid, version, checkId, isHello)
+    -- A player the cache doesn't hold: one who just joined (the roster event may come after their hello) or one who
+    -- just left (a late message). The next roster scan keeps the one and forgets the other.
+    if not PR.players[guid] then PR.QueueRosterScan() end
     local before = PR.Get(guid, "allset.state")
     PR.Put(guid, "allset.state", "yes", "network")
     if version and version ~= "" then PR.Put(guid, "allset.version", version, "network") end
@@ -563,7 +566,15 @@ local function Hello()
     PR.SendHello()
 end
 
+-- Roster events come in bursts (a raid forming fires dozens in one frame): look at the roster once per frame
 local rosterQueued = false
+function PR.QueueRosterScan()
+    if not rosterQueued then
+        rosterQueued = true
+        C_Timer.After(0, function() rosterQueued = false; PR.RosterChanged() end)
+    end
+end
+
 local f = CreateFrame("Frame")
 PR.frame = f
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "GROUP_JOINED", "CHAT_MSG_ADDON",
@@ -663,11 +674,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
         PR.OnAddonMessage(a2, a3)
     elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
-        -- These come in bursts (a raid forming fires dozens in one frame): look at the roster once per frame
-        if not rosterQueued then
-            rosterQueued = true
-            C_Timer.After(0, function() rosterQueued = false; PR.RosterChanged() end)
-        end
+        PR.QueueRosterScan()
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
         PR.RefreshGameStatus(a1)
         if PR.RefreshDebugPanel then PR.RefreshDebugPanel() end
