@@ -56,7 +56,7 @@ local function Obj(kind, parent)
     function o:SetText(t) self.text = t end
     function o:GetText() return rawget(self, "text") end
     function o:Show() self.shown = true end
-    function o:Hide() self.shown = false end
+    function o:Hide() self.shown = false; self.hides = (rawget(self, "hides") or 0) + 1 end
     function o:IsShown() return self.shown end
     function o:IsVisible() local x = self; while x do if not rawget(x, "shown") then return false end; x = rawget(x, "parent") end; return true end
     function o:SetShown(v) self.shown = v and true or false end

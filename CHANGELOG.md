@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.73-alpha
+## 0.74-alpha
 
 - The details panel's Wear & tear bar for the whole character now shows the number it fills to: what is left of your gear, "76% left", like the bars on each slot. It used to show the wear & tear, so "24%" sat on a bar three quarters full.
+
+## 0.71-alpha
+
+- **Fixed:** the 3D character in the details panel flickered, with a black frame every second or so. The panel no longer hides the paper doll for a moment each time it updates, so the character stays on screen.
 
 ## 0.70-alpha
 
