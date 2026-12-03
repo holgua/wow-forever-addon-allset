@@ -2,11 +2,13 @@
 # Downloads the newest AllSet version (alphas included) from GitHub Releases and installs it into
 # WoW Forever's AddOns folder on Linux (Wine, Lutris, Steam/Proton, Bottles), replacing any older copy.
 #
-# Usage:  bash install-allset-linux.sh
+# Usage:  bash install-allset-linux.sh   (needs curl or wget; Linux Mint and Ubuntu come with wget)
 # It looks for WoW in the usual Wine prefixes. If yours is elsewhere, set WOW_DIR to the
 # "World of Warcraft" folder:
 #   WOW_DIR="$HOME/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft" bash install-allset-linux.sh
 # ALLSET_FORCE=1 reinstalls even when the newest version is already installed.
+# Started with "sh install-allset-linux.sh" (dash on Mint and Ubuntu): run it again with bash.
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 
 fail() { echo "Error: $*" >&2; exit 1; }
@@ -48,6 +50,41 @@ list_versions() {
     | sort -k1,1nr -k2,2nr -u | cut -d' ' -f3- || true
 }
 
+# Downloads use curl when it's there, otherwise wget (Linux Mint and Ubuntu have wget but not always curl).
+# Both only over https with TLS 1.2 or newer, redirects included.
+DOWNLOADER=""
+case "${ALLSET_DOWNLOADER:-}" in
+  curl|wget) DOWNLOADER="$ALLSET_DOWNLOADER" ;;   # the tests force one
+  none) ;;                                        # or neither
+  *) if command -v curl >/dev/null 2>&1; then DOWNLOADER=curl
+     elif command -v wget >/dev/null 2>&1; then DOWNLOADER=wget
+     fi ;;
+esac
+
+# fetch <url> <file> [timeout] [max bytes] [header]: saves the answer in <file> and prints its HTTP status.
+# Fails (without printing a status) when there is no answer at all.
+fetch() {
+  local url="$1" out="$2" timeout="${3:-60}" max="${4:-}" header="${5:-}" log code status
+  case "$url" in https://*) ;; *) return 1 ;; esac
+  if [ "$DOWNLOADER" = curl ]; then
+    curl -sSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time "$timeout" \
+      ${max:+--max-filesize "$max"} ${header:+-H "$header"} -w '%{http_code}' "$url" -o "$out" 2>/dev/null
+    return
+  fi
+  log=$(mktemp)
+  code=0
+  wget --no-verbose --server-response --https-only --secure-protocol=TLSv1_2 --timeout=15 --tries=1 --max-redirect=10 \
+    ${header:+--header="$header"} -O "$out" "$url" 2>"$log" || code=$?
+  # wget follows any redirect: refuse the answer if one left https.
+  if grep -iE '^ *location: *' "$log" | grep -viqE '^ *location: *(https://|/)'; then rm -f "$log"; return 1; fi
+  status=$(sed -n 's/^ *HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "$log" | tail -1)
+  rm -f "$log"
+  # 0: done; 8: the server answered with an error, which the caller reads from the status.
+  { [ "$code" -eq 0 ] || [ "$code" -eq 8 ]; } && [ -n "$status" ] || return 1
+  if [ -n "$max" ] && [ -f "$out" ] && [ "$(wc -c < "$out")" -gt "$max" ]; then return 1; fi
+  printf '%s' "$status"
+}
+
 # Used by the tests in tests/: check an unpacked folder, or sort a saved tag list, and stop.
 if [ -n "${ALLSET_CHECK_ONLY:-}" ]; then
   check_package "$ALLSET_CHECK_ONLY"
@@ -61,12 +98,16 @@ fi
 
 # This copy's version. Raise it with every change to how the script works: an older copy then stops and
 # says to download the new one, instead of quietly doing what the old one did. The script never runs the new copy itself.
-SCRIPT_VERSION=2
+SCRIPT_VERSION=3
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh"
+[ -n "$DOWNLOADER" ] || fail "Needs curl or wget to download AllSet. Install one (sudo apt install curl) and run again. Nothing was changed."
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
   latest_script=$(cat "$ALLSET_LATEST_SCRIPT_FILE")   # the tests use a saved copy
 else
-  latest_script=$(curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 20 "$SCRIPT_URL" 2>/dev/null || true)
+  latest_script=""
+  script_tmp=$(mktemp)
+  if [ "$(fetch "$SCRIPT_URL" "$script_tmp" 20 || true)" = 200 ]; then latest_script=$(cat "$script_tmp"); fi
+  rm -f "$script_tmp"
 fi
 latest_version=$(printf '%s\n' "$latest_script" | sed -n 's/^SCRIPT_VERSION=\([0-9][0-9]*\)$/\1/p' | head -1 || true)
 if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
@@ -81,23 +122,36 @@ GAME_PROCESS="wow.*\.exe"
 NO_PERMISSION_HINT="Check the folder's owner and permissions (ls -ld), or run the script as the user who owns the Wine prefix."
 WOW_SUBDIR="drive_c/Program Files (x86)/World of Warcraft"
 
+# Wine prefixes where WoW is usually installed on Linux (Mint, Ubuntu and others).
+wine_prefixes() {
+  local steam lib
+  printf '%s\n' "$HOME/.wine" "$HOME"/Games/* "$HOME"/Games/Heroic/Prefixes/*/* "$HOME"/Faugus/* \
+    "$HOME"/.PlayOnLinux/wineprefix/* \
+    "$HOME"/.local/share/bottles/bottles/* "$HOME"/.var/app/com.usebottles.bottles/data/bottles/bottles/*
+  # Steam/Proton: the Steam folder (deb package, other packages, Flatpak) and every library it knows, on any drive.
+  for steam in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/debian-installation" \
+    "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
+    [ -d "$steam/steamapps" ] || continue
+    printf '%s\n' "$steam"/steamapps/compatdata/*/pfx
+    for lib in "$steam/steamapps/libraryfolders.vdf" "$steam/config/libraryfolders.vdf"; do
+      [ -f "$lib" ] || continue
+      sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$lib" | while IFS= read -r lib; do
+        printf '%s\n' "$lib"/steamapps/compatdata/*/pfx
+      done
+    done
+  done
+}
+
 if [ -z "${WOW_DIR:-}" ]; then
   found=()
-  for candidate in \
-    "$HOME/Games/battlenet/$WOW_SUBDIR" \
-    "$HOME/Games/battle-net/$WOW_SUBDIR" \
-    "$HOME/Games/world-of-warcraft/$WOW_SUBDIR" \
-    "$HOME/.wine/$WOW_SUBDIR" \
-    "$HOME"/Games/*/"$WOW_SUBDIR" \
-    "$HOME"/.local/share/Steam/steamapps/compatdata/*/pfx/"$WOW_SUBDIR" \
-    "$HOME"/.steam/steam/steamapps/compatdata/*/pfx/"$WOW_SUBDIR" \
-    "$HOME"/.var/app/com.usebottles.bottles/data/bottles/bottles/*/"$WOW_SUBDIR"; do
-    if [ -d "$candidate/_forever_" ]; then
+  while IFS= read -r prefix; do
+    for candidate in "$prefix/$WOW_SUBDIR" "$prefix/drive_c/Program Files/World of Warcraft"; do
+      [ -d "$candidate/_forever_" ] || continue
       dup=""
       for f in ${found[@]+"${found[@]}"}; do [ "$f" -ef "$candidate" ] && dup=1; done
       [ -n "$dup" ] || found+=("$candidate")
-    fi
-  done
+    done
+  done < <(wine_prefixes)
   if [ ${#found[@]} -gt 1 ]; then
     echo "Error: Found WoW Forever in more than one place:" >&2
     printf '  %s\n' "${found[@]}" >&2
@@ -140,29 +194,28 @@ fi
 # Every version tag of this repository: one request, test versions included.
 official_api="https://api.github.com/repos/$REPO/git/matching-refs/tags"
 tags_url="${ALLSET_RELEASES_URL:-$official_api}"   # the tests point this at a dead address
-auth=()
+auth=""
 # Only GitHub's own test machines send a token, and only to GitHub; a token in a tester's environment is never used.
 if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -n "${GITHUB_TOKEN:-}" ] && [ "$tags_url" = "$official_api" ]; then
-  auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+  auth="Authorization: Bearer $GITHUB_TOKEN"
 fi
+tmp=$(mktemp -d)
 if [ -n "${ALLSET_TAGS_FILE:-}" ]; then
   # The tests read a saved tag list instead; downloads still come only from this repository.
-  response="$(cat "$ALLSET_TAGS_FILE")"$'\n200'
+  cp "$ALLSET_TAGS_FILE" "$tmp/tags.json"
+  status=200
 else
-  response=$(curl -sSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 ${auth[@]+"${auth[@]}"} \
-    -w '\n%{http_code}' "$tags_url" 2>/dev/null) \
-    || fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
+  status=$(fetch "$tags_url" "$tmp/tags.json" 60 "" "$auth") \
+    || { rm -rf "$tmp"; fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."; }
 fi
-status=${response##*$'\n'}
 case "$status" in
   200) ;;
-  403|429) fail "GitHub is refusing to answer for now: too many requests from your network in the last hour. Try again later." ;;
-  *) fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." ;;
+  403|429) rm -rf "$tmp"; fail "GitHub is refusing to answer for now: too many requests from your network in the last hour. Try again later." ;;
+  *) rm -rf "$tmp"; fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." ;;
 esac
-versions=$(printf '%s' "${response%$'\n'*}" | list_versions | head -5 || true)
-[ -n "$versions" ] || fail "Couldn't find an AllSet version on GitHub."
+versions=$(list_versions < "$tmp/tags.json" | head -5 || true)
+[ -n "$versions" ] || { rm -rf "$tmp"; fail "Couldn't find an AllSet version on GitHub."; }
 
-tmp=$(mktemp -d)
 staged="$ADDONS/.AllSet-new.$$"
 backup="$ADDONS/.AllSet-old.$$"
 # Stopped between the two moves below (Ctrl-C, a closed window): put the old version back.
@@ -185,8 +238,7 @@ for v in $versions; do
   url="https://github.com/$REPO/releases/download/$v/AllSet-$v-forever.zip"
   printf '%s' "$url" | grep -Eq "$DOWNLOAD_URL_PATTERN" \
     || fail "Refusing to download from an unexpected address: $url"
-  status=$(curl -sSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --max-filesize 20000000 \
-    -w '%{http_code}' "$url" -o "$tmp/AllSet.zip" 2>/dev/null) \
+  status=$(fetch "$url" "$tmp/AllSet.zip" 300 20000000) \
     || fail "The download failed. Check your internet connection and try again. Nothing was changed."
   case "$status" in
     200) new_version=$v; break ;;
