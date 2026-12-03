@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.65-alpha
+
+- **Your character in 3D.** The middle of the details panel's paper doll now shows the player's character in 3D, like the game's character window: the whole body, wearing what they wear now, between the slot columns. When the game doesn't show that player (too far away, in another zone or offline), the class crest stays in its place, and the character comes back by itself when they are near again.
+
 ## 0.64-alpha
 
 - **A wider details panel.** The details panel is 300 px wide instead of 270: longer bars, more room for the labels, and the paper doll's slots further apart around a larger class crest.

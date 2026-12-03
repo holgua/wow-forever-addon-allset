@@ -15,7 +15,7 @@ local _, ns = ...
 local PR = ns.PR
 
 -- 300 px wide (Holger, 3 Dec 2026; 270 before): keys 110, values 136, the paper doll 234 wide around a 120 px crest
-local KEY_W, VALUE_W, DOLL_W, CREST = 110, 136, 234, 120
+local KEY_W, VALUE_W, DOLL_W, CREST, FIGURE_W = 110, 136, 234, 120, 170
 -- When a row isn't here: why, the same words as the debug panel
 local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                      none = "Unknown" }        -- no fingerprint heard: no AllSet, or no check yet
@@ -448,6 +448,10 @@ function PR.DetailsPanelModel(guid)
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
     model.class = PR.Get(guid, "game.classFile")
     model.unit = PR.Get(guid, "game.unit")
+    -- the character in 3D between the slots while the game draws it, redrawn when their equipment changes
+    model.figureUnit = PR.Get(guid, "game.visible") and model.unit or nil
+    local gear = PR.CacheEntry(guid, "equipment")
+    model.figureGear = gear and gear.fp
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
     model.sub2 = state.zone or "Location unknown"
@@ -458,7 +462,7 @@ end
 
 local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, plates = true, fit = true,
                             posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
-                            dollW = DOLL_W, crestSize = CREST,
+                            dollW = DOLL_W, crestSize = CREST, figureW = FIGURE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             refresh = function() PR.RefreshDetailsPanel() end })

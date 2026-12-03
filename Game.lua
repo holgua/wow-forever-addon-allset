@@ -68,6 +68,9 @@ function PR.RefreshGameRows(guid, unit)
     local zone = status ~= "offline" and Zone(unit) or nil
     Put(guid, "game.zone", zone)
     Put(guid, "game.status", status)
+    -- whether this client's game draws the member's character now (near enough, in the same zone): the 3D model in
+    -- the details panel, else the class crest
+    Put(guid, "game.visible", status ~= "offline" and Flag(UnitIsVisible, unit))
     return true
 end
 

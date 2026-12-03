@@ -89,6 +89,8 @@ local function Obj(kind, parent)
     function o:SetValue(v) self.value = v end
     function o:SetStatusBarColor(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetStatusBarTexture(t) self.barTexture = t end
+    -- a PlayerModel: the unit it draws, and how often the game was given one (it loads the character each time)
+    function o:SetUnit(u) self.modelUnit = u; self.setUnits = (rawget(self, "setUnits") or 0) + 1 end
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture(_, layer) local t = Obj("Texture", self); t.layer = layer; self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
@@ -217,6 +219,9 @@ UnitIsAFK = function(u) return Field(u, "afk") end
 UnitIsDND = function(u) return Field(u, "dnd") end
 UnitIsDead = function(u) return Field(u, "dead") end
 UnitIsGhost = function(u) return Field(u, "ghost") end
+-- Whether the game draws the member's character for this client: online and not out of sight (unseen: too far away
+-- or in another zone); always for yourself
+UnitIsVisible = function(u) local m = Member(u); return m ~= nil and m.online and (m == ROSTER[ME] or not m.unseen) end
 UnitIsGroupLeader = function(u) return u == "player" and ME == (LEADER_INDEX or 1) end
 UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
 -- Like the game: UnitInRange only ever hands add-ons secret values (SecretReturns); UnitDistanceSquared
