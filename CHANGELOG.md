@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.51-alpha
+
+- **Fixed:** hovering an item in the details panel no longer raises a Lua error (*"attempt to perform arithmetic on a secret number value"*). The wear & tear scale is now placed in the tooltip by AllSet itself.
+
 ## 0.50-alpha
 
 - **The class crest in the middle.** The paper doll's slots now sit around the player's round class crest from the game, in place of the dark figure.

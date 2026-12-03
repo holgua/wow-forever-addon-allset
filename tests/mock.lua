@@ -86,8 +86,9 @@ function GameTooltip:AddDoubleLine(l, rt, _, _, _, r, g, b)
     self.lines[#self.lines + 1] = l .. "  " .. rt
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
 end
--- The game puts a frame in the tooltip below its lines (the item's scale): recorded, shown
-function GameTooltip_InsertFrame(tt, frame) tt.inserted = frame; frame:Show() end
+-- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
+-- 3 Dec 2026), so it must never be called
+function GameTooltip_InsertFrame() error("GameTooltip_InsertFrame called: arithmetic on a secret number value") end
 function GameTooltip:SetOwner(o) self.owner = o; self.lines = {}; self.colors = {} end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
