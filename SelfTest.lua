@@ -48,7 +48,7 @@ local function TextFault(t)
     t = Plain(t)
     if t:find("%-0%f[^%d.,]") or t:find("%-0[.,]0+%f[^%d]") then return "minus zero" end
     if t:find("%f[%a]nil%f[%A]") then return "nil" end
-    if t:find("%f[%a]n[ai][nf]%f[%A]") or t:find("%f[%a]NaN%f[%A]") or t:find("#IND") or t:find("#INF") then
+    if t:find("%f[%a][Nn]a[Nn]%f[%A]") or t:find("%f[%a]inf%f[%A]") or t:find("#IND") or t:find("#INF") then
         return "not a number"
     end
     if t:find("table: ") or t:find("function: ") then return "a Lua value" end

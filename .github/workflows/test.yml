@@ -14,8 +14,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install lupa
+      - run: pip install lupa pillow==13.0.0
       - run: python tests/run_tests.py
+      # The visual tests' pictures: each screen drawn and compared with tests/visual/golden; a picture that changed
+      # fails until its new golden image is committed (python tests/visual_report.py --update)
+      - name: Pictures against the golden images
+        if: ${{ !cancelled() }}
+        run: python tests/visual_report.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: visual-report
+          path: tests/visual/out/
+          if-no-files-found: ignore
 
   lint:
     runs-on: ubuntu-latest
