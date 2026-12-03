@@ -2657,12 +2657,16 @@ check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear 
       "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, its age "
       "limit, what wear & tear is: %r" % (tip,))
 sf = g47.PR.wearScale
-x = lambda w: 62 + w * 230 / 100
+x = lambda w: 62 + (100 - w) * 230 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(16)), 2) and not sf.durMark.shown
       and [sf.top[i].text for i in range(1, 5)] == ["0", "4.3", "8.7", "17.4 levels"]
       and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
-      and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(0), x(50), x(70)],
-      "details: the scale below the tooltip: age on top, durability below, a mark for the ring's age only")
+      and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(50), x(70), x(100)]
+      and [round(sf.bands[i].w, 2) for i in range(1, 4)] == [115, 46, 69]
+      and [sf.top[i].point for i in range(1, 5)] == ["BOTTOMRIGHT", "BOTTOM", "BOTTOM", "BOTTOMLEFT"]
+      and round(sf.top[1].x, 2) == 292 and round(sf.top[4].x, 2) == 62,
+      "details: the scale below the tooltip: green on the right, red on the left, like every wear & tear bar; age on "
+      "top, durability below, a mark for the ring's age only")
 check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
@@ -2696,9 +2700,56 @@ check(eqb is not None and eqb[0] == 38 and eqb[1] == 100 and eqb[2] == YELLOW
       "details: Wear & tear for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Wear & tear")))
 tip = w47.hover(LEAD, "Equipment/Wear & tear", 0)
-check(tip[0] == ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3",
-                 g47.PR.TOTAL_WEAR_TEXT] and tip[1] == [GREY, YELLOW, WHITE, (1, 0.3, 0.3), GOLD],
-      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled: %r" % (tip,))
+SUMMARY = ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3"]
+check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
+      and tip[1] == [GREY, YELLOW, WHITE, (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
+      and not g47.PR.wearCharts,
+      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled, Shift for more: %r" % (tip,))
+# With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
+c47 = w47.clients[LEAD]
+c47.execute("SHIFT_DOWN = true")
+t = g47.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
+lines = list(t.lines.values())
+cf = g47.PR.wearCharts
+kids = list(cf.children.values())
+shown = lambda kind: [k for k in kids if k.kind == kind and k.shown]
+texts = [k.text for k in shown("FontString")]
+dots = [k for k in shown("Texture") if k.layer == "OVERLAY" and k.w == 6]
+check(lines[:4] == SUMMARY and all(l == " " for l in lines[4:]) and len(lines) - 4 == -(-cf.h // 12)
+      and cf.shown and c47.eval("PR.wearCharts.parent == GameTooltip") and cf.w == 480
+      and (cf.point, cf.relPoint, cf.x, cf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8),
+      "details: Shift: the summary, then the charts over empty lines at the tooltip's bottom: %r" % (lines,))
+check("Age share" in texts and "Age limit at level 21" in texts
+      and "What age leaves of an item: 50% at a quarter of its age limit, 30% (the durability minimum) at half, none at "
+          "the limit. Durability lost counts straight." in texts
+      and ["Poor x0.75", "Common x0.9", "Uncommon x1", "Rare x1.25", "Epic x1.5"] == [t_ for t_ in texts if " x" in t_][::-1]
+      and ["100%", "50%", "30%", "0%"] == [t_ for t_ in texts if t_.endswith("%")]
+      and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in texts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")][:4],
+      "details: Shift: the charts' headings, text, rarity labels and ticks: %r" % texts)
+# a dot per aged item the total counts (shoulders, chest, ring), in its quality colour, and one per rarity at level 21
+check(len(dots) == 3 + 5, "details: Shift: three item dots and five at the player's level: %d" % len(dots))
+lns = shown("Line")
+gold_curve = [l for l in lns if (l.r, l.g, l.b) == (1, 0.82, 0)]
+ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
+check(len(gold_curve) == 3 and ys == sorted(ys),
+      "details: Shift: the age curve falls from 100%% left at the top to none at the bottom, like the bars: %r" % ys)
+g47.GameTooltip.sc.OnHide(g47.GameTooltip)
+check(not cf.shown, "details: Shift: the charts go with the tooltip")
+# Shift let go and pressed while the tooltip shows: filled again at once
+c47.execute("SHIFT_DOWN = false")
+t = g47.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
+g47.GameTooltip.shown = True
+c47.execute("SHIFT_DOWN = true")
+w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+lines = list(g47.GameTooltip.lines.values())
+check(lines[:4] == SUMMARY and lines[4] == " " and g47.PR.wearCharts.shown,
+      "details: pressing Shift over the tooltip shows the charts at once: %r" % (lines,))
+c47.execute("SHIFT_DOWN = false")
+w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+lines = list(g47.GameTooltip.lines.values())
+check(lines[-1] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown,
+      "details: letting go of Shift brings the short tooltip back: %r" % (lines,))
+g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
                                                          0.7, 0.55, 1, 0.55, 0.55, 0],
       "details: slot weights: head, chest, legs, main hand 1; shoulders, waist, feet, hands 0.75; trinkets 0.7; the rest "
