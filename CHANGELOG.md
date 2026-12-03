@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.62-alpha
+
+- **An AllSet tab on the character window.** Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open.
+- **Fixed:** the AllSet button at the bottom left of the character sheet didn't show: the character model covered it. It now sits above the model, as tall as Pawn's button and level with it, and opens the details panel next to the side tabs instead of over them.
+
 ## 0.61-alpha
 
 - **Wear & tear by level and rarity.** An item now wears out by age faster at higher levels: it is worn out 20 levels behind its wearer up to level 10, and that limit shrinks to 8 levels at level 60. Better items last longer: Poor items wear out at 0.75 of the limit, Common at 0.9, Uncommon at 1, Rare at 1.25, Epic and above at 1.5.
