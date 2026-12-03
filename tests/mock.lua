@@ -41,7 +41,7 @@ function SHARED.GetBottom(self) return rawget(self, "bottom") end
 function SHARED.GetChildren(self) return (table.unpack or unpack)(rawget(self, "frames") or {}) end
 function SHARED.GetRegions(self)
     local r = {}
-    for _, c in ipairs(self.children) do if c.kind == "Texture" then r[#r + 1] = c end end
+    for _, c in ipairs(self.children) do if c.kind == "Texture" or (RECORD and c.kind == "FontString") then r[#r + 1] = c end end
     return (table.unpack or unpack)(r)
 end
 function SHARED.IsObjectType(self, t) return self.kind == t or (t == "Button" and self.kind == "CheckButton") end
@@ -49,7 +49,29 @@ function SHARED.GetDrawLayer(self) return rawget(self, "layer") end
 function SHARED.GetTexture(self) return rawget(self, "tex") end
 function SHARED.GetAtlas(self) return rawget(self, "atlasName") end
 function SHARED.GetSize(self) return rawget(self, "w"), rawget(self, "h") end
-function SHARED.GetAtlas(self) return rawget(self, "atlasName") end
+-- RECORD = true (the visual tests, tests/visual.lua): every anchor is kept, as the game keeps them, so each frame's
+-- place on screen can be worked out; off, a frame keeps only its last SetPoint, as the other tests read it
+function SHARED.ClearAllPoints(self) if RECORD then self.points = nil end end
+function SHARED.SetAllPoints(self, rel)
+    if RECORD then
+        self.points = nil
+        RECORD_POINT(self, "TOPLEFT", rel or self.parent, "TOPLEFT", 0, 0)
+        RECORD_POINT(self, "BOTTOMRIGHT", rel or self.parent, "BOTTOMRIGHT", 0, 0)
+    end
+end
+function SHARED.SetBackdrop(self, b) if RECORD then self.backdrop = b end end
+function SHARED.SetBackdropColor(self, r, g, b, a) if RECORD then self.backdropColor = { r, g, b, a or 1 } end end
+function SHARED.SetBackdropBorderColor(self, r, g, b, a) if RECORD then self.backdropBorder = { r, g, b, a or 1 } end end
+-- Where the game put a frame, and what a status bar holds (the visual tests: /allset selftest in the test client)
+function SHARED.GetRect(self) if RECORD then return VISUAL_RECT(self) end end
+function SHARED.GetMinMaxValues(self) return rawget(self, "min"), rawget(self, "max") end
+function SHARED.GetValue(self) return rawget(self, "value") end
+function SHARED.GetParent(self) return rawget(self, "parent") end
+function SHARED.SetClampedToScreen(self, v) if RECORD then self.clamped = v end end
+function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
+function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end
+function SHARED.SetFontObject(self, font) if RECORD then self.fontObject = font end end
+function SHARED.SetDesaturated(self, v) if RECORD then self.desaturated = v end end
 function SHARED.GetTexCoord(self)
     local l, r, t, b = rawget(self, "tcL") or 0, rawget(self, "tcR") or 1, rawget(self, "tcT") or 0, rawget(self, "tcB") or 1
     return l, t, l, b, r, t, r, b
@@ -73,10 +95,17 @@ local function Obj(kind, parent)
     function o:SetText(t) self.text = t end
     function o:GetText() return rawget(self, "text") end
     function o:Show() self.shown = true end
-    function o:Hide() self.shown = false; self.hides = (rawget(self, "hides") or 0) + 1 end
+    function o:Hide()
+        local was = self.shown
+        self.shown = false; self.hides = (rawget(self, "hides") or 0) + 1
+        if RECORD and was and self.sc.OnHide then self.sc.OnHide(self) end     -- the visual tests: as the game does
+    end
     function o:IsShown() return self.shown end
     function o:IsVisible() local x = self; while x do if not rawget(x, "shown") then return false end; x = rawget(x, "parent") end; return true end
-    function o:SetShown(v) self.shown = v and true or false end
+    function o:SetShown(v)
+        if RECORD and not v then self.hides = (rawget(self, "hides") or 0) + 1 end     -- the visual tests: as Hide
+        self.shown = v and true or false
+    end
     function o:SetSize(w, h) self.w, self.h = w, h end
     function o:SetWidth(w) self.w = w end
     function o:SetHeight(h) self.h = h end
@@ -92,11 +121,14 @@ local function Obj(kind, parent)
         local n, w = #(rawget(self, "text") or ""), rawget(self, "w")
         return 12 * math.max(1, math.ceil(n / (w and math.max(1, math.floor(w / 5.5)) or 30)))
     end
-    function o:SetPoint(point, rel, relPoint, x, y) self.point, self.rel, self.relPoint, self.x, self.y = point, rel, relPoint, x, y end
+    function o:SetPoint(point, rel, relPoint, x, y)
+        self.point, self.rel, self.relPoint, self.x, self.y = point, rel, relPoint, x, y
+        if RECORD then RECORD_POINT(self, point, rel, relPoint, x, y) end
+    end
     function o:GetLeft() return rawget(self, "left") end
     function o:GetTop() return rawget(self, "top") end
-    function o:SetTextColor(r, g, b) self.r, self.g, self.b = r, g, b end      -- no table: keeps garbage counts about AllSet
-    function o:SetColorTexture(r, g, b) self.r, self.g, self.b = r, g, b end
+    function o:SetTextColor(r, g, b, a) self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end      -- no table: keeps garbage counts about AllSet
+    function o:SetColorTexture(r, g, b, a) self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end
     function o:SetTexture(t) self.tex = t; self.atlasName = nil end
     function o:SetAtlas(a) self.atlasName = a; self.tex = nil; self.tcL, self.tcR, self.tcT, self.tcB = 0, 1, 0, 1 end
     function o:SetVertexColor(r, g, b) self.vr, self.vg, self.vb = r, g, b end
@@ -116,7 +148,11 @@ local function Obj(kind, parent)
     function o:SetStatusBarTexture(t) self.barTexture = t end
     -- a PlayerModel: the unit it draws, and how often the game was given one (it loads the character each time)
     function o:SetUnit(u) self.modelUnit = u; self.setUnits = (rawget(self, "setUnits") or 0) + 1 end
-    function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
+    function o:CreateFontString(_, layer, font)
+        local fs = Obj("FontString", self); self.children[#self.children + 1] = fs
+        if RECORD then fs.layer, fs.fontObject = layer, font end
+        return fs
+    end
     function o:CreateTexture(_, layer) local t = Obj("Texture", self); t.layer = layer; self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end
     return setmetatable(o, { __index = function(_, k) return SHARED[k] or NOOP end })     -- one function: keeps garbage counts about AllSet
@@ -149,20 +185,34 @@ UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI 
 GameTooltip = Obj("GameTooltip")
 GameTooltip.lines = {}
 GameTooltip.colors = {}
+GameTooltip.doubles = {}
+GameTooltip.wraps = {}
 -- lines: the text of each line (a double line as "left  right"); colors: { r, g, b } of each (of the right side)
-function GameTooltip:SetText(t, r, g, b) self.lines = { t }; self.colors = { { r or 1, g or 0.82, b or 0 } } end
-function GameTooltip:AddLine(t, r, g, b)
+function GameTooltip:SetText(t, r, g, b)
+    self.lines = { t }; self.colors = { { r or 1, g or 0.82, b or 0 } }
+    if RECORD then self.doubles, self.wraps = {}, {} end
+end
+function GameTooltip:AddLine(t, r, g, b, wrap)
     self.lines[#self.lines + 1] = t
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
+    if RECORD and wrap then self.wraps[#self.lines] = true end      -- the visual tests: a line that wraps
 end
-function GameTooltip:AddDoubleLine(l, rt, _, _, _, r, g, b)
+function GameTooltip:AddDoubleLine(l, rt, lr, lg, lb, r, g, b)
     self.lines[#self.lines + 1] = l .. "  " .. rt
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
+    if RECORD then self.doubles[#self.lines] = { l, rt, lr or 1, lg or 0.82, lb or 0 } end      -- the visual tests
 end
+function GameTooltip:SetMinimumWidth(w) if RECORD then self.minWidth = w end end
 -- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
 -- 3 Dec 2026), so it must never be called
 function GameTooltip_InsertFrame() error("GameTooltip_InsertFrame called: arithmetic on a secret number value") end
-function GameTooltip:SetOwner(o) self.owner = o; self.lines = {}; self.colors = {} end
+function GameTooltip:SetOwner(o)
+    self.owner = o; self.lines = {}; self.colors = {}
+    if RECORD then      -- the visual tests: a new owner clears the tooltip, as the game does
+        self.doubles, self.wraps, self.minWidth = {}, {}, nil
+        if self.sc.OnTooltipCleared then self.sc.OnTooltipCleared(self) end
+    end
+end
 function GameTooltip:GetOwner() return rawget(self, "owner") end
 function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
@@ -641,6 +691,7 @@ function SETUP_FRAMES()
     for i, unit in ipairs(units) do
         local name = RAID and ("CompactRaidFrame" .. i) or ("CompactPartyFrameMember" .. i)
         local uf = _G[name] or CreateFrame("Button", name, UIParent)
+        if RECORD and not rawget(uf, "healthBar") then VISUAL_UNITFRAME(uf) end     -- the visual tests: its parts
         if not UNITFRAMES[i] or UNITFRAMES[i] ~= uf then UNITFRAMES[i] = uf end
         uf.shown = true
         CompactUnitFrame_SetUnit(uf, unit)

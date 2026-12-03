@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.78-alpha
+
+- **`/allset selftest`.** AllSet looks at its own screens and says in chat what is wrong, one line per check: a badge on every group frame, the minimap button on the minimap's edge, the AllSet tab below the character window's side tabs and its button on the character sheet, and your details panel (no *-0%* or other broken text, every bar as full as its number, nothing overlapping, every texture known to the game, the 3D character steady). It opens the character window and your details panel for a moment and closes them again. `/allset selftest shots` also takes a screenshot of each screen. Not in combat.
+- Behind the scenes, every screen is now drawn and checked automatically with each change, so fewer layout bugs reach the game.
+
 ## 0.77-alpha
 
 - **Wear & tear, explained in the game.** Hold Shift over the Wear & tear bar above the paper doll: its tooltip shows two charts. One is what age leaves of an item, from new to worn out, with a dot for each of the player's items in its quality colour, next to durability's straight line. The other is how many levels an item lasts at each level, for each rarity, marked at the player's level. Without Shift, the tooltip's last line says so.

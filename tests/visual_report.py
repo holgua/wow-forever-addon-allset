@@ -1,0 +1,408 @@
+"""Pictures of AllSet's screens, compared with the ones stored in tests/visual/golden, and an HTML report.
+
+    pip install lupa pillow==12.0.0
+    python tests/run_tests.py              # writes tests/visual/out/screens.json (every screen as the code draws it)
+    python tests/visual_report.py          # draws them, compares, writes tests/visual/out/report.html
+    python tests/visual_report.py --update # takes the new pictures as the golden ones (commit them)
+
+The pictures are AllSet's own frames, placed where its code puts them, drawn with simple shapes and colours for the
+game's textures (a stand-in, not the game's art). Exit code 1 when a picture differs from its golden one, so a pull
+request that changes how a screen looks carries the new pictures, and GitHub shows old and new side by side.
+"""
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import sys
+
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+VIS = os.path.join(HERE, "visual")
+OUT = os.path.join(VIS, "out")
+GOLDEN = os.path.join(VIS, "golden")
+S = 2                       # pixels per game unit: text stays legible
+MARGIN = 8
+
+GOLD = (255, 209, 0)
+WHITE = (255, 255, 255)
+GREY = (128, 128, 128)
+FONT_COLOR = {"GameFontNormal": GOLD, "GameFontNormalLarge": GOLD, "GameFontNormalSmall": GOLD,
+              "GameFontNormalHuge": GOLD, "GameFontDisableSmall": GREY}
+CLASS = {"WARRIOR": (199, 156, 110), "PALADIN": (245, 140, 186), "HUNTER": (171, 212, 115), "ROGUE": (255, 245, 105),
+         "PRIEST": (255, 255, 255), "SHAMAN": (0, 112, 222), "MAGE": (64, 199, 235), "WARLOCK": (135, 135, 237),
+         "DRUID": (255, 125, 10)}
+_fonts = {}
+
+
+def font(size):
+    if size not in _fonts:
+        _fonts[size] = ImageFont.load_default(size)
+    return _fonts[size]
+
+
+def rgb(c, default=WHITE):
+    if not c:
+        return default
+    return tuple(max(0, min(255, round(float(x) * 255))) for x in c[:3])
+
+
+def hashed(s):
+    d = hashlib.md5(str(s).encode()).digest()
+    return (60 + d[0] % 140, 60 + d[1] % 140, 60 + d[2] % 140)
+
+
+def tga(path):
+    name = path.replace("\\", "/").split("/")[-1]
+    f = os.path.join(ROOT, "Media", name + ".tga")
+    return Image.open(f).convert("RGBA") if os.path.exists(f) else None
+
+
+class Canvas:
+    def __init__(self, nodes):
+        rects = [n["rect"] for n in nodes if n.get("rect")]
+        self.x0 = min(r[0] for r in rects) - MARGIN
+        self.y1 = max(r[3] for r in rects) + MARGIN
+        w = max(r[2] for r in rects) + MARGIN - self.x0
+        h = self.y1 - (min(r[1] for r in rects) - MARGIN)
+        self.img = Image.new("RGBA", (max(1, round(w * S)), max(1, round(h * S))), (34, 36, 42, 255))
+        self.unknown = set()
+
+    def box(self, r):
+        L, B, R, T = r
+        return [round((L - self.x0) * S), round((self.y1 - T) * S), round((R - self.x0) * S) - 1,
+                round((self.y1 - B) * S) - 1]
+
+    def layer(self, fn, alpha=1.0):
+        """Draw fn(draw) on a layer of its own, laid over with the node's alpha"""
+        lay = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
+        fn(ImageDraw.Draw(lay))
+        if alpha < 1:
+            lay.putalpha(lay.getchannel("A").point(lambda a: round(a * alpha)))
+        self.img.alpha_composite(lay)
+
+    def paste(self, im, r, alpha=1.0, round_mask=False):
+        b = self.box(r)
+        w, h = b[2] - b[0] + 1, b[3] - b[1] + 1
+        if w <= 0 or h <= 0:
+            return
+        im = im.resize((w, h), Image.LANCZOS)
+        if round_mask:
+            m = Image.new("L", (w, h), 0)
+            ImageDraw.Draw(m).ellipse([0, 0, w - 1, h - 1], fill=255)
+            im.putalpha(ImageChops.multiply(im.getchannel("A"), m))
+        if alpha < 1:
+            im.putalpha(im.getchannel("A").point(lambda a: round(a * alpha)))
+        lay = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
+        lay.paste(im, (b[0], b[1]))
+        self.img.alpha_composite(lay)
+
+    # --- the node types
+    def frame(self, n):
+        b, a = self.box(n["rect"]), n.get("alpha", 1)
+        tpl = n.get("template")
+        if tpl == "ButtonFrameTemplate":
+            self.layer(lambda d: d.rectangle(b, fill=(28, 20, 14, 245), outline=(120, 100, 70), width=3 * S // 2), a)
+        elif tpl == "UIPanelCloseButton" or n["name"].endswith(".CloseButton"):
+            def x(d):
+                d.rectangle(b, fill=(150, 20, 15), outline=(220, 180, 60), width=S)
+                d.line([b[0] + 3 * S, b[1] + 3 * S, b[2] - 3 * S, b[3] - 3 * S], fill=WHITE, width=S)
+                d.line([b[0] + 3 * S, b[3] - 3 * S, b[2] - 3 * S, b[1] + 3 * S], fill=WHITE, width=S)
+            self.layer(x, a)
+        elif n["name"].endswith(".Inset"):
+            self.layer(lambda d: d.rectangle(b, fill=(14, 12, 10, 220), outline=(70, 60, 45), width=S), a)
+        elif n.get("kind") == "PlayerModel" and n.get("modelUnit"):
+            def fig(d):
+                cx, w = (b[0] + b[2]) // 2, (b[2] - b[0])
+                d.ellipse([cx - w // 8, b[1] + 6 * S, cx + w // 8, b[1] + 6 * S + w // 4], fill=(90, 90, 100))
+                d.rounded_rectangle([cx - w // 5, b[1] + 8 * S + w // 4, cx + w // 5, b[3] - 70 * S], 8 * S,
+                                    fill=(90, 90, 100))
+                d.rectangle([cx - w // 6, b[3] - 72 * S, cx - 4 * S, b[3] - 6 * S], fill=(80, 80, 90))
+                d.rectangle([cx + 4 * S, b[3] - 72 * S, cx + w // 6, b[3] - 6 * S], fill=(80, 80, 90))
+            self.layer(fig, a)
+        if n.get("backdrop"):
+            bg, border = n.get("bg"), n.get("border")
+            fill = rgb(bg) + (round(255 * float(bg[3])),) if bg else None
+            line = rgb(border) + (round(255 * float(border[3])),) if border else None
+            self.layer(lambda d: d.rectangle(b, fill=fill, outline=line, width=max(1, round((n.get("edge") or 1) * S))), a)
+
+    def fill(self, n):
+        lo, hi, v = n.get("min") or 0, n.get("max"), n.get("value")
+        if v is None or not hi or hi == lo:
+            return
+        L, B, R, T = n["rect"]
+        share = max(0.0, min(1.0, (v - lo) / (hi - lo)))
+        if share <= 0:
+            return
+        c = rgb(n.get("color"), (0, 200, 0))
+        b = self.box([L, B, L + (R - L) * share, T])
+
+        def grad(d):
+            w = max(1, b[2] - b[0])
+            for i in range(b[0], b[2] + 1):      # darker on the left, lighter on the right, like the game's fill
+                k = 0.75 + 0.35 * (i - b[0]) / w
+                d.line([i, b[1], i, b[3]], fill=tuple(min(255, round(x * k)) for x in c))
+        self.layer(grad, n.get("alpha", 1))
+
+    def tex(self, n):
+        b, a = self.box(n["rect"]), n.get("alpha", 1)
+        if b[2] < b[0] or b[3] < b[1]:
+            return
+        tex, atlas = n.get("tex"), n.get("atlas")
+        vert = rgb(n.get("vertex")) if n.get("vertex") else None
+        color = n.get("color")
+        name = str(atlas or tex or "")
+        low = name.lower()
+        if color is not None and not tex and not atlas:
+            ca = color[3] if len(color) > 3 and color[3] is not None else 1
+            self.layer(lambda d: d.rectangle(b, fill=rgb(color) + (round(255 * float(ca)),)), a)
+            return
+        if n.get("portrait"):
+            self.layer(lambda d: d.ellipse(b, fill=(120, 110, 100), outline=(60, 50, 40), width=S), a)
+            return
+        if "interface\\addons\\allset\\media" in low:
+            im = tga(name)
+            if im:
+                self.paste(im, n["rect"], a, n.get("masked"))
+                return
+        if "white8x8" in low:
+            self.layer(lambda d: d.rectangle(b, fill=vert or WHITE), a)
+        elif "char-paperdoll-parts" in low:
+            self.layer(lambda d: d.rectangle(b, fill=(58, 56, 54), outline=(30, 28, 26), width=S), a)
+        elif "ui-quickslot2" in low:
+            pass                                    # the slot button's ring: drawn by the slot frame here
+        elif "whiteiconframe" in low:
+            self.layer(lambda d: d.rectangle(b, outline=vert or WHITE, width=2 * S), a)
+        elif "ui-paperdoll-slot-" in low:
+            self.layer(lambda d: d.rectangle(b, fill=(24, 22, 20), outline=(70, 66, 60), width=S), a)
+        elif "interface\\icons\\" in low or re.fullmatch(r"\d+(\.0+)?", name):
+            c = hashed(name)
+
+            def icon(d):
+                d.rectangle(b, fill=c)
+                d.polygon([(b[0], b[3]), (b[2], b[1]), (b[2], b[3])], fill=tuple(x // 2 for x in c))
+            self.layer(icon, a)
+        elif "questionmark" in low:
+            self.layer(lambda d: (d.rectangle(b, fill=(40, 40, 40)), d.text(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), "?",
+                                  fill=WHITE, font=font(14 * S), anchor="mm")), a)
+        elif "ui-character-info-title" in low:
+            self.layer(lambda d: d.rounded_rectangle(b, 6 * S, fill=(46, 34, 22), outline=(150, 120, 70), width=S), a)
+        elif "ui-character-info-line-bounce" in low:
+            self.layer(lambda d: d.rectangle(b, fill=(255, 240, 200, 18)), a)
+        elif "classtrial-" in low and "-ring" in low:
+            cls = name.split("-")[1].upper()
+            self.layer(lambda d: d.ellipse(b, fill=CLASS.get(cls, GREY) + (90,), outline=(200, 160, 70), width=4 * S), a)
+        elif "ui-classes-circles" in low:
+            self.layer(lambda d: d.ellipse(b, fill=(110, 90, 60), outline=(200, 160, 70), width=2 * S), a)
+        elif "bags-greenarrow" in low or "upgradearrow" in low:
+            self.layer(lambda d: d.polygon([((b[0] + b[2]) / 2, b[1]), (b[2], (b[1] + b[3]) / 2), (b[0], (b[1] + b[3]) / 2)],
+                                           fill=(30, 230, 30)), a)
+        elif "tempportraitalphamask" in low or "ui-minimap-background" in low:
+            self.layer(lambda d: d.ellipse(b, fill=(20, 20, 20)), a)
+        elif "minimap-trackingborder" in low:
+            def ring(d):
+                w = b[2] - b[0]
+                d.ellipse([b[0], b[1], b[0] + w * 0.6, b[1] + w * 0.6], outline=(200, 170, 80), width=2 * S)
+            self.layer(ring, a)
+        elif "ui-hud-unitframe" in low or "ui-statusbar" in low:
+            pass
+        elif name:
+            self.unknown.add(name)
+            c = vert or hashed(name)
+            self.layer(lambda d: d.rectangle(b, fill=c + (70,), outline=c + (200,), width=1), a)
+        if vert and name and "white8x8" not in low and "whiteiconframe" not in low:
+            pass
+
+    def text(self, n):
+        L, B, R, T = n["rect"]
+        size = float(n.get("size") or 12)
+        f = font(round(size * S))
+        base = rgb(n.get("color")) if n.get("color") else FONT_COLOR.get(n.get("font") or "", WHITE)
+        just = n.get("justify") or "CENTER"
+        width = (R - L) * S
+        # colour codes into runs, then words into lines no wider than the frame
+        runs, col = [], base
+        for part in re.split(r"(\|c[0-9a-fA-F]{8}|\|r)", n["text"]):
+            if part.startswith("|c") and len(part) == 10:
+                col = tuple(int(part[i:i + 2], 16) for i in (4, 6, 8))
+            elif part == "|r":
+                col = base
+            elif part:
+                runs.append((part, col))
+        lines, cur, curw = [], [], 0.0
+        space = f.getlength(" ")
+        for para_i, para in enumerate(_split_lines(runs)):
+            cur, curw = [], 0.0
+            for word, c in para:
+                ww = f.getlength(word)
+                if cur and n.get("width") and curw + space + ww > width + 1:
+                    lines.append(cur)
+                    cur, curw = [], 0.0
+                cur.append((word, c))
+                curw += (space if len(cur) > 1 else 0) + ww
+            lines.append(cur)
+        lh = round(size * S) + 2 * S
+        total = lh * len(lines) - 2 * S
+        b = self.box(n["rect"])
+        y = (b[1] + b[3]) / 2 - total / 2
+        outline = n.get("outline") and "OUTLINE" in str(n.get("outline"))
+
+        def draw(d):
+            yy = y
+            for line in lines:
+                lw = sum(f.getlength(w) for w, _ in line) + space * max(0, len(line) - 1)
+                x = b[0] if just == "LEFT" else (b[2] - lw if just == "RIGHT" else (b[0] + b[2]) / 2 - lw / 2)
+                for word, c in line:
+                    d.text((x, yy), word, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
+                    x += f.getlength(word) + space
+                yy += lh
+        self.layer(draw, n.get("alpha", 1))
+
+    def tooltip(self, n):
+        b = self.box(n["rect"])
+        self.layer(lambda d: d.rounded_rectangle(b, 4 * S, fill=(8, 8, 20, 240), outline=(150, 150, 160), width=S))
+
+    def draw(self, nodes):
+        for n in nodes:
+            r = n.get("rect")
+            if not r or r[2] - r[0] < 0.5 or r[3] - r[1] < 0.5:
+                continue
+            getattr(self, n["t"])(n)
+        return self.img.convert("RGB")
+
+
+def _split_lines(runs):
+    """Runs of (text, colour) into paragraphs of (word, colour), split at line breaks"""
+    paras, cur = [], []
+    for text, c in runs:
+        pieces = text.split("\n")
+        for i, piece in enumerate(pieces):
+            if i > 0:
+                paras.append(cur)
+                cur = []
+            cur.extend((w, c) for w in piece.split())
+    paras.append(cur)
+    return paras
+
+
+def render(nodes):
+    c = Canvas(nodes)
+    return c.draw(nodes), c.unknown
+
+
+def diff(a, b):
+    """The pixels that differ, in red over a darkened copy of the new picture, and how many"""
+    if a.size != b.size:
+        w, h = max(a.size[0], b.size[0]), max(a.size[1], b.size[1])
+        a2, b2 = Image.new("RGB", (w, h), (0, 0, 0)), Image.new("RGB", (w, h), (0, 0, 0))
+        a2.paste(a, (0, 0)); b2.paste(b, (0, 0))
+        a, b = a2, b2
+    mask = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 16 else 0)
+    n = sum(1 for v in mask.getdata() if v)
+    out = Image.blend(b, Image.new("RGB", b.size, (0, 0, 0)), 0.6)
+    out.paste(Image.new("RGB", b.size, (255, 40, 80)), mask=mask)
+    return out, n
+
+
+CSS = """body{margin:0;background:#16181d;color:#e6e6e6;font:14px/1.45 -apple-system,Segoe UI,Arial,sans-serif;padding:24px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:#9aa0aa;margin-bottom:16px}h2{font-size:16px;margin:28px 0 8px}
+.pills{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.pill{padding:6px 12px;border-radius:8px;font-weight:600}
+.f{background:#4a1d24;color:#ff9aa8}.p{background:#1d3a26;color:#8fe0a5}.s{background:#2c2f36;color:#b8bec8}
+.row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.col h3{margin:0 0 6px;font-size:13px;color:#b8bec8}
+.col img{max-width:520px;border:1px solid #333;border-radius:4px}table{border-collapse:collapse;width:100%}
+td{padding:6px 10px;border-top:1px solid #2a2d34;vertical-align:top}.t{font-weight:700;width:60px}.tf{color:#ff7d8f}
+.tp{color:#7fd896}.grid{display:flex;flex-wrap:wrap;gap:16px}.grid figure{margin:0}.grid img{max-width:360px;border:1px solid #333}
+figcaption{font-size:12px;color:#9aa0aa;margin-top:4px;max-width:360px}"""
+
+
+def main():
+    update = "--update" in sys.argv
+    data = json.load(open(os.path.join(OUT, "screens.json")))
+    os.makedirs(GOLDEN, exist_ok=True)
+    pics = os.path.join(OUT, "pictures")
+    shutil.rmtree(pics, ignore_errors=True)
+    os.makedirs(pics)
+    changed, same, unknown = [], [], set()
+    names = set()
+    for sc in data["screens"]:
+        img, unk = render(sc["nodes"])
+        unknown |= unk
+        name = sc["id"] + ".png"
+        names.add(name)
+        img.save(os.path.join(pics, name), optimize=True)
+        gpath = os.path.join(GOLDEN, name)
+        if update:
+            img.save(gpath, optimize=True)
+            same.append(sc)
+            continue
+        if not os.path.exists(gpath):
+            changed.append((sc, None, None))
+            continue
+        old = Image.open(gpath).convert("RGB")
+        if old.size == img.size and ImageChops.difference(old, img).getbbox() is None:
+            same.append(sc)
+            continue
+        d, n = diff(old, img)
+        shutil.copy(gpath, os.path.join(pics, sc["id"] + ".golden.png"))
+        d.save(os.path.join(pics, sc["id"] + ".diff.png"), optimize=True)
+        changed.append((sc, n, old.size != img.size))
+    gone = sorted(f for f in os.listdir(GOLDEN) if f.endswith(".png") and f not in names)
+    if update:
+        for f in gone:
+            os.remove(os.path.join(GOLDEN, f))
+        gone = []
+
+    checks = data["checks"]
+    failed = [c for c in checks if not c["ok"]]
+    p = ['<!doctype html><meta charset="utf-8"><title>AllSet visual check</title><style>%s</style>' % CSS,
+         "<h1>AllSet visual check</h1><div class='sub'>%s · %d screens drawn from the real Lua in the test client</div>"
+         % (html.escape(data.get("commit", "")), len(data["screens"])),
+         "<div class='pills'>",
+         "<span class='pill %s'>%d of %d checks failed</span>" % ("f" if failed else "p", len(failed), len(checks)),
+         "<span class='pill %s'>%d of %d pictures changed</span>" % ("f" if changed else "p", len(changed), len(data["screens"])),
+         ("<span class='pill f'>%d golden pictures without a screen: %s</span>" % (len(gone), html.escape(", ".join(gone))) if gone else ""),
+         "</div>"]
+    if changed:
+        p.append("<h2>Changed pictures</h2>")
+        for sc, n, resized in changed:
+            p.append("<h3>%s</h3><div class='sub'>%s</div><div class='row'>" % (html.escape(sc["title"]),
+                     "new screen, no golden picture yet" if n is None else
+                     "%d pixels differ%s" % (n, ", and its size changed" if resized else "")))
+            if n is not None:
+                p.append("<div class='col'><h3>golden</h3><img src='pictures/%s.golden.png'></div>" % sc["id"])
+            p.append("<div class='col'><h3>this change</h3><img src='pictures/%s.png'></div>" % sc["id"])
+            if n is not None:
+                p.append("<div class='col'><h3>difference</h3><img src='pictures/%s.diff.png'></div>" % sc["id"])
+            p.append("</div>")
+    p.append("<h2>Layout and text checks</h2><table>")
+    for c in sorted(checks, key=lambda c: c["ok"]):
+        p.append("<tr><td class='t %s'>%s</td><td>%s</td></tr>" % ("tp" if c["ok"] else "tf", "PASS" if c["ok"] else "FAIL",
+                                                                   html.escape(c["name"])))
+    p.append("</table><h2>Every screen</h2><div class='grid'>")
+    for sc in data["screens"]:
+        p.append("<figure><img src='pictures/%s.png'><figcaption>%s</figcaption></figure>" % (sc["id"], html.escape(sc["title"])))
+    p.append("</div>")
+    if unknown:
+        p.append("<h2>Textures drawn as plain boxes</h2><div class='sub'>%s</div>" % html.escape(", ".join(sorted(unknown))))
+    open(os.path.join(OUT, "report.html"), "w").write("".join(p))
+
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    lines = ["### AllSet visual check", "",
+             "%d of %d layout and text checks failed, %d of %d pictures changed." % (len(failed), len(checks), len(changed), len(data["screens"]))]
+    for sc, n, _ in changed:
+        lines.append("- %s: %s" % (sc["title"], "new" if n is None else "%d pixels differ" % n))
+    if changed:
+        lines += ["", "The pictures and their differences are in the **visual-report** artifact. If the change is meant, "
+                  "run `python tests/visual_report.py --update` and commit `tests/visual/golden`."]
+    if summary:
+        open(summary, "a").write("\n".join(lines) + "\n")
+    print("\n".join(lines[2:]))
+    print("Report: %s" % os.path.relpath(os.path.join(OUT, "report.html"), ROOT))
+    sys.exit(1 if (changed or gone) and not update else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,449 @@
+"""The visual tests: every screen AllSet draws, opened in the test client with its anchors recorded (tests/visual.lua),
+checked for what a player would see wrong (text over text, slots over each other, a bar that doesn't match its number,
+"-0%" or "nil" in a text, the 3D character reloaded while it shows), and written to tests/visual/out/screens.json for
+tests/visual_report.py to draw and compare with the golden pictures.
+
+run_tests.py runs this at its end: run(globals()). It needs nothing but lupa.
+"""
+import json
+import os
+import re
+import subprocess
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "visual", "out")
+
+# Textures AllSet ships: each must be a file in Media/
+MEDIA = "interface\\addons\\allset\\media\\"
+
+
+def run(ns):
+    World, party, LEAD, check = ns["World"], ns["party"], ns["LEAD"], ns["check"]
+    screens, results = [], []
+
+    def ok(cond, name):
+        results.append({"ok": bool(cond), "name": name})
+        check(cond, "visual: " + name)
+
+    def dump(w, viewer, root):
+        g = w.g(viewer)
+        return json.loads(g.DUMP_JSON(root))
+
+    def add(sid, title, nodes, viewer=None):
+        screens.append({"id": sid, "title": title, "nodes": nodes})
+        return nodes
+
+    def tooltip(w, viewer):
+        return json.loads(w.g(viewer).ENC(w.g(viewer).TOOLTIP_JSON()))
+
+    def settle(w, names):
+        for n in names:
+            w.fire(n, "PLAYER_ENTERING_WORLD", True, False)
+        w.run(4)
+        w.slash(names[0], "")
+        w.run(4)
+        for n in names:
+            g = w.g(n)
+            g.NOW = w.now
+            if g.VISUAL_SETUP:
+                g.VISUAL_SETUP()
+            g.TICK()
+
+    # ------------------------------------------------------------------------------------------------------------
+    # A party of five as a leader sees it: Arin (you, paladin), Borin (warrior, food and potions, full bags), Cira
+    # (druid, worn gear, unspent points), Dax (no AllSet), Eli (offline)
+    p = party()
+    p[0].update(record=True, window=True)
+    p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10), 5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
+    p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
+    p[0]["durability"] = {1: [60, 60], 3: [70, 70], 5: [20, 100], 16: [95, 105]}
+    p[0]["equipped"] = {1: 24, 3: 27, 5: 25, 11: 22, 16: 30}
+    p[0]["req"] = {50001: 21, 50003: 20, 50005: 12, 50011: 5, 50016: 21, 50103: 10, 50105: 1, 50108: 5}
+    p[1]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=3), 2: dict(total=14, free=3),
+                    5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
+    p[1]["contents"] = {0: {1: [3220, 3], 2: [4542, 10], 3: [1205, 5], 4: [4540, 20], 5: [118, 5], 6: [1251, 10],
+                            7: [929, 2], 8: [5512, 1], 9: [1710, 1]}, 1: {1: [4542, 4]}}
+    p[2].update(unspent=2)
+    p[2]["bags"] = {0: dict(total=16, free=1), 1: dict(total=20, free=0)}
+    p[2]["durability"] = {3: [20, 50], 5: [12, 80], 8: [3, 40], 16: [40, 70]}
+    p[2]["equipped"] = {3: 12, 5: 11, 8: 12, 16: 12}
+    w = World(p)
+    settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])
+    g = w.g(LEAD)
+    c = w.clients[LEAD]
+
+    def unit_frames(w, viewer):
+        g = w.g(viewer)
+        nodes = []
+        for uf in g.UNITFRAMES.values():
+            if uf.shown:
+                nodes += dump(w, viewer, uf)
+        return nodes
+
+    add("party-group-frames", "Group frames: a party of 5 after a check (you, has AllSet, not ready, no AllSet, offline)",
+        unit_frames(w, LEAD))
+
+    def details(w, viewer, member, how="badge"):
+        g = w.g(viewer)
+        g.NOW = w.now
+        if how == "minimap":
+            mb = g.PR.MinimapButton()
+            mb.sc.OnClick(mb, "LeftButton")
+        else:
+            g.PR.ShowDetailsPanel(w.guid(member))
+        w.run(3)                        # what the panel asks for arrives, and it redraws
+        g.NOW = w.now
+        g.PR.RefreshDetailsPanel()
+        return dump(w, viewer, g.AllSetDetailsPanel)
+
+    add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
+        details(w, LEAD, LEAD, "minimap"))
+    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions), opened from his badge",
+        details(w, LEAD, "Borin Stonehand"))
+    add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points)",
+        details(w, LEAD, "Cira Moonwhisper"))
+    add("party-details-dax", "Details panel: Dax, who has no AllSet", details(w, LEAD, "Dax Ironfoot"))
+    add("party-details-eli", "Details panel: Eli, offline", details(w, LEAD, "Eli Dawnshade"))
+
+    # Tooltips: the bars of Borin's panel (their lists arrive on hover), the wear & tear row, slots of Cira's
+    details(w, LEAD, "Borin Stonehand")
+    rows = dict(g.DEBUG_PANEL("AllSetDetailsPanel").rows.items())
+    for row, sid in (("Bags/Bags", "bags"), ("Bags/Reagent Bag", "reagent-bag"), ("Consumables/Buff food", "buff-food"),
+                     ("Consumables/Health potions", "health-potions")):
+        if row not in rows:
+            ok(False, "the details panel has a %s row to hover" % row)
+            continue
+        g.DEBUG_HOVER(row, "bar", "AllSetDetailsPanel", True)
+        w.run(2)
+        w.details(LEAD)
+        add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
+        g.GameTooltip.Hide(g.GameTooltip)
+    details(w, LEAD, "Cira Moonwhisper")
+    g.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
+    add("tooltip-wear-total", "Tooltip: Cira's Wear & tear row", tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
+    g.PR.RefreshDetailsPanel()
+    doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
+    cells = _cells(g)
+
+    def hover_cell(i):
+        t = g.DEBUG_HOVER(doll_row, -i, "AllSetDetailsPanel", True)
+        return list(t.lines.values()) if t else []
+
+    # Each slot's bar fills with what is left: 100% minus the wear & tear its tooltip says
+    bad, n_slots = [], 0
+    for i, cell in enumerate(cells, 1):
+        if not cell.shown:
+            continue
+        lines = hover_cell(i)
+        g.GameTooltip.Hide(g.GameTooltip)
+        n_slots += 1
+        wear = next((int(m.group(1)) for l in lines for m in [re.match(r"Wear & tear  (\d+)%$", l)] if m), None)
+        track_w = (g.RAW(cell, "h") or 0) - 2           # the bar runs up the slot's side, as tall as the slot
+        fill = (g.RAW(cell.fill, "h") or 0) if cell.fill.shown else 0
+        slot = lines[0] if lines else "slot %d" % i
+        if wear is None:
+            if fill:
+                bad.append("%s: a bar, but no wear & tear in its tooltip" % slot)
+        elif abs(fill / track_w * 100 - (100 - wear)) > 1.5:
+            bad.append("%s: bar %.0f%% full, tooltip says %d%% wear & tear" % (slot, fill / track_w * 100, wear))
+    ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is 100%% minus the wear & tear in its tooltip %s" % bad)
+    for i, cell in enumerate(cells, 1):
+        lines = hover_cell(i)
+        for name, sid, what in (("Chest", "chest", "worn chest"), ("Neck", "neck", "empty neck slot, below level 13")):
+            if lines and lines[0] == name:
+                add("tooltip-slot-" + sid, "Tooltip: Cira's %s" % what, tooltip(w, LEAD))
+        g.GameTooltip.Hide(g.GameTooltip)
+
+    details(w, LEAD, LEAD, "minimap")
+    g.PR.RefreshDetailsPanel()
+    doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
+    for i, cell in enumerate(_cells(g), 1):
+        lines = hover_cell(i)
+        if lines and lines[0] == "Head":
+            add("tooltip-slot-head-new", "Tooltip: your head slot, a new item at full durability", tooltip(w, LEAD))
+        g.GameTooltip.Hide(g.GameTooltip)
+
+    # The debug panel, the minimap button and the character window with AllSet's tab and button
+    g.PR.ShowDebugPanel(w.guid(LEAD))
+    g.PR.RefreshDebugPanel()
+    add("party-debug-own", "Debug panel: your own (/allset debug)", dump(w, LEAD, g.AllSetDebugPanel))
+    g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
+    add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
+    c.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+    g.TICK()
+    add("character-window", "Character window: AllSet's side tab below the game's, and its button on the character sheet",
+        dump(w, LEAD, g.CharacterFrame))
+    g.PR.HideDetailsPanel()
+    tab = g.PR.CharacterTab()
+    tab.sc.OnClick(tab, "LeftButton")
+    g.TICK()
+    add("character-window-open", "Character window: AllSet's tab clicked, your details panel beside it, the tab lit",
+        dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
+
+    # /allset selftest in the test client: everything passes; with AllSet's side tab gone it says so
+    def selftest():
+        n = len(g.PRINTS)
+        w.slash(LEAD, "selftest")
+        w.run(6)
+        out = [l.split(": ", 1)[1] for l in list(g.PRINTS.values())[n:]]
+        print("\n".join(out)) if os.environ.get("SELFTEST_PRINT") else None
+        return out
+    g.PR.HideDetailsPanel()
+    lines = selftest()
+    fails = [l for l in lines if "Fail" in l]
+    ok(len(lines) > 8 and lines[-1].endswith(" 0 failed.") and not fails,
+       "/allset selftest: every check passes on the test client's screens %s" % (fails or lines[-1:]))
+    tab = g.PR.CharacterTab()
+    tab.Hide(tab)
+    lines = selftest()
+    tab.Show(tab)
+    ok(any("Fail" in l and "AllSet's side tab not shown" in l for l in lines) and lines[-1].endswith(" 1 failed."),
+       "/allset selftest: a missing side tab is a failure %s" % [l for l in lines if "Fail" in l])
+    c.execute("PR.Slash('selftest')")
+    c.execute("PR.Slash('selftest')")
+    ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset selftest: one at a time")
+    w.run(6)
+    g.COMBAT = True
+    n_ = len(g.PRINTS)
+    w.slash(LEAD, "selftest")
+    ok(len(g.PRINTS) == n_ + 1 and "No self-test in combat" in list(g.PRINTS.values())[-1], "/allset selftest: none in combat")
+    g.COMBAT = False
+
+    # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
+    # each time it shows again: a black frame)
+    details(w, LEAD, LEAD, "minimap")
+    model = c.eval("(function() for _, f in ipairs(AllSetDetailsPanel.content.frames or {}) do "
+                   "if rawget(f, \"character\") then return f.character end end end)()")
+    if model is None:
+        ok(False, "the details panel shows your character in 3D")
+    else:
+        R = g.RAW
+        chain = []
+        o = model
+        while o is not None:
+            chain.append(o)
+            o = R(o, "parent")
+        before = [(R(x, "hides") or 0) for x in chain]
+        units = R(model, "setUnits") or 0
+        for _ in range(10):
+            w.run(0.5)
+            g.TICK()
+        after = [(R(x, "hides") or 0) for x in chain]
+        ok(before == after and model.shown and (R(model, "setUnits") or 0) == units,
+           "the 3D character stays on screen through 10 redraws: never hidden for a moment, given its unit once "
+           "(hidden %d times, given its unit %d times)" % (sum(after) - sum(before), (R(model, "setUnits") or 0) - units))
+
+    # ------------------------------------------------------------------------------------------------------------
+    # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
+    classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
+    raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
+                 level=20 + i % 5, map="Westfall") for i in range(40)]
+    raid[0].update(record=True, window=True)
+    wr = World(raid, raid=True)
+    lead_r = raid[0]["name"]
+    settle(wr, [lead_r])
+    add("raid-group-frames", "Group frames: a raid of 40 after a check", unit_frames(wr, lead_r))
+    add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", details(wr, lead_r, lead_r, "minimap"))
+
+    # ------------------------------------------------------------------------------------------------------------
+    # Alone, on a client without the game's window template: the panel's own dark frame
+    solo = [dict(name="Solo Wanderer", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True)]
+    ws = World(solo)
+    settle(ws, [solo[0]["name"]])
+    add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
+        details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
+
+    _checks(screens, ok)
+    os.makedirs(OUT, exist_ok=True)
+    try:
+        commit = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h %s"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        commit = ""
+    with open(os.path.join(OUT, "screens.json"), "w") as f:
+        json.dump({"commit": commit, "screens": screens, "checks": results}, f)
+
+
+def _cells(g):
+    """The paper doll's slots in the open details panel"""
+    f = g.AllSetDetailsPanel
+    for i in range(1, f.drawnCount + 1):
+        d = f.drawn[i]
+        if d.kind == "row" and g.RAW(d.obj, "doll") and d.obj.doll.shown:
+            return list(d.obj.dollCells.values())
+    return []
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# The checks on every screen
+TEXT_FAULTS = [
+    (re.compile(r"(?<![\w.])-0(?:[.,]0+)?(?![.,]?\d)"), "a minus zero"),
+    (re.compile(r"\bnil\b"), "nil"),
+    (re.compile(r"\b(?:nan|NaN|inf|-?inf|1\.#IND|1\.#INF)\b"), "a number that isn't one"),
+    (re.compile(r"table: 0x|function: 0x"), "a Lua value"),
+    (re.compile(r"%[-+ #0-9.]*[dsfgiqx]"), "a format code left in"),
+    (re.compile(r"\.\.\.|…"), "an ellipsis"),
+]
+
+
+def _plain(t):
+    return re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", t)
+
+
+def _overlap(a, b, slack=0.5):
+    return min(a[2], b[2]) - max(a[0], b[0]) > slack and min(a[3], b[3]) - max(a[1], b[1]) > slack
+
+
+def _inside(a, b, slack=0.5):
+    return a[0] >= b[0] - slack and a[1] >= b[1] - slack and a[2] <= b[2] + slack and a[3] <= b[3] + slack
+
+
+def _checks(screens, ok):
+    texts = sum(1 for s in screens for n in s["nodes"] if n["t"] == "text")
+    bad = []
+    for s in screens:
+        for n in s["nodes"]:
+            if n["t"] != "text":
+                continue
+            t = _plain(n["text"])
+            for rx, what in TEXT_FAULTS:
+                if what == "an ellipsis" and t.strip() == "Checking...":
+                    continue        # a progress marker, not text cut short
+                if rx.search(t):
+                    bad.append("%s: %s in %r" % (s["id"], what, t))
+            if n["text"].count("|c") < n["text"].count("|r"):
+                bad.append("%s: a colour ended that never began in %r" % (s["id"], n["text"]))
+    ok(not bad, "no text shows a minus zero, nil, NaN, a Lua value, a format code or an ellipsis (%d texts) %s"
+       % (texts, bad[:5]))
+
+    # Every bar's fill matches the number on it
+    bad, n_bars = [], 0
+    for s in screens:
+        nodes = s["nodes"]
+        for i, n in enumerate(nodes):
+            if n["t"] != "fill" or n.get("max") is None:
+                continue
+            label = next((x for x in nodes[i + 1:] if x["t"] == "text" and x["name"].startswith(n["name"] + ".")), None)
+            if not label or n["name"].endswith("healthBar"):
+                continue
+            n_bars += 1
+            v, lo, hi = n.get("value") or 0, n.get("min") or 0, n["max"]
+            share = (v - lo) / (hi - lo) if hi != lo else 0
+            t = _plain(label["text"])
+            m1 = re.fullmatch(r"(\d+) / (\d+) free", t)
+            m2 = re.fullmatch(r"(\d+) left", t)
+            m3 = re.fullmatch(r"(\d+)%(?: left)?", t)
+            if m1:
+                free, total = int(m1.group(1)), int(m1.group(2))
+                want = (total - free) / total if total else 0
+            elif m2:
+                want = min(int(m2.group(1)), hi) / hi if hi else 0
+            elif m3:
+                want = int(m3.group(1)) / 100
+            else:
+                bad.append("%s: no rule for a bar reading %r" % (s["id"], t))
+                continue
+            if abs(share - want) > 0.015:
+                bad.append("%s: %r on a bar %.0f%% full (expected %.0f%%)" % (s["id"], t, share * 100, want * 100))
+    ok(n_bars > 0 and not bad, "every bar is as full as the number on it says (%d bars) %s" % (n_bars, bad[:5]))
+
+    # No text over another text
+    bad = []
+    for s in screens:
+        ts = [n for n in s["nodes"] if n["t"] == "text" and n.get("rect") and _plain(n["text"]).strip()]
+        for i, a in enumerate(ts):
+            for b in ts[i + 1:]:
+                if _overlap(a["rect"], b["rect"], 1):
+                    bad.append("%s: %r over %r" % (s["id"], _plain(a["text"]), _plain(b["text"])))
+    ok(not bad, "no text overlaps another text %s" % bad[:5])
+
+    # Frames of the same size side by side (paper doll slots, side tabs, badges) never overlap
+    bad, n_sets = [], 0
+    for s in screens:
+        groups = {}
+        rect_of = {n["name"]: n.get("rect") for n in s["nodes"] if n["t"] == "frame"}
+        for n in s["nodes"]:
+            if n["t"] == "frame" and n.get("rect") and n["kind"] in ("Frame", "Button", "CheckButton"):
+                r = n["rect"]
+                if rect_of.get(n.get("parent")) == r:
+                    continue            # a layer over its whole parent (the window's border, its title layer)
+                w, h = round(r[2] - r[0], 1), round(r[3] - r[1], 1)
+                if w >= 10 and h >= 10:
+                    groups.setdefault((n.get("parent"), w, h), []).append(n)
+        for (parent, w, h), fs in groups.items():
+            if len(fs) < 2:
+                continue
+            n_sets += 1
+            for i, a in enumerate(fs):
+                for b in fs[i + 1:]:
+                    if _overlap(a["rect"], b["rect"], 1):
+                        bad.append("%s: %s over %s" % (s["id"], a["name"].rsplit(".", 1)[-1], b["name"].rsplit(".", 1)[-1]))
+    ok(n_sets > 0 and not bad, "frames side by side don't overlap: slots, side tabs, badges (%d sets) %s" % (n_sets, bad[:5]))
+
+    # The paper doll's slot frames (the game's art around each slot) don't run into another slot
+    bad = []
+    for s in screens:
+        arts = [n for n in s["nodes"] if n["t"] == "tex" and n.get("rect") and "paperdoll-parts" in str(n.get("tex")).lower()]
+        for a in arts:
+            owner = a["name"].rsplit(".", 1)[0]
+            for b in arts:
+                if b is a or b["name"].rsplit(".", 1)[0] == owner:
+                    continue
+                # the art of two slots may touch, but not reach over the other slot's item button
+                cell_b = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == b["name"].rsplit(".", 1)[0]), None)
+                if cell_b and _overlap(a["rect"], cell_b["rect"], 4):       # the game's own art overlaps by 3
+                    bad.append("%s: the frame of %s reaches over %s" % (s["id"], owner.rsplit(".", 1)[-1], cell_b["name"].rsplit(".", 1)[-1]))
+    ok(not bad, "no slot's frame art reaches over another slot %s" % sorted(set(bad))[:5])
+
+    # A tooltip's scale lies over its empty lines, not over its text
+    bad = []
+    for s in screens:
+        if not s["id"].startswith("tooltip-"):
+            continue
+        lines = [n for n in s["nodes"] if n["t"] == "text" and n["name"].startswith("GameTooltip.line")]
+        other = [n for n in s["nodes"] if n.get("rect") and not n["name"].startswith("GameTooltip.line") and n["t"] != "tooltip"]
+        box = s["nodes"][0]["rect"]
+        for o in other:
+            if not _inside(o["rect"], box, 1):
+                bad.append("%s: %s sticks out of the tooltip" % (s["id"], o["name"]))
+            for l in lines:
+                if _overlap(o["rect"], l["rect"], 1):
+                    bad.append("%s: %s over the line %r" % (s["id"], o["name"].rsplit(".", 1)[-1], _plain(l["text"])))
+    ok(not bad, "tooltip scales sit inside the tooltip, under its text %s" % bad[:5])
+
+    # Badges sit inside their group frame
+    bad, n_badges = [], 0
+    for s in screens:
+        if not s["id"].endswith("group-frames"):
+            continue
+        frames = {n["name"]: n for n in s["nodes"] if n["t"] == "frame"}
+        for n in s["nodes"]:
+            if n["t"] == "tex" and MEDIA in str(n.get("tex")).lower():
+                uf = frames.get(n["name"].split(".")[0])
+                n_badges += 1
+                if uf and not _inside(n["rect"], uf["rect"], 1):
+                    bad.append("%s: the badge on %s" % (s["id"], n["name"].split(".")[0]))
+    ok(n_badges > 0 and not bad, "every badge sits inside its group frame (%d badges) %s" % (n_badges, bad[:5]))
+
+    # The panels' rows stay inside the window
+    bad = []
+    for s in screens:
+        if "details" not in s["id"] and "debug" not in s["id"]:
+            continue
+        root = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] in ("AllSetDetailsPanel", "AllSetDebugPanel")), None)
+        if not root:
+            continue
+        for n in s["nodes"]:
+            if n.get("rect") and n["name"].startswith(root["name"] + ".scroll") and n["t"] in ("text", "tex", "fill"):
+                if not _inside(n["rect"], root["rect"], 1):
+                    bad.append("%s: %s %s" % (s["id"], n["name"].rsplit(".", 1)[-1], _plain(n.get("text") or "")))
+    ok(not bad, "everything in a panel stays inside its window %s" % bad[:5])
+
+    # Everything shown has a place on screen, and AllSet's own textures are files it ships
+    bad = sorted({"%s: %s" % (s["id"], n["name"]) for s in screens for n in s["nodes"]
+                  if n.get("unplaced") and n["t"] in ("text", "tex", "fill")})
+    ok(not bad, "everything shown has a place on screen %s" % bad[:5])
+    root = os.path.dirname(HERE)
+    missing = sorted({n["tex"] for s in screens for n in s["nodes"] if n["t"] == "tex" and MEDIA in str(n.get("tex")).lower()
+                      and not os.path.exists(os.path.join(root, "Media", n["tex"].split("\\")[-1] + ".tga"))})
+    ok(not missing, "every texture of AllSet's own is a file in Media %s" % missing)

@@ -116,6 +116,8 @@ class World:
         self.known[name] = self.members[idx]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
+        if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
+            lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         lua.execute(MOCK)
         if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
             lua.execute(m["lua"])
@@ -3475,10 +3477,15 @@ def churn(w, rounds, base):
         w.run(12)
 
 
-churn(wp7, 40, 0)
-g7.collectgarbage("collect"); kb1 = g7.collectgarbage("count")
-churn(wp7, 160, 40)
-g7.collectgarbage("collect"); kb2 = g7.collectgarbage("count")
+# Collected every 20 joins, as the game's garbage collector runs all the time: 160 joins without a collection pile up
+# enough short-lived strings to double Lua's string table (8192 slots, 32 KB more, which a collection never gives
+# back), a one-off of the test's heap, not memory AllSet keeps per join (found when SelfTest.lua added its strings)
+for r in range(0, 40, 20):
+    churn(wp7, 20, r); g7.collectgarbage("collect")
+kb1 = g7.collectgarbage("count")
+for r in range(40, 200, 20):
+    churn(wp7, 20, r); g7.collectgarbage("collect")
+kb2 = g7.collectgarbage("count")
 players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)
 check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
@@ -3964,6 +3971,14 @@ mark = gm.PR.MakeMark(gm.UIParent, 24)
 for st in states:
     gm.PR.PaintMark(mark, st)
     check(mark.icon.tex == looks[st], "badges: a badge painted %s shows its icon" % st)
+
+# ---------------------------------------------------------------------------
+# The visual tests: every screen drawn in the test client, checked for what a player would see wrong, and written to
+# tests/visual/out/screens.json for tests/visual_report.py (the pictures and the golden ones)
+# ---------------------------------------------------------------------------
+sys.path.insert(0, HERE)
+import visual  # noqa: E402
+visual.run(globals())
 
 fails = [n for ok, n in results if not ok and n]
 for ok, n in results:
