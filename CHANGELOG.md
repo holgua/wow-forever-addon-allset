@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.63-alpha
+
+- **Badges clear of the name.** The badge on the group frames is smaller and sits inside the frame's right edge, centred on the health bar, so it no longer covers the player's name or sticks out of the frame.
+
 ## 0.62-alpha
 
 - **An AllSet tab on the character window.** Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open.
