@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.53-alpha
+
+- **The details panel in the game's own window.** It uses the same frame as the Character and Reputation windows: dark brown background, the name in the title bar, the portrait in the corner and the game's close button.
+- **Groups like the character window's stats.** Talents, Bags and Equipment each have a header plate and are always open; nothing to collapse. Labels are gold and every other row sits on a faint stripe.
+- **A fuller bag bar is a fuller bag.** The bag bars now fill with the slots in use, so a nearly full bar means a nearly full bag. The text on them still says how many slots are free, *"8 / 54 free"*, and the colours stay: green up to 60% full, yellow below 80%, red from 80%.
+
 ## 0.52-alpha
 
 - **Fixed:** hovering an item in the details panel no longer raises a Lua error (*"attempt to perform arithmetic on a secret number value"*). The wear & tear scale is now placed in the tooltip by AllSet itself.

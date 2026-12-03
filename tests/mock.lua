@@ -64,8 +64,20 @@ local function Obj(kind, parent)
     return setmetatable(o, { __index = function() return NOOP end })     -- one function: keeps garbage counts about AllSet
 end
 FRAMES = {}
-function CreateFrame(kind, name, parent)
+-- WINDOW_TEMPLATE = true: the game knows ButtonFrameTemplate (C_XMLUtil.GetTemplateInfo), and a frame made from it has
+-- its parts: NineSlice, Bg, the portrait in PortraitContainer, CloseButton, Inset
+function C_XMLUtil_GetTemplateInfo(t) return WINDOW_TEMPLATE and t == "ButtonFrameTemplate" and {} or nil end
+C_XMLUtil = { GetTemplateInfo = function(t) return C_XMLUtil_GetTemplateInfo(t) end }
+function ButtonFrameTemplate_HideButtonBar(f) f.buttonBarHidden = true end
+function CreateFrame(kind, name, parent, template)
     local o = Obj(kind, parent)
+    o.template = template or false
+    if template == "ButtonFrameTemplate" then
+        o.NineSlice, o.Bg, o.Inset = Obj("Frame", o), Obj("Texture", o), Obj("Frame", o)
+        o.PortraitContainer = Obj("Frame", o)
+        o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
+        o.CloseButton = Obj("Button", o)
+    end
     if kind == "Frame" and not name then FRAMES[#FRAMES + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
     if name then _G[name] = o end
