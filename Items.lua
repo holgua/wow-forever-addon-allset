@@ -359,14 +359,15 @@ local foodPending, petFoodPending = false, false
 --   health, mana   plain text that says what it restores
 --   wellFed        a pattern for buff food ("satt" as a whole word, not in "Sattel")
 --   restores, restoresEnd   a potion restores health or mana: "restores" before the word, "restoresEnd" (if any) after
---   healthstone    plain text in a Healthstone's name
+--   healthstone    plain text in a Healthstone's name, for a game that files Healthstones as potions; none for German
+--                  until its Healthstone name is checked in game (Healthstones are no Potion on Classic anyway)
 -- A game language not listed here sends "unknown-locale".
 local ENGLISH = { health = "health", mana = "mana", wellFed = "well fed", restores = "restores",
                   healthstone = "healthstone" }
 PR.TOOLTIP_WORDS = {
     enUS = ENGLISH, enGB = ENGLISH,
     deDE = { health = "gesundheit", mana = "mana", wellFed = "%f[%a]satt%f[%A]", restores = "stellt",
-             restoresEnd = "wieder her", healthstone = "gesundheitsstein" },
+             restoresEnd = "wieder her" },
 }
 local words, restoresHealth, restoresMana
 local function Words()
@@ -402,7 +403,7 @@ local function FoodKind(itemID)
     end
     local kind = false
     if potion then
-        if text:find(words.healthstone, 1, true) then foodKind[itemID] = false; return false end
+        if words.healthstone and text:find(words.healthstone, 1, true) then foodKind[itemID] = false; return false end
         local health = text:find(restoresHealth) ~= nil
         local mana = text:find(restoresMana) ~= nil
         if health or mana then kind = { health = health, mana = mana, level = level } end

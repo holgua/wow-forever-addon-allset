@@ -1902,12 +1902,11 @@ gb41.PR.RefreshOwnRows("food")
 check(gb41.PR.OwnRow("food").value.endswith(",-"), "secret mana: a warrior still sends no drinks")
 
 # A German client (deDE): the same counts from the game's German text, quoted from the Forever 1.60.1 client's items.
-# Cira, druid: at level 10 bread (1), fresh water (5) and a Minor Healing Potion (1) fit; a Healthstone filed as a
-# potion is none. At level 45 Clamlette Surprise (buff food, 40), Conjured Sparkling Water (45) and a Greater Mana
+# Cira, druid: at level 10 bread (1), fresh water (5) and a Minor Healing Potion (1) fit. At level 45 Clamlette Surprise (buff food, 40), Conjured Sparkling Water (45) and a Greater Mana
 # Potion (31) fit, the bread, water and healing potion are too low.
 p_de = party()[:3]
 p_de[2]["locale"] = "deDE"
-p_de[2]["contents"] = {0: {1: [4540, 6], 2: [2288, 8], 3: [118, 2], 4: [5512, 1], 5: [90003, 3], 6: [8078, 12],
+p_de[2]["contents"] = {0: {1: [4540, 6], 2: [2288, 8], 3: [118, 2], 5: [90003, 3], 6: [8078, 12],
                            7: [6149, 4]}}
 w_de = World(p_de)
 g_de = w_de.g("Cira Moonwhisper")
@@ -1917,7 +1916,7 @@ g_de.UnitLevel = _lvl(10)
 g_de.PR.RefreshOwnRows("food")
 check(g_de.PR.OwnRow("food").value == "0,6,8,2,0",
       "German client at level 10: Zähes Brot is plain food, frisches Wasser a drink, Schwacher Heiltrank a health "
-      "potion, a Gesundheitsstein none: %r" % g_de.PR.OwnRow("food").value)
+      "potion: %r" % g_de.PR.OwnRow("food").value)
 g_de.UnitLevel = _lvl(45)
 g_de.PR.RefreshOwnRows("food")
 check(g_de.PR.OwnRow("food").value == "3,0,12,0,4",

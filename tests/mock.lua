@@ -304,8 +304,6 @@ ITEM_DB[4540].de = "Benutzen: Stellt im Verlauf von 18 Sek. 76 Punkt(e) Gesundhe
 ITEM_DB[2288].de = "Benutzen: Stellt im Verlauf von 21 Sek. insgesamt 436,8 Mana wieder her. Ihr müsst beim Trinken "
     .. "sitzen bleiben."                                                     -- Herbeigezaubertes frisches Wasser
 ITEM_DB[118].de = "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her. (2 Min. Abklingzeit)"  -- Schwacher Heiltrank
-ITEM_DB[5512].de = "Benutzen: Stellt sofort 100 Punkt(e) Gesundheit wieder her."  -- made up: a Healthstone filed as a potion
-ITEM_DB[5512].deName = "Schwacher Gesundheitsstein"
 for id, l in pairs({ [4540] = 5, [4542] = 25, [3220] = 25 }) do ITEM_DB[id].ilvl = l end
 -- A hunter's pet: Python sets PET = { level, diet = { "Meat", "Fish" } }, or nil (no pet out); PET_API_MISSING: no C_PetInfo
 if not PET_API_MISSING then
@@ -330,7 +328,7 @@ C_TooltipInfo = {
         if it.late then return { lines = { { leftText = RETRIEVING_ITEM_INFO } } } end
         if LOCALE == "deDE" then
             local use = not it.noUse and it.de
-            return { lines = { { leftText = it.deName or ("Gegenstand " .. id) }, { leftText = "Benötigt Stufe " .. it[3] },
+            return { lines = { { leftText = "Gegenstand " .. id }, { leftText = "Benötigt Stufe " .. it[3] },
                                use and { leftText = use } or nil } }
         end
         local use = not it.noUse and it[4]
