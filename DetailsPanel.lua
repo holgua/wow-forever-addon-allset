@@ -200,6 +200,11 @@ end
 local Age, Levels
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
+-- the same as { r, g, b } for the slots' quality frame
+local QUALITY_RGB = {}
+for q, hex in pairs(QUALITY) do
+    QUALITY_RGB[q] = { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
+end
 local function ItemName(guid, s)
     local names, quals = PR.Get(guid, "game.itemNames"), PR.Get(guid, "game.itemQualities")
     local name = s.itemID and names and names[s.itemID]
@@ -211,10 +216,15 @@ local function Pct(d) return PR.Percent(d[1], d[2]) end
 
 -- An item's age (Holger, 3 Dec 2026): how many levels the player is past the level the item requires, so the higher,
 -- the sooner it wants replacing; false for an item that requires no level, nil while the game hasn't loaded it.
+-- An item that requires no level (the game says 0, as for the Ring of Iron Will on Forever, Holger in game, 3 Dec
+-- 2026) is aged from its item level instead; a shirt or tabard has no age.
 Age = function(guid, s)
     local reqs, level = PR.Get(guid, "game.itemRequiredLevels"), PR.GameState(guid).level
     local req = s.itemID and reqs and reqs[s.itemID]
-    if req == 0 then return false end
+    if req == 0 then
+        if s.slot == 4 or s.slot == 19 then return false end
+        req = s.itemLevel
+    end
     if not (req and level) then return nil end
     return math.max(0, level - req)
 end
@@ -269,6 +279,7 @@ Levels = function(n, bare)
 end
 -- A share as a whole number, rounded up, so that a share over a limit never reads as the limit itself
 local function Whole(w) return math.ceil(w - 1e-9) end
+local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
 
 -- The scale at the bottom of an item's tooltip: a strip of wear & tear from 0 to 100% in its colours, age read on top
 -- (0, a quarter, half and all of the item's age limit), durability below (100%, 50%, the rule's minimum, 0%),
@@ -341,6 +352,8 @@ local function ShowScale(a, w, limit)
     f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
     f:Show()
 end
+PR.TOTAL_WEAR_TEXT = "The wear & tear of every equipped item, each counted as much as the game makes its slot worth: "
+    .. "head, chest, legs and the main hand most, rings and neck least."
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
     .. "Age wears faster at higher levels; better items last longer."
 
@@ -519,6 +532,21 @@ function PR.DetailsTooltip(tip, guid)
         ShowScale(a, w, limit)
         return
     end
+    if tip == WEAR_TIP then                -- the whole character's wear & tear
+        local total, slot, worst, reds, n = PR.TotalWear(guid)
+        if not total then return end
+        local red = RedLimit()
+        T:SetText("Equipment", 0.6, 0.6, 0.6)
+        local c = PR.WearColor(total, red)
+        T:AddDoubleLine("Wear & tear", Whole(total) .. "%", 1, 1, 1, c[1], c[2], c[3])
+        local wc = PR.WearColor(worst, red)
+        T:AddDoubleLine("Worst item", ("%s %s%s%%|r"):format(ItemName(guid, PR.Row(guid, "equipment").slots[slot]),
+            ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), Whole(worst)), 1, 1, 1, 1, 1, 1)
+        local rc = reds > 0 and RED_TEXT or GREEN_TEXT
+        T:AddDoubleLine("Items in red", reds > 0 and ("%d of %d"):format(reds, n) or "None", 1, 1, 1, rc[1], rc[2], rc[3])
+        T:AddLine(PR.TOTAL_WEAR_TEXT, 1, 0.82, 0, true)
+        return
+    end
     if type(tip) == "number" then          -- an empty slot
         T:SetText(PR.SlotName(tip), 0.6, 0.6, 0.6)
         T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
@@ -526,44 +554,93 @@ function PR.DetailsTooltip(tip, guid)
     end
 end
 
--- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure. An
--- item: its icon in a plain grey frame, a bar along the bottom that fills with what is left of it (100% minus its wear &
--- tear), green, yellow or red by wear & tear; no bar while neither its durability nor its age is known. An empty slot:
--- the game's empty slot picture, dimmed; a slot no item fits yet at the player's level: a dashed grey frame and the
--- level it opens at.
+-- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure, in the
+-- game's own slot frames. An item: its icon, framed in its quality colour from Common up as in the character window, a
+-- bar along the bottom that fills with what is left of it (100% minus its wear & tear), green, yellow or red by wear &
+-- tear; no bar while neither its durability nor its age is known. An empty slot: the game's empty slot picture; a slot
+-- no item fits yet at the player's level: dimmed, a dashed grey frame and the level it opens at.
 local EMPTY_ICON = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands",
                      "Finger", "Finger", "Trinket", "Trinket", "Chest", "MainHand", "SecondaryHand", "Ranged", "Tabard" }
 for i, n in ipairs(EMPTY_ICON) do EMPTY_ICON[i] = "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. n end
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
-local ITEM_BORDER, LATER, EMPTY_BORDER = { 0.30, 0.30, 0.33 }, { 0.45, 0.45, 0.45 }, { 0.22, 0.22, 0.25 }
+local LATER = { 0.45, 0.45, 0.45 }
 local numberText = {}
 local function Number(n) numberText[n] = numberText[n] or tostring(n); return numberText[n] end
 local function DollRow(rows, guid, row)
     local e = pool.Doll(rows)
     local icons, level = PR.Get(guid, "game.itemIcons"), PR.GameState(guid).level
+    local quals = PR.Get(guid, "game.itemQualities")
     local red = RedLimit()
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         if s then
             local wear = PR.WearAndTear(Age(guid, s), s.durability, Limit(guid, s))
             local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
-            pool.Cell(e, slot, icon, ITEM_BORDER, nil, nil, false, false, s,
+            local q = s.itemID and quals and quals[s.itemID]
+            pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
                       wear and (100 - wear) / 100, wear and PR.WearColor(wear, red))
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
-            pool.Cell(e, slot, EMPTY_ICON[slot], later and LATER or EMPTY_BORDER, later and Number(first) or nil,
-                      later and LATER or nil, later, true, slot)
+            pool.Cell(e, slot, EMPTY_ICON[slot], later and LATER or nil, later and Number(first) or nil,
+                      later and LATER or nil, later, later, slot)
         end
     end
 end
 
--- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it)
+-- The whole character's wear & tear (Holger, 3 Dec 2026, his pick C): the weighted average of the equipped items'
+-- wear & tear, each slot counted as much as the game makes it worth (its share of an item's power): head, chest, legs
+-- and the main hand 1; shoulders, hands, waist, feet 0.75; trinkets 0.7; neck, back, wrists, rings, the off hand and
+-- the ranged slot 0.55 (for hunters the ranged slot 1 and the main hand 0.55); shirt and tabard don't count. Items
+-- whose wear & tear isn't known are left out. Returns the total (nil when no item counts), the worst item's slot and
+-- its wear & tear, how many items are red and how many count.
+PR.SLOT_WEIGHT = { 1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7, 0.7, 0.55, 1, 0.55, 0.55, 0 }
+local function SlotWeight(slot, class)
+    if class == "HUNTER" then
+        if slot == 18 then return 1 elseif slot == 16 then return 0.55 end
+    end
+    return PR.SLOT_WEIGHT[slot] or 0
+end
+function PR.TotalWear(guid, row)
+    row = row or PR.Row(guid, "equipment")
+    if not (row and row.known) then return nil end
+    local class, red = PR.Get(guid, "game.classFile"), RedLimit()
+    local sum, weights, worstSlot, worst, reds, n = 0, 0, nil, nil, 0, 0
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        local s = row.slots[slot]
+        local k = s and SlotWeight(slot, class) or 0
+        if k > 0 then
+            local w = PR.WearAndTear(Age(guid, s), s.durability, Limit(guid, s))
+            if w then
+                sum, weights, n = sum + w * k, weights + k, n + 1
+                if w > red then reds = reds + 1 end
+                if not worst or w > worst then worstSlot, worst = slot, w end
+            end
+        end
+    end
+    if weights == 0 then return nil end
+    return sum / weights, worstSlot, worst, reds, n
+end
+local percentText = {}
+local function Percent(w)
+    local n = Whole(w)
+    percentText[n] = percentText[n] or (n .. "%")
+    return percentText[n]
+end
+
+-- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
+-- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, the wear & tear on it, in its colour
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
     if not row.known then return One("Equipment", "Equipped items", NOT_GIVEN) end
     local rows = L()
+    local total = PR.TotalWear(guid, row)
+    if total then
+        pool.KeyTip(Bar(rows, "Wear & tear", Percent(total), 100 - total, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
+    else
+        Add(rows, "Wear & tear", "Unknown")
+    end
     DollRow(rows, guid, row)
     return Grp("Equipment", rows)
 end
