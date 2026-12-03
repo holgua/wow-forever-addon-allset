@@ -41,7 +41,9 @@ local ICON = { good = "Interface\\RaidFrame\\ReadyCheck-Ready",               --
                bad = "Interface\\RaidFrame\\ReadyCheck-NotReady",              -- fix it before the run
                unknown = "Interface\\RaidFrame\\ReadyCheck-Waiting" }          -- unknown, or not here yet
 PR.DETAILS_ICON = ICON
-local GREEN, YELLOW, RED = { 0.10, 0.75, 0.10 }, { 1, 0.82, 0 }, { 0.85, 0.10, 0.10 }        -- the bars
+-- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
+-- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
+local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 -- A yellow bar carries no icon (Holger, 3 Dec 2026): only all good and fix it before the run
 local ICON_OF = { [GREEN] = ICON.good, [RED] = ICON.bad }

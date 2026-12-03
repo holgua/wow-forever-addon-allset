@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.44-alpha
+
+- **Bars that look like the game's.** The details panel's bars now use the fill of the game's own modern health bars, darker on the left and lighter on the right, in the game's muted green, yellow and red, instead of the older texture with a bright stripe along the top. On a client without that texture they keep the older one.
+
 ## 0.43-alpha
 
 - **Bars fill with what you have left.** In the details panel every bar now works like a health bar: full and green is good, short and red is running out. Bags read *"8 / 54 free"* and fill by free slots; Buff food and Drinks fill by what is left (full at 20 or more). The colours change at the same points as before.

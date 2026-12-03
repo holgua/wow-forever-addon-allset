@@ -51,6 +51,7 @@ local function Obj(kind, parent)
     function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
     function o:SetValue(v) self.value = v end
     function o:SetStatusBarColor(r, g, b) self.r, self.g, self.b = r, g, b end
+    function o:SetStatusBarTexture(t) self.barTexture = t end
     function o:CreateFontString() local fs = Obj("FontString", self); self.children[#self.children + 1] = fs; return fs end
     function o:CreateTexture() local t = Obj("Texture", self); self.children[#self.children + 1] = t; return t end
     function o:CreateMaskTexture() return Obj("MaskTexture", self) end

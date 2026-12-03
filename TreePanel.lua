@@ -213,14 +213,22 @@ function PR.NewTreePanel(o)
         return lines[i]
     end
 
-    -- A value shown as a bar, as low as a row of text: the unit frames' status bar texture on a dark track with a thin
+    -- A value shown as a bar, as low as a row of text: the unit frames' health bar fill on a dark track with a thin
     -- dark border, the text centred on it. Made the first time a row needs one.
     local BAR_H = 14
+    -- The fill of the modern unit frames (Dragonflight and later): the white "-Status" atlas the game tints, its
+    -- gradient running from darker on the left to lighter on the right. The old UI-StatusBar texture (a bright top
+    -- highlight) only when the game doesn't have the atlas.
+    local MODERN_BAR = "UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status"
+    local function BarTexture()
+        if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(MODERN_BAR) then return MODERN_BAR end
+        return "Interface\\TargetingFrame\\UI-StatusBar"
+    end
     local function Bar(l)
         if not l.bar then
             local b = CreateFrame("StatusBar", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
             b:SetSize(VALUE_W, BAR_H)
-            b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+            b:SetStatusBarTexture(BarTexture())
             if b.SetBackdrop then
                 b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
                 b:SetBackdropColor(0, 0, 0, 0.6)
