@@ -3,6 +3,7 @@
 --
 --   PR.players[guid][key] = entry
 --   entry = { value, source = "local" | "network", enteredAt, updatedAt, ... }
+--   updatedAt is when the value (or its source) last changed: writing a value the entry already holds is no write.
 --
 -- A value gets in one of two ways. Local: this client wrote it (what the game shows about a member, Game.lua;
 -- the check and session state, Core.lua; your own shared rows, Items.lua). Network: another player's AllSet
@@ -55,7 +56,8 @@ local function Count(t, key)
     else t[key] = { n = 1, first = GetTime() } end
 end
 
--- Record a write on an entry: who wrote it and when (also when the value didn't change)
+-- Record a write on an entry: who wrote it and when. Called only when the value or its source changed (or the
+-- entry is new): writing what the cache already holds is no write, so it moves no time and counts nothing.
 local function Stamp(guid, key, e, source)
     local now = GetTime()
     e.source, e.updatedAt = source, now
@@ -63,12 +65,14 @@ local function Stamp(guid, key, e, source)
     Count(PR.cacheWrites, key)
 end
 
--- Write a value. Returns true when the value changed.
+-- Write a value. Returns true when the value changed. The same value from the same source is no write.
 function PR.Put(guid, key, value, source)
     local e = PR.Entry(guid, key)
     local changed = e.value ~= value
-    e.value = value
-    Stamp(guid, key, e, source)
+    if changed or e.source ~= source or not e.updatedAt then
+        e.value = value
+        Stamp(guid, key, e, source)
+    end
     return changed
 end
 
@@ -166,9 +170,10 @@ function PR.StoreOwnRows()
     for _, item in ipairs(PR.ITEMS) do
         local own = PR.OwnRow(item.name)
         local e = PR.Entry(me, item.name)
+        local changed = e.fp ~= own.fp or e.source ~= "local" or not e.updatedAt
         if e.fp ~= own.fp then e.value, e.unknown = PR.DecodeRow(item, own.value); e.fp = own.fp end
         e.heard, e.heardAt = own.fp, now
-        Stamp(me, item.name, e, "local")
+        if changed then Stamp(me, item.name, e, "local") end
     end
     PR.Put(me, "allset.protocol", PR.PROTOCOL, "local")
 end
@@ -179,10 +184,10 @@ function PR.ForgetShared(guid)
     if not p then return end
     for _, item in ipairs(PR.ITEMS) do
         local e = p[item.name]
-        if e then
+        if e and (e.value ~= nil or e.fp or e.heard) then
             e.value, e.fp, e.heard, e.parts, e.unknown = nil, nil, nil, nil, nil
             Stamp(guid, item.name, e, "local")
-        end
+        elseif e then e.parts = nil end
     end
     if p["allset.protocol"] then PR.Put(guid, "allset.protocol", nil, "local") end
 end
@@ -222,8 +227,9 @@ function PR.OnFingerprints(guid, fps, announce, hello)
             -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept,
             -- like every row, only on a client that shows something.
             if fp and item.inline and PR.hasChecked then
+                local changed = e.fp ~= fp or e.source ~= "network" or not e.updatedAt
                 if e.fp ~= fp then e.value, e.unknown = PR.DecodeRow(item, fp); e.fp = fp; arrived = true end
-                Stamp(guid, item.name, e, "network")
+                if changed then Stamp(guid, item.name, e, "network") end
             end
         end
     end
@@ -255,9 +261,10 @@ function PR.OnRow(guid, item, fp, value)
     if not p or not PR.hasChecked then return end            -- not in the group, or we show nothing
     local e = PR.Entry(guid, item)
     if fp ~= e.heard then e.parts = nil; return end
+    local changed = e.fp ~= fp or e.source ~= "network" or not e.updatedAt
     e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], value)
     e.fp, e.parts = fp, nil
-    Stamp(guid, item, e, "network")
+    if changed then Stamp(guid, item, e, "network") end
     if PR.OnRowArrived then PR.OnRowArrived(guid) end
     PR.Changed()
 end

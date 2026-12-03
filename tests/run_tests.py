@@ -948,10 +948,10 @@ check(dict(g32.AllSetDB.debugCollapsed.items()) == {"Cache": False},
 d = debug_panel(w32, LEAD)
 check(d["name"] == "Cira Moonwhisper", "panel: the player's name")
 check([x.split(":")[0] for x in d["groups"]] == CATEGORIES, "panel: ten categories in order: %r" % [x.split(":")[0] for x in d["groups"]])
-L0, N = " · local, 0 s ago", " · network, 2 min 13 s ago"
+L0, N = " · local, 2 min 13 s ago", " · network, 2 min 13 s ago"
 check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; Level = 19{L}; Role = Healer{L}; "
       "Location = Stormwind City{L}").replace("{L}", L0),
-      "panel: Player, every value read from the cache just now, locally: " + d["groups"][0])
+      "panel: Player, read from the game just now, unchanged since it entered the cache, so no write: " + d["groups"][0])
 check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 2{N}").replace("{N}", N),
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
 check(d["groups"][2] == "Talents: Unspent talent points = 2" + N, "panel: talents: " + d["groups"][2])
@@ -985,7 +985,7 @@ check(cache.startswith("Cache: Values = %d · %d local, %d network; Size = " % t
 EVERY = r"(once|all at once|more than 10 a second|every [\d.]+ (s|min|h))"
 COUNTED = r"[\w.]+ = (0 {n}s|1 {n} · once|\d+ {n}s · " + EVERY + ")"
 SUB = lambda n: "; ".join([COUNTED.format(n=n)] * 3)
-check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.\w+, [\w ]+; "
+check(re.search(r"; Size = \d+\.\d KB; Last update = 2 min 10 s ago · [\w.]+, [\w ]+; "
                 r"Oldest value = 2 min 13 s ago · addons, Arin Lightbringer; "
                 r"Players in sync = 3 of 5 · Missing: Dax Ironfoot \(No AllSet\), Eli Dawnshade \(Offline\); "
                 r"\[Unknown values\]; None = ; \[Values per player\]; (?:[A-Z][a-z]+ [A-Z][a-z]+ = \d+; ){5}"
@@ -1032,6 +1032,35 @@ debug_panel(w32, LEAD)
 check(g32.PR.Get(w32.guid("Borin Stonehand"), "game.status") == "afk", "cache: status still read, live, for the badges")
 open_panel(w32, LEAD, "Cira Moonwhisper")
 check(debug_panel(w32, LEAD)["name"] == "Cira Moonwhisper", "panel: opening another player's panel replaces it")
+# The open panel reads the game twice a second, but only a value that changed is a write
+GAME_KEYS = ("game.unit", "game.name", "game.displayName", "game.class", "game.classFile", "game.level", "game.role",
+             "game.zone", "game.status")
+def game_writes():
+    W = g32.PR.cacheWrites
+    return {k: (W[k].n if W[k] else 0) for k in GAME_KEYS}
+before, upd = game_writes(), g32.PR.CacheEntry(cira, "game.status").updatedAt
+reads = g32.PR.cacheReads["game.status"].n
+def tick(seconds):
+    for _ in range(int(seconds * 2)):
+        w32.now += 0.5
+        w32.run_only(LEAD)
+        w32.panel(LEAD)                          # the panel's twice-a-second redraw
+tick(30)
+check(g32.PR.cacheReads["game.status"].n > reads + 50, "cache: the open panel reads Cira's status twice a second")
+check(game_writes() == before and g32.PR.CacheEntry(cira, "game.status").updatedAt == upd,
+      "cache: 30 s with the panel open and nothing changing in the game write no game value: %r" % game_writes())
+w32.members[2]["afk"] = True                     # no event: only the panel's next read sees it
+w32.sync_roster(frames=False)
+tick(1)
+after = game_writes()
+check(g32.PR.Get(cira, "game.status") == "afk" and after["game.status"] == before["game.status"] + 1
+      and all(after[k] == before[k] for k in GAME_KEYS if k != "game.status"),
+      "cache: Cira goes AFK while her panel is open: one write, of game.status only: %r" % after)
+tick(30)
+check(game_writes() == after, "cache: and no more while she stays AFK")
+w32.members[2]["afk"] = False
+w32.sync_roster(frames=False)
+tick(1)
 # The tree: categories and subcategories open and close like the game's Statistics tab, and stay closed
 check(g32.DEBUG_TOGGLE("AddOns") and debug_panel(w32, LEAD)["groups"][8] == "AddOns (closed)",
       "panel: clicking a category bar closes it: only the bar is left")
