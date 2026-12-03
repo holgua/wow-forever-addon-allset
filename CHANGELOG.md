@@ -1,9 +1,16 @@
 # AllSet
 
-## 0.60-alpha
+## 0.61-alpha
 
 - **An AllSet tab on the character window.** Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open.
 - The AllSet button at the bottom left of the character sheet now opens the details panel next to those side tabs instead of over them.
+
+## 0.60-alpha
+
+- **Health and mana potions.** The details panel has a new Consumables group with Buff food, Plain food, Drinks, Health potions and Mana potions, each a bar with *"2 left"*. A potion bar is full at 5, red with none, yellow with 1 or 2, green from 3. Players without mana (warriors, rogues) have no Mana potions row, as they have no Drinks row. The Bags group now shows only bag space.
+- A potion counts when the game files it as a potion and its "Use:" line restores health or mana, and it fits your level: required level at most yours and at most 15 below it. A Rejuvenation Potion counts as both. Healthstones, elixirs, bandages and potions that do something else (Swiftness, Troll's Blood) don't count.
+- The debug panel's Food and drink category is now Consumables, with Health potions and Mana potions rows.
+- Potions travel in the same row as food and drink, so checks send no extra messages. A player whose AllSet is older shows *"Unknown, older AllSet"* for potions.
 
 ## 0.59-alpha
 

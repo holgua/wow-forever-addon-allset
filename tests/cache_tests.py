@@ -340,6 +340,16 @@ for m_ in parts:
 wc4.deliver()
 check(gb.PR.CacheEntry(cira, "addons").fp is None and gb.PR.CacheEntry(cira, "addons").parts is None,
       "parts: a client that never checked keeps no rows and no parts")
+# Rows go to the whole group, so most parts that pass by are for someone else: a row already held is ignored
+arrive(parts)
+check(P.RowStatus(cira, "addons") == "here" and e.parts is None, "parts: setup, Cira's row is held")
+held = e.updatedAt
+arrive(parts[:1])
+check(e.parts is None and P.RowsArriving() == 0 and e.updatedAt == held,
+      "parts: a part of a row already held is ignored (parts %r)" % e.parts)
+check(not P.WantsRow(cira, "addons", e.fp) and not P.WantsRow(cira, "addons", "ZZZZZZ")
+      and not P.WantsRow("Player-1-99999999", "addons", "ZZZZZZ"),
+      "parts: not wanted: the row held, another version while the one announced is held, a player not in the group")
 
 # ---------------------------------------------------------------------------
 # C5. Players leaving, joining again, and late messages
