@@ -3120,6 +3120,10 @@ g47c.GameTooltip.Hide(g47c.GameTooltip)
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
 exec(compile(open(CACHE_TESTS).read(), CACHE_TESTS, "exec"))
 
+# The daily game client check: unit tests for scripts/client_check.py
+CLIENT_CHECK_TESTS = os.path.join(HERE, "client_check_tests.py")
+exec(compile(open(CLIENT_CHECK_TESTS).read(), CLIENT_CHECK_TESTS, "exec"))
+
 # ---------------------------------------------------------------------------
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
