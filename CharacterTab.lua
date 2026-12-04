@@ -175,7 +175,13 @@ local function DressClassic(b)
     icon:SetAllPoints(b)
     b.icon = icon
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
+    -- Added onto the icon, never laid over it: as a plain checked texture it drew a black square with a yellow edge
+    -- over the icon while the panel was open (Holger's screenshot, 4 Dec 2026)
+    local lit = b:CreateTexture(nil, "OVERLAY")
+    lit:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    lit:SetBlendMode("ADD")
+    lit:SetAllPoints(b)
+    b:SetCheckedTexture(lit)
 end
 
 -- On the window itself, not on the tabs' own frame (it may clip what is outside its tabs), above the window's edge.

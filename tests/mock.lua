@@ -90,6 +90,8 @@ end
 function SHARED.SetHighlightTexture(self, t) self.highlight = t end
 function SHARED.GetHighlightTexture(self) return rawget(self, "highlight") end
 function SHARED.SetCheckedTexture(self, t) self.checkedTex = t end
+function SHARED.SetBlendMode(self, m) self.blend = m end
+function SHARED.GetBlendMode(self) return rawget(self, "blend") or "BLEND" end
 function SHARED.GetCheckedTexture(self) return rawget(self, "checkedTex") end
 function SHARED.SetChecked(self, v) self.checked = v and true or false end
 -- shared, not a field of every object: a new field would change the order pairs() walks a frame's fields in

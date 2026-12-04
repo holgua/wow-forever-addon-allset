@@ -2235,6 +2235,10 @@ check(not dp37.IsShown(dp37) and not ct.checked and not ct.selected.shown, "char
 g37.PR.ShowOwnDetailsPanel(None, False)
 ct.sc.OnUpdate(ct, 0.3)
 check(ct.checked and ct.selected.shown, "character tab: lit while your panel is open, however it was opened")
+check(ct.selected.layer == "OVERLAY" and ct.selected.atlasName == "common-sidetab-selected" and ct.icon.layer == "ARTWORK"
+      and c37.eval("AllSetCharacterTab:GetCheckedTexture() == nil"),
+      "character tab: lit, only the game's selected frame shows over the icon (no checked texture: it went black, "
+      "Holger, 4 Dec 2026)")
 g37.PR.HideDetailsPanel()
 ct.sc.OnUpdate(ct, 0.3)
 check(not ct.checked, "character tab: dark once it is closed")
@@ -2258,8 +2262,10 @@ check(t0 is not None and t0.point == "BOTTOMLEFT" and c0t.eval("AllSetCharacterT
       and t0.relPoint == "BOTTOMRIGHT" and t0.x == 0 and t0.y == 36,
       "character tab: no side tabs at all: low on the window's right edge")
 check(t0.w == 32 and t0.h == 32 and t0.bg.tex == "Interface\\SpellBook\\SpellBook-SkillLineTab" and t0.bg.y == 11
-      and t0.highlight is not None and t0.checkedTex is not None and c0t.eval("rawget(AllSetCharacterTab, 'selected') == nil"),
-      "character tab: no side tabs to copy: the classic 32 px side tab with its highlight and lit look")
+      and t0.highlight is not None and t0.checkedTex is not None and t0.checkedTex.blend == "ADD"
+      and t0.checkedTex.layer == "OVERLAY" and t0.checkedTex.tex == "Interface\\Buttons\\CheckButtonHilight" and c0t.eval("rawget(AllSetCharacterTab, 'selected') == nil"),
+      "character tab: no side tabs to copy: the classic 32 px side tab with its highlight and lit look, the lit look "
+      "added onto the icon (as a plain checked texture it drew a black square over it, Holger, 4 Dec 2026)")
 
 # 42d. The game's windows are the player's to open and close (Holger in game, 4 Dec 2026: the self-test's ToggleCharacter
 # ran the character window's OnShow and OnHide tainted by AllSet, and the game's health text failed on a secret value,

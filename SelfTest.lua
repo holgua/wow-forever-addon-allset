@@ -258,6 +258,15 @@ steps[#steps + 1] = function()
         Report(ok, ok and "Character window: no side tabs found, AllSet's side tab on the window's right edge"
             or "Character window: no side tabs found, AllSet's side tab not on the window's right edge")
     end
+    -- Lit while your details panel is open: the lit art adds light or is the game's own selected frame, never a
+    -- texture laid over the icon (until 0.97-alpha a black square with a yellow edge, Holger's screenshot, 4 Dec 2026)
+    if Visible(tab) and rt then
+        local lit = tab.GetCheckedTexture and tab:GetCheckedTexture()
+        local ok = not (type(lit) == "table" and lit.GetBlendMode and lit:GetBlendMode() ~= "ADD"
+            and not (lit.GetAtlas and lit:GetAtlas()))
+        Report(ok, ok and "Character window: AllSet's side tab lit keeps its icon visible"
+            or "Character window: AllSet's side tab lit covers its icon")
+    end
     local button = _G.AllSetCharacterButton
     if button then
         local rb = Rect(button)
