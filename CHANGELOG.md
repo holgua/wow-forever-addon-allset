@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.87-alpha
+## 0.88-alpha
 
 - **Fixed: Pawn's upgrade arrow missing on an empty slot.** With the off hand empty, Pawn counts a one-handed weapon in the bags as an upgrade for it, but the details panel drew the arrow only on slots with an item, so it showed nowhere. An empty slot now gets the arrow too, and its tooltip says *Pawn: an upgrade for this slot is in the bags* under *Not equipped*.
+
+## 0.87-alpha
+
+- **Fixed: potions, food or drinks sometimes never counted for a whole session.** Right after login the game can name an item before it has loaded the item's "Use:" text. AllSet read the bags three times within a second as other items loaded, then gave up on the item until the next reload, so a German druid's two Geringer Manatrank (Lesser Mana Potion) showed *0 left* and the tooltip *None*. AllSet now reads such an item again every 5 seconds by itself and gives up only after a minute.
 
 ## 0.86-alpha
 
