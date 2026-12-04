@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.117-alpha
+
+- **Empty slot bars as wide as the others.** The dark red bar next to an empty slot on the paper doll now has the same black border and width as the green bars.
+
 ## 0.116-alpha
 
 - **Where every item sits.** Hovering Condition above the paper doll shows a map of every equipped item by its age and durability, in the colours of its condition: bigger icons count more, the worst item is framed in white, and empty slots sit in the red corner.
