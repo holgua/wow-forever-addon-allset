@@ -97,7 +97,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A CHANGELOG.md changes
           git commit -m "Release $next"
-          if ! git push origin HEAD:main; then
+          git tag "$next"
+          # The Release commit and its tag go in one atomic push: both land or neither. Pushed one after the other,
+          # 0.95-alpha's tag (0.5 s after its commit, 4 Dec 2026) reached a GitHub server that didn't have the
+          # commit yet and was refused ("missing necessary objects"), leaving a Release commit without a tag.
+          if ! git push --atomic origin HEAD:main "refs/tags/$next"; then
             # Another merge landed while this run tested main. It may change only docs, which starts no release:
             # a new run tests main as it is now and releases everything in it.
             echo "::notice::main moved on while this run tested it; a new run releases main as it is now."
@@ -105,8 +109,6 @@ jobs:
             echo "version=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git tag "$next"
-          git push origin "refs/tags/$next"
           echo "Released $next."
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
