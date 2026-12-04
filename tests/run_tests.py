@@ -1,6 +1,7 @@
 """End-to-end tests for AllSet: each simulated player runs its own copy of the add-on.
 
 Run:  pip install lupa  &&  python tests/run_tests.py
+Prints only the failed checks and the summary line; -v (--verbose) prints every check.
 """
 import os
 import random
@@ -9,7 +10,9 @@ import sys
 from lupa import lua51
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ADDON_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(HERE)
+VERBOSE = any(a in ("-v", "--verbose") for a in sys.argv[1:])
+ARGS = [a for a in sys.argv[1:] if a not in ("-v", "--verbose")]
+ADDON_DIR = ARGS[0] if ARGS else os.path.dirname(HERE)
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
@@ -4809,9 +4812,21 @@ sys.path.insert(0, HERE)
 import visual  # noqa: E402
 visual.run(globals())
 
+
+
+def report_lines(res, verbose):
+    """The lines a run prints: every check with -v, otherwise only the failed ones; then the summary line."""
+    lines = [("PASS " if ok else "FAIL ") + n for ok, n in res if n and (verbose or not ok)]
+    return lines + ["%d passed, %d failed" % (len([1 for ok, n in res if ok and n]), len([1 for ok, n in res if not ok and n]))]
+
+
+sample = [(True, "a"), (False, "b"), (True, "c"), (True, "")]
+check(report_lines(sample, False) == ["FAIL b", "2 passed, 1 failed"],
+      "output: a quiet run prints only the failed checks and the summary line")
+check(report_lines(sample, True) == ["PASS a", "FAIL b", "PASS c", "2 passed, 1 failed"],
+      "output: -v prints every check in order, then the summary line")
+check(report_lines([(True, "a")], False) == ["1 passed, 0 failed"], "output: a quiet run with no failures prints one line")
+
 fails = [n for ok, n in results if not ok and n]
-for ok, n in results:
-    if n:
-        print(("PASS " if ok else "FAIL ") + n)
-print("%d passed, %d failed" % (len([1 for ok, n in results if ok and n]), len(fails)))
+print("\n".join(report_lines(results, VERBOSE)))
 sys.exit(1 if fails else 0)
