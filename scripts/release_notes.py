@@ -6,7 +6,12 @@ game's AddOns list). The Release workflow picks the next version, moves every fr
 and deletes the fragments, so two pull requests never touch the same line.
 
   python scripts/release_notes.py check               fails on a fragment that doesn't follow the format
-  python scripts/release_notes.py release <version>   writes the fragments into CHANGELOG.md and deletes them
+  python scripts/release_notes.py release <version>   writes the fragments into CHANGELOG.md and deletes them, then
+                                                      Changelog.lua from it
+  python scripts/release_notes.py lua                 writes Changelog.lua from CHANGELOG.md
+
+Changelog.lua is the changelog for the debug panel's Changelog tab in the game (PR.CHANGELOG). The release writes it
+with CHANGELOG.md, so the zip of every version carries the notes up to that version.
 """
 import os
 import re
@@ -73,6 +78,64 @@ def release(changelog, fragments, version):
     return head + "## %s\n\n%s\n\n" % (version, body) + rest
 
 
+LUA = "Changelog.lua"
+
+
+def entries(changelog):
+    """The versions in CHANGELOG.md, newest first: [(version, [(headline, text)])]. Every line under a version is one
+    entry; a "**Headline.**" at its start is its headline ("" without one). Markdown marks are taken out."""
+    out = []
+    for m in re.finditer(r"^## (\S+)[ \t]*\n(.*?)(?=^## |\Z)", changelog, re.S | re.M):
+        items = []
+        for line in m.group(2).splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("- "):
+                line = line[2:].strip()
+            head = ""
+            h = re.match(r"\*\*(.+?)\*\*\s*(.*)$", line)
+            if h:
+                head, line = h.group(1).strip(), h.group(2).strip()
+            items.append((plain(head), plain(line)))
+        out.append((m.group(1), items))
+    return out
+
+
+def plain(s):
+    """Markdown taken out: **bold**, *italic* and `code` keep their words"""
+    s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
+    s = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", s)
+    return re.sub(r"`([^`]*)`", r"\1", s)
+
+
+def quote(s):
+    """A Lua string; "|" doubled, since the game's font strings read it as the start of a code"""
+    s = s.replace("\\", "\\\\").replace('"', '\\"').replace("|", "||")
+    return '"%s"' % s
+
+
+def lua(changelog):
+    """Changelog.lua for the debug panel's Changelog tab"""
+    lines = ["-- AllSet: the changelog, newest version first, for the debug panel's Changelog tab. Written by",
+             "-- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.",
+             "-- PR.CHANGELOG = { { version, { { headline (\"\" without one), text }, ... } }, ... }",
+             "local _, ns = ...", "local PR = ns.PR", "", "PR.CHANGELOG = {"]
+    for version, items in entries(changelog):
+        lines.append("    { %s, {" % quote(version))
+        for head, text in items:
+            lines.append("        { %s, %s }," % (quote(head), quote(text)))
+        lines.append("    } },")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def write_lua():
+    changelog = open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read()
+    with open(os.path.join(ROOT, LUA), "w", encoding="utf-8", newline="\n") as f:
+        f.write(lua(changelog))
+
+
 def main(argv):
     names = order(os.listdir(CHANGES)) if os.path.isdir(CHANGES) else []
     texts = [(n, open(os.path.join(CHANGES, n), encoding="utf-8").read()) for n in names]
@@ -87,7 +150,12 @@ def main(argv):
             f.write(release(changelog, texts, argv[1]))
         for n in names:
             os.remove(os.path.join(CHANGES, n))
-        print("%s: %d changelog fragments moved into CHANGELOG.md." % (argv[1], len(names)))
+        write_lua()
+        print("%s: %d changelog fragments moved into CHANGELOG.md, %s written." % (argv[1], len(names), LUA))
+        return 0
+    if argv[:1] == ["lua"]:
+        write_lua()
+        print("%s written from CHANGELOG.md." % LUA)
         return 0
     print(__doc__)
     return 2

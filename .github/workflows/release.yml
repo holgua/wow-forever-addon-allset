@@ -5,7 +5,8 @@
 #
 # 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job on main as
 #    it is now: tests, then the next version MAJOR.<highest N so far + 1>[-CHANNEL] (N starts at 1). The changelog
-#    fragments in changes/ go into CHANGELOG.md under that version and are deleted (scripts/release_notes.py,
+#    fragments in changes/ go into CHANGELOG.md under that version and are deleted, and Changelog.lua (the debug
+#    panel's Changelog tab) is written from it (scripts/release_notes.py,
 #    Holger, 4 Dec 2026: pull requests no longer write the version, so two of them never collide), committed to
 #    main as "Release <version>" and tagged. Nothing is released when a version already contains the pushed commit
 #    (its push arrived after a later one's). When main moved on while the tests ran, a new run releases main.
@@ -95,7 +96,7 @@ jobs:
           python scripts/release_notes.py release "$next"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A CHANGELOG.md changes
+          git add -A CHANGELOG.md changes Changelog.lua
           if git diff --cached --quiet; then
             # CHANGELOG.md already has $next on top and no fragment is waiting: an earlier run committed
             # "Release $next" but its tag never reached GitHub (0.95-alpha, 4 Dec 2026). Tag main as it is now.
