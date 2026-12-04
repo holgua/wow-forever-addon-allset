@@ -1,9 +1,12 @@
 -- AllSet: a tab of its own on the character window, below the game's side tabs (Holger, 3 Dec 2026; it showed there
 -- in 0.78-alpha, was removed in 0.79-alpha on a self-test that couldn't find Forever's tabs, and is back, Holger,
--- 4 Dec 2026: "BRING IT BACK"). A 32 px side tab of the classic look (SpellBook-SkillLineTab) around AllSet's icon,
--- as 0.78-alpha drew it on Forever. A click opens your own details panel right of the side tabs and lights the tab; a
--- second click closes it. Display only: it decides nothing, reads no player state, and never shows, hides or changes
--- the character window or its tabs (that taints them: secret values then fail in the game's own code).
+-- 4 Dec 2026: "BRING IT BACK"). It looks like the tab above it (Holger, 4 Dec 2026: until 0.96-alpha a 32 px classic
+-- tab, smaller than Forever's): as big as Forever's last side tab, in the same art (LargeSideTabButtonTemplate, read
+-- from that tab: its Background, Mask, SelectedTexture and HighlightTexture atlases), AllSet's icon cut by the mask
+-- like theirs; without side tabs or their art, the classic 32 px tab (SpellBook-SkillLineTab). A click opens your own
+-- details panel right of the side tabs and lights the tab; a second click closes it. Display only: it decides nothing,
+-- reads no player state, and never shows, hides or changes the character window or its tabs (that taints them: secret
+-- values then fail in the game's own code).
 local _, ns = ...
 local PR = ns.PR
 
@@ -15,6 +18,13 @@ local MAX_ASPECT = 1.5             -- and about square (Forever's are a little t
 local GAP, MAX_GAP = 2, 8          -- below the last tab: as far as the tabs are apart (Forever's: 2), never over it
 local LOW = 36                     -- with no side tabs: this far above the window's bottom right
 local BG_TOP = 11                  -- the classic tab's art reaches this far above the tab: kept clear of the last one
+-- Forever's side tabs (Blizzard_SharedXML's LargeSideTabButtonTemplate and SidePanelTabButtonMixin, read 4 Dec 2026):
+-- the tab as wide as the common-sidetab atlas and 5 px less tall, each piece of art centred at its atlas size, the icon
+-- 50 px (CharacterFrameModeSideTabTemplate's fillToInterior), its edge trimmed, 3 px left of the centre, 1 px right and
+-- down while pressed
+local ART = { Background = "common-sidetab", Mask = "common-sidetab-mask", SelectedTexture = "common-sidetab-selected",
+              HighlightTexture = "common-sidetab-hover" }
+local ICON_SIZE, ICON_X, ICON_TRIM = 50, -3, 0.03125
 
 local tab
 
@@ -92,15 +102,69 @@ local function Place(window, tabs)
     if prev and prev:GetBottom() and last:GetTop() then
         gap = math.min(MAX_GAP, math.max(0, (prev:GetBottom() - last:GetTop()) * Scale(last, window)))
     end
-    tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -(gap + BG_TOP))
+    tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -(gap + (tab.modern and 0 or BG_TOP)))
 end
 
--- On the window itself, not on the tabs' own frame (it may clip what is outside its tabs), above the window's edge
-local function Make(window)
-    local b = CreateFrame("CheckButton", "AllSetCharacterTab", window)
-    b:SetFrameLevel(window:GetFrameLevel() + 10)
+-- The art of the game's side tab, read from one of them: an atlas name per piece, nil when it has none (no template)
+local function GameArt(model)
+    local bg = model and type(model.Background) == "table" and model.Background.GetAtlas and model.Background:GetAtlas()
+    if not bg then return nil end
+    local art = {}
+    for key, default in pairs(ART) do
+        local t = type(model[key]) == "table" and model[key]
+        art[key] = t and t.GetAtlas and t:GetAtlas() or default
+    end
+    return art
+end
+
+-- Lit while your own details panel is open: the game's selected art, or the classic checked look
+local function Light(b, on)
+    b:SetChecked(on)
+    if b.modern then b.selected:SetShown(on) end
+end
+
+-- Forever's look: the model tab's size, its art centred at the atlases' own size, the icon masked like theirs
+local function DressModern(b, model, art)
+    local w, h = model:GetSize()
+    b:SetSize(w and w > 0 and w or 44, h and h > 0 and h or 50)
+    b.modern = true
+    local function Art(layer, atlas)
+        local t = b:CreateTexture(nil, layer)
+        t:SetAtlas(atlas, true)
+        t:SetPoint("CENTER", b, "CENTER", 0, 0)
+        return t
+    end
+    b.bg = Art("BACKGROUND", art.Background)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(ICON)
+    local iw, ih
+    if type(model.Icon) == "table" and model.Icon.GetSize then iw, ih = model.Icon:GetSize() end
+    icon:SetSize(iw and iw > 0 and iw or ICON_SIZE, ih and ih > 0 and ih or ICON_SIZE)
+    icon:SetTexCoord(ICON_TRIM, 1 - ICON_TRIM, ICON_TRIM, 1 - ICON_TRIM)
+    icon:SetPoint("CENTER", b, "CENTER", ICON_X, 0)
+    if b.CreateMaskTexture then
+        local mask = b:CreateMaskTexture(nil, "ARTWORK")
+        mask:SetAtlas(art.Mask, true)
+        mask:SetPoint("CENTER", b, "CENTER", 0, 0)
+        icon:AddMaskTexture(mask)
+        b.mask = mask
+    end
+    b.icon = icon
+    b.selected = Art("OVERLAY", art.SelectedTexture)
+    b.selected:Hide()
+    b.hover = Art("HIGHLIGHT", art.HighlightTexture)
+    b:SetScript("OnMouseDown", function(self, button)
+        if button == "LeftButton" then self.icon:SetPoint("CENTER", self, "CENTER", ICON_X + 1, -1) end
+    end)
+    b:SetScript("OnMouseUp", function(self)
+        self.icon:SetPoint("CENTER", self, "CENTER", ICON_X, 0)
+    end)
+end
+
+-- The classic side tab, where the game has no side tabs to copy
+local function DressClassic(b)
+    b.modern = false
     b:SetSize(SIZE, SIZE)
-    b:RegisterForClicks("LeftButtonUp")
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
     bg:SetSize(64, 64)
@@ -111,11 +175,27 @@ local function Make(window)
     icon:SetAllPoints(b)
     b.icon = icon
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
+    -- Added onto the icon, never laid over it: as a plain checked texture it drew a black square with a yellow edge
+    -- over the icon while the panel was open (Holger's screenshot, 4 Dec 2026)
+    local lit = b:CreateTexture(nil, "OVERLAY")
+    lit:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    lit:SetBlendMode("ADD")
+    lit:SetAllPoints(b)
+    b:SetCheckedTexture(lit)
+end
+
+-- On the window itself, not on the tabs' own frame (it may clip what is outside its tabs), above the window's edge.
+-- Dressed like the tab given (the last side tab shown), or classic without one
+local function Make(window, model)
+    local b = CreateFrame("CheckButton", "AllSetCharacterTab", window)
+    b:SetFrameLevel(window:GetFrameLevel() + 10)
+    b:RegisterForClicks("LeftButtonUp")
+    local art = GameArt(model)
+    if art then DressModern(b, model, art) else DressClassic(b) end
     b:SetScript("OnClick", function(self)
         if OwnPanelOpen() then PR.HideDetailsPanel()
         else PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end
-        self:SetChecked(OwnPanelOpen())
+        Light(self, OwnPanelOpen())
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -131,7 +211,7 @@ local function Make(window)
         if acc < 0.2 then return end
         acc = 0
         local open = OwnPanelOpen()
-        if self:GetChecked() ~= open then self:SetChecked(open) end
+        if self:GetChecked() ~= open then Light(self, open) end
     end)
     return b
 end
@@ -147,10 +227,10 @@ function PR.UpdateCharacterTab(late)
             C_Timer.After(0, function() PR.UpdateCharacterTab(true) end)
             return
         end
-        tab = Make(window)
+        tab = Make(window, tabs[#tabs])
     end
     Place(window, tabs)
-    tab:SetChecked(OwnPanelOpen())
+    Light(tab, OwnPanelOpen())
     if not late then C_Timer.After(0, function() PR.UpdateCharacterTab(true) end) end
 end
 
