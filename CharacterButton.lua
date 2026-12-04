@@ -60,10 +60,13 @@ local function Make(parent)
     if wrist then b:SetPoint("TOPLEFT", wrist, "BOTTOMLEFT", WRIST_X, WRIST_Y)
     else b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 22, 14) end
 
-    -- Right of the window's side tabs, level with the first; right of the window without them
+    -- Right of the window's side tabs, level with the first (Forever's column of them, CharacterFrame.ModeTabs, 64 px
+    -- wide at the window's top right, 30 below its top; Forever's CharacterFrame.xml, read 4 Dec 2026); right of the
+    -- window without them. Reads where they are, changes nothing on them
     b:SetScript("OnClick", function(self)
-        local tabs = CharacterFrame and PR.CharacterSideTabs(CharacterFrame)
-        PR.ShowOwnDetailsPanel(tabs and tabs[1] or CharacterFrame or self, false)
+        local window = CharacterFrame
+        local tabs = window and type(window.ModeTabs) == "table" and window.ModeTabs.GetRight and window.ModeTabs or nil
+        PR.ShowOwnDetailsPanel(tabs or window or self, false)
     end)
     b:SetScript("OnEnter", Tooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)

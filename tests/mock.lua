@@ -29,7 +29,7 @@ local function NOOP() end
 -- Methods only some tests need, shared by every object so making one costs nothing more
 SHARED = {}
 -- Where a frame sits on screen (left, right, top, bottom set by a test), what it holds, and its textures as the
--- game hands them back (the character window's side tabs are found and copied this way)
+-- game hands them back
 -- a Line: its ends as { point, relativeTo, x, y } (shared, so every fake frame stays as small as before)
 function SHARED.CreateLine(self, _, layer) local l = self:CreateTexture(nil, layer); l.kind = "Line"; return l end
 function SHARED.SetStartPoint(self, p, rel, x, y) self.from = { p, rel, x, y } end
@@ -41,10 +41,17 @@ function SHARED.GetBottom(self) return rawget(self, "bottom") end
 function SHARED.GetChildren(self) return (table.unpack or unpack)(rawget(self, "frames") or {}) end
 function SHARED.GetRegions(self)
     local r = {}
-    for _, c in ipairs(self.children) do if c.kind == "Texture" or (RECORD and c.kind == "FontString") then r[#r + 1] = c end end
+    for _, c in ipairs(self.children) do if c.kind == "Texture" or c.kind == "MaskTexture" or (RECORD and c.kind == "FontString") then r[#r + 1] = c end end
     return (table.unpack or unpack)(r)
 end
-function SHARED.IsObjectType(self, t) return self.kind == t or (t == "Button" and self.kind == "CheckButton") end
+-- As the game's widget types inherit: a Button, CheckButton, StatusBar and the rest are Frames too
+local NOT_FRAMES = { Texture = true, MaskTexture = true, FontString = true, Line = true, GameTooltip = false }
+function SHARED.IsObjectType(self, t)
+    return self.kind == t or (t == "Button" and self.kind == "CheckButton") or (t == "Frame" and not NOT_FRAMES[self.kind])
+end
+function SHARED.EnableMouse(self, v) self.mouse = v and true or false end
+function SHARED.IsMouseEnabled(self) return rawget(self, "mouse") or false end
+function SHARED.GetAlpha(self) return rawget(self, "alpha") or 1 end
 function SHARED.GetDrawLayer(self) return rawget(self, "layer") end
 function SHARED.GetTexture(self) return rawget(self, "tex") end
 function SHARED.GetAtlas(self) return rawget(self, "atlasName") end
@@ -154,7 +161,9 @@ local function Obj(kind, parent)
         return fs
     end
     function o:CreateTexture(_, layer) local t = Obj("Texture", self); t.layer = layer; self.children[#self.children + 1] = t; return t end
-    function o:CreateMaskTexture() return Obj("MaskTexture", self) end
+    function o:CreateMaskTexture(_, layer)
+        local m = Obj("MaskTexture", self); m.layer = layer; self.children[#self.children + 1] = m; return m
+    end
     return setmetatable(o, { __index = function(_, k) return SHARED[k] or NOOP end })     -- one function: keeps garbage counts about AllSet
 end
 FRAMES = {}
@@ -168,6 +177,9 @@ function CreateFrame(kind, name, parent, template)
     o.template = template or false
     if template == "ButtonFrameTemplate" then
         o.NineSlice, o.Bg, o.Inset = Obj("Frame", o), Obj("Texture", o), Obj("Frame", o)
+        -- the border over the whole window, as the game's template sets it (setAllPoints): a child of the window as big as it
+        o.frames = { o.NineSlice }
+        o.NineSlice:SetAllPoints(o)
         o.PortraitContainer = Obj("Frame", o)
         o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
         o.CloseButton = Obj("Button", o)
@@ -619,47 +631,50 @@ if CHARACTER_SHEET ~= false then
             end
         end
     end
-    -- The window's side tabs down its right edge (SIDE_TABS of them, 2 by default): a frame texture, the icon
-    -- (NormalTexture), a highlight and a checked texture each, 40 px squares 8 px apart
     CharacterFrame.left, CharacterFrame.right, CharacterFrame.top, CharacterFrame.bottom = 100, 700, 800, 300
-    for i = 1, SIDE_TABS or 2 do
-        local t = CreateFrame("CheckButton", "FakeCharacterSideTab" .. i, CharacterFrame)
-        t:SetSize(40, 40)
-        t:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 2, -40 - (i - 1) * 48)
-        t.left, t.right, t.top, t.bottom = 702, 742, 760 - (i - 1) * 48, 720 - (i - 1) * 48
-        local frame = t:CreateTexture(nil, "BACKGROUND")
-        frame:SetTexture("Interface\\FakeSideTab\\Frame"); frame:SetSize(48, 48); frame:SetPoint("CENTER", t, "CENTER", 2, 0)
-        local icon = t:CreateTexture(nil, "ARTWORK")
-        icon:SetTexture("Interface\\FakeSideTab\\Icon" .. i); icon:SetPoint("TOPLEFT", t, "TOPLEFT", 3, -3)
-        t.GetNormalTexture = function() return icon end
-        local hl = t:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture("Interface\\FakeSideTab\\Highlight"); t:SetHighlightTexture(hl)
-        local ck = t:CreateTexture(nil, "OVERLAY"); ck:SetTexture("Interface\\FakeSideTab\\Checked"); t:SetCheckedTexture(ck)
-    end
-    -- Forever's own column (SIDE_TABS_FOREVER, as on Forever 1.60.1): CharacterFrame.ModeTabs.Tabs, the tabs three
-    -- levels below the window in a frame that clips, a little taller than wide, 2 px apart from 30 below the top, a
-    -- background atlas, an Icon and a SelectedTexture shown on the open one, no checked texture
-    if SIDE_TABS_FOREVER then
-        local modeTabs = CreateFrame("Frame", nil, CharacterFrame)
-        modeTabs.clips = true
+    -- The window's side tabs (SIDE_TABS of them, 0 for none, as Forever's CharacterFrame.xml and Blizzard_SharedXML's
+    -- LargeSideTabButtonTemplate make it, read 4 Dec 2026): CharacterFrame.ModeTabs (CharacterFrameModeTabs, 64 x 384,
+    -- its top left 30 below the window's top right), and in it the tabs, plain Frames that take clicks (not Buttons),
+    -- 2 px apart; each with a Background atlas, an Icon cut by a Mask, a SelectedTexture shown on the open one, a TabGlow
+    -- at alpha 0, a HighlightTexture in the HIGHLIGHT layer, and SetChecked from SidePanelTabButtonMixin
+    if (SIDE_TABS or 0) > 0 then
+        local modeTabs = CreateFrame("Frame", "CharacterFrameModeTabs", CharacterFrame)
         modeTabs.level = 5
-        local column = CreateFrame("Frame", nil, modeTabs)
+        modeTabs:SetSize(64, 384)
+        modeTabs:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 0, -30)
         CharacterFrame.ModeTabs = modeTabs
         modeTabs.Tabs = {}
-        for i = 1, SIDE_TABS_FOREVER do
-            local t = CreateFrame("CheckButton", nil, column)
+        for i = 1, SIDE_TABS do
+            local t = CreateFrame("Frame", "CharacterFrameModeTab" .. i, modeTabs)
+            t:EnableMouse(true)
             t.level = 7
             t:SetSize(44, 50)
-            t:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 0, -30 - (i - 1) * 52)
+            if i == 1 then t:SetPoint("TOPLEFT", modeTabs, "TOPLEFT", 0, 0)
+            else t:SetPoint("TOPLEFT", modeTabs.Tabs[i - 1], "BOTTOMLEFT", 0, -2) end
             t.left, t.right, t.top, t.bottom = 700, 744, 770 - (i - 1) * 52, 720 - (i - 1) * 52
             t.Background = t:CreateTexture(nil, "BACKGROUND"); t.Background:SetAtlas("common-sidetab")
             t.Background:SetPoint("CENTER", t, "CENTER", 0, 0)
             t.Icon = t:CreateTexture(nil, "ARTWORK"); t.Icon:SetAtlas("FakeForeverIcon" .. i)
-            t.Icon:SetPoint("CENTER", t, "CENTER", -2, 0)
+            t.Icon:SetSize(50, 50); t.Icon:SetPoint("CENTER", t, "CENTER", -3, 0)
+            t.Mask = t:CreateMaskTexture(nil, "ARTWORK"); t.Mask:SetAtlas("common-sidetab-mask")
+            t.Mask:SetSize(44, 55); t.Mask:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.Icon:AddMaskTexture(t.Mask)
             t.SelectedTexture = t:CreateTexture(nil, "OVERLAY"); t.SelectedTexture:SetAtlas("common-sidetab-selected")
             t.SelectedTexture:SetPoint("CENTER", t, "CENTER", 0, 0)
             t.SelectedTexture.shown = i == 1
+            t.TabGlow = t:CreateTexture(nil, "OVERLAY"); t.TabGlow:SetAtlas("common-sidetab-selected")
+            t.TabGlow:SetAlpha(0); t.TabGlow:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.HighlightTexture = t:CreateTexture(nil, "HIGHLIGHT"); t.HighlightTexture:SetAtlas("common-sidetab-hover")
+            t.HighlightTexture:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.SetChecked = function(self, v) self.SelectedTexture.shown = v and true or false end
             modeTabs.Tabs[i] = t
         end
+    end
+    -- The game's window functions: run from AllSet they taint the window (secret values then fail in the game's own
+    -- OnShow and OnHide, Holger in game, 4 Dec 2026). AllSet must never call them; each call is kept here
+    GAME_WINDOW_CALLS = {}
+    for _, fn in ipairs({ "ToggleCharacter", "ShowUIPanel", "HideUIPanel", "ToggleFrame" }) do
+        _G[fn] = function(...) GAME_WINDOW_CALLS[#GAME_WINDOW_CALLS + 1] = fn end
     end
 end
 
