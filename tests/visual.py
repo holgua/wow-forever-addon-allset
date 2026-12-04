@@ -54,6 +54,7 @@ def run(ns):
     # (druid, worn gear, unspent points), Dax (no AllSet), Eli (offline)
     p = party()
     p[0].update(record=True, window=True, slot_frames="forever")   # Forever's slot buttons
+    p[0]["required"] = None     # the required add-ons AllSet ships with, Pawn and Questie: green for Borin, missing for Cira
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10), 5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
     p[0]["durability"] = {1: [60, 60], 3: [70, 70], 5: [20, 100], 16: [95, 105]}

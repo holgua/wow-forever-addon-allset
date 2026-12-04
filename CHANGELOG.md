@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.98-alpha
+
+- **A cleaner AddOns list.** Each add-on appears once by a short name (Questie, not QuestieDB or QuestieTrace; PRR, DBM, Details), with no version numbers. Hover the list for each one's full name and version.
+- **Pawn and Questie are required by default.** In the details panel's AddOns list, AllSet and the add-ons your group requires are green, and a required one that is off or missing shows in orange. Change the list with `/allset require` and `/allset unrequire`.
+
 ## 0.97-alpha
 
 - **Weapon wear & tear bars as wide as the others.** On the details panel's paper doll, the bar beside Main Hand, Off Hand and Ranged is now 7 px, like the side slots' bars.

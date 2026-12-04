@@ -92,7 +92,9 @@ end
 PR.PrintRequired = PrintList
 
 -- The list changed: the rule judges the rows this client already holds again; nothing is sent
+PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns list knows to make its text again
 local function ListChanged()
+    PR.requiredStamp = PR.requiredStamp + 1
     PrintList()
     if PR.check and PR.check.done then PR.last = PR.Summary(PR.check.roster) end
     PR.Changed()

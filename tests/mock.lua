@@ -127,9 +127,11 @@ local function Obj(kind, parent)
     function o:SetParent(p) self.parent = p end
     function o:GetFont() return "Fonts\\FRIZQT__.TTF", 10, "" end
     function o:SetFont(file, size, flags) self.font, self.fontSize, self.fontFlags = file, size, flags end
-    -- 12 per line, about 5.5 wide per character: a line holds as much as the width set allows (30 characters without one)
+    -- 12 per line, about 5.5 wide per character: a line holds as much as the width set allows (30 characters without one);
+    -- colour codes left out, as the game draws none of them
     function o:GetStringHeight()
         local text, w = rawget(self, "text") or "", rawget(self, "w")
+        if text:find("|", 1, true) then text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
         local per = w and math.max(1, math.floor(w / 5.5)) or 30
         if not text:find("\n", 1, true) then return 12 * math.max(1, math.ceil(#text / per)) end   -- no garbage
         local lines = 0
