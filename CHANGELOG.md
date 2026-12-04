@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.83-alpha
+
+- **Wider weapon wear & tear bars.** The bars beside Main Hand, Off Hand and Ranged in the details panel are 1 px wider too, 6 instead of 5; the three weapon slots sit 1 px further apart to make room.
+
 ## 0.82-alpha
 
 - **Fixed: health and mana potions dropped for their level.** A potion more than 15 levels below you didn't count, so at level 22 five Lesser Healing Potions showed as none. A potion now counts when it restores at least 10% of your maximum health (a mana potion: mana), and its bar's tooltip says how much: *Lesser Healing Potion ×5, 16% of health*, or *8% of health, too little* under Not counted. Food and drinks still count by level.

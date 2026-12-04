@@ -428,9 +428,10 @@ function PR.NewTreePanel(o)
 
     -- The equipment slots as the game's character window places them and draws them (Holger, 3 Dec 2026: the game's
     -- own slot frames), around the class crest: left, right, then the weapons centred below. The sizes are the game's
-    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart, each in its frame from
+    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart (6 here since
+    -- 4 Dec 2026, Holger: room for their wear & tear bar 1 px wider, like the others), each in its frame from
     -- Char-Paperdoll-Parts (left 49 x 44, right 50 x 44, the weapons 42 x 53 with end pieces left and right).
-    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 5, o.crestSize or 128
+    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 6, o.crestSize or 128
     local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
     local DOLL_W = o.dollW or 300
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
@@ -530,8 +531,8 @@ function PR.NewTreePanel(o)
     -- The wear & tear bar (Holger, 3 Dec 2026, option B: the bar along the bottom got lost on busy icons): up the slot's
     -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom
     -- (7 px since 4 Dec 2026, Holger: 1 px wider, grown toward the character; the icon side stays put);
-    -- the weapons' bar on their left, in the 5 px between them. Width, and the gap to the icon
-    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 5, 0 } }
+    -- the weapons' bar on their left, in the 6 px between them (5 until 0.82-alpha). Width, and the gap to the icon
+    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 6, 0 } }
     PR.DOLL_BAR = CELL_BAR
     local function Cell(l, i)
         local doll = l.doll
