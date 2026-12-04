@@ -10,4 +10,5 @@ ignore:
   - scripts
   - README.md
   - CHANGELOG.md
+  - changes
   - CLAUDE.md

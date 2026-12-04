@@ -3798,6 +3798,10 @@ exec(compile(open(CACHE_TESTS).read(), CACHE_TESTS, "exec"))
 CLIENT_CHECK_TESTS = os.path.join(HERE, "client_check_tests.py")
 exec(compile(open(CLIENT_CHECK_TESTS).read(), CLIENT_CHECK_TESTS, "exec"))
 
+# Changelog fragments, moved into CHANGELOG.md by the release: unit tests for scripts/release_notes.py
+RELEASE_NOTES_TESTS = os.path.join(HERE, "release_notes_tests.py")
+exec(compile(open(RELEASE_NOTES_TESTS).read(), RELEASE_NOTES_TESTS, "exec"))
+
 # The pull request check that code changes come with test changes: unit tests for scripts/tests_changed.py
 TESTS_CHANGED_TESTS = os.path.join(HERE, "tests_changed_tests.py")
 exec(compile(open(TESTS_CHANGED_TESTS).read(), TESTS_CHANGED_TESTS, "exec"))
@@ -4512,14 +4516,14 @@ check(n4.badge(LEAD, CIRA)[0] == "installed" and mismatches(n4, LEAD) == [], "me
 # ---------------------------------------------------------------------------
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 toc = dict(re.findall(r"^## ([\w-]+): (.*)$", open(os.path.join(ROOT, "AllSet.toc"), encoding="utf-8").read(), re.M))
-latest = re.search(r"^## (\S+)", open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read(), re.M).group(1)
 notes = toc.get("Notes", "")
 check(notes and len(notes) <= 300 and "..." not in notes and "\u2026" not in notes,
       "toc: Notes is there, at most 300 characters, nothing cut short (%d)" % len(notes))
-check(toc.get("X-Notes-Checked") == latest,
-      "toc: Notes checked for the newest CHANGELOG version (X-Notes-Checked %s, CHANGELOG %s): "
-      "make the AllSet.toc Notes describe what AllSet does now, then set X-Notes-Checked to %s"
-      % (toc.get("X-Notes-Checked"), latest, latest))
+# Rereading the Notes is the "Notes: reread" line of each changelog fragment (release_notes_tests.py) since the
+# release writes the version (Holger, 4 Dec 2026); X-Notes-Checked, a version in every pull request, is gone
+check("X-Notes-Checked" not in toc,
+      "toc: no X-Notes-Checked (a branch from before changelog fragments): end your changes/ file with "
+      "\"Notes: reread\" instead")
 # The Notes name the durability rule's minimum: it must be the one AllSet ships with
 _rules_src = open(os.path.join(ROOT, "Rules.lua"), encoding="utf-8").read()
 _min = re.search(r"settings = \{ enabled = true, min = (\d+) \}", _rules_src).group(1)

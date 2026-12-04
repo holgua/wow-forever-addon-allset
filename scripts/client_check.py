@@ -1,10 +1,11 @@
 """The daily game client check (.github/workflows/client-check.yml).
 
 Reads which WoW Forever client is live from Blizzard's version service, and when its interface number is above
-the one in AllSet.toc, writes the new number into AllSet.toc with a CHANGELOG.md entry for the next version.
+the one in AllSet.toc, writes the new number into AllSet.toc with a changelog fragment, changes/interface-<number>.md
+(the Release workflow puts it under the next version).
 
   python scripts/client_check.py check < versions.txt   prints client=, interface=, ours=, newer= (for GITHUB_OUTPUT)
-  python scripts/client_check.py bump <interface> <client> <version>   edits AllSet.toc and CHANGELOG.md
+  python scripts/client_check.py bump <interface> <client>   edits AllSet.toc, writes the changelog fragment
 
 The version service (https://us.version.battle.net/v2/products/wowf/versions, no login) answers with a
 pipe-separated table: a header such as "Region!STRING:0|BuildConfig!HEX:16|...|VersionsName!String:0|...",
@@ -50,15 +51,12 @@ def toc_interface(toc):
     return max(int(n) for n in re.findall(r"\d+", m.group(1))) if m else None
 
 
-def bump(toc, changelog, interface, client, version):
-    """AllSet.toc and CHANGELOG.md for a new interface number, as the next version (such as 0.71-alpha)"""
+def bump(toc, interface, client):
+    """AllSet.toc for a new interface number, and the changelog fragment for it: (toc, fragment name, fragment)"""
     toc = re.sub(r"^## Interface:.*$", "## Interface: %d" % interface, toc, count=1, flags=re.M)
-    # The Notes describe what AllSet does, which a new interface number doesn't change: checked for this version too.
-    toc = re.sub(r"^## X-Notes-Checked:.*$", "## X-Notes-Checked: " + version, toc, count=1, flags=re.M)
-    entry = "## %s\n\n- Works with WoW Forever %s.\n\n" % (version, client)
-    at = changelog.find("\n## ")
-    changelog = changelog[:at + 1] + entry + changelog[at + 1:] if at >= 0 else changelog.rstrip("\n") + "\n\n" + entry
-    return toc, changelog
+    # The Notes describe what AllSet does, which a new interface number doesn't change: reread for it too.
+    fragment = "- Works with WoW Forever %s.\n\nNotes: reread\n" % client
+    return toc, "interface-%d.md" % interface, fragment
 
 
 def main(argv):
@@ -75,10 +73,11 @@ def main(argv):
         print("ours=%d" % ours)
         print("newer=" + ("yes" if interface > ours else "no"))
         return 0
-    if argv[:1] == ["bump"] and len(argv) == 4:
-        paths = [os.path.join(ROOT, "AllSet.toc"), os.path.join(ROOT, "CHANGELOG.md")]
-        texts = [open(p, encoding="utf-8").read() for p in paths]
-        for p, t in zip(paths, bump(texts[0], texts[1], int(argv[1]), argv[2], argv[3])):
+    if argv[:1] == ["bump"] and len(argv) == 3:
+        path = os.path.join(ROOT, "AllSet.toc")
+        toc, name, fragment = bump(open(path, encoding="utf-8").read(), int(argv[1]), argv[2])
+        os.makedirs(os.path.join(ROOT, "changes"), exist_ok=True)
+        for p, t in ((path, toc), (os.path.join(ROOT, "changes", name), fragment)):
             with open(p, "w", encoding="utf-8", newline="\n") as f:
                 f.write(t)
         return 0

@@ -13,8 +13,8 @@ check(tc.verdict(["DetailsPanel.lua", "tests/run_tests.py"])[0], "tests changed:
 check(tc.verdict(["Items.lua", "tests/cache_tests.py"])[0], "tests changed: any file under tests/ counts")
 check(tc.verdict(["DetailsPanel.lua"], ["no-tests-needed"])[0], "tests changed: the no-tests-needed label lets a refactor through")
 check(not tc.verdict(["DetailsPanel.lua"], ["documentation"])[0], "tests changed: another label doesn't")
-check(tc.verdict(["CLAUDE.md", "README.md", "CHANGELOG.md", "docs/PROTOCOL.md"])[0],
-      "tests changed: documentation alone needs no test change")
+check(tc.verdict(["CLAUDE.md", "README.md", "CHANGELOG.md", "docs/PROTOCOL.md", "changes/115-bag-window.md"])[0],
+      "tests changed: documentation and changelog fragments alone need no test change")
 check(tc.verdict([".github/workflows/test.yml"])[0], "tests changed: a workflow alone needs no test change")
 for p in ["AllSet.toc", "Media/NotReady.tga", "scripts/client_check.py", "scripts/install/install-allset-linux.sh"]:
     check(not tc.verdict([p])[0], "tests changed: %s counts as code" % p)
