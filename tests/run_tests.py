@@ -19,6 +19,17 @@ def check(cond, name):
     results.append((bool(cond), name))
 
 
+def trainer_table(lua, t):
+    """A trainer window for the fake client: dict(tradeskill, services=[dict(name, rank, kind, level, cost, reqs)])"""
+    services = []
+    for x in t["services"]:
+        x = dict(x)
+        if "reqs" in x:
+            x["reqs"] = lua.table_from([lua.table_from(list(r)) for r in x["reqs"]])
+        services.append(lua.table_from(x))
+    return lua.table_from({"tradeskill": t.get("tradeskill", False), "services": lua.table_from(services)})
+
+
 def key_of(m):
     """A member's name for whispers and the World's key: "Name", or "Name-Realm" for a player from another realm"""
     return m["name"] + ("-" + m["realm"] if m.get("realm") else "")
@@ -110,6 +121,10 @@ class World:
         if "ammo" in m:
             g.AMMO = lua.table_from(m["ammo"]) if m["ammo"] else False
         g.SPELLBOOK_MISSING = m.get("no_spellbook", False)
+        if "book" in m:                     # the spellbook by name: [(name, rank)] or [(name, rank, future)]
+            g.BOOK = lua.table_from([lua.table_from(list(b)) for b in m["book"]])
+        if "trainer" in m:                  # the trainer window this player opens (TRAINER_SHOW)
+            g.TRAINER = trainer_table(lua, m["trainer"])
         g.AMMO_SLOT_MISSING = m.get("no_ammo_slot", False)
         name = key_of(self.members[idx])
         self.known[name] = self.members[idx]
@@ -1107,7 +1122,9 @@ check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; 
       "panel: Player, read from the game just now, unchanged since it entered the cache, so no write: " + d["groups"][0])
 check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 2{N}").replace("{N}", N),
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
-check(d["groups"][2] == "Talents: Unspent talent points = 2" + N, "panel: talents: " + d["groups"][2])
+check(d["groups"][2] == ("Talents: Unspent talent points = 2{N}; Last class trainer visit = Unknown, not seen at a class "
+      "trainer{N}; Available spells = Unknown, not seen at a class trainer{N}").replace("{N}", N),
+      "panel: talents, and the class trainer not seen yet: " + d["groups"][2])
 N12 = " · network, 2 min 12 s ago"     # the last rows arrive a second after the others: the send queue keeps to 1 a second
 check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
       "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 90 of 100 (90%); Waist = Not equipped; "
@@ -1169,7 +1186,7 @@ check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ag
       "panel: a player without AllSet: not installed, a local conclusion: " + d["groups"][1])
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
 check(head(d["groups"][8]) == head(cache), "panel: the Cache category is the same in every player's panel: " + d["groups"][8])
-check(d["groups"][2:8] == ["Talents: Unspent talent points = None", "Equipment: Equipped items = None",
+check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Available spells = None", "Equipment: Equipped items = None",
       "Consumables: Buff food = None; Plain food = None; Health potions = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
@@ -2410,7 +2427,7 @@ check(not g47.AllSetDetailsPanel.stripe.shown and w47.clients[LEAD].eval("rawget
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
 DETAILS = ["Talents", "Bags", "Consumables", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: four categories in order: %r" % dp["groups"])
-check(dp["groups"][0] == "Talents: Unspent talent points = None"
+check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][0])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
@@ -2886,7 +2903,7 @@ check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "det
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
-check(dd["groups"] == ["Talents: Unspent talent points = Unknown",
+check(dd["groups"] == ["Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
                            "Health potions = Unknown; Mana potions = Unknown",
@@ -3252,6 +3269,153 @@ t = tip_lines(w47c, LEAD, "Consumables/Plain food")
 check(t == ["Plain food", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
 g47c.GameTooltip.Hide(g47c.GameTooltip)
 
+# 48. The class trainer (Holger, 4 Dec 2026): when each player last visited their class trainer, and the trainer spells
+# they have the level for and haven't learned. Only the game's own data: the trainer window's list, kept at each visit,
+# and the spellbook. The visit level travels inline; the spell list (spells) only on hover.
+MAGE_BOOK = [("Fireball", "Rank 4"), ("Frostbolt", "Rank 3"), ("Arcane Intellect", "Rank 2"), ("Frost Armor", ""),
+             ("Blizzard", "Rank 1", True)]            # Blizzard: a future spell the spellbook shows, not learned
+MAGE_TRAINER = dict(services=[
+    dict(name="Frost", kind="header", collapsed=True),
+    dict(name="Frostbolt", rank="Rank 3", kind="used", level=14, cost=900),
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
+    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400),
+    dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
+    dict(name="Fire", kind="header"),
+    dict(name="Fireball", rank="Rank 4", kind="used", level=18, cost=1800),
+    dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)]),
+    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)]),
+])
+
+
+def trainer_party():
+    p = party()
+    p[2].update(cls="MAGE", level=18, book=MAGE_BOOK, trainer=MAGE_TRAINER)
+    return p
+
+
+w48 = World(trainer_party())
+for n_ in w48.clients:
+    w48.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w48.run(4)
+C48 = "Cira Moonwhisper"
+gc48, g48 = w48.g(C48), w48.g(LEAD)
+check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
+      "trainer: before a class trainer visit AllSet saw: not seen (x), and nothing unknown in the cache")
+w48.slash(LEAD, ""); w48.run(4)
+check(",trainer=x," in [m for s_, m, _ in w48.sent if m.startswith("A;") and s_ == C48][-1],
+      "trainer: travels inline in the answer")
+C = w48.guid(C48)
+g48.PR.ShowDetailsPanel(C)
+dp = w48.details(LEAD)
+check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
+      and "Talents/Last class trainer visit" not in dp["textColors"],
+      "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][0])
+
+# A profession trainer, then a pet trainer: not the class trainer, nothing kept
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[dict(name="Growl", rank="Rank 2", kind="available", level=10, cost=100)]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
+check(gc48.AllSetDB.trainer is None, "trainer: a profession trainer and a pet trainer are not the class trainer")
+
+# The class trainer, its Frost header closed and the unavailable spells hidden, as the player left them
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+start = len(w48.sent)
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+saved = gc48.AllSetDB.trainer[C]
+kept = [(s_.name, s_.rank, s_.level, s_.cost) for s_ in saved.spells.values()]
+check(saved.level == 18 and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "Rank 1", 10, 400),
+                                      ("Fireball", "Rank 5", 24, 5000), ("Blizzard", "Rank 1", 20, 2000),
+                                      ("Frostbolt", "Rank 5", 26, 6000)],
+      "trainer: the visit keeps the level and every spell not learned, the later ones too (closed header and hidden "
+      "ones included); not Ice Barrier, whose first rank is a talent the trainer doesn't teach: %r" % kept)
+check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
+      and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
+      "trainer: its filters and headers are put back as the player left them")
+check(gc48.PR.OwnRow("trainer").value == "2_18_-",
+      "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
+      % gc48.PR.OwnRow("trainer").value)
+check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostbolt:Rank 4",
+      "trainer: the spells row, by level: %s" % gc48.PR.OwnRow("spells").value)
+check(any(m.startswith("F;") and ",trainer=2_18_-," in m for s_, m, _ in w48.sent[start:] if s_ == C48),
+      "trainer: the group hears the visit at once (F message)")
+dp = w48.details(LEAD)
+check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2"
+      and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
+      and "Talents/Available spells" not in dp["textColors"],
+      "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][0], dp["textColors"]))
+
+# Learns Frost Nova at the trainer: one fewer
+gc48.BOOK[len(MAGE_BOOK) + 1] = w48.clients[C48].table_from(["Frost Nova", "Rank 1"])
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "1_18_-", "trainer: a spell learned counts no more: %s" % gc48.PR.OwnRow("trainer").value)
+
+# Four levels later without a visit: Blizzard (20) and Fireball 5 (24) came in after it: red
+w48.member(C48)["level"] = 24
+w48.sync_roster()
+w48.fire(C48, "PLAYER_LEVEL_UP", 24); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "3_18_20",
+      "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
+w48.slash(LEAD, ""); w48.run(4)
+dp = w48.details(LEAD)
+check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3"
+      and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
+      "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][0], dp["textColors"]))
+check(not any(m.startswith("K;") and ";spells;" in m for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
+
+# The tooltip on Available spells: the spells new since the visit in red, the ones left at the visit in grey, the cost
+start = len(w48.sent)
+t = w48.g(LEAD).DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
+check(list(t.lines.values()) == ["Available spells", "Checking..."], "trainer: the tooltip until the list is here: %r"
+      % list(t.lines.values()))
+w48.run(2)
+asked = kinds_sent(w48, start)
+check([m.split(";")[0] for m in asked] == ["K", "I"] and ";spells;" in asked[0],
+      "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
+lines = tip_now(w48, LEAD)
+colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
+check(lines == ["Available spells", "New since the last visit", "Blizzard (Rank 1)  Level 20", "Fireball (Rank 5)  Level 24",
+                "Left at a visit", "Frostbolt (Rank 4)  Level 18", "Training cost  88s"],
+      "trainer: the tooltip lists them, new since the visit first, then the cost in all: %r" % lines)
+check(colors[2][:3] == (1, 0.3, 0.3) and colors[5][:3] == (0.5, 0.5, 0.5),
+      "trainer: new ones red, ones left at a visit grey: %r" % colors)
+
+# The debug panel: the facts, with source and age
+d = open_panel(w48, LEAD, C48)
+check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
+                   r"network, [^;]+ ago; Available spells = 3 · after the visit from level 20 · network, [^;]+ ago",
+                   d["groups"][2]) is not None, "trainer: debug panel: " + d["groups"][2])
+
+# Paladin auras keep only their newest rank in the spellbook: a lower rank on the kept list counts as learned
+gc48.BOOK[len(MAGE_BOOK) + 2] = w48.clients[C48].table_from(["Fireball", "Rank 6"])
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "2_18_20", "trainer: a higher rank learned counts the lower one as learned: %s"
+      % gc48.PR.OwnRow("trainer").value)
+
+# The next visit: green again, the list now from this visit
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800),
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000)]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("trainer").value == "1_24_-", "trainer: a new visit: Level 24, nothing after it: %s"
+      % gc48.PR.OwnRow("trainer").value)
+
+# Units: encoding and decoding, ranks, money
+dec = g48.PR.ITEM_BY_NAME.trainer.decode
+check(dec("5_16_18").count == 5 and dec("5_16_18").visit == 16 and dec("5_16_18").new == 18 and dec("2_24_-").new is None
+      and dec("x").known is False and dec("x").seen is False and dec("unknown").known is False
+      and dec("unknown").seen is None, "trainer: the value decodes")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4,24:5000:Fireball:")
+check(sp.known and sp.spells[1].name == "Frostbolt" and sp.spells[1].rank == "Rank 4" and sp.spells[2].rank == ""
+      and sp.spells[2].cost == 5000 and g48.PR.ITEM_BY_NAME.spells.decode("-").known
+      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known, "trainer: the spell list decodes, a spell without a rank too")
+check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
+      == (12, 3, 0, 0), "trainer: rank numbers in any language")
+check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 1000000)] == ["0c", "5c", "1s 20c", "88s", "1g 14s", "100g"],
+      "trainer: money as the game counts it")
+
 # The cache on its own: unit tests for Cache.lua
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
 exec(compile(open(CACHE_TESTS).read(), CACHE_TESTS, "exec"))
@@ -3314,7 +3478,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 39300, "budget: first check in a raid of 40 is at most 39.3 KB (the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 40500, "budget: first check in a raid of 40 is at most 40.5 KB (the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -3326,7 +3490,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 6100, "budget: a later check is at most 6.1 KB (the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value) (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 7300, "budget: a later check is at most 7.3 KB (the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x) (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 
