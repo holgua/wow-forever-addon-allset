@@ -1013,8 +1013,9 @@ end
 
 -- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
 -- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, like the slot bars ("less is worse"), with
--- that number on it, "76%" (Holger, 4 Dec 2026: "Condition", "Wear & tear" until then, read backwards with 100% good), in the wear & tear's colour (Holger, 3 Dec 2026: "24%" on a bar three quarters full
--- didn't add up; 4 Dec 2026: "76% left" before, the "left" dropped)
+-- that number on it, "76%", in the wear & tear's colour (Holger, 3 Dec 2026: "24%" on a bar three quarters full
+-- didn't add up; 4 Dec 2026: "76% left" before, the "left" dropped). Its label is "Condition" (Holger, 4 Dec 2026:
+-- "Wear & tear" until then, which read backwards with 100% good)
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
