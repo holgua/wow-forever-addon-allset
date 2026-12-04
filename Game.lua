@@ -86,8 +86,9 @@ end
 -- them, by item ID, their quality (0 Poor to 7 Heirloom, for the colour of the name, game.itemQualities), the level
 -- they require (0 for none, game.itemRequiredLevels) and their icon (a file ID, game.itemIcons), all from
 -- C_Item.GetItemInfo, and where it is worn (the equip location, "INVTYPE_2HWEAPON", game.itemEquipLocs, from
--- C_Item.GetItemInfoInstant: an empty off hand next to a two-hander can't be filled). Names don't change, so the game is asked only for an ID that has none yet (and to load it when
--- it hasn't), and the cache is written only when a name is added or an item is gone.
+-- C_Item.GetItemInfoInstant: an empty off hand next to a two-hander can't be filled). Names don't change, so the
+-- game is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is written only when
+-- a name is added or an item is gone.
 -- Read for the player whose panel is open, right before it redraws.
 local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
 local NONE = {}
