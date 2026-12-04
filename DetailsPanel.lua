@@ -1316,10 +1316,9 @@ local map
 -- A picture from Media/ (or any file) at x, y (top left), w x h, tinted c; round = masked round, an icon's border cut
 local images, imagesUsed = {}, 0
 local function Image(f, x, y, w, h, file, layer, c, round)
-    local pool = images
     imagesUsed = imagesUsed + 1
     local key = (round and "r" or "p") .. imagesUsed
-    local t = pool[key]
+    local t = images[key]
     if not t then
         t = f:CreateTexture(nil, layer)
         if round then
@@ -1328,7 +1327,7 @@ local function Image(f, x, y, w, h, file, layer, c, round)
             m:SetAllPoints(t)
             t:AddMaskTexture(m)
         end
-        pool[key] = t
+        images[key] = t
     end
     t:SetDrawLayer(layer)
     t:SetTexture(file)
