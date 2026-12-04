@@ -808,9 +808,10 @@ function PR.NewTreePanel(o)
             Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
             local bar = row[3] or l.nSegs > 0
             local rowH = math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value))
-            if l.stripe then l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 8) end
-            if row[11] then y = y - DOLL_H - 8
-            elseif o.plates then y = y - rowH - 9     -- a little more room, for the stripes
+            if l.stripe then l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 7) end
+            if row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
+            elseif o.plates then y = y - rowH - 8     -- a little more room, for the stripes (8: the details panel with the
+            -- class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
             else y = y - rowH - 5 end
         end
     end

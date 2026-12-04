@@ -1,9 +1,19 @@
 # AllSet
 
-## 0.82-alpha
+## 0.84-alpha
 
 - **What is in a player's bags.** Click the Bags row in the details panel, or a special bag's row such as Reagent Bag: a bag window opens beside the panel with that player's bags of that type, each bag with its name, its free slots and every slot in order, the item's icon framed in its quality colour and the stack count. Hover an item for the game's own tooltip, random suffix included ("of the Monkey"). Click the same row again, the window's close button or Esc to close it; the other row switches; a side tab shows another player's bags of the same type. The row you clicked has a gold outline, and the bar's tooltip says what a click does.
 - What is in the bags is fetched from the player's AllSet only while the window shows it: "Checking..." for a second or two, then the bags; your own show at once. Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40.
+
+## 0.83-alpha
+
+- **Class trainer, in the details panel.** Under Unspent talent points, two new rows. *Last class trainer visit* is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. *Available spells* is how many trainer spells the player has the level for and hasn't learned: *None* in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all.
+- It all comes from the game itself: at each visit AllSet keeps the trainer's list of spells, so nothing has to be updated when WoW Forever changes its trainers. Both rows say *Unknown* until AllSet has seen the player at their class trainer once.
+- The details panel's rows sit 1 px closer together, so the panel still fits a 900 px high screen in one column.
+
+## 0.82-alpha
+
+- **Fixed: health and mana potions dropped for their level.** A potion more than 15 levels below you didn't count, so at level 22 five Lesser Healing Potions showed as none. A potion now counts when it restores at least 10% of your maximum health (a mana potion: mana), and its bar's tooltip says how much: *Lesser Healing Potion ×5, 16% of health*, or *8% of health, too little* under Not counted. Food and drinks still count by level.
 
 ## 0.81-alpha
 

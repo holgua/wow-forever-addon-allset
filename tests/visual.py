@@ -62,12 +62,28 @@ def run(ns):
     p[1]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=3), 2: dict(total=14, free=3),
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[1]["contents"] = {0: {1: [3220, 3], 2: [4542, 10], 3: [1205, 5], 4: [4540, 20], 5: [118, 5], 6: [1251, 10],
-                            7: [929, 2], 8: [5512, 1], 9: [1710, 1]}, 1: {1: [4542, 4]}}
+                            7: [929, 2], 8: [5512, 1], 9: [1710, 1], 10: [858, 5]}, 1: {1: [4542, 4]}}
     p[2].update(unspent=2)
     p[2]["bags"] = {0: dict(total=16, free=1), 1: dict(total=20, free=0)}
     p[2]["durability"] = {3: [20, 50], 5: [12, 80], 8: [3, 40], 16: [40, 70]}
     p[2]["equipped"] = {3: 12, 5: 11, 8: 12, 16: 12}
+    # The class trainer (4 Dec 2026): Borin visited his at 20 and left two spells (green); Cira's last visit AllSet saw was
+    # at 16, and spells came in at 18 (red)
+    p[1]["book"] = [("Heroic Strike", "Rank 3"), ("Battle Shout", "Rank 2")]
+    p[1]["trainer"] = dict(services=[
+        dict(name="Heroic Strike", rank="Rank 3", kind="used", level=16, cost=600),
+        dict(name="Rend", rank="Rank 3", kind="available", level=20, cost=1000),
+        dict(name="Cleave", rank="Rank 1", kind="available", level=20, cost=1000),
+        dict(name="Execute", rank="Rank 2", kind="unavailable", level=24, cost=3000)])
+    p[2]["book"] = [("Healing Touch", "Rank 3"), ("Rejuvenation", "Rank 2"), ("Moonfire", "Rank 3")]
     w = World(p)
+    w.fire("Borin Stonehand", "TRAINER_SHOW")
+    w.clients["Cira Moonwhisper"].execute("""
+        AllSetDB.trainer = { [UnitGUID("player")] = { level = 16, spells = {
+            { name = "Rejuvenation", rank = "Rank 3", level = 16, cost = 1800 },
+            { name = "Healing Touch", rank = "Rank 4", level = 18, cost = 2000 },
+            { name = "Entangling Roots", rank = "Rank 2", level = 18, cost = 2000 },
+            { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } }""")
     settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])
     g = w.g(LEAD)
     c = w.clients[LEAD]
@@ -98,9 +114,11 @@ def run(ns):
 
     add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
         details(w, LEAD, LEAD, "minimap"))
-    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions), opened from his badge",
+    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions; class trainer visited "
+        "at his level, 2 spells left), opened from his badge",
         details(w, LEAD, "Borin Stonehand"))
-    add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points)",
+    add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
+        "after her last class trainer visit)",
         details(w, LEAD, "Cira Moonwhisper"))
     add("party-details-dax", "Details panel: Dax, who has no AllSet", details(w, LEAD, "Dax Ironfoot"))
     add("party-details-eli", "Details panel: Eli, offline", details(w, LEAD, "Eli Dawnshade"))
@@ -130,6 +148,13 @@ def run(ns):
         add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
             dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
     g.PR.bagWindow.Hide(g.PR.bagWindow)
+    details(w, LEAD, "Cira Moonwhisper")
+    g.DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
+    w.run(2)
+    w.details(LEAD)
+    add("tooltip-available-spells", "Tooltip: Cira's Available spells (new since her last class trainer visit, left at it)",
+        tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
     add("tooltip-wear-total", "Tooltip: Cira's Wear & tear row", tooltip(w, LEAD))
