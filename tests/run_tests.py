@@ -1563,7 +1563,7 @@ B36 = w36.guid("Borin Stonehand")
 gl36.PR.HideDebugPanel()
 gl36.PR.ShowDetailsPanel(B36)
 before36 = w36.details(LEAD)
-check(before36["doll"] and "Wear & tear" in str(before36["groups"]), "stale while revalidate: setup, the doll is drawn")
+check(before36["doll"] and "Condition" in str(before36["groups"]), "stale while revalidate: setup, the doll is drawn")
 w36.now += 40; w36.run(0)                       # frequent rows are announced at most every 30 s
 gb36.DURABILITY[1][1] = 30
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
@@ -2707,7 +2707,7 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][4] == "Equipment: Wear & tear = 38% left;  = doll" and "Equipment/Durability" not in eq,
+check(dp["groups"][4] == "Equipment: Condition = 38%;  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: the whole character's wear & tear and the paper doll, no Durability row (Holger, 3 Dec 2026), "
       "no text row per slot: %r" % dp["groups"][4])
 
@@ -2893,12 +2893,12 @@ def wol_ref(req, f, top=60):      # the same by hand: the first level whose age 
             return l
 check(all(wol(r, q)[0] == wol_ref(r, f) for r in range(0, 61) for q, f in ((0, .75), (1, .9), (2, 1), (3, 1.25), (4, 1.5))),
       "details: worn out at: every required level and rarity as worked out by hand")
-WEAR_TEXT = ("Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
+WEAR_TEXT = ("Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its wearer). "
              "Age wears faster at higher levels; better items last longer.")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear  96%", "Durability  None",
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Condition  4%", "Durability  None",
                "Age  16 levels", "Worn out at  level 23", WEAR_TEXT] + SCALE_ROOM,
               [GREY, WHITE, WHITE, RED, GREY, RED, WHITE, GOLD] + [GOLD] * 4),
       "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, its age "
@@ -2926,7 +2926,7 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       and dc(39, 100, 40) == RED and dc(40, 100, 40) == YELLOW,
       "details: durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
-check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Wear & tear  80%", "Durability  20 / 100 (20%)",
+check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Condition  20%", "Durability  20 / 100 (20%)",
                "Age  9 levels", "Worn out at  level 28", WEAR_TEXT] + SCALE_ROOM,
               [GREY, WHITE, WHITE, RED, RED, RED, WHITE, GOLD] + [GOLD] * 4),
       "details: a worn item's tooltip: durability in red: %r" % (tip,))
@@ -2934,20 +2934,20 @@ sf = g47.PR.wearScale
 check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(9)), 2)
       and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
 tip = w47.hover(LEAD, "Equipment/", -3)
-check(tip[0][3:6] == ["Wear & tear  12%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
+check(tip[0][3:6] == ["Condition  88%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
       "details: a sound item's durability in white; one level: %r" % (tip,))
 check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
-eqb = dp["bars"].get("Equipment/Wear & tear")
+eqb = dp["bars"].get("Equipment/Condition")
 check(eqb is not None and eqb[0] == 38 and eqb[1] == 100 and eqb[2] == YELLOW
-      and dp["rows"]["Equipment/Wear & tear"] == "38% left"
-      and list(dp["rows"]).index("Equipment/Wear & tear") < list(dp["rows"]).index("Equipment/"),
-      "details: Wear & tear for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
-      % (eqb, dp["rows"].get("Equipment/Wear & tear")))
-tip = w47.hover(LEAD, "Equipment/Wear & tear", 0)
-SUMMARY = ["Equipment", "Wear & tear  62%", "Worst item  |cff1eff00Gear 11|r |cffcc382d96%|r", "Items in red  2 of 3"]
+      and dp["rows"]["Equipment/Condition"] == "38%"
+      and list(dp["rows"]).index("Equipment/Condition") < list(dp["rows"]).index("Equipment/"),
+      "details: Condition for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
+      % (eqb, dp["rows"].get("Equipment/Condition")))
+tip = w47.hover(LEAD, "Equipment/Condition", 0)
+SUMMARY = ["Equipment", "Condition  38%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3"]
 check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
       and tip[1] == [GREY, YELLOW, WHITE, (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
@@ -2955,7 +2955,7 @@ check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
 c47 = w47.clients[LEAD]
 c47.execute("SHIFT_DOWN = true")
-t = g47.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
+t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
 lines = list(t.lines.values())
 cf = g47.PR.wearCharts
 kids = list(cf.children.values())
@@ -2984,7 +2984,7 @@ g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check(not cf.shown, "details: Shift: the charts go with the tooltip")
 # Shift let go and pressed while the tooltip shows: filled again at once
 c47.execute("SHIFT_DOWN = false")
-t = g47.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
+t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
 g47.GameTooltip.shown = True
 c47.execute("SHIFT_DOWN = true")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
@@ -3087,7 +3087,7 @@ for lvl, dashed, plain in ((10, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18}, (15, 7,
         wl.g(SOLO).DURABILITY[16][1] = 105
         wl.fire(SOLO, "UPDATE_INVENTORY_DURABILITY"); wl.run(2)
         tip = wl.hover(SOLO, "Equipment/", -16)
-        check(tip[0][3:6] == ["Wear & tear  0%", "Durability  105 / 105 (100%)", "Age  0 levels"],
+        check(tip[0][3:6] == ["Condition  100%", "Durability  105 / 105 (100%)", "Age  0 levels"],
               "details: an item with no wear & tear shows 0%%, not -0%%: %r" % (tip,))
 
 # Each item framed in its quality colour from Common up, as the character window does; a Poor item has no frame; a
@@ -3105,8 +3105,8 @@ tq = {s: [l for l in wq.hover(SOLO, "Equipment/", -s)[0] if l.startswith("Worn o
 # level: the helm, item level 24, is 6 levels old at 30; a shirt has no age
 th = wq.hover(SOLO, "Equipment/", -1)[0]
 ts = wq.hover(SOLO, "Equipment/", -4)[0]
-check(th[5] == "Age  6 levels" and th[3].startswith("Wear & tear  ") and th[3] != "Wear & tear  Unknown"
-      and ts[3:6] == ["Wear & tear  Unknown", "Durability  None", "Age  None"] and ts[6] == "Worn out at  Never",
+check(th[5] == "Age  6 levels" and th[3].startswith("Condition  ") and th[3] != "Condition  Unknown"
+      and ts[3:6] == ["Condition  Unknown", "Durability  None", "Age  None"] and ts[6] == "Worn out at  Never",
       "details: no required level: age from the item level; a shirt none: %r %r" % (th, ts))
 check(tq == {5: ["Worn out at  level 43"], 16: ["Worn out at  level 40"], 1: ["Worn out at  level 43"]},
       "details: worn out at a level that rarity moves: a Poor item of level 30 at 40, a Rare one of 27 at 43, an Epic "
