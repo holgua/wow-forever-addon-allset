@@ -780,8 +780,24 @@ pcall(f.RegisterEvent, f, "ITEM_DATA_LOAD_RESULT")
 local PET_EVENTS = { UNIT_PET = "player", UNIT_LEVEL = "pet" }
 for e in pairs(PET_EVENTS) do pcall(f.RegisterEvent, f, e) end
 
+-- A trainer window opened (Holger, 4 Dec 2026): when it is this player's class trainer, AllSet keeps the level and the
+-- trainer's list (Items.lua), and the group hears the new trainer row right away. A frame later: the list is filled
+-- after the event.
+pcall(f.RegisterEvent, f, "TRAINER_SHOW")
+local function TrainerShown()
+    if not PR.SaveClassTrainer() then return end
+    local list = PR.RefreshOwnRows("spells")
+    if PR.RefreshOwnRows("trainer") or list then
+        PR.StoreOwnRows()
+        if helloAt >= 0 then PR.SendFingerprints() end
+        Changed()
+    end
+end
+
 f:SetScript("OnEvent", function(_, event, a1, a2, a3)
-    if FREQUENT_EVENTS[event] then
+    if event == "TRAINER_SHOW" then
+        C_Timer.After(0, TrainerShown)
+    elseif FREQUENT_EVENTS[event] then
         QueueFrequent()
     elseif PET_EVENTS[event] then
         if a1 == PET_EVENTS[event] and select(2, UnitClass("player")) == "HUNTER" then QueueFrequent() end
