@@ -1,8 +1,14 @@
 # AllSet
 
-## 0.85-alpha
+## 0.86-alpha
 
 - **Fixed: potions, food or drinks sometimes never counted for a whole session.** Right after login the game can name an item before it has loaded the item's "Use:" text. AllSet read the bags three times within a second as other items loaded, then gave up on the item until the next reload, so a German druid's two Geringer Manatrank (Lesser Mana Potion) showed *0 left* and the tooltip *None*. AllSet now reads such an item again every 5 seconds by itself and gives up only after a minute.
+
+## 0.85-alpha
+
+- **AddOns on the details panel.** A new AddOns section at the top lists the player's add-ons, each one once, by the name the game's AddOns list shows: Questie, not its libraries, and Deadly Boss Mods, not each of its modules. Loaded add-ons come first, A to Z, then the ones that aren't loaded, in grey with why: "Auctionator (disabled)". The list breaks only between add-ons, never inside a name. Hover it for each add-on's version.
+- The details panel is a little taller. On a screen too short for it, it flows into two columns, as it already did on small screens.
+- Each player's AllSet works out which add-ons belong together from their own add-ons' files (what each one requires, folder names such as Bagnon_Config, and libraries such as Ace3 or LibStub), and sends that with its add-on list, with each add-on's version. Everyone in the group needs this version to see the grouping.
 
 ## 0.84-alpha
 

@@ -86,7 +86,11 @@ class World:
         g.VERSION_STR = version
         installed = [dict(folder="AllSet", title="AllSet", state="loaded")]
         for folder, state in self.members[idx].get("addons", {}).items():
-            installed.append(dict(folder=folder, title=folder, state=state))
+            # a state, or { state, title, version, category, deps }: what the add-on's TOC says
+            a = dict(folder=folder, title=folder, state=state) if isinstance(state, str) else {"folder": folder, "title": folder, **state}
+            if "deps" in a:
+                a["deps"] = lua.table_from(a["deps"])
+            installed.append(a)
         g.ADDONS = lua.table_from([lua.table_from(a) for a in installed])
         g.UNSPENT = self.members[idx].get("unspent", 0)
         g.TALENTS_MISSING = self.members[idx].get("no_talents", False)
@@ -2524,18 +2528,20 @@ check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colo
 check(not g47.AllSetDetailsPanel.stripe.shown and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
-DETAILS = ["Talents", "Bags", "Consumables", "Equipment"]
-check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: four categories in order: %r" % dp["groups"])
-check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
+DETAILS = ["AddOns", "Talents", "Bags", "Consumables", "Equipment"]
+check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categories in order, AddOns on top (Holger, "
+      "4 Dec 2026): %r" % dp["groups"])
+check(dp["groups"][0] == "AddOns: List = AllSet", "details: AllSet alone: the list says AllSet: %r" % dp["groups"][0])
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
-      "details: no unspent talent points: None, in green: %r" % dp["groups"][0])
+      "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
-check(dp["groups"][1] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
-      "details: Bags: free / all slots, bag space only: " + dp["groups"][1])
+check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
+      "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
-check(dp["groups"][2] == "Consumables: Buff food = 51 left; Plain food = 10 left; Drinks = 0 left; "
+check(dp["groups"][3] == "Consumables: Buff food = 51 left; Plain food = 10 left; Drinks = 0 left; "
       "Health potions = 2 left; Mana potions = 13 left",
-      "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][2])
+      "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
@@ -2553,9 +2559,9 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][3] == "Equipment: Wear & tear = 38% left;  = doll" and "Equipment/Durability" not in eq,
+check(dp["groups"][4] == "Equipment: Wear & tear = 38% left;  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: the whole character's wear & tear and the paper doll, no Durability row (Holger, 3 Dec 2026), "
-      "no text row per slot: %r" % dp["groups"][3])
+      "no text row per slot: %r" % dp["groups"][4])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
 # grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
@@ -2815,10 +2821,12 @@ check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.7
                                                          0.7, 0.55, 1, 0.55, 0.55, 0],
       "details: slot weights: head, chest, legs, main hand 1; shoulders, waist, feet, hands 0.75; trinkets 0.7; the rest "
       "0.55; shirt and tabard 0")
-# 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait
+# 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait. Each
+# column: with AddOns on top (4 Dec 2026) this panel is taller than a 900 px screen has room for, and flows into two
 dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
-check(dpw.w == 300 and dpw.title.w == 300 - 2 * 56,
-      "details: 300 px wide, the name centred between the portrait and the close button: %r" % ((dpw.w, dpw.title.w),))
+check(dpw.columns == 2 and dpw.w == 2 * 276 + 16 + 24 and dpw.title.w == dpw.w - 2 * 56,
+      "details: 300 px a column, the name centred between the portrait and the close button: %r"
+      % ((dpw.columns, dpw.w, dpw.title.w),))
 check(dpw.scroll.template is False and dpw.h > dpw.content.h
       and w47.clients[LEAD].eval("AllSetDebugPanel == nil or AllSetDebugPanel.scroll.template == 'UIPanelScrollFrameTemplate'"),
       "details: no scroll bar (Holger, 3 Dec 2026), the window as tall as its groups: %r" % ((dpw.h, dpw.content.h),))
@@ -3000,7 +3008,8 @@ check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "det
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
-check(dd["groups"] == ["Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
+check(dd["groups"] == ["AddOns: List = Unknown",
+                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
                            "Health potions = Unknown; Mana potions = Unknown",
@@ -3043,8 +3052,8 @@ check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641) and (dbf.point, dbf.x, 
       "details: both open where they were left")
 # A saved place keeps only the corner, never a width: dragged and opened again, still 300 px (Holger in game, 3 Dec 2026,
 # thought it looked 270; his screenshot measures 300)
-check(dpf.w == 300 and sorted(g47.AllSetDB.detailsPos.keys()) == ["x", "y"],
-      "details: still 300 px wide after a drag and reopening: %r" % ((dpf.w, list(g47.AllSetDB.detailsPos.keys())),))
+check(dpf.w == 2 * 276 + 16 + 24 and sorted(g47.AllSetDB.detailsPos.keys()) == ["x", "y"],
+      "details: still as wide after a drag and reopening: %r" % ((dpf.w, list(g47.AllSetDB.detailsPos.keys())),))
 # The game's own window (Holger, 3 Dec 2026, like the Reputation window): ButtonFrameTemplate when the game has it, its
 # portrait, close button and inset; the name in the title bar; the panel's own dark frame without it
 ww = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest", window=True)])
@@ -3405,9 +3414,9 @@ check(",trainer=x," in [m for s_, m, _ in w48.sent if m.startswith("A;") and s_ 
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
       and "Talents/Last class trainer visit" not in dp["textColors"],
-      "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][0])
+      "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
 
 # A profession trainer, then a pet trainer: not the class trainer, nothing kept
 gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
@@ -3439,10 +3448,10 @@ check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostb
 check(any(m.startswith("F;") and ",trainer=2_18_-," in m for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
-check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2"
       and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
       and "Talents/Available spells" not in dp["textColors"],
-      "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][0], dp["textColors"]))
+      "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][1], dp["textColors"]))
 
 # Learns Frost Nova at the trainer: one fewer
 gc48.BOOK[len(MAGE_BOOK) + 1] = w48.clients[C48].table_from(["Frost Nova", "Rank 1"])
@@ -3457,9 +3466,9 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
 w48.slash(LEAD, ""); w48.run(4)
 dp = w48.details(LEAD)
-check(dp["groups"][0] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3"
       and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
-      "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][0], dp["textColors"]))
+      "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(m.startswith("K;") and ";spells;" in m for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
 
 # The tooltip on Available spells: the spells new since the visit in red, the ones left at the visit in grey, the cost
@@ -3526,6 +3535,72 @@ TESTS_CHANGED_TESTS = os.path.join(HERE, "tests_changed_tests.py")
 exec(compile(open(TESTS_CHANGED_TESTS).read(), TESTS_CHANGED_TESTS, "exec"))
 
 # ---------------------------------------------------------------------------
+# The AddOns list (Holger, 4 Dec 2026): each add-on once, its modules and libraries left out, grouped on the player's
+# own client from the TOC files; the version of each in the same row, shown on hover
+pa = party()
+pa[1]["addons"] = {
+    "DBM-Core": dict(state="loaded", title="|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r Deadly Boss Mods", version="10.2.21"),
+    "DBM-StatusBarTimers": dict(state="loaded", deps=["DBM-Core"], version="10.2.21"),
+    "DBM-Party": dict(state="ondemand", deps=["DBM-Core", "DBM-StatusBarTimers"]),
+    "Ace3": "loaded",
+    "!LibUIDropDownMenu": "loaded",
+    "MyHelpers": dict(state="loaded", category="Libraries"),
+    "Questie": dict(state="loaded", version="9.5.1", deps=["Ace3"]),
+    "Bagnon": dict(state="loaded", version="|cff00ff0010.2.4|r"),
+    "Bagnon_Config": dict(state="ondemand", version="10.2.4"),
+    "Auctionator": dict(state="disabled", version="10.2.5"),
+    "Leatrix_Plus": dict(state="outdated", title="Leatrix Plus", version="1.15.30"),
+    "WeakAuras": "loaded",
+    "WeakAurasOptions": dict(state="ondemand", deps=["WeakAuras"]),
+    "CircleA": dict(state="loaded", deps=["CircleB"]),
+    "CircleB": dict(state="loaded", deps=["CircleA"]),
+}
+wa_ = World(pa)
+wa_.slash(LEAD, ""); wa_.run(10)
+ga_ = wa_.g(LEAD)
+BO_ = wa_.guid("Borin Stonehand")
+own_ = wa_.g("Borin Stonehand").PR.OwnRow("addons").value
+check(own_ == "AllSet:L,DBM-Core:L=10.2.21:<DBM> Deadly Boss Mods,DBM-StatusBarTimers:L>2,DBM-Party:L>2,Ace3:L!,"
+              "!LibUIDropDownMenu:L!,MyHelpers:L!,Questie:L=9.5.1,Bagnon:L=10.2.4,Bagnon_Config:L>9,"
+              "Auctionator:O=10.2.5,Leatrix_Plus:V=1.15.30:Leatrix Plus,WeakAuras:L,WeakAurasOptions:L>13,CircleA:L,"
+              "CircleB:L>15",
+      "addons: the row says each add-on's group: modules point to their main add-on (by what they require, or by name: "
+      "Bagnon_Config), libraries marked, a main add-on's version and title (colour codes out), AllSet's version not "
+      "repeated (every answer has it), a circle of add-ons requiring each other ends: %s" % own_)
+row_ = ga_.PR.Row(BO_, "addons")
+check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" and row_.loaded == 14,
+      "addons: every folder still in the row for the required add-ons rule, modules and libraries too")
+o_ = wa_.open(LEAD, "Borin Stonehand")
+da_ = wa_.details(LEAD)
+check(da_["rows"]["AddOns/List"] == "AllSet, Bagnon, CircleA,\n<DBM> Deadly Boss Mods, Questie, WeakAuras,\n"
+      "|cff808080Auctionator (disabled)|r,\n|cff808080Leatrix Plus (out of date)|r",
+      "addons: the list: each main add-on once by its title, A to Z by letters and digits, the ones not loaded last in "
+      "grey with the game's word for why; lines broken only after a comma: %r" % da_["rows"]["AddOns/List"])
+t_ = wa_.hover(LEAD, "AddOns/List", 0)
+check(t_ is not None and t_[0] == ["AddOns", "AllSet  %s" % ga_.PR.Get(BO_, "allset.version"), "Bagnon  10.2.4",
+                                   "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21", "Questie  9.5.1",
+                                   "WeakAuras  Unknown", "Auctionator (disabled)  10.2.5",
+                                   "Leatrix Plus (out of date)  1.15.30"],
+      "addons: hovering the list: each add-on with its version, in the list's order, Unknown without one: %r"
+      % (t_ and t_[0],))
+check(t_[1][-1] == (0.5, 0.5, 0.5) and t_[1][2] == (1, 1, 1) and t_[1][3] == (0.5, 0.5, 0.5),
+      "addons: the tooltip's versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
+start = len(wa_.sent)
+wa_.hover(LEAD, "AddOns/List", 0); wa_.run(3)
+check(not [m for m in kinds_sent(wa_, start) if m.startswith("K;")],
+      "addons: hovering the list asks for nothing: the versions are already here %r" % kinds_sent(wa_, start))
+# a player without AllSet
+wa_.open(LEAD, "Dax Ironfoot")
+check(wa_.details(LEAD)["rows"]["AddOns/List"] == "Unknown" and wa_.hover(LEAD, "AddOns/List", 0) is None,
+      "addons: a player without AllSet: Unknown, no tooltip")
+# unit: plain titles and versions, libraries
+check(ga_.PR.PlainAddOnText("|cff33ff99Bag|r|TInterface\\Icons\\x:16|tnon,  Plus;") == "Bagnon Plus"
+      and ga_.PR.PlainAddOnText("v1:2", True) == "v1 2" and ga_.PR.PlainAddOnText("|cffff0000|r") is None,
+      "addons: titles and versions as plain text, no codes, commas or semicolons, no colon in a version")
+check(ga_.PR.IsLibraryAddOn("LibStub") and ga_.PR.IsLibraryAddOn("!LibX") and ga_.PR.IsLibraryAddOn("Ace3")
+      and ga_.PR.IsLibraryAddOn("Helpers", "Library") and not ga_.PR.IsLibraryAddOn("Liberty")
+      and not ga_.PR.IsLibraryAddOn("Questie", "Quests"), "addons: libraries by name or X-Category, Liberty isn't one")
+
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
 def refused(w):
