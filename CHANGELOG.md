@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.110-alpha
+
+- **Legendary items last longer, heirlooms never age.** A Legendary item now lasts 1.75 times the age limit, one step above Epic's 1.5, and an heirloom, which grows with its wearer, is always new. Hold Shift over Condition: the age limit chart has an orange Legendary line, and its labels stay inside the tooltip.
+
 ## 0.109-alpha
 
 - **Your own changes show at once.** A gear swap, a loot or a repair shows in your own panel, badge and figure about a second later, even right after another change (it could take up to 30 seconds).
