@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.84-alpha
+
+- **Fixed: Pawn's upgrade arrow missing on an empty slot.** With the off hand empty, Pawn counts a one-handed weapon in the bags as an upgrade for it, but the details panel drew the arrow only on slots with an item, so it showed nowhere. An empty slot now gets the arrow too, and its tooltip says *Pawn: an upgrade for this slot is in the bags* under *Not equipped*.
+
 ## 0.83-alpha
 
 - **Class trainer, in the details panel.** Under Unspent talent points, two new rows. *Last class trainer visit* is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. *Available spells* is how many trainer spells the player has the level for and hasn't learned: *None* in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all.

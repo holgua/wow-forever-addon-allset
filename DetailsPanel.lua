@@ -651,6 +651,8 @@ function PR.DetailsTooltip(tip, guid)
     if type(tip) == "number" then          -- an empty slot
         T:SetText(PR.SlotName(tip), 0.6, 0.6, 0.6)
         T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
+        local up = PR.Row(guid, "pawn")
+        if up and up.known and up.slots[tip] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
         return
     end
 end
@@ -685,8 +687,10 @@ local function DollRow(rows, guid, row)
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
+            -- an empty slot gets the arrow too (Holger, 4 Dec 2026): a one-handed weapon in the bags with the off hand
+            -- empty is a Pawn upgrade for the off hand, and the arrow showed nowhere
             pool.Cell(e, slot, EMPTY_ICON[slot], later and LATER or nil, later and Number(first) or nil,
-                      later and LATER or nil, later, later, slot)
+                      later and LATER or nil, later, later, slot, nil, nil, upgrades and upgrades[slot])
         end
     end
 end
