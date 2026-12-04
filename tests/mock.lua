@@ -231,6 +231,7 @@ function GameTooltip:AddDoubleLine(l, rt, lr, lg, lb, r, g, b)
 end
 -- The game's item tooltip: which item it was asked for (the bag window's slots)
 function GameTooltip:SetItemByID(id) self.item = "id:" .. id end
+function GameTooltip:SetSpellByID(id) self.spell = "id:" .. id end
 function GameTooltip:SetHyperlink(link) self.item = link end
 function GameTooltip:SetMinimumWidth(w) if RECORD then self.minWidth = w end end
 -- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
@@ -360,6 +361,65 @@ if not TALENTS_MISSING then
         end,
     }
 end
+-- The talent trees as WoW Forever keeps them (ForeverPlusPlus's notes and GW2 UI, 4 Dec 2026): the class's three tabs are display
+-- groups of the one tree, each talent a node in the group of its tab, placed by posX/posY (600 apart;
+-- each tab 4000 further right). Python sets TALENT_TABS ({ { id, name, icon } }) and TALENT_NODES ({ { tab, tier, col, max,
+-- rank, spell, to = { index of the talent an arrow points to } } }, tier and column from 0), or TALENT_TREES_MISSING
+-- (no group or node API). By default a level 22 Paladin with 13 points in Retribution, the layout of Holger's
+-- screenshot (4 Dec 2026). A system node outside every tab (node 49999) is never a talent.
+TALENT_TABS = TALENT_TABS or { { id = 11650, name = "Holy", icon = 135920 }, { id = 11657, name = "Protection", icon = 135893 },
+                               { id = 11670, name = "Retribution", icon = 135873 } }
+TALENT_NODES = TALENT_NODES or {
+    { tab = 1, tier = 0, col = 1, max = 5, rank = 0, spell = 20262 }, { tab = 1, tier = 0, col = 2, max = 5, rank = 0, spell = 20257 },
+    { tab = 1, tier = 1, col = 0, max = 5, rank = 0, spell = 20205 }, { tab = 1, tier = 1, col = 1, max = 3, rank = 0, spell = 20237, to = { 8 } },
+    { tab = 1, tier = 1, col = 2, max = 2, rank = 0, spell = 20234 }, { tab = 1, tier = 1, col = 3, max = 2, rank = 0, spell = 20261 },
+    { tab = 1, tier = 2, col = 0, max = 3, rank = 0, spell = 20210 }, { tab = 1, tier = 2, col = 1, max = 1, rank = 0, spell = 26573 },
+    { tab = 1, tier = 4, col = 1, max = 1, rank = 0, spell = 20216, to = { 10, 11 } }, { tab = 1, tier = 4, col = 2, max = 5, rank = 0, spell = 5923 },
+    { tab = 1, tier = 6, col = 1, max = 1, rank = 0, spell = 20473 },
+    { tab = 2, tier = 0, col = 1, max = 5, rank = 0, spell = 20138 }, { tab = 2, tier = 0, col = 2, max = 5, rank = 0, spell = 20127, to = { 15 } },
+    { tab = 2, tier = 1, col = 0, max = 3, rank = 0, spell = 20189 }, { tab = 2, tier = 2, col = 2, max = 3, rank = 0, spell = 20148 },
+    { tab = 2, tier = 6, col = 1, max = 1, rank = 0, spell = 20925 },
+    { tab = 3, tier = 0, col = 1, max = 5, rank = 0, spell = 20060 }, { tab = 3, tier = 0, col = 2, max = 5, rank = 5, spell = 20101 },
+    { tab = 3, tier = 1, col = 0, max = 2, rank = 2, spell = 25956 }, { tab = 3, tier = 1, col = 1, max = 3, rank = 3, spell = 20335 },
+    { tab = 3, tier = 1, col = 2, max = 5, rank = 0, spell = 20042 }, { tab = 3, tier = 2, col = 2, max = 1, rank = 1, spell = 20375, to = { 24 } },
+    { tab = 3, tier = 2, col = 3, max = 2, rank = 2, spell = 26022 }, { tab = 3, tier = 5, col = 2, max = 5, rank = 0, spell = 20049 },
+    { tab = 3, tier = 6, col = 1, max = 1, rank = 0, spell = 20066 },
+}
+if C_Traits and not TALENT_TREES_MISSING then
+    local function Tab(n) return TALENT_TABS[n.tab] end
+    C_Traits.GetGroupDisplayInfoByTreeID = function(_)
+        local out = {}
+        for i, t in ipairs(TALENT_TABS) do out[i] = { groupID = t.id, displayName = t.name, icon = t.icon, orderIndex = i - 1 } end
+        return out
+    end
+    C_Traits.GetTreeNodes = function(_)
+        local out = { 49999 }
+        for i = 1, #TALENT_NODES do out[#out + 1] = 50000 + i end
+        return out
+    end
+    C_Traits.GetNodeInfo = function(_, id)
+        if id == 49999 then return { ID = id, posX = 0, posY = 0, maxRanks = 1, activeRank = 1, groupIDs = { 11649 }, entryIDs = {} } end
+        local n = TALENT_NODES[id - 50000]
+        if not n then return { ID = id } end
+        local edges = {}
+        for _, to in ipairs(n.to or {}) do edges[#edges + 1] = { targetNode = 50000 + to, type = 2, visualStyle = 4 } end
+        return { ID = id, posX = 1000 + (n.tab - 1) * 4000 + n.col * 600, posY = 1500 + n.tier * 600, maxRanks = n.max,
+                 activeRank = n.rank, currentRank = n.rank, entryIDs = { id + 100000 }, groupIDs = { 11649, Tab(n).id },
+                 visibleEdges = edges, isVisible = true }
+    end
+    C_Traits.GetEntryInfo = function(_, entry) return { definitionID = entry + 100000, maxRanks = 1 } end
+    C_Traits.GetDefinitionInfo = function(def)
+        local n = TALENT_NODES[def - 200000 - 50000]
+        return { spellID = n and n.spell }
+    end
+end
+-- Spells: an icon for every spell ID (a made-up file ID), unless Python sets SPELL_ICONS ({ [spellID] = false }: not
+-- loaded yet)
+SPELL_ICONS = SPELL_ICONS or {}
+C_Spell = {
+    GetSpellTexture = function(id) if SPELL_ICONS[id] == false then return nil end return SPELL_ICONS[id] or (900000 + id) end,
+    RequestLoadSpellData = function(id) SPELL_LOADS = (SPELL_LOADS or 0) + 1 end,
+}
 -- Bags as WoW Forever has them: backpack 0, bags 1-4, reagent bag 5. Python sets BAGS: { [bag] = { total, free,
 -- family, class, sub } } (a missing slot has no bag), or BAGS_MISSING (no container API at all).
 BAGS = BAGS or { [0] = { total = 16, free = 10 }, [1] = { total = 14, free = 4 } }
@@ -1086,6 +1146,31 @@ function DEBUG_BAGS()
             end
             out.slots[#out.slots + 1] = t
             out.cells[#out.cells + 1] = s
+        end
+    end
+    return out
+end
+-- The talent window as drawn: { shown, title, status, trees = { "Arms 5" }, talents = { "<x>,<y> <spell> <rank>/<max>
+-- taken|dark [rank shown]" }, cells, arrows = { "<x1>,<y1>><x2>,<y2> gold|grey" } }, places from the window's top left
+function DEBUG_TALENTS()
+    local f = AllSetTalentWindow
+    local out = { shown = f.shown, title = f.title.text, status = rawget(f.status, "shown") and f.status.text or false,
+                  trees = {}, talents = {}, cells = {}, arrows = {} }
+    for _, t in ipairs(f.trees) do
+        if t.shown then out.trees[#out.trees + 1] = t.label.text .. " " .. t.spent.text end
+    end
+    for _, s in ipairs(f.talents) do
+        if s.shown then
+            local taken = s.icon.vr == 1
+            out.talents[#out.talents + 1] = ("%d,%d %s %d/%d %s%s"):format(s.x, s.y, tostring(rawget(s, "spellID")),
+                s.ranks, s.maxRanks, taken and "taken" or "dark", rawget(s.rank, "shown") and (" " .. s.rank.text) or "")
+            out.cells[#out.cells + 1] = s
+        end
+    end
+    for _, a in ipairs(f.arrows) do
+        if a.shown then
+            out.arrows[#out.arrows + 1] = ("%d,%d>%d,%d %s"):format(a.from[3], a.from[4], a.to[3], a.to[4],
+                a.r == 1 and "gold" or "grey")
         end
     end
     return out

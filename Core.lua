@@ -689,6 +689,7 @@ local function Hello()
     end
     helloAt = GetTime()
     local talents = PR.RefreshOwnRows("unspentTalentPoints")                  -- talents may load after AllSet
+    if PR.RefreshOwnRows("talents") then talents = true end
     if PR.RefreshFrequentRows() or talents then PR.StoreOwnRows() end
     PR.SendHello()
 end
@@ -723,12 +724,13 @@ local function RefreshOwnRows()
     end
 end
 
--- A level-up or a talent change: read the unspent talent points again, 1 s later, so that spending five
--- points one after the other sends one F message, not five
+-- A level-up or a talent change: read the unspent talent points and the talent trees again, 1 s later, so that
+-- spending five points one after the other sends one F message, not five
 local talentsQueued = false
 local function RefreshTalents()
     talentsQueued = false
-    if PR.RefreshOwnRows("unspentTalentPoints") then
+    local points = PR.RefreshOwnRows("unspentTalentPoints")
+    if PR.RefreshOwnRows("talents") or points then
         PR.StoreOwnRows()
         PR.SendFingerprints()
         Changed()

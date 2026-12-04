@@ -149,6 +149,21 @@ local function TrainerRows(rows, guid)
     end
 end
 
+-- Talent trees (Holger, 4 Dec 2026): the trees with points, most first, "Retribution 13, Holy 5", "None" with no point
+-- spent, in white (where the points go is the player's choice); "Checking..." while the talents row is on its way, the
+-- row asked for while the panel shows the player (PR.RefreshDetailsPanel). A click opens the talent window
+-- (TalentWindow.lua); the tooltip says so.
+local TALENTS_TIP = { item = "talents", title = "Talent trees" }
+PR.TALENTS_TIP = TALENTS_TIP
+local function TalentTreesRow(rows, guid)
+    local key = "Talent trees"
+    PR.AskOnDemand(guid, "talents")         -- while the panel shows the player: their trees, for this row
+    local text = PR.TalentTreesText(PR.Row(guid, "talents"))
+    if text then pool.KeyTip(Add(rows, key, text), TALENTS_TIP); return end
+    local row = PR.Row(guid, "talents")
+    pool.KeyTip(Add(rows, key, row and NOT_GIVEN or Status(guid, "talents")), TALENTS_TIP)
+end
+
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
 local unspentText = {}
 local function TalentsGroup(guid)
@@ -165,6 +180,7 @@ local function TalentsGroup(guid)
             Look(Add(rows, key, unspentText[n]), nil, RED_TEXT)
         end
     end
+    TalentTreesRow(rows, guid)
     TrainerRows(rows, guid)
     return Grp("Talents", rows)
 end
@@ -765,6 +781,12 @@ end
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
     if tip == REQUIRED_TIP or tip == OTHERS_TIP then AddOnsTooltip(guid, tip); return end
+    if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
+        T:SetText(tip.title, 1, 1, 1)
+        local open = PR.TalentWindowShows and PR.TalentWindowShows()
+        T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, 0.25, 0.9, 0.25)
+        return
+    end
     if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
@@ -1212,9 +1234,12 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, p
                             click = function(tip, guid)
                                 if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then
                                     PR.ToggleBagWindow(guid, tip.bagKind or "")
+                                elseif tip == TALENTS_TIP and PR.ToggleTalentWindow then
+                                    PR.ToggleTalentWindow()      -- the Talent trees row (TalentWindow.lua)
                                 end
                             end,
                             selected = function(tip)
+                                if tip == TALENTS_TIP then return PR.TalentWindowShows ~= nil and PR.TalentWindowShows() end
                                 return type(tip) == "table" and tip.item == "bagList" and PR.BagWindowShows ~= nil
                                     and PR.BagWindowShows(tip.bagKind or "")
                             end,
@@ -1224,10 +1249,12 @@ PR.detailsPanel = f
 function PR.RefreshDetailsPanel()
     f.Refresh()
     if PR.RefreshBagWindow then PR.RefreshBagWindow() end
+    if PR.RefreshTalentWindow then PR.RefreshTalentWindow() end
 end
 function PR.HideDetailsPanel()
     f:Hide()
     if PR.bagWindow then PR.bagWindow:Hide() end
+    if PR.talentWindow then PR.talentWindow:Hide() end
 end
 
 -- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the

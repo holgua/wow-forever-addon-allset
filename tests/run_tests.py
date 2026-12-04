@@ -36,7 +36,8 @@ def check(cond, name):
 # ---------------------------------------------------------------------------
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "e": "equipment", "r": "reagents", "f": "food",
-        "p": "petFood", "b": "bagList", "c": "bagContents", "l": "foodList", "w": "pawn", "n": "trainer", "x": "spells"}
+        "p": "petFood", "b": "bagList", "c": "bagContents", "l": "foodList", "w": "pawn", "n": "trainer", "x": "spells",
+        "g": "talents"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
@@ -212,6 +213,16 @@ class World:
         if "trainer" in m:                  # the trainer window this player opens (TRAINER_SHOW)
             g.TRAINER = trainer_table(lua, m["trainer"])
         g.AMMO_SLOT_MISSING = m.get("no_ammo_slot", False)
+        if "talent_tabs" in m:              # the talent trees: [(groupID, name, icon)]
+            g.TALENT_TABS = lua.table_from([lua.table_from({"id": t[0], "name": t[1], "icon": t[2]}) for t in m["talent_tabs"]])
+        if "talent_nodes" in m:             # [(tab, tier, col, max, rank, spell, [index the arrow points to])]
+            g.TALENT_NODES = lua.table_from([lua.table_from({"tab": n[0], "tier": n[1], "col": n[2], "max": n[3],
+                                                             "rank": n[4], "spell": n[5],
+                                                             "to": lua.table_from(list(n[6]) if len(n) > 6 else [])})
+                                             for n in m["talent_nodes"]])
+        g.TALENT_TREES_MISSING = m.get("no_talent_trees", False)
+        if "spell_icons" in m:              # { spellID: False } for an icon the game hasn't loaded yet
+            g.SPELL_ICONS = lua.table_from(m["spell_icons"])
         name = key_of(self.members[idx])
         self.known[name] = self.members[idx]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
@@ -1035,6 +1046,7 @@ check("AllSet: Cira Moonwhisper: spend 2 unspent talent points." in posted, "pos
 
 # Spending points one after the other sends one message
 gc = w30.g("Cira Moonwhisper")
+w30.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
 start = len(w30.sent)
 gc.UNSPENT = 1; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(0.3)
 gc.UNSPENT = 0; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(3)
@@ -1533,6 +1545,7 @@ check(w34b.g(LEAD).PR.ITEM_BY_NAME.space.decode("8/30,?:4/6").types[1].name == "
 
 # Looting: bags change all the time. One F message at most every 30 s, no chat line, no badge coming back
 gb34, gl34 = w34.g("Borin Stonehand"), w34.g(LEAD)
+w34.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
 w34.now += 200; w34.run(0)
 since = gl34.PR.Get(borin, "check.badgeSince")
 prints = len(w34.prints(LEAD))
@@ -1805,6 +1818,7 @@ check(re.match(r"Gear 1 · iLvl 24 · 60 of 60 \(100%\) · local, ", own["rows"]
       "panel: your own equipment is local: %r" % own["rows"]["Equipment/Head"])
 # A gear change: one F message, the leader asks, the row arrives; no chat line
 gb39 = w39b.g("Borin Stonehand")
+w39b.run(3)         # the talent trees the details panel asked for (its Talent trees row) come first
 w39b.now += 200; w39b.run(0)
 prints = len(w39b.prints(LEAD))
 start = len(w39b.sent)
@@ -1900,6 +1914,7 @@ check("Players in sync = 5 of 5;" in w40.cache(LEAD), "panel: Cache: a Warrior s
 
 # Buying Ankhs: one F message, no chat line, no faded badge back; the leader's overlay follows
 gb40 = w40.g("Borin Stonehand")
+w40.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
 w40.now += 200; w40.run(0)
 prints = len(w40.prints(LEAD))
 start = len(w40.sent)
@@ -2002,6 +2017,7 @@ check(re.fullmatch(r"Consumables: Buff food = 0 · network, \d+ s ago; Plain foo
 
 # Eating: one F message, the leader asks, the row arrives; no chat line, no badge back
 gb41 = w41.g("Borin Stonehand")
+w41.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
 w41.now += 200; w41.run(0)
 prints = len(w41.prints(LEAD))
 start = len(w41.sent)
@@ -2441,6 +2457,7 @@ check("Players in sync = 4 of 4;" in w44.cache(LEAD)
 
 # The pet goes away: no pet out. One F message, nothing asked, no chat line
 gd44 = w44.g("Dax Ironfoot")
+w44.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
 w44.now += 200; w44.run(0)
 prints = len(w44.prints(LEAD))
 start = len(w44.sent)
@@ -2862,7 +2879,7 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categor
       "4 Dec 2026): %r" % dp["groups"])
 check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Retribution 13; Last class trainer visit = Unknown; Available spells = Unknown"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
@@ -3454,7 +3471,7 @@ dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
 check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
-                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
+                       "Talents: Unspent talent points = Unknown; Talent trees = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
                            "Good health potions = Unknown; Good mana potions = Unknown",
@@ -3689,6 +3706,7 @@ check(g47b.PR.RowStatus(B, "foodList") == "pending" and g47b.PR.RowStatus(B, "fo
 g47b.TICK()
 g47b.PR.ShowDetailsPanel(B)
 w47b.details(LEAD)
+w47b.run(3)         # the talent trees the details panel asked for (its Talent trees row) come first
 # Cache: a player is in sync without the lists
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Consumables/Plain food")
@@ -3990,6 +4008,194 @@ check(v.known and v.bags[1].free == 0 and v.bags[1].slots[3] is None, "bag windo
 check(not dec("unknown-api").known and not dec(None).known and len(list(dec("garbage").bags.values())) == 0,
       "bag window: an unknown row and one that doesn't parse")
 
+# 47g. The talent window (Holger, 4 Dec 2026, his pick A): the Talent trees row in the Talents group, the trees with
+# points, opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
+# trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the details panel shows
+# that player
+WARRIOR_TABS = [(11650, "Arms", 132355), (11657, "Fury", 132347), (11670, "Protection", 134952)]
+WARRIOR_NODES = [(1, 0, 0, 5, 5, 12282), (1, 0, 1, 5, 0, 16462, [4]), (1, 1, 0, 2, 0, 12285),
+                 (1, 2, 1, 1, 0, 12292), (1, 2, 2, 3, 0, 12700), (2, 0, 1, 5, 3, 12321), (2, 1, 3, 5, 0, 12320, [8]),
+                 (2, 1, 2, 2, 0, 12323), (3, 0, 0, 5, 0, 12298)]
+TV = "5:132355:Arms=00559h6,0105cpa>21,10029h9,21019hg,22039ss/3:132347:Fury=01359i9,12029ib,13059i8>12" \
+     "/0:134952:Protection=00059hm"
+
+
+def talents_party():
+    p = tips_party()
+    p[1]["talent_tabs"], p[1]["talent_nodes"] = WARRIOR_TABS, WARRIOR_NODES
+    return p
+
+
+w47g = World(talents_party())
+for n_ in (LEAD, "Borin Stonehand"):
+    w47g.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w47g.run(4)
+gb47g = w47g.g("Borin Stonehand")
+check(gb47g.PR.OwnRow("talents").value == TV,
+      "talent window: the row: each tab's points, icon and name, then every talent by tier and column: tier, column, "
+      "rank, max ranks, spell (base 36), arrows; a node outside every tab left out: %s" % gb47g.PR.OwnRow("talents").value)
+start = len(w47g.sent)
+w47g.slash(LEAD, ""); w47g.run(30)
+check(not kinds_sent(w47g, start, "talents"), "talent window: a check never asks for the talent trees")
+g47g = w47g.g(LEAD)
+B = w47g.guid("Borin Stonehand")
+check(g47g.PR.RowStatus(B, "talents") == "pending", "talent window: its fingerprint is heard, its row isn't fetched")
+g47g.TICK()
+start = len(w47g.sent)
+g47g.PR.ShowDetailsPanel(B)
+d = w47g.details(LEAD)
+check(d["rows"]["Talents/Talent trees"] == "Checking...", "talent window: the row says Checking... until the trees "
+      "are here: %r" % d["rows"].get("Talents/Talent trees"))
+w47g.run(3)
+d = w47g.details(LEAD)
+sent = kinds_sent(w47g, start, "talents")
+check([kind_letter(m) for m in sent] == ["K", "I"] and B[-8:] in sent[0],
+      "talent window: showing the player's details panel asks for their trees alone, and they come: %r" % sent)
+check(d["rows"]["Talents/Talent trees"] == "Arms 5, Fury 3" and list(d["groups"])[1].startswith(
+      "Talents: Unspent talent points = None; Talent trees = Arms 5, Fury 3; "),
+      "talent window: Talent trees, below Unspent talent points: the trees with points, most first: %r" % d["groups"][1])
+check("Talents/Talent trees" not in d["textColors"], "talent window: the row in white, no verdict")
+t = g47g.DEBUG_HOVER("Talents/Talent trees", 0, "AllSetDetailsPanel", True)
+check(t is not None and list(t.lines.values()) == ["Talent trees", "Click: show the talent trees"],
+      "talent window: the row's tooltip says a click shows the trees: %r" % (t and list(t.lines.values())))
+check(not g47g.DEBUG_TALENTS().shown, "talent window: closed until the row is clicked")
+start = len(w47g.sent)
+check(g47g.DEBUG_CLICK("Talents/Talent trees", 0), "talent window: the Talent trees row takes a click")
+w47g.details(LEAD)
+d = g47g.DEBUG_TALENTS()
+check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
+      and list(d.trees.values()) == ["Arms 5", "Fury 3", "Protection 0"],
+      "talent window: the three trees side by side, each with its name and points: %r" % [d.title, list(d.trees.values())])
+check(g47g.DEBUG_ROW_SELECTED("Talents/Talent trees"), "talent window: the row clicked shows a gold outline")
+check(list(g47g.GameTooltip.lines.values())[-1] == "Click: close the talent trees",
+      "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.GameTooltip.lines.values()))
+g47g.GameTooltip.Hide(g47g.GameTooltip)
+check(not kinds_sent(w47g, start, "talents"), "talent window: the trees are already here: the click asks for nothing")
+tal = list(d.talents.values())
+# 37 px talents 12 px apart, trees 204 px wide 8 px apart, from 14 px in; tiers from 74 px down
+check(tal == ["24,-74 12282 5/5 taken 5", "73,-74 16462 0/5 dark", "24,-123 12285 0/2 dark",
+              "73,-172 12292 0/1 dark", "122,-172 12700 0/3 dark",
+              "285,-74 12321 3/5 taken 3", "334,-123 12323 0/2 dark", "383,-123 12320 0/5 dark",
+              "448,-74 12298 0/5 dark"],
+      "talent window: every talent in its tier and column (Fury's first column empty, its talents still in their "
+      "columns), a taken one in colour with its rank, the rest dark: %r" % tal)
+arrows = list(d.arrows.values())
+check(arrows == ["91,-111>91,-172 grey", "383,-141>371,-141 grey"],
+      "talent window: an arrow down and one across, grey from an untaken talent: %r" % arrows)
+cell = list(d.cells.values())[0]
+cell.sc.OnEnter(cell)
+check(g47g.GameTooltip.spell == "id:12282" and list(g47g.GameTooltip.lines.values())[-1] == "Rank 5/5",
+      "talent window: hovering a talent shows the game's spell tooltip and the player's rank: %r"
+      % [g47g.GameTooltip.spell, list(g47g.GameTooltip.lines.values())])
+g47g.GameTooltip.Hide(g47g.GameTooltip)
+check(cell.icon.tex == 900000 + 12282 and list(d.cells.values())[1].icon.tex == 900000 + 16462,
+      "talent window: each talent's own icon, from this client's game")
+# A point spent while the window shows: fetched and drawn, the row and the window
+gb47g.TALENT_NODES[2].rank = 1
+w47g.fire("Borin Stonehand", "TRAIT_CONFIG_UPDATED")
+start = len(w47g.sent)
+for _ in range(10):
+    w47g.run(0.5); w47g.details(LEAD)
+d = g47g.DEBUG_TALENTS()
+check(list(d.talents.values())[1] == "73,-74 16462 1/5 taken 1" and list(d.trees.values())[0] == "Arms 6"
+      and w47g.details(LEAD)["rows"]["Talents/Talent trees"] == "Arms 6, Fury 3"
+      and any(is_kind(m, "F") and "talents" in fps_of(m) for _, m, _ in w47g.sent[start:])
+      and [kind_letter(m) for m in kinds_sent(w47g, start, "talents")] == ["K", "I"],
+      "talent window: a point spent is announced, fetched and drawn: %r" % [list(d.trees.values()),
+                                                                          kinds_sent(w47g, start, "talents")])
+check(list(d.arrows.values())[0].endswith("gold"), "talent window: the arrow from a taken talent is gold")
+# The bag window and the talent window take turns beside the panel
+g47g.DEBUG_CLICK("Bags/Bags", "bar")
+w47g.details(LEAD)
+check(g47g.DEBUG_BAGS().shown and not g47g.DEBUG_TALENTS().shown, "talent window: the bag window takes its place")
+g47g.DEBUG_CLICK("Talents/Talent trees", 0)
+w47g.details(LEAD)
+check(g47g.DEBUG_TALENTS().shown and not g47g.DEBUG_BAGS().shown, "talent window: and gives it back")
+# Your own trees at once, nothing asked
+start = len(w47g.sent)
+g47g.PR.ShowDetailsPanel(g47g.PR.myGUID)
+d = w47g.details(LEAD)
+t = g47g.DEBUG_TALENTS()
+check(d["rows"]["Talents/Talent trees"] == "Retribution 13" and t.shown and t.title == LEAD + ": Talents"
+      and list(t.trees.values()) == ["Holy 0", "Protection 0", "Retribution 13"] and not kinds_sent(w47g, start, "talents"),
+      "talent window: it follows the panel to another player, your own trees at once with nothing sent: %r"
+      % [d["rows"]["Talents/Talent trees"], list(t.trees.values())])
+g47g.DEBUG_CLICK("Talents/Talent trees", 0)
+w47g.details(LEAD)
+check(not g47g.DEBUG_TALENTS().shown and not g47g.DEBUG_ROW_SELECTED("Talents/Talent trees"),
+      "talent window: clicking the row again closes it, and its outline goes")
+g47g.DEBUG_CLICK("Talents/Talent trees", 0)
+g47g.PR.HideDetailsPanel()
+check(not g47g.DEBUG_TALENTS().shown, "talent window: closing the details panel closes it")
+
+# No points spent: None; a game without the API: Unknown, the game didn't say; an AllSet without the row: Unknown,
+# older AllSet; an icon the game hasn't loaded: a question mark, asked to load, then drawn
+p = talents_party()
+p[1]["talent_nodes"] = [n[:4] + (0,) + n[5:] for n in WARRIOR_NODES]
+p[2]["no_talent_trees"] = True
+w47h = World(p)
+w47h.slash(LEAD, ""); w47h.run(3.5)
+g47h = w47h.g(LEAD)
+g47h.TICK()
+rows = {}
+for who in ("Borin Stonehand", "Cira Moonwhisper"):
+    g47h.PR.ShowDetailsPanel(w47h.guid(who))
+    w47h.details(LEAD); w47h.run(3)
+    rows[who] = w47h.details(LEAD)["rows"]["Talents/Talent trees"]
+check(rows == {"Borin Stonehand": "None", "Cira Moonwhisper": "Unknown, the game didn't say"},
+      "talent window: no point spent: None; a game without the API: Unknown, the game didn't say: %r" % rows)
+check(w47h.g("Cira Moonwhisper").PR.OwnRow("talents").value == "unknown-api", "talent window: without the API: unknown-api")
+g47h.DEBUG_CLICK("Talents/Talent trees", 0)
+w47h.details(LEAD)
+d = g47h.DEBUG_TALENTS()
+check(d.shown and d.status == "Unknown, the game didn't say" and not list(d.trees.values()),
+      "talent window: without the trees, the window says so: %r" % [d.status])
+g47h.PR.ShowDetailsPanel(w47h.guid("Borin Stonehand"))
+w47h.details(LEAD)
+check(list(g47h.DEBUG_TALENTS().trees.values()) == ["Arms 0", "Fury 0", "Protection 0"],
+      "talent window: it follows the panel: %r" % list(g47h.DEBUG_TALENTS().trees.values()))
+# An icon the game hasn't loaded: a question mark, the game asked to load it, then drawn
+w47j = World(talents_party())
+w47j.clients["Arin Lightbringer"].globals().SPELL_ICONS[12282] = False
+w47j.slash(LEAD, ""); w47j.run(3.5)
+g47j = w47j.g(LEAD)
+g47j.TICK()
+g47j.PR.ShowDetailsPanel(w47j.guid("Borin Stonehand"))
+w47j.details(LEAD); w47j.run(3)
+g47j.DEBUG_CLICK("Talents/Talent trees", 0)
+w47j.details(LEAD)
+d = g47j.DEBUG_TALENTS()
+check(list(d.cells.values())[0].icon.tex == "Interface\\Icons\\INV_Misc_QuestionMark" and (g47j.SPELL_LOADS or 0) > 0,
+      "talent window: an icon the game hasn't loaded: a question mark, and the game asked to load it: %r"
+      % list(d.cells.values())[0].icon.tex)
+g47j.SPELL_ICONS[12282] = None
+w47j.run(0.5); w47j.details(LEAD)
+d = g47j.DEBUG_TALENTS()
+check(list(d.cells.values())[0].icon.tex == 900000 + 12282, "talent window: drawn once the game has it")
+# An AllSet without the row
+w47k = World(talents_party())
+w47k.clients["Borin Stonehand"].execute(
+    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'talents' then "
+    "AllSet.ITEM_BY_NAME.talents = nil; table.remove(AllSet.ITEMS, i) end end")
+w47k.slash(LEAD, ""); w47k.run(3.5)
+g47k = w47k.g(LEAD)
+g47k.TICK()
+g47k.PR.ShowDetailsPanel(w47k.guid("Borin Stonehand"))
+d = w47k.details(LEAD)
+check(d["rows"]["Talents/Talent trees"] == "Unknown, older AllSet", "talent window: an AllSet without the row: %r"
+      % d["rows"]["Talents/Talent trees"])
+# The row decoded on its own
+dec = g47k.PR.ITEM_BY_NAME.talents.decode
+v = dec("2:7:A b=00299h6>11>01,0z119hg/0::C=")
+check(v.known and len(list(v.trees.values())) == 2 and v.trees[1].name == "A b" and v.trees[1].points == 2
+      and v.trees[1].icon == 7 and v.trees[2].icon is None and len(list(v.trees[2].talents.values())) == 0
+      and v.trees[1].talents[1].max == 9 and v.trees[1].talents[1].spellID == 12282
+      and [(a.tier, a.col) for a in v.trees[1].talents[1].arrows.values()] == [(1, 1), (0, 1)]
+      and v.trees[1].talents[2].col == 35 and v.trees[1].talents[2].rank == 1,
+      "talent window: decoded: points, icon, name, every talent's place, ranks, spell and arrows")
+check(not dec(None).known and not dec("unknown-api").known and len(list(dec("garbage").trees.values())) == 0,
+      "talent window: a row missing, unknown, or one that doesn't parse")
+
 # 48. The class trainer (Holger, 4 Dec 2026): when each player last visited their class trainer, and the trainer spells
 # they have the level for and haven't learned. Only the game's own data: the trainer window's list, kept at each visit,
 # and the spellbook. The visit level travels inline; the spell list (spells) only on hover.
@@ -4029,7 +4235,7 @@ check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Checking...; Last class trainer visit = Unknown; Available spells = Unknown"
       and "Talents/Last class trainer visit" not in dp["textColors"],
       "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
 
@@ -4077,7 +4283,7 @@ check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostb
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Retribution 13; Last class trainer visit = Level 18; Available spells = 2"
       and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
       and "Talents/Available spells" not in dp["textColors"],
       "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][1], dp["textColors"]))
@@ -4095,7 +4301,7 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
 w48.slash(LEAD, ""); w48.run(4)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Retribution 13; Last class trainer visit = Level 18; Available spells = 3"
       and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
       "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
@@ -4204,6 +4410,7 @@ row_ = ga_.PR.Row(BO_, "addons")
 check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" and row_.loaded == 14,
       "addons: every folder still in the row for the required add-ons rule, modules and libraries too")
 o_ = wa_.open(LEAD, "Borin Stonehand")
+wa_.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
 da_ = wa_.details(LEAD)
 # AddOns as two rows (Holger's pick C, 4 Dec 2026): Required, a bar of the required add-ons loaded out of all of them
 # (AllSet and the leader's list), and Others, a count of the other main add-ons, loaded or not
@@ -4417,7 +4624,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 34000, "budget: first check in a raid of 40 is at most 34.0 KB (protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 34400, "budget: first check in a raid of 40 is at most 34.4 KB (34.0 KB until the talents fingerprint, 4 Dec 2026, in every answer, its row only while a details panel shows the player; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -4429,7 +4636,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 4600, "budget: a later check is at most 4.6 KB (protocol 3, 4 Dec 2026: down from 8.0 KB, short keys and sender ids; the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint) (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 4700, "budget: a later check is at most 4.7 KB (4.6 KB until the talents fingerprint, 4 Dec 2026, in every answer, its row only while a details panel shows the player; protocol 3, 4 Dec 2026: down from 8.0 KB, short keys and sender ids; the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint) (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 start = len(wp1.sent)
@@ -5044,7 +5251,7 @@ check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       and w3a.guid("Borin Stonehand") not in ans3["Borin Stonehand"],
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
 check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "food", "bagList",
-                                            "bagContents", "foodList", "pawn", "trainer", "spells"},
+                                            "bagContents", "foodList", "pawn", "trainer", "spells", "talents"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.badge(LEAD, "Borin Stonehand")[0] == "installed" and mismatches(w3a, LEAD) == [],
       "protocol 3: the leader holds every row after the check")

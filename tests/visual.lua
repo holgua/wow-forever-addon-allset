@@ -188,6 +188,17 @@ local function Vertex(o)
     if r then return { r, rawget(o, "vg"), rawget(o, "vb") } end
 end
 
+-- Where one end of a line is on screen: { x, y } from SetStartPoint/SetEndPoint's { point, frame, x, y }
+local LINE_X = { LEFT = 0, TOPLEFT = 0, BOTTOMLEFT = 0, TOP = 0.5, CENTER = 0.5, BOTTOM = 0.5, RIGHT = 1, TOPRIGHT = 1,
+                 BOTTOMRIGHT = 1 }
+local LINE_Y = { TOP = 1, TOPLEFT = 1, TOPRIGHT = 1, LEFT = 0.5, CENTER = 0.5, RIGHT = 0.5, BOTTOM = 0,
+                 BOTTOMLEFT = 0, BOTTOMRIGHT = 0 }
+function LINE_END(e)
+    local r = e and RECT(e[2])
+    if not r then return nil end
+    return { r[1] + (r[3] - r[1]) * (LINE_X[e[1]] or 0) + (e[3] or 0), r[2] + (r[4] - r[2]) * (LINE_Y[e[1]] or 0) + (e[4] or 0) }
+end
+
 -- root's objects as the game draws them: frames by level (a frame without one is one above its parent), each frame's
 -- backdrop, bar fill, then its textures and font strings by layer
 function DUMP(root)
@@ -231,7 +242,7 @@ function DUMP(root)
             local regions = {}
             for i, c in ipairs(kids[o] or {}) do
                 local k = rawget(c, "kind")
-                if (k == "Texture" or k == "FontString") and Shown(c) and rawget(c, "layer") ~= "HIGHLIGHT"
+                if (k == "Texture" or k == "FontString" or k == "Line") and Shown(c) and rawget(c, "layer") ~= "HIGHLIGHT"
                    and rawget(o, "highlight") ~= c and not (rawget(o, "checkedTex") == c and not rawget(o, "checked")) then
                     regions[#regions + 1] = { c = c, l = LAYER[rawget(c, "layer") or "ARTWORK"] or 3, i = i }
                 end
@@ -239,7 +250,16 @@ function DUMP(root)
             table.sort(regions, function(a, b) if a.l ~= b.l then return a.l < b.l end return a.i < b.i end)
             for _, rg in ipairs(regions) do
                 local c = rg.c
-                if rawget(c, "kind") == "Texture" then
+                if rawget(c, "kind") == "Line" then        -- a line (CreateLine): its two ends on screen
+                    local a, b = LINE_END(rawget(c, "from")), LINE_END(rawget(c, "to"))
+                    if a and b then
+                        local th = rawget(c, "thickness") or 1
+                        out[#out + 1] = { t = "line", name = NameOf(c), kind = "Line", alpha = Alpha(c), p1 = a, p2 = b,
+                                          thickness = th, color = Color(c) or Vertex(c),
+                                          rect = { math.min(a[1], b[1]) - th, math.min(a[2], b[2]) - th,
+                                                   math.max(a[1], b[1]) + th, math.max(a[2], b[2]) + th } }
+                    end
+                elseif rawget(c, "kind") == "Texture" then
                     Node(c, { t = "tex", layer = rawget(c, "layer"), tex = rawget(c, "tex"), atlas = rawget(c, "atlasName"),
                               color = Color(c), vertex = Vertex(c), masked = rawget(c, "mask") and true or nil,
                               portrait = rawget(c, "portraitUnit"), desaturated = rawget(c, "desaturated"),

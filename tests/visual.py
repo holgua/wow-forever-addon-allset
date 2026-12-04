@@ -72,6 +72,18 @@ def run(ns):
                       "Details": dict(state="loaded", title="Details! Damage Meter", version="Details.20231205"),
                       "Pawn": dict(state="loaded", version="2.9.2"), "WeakAuras": dict(state="loaded", version="5.12.0"),
                       "Auctionator": dict(state="disabled", version="10.2.5")}
+    # Borin's talent trees (4 Dec 2026): a level 20 warrior, 8 points in Arms, 3 in Fury
+    p[1]["talent_tabs"] = [(11650, "Arms", 132355), (11657, "Fury", 132347), (11670, "Protection", 134952)]
+    p[1]["talent_nodes"] = [
+        (1, 0, 0, 3, 3, 12282), (1, 0, 1, 5, 5, 16462), (1, 0, 2, 3, 0, 12286), (1, 1, 0, 2, 0, 12285),
+        (1, 1, 1, 5, 0, 12300, [10]), (1, 1, 2, 3, 0, 12295), (1, 2, 0, 2, 0, 12290), (1, 2, 1, 1, 0, 12296),
+        (1, 2, 2, 2, 0, 12834), (1, 3, 1, 5, 0, 12163), (1, 4, 1, 1, 0, 12292), (1, 6, 1, 1, 0, 12294),
+        (2, 0, 1, 5, 3, 12321), (2, 0, 2, 5, 0, 12320), (2, 1, 0, 5, 0, 12324), (2, 1, 1, 3, 0, 12318),
+        (2, 1, 2, 5, 0, 12317, [19]), (2, 2, 0, 1, 0, 12862), (2, 2, 2, 5, 0, 12322), (2, 3, 1, 5, 0, 12319),
+        (2, 4, 1, 1, 0, 12328), (2, 6, 1, 1, 0, 23881),
+        (3, 0, 0, 5, 0, 12297), (3, 0, 1, 5, 0, 12301), (3, 1, 0, 3, 0, 12298), (3, 1, 1, 2, 0, 12299),
+        (3, 1, 2, 5, 0, 12302), (3, 2, 0, 2, 0, 12303, [29]), (3, 3, 0, 3, 0, 12308), (3, 3, 2, 3, 0, 12312),
+        (3, 4, 1, 1, 0, 12809), (3, 6, 1, 1, 0, 23922)]
     p[2].update(unspent=2)
     p[2]["bags"] = {0: dict(total=16, free=1), 1: dict(total=20, free=0)}
     p[2]["durability"] = {3: [20, 50], 5: [12, 80], 8: [3, 40], 16: [40, 70]}
@@ -167,6 +179,19 @@ def run(ns):
         add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
             dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
     g.PR.bagWindow.Hide(g.PR.bagWindow)
+    # The talent window (Holger's pick A, 4 Dec 2026): a click on Borin's Talent trees row
+    details(w, LEAD, "Borin Stonehand")
+    w.run(3)
+    details(w, LEAD, "Borin Stonehand")
+    ok(g.DEBUG_CLICK("Talents/Talent trees", 0), "the details panel's Talent trees row takes a click")
+    g.NOW = w.now
+    g.PR.RefreshDetailsPanel()
+    tw = g.DEBUG_TALENTS()
+    ok(tw.shown and tw.status is False and list(tw.trees.values()) == ["Arms 8", "Fury 3", "Protection 0"],
+       "the talent window shows Borin's three trees %r" % list(tw.trees.values()))
+    add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on Talent trees",
+        dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
+    g.PR.talentWindow.Hide(g.PR.talentWindow)
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
     w.run(2)

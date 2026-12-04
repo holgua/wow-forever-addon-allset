@@ -232,6 +232,7 @@ end
 -- A click on a Bags row: its bags, or closed when they already show
 function PR.ToggleBagWindow(guid, kind)
     if f:IsShown() and f.kind == kind then f:Hide(); return end
+    if PR.talentWindow then PR.talentWindow:Hide() end      -- the two windows take turns beside the panel
     f.kind = kind
     f.s1 = nil
     f:Show()

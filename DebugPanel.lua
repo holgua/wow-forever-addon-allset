@@ -404,16 +404,18 @@ local EQUIPMENT_UNKNOWN = { { "itemID", "item ID unknown" }, { "itemLevel", "ite
 local ITEM_LABEL = { addons = "AddOns", unspentTalentPoints = "Talents", space = "Bags", equipment = "Equipment",
                      reagents = "Reagents", food = "Food", petFood = "Pet food", bagList = "Bag list",
                      foodList = "Food list", pawn = "Pawn", trainer = "Trainer", spells = "Spells",
-                     bagContents = "Bag contents" }
+                     bagContents = "Bag contents", talents = "Talent trees" }
 -- The rows fetched only while the bag window shows them (a click on a Bags row); the other onDemand rows on hover
+-- but talents, fetched while the details panel shows the player ("on open")
 local ON_CLICK = { bagContents = true }
+local ON_OPEN = { talents = true }
 local CHECK_ANSWER = { you = "you", answered = "answered", noanswer = "no answer", waiting = "waiting",
                        offline = "offline" }
 local GRID_NOTE = "Check: their answer to the last check. Last heard: the last message from them. Then one column per "
     .. "shared item. held: the row as announced · newer: a row is held and shown, a newer one is announced · 2/3: "
     .. "parts here of the row arriving · asked 2: asked twice for it · gave up: asked " .. (PR.ASK_TRIES or 6)
-    .. " times, it never arrived · announced: not asked for yet · on hover, on click: fetched only while the details "
-    .. "panel's tooltip or the bag window shows it · no row: this class doesn't send it · none: nothing held or "
+    .. " times, it never arrived · announced: not asked for yet · on hover, on click, on open: fetched only while the "
+    .. "details panel's tooltip, the bag window or the details panel shows it · no row: this class doesn't send it · none: nothing held or "
     .. "announced · older AllSet: their AllSet doesn't send it. Hover a cell for its entry."
 
 -- A cell of the Group table: the row of one item for one player as this client holds it, and whether it is the usual
@@ -431,7 +433,7 @@ local function CellText(guid, item)
     if e.parts and e.partsTotal then detail = ("%d/%d"):format(e.parts, e.partsTotal)
     elseif e.askedFp and e.askedFp == e.heard and (e.tries or 0) >= PR.ASK_TRIES then detail = "gave up"
     elseif e.askedFp and e.askedFp == e.heard then detail = "asked " .. (e.tries or 1)
-    elseif item.onDemand then detail, usual = ON_CLICK[item.name] and "on click" or "on hover", true
+    elseif item.onDemand then detail, usual = ON_CLICK[item.name] and "on click" or ON_OPEN[item.name] and "on open" or "on hover", true
     else detail = "announced" end
     if e.fp then return "newer, " .. detail, false end
     return detail, usual

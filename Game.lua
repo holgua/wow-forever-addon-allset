@@ -163,6 +163,42 @@ function PR.RefreshItemNames(guid)
     end
 end
 
+-- The icons of the talents in a member's talents row once fetched (the talent window), as this client's game knows
+-- them: game.spellIcons = { [spell ID] = file ID }, from C_Spell.GetSpellTexture, for any class's spell. The game is
+-- asked only for a spell without an icon yet (and to load it when it hasn't one); the cache is written only when an
+-- icon is added or a talent is gone. Read for the player whose talent window is open, right before it redraws.
+local spellIDs = {}         -- reused: the spell IDs in the row, [id] = true
+function PR.RefreshSpellIcons(guid)
+    for id in pairs(spellIDs) do spellIDs[id] = nil end
+    local row = Held(guid, "talents")
+    for _, tree in ipairs(row and row.trees or NONE) do
+        for _, t in ipairs(tree.talents) do if t.spellID then spellIDs[t.spellID] = true end end
+    end
+    local icons = PR.Get(guid, "game.spellIcons")
+    if not next(spellIDs) and not icons then return end
+    local get = C_Spell and C_Spell.GetSpellTexture
+    local added, gone = false, false
+    for id in pairs(spellIDs) do
+        if not (icons and icons[id]) and get then
+            local icon = get(id)
+            if (type(icon) == "number" or type(icon) == "string") and not Secret(icon) then added = true
+            elseif C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(id) end
+        end
+    end
+    for id in pairs(icons or NONE) do if not spellIDs[id] then gone = true end end
+    if not (added or gone) then return end
+    local new = {}
+    for id in pairs(spellIDs) do
+        local icon = icons and icons[id]
+        if not icon and get then
+            icon = get(id)
+            if not ((type(icon) == "number" or type(icon) == "string") and not Secret(icon)) then icon = nil end
+        end
+        new[id] = icon
+    end
+    Put(guid, "game.spellIcons", new)
+end
+
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
 function PR.RefreshGameStatus(unit)
     local guid = unit and UnitGUID(unit)
