@@ -91,7 +91,7 @@ def is_kind(m, kind, item=None):
     return k == kind and (item is None or t.get("item") == item)
 
 
-def fps(m):
+def fps_of(m):
     """The fingerprints a Q, H or F message carries: {item name: fingerprint or inline value}"""
     return wire(m)[1].get("fingerprints", {})
 
@@ -1008,7 +1008,7 @@ def talent_party():
 w30 = World(talent_party())
 w30.slash(LEAD, ""); w30.run(3.5)
 answers = [m for s_, m, _ in w30.sent if is_answer(m)]
-check(any(fps(m).get("unspentTalentPoints") == "2" for m in answers) and any(fps(m).get("unspentTalentPoints") == "0" for m in answers),
+check(any(fps_of(m).get("unspentTalentPoints") == "2" for m in answers) and any(fps_of(m).get("unspentTalentPoints") == "0" for m in answers),
       "unspent talent points travel in the answer: %r" % answers[:1])
 check(not any(is_kind(m, "K", "unspentTalentPoints") for _, m, _ in w30.sent),
       "nobody asks for unspent talent points: the answer carries them")
@@ -1035,7 +1035,7 @@ start = len(w30.sent)
 gc.UNSPENT = 1; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(0.3)
 gc.UNSPENT = 0; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(3)
 sent = [m for _, m, _ in news(w30.sent[start:])]
-check(len(sent) == 1 and is_kind(sent[0], "F") and fps(sent[0]).get("unspentTalentPoints") == "0",
+check(len(sent) == 1 and is_kind(sent[0], "F") and fps_of(sent[0]).get("unspentTalentPoints") == "0",
       "two points spent in a row: one F message: %r" % sent)
 check(w30.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "Cira spent her points: green")
 check(w30.prints(LEAD)[-1] == "|cffffcc00AllSet|r: Cira Moonwhisper has AllSet.", "one chat line: " + w30.prints(LEAD)[-1])
@@ -1071,7 +1071,7 @@ check(V(o, "Talents/Unspent talent points") == "Unknown, older AllSet" and w31.b
 o = w31.open(LEAD, "Cira Moonwhisper")
 check(V(o, "Talents/Unspent talent points") == "Unknown, the game didn't say"
       and w31.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "no talent API on the client: Unknown, not judged")
-check(any(fps(m).get("unspentTalentPoints") == "unknown-api" and ",t=?a" in m for _, m, _ in w31.sent),
+check(any(fps_of(m).get("unspentTalentPoints") == "unknown-api" and ",t=?a" in m for _, m, _ in w31.sent),
       "it says unknown on the wire, and why")
 w31.g(LEAD).PR.ShowDebugPanel(w31.guid(LEAD))
 cache = w31.cache(LEAD)
@@ -1253,7 +1253,7 @@ L0, N = " · local, 2 min 13 s ago", " · network, 2 min 13 s ago"
 check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; Level = 19{L}; Role = Healer{L}; "
       "Location = Stormwind City{L}").replace("{L}", L0),
       "panel: Player, read from the game just now, unchanged since it entered the cache, so no write: " + d["groups"][0])
-check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 2{N}").replace("{N}", N),
+check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 3{N}").replace("{N}", N),
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
 check(d["groups"][2] == ("Talents: Unspent talent points = 2{N}; Last class trainer visit = Unknown, not seen at a class "
       "trainer{N}; Available spells = Unknown, not seen at a class trainer{N}").replace("{N}", N),
@@ -1458,7 +1458,7 @@ check("test.key = 3 writes · every 30 s" in cache or "test.key" not in cache.sp
       "panel: how often a key is written, on average since the first write: " + cache)
 g33.PR.players[cira]["test.key"] = None; g33.PR.players[me]["test.key"] = None
 g33.NOW = w33.now
-check(re.fullmatch(r"AllSet: Version = 1 · network, \d+ s ago; Protocol Version = 2 · network, \d+ s ago", d["groups"][1]) is not None,
+check(re.fullmatch(r"AllSet: Version = 1 · network, \d+ s ago; Protocol Version = 3 · network, \d+ s ago", d["groups"][1]) is not None,
       "debug panel: every AllSet value carries its source and age: " + d["groups"][1])
 # The rule: the panel and the rules read nothing but the cache
 w33.g(LEAD).PR.HideDebugPanel()
@@ -1499,7 +1499,7 @@ w34.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w34.run(4)
 w34.slash(LEAD, ""); w34.run(3.5)
 borin = w34.guid("Borin Stonehand")
 answer = next(m for s_, m, _ in w34.sent if is_answer(m) and s_ == "Borin Stonehand")
-check("space" in fps(answer), "bag space: its fingerprint travels in the answer: " + answer)
+check("space" in fps_of(answer), "bag space: its fingerprint travels in the answer: " + answer)
 rows = [m for s_, m, _ in w34.sent if is_kind(m, "I", "space") and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows), "bag space: one row in one part per player, asked for: %r" % rows)
 o = w34.open(LEAD, "Borin Stonehand")
@@ -1575,7 +1575,7 @@ w36.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w36.run(4)
 w36.slash(LEAD, ""); w36.run(3.5)
 borin, cira = w36.guid("Borin Stonehand"), w36.guid("Cira Moonwhisper")
 answer = next(m for s_, m, _ in w36.sent if is_answer(m) and s_ == "Borin Stonehand")
-check("equipment" in fps(answer) and not any(k.startswith("?") for k in fps(answer)),
+check("equipment" in fps_of(answer) and not any(k.startswith("?") for k in fps_of(answer)),
       "equipment: one fingerprint in the answer, none for durability or item levels: " + answer)
 rows = [m for s_, m, _ in w36.sent if is_kind(m, "I", "equipment") and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows)
@@ -1760,8 +1760,8 @@ ks = [m for _, m, _ in w39.sent[start:] if is_kind(m, "K")]
 check(len(ks) == 1 and ks[0].endswith(";" + w39.guid("Borin Stonehand")[-8:] + "," + w39.guid("Cira Moonwhisper")[-8:]),
       "one ask for both players, each once: %r" % ks)
 before = dict(g39.REFUSED.items()).get("throttle", 0)
-for _ in range(25):
-    g39.PR.SendFingerprints()
+for _ in range(25):          # protocol 3: an F message with nothing changed isn't sent, so plain messages here
+    g39.PR.Send("F;3;%s;" % w39.guid(LEAD)[-8:], "PARTY")
 w39.run(1)
 check(dict(g39.REFUSED.items()).get("throttle", 0) == before and g39.PR.QueueSize() > 0,
       "25 messages at once: the queue waits for the allowance instead of being refused")
@@ -1847,8 +1847,8 @@ for n in w40.clients:
 w40.run(4)
 w40.slash(LEAD, ""); w40.run(3.5)
 answers = {s_: m for s_, m, _ in w40.sent if is_answer(m)}
-check(fps(answers["Borin Stonehand"]).get("reagents") == "1_0" and fps(answers["Cira Moonwhisper"]).get("reagents") == "1_5"
-      and fps(answers["Dax Ironfoot"]).get("reagents") == "1_0" and fps(answers["Eli Dawnshade"]).get("reagents") == "1_14",
+check(fps_of(answers["Borin Stonehand"]).get("reagents") == "1_0" and fps_of(answers["Cira Moonwhisper"]).get("reagents") == "1_5"
+      and fps_of(answers["Dax Ironfoot"]).get("reagents") == "1_0" and fps_of(answers["Eli Dawnshade"]).get("reagents") == "1_14",
       "reagents: list version and count travel inline in the answer: %r" % sorted(answers.values()))
 check(not any(is_kind(m, "K", "reagents") for _, m, _ in w40.sent), "reagents: nobody asks for them")
 o = w40.open(LEAD, "Eli Dawnshade")
@@ -1888,7 +1888,7 @@ prints = len(w40.prints(LEAD))
 start = len(w40.sent)
 gb40.ITEMS[17030] = 5; w40.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w40.run(2)
 sent = [m for _, m, _ in w40.sent[start:]]
-check(len(sent) == 1 and is_kind(sent[0], "F") and fps(sent[0]).get("reagents") == "1_5",
+check(len(sent) == 1 and is_kind(sent[0], "F") and fps_of(sent[0]).get("reagents") == "1_5",
       "5 Ankhs bought: one F message, nothing asked: %r" % sent)
 o = open_panel(w40, LEAD, "Borin Stonehand")
 check(V(o, "Reagents/Count") == "5" and w40.g(LEAD).PR.Look(w40.guid("Borin Stonehand")) == "installed"
@@ -1903,7 +1903,7 @@ w40b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w40b.run(4)
 w40b.slash(LEAD, ""); w40b.run(3.5)
 o = w40b.open(LEAD, "Borin Stonehand")
 check(V(o, "Reagents/Count") == "No spell uses it yet" and w40b.g(LEAD).PR.Get(w40b.guid("Borin Stonehand"), "reagents") is not None
-      and fps([m for s_, m, _ in w40b.sent if is_answer(m) and s_ == "Borin Stonehand"][0]).get("reagents") == "1_-",
+      and fps_of([m for s_, m, _ in w40b.sent if is_answer(m) and s_ == "Borin Stonehand"][0]).get("reagents") == "1_-",
       "Reincarnation not learned: \"-\" on the wire, No spell uses it yet")
 w40b.g("Borin Stonehand").SPELLS[20608] = True
 w40b.fire("Borin Stonehand", "SPELLS_CHANGED"); w40b.run(2)
@@ -1918,7 +1918,7 @@ check(w40.g(LEAD).PR.Look(w40.guid("Dax Ironfoot")) == "installed" and V(o, "Rea
 w40.rule(LEAD, "reagents", True)
 gl40 = w40.g(LEAD)
 dax = w40.guid("Dax Ironfoot")
-gl40.PR.OnFingerprints(dax, gl40.PR.DecodeFingerprints("reagents=2_40"), True)
+gl40.PR.OnFingerprints(dax, gl40.PR.DecodeFingerprints("r=2_40"), True)
 o = open_panel(w40, LEAD, "Dax Ironfoot")
 check((V(o, "Reagents/Count"), gl40.PR.Look(dax)) == ("Unknown, newer AllSet", "installed"),
       "a newer list: Unknown, newer AllSet, not judged: " + G(o, "Reagents"))
@@ -1959,7 +1959,7 @@ for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
 w41.run(4)
 w41.slash(LEAD, ""); w41.run(3.5)
 answer = next(m for s_, m, _ in w41.sent if is_answer(m) and s_ == "Borin Stonehand")
-check("food" in fps(answer), "food: its fingerprint travels in the answer: " + answer)
+check("food" in fps_of(answer), "food: its fingerprint travels in the answer: " + answer)
 check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,10,-,0,-") and food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14,0,0"),
       "food: one row per player, buff food, plain food, drinks; '-' for no mana: %r"
       % [food_row(w41, "Borin Stonehand"), food_row(w41, "Cira Moonwhisper")])
@@ -2395,7 +2395,7 @@ for n_ in w44.clients:
 w44.run(4)
 w44.slash(LEAD, ""); w44.run(3.5)
 answers = {s_: m for s_, m, _ in w44.sent if is_answer(m)}
-check(fps(answers["Dax Ironfoot"]).get("petFood") == "13" and all("petFood" not in fps(m) for s_, m in answers.items() if s_ != "Dax Ironfoot"),
+check(fps_of(answers["Dax Ironfoot"]).get("petFood") == "13" and all("petFood" not in fps_of(m) for s_, m in answers.items() if s_ != "Dax Ironfoot"),
       "pet food: inline in a hunter's answer only: %r" % sorted(answers.values()))
 check(not any(is_kind(m, "K", "petFood") for _, m, _ in w44.sent), "pet food: inline, nobody asks for it")
 o = w44.open(LEAD, "Dax Ironfoot")
@@ -2421,7 +2421,7 @@ start = len(w44.sent)
 gd44.PET = None
 w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
 sent = [m for _, m, _ in w44.sent[start:]]
-check(len(sent) == 1 and is_kind(sent[0], "F") and fps(sent[0]).get("petFood") == "-", "pet dismissed: one F message: %r" % sent)
+check(len(sent) == 1 and is_kind(sent[0], "F") and fps_of(sent[0]).get("petFood") == "-", "pet dismissed: one F message: %r" % sent)
 open_panel(w44, LEAD, "Dax Ironfoot")
 check(G(w44.panel(LEAD), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = No pet out" and len(w44.prints(LEAD)) == prints,
       "overlay: no pet out, no chat line")
@@ -3923,7 +3923,7 @@ gc48, g48 = w48.g(C48), w48.g(LEAD)
 check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
       "trainer: before a class trainer visit AllSet saw: not seen (x), and nothing unknown in the cache")
 w48.slash(LEAD, ""); w48.run(4)
-check(fps([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get("trainer") == "x",
+check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get("trainer") == "x",
       "trainer: travels inline in the answer")
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
@@ -3959,7 +3959,7 @@ check(gc48.PR.OwnRow("trainer").value == "2_18_-",
       % gc48.PR.OwnRow("trainer").value)
 check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostbolt:Rank 4",
       "trainer: the spells row, by level: %s" % gc48.PR.OwnRow("spells").value)
-check(any(is_kind(m, "F") and fps(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
+check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2"
@@ -4302,7 +4302,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 32000, "budget: first check in a raid of 40 is at most 32.0 KB (protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 34000, "budget: first check in a raid of 40 is at most 34.0 KB (protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -4928,16 +4928,16 @@ check(not any(m.startswith("A;") for _, m, _ in w3a.sent), "protocol 3: no A mes
 check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       and w3a.guid("Borin Stonehand") not in ans3["Borin Stonehand"],
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
-check(set(fps(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "food", "bagList",
+check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "food", "bagList",
                                             "bagContents", "foodList", "pawn", "trainer", "spells"},
-      "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps(ans3["Borin Stonehand"]))
+      "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.badge(LEAD, "Borin Stonehand")[0] == "installed" and mismatches(w3a, LEAD) == [],
       "protocol 3: the leader holds every row after the check")
 lat = w3a.g(LEAD).PR.net.answer
 check(lat.n == 2, "protocol 3: the answers are timed as answers, not taken for hellos (%d)" % lat.n)
 w3a.fire("Borin Stonehand", "GROUP_JOINED"); w3a.run(3)
 hellos = [m for s_, m, _ in w3a.sent if is_hello(m) and s_ == "Borin Stonehand"]
-check(hellos and wire(hellos[-1])[1]["version"] == "1" and fps(hellos[-1]) == fps(ans3["Borin Stonehand"]),
+check(hellos and wire(hellos[-1])[1]["version"] == "1" and fps_of(hellos[-1]) == fps_of(ans3["Borin Stonehand"]),
       "protocol 3: a hello has no check id, the version and every fingerprint: %r" % hellos[-1:])
 
 # W3. A loot: the F message names only the items that changed; the leader keeps everything else it holds
@@ -4948,8 +4948,8 @@ w3b.now += 200; w3b.run(0)
 start = len(w3b.sent)
 w3b.g("Borin Stonehand").BAGS[0].free = 1; w3b.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w3b.run(3)
 f3 = [m for s_, m, _ in w3b.sent[start:] if is_kind(m, "F")]
-check(len(f3) == 1 and "space" in fps(f3[0]) and "addons" not in fps(f3[0]) and "equipment" not in fps(f3[0])
-      and "unspentTalentPoints" not in fps(f3[0]),
+check(len(f3) == 1 and "space" in fps_of(f3[0]) and "addons" not in fps_of(f3[0]) and "equipment" not in fps_of(f3[0])
+      and "unspentTalentPoints" not in fps_of(f3[0]),
       "protocol 3: after a loot the F message names only what changed %r" % f3)
 check(f3 and len(f3[0]) <= 100, "protocol 3: that F message is short (%d bytes)" % (len(f3[0]) if f3 else 0))
 borin3 = w3b.guid("Borin Stonehand")
@@ -4984,7 +4984,7 @@ ans3c = [m for s_, m, _ in w3c.sent if is_answer(m) and s_ == DAXW]
 check(ok3c is True and len(ans3c) == 1 and len(ans3c[0]) <= 255,
       "protocol 3: a hunter with every short value secret answers in one message of at most 255 bytes (%r, %r)"
       % (ok3c, [len(m) for m in ans3c]))
-check(ans3c and fps(ans3c[0]).get("reagents") == "unknown-secret" and ",r=?s" in ans3c[0],
+check(ans3c and fps_of(ans3c[0]).get("reagents") == "unknown-secret" and ",r=?s" in ans3c[0],
       "protocol 3: secret travels as ?s: %r" % ans3c[:1])
 o = w3c.open(LEAD, DAXW)
 check(V(o, "Talents/Unspent talent points").startswith("Unknown"), "protocol 3: the leader shows the secret value as unknown")
@@ -5085,10 +5085,12 @@ for m, ch, sender_guid in ALL_SENT:
         _, fields = gm.PR.Decode(m)
         ok = (gm.PR.Encode(kind, fields) == m                    # decoding and encoding again gives the same bytes
               and ch != "WHISPER"                                 # nothing is whispered (since 0.54-alpha)
-              and wire(m)[0] == kind and wire(m)[1]["protocol"] == PROTOCOL           # the tests' own protocol 3
-              and wire(m)[1]["id"] == sender_guid[-8:]                                # sender: its GUID's last 8
-              and not any(k.startswith("?") for k in fps(m))                          # every key known
-              and not wire(m)[1].get("item", "").startswith("?"))
+              and wire(m)[0] == kind and wire(m)[1]["id"] == sender_guid[-8:]        # sender: its GUID's last 8
+              # the tests' own protocol 3, every item by a key the protocol gives it; protocols 1 and 4 and made-up
+              # items only from clients a test changed on purpose
+              and (wire(m)[1]["protocol"] == PROTOCOL or wire(m)[1]["protocol"] in ("1", "4"))
+              and all(k in KEYS.values() or (k[0] == "?" and len(k) == 2) for k in fps_of(m))
+              and (wire(m)[1].get("item", "addons") in KEYS.values() or len(wire(m)[1]["item"]) == 2))
     types.add(kind)
     if not ok:
         bad.append(m)

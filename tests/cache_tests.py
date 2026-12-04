@@ -33,7 +33,7 @@ def hear_raw(w, viewer, sender, msg, channel="PARTY"):
 
 def own_fps(w, name):
     """A player's own fingerprints as their AllSet sends them: {item name: fp}"""
-    return fps("F;3;x;" + w.g(name).PR.OwnFingerprints())
+    return fps_of("F;3;x;" + w.g(name).PR.OwnFingerprints())
 
 
 def fps_text(d):
@@ -386,7 +386,7 @@ check(P.players[borin] is None and P.Get(borin, "allset.state") is None and P.Ro
 check(P.RowsArriving() == 0, "lifecycle: ... and with the parts of a row still arriving")
 check(P.players[cira] is not None and P.Row(cira, "addons") is not None, "lifecycle: the others stay as they were")
 # A message from Borin still on its way when he left
-fps_b = fps("F;3;x;" + borin_client.globals().PR.OwnFingerprints())
+fps_b = fps_of("F;3;x;" + borin_client.globals().PR.OwnFingerprints())
 hear(wc5, LEAD, "Borin Stonehand", "H", checkId="1", version="1", guid=borin, fingerprints=fps_text(fps_b))
 for m_ in parts_b:
     hear_raw(wc5, LEAD, "Borin Stonehand", m_)
@@ -578,7 +578,7 @@ wc7.now += 40
 n = len(wc7.sent)
 wc7.slash("Borin Stonehand", ""); wc7.run(3.5)
 mine = [m for s, m, _ in wc7.sent[n:] if s == LEAD and is_answer(m)]
-check(len(mine) == 1 and e.fp != fp1 and fps(mine[0]).get("space") == e.fp,
+check(len(mine) == 1 and e.fp != fp1 and fps_of(mine[0]).get("space") == e.fp,
       "own rows: an answer to another player's check is read fresh and carries the new fingerprint")
 gb = wc7.g("Borin Stonehand")
 check(gb.PR.Row(me, "space") is not None and gb.PR.CacheEntry(me, "space").fp == e.fp,

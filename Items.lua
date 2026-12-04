@@ -4,13 +4,15 @@
 -- A player's AllSet reads its own rows from its own client and is the only one that writes them.
 -- Every other client keeps the fingerprints it hears and asks for a row only when it shows something
 -- (Cache.lua). If something isn't in this table, AllSet doesn't send it.
---   name    the row's name on the wire
+--   name    the row's name in the cache, the rules and the panels
+--   key     the row's name on the wire, one letter (protocol 3, Holger, 4 Dec 2026): never reused for another item, a
+--           new format of an item gets a new key
 --   what    what the row holds, in words
 --   read    function() -> the encoded value, read on this client only
 --   decode  function(value) -> what the rules and the panel use
---   inline  true: the value is so short that it travels in place of a fingerprint (answers, hellos and
---           F messages carry "name=value"), so it is never asked for. Only letters, digits, "_" and "-",
---           at most 9 characters (or an unknown value)
+--   inline  true: the value is so short that it travels in place of a fingerprint (queries, hellos and
+--           F messages carry "key=value"), so it is never asked for. Only letters, digits, "_" and "-",
+--           at most 8 characters; an unknown value travels short ("?s", PR.WireValue)
 --   frequent true: the value changes all the time (bags with every loot, equipment with every death and
 --           gear change). Read again right before every answer and check, announced in an F message at
 --           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
@@ -1223,37 +1225,41 @@ local function DecodeTrainerList(value)
 end
 
 PR.ITEMS = {
-    { name = "addons", what = "Every installed add-on: folder name, state, and its group (module, library, or version and title)",
+    { name = "addons", key = "a", what = "Every installed add-on: folder name, state, and its group (module, library, or version and title)",
       read = ReadAddOns, decode = DecodeAddOns },
-    { name = "unspentTalentPoints", what = "How many talent points are unspent, or unknown", inline = true,
+    { name = "unspentTalentPoints", key = "t", what = "How many talent points are unspent, or unknown", inline = true,
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
-    { name = "space", what = "Free and total slots of the normal bags, and of each type of special bag", frequent = true,
+    { name = "space", key = "s", what = "Free and total slots of the normal bags, and of each type of special bag", frequent = true,
       read = ReadBags, decode = DecodeBags },
-    { name = "equipment", what = "Every equipped item: slot, item ID, item level and durability",
+    { name = "equipment", key = "e", what = "Every equipped item: slot, item ID, item level and durability",
       frequent = true, read = ReadEquipment, decode = DecodeEquipment },
-    { name = "reagents", what = "How many of the class's one reagent this player carries (no row for other classes)",
+    { name = "reagents", key = "r", what = "How many of the class's one reagent this player carries (no row for other classes)",
       inline = true, frequent = true, read = ReadReagents, decode = DecodeReagents },
-    { name = "food", what = "How many items of buff food, plain food, drinks, health and mana potions fit the player's level",
+    { name = "food", key = "f", what = "How many items of buff food, plain food, drinks, health and mana potions fit the player's level",
       frequent = true, read = ReadFood, decode = DecodeFood },
-    { name = "petFood", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
+    { name = "petFood", key = "p", what = "How many items a hunter's pet eats and still likes (no row for other classes)",
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
-    { name = "bagList", what = "Each bag: its item ID, free and total slots, and a special bag's type",
+    { name = "bagList", key = "b", what = "Each bag: its item ID, free and total slots, and a special bag's type",
       frequent = true, onDemand = true, read = ReadBagList, decode = DecodeBagList },
-    { name = "bagContents", what = "What is in each bag: every slot's item ID, stack count and random suffix",
+    { name = "bagContents", key = "c", what = "What is in each bag: every slot's item ID, stack count and random suffix",
       frequent = true, onDemand = true, read = ReadBagContents, decode = DecodeBagContents },
-    { name = "foodList", what = "Each food, drink, potion and Healthstone in the bags: count, kind and why it doesn't count",
+    { name = "foodList", key = "l", what = "Each food, drink, potion and Healthstone in the bags: count, kind and why it doesn't count",
       frequent = true, onDemand = true, read = ReadFoodList, decode = DecodeFoodList },
-    { name = "pawn", what = "The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn",
+    { name = "pawn", key = "w", what = "The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn",
       inline = true, frequent = true, read = ReadUpgrades, decode = DecodeUpgrades },
-    { name = "trainer", what = "The level of the last class trainer visit, how many trainer spells this player has the level for "
+    { name = "trainer", key = "n", what = "The level of the last class trainer visit, how many trainer spells this player has the level for "
           .. "and hasn't learned, and the lowest level of one that came in after the visit",
       inline = true, frequent = true, read = ReadTrainer, decode = DecodeTrainer },
-    { name = "spells", what = "Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank",
+    { name = "spells", key = "x", what = "Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank",
       frequent = true, onDemand = true, read = ReadTrainerList, decode = DecodeTrainerList },
 }
 
 PR.ITEM_BY_NAME = {}
 for _, item in ipairs(PR.ITEMS) do PR.ITEM_BY_NAME[item.name] = item end
+-- By key, as messages name them; an item added later (a test's made-up item) is found too
+PR.ITEM_BY_KEY = setmetatable({}, { __index = function(_, key)
+    for _, item in ipairs(PR.ITEMS) do if item.key == key then return item end end
+end })
 
 -- Every item's value can be "unknown" when the game doesn't give it, with why after a hyphen when this client knows:
 -- "unknown-api" (the game has no API for it), "unknown-secret" (a secret value, Midnight's restricted content),

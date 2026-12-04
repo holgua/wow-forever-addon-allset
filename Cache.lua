@@ -266,9 +266,10 @@ end
 
 -- A player announced their fingerprints (nil: their AllSet is older than protocol 2, "newer": newer than this one).
 -- announce: a hello or F message, sent by the player on their own, not an answer to a check.
+-- partial: an F message, which names only the items that changed (protocol 3): the others stay as they were.
 -- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
 -- our asks too: rows still missing are asked for again.
-function PR.OnFingerprints(guid, fps, announce, hello)
+function PR.OnFingerprints(guid, fps, announce, hello, partial)
     if not PR.players[guid] and PR.QueueRosterScan then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
     PR.Player(guid)
     if not fps or fps == "newer" then
@@ -292,7 +293,8 @@ function PR.OnFingerprints(guid, fps, announce, hello)
     local arrived = false
     for _, item in ipairs(PR.ITEMS) do
         local fp = fps[item.name]
-        local e = (fp or p[item.name]) and PR.Entry(guid, item.name)
+        -- An F message names only the items that changed (protocol 3): the others stay as they were
+        local e = (fp or (p[item.name] and not partial)) and PR.Entry(guid, item.name)
         if e then
             e.heard, e.heardAt = fp, now
             if hello then e.askedFp = nil end
