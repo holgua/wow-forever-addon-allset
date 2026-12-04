@@ -53,7 +53,7 @@ def run(ns):
     # A party of five as a leader sees it: Arin (you, paladin), Borin (warrior, food and potions, full bags), Cira
     # (druid, worn gear, unspent points), Dax (no AllSet), Eli (offline)
     p = party()
-    p[0].update(record=True, window=True)
+    p[0].update(record=True, window=True, slot_frames="forever")   # Forever's slot buttons
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10), 5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
     p[0]["durability"] = {1: [60, 60], 3: [70, 70], 5: [20, 100], 16: [95, 105]}
@@ -374,6 +374,24 @@ def run(ns):
     settle(ws, [solo[0]["name"]])
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
         details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
+
+    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
+    # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
+    bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
+                 window=True, slot_frames="bare")]
+    wb = World(bare)
+    settle(wb, [bare[0]["name"]])
+    gb = wb.g(bare[0]["name"])
+    n = len(gb.PRINTS)
+    wb.slash(bare[0]["name"], "selftest")
+    wb.run(30)
+    out = [l.split(": ", 1)[1] for l in list(gb.PRINTS.values())[n:]]
+    ok(any("Fail" in l and "Equipment slots: 19 in the grey retail frame, not the character window's: Head, Neck" in l
+           for l in out),
+       "/allset selftest: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
+       % [l for l in out if "Equipment slots" in l])
+    ok(any("Pass" in l and "Equipment slots: 19 in the character window's frame" in l for l in lines),
+       "/allset selftest: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
 
     _checks(screens, ok)
     os.makedirs(OUT, exist_ok=True)
