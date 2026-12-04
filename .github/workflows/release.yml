@@ -96,7 +96,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A CHANGELOG.md changes
-          git commit -m "Release $next"
+          if git diff --cached --quiet; then
+            # CHANGELOG.md already has $next on top and no fragment is waiting: an earlier run committed
+            # "Release $next" but its tag never reached GitHub (0.95-alpha, 4 Dec 2026). Tag main as it is now.
+            echo "::notice::CHANGELOG.md already has $next and no new fragment: tagging main as $next."
+          else
+            git commit -m "Release $next"
+          fi
           git tag "$next"
           # The Release commit and its tag go in one atomic push: both land or neither. Pushed one after the other,
           # 0.95-alpha's tag (0.5 s after its commit, 4 Dec 2026) reached a GitHub server that didn't have the
