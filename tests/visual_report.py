@@ -244,6 +244,8 @@ class Canvas:
                 cur.append(word)
                 curw += (space if len(cur) > 1 else 0) + ww
             lines.append(cur)
+        # leading spaces indent the first line, as the game draws them (a tooltip's child rows, "    Durability")
+        lead = f.getlength(" " * (len(n["text"]) - len(n["text"].lstrip(" "))))
         lh = round(size * S) + 2 * S
         total = lh * len(lines) - 2 * S
         b = self.box(n["rect"])
@@ -252,9 +254,11 @@ class Canvas:
 
         def draw(d):
             yy = y
-            for line in lines:
+            for li, line in enumerate(lines):
                 lw = sum(f.getlength(t) for w in line for t, _ in w) + space * max(0, len(line) - 1)
+                lw += lead if li == 0 else 0
                 x = b[0] if just == "LEFT" else (b[2] - lw if just == "RIGHT" else (b[0] + b[2]) / 2 - lw / 2)
+                x += lead if li == 0 else 0
                 for word in line:
                     for t, c in word:      # a word in several colours ("|cff40e640AllSet|r,"): its parts side by side
                         d.text((x, yy), t, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
