@@ -392,12 +392,20 @@ end
 -- food, drinks and potions, at most FOOD_LEVEL_WINDOW below it. Buff food counts at any level (Holger, 3 Dec 2026):
 -- Forever's cooked buff food mostly requires level 1 or 5, and it is carried for Well Fed, not for the health it
 -- restores. Food and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell nothing above level 45,
--- so a window of 15 keeps the best tier a vendor sells at every level, up to level 60; healing and mana potions come
--- in tiers at most 14 levels apart (healing 1, 3, 12, 21, 35, 45; mana 5, 14, 22, 31, 41, 49).
+-- so a window of 15 keeps the best tier a vendor sells at every level, up to level 60.
+-- A potion is drunk in an emergency, one every 2 minutes, so an older tier still helps as long as it restores a real
+-- share of the player's health or mana (Holger, 4 Dec 2026: 5 Lesser Healing Potions at level 22 counted as none). It
+-- counts when its average ("Restores 140 to 180 health": 160) is at least POTION_MIN_SHARE percent of the player's
+-- maximum health (a health potion) or mana (a mana potion; Rejuvenation by health) and its required level at most the
+-- player's. A Lesser Healing Potion restores about 16% at level 22 and drops below 10% around level 30; a Minor
+-- Healing Potion is under 10% from about level 20. Until the game has said the player's maximum (it can be secret in
+-- combat; the last one known is kept) or when the tooltip has no number, FOOD_LEVEL_WINDOW decides for potions too.
 PR.FOOD_LEVEL_WINDOW = 15
+PR.POTION_MIN_SHARE = 10
 local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
-local foodKind = {}     -- [itemID] = { buff, food, drink, health, mana, level } or false (none of them); only for items the game has loaded
+-- [itemID] = { buff, food, drink, health, mana, level, amount } or false (none of them); only for items the game has loaded
+local foodKind = {}
 local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
 local healthstone = {}   -- [itemID] = true: a Healthstone, never counted, listed in the foodList row
 local foodPending, petFoodPending, upgradesPending = false, false, false
@@ -436,6 +444,16 @@ local function Words()
     return w
 end
 
+-- What a potion restores, from its "Use:" text from "restores" to the word: the average of "140 to 180" (160), or the one
+-- number ("restores 100 health"); thousands separators of either language ("1,050", "1.050") are dropped. nil without one.
+function PR.PotionAmount(text)
+    text = text:gsub("(%d)[,.](%d%d%d)%f[%D]", "%1%2")
+    local a, b = text:match("(%d+)%D+(%d+)")
+    if a then return (tonumber(a) + tonumber(b)) / 2 end
+    a = text:match("%d+")
+    return a and tonumber(a) or nil
+end
+
 local function FoodKind(itemID)
     local known = foodKind[itemID]
     if known ~= nil then return known end
@@ -462,9 +480,12 @@ local function FoodKind(itemID)
             foodKind[itemID], healthstone[itemID] = false, true
             return false
         end
-        local health = text:find(restoresHealth) ~= nil
-        local mana = text:find(restoresMana) ~= nil
-        if health or mana then kind = { health = health, mana = mana, level = level } end
+        local hs, he = text:find(restoresHealth)
+        local ms, me = text:find(restoresMana)
+        if hs or ms then
+            kind = { health = hs ~= nil, mana = ms ~= nil, level = level,
+                     amount = PR.PotionAmount(text:sub(hs or ms, he or me)) }
+        end
     else
         local buff = text:find(words.wellFed) ~= nil
         local health, mana = text:find(words.health, 1, true) ~= nil, text:find(words.mana, 1, true) ~= nil
@@ -491,8 +512,23 @@ local function HasMana()
     return not NO_MANA[select(2, UnitClass("player")) or ""]
 end
 
--- Every stack in the bags: each(itemID, count, kind, fits) for food, drinks, potions and Healthstones (kind false for a
--- Healthstone), in bag order. Returns nil, or why the value is unknown.
+-- The player's maximum health and mana for the potions' share: the game's, or the last one it gave while it is secret
+local lastMax = {}
+local function MaxOf(key, value)
+    if type(value) == "number" and not PR.Secret(value) and value > 0 then lastMax[key] = value end
+    return lastMax[key]
+end
+
+-- Whether a potion counts: nil when it does, l or w when not, and the share of health or mana it restores (nil unknown)
+function PR.PotionFit(amount, max, level, required)
+    local share = amount and max and math.floor(amount * 100 / max + 0.5) or nil
+    if share then return share < PR.POTION_MIN_SHARE and "w" or nil, share end
+    return required < level - PR.FOOD_LEVEL_WINDOW and "l" or nil, nil
+end
+
+-- Every stack in the bags: each(itemID, count, kind, why, share) for food, drinks, potions and Healthstones (kind false
+-- for a Healthstone), in bag order; share only for a potion, the percent of health or mana it restores. Returns nil, or
+-- why the value is unknown.
 local function ScanFood(each)
     local c = C_Container
     if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfoInstant
@@ -502,6 +538,8 @@ local function ScanFood(each)
     if PR.Secret(level) then return "unknown-secret" end
     if type(level) ~= "number" then return "unknown" end
     foodPending = false
+    local maxHealth = MaxOf("health", UnitHealthMax and UnitHealthMax("player"))
+    local maxMana = MaxOf("mana", UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0))
     for _, slot in ipairs(PR.BAG_SLOTS) do
         local total = c.GetContainerNumSlots(slot.bag)
         for i = 1, (type(total) == "number" and not PR.Secret(total)) and total or 0 do
@@ -509,7 +547,10 @@ local function ScanFood(each)
             local id, count = info and info.itemID, info and info.stackCount
             if type(id) == "number" and type(count) == "number" and not PR.Secret(id) and not PR.Secret(count) then
                 local kind = FoodKind(id)
-                if kind then
+                if kind and (kind.health or kind.mana) and not (kind.food or kind.drink or kind.buff) then   -- a potion
+                    local why, share = PR.PotionFit(kind.amount, kind.health and maxHealth or maxMana, level, kind.level)
+                    each(id, count, kind, kind.level > level and "h" or why, share)
+                elseif kind then
                     local why = kind.level > level and "h"
                         or (not kind.buff and kind.level < level - PR.FOOD_LEVEL_WINDOW and "l") or nil
                     each(id, count, kind, why)
@@ -538,21 +579,23 @@ local function ReadFood()
 end
 
 -- Each food, drink, potion and Healthstone in the bags, for the Consumables bars' tooltips (onDemand, Holger, 3 Dec
--- 2026): "<item ID>:<count>:<kinds>", and ":<why>" after one that doesn't count, comma-separated, stacks of the same item
--- added up, in bag order: "4542:8:f,3220:4:bf,1205:6:d,4540:20:f:l,929:2:h,5512:1:h:s". Kinds: b buff food, f plain
--- food, d drink, h health potion, m mana potion (d and m only for a player with mana); why: l more than
--- FOOD_LEVEL_WINDOW levels below the player, h above the player's level, s a Healthstone. The same scan as the food
--- row, so the two always agree; "-" for no such item.
+-- 2026): "<item ID>:<count>:<kinds>", then ":<why><share>" when it doesn't count or is a potion whose share is known,
+-- comma-separated, stacks of the same item added up, in bag order: "4542:8:f,3220:4:bf,1205:6:d,4540:20:f:l,929:2:h:32,
+-- 118:5:h:w8,5512:1:h:s". Kinds: b buff food, f plain food, d drink, h health potion, m mana potion (d and m only for a
+-- player with mana); why: l more than FOOD_LEVEL_WINDOW levels below the player, w a potion restoring less than
+-- POTION_MIN_SHARE percent, h above the player's level, s a Healthstone; share: the percent of the player's health
+-- (mana for a mana potion) a potion restores. The same scan as the food row, so the two always agree; "-" for no such
+-- item.
 local function ReadFoodList()
     local order, byID = {}, {}
     local hasMana = HasMana()
-    local unknown = ScanFood(function(id, count, kind, why)
+    local unknown = ScanFood(function(id, count, kind, why, share)
         local e = byID[id]
         if not e then
             local k = not kind and "h" or ((kind.buff and "b" or "") .. (kind.food and "f" or "")
                 .. (kind.drink and hasMana and "d" or "") .. (kind.health and "h" or "") .. (kind.mana and hasMana and "m" or ""))
             if k == "" then return end
-            e = { id = id, count = 0, kinds = k, why = why }
+            e = { id = id, count = 0, kinds = k, why = why, share = share }
             byID[id] = e
             order[#order + 1] = e
         end
@@ -562,19 +605,22 @@ local function ReadFoodList()
     if #order == 0 then return "-" end
     local parts = {}
     for i, e in ipairs(order) do
-        parts[i] = ("%d:%d:%s%s"):format(e.id, e.count, e.kinds, e.why and (":" .. e.why) or "")
+        local tail = (e.why or "") .. (e.share and e.why ~= "h" and tostring(e.share) or "")
+        parts[i] = ("%d:%d:%s%s"):format(e.id, e.count, e.kinds, tail ~= "" and (":" .. tail) or "")
     end
     return table.concat(parts, ",")
 end
 
--- { known, items = { { itemID, count, buff, food, drink, health, mana, why }, ... } }, why nil when it counts
+-- { known, items = { { itemID, count, buff, food, drink, health, mana, why, share }, ... } }, why nil when it counts,
+-- share the percent a potion restores (nil when not known)
 local function DecodeFoodList(value)
     if value == nil or value:match("^unknown") then return { known = false, items = {} } end
     local out = { known = true, items = {} }
     for part in value:gmatch("[^,]+") do
-        local id, count, kinds, why = part:match("^(%d+):(%d+):(%a+):?(%a?)$")
+        local id, count, kinds, why, share = part:match("^(%d+):(%d+):(%a+):?(%a?)(%d*)$")
         if id then
             out.items[#out.items + 1] = { itemID = tonumber(id), count = tonumber(count), why = why ~= "" and why or nil,
+                share = tonumber(share),
                 buff = kinds:find("b", 1, true) ~= nil, food = kinds:find("f", 1, true) ~= nil,
                 drink = kinds:find("d", 1, true) ~= nil, health = kinds:find("h", 1, true) ~= nil,
                 mana = kinds:find("m", 1, true) ~= nil }
