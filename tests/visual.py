@@ -170,18 +170,17 @@ def run(ns):
     add("party-debug-own", "Debug panel: your own (/allset debug)", dump(w, LEAD, g.AllSetDebugPanel))
     g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
-    c.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
     g.TICK()
-    add("character-window", "Character window: AllSet's side tab below the game's, and its button on the character sheet",
+    add("character-window", "Character window: AllSet's button on the character sheet, no side tab of AllSet's",
         dump(w, LEAD, g.CharacterFrame))
     g.PR.HideDetailsPanel()
-    tab = g.PR.CharacterTab()
-    tab.sc.OnClick(tab, "LeftButton")
+    button = g.PR.CharacterButton()
+    button.sc.OnClick(button, "LeftButton")
     g.TICK()
-    add("character-window-open", "Character window: AllSet's tab clicked, your details panel beside it, the tab lit",
+    add("character-window-open", "Character window: AllSet's button clicked, your details panel right of the side tabs",
         dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
 
-    # /allset selftest in the test client: everything passes; with AllSet's side tab gone it says so
+    # /allset selftest in the test client: everything passes; with AllSet's button gone it says so
     def selftest():
         n = len(g.PRINTS)
         w.slash(LEAD, "selftest")
@@ -194,12 +193,36 @@ def run(ns):
     fails = [l for l in lines if "Fail" in l]
     ok(len(lines) > 8 and lines[-1].endswith(" 0 failed.") and not fails,
        "/allset selftest: every check passes on the test client's screens %s" % (fails or lines[-1:]))
-    tab = g.PR.CharacterTab()
-    tab.Hide(tab)
+    ok(len(list(g.GAME_WINDOW_CALLS.values())) == 0,
+       "/allset selftest: never opens or closes the game's windows itself (that taints them) %r"
+       % list(g.GAME_WINDOW_CALLS.values()))
+    button = g.PR.CharacterButton()
+    button.Hide(button)
     lines = selftest()
-    tab.Show(tab)
-    ok(any("Fail" in l and "AllSet's side tab not shown" in l for l in lines) and lines[-1].endswith(" 1 failed."),
-       "/allset selftest: a missing side tab is a failure %s" % [l for l in lines if "Fail" in l])
+    button.Show(button)
+    ok(any("Fail" in l and "AllSet's button not shown" in l for l in lines) and lines[-1].endswith(" 1 failed."),
+       "/allset selftest: a missing character sheet button is a failure %s" % [l for l in lines if "Fail" in l])
+    # The character window closed: it asks the player to open it and waits; opened, it looks at it
+    g.CharacterFrame.Hide(g.CharacterFrame)
+    n = len(g.PRINTS)
+    w.slash(LEAD, "selftest")
+    w.run(3)
+    asked = [l for l in list(g.PRINTS.values())[n:] if "Open your character window (C)" in l]
+    g.CharacterFrame.Show(g.CharacterFrame)
+    w.run(8)
+    out = list(g.PRINTS.values())[n:]
+    ok(asked and any("Pass" in l and "AllSet's button on the character sheet" in l for l in out)
+       and out[-1].endswith(" 0 failed.") and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
+       "/allset selftest: asks you to open the character window, waits, then checks it %r" % out[-3:])
+    # Never opened: after 20 s it goes on without it
+    g.CharacterFrame.Hide(g.CharacterFrame)
+    n = len(g.PRINTS)
+    w.slash(LEAD, "selftest")
+    w.run(30)
+    out = list(g.PRINTS.values())[n:]
+    ok(any("Character window: not opened within 20 s, not looked at" in l for l in out) and out[-1].endswith(" 0 failed."),
+       "/allset selftest: the character window not opened: not looked at, the rest goes on %r" % out[-3:])
+    g.CharacterFrame.Show(g.CharacterFrame)
     c.execute("PR.Slash('selftest')")
     c.execute("PR.Slash('selftest')")
     ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset selftest: one at a time")
