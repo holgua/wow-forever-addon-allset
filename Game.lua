@@ -85,8 +85,10 @@ end
 -- window), as this client's game knows them: game.itemNames = { [item ID] = name }, for those items now, and with
 -- them, by item ID, their quality (0 Poor to 7 Heirloom, for the colour of the name, game.itemQualities), the level
 -- they require (0 for none, game.itemRequiredLevels) and their icon (a file ID, game.itemIcons), all from
--- C_Item.GetItemInfo. Names don't change, so the game is asked only for an ID that has none yet (and to load it when
--- it hasn't), and the cache is written only when a name is added or an item is gone.
+-- C_Item.GetItemInfo, and where it is worn (the equip location, "INVTYPE_2HWEAPON", game.itemEquipLocs, from
+-- C_Item.GetItemInfoInstant: an empty off hand next to a two-hander can't be filled). Names don't change, so the
+-- game is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is written only when
+-- a name is added or an item is gone.
 -- Read for the player whose panel is open, right before it redraws.
 local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
 local NONE = {}
@@ -128,10 +130,15 @@ function PR.RefreshItemNames(guid)
     if not (missing or gone) then return end
     local quals, reqs, icons = PR.Get(guid, "game.itemQualities"), PR.Get(guid, "game.itemRequiredLevels"),
                                PR.Get(guid, "game.itemIcons")
-    local new, newQ, newR, newI, added = {}, {}, {}, {}, false
+    local locs = PR.Get(guid, "game.itemEquipLocs")
+    local new, newQ, newR, newI, newE, added = {}, {}, {}, {}, {}, false
     local function Number(v) return type(v) == "number" and not Secret(v) and v or nil end
     for id in pairs(itemIDs) do
         local name, q, req, icon = names and names[id], quals and quals[id], reqs and reqs[id], icons and icons[id]
+        local loc = locs and locs[id]
+        if not loc and C_Item and C_Item.GetItemInfoInstant then
+            loc = select(4, C_Item.GetItemInfoInstant(id))
+        end
         if not name and C_Item and C_Item.GetItemInfo then
             local _
             name, _, q, _, req, _, _, _, _, icon = C_Item.GetItemInfo(id)
@@ -145,11 +152,13 @@ function PR.RefreshItemNames(guid)
         new[id] = name
         newQ[id], newR[id] = Number(q), Number(req)
         newI[id] = (type(icon) == "number" or type(icon) == "string") and not Secret(icon) and icon or nil
+        newE[id] = type(loc) == "string" and not Secret(loc) and loc ~= "" and loc or nil
     end
     if added or gone then
         Put(guid, "game.itemNames", new)
         Put(guid, "game.itemQualities", newQ)
         Put(guid, "game.itemRequiredLevels", newR)
+        Put(guid, "game.itemEquipLocs", newE)
         Put(guid, "game.itemIcons", newI)
     end
 end

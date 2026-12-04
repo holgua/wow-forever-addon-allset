@@ -213,7 +213,7 @@ def run(ns):
     ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is as full as the wear & tear in its tooltip %s" % bad)
     for i, cell in enumerate(cells, 1):
         lines = hover_cell(i)
-        for name, sid, what in (("Chest", "chest", "worn chest"), ("Neck", "neck", "empty neck slot, below level 13")):
+        for name, sid, what in (("Chest", "chest", "worn chest"), ("Neck", "neck", "empty neck slot, counted as 0% (level 19, open from 13)")):
             if lines and lines[0] == name:
                 add("tooltip-slot-" + sid, "Tooltip: Cira's %s" % what, tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)

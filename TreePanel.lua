@@ -876,6 +876,10 @@ function PR.NewTreePanel(o)
             else
                 c.fill:Hide()
             end
+            -- nothing left (an item at 0%, an empty slot the player could fill): the track in a dark shade of the
+            -- bar's colour, so an empty bar shows
+            if fill == 0 and fc then c.track:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45, 0.9)
+            else c.track:SetColorTexture(0, 0, 0, 0.9) end
             c.arrow:SetShown(cell[12] and true or false)
             c.tip = cell[10]
             c:Show()
