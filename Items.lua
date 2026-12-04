@@ -292,10 +292,10 @@ local function ReadTalents()
             local x, y, max = n and TalentNumber(n.posX), n and TalentNumber(n.posY), n and TalentNumber(n.maxRanks)
             if tab and x and y and max and max > 0 and n.isVisible ~= false and n.entryIDs and #n.entryIDs > 0 then
                 local rank = TalentNumber(n.activeRank) or TalentNumber(n.currentRank) or 0
-                local spell, entry = 0, n.entryIDs and n.entryIDs[1]
+                local entry = n.entryIDs[1]
                 local e = entry and tr.GetEntryInfo and tr.GetEntryInfo(config, entry)
                 local d = e and e.definitionID and tr.GetDefinitionInfo and tr.GetDefinitionInfo(e.definitionID)
-                spell = d and TalentNumber(d.spellID) or 0
+                local spell = d and TalentNumber(d.spellID) or 0
                 local node = { id = nodeID, tab = tab, x = x, y = y, rank = rank, max = max, spell = spell,
                                edges = n.visibleEdges }
                 nodes[#nodes + 1] = node
