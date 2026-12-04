@@ -200,10 +200,17 @@ local function TalentsGroup(guid)
         return n == nil and "Unknown, the game didn't say" or tostring(n) end))
     Add(rows, "Last class trainer visit", RowValue(guid, "trainer", function(t)
         return t.known and ("Level " .. t.visit) or NotKnown(t) end))
-    Add(rows, "Available spells", RowValue(guid, "trainer", function(t)
+    Add(rows, "Spells to learn", RowValue(guid, "trainer", function(t)
         if not t.known then return NotKnown(t) end
         if t.count == 0 then return "None" end
         return t.new and ("%d · after the visit from level %d"):format(t.count, t.new) or (t.count .. " · none after the visit")
+    end))
+    -- every weapon skill the player knows, Shield and Dual Wield too, by name in PR.WEAPON_SKILLS' order
+    Add(rows, "Weapon skills", RowValue(guid, "weaponSkills", function(k)
+        if not k.known then return "Unknown, the game didn't say" end
+        local names = {}
+        for _, w in ipairs(PR.WEAPON_SKILLS) do if k.skills[w.code] then names[#names + 1] = w.name end end
+        return #names == 0 and "None" or table.concat(names, ", ")
     end))
     return Grp("Talents", rows)
 end
@@ -404,6 +411,7 @@ local EQUIPMENT_UNKNOWN = { { "itemID", "item ID unknown" }, { "itemLevel", "ite
 local ITEM_LABEL = { addons = "AddOns", unspentTalentPoints = "Talents", space = "Bags", equipment = "Equipment",
                      reagents = "Reagents", food = "Food", petFood = "Pet food", bagList = "Bag list",
                      foodList = "Food list", pawn = "Pawn", trainer = "Trainer", spells = "Spells",
+                     weaponSkills = "Weapons",
                      bagContents = "Bag contents", talents = "Talent trees" }
 -- The rows fetched only while the bag window shows them (a click on a Bags row); the other onDemand rows on hover
 -- but talents, fetched while the details panel shows the player ("on open")

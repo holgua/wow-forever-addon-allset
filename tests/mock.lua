@@ -321,6 +321,13 @@ GetUnitName = function(u, showServer)
 end
 GetRaidRosterInfo = function(i) local m = RAID and ROSTER[i]; if m then return m.name, 0, m.subgroup end end
 UnitClass = function(u) local c = Field(u, "class"); return c and (c:sub(1, 1) .. c:sub(2):lower()), c end
+-- faction: "Alliance" (the default) or "Horde"; "none" for a unit without one
+UnitFactionGroup = function(u)
+    if Member(u) == nil then return nil end
+    local f = Field(u, "faction") or "Alliance"
+    if f == "none" then return nil end
+    return f, f
+end
 UnitIsConnected = function(u) return Field(u, "online") end
 UnitLevel = function(u) if Hidden(u) then return SECRET end return Field(u, "level") or 20 end
 UnitGroupRolesAssigned = function(u) return Field(u, "role") or "NONE" end
@@ -456,7 +463,7 @@ if not SPELLBOOK_MISSING then
     C_SpellBook.GetSpellBookItemType = function(slot) local b = BOOK[slot]; if b then return b[3] and 3 or 1 end end
 end
 -- A trainer window, as the classic trainer API shows it: Python sets TRAINER, { tradeskill, services = { { name, rank,
--- kind (header, available, unavailable, used), level, cost, reqs = { { ability, has } }, collapsed (a header) } } }.
+-- kind (header, available, unavailable, used), level, cost, icon (a file ID), reqs = { { ability, has } }, collapsed (a header) } } }.
 -- The filters (available, unavailable, used) hide services of their kind when off, a collapsed header the services
 -- under it, as the game's list does. TRAINER_FILTER starts as the player left it.
 TRAINER_FILTER = TRAINER_FILTER or { available = true, unavailable = true, used = true }
@@ -475,6 +482,7 @@ GetTrainerServiceInfo = function(i)
 end
 GetTrainerServiceLevelReq = function(i) local s = TrainerList()[i]; return s and s.level or 0 end
 GetTrainerServiceCost = function(i) local s = TrainerList()[i]; return s and s.cost or 0, 0 end
+GetTrainerServiceIcon = function(i) local s = TrainerList()[i]; return s and s.icon end
 GetTrainerServiceNumAbilityReq = function(i) local s = TrainerList()[i]; return s and s.reqs and #s.reqs or 0 end
 GetTrainerServiceAbilityReq = function(i, r) local s = TrainerList()[i]; local q = s and s.reqs and s.reqs[r]
     if q then return q[1], q[2] end end

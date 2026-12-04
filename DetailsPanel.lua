@@ -5,7 +5,8 @@
 --   AddOns     Required: a bar "1 / 3", the required add-ons loaded out of all of them, green or red; Others: how many
 --              other add-ons; hovering either lists them with their versions or why not loaded
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
---              when a trainer spell came in after it; Available spells: "None" in green or the number, a tooltip lists them
+--              when a trainer spell came in after it; Spells to learn: "None" in green or the number, a tooltip lists them;
+--              Weapon skills: a bar "5 / 14", green with all, yellow otherwise, a tooltip with where to learn the rest
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
 --   Consumables  Buff food, Plain food, Drinks, Good health potions and Good mana potions each a bar "3 left" (Drinks
@@ -128,8 +129,8 @@ end
 -- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
 -- white (leaving a spell out is the player's choice); its tooltip lists them. Both "Unknown" before AllSet saw the
 -- player at their class trainer, and for an AllSet without these rows; "Checking..." while the row is on its way.
-local SPELLS_TIP = { item = "spells", title = "Available spells" }
-local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Available spells"
+local SPELLS_TIP = { item = "spells", title = "Spells to learn" }
+local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Spells to learn"
 local visitText, countText = {}, {}       -- made once, not on every redraw
 local function TrainerRows(rows, guid)
     local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
@@ -151,17 +152,33 @@ end
 
 -- Talent trees (Holger, 4 Dec 2026): the trees with points, most first, "Retribution 13, Holy 5", "None" with no point
 -- spent, in white (where the points go is the player's choice); "Checking..." while the talents row is on its way, the
--- row asked for while the panel shows the player (PR.RefreshDetailsPanel). A click opens the talent window
+-- row asked for while the panel shows the player (building this row asks). A click opens the talent window
 -- (TalentWindow.lua); the tooltip says so.
 local TALENTS_TIP = { item = "talents", title = "Talent trees" }
 PR.TALENTS_TIP = TALENTS_TIP
 local function TalentTreesRow(rows, guid)
     local key = "Talent trees"
     PR.AskOnDemand(guid, "talents")         -- while the panel shows the player: their trees, for this row
-    local text = PR.TalentTreesText(PR.Row(guid, "talents"))
-    if text then pool.KeyTip(Add(rows, key, text), TALENTS_TIP); return end
     local row = PR.Row(guid, "talents")
+    local text = PR.TalentTreesText(row)
+    if text then pool.KeyTip(Add(rows, key, text), TALENTS_TIP); return end
     pool.KeyTip(Add(rows, key, row and NOT_GIVEN or Status(guid, "talents")), TALENTS_TIP)
+end
+
+-- Weapon skills (Holger's pick B, 4 Dec 2026, never red: a missing weapon is something to do, not a fault): a bar of
+-- the weapons the player knows out of all their class can use (PR.WEAPON_CLASSES), "5 / 14", green with all, yellow
+-- otherwise; its tooltip lists the missing ones by weapon master. "Unknown" for a class AllSet has no list for.
+local WEAPON_TIP, WEAPON_KEY = "weaponSkills", "Weapon skills"
+local weaponText = {}       -- made once per count, not on every redraw
+local function WeaponRow(rows, guid)
+    if not PR.HasRow(guid, "weaponSkills") then Add(rows, WEAPON_KEY, Status(guid, "weaponSkills")); return end
+    local row = PR.Row(guid, "weaponSkills")
+    if not (row and row.known) then Add(rows, WEAPON_KEY, NOT_GIVEN); return end
+    local have, total = PR.WeaponSkillCounts(PR.Get(guid, "game.classFile"), row)
+    if not have then Add(rows, WEAPON_KEY, "Unknown"); return end
+    local key = have * 100 + total
+    weaponText[key] = weaponText[key] or ("%d / %d"):format(have, total)
+    pool.KeyTip(Bar(rows, WEAPON_KEY, weaponText[key], have, total, have == total and GREEN or YELLOW), WEAPON_TIP)
 end
 
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
@@ -182,6 +199,7 @@ local function TalentsGroup(guid)
     end
     TalentTreesRow(rows, guid)
     TrainerRows(rows, guid)
+    WeaponRow(rows, guid)
     return Grp("Talents", rows)
 end
 
@@ -295,11 +313,12 @@ local function ConsumablesGroup(guid)
     return Grp("Consumables", rows)
 end
 
--- The lowest level any item for these slots requires on WoW Forever, from the item lists of the WoW Forever wiki
--- (wowforever.wiki.fextralife.com: Necklaces 13 to 60, Rings 15 to 60, Trinkets 18 to 60, Cloaks 3 to 60; 3 Dec 2026).
--- An empty slot below that level says when it can first be filled. The other slots have items from level 1, or no
--- known minimum: "Not equipped".
-local FIRST_LEVEL = { [2] = 13, [11] = 15, [12] = 15, [13] = 18, [14] = 18, [15] = 3 }
+-- The level from which an empty slot counts (Holger, 4 Dec 2026): Head and Neck 25, Trinkets 30, Shoulders 15, from
+-- when leveling guides and the auction houses show items for them (Azure Silk Hood at 24, about 140 on the auction
+-- house; trinkets only from rare drops before level 50; Rough Bronze Shoulders at 17); Rings 15 and Cloaks 3, the
+-- lowest level any item for them requires on WoW Forever (wowforever.wiki.fextralife.com, 3 Dec 2026). An empty slot
+-- below that level says when it can first be filled. The other slots have items from level 1: "Not equipped".
+local FIRST_LEVEL = { [1] = 25, [2] = 25, [3] = 15, [11] = 15, [12] = 15, [13] = 30, [14] = 30, [15] = 3 }
 PR.SLOT_FIRST_LEVEL = FIRST_LEVEL
 local availableText = {}        -- [slot] = "Available from level 15": made once
 local function Empty(slot, level)
@@ -663,8 +682,8 @@ local function PotionTooltip(T, guid, tip, list)
         end
     end
 end
--- Available spells: the ones that came in after the last class trainer visit in red, then the ones left at a visit in
--- grey, each with the level it needs, then what they cost in all
+-- Spells to learn: the ones that came in after the last class trainer visit in red, then the ones left at a visit in
+-- white, each with its icon, the level it needs and its cost, then what they cost in all
 function PR.Money(copper)
     local g, si, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
     local parts = {}
@@ -674,6 +693,10 @@ function PR.Money(copper)
     return table.concat(parts, " ")
 end
 local function SpellName(s) return s.rank ~= "" and (s.name .. " (" .. s.rank .. ")") or s.name end
+-- Variant C (Holger, 4 Dec 2026): each spell's icon (the trainer's, a question mark for a list kept before icons
+-- were) beside its name, and under the name its level and cost in grey, indented past the icon
+local SPELL_ICON, NO_ICON = "|T%s:24:24|t ", "Interface\\Icons\\INV_Misc_QuestionMark"
+local SPELL_INDENT = "|TInterface\\Common\\spacer:1:24|t "      -- as wide as the icon: an empty texture, then the space
 local function SpellsTooltip(T, guid, list)
     local t = PR.Row(guid, "trainer")
     local visit = t and t.known and t.visit or 0
@@ -686,8 +709,9 @@ local function SpellsTooltip(T, guid, list)
                     T:AddLine(pass == 1 and "New since the last visit" or "Left at a visit", 1, 0.82, 0)
                     header = true
                 end
-                local c = pass == 1 and RED_TEXT or { GREY, GREY, GREY }
-                T:AddDoubleLine(SpellName(s), "Level " .. s.level, c[1], c[2], c[3], c[1], c[2], c[3])
+                local c = pass == 1 and RED_TEXT or { 1, 1, 1 }
+                T:AddLine(SPELL_ICON:format(s.icon or NO_ICON) .. SpellName(s), c[1], c[2], c[3])
+                T:AddLine(SPELL_INDENT .. "Level " .. s.level .. " · " .. PR.Money(s.cost or 0), GREY, GREY, GREY)
                 cost = cost + (s.cost or 0)
             end
         end
@@ -746,6 +770,45 @@ local function AddOnsTooltip(guid, tip)
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
 end
+-- Weapon skills: each weapon master of the player's faction (PR.WeaponRoute) in gold with the weapons to learn there,
+-- indented, and their cost ("Level 20" in orange for one the player hasn't the level for yet), then "Learned" and the
+-- weapons known, indented in grey, then what the missing ones cost in all.
+local function WeaponTooltip(guid)
+    local T = GameTooltip
+    T:SetText(WEAPON_KEY, 1, 1, 1)
+    local row = PR.Row(guid, "weaponSkills")
+    if not (row and row.known) then
+        T:AddLine(row and NOT_GIVEN or (ROW_STATUS[PR.RowStatus(guid, "weaponSkills")] or "Unknown"), GREY, GREY, GREY)
+        return
+    end
+    local classFile = PR.Get(guid, "game.classFile")
+    local have, _, missing = PR.WeaponSkillCounts(classFile, row)
+    if not have then T:AddLine("Unknown", GREY, GREY, GREY); return end
+    local level = PR.Get(guid, "game.level")
+    local cost = 0
+    for _, stop in ipairs(PR.WeaponRoute(missing, PR.Get(guid, "game.faction"))) do
+        local m = stop.master
+        T:AddLine(m and (m.name .. ", " .. m.city) or "To learn", 1, 0.82, 0)
+        for _, w in ipairs(stop.skills) do
+            if w.level and not (level and level >= w.level) then
+                local o = ORANGE_TEXT
+                T:AddDoubleLine(CHILD .. w.name, "Level " .. w.level, 1, 1, 1, o[1], o[2], o[3])
+            else
+                T:AddDoubleLine(CHILD .. w.name, w.cost and PR.Money(w.cost) or "Unknown", 1, 1, 1, 1, 1, 1)
+            end
+            cost = cost + (w.cost or 0)
+        end
+    end
+    if have > 0 then
+        T:AddLine("Learned", 1, 0.82, 0)
+        for _, w in ipairs(PR.WEAPON_SKILLS) do
+            for _, code in ipairs(PR.WEAPON_CLASSES[classFile]) do
+                if code == w.code and row.skills[code] then T:AddLine(CHILD .. w.name, GREY, GREY, GREY) end
+            end
+        end
+    end
+    if #missing > 0 then T:AddDoubleLine("Training cost", PR.Money(cost), 1, 1, 1, 1, 1, 1) end
+end
 local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
@@ -768,6 +831,9 @@ function PR.DetailsTipStamp(tip, guid)
     if tip == REQUIRED_TIP or tip == OTHERS_TIP then
         local e = PR.CacheEntry(guid, "addons"); return e and e.fp, PR.requiredStamp
     end
+    if tip == WEAPON_TIP then
+        local e = PR.CacheEntry(guid, "weaponSkills"); return e and e.fp, PR.Get(guid, "game.level")
+    end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
     local e = PR.players[guid] and PR.players[guid][tip.item]
@@ -787,6 +853,7 @@ function PR.DetailsTooltip(tip, guid)
         T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, 0.25, 0.9, 0.25)
         return
     end
+    if tip == WEAPON_TIP then WeaponTooltip(guid); return end
     if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability

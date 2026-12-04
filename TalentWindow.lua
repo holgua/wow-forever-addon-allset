@@ -55,16 +55,19 @@ end
 -- The Talent trees row's value: the trees with points, most first, "Retribution 13, Holy 5"; "None" when no point is
 -- spent; nil while the row isn't here (the row's status instead)
 local summaries = {}
+local textOf = setmetatable({}, { __mode = "k" })   -- [decoded row] = its text: made once per row, not every redraw
 function PR.TalentTreesText(row)
     if not (row and row.known and #row.trees > 0) then return nil end
+    if textOf[row] then return textOf[row] end
     local list = {}
     for _, tree in ipairs(row.trees) do if tree.points > 0 then list[#list + 1] = tree end end
-    if #list == 0 then return "None" end
+    if #list == 0 then textOf[row] = "None"; return "None" end
     table.sort(list, function(a, b) return a.points > b.points end)
     local parts = {}
     for i, tree in ipairs(list) do parts[i] = tree.name .. " " .. tree.points end
     local text = table.concat(parts, ", ")
     summaries[text] = summaries[text] or text       -- the same string every redraw
+    textOf[row] = summaries[text]
     return summaries[text]
 end
 

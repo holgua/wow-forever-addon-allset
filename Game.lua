@@ -60,6 +60,9 @@ function PR.RefreshGameRows(guid, unit)
     local class, classFile = UnitClass(unit)
     Put(guid, "game.class", Known(class))
     Put(guid, "game.classFile", Known(classFile))
+    -- "Alliance" or "Horde", for the weapon masters in the details panel's Weapon skills tooltip; nil otherwise
+    local faction = UnitFactionGroup and Known(UnitFactionGroup(unit))
+    Put(guid, "game.faction", (faction == "Alliance" or faction == "Horde") and faction or (faction == KEEP and KEEP or nil))
     local level = Known(UnitLevel(unit))
     if level ~= KEEP and not (level and level > 0) then level = nil end
     Put(guid, "game.level", level)

@@ -54,6 +54,8 @@ def run(ns):
     # (druid, worn gear, unspent points), Dax (no AllSet), Eli (offline)
     p = party()
     p[0].update(record=True, window=True, slot_frames="forever")   # Forever's slot buttons
+    p[0]["spells"] = [198, 199, 9116]       # a Paladin's maces and Shield: 2 of 7 weapons
+    p[1]["spells"] = [201, 198, 202, 1180, 264, 9116]   # Borin: 5 of a Warrior's 14 weapons, and Shield
     p[0]["required"] = None     # the required add-ons AllSet ships with, Pawn and Questie: green for Borin, missing for Cira
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10), 5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
@@ -89,7 +91,7 @@ def run(ns):
     p[2]["durability"] = {3: [20, 50], 5: [12, 80], 8: [3, 40], 16: [40, 70]}
     p[2]["equipped"] = {3: 12, 5: 11, 8: 12, 16: 12}
     # The class trainer (4 Dec 2026): Borin visited his at 20 and left two spells (green); Cira's last visit AllSet saw was
-    # at 16, and spells came in at 18 (red)
+    # at 16, and spells came in at 18 (red); Entangling Roots kept without an icon (a visit before icons were kept)
     p[1]["book"] = [("Heroic Strike", "Rank 3"), ("Battle Shout", "Rank 2")]
     p[1]["trainer"] = dict(services=[
         dict(name="Heroic Strike", rank="Rank 3", kind="used", level=16, cost=600),
@@ -101,8 +103,8 @@ def run(ns):
     w.fire("Borin Stonehand", "TRAINER_SHOW")
     w.clients["Cira Moonwhisper"].execute("""
         AllSetDB.trainer = { [UnitGUID("player")] = { level = 16, spells = {
-            { name = "Rejuvenation", rank = "Rank 3", level = 16, cost = 1800 },
-            { name = "Healing Touch", rank = "Rank 4", level = 18, cost = 2000 },
+            { name = "Rejuvenation", rank = "Rank 3", level = 16, cost = 1800, icon = 136081 },
+            { name = "Healing Touch", rank = "Rank 4", level = 18, cost = 2000, icon = 136041 },
             { name = "Entangling Roots", rank = "Rank 2", level = 18, cost = 2000 },
             { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } }""")
     settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])
@@ -192,11 +194,18 @@ def run(ns):
     add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on Talent trees",
         dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
     g.PR.talentWindow.Hide(g.PR.talentWindow)
+    # Weapon skills (Holger's pick B, 4 Dec 2026): Borin's missing weapons by weapon master, then the learned ones
+    details(w, LEAD, "Borin Stonehand")
+    if g.DEBUG_HOVER("Talents/Weapon skills", "bar", "AllSetDetailsPanel", True) is None:
+        ok(False, "the details panel's Weapon skills row has a tooltip")
+    else:
+        add("tooltip-weapon-skills", "Tooltip: Borin's Weapon skills bar (where to learn the missing ones)", tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
-    g.DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
+    g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
     w.run(2)
     w.details(LEAD)
-    add("tooltip-available-spells", "Tooltip: Cira's Available spells (new since her last class trainer visit, left at it)",
+    add("tooltip-spells-to-learn", "Tooltip: Cira's Spells to learn (new since her last class trainer visit, left at it)",
         tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
@@ -238,7 +247,7 @@ def run(ns):
     ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is as full as the wear & tear in its tooltip %s" % bad)
     for i, cell in enumerate(cells, 1):
         lines = hover_cell(i)
-        for name, sid, what in (("Chest", "chest", "worn chest"), ("Neck", "neck", "empty neck slot, counted as 0% (level 19, open from 13)")):
+        for name, sid, what in (("Chest", "chest", "worn chest"), ("Legs", "legs", "empty legs slot, counted as 0%")):
             if lines and lines[0] == name:
                 add("tooltip-slot-" + sid, "Tooltip: Cira's %s" % what, tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
@@ -367,6 +376,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset selftest: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
        % [l for l in lines if "side tab" in l])
     lines0 = lines
+    ok(any("Pass" in l and "Weapon skills: the game says you know 2 of your class's 7 weapons" in l for l in lines),
+       "/allset selftest: reads your weapon skills %r" % [l for l in lines if "Weapon" in l])
     ok(any("Pass" in l and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
        "/allset selftest: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     tab = g.PR.CharacterTab()
