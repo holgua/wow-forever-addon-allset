@@ -316,6 +316,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any("Pass" in l and "AllSet's side tab below the last of 6 side tabs" in l for l in lines),
        "/allset selftest: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
        % [l for l in lines if "side tab" in l])
+    ok(any("Pass" in l and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
+       "/allset selftest: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     tab = g.PR.CharacterTab()
     tab.Hide(tab)
     lines = selftest()
@@ -323,6 +325,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any("Fail" in l and "AllSet's side tab not shown (6 side tabs found)" in l for l in lines)
        and lines[-1].endswith(" 1 failed."),
        "/allset selftest: a missing side tab is a failure %s" % [l for l in lines if "Fail" in l])
+    # The 32 px tab of 0.96-alpha and before, smaller than Forever's (Holger's screenshot, 4 Dec 2026), fails
+    c.execute("AllSetCharacterTab:SetSize(32, 32)")
+    lines = selftest()
+    open_character()
+    c.execute("AllSetCharacterTab:SetSize(44, 50)")
+    ok(any("Fail" in l and "AllSet's side tab 32 x 32, the game's 44 x 50" in l for l in lines),
+       "/allset selftest: a side tab smaller than Forever's is a failure %s" % [l for l in lines if "Fail" in l])
     c.execute("AllSetCharacterTab:ClearAllPoints(); AllSetCharacterTab:SetPoint('TOPLEFT', CharacterFrame.ModeTabs.Tabs[5], "
               "'TOPLEFT', 0, 0)")
     lines = selftest()

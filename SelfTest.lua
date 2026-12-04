@@ -247,6 +247,12 @@ steps[#steps + 1] = function()
         end
         Report(ok, ok and ("Character window: AllSet's side tab below the last of %d side tabs"):format(#tabs)
             or ("Character window: AllSet's side tab not below the last of %d side tabs"):format(#tabs))
+        -- As big as the tab above it (until 0.96-alpha a 32 px classic tab, smaller than Forever's, Holger, 4 Dec 2026)
+        local same = rl and math.abs((rt[3] - rt[1]) - (rl[3] - rl[1])) <= 1 and math.abs((rt[4] - rt[2]) - (rl[4] - rl[2])) <= 1
+        local size = rl and ("%d x %d"):format(math.floor(rl[3] - rl[1] + 0.5), math.floor(rl[4] - rl[2] + 0.5)) or "?"
+        Report(same, same and ("Character window: AllSet's side tab as big as the game's (%s)"):format(size)
+            or ("Character window: AllSet's side tab %d x %d, the game's %s"):format(
+                math.floor(rt[3] - rt[1] + 0.5), math.floor(rt[4] - rt[2] + 0.5), size))
     else
         local ok = rw and math.abs(rt[1] - rw[3]) <= 2
         Report(ok, ok and "Character window: no side tabs found, AllSet's side tab on the window's right edge"
