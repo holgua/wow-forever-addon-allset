@@ -57,10 +57,13 @@ local E, L, Add, Grp, One, Reuse = pool.E, pool.L, pool.Add, pool.Grp, pool.One,
 
 -- " · local, 41 s ago": where a value in the cache came from and when it was last written or received.
 -- Nothing when the cache never held it.
+-- A shared row held while a newer one is announced (PR.Row hands out the one held): " · newer on its way"
 local function Tag(guid, key)
     local e = PR.CacheEntry(guid, key)
     if not (e and e.source) then return "" end
-    return " · " .. e.source .. ", " .. PR.Ago(GetTime() - e.updatedAt)
+    local tag = " · " .. e.source .. ", " .. PR.Ago(GetTime() - e.updatedAt)
+    if e.fp and e.heard and e.fp ~= e.heard then tag = tag .. " · newer on its way" end
+    return tag
 end
 
 -- One row: a value with its source and age appended
@@ -132,9 +135,8 @@ end
 local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
 -- The slots an item in the bags is a Pawn upgrade for (the pawn row): "Head, Finger 1", "None", or "No Pawn"
 local function UpgradesRow(rows, guid)
-    local status = PR.RowStatus(guid, "pawn")
     local row = PR.Row(guid, "pawn")
-    if status ~= "here" or not row then Add(rows, "Pawn upgrades", PET_FOOD_STATUS[status] or "None"); return end
+    if not row then Add(rows, "Pawn upgrades", PET_FOOD_STATUS[PR.RowStatus(guid, "pawn")] or "None"); return end
     if not row.known then Row(rows, "Pawn upgrades", "Unknown, the game didn't say", guid, "pawn"); return end
     if not row.pawn then Row(rows, "Pawn upgrades", "No Pawn", guid, "pawn"); return end
     if not row.text then
@@ -183,9 +185,11 @@ end
 -- Unspent talent points: "2 · network, 12 s ago". The class trainer: the level of the last visit AllSet saw, and the
 -- trainer spells the player has the level for and hasn't learned, "5 · after the visit from level 18".
 local function RowValue(guid, item, fmt)
-    local status = PR.RowStatus(guid, item)
     local row = PR.Row(guid, item)
-    if status ~= "here" then return ROW_STATUS[status] .. (status == "older" and Tag(guid, item) or "") end
+    if not PR.HasRow(guid, item) then             -- the row held counts, also while a newer one is on its way
+        local status = PR.RowStatus(guid, item)
+        return ROW_STATUS[status] .. (status == "older" and Tag(guid, item) or "")
+    end
     return fmt(row) .. Tag(guid, item)
 end
 local function NotKnown(t) return t.seen == false and "Unknown, not seen at a class trainer" or "Unknown, the game didn't say" end
@@ -239,13 +243,12 @@ local function ReagentsGroup(guid)
 end
 
 -- Buff food, plain food, drinks, health potions and mana potions that fit the player's level, each row with the source
--- and age of the food row it comes from. No Drinks and no Mana potions row for a player without mana. Pet food last,
+-- and age of the food row it comes from. No Drinks and no Good mana potions row for a player without mana. Pet food last,
 -- for a hunter only, from the petFood row.
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
-    local status = PR.RowStatus(guid, "petFood")
     local row = PR.Row(guid, "petFood")
-    if status ~= "here" or not row then Add(rows, "Pet food", PET_FOOD_STATUS[status] or "None")
+    if not row then Add(rows, "Pet food", PET_FOOD_STATUS[PR.RowStatus(guid, "petFood")] or "None")
     elseif not row.known then Row(rows, "Pet food", "Unknown, the game didn't say", guid, "petFood")
     elseif not row.pet then Row(rows, "Pet food", "No pet out", guid, "petFood")
     else Row(rows, "Pet food", tostring(row.count), guid, "petFood") end
@@ -257,17 +260,17 @@ local function FoodGroup(guid)
         local status = row and ("Unknown, the game didn't say" .. Tag(guid, "food")) or ROW_STATUS[PR.RowStatus(guid, "food")]
         Add(rows, "Buff food", status)
         Add(rows, "Plain food", status)
-        Add(rows, "Health potions", status)
+        Add(rows, "Good health potions", status)
     else
         Row(rows, "Buff food", tostring(row.buff), guid, "food")
         Row(rows, "Plain food", tostring(row.food), guid, "food")
         if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
         if not row.potions then                                              -- an AllSet from before potions
-            Row(rows, "Health potions", ROW_STATUS.older, guid, "food")
-            if row.drinks then Row(rows, "Mana potions", ROW_STATUS.older, guid, "food") end
+            Row(rows, "Good health potions", ROW_STATUS.older, guid, "food")
+            if row.drinks then Row(rows, "Good mana potions", ROW_STATUS.older, guid, "food") end
         else
-            Row(rows, "Health potions", tostring(row.healthPotions), guid, "food")
-            if row.manaPotions then Row(rows, "Mana potions", tostring(row.manaPotions), guid, "food") end
+            Row(rows, "Good health potions", tostring(row.healthPotions), guid, "food")
+            if row.manaPotions then Row(rows, "Good mana potions", tostring(row.manaPotions), guid, "food") end
         end
     end
     PetFoodRow(rows, guid)
@@ -401,14 +404,16 @@ local ITEM_LABEL = { addons = "AddOns", unspentTalentPoints = "Talents", space =
                      reagents = "Reagents", food = "Food", petFood = "Pet food", bagList = "Bag list",
                      foodList = "Food list", pawn = "Pawn", trainer = "Trainer", spells = "Spells",
                      bagContents = "Bag contents" }
+-- The rows fetched only while the bag window shows them (a click on a Bags row); the other onDemand rows on hover
+local ON_CLICK = { bagContents = true }
 local CHECK_ANSWER = { you = "you", answered = "answered", noanswer = "no answer", waiting = "waiting",
                        offline = "offline" }
 local GRID_NOTE = "Check: their answer to the last check. Last heard: the last message from them. Then one column per "
     .. "shared item. held: the row as announced · newer: a row is held and shown, a newer one is announced · 2/3: "
     .. "parts here of the row arriving · asked 2: asked twice for it · gave up: asked " .. (PR.ASK_TRIES or 6)
-    .. " times, it never arrived · announced: not asked for yet · on hover: fetched only while the details panel "
-    .. "shows it · no row: this class doesn't send it · none: nothing held or announced · older AllSet: their "
-    .. "AllSet doesn't send it. Hover a cell for its entry."
+    .. " times, it never arrived · announced: not asked for yet · on hover, on click: fetched only while the details "
+    .. "panel's tooltip or the bag window shows it · no row: this class doesn't send it · none: nothing held or "
+    .. "announced · older AllSet: their AllSet doesn't send it. Hover a cell for its entry."
 
 -- A cell of the Group table: the row of one item for one player as this client holds it, and whether it is the usual
 -- state (grey)
@@ -425,7 +430,7 @@ local function CellText(guid, item)
     if e.parts and e.partsTotal then detail = ("%d/%d"):format(e.parts, e.partsTotal)
     elseif e.askedFp and e.askedFp == e.heard and (e.tries or 0) >= PR.ASK_TRIES then detail = "gave up"
     elseif e.askedFp and e.askedFp == e.heard then detail = "asked " .. (e.tries or 1)
-    elseif item.onDemand then detail, usual = item.onClick and "on click" or "on hover", true
+    elseif item.onDemand then detail, usual = ON_CLICK[item.name] and "on click" or "on hover", true
     else detail = "announced" end
     if e.fp then return "newer, " .. detail, false end
     return detail, usual

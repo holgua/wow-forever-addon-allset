@@ -20,7 +20,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil, nil, nil
-        e[12], e[13] = nil, nil
+        e[12], e[13], e[14], e[15] = nil, nil, nil, nil
         return e
     end
     function p.L()
@@ -77,11 +77,18 @@ function PR.ModelPool()
         e[11][#e[11] + 1] = c
         return c
     end
+    -- A row that is one text across the key and value columns, no key: a list, "AllSet, Bagnon, Questie", wrapped
+    -- only after its ", " (never inside a name, Holger, 4 Dec 2026); tip is what its tooltip shows
+    function p.List(rows, text, tip)
+        local e = p.Add(rows, "", text)
+        e[9], e[13] = tip, true
+        return e
+    end
     -- A row that is a graph over its whole width: up (a list of numbers, oldest first) as bars above a line, down below
     -- it, on one scale, with caption under it
     function p.Graph(rows, up, down, caption)
         local e = p.Add(rows, "", caption)
-        e[12], e[13] = up, down
+        e[14], e[15] = up, down
         return e
     end
     -- A category that is a table across the whole window, as wide as its columns need (the debug panel's Group
@@ -149,6 +156,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 a bar row's KeyTip is on its bar too)
 --   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
+--   click         function(tip, guid) for a left click on a row with a tooltip (its key, or its bar on a bar row)
+--   selected      function(tip, guid) -> true for the row to show as open (a gold outline): what a click opened
 --   topTabs       tabs on top, below the headline ({ "Player", "Cache", "Network" }): one is shown at a time, the
 --                 model is asked for that one (its third argument); tabKey: where AllSetDB keeps the one last shown
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
@@ -295,7 +304,7 @@ function PR.NewTreePanel(o)
     -- Tabs on top (o.topTabs), below the headline, like the category bars: the one shown in gold on a lighter bar, the
     -- others in a darker gold; a line under them across the window. A click shows that tab.
     local TOP_TAB_H, TOP_TAB_GAP = 24, 4
-    f.topTabs = {}
+    if o.topTabs then f.topTabs = {} end
     local function TopTabLook(b)
         local on = b.name == f.topTab
         if b.SetBackdropColor then
@@ -447,6 +456,13 @@ function PR.NewTreePanel(o)
     end
     f.TipEnter = TipEnter
     local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
+    -- A left click on a row with a tooltip: handed to o.click with what the model handed over
+    local function RowClick(self, button)
+        if not (o.click and self.tip ~= nil and (button == nil or button == "LeftButton")) then return end
+        o.click(self.tip, f.guid)
+        if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end   -- what it says now
+    end
+    f.RowClick = RowClick
 
     -- A value shown as a bar, as low as a row of text: the unit frames' health bar fill on a dark track with a thin
     -- dark border, the text centred on it. Made the first time a row needs one.
@@ -476,6 +492,7 @@ function PR.NewTreePanel(o)
             b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
             b:SetScript("OnEnter", TipEnter)
             b:SetScript("OnLeave", TipLeave)
+            b:SetScript("OnMouseUp", RowClick)
             b.allsetPanel = f
             l.bar = b
         end
@@ -510,6 +527,7 @@ function PR.NewTreePanel(o)
             h:EnableMouse(true)
             h:SetScript("OnEnter", TipEnter)
             h:SetScript("OnLeave", TipLeave)
+            h:SetScript("OnMouseUp", RowClick)
             h.allsetPanel = f
             l.keyHover = h
         end
@@ -518,9 +536,10 @@ function PR.NewTreePanel(o)
 
     -- The equipment slots as the game's character window places them and draws them (Holger, 3 Dec 2026: the game's
     -- own slot frames), around the class crest: left, right, then the weapons centred below. The sizes are the game's
-    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart, each in its frame from
+    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart (6 here since
+    -- 4 Dec 2026, Holger: room for their wear & tear bar 1 px wider, like the others), each in its frame from
     -- Char-Paperdoll-Parts (left 49 x 44, right 50 x 44, the weapons 42 x 53 with end pieces left and right).
-    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 5, o.crestSize or 128
+    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 6, o.crestSize or 128
     local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
     local DOLL_W = o.dollW or 300
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
@@ -564,64 +583,123 @@ function PR.NewTreePanel(o)
                         "CharacterTrinket0Slot", "CharacterTrinket1Slot", "CharacterBackSlot", "CharacterMainHandSlot",
                         "CharacterSecondaryHandSlot", "CharacterRangedSlot", "CharacterTabardSlot" }
     PR.GAME_SLOT = GAME_SLOT
-    -- The game's frame around one slot: its slot button's background textures, each with its points on the button or
-    -- on another of them (index); nil when the game has no such button or draws nothing behind it
+    -- The game's frame around one slot: the background textures of its slot button and of the button's BorderFrame
+    -- (Forever, Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026: PaperDollItemSlotButtonTemplate
+    -- draws its frame, the atlas UI-Character-Info-GearSlot at its own size, on a 1 x 1 child frame BorderFrame
+    -- centred on the button, not on the button itself; 0.75 to 0.90-alpha read only the button and so drew the grey
+    -- retail frames), each with its points on the button or on another of them (index); a point on BorderFrame is
+    -- moved onto the button's centre. nil when the game has no such button or draws nothing behind it
+    local SIGN = { LEFT = -1, RIGHT = 1, TOP = 1, BOTTOM = -1 }
+    local function Offset(point, w, h)
+        local x, y = 0, 0
+        for word, sign in pairs(SIGN) do
+            if point:find(word, 1, true) then
+                if word == "LEFT" or word == "RIGHT" then x = sign * (w or 0) / 2 else y = sign * (h or 0) / 2 end
+            end
+        end
+        return x, y
+    end
+    -- BorderFrame's centre from the button's, when it is placed by its centre on the button's centre
+    local function BorderAt(b)
+        local bf = b.BorderFrame
+        if not (type(bf) == "table" and bf.GetRegions and bf.GetNumPoints and bf:GetNumPoints() == 1) then return nil end
+        local p, rel, rp, x, y = bf:GetPoint(1)
+        if p ~= "CENTER" or (rel ~= nil and rel ~= b) or (rp or p) ~= "CENTER" then return nil end
+        local w, h = bf:GetSize()
+        return bf, x or 0, y or 0, w, h
+    end
     local gameFrames = {}
     local function ReadGameFrame(slot)
         local b = _G[GAME_SLOT[slot]]
         if not (b and b.GetRegions) then return nil end
-        local regions, index = { b:GetRegions() }, {}
         local icon = b.icon or b.Icon or _G[GAME_SLOT[slot] .. "IconTexture"]
-        local n = 0
-        for _, r in ipairs(regions) do
-            local layer = r.IsObjectType and r:IsObjectType("Texture") and r ~= icon and r:GetDrawLayer()
-            if layer == "BACKGROUND" then n = n + 1; index[r] = n end
+        local bf, bx, by, bw, bh = BorderAt(b)
+        local found, index = {}, {}
+        local function Take(owner, ...)
+            for _, r in ipairs({ ... }) do
+                local layer = r.IsObjectType and r:IsObjectType("Texture") and r ~= icon and r:GetDrawLayer()
+                if layer == "BACKGROUND" then found[#found + 1] = { r, owner }; index[r] = #found end
+            end
         end
+        Take(b, b:GetRegions())
+        if bf then Take(bf, bf:GetRegions()) end
         local parts = {}
-        for _, r in ipairs(regions) do
-            if index[r] then
-                local _, sub = r:GetDrawLayer()
-                local w, h = r:GetSize()
-                local atlas = r.GetAtlas and r:GetAtlas()
-                local file = not atlas and r:GetTexture()
-                local np = r.GetNumPoints and r:GetNumPoints() or 0
-                local part = { atlas = atlas, file = file, w = w, h = h, layer = "BACKGROUND", sub = sub,
-                               shown = not r.IsShown or r:IsShown(), points = {} }
-                if r.GetTexCoord then
-                    local tc = { r:GetTexCoord() }
-                    if #tc == 8 then part.tc = tc end
+        for i, e in ipairs(found) do
+            local r, owner = e[1], e[2]
+            local _, sub = r:GetDrawLayer()
+            local w, h = r:GetSize()
+            local atlas = r.GetAtlas and r:GetAtlas()
+            local file = not atlas and r:GetTexture()
+            local np = r.GetNumPoints and r:GetNumPoints() or 0
+            local part = { atlas = atlas, file = file, w = w, h = h, layer = "BACKGROUND", sub = sub,
+                           shown = not r.IsShown or r:IsShown(), points = {} }
+            if r.GetTexCoord and not atlas then             -- an atlas brings its own
+                local tc = { r:GetTexCoord() }
+                if #tc == 8 then part.tc = tc end
+            end
+            if r.GetVertexColor then
+                local cr, cg, cb, ca = r:GetVertexColor()
+                if cr then part.color = { cr, cg, cb, ca or 1 } end
+            end
+            for k = 1, np do
+                local p, rel, rp, x, y = r:GetPoint(k)
+                rel = rel or owner
+                rp, x, y = rp or p, x or 0, y or 0
+                if rel == b then
+                    part.points[#part.points + 1] = { p, 0, rp, x, y }
+                elseif bf and rel == bf then
+                    local ox, oy = Offset(rp, bw, bh)
+                    part.points[#part.points + 1] = { p, 0, "CENTER", x + bx + ox, y + by + oy }
+                elseif index[rel] then
+                    part.points[#part.points + 1] = { p, index[rel], rp, x, y }
+                else
+                    part.points = nil; break
                 end
-                if r.GetVertexColor then
-                    local cr, cg, cb, ca = r:GetVertexColor()
-                    if cr then part.color = { cr, cg, cb, ca or 1 } end
-                end
-                for i = 1, np do
-                    local p, rel, rp, x, y = r:GetPoint(i)
-                    local at = (rel == nil or rel == b) and 0 or index[rel]
-                    if not at then part.points = nil; break end
-                    part.points[#part.points + 1] = { p, at, rp or p, x or 0, y or 0 }
-                end
-                if (atlas or file) and part.points and #part.points > 0 and w and h and w >= 1 and h >= 1 then
-                    parts[index[r]] = part
-                end
+            end
+            if (atlas or file) and part.points and #part.points > 0 and w and h and w >= 1 and h >= 1 then
+                parts[i] = part
             end
         end
         -- every part kept, and each one placed on the button or on a kept part
-        for i = 1, n do if not parts[i] then return nil end end
-        return n > 0 and parts or nil
+        for i = 1, #found do if not parts[i] then return nil end end
+        return #found > 0 and parts or nil
     end
+    -- Without a frame read from the game: Forever's slot frame atlas itself, centred, at its own size, when the game
+    -- knows it; then the retail frames
+    local GEAR_SLOT = "UI-Character-Info-GearSlot"
+    PR.GEAR_SLOT_ATLAS = GEAR_SLOT
+    local atlasFrame
+    local function AtlasFrame()
+        if atlasFrame == nil then
+            local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(GEAR_SLOT)
+            local w, h = info and info.width, info and info.height
+            atlasFrame = (w and h and w >= 1 and h >= 1)
+                and { { atlas = GEAR_SLOT, w = w, h = h, layer = "BACKGROUND", sub = 0,
+                        points = { { "CENTER", 0, "CENTER", 0, 0 } } } } or false
+        end
+        return atlasFrame or nil
+    end
+    -- A slot's frame parts and where they came from: "game" (read from the game's slot button), "atlas" (Forever's
+    -- atlas), "retail" (Char-Paperdoll-Parts)
     local function FrameParts(slot, side)
         local parts = gameFrames[slot]
         if parts == nil then parts = ReadGameFrame(slot) or false; gameFrames[slot] = parts end   -- read once
-        return parts or SLOT_FRAME[slot] or SLOT_FRAME[side]
+        if parts then return parts, "game" end
+        local a = AtlasFrame()
+        if a then return a, "atlas" end
+        return SLOT_FRAME[slot] or SLOT_FRAME[side], "retail"
     end
     PR.DollFrameParts = FrameParts
+    function PR.DollFrameSource(slot)
+        local _, source = FrameParts(slot, CELL_SIDE[slot])
+        return source
+    end
     local DASH, DASHES = 7, { 3, 15, 27 }          -- a dashed border: three dashes on each side
     -- The wear & tear bar (Holger, 3 Dec 2026, option B: the bar along the bottom got lost on busy icons): up the slot's
     -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom
     -- (7 px since 4 Dec 2026, Holger: 1 px wider, grown toward the character; the icon side stays put);
-    -- the weapons' bar on their left, in the 5 px between them. Width, and the gap to the icon
-    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 5, 0 } }
+    -- the weapons' bar on their left, in the 6 px between them (5 until 0.89-alpha). Width, and the gap to the icon
+    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 6, 0 } }
     PR.DOLL_BAR = CELL_BAR
     local function Cell(l, i)
         local doll = l.doll
@@ -840,7 +918,7 @@ function PR.NewTreePanel(o)
     end
     local function DrawGraph(l, row)
         local g = Graph(l)
-        local up, down = row[12], row[13]
+        local up, down = row[14], row[15]
         local n = math.max(#up, #down)
         local scale = 1
         for i = 1, n do scale = math.max(scale, up[i] or 0, down[i] or 0) end
@@ -858,7 +936,7 @@ function PR.NewTreePanel(o)
     -- note wraps under it. Its frames are made the first time a table needs them, and reused.
     local GRID_GAP, GRID_ROW, GRID_X = 10, 16, 4
     local grids = {}
-    f.grids = grids
+    if o.topTabs then f.grids = grids end     -- the debug panel's tables, for the tests (DEBUG_CELL_HOVER)
     local function GridFrame(i)
         if not grids[i] then
             local gf = CreateFrame("Frame", nil, f.content)
@@ -984,10 +1062,55 @@ function PR.NewTreePanel(o)
         d.kind, d.obj, d.path, d.collapsed, d.x, d.y = kind, obj, path, collapsed, x, y
     end
 
+    -- A list row (p.List): its text across the key and value columns, broken into lines only after a ", ", so a
+    -- name of several words stays on one line; broken again only when the text changes
+    local LIST_W = KEY_W + 12 + ICON_W + VALUE_W
+    local measure
+    local function Width(s)
+        measure:SetText(s)
+        return measure:GetStringWidth() or 0
+    end
+    local function BreakList(text)
+        if not measure then
+            measure = f.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            measure:Hide()
+        end
+        local out, line = {}, nil
+        for item in (text .. ", "):gmatch("(.-), ") do
+            if not line then line = item
+            elseif Width(line .. ", " .. item .. ",") <= LIST_W then line = line .. ", " .. item
+            else out[#out + 1] = line .. ","; line = item end
+        end
+        out[#out + 1] = line or ""
+        measure:SetText("")
+        return table.concat(out, "\n")
+    end
+    local function ListRow(l, row, n, path)
+        if not l.list then l.list = Text(f.content, "GameFontHighlightSmall", LIST_W) end
+        l.key:SetText("")
+        if l.listSrc ~= row[2] then l.listSrc, l.listText = row[2], BreakList(row[2]) end
+        l.list:SetText(l.listText)
+        l.list:Show()
+        if row[9] ~= nil then
+            local h = KeyHover(l)
+            h.tip = row[9]
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", l.list, "TOPLEFT")
+            h:SetPoint("BOTTOMRIGHT", l.list, "BOTTOMRIGHT")
+            h:Show()
+        elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+        if l.doll then l.doll:Hide() end
+        Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
+        local rowH = H(l.list)
+        if l.stripe then l.stripe:SetShown(n % 2 == 0); l.stripe:SetHeight(rowH + 8) end
+        if o.plates then y = y - rowH - 9 else y = y - rowH - 5 end
+    end
+
     local function DrawRows(rows, path)
         for n, row in ipairs(rows) do
             nLine = nLine + 1
             local l = Line(nLine)
+            if row[13] then ListRow(l, row, n, path) else
             l.key:SetText(row[1])
             l.key:Show()
             if row[6] then
@@ -1007,8 +1130,25 @@ function PR.NewTreePanel(o)
                 h:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT")
                 h:Show()
             elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+            -- What a click on the row opened: a gold outline around the row (o.selected)
+            local sel = o.selected and row[9] ~= nil and o.selected(row[9], f.guid)
+            if sel then
+                if not l.sel then
+                    l.sel = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+                    if l.sel.SetBackdrop then
+                        l.sel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8",
+                                            edgeSize = 1 })
+                        l.sel:SetBackdropColor(1, 0.82, 0, 0.12)
+                        l.sel:SetBackdropBorderColor(1, 0.82, 0, 1)
+                    end
+                end
+                l.sel:ClearAllPoints()
+                l.sel:SetPoint("TOPLEFT", l.key, "TOPLEFT", -4, 3)
+                l.sel:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT", 4, -3)
+                l.sel:Show()
+            elseif l.sel then l.sel:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
-            local graphH = row[12] and DrawGraph(l, row)
+            local graphH = row[14] and DrawGraph(l, row)
             if not graphH and l.graph then l.graph:Hide(); l.graph.caption:Hide() end
             local segs = row[8]
             l.nSegs = segs and #segs or 0
@@ -1054,6 +1194,7 @@ function PR.NewTreePanel(o)
             elseif o.plates then y = y - rowH - 8     -- a little more room, for the stripes (8: the details panel with the
             -- class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
             else y = y - rowH - 5 end
+            end
         end
     end
 
@@ -1106,6 +1247,7 @@ function PR.NewTreePanel(o)
         if d.kind == "row" then
             local l = d.obj
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
+            if l.list then l.list:ClearAllPoints(); l.list:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy) end
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
             if l.graph and l.graph:IsShown() then
@@ -1142,10 +1284,12 @@ function PR.NewTreePanel(o)
         for _, b in ipairs(subs) do b:Hide() end
         for _, l in ipairs(lines) do
             l.key:Hide(); l.value:Hide()
+            if l.list then l.list:Hide() end
             if l.stripe then l.stripe:Hide() end
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
             if l.keyHover then l.keyHover:Hide() end
+            if l.sel then l.sel:Hide() end
             -- not the paper doll: hiding it for a moment makes the game reload the 3D character, a black frame on
             -- every redraw (Holger in game, 3 Dec 2026); a line drawn without one hides it, and so does an unused line
             if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
@@ -1350,6 +1494,8 @@ function PR.NewTreePanel(o)
             b:Show()
         end
         for i = n + 1, #f.tabs do f.tabs[i]:Hide() end
+        -- how far the side tabs stick out right of the window (what opens beside it goes beyond them)
+        f.tabsW = n > 0 and (math.floor((n - 1) / perCol) + 1) * (TAB + TAB_GAP) - 2 or 0
     end
 
     -- The game rows read again right before drawing; hidden when the player isn't in the group any more

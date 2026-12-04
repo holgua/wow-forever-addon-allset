@@ -14,9 +14,10 @@
 --   frequent true: the value changes all the time (bags with every loot, equipment with every death and
 --           gear change). Read again right before every answer and check, announced in an F message at
 --           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
---   onDemand true: only the details panel's tooltips use it (Holger, 3 Dec 2026). Its fingerprint travels like any
---           other, but a client asks for the row only while the mouse is on a bar that shows it (PR.AskOnDemand), never
---           in a check: a raid of 40 would otherwise send twice as much while playing
+--   onDemand true: only the details panel's tooltips and the bag window use it (Holger, 3 and 4 Dec 2026). Its
+--           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
+--           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
+--           send twice as much while playing
 local _, ns = ...
 local PR = ns.PR
 
@@ -25,28 +26,130 @@ local function API(name) return (C_AddOns and C_AddOns[name]) or _G[name] end
 -- Every installed add-on as "folder:letter", in the game's order: "BugSack:L,Details:O,Questie:V".
 -- Letters as PR.ADDON_STATES (L loaded, O disabled, V out of date, D/B dependency missing/disabled,
 -- E can't load). Folder names with "," ":" or ";" are left out: they can't be told apart on the wire.
-local function ReadAddOns()
+-- After the letter, how the add-on is grouped (Holger, 4 Dec 2026: the details panel lists each add-on once, Questie,
+-- not its libraries and modules), worked out here because only this client can read its add-ons' TOC files:
+--   ">3"     a module: part of the 3rd add-on in the row (its group's main add-on)
+--   "!"      a library: never listed
+--   a main add-on: "=version" when its TOC has a Version (Holger, 4 Dec 2026: shown when hovering the list), then
+--            ":Title" when its title (colour codes and textures taken out) isn't its folder name
+-- AllSet's own version isn't here: every answer and hello carries it (allset.version).
+-- e.g. "DBM-Core:L=10.2.21:Deadly Boss Mods,DBM-StatusBarTimers:L>2,Ace3:L!,Questie:L=9.5.1". The versions travel
+-- here, not in a row of their own fetched on hover: they change only with a reload, as the row does, and a row of
+-- their own would add a fingerprint to every answer and hello.
+
+-- A title or version as plain text: no colour codes, textures or atlases, no "," or ";" (nor ":" in a version),
+-- single spaces; nil when nothing is left
+function PR.PlainAddOnText(s, version)
+    if type(s) ~= "string" then return nil end
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
+    s = s:gsub(version and "[|,;:]" or "[|,;]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
+    return s ~= "" and s or nil
+end
+
+-- A library: a folder named Lib..., !Lib... (LibStub, Lib-1.0; not Liberty) or Ace3, or one whose TOC files it under libraries (X-Category)
+function PR.IsLibraryAddOn(folder, category)
+    if folder:match("^!*[Ll]ib[%u%d%-_%.]") or folder:lower() == "ace3" then return true end
+    return type(category) == "string" and category:lower():match("^lib") ~= nil
+end
+
+-- This client's add-ons, grouped: { { folder, letter, index (the game's), lib, parent (an entry number) }, ... },
+-- parent being the group's main add-on. A module is an add-on that requires another installed add-on that isn't a
+-- library (RequiredDeps, the first one), or else one whose folder name starts with another's and then "_", "-" or
+-- "." (Bagnon_Config, DBM-Party); followed up to the main add-on.
+local function AddOnGroups()
     local num, getInfo = API("GetNumAddOns"), API("GetAddOnInfo")
-    if not (num and getInfo) then return "" end
-    local parts = {}
+    if not (num and getInfo) then return {} end
+    local getMeta, getDeps = API("GetAddOnMetadata"), API("GetAddOnDependencies")
+    local list, byName = {}, {}
     for i = 1, num() do
         local folder = getInfo(i)
         if type(folder) == "string" and folder ~= "" and not folder:find("[,:;]") then
-            parts[#parts + 1] = folder .. ":" .. PR.AddOnState(folder)
+            local category = getMeta and getMeta(i, "X-Category")
+            list[#list + 1] = { folder = folder, letter = PR.AddOnState(folder), index = i,
+                                lib = PR.IsLibraryAddOn(folder, category) }
+            byName[folder:lower()] = #list
         end
+    end
+    for n, a in ipairs(list) do
+        local deps = getDeps and { getDeps(a.index) } or {}
+        for _, dep in ipairs(deps) do
+            local j = type(dep) == "string" and byName[dep:lower()]
+            if j and j ~= n and not list[j].lib then a.parent = j; break end
+        end
+        if not a.parent then
+            local f, best = a.folder:lower(), 0
+            for j, b in ipairs(list) do
+                local g = b.folder:lower()
+                if j ~= n and not b.lib and #g > best and #g < #f and f:sub(1, #g) == g
+                   and f:sub(#g + 1, #g + 1):match("[_%-%.]") then
+                    a.parent, best = j, #g
+                end
+            end
+        end
+    end
+    for _, a in ipairs(list) do         -- up to the main add-on; a circle of add-ons requiring each other stops
+        local root, steps = a.parent, 0
+        while root and list[root].parent and steps < #list do root, steps = list[root].parent, steps + 1 end
+        if root and (list[root].parent == nil) then a.parent = root
+        elseif root then a.parent = nil end
+    end
+    return list
+end
+PR.AddOnGroups = AddOnGroups
+
+local function ReadAddOns()
+    local getMeta, getInfo = API("GetAddOnMetadata"), API("GetAddOnInfo")
+    local parts = {}
+    for _, a in ipairs(AddOnGroups()) do
+        local s = a.folder .. ":" .. a.letter
+        if a.parent then s = s .. ">" .. a.parent
+        elseif a.lib then s = s .. "!"
+        else
+            -- AllSet's own version travels in every answer and hello already (allset.version)
+            local version = a.folder ~= "AllSet" and getMeta and PR.PlainAddOnText(getMeta(a.index, "Version"), true)
+            if version then s = s .. "=" .. version end
+            local title = PR.PlainAddOnText(getMeta and getMeta(a.index, "Title") or select(2, getInfo(a.index)))
+            if title and title ~= a.folder then s = s .. ":" .. title end
+        end
+        parts[#parts + 1] = s
     end
     return table.concat(parts, ",")
 end
 
--- { list = { { folder, letter }, ... }, byName = { [folder:lower()] = letter }, loaded = n }
+-- { list = { { folder, letter, parent, lib, title, version }, ... }, byName = { [folder:lower()] = letter },
+--   loaded = n, groups = { { folder, letter, name, version }, ... } } the main add-ons, not libraries, A to Z by name
+--   (letters and digits only: "<DBM> Deadly Boss Mods" goes under D)
 local function DecodeAddOns(value)
-    local list, byName, loaded = {}, {}, 0
-    for folder, letter in (value or ""):gmatch("([^,:]+):(%a)") do
-        list[#list + 1] = { folder = folder, letter = letter }
-        byName[folder:lower()] = letter
-        if letter == "L" then loaded = loaded + 1 end
+    local list, byName, loaded, groups = {}, {}, 0, {}
+    for entry in (value or ""):gmatch("[^,]+") do
+        local folder, letter, rest = entry:match("^([^:]+):(%a)(.*)$")
+        if folder then
+            local a = { folder = folder, letter = letter }
+            if rest == "!" then a.lib = true
+            elseif rest:match("^>%d+$") then a.parent = tonumber(rest:sub(2))
+            else
+                local v = rest:match("^=([^:]*)")
+                if v then a.version, rest = v ~= "" and v or nil, rest:sub(#v + 2) end
+                if rest:sub(1, 1) == ":" and #rest > 1 then a.title = rest:sub(2) end
+            end
+            list[#list + 1] = a
+            byName[folder:lower()] = letter
+            if letter == "L" then loaded = loaded + 1 end
+        end
     end
-    return { list = list, byName = byName, loaded = loaded }
+    for _, a in ipairs(list) do
+        if a.parent and not list[a.parent] then a.parent = nil end         -- a part that doesn't add up: its own
+        if not a.parent and not a.lib then
+            local name = a.title or a.folder
+            groups[#groups + 1] = { folder = a.folder, letter = a.letter, name = name, version = a.version,
+                                    sortKey = name:lower():gsub("[^%w]", "") }
+        end
+    end
+    table.sort(groups, function(x, y)
+        if x.sortKey ~= y.sortKey then return x.sortKey < y.sortKey end
+        return x.folder < y.folder
+    end)
+    return { list = list, byName = byName, loaded = loaded, groups = groups }
 end
 
 -- Unspent talent points, from the game's talent system: "0", "2", or "unknown" when the game doesn't say.
@@ -155,6 +258,46 @@ local function ReadBagList()
     return table.concat(parts, ",")
 end
 
+-- What is in each bag, for the bag window a click on a Bags row opens (onDemand, Holger, 4 Dec 2026): bags separated by
+-- "/", each "<bag>:<bag's item ID>:<slots>[:<class>.<subclass>]=" (the same bag and special-bag type as bagList), then
+-- its slots in order, comma-separated: "" an empty slot, "<item ID>", "x<count>" after a stack of more than one, and
+-- "s<suffix ID>" after an item with a random suffix ("of the Monkey", from its link), "?" what the game didn't give.
+-- Empty slots at a bag's end are left out: "0:0:16=4542x8,,2589x20,15210s1203/5:22250:6:1.11=765x4".
+local function SlotText(c, bag, i)
+    local info = c.GetContainerItemInfo(bag, i)
+    if info == nil then return "" end
+    local id, count, link = info.itemID, info.stackCount, info.hyperlink
+    if type(id) ~= "number" or PR.Secret(id) then return "?" end
+    local text = tostring(id)
+    if type(count) == "number" and not PR.Secret(count) and count > 1 then text = text .. "x" .. count end
+    local suffix = type(link) == "string" and not PR.Secret(link)
+        and link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)")
+    if suffix and suffix ~= "0" then text = text .. "s" .. suffix end
+    return text
+end
+local function ReadBagContents()
+    local c = C_Container
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo) then
+        return "unknown-api"
+    end
+    local bags = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local n, _, itemID, kind = BagInfo(slot)
+        if n then
+            local slots, last = {}, 0
+            for i = 1, n do
+                local text = SlotText(c, slot.bag, i)
+                slots[i] = text
+                if text ~= "" then last = i end
+            end
+            for i = n, last + 1, -1 do slots[i] = nil end
+            bags[#bags + 1] = ("%d:%s:%d%s=%s"):format(slot.bag, itemID and tostring(itemID) or "?", n,
+                                                       kind and (":" .. kind) or "", table.concat(slots, ","))
+        end
+    end
+    return table.concat(bags, "/")
+end
+
 -- The game's names for special bags (C_Item.GetItemSubClassInfo gives them in the player's language); these
 -- English ones only when it doesn't. Item class 1 is Container, 11 is Quiver.
 local BAG_TYPE_NAMES = {
@@ -183,6 +326,41 @@ local function DecodeBagList(value)
             bag = tonumber(bag)
             out.bags[#out.bags + 1] = { bag = bag, label = label[bag] or ("Bag " .. bag), itemID = tonumber(id),
                                         free = tonumber(free), total = tonumber(total), kind = kind ~= "" and kind or nil }
+        end
+    end
+    return out
+end
+
+-- { known, bags = { { bag, label, itemID (0 the backpack, nil unknown), total, free, kind (nil for a normal bag),
+--   slots = { [slot] = { itemID, count, suffix } or { unknown = true } } } } }
+local function DecodeBagContents(value)
+    if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
+    local label = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do label[slot.bag] = slot.label end
+    local out = { known = true, bags = {} }
+    for part in value:gmatch("[^/]+") do
+        local bag, id, total, kind, list = part:match("^(%d+):([%d?]+):(%d+):?([%d.?]*)=(.*)$")
+        if bag then
+            bag, total = tonumber(bag), tonumber(total)
+            local b = { bag = bag, label = label[bag] or ("Bag " .. bag), itemID = tonumber(id), total = total,
+                        free = total, kind = kind ~= "" and kind or nil, slots = {} }
+            local i = 0
+            for text in (list .. ","):gmatch("([^,]*),") do
+                i = i + 1
+                if i > total then break end
+                if text == "?" then
+                    b.slots[i] = { unknown = true }; b.free = b.free - 1
+                elseif text ~= "" then
+                    local item, count, suffix = text:match("^(%d+)x?(%d*)s?(%-?%d*)$")
+                    if item then
+                        b.slots[i] = { itemID = tonumber(item), count = tonumber(count) or 1, suffix = tonumber(suffix) }
+                    else
+                        b.slots[i] = { unknown = true }
+                    end
+                    b.free = b.free - 1
+                end
+            end
+            out.bags[#out.bags + 1] = b
         end
     end
     return out
@@ -385,7 +563,9 @@ end
 -- line (a potion that regenerates health over an hour, Troll's Blood, is no health potion), one that restores both
 -- (Rejuvenation) counts in both. Healthstones are not potions (Holger, 3 Dec 2026: a warlock makes them on the spot),
 -- whatever class the game files them under. The game can hand out the tooltip before the "Use:" text has loaded: then
--- the item is asked for and read again, up to FOOD_TRIES times, and only then taken for neither.
+-- the item is asked for and read again, and only taken for neither once it has been read FOOD_TRIES times over at
+-- least FOOD_GIVE_UP seconds (Holger, 4 Dec 2026: a German druid's Lesser Mana Potions were never counted; three reads
+-- come within a second at login, when every item loading reads the bags again, before the "Use:" text was there).
 -- Conjured food and water read the same as bought food and water, so they count as plain food and drinks. A buff
 -- drink (mana and "well fed") counts as buff food and as a drink.
 -- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and, for plain
@@ -403,6 +583,8 @@ end
 PR.FOOD_LEVEL_WINDOW = 15
 PR.POTION_MIN_SHARE = 10
 local FOOD_TRIES = 3
+PR.FOOD_GIVE_UP = 60
+local foodFirstTry = {}  -- [itemID] = when its tooltip was first read without a "Use:" text that says what it restores
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
 -- [itemID] = { buff, food, drink, health, mana, level, amount } or false (none of them); only for items the game has loaded
 local foodKind = {}
@@ -493,7 +675,8 @@ local function FoodKind(itemID)
     end
     if not kind then
         foodTries[itemID] = (foodTries[itemID] or 0) + 1
-        if foodTries[itemID] < FOOD_TRIES then                       -- the "Use:" text hasn't loaded yet
+        foodFirstTry[itemID] = foodFirstTry[itemID] or GetTime()
+        if foodTries[itemID] < FOOD_TRIES or GetTime() - foodFirstTry[itemID] < PR.FOOD_GIVE_UP then   -- not loaded yet
             if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
             foodPending = true
             return nil
@@ -981,7 +1164,7 @@ local function DecodeTrainerList(value)
 end
 
 PR.ITEMS = {
-    { name = "addons", what = "Every installed add-on: folder name and state",
+    { name = "addons", what = "Every installed add-on: folder name, state, and its group (module, library, or version and title)",
       read = ReadAddOns, decode = DecodeAddOns },
     { name = "unspentTalentPoints", what = "How many talent points are unspent, or unknown", inline = true,
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
@@ -997,6 +1180,8 @@ PR.ITEMS = {
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
     { name = "bagList", what = "Each bag: its item ID, free and total slots, and a special bag's type",
       frequent = true, onDemand = true, read = ReadBagList, decode = DecodeBagList },
+    { name = "bagContents", what = "What is in each bag: every slot's item ID, stack count and random suffix",
+      frequent = true, onDemand = true, read = ReadBagContents, decode = DecodeBagContents },
     { name = "foodList", what = "Each food, drink, potion and Healthstone in the bags: count, kind and why it doesn't count",
       frequent = true, onDemand = true, read = ReadFoodList, decode = DecodeFoodList },
     { name = "pawn", what = "The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn",

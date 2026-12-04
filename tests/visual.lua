@@ -299,6 +299,23 @@ function VISUAL_SETUP()
         if PaperDollItemsFrame then PaperDollItemsFrame:SetAllPoints(PaperDollFrame) end
         CharacterWristSlot:SetSize(37, 37)
         CharacterWristSlot:SetPoint("TOPLEFT", CharacterFrame, "TOPLEFT", 21, -340)
+        -- the other slot buttons where the client has them (GAME_SLOT_FRAMES), 6 px apart as in Forever's
+        -- PaperDollFrame.xml: Head to Wrist down the left, Hands to Trinket 2 down the right, the weapons at the bottom
+        local left = { "Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard" }
+        local right = { "Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1" }
+        local bottom = { "MainHand", "SecondaryHand", "Ranged" }
+        for i, n in ipairs(left) do
+            local b = rawget(_G, "Character" .. n .. "Slot")
+            if b then b:SetSize(37, 37); b:SetPoint("TOPLEFT", CharacterFrame, "TOPLEFT", 21, -340 + (8 - i) * 43) end
+        end
+        for i, n in ipairs(right) do
+            local b = rawget(_G, "Character" .. n .. "Slot")
+            if b then b:SetSize(37, 37); b:SetPoint("TOPRIGHT", CharacterFrame, "TOPRIGHT", -21, -39 - (i - 1) * 43) end
+        end
+        for i, n in ipairs(bottom) do
+            local b = rawget(_G, "Character" .. n .. "Slot")
+            if b then b:SetSize(37, 37); b:SetPoint("BOTTOM", CharacterFrame, "BOTTOM", -43 + (i - 1) * 43, 30) end
+        end
     end
     for k, c in pairs(CLASS_COLORS) do
         RAID_CLASS_COLORS[k] = { r = c[1], g = c[2], b = c[3], colorStr = string.format("ff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) }

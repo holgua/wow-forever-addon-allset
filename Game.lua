@@ -71,16 +71,22 @@ function PR.RefreshGameRows(guid, unit)
     -- whether this client's game draws the member's character now (near enough, in the same zone): the 3D model in
     -- the details panel, else the class crest
     Put(guid, "game.visible", status ~= "offline" and Flag(UnitIsVisible, unit))
+    -- the most health and mana the member has, for the details panel's potion tooltips ("Each heals at least 10% of
+    -- full health (94)"); no mana is nil
+    local health = UnitHealthMax and Known(UnitHealthMax(unit))
+    Put(guid, "game.healthMax", health == KEEP and KEEP or (type(health) == "number" and health > 0 and health or nil))
+    local mana = UnitPowerMax and Known(UnitPowerMax(unit, Enum and Enum.PowerType and Enum.PowerType.Mana or 0))
+    Put(guid, "game.manaMax", mana == KEEP and KEEP or (type(mana) == "number" and mana > 0 and mana or nil))
     return true
 end
 
 -- The names of the items in a member's equipment row, and of the bags, food, drinks and potions in their bagList and
--- foodList rows once fetched (the details panel's tooltips), as this client's game knows them: game.itemNames =
--- { [item ID] = name }, for those items now, and with them, by item ID, their quality (0 Poor to 7 Heirloom,
--- for the colour of the name, game.itemQualities), the level they require (0 for none, game.itemRequiredLevels) and
--- their icon (a file ID, game.itemIcons), all from C_Item.GetItemInfo. Names don't change, so the game
--- is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is written only when a
--- name is added or an item is gone.
+-- foodList rows and of everything in their bagContents row once fetched (the details panel's tooltips, the bag
+-- window), as this client's game knows them: game.itemNames = { [item ID] = name }, for those items now, and with
+-- them, by item ID, their quality (0 Poor to 7 Heirloom, for the colour of the name, game.itemQualities), the level
+-- they require (0 for none, game.itemRequiredLevels) and their icon (a file ID, game.itemIcons), all from
+-- C_Item.GetItemInfo. Names don't change, so the game is asked only for an ID that has none yet (and to load it when
+-- it hasn't), and the cache is written only when a name is added or an item is gone.
 -- Read for the player whose panel is open, right before it redraws.
 local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
 local NONE = {}
@@ -98,6 +104,11 @@ function PR.RefreshItemNames(guid)
     local bags = Held(guid, "bagList")
     for _, b in ipairs(bags and bags.bags or NONE) do
         if b.itemID and b.itemID > 0 then itemIDs[b.itemID] = true; any = true end
+    end
+    local contents = Held(guid, "bagContents")
+    for _, b in ipairs(contents and contents.bags or NONE) do
+        if b.itemID and b.itemID > 0 then itemIDs[b.itemID] = true; any = true end
+        for _, it in pairs(b.slots) do if it.itemID then itemIDs[it.itemID] = true; any = true end end
     end
     local food = Held(guid, "foodList")
     for _, it in ipairs(food and food.items or NONE) do itemIDs[it.itemID] = true; any = true end

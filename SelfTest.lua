@@ -1,8 +1,8 @@
 -- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens
--- your details panel for a moment, then the debug panel's tabs, asks you to open the character window (it never
--- opens or closes the game's windows itself: that taints them), reads back where the game put each frame, and checks
--- what the test client can't: the game's own frames (group frames, the character sheet, the minimap), its textures,
--- and the 3D character.
+-- your details panel and your bag window for a moment, then the debug panel's tabs, asks you to open the character
+-- window (it never opens or closes the game's windows itself: that taints them), reads back where the game put each
+-- frame, and checks what the test client can't: the game's own frames (group frames, the character sheet, the
+-- minimap), its textures, and the 3D character.
 -- "/allset selftest shots" also takes a screenshot of each screen (the game's Screenshots folder).
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local _, ns = ...
@@ -283,6 +283,26 @@ steps[#steps + 1] = function()
         return 0
     end
     CheckFrame("Details panel", f)
+    -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
+    -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's slot
+    -- atlas (0.75 to 0.90-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
+    if PR.DollFrameSource and PR.GAME_SLOT then
+        local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(PR.GEAR_SLOT_ATLAS) and true
+        local grey, n = {}, 0
+        for slot = 1, 19 do
+            local source = PR.DollFrameSource(slot)
+            if source ~= "retail" then n = n + 1
+            elseif atlas or _G[PR.GAME_SLOT[slot]] then grey[#grey + 1] = PR.SlotName(slot) end
+        end
+        if #grey > 0 then
+            Report(false, ("Equipment slots: %d in the grey retail frame, not the character window's: %s")
+                :format(#grey, table.concat(grey, ", ")))
+        elseif n > 0 then
+            Report(true, ("Equipment slots: %d in the character window's frame"):format(n))
+        else
+            Report(true, "Equipment slots: the game has no slot frames of its own, not looked at")
+        end
+    end
     Shot()
     local m = Model(f)
     hides = 0
@@ -300,6 +320,23 @@ steps[#steps + 1] = function()
             or ("3D character: hidden %d times in 2 s while the panel redrew (it flickers)"):format(hides))
     else
         Report(true, "3D character: not shown for you (the class crest instead), not looked at")
+    end
+    -- the bag window, as a click on your Bags row opens it
+    if PR.ToggleBagWindow and PR.detailsPanel.guid then PR.ToggleBagWindow(PR.detailsPanel.guid, "") end
+    return 0.6
+end
+steps[#steps + 1] = function()
+    local f, panel = PR.bagWindow, PR.detailsPanel
+    if f then
+        if not Visible(f) then
+            Report(false, "Bag window: didn't open")
+        else
+            CheckFrame("Bag window", f)
+            local rb, rp = Rect(f), Rect(panel)
+            local ok = rb and rp and not Overlap(rb, rp, 1)
+            Report(ok, ok and "Bag window: beside the details panel" or "Bag window: over the details panel")
+            Shot()
+        end
     end
     PR.HideDetailsPanel()
     return 0

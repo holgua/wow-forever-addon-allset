@@ -2,12 +2,15 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
+--   AddOns     One list, no key (Holger, 4 Dec 2026): every add-on the player has once, by its title, its libraries and
+--              modules left out, A to Z, then the ones not loaded in grey with why, "Auctionator (disabled)";
+--              hovering it shows each one's version
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
 --              when a trainer spell came in after it; Available spells: "None" in green or the number, a tooltip lists them
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
---   Consumables  Buff food, Plain food, Drinks, Health potions and Mana potions each a bar "3 left" (Drinks and Mana
---              potions only with mana), filled by what is left: green, yellow, red.
+--   Consumables  Buff food, Plain food, Drinks, Good health potions and Good mana potions each a bar "3 left" (Drinks
+--              and Good mana potions only with mana), filled by what is left: green, yellow, red.
 --   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
@@ -45,6 +48,45 @@ end
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 
+-- The AddOns list (Holger, 4 Dec 2026): the main add-ons of the addons row (Items.lua groups them on the player's
+-- client), loaded ones A to Z in white, then the others A to Z in grey with the game's word for why, "(disabled)".
+-- Made again only when the row changes. Its tooltip lists each one's version, from the same row.
+local ADDONS_TIP = "addons"
+local GREY_CODE = "|cff808080"
+local function NotLoaded(g) return g.letter ~= "L" end
+local function GroupLabel(g)
+    if not NotLoaded(g) then return g.name end
+    return g.name .. " (" .. PR.AddOnStateInfo(g.letter).label:lower() .. ")"
+end
+local addonsText = {}            -- [the row's decoded value] = text
+local function AddOnsText(row)
+    local t = addonsText[row]
+    if t then return t end
+    local parts = {}
+    for _, g in ipairs(row.groups) do if not NotLoaded(g) then parts[#parts + 1] = g.name end end
+    for _, g in ipairs(row.groups) do
+        if NotLoaded(g) then parts[#parts + 1] = GREY_CODE .. GroupLabel(g) .. "|r" end
+    end
+    t = #parts > 0 and table.concat(parts, ", ") or "None"
+    for k in pairs(addonsText) do addonsText[k] = nil end      -- only the latest: a row is replaced, never edited
+    addonsText[row] = t
+    return t
+end
+-- The groups in the list's order: loaded first, then the others
+function PR.AddOnsInOrder(row)
+    local out = {}
+    for _, g in ipairs(row.groups) do if not NotLoaded(g) then out[#out + 1] = g end end
+    for _, g in ipairs(row.groups) do if NotLoaded(g) then out[#out + 1] = g end end
+    return out
+end
+local function AddOnsGroup(guid)
+    local rows = L()
+    local row = PR.Row(guid, "addons")         -- the row held, also while a newer one is on its way
+    if not row then pool.List(rows, Status(guid, "addons"))
+    else pool.List(rows, AddOnsText(row), ADDONS_TIP) end
+    return Grp("AddOns", rows)
+end
+
 -- The class trainer (Holger, 4 Dec 2026), two rows under Unspent talent points. Last class trainer visit: "Level 16",
 -- red when a trainer spell came in after it (forgotten or due, the same to a leader), green otherwise. Available
 -- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
@@ -54,10 +96,9 @@ local SPELLS_TIP = { item = "spells", title = "Available spells" }
 local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Available spells"
 local visitText, countText = {}, {}       -- made once, not on every redraw
 local function TrainerRows(rows, guid)
-    local status = PR.RowStatus(guid, "trainer")
-    local t = status == "here" and PR.Row(guid, "trainer")
+    local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
     if not (t and t.known) then
-        local why = status == "pending" and ROW_STATUS.pending or "Unknown"
+        local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending or "Unknown"
         Add(rows, VISIT_KEY, why)
         Add(rows, SPELLS_KEY, why)
         return
@@ -77,10 +118,10 @@ local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
     local key = "Unspent talent points"
-    if PR.RowStatus(guid, "unspentTalentPoints") ~= "here" then
+    local n = PR.Row(guid, "unspentTalentPoints")
+    if not PR.HasRow(guid, "unspentTalentPoints") then
         Add(rows, key, Status(guid, "unspentTalentPoints"))
     else
-        local n = PR.Row(guid, "unspentTalentPoints")
         if not n then Add(rows, key, NOT_GIVEN)
         elseif n == 0 then Look(Add(rows, key, "None"), nil, GREEN_TEXT)
         else
@@ -147,8 +188,8 @@ local TIP = {
     buff = { item = "foodList", title = "Buff food", kind = "buff", scale = "supply" },
     food = { item = "foodList", title = "Plain food", kind = "food", scale = "supply" },
     drink = { item = "foodList", title = "Drinks", kind = "drink", scale = "supply" },
-    health = { item = "foodList", title = "Health potions", kind = "health", scale = "potions" },
-    mana = { item = "foodList", title = "Mana potions", kind = "mana", scale = "potions" },
+    health = { item = "foodList", title = "Good health potions", kind = "health", scale = "potions" },
+    mana = { item = "foodList", title = "Good mana potions", kind = "mana", scale = "potions" },
 }
 local specialTip = {}       -- [bag type] = the tooltip of that type's bar
 local function SpecialTip(t)
@@ -173,8 +214,10 @@ local function BagsGroup(guid)
     return Grp("Bags", rows)
 end
 
--- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Health potions and Mana
--- potions, all from the food row. No Drinks and no Mana potions without mana.
+-- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Good health potions and
+-- Good mana potions, all from the food row. No Drinks and no Good mana potions without mana. "Good" (Holger, 4 Dec 2026,
+-- after user tests: players didn't see that only potions strong enough count; "Useful health potions" didn't fit the
+-- 110 px key column): a potion that restores at least PR.POTION_MIN_SHARE percent, the count left on the bar.
 local function ConsumablesGroup(guid)
     local rows = L()
     local food = PR.Row(guid, "food")
@@ -183,18 +226,18 @@ local function ConsumablesGroup(guid)
         Add(rows, "Buff food", why)
         Add(rows, "Plain food", why)
         Add(rows, "Drinks", why)
-        Add(rows, "Health potions", why)
-        Add(rows, "Mana potions", why)
+        Add(rows, "Good health potions", why)
+        Add(rows, "Good mana potions", why)
     else
         Supply(rows, "Buff food", food.buff, TIP.buff)
         Supply(rows, "Plain food", food.food, TIP.food)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
         if not food.potions then                                            -- an AllSet from before potions
-            Add(rows, "Health potions", ROW_STATUS.older)
-            if food.drinks then Add(rows, "Mana potions", ROW_STATUS.older) end
+            Add(rows, "Good health potions", ROW_STATUS.older)
+            if food.drinks then Add(rows, "Good mana potions", ROW_STATUS.older) end
         else
-            Potions(rows, "Health potions", food.healthPotions, TIP.health)
-            if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana) end
+            Potions(rows, "Good health potions", food.healthPotions, TIP.health)
+            if food.manaPotions then Potions(rows, "Good mana potions", food.manaPotions, TIP.mana) end
         end
     end
     return Grp("Consumables", rows)
@@ -234,6 +277,7 @@ local QUALITY_RGB = {}
 for q, hex in pairs(QUALITY) do
     QUALITY_RGB[q] = { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
 end
+PR.QUALITY, PR.QUALITY_RGB = QUALITY, QUALITY_RGB          -- the bag window's too
 local function ItemName(guid, s)
     local names, quals = PR.Get(guid, "game.itemNames"), PR.Get(guid, "game.itemQualities")
     local name = s.itemID and names and names[s.itemID]
@@ -403,6 +447,8 @@ PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.TOTAL_WEAR_TEXT = "The wear & tear of every equipped item, each counted as much as the game makes its slot worth: "
     .. "head, chest, legs and the main hand most, rings and neck least."
 PR.SHIFT_TEXT = "Shift: how it is worked out"
+PR.BAGS_CLICK_TEXT = "Click: what is in them"
+PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
     .. "Age wears faster at higher levels; better items last longer."
 
@@ -414,7 +460,7 @@ local BAR_SCALES = {          -- bands (from, to, colour), the tick labels at 0,
     supply = { max = SUPPLY_FULL, at = { 0, 5, 10, SUPPLY_FULL }, colors = { RED, YELLOW, GREEN },
                ticks = { "0", "5", "10", SUPPLY_FULL .. " or more" } },
     potions = { max = POTIONS_FULL, at = { 0, 1, 3, POTIONS_FULL }, colors = { RED, YELLOW, GREEN },
-                ticks = { "0", "1", "3", POTIONS_FULL .. " or more" } },
+                ticks = { "0", "1", "3", POTIONS_FULL .. " or more left" } },     -- the bar's words
 }
 local BAR_SCALE_W, BAR_STRIP_W, BAR_SCALE_LINES = 240, 224, 2
 local barScale
@@ -469,10 +515,7 @@ end
 local GREY = 0.5
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
 local WHY = { l = "too low", h = "too high", w = "too little" }
--- A potion's share of the player's health (mana potions: mana), the reason it counts or not: "16% of health"
-local function Share(tip, it)
-    return it.share and ("%d%% of %s"):format(it.share, tip.kind == "mana" and "mana" or "health") or nil
-end
+local DIM = 0.72
 local function BagsTooltip(T, guid, tip, list)
     local any = false
     for _, b in ipairs(list.bags) do
@@ -484,13 +527,13 @@ local function BagsTooltip(T, guid, tip, list)
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
 end
+-- Food and drink: what counts, its count and required level, then what doesn't and why ("Level 1, too low")
 local function FoodTooltip(T, guid, tip, list)
     local reqs = PR.Get(guid, "game.itemRequiredLevels")
     local any, out = false, false
     for _, it in ipairs(list.items) do
         if it[tip.kind] and not it.why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                            Share(tip, it) or Level(reqs and reqs[it.itemID]),
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(reqs and reqs[it.itemID]),
                             1, 1, 1, 1, 1, 1)
             any = true
         elseif it[tip.kind] then out = true end
@@ -502,10 +545,51 @@ local function FoodTooltip(T, guid, tip, list)
     for _, it in ipairs(list.items) do
         if it[tip.kind] and it.why then
             local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
-            local why = it.why == "s" and "Never counted"
-                or (it.why == "w" and Share(tip, it) and (Share(tip, it) .. ", too little"))
-                or (reqs and reqs[it.itemID] and (Level(reqs[it.itemID]) .. ", " .. WHY[it.why]))
+            local why = reqs and reqs[it.itemID] and (Level(reqs[it.itemID]) .. ", " .. WHY[it.why])
                 or (WHY[it.why]:gsub("^%l", string.upper))
+            T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
+        end
+    end
+end
+-- Good health and mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why):
+-- the rule once, in plain words, under the title, "Each heals at least 10% of full health (94)" (the number from this
+-- client's view of the player's maximum, game.healthMax and game.manaMax, left out when unknown); then each potion that
+-- counts with what one of them restores, "heals 34%"; then "Not counted", each with why: "heals only 9%", "needs level
+-- 21". Healthstones aren't potions and are left out. A potion judged by level (the owner's game didn't say the maximum)
+-- shows its level, as food does.
+local POTION_WORDS = {
+    health = { rule = "Each heals at least %d%% of full health", verb = "heals", max = "game.healthMax" },
+    mana = { rule = "Each restores at least %d%% of full mana", verb = "restores", max = "game.manaMax" },
+}
+local function PotionTooltip(T, guid, tip, list)
+    local w, min = POTION_WORDS[tip.kind], PR.POTION_MIN_SHARE
+    local rule = w.rule:format(min)
+    local max = PR.Get(guid, w.max)
+    if type(max) == "number" and max > 0 then rule = ("%s (%d)"):format(rule, math.ceil(max * min / 100)) end
+    T:AddLine(rule, DIM, DIM, DIM, true)
+    local reqs = PR.Get(guid, "game.itemRequiredLevels")
+    local any, out = false, false
+    for _, it in ipairs(list.items) do
+        if it[tip.kind] and not it.why then
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
+                            it.share and ("%s %d%%"):format(w.verb, it.share) or Level(reqs and reqs[it.itemID]),
+                            1, 1, 1, 1, 1, 1)
+            any = true
+        elseif it[tip.kind] and it.why ~= "s" then out = true end
+    end
+    if not any then T:AddLine("None", GREY, GREY, GREY) end
+    if not out then return end
+    T:AddLine("Not counted", 1, 0.82, 0)
+    local names = PR.Get(guid, "game.itemNames")
+    for _, it in ipairs(list.items) do
+        if it[tip.kind] and it.why and it.why ~= "s" then
+            local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
+            local req = reqs and reqs[it.itemID]
+            local why
+            if it.why == "w" and it.share then why = ("%s only %d%%"):format(w.verb, it.share)
+            elseif it.why == "h" and req then why = "needs level " .. req
+            elseif req then why = Level(req) .. ", " .. WHY[it.why]
+            else why = WHY[it.why]:gsub("^%l", string.upper) end
             T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
         end
     end
@@ -560,27 +644,44 @@ local function BarValue(guid, tip)
                  mana = food.manaPotions })[tip.kind]
     return n
 end
+-- The AddOns list's tooltip: each add-on in the list's order with its version, as its TOC writes it; the ones not
+-- loaded in grey
+local function AddOnsTooltip(guid)
+    local T = GameTooltip
+    T:SetText("AddOns", 1, 1, 1)
+    local row = PR.Row(guid, "addons")
+    if not row then T:AddLine(ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown", GREY, GREY, GREY); return end
+    for _, g in ipairs(PR.AddOnsInOrder(row)) do
+        local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
+        local c = NotLoaded(g) and GREY or 1
+        T:AddDoubleLine(GroupLabel(g), v or "Unknown", c, c, c, v and c or GREY, v and c or GREY, v and c or GREY)
+    end
+end
 local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
-    local status = PR.RowStatus(guid, tip.item)
-    local list = status == "here" and PR.Row(guid, tip.item)
-    if not list then T:AddLine(ROW_STATUS[status] or "Unknown", GREY, GREY, GREY)
+    local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
+    if not list then T:AddLine(ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown", GREY, GREY, GREY)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return
+    elseif POTION_WORDS[tip.kind] then PotionTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
+    if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
+        local open = PR.BagWindowShows and PR.BagWindowShows(tip.bagKind or "")
+        T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, 0.25, 0.9, 0.25)
+    end
     if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
 end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
 function PR.DetailsTipStamp(tip, guid)
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
+    if tip == ADDONS_TIP then local e = PR.CacheEntry(guid, "addons"); return "addons", e and e.fp end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
-    local status = PR.RowStatus(guid, tip.item)
-    local e = status == "here" and PR.players[guid] and PR.players[guid][tip.item]
+    local e = PR.players[guid] and PR.players[guid][tip.item]
     local names = PR.CacheEntry(guid, "game.itemNames")
-    return e and e.fp or status, names and names.updatedAt
+    return e and e.fp or PR.RowStatus(guid, tip.item), names and names.updatedAt
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
@@ -588,6 +689,7 @@ end
 -- colour of its share, what wear & tear is, then the scale.
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
+    if tip == ADDONS_TIP then AddOnsTooltip(guid); return end
     if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
@@ -651,6 +753,8 @@ function PR.DetailsTooltip(tip, guid)
     if type(tip) == "number" then          -- an empty slot
         T:SetText(PR.SlotName(tip), 0.6, 0.6, 0.6)
         T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
+        local up = PR.Row(guid, "pawn")
+        if up and up.known and up.slots[tip] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
         return
     end
 end
@@ -685,8 +789,10 @@ local function DollRow(rows, guid, row)
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
+            -- an empty slot gets the arrow too (Holger, 4 Dec 2026): a one-handed weapon in the bags with the off hand
+            -- empty is a Pawn upgrade for the off hand, and the arrow showed nowhere
             pool.Cell(e, slot, EMPTY_ICON[slot], later and LATER or nil, later and Number(first) or nil,
-                      later and LATER or nil, later, later, slot)
+                      later and LATER or nil, later, later, slot, nil, nil, upgrades and upgrades[slot])
         end
     end
 end
@@ -967,7 +1073,8 @@ function PR.DetailsPanelModel(guid)
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
     model.sub2 = state.zone or "Location unknown"
-    g[1], g[2], g[3], g[4], g[5] = TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid), EquipmentGroup(guid), nil
+    g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid),
+                                         EquipmentGroup(guid), nil
     model.tabs = Tabs(guid)
     return model
 end
@@ -978,11 +1085,27 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, p
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
+                            -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)
+                            click = function(tip, guid)
+                                if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then
+                                    PR.ToggleBagWindow(guid, tip.bagKind or "")
+                                end
+                            end,
+                            selected = function(tip)
+                                return type(tip) == "table" and tip.item == "bagList" and PR.BagWindowShows ~= nil
+                                    and PR.BagWindowShows(tip.bagKind or "")
+                            end,
                             refresh = function() PR.RefreshDetailsPanel() end })
 PR.detailsPanel = f
 
-function PR.RefreshDetailsPanel() f.Refresh() end
-function PR.HideDetailsPanel() f:Hide() end
+function PR.RefreshDetailsPanel()
+    f.Refresh()
+    if PR.RefreshBagWindow then PR.RefreshBagWindow() end
+end
+function PR.HideDetailsPanel()
+    f:Hide()
+    if PR.bagWindow then PR.bagWindow:Hide() end
+end
 
 -- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
 -- minimap button

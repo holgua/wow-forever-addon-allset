@@ -53,7 +53,7 @@ def run(ns):
     # A party of five as a leader sees it: Arin (you, paladin), Borin (warrior, food and potions, full bags), Cira
     # (druid, worn gear, unspent points), Dax (no AllSet), Eli (offline)
     p = party()
-    p[0].update(record=True, window=True)
+    p[0].update(record=True, window=True, slot_frames="forever")   # Forever's slot buttons
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10), 5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
     p[0]["durability"] = {1: [60, 60], 3: [70, 70], 5: [20, 100], 16: [95, 105]}
@@ -63,6 +63,14 @@ def run(ns):
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[1]["contents"] = {0: {1: [3220, 3], 2: [4542, 10], 3: [1205, 5], 4: [4540, 20], 5: [118, 5], 6: [1251, 10],
                             7: [929, 2], 8: [5512, 1], 9: [1710, 1], 10: [858, 5]}, 1: {1: [4542, 4]}}
+    # Borin's add-ons (Holger, 4 Dec 2026): DBM with a module, Questie and its library, Bagnon with its options, one off
+    p[1]["addons"] = {"DBM-Core": dict(state="loaded", title="Deadly Boss Mods", version="10.2.21"),
+                      "DBM-StatusBarTimers": dict(state="loaded", deps=["DBM-Core"]),
+                      "Ace3": "loaded", "Questie": dict(state="loaded", version="9.5.1", deps=["Ace3"]),
+                      "Bagnon": dict(state="loaded", version="10.2.4"), "Bagnon_Config": "ondemand",
+                      "Details": dict(state="loaded", title="Details! Damage Meter", version="Details.20231205"),
+                      "Pawn": dict(state="loaded", version="2.9.2"), "WeakAuras": dict(state="loaded", version="5.12.0"),
+                      "Auctionator": dict(state="disabled", version="10.2.5")}
     p[2].update(unspent=2)
     p[2]["bags"] = {0: dict(total=16, free=1), 1: dict(total=20, free=0)}
     p[2]["durability"] = {3: [20, 50], 5: [12, 80], 8: [3, 40], 16: [40, 70]}
@@ -114,7 +122,7 @@ def run(ns):
 
     add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
         details(w, LEAD, LEAD, "minimap"))
-    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions; class trainer visited "
+    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Good mana potions; class trainer visited "
         "at his level, 2 spells left), opened from his badge",
         details(w, LEAD, "Borin Stonehand"))
     add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
@@ -127,7 +135,7 @@ def run(ns):
     details(w, LEAD, "Borin Stonehand")
     rows = dict(g.DEBUG_PANEL("AllSetDetailsPanel").rows.items())
     for row, sid in (("Bags/Bags", "bags"), ("Bags/Reagent Bag", "reagent-bag"), ("Consumables/Buff food", "buff-food"),
-                     ("Consumables/Health potions", "health-potions")):
+                     ("Consumables/Good health potions", "health-potions")):
         if row not in rows:
             ok(False, "the details panel has a %s row to hover" % row)
             continue
@@ -136,6 +144,24 @@ def run(ns):
         w.details(LEAD)
         add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
+    details(w, LEAD, "Borin Stonehand")
+    if g.DEBUG_HOVER("AddOns/List", 0, "AllSetDetailsPanel", True) is None:
+        ok(False, "the details panel's AddOns list has a tooltip")
+    else:
+        add("tooltip-addons", "Tooltip: Borin's AddOns list, each add-on's version", tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
+    # The bag window (Holger, 4 Dec 2026): a click on Borin's Bags row, then on his Reagent Bag row
+    details(w, LEAD, "Borin Stonehand")
+    for row, sid, what in (("Bags/Bags", "bags", "Bags"), ("Bags/Reagent Bag", "reagent-bag", "Reagent Bag")):
+        ok(g.DEBUG_CLICK(row, "bar"), "the details panel's %s row takes a click" % row)
+        w.run(3)
+        g.NOW = w.now
+        g.PR.RefreshDetailsPanel()
+        bags = g.DEBUG_BAGS()
+        ok(bags.shown and bags.status is False, "the bag window shows Borin's %s once they are here" % what)
+        add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
+            dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
+    g.PR.bagWindow.Hide(g.PR.bagWindow)
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
     w.run(2)
@@ -228,6 +254,42 @@ def run(ns):
     g.TICK()
     add("character-window-open", "Character window: AllSet's tab clicked, your details panel right of the side tabs, "
         "the tab lit", dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
+
+    # Pawn's upgrade arrows (Holger, 4 Dec 2026): a ring that replaces Finger 1, and a one-handed weapon with the off hand
+    # empty, which Pawn says fills it: the arrow on the empty Off Hand slot, and its tooltip says so
+    pawn_lua = """
+PawnIsInitialized = true
+PAWN_UP = { [60001] = "|Hitem:50011|h", [60006] = false }
+function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
+function PawnIsItemAnUpgrade(item)
+    local u = PAWN_UP[item.ID]
+    if u == nil then return nil end
+    return { { LocalizedScaleName = "Retribution", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
+end
+GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18 } }
+"""
+    pp = party()[:2]
+    pp[0].update(record=True, window=True, lua=pawn_lua)
+    pp[0]["equipped"] = {1: 24, 5: 27, 11: 22, 16: 30}
+    pp[0]["contents"] = {0: {1: [60001, 1], 2: [60006, 1]}}
+    wpw = World(pp)
+    settle(wpw, [LEAD, pp[1]["name"]])
+    gp = wpw.g(LEAD)
+    add("pawn-details-own", "Details panel: Pawn upgrades in your bags, a ring for Finger 1 and a one-handed weapon for "
+        "the empty Off Hand", details(wpw, LEAD, LEAD, "minimap"))
+    gp.PR.RefreshDetailsPanel()
+    pawn_doll = next(k for k, v in gp.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
+    arrows = []
+    for i, cell in enumerate(_cells(gp), 1):
+        t = gp.DEBUG_HOVER(pawn_doll, -i, "AllSetDetailsPanel", True)
+        lines = list(t.lines.values()) if t else []
+        if cell.shown and cell.arrow.shown and lines:
+            arrows.append(lines[0])
+        if lines and lines[0] == "Off Hand":
+            add("tooltip-slot-off-hand-upgrade", "Tooltip: your empty Off Hand slot, with a Pawn upgrade in the bags",
+                tooltip(wpw, LEAD))
+        gp.GameTooltip.Hide(gp.GameTooltip)
+    ok(sorted(arrows) == ["Finger 1", "Off Hand"], "Pawn's arrow on Finger 1 and on the empty Off Hand slot %s" % arrows)
 
     # /allset selftest in the test client: everything passes; with AllSet's tab or button gone it says so
     def selftest():
@@ -323,6 +385,27 @@ def run(ns):
            "(hidden %d times, given its unit %d times)" % (sum(after) - sum(before), (R(model, "setUnits") or 0) - units))
 
     # ------------------------------------------------------------------------------------------------------------
+    # Stale while revalidate (Holger, 4 Dec 2026): Borin announces new equipment, bags and food; until those rows are
+    # here, his panel looks exactly as it did, the rows held, never "Checking..."
+    g.PR.HideDetailsPanel()
+    before = details(w, LEAD, "Borin Stonehand")
+    B = w.guid("Borin Stonehand")
+    fps = dict(x.split("=", 1) for x in w.g("Borin Stonehand").PR.OwnFingerprints().split(",") if x)
+    for i, item in enumerate(("equipment", "space", "food", "bagList", "foodList")):
+        fps[item] = "newer%d" % i
+    g.PR.OnFingerprints(B, c.table_from(fps), True)
+    g.NOW = w.now
+    g.PR.RefreshDetailsPanel()
+    pending = dump(w, LEAD, g.AllSetDetailsPanel)
+    ok(g.PR.RowStatus(B, "equipment") == "pending" and pending == before
+       and not any("Checking..." in (n.get("text") or "") for n in pending),
+       "a newer row on its way: the details panel shows the rows held, exactly as before")
+    add("party-details-borin-newer-on-its-way",
+        "Details panel: Borin while his new equipment, bags and food are on their way (the rows held, unchanged)",
+        pending)
+    g.PR.HideDetailsPanel()
+
+    # ------------------------------------------------------------------------------------------------------------
     # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
     classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
     raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
@@ -351,6 +434,24 @@ def run(ns):
     settle(ws, [solo[0]["name"]])
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
         details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
+
+    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
+    # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
+    bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
+                 window=True, slot_frames="bare")]
+    wb = World(bare)
+    settle(wb, [bare[0]["name"]])
+    gb = wb.g(bare[0]["name"])
+    n = len(gb.PRINTS)
+    wb.slash(bare[0]["name"], "selftest")
+    wb.run(30)
+    out = [l.split(": ", 1)[1] for l in list(gb.PRINTS.values())[n:]]
+    ok(any("Fail" in l and "Equipment slots: 19 in the grey retail frame, not the character window's: Head, Neck" in l
+           for l in out),
+       "/allset selftest: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
+       % [l for l in out if "Equipment slots" in l])
+    ok(any("Pass" in l and "Equipment slots: 19 in the character window's frame" in l for l in lines),
+       "/allset selftest: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
 
     _checks(screens, ok)
     os.makedirs(OUT, exist_ok=True)
