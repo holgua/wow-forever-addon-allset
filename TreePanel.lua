@@ -130,6 +130,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 a bar row's KeyTip is on its bar too)
 --   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
+--   click         function(tip, guid) for a left click on a row with a tooltip (its key, or its bar on a bar row)
+--   selected      function(tip, guid) -> true for the row to show as open (a gold outline): what a click opened
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
@@ -365,6 +367,13 @@ function PR.NewTreePanel(o)
     end
     f.TipEnter = TipEnter
     local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
+    -- A left click on a row with a tooltip: handed to o.click with what the model handed over
+    local function RowClick(self, button)
+        if not (o.click and self.tip ~= nil and (button == nil or button == "LeftButton")) then return end
+        o.click(self.tip, f.guid)
+        if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end   -- what it says now
+    end
+    f.RowClick = RowClick
 
     -- A value shown as a bar, as low as a row of text: the unit frames' health bar fill on a dark track with a thin
     -- dark border, the text centred on it. Made the first time a row needs one.
@@ -394,6 +403,7 @@ function PR.NewTreePanel(o)
             b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
             b:SetScript("OnEnter", TipEnter)
             b:SetScript("OnLeave", TipLeave)
+            b:SetScript("OnMouseUp", RowClick)
             b.allsetPanel = f
             l.bar = b
         end
@@ -428,6 +438,7 @@ function PR.NewTreePanel(o)
             h:EnableMouse(true)
             h:SetScript("OnEnter", TipEnter)
             h:SetScript("OnLeave", TipLeave)
+            h:SetScript("OnMouseUp", RowClick)
             h.allsetPanel = f
             l.keyHover = h
         end
@@ -436,9 +447,10 @@ function PR.NewTreePanel(o)
 
     -- The equipment slots as the game's character window places them and draws them (Holger, 3 Dec 2026: the game's
     -- own slot frames), around the class crest: left, right, then the weapons centred below. The sizes are the game's
-    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart, each in its frame from
+    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart (6 here since
+    -- 4 Dec 2026, Holger: room for their wear & tear bar 1 px wider, like the others), each in its frame from
     -- Char-Paperdoll-Parts (left 49 x 44, right 50 x 44, the weapons 42 x 53 with end pieces left and right).
-    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 5, o.crestSize or 128
+    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 6, o.crestSize or 128
     local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
     local DOLL_W = o.dollW or 300
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
@@ -485,7 +497,7 @@ function PR.NewTreePanel(o)
     -- The game's frame around one slot: the background textures of its slot button and of the button's BorderFrame
     -- (Forever, Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026: PaperDollItemSlotButtonTemplate
     -- draws its frame, the atlas UI-Character-Info-GearSlot at its own size, on a 1 x 1 child frame BorderFrame
-    -- centred on the button, not on the button itself; 0.75 to 0.88-alpha read only the button and so drew the grey
+    -- centred on the button, not on the button itself; 0.75 to 0.90-alpha read only the button and so drew the grey
     -- retail frames), each with its points on the button or on another of them (index); a point on BorderFrame is
     -- moved onto the button's centre. nil when the game has no such button or draws nothing behind it
     local SIGN = { LEFT = -1, RIGHT = 1, TOP = 1, BOTTOM = -1 }
@@ -597,8 +609,8 @@ function PR.NewTreePanel(o)
     -- The wear & tear bar (Holger, 3 Dec 2026, option B: the bar along the bottom got lost on busy icons): up the slot's
     -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom
     -- (7 px since 4 Dec 2026, Holger: 1 px wider, grown toward the character; the icon side stays put);
-    -- the weapons' bar on their left, in the 5 px between them. Width, and the gap to the icon
-    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 5, 0 } }
+    -- the weapons' bar on their left, in the 6 px between them (5 until 0.89-alpha). Width, and the gap to the icon
+    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 6, 0 } }
     PR.DOLL_BAR = CELL_BAR
     local function Cell(l, i)
         local doll = l.doll
@@ -857,6 +869,23 @@ function PR.NewTreePanel(o)
                 h:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT")
                 h:Show()
             elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+            -- What a click on the row opened: a gold outline around the row (o.selected)
+            local sel = o.selected and row[9] ~= nil and o.selected(row[9], f.guid)
+            if sel then
+                if not l.sel then
+                    l.sel = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+                    if l.sel.SetBackdrop then
+                        l.sel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8",
+                                            edgeSize = 1 })
+                        l.sel:SetBackdropColor(1, 0.82, 0, 0.12)
+                        l.sel:SetBackdropBorderColor(1, 0.82, 0, 1)
+                    end
+                end
+                l.sel:ClearAllPoints()
+                l.sel:SetPoint("TOPLEFT", l.key, "TOPLEFT", -4, 3)
+                l.sel:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT", 4, -3)
+                l.sel:Show()
+            elseif l.sel then l.sel:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
             local segs = row[8]
             l.nSegs = segs and #segs or 0
@@ -969,6 +998,7 @@ function PR.NewTreePanel(o)
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
             if l.keyHover then l.keyHover:Hide() end
+            if l.sel then l.sel:Hide() end
             -- not the paper doll: hiding it for a moment makes the game reload the 3D character, a black frame on
             -- every redraw (Holger in game, 3 Dec 2026); a line drawn without one hides it, and so does an unused line
             if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
@@ -1134,6 +1164,8 @@ function PR.NewTreePanel(o)
             b:Show()
         end
         for i = n + 1, #f.tabs do f.tabs[i]:Hide() end
+        -- how far the side tabs stick out right of the window (what opens beside it goes beyond them)
+        f.tabsW = n > 0 and (math.floor((n - 1) / perCol) + 1) * (TAB + TAB_GAP) - 2 or 0
     end
 
     -- The game rows read again right before drawing; hidden when the player isn't in the group any more

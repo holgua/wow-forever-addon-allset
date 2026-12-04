@@ -150,6 +150,18 @@ def run(ns):
     else:
         add("tooltip-addons", "Tooltip: Borin's AddOns list, each add-on's version", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
+    # The bag window (Holger, 4 Dec 2026): a click on Borin's Bags row, then on his Reagent Bag row
+    details(w, LEAD, "Borin Stonehand")
+    for row, sid, what in (("Bags/Bags", "bags", "Bags"), ("Bags/Reagent Bag", "reagent-bag", "Reagent Bag")):
+        ok(g.DEBUG_CLICK(row, "bar"), "the details panel's %s row takes a click" % row)
+        w.run(3)
+        g.NOW = w.now
+        g.PR.RefreshDetailsPanel()
+        bags = g.DEBUG_BAGS()
+        ok(bags.shown and bags.status is False, "the bag window shows Borin's %s once they are here" % what)
+        add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
+            dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
+    g.PR.bagWindow.Hide(g.PR.bagWindow)
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
     w.run(2)
@@ -363,7 +375,7 @@ def run(ns):
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
         details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
 
-    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.88-alpha on Forever: it looked only
+    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
                  window=True, slot_frames="bare")]

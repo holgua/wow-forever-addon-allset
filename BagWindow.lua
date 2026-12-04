@@ -1,0 +1,246 @@
+-- AllSet: the bag window (Holger, 4 Dec 2026). A click on a row in the details panel's Bags group opens it beside the
+-- panel, right of its side tabs: that player's bags of that row's type, the normal bags for "Bags", the bags of one
+-- special type for its row ("Reagent Bag"), each bag with its name in its quality colour, "2 / 16 free" and its slots
+-- in order, 8 to a line: the item's icon framed in its quality colour, the stack count, the game's item tooltip on
+-- hover. What is in the bags is the bagContents row (Items.lua), asked for only while this window shows it
+-- (PR.AskOnDemand): "Checking..." until it is here; your own is read at once. It follows the details panel: another
+-- player's side tab shows their bags of the same type, closing the panel closes it. A click on the same row, the
+-- close button or Esc closes it; the other row switches. Reads only the cache; draws again only when what it shows
+-- changed.
+local _, ns = ...
+local PR = ns.PR
+
+local SLOT, GAP, COLS, PAD = 37, 3, 8, 14
+local HEAD_H, TITLE_H = 20, 30
+local WIDTH = 2 * PAD + COLS * SLOT + (COLS - 1) * GAP
+PR.BAG_WINDOW = { slot = SLOT, gap = GAP, cols = COLS, width = WIDTH }
+local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
+                     none = "Unknown" }
+local NOT_GIVEN = "Unknown, the game didn't say"
+local BACKPACK_ICON = "Interface\\Buttons\\Button-Backpack-Up"
+local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
+local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+
+---------------------------------------------------------------------------
+-- What it shows, from the cache: { title, status (a text when there are no bags to show), bags = { { name, quality,
+-- icon, free (text), total, slots = { [i] = { itemID, count, suffix, icon, quality } or { unknown = true } } } } }.
+-- kind: "" for the normal bags, else the special bag's type ("1.11"). Reused: no tables made on a redraw.
+---------------------------------------------------------------------------
+local model = { bags = {} }
+local bagPool = {}
+local freeText = {}
+local function FreeText(free, total)
+    local key = free * 1000 + total
+    freeText[key] = freeText[key] or ("%d / %d free"):format(free, total)
+    return freeText[key]
+end
+local titles = {}
+function PR.BagWindowModel(guid, kind)
+    local name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "Unknown"
+    local what = kind == "" and "Bags" or PR.BagTypeName(kind)
+    local tkey = name .. "\1" .. what
+    titles[tkey] = titles[tkey] or (name .. ": " .. what)
+    model.title = titles[tkey]
+    model.status = nil
+    for i = #model.bags, 1, -1 do model.bags[i] = nil end
+    local status = PR.RowStatus(guid, "bagContents")
+    local row = status == "here" and PR.Row(guid, "bagContents")
+    if not row then model.status = ROW_STATUS[status] or "Unknown"; return model end
+    if not row.known then model.status = NOT_GIVEN; return model end
+    local names, quals, icons = PR.Get(guid, "game.itemNames"), PR.Get(guid, "game.itemQualities"),
+                                PR.Get(guid, "game.itemIcons")
+    for _, b in ipairs(row.bags) do
+        if (b.kind or "") == kind then
+            local n = #model.bags + 1
+            local m = bagPool[n] or {}
+            bagPool[n] = m
+            local id = b.itemID
+            m.name = id and id > 0 and names and names[id] or b.label
+            m.quality = id and id > 0 and quals and quals[id] or nil
+            m.icon = (id == 0 and BACKPACK_ICON) or (id and icons and icons[id]) or BAG_ICON
+            m.free, m.total, m.slots = FreeText(b.free, b.total), b.total, b.slots
+            m.icons, m.quals = icons, quals
+            model.bags[n] = m
+        end
+    end
+    if #model.bags == 0 then model.status = "None" end
+    return model
+end
+
+---------------------------------------------------------------------------
+-- The window
+---------------------------------------------------------------------------
+local f = CreateFrame("Frame", "AllSetBagWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+PR.bagWindow = f
+f:SetSize(WIDTH, 120)
+f:SetFrameStrata("DIALOG")
+f:SetClampedToScreen(true)
+f:EnableMouse(true)
+f:Hide()
+if f.SetBackdrop then
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0.07, 0.05, 0.03, 0.97)
+    f:SetBackdropBorderColor(0.62, 0.52, 0.30)
+end
+tinsert(UISpecialFrames, "AllSetBagWindow")     -- Esc closes it
+f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+f.title:SetPoint("TOP", f, "TOP", 0, -9)
+f.title:SetWidth(WIDTH - 2 * PAD - 40)
+f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
+f.close:SetScript("OnClick", function() f:Hide() end)
+f.status = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+f.status:SetPoint("TOP", f, "TOP", 0, -TITLE_H - 14)
+f.heads, f.slots = {}, {}
+
+local function Head(i)
+    local h = f.heads[i]
+    if h then return h end
+    h = {}
+    h.icon = f:CreateTexture(nil, "ARTWORK")
+    h.icon:SetSize(16, 16)
+    h.name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    h.name:SetPoint("LEFT", h.icon, "RIGHT", 5, 0)
+    h.name:SetJustifyH("LEFT")
+    h.free = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    h.free:SetJustifyH("RIGHT")
+    f.heads[i] = h
+    return h
+end
+
+-- The game's item tooltip for the item in a slot: with its random suffix when it has one
+local function SlotEnter(self)
+    if not (self.itemID and GameTooltip) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if self.suffix then GameTooltip:SetHyperlink(("item:%d:0:0:0:0:0:%d"):format(self.itemID, self.suffix))
+    else GameTooltip:SetItemByID(self.itemID) end
+    GameTooltip:Show()
+end
+local function SlotLeave() if GameTooltip then GameTooltip:Hide() end end
+local function Slot(i)
+    local s = f.slots[i]
+    if s then return s end
+    s = CreateFrame("Frame", nil, f)
+    s:SetSize(SLOT, SLOT)
+    s.bg = s:CreateTexture(nil, "BACKGROUND")
+    s.bg:SetTexture(EMPTY_SLOT)
+    s.bg:SetAllPoints()
+    s.icon = s:CreateTexture(nil, "ARTWORK")
+    s.icon:SetAllPoints()
+    s.quality = s:CreateTexture(nil, "OVERLAY")         -- the item's quality colour, as on the game's bag slots
+    s.quality:SetTexture("Interface\\Common\\WhiteIconFrame")
+    s.quality:SetAllPoints()
+    s.count = s:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    s.count:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -3, 2)
+    s.count:SetJustifyH("RIGHT")
+    s:EnableMouse(true)
+    s:SetScript("OnEnter", SlotEnter)
+    s:SetScript("OnLeave", SlotLeave)
+    f.slots[i] = s
+    return s
+end
+
+local countText = {}
+local function Draw(m)
+    f.title:SetText(m.title)
+    local y = -TITLE_H
+    local nSlot = 0
+    f.status:SetShown(m.status ~= nil)
+    if m.status then
+        f.status:SetText(m.status)
+        y = y - 44
+    end
+    for i, b in ipairs(m.bags) do
+        local h = Head(i)
+        y = y - 6
+        h.icon:ClearAllPoints()
+        h.icon:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 2)
+        h.icon:SetTexture(b.icon)
+        h.name:SetText(b.name)
+        local c = b.quality and PR.QUALITY_RGB and PR.QUALITY_RGB[b.quality]
+        if c then h.name:SetTextColor(c[1], c[2], c[3]) else h.name:SetTextColor(1, 1, 1) end
+        h.free:ClearAllPoints()
+        h.free:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y - 10)
+        h.free:SetText(b.free)
+        h.name:SetWidth(WIDTH - 2 * PAD - 21 - 80)
+        h.icon:Show(); h.name:Show(); h.free:Show()
+        y = y - HEAD_H
+        for k = 1, b.total do
+            nSlot = nSlot + 1
+            local s = Slot(nSlot)
+            local col, line = (k - 1) % COLS, math.floor((k - 1) / COLS)
+            s:ClearAllPoints()
+            s:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + col * (SLOT + GAP), y - line * (SLOT + GAP))
+            local it = b.slots[k]
+            s.itemID, s.suffix = it and it.itemID or false, it and it.suffix or false
+            if it then
+                s.icon:SetTexture((it.itemID and b.icons and b.icons[it.itemID]) or UNKNOWN_ICON)
+                s.icon:Show()
+                local q = it.itemID and b.quals and b.quals[it.itemID]
+                local qc = q and q >= 1 and PR.QUALITY_RGB and PR.QUALITY_RGB[q]
+                if qc then s.quality:SetVertexColor(qc[1], qc[2], qc[3]); s.quality:Show() else s.quality:Hide() end
+                local n = it.count or 1
+                if n > 1 then
+                    countText[n] = countText[n] or tostring(n)
+                    s.count:SetText(countText[n]); s.count:Show()
+                else s.count:SetText(""); s.count:Hide() end
+            else
+                s.icon:Hide(); s.quality:Hide(); s.count:SetText(""); s.count:Hide()
+            end
+            s:Show()
+        end
+        y = y - math.ceil(b.total / COLS) * (SLOT + GAP) + GAP
+    end
+    for i = #m.bags + 1, #f.heads do local h = f.heads[i]; h.icon:Hide(); h.name:Hide(); h.free:Hide() end
+    for i = nSlot + 1, #f.slots do f.slots[i]:Hide(); f.slots[i].itemID = false end
+    f:SetHeight(-y + PAD + 2)
+end
+
+-- Beside the details panel, right of its side tabs
+local function Place()
+    local panel = PR.detailsPanel
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", panel, "TOPRIGHT", (panel.tabsW or 0) + 4, 0)
+end
+
+-- What it shows changed: another player, another type, the row, or an item's name, quality or icon arriving
+local function Stamp(guid, kind)
+    local e = PR.players[guid] and PR.players[guid].bagContents
+    local names = PR.CacheEntry(guid, "game.itemIcons")
+    local name = PR.Get(guid, "game.displayName")
+    return guid, kind, PR.RowStatus(guid, "bagContents"), e and e.fp, names and names.updatedAt, name
+end
+
+-- Drawn again with the details panel, twice a second, only when what it shows changed; asks for the row meanwhile
+function PR.RefreshBagWindow()
+    if not f:IsShown() then return end
+    local panel = PR.detailsPanel
+    local guid = panel and panel:IsShown() and panel.guid
+    if not guid then f:Hide(); return end
+    if guid == PR.myGUID then PR.RefreshFrequentRows(); PR.StoreOwnRows() end
+    PR.AskOnDemand(guid, "bagContents")
+    Place()
+    local a, b, c, d, e, g = Stamp(guid, f.kind)
+    if a == f.s1 and b == f.s2 and c == f.s3 and d == f.s4 and e == f.s5 and g == f.s6 then return end
+    f.s1, f.s2, f.s3, f.s4, f.s5, f.s6 = a, b, c, d, e, g
+    f.guid = guid
+    Draw(PR.BagWindowModel(guid, f.kind))
+end
+
+-- A click on a Bags row: its bags, or closed when they already show
+function PR.ToggleBagWindow(guid, kind)
+    if f:IsShown() and f.kind == kind then f:Hide(); return end
+    f.kind = kind
+    f.s1 = nil
+    f:Show()
+    PR.RefreshBagWindow()
+    if PR.detailsPanel and PR.detailsPanel.Refresh then PR.detailsPanel.Refresh() end     -- the row's outline
+end
+function PR.BagWindowShows(kind) return f:IsShown() and f.kind == kind end
+f:SetScript("OnHide", function()
+    f.s1 = nil
+    if PR.detailsPanel and PR.detailsPanel:IsShown() then PR.detailsPanel.Refresh() end
+end)
+if PR.detailsPanel then PR.detailsPanel:HookScript("OnHide", function() f:Hide() end) end
