@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.80-alpha
+
+- **Worn out at a level.** An item's tooltip now says at which character level the item is worn out by age, "Worn out at level 32", instead of how many levels behind its wearer that happens ("17.1 levels" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says "Not before level 60"; a shirt or tabard "Never".
+
 ## 0.79-alpha
 
 - **Fixed: a Lua error from `/allset selftest`.** The self-test opened and closed your character window itself, and the game then failed to show your health on the player frame ("attempt to compare a secret number value"), again on every close until a reload. It now asks you to open the character window (C) and waits 20 s; it never opens or closes the game's windows. If you ran the self-test in 0.78-alpha, type `/reload` once.
