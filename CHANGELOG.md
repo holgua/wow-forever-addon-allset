@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.88-alpha
+
+- **Potion rows that say what they count.** In the details panel they are now *Good health potions* and *Good mana potions*: only potions strong enough to matter count, and the bar still says how many are left (*7 left*). In user tests, players saw a smaller number than the potions in their bags and thought AllSet had miscounted.
+- **Their tooltips in plain words.** The rule comes first, under the title: *Each heals at least 10% of full health (94)*, with the number for that player. Each potion that counts says what one of them heals (*heals 34%*), and each one that doesn't says why (*heals only 9%*, *needs level 21*). Healthstones aren't listed any more, since they aren't potions. The scale ends in *5 or more left*, the bar's own words.
+
 ## 0.87-alpha
 
 - **Fixed: potions, food or drinks sometimes never counted for a whole session.** Right after login the game can name an item before it has loaded the item's "Use:" text. AllSet read the bags three times within a second as other items loaded, then gave up on the item until the next reload, so a German druid's two Geringer Manatrank (Lesser Mana Potion) showed *0 left* and the tooltip *None*. AllSet now reads such an item again every 5 seconds by itself and gives up only after a minute.
