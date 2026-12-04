@@ -1,8 +1,13 @@
 # AllSet
 
+## 0.89-alpha
+
+- **Fixed: the equipment slots in the details panel had grey frames.** From 0.75-alpha to 0.88-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.
+
 ## 0.88-alpha
 
-- **Fixed: the equipment slots in the details panel had grey frames.** From 0.75-alpha to 0.87-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.
+- **Potion rows that say what they count.** In the details panel they are now *Good health potions* and *Good mana potions*: only potions strong enough to matter count, and the bar still says how many are left (*7 left*). In user tests, players saw a smaller number than the potions in their bags and thought AllSet had miscounted.
+- **Their tooltips in plain words.** The rule comes first, under the title: *Each heals at least 10% of full health (94)*, with the number for that player. Each potion that counts says what one of them heals (*heals 34%*), and each one that doesn't says why (*heals only 9%*, *needs level 21*). Healthstones aren't listed any more, since they aren't potions. The scale ends in *5 or more left*, the bar's own words.
 
 ## 0.87-alpha
 

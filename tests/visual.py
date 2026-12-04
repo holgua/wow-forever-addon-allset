@@ -122,7 +122,7 @@ def run(ns):
 
     add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
         details(w, LEAD, LEAD, "minimap"))
-    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions; class trainer visited "
+    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Good mana potions; class trainer visited "
         "at his level, 2 spells left), opened from his badge",
         details(w, LEAD, "Borin Stonehand"))
     add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
@@ -135,7 +135,7 @@ def run(ns):
     details(w, LEAD, "Borin Stonehand")
     rows = dict(g.DEBUG_PANEL("AllSetDetailsPanel").rows.items())
     for row, sid in (("Bags/Bags", "bags"), ("Bags/Reagent Bag", "reagent-bag"), ("Consumables/Buff food", "buff-food"),
-                     ("Consumables/Health potions", "health-potions")):
+                     ("Consumables/Good health potions", "health-potions")):
         if row not in rows:
             ok(False, "the details panel has a %s row to hover" % row)
             continue
@@ -363,7 +363,7 @@ def run(ns):
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
         details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
 
-    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.87-alpha on Forever: it looked only
+    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.88-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
                  window=True, slot_frames="bare")]

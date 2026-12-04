@@ -485,7 +485,7 @@ function PR.NewTreePanel(o)
     -- The game's frame around one slot: the background textures of its slot button and of the button's BorderFrame
     -- (Forever, Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026: PaperDollItemSlotButtonTemplate
     -- draws its frame, the atlas UI-Character-Info-GearSlot at its own size, on a 1 x 1 child frame BorderFrame
-    -- centred on the button, not on the button itself; 0.75 to 0.87-alpha read only the button and so drew the grey
+    -- centred on the button, not on the button itself; 0.75 to 0.88-alpha read only the button and so drew the grey
     -- retail frames), each with its points on the button or on another of them (index); a point on BorderFrame is
     -- moved onto the button's centre. nil when the game has no such button or draws nothing behind it
     local SIGN = { LEFT = -1, RIGHT = 1, TOP = 1, BOTTOM = -1 }
