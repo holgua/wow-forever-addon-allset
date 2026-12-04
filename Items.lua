@@ -25,28 +25,130 @@ local function API(name) return (C_AddOns and C_AddOns[name]) or _G[name] end
 -- Every installed add-on as "folder:letter", in the game's order: "BugSack:L,Details:O,Questie:V".
 -- Letters as PR.ADDON_STATES (L loaded, O disabled, V out of date, D/B dependency missing/disabled,
 -- E can't load). Folder names with "," ":" or ";" are left out: they can't be told apart on the wire.
-local function ReadAddOns()
+-- After the letter, how the add-on is grouped (Holger, 4 Dec 2026: the details panel lists each add-on once, Questie,
+-- not its libraries and modules), worked out here because only this client can read its add-ons' TOC files:
+--   ">3"     a module: part of the 3rd add-on in the row (its group's main add-on)
+--   "!"      a library: never listed
+--   a main add-on: "=version" when its TOC has a Version (Holger, 4 Dec 2026: shown when hovering the list), then
+--            ":Title" when its title (colour codes and textures taken out) isn't its folder name
+-- AllSet's own version isn't here: every answer and hello carries it (allset.version).
+-- e.g. "DBM-Core:L=10.2.21:Deadly Boss Mods,DBM-StatusBarTimers:L>2,Ace3:L!,Questie:L=9.5.1". The versions travel
+-- here, not in a row of their own fetched on hover: they change only with a reload, as the row does, and a row of
+-- their own would add a fingerprint to every answer and hello.
+
+-- A title or version as plain text: no colour codes, textures or atlases, no "," or ";" (nor ":" in a version),
+-- single spaces; nil when nothing is left
+function PR.PlainAddOnText(s, version)
+    if type(s) ~= "string" then return nil end
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
+    s = s:gsub(version and "[|,;:]" or "[|,;]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
+    return s ~= "" and s or nil
+end
+
+-- A library: a folder named Lib..., !Lib... (LibStub, Lib-1.0; not Liberty) or Ace3, or one whose TOC files it under libraries (X-Category)
+function PR.IsLibraryAddOn(folder, category)
+    if folder:match("^!*[Ll]ib[%u%d%-_%.]") or folder:lower() == "ace3" then return true end
+    return type(category) == "string" and category:lower():match("^lib") ~= nil
+end
+
+-- This client's add-ons, grouped: { { folder, letter, index (the game's), lib, parent (an entry number) }, ... },
+-- parent being the group's main add-on. A module is an add-on that requires another installed add-on that isn't a
+-- library (RequiredDeps, the first one), or else one whose folder name starts with another's and then "_", "-" or
+-- "." (Bagnon_Config, DBM-Party); followed up to the main add-on.
+local function AddOnGroups()
     local num, getInfo = API("GetNumAddOns"), API("GetAddOnInfo")
-    if not (num and getInfo) then return "" end
-    local parts = {}
+    if not (num and getInfo) then return {} end
+    local getMeta, getDeps = API("GetAddOnMetadata"), API("GetAddOnDependencies")
+    local list, byName = {}, {}
     for i = 1, num() do
         local folder = getInfo(i)
         if type(folder) == "string" and folder ~= "" and not folder:find("[,:;]") then
-            parts[#parts + 1] = folder .. ":" .. PR.AddOnState(folder)
+            local category = getMeta and getMeta(i, "X-Category")
+            list[#list + 1] = { folder = folder, letter = PR.AddOnState(folder), index = i,
+                                lib = PR.IsLibraryAddOn(folder, category) }
+            byName[folder:lower()] = #list
         end
+    end
+    for n, a in ipairs(list) do
+        local deps = getDeps and { getDeps(a.index) } or {}
+        for _, dep in ipairs(deps) do
+            local j = type(dep) == "string" and byName[dep:lower()]
+            if j and j ~= n and not list[j].lib then a.parent = j; break end
+        end
+        if not a.parent then
+            local f, best = a.folder:lower(), 0
+            for j, b in ipairs(list) do
+                local g = b.folder:lower()
+                if j ~= n and not b.lib and #g > best and #g < #f and f:sub(1, #g) == g
+                   and f:sub(#g + 1, #g + 1):match("[_%-%.]") then
+                    a.parent, best = j, #g
+                end
+            end
+        end
+    end
+    for _, a in ipairs(list) do         -- up to the main add-on; a circle of add-ons requiring each other stops
+        local root, steps = a.parent, 0
+        while root and list[root].parent and steps < #list do root, steps = list[root].parent, steps + 1 end
+        if root and (list[root].parent == nil) then a.parent = root
+        elseif root then a.parent = nil end
+    end
+    return list
+end
+PR.AddOnGroups = AddOnGroups
+
+local function ReadAddOns()
+    local getMeta, getInfo = API("GetAddOnMetadata"), API("GetAddOnInfo")
+    local parts = {}
+    for _, a in ipairs(AddOnGroups()) do
+        local s = a.folder .. ":" .. a.letter
+        if a.parent then s = s .. ">" .. a.parent
+        elseif a.lib then s = s .. "!"
+        else
+            -- AllSet's own version travels in every answer and hello already (allset.version)
+            local version = a.folder ~= "AllSet" and getMeta and PR.PlainAddOnText(getMeta(a.index, "Version"), true)
+            if version then s = s .. "=" .. version end
+            local title = PR.PlainAddOnText(getMeta and getMeta(a.index, "Title") or select(2, getInfo(a.index)))
+            if title and title ~= a.folder then s = s .. ":" .. title end
+        end
+        parts[#parts + 1] = s
     end
     return table.concat(parts, ",")
 end
 
--- { list = { { folder, letter }, ... }, byName = { [folder:lower()] = letter }, loaded = n }
+-- { list = { { folder, letter, parent, lib, title, version }, ... }, byName = { [folder:lower()] = letter },
+--   loaded = n, groups = { { folder, letter, name, version }, ... } } the main add-ons, not libraries, A to Z by name
+--   (letters and digits only: "<DBM> Deadly Boss Mods" goes under D)
 local function DecodeAddOns(value)
-    local list, byName, loaded = {}, {}, 0
-    for folder, letter in (value or ""):gmatch("([^,:]+):(%a)") do
-        list[#list + 1] = { folder = folder, letter = letter }
-        byName[folder:lower()] = letter
-        if letter == "L" then loaded = loaded + 1 end
+    local list, byName, loaded, groups = {}, {}, 0, {}
+    for entry in (value or ""):gmatch("[^,]+") do
+        local folder, letter, rest = entry:match("^([^:]+):(%a)(.*)$")
+        if folder then
+            local a = { folder = folder, letter = letter }
+            if rest == "!" then a.lib = true
+            elseif rest:match("^>%d+$") then a.parent = tonumber(rest:sub(2))
+            else
+                local v = rest:match("^=([^:]*)")
+                if v then a.version, rest = v ~= "" and v or nil, rest:sub(#v + 2) end
+                if rest:sub(1, 1) == ":" and #rest > 1 then a.title = rest:sub(2) end
+            end
+            list[#list + 1] = a
+            byName[folder:lower()] = letter
+            if letter == "L" then loaded = loaded + 1 end
+        end
     end
-    return { list = list, byName = byName, loaded = loaded }
+    for _, a in ipairs(list) do
+        if a.parent and not list[a.parent] then a.parent = nil end         -- a part that doesn't add up: its own
+        if not a.parent and not a.lib then
+            local name = a.title or a.folder
+            groups[#groups + 1] = { folder = a.folder, letter = a.letter, name = name, version = a.version,
+                                    sortKey = name:lower():gsub("[^%w]", "") }
+        end
+    end
+    table.sort(groups, function(x, y)
+        if x.sortKey ~= y.sortKey then return x.sortKey < y.sortKey end
+        return x.folder < y.folder
+    end)
+    return { list = list, byName = byName, loaded = loaded, groups = groups }
 end
 
 -- Unspent talent points, from the game's talent system: "0", "2", or "unknown" when the game doesn't say.
@@ -981,7 +1083,7 @@ local function DecodeTrainerList(value)
 end
 
 PR.ITEMS = {
-    { name = "addons", what = "Every installed add-on: folder name and state",
+    { name = "addons", what = "Every installed add-on: folder name, state, and its group (module, library, or version and title)",
       read = ReadAddOns, decode = DecodeAddOns },
     { name = "unspentTalentPoints", what = "How many talent points are unspent, or unknown", inline = true,
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
