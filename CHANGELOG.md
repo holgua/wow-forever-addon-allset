@@ -1,8 +1,13 @@
 # AllSet
 
-## 0.84-alpha
+## 0.85-alpha
 
 - **Wider weapon wear & tear bars.** The bars beside Main Hand, Off Hand and Ranged in the details panel are 1 px wider too, 6 instead of 5; the three weapon slots sit 1 px further apart to make room.
+
+## 0.84-alpha
+
+- **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
+- `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
 
 ## 0.83-alpha
 
