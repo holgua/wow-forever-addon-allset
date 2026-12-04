@@ -254,7 +254,7 @@ steps[#steps + 1] = function()
     end
     local button = _G.AllSetCharacterButton
     if button then
-        local rb, rw = Rect(button), Rect(CharacterFrame)
+        local rb = Rect(button)
         local ok = Visible(button) and rb and rw and Inside(rb, rw, 1)
         Report(ok, ok and "Character window: AllSet's button on the character sheet"
             or "Character window: AllSet's button not shown inside the window")
