@@ -739,6 +739,7 @@ function PR.NewTreePanel(o)
             end
             c.track = c:CreateTexture(nil, "OVERLAY")          -- the bar up the inner side, outside the icon, on a dark track
             c.track:SetColorTexture(0, 0, 0, 0.9)
+            c.dark = c:CreateTexture(nil, "OVERLAY", nil, 1)        -- an empty bar: the dark shade, inside the border
             c.fill = c:CreateTexture(nil, "OVERLAY", nil, 1)
             c.arrow = c:CreateTexture(nil, "OVERLAY", nil, 2)  -- an upgrade in the bags: the game's green bag arrow
             c.arrow:SetSize(14, 14)
@@ -867,8 +868,14 @@ function PR.NewTreePanel(o)
                 c.fill:ClearAllPoints()
                 c.fill:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 1, 1)
                 c.fill:SetWidth(bw - 2)
+                c.dark:ClearAllPoints()
+                c.dark:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 1, 1)
+                c.dark:SetSize(bw - 2, CELL - 2)
                 c.barSide = side
             end
+            -- nothing left (an item at 0%, an empty slot the player could fill): the whole bar in a dark shade of the
+            -- bar's colour, inside the same black border as a filled bar, so it is as wide as the others
+            c.track:SetColorTexture(0, 0, 0, 0.9)
             if fill and fill > 0 then
                 c.fill:SetHeight((CELL - 2) * math.min(fill, 1))
                 c.fill:SetColorTexture(fc[1], fc[2], fc[3])
@@ -876,10 +883,8 @@ function PR.NewTreePanel(o)
             else
                 c.fill:Hide()
             end
-            -- nothing left (an item at 0%, an empty slot the player could fill): the track in a dark shade of the
-            -- bar's colour, so an empty bar shows
-            if fill == 0 and fc then c.track:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45, 0.9)
-            else c.track:SetColorTexture(0, 0, 0, 0.9) end
+            c.dark:SetShown(fill == 0 and fc ~= nil)
+            if fill == 0 and fc then c.dark:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45) end
             c.arrow:SetShown(cell[12] and true or false)
             c.tip = cell[10]
             c:Show()
