@@ -3499,11 +3499,16 @@ def churn(w, rounds, base):
 # Collected every 20 joins, as the game's garbage collector runs all the time: 160 joins without a collection pile up
 # enough short-lived strings to double Lua's string table (8192 slots, 32 KB more, which a collection never gives
 # back), a one-off of the test's heap, not memory AllSet keeps per join (found when SelfTest.lua added its strings)
+# The fake chat frame (PRINTS in the mock) kept every chat line, one "has AllSet" line per join, 100 bytes each; the
+# game's chat frame keeps a few hundred lines and drops the oldest. Those lines, not AllSet, pushed the string table
+# over 8192 slots on the last joins (4 Dec 2026, when the "Worn out at level" strings were added), so the log is
+# emptied before each collection: what is measured is AllSet's memory.
+CLEAR_CHAT = "for i = #PRINTS, 1, -1 do PRINTS[i] = nil end"
 for r in range(0, 40, 20):
-    churn(wp7, 20, r); g7.collectgarbage("collect")
+    churn(wp7, 20, r); wp7.clients[RL].execute(CLEAR_CHAT); g7.collectgarbage("collect")
 kb1 = g7.collectgarbage("count")
 for r in range(40, 200, 20):
-    churn(wp7, 20, r); g7.collectgarbage("collect")
+    churn(wp7, 20, r); wp7.clients[RL].execute(CLEAR_CHAT); g7.collectgarbage("collect")
 kb2 = g7.collectgarbage("count")
 players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)
