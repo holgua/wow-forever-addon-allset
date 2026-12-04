@@ -358,18 +358,6 @@ function PR.AgeLimit(level, quality)
     local f = quality and (PR.RARITY_LIFE[quality] or (quality > 4 and PR.RARITY_LIFE[4])) or 1
     return n * f
 end
--- The character level at which an item is worn out by age alone (Holger, 3 Dec 2026: "Worn out at 17.1 levels" read like
--- a level): the first level at which its age, that level minus the level it requires (req), reaches the age limit for
--- that level and its rarity. The limit shrinks as the wearer levels, so it is found level by level, not req plus
--- today's limit. A level already past when the item is worn out. nil when it isn't worn out by level 60 or the
--- wearer's level, whichever is higher (the second value).
-function PR.WornOutLevel(req, quality, level)
-    local top = math.max(60, level or 0)
-    for l = math.max(1, math.floor(req)), top do
-        if l - req >= PR.AgeLimit(l, quality) - 1e-9 then return l end
-    end
-    return nil, top
-end
 function PR.AgeWear(age, red, limit)
     red, limit = red or RedLimit(), limit or 20
     local q = limit / 4
@@ -389,6 +377,13 @@ function PR.WearColor(w, red)
     if w <= WEAR_YELLOW then return GREEN end
     if w <= (red or RedLimit()) then return YELLOW end
     return RED
+end
+-- Age in the game world's words (Holger's pick A, 4 Dec 2026), one per band of the scale: New up to a quarter of the age
+-- limit (green), Worn up to half (yellow), Old beyond (red). a: age's share of wear & tear (PR.AgeWear).
+function PR.AgeWord(a, red)
+    if a <= WEAR_YELLOW then return "New" end
+    if a <= (red or RedLimit()) then return "Worn" end
+    return "Old"
 end
 -- Levels as the tooltip writes them: whole, or with one decimal ("11.5 levels"); bare for the scale's inner ticks
 Levels = function(n, bare)
@@ -437,7 +432,7 @@ local function ScaleFrame()
         f.bands[i] = t
     end
     for i = 1, 4 do f.top[i] = Label("GameFontDisableSmall"); f.bottom[i] = Label("GameFontDisableSmall") end
-    f.top[1]:SetText("0"); f.top[2]:SetText("5"); f.top[3]:SetText("10"); f.top[4]:SetText("20 levels")
+    f.top[1]:SetText("0 levels"); f.top[2]:SetText("5"); f.top[3]:SetText("10"); f.top[4]:SetText("20")
     f.bottom[1]:SetText("100%"); f.bottom[2]:SetText("50%"); f.bottom[4]:SetText("0%")
     f.ageMark = f:CreateTexture(nil, "OVERLAY"); f.ageMark:SetColorTexture(1, 1, 1); f.ageMark:SetSize(2, 9)
     f.durMark = f:CreateTexture(nil, "OVERLAY"); f.durMark:SetColorTexture(1, 1, 1); f.durMark:SetSize(2, 9)
@@ -456,7 +451,10 @@ local STRIP_TOP = -20
 local function ShowScale(a, w, limit)
     local f = ScaleFrame()
     limit = limit or 20
-    f.top[2]:SetText(Levels(limit / 4, true)); f.top[3]:SetText(Levels(limit / 2, true)); f.top[4]:SetText(Levels(limit))
+    -- the unit on the right end ("0 levels"): on the left, "17.4 levels" ran into the half mark (Holger's screenshot,
+    -- 4 Dec 2026)
+    f.top[2]:SetText(Levels(limit / 4, true)); f.top[3]:SetText(Levels(limit / 2, true))
+    f.top[4]:SetText(Levels(limit, true))
     local red, min = RedLimit(), DurabilityMin()
     local at = { 0, WEAR_YELLOW, red, 100 }
     for i = 1, 3 do
@@ -485,6 +483,8 @@ local function ShowScale(a, w, limit)
     f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
     f:Show()
 end
+local CHILD = "    "                   -- the indent of a row that is part of the one above it
+local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.TOTAL_WEAR_TEXT = "The condition of every equipped item, each counted as much as the game makes its slot worth: "
     .. "head, chest, legs and the main hand most, rings and neck least."
@@ -749,8 +749,8 @@ function PR.DetailsTipStamp(tip, guid)
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
--- in its quality colour, the item level, Wear & tear in its colour, Durability (red or yellow when worn), Age in the
--- colour of its share, what wear & tear is, then the scale.
+-- in its quality colour, the item level, then Condition with Durability and Age under it, each in its colour, what
+-- condition is in grey, then the scale.
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
     if tip == REQUIRED_TIP or tip == OTHERS_TIP then AddOnsTooltip(guid, tip); return end
@@ -762,9 +762,12 @@ function PR.DetailsTooltip(tip, guid)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
         local up = PR.Row(guid, "pawn")
         if up and up.known and up.slots[s.slot] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
-        local age, req = Age(guid, s)
+        local age = Age(guid, s)
         local limit = Limit(guid, s)
         local wear, a, w = PR.WearAndTear(age, d, limit)
+        -- one block (Holger, 4 Dec 2026): Condition, then Durability and Age indented under it, an empty line before and
+        -- after; then the explanation in grey; then the scale
+        T:AddLine(" ")
         if wear then
             local c = PR.WearColor(wear)
             T:AddDoubleLine("Condition", select(2, Left(wear)), 1, 1, 1, c[1], c[2], c[3])
@@ -773,26 +776,18 @@ function PR.DetailsTooltip(tip, guid)
         end
         if d then
             local c = PR.DurabilityColor(d[1], d[2])
-            local r, g, b = 1, 1, 1
-            if c ~= GREEN then r, g, b = c[1], c[2], c[3] end
-            T:AddDoubleLine("Durability", ("%d / %d (%d%%)"):format(d[1], d[2], Pct(d)), 1, 1, 1, r, g, b)
+            T:AddDoubleLine(CHILD .. "Durability", Pct(d) .. "%", 1, 1, 1, c[1], c[2], c[3])
         else
-            T:AddDoubleLine("Durability", d == false and "Unknown" or "None", 1, 1, 1, 0.6, 0.6, 0.6)
+            T:AddDoubleLine(CHILD .. "Durability", d == false and "Unknown" or "None", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         if age then
             local c = PR.WearColor(a)
-            T:AddDoubleLine("Age", ("%d %s"):format(age, age == 1 and "level" or "levels"), 1, 1, 1, c[1], c[2], c[3])
+            T:AddDoubleLine(CHILD .. "Age", PR.AgeWord(a), 1, 1, 1, c[1], c[2], c[3])
         else
-            T:AddDoubleLine("Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+            T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
-        if age then
-            local quals = PR.Get(guid, "game.itemQualities")
-            local at, top = PR.WornOutLevel(req, s.itemID and quals and quals[s.itemID], PR.GameState(guid).level)
-            T:AddDoubleLine("Worn out at", at and ("level " .. at) or ("Not before level " .. top), 1, 1, 1, 1, 1, 1)
-        else
-            T:AddDoubleLine("Worn out at", age == false and "Never" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
-        end
-        T:AddLine(PR.WEAR_TEXT, 1, 0.82, 0, true)
+        T:AddLine(" ")
+        T:AddLine(PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
         ShowScale(a, w, limit)
         return
     end

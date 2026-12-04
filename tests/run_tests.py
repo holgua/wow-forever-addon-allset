@@ -2957,38 +2957,29 @@ awl = lambda a, lim: round(g47.PR.AgeWear(a, None, lim), 2)
 check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 85, 100, 100]
       and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 100],
       "details: the curve scales with the limit: half at a quarter, the red limit at half, 100%% at the limit")
-# "Worn out at" is a character level (Holger, 3 Dec 2026: "17.1 levels" read like level 17.1): the first level where the
-# item's age reaches the age limit of that level, which shrinks as the wearer levels
-def wol(req, q=None, lv=None):
-    r = g47.PR.WornOutLevel(req, q, lv)
-    return r if isinstance(r, tuple) else (r,)
-check(wol(17, 2, 22) == (32,) and wol(5) == (23,) and wol(12) == (28,) and wol(1) == (19,) and wol(0) == (19,),
-      "details: worn out at: Holger's Defender Girdle (requires 17, Uncommon) at level 32; from level 5 at 23: %r"
-      % [wol(17, 2, 22), wol(5), wol(12), wol(1), wol(0)])
-check(wol(55, 4) == (None, 60) and wol(55, 2) == (None, 60) and wol(52, 2) == (60,) and wol(58, 4, 70) == (70,),
-      "details: worn out at: nothing by level 60 gives none and the level searched to; past 60 the limit stays 8 times "
-      "rarity: %r" % [wol(55, 4), wol(55, 2), wol(52, 2), wol(58, 4, 70)])
-def wol_ref(req, f, top=60):      # the same by hand: the first level whose age reaches its limit
-    for l in range(max(1, int(req)), top + 1):
-        n = 20 if l <= 10 else (8 if l >= 60 else 20 - 12 * (l - 10) / 50)
-        if l - req >= n * f - 1e-9:
-            return l
-check(all(wol(r, q)[0] == wol_ref(r, f) for r in range(0, 61) for q, f in ((0, .75), (1, .9), (2, 1), (3, 1.25), (4, 1.5))),
-      "details: worn out at: every required level and rarity as worked out by hand")
+# Age in words (Holger's pick A, 4 Dec 2026): New up to a quarter of the age limit, Worn up to half, Old beyond, the
+# same bands as the scale's colours
+aw = lambda a, lim: g47.PR.AgeWord(g47.PR.AgeWear(a, None, lim))
+check([aw(a, 20) for a in (0, 5, 5.1, 10, 10.1, 20, 30)] == ["New", "New", "Worn", "Worn", "Old", "Old", "Old"]
+      and [aw(a, 17.4) for a in (4.3, 4.4, 8.7, 8.8)] == ["New", "Worn", "Worn", "Old"],
+      "details: age words: New to a quarter of the limit, Worn to half, Old beyond: %r"
+      % [aw(a, 20) for a in (0, 5, 5.1, 10, 10.1, 20, 30)])
 WEAR_TEXT = ("Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its wearer). "
              "Age wears faster at higher levels; better items last longer.")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Condition  4%", "Durability  None",
-               "Age  16 levels", "Worn out at  level 23", WEAR_TEXT] + SCALE_ROOM,
-              [GREY, WHITE, WHITE, RED, GREY, RED, WHITE, GOLD] + [GOLD] * 4),
-      "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, its age "
-      "limit, what wear & tear is: %r" % (tip,))
+EXPLAIN = (0.66, 0.66, 0.66)
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  4%", "    Durability  None",
+               "    Age  Old", " ", WEAR_TEXT] + SCALE_ROOM,
+              [GREY, WHITE, WHITE, GOLD, RED, GREY, RED, GOLD, EXPLAIN] + [GOLD] * 4),
+      "details: a slot's tooltip (Holger, 4 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
+      "condition with durability (none for a ring) and age in words indented under it, then what condition is in "
+      "grey: %r" % (tip,))
 sf = g47.PR.wearScale
 x = lambda w: 62 + (100 - w) * 230 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(16)), 2) and not sf.durMark.shown
-      and [sf.top[i].text for i in range(1, 5)] == ["0", "4.3", "8.7", "17.4 levels"]
+      and [sf.top[i].text for i in range(1, 5)] == ["0 levels", "4.3", "8.7", "17.4"]
       and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
       and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(50), x(70), x(100)]
       and [round(sf.bands[i].w, 2) for i in range(1, 4)] == [115, 46, 69]
@@ -3008,16 +2999,16 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       and dc(39, 100, 40) == RED and dc(40, 100, 40) == YELLOW,
       "details: durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
-check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Condition  20%", "Durability  20 / 100 (20%)",
-               "Age  9 levels", "Worn out at  level 28", WEAR_TEXT] + SCALE_ROOM,
-              [GREY, WHITE, WHITE, RED, RED, RED, WHITE, GOLD] + [GOLD] * 4),
+check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", " ", "Condition  20%", "    Durability  20%",
+               "    Age  Old", " ", WEAR_TEXT] + SCALE_ROOM,
+              [GREY, WHITE, WHITE, GOLD, RED, RED, RED, GOLD, EXPLAIN] + [GOLD] * 4),
       "details: a worn item's tooltip: durability in red: %r" % (tip,))
 sf = g47.PR.wearScale
 check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(9)), 2)
       and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
 tip = w47.hover(LEAD, "Equipment/", -3)
-check(tip[0][3:6] == ["Condition  88%", "Durability  70 / 70 (100%)", "Age  1 level"] and tip[1][3:6] == [GREEN, WHITE, GREEN],
-      "details: a sound item's durability in white; one level: %r" % (tip,))
+check(tip[0][4:7] == ["Condition  88%", "    Durability  100%", "    Age  New"] and tip[1][4:7] == [GREEN, GREEN, GREEN],
+      "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then): %r" % (tip,))
 check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
@@ -3162,14 +3153,14 @@ for lvl, dashed, plain in ((10, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18}, (15, 7,
         check(dl[16]["icon"] == 130016 and dl[16]["text"] == "" and dl[16]["border"] is not None,
               "details: an item that requires no level: framed like any other: %r" % dl[16])
         tip = wl.hover(SOLO, "Equipment/", -16)
-        check(tip[0][5] == "Age  0 levels",
+        check(tip[0][6] == "    Age  New",
               "details: no required level: aged from its item level, 30 at level 10: none: %r" % (tip,))
         # No wear & tear prints "0%", never "-0%" (Holger in game, 3 Dec 2026: the game's Lua rounds a tiny negative
         # number up to -0)
         wl.g(SOLO).DURABILITY[16][1] = 105
         wl.fire(SOLO, "UPDATE_INVENTORY_DURABILITY"); wl.run(2)
         tip = wl.hover(SOLO, "Equipment/", -16)
-        check(tip[0][3:6] == ["Condition  100%", "Durability  105 / 105 (100%)", "Age  0 levels"],
+        check(tip[0][4:7] == ["Condition  100%", "    Durability  100%", "    Age  New"],
               "details: an item with no wear & tear shows 0%%, not -0%%: %r" % (tip,))
 
 # Each item framed in its quality colour from Common up, as the character window does; a Poor item has no frame; a
@@ -3182,17 +3173,13 @@ dq = wq.details(SOLO)["doll"]
 check(dq[16]["border"] is None and dq[5]["border"] == (0.0, 0.44, 0.87) and dq[1]["border"] == (0.64, 0.21, 0.93),
       "details: a Poor item unframed, a Rare one in blue, an Epic one in purple: %r"
       % {s: dq[s]["border"] for s in (1, 5, 16)})
-tq = {s: [l for l in wq.hover(SOLO, "Equipment/", -s)[0] if l.startswith("Worn out at")] for s in (1, 5, 16)}
 # An item that requires no level (the Ring of Iron Will on Forever, Holger in game, 3 Dec 2026) is aged from its item
 # level: the helm, item level 24, is 6 levels old at 30; a shirt has no age
 th = wq.hover(SOLO, "Equipment/", -1)[0]
 ts = wq.hover(SOLO, "Equipment/", -4)[0]
-check(th[5] == "Age  6 levels" and th[3].startswith("Condition  ") and th[3] != "Condition  Unknown"
-      and ts[3:6] == ["Condition  Unknown", "Durability  None", "Age  None"] and ts[6] == "Worn out at  Never",
+check(th[6] == "    Age  Worn" and th[4].startswith("Condition  ") and th[4] != "Condition  Unknown"
+      and ts[4:7] == ["Condition  Unknown", "    Durability  None", "    Age  None"],
       "details: no required level: age from the item level; a shirt none: %r %r" % (th, ts))
-check(tq == {5: ["Worn out at  level 43"], 16: ["Worn out at  level 40"], 1: ["Worn out at  level 43"]},
-      "details: worn out at a level that rarity moves: a Poor item of level 30 at 40, a Rare one of 27 at 43, an Epic "
-      "one of 24 at 43: %r" % tq)
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
 # Pawn's upgrade arrows (Holger, 3 Dec 2026): with Pawn installed, AllSet asks it about the gear in the bags and marks the
