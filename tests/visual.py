@@ -181,7 +181,7 @@ def run(ns):
         t = g.DEBUG_HOVER(doll_row, -i, "AllSetDetailsPanel", True)
         return list(t.lines.values()) if t else []
 
-    # Each slot's bar fills with what is left: 100% minus the wear & tear its tooltip says
+    # Each slot's bar is as full as the wear & tear its tooltip says: both what is left, 100% new, 0% worn out
     bad, n_slots = [], 0
     for i, cell in enumerate(cells, 1):
         if not cell.shown:
@@ -196,9 +196,9 @@ def run(ns):
         if wear is None:
             if fill:
                 bad.append("%s: a bar, but no wear & tear in its tooltip" % slot)
-        elif abs(fill / track_w * 100 - (100 - wear)) > 1.5:
-            bad.append("%s: bar %.0f%% full, tooltip says %d%% wear & tear" % (slot, fill / track_w * 100, wear))
-    ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is 100%% minus the wear & tear in its tooltip %s" % bad)
+        elif abs(fill / track_w * 100 - wear) > 1.5:
+            bad.append("%s: bar %.0f%% full, tooltip says wear & tear %d%%" % (slot, fill / track_w * 100, wear))
+    ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is as full as the wear & tear in its tooltip %s" % bad)
     for i, cell in enumerate(cells, 1):
         lines = hover_cell(i)
         for name, sid, what in (("Chest", "chest", "worn chest"), ("Neck", "neck", "empty neck slot, below level 13")):
