@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.121-alpha
+
+- **The Condition map, softer.** Hovering Condition shows a map shaded from red to green with lines where the condition is 75%, 50% and 30%; every item is round in a ring of its quality colour on a glow of its condition's colour, the worst ringed in white.
+
 ## 0.120-alpha
 
 - **Spells to learn counts every spell the trainer lists.** A higher rank of a spell you already have (Seal of the Crusader 2, Devotion Aura 3) counted as learned. Open your class trainer once after updating: until then the row says Unknown.
