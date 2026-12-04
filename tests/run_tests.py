@@ -134,6 +134,11 @@ class World:
         self.known[name] = self.members[idx]
         g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
         g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
+        # The leader's required add-ons: an empty list, as a leader who cleared it, so the scenarios about other rules
+        # aren't about Pawn and Questie; required=None for the list AllSet ships with (nothing saved yet)
+        req = m.get("required", [])
+        if req is not None:
+            g.AllSetDB = lua.table_from({"requiredAddOns": lua.table_from(list(req))})
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         lua.execute(MOCK)
@@ -672,8 +677,10 @@ w.slash(LEAD, "help")
 check("/allset post" in "".join(w.prints(LEAD)), "help lists commands")
 
 # 20. Required add-ons: the leader picks them; every player's row says what they have
-def addon_party():
+def addon_party(shipped=False):
     p = party()
+    if shipped:                             # the leader's list as AllSet ships it, nothing saved yet
+        p[0]["required"] = None
     p[0]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
     p[1]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
     p[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded"}
@@ -687,8 +694,13 @@ def kinds_of(msgs):
     return k
 
 
-w20 = World(addon_party())
+w20 = World(addon_party(shipped=True))
 w20.slash(LEAD, "addons")
+check(w20.prints(LEAD)[-1].endswith("Required add-ons (2 of 10): Pawn, Questie."),
+      "the list AllSet ships with (Holger's pick, 4 Dec 2026): " + w20.prints(LEAD)[-1])
+w20.slash(LEAD, "unrequire pawn")
+check(w20.prints(LEAD)[-1].endswith("Required add-ons (1 of 10): Questie."), "unrequire a default: " + w20.prints(LEAD)[-1])
+w20.slash(LEAD, "unrequire questie")
 check(w20.prints(LEAD)[-1].endswith("No required add-ons. Add one: /allset require <name>"), "empty list: " + w20.prints(LEAD)[-1])
 w20.slash(LEAD, "require bug")
 check(w20.prints(LEAD)[-1].endswith('Several add-ons match "bug": BugSack, BugGrabber. Type more of the name.'),
@@ -703,7 +715,8 @@ check(w20.prints(LEAD)[-1].endswith("Required add-ons (2 of 10): BugSack, Detail
 w20.slash(LEAD, "require Details")
 check(w20.prints(LEAD)[-1].endswith("Details is already required."), "no duplicates")
 check(len(w20.sent) == 0, "changing the list before any check sends nothing")
-check(list(w20.g(LEAD).AllSetDB.required.values()) == ["BugSack", "Details"], "list is saved")
+check(list(w20.g(LEAD).AllSetDB.requiredAddOns.values()) == ["BugSack", "Details"]
+      and w20.g(LEAD).AllSetDB.required is None, "list is saved")
 
 w20.slash(LEAD, ""); w20.run(3.5)
 check(w20.badge(LEAD, "Borin Stonehand") == ("installed", False), "all required add-ons loaded: green")
@@ -989,28 +1002,33 @@ w31.g(LEAD).PR.HideDebugPanel()
 # ---------------------------------------------------------------------------
 # Layers: state, rules and display are separate
 # ---------------------------------------------------------------------------
-wl = World(addon_party())
+wl = World(addon_party(shipped=True))
 gl = wl.g(LEAD)
 rules = [r.name for r in gl.PR.DEFAULT_RULES.values()]
 check(rules == ["has-allset", "required-addons", "unspent-talent-points", "durability", "reagents"], "default rules, in one table: %r" % rules)
 check(gl.PR.DEFAULT_RULES[3].settings.enabled, "default rules: unspent talent points are on")
 check(gl.PR.DEFAULT_RULES[4].settings.enabled and gl.PR.DEFAULT_RULES[4].settings.min == 30,
       "default rules: durability is on, lowest item at least 30%")
-check(gl.PR.DEFAULT_RULES[1].always and len(list(gl.PR.DEFAULT_RULES[2].settings.required.values())) == 0,
-      "default rules: 'has AllSet' is always on, the required add-ons list starts empty")
+check(gl.PR.DEFAULT_RULES[1].always and list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"],
+      "default rules: 'has AllSet' is always on, the required add-ons list starts with Pawn and Questie")
 wl.slash(LEAD, ""); wl.run(3.5)
 cira, dax = wl.guid("Cira Moonwhisper"), wl.guid("Dax Ironfoot")
+v = gl.PR.Violation(cira, "required-addons")
+check(wl.badge(LEAD, "Cira Moonwhisper")[0] == "notready"
+      and v and [(x.name, x.letter) for x in v.problems.values()] == [("Pawn", "M"), ("Questie", "M")],
+      "fresh install: without Pawn and Questie a player isn't ready")
+wl.slash(LEAD, "unrequire pawn"); wl.slash(LEAD, "unrequire questie"); wl.run(3.5)
 check(wl.badge(LEAD, "Cira Moonwhisper")[0] == "installed" and len(list(gl.PR.Violations(cira).values())) == 0,
-      "fresh install: a disabled add-on nobody requires breaks no rule")
+      "an empty list: a disabled add-on nobody requires breaks no rule")
 dv = [v.rule for v in gl.PR.Violations(dax).values()]
-check(dv == ["has-allset"], "fresh install: only 'has AllSet' can turn a badge orange (%r)" % dv)
+check(dv == ["has-allset"], "an empty list: only 'has AllSet' can turn a badge orange (%r)" % dv)
 wl.slash(LEAD, "require bugsack"); wl.run(3.5)
 check(gl.PR.State(cira, "party2") == "installed" and gl.PR.Look(cira, "party2") == "notready",
       "state has no judgement: Cira has AllSet; the rule adds 'not ready' on top")
 v = gl.PR.Violation(cira, "required-addons")
 check(v and [(x.name, x.letter) for x in v.problems.values()] == [("BugSack", "O")], "the rule names what fails")
-check(len(list(gl.PR.DEFAULT_RULES[2].settings.required.values())) == 0
-      and list(gl.AllSetDB.required.values()) == ["BugSack"],
+check(list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"]
+      and list(gl.AllSetDB.requiredAddOns.values()) == ["BugSack"],
       "the leader's list is saved as an override; the shipped defaults stay as they are")
 ok = wl.clients[LEAD].execute("""
     local saved = {}
@@ -2658,7 +2676,7 @@ check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the po
 DETAILS = ["AddOns", "Talents", "Bags", "Consumables", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categories in order, AddOns on top (Holger, "
       "4 Dec 2026): %r" % dp["groups"])
-check(dp["groups"][0] == "AddOns: List = AllSet", "details: AllSet alone: the list says AllSet: %r" % dp["groups"][0])
+check(dp["groups"][0] == "AddOns: List = |cff40e640AllSet|r", "details: AllSet alone: the list says AllSet: %r" % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
@@ -3926,10 +3944,11 @@ check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" a
       "addons: every folder still in the row for the required add-ons rule, modules and libraries too")
 o_ = wa_.open(LEAD, "Borin Stonehand")
 da_ = wa_.details(LEAD)
-check(da_["rows"]["AddOns/List"] == "AllSet, Bagnon, CircleA, DBM, Questie,\nWeakAuras, |cff808080Auctionator (disabled)|r,\n"
+check(da_["rows"]["AddOns/List"] == "|cff40e640AllSet|r, Bagnon, CircleA, DBM, Questie,\nWeakAuras, |cff808080Auctionator (disabled)|r,\n"
       "|cff808080Leatrix Plus (out of date)|r",
       "addons: the list: each main add-on once by its short name (the tag <DBM> starts its title with), A to Z by "
-      "letters and digits, the ones not loaded last in grey with the game's word for why; lines broken only after a "
+      "letters and digits, the ones not loaded last in grey with the game's word for why, AllSet green; lines broken "
+      "only after a "
       "comma: %r" % da_["rows"]["AddOns/List"])
 t_ = wa_.hover(LEAD, "AddOns/List", 0)
 check(t_ is not None and t_[0] == ["AddOns", "AllSet  %s" % ga_.PR.Get(BO_, "allset.version"), "Bagnon  10.2.4",
@@ -3949,6 +3968,53 @@ check(not [m for m in kinds_sent(wa_, start) if m.startswith("K;")],
 wa_.open(LEAD, "Dax Ironfoot")
 check(wa_.details(LEAD)["rows"]["AddOns/List"] == "Unknown" and wa_.hover(LEAD, "AddOns/List", 0) is None,
       "addons: a player without AllSet: Unknown, no tooltip")
+# Required add-ons in the list (Holger's pick C, 4 Dec 2026): AllSet ships with Pawn and Questie required. In the
+# leader's details panel AllSet and the required add-ons are green, a required one not loaded orange with its word,
+# and a required one the player doesn't have last in orange, "(missing)"; the tooltip in the same colours
+pr = party()
+pr[0]["required"] = None
+pr[1]["addons"] = {"Pawn": dict(state="loaded", version="2.9.6"), "Questie": dict(state="disabled", version="9.5.1"),
+                   "Bagnon": "loaded"}
+pr[2]["addons"] = {"Pawn": "loaded", "Questie": "loaded"}
+wr_ = World(pr)
+wr_.slash(LEAD, ""); wr_.run(10)
+gr_ = wr_.g(LEAD)
+check(wr_.badge(LEAD, "Borin Stonehand")[0] == "notready" and wr_.badge(LEAD, "Cira Moonwhisper")[0] == "installed"
+      and wr_.badge(LEAD, "Arin Lightbringer")[0] == "notready",
+      "required by default: Questie disabled or both missing is not ready, both loaded is ready")
+wr_.open(LEAD, "Borin Stonehand")
+check(wr_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
+      == "|cff40e640AllSet|r, Bagnon, |cff40e640Pawn|r, |cffff9933Questie (disabled)|r",
+      "required in the list: AllSet and Pawn green, Questie disabled orange: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
+t_ = wr_.hover(LEAD, "AddOns/List", 0)
+check(t_ is not None and t_[0][1:] == ["AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
+                                       "Bagnon  Unknown", "Pawn  2.9.6", "Questie (disabled)  9.5.1"]
+      and t_[1][1] == (0.25, 0.9, 0.25) and t_[1][2] == (0.5, 0.5, 0.5) and t_[1][3] == (0.25, 0.9, 0.25)
+      and t_[1][4] == (1, 0.6, 0.2),
+      "required in the tooltip: the same colours (an Unknown version grey): %r" % (t_ and (t_[0], t_[1]),))
+wr_.open(LEAD, "Arin Lightbringer")
+check(wr_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
+      == "|cff40e640AllSet|r, |cffff9933Pawn (missing)|r, |cffff9933Questie (missing)|r",
+      "required and missing: last, orange, in the list's order: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
+t_ = wr_.hover(LEAD, "AddOns/List", 0)
+check(t_ is not None and t_[0][2:] == ["Pawn (missing)", "Questie (missing)"] and t_[1][-1] == (1, 0.6, 0.2),
+      "required and missing in the tooltip, orange: %r" % (t_ and (t_[0], t_[1]),))
+wr_.slash(LEAD, "unrequire pawn"); wr_.run(1)
+check(wr_.details(LEAD)["rows"]["AddOns/List"] == "|cff40e640AllSet|r, |cffff9933Questie (missing)|r",
+      "the list follows the leader's list at once: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
+wr_.open(LEAD, "Cira Moonwhisper")
+check(wr_.details(LEAD)["rows"]["AddOns/List"] == "|cff40e640AllSet|r, Pawn, |cff40e640Questie|r",
+      "an add-on no longer required is white again: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
+check(list(gr_.AllSetDB.requiredAddOns.values()) == ["Questie"], "the leader's change is saved")
+# Saved lists from before (AllSetDB.required, empty until a leader filled it): a filled one is kept, an empty one
+# gives way to the defaults
+for old, want in (([], ["Pawn", "Questie"]), (["BugSack"], ["BugSack"]), (None, ["Pawn", "Questie"])):
+    lua_ = wr_.clients["Cira Moonwhisper"]
+    lua_.globals().PR.db = lua_.table_from({"required": lua_.table_from(old)} if old is not None else {})
+    got = list(lua_.globals().PR.Required().values())
+    check(got == want and lua_.globals().PR.db.required is None,
+          "saved list from 0.95-alpha %r: %r, the old key gone (%r)" % (old, want, got))
+
 # unit: plain titles and versions, libraries
 check(ga_.PR.PlainAddOnText("|cff33ff99Bag|r|TInterface\\Icons\\x:16|tnon,  Plus;") == "Bagnon Plus"
       and ga_.PR.PlainAddOnText("v1:2", True) == "v1 2" and ga_.PR.PlainAddOnText("|cffff0000|r") is None,
@@ -3986,7 +4052,7 @@ check(own_ == "AllSet:L,Auctionator:L=11.0.4,Details:L:Details! Damage Meter,For
       "MacroManagerData; not Pawnshop), a version in the title goes to the version, not the title: %s" % own_)
 wc_.open(LEAD, "Borin Stonehand")
 check(wc_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
-      == "AllSet, Auctionator, Details, Forever Buffed, ForeverMail, MacroManager, Pawn, Pawnshop, PRR, Questie",
+      == "|cff40e640AllSet|r, Auctionator, Details, Forever Buffed, ForeverMail, MacroManager, Pawn, Pawnshop, PRR, Questie",
       "addons: the screenshot's add-ons, each once by its short name, no versions: %r"
       % wc_.details(LEAD)["rows"]["AddOns/List"])
 t_ = wc_.hover(LEAD, "AddOns/List", 0)
@@ -4248,7 +4314,7 @@ players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)
 check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
 db = dict(g7.AllSetDB.items())
-check(list(db.keys()) == ["required"] and len(list(db["required"].values())) <= 10,
+check(list(db.keys()) == ["requiredAddOns"] and len(list(db["requiredAddOns"].values())) <= 10,
       "saved variables: only the list of up to 10 add-ons")
 
 # P8. Garbage while an overlay is open in a raid of 40 (it redraws twice a second)
