@@ -170,8 +170,8 @@ def run(ns):
         tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
-    g.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
-    add("tooltip-wear-total", "Tooltip: Cira's Wear & tear row", tooltip(w, LEAD))
+    g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
+    add("tooltip-wear-total", "Tooltip: Cira's Condition row", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     g.PR.RefreshDetailsPanel()
     doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
@@ -189,7 +189,7 @@ def run(ns):
         lines = hover_cell(i)
         g.GameTooltip.Hide(g.GameTooltip)
         n_slots += 1
-        wear = next((int(m.group(1)) for l in lines for m in [re.match(r"Wear & tear  (\d+)%$", l)] if m), None)
+        wear = next((int(m.group(1)) for l in lines for m in [re.match(r"Condition  (\d+)%$", l)] if m), None)
         track_w = (g.RAW(cell, "h") or 0) - 2           # the bar runs up the slot's side, as tall as the slot
         fill = (g.RAW(cell.fill, "h") or 0) if cell.fill.shown else 0
         slot = lines[0] if lines else "slot %d" % i
