@@ -45,12 +45,14 @@ end
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
+local NEUTRAL = { 0.45, 0.45, 0.45 }       -- a bar with no target to meet: Others, full and grey
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 
 -- AddOns, two rows (Holger's pick C, 4 Dec 2026; one comma list of every add-on until then). Required: a bar of the
 -- required add-ons the player has loaded out of all of them, "1 / 3", green when all are, red otherwise (one is
 -- enough for Not ready); the required ones are AllSet and the add-ons this client requires (PR.Required: Pawn and
--- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not.
+-- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not, on a full
+-- grey bar (Holger, 4 Dec 2026: the same look as Required, no target to meet).
 -- Hovering Required lists each required one, AllSet first, then the list's order, with its version in green, or
 -- in orange its state, "Disabled", "Missing"; hovering Others lists the others with their full title and version,
 -- the ones not loaded in grey with their state. Made again only when the row or the required list changes.
@@ -116,7 +118,7 @@ local function AddOnsGroup(guid)
     else
         local c = AddOnsCounts(row)
         pool.KeyTip(Bar(rows, "Required", c.text, c.have, c.total, c.have == c.total and GREEN or RED), REQUIRED_TIP)
-        pool.KeyTip(Add(rows, "Others", c.othersText), OTHERS_TIP)
+        pool.KeyTip(Bar(rows, "Others", c.othersText, 1, 1, NEUTRAL), OTHERS_TIP)
     end
     return Grp("AddOns", rows)
 end
@@ -448,8 +450,11 @@ end
 local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
 local function X(w) return SCALE_LABEL_W + (100 - w) * STRIP_W / 100 end      -- w: wear & tear; 0 on the right
 local STRIP_TOP = -20
-local function ShowScale(a, w, limit)
+local function ShowScale(a, w, limit, noDurability)
     local f = ScaleFrame()
+    -- an item without durability (a ring, an idol): age only, the durability line and its percentages are left out
+    f.durLabel:SetShown(not noDurability)
+    for i = 1, 4 do f.bottom[i]:SetShown(not noDurability) end
     limit = limit or 20
     -- the unit on the right end ("0 levels"): on the left, "17.4 levels" ran into the half mark (Holger's screenshot,
     -- 4 Dec 2026)
@@ -491,6 +496,8 @@ PR.TOTAL_WEAR_TEXT = "The condition of every equipped item, each counted as much
 PR.SHIFT_TEXT = "Shift: how it is worked out"
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
+PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Age wears faster at higher "
+    .. "levels; better items last longer."
 PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its "
     .. "wearer). Age wears faster at higher levels; better items last longer."
 
@@ -774,11 +781,12 @@ function PR.DetailsTooltip(tip, guid)
         else
             T:AddDoubleLine("Condition", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
+        -- an item without durability (d nil: a ring, an idol) is judged by age alone, so it has no Durability row
         if d then
             local c = PR.DurabilityColor(d[1], d[2])
             T:AddDoubleLine(CHILD .. "Durability", Pct(d) .. "%", 1, 1, 1, c[1], c[2], c[3])
-        else
-            T:AddDoubleLine(CHILD .. "Durability", d == false and "Unknown" or "None", 1, 1, 1, 0.6, 0.6, 0.6)
+        elseif d == false then
+            T:AddDoubleLine(CHILD .. "Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         if age then
             local c = PR.WearColor(a)
@@ -787,8 +795,8 @@ function PR.DetailsTooltip(tip, guid)
             T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         T:AddLine(" ")
-        T:AddLine(PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-        ShowScale(a, w, limit)
+        T:AddLine(d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+        ShowScale(a, w, limit, d == nil)
         return
     end
     if tip == WEAR_TIP then                -- the whole character's wear & tear
