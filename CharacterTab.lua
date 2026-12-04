@@ -137,7 +137,8 @@ local function DressModern(b, model, art)
     b.bg = Art("BACKGROUND", art.Background)
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(ICON)
-    local iw, ih = model.Icon and model.Icon.GetSize and model.Icon:GetSize()
+    local iw, ih
+    if type(model.Icon) == "table" and model.Icon.GetSize then iw, ih = model.Icon:GetSize() end
     icon:SetSize(iw and iw > 0 and iw or ICON_SIZE, ih and ih > 0 and ih or ICON_SIZE)
     icon:SetTexCoord(ICON_TRIM, 1 - ICON_TRIM, ICON_TRIM, 1 - ICON_TRIM)
     icon:SetPoint("CENTER", b, "CENTER", ICON_X, 0)
