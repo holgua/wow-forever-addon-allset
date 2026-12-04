@@ -62,7 +62,7 @@ local function Expected(t, hi)
     t = Plain(t)
     local free, total = t:match("^(%d+) / (%d+) free$")
     if free then return total + 0 > 0 and (total - free) / total or 0 end
-    local pct = t:match("^(%d+)%%$") or t:match("^(%d+)%% left$")
+    local pct = t:match("^(%d+)%%$")
     if pct then return pct / 100 end
     local left = t:match("^(%d+) left$")
     if left then return hi > 0 and math.min(left + 0, hi) / hi or 0 end

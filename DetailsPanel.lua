@@ -393,6 +393,14 @@ local function Whole(w)
     local n = math.ceil(w - 1e-9)
     return n > 0 and n or 0
 end
+-- What is left of an item, or of the whole character, as every bar and tooltip shows wear & tear: 100% minus it, 100%
+-- new, 0% worn out ("76%"; Holger, 4 Dec 2026: no "left", the number always reads 100% good, 0% bad)
+local leftText = {}
+local function Left(w)
+    local n = 100 - Whole(w)
+    leftText[n] = leftText[n] or (n .. "%")
+    return n, leftText[n]
+end
 local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
 
 -- The scale at the bottom of an item's tooltip: a strip of what is left of the item, worn out on the left in red to new
@@ -468,13 +476,13 @@ local function ShowScale(a, w, limit)
     f:Show()
 end
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
-PR.TOTAL_WEAR_TEXT = "The wear & tear of every equipped item, each counted as much as the game makes its slot worth: "
+PR.TOTAL_WEAR_TEXT = "The condition of every equipped item, each counted as much as the game makes its slot worth: "
     .. "head, chest, legs and the main hand most, rings and neck least."
 PR.SHIFT_TEXT = "Shift: how it is worked out"
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
-PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
-    .. "Age wears faster at higher levels; better items last longer."
+PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its "
+    .. "wearer). Age wears faster at higher levels; better items last longer."
 
 -- The bars' tooltips (Holger, 3 Dec 2026): what the bar counts, item by item, then its colour scale with this player
 -- marked. The list is a row of its own (bagList, foodList), fetched only while the mouse is on the bar
@@ -736,9 +744,9 @@ function PR.DetailsTooltip(tip, guid)
         local wear, a, w = PR.WearAndTear(age, d, limit)
         if wear then
             local c = PR.WearColor(wear)
-            T:AddDoubleLine("Wear & tear", Whole(wear) .. "%", 1, 1, 1, c[1], c[2], c[3])
+            T:AddDoubleLine("Condition", select(2, Left(wear)), 1, 1, 1, c[1], c[2], c[3])
         else
-            T:AddDoubleLine("Wear & tear", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+            T:AddDoubleLine("Condition", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         if d then
             local c = PR.DurabilityColor(d[1], d[2])
@@ -772,10 +780,10 @@ function PR.DetailsTooltip(tip, guid)
         local red = RedLimit()
         T:SetText("Equipment", 0.6, 0.6, 0.6)
         local c = PR.WearColor(total, red)
-        T:AddDoubleLine("Wear & tear", Whole(total) .. "%", 1, 1, 1, c[1], c[2], c[3])
+        T:AddDoubleLine("Condition", select(2, Left(total)), 1, 1, 1, c[1], c[2], c[3])
         local wc = PR.WearColor(worst, red)
-        T:AddDoubleLine("Worst item", ("%s %s%s%%|r"):format(ItemName(guid, PR.Row(guid, "equipment").slots[slot]),
-            ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), Whole(worst)), 1, 1, 1, 1, 1, 1)
+        T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Row(guid, "equipment").slots[slot]),
+            ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), select(2, Left(worst))), 1, 1, 1, 1, 1, 1)
         local rc = reds > 0 and RED_TEXT or GREEN_TEXT
         T:AddDoubleLine("Items in red", reds > 0 and ("%d of %d"):format(reds, n) or "None", 1, 1, 1, rc[1], rc[2], rc[3])
         if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
@@ -1033,18 +1041,12 @@ function PR.ShowWearCharts(guid)
     f:Show()
 end
 
--- What is left of a wear & tear, as the total's bar shows it: 100% minus the wear & tear the tooltip shows ("76% left")
-local leftText = {}
-local function Left(w)
-    local n = 100 - Whole(w)
-    leftText[n] = leftText[n] or (n .. "% left")
-    return n, leftText[n]
-end
 
 -- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
 -- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, like the slot bars ("less is worse"), with
--- that number on it, "76% left", in the wear & tear's colour (Holger, 3 Dec 2026: "24%" on a bar three quarters full
--- didn't add up)
+-- that number on it, "76%", in the wear & tear's colour (Holger, 3 Dec 2026: "24%" on a bar three quarters full
+-- didn't add up; 4 Dec 2026: "76% left" before, the "left" dropped). Its label is "Condition" (Holger, 4 Dec 2026:
+-- "Wear & tear" until then, which read backwards with 100% good)
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
     if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
@@ -1053,9 +1055,9 @@ local function EquipmentGroup(guid)
     local total = PR.TotalWear(guid, row)
     if total then
         local left, text = Left(total)
-        pool.KeyTip(Bar(rows, "Wear & tear", text, left, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
+        pool.KeyTip(Bar(rows, "Condition", text, left, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
     else
-        Add(rows, "Wear & tear", "Unknown")
+        Add(rows, "Condition", "Unknown")
     end
     DollRow(rows, guid, row)
     return Grp("Equipment", rows)

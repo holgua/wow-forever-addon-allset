@@ -171,8 +171,8 @@ def run(ns):
         tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
-    g.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
-    add("tooltip-wear-total", "Tooltip: Cira's Wear & tear row", tooltip(w, LEAD))
+    g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
+    add("tooltip-wear-total", "Tooltip: Cira's Condition row", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     g.PR.RefreshDetailsPanel()
     doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
@@ -182,7 +182,7 @@ def run(ns):
         t = g.DEBUG_HOVER(doll_row, -i, "AllSetDetailsPanel", True)
         return list(t.lines.values()) if t else []
 
-    # Each slot's bar fills with what is left: 100% minus the wear & tear its tooltip says
+    # Each slot's bar is as full as the wear & tear its tooltip says: both what is left, 100% new, 0% worn out
     bad, n_slots = [], 0
     for i, cell in enumerate(cells, 1):
         if not cell.shown:
@@ -190,16 +190,16 @@ def run(ns):
         lines = hover_cell(i)
         g.GameTooltip.Hide(g.GameTooltip)
         n_slots += 1
-        wear = next((int(m.group(1)) for l in lines for m in [re.match(r"Wear & tear  (\d+)%$", l)] if m), None)
+        wear = next((int(m.group(1)) for l in lines for m in [re.match(r"Condition  (\d+)%$", l)] if m), None)
         track_w = (g.RAW(cell, "h") or 0) - 2           # the bar runs up the slot's side, as tall as the slot
         fill = (g.RAW(cell.fill, "h") or 0) if cell.fill.shown else 0
         slot = lines[0] if lines else "slot %d" % i
         if wear is None:
             if fill:
                 bad.append("%s: a bar, but no wear & tear in its tooltip" % slot)
-        elif abs(fill / track_w * 100 - (100 - wear)) > 1.5:
-            bad.append("%s: bar %.0f%% full, tooltip says %d%% wear & tear" % (slot, fill / track_w * 100, wear))
-    ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is 100%% minus the wear & tear in its tooltip %s" % bad)
+        elif abs(fill / track_w * 100 - wear) > 1.5:
+            bad.append("%s: bar %.0f%% full, tooltip says wear & tear %d%%" % (slot, fill / track_w * 100, wear))
+    ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is as full as the wear & tear in its tooltip %s" % bad)
     for i, cell in enumerate(cells, 1):
         lines = hover_cell(i)
         for name, sid, what in (("Chest", "chest", "worn chest"), ("Neck", "neck", "empty neck slot, below level 13")):
