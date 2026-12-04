@@ -125,8 +125,17 @@ local function Obj(kind, parent)
     function o:SetFont(file, size, flags) self.font, self.fontSize, self.fontFlags = file, size, flags end
     -- 12 per line, about 5.5 wide per character: a line holds as much as the width set allows (30 characters without one)
     function o:GetStringHeight()
-        local n, w = #(rawget(self, "text") or ""), rawget(self, "w")
-        return 12 * math.max(1, math.ceil(n / (w and math.max(1, math.floor(w / 5.5)) or 30)))
+        local text, w = rawget(self, "text") or "", rawget(self, "w")
+        local per = w and math.max(1, math.floor(w / 5.5)) or 30
+        if not text:find("\n", 1, true) then return 12 * math.max(1, math.ceil(#text / per)) end   -- no garbage
+        local lines = 0
+        for para in (text .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#para / per)) end
+        return 12 * lines
+    end
+    -- the text on one line, colour codes left out: 5.5 per character, as above
+    function o:GetStringWidth()
+        local t = tostring(rawget(self, "text") or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        return 5.5 * #t
     end
     function o:SetPoint(point, rel, relPoint, x, y)
         self.point, self.rel, self.relPoint, self.x, self.y = point, rel, relPoint, x, y
@@ -583,17 +592,33 @@ C_Item.GetItemInfo = function(id)
     return getItemInfo(id)
 end
 HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
-C_AddOns = { GetAddOnMetadata = function(_, field) if field == "Version" then return VERSION_STR end end }
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
 -- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt
 local INFO = { loaded = { true }, disabled = { false, "DISABLED" }, outdated = { false, "INTERFACE_VERSION" },
                dep_missing = { false, "DEP_MISSING" }, dep_disabled = { false, "DEP_DISABLED" },
                ondemand = { true, "DEMAND_LOADED" }, corrupt = { false, "CORRUPT" } }
+C_AddOns = {}
 local function FindAddOn(x)
     if type(x) == "number" then return ADDONS[x] end
     for _, a in ipairs(ADDONS) do if a.folder:lower() == tostring(x):lower() then return a end end
 end
 C_AddOns.GetNumAddOns = function() return #ADDONS end
+-- TOC fields: AllSet's Version is VERSION_STR; another add-on's Title, Version and X-Category from ADDONS (title,
+-- version, category), its RequiredDeps from deps
+C_AddOns.GetAddOnMetadata = function(x, field)
+    local a = FindAddOn(x)
+    if field == "Version" and ((a and a.folder == "AllSet") or (not a and tostring(x) == "AllSet")) then return VERSION_STR end
+    if not a then return nil end
+    if field == "Title" then return a.title elseif field == "Version" then return a.version
+    elseif field == "X-Category" then return a.category end
+end
+C_AddOns.GetAddOnDependencies = function(x)
+    local a = FindAddOn(x)
+    if not (a and a.deps) then return end
+    local deps = {}
+    for i, d in ipairs(a.deps) do deps[i] = d end
+    return (table.unpack or unpack)(deps)
+end
 C_AddOns.GetAddOnInfo = function(x)
     local a = FindAddOn(x)
     if not a then
@@ -812,10 +837,16 @@ function DEBUG_PANEL(frameName)
                 "keys and values wrap between words, never inside one")
             local bar = rawget(l, "bar")
             local text = l.value:GetText()
+            local list = rawget(l, "list")               -- a list row (p.List): its text, under the key "List"
+            local key = l.key:GetText()
+            if list and list.shown then
+                assert(not l.key.shown and not l.value.shown, "a list row shows no key or value")
+                text, key = list:GetText(), "List"
+            end
             if bar and bar.shown then
                 assert(not l.value.shown, "a bar's row shows no text value beside it")
                 text = bar.text:GetText()
-                bars[d.path .. "/" .. l.key:GetText()] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b }
+                bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b }
             end
             if (rawget(l, "nSegs") or 0) > 0 then
                 assert(not l.value.shown and not (bar and bar.shown), "a row of blocks shows no text or bar beside it")
@@ -825,7 +856,7 @@ function DEBUG_PANEL(frameName)
                     assert(b.shown and b.w and b.w > 0, "every block drawn with a width")
                     list[j] = { r = b.r, g = b.g, b = b.b, value = b.value, max = b.max, w = b.w, x = b.x }
                 end
-                segs[d.path .. "/" .. l.key:GetText()] = list
+                segs[d.path .. "/" .. key] = list
                 text = l.nSegs .. " blocks"
             end
             local dl = rawget(l, "doll")
@@ -868,16 +899,16 @@ function DEBUG_PANEL(frameName)
                 text = "doll"
             end
             local icon = rawget(l, "icon")
-            if icon and icon.shown then icons[d.path .. "/" .. l.key:GetText()] = icon.tex end
+            if icon and icon.shown then icons[d.path .. "/" .. key] = icon.tex end
             local v = l.value
             if v.shown and v.r and not (v.r == 1 and v.g == 1 and v.b == 1) then
-                tcolors[d.path .. "/" .. l.key:GetText()] = { v.r, v.g, v.b }
+                tcolors[d.path .. "/" .. key] = { v.r, v.g, v.b }
             end
-            parts[#parts + 1] = l.key:GetText() .. " = " .. text
-            rows[d.path .. "/" .. l.key:GetText()] = text
+            parts[#parts + 1] = key .. " = " .. text
+            rows[d.path .. "/" .. key] = text
             local v = l.value
             local c = (v.r == 1 and v.g == 0.6) and "fail" or (v.g == 0.88 and "pass") or nil
-            if c then colors[d.path .. "/" .. l.key:GetText()] = c end
+            if c then colors[d.path .. "/" .. key] = c end
         end
     end
     Flush()
@@ -890,7 +921,9 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
     local f = _G[frameName or "AllSetDebugPanel"]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
-        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
+        local list = d.kind == "row" and rawget(d.obj, "list")
+        local key = d.kind == "row" and ((list and list.shown) and "List" or d.obj.key:GetText())
+        if d.kind == "row" and d.path .. "/" .. key == rowPath then
             local l = d.obj
             local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
                            or (type(index) == "number" and index > 0 and rawget(l, "segs") and l.segs[index])

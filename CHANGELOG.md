@@ -1,9 +1,15 @@
 # AllSet
 
-## 0.85-alpha
+## 0.86-alpha
 
 - **What is in a player's bags.** Click the Bags row in the details panel, or a special bag's row such as Reagent Bag: a bag window opens beside the panel with that player's bags of that type, each bag with its name, its free slots and every slot in order, the item's icon framed in its quality colour and the stack count. Hover an item for the game's own tooltip, random suffix included ("of the Monkey"). Click the same row again, the window's close button or Esc to close it; the other row switches; a side tab shows another player's bags of the same type. The row you clicked has a gold outline, and the bar's tooltip says what a click does.
 - What is in the bags is fetched from the player's AllSet only while the window shows it: "Checking..." for a second or two, then the bags; your own show at once. Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40.
+
+## 0.85-alpha
+
+- **AddOns on the details panel.** A new AddOns section at the top lists the player's add-ons, each one once, by the name the game's AddOns list shows: Questie, not its libraries, and Deadly Boss Mods, not each of its modules. Loaded add-ons come first, A to Z, then the ones that aren't loaded, in grey with why: "Auctionator (disabled)". The list breaks only between add-ons, never inside a name. Hover it for each add-on's version.
+- The details panel is a little taller. On a screen too short for it, it flows into two columns, as it already did on small screens.
+- Each player's AllSet works out which add-ons belong together from their own add-ons' files (what each one requires, folder names such as Bagnon_Config, and libraries such as Ace3 or LibStub), and sends that with its add-on list, with each add-on's version. Everyone in the group needs this version to see the grouping.
 
 ## 0.84-alpha
 
