@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.100-alpha
+
+- **AllSet's tab on the character window** is as big as the game's side tabs above it, in the same frame.
+- **The tab no longer turns black** while your details panel is open: it lights up like the game's own tabs.
+
 ## 0.99-alpha
 
 - **Condition instead of Wear & tear.** The equipment bar and the item tooltips now say *Condition 76%*, not *Wear & tear 76% left*: one number everywhere, 100% is new, 0% worn out.
