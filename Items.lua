@@ -404,7 +404,8 @@ PR.FOOD_LEVEL_WINDOW = 15
 PR.POTION_MIN_SHARE = 10
 local FOOD_TRIES = 3
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
-local foodKind = {}     -- [itemID] = { buff, food, drink, health, mana, level, amount } or false (none of them); only for items the game has loaded
+-- [itemID] = { buff, food, drink, health, mana, level, amount } or false (none of them); only for items the game has loaded
+local foodKind = {}
 local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
 local healthstone = {}   -- [itemID] = true: a Healthstone, never counted, listed in the foodList row
 local foodPending, petFoodPending, upgradesPending = false, false, false
