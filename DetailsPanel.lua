@@ -281,9 +281,9 @@ end
 
 -- The level from which an empty slot counts (Holger, 4 Dec 2026): Head and Neck 25, Trinkets 30, Shoulders 15, from
 -- when leveling guides and the auction houses show items for them (Azure Silk Hood at 24, about 140 on the auction
--- house; trinkets only from rare drops before level 50; Rough Bronze Shoulders at 17); Rings 15 and Cloaks 3, the lowest level any item for them requires on WoW
--- Forever (wowforever.wiki.fextralife.com, 3 Dec 2026). An empty slot below that level says when it can first be
--- filled. The other slots have items from level 1: "Not equipped".
+-- house; trinkets only from rare drops before level 50; Rough Bronze Shoulders at 17); Rings 15 and Cloaks 3, the
+-- lowest level any item for them requires on WoW Forever (wowforever.wiki.fextralife.com, 3 Dec 2026). An empty slot
+-- below that level says when it can first be filled. The other slots have items from level 1: "Not equipped".
 local FIRST_LEVEL = { [1] = 25, [2] = 25, [3] = 15, [11] = 15, [12] = 15, [13] = 30, [14] = 30, [15] = 3 }
 PR.SLOT_FIRST_LEVEL = FIRST_LEVEL
 local availableText = {}        -- [slot] = "Available from level 15": made once
