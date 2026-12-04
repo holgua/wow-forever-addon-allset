@@ -241,6 +241,42 @@ def run(ns):
     add("character-window-open", "Character window: AllSet's tab clicked, your details panel right of the side tabs, "
         "the tab lit", dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
 
+    # Pawn's upgrade arrows (Holger, 4 Dec 2026): a ring that replaces Finger 1, and a one-handed weapon with the off hand
+    # empty, which Pawn says fills it: the arrow on the empty Off Hand slot, and its tooltip says so
+    pawn_lua = """
+PawnIsInitialized = true
+PAWN_UP = { [60001] = "|Hitem:50011|h", [60006] = false }
+function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
+function PawnIsItemAnUpgrade(item)
+    local u = PAWN_UP[item.ID]
+    if u == nil then return nil end
+    return { { LocalizedScaleName = "Retribution", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
+end
+GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18 } }
+"""
+    pp = party()[:2]
+    pp[0].update(record=True, window=True, lua=pawn_lua)
+    pp[0]["equipped"] = {1: 24, 5: 27, 11: 22, 16: 30}
+    pp[0]["contents"] = {0: {1: [60001, 1], 2: [60006, 1]}}
+    wpw = World(pp)
+    settle(wpw, [LEAD, pp[1]["name"]])
+    gp = wpw.g(LEAD)
+    add("pawn-details-own", "Details panel: Pawn upgrades in your bags, a ring for Finger 1 and a one-handed weapon for "
+        "the empty Off Hand", details(wpw, LEAD, LEAD, "minimap"))
+    gp.PR.RefreshDetailsPanel()
+    pawn_doll = next(k for k, v in gp.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
+    arrows = []
+    for i, cell in enumerate(_cells(gp), 1):
+        t = gp.DEBUG_HOVER(pawn_doll, -i, "AllSetDetailsPanel", True)
+        lines = list(t.lines.values()) if t else []
+        if cell.shown and cell.arrow.shown and lines:
+            arrows.append(lines[0])
+        if lines and lines[0] == "Off Hand":
+            add("tooltip-slot-off-hand-upgrade", "Tooltip: your empty Off Hand slot, with a Pawn upgrade in the bags",
+                tooltip(wpw, LEAD))
+        gp.GameTooltip.Hide(gp.GameTooltip)
+    ok(sorted(arrows) == ["Finger 1", "Off Hand"], "Pawn's arrow on Finger 1 and on the empty Off Hand slot %s" % arrows)
+
     # /allset selftest in the test client: everything passes; with AllSet's tab or button gone it says so
     def selftest():
         n = len(g.PRINTS)

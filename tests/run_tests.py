@@ -3019,7 +3019,8 @@ function PawnIsItemAnUpgrade(item)
     return { { LocalizedScaleName = "Retribution", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
 end
 GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60002] = { "INVTYPE_HEAD", 18 }, [60003] = { "INVTYPE_TRINKET", 10 },
-            [60004] = { "INVTYPE_FEET", 40 }, [60005] = { "INVTYPE_FINGER", 20 } }
+            [60004] = { "INVTYPE_FEET", 40 }, [60005] = { "INVTYPE_FINGER", 20 }, [60006] = { "INVTYPE_WEAPON", 18 } }
+PAWN_UP[60006] = false
 """
 pawn_party = [dict(name="Borin Stonehand", cls="WARRIOR", addon=True, role="DAMAGER", level=20, map="Westfall"),
               dict(name="Arin Lightbringer", cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall",
@@ -3044,6 +3045,26 @@ tip = wp.hover(LEAD, "Equipment/", -11)
 check(tip[0][3] == g47.PR.UPGRADE_TEXT and tip[1][3] == (0.25, 0.9, 0.25)
       and g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -3)[0],
       "pawn: the slot's tooltip says an upgrade is in the bags, in green, under the item level: %r" % (tip,))
+# A one-handed weapon with the off hand empty: Pawn names no item it replaces (it fills the empty off hand), so the
+# arrow goes on the empty Off Hand slot, which drew no arrow until 0.82-alpha (Holger, 4 Dec 2026: no arrow anywhere)
+wp.clients[LEAD].execute("CONTENTS[0][5] = { 60006, 1 }")
+wp.fire(LEAD, "BAG_UPDATE_DELAYED")
+wp.run(2)
+check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == g47.PR.ToBase36(1 + 1024 + 65536),
+      "pawn: a one-handed weapon that replaces nothing named goes to the empty off hand: %r"
+      % wp.clients[LEAD].eval("PR.OwnRow('pawn').value"))
+arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
+                               "if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do "
+                               "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
+check(sorted(arrows.values()) == [1, 11, 17], "pawn: the arrow on the empty Off Hand slot too: %r" % list(arrows.values()))
+tip = wp.hover(LEAD, "Equipment/", -17)
+check(tip[0] == ["Off Hand", "Not equipped", g47.PR.UPGRADE_TEXT] and tip[1][2] == (0.25, 0.9, 0.25),
+      "pawn: the empty slot's tooltip says an upgrade is in the bags, under Not equipped: %r" % (tip,))
+check(g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -18)[0],
+      "pawn: an empty slot without an upgrade has no Pawn line")
+wp.clients[LEAD].execute("CONTENTS[0][5] = nil")
+wp.fire(LEAD, "BAG_UPDATE_DELAYED")
+wp.run(2)
 bg = wp.guid(LEAD)
 check(wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') "
                                           "return r and r.pawn and r.slots[1] and r.slots[11] and not r.slots[3] end)()" % bg),

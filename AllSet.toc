@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet
 ## Notes: See who in your group is ready for the dungeon without asking: a badge on each group frame. Not ready: a required add-on missing or off, unspent talent points, gear below 30% durability, no class reagent. Click a badge for their gear, bags, food, potions and trainer spells. Everyone needs AllSet.
-## X-Notes-Checked: 0.92-alpha
+## X-Notes-Checked: 0.93-alpha
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
