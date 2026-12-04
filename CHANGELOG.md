@@ -1,8 +1,14 @@
 # AllSet
 
-## 0.85-alpha
+## 0.86-alpha
 
 - **Fixed: Pawn's upgrade arrow missing on an empty slot.** With the off hand empty, Pawn counts a one-handed weapon in the bags as an upgrade for it, but the details panel drew the arrow only on slots with an item, so it showed nowhere. An empty slot now gets the arrow too, and its tooltip says *Pawn: an upgrade for this slot is in the bags* under *Not equipped*.
+
+## 0.85-alpha
+
+- **AddOns on the details panel.** A new AddOns section at the top lists the player's add-ons, each one once, by the name the game's AddOns list shows: Questie, not its libraries, and Deadly Boss Mods, not each of its modules. Loaded add-ons come first, A to Z, then the ones that aren't loaded, in grey with why: "Auctionator (disabled)". The list breaks only between add-ons, never inside a name. Hover it for each add-on's version.
+- The details panel is a little taller. On a screen too short for it, it flows into two columns, as it already did on small screens.
+- Each player's AllSet works out which add-ons belong together from their own add-ons' files (what each one requires, folder names such as Bagnon_Config, and libraries such as Ace3 or LibStub), and sends that with its add-on list, with each add-on's version. Everyone in the group needs this version to see the grouping.
 
 ## 0.84-alpha
 

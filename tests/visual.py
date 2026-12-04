@@ -63,6 +63,14 @@ def run(ns):
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[1]["contents"] = {0: {1: [3220, 3], 2: [4542, 10], 3: [1205, 5], 4: [4540, 20], 5: [118, 5], 6: [1251, 10],
                             7: [929, 2], 8: [5512, 1], 9: [1710, 1], 10: [858, 5]}, 1: {1: [4542, 4]}}
+    # Borin's add-ons (Holger, 4 Dec 2026): DBM with a module, Questie and its library, Bagnon with its options, one off
+    p[1]["addons"] = {"DBM-Core": dict(state="loaded", title="Deadly Boss Mods", version="10.2.21"),
+                      "DBM-StatusBarTimers": dict(state="loaded", deps=["DBM-Core"]),
+                      "Ace3": "loaded", "Questie": dict(state="loaded", version="9.5.1", deps=["Ace3"]),
+                      "Bagnon": dict(state="loaded", version="10.2.4"), "Bagnon_Config": "ondemand",
+                      "Details": dict(state="loaded", title="Details! Damage Meter", version="Details.20231205"),
+                      "Pawn": dict(state="loaded", version="2.9.2"), "WeakAuras": dict(state="loaded", version="5.12.0"),
+                      "Auctionator": dict(state="disabled", version="10.2.5")}
     p[2].update(unspent=2)
     p[2]["bags"] = {0: dict(total=16, free=1), 1: dict(total=20, free=0)}
     p[2]["durability"] = {3: [20, 50], 5: [12, 80], 8: [3, 40], 16: [40, 70]}
@@ -136,6 +144,12 @@ def run(ns):
         w.details(LEAD)
         add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
+    details(w, LEAD, "Borin Stonehand")
+    if g.DEBUG_HOVER("AddOns/List", 0, "AllSetDetailsPanel", True) is None:
+        ok(False, "the details panel's AddOns list has a tooltip")
+    else:
+        add("tooltip-addons", "Tooltip: Borin's AddOns list, each add-on's version", tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
     w.run(2)
