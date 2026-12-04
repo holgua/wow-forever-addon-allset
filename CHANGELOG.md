@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.86-alpha
+## 0.87-alpha
 
 - **Fixed: Pawn's upgrade arrow missing on an empty slot.** With the off hand empty, Pawn counts a one-handed weapon in the bags as an upgrade for it, but the details panel drew the arrow only on slots with an item, so it showed nowhere. An empty slot now gets the arrow too, and its tooltip says *Pawn: an upgrade for this slot is in the bags* under *Not equipped*.
+
+## 0.86-alpha
+
+- **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
 
 ## 0.85-alpha
 

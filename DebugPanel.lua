@@ -55,10 +55,13 @@ local E, L, Add, Grp, One, Reuse = pool.E, pool.L, pool.Add, pool.Grp, pool.One,
 
 -- " · local, 41 s ago": where a value in the cache came from and when it was last written or received.
 -- Nothing when the cache never held it.
+-- A shared row held while a newer one is announced (PR.Row hands out the one held): " · newer on its way"
 local function Tag(guid, key)
     local e = PR.CacheEntry(guid, key)
     if not (e and e.source) then return "" end
-    return " · " .. e.source .. ", " .. PR.Ago(GetTime() - e.updatedAt)
+    local tag = " · " .. e.source .. ", " .. PR.Ago(GetTime() - e.updatedAt)
+    if e.fp and e.heard and e.fp ~= e.heard then tag = tag .. " · newer on its way" end
+    return tag
 end
 
 -- One row: a value with its source and age appended
@@ -130,9 +133,8 @@ end
 local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
 -- The slots an item in the bags is a Pawn upgrade for (the pawn row): "Head, Finger 1", "None", or "No Pawn"
 local function UpgradesRow(rows, guid)
-    local status = PR.RowStatus(guid, "pawn")
     local row = PR.Row(guid, "pawn")
-    if status ~= "here" or not row then Add(rows, "Pawn upgrades", PET_FOOD_STATUS[status] or "None"); return end
+    if not row then Add(rows, "Pawn upgrades", PET_FOOD_STATUS[PR.RowStatus(guid, "pawn")] or "None"); return end
     if not row.known then Row(rows, "Pawn upgrades", "Unknown, the game didn't say", guid, "pawn"); return end
     if not row.pawn then Row(rows, "Pawn upgrades", "No Pawn", guid, "pawn"); return end
     if not row.text then
@@ -181,9 +183,11 @@ end
 -- Unspent talent points: "2 · network, 12 s ago". The class trainer: the level of the last visit AllSet saw, and the
 -- trainer spells the player has the level for and hasn't learned, "5 · after the visit from level 18".
 local function RowValue(guid, item, fmt)
-    local status = PR.RowStatus(guid, item)
     local row = PR.Row(guid, item)
-    if status ~= "here" then return ROW_STATUS[status] .. (status == "older" and Tag(guid, item) or "") end
+    if not PR.HasRow(guid, item) then             -- the row held counts, also while a newer one is on its way
+        local status = PR.RowStatus(guid, item)
+        return ROW_STATUS[status] .. (status == "older" and Tag(guid, item) or "")
+    end
     return fmt(row) .. Tag(guid, item)
 end
 local function NotKnown(t) return t.seen == false and "Unknown, not seen at a class trainer" or "Unknown, the game didn't say" end
@@ -241,9 +245,8 @@ end
 -- for a hunter only, from the petFood row.
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
-    local status = PR.RowStatus(guid, "petFood")
     local row = PR.Row(guid, "petFood")
-    if status ~= "here" or not row then Add(rows, "Pet food", PET_FOOD_STATUS[status] or "None")
+    if not row then Add(rows, "Pet food", PET_FOOD_STATUS[PR.RowStatus(guid, "petFood")] or "None")
     elseif not row.known then Row(rows, "Pet food", "Unknown, the game didn't say", guid, "petFood")
     elseif not row.pet then Row(rows, "Pet food", "No pet out", guid, "petFood")
     else Row(rows, "Pet food", tostring(row.count), guid, "petFood") end
