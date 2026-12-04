@@ -1049,8 +1049,8 @@ end
 -- (Holger: "no problems with updates then"): at every visit AllSet saves the level and the trainer's list, every spell
 -- it shows (also the ones for later levels) with the level it needs and its cost, in AllSetDB.trainer[guid]. Between
 -- visits it compares that list with the level and the spellbook. Not seen at a class trainer yet: unknown.
--- The trainer itself leaves out quest spells and the other faction's; a spell that needs something the trainer
--- doesn't teach (the first rank of a talent this player hasn't taken) is left out here.
+-- The trainer itself leaves out quest spells and the other faction's; a spell that needs a spell this player doesn't
+-- have and the trainer doesn't teach (the first rank of a talent this player hasn't taken) is left out here.
 function PR.RankNumber(text) return tonumber(type(text) == "string" and text:match("(%d+)") or "") or 0 end
 
 -- The spellbook: { [name] = highest rank learned (0 for a spell without ranks) }, or nil when the game has no API for
@@ -1134,9 +1134,13 @@ function PR.ReadClassTrainer()
         local n = GetTrainerServiceNumAbilityReq and GetTrainerServiceNumAbilityReq(i) or 0
         for r = 1, n do
             local ability, has = GetTrainerServiceAbilityReq(i, r)
-            if not has and type(ability) == "string" then
+            if not has and type(ability) == "string" and ability ~= "" then
                 local base, req = ability:match("^(.-)%s*%((.-)%)$")
-                if not taught[(base or ability) .. "|" .. PR.RankNumber(req)] then blocked = true end
+                base = base or ability
+                -- The game's own trainer window doesn't trust hasReq alone either ("hasReq or used"), and Forever's
+                -- trainer lists no learned spells: a spell in the spellbook, at any rank, isn't one this player lacks
+                -- (Seal of the Crusader 2 and Devotion Aura 3 were left out for a level 22 Paladin, 4 Dec 2026)
+                if not (taught[base .. "|" .. PR.RankNumber(req)] or ranks[base]) then blocked = true end
             end
         end
         local spell = { name = name, rank = rank }

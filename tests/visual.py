@@ -168,10 +168,10 @@ def run(ns):
             dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
     g.PR.bagWindow.Hide(g.PR.bagWindow)
     details(w, LEAD, "Cira Moonwhisper")
-    g.DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
+    g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
     w.run(2)
     w.details(LEAD)
-    add("tooltip-available-spells", "Tooltip: Cira's Available spells (new since her last class trainer visit, left at it)",
+    add("tooltip-spells-to-learn", "Tooltip: Cira's Spells to learn (new since her last class trainer visit, left at it)",
         tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")

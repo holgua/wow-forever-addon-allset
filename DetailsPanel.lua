@@ -5,7 +5,7 @@
 --   AddOns     Required: a bar "1 / 3", the required add-ons loaded out of all of them, green or red; Others: how many
 --              other add-ons; hovering either lists them with their versions or why not loaded
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
---              when a trainer spell came in after it; Available spells: "None" in green or the number, a tooltip lists them
+--              when a trainer spell came in after it; Spells to learn: "None" in green or the number, a tooltip lists them
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
 --   Consumables  Buff food, Plain food, Drinks, Good health potions and Good mana potions each a bar "3 left" (Drinks
@@ -128,8 +128,8 @@ end
 -- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
 -- white (leaving a spell out is the player's choice); its tooltip lists them. Both "Unknown" before AllSet saw the
 -- player at their class trainer, and for an AllSet without these rows; "Checking..." while the row is on its way.
-local SPELLS_TIP = { item = "spells", title = "Available spells" }
-local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Available spells"
+local SPELLS_TIP = { item = "spells", title = "Spells to learn" }
+local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Spells to learn"
 local visitText, countText = {}, {}       -- made once, not on every redraw
 local function TrainerRows(rows, guid)
     local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
@@ -647,7 +647,7 @@ local function PotionTooltip(T, guid, tip, list)
         end
     end
 end
--- Available spells: the ones that came in after the last class trainer visit in red, then the ones left at a visit in
+-- Spells to learn: the ones that came in after the last class trainer visit in red, then the ones left at a visit in
 -- grey, each with the level it needs, then what they cost in all
 function PR.Money(copper)
     local g, si, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
