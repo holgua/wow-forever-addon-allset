@@ -20,6 +20,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil, nil, nil
+        e[12], e[13] = nil, nil
         return e
     end
     function p.L()
@@ -27,7 +28,7 @@ function PR.ModelPool()
         local t = lists[usedL]
         if not t then t = {}; lists[usedL] = t end
         for i = #t, 1, -1 do t[i] = nil end
-        t.name, t.rows, t.subs = nil, nil, nil
+        t.name, t.rows, t.subs, t.head, t.cells, t.note = nil, nil, nil, nil, nil, nil
         return t
     end
     -- A row; returns it, so that p.Look can give it a status icon and a text colour
@@ -76,6 +77,32 @@ function PR.ModelPool()
         e[11][#e[11] + 1] = c
         return c
     end
+    -- A row that is a graph over its whole width: up (a list of numbers, oldest first) as bars above a line, down below
+    -- it, on one scale, with caption under it
+    function p.Graph(rows, up, down, caption)
+        local e = p.Add(rows, "", caption)
+        e[12], e[13] = up, down
+        return e
+    end
+    -- A category that is a table across the whole window, as wide as its columns need (the debug panel's Group
+    -- table): head (the column names), then p.GridRow adds a row and p.GridCell a cell to it: its text, dim (grey, for
+    -- the usual state, so the others stand out) and what its tooltip shows. note: a line under the table.
+    function p.Grid(name, note)
+        local g = p.L()
+        g.name, g.head, g.cells, g.note = name, p.L(), p.L(), note
+        return g
+    end
+    function p.GridRow(g)
+        local r = p.L()
+        g.cells[#g.cells + 1] = r
+        return r
+    end
+    function p.GridCell(r, text, dim, tip)
+        local c = p.E(text, nil)
+        c[3], c[10] = dim or false, tip
+        r[#r + 1] = c
+        return c
+    end
     -- What the tooltip of a row's key shows (handed to the panel's tooltip function)
     function p.KeyTip(e, tip) e[9] = tip; return e end
     function p.Grp(name, rows, subs)
@@ -122,6 +149,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 a bar row's KeyTip is on its bar too)
 --   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
+--   topTabs       tabs on top, below the headline ({ "Player", "Cache", "Network" }): one is shown at a time, the
+--                 model is asked for that one (its third argument); tabKey: where AllSetDB keeps the one last shown
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
@@ -189,6 +218,11 @@ function PR.NewTreePanel(o)
     end
 
     local INNER = COL_W
+    -- A text's width on one line (GetUnboundedStringWidth where the game has it: GetStringWidth may give the wrapped one)
+    local function W(fs)
+        local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+        return math.ceil(w or 0)
+    end
     -- One headline: the player and the window, "Thorlas Verringtan (AllSet Debug Panel)", in the player's class colour
     f.title = Text(f, "GameFontNormalLarge", INNER - 24)
     f.title:SetPoint("TOPLEFT", PAD, -PAD - 4)
@@ -257,6 +291,62 @@ function PR.NewTreePanel(o)
         return v
     end
     function f.Collapsed(_, path) return Collapsed(path) end
+
+    -- Tabs on top (o.topTabs), below the headline, like the category bars: the one shown in gold on a lighter bar, the
+    -- others in a darker gold; a line under them across the window. A click shows that tab.
+    local TOP_TAB_H, TOP_TAB_GAP = 24, 4
+    f.topTabs = {}
+    local function TopTabLook(b)
+        local on = b.name == f.topTab
+        if b.SetBackdropColor then
+            if on then b:SetBackdropColor(0.35, 0.27, 0.12, 1); b:SetBackdropBorderColor(1, 0.82, 0, 1)
+            else b:SetBackdropColor(0.14, 0.11, 0.06, 0.95); b:SetBackdropBorderColor(0.43, 0.34, 0.20, 1) end
+        end
+        if on then b.label:SetTextColor(1, 0.82, 0) else b.label:SetTextColor(0.72, 0.6, 0.3) end
+    end
+    local function TopTabClick(b)
+        if f.topTab == b.name then return end
+        f.topTab = b.name
+        PR.db = PR.db or {}
+        if o.tabKey then PR.db[o.tabKey] = b.name ~= o.topTabs[1] and b.name or nil end
+        if GameTooltip then GameTooltip:Hide() end
+        f.Refresh()
+    end
+    for i, name in ipairs(o.topTabs or {}) do
+        local b = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        b.name = name
+        if b.SetBackdrop then
+            b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        end
+        if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD") end
+        b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        b.label:SetText(name)
+        b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+        b:SetScript("OnClick", TopTabClick)
+        f.topTabs[i] = b
+    end
+    if o.topTabs then
+        f.topRule = f:CreateTexture(nil, "ARTWORK")
+        f.topRule:SetColorTexture(0.55, 0.45, 0.25)
+        f.topRule:SetHeight(1)
+    end
+    local function PlaceTopTabs(top)
+        local x = PAD
+        for _, b in ipairs(f.topTabs) do
+            b.label:SetWidth(0)
+            local w = math.max(70, W(b.label) + 28)
+            b.label:SetWidth(w - 8)
+            b:SetSize(w, TOP_TAB_H)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -top)
+            TopTabLook(b)
+            b:Show()
+            x = x + w + TOP_TAB_GAP
+        end
+        f.topRule:ClearAllPoints()
+        f.topRule:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -top - TOP_TAB_H)
+        f.topRule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -top - TOP_TAB_H)
+    end
 
     local Draw
     local function Toggle(button)
@@ -711,6 +801,179 @@ function PR.NewTreePanel(o)
 
     local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
+    -- A graph row (p.Graph): bars a second wide, up above the line and down below it, on one scale (the highest of
+    -- either), as wide as the row from its key to its value's right edge; the caption under it
+    local GRAPH_UP, GRAPH_DOWN, GRAPH_GAP = 30, 30, 1
+    local GRAPH_W = COL_W - ROW_X - 8
+    local function Graph(l)
+        if not l.graph then
+            local g = CreateFrame("Frame", nil, f.content)
+            g:SetSize(GRAPH_W, GRAPH_UP + GRAPH_DOWN + 1)
+            g.line = g:CreateTexture(nil, "ARTWORK")
+            g.line:SetColorTexture(0.55, 0.45, 0.25)
+            g.line:SetSize(GRAPH_W, 1)
+            g.line:SetPoint("TOPLEFT", g, "TOPLEFT", 0, -GRAPH_UP)
+            g.up, g.down = {}, {}
+            g.caption = Text(f.content, "GameFontDisableSmall", GRAPH_W)
+            g.caption:SetPoint("TOPLEFT", g, "BOTTOMLEFT", 0, -4)
+            l.graph = g
+        end
+        return l.graph
+    end
+    local function GraphBars(g, list, bars, top, room, scale, n, w, light)
+        for i = 1, n do
+            local v = list[i] or 0
+            local t = bars[i]
+            if not t then
+                t = g:CreateTexture(nil, "ARTWORK")
+                bars[i] = t
+            end
+            if light then t:SetColorTexture(0.75, 0.75, 0.75) else t:SetColorTexture(0.45, 0.45, 0.45) end
+            local h = v > 0 and math.max(1, math.floor(room * v / scale + 0.5)) or 0
+            t:ClearAllPoints()
+            t:SetSize(w, math.max(h, 1))
+            if top then t:SetPoint("BOTTOMLEFT", g, "TOPLEFT", (i - 1) * (w + GRAPH_GAP), -GRAPH_UP)
+            else t:SetPoint("TOPLEFT", g, "TOPLEFT", (i - 1) * (w + GRAPH_GAP), -GRAPH_UP - 1) end
+            t:SetShown(h > 0)
+        end
+        for i = n + 1, #bars do bars[i]:Hide() end
+    end
+    local function DrawGraph(l, row)
+        local g = Graph(l)
+        local up, down = row[12], row[13]
+        local n = math.max(#up, #down)
+        local scale = 1
+        for i = 1, n do scale = math.max(scale, up[i] or 0, down[i] or 0) end
+        local w = n > 0 and (GRAPH_W - GRAPH_GAP * (n - 1)) / n or GRAPH_W
+        GraphBars(g, up, g.up, true, GRAPH_UP, scale, n, w, true)
+        GraphBars(g, down, g.down, false, GRAPH_DOWN, scale, n, w, false)
+        g.caption:SetText(row[2])
+        g.caption:Show()
+        g:Show()
+        return GRAPH_UP + GRAPH_DOWN + 1 + 4 + H(g.caption)
+    end
+
+    -- A table across the window (p.Grid): column names in gold, then a line per row, every other one on a faint
+    -- stripe; each column as wide as its widest text; a cell with a tooltip has a frame over it for the mouse; the
+    -- note wraps under it. Its frames are made the first time a table needs them, and reused.
+    local GRID_GAP, GRID_ROW, GRID_X = 10, 16, 4
+    local grids = {}
+    f.grids = grids
+    local function GridFrame(i)
+        if not grids[i] then
+            local gf = CreateFrame("Frame", nil, f.content)
+            gf.heads, gf.rows, gf.stripes, gf.hovers = {}, {}, {}, {}
+            gf.rule = gf:CreateTexture(nil, "ARTWORK")
+            gf.rule:SetColorTexture(0.55, 0.45, 0.25)
+            gf.note = Text(gf, "GameFontDisableSmall", 100)
+            gf.colW, gf.colX = {}, {}
+            grids[i] = gf
+        end
+        return grids[i]
+    end
+    local function GridText(gf, font)
+        local fs = gf:CreateFontString(nil, "OVERLAY", font)
+        fs:SetJustifyH("LEFT")
+        fs:SetJustifyV("TOP")
+        fs:SetWordWrap(false)
+        if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end
+        return fs
+    end
+    local function DrawGrid(gf, group)
+        local head, cells, colW, colX = group.head, group.cells, gf.colW, gf.colX
+        local nc = #head
+        for j = 1, nc do
+            local fs = gf.heads[j]
+            if not fs then fs = GridText(gf, "GameFontNormalSmall"); gf.heads[j] = fs end
+            fs:SetWidth(0)
+            fs:SetText(head[j])
+            colW[j] = W(fs)
+            fs:Show()
+        end
+        for j = nc + 1, #gf.heads do gf.heads[j]:Hide() end
+        for r, row in ipairs(cells) do
+            local line = gf.rows[r]
+            if not line then line = {}; gf.rows[r] = line end
+            for j = 1, nc do
+                local cell = row[j]
+                local fs = line[j]
+                if not fs then fs = GridText(gf, "GameFontHighlightSmall"); line[j] = fs end
+                fs:SetWidth(0)
+                fs:SetText(cell and cell[1] or "")
+                if cell and cell[3] then fs:SetTextColor(0.5, 0.5, 0.5) else fs:SetTextColor(1, 1, 1) end
+                colW[j] = math.max(colW[j], W(fs))
+                fs:Show()
+            end
+            for j = nc + 1, #line do line[j]:Hide() end
+        end
+        for r = #cells + 1, #gf.rows do for _, fs in ipairs(gf.rows[r]) do fs:Hide() end end
+        local x = GRID_X
+        for j = 1, nc do colX[j] = x; x = x + colW[j] + GRID_GAP end
+        local width = math.max(COL_W, x - GRID_GAP + GRID_X)
+        for j = 1, nc do
+            local fs = gf.heads[j]
+            fs:SetWidth(colW[j] + 1)
+            fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", gf, "TOPLEFT", colX[j], -2)
+        end
+        gf.rule:ClearAllPoints()
+        gf.rule:SetSize(width, 1)
+        gf.rule:SetPoint("TOPLEFT", gf, "TOPLEFT", 0, -GRID_ROW - 1)
+        local nh = 0
+        for r, row in ipairs(cells) do
+            local yy = -GRID_ROW - 4 - (r - 1) * GRID_ROW
+            local stripe = gf.stripes[r]
+            if r % 2 == 0 then
+                if not stripe then
+                    stripe = gf:CreateTexture(nil, "BACKGROUND")
+                    stripe:SetColorTexture(1, 1, 1, 0.05)
+                    gf.stripes[r] = stripe
+                end
+                stripe:ClearAllPoints()
+                stripe:SetSize(width, GRID_ROW)
+                stripe:SetPoint("TOPLEFT", gf, "TOPLEFT", 0, yy + 2)
+                stripe:Show()
+            elseif stripe then stripe:Hide() end
+            for j = 1, nc do
+                local fs = gf.rows[r][j]
+                fs:SetWidth(colW[j] + 1)
+                fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", gf, "TOPLEFT", colX[j], yy)
+                local tip = row[j] and row[j][10]
+                if tip ~= nil then
+                    nh = nh + 1
+                    local h = gf.hovers[nh]
+                    if not h then
+                        h = CreateFrame("Frame", nil, gf)
+                        h:EnableMouse(true)
+                        h:SetScript("OnEnter", TipEnter)
+                        h:SetScript("OnLeave", TipLeave)
+                        h.allsetPanel = f
+                        gf.hovers[nh] = h
+                    end
+                    h.tip, h.cell = tip, fs
+                    h:ClearAllPoints()
+                    h:SetSize(colW[j] + GRID_GAP, GRID_ROW)
+                    h:SetPoint("TOPLEFT", gf, "TOPLEFT", colX[j] - GRID_GAP / 2, yy + 2)
+                    h:Show()
+                end
+            end
+        end
+        for r = #cells + 1, #gf.stripes do if gf.stripes[r] then gf.stripes[r]:Hide() end end
+        for i = nh + 1, #gf.hovers do gf.hovers[i]:Hide(); gf.hovers[i].tip = nil end
+        local height = GRID_ROW + 4 + #cells * GRID_ROW
+        if group.note and group.note ~= "" then
+            gf.note:SetWidth(width - 2 * GRID_X)
+            gf.note:SetText(group.note)
+            gf.note:ClearAllPoints(); gf.note:SetPoint("TOPLEFT", gf, "TOPLEFT", GRID_X, -height - 4)
+            gf.note:Show()
+            height = height + 4 + H(gf.note)
+        else
+            gf.note:Hide()
+        end
+        gf:SetSize(width, height)
+        gf:Show()
+        return width, height
+    end
+
     -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
     -- going down), then the blocks are placed in columns
     local y, nCat, nSub, nLine
@@ -745,6 +1008,8 @@ function PR.NewTreePanel(o)
                 h:Show()
             elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
+            local graphH = row[12] and DrawGraph(l, row)
+            if not graphH and l.graph then l.graph:Hide(); l.graph.caption:Hide() end
             local segs = row[8]
             l.nSegs = segs and #segs or 0
             if l.nSegs > 0 then
@@ -762,6 +1027,9 @@ function PR.NewTreePanel(o)
             for i = l.nSegs + 1, l.segs and #l.segs or 0 do l.segs[i]:Hide(); l.segs[i].tip = nil end
             if l.nSegs > 0 then
                 if l.bar then l.bar:Hide() end
+                l.value:SetText(""); l.value:Hide()
+            elseif graphH then
+                if l.bar then l.bar:Hide(); l.bar.tip = nil end
                 l.value:SetText(""); l.value:Hide()
             elseif row[3] then
                 local b = Bar(l)
@@ -781,25 +1049,27 @@ function PR.NewTreePanel(o)
             local bar = row[3] or l.nSegs > 0
             local rowH = math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value))
             if l.stripe then l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 7) end
-            if row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
+            if graphH then y = y - graphH - 5
+            elseif row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
             elseif o.plates then y = y - rowH - 8     -- a little more room, for the stripes (8: the details panel with the
             -- class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
             else y = y - rowH - 5 end
         end
     end
 
-    -- The blocks' heights and where each starts in f.drawn; reused, so a redraw makes no tables
-    local blockH, blockFirst = {}, {}
+    -- The blocks' heights, where each starts in f.drawn, and the width of a wide one (a table, p.Grid: it doesn't
+    -- flow into the columns, it takes the window's whole width; nil for the others); reused, so a redraw makes no tables
+    local blockH, blockFirst, blockW = {}, {}, {}
     local nBlocks = 0
 
-    -- The lowest column height that fits the blocks, in order, into at most n columns
-    local function Fit(n)
+    -- The lowest column height that fits the blocks a to b, in order, into at most n columns
+    local function Fit(n, a, b)
         local total, tallest = 0, 0
-        for i = 1, nBlocks do total = total + blockH[i]; tallest = math.max(tallest, blockH[i]) end
+        for i = a, b do total = total + blockH[i]; tallest = math.max(tallest, blockH[i]) end
         local limit = math.max(tallest, math.ceil(total / n))
         while true do
             local cols, cur, nextLimit = 1, 0, math.huge
-            for i = 1, nBlocks do
+            for i = a, b do
                 if cur > 0 and cur + blockH[i] > limit then
                     nextLimit = math.min(nextLimit, cur + blockH[i])
                     cols, cur = cols + 1, blockH[i]
@@ -812,6 +1082,25 @@ function PR.NewTreePanel(o)
         end
     end
 
+    -- The last block of the run of blocks that flow into columns starting at block a
+    local function RunEnd(a)
+        local b = a
+        while b < nBlocks and not blockW[b + 1] do b = b + 1 end
+        return b
+    end
+    -- The panel's height in n columns: each wide block on its own, each run of the others in columns between them
+    local function Height(n)
+        local total, i = 0, 1
+        while i <= nBlocks do
+            if blockW[i] then total, i = total + blockH[i], i + 1
+            else
+                local b = RunEnd(i)
+                total, i = total + Fit(n, i, b), b + 1
+            end
+        end
+        return total
+    end
+
     local function Place(d, colX, top)
         local yy = d.y - top
         if d.kind == "row" then
@@ -819,6 +1108,10 @@ function PR.NewTreePanel(o)
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
+            if l.graph and l.graph:IsShown() then
+                l.graph:ClearAllPoints()
+                l.graph:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
+            end
             if l.doll and l.doll:IsShown() then
                 l.doll:ClearAllPoints()
                 l.doll:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + (COL_W - DOLL_W) / 2, yy - 4)
@@ -856,8 +1149,11 @@ function PR.NewTreePanel(o)
             -- not the paper doll: hiding it for a moment makes the game reload the 3D character, a black frame on
             -- every redraw (Holger in game, 3 Dec 2026); a line drawn without one hides it, and so does an unused line
             if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
+            if l.graph then l.graph:Hide(); l.graph.caption:Hide() end
             l.nSegs = 0
         end
+        for _, gf in ipairs(grids) do gf:Hide() end
+        local nGrid = 0
         nCat, nSub, nLine, nBlocks = 0, 0, 0, 0
         f.drawnCount = 0
         for _, group in ipairs(m.groups) do
@@ -875,7 +1171,24 @@ function PR.NewTreePanel(o)
             c:Show()
             Mark("cat", c, group.name, closed, 0)
             y = y - h - 6
-            if not closed then
+            blockW[nBlocks] = nil
+            if group.head then
+                -- a table: a block of its own as wide as its columns, its bar as wide as it
+                nGrid = nGrid + 1
+                local gf = GridFrame(nGrid)
+                local gw = 0
+                if not closed then
+                    local gh
+                    gw, gh = DrawGrid(gf, group)
+                    Mark("grid", gf, group.name, nil, 0)
+                    y = y - gh - 8
+                end
+                blockW[nBlocks] = math.max(gw, COL_W)
+                c:SetWidth(blockW[nBlocks])
+            else
+                c:SetWidth(INNER)
+            end
+            if not closed and not group.head then
                 DrawRows(group.rows, group.name)
                 for i, sub in ipairs(group.subs or {}) do
                     -- Each subcategory after the first is a block of its own, so that a long category (Cache) can go
@@ -909,6 +1222,10 @@ function PR.NewTreePanel(o)
 
         -- As few columns as fit the screen's height, at most as many as fit its width
         local headH = PAD + 4 + H(f.title) + 10
+        if o.topTabs then
+            PlaceTopTabs(headH - 4)
+            headH = headH - 4 + TOP_TAB_H + 10
+        end
         if window then
             headH = math.max(66, WINDOW_TOP + 6 + H(f.sub1) + 2 + H(f.sub2) + 14)
         elseif o.portrait then
@@ -919,23 +1236,38 @@ function PR.NewTreePanel(o)
         local room = maxH - headH - BOTTOM
         local maxCols = screenW > 300 and math.floor((screenW - 40 - 2 * PAD + COL_GAP) / (COL_W + COL_GAP)) or 1
         maxCols = math.max(1, math.min(maxCols, nBlocks))
-        local limit
+        local cols, wide = 1, 0
         for k = 1, maxCols do
-            limit = Fit(k)
-            if limit <= room then break end
+            cols = k
+            if Height(k) <= room then break end
         end
+        -- A wide table makes the window wide anyway: about as many columns as fit under it
+        for i = 1, nBlocks do if blockW[i] then wide = math.max(wide, blockW[i]) end end
+        cols = math.max(cols, math.min(maxCols, math.floor(wide / (COL_W + COL_GAP) + 0.5)))
 
-        local col, top, tallest = 0, 0, 0
-        for i = 1, nBlocks do
-            if top > 0 and top + blockH[i] > limit then col, top = col + 1, 0 end
-            local colX = col * (COL_W + COL_GAP)
-            for j = blockFirst[i], blockFirst[i + 1] - 1 do Place(f.drawn[j], colX, top) end
-            top = top + blockH[i]
-            tallest = math.max(tallest, top)
+        local tallest, i, used = 0, 1, 1
+        while i <= nBlocks do
+            if blockW[i] then
+                for j = blockFirst[i], blockFirst[i + 1] - 1 do Place(f.drawn[j], 0, tallest) end
+                tallest, i = tallest + blockH[i], i + 1
+            else
+                local b = RunEnd(i)
+                local limit = Fit(cols, i, b)
+                local col, top, runH = 0, 0, 0
+                for k = i, b do
+                    if top > 0 and top + blockH[k] > limit then col, top = col + 1, 0 end
+                    local colX = col * (COL_W + COL_GAP)
+                    for j = blockFirst[k], blockFirst[k + 1] - 1 do Place(f.drawn[j], colX, tallest + top) end
+                    top = top + blockH[k]
+                    runH = math.max(runH, top)
+                end
+                used = math.max(used, col + 1)
+                tallest, i = tallest + runH, b + 1
+            end
         end
-        f.columns = col + 1
+        f.columns = used
 
-        local contentW = f.columns * COL_W + (f.columns - 1) * COL_GAP
+        local contentW = math.max(f.columns * COL_W + (f.columns - 1) * COL_GAP, wide)
         f.content:SetWidth(contentW)
         f.content:SetHeight(tallest)
         f:SetWidth(contentW + 2 * PAD)
@@ -1025,7 +1357,12 @@ function PR.NewTreePanel(o)
         if not f:IsShown() or not f.guid then return end
         if not PR.RefreshGameRows(f.guid) then f:Hide(); return end
         PR.RefreshItemNames(f.guid)
-        local m = o.model(f.guid, Collapsed)
+        if o.topTabs and not f.topTab then
+            local saved = PR.db and o.tabKey and PR.db[o.tabKey]
+            f.topTab = o.topTabs[1]
+            for _, name in ipairs(o.topTabs) do if name == saved then f.topTab = saved end end
+        end
+        local m = o.model(f.guid, Collapsed, f.topTab)
         if not m then f:Hide(); return end
         f.model = m
         local color = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]

@@ -193,7 +193,23 @@ class World:
         if d is None:
             return None
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "colors": dict(d.colors.items())}
+                "colors": dict(d.colors.items()), "bars": dict(d.bars.items()), "textColors": dict(d.textColors.items())}
+
+    def cache(self, viewer):
+        """The debug panel's Cache tab as one line, like the Cache category it replaced: "Cache: " and the Summary's
+        rows, then [Unknown values] and its rows, then the Reads and writes subcategories. Shows the tab and then
+        the Player tab again."""
+        g = self.g(viewer)
+        assert g.DEBUG_TAB("Cache"), "the debug panel has a Cache tab"
+        d = self.panel(viewer)
+        g.DEBUG_TAB("Player")
+        by = {x.split(":")[0]: x.split(": ", 1)[1] if ": " in x else x for x in d["groups"]}
+        return "Cache: %s; [Unknown values]; %s; %s" % (by["Summary"], by["Unknown values"], by["Reads and writes"])
+
+    def tab(self, viewer, name):
+        """The debug panel's tab named, as drawn (like panel()); the tab stays shown"""
+        assert self.g(viewer).DEBUG_TAB(name), "the debug panel has a %s tab" % name
+        return self.panel(viewer)
 
     def details(self, viewer):
         """The open details panel as drawn, like panel()"""
@@ -944,9 +960,9 @@ o = w31.open(LEAD, "Cira Moonwhisper")
 check(V(o, "Talents/Unspent talent points") == "Unknown, the game didn't say"
       and w31.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "no talent API on the client: Unknown, not judged")
 check(any(",unspentTalentPoints=unknown-api," in m for _, m, _ in w31.sent), "it says unknown on the wire, and why")
-w31.g(LEAD).PR.ShowDebugPanel(w31.guid(LEAD)); w31.g(LEAD).DEBUG_TOGGLE("Cache")
-cache = w31.panel(LEAD)["groups"][8]
-check("; [Unknown values]; Cira Moonwhisper = unspentTalentPoints · the game has no API for it; [Values per player]; "
+w31.g(LEAD).PR.ShowDebugPanel(w31.guid(LEAD))
+cache = w31.cache(LEAD)
+check("; [Unknown values]; Cira Moonwhisper = unspentTalentPoints · the game has no API for it; [Most read keys]; "
       in cache and "Missing: Borin Stonehand (older AllSet)" in cache,
       "panel: Cache: an unknown value with why; a player whose AllSet lacks an item isn't in sync: " + cache)
 # A secret value: the reason travels with it
@@ -960,11 +976,11 @@ gc31.PR.RefreshOwnRows("unspentTalentPoints")
 # A player whose rows haven't arrived yet: not in sync, and what is still on its way
 e31 = w31.g(LEAD).PR.CacheEntry(w31.guid("Cira Moonwhisper"), "equipment")
 e31.fp = "xxxxxx"
-cache = w31.panel(LEAD)["groups"][8]
+cache = w31.cache(LEAD)
 check("Missing: Borin Stonehand (older AllSet), Cira Moonwhisper (waiting for equipment)" in cache
       or "Missing: Cira Moonwhisper (waiting for equipment), Borin Stonehand (older AllSet)" in cache,
       "panel: Cache: a row not here yet: waiting for it: " + cache)
-w31.g(LEAD).DEBUG_TOGGLE("Cache"); w31.g(LEAD).PR.HideDebugPanel()
+w31.g(LEAD).PR.HideDebugPanel()
 
 # ---------------------------------------------------------------------------
 # Layers: state, rules and display are separate
@@ -1096,8 +1112,7 @@ def open_panel(w, viewer, member):       # green and grey badges have faded by n
 
 
 open_debug_panel = open_panel
-CATEGORIES = ["Player", "AllSet", "Talents", "Equipment", "Consumables", "Reagents", "Bags", "AddOns", "Cache",
-              "Network (closed)"]
+CATEGORIES = ["Player", "AllSet", "Talents", "Equipment", "Consumables", "Reagents", "Bags", "AddOns"]
 
 w32 = World(talent_party())
 w32.slash(LEAD, "require BugSack"); w32.slash(LEAD, "require Details")
@@ -1108,14 +1123,14 @@ cira = w32.guid("Cira Moonwhisper")
 g32 = w32.g(LEAD)
 check(w32.open(LEAD, "Cira Moonwhisper") is not None, "a click on Cira's orange badge opens her panel")
 d = open_panel(w32, LEAD, "Cira Moonwhisper")
-check(d["groups"][8:] == ["Cache (closed)", "Network (closed)"], "Cache and Network start closed: %r" % d["groups"][8:])
-check(g32.DEBUG_TOGGLE("Cache"), "open it")
-check(dict(g32.AllSetDB.debugCollapsed.items()) == {"Cache": False},
-      "opened ones that start closed are saved as open: %r" % dict(g32.AllSetDB.debugCollapsed.items()))
+check(len(d["groups"]) == 8 and not g32.DEBUG_TOGGLE("Cache"),
+      "the Player tab has no Cache or Network category: they are tabs of their own: %r" % d["groups"][7:])
+check([b.name for b in g32.AllSetDebugPanel.topTabs.values()] == ["Player", "Cache", "Network"],
+      "the debug panel's tabs on top: Player, Cache, Network")
 d = debug_panel(w32, LEAD)
 check(d["title"] == "Cira Moonwhisper (AllSet Debug Panel)" and d["name"] == "Cira Moonwhisper",
       "panel: one headline, the player and the window: %r" % d["title"])
-check([x.split(":")[0] for x in d["groups"]] == CATEGORIES, "panel: ten categories in order: %r" % [x.split(":")[0] for x in d["groups"]])
+check([x.split(":")[0] for x in d["groups"]] == CATEGORIES, "panel: eight categories in order: %r" % [x.split(":")[0] for x in d["groups"]])
 L0, N = " · local, 2 min 13 s ago", " · network, 2 min 13 s ago"
 check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; Level = 19{L}; Role = Healer{L}; "
       "Location = Stormwind City{L}").replace("{L}", L0),
@@ -1144,7 +1159,7 @@ check(d["groups"][6] == "Bags: Normal bags = 14 of 30 free (47%)" + N,
       "panel: one row per kind of bag, no special bags: " + d["groups"][6])
 check(d["groups"][7] == "AddOns: Loaded add-ons = 2 of 3" + N12 + "; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
       "panel: every add-on in the game's order, with its state and letter, nothing about what's required: " + d["groups"][7])
-cache = d["groups"][8]
+cache = w32.cache(LEAD)
 count = w32.clients[LEAD].eval("""function()
     local all, loc, net = 0, 0, 0
     for _, p in pairs(AllSet.players) do for _, e in pairs(p) do
@@ -1161,14 +1176,16 @@ SUB = lambda n: "; ".join([COUNTED.format(n=n)] * 3)
 check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.itemIcons, Cira Moonwhisper; "
                 r"Oldest value = 2 min 13 s ago · addons, Arin Lightbringer; "
                 r"Players in sync = 3 of 5 · Missing: Dax Ironfoot \(No AllSet\), Eli Dawnshade \(Offline\); "
-                r"\[Unknown values\]; None = ; \[Values per player\]; (?:[A-Z][a-z]+ [A-Z][a-z]+ = \d+; ){5}"
+                r"\[Unknown values\]; None = ; "
                 r"\[Most read keys\]; " + SUB("read") + r"; \[Least read keys\]; " + SUB("read") +
                 r"; \[Most written keys\]; " + SUB("write") + r"; \[Least written keys\]; " + SUB("write") + "$",
                 cache) is not None,
-      "panel: Cache: size, last and oldest write, who is in sync, unknown values, values per player (most first), the "
+      "panel: Cache: size, last and oldest write, who is in sync, unknown values, the "
       "keys read and written most and least: " + cache)
-per = [int(x) for x in re.findall(r"= (\d+)", re.findall(r"\[Values per player\]; (.*?); \[Most", cache)[0])]
-check(per == sorted(per, reverse=True) and sum(per) == count[0], "panel: values per player add up, most first: %r" % per)
+tab = w32.tab(LEAD, "Cache")
+per = [int(tab["rows"]["Group table/%s/Values" % n]) for n in (LEAD, "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade")]
+check(sum(per) == count[0], "panel: the Group table's values per player add up to the Summary's: %r" % per)
+g32.DEBUG_TAB("Player")
 def counted(c, sub):
     part = c.split("[%s]; " % sub)[1].split("; [")[0]
     return [(k, int(v.split(" ")[0])) for k, v in (x.split(" = ") for x in part.split("; "))]
@@ -1185,7 +1202,7 @@ d = open_panel(w32, LEAD, "Dax Ironfoot")
 check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ago; Protocol Version = Unknown",
       "panel: a player without AllSet: not installed, a local conclusion: " + d["groups"][1])
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
-check(head(d["groups"][8]) == head(cache), "panel: the Cache category is the same in every player's panel: " + d["groups"][8])
+check(head(w32.cache(LEAD)) == head(cache), "panel: the Cache tab is the same in every player's panel: " + w32.cache(LEAD))
 check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Available spells = None", "Equipment: Equipped items = None",
       "Consumables: Buff food = None; Plain food = None; Health potions = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
@@ -1236,26 +1253,32 @@ tick(1)
 # The tree: categories and subcategories open and close like the game's Statistics tab, and stay closed
 check(g32.DEBUG_TOGGLE("AddOns") and debug_panel(w32, LEAD)["groups"][7] == "AddOns (closed)",
       "panel: clicking a category bar closes it: only the bar is left")
-check(g32.DEBUG_TOGGLE("Cache/Values per player"), "panel: Cache has subcategories")
+g32.DEBUG_TAB("Cache")
+check(g32.DEBUG_TOGGLE("Reads and writes/Most read keys"), "panel: Reads and writes has subcategories")
 d = debug_panel(w32, LEAD)
-check("; [Values per player (closed)]; [Most read keys]; " in d["groups"][8],
-      "panel: clicking a subcategory closes only that one: " + d["groups"][8])
-check([x.split(":")[0] for x in d["groups"]] == CATEGORIES[:7] + ["AddOns (closed)"] + CATEGORIES[8:],
+rw = next(x for x in d["groups"] if x.startswith("Reads and writes"))
+check(rw.startswith("Reads and writes: [Most read keys (closed)]; [Least read keys]; "),
+      "panel: clicking a subcategory closes only that one: " + rw)
+g32.DEBUG_TAB("Player")
+d = debug_panel(w32, LEAD)
+check([x.split(":")[0] for x in d["groups"]] == CATEGORIES[:7] + ["AddOns (closed)"],
       "panel: the other categories stay where they are")
-check(dict(g32.AllSetDB.debugCollapsed.items()) == {"AddOns": True, "Cache/Values per player": True, "Cache": False},
+check(dict(g32.AllSetDB.debugCollapsed.items()) == {"AddOns": True, "Reads and writes/Most read keys": True},
       "panel: what is closed is saved: %r" % dict(g32.AllSetDB.debugCollapsed.items()))
 d = open_panel(w32, LEAD, "Borin Stonehand")
-check(d["groups"][7] == "AddOns (closed)" and "[Values per player (closed)]" in d["groups"][8],
+check(d["groups"][7] == "AddOns (closed)" and "[Most read keys (closed)]" in w32.cache(LEAD),
       "panel: closed stays closed for the next player")
-g32.DEBUG_TOGGLE("AddOns"); g32.DEBUG_TOGGLE("Cache/Values per player")
+g32.DEBUG_TOGGLE("AddOns"); g32.DEBUG_TAB("Cache"); g32.DEBUG_TOGGLE("Reads and writes/Most read keys"); g32.DEBUG_TAB("Player")
 d = debug_panel(w32, LEAD)
-check(d["groups"][7].startswith("AddOns: Loaded add-ons = ") and re.search(r"\[Values per player\]; [A-Z]", d["groups"][8])
-      and dict(g32.AllSetDB.debugCollapsed.items()) == {"Cache": False},
+check(d["groups"][7].startswith("AddOns: Loaded add-ons = ") and re.search(r"\[Most read keys\]; [a-z]", w32.cache(LEAD))
+      and dict(g32.AllSetDB.debugCollapsed.items()) == {},
       "panel: clicking again opens them")
-g32.DEBUG_TOGGLE("Cache")
-check(debug_panel(w32, LEAD)["groups"][8] == "Cache (closed)" and "Cache" not in g32.AllSetDB.debugCollapsed,
-      "panel: a closed category hides its subcategories; back to how it starts, nothing saved")
-g32.DEBUG_TOGGLE("Cache")
+g32.DEBUG_TAB("Cache"); g32.DEBUG_TOGGLE("Reads and writes")
+check(next(x for x in debug_panel(w32, LEAD)["groups"] if x.startswith("Reads and writes")) == "Reads and writes (closed)",
+      "panel: a closed category hides its subcategories")
+g32.DEBUG_TOGGLE("Reads and writes")
+check("Reads and writes" not in g32.AllSetDB.debugCollapsed, "panel: back to how it starts, nothing saved")
+g32.DEBUG_TAB("Player")
 g32.PR.HideDebugPanel()
 check(debug_panel(w32, LEAD) is None, "panel: closes")
 w32.slash(LEAD, "hide")
@@ -1296,7 +1319,7 @@ check(g33.PR.RowsArriving() == 1, "cache: one row arriving")
 for m_ in msgs[1:]:
     g33.FIRE("CHAT_MSG_ADDON", "AllSet", m_, "WHISPER", "Cira Moonwhisper")
 check(E(cira, "addons").parts is None and g33.PR.RowsArriving() == 0, "cache: the whole row arrived, no parts left")
-open_debug_panel(w33, LEAD, "Cira Moonwhisper"); g33.DEBUG_TOGGLE("Cache")
+open_debug_panel(w33, LEAD, "Cira Moonwhisper")
 d = w33.panel(LEAD)
 # Reads and writes are counted per key, all players together; working out the Cache category doesn't count
 R, W = g33.PR.cacheReads, g33.PR.cacheWrites
@@ -1310,10 +1333,11 @@ check(W["test.key"].n == 3 and W["test.key"].first == first == w33.now and R["te
       "cache: 3 writes and 2 reads of one key, both players together")
 reads = {k: R[k].n for k in R}
 g33.NOW = w33.now + 90
+cache = w33.cache(LEAD)
 d = w33.panel(LEAD)
-check(R["test.key"].n == 2 and g33.PR.countReads, "panel: working out the Cache category reads nothing that counts")
-check("test.key = 3 writes · every 30 s" in d["groups"][8] or "test.key" not in d["groups"][8].split("[Most written keys]")[1],
-      "panel: how often a key is written, on average since the first write: " + d["groups"][8])
+check(R["test.key"].n == 2 and g33.PR.countReads, "panel: working out the Cache tab reads nothing that counts")
+check("test.key = 3 writes · every 30 s" in cache or "test.key" not in cache.split("[Most written keys]")[1],
+      "panel: how often a key is written, on average since the first write: " + cache)
 g33.PR.players[cira]["test.key"] = None; g33.PR.players[me]["test.key"] = None
 g33.NOW = w33.now
 check(re.fullmatch(r"AllSet: Version = 1 · network, \d+ s ago; Protocol Version = 2 · network, \d+ s ago", d["groups"][1]) is not None,
@@ -1531,12 +1555,11 @@ d = w37.open(LEAD, "Dax Ironfoot")
 check(re.match(r"Not equipped · network, ", d["rows"]["Equipment/Head"])
       and all(v == "Not equipped" for k, v in d["rows"].items() if k.startswith("Equipment/") and k not in ("Equipment/Head", "Equipment/Pawn upgrades")),
       "nothing equipped: every slot Not equipped: " + d["groups"][3])
-w37.g(LEAD).PR.ShowDebugPanel(w37.guid(LEAD)); w37.g(LEAD).DEBUG_TOGGLE("Cache")
-cache = w37.panel(LEAD)["groups"][8]
+w37.g(LEAD).PR.ShowDebugPanel(w37.guid(LEAD))
+cache = w37.cache(LEAD)
 check("Borin Stonehand = equipment · durability unknown: Head, Chest, Main Hand" in cache
       and "Cira Moonwhisper = equipment · the game has no API for it" in cache,
       "panel: Cache: unknown durability per slot, and a row the game has no API for: " + cache)
-w37.g(LEAD).DEBUG_TOGGLE("Cache")
 # A secret durability or item ID (restricted content): "?" on the wire, unknown in the panel, not judged
 gb37 = w37.g("Arin Lightbringer")
 w37.clients["Arin Lightbringer"].execute("""SAVED_DUR, SAVED_ID = GetInventoryItemDurability, GetInventoryItemID
@@ -1642,11 +1665,9 @@ check(50004 in list(w39b.g(LEAD).LOAD_REQUESTS.values()), "the checker's game is
 w39b.g(LEAD).NAME_LATE = w39b.clients[LEAD].table_from({})
 o = open_panel(w39b, LEAD, "Borin Stonehand")
 check(V(o, "Equipment/Shirt") == "Gear 4 · iLvl unknown", "loaded: the name: " + G(o, "Equipment"))
-w39b.g(LEAD).DEBUG_TOGGLE("Cache")
-cache = w39b.panel(LEAD)["groups"][8]
+cache = w39b.cache(LEAD)
 check("; Borin Stonehand = equipment · item level unknown: Shirt; " in cache,
       "panel: Cache: an item level not loaded yet is an unknown value: " + cache)
-w39b.g(LEAD).DEBUG_TOGGLE("Cache")
 
 # 40. Class reagents: one count per class (Ammo, Soul Shard, Ankh, Rebirth seeds), inline in the answer, judged on
 # the checker. Counted only for the spells a player knows; no row for the other classes.
@@ -1701,11 +1722,9 @@ check(re.fullmatch(r"Reagents: Reagent = Rebirth seeds; Item IDs = 17034, 17035,
                    r"Count = 5 · network, \d+ s ago; List version = 1", d["groups"][5]) is not None,
       "panel: the reagent row: " + d["groups"][5])
 g40 = w40.g(LEAD)
-g40.DEBUG_TOGGLE("Cache")
 d = open_panel(w40, LEAD, LEAD)
-check("Players in sync = 5 of 5;" in d["groups"][8], "panel: Cache: a Warrior sends no reagent row and is in sync: "
-      + d["groups"][8])
-g40.DEBUG_TOGGLE("Cache")
+check("Players in sync = 5 of 5;" in w40.cache(LEAD), "panel: Cache: a Warrior sends no reagent row and is in sync: "
+      + w40.cache(LEAD))
 
 # Buying Ankhs: one F message, no chat line, no faded badge back; the leader's overlay follows
 gb40 = w40.g("Borin Stonehand")
@@ -1977,13 +1996,13 @@ p42[2]["locale"] = "frFR"
 w42 = World(p42)
 w42.clients["Borin Stonehand"].execute("C_TooltipInfo = nil")
 w42.slash(LEAD, ""); w42.run(3.5)
-w42.g(LEAD).PR.ShowDebugPanel(w42.guid(LEAD)); w42.g(LEAD).DEBUG_TOGGLE("Cache")
-cache = w42.panel(LEAD)["groups"][8]
+w42.g(LEAD).PR.ShowDebugPanel(w42.guid(LEAD))
+cache = w42.cache(LEAD)
 check(re.search(r"\[Unknown values\]; (Borin Stonehand = food · the game has no API for it; "
                 r"Cira Moonwhisper = food · game not in English or German|Cira Moonwhisper = food · game not in English or German; "
-                r"Borin Stonehand = food · the game has no API for it); \[Values per player\]", cache) is not None,
+                r"Borin Stonehand = food · the game has no API for it); \[Most read keys\]", cache) is not None,
       "panel: Cache: one row per unknown value: the player, the key and why: " + cache)
-w42.g(LEAD).DEBUG_TOGGLE("Cache"); w42.g(LEAD).PR.HideDebugPanel()
+w42.g(LEAD).PR.HideDebugPanel()
 check(V(w42.open(LEAD, "Borin Stonehand"), "Consumables/Buff food") == "Unknown, the game didn't say"
       and V(w42.open(LEAD, "Cira Moonwhisper"), "Consumables/Buff food") == "Unknown, the game didn't say",
       "no tooltip API, or a client not in English or German: Unknown")
@@ -2181,11 +2200,11 @@ check(re.fullmatch(r"Consumables: Buff food = 5 · network, \d+ s ago; Plain foo
                    r"Drinks = 0 · network, \d+ s ago; Health potions = 0 · network, \d+ s ago; "
                    r"Mana potions = 0 · network, \d+ s ago; Pet food = 13 · network, \d+ s ago", fg) is not None,
       "debug panel: Pet food in the Consumables branch: " + fg)
-open_debug_panel(w44, LEAD, "Borin Stonehand"); w44.g(LEAD).DEBUG_TOGGLE("Cache")
+open_debug_panel(w44, LEAD, "Borin Stonehand")
 d = w44.panel(LEAD)
-check("Players in sync = 4 of 4;" in d["groups"][8]
+check("Players in sync = 4 of 4;" in w44.cache(LEAD)
       and "Pet food" not in next(x for x in d["groups"] if x.startswith("Consumables")),
-      "debug panel: not a hunter: no Pet food row, not sent: %r" % d["groups"][8])
+      "debug panel: not a hunter: no Pet food row, not sent: %r" % w44.cache(LEAD))
 
 # The pet goes away: no pet out. One F message, nothing asked, no chat line
 gd44 = w44.g("Dax Ironfoot")
@@ -2251,6 +2270,9 @@ def layout(w, viewer):
         d = f.drawn[i]
         if d.kind == "row":
             h = max(d.obj.key.GetStringHeight(d.obj.key), d.obj.value.GetStringHeight(d.obj.value))
+            gr = d.obj["graph"]
+            if gr and gr.shown:
+                h = gr.h + 4 + gr.caption.GetStringHeight(gr.caption)
             out.append((d.kind, d.col, -d.obj.key.y, h, d.obj.key.x, d.obj.value.x))
         else:
             out.append((d.kind, d.col, -d.obj.y, d.obj.h, d.obj.x, None))
@@ -2270,7 +2292,6 @@ def no_overlap(items):
 
 
 g45.PR.ShowDebugPanel(w45.guid("Cira Moonwhisper"))
-check(g45.DEBUG_TOGGLE("Cache"), "panel: open the Cache category")
 items, cols = layout(w45, LEAD)
 cols_open = cols
 check(cols >= 2, "panel: with every category open on a 1600x900 screen, more than one column (%d)" % cols)
@@ -2278,14 +2299,33 @@ check(no_overlap(items), "panel: nothing in a column overlaps")
 tallest = max(top + h for _, _, top, h, _, _ in items)
 check(p45.h <= 900 - 40 and tallest <= p45.h, "panel: no taller than the screen, %d of %d" % (p45.h, 900 - 40))
 check(p45.w == cols * 482 + (cols - 1) * 16 + 24, "panel: as wide as its columns (%d)" % p45.w)
-g45.UIParent.h, g45.UIParent.w = 500, 3200          # a short, wide screen: the Cache category is taller than it
-short = layout(w45, LEAD)[0]
-check(any(kind == "sub" and top == 0 for kind, _, top, *_ in short),
-      "panel: a long category (Cache) goes on in the next column at a subcategory, instead of scrolling")
+# The Network tab: its categories in columns too
+g45.DEBUG_TAB("Network")
+items, cols = layout(w45, LEAD)
+check(no_overlap(items) and p45.w == cols * 482 + (cols - 1) * 16 + 24, "panel: the Network tab in %d columns" % cols)
+# The Cache tab: the Group table across the window, as wide as its columns, the other categories in columns below it
+g45.DEBUG_TAB("Cache")
+items, cols = layout(w45, LEAD)
+grid = next(x for x in items if x[0] == "grid")
+gf = g45.AllSetDebugPanel.grids[1]
+cats = [x for x in items if x[0] == "cat"]
+check(grid[1] == 0 and p45.w == max(gf.w, cols * 482 + (cols - 1) * 16) + 24 and gf.w > 482,
+      "panel: the Group table takes the window's width (%d of %d)" % (gf.w, p45.w))
+check(cats[0][2] < grid[2] and all(c[2] >= grid[2] + grid[3] for c in cats[2:])
+      and cols == max(1, int(gf.w / 498 + 0.5))
+      and len({x[1] for x in items if x[2] >= grid[2] + grid[3]}) == min(cols, 2),
+      "panel: the Summary above the table, Unknown values and Reads and writes below it, in about as many columns as "
+      "fit under it (%d): %r" % (cols, cats))
+check(no_overlap([x for x in items if x[0] != "grid"]), "panel: nothing below the table overlaps")
+g45.UIParent.h, g45.UIParent.w = 500, 3200          # a short, wide screen: Reads and writes is taller than the room left
+short = [x for x in layout(w45, LEAD)[0] if x[2] > grid[2]]
+check(any(kind == "sub" and top == short[0][2] for kind, _, top, *_ in short),
+      "panel: a long category (Reads and writes) goes on in the next column at a subcategory, instead of scrolling")
 first_sub = [k for k, *_ in short].index("sub")
 bar = max(i for i in range(first_sub) if short[i][0] == "cat")
 check(short[first_sub][1] == short[bar][1] and all(short[i][1] == short[bar][1] for i in range(bar, first_sub)),
       "panel: the category's bar, its rows and the first subcategory stay together")
+g45.DEBUG_TAB("Player")
 g45.UIParent.h, g45.UIParent.w = 900, 1600
 items, cols = layout(w45, LEAD)
 order = [col for kind, col, *_ in items if kind == "cat"]
@@ -2310,7 +2350,7 @@ items, cols = layout(w45, LEAD)
 check(cols == 2 and no_overlap(items) and p45.h == 400 - 40, "panel: a small screen: two columns fit its width, it scrolls")
 g45.UIParent.h, g45.UIParent.w = 900, 1600
 # Closing categories makes it narrower again
-g45.DEBUG_TOGGLE("Cache"); g45.DEBUG_TOGGLE("AddOns"); g45.DEBUG_TOGGLE("Equipment")
+g45.DEBUG_TOGGLE("AddOns"); g45.DEBUG_TOGGLE("Equipment")
 closed_cols = layout(w45, LEAD)[1]
 check(closed_cols < cols_open, "panel: fewer columns with categories closed (%d, open %d)" % (closed_cols, cols_open))
 g45.DEBUG_TOGGLE("AddOns"); g45.DEBUG_TOGGLE("Equipment")
@@ -2331,15 +2371,38 @@ w46 = World(party())
 g46 = w46.g(LEAD)
 w46.slash(LEAD, ""); w46.run(10)
 open_panel(w46, LEAD, "Borin Stonehand")
-check(debug_panel(w46, LEAD)["groups"][9] == "Network (closed)", "network: the category starts closed")
-check(g46.DEBUG_TOGGLE("Network"), "network: open it")
-d46 = debug_panel(w46, LEAD)
-net = d46["groups"][9]
-check(re.match(r"Network: \[Load, last minute\]; Messages = .*; Rows = .*; Traffic = .*; Average row = .*; "
-               r"\[Response time\]; Answer = .*; Row = .*; \[Problems\]; Throttled = .*; Dropped = .*; "
-               r"Waiting to send = .*; Open asks = .*; Rows arriving = .*; \[Largest messages\]; .*$", net) is not None,
-      "network: four subcategories with their rows, in order: " + net)
-R46 = lambda key: d46["rows"]["Network/" + key]
+check(all("Network" not in x for x in debug_panel(w46, LEAD)["groups"]), "network: not on the Player tab")
+d46 = w46.tab(LEAD, "Network")
+check(g46.AllSetDB.debugTab == "Network", "network: the tab shown is kept")
+net = "; ".join(d46["groups"])
+check(re.match(r"Now: Combat = .*; Last lockdown = .*; Allowance = .*; Waiting to send = .*; Channel = .*; "
+               r"Last check: Check = .*; Started by = .*; Players = .*; Answers = .*; Status = .*; "
+               r"Traffic: \[Load, last minute\];  = graph · .*; Messages = .*; Rows = .*; Traffic = .*; Average row = .*; "
+               r"Busiest second = .*; "
+               r"Messages: \[Response time\]; Answer = .*; Row = .*; \[Problems\]; Throttled = .*; Dropped = .*; "
+               r"Open asks = .*; Rows arriving = .*; Rows given up = .*; \[Largest messages\]; .*$", net) is not None,
+      "network: Now, Last check, Traffic and Messages with their rows, in order: " + net)
+NET46 = {"Load, last minute": "Traffic/", "Response time": "Messages/", "Problems": "Messages/"}
+def R46(key):
+    if key == "Problems/Waiting to send":
+        return d46["rows"]["Now/Waiting to send"]
+    return d46["rows"][NET46.get(key.split("/")[0], "") + key]
+check([R46("Now/" + k) for k in ("Combat", "Last lockdown", "Channel")] == ["Not in combat", "None", "PARTY"]
+      and re.match(r"^\d+ of 10 messages \(expected, not measured on Forever\)$", R46("Now/Allowance")),
+      "network: now: not in combat, never refused for lockdown, the allowance AllSet expects, the channel: " + net)
+check(re.match(r"^\d+ · 1\d s ago$", R46("Last check/Check")) and R46("Last check/Started by") == "This client, /allset"
+      and R46("Last check/Players") == "5 · 1 offline" and R46("Last check/Status") == "Done"
+      and R46("Last check/Answers") == "3 of 4 · no answer: Dax Ironfoot",
+      "network: the last check: its id and age, who started it, players, answers, done: %r"
+      % [R46("Last check/" + k) for k in ("Check", "Started by", "Players", "Answers", "Status")])
+graph = d46["bars"]["Traffic/Load, last minute/graph"]
+check(len(graph["up"]) == 60 and len(graph["down"]) == 60 and sum(graph["up"].values()) > 0
+      and sum(graph["down"].values()) > 0 and max(list(graph["up"].values()) + list(graph["down"].values())) == 30,
+      "network: the last minute second by second, sent above the line, received below, the busiest second full height")
+sent_now = w46.clients[LEAD].eval("function() local u, d = {}, {} AllSet.NetSeconds(u, d) local a, b = 0, 0 "
+                                 "for i = 1, 60 do a, b = math.max(a, u[i]), math.max(b, d[i]) end return a, b end")()
+check(R46("Load, last minute/Busiest second") == "%d sent · %d received" % tuple(sent_now),
+      "network: the busiest second: " + R46("Load, last minute/Busiest second"))
 # Load: counted on this client, the echo of its own group messages not counted as received
 mine = [x for x in w46.sent if x[0] == LEAD]
 load = w46.clients[LEAD].eval("function() local t = AllSet.NetLoad({}) return t.seconds, t.sent, t.received, t.rowsSent, t.rowsReceived end")()
@@ -2366,7 +2429,8 @@ check(re.match(r"^\d+\.\d s average · \d+\.\d s worst, \w+, (Borin Stonehand|Ci
 av, worst = [float(x) for x in re.findall(r"(\d+\.\d) s", row)]
 check(0 < av <= worst < 10, "network: rows come within seconds in a healthy party (%r)" % row)
 # Problems: all None in a healthy party
-check([R46("Problems/" + k) for k in ("Throttled", "Dropped", "Waiting to send", "Open asks", "Rows arriving")] == ["None"] * 5,
+check([R46("Problems/" + k) for k in ("Throttled", "Dropped", "Waiting to send", "Open asks", "Rows arriving", "Rows given up")]
+      == ["None"] * 6,
       "network: no problems in a healthy party: %r" % net)
 # Largest messages: three types, longest first, with whose they were
 big = re.findall(r"\[Largest messages\]; (.*)$", net)[0].split("; ")
@@ -2382,6 +2446,10 @@ check(int(re.search(r"= (\d+) bytes", rowbig[0]).group(1)) == longest_row and si
 # Older than a minute: the load goes back to 0
 w46.run(70)
 d46 = debug_panel(w46, LEAD)
+secs = w46.clients[LEAD].eval("function() local u, d = {}, {} AllSet.NetSeconds(u, d) local s = {} "
+                              "for i = 1, 60 do s[i] = u[i] > 0 end return s end")()
+check([h > 0 for h in d46["bars"]["Traffic/Load, last minute/graph"]["up"].values()] == list(secs.values()),
+      "network: the graph shows the seconds this client sent something, and only those")
 check(R46("Load, last minute/Rows") == "0/s sent · 0/s received" and R46("Load, last minute/Average row") == "None",
       "network: a minute later no row is in the load: " + R46("Load, last minute/Rows"))
 check(R46("Response time/Answer") == ans, "network: response times are kept for the session")
@@ -2406,8 +2474,10 @@ g46.PR.players[w46.guid("Borin Stonehand")].addons.tries = 6    # asked often en
 g46.PR.SendAsk("addons", w46.clients[LEAD].table_from([w46.guid("Borin Stonehand")]), "PARTY")
 w46.run(5)
 d46 = debug_panel(w46, LEAD)
-check(re.match(r"^\d+ messages? · oldest queued [45] s ago$", R46("Problems/Waiting to send")),
-      "network: a message waiting to be sent: " + R46("Problems/Waiting to send"))
+check(re.match(r"^\d+ messages? · oldest queued [45] s ago · Ask \(K\)", R46("Problems/Waiting to send")),
+      "network: a message waiting to be sent, with its type: " + R46("Problems/Waiting to send"))
+check(re.match(r"^Refused \d s ago$", R46("Now/Last lockdown")) and R46("Now/Allowance").startswith("0 of 10"),
+      "network: the game refused it for lockdown, no allowance left: %s, %s" % (R46("Now/Last lockdown"), R46("Now/Allowance")))
 w46.run(65)
 g46.PR.players[w46.guid("Borin Stonehand")].addons.fp = g46.PR.players[w46.guid("Borin Stonehand")].addons.heard
 g46.LOCKDOWN = False
@@ -2428,6 +2498,21 @@ d46 = debug_panel(w46, LEAD)
 check(R46("Problems/Open asks") == "Cira Moonwhisper (addons)", "network: a row asked for that doesn't come: " + R46("Problems/Open asks"))
 check(R46("Problems/Rows arriving") == "Borin Stonehand (space, 1 of 2 parts)",
       "network: a row half received: " + R46("Problems/Rows arriving"))
+# A row asked for every time allowed: given up, no longer an open ask
+ca46 = g46.PR.players[cira46].addons
+tries46 = ca46.tries
+ca46.tries = g46.PR.ASK_TRIES
+sp46.heard = "yyyyyy"                          # the half row is the one announced
+d46 = debug_panel(w46, LEAD)
+check(R46("Problems/Open asks") == "None"
+      and re.match(r"^Cira Moonwhisper \(addons, asked 6 times, last \d s ago\)$", R46("Problems/Rows given up")),
+      "network: a row asked for 6 times that didn't come is given up: " + R46("Problems/Rows given up"))
+ct46 = w46.tab(LEAD, "Cache")["rows"]
+check(ct46["Group table/Cira Moonwhisper/AddOns"] == "newer, gave up" and ct46["Group table/Borin Stonehand/Bags"] == "1/2",
+      "cache: the Group table shows it given up, and the row arriving in parts: %r, %r"
+      % (ct46["Group table/Cira Moonwhisper/AddOns"], ct46["Group table/Borin Stonehand/Bags"]))
+ca46.tries = tries46
+g46.DEBUG_TAB("Network")
 w46.run(40)
 d46 = debug_panel(w46, LEAD)
 check(R46("Problems/Rows arriving") == "None", "network: a half row is forgotten after 30 s")
@@ -2443,7 +2528,7 @@ def garbage46(fn):
     return kb
 kb46 = garbage46(g46.PR.OnAddonMessage) - garbage46(g46.PR.Decode)
 check(kb46 < 1, "network: counting 500 messages makes no garbage (%.2f KB)" % kb46)
-g46.DEBUG_TOGGLE("Network"); g46.PR.HideDebugPanel()
+g46.DEBUG_TAB("Player"); g46.PR.HideDebugPanel()
 
 # ---------------------------------------------------------------------------
 # 47. The details panel: what a player needs to know, from the cache, without sources, ages or versions. The minimap
@@ -3307,11 +3392,8 @@ g47b.GameTooltip.Hide(g47b.GameTooltip)
 # The Cache category: lists never fetched don't make a player out of sync
 g47b.PR.HideDetailsPanel()
 open_panel(w47b, LEAD, LEAD)
-g47b.DEBUG_TOGGLE("Cache")
-d = open_panel(w47b, LEAD, LEAD)
-check("Players in sync = 3 of 5" in d["groups"][8], "tooltips: lists not fetched don't count against sync: "
-      + d["groups"][8][:200])
-g47b.DEBUG_TOGGLE("Cache")
+cache = w47b.cache(LEAD)
+check("Players in sync = 3 of 5" in cache, "tooltips: lists not fetched don't count against sync: " + cache[:200])
 g47b.PR.HideDebugPanel()
 # An AllSet without the lists: Unknown, older AllSet
 w47c = World(tips_party())
@@ -3724,15 +3806,15 @@ for _ in range(120):
 kb = g6.collectgarbage("count") - k0
 g6.collectgarbage("restart")
 check(kb / 120 < 3, "garbage: an overlay redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
-g6.DEBUG_TOGGLE("Network")
+g6.DEBUG_TAB("Network")
 g6.collectgarbage("collect"); g6.collectgarbage("stop")
 k0 = g6.collectgarbage("count")
 for _ in range(120):
     g6.PR.RefreshDebugPanel()
 kb = g6.collectgarbage("count") - k0
 g6.collectgarbage("restart")
-g6.DEBUG_TOGGLE("Network")
-check(kb / 120 < 3, "garbage: with the Network category open, a redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
+g6.DEBUG_TAB("Player")
+check(kb / 120 < 3, "garbage: with the Network tab shown, a redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
 
 # ---------------------------------------------------------------------------
 # Network and cache corner cases: what happens in real groups

@@ -1,8 +1,8 @@
--- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens your
--- details panel for a moment, asks you to open the character window (it never opens or closes the game's windows
--- itself: that taints them), reads back where the game put each frame, and checks what the
--- test client can't: the game's own frames (group frames, the character sheet, the minimap), its textures, and the 3D
--- character.
+-- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens
+-- your details panel for a moment, then the debug panel's tabs, asks you to open the character window (it never
+-- opens or closes the game's windows itself: that taints them), reads back where the game put each frame, and checks
+-- what the test client can't: the game's own frames (group frames, the character sheet, the minimap), its textures,
+-- and the 3D character.
 -- "/allset selftest shots" also takes a screenshot of each screen (the game's Screenshots folder).
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local _, ns = ...
@@ -303,6 +303,42 @@ steps[#steps + 1] = function()
     end
     PR.HideDetailsPanel()
     return 0
+end
+
+-- The debug panel (/allset debug): each of its tabs, for yourself; it is left as it was (closed, or open on its tab)
+local debugWas
+for _, tab in ipairs(PR.DEBUG_TABS) do
+    steps[#steps + 1] = function()
+        local f = PR.debugPanel
+        if tab == PR.DEBUG_TABS[1] then
+            debugWas = { shown = f:IsShown(), guid = f.guid, tab = f.topTab }
+            local me = PR.ReadOwnPanelRows()
+            if not me then
+                Report(false, "Debug panel: the game doesn't know you yet")
+                return 0
+            end
+            if not f:IsShown() or f.guid ~= me then PR.ShowDebugPanel(me) end
+        end
+        PR.ShowDebugTab(tab)
+        PR.RefreshDebugPanel()
+        return 0.6
+    end
+    steps[#steps + 1] = function()
+        local f = PR.debugPanel
+        if not Visible(f) then
+            Report(false, ("Debug panel, %s tab: didn't open"):format(tab))
+            return 0
+        end
+        CheckFrame(("Debug panel, %s tab"):format(tab), f)
+        Shot()
+        if tab == PR.DEBUG_TABS[#PR.DEBUG_TABS] and debugWas then
+            if debugWas.tab then PR.ShowDebugTab(debugWas.tab) end
+            if not debugWas.shown then PR.HideDebugPanel()
+            elseif debugWas.guid and debugWas.guid ~= f.guid then PR.ShowDebugPanel(debugWas.guid) end
+            debugWas = nil
+        end
+        return 0
+    end
 end
 
 local function Finish()
