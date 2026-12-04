@@ -4520,6 +4520,11 @@ check(toc.get("X-Notes-Checked") == latest,
       "toc: Notes checked for the newest CHANGELOG version (X-Notes-Checked %s, CHANGELOG %s): "
       "make the AllSet.toc Notes describe what AllSet does now, then set X-Notes-Checked to %s"
       % (toc.get("X-Notes-Checked"), latest, latest))
+# The Notes name the durability rule's minimum: it must be the one AllSet ships with
+_rules_src = open(os.path.join(ROOT, "Rules.lua"), encoding="utf-8").read()
+_min = re.search(r"settings = \{ enabled = true, min = (\d+) \}", _rules_src).group(1)
+check(("below %s%% durability" % _min) in notes,
+      "toc: Notes say the durability minimum AllSet ships with (%s%%): %r" % (_min, notes))
 
 # ---------------------------------------------------------------------------
 # Messages.lua is the one definition of every message
