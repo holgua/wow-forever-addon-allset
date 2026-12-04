@@ -218,7 +218,7 @@ steps[#steps + 1] = function()
     if CharacterFrame:IsShown() then return 0.5 end
     if not asked then
         asked = true
-        PR.Print(("Open your character window (C) to check AllSet's button; the test goes on without it in %d s.")
+        PR.Print(("Open your character window (C) to check AllSet's tab and button; the test goes on without it in %d s.")
             :format(WAIT_FOR_WINDOW))
     end
     if waited >= WAIT_FOR_WINDOW then
@@ -230,6 +230,28 @@ steps[#steps + 1] = function()
 end
 steps[#steps + 1] = function()
     if not (CharacterFrame and CharacterFrame:IsShown()) then return 0 end
+    -- AllSet's side tab: shown, below the last of the game's side tabs (Forever's are Frames, not Buttons: until
+    -- 0.79-alpha this check looked for Buttons and said "0 side tabs found"), touching none of them; with none, on the
+    -- window's right edge
+    local tab = PR.CharacterTab and PR.CharacterTab()
+    local tabs = PR.CharacterSideTabs and PR.CharacterSideTabs(CharacterFrame) or {}
+    local last, rt, rw = tabs[#tabs], Rect(tab), Rect(CharacterFrame)
+    if not (Visible(tab) and rt) then
+        Report(false, ("Character window: AllSet's side tab not shown (%d side tabs found)"):format(#tabs))
+    elseif last then
+        local rl = Rect(last)
+        local ok = rl and rt[4] <= rl[2] + 1 and math.abs(rt[1] - rl[1]) <= 2
+        for _, t in ipairs(tabs) do
+            local r = Rect(t)
+            if r and Overlap(r, rt, 1) then ok = false end
+        end
+        Report(ok, ok and ("Character window: AllSet's side tab below the last of %d side tabs"):format(#tabs)
+            or ("Character window: AllSet's side tab not below the last of %d side tabs"):format(#tabs))
+    else
+        local ok = rw and math.abs(rt[1] - rw[3]) <= 2
+        Report(ok, ok and "Character window: no side tabs found, AllSet's side tab on the window's right edge"
+            or "Character window: no side tabs found, AllSet's side tab not on the window's right edge")
+    end
     local button = _G.AllSetCharacterButton
     if button then
         local rb, rw = Rect(button), Rect(CharacterFrame)

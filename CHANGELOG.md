@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.81-alpha
+
+- **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
+- `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
+
 ## 0.80-alpha
 
 - **Worn out at a level.** An item's tooltip now says at which character level the item is worn out by age, "Worn out at level 32", instead of how many levels behind its wearer that happens ("17.1 levels" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says "Not before level 60"; a shirt or tabard "Never".
