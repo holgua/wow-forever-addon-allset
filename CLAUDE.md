@@ -22,7 +22,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Items.lua` | The one place that defines what players share (`PR.ITEMS`: add-ons, talents, bags, equipment, reagents, food and potions, pet food, Pawn upgrades, class trainer, on-demand lists), how each is read and decoded, fingerprints. |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`); the group table's fingerprints, asks and rows in parts; read and write counts. |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
-| `AddOns.lua` | This client's add-on states and the commands that edit the required list. |
+| `AddOns.lua` | This client's add-on states and `PR.SetRequired` for the required list (no command; a config UI comes later). |
 | `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache. |
 | `Core.lua` | Roster, `PR.State`, `PR.Look`, checks (manual and automatic), heartbeat, chat lines, slash commands. |
 | `Badges.lua` | Round badges on the group frames, one per state; click opens that player's details panel. |
@@ -50,7 +50,7 @@ There are no libraries. Players are matched by GUID.
 - **No redundancy.** Every piece of information appears once per chat line and once per panel category.
 - **Precision.** Every value is precise and every label says exactly what it is: "Location: Westfall (within 40 yd)", "Status: Offline for 28 min", "Drink 4 (min. 10)".
 - **Helpful and actionable.** Show information only if it changes what the leader does. Not shown: versions, update/query/inspect times, item level, portrait, race, guild, spec.
-- **Reliable location.** A key that appears for one player appears for every player, in the same place (Location and Status in the Player category for everyone; a row's status such as Checking or None where its value would be). Agreed exceptions: Drinks and Good mana potions only with mana, Pet food only for hunters, the reagent rows only for classes with a reagent, the AddOns category lists every add-on in the player's game order (all add-ons shown, Holger's call on 2 Dec 2026, "for now").
+- **Reliable location.** A key that appears for one player appears for every player, in the same place (Location and Status in the Player category for everyone; a row's status such as Checking or None where its value would be). Agreed exceptions: Drinks and Good mana potions only with mana, Pet food only for hunters, the reagent rows only for classes with a reagent, the AddOns category is two rows, Required and Others, every add-on in their tooltips (Holger, 4 Dec 2026).
 - **The debug panel is the agreed exception** (Holger, 2 Dec 2026): it is the window opened by `/allset debug`, and shows everything AllSet holds, so versions, times and fingerprints appear there. It shows facts, never rule results ("not rule checked", Holger, 2 Dec 2026); readiness is on the badge and in chat. Its keys stay in the same place for every player.
 - **For an experienced leader.** No fixing advice, no explanations of add-on behaviour in the panel.
 - **No window, no bar.** Badges and chat lines carry everything. There is no "Check again" button: the panel must always show the latest state.

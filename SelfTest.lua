@@ -189,7 +189,7 @@ steps[#steps + 1] = function()
     -- The minimap button: on the minimap's edge
     local b = PR.MinimapButton and PR.MinimapButton()
     if PR.db and PR.db.minimap and PR.db.minimap.hide then
-        Report(true, "Minimap button: hidden (/allset minimap on), not looked at")
+        Report(true, "Minimap button: hidden, not looked at")
     elseif not Visible(b) then
         Report(false, "Minimap button: not shown")
     else

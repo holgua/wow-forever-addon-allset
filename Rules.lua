@@ -23,7 +23,7 @@ PR.DEFAULT_RULES = {
       end },
     { name = "required-addons", uses = "addons",
       -- Pawn and Questie until a leader changes the list (Holger's pick C, 4 Dec 2026: the add-ons a new or returning
-      -- player needs most; they are green in the details panel's AddOns list, and a player without them is not ready)
+      -- player needs most; they fill the Required bar in the details panel's AddOns group, and a player without them is not ready)
       settings = { required = { "Pawn", "Questie" } },
       check = function(guid, settings)
           local problems = PR.AddOnProblems(guid, settings.required)
@@ -61,7 +61,8 @@ local BY_NAME = {}
 for _, r in ipairs(PR.DEFAULT_RULES) do BY_NAME[r.name] = r end
 local current = {}          -- [rule name] = the settings table handed to check, reused (no garbage per call)
 
--- The leader's settings for a rule: their saved overrides, else a copy of the defaults.
+-- The leader's settings for a rule: their saved overrides, else a copy of the defaults. No command changes them since
+-- 4 Dec 2026 (a config UI will; PR.ResetOldSettings drops what the commands saved).
 -- A rule the leader switched off is saved in AllSetDB.off ({ [rule name] = true }), a lowest durability the leader
 -- set in AllSetDB.durabilityMin (a whole percentage).
 function PR.RuleSettings(name)
@@ -75,21 +76,25 @@ function PR.RuleSettings(name)
         return current[name]
     end
     if name == "required-addons" then
-        -- The leader's list, saved in AllSetDB.requiredAddOns from the first time it is read (a copy of the defaults).
-        -- Until 0.95-alpha it was AllSetDB.required and started empty: a list a leader filled is kept, an empty one
-        -- gives way to the defaults.
+        -- The leader's list, saved in AllSetDB.requiredAddOns from the first time it is read (a copy of the defaults)
         if not PR.db.requiredAddOns then
-            local old = PR.db.required
-            local from = (old and #old > 0) and old or rule.settings.required
             PR.db.requiredAddOns = {}
-            for i, n in ipairs(from) do PR.db.requiredAddOns[i] = n end
-            PR.db.required = nil
+            for i, n in ipairs(rule.settings.required) do PR.db.requiredAddOns[i] = n end
         end
         current[name] = current[name] or {}
         current[name].required = PR.db.requiredAddOns
         return current[name]
     end
     return rule.settings
+end
+
+-- What the settings commands saved, dropped once (Holger, 4 Dec 2026: the commands are gone, a config UI comes later):
+-- nobody keeps a rule off, or the minimap button hidden, with no way back. Moving the minimap button isn't a setting.
+function PR.ResetOldSettings(db)
+    if db.settingsReset then return end
+    db.off, db.durabilityMin, db.requiredAddOns, db.required = nil, nil, nil, nil
+    if db.minimap then db.minimap.hide = nil end
+    db.settingsReset = 1
 end
 
 -- Switch a rule that has an "enabled" setting on or off for this leader (saved)

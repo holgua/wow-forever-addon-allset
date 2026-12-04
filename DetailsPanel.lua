@@ -2,9 +2,8 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
---   AddOns     One list, no key (Holger, 4 Dec 2026): every add-on the player has once, by its short name, its
---              libraries and modules left out, A to Z, then the ones not loaded in grey with why, "Auctionator
---              (disabled)"; hovering it shows each one's full title and version
+--   AddOns     Required: a bar "1 / 3", the required add-ons loaded out of all of them, green or red; Others: how many
+--              other add-ons; hovering either lists them with their versions or why not loaded
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
 --              when a trainer spell came in after it; Available spells: "None" in green or the number, a tooltip lists them
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
@@ -48,66 +47,77 @@ end
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 
--- The AddOns list (Holger, 4 Dec 2026): the main add-ons of the addons row (Items.lua groups them on the player's
--- client) by their short names (PR.AddOnShortName: DBM, Details, PRR), loaded ones A to Z in white, then the others
--- A to Z in grey with the game's word for why, "(disabled)". AllSet and the add-ons this client requires
--- (PR.Required: Pawn and Questie until the leader changes the list) are green (Holger's pick C, 4 Dec 2026); a
--- required one not loaded is orange with its word, and a required one the player doesn't have comes last in orange,
--- "Questie (missing)". Made again only when the row or the required list changes. Its tooltip lists each one's full
--- title and version, from the same row, in the same colours.
-local ADDONS_TIP = "addons"
-local GREY_CODE, GREEN_CODE, ORANGE_CODE = "|cff808080", "|cff40e640", "|cffff9933"
+-- AddOns, two rows (Holger's pick C, 4 Dec 2026; one comma list of every add-on until then). Required: a bar of the
+-- required add-ons the player has loaded out of all of them, "1 / 3", green when all are, red otherwise (one is
+-- enough for Not ready); the required ones are AllSet and the add-ons this client requires (PR.Required: Pawn and
+-- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not.
+-- Hovering Required lists each required one, AllSet first, then the list's order, with its version in green, or
+-- in orange its state, "Disabled", "Missing"; hovering Others lists the others with their full title and version,
+-- the ones not loaded in grey with their state. Made again only when the row or the required list changes.
+local REQUIRED_TIP, OTHERS_TIP = "addons.required", "addons.others"
 local ORANGE_TEXT = { 1, 0.6, 0.2 }
 local function NotLoaded(g) return g.letter ~= "L" end
-local function GroupLabel(g, full)
-    local name = full and g.title or g.name
-    if not NotLoaded(g) then return name end
-    return name .. " (" .. PR.AddOnStateInfo(g.letter).label:lower() .. ")"
-end
--- Is this add-on (a folder name) one to show green or orange: AllSet, or on the required list
+local function StateWord(letter) return PR.AddOnStateInfo(letter).label end
+-- Is this add-on (a folder name) a required one: AllSet, or on the required list
 local function IsKey(folder)
     if folder == "AllSet" then return true end
     local l = folder:lower()
     for _, n in ipairs(PR.Required()) do if n:lower() == l then return true end end
     return false
 end
--- The required add-ons the row doesn't hold at all, in list order
-local missing = {}
-local function MissingRequired(row)
-    for k in pairs(missing) do missing[k] = nil end
+-- The required add-ons in order, AllSet first: { name, group (the row's, or nil when the player doesn't have it) }
+local required = {}
+local function RequiredOf(row)
+    for k in pairs(required) do required[k] = nil end
+    local byFolder = {}
+    for _, g in ipairs(row.groups) do byFolder[g.folder:lower()] = g end
+    local seen = { allset = true }
+    required[1] = { name = "AllSet", group = byFolder.allset }
     for _, n in ipairs(PR.Required()) do
-        if not row.byName[n:lower()] then missing[#missing + 1] = n end
+        local l = n:lower()
+        if not seen[l] then
+            seen[l] = true
+            local g = byFolder[l]
+            if not g and row.byName[l] then          -- held, but not a main add-on of its own: its letter only
+                g = { folder = n, letter = row.byName[l], name = n, title = n }
+            end
+            required[#required + 1] = { name = g and g.name or n, group = g }
+        end
     end
-    return missing
+    return required
 end
-local MISSING_WORD = " (" .. PR.AddOnStateInfo("M").label:lower() .. ")"
-local addonsRow, addonsStamp, addonsTextLast
-local function AddOnsText(row)
-    if row == addonsRow and PR.requiredStamp == addonsStamp then return addonsTextLast end
-    local parts = {}
-    for _, g in ipairs(row.groups) do
-        if not NotLoaded(g) then parts[#parts + 1] = IsKey(g.folder) and (GREEN_CODE .. g.name .. "|r") or g.name end
-    end
-    for _, g in ipairs(row.groups) do
-        if NotLoaded(g) then parts[#parts + 1] = (IsKey(g.folder) and ORANGE_CODE or GREY_CODE) .. GroupLabel(g) .. "|r" end
-    end
-    for _, n in ipairs(MissingRequired(row)) do parts[#parts + 1] = ORANGE_CODE .. n .. MISSING_WORD .. "|r" end
+local addonsRow, addonsStamp, addonsLast = nil, nil, {}
+local function AddOnsCounts(row)
+    if row == addonsRow and PR.requiredStamp == addonsStamp then return addonsLast end
+    local have, others = 0, 0
+    local req = RequiredOf(row)
+    for _, r in ipairs(req) do if r.group and not NotLoaded(r.group) then have = have + 1 end end
+    for _, g in ipairs(row.groups) do if not IsKey(g.folder) then others = others + 1 end end
     addonsRow, addonsStamp = row, PR.requiredStamp        -- only the latest: a row is replaced, never edited
-    addonsTextLast = #parts > 0 and table.concat(parts, ", ") or "None"
-    return addonsTextLast
+    addonsLast.have, addonsLast.total, addonsLast.others = have, #req, others
+    addonsLast.text = ("%d / %d"):format(have, #req)
+    addonsLast.othersText = others == 0 and "None" or tostring(others)
+    return addonsLast
 end
--- The groups in the list's order: loaded first, then the others
+-- The other add-ons in the tooltip's order: loaded first, then the others
 function PR.AddOnsInOrder(row)
     local out = {}
-    for _, g in ipairs(row.groups) do if not NotLoaded(g) then out[#out + 1] = g end end
-    for _, g in ipairs(row.groups) do if NotLoaded(g) then out[#out + 1] = g end end
+    for _, g in ipairs(row.groups) do if not NotLoaded(g) and not IsKey(g.folder) then out[#out + 1] = g end end
+    for _, g in ipairs(row.groups) do if NotLoaded(g) and not IsKey(g.folder) then out[#out + 1] = g end end
     return out
 end
 local function AddOnsGroup(guid)
     local rows = L()
     local row = PR.Row(guid, "addons")         -- the row held, also while a newer one is on its way
-    if not row then pool.List(rows, Status(guid, "addons"))
-    else pool.List(rows, AddOnsText(row), ADDONS_TIP) end
+    if not row then
+        local why = Status(guid, "addons")
+        Add(rows, "Required", why)
+        Add(rows, "Others", why)
+    else
+        local c = AddOnsCounts(row)
+        pool.KeyTip(Bar(rows, "Required", c.text, c.have, c.total, c.have == c.total and GREEN or RED), REQUIRED_TIP)
+        pool.KeyTip(Add(rows, "Others", c.othersText), OTHERS_TIP)
+    end
     return Grp("AddOns", rows)
 end
 
@@ -676,27 +686,38 @@ local function BarValue(guid, tip)
                  mana = food.manaPotions })[tip.kind]
     return n
 end
--- The AddOns list's tooltip: each add-on in the list's order by its full title with its version, as its TOC writes it
--- (or its title, "Questie v12.17.1"); the ones not loaded in grey
-local function AddOnsTooltip(guid)
+-- The AddOns rows' tooltips. Required: each required add-on, its version in green ("Unknown" in grey without one;
+-- AllSet's from allset.version), or its state in orange, "Disabled", "Missing". Others: each other add-on by its full
+-- title with its version, as its TOC writes it (or its title, "Questie v12.17.1"); the ones not loaded in grey with
+-- their state.
+local function AddOnsTooltip(guid, tip)
     local T = GameTooltip
-    T:SetText("AddOns", 1, 1, 1)
+    local isRequired = tip == REQUIRED_TIP
+    T:SetText(isRequired and "Required" or "Others", 1, 1, 1)
     local row = PR.Row(guid, "addons")
     if not row then T:AddLine(ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown", GREY, GREY, GREY); return end
+    if isRequired then
+        local G, O = GREEN_TEXT, ORANGE_TEXT
+        for _, r in ipairs(RequiredOf(row)) do
+            local g = r.group
+            if not g then T:AddDoubleLine(r.name, StateWord("M"), O[1], O[2], O[3], O[1], O[2], O[3])
+            elseif NotLoaded(g) then T:AddDoubleLine(r.name, StateWord(g.letter), O[1], O[2], O[3], O[1], O[2], O[3])
+            else
+                local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
+                if v then T:AddDoubleLine(r.name, v, G[1], G[2], G[3], G[1], G[2], G[3])
+                else T:AddDoubleLine(r.name, "Unknown", G[1], G[2], G[3], GREY, GREY, GREY) end
+            end
+        end
+        return
+    end
+    local any = false
     for _, g in ipairs(PR.AddOnsInOrder(row)) do
-        local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
-        local r, gr, b = 1, 1, 1                                   -- the list's colours: white, grey, green, orange
-        if IsKey(g.folder) then
-            local c = NotLoaded(g) and ORANGE_TEXT or GREEN_TEXT
-            r, gr, b = c[1], c[2], c[3]
-        elseif NotLoaded(g) then r, gr, b = GREY, GREY, GREY end
-        local vr, vg, vb = r, gr, b
-        if not v then vr, vg, vb = GREY, GREY, GREY end
-        T:AddDoubleLine(GroupLabel(g, true), v or "Unknown", r, gr, b, vr, vg, vb)
+        any = true
+        if NotLoaded(g) then T:AddDoubleLine(g.title, StateWord(g.letter), GREY, GREY, GREY, GREY, GREY, GREY)
+        elseif g.version then T:AddDoubleLine(g.title, g.version, 1, 1, 1, 1, 1, 1)
+        else T:AddDoubleLine(g.title, "Unknown", 1, 1, 1, GREY, GREY, GREY) end
     end
-    for _, n in ipairs(MissingRequired(row)) do
-        T:AddLine(n .. MISSING_WORD, ORANGE_TEXT[1], ORANGE_TEXT[2], ORANGE_TEXT[3])
-    end
+    if not any then T:AddLine("None", GREY, GREY, GREY) end
 end
 local function BarTooltip(tip, guid)
     local T = GameTooltip
@@ -717,7 +738,9 @@ end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
 function PR.DetailsTipStamp(tip, guid)
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
-    if tip == ADDONS_TIP then local e = PR.CacheEntry(guid, "addons"); return "addons", e and e.fp end
+    if tip == REQUIRED_TIP or tip == OTHERS_TIP then
+        local e = PR.CacheEntry(guid, "addons"); return e and e.fp, PR.requiredStamp
+    end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
     local e = PR.players[guid] and PR.players[guid][tip.item]
@@ -730,7 +753,7 @@ end
 -- condition is in grey, then the scale.
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
-    if tip == ADDONS_TIP then AddOnsTooltip(guid); return end
+    if tip == REQUIRED_TIP or tip == OTHERS_TIP then AddOnsTooltip(guid, tip); return end
     if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability

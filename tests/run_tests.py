@@ -142,7 +142,7 @@ class World:
         # aren't about Pawn and Questie; required=None for the list AllSet ships with (nothing saved yet)
         req = m.get("required", [])
         if req is not None:
-            g.AllSetDB = lua.table_from({"requiredAddOns": lua.table_from(list(req))})
+            g.AllSetDB = lua.table_from({"requiredAddOns": lua.table_from(list(req)), "settingsReset": 1})
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         lua.execute(MOCK)
@@ -360,6 +360,34 @@ class World:
         g.SlashCmdList.ALLSET(msg)
         self.deliver()
 
+    def post(self, name):
+        """A click on [Post to group] in the chat line (there is no /allset post since 4 Dec 2026)"""
+        g = self.g(name)
+        g.NOW = self.now
+        g.PR.Post()
+        self.deliver()
+
+    def set_required(self, name, folders):
+        """The leader's required add-ons, as the config UI to come will set them (no /allset require since 4 Dec 2026)"""
+        lua = self.clients[name]
+        g = lua.globals()
+        g.NOW = self.now
+        g.PR.SetRequired(lua.table_from(list(folders)))
+        self.deliver()
+
+    def rule(self, name, rule, on, min_=None):
+        """A rule switched on or off, or the durability minimum set, as the config UI to come will (no commands since
+        4 Dec 2026)"""
+        g = self.g(name)
+        g.NOW = self.now
+        if min_ is not None:
+            g.PR.SetDurabilityMin(min_)
+        g.PR.SetRuleEnabled(rule, on)
+        self.deliver()
+
+    def require(self, name, *folders):
+        self.set_required(name, list(self.g(name).PR.Required().values()) + list(folders))
+
     def last(self, name):
         last = self.g(name).PR.last
         if last is None:
@@ -540,7 +568,7 @@ w.panel(LEAD)
 check(w.g(LEAD).PR.Get(w.guid("Dax Ironfoot"), "game.status") == "online", "the cache updates without a new check, while the panel is open")
 
 # 4. Post to group
-w.slash(LEAD, "post")
+w.post(LEAD)
 check(len(w.chat) == 1 and w.chat[0][2] == "PARTY", "post goes to party chat")
 check(w.chat[0][1] == "AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever.",
       "post line: " + w.chat[0][1])
@@ -597,13 +625,14 @@ q9 = [m for s, m, ch in w9.sent if m.startswith("Q;") and s == LEAD]
 check(len(q9) == 2, "exactly one automatic re-check (%d queries)" % len(q9))
 check(not any(m.startswith("Q;") for s, m, ch in w9.sent if s != LEAD), "players who never ran a check don't re-check")
 
-# 10. Right-click hides every badge; /allset hide does the same
+# 10. Right-click hides every badge
 w.open(LEAD, "Dax Ironfoot", "RightButton")
 check(w.badge(LEAD, "Dax Ironfoot")[0] is None and w.g(LEAD).PR.BadgeCount() == 0, "right-click hides all badges")
 w.slash(LEAD, ""); w.run(3.5)
 check(w.g(LEAD).PR.BadgeCount() > 0, "a new check shows them again")
 w.slash(LEAD, "hide")
-check(w.g(LEAD).PR.BadgeCount() == 0, "/allset hide hides them")
+check(w.g(LEAD).PR.BadgeCount() > 0 and w.prints(LEAD)[-1].endswith('No command "hide". The commands: /allset help'),
+      "/allset hide is gone (right-click does it): one line about it, the badges stay")
 
 # 11. Combat: badges go away during the fight and come back after
 w11 = World(party()[:4])
@@ -638,7 +667,7 @@ r13 = w13.last("Raider 00 Longlastname")
 check(r13["installed"] == 30 and r13["total"] == 40, "raid: 30 of 40")
 check(all(ch == "RAID" for _, m, ch in w13.sent if not m.startswith("I;")), "raid messages go to RAID")
 check(w13.g("Raider 00 Longlastname").PR.BadgeCount() == 40, "a badge on every raid frame")
-w13.slash("Raider 00 Longlastname", "post")
+w13.post("Raider 00 Longlastname")
 posted = [m for _, m, _ in w13.chat]
 check(len(posted) >= 2 and all(len(m) <= 255 for m in posted), "long post split into lines of at most 255 (%d lines)" % len(posted))
 check(all(("Raider %02d Longlastname" % i) in " ".join(posted) for i in range(30, 40)), "every missing name is posted")
@@ -648,7 +677,7 @@ check(posted[-1] == "AllSet: Get it on CurseForge: search AllSet, game version W
 w14 = World([dict(name="A One", cls="MAGE", addon=True), dict(name="B Two", cls="ROGUE", addon=True)])
 w14.slash("A One", ""); w14.run(3.5)
 check(w14.prints("A One")[-1].endswith("all 2 have AllSet."), "summary when everyone has it")
-w14.slash("A One", "post")
+w14.post("A One")
 check(w14.chat[-1][1] == "AllSet: everyone has AllSet.", "post when everyone has it")
 
 # 15. Unknown message types and garbage are ignored
@@ -676,9 +705,27 @@ w18.slash(LEAD, ""); w18.run(3.5)
 o = w18.open(LEAD, "Bartholomew Thunderstrike-Argent Dawn")
 check(o["name"] == "Bartholomew Thunderstrike-Argent Dawn", "long name shown in full")
 
-# 19. Help
+# 19. Help: the commands left after the settings went (Holger, 4 Dec 2026; a config UI comes later)
+n19 = len(w.prints(LEAD))
 w.slash(LEAD, "help")
-check("/allset post" in "".join(w.prints(LEAD)), "help lists commands")
+check(w.prints(LEAD)[n19:] == ["|cffffcc00AllSet|r: commands",
+                               "/allset  |cffc8c8c8check the group now and get the result in chat|r",
+                               "/allset debug  |cffc8c8c8the debug panel for your target in the group, or for you|r",
+                               "/allset selftest  |cffc8c8c8AllSet checks its own screens (/allset selftest shots: "
+                               "with screenshots)|r"],
+      "help lists the commands, AllSet: on the first line only: %r" % w.prints(LEAD)[n19:])
+sent19 = len(w.sent)
+for gone in ("post", "check", "addons", "require Pawn", "unrequire Pawn", "talentpoints off", "durability 50",
+             "reagents off", "minimap off", "Foo"):
+    n19 = len(w.prints(LEAD))
+    w.slash(LEAD, gone)
+    word = gone.split()[0]
+    check(w.prints(LEAD)[n19:] == ['|cffffcc00AllSet|r: No command "%s". The commands: /allset help' % word],
+          "/allset %s: one line, no help dump: %r" % (gone, w.prints(LEAD)[n19:]))
+check(len(w.sent) == sent19 and list(w.g(LEAD).PR.Required().values()) == []
+      and w.g(LEAD).PR.RuleEnabled("unspent-talent-points") and w.g(LEAD).PR.RuleEnabled("reagents")
+      and w.g(LEAD).PR.RuleSettings("durability").min == 30 and w.g(LEAD).PR.MinimapButton().IsShown(w.g(LEAD).PR.MinimapButton()),
+      "the old settings commands change nothing and send nothing")
 
 # 20. Required add-ons: the leader picks them; every player's row says what they have
 def addon_party(shipped=False):
@@ -699,28 +746,10 @@ def kinds_of(msgs):
 
 
 w20 = World(addon_party(shipped=True))
-w20.slash(LEAD, "addons")
-check(w20.prints(LEAD)[-1].endswith("Required add-ons (2 of 10): Pawn, Questie."),
-      "the list AllSet ships with (Holger's pick, 4 Dec 2026): " + w20.prints(LEAD)[-1])
-w20.slash(LEAD, "unrequire pawn")
-check(w20.prints(LEAD)[-1].endswith("Required add-ons (1 of 10): Questie."), "unrequire a default: " + w20.prints(LEAD)[-1])
-w20.slash(LEAD, "unrequire questie")
-check(w20.prints(LEAD)[-1].endswith("No required add-ons. Add one: /allset require <name>"), "empty list: " + w20.prints(LEAD)[-1])
-w20.slash(LEAD, "require bug")
-check(w20.prints(LEAD)[-1].endswith('Several add-ons match "bug": BugSack, BugGrabber. Type more of the name.'),
-      "ambiguous name: " + w20.prints(LEAD)[-1])
-w20.slash(LEAD, "require nothing like it")
-check(w20.prints(LEAD)[-1].endswith('No add-on matches "nothing like it", neither yours nor in your group.'), "no match")
-w20.slash(LEAD, "require allset")
-check(w20.prints(LEAD)[-1].endswith("AllSet itself is always checked."), "AllSet itself can't be added")
-w20.slash(LEAD, "require bugsack")
-w20.slash(LEAD, "require DETAILS")
-check(w20.prints(LEAD)[-1].endswith("Required add-ons (2 of 10): BugSack, Details."), "list: " + w20.prints(LEAD)[-1])
-w20.slash(LEAD, "require Details")
-check(w20.prints(LEAD)[-1].endswith("Details is already required."), "no duplicates")
+check(list(w20.g(LEAD).PR.Required().values()) == ["Pawn", "Questie"], "the list AllSet ships with (Holger's pick, 4 Dec 2026)")
+w20.set_required(LEAD, ["BugSack", "Details"])
 check(len(w20.sent) == 0, "changing the list before any check sends nothing")
-check(list(w20.g(LEAD).AllSetDB.requiredAddOns.values()) == ["BugSack", "Details"]
-      and w20.g(LEAD).AllSetDB.required is None, "list is saved")
+check(list(w20.g(LEAD).AllSetDB.requiredAddOns.values()) == ["BugSack", "Details"], "list is saved")
 
 w20.slash(LEAD, ""); w20.run(3.5)
 check(w20.badge(LEAD, "Borin Stonehand") == ("installed", False), "all required add-ons loaded: green")
@@ -752,7 +781,7 @@ check(G(o, "AddOns") == "AddOns: Loaded add-ons = None", "no AllSet: AddOns, the
 e20 = w20.g("Borin Stonehand").PR.CacheEntry(w20.guid("Cira Moonwhisper"), "addons")
 check(e20 is not None and e20.heard is not None and e20.fp == e20.heard and e20.value is not None,
       "players who didn't type /allset hold the rows too (they come to the whole group)")
-w20.slash(LEAD, "post")
+w20.post(LEAD)
 posted = [m for _, m, _ in w20.chat]
 check(posted == ["AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever.",
                  "AllSet: Cira Moonwhisper: turn on BugSack in the AddOns menu, install Details."],
@@ -784,9 +813,9 @@ w22.slash(LEAD, ""); w22.run(3.5)
 check(w22.badge(LEAD, "Borin Stonehand")[0] == "installed", "older AllSet, no rules: has AllSet")
 o = w22.open(LEAD, "Borin Stonehand")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = Unknown, older AllSet", "older AllSet: " + G(o, "AddOns"))
-w22.slash(LEAD, "require BugSack")
+w22.require(LEAD, "BugSack")
 check(w22.badge(LEAD, "Borin Stonehand")[0] == "notready", "older AllSet with a required add-on: not ready")
-w22.slash(LEAD, "post")
+w22.post(LEAD)
 check(w22.chat[-2][1] == "AllSet: Borin Stonehand: update AllSet.", "older AllSet post: " + w22.chat[-2][1])
 check(w22.chat[-1][1] == "AllSet: Cira Moonwhisper: turn on BugSack in the AddOns menu.", "Cira post: " + w22.chat[-1][1])
 
@@ -796,13 +825,13 @@ w23 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True,
              dict(name="Borin Stonehand", cls="WARRIOR", addon=True,
                   addons={"Aa": "ondemand", "Bb": "outdated", "Cc": "dep_missing", "Dd": "dep_disabled", "Ee": "corrupt"})])
 for n in ("Aa", "Bb", "Cc", "Dd", "Ee", "Ff"):
-    w23.slash(LEAD, "require " + n)
+    w23.require(LEAD, n)
 w23.slash(LEAD, ""); w23.run(3.5)
 o = w23.open(LEAD, "Borin Stonehand")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 6; AllSet = Loaded (L); Aa = Loaded (L); Bb = Out of date (V); "
       "Cc = Dependency missing (D); Dd = Dependency disabled (B); Ee = Can't load (E)",
       "labels in the game's words; load-on-demand counts as loaded: " + G(o, "AddOns"))
-w23.slash(LEAD, "post")
+w23.post(LEAD)
 check(w23.chat[-1][1] == "AllSet: Borin Stonehand: update Bb, install the add-ons Cc needs, "
       "turn on the add-ons Dd needs in the AddOns menu, reinstall Ee, install Ff.", "post: " + w23.chat[-1][1])
 
@@ -815,9 +844,7 @@ for n in names:
 w24 = World(raid24, raid=True)
 L24 = "Raider 00 Longlastname"
 for n in names:
-    w24.slash(L24, "require " + n[-8:])
-w24.slash(L24, "require something")
-check(w24.prints(L24)[-1].endswith("The list already has 10 add-ons. Remove one first: /allset unrequire <name>"), "at most 10: " + w24.prints(L24)[-1])
+    w24.require(L24, n)
 w24.slash(L24, ""); w24.run(3.5)
 rows24 = [m for s, m, ch in w24.sent if m.startswith("I;")]
 check(len(rows24) >= 78 and all(len(m) <= 255 for m in rows24), "rows split into parts of at most 255 bytes (%d)" % len(rows24))
@@ -828,37 +855,32 @@ check(nr == ["Raider %02d Longlastname" % i for i in range(3, 40, 3)], "raid: ev
 o = w24.open(L24, "Raider 03 Longlastname")
 check(G(o, "AddOns").count("= Disabled (O)") == 5 and names[0] + " = Disabled (O)" in G(o, "AddOns"),
       "every add-on listed with its name in full")
-w24.slash(L24, "post")
+w24.post(L24)
 check(all(len(m) <= 255 for _, m, _ in w24.chat), "post lines at most 255")
 check(all(n in " ".join(m for _, m, _ in w24.chat) for n in names[0::2]), "every failing add-on posted")
 
 # 25. Changing the list sends nothing: the rule judges the rows the leader holds again
-w20.slash(LEAD, "require BugSack")
+w20.require(LEAD, "BugSack")
 w20.members[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded", "Details": "loaded"}
 add_client(w20, "Cira Moonwhisper")
 w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
 w20.run(15)
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "Cira reloaded with BugSack off: not ready again")
-w20.slash(LEAD, "unrequire xyz")
-check(w20.prints(LEAD)[-1].endswith('No required add-on matches "xyz".'), "unrequire: no match")
 sent_before = len(w20.sent)
-w20.slash(LEAD, "unrequire bugsack")
-check(any(l.endswith("Required add-ons (1 of 10): Details.") for l in w20.prints(LEAD)[-3:]), "unrequire removes it")
+w20.set_required(LEAD, ["Details"])
 w20.run(3.5)
 check(not any(s_ == LEAD for s_, _, _ in w20.sent[sent_before:]), "changing the list sends nothing %r" % w20.sent[sent_before:])
 check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the badge follows the list at once")
 o = w20.open(LEAD, "Cira Moonwhisper")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = 3 of 4; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L); "
       "Details = Loaded (L)" and o["colors"] == {}, "plain state, no colours: " + G(o, "AddOns"))
-w20.slash(LEAD, "unrequire details")
+w20.set_required(LEAD, [])
 w20.slash(LEAD, ""); w20.run(3.5)
 check(w20.prints(LEAD)[-1].startswith("|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed"), "empty list: version 1 line")
-w20.slash(LEAD, "require questie")
-check(w20.prints(LEAD)[-1].endswith('No add-on matches "questie", neither yours nor in your group.'), "unknown add-on")
 
 # 26. Not ready, then offline
 w26 = World(addon_party()[:3])
-w26.slash(LEAD, "require BugSack"); w26.slash(LEAD, ""); w26.run(3.5)
+w26.require(LEAD, "BugSack"); w26.slash(LEAD, ""); w26.run(3.5)
 w26.members[2]["online"] = False
 del w26.clients["Cira Moonwhisper"]
 w26.sync_roster(frames=False)
@@ -887,13 +909,13 @@ check(G(o, "AddOns") == "AddOns: Loaded add-ons = 4 of 4; AllSet = Loaded (L); B
 # 28. The game won't whisper a player: rows come over the group channel instead
 w28 = World(addon_party()[:3])
 w28.g("Cira Moonwhisper").WHISPER_FAILS = True
-w28.slash(LEAD, "require BugSack"); w28.slash(LEAD, ""); w28.run(5)
+w28.require(LEAD, "BugSack"); w28.slash(LEAD, ""); w28.run(5)
 check(w28.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "whisper refused: Cira's row still arrives")
 check(any(m.startswith("I;") and ch == "PARTY" and s == "Cira Moonwhisper" for s, m, ch in w28.sent), "over the group channel")
 
 # 29. An add-on loads after login (load on demand): the row changes without a reload
 w29 = World(addon_party()[:3])
-w29.slash(LEAD, "require BugSack"); w29.slash(LEAD, ""); w29.run(3.5)
+w29.require(LEAD, "BugSack"); w29.slash(LEAD, ""); w29.run(3.5)
 check(w29.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "before: BugSack off")
 gc = w29.g("Cira Moonwhisper")
 for a in gc.ADDONS.values():
@@ -932,7 +954,7 @@ o = w30.open(LEAD, "Eli Dawnshade")
 check(V(o, "Talents/Unspent talent points") == "None", "offline, never checked: the key is in the same place")
 line = w30.prints(LEAD)[-1]
 check("Not ready: Cira Moonwhisper (2 unspent talent points)." in line, "chat line: " + line)
-w30.slash(LEAD, "post")
+w30.post(LEAD)
 posted = [m for _, m, _ in w30.chat]
 check("AllSet: Cira Moonwhisper: spend 2 unspent talent points." in posted, "post to group: %r" % posted)
 
@@ -957,14 +979,12 @@ check(w30.badge(LEAD, "Borin Stonehand")[0] == "notready", "after a level-up: Bo
 check("Borin Stonehand has AllSet. 1 unspent talent point. " in w30.prints(LEAD)[-1], "chat: " + w30.prints(LEAD)[-1])
 
 # The leader switches the rule off: the number stays, the judgement goes
-w30.slash(LEAD, "talentpoints off")
+w30.rule(LEAD, "unspent-talent-points", False)
 check(w30.badge(LEAD, "Borin Stonehand")[0] == "installed", "rule off: Borin is green")
 o = w30.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "1", "rule off: the panel still shows 1")
 check(dict(w30.g(LEAD).AllSetDB.off.items()) == {"unspent-talent-points": True}, "the switch is saved")
-check(w30.prints(LEAD)[-1].endswith("Unspent talent points don't make a player not ready. Turn on: /allset talentpoints on"),
-      w30.prints(LEAD)[-1])
-w30.slash(LEAD, "talentpoints on")
+w30.rule(LEAD, "unspent-talent-points", True)
 check(w30.badge(LEAD, "Borin Stonehand")[0] == "notready" and w30.g(LEAD).AllSetDB.off is None, "rule on again")
 
 # An AllSet that doesn't know the item, and a client without the talent API
@@ -1021,12 +1041,12 @@ v = gl.PR.Violation(cira, "required-addons")
 check(wl.badge(LEAD, "Cira Moonwhisper")[0] == "notready"
       and v and [(x.name, x.letter) for x in v.problems.values()] == [("Pawn", "M"), ("Questie", "M")],
       "fresh install: without Pawn and Questie a player isn't ready")
-wl.slash(LEAD, "unrequire pawn"); wl.slash(LEAD, "unrequire questie"); wl.run(3.5)
+wl.set_required(LEAD, []); wl.run(3.5)
 check(wl.badge(LEAD, "Cira Moonwhisper")[0] == "installed" and len(list(gl.PR.Violations(cira).values())) == 0,
       "an empty list: a disabled add-on nobody requires breaks no rule")
 dv = [v.rule for v in gl.PR.Violations(dax).values()]
 check(dv == ["has-allset"], "an empty list: only 'has AllSet' can turn a badge orange (%r)" % dv)
-wl.slash(LEAD, "require bugsack"); wl.run(3.5)
+wl.require(LEAD, "BugSack"); wl.run(3.5)
 check(gl.PR.State(cira, "party2") == "installed" and gl.PR.Look(cira, "party2") == "notready",
       "state has no judgement: Cira has AllSet; the rule adds 'not ready' on top")
 v = gl.PR.Violation(cira, "required-addons")
@@ -1088,9 +1108,9 @@ check(V(o, "AllSet/Version") == "1" and o["rows"]["Talents/Unspent talent points
 w31.run(5)
 check(len(w31.sent) == 0 and len(w31.chat) == 0, "alone: nothing was sent, no add-on message, no chat")
 check(g31.PR.BadgeFor(me31) is None, "alone: no badge on your player frame")
-check(not any("Usage" in l or "/allset  -" in l for l in w31.prints(SOLO)), "/allset debug: no help printed")
+check(not any(l.endswith(": commands") for l in w31.prints(SOLO)), "/allset debug: no help printed")
 w31.slash(SOLO, "help")
-check(any(l.endswith("/allset debug  - the debug panel for your target in the group, or for you") for l in w31.prints(SOLO)),
+check(any(l.startswith("/allset debug  ") for l in w31.prints(SOLO)),
       "help names /allset debug: %r" % w31.prints(SOLO))
 w31b = World(party()[:3])
 w31b.slash(LEAD, ""); w31b.run(3.5)
@@ -1141,7 +1161,7 @@ open_debug_panel = open_panel
 CATEGORIES = ["Player", "AllSet", "Talents", "Equipment", "Consumables", "Reagents", "Bags", "AddOns"]
 
 w32 = World(talent_party())
-w32.slash(LEAD, "require BugSack"); w32.slash(LEAD, "require Details")
+w32.require(LEAD, "BugSack"); w32.require(LEAD, "Details")
 w32.slash(LEAD, ""); w32.run(3.5)
 w32.now += 130                             # the others' heartbeats (which confirm every value) don't come in between
 w32.run_only(LEAD)
@@ -1307,7 +1327,7 @@ check("Reads and writes" not in g32.AllSetDB.debugCollapsed, "panel: back to how
 g32.DEBUG_TAB("Player")
 g32.PR.HideDebugPanel()
 check(debug_panel(w32, LEAD) is None, "panel: closes")
-w32.slash(LEAD, "hide")
+w32.g(LEAD).PR.HideBadges()
 check(w32.open(LEAD, "Cira Moonwhisper") is None and debug_panel(w32, LEAD) is None, "hidden badges: nothing to click")
 
 
@@ -1511,7 +1531,7 @@ check(G(o, "Equipment").startswith("Equipment: "), "offline: the category is in 
 line = w36.prints(LEAD)[-1]
 check("Not ready: Borin Stonehand (Chest at 18% durability), Cira Moonwhisper (Feet, Hands broken)." in line,
       "chat line: " + line)
-w36.slash(LEAD, "post")
+w36.post(LEAD)
 posted = [m for _, m, _ in w36.chat]
 check("AllSet: Borin Stonehand: repair (Chest at 18% durability)." in posted
       and "AllSet: Cira Moonwhisper: repair (Feet, Hands broken)." in posted, "post to group: %r" % posted)
@@ -1528,21 +1548,16 @@ w36.run(5)
 check(w36.g(LEAD).PR.cacheWrites["game.itemNames"].n == writes, "the open panel doesn't write unchanged item names")
 
 # The leader's minimum: on, off, a percentage (saved only when it isn't 30)
-w36.slash(LEAD, "durability 15")
+w36.rule(LEAD, "durability", True, 15)
 check(w36.badge(LEAD, "Borin Stonehand")[0] in ("installed", None) and w36.g(LEAD).AllSetDB.durabilityMin == 15,
       "minimum 15%: Chest at 18% passes, saved")
-check(w36.prints(LEAD)[-1].endswith("An equipped item below 15% durability makes a player not ready. "
-                                     "Turn off: /allset durability off"), "durability 15: " + w36.prints(LEAD)[-1])
-w36.slash(LEAD, "durability off")
+w36.rule(LEAD, "durability", False)
 check(w36.badge(LEAD, "Cira Moonwhisper")[0] != "notready"
       and V(open_panel(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)",
       "rule off: broken items are shown, not judged")
-w36.slash(LEAD, "durability 30")
+w36.rule(LEAD, "durability", True, 30)
 check(w36.g(LEAD).AllSetDB.durabilityMin is None and w36.g(LEAD).PR.RuleEnabled("durability")
       and w36.badge(LEAD, "Borin Stonehand")[0] == "notready", "durability 30: on, the default, nothing saved")
-w36.slash(LEAD, "durability lots")
-check(w36.prints(LEAD)[-1].endswith("Durability takes on, off or a whole percentage from 1 to 100: /allset durability 30"),
-      "a wrong argument: " + w36.prints(LEAD)[-1])
 
 # A death: durability drops. One F message, the leader asks, the row arrives; no chat line
 gb36, gl36 = w36.g("Borin Stonehand"), w36.g(LEAD)
@@ -1781,7 +1796,7 @@ check(G(o, "Reagents") == "Reagents: Reagent = None; Item IDs = None; Count = No
 check(",reagents=" not in w40.g(LEAD).PR.OwnFingerprints(), "a Warrior sends no reagent row")
 line = w40.prints(LEAD)[-1]
 check("Not ready: Borin Stonehand (no Ankh), Dax Ironfoot (no Ammo)." in line, "chat line: " + line)
-w40.slash(LEAD, "post")
+w40.post(LEAD)
 posted = [m for _, m, _ in w40.chat]
 check("AllSet: Borin Stonehand: restock Ankh." in posted and "AllSet: Dax Ironfoot: restock Ammo." in posted,
       "post to group: %r" % posted)
@@ -1824,12 +1839,11 @@ o = w40b.panel(LEAD)
 check(V(o, "Reagents/Count") == "3", "Reincarnation learned: the Ankh count: " + G(o, "Reagents"))
 
 # The rule switched off, a list this AllSet doesn't know, a game that doesn't say
-w40.slash(LEAD, "reagents off")
+w40.rule(LEAD, "reagents", False)
 o = open_panel(w40, LEAD, "Dax Ironfoot")
 check(w40.g(LEAD).PR.Look(w40.guid("Dax Ironfoot")) == "installed" and V(o, "Reagents/Count") == "0",
       "rule off: no ammo makes nobody not ready, the count stays")
-check(w40.prints(LEAD)[-1].endswith("Turn on: /allset reagents on"), w40.prints(LEAD)[-1])
-w40.slash(LEAD, "reagents on")
+w40.rule(LEAD, "reagents", True)
 gl40 = w40.g(LEAD)
 dax = w40.guid("Dax Ironfoot")
 gl40.PR.OnFingerprints(dax, gl40.PR.DecodeFingerprints("reagents=2_40"), True)
@@ -2153,20 +2167,13 @@ off = lambda a, shape=None: tuple(round(v, 1) for v in g37.PR.MinimapButtonOffse
 check(off(90) == (0, 80) and off(180) == (-80, 0) and off(45) == (56.6, 56.6),
       "minimap: on the edge of a round minimap: %r %r %r" % (off(90), off(180), off(45)))
 check(off(45, "SQUARE") == (75, 75) and off(90, "SQUARE") == (0, 75), "minimap: along the edge of a square minimap")
-w37.slash(LEAD, "minimap off")
-check(not mb.IsShown(mb) and g37.AllSetDB.minimap.hide, "minimap off: hidden and saved")
-check(w37.prints(LEAD)[-1].endswith("The minimap button is hidden. Show it: /allset minimap on"), "minimap off: one line")
+g37.PR.SetMinimapButton(False)
+check(not mb.IsShown(mb) and g37.AllSetDB.minimap.hide, "minimap hidden (by the config UI to come): hidden and saved")
 w37.fire(LEAD, "PLAYER_LOGIN")
-check(not mb.IsShown(mb), "minimap off: stays hidden after a reload")
-w37.slash(LEAD, "minimap")
-check(w37.prints(LEAD)[-1].endswith("The minimap button is hidden. Show it: /allset minimap on"), "minimap: says whether it's shown")
-w37.slash(LEAD, "minimap on")
+check(not mb.IsShown(mb), "minimap hidden: stays hidden after a reload")
+g37.PR.SetMinimapButton(True)
 check(mb.IsShown(mb) and g37.AllSetDB.minimap.hide is None and g37.AllSetDB.minimap.angle == 90,
-      "minimap on: shown again where it was")
-check(w37.prints(LEAD)[-1].endswith("The minimap button is shown. Hide it: /allset minimap off"), "minimap on: one line")
-w37.slash(LEAD, "help")
-check(any("/allset minimap on|off" in l for l in w37.prints(LEAD)), "minimap: in the command list")
-check(not any("..." in l or "…" in l for l in w37.prints(LEAD)), "minimap: no text cut short")
+      "minimap shown: again where it was")
 
 # 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
 # right); a click opens your own details panel next to the character window, and checks nothing
@@ -2753,7 +2760,8 @@ check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the po
 DETAILS = ["AddOns", "Talents", "Bags", "Consumables", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categories in order, AddOns on top (Holger, "
       "4 Dec 2026): %r" % dp["groups"])
-check(dp["groups"][0] == "AddOns: List = |cff40e640AllSet|r", "details: AllSet alone: the list says AllSet: %r" % dp["groups"][0])
+check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
+      "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
@@ -2768,7 +2776,7 @@ GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Good health potions": (2, 5, YELLOW),
-                     "Consumables/Good mana potions": (5, 5, GREEN)},
+                     "Consumables/Good mana potions": (5, 5, GREEN), "AddOns/Required": (1, 1, GREEN)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 pc = lambda n: tuple(g47.PR.PotionColor(n).values())
@@ -3270,7 +3278,7 @@ check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "det
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
-check(dd["groups"] == ["AddOns: List = Unknown",
+check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
                        "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
@@ -4008,33 +4016,31 @@ check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" a
       "addons: every folder still in the row for the required add-ons rule, modules and libraries too")
 o_ = wa_.open(LEAD, "Borin Stonehand")
 da_ = wa_.details(LEAD)
-check(da_["rows"]["AddOns/List"] == "|cff40e640AllSet|r, Bagnon, CircleA, DBM, Questie,\nWeakAuras, |cff808080Auctionator (disabled)|r,\n"
-      "|cff808080Leatrix Plus (out of date)|r",
-      "addons: the list: each main add-on once by its short name (the tag <DBM> starts its title with), A to Z by "
-      "letters and digits, the ones not loaded last in grey with the game's word for why, AllSet green; lines broken "
-      "only after a "
-      "comma: %r" % da_["rows"]["AddOns/List"])
-t_ = wa_.hover(LEAD, "AddOns/List", 0)
-check(t_ is not None and t_[0] == ["AddOns", "AllSet  %s" % ga_.PR.Get(BO_, "allset.version"), "Bagnon  10.2.4",
-                                   "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21", "Questie  9.5.1",
-                                   "WeakAuras  Unknown", "Auctionator (disabled)  10.2.5",
-                                   "Leatrix Plus (out of date)  1.15.30"],
-      "addons: hovering the list: each add-on by its full title with its version, in the list's order, Unknown "
-      "without one: %r"
-      % (t_ and t_[0],))
-check(t_[1][-1] == (0.5, 0.5, 0.5) and t_[1][2] == (1, 1, 1) and t_[1][3] == (0.5, 0.5, 0.5),
-      "addons: the tooltip's versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
+# AddOns as two rows (Holger's pick C, 4 Dec 2026): Required, a bar of the required add-ons loaded out of all of them
+# (AllSet and the leader's list), and Others, a count of the other main add-ons, loaded or not
+check(da_["rows"]["AddOns/Others"] == "7",
+      "addons: Others counts each other main add-on once (modules and libraries not, not loaded ones too): %r"
+      % da_["rows"]["AddOns/Others"])
+t_ = wa_.hover(LEAD, "AddOns/Others", 0)
+check(t_ is not None and t_[0] == ["Others", "Bagnon  10.2.4", "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21",
+                                   "Questie  9.5.1", "WeakAuras  Unknown", "Auctionator  Disabled", "Leatrix Plus  Out of date"],
+      "addons: hovering Others: each other add-on by its full title with its version, loaded ones first, the others "
+      "with their state, Unknown without a version: %r" % (t_ and t_[0],))
+check(t_[1][1] == (1, 1, 1) and t_[1][2] == (0.5, 0.5, 0.5) and t_[1][6] == (0.5, 0.5, 0.5),
+      "addons: the Others tooltip's versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
 start = len(wa_.sent)
-wa_.hover(LEAD, "AddOns/List", 0); wa_.run(3)
+wa_.hover(LEAD, "AddOns/Required", 0); wa_.hover(LEAD, "AddOns/Others", 0); wa_.run(3)
 check(not [m for m in kinds_sent(wa_, start) if m.startswith("K;")],
-      "addons: hovering the list asks for nothing: the versions are already here %r" % kinds_sent(wa_, start))
+      "addons: hovering the rows asks for nothing: the versions are already here %r" % kinds_sent(wa_, start))
 # a player without AllSet
 wa_.open(LEAD, "Dax Ironfoot")
-check(wa_.details(LEAD)["rows"]["AddOns/List"] == "Unknown" and wa_.hover(LEAD, "AddOns/List", 0) is None,
-      "addons: a player without AllSet: Unknown, no tooltip")
-# Required add-ons in the list (Holger's pick C, 4 Dec 2026): AllSet ships with Pawn and Questie required. In the
-# leader's details panel AllSet and the required add-ons are green, a required one not loaded orange with its word,
-# and a required one the player doesn't have last in orange, "(missing)"; the tooltip in the same colours
+d_ = wa_.details(LEAD)
+check(d_["rows"]["AddOns/Required"] == "Unknown" and d_["rows"]["AddOns/Others"] == "Unknown"
+      and "AddOns/Required" not in d_["bars"] and wa_.hover(LEAD, "AddOns/Required", 0) is None
+      and wa_.hover(LEAD, "AddOns/Others", 0) is None,
+      "addons: a player without AllSet: both keys in their place, Unknown, no bar, no tooltip")
+# Required add-ons (Holger's pick C, 4 Dec 2026): AllSet ships with Pawn and Questie required. The bar is green when
+# every one is loaded, red otherwise; its tooltip lists them, AllSet first, versions in green, the state in orange
 pr = party()
 pr[0]["required"] = None
 pr[1]["addons"] = {"Pawn": dict(state="loaded", version="2.9.6"), "Questie": dict(state="disabled", version="9.5.1"),
@@ -4046,38 +4052,57 @@ gr_ = wr_.g(LEAD)
 check(wr_.badge(LEAD, "Borin Stonehand")[0] == "notready" and wr_.badge(LEAD, "Cira Moonwhisper")[0] == "installed"
       and wr_.badge(LEAD, "Arin Lightbringer")[0] == "notready",
       "required by default: Questie disabled or both missing is not ready, both loaded is ready")
+GREEN_BAR, RED_BAR = (0.5, 0.74, 0.29), (0.8, 0.22, 0.18)
 wr_.open(LEAD, "Borin Stonehand")
-check(wr_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
-      == "|cff40e640AllSet|r, Bagnon, |cff40e640Pawn|r, |cffff9933Questie (disabled)|r",
-      "required in the list: AllSet and Pawn green, Questie disabled orange: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
-t_ = wr_.hover(LEAD, "AddOns/List", 0)
-check(t_ is not None and t_[0][1:] == ["AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
-                                       "Bagnon  Unknown", "Pawn  2.9.6", "Questie (disabled)  9.5.1"]
-      and t_[1][1] == (0.25, 0.9, 0.25) and t_[1][2] == (0.5, 0.5, 0.5) and t_[1][3] == (0.25, 0.9, 0.25)
-      and t_[1][4] == (1, 0.6, 0.2),
-      "required in the tooltip: the same colours (an Unknown version grey): %r" % (t_ and (t_[0], t_[1]),))
+d_ = wr_.details(LEAD)
+check(d_["rows"]["AddOns/Required"] == "2 / 3" and d_["bars"]["AddOns/Required"] == (2, 3, RED_BAR)
+      and d_["rows"]["AddOns/Others"] == "1",
+      "required: 2 of 3 loaded, a red bar two thirds full; Bagnon the one other: %r %r"
+      % (d_["rows"].get("AddOns/Required"), d_["bars"].get("AddOns/Required")))
+t_ = wr_.hover(LEAD, "AddOns/Required", 0)
+check(t_ is not None and t_[0] == ["Required", "AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
+                                   "Pawn  2.9.6", "Questie  Disabled"]
+      and t_[1][1] == (0.25, 0.9, 0.25) and t_[1][2] == (0.25, 0.9, 0.25) and t_[1][3] == (1, 0.6, 0.2),
+      "required in the tooltip: AllSet first, versions green, the state orange: %r" % (t_ and (t_[0], t_[1]),))
+t_ = wr_.hover(LEAD, "AddOns/Others", 0)
+check(t_ is not None and t_[0] == ["Others", "Bagnon  Unknown"], "Others: only the add-ons not required: %r" % (t_ and t_[0],))
 wr_.open(LEAD, "Arin Lightbringer")
-check(wr_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
-      == "|cff40e640AllSet|r, |cffff9933Pawn (missing)|r, |cffff9933Questie (missing)|r",
-      "required and missing: last, orange, in the list's order: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
-t_ = wr_.hover(LEAD, "AddOns/List", 0)
-check(t_ is not None and t_[0][2:] == ["Pawn (missing)", "Questie (missing)"] and t_[1][-1] == (1, 0.6, 0.2),
+d_ = wr_.details(LEAD)
+check(d_["rows"]["AddOns/Required"] == "1 / 3" and d_["bars"]["AddOns/Required"] == (1, 3, RED_BAR)
+      and d_["rows"]["AddOns/Others"] == "None",
+      "required and missing: 1 / 3, no others: %r" % (d_["rows"],))
+t_ = wr_.hover(LEAD, "AddOns/Required", 0)
+check(t_ is not None and t_[0][2:] == ["Pawn  Missing", "Questie  Missing"] and t_[1][-1] == (1, 0.6, 0.2),
       "required and missing in the tooltip, orange: %r" % (t_ and (t_[0], t_[1]),))
-wr_.slash(LEAD, "unrequire pawn"); wr_.run(1)
-check(wr_.details(LEAD)["rows"]["AddOns/List"] == "|cff40e640AllSet|r, |cffff9933Questie (missing)|r",
-      "the list follows the leader's list at once: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
+t_ = wr_.hover(LEAD, "AddOns/Others", 0)
+check(t_ is not None and t_[0] == ["Others", "None"], "Others with none: None: %r" % (t_ and t_[0],))
+wr_.set_required(LEAD, ["Questie"]); wr_.run(1)
+d_ = wr_.details(LEAD)
+check(d_["rows"]["AddOns/Required"] == "1 / 2" and d_["rows"]["AddOns/Others"] == "None",
+      "the bar follows the leader's list at once: %r" % (d_["rows"],))
 wr_.open(LEAD, "Cira Moonwhisper")
-check(wr_.details(LEAD)["rows"]["AddOns/List"] == "|cff40e640AllSet|r, Pawn, |cff40e640Questie|r",
-      "an add-on no longer required is white again: %r" % wr_.details(LEAD)["rows"]["AddOns/List"])
+d_ = wr_.details(LEAD)
+check(d_["rows"]["AddOns/Required"] == "2 / 2" and d_["bars"]["AddOns/Required"] == (2, 2, GREEN_BAR)
+      and d_["rows"]["AddOns/Others"] == "1",
+      "all required loaded: a full green bar; an add-on no longer required counts as another: %r" % (d_["rows"],))
 check(list(gr_.AllSetDB.requiredAddOns.values()) == ["Questie"], "the leader's change is saved")
-# Saved lists from before (AllSetDB.required, empty until a leader filled it): a filled one is kept, an empty one
-# gives way to the defaults
-for old, want in (([], ["Pawn", "Questie"]), (["BugSack"], ["BugSack"]), (None, ["Pawn", "Questie"])):
-    lua_ = wr_.clients["Cira Moonwhisper"]
-    lua_.globals().PR.db = lua_.table_from({"required": lua_.table_from(old)} if old is not None else {})
-    got = list(lua_.globals().PR.Required().values())
-    check(got == want and lua_.globals().PR.db.required is None,
-          "saved list from 0.95-alpha %r: %r, the old key gone (%r)" % (old, want, got))
+# The settings commands are gone (Holger, 4 Dec 2026): what they saved is dropped once at load, so nobody keeps a rule
+# off or the minimap button hidden with no way back; the minimap button's place stays, and a later load drops nothing
+lua_ = wr_.clients["Cira Moonwhisper"]
+db_ = lua_.eval("""{ off = { reagents = true }, durabilityMin = 50, requiredAddOns = { "BugSack" }, required = { "Details" },
+                     minimap = { angle = 90, hide = true }, detailsPos = { x = 1, y = 2 } }""")
+lua_.globals().PR.ResetOldSettings(db_)
+check(db_.off is None and db_.durabilityMin is None and db_.requiredAddOns is None and db_.required is None
+      and db_.minimap.hide is None and db_.minimap.angle == 90 and db_.detailsPos.x == 1 and db_.settingsReset == 1,
+      "old settings dropped once, the places kept")
+db_.off = lua_.table_from({"reagents": True})
+lua_.globals().PR.ResetOldSettings(db_)
+check(db_.off.reagents, "a later load keeps what is saved after the reset (the config UI's)")
+lua_.globals().PR.db = lua_.table_from({})
+check(list(lua_.globals().PR.Required().values()) == ["Pawn", "Questie"], "nothing saved: the defaults")
+w_reset = World([dict(party()[0], required=None)])
+check(list(w_reset.g(LEAD).PR.Required().values()) == ["Pawn", "Questie"] and w_reset.g(LEAD).AllSetDB.settingsReset == 1,
+      "a fresh install: the defaults, marked as reset")
 
 # unit: plain titles and versions, libraries
 check(ga_.PR.PlainAddOnText("|cff33ff99Bag|r|TInterface\\Icons\\x:16|tnon,  Plus;") == "Bagnon Plus"
@@ -4105,6 +4130,7 @@ pc[1]["addons"] = {
     "QuestieDB": dict(state="loaded", title="QuestieDB v1.1.9"),
     "QuestieTrace": dict(state="loaded", title="QuestieTrace v1.15.0"),
 }
+pc[0]["required"] = None           # AllSet's defaults: Pawn and Questie
 wc_ = World(pc)
 wc_.slash(LEAD, ""); wc_.run(10)
 gc_ = wc_.g(LEAD)
@@ -4115,18 +4141,18 @@ check(own_ == "AllSet:L,Auctionator:L=11.0.4,Details:L:Details! Damage Meter,For
       "addons: a folder named after another add-on and then a capital letter is part of it (QuestieDB, "
       "MacroManagerData; not Pawnshop), a version in the title goes to the version, not the title: %s" % own_)
 wc_.open(LEAD, "Borin Stonehand")
-check(wc_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
-      == "|cff40e640AllSet|r, Auctionator, Details, Forever Buffed, ForeverMail, MacroManager, Pawn, Pawnshop, PRR, Questie",
-      "addons: the screenshot's add-ons, each once by its short name, no versions: %r"
-      % wc_.details(LEAD)["rows"]["AddOns/List"])
-t_ = wc_.hover(LEAD, "AddOns/List", 0)
+check(wc_.details(LEAD)["rows"]["AddOns/Others"] == "7",
+      "addons: the screenshot's add-ons, each once, Pawn and Questie required, not among the others: %r"
+      % wc_.details(LEAD)["rows"]["AddOns/Others"])
+t_ = wc_.hover(LEAD, "AddOns/Others", 0)
+check(t_ is not None and t_[0][1:] == ["Auctionator  11.0.4", "Details! Damage Meter  Unknown", "Forever Buffed  Unknown",
+                                       "ForeverMail  Unknown", "MacroManager  1.3.2", "Pawnshop  Unknown",
+                                       "PRR: Professions Recipes Reagents  Unknown"],
+      "addons: the Others tooltip has each one's full title and its version: %r" % (t_ and t_[0],))
+t_ = wc_.hover(LEAD, "AddOns/Required", 0)
 check(t_ is not None and t_[0][1:] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
-                                       "Auctionator  11.0.4", "Details! Damage Meter  Unknown", "Forever Buffed  Unknown",
-                                       "ForeverMail  Unknown", "MacroManager  1.3.2", "Pawn  Unknown",
-                                       "Pawnshop  Unknown", "PRR: Professions Recipes Reagents  Unknown",
-                                       "Questie  v12.17.1"],
-      "addons: the tooltip has each one's full title and its version, the one from Questie's title too: %r"
-      % (t_ and t_[0],))
+                                       "Pawn  Unknown", "Questie  v12.17.1"],
+      "addons: the Required tooltip, the version from Questie's title too: %r" % (t_ and t_[0],))
 # a row from AllSet 0.95-alpha or older: grouped by name and cleaned up on the client that shows it
 old_ = wc_.clients[LEAD].eval(
     """(function() local r = PR.DecodeRow(PR.ITEM_BY_NAME.addons,
@@ -4186,7 +4212,7 @@ RL = "Raider 00 Longlastname"
 # P1. Message budget in a raid of 40 with ten long add-ons each (11 with AllSet)
 wp1 = World(big_raid(), raid=True)
 for n in LONG:
-    wp1.slash(RL, "require " + n)
+    wp1.require(RL, n)
 wp1.run(15)
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(10)
@@ -4239,7 +4265,7 @@ check(wp2.last(RL)["installed"] == 40, "raid forming: all 40 have AllSet at the 
 # P3. Everyone in a raid of 40 goes through a loading screen at once (hellos) with a required list: rows unchanged,
 # nothing asked
 wp3 = World(big_raid(), raid=True)
-wp3.slash(RL, "require " + LONG[0]); wp3.slash(RL, ""); wp3.run(15)
+wp3.require(RL, LONG[0]); wp3.slash(RL, ""); wp3.run(15)
 q_before = len([1 for _, m, _ in wp3.sent if m.startswith("Q;")])
 n_before = len(wp3.sent)
 for name in list(wp3.clients):
@@ -4277,7 +4303,7 @@ check(refused(wp3) == 0, "reload storm: nothing refused by the game's throttle")
 # P4. Throttled messages are sent again, not lost
 wp4 = World(big_raid(), raid=True)
 for n in LONG:
-    wp4.slash(RL, "require " + n)
+    wp4.require(RL, n)
 wp4.run(15)
 wp4.g(RL).THROTTLE_BURST = 1          # the leader may send only one message at once
 wp4.g(RL).THROTTLE_REGEN = 0.5
@@ -4290,7 +4316,7 @@ check(here == 40 and wp4.last(RL)["installed"] == 40 and wp4.last(RL)["notready"
 
 # P5. A player whose messages are blocked (restricted content) is not shown as "No AllSet" for good
 wp5 = World(addon_party()[:3])
-wp5.slash(LEAD, "require BugSack"); wp5.run(15)
+wp5.require(LEAD, "BugSack"); wp5.run(15)
 wp5.g("Cira Moonwhisper").LOCKDOWN = True
 wp5.slash(LEAD, ""); wp5.run(4)
 check(wp5.badge(LEAD, "Cira Moonwhisper")[0] == "missing", "lockdown: no answer within 3 s shows orange")
@@ -4337,7 +4363,7 @@ check(counts(wp6, other).get("Roster", 0) <= 2, "storm: a player who didn't chec
 # (a raid of 10: every joiner's AllSet now checks the group and takes every row, which a raid of 40 makes slow to simulate
 # 200 times; the leader's memory per join is what is measured)
 wp7 = World(big_raid()[:10], raid=True)
-wp7.slash(RL, "require " + LONG[0]); wp7.slash(RL, ""); wp7.run(15)
+wp7.require(RL, LONG[0]); wp7.slash(RL, ""); wp7.run(15)
 g7 = wp7.g(RL)
 
 
@@ -4378,8 +4404,8 @@ players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)
 check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
 db = dict(g7.AllSetDB.items())
-check(list(db.keys()) == ["requiredAddOns"] and len(list(db["requiredAddOns"].values())) <= 10,
-      "saved variables: only the list of up to 10 add-ons")
+check(sorted(db.keys()) == ["requiredAddOns", "settingsReset"] and len(list(db["requiredAddOns"].values())) <= 10,
+      "saved variables: only the required list and the mark that old settings were dropped")
 
 # P8. Garbage while an overlay is open in a raid of 40 (it redraws twice a second)
 g6 = wp6.g(RL)
@@ -4458,10 +4484,10 @@ TRUTH = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing"
 # C1. The leader changes mid-run: a player who never checked becomes the checker. Their cache held fingerprints only;
 # the first check asks for every row, and they see what the old leader sees.
 c1 = World(addon_party())
-c1.slash(LEAD, "require BugSack"); c1.slash(LEAD, ""); c1.run(4)
+c1.require(LEAD, "BugSack"); c1.slash(LEAD, ""); c1.run(4)
 turn_on(c1, CIRA, "BugGrabber"); c1.run(5)          # an F message: the leader asks, the row comes to everyone
 check(c1.g(BORIN).PR.RowStatus(c1.guid(CIRA), "addons") == "here", "leader change: before, Borin holds the new row too")
-c1.slash(BORIN, "require BugSack"); c1.slash(BORIN, ""); c1.run(4)
+c1.require(BORIN, "BugSack"); c1.slash(BORIN, ""); c1.run(4)
 check(looks(c1, BORIN) == looks(c1, LEAD) == TRUTH, "leader change: the new leader sees what the old one sees %r"
       % looks(c1, BORIN))
 check(mismatches(c1, BORIN) == [] and mismatches(c1, LEAD) == [], "leader change: both hold every row as it is now %r"
@@ -4470,7 +4496,7 @@ check(mismatches(c1, BORIN) == [] and mismatches(c1, LEAD) == [], "leader change
 c1.members[4] = dict(name="Fen Ashgrove", cls="MAGE", addon=True, online=True, guid="Player-1-00000099", map="Westfall",
                      addons={"BugSack": "loaded"})       # Fen takes the offline Eli's place
 add_client(c1, "Fen Ashgrove"); roster_update(c1)
-c1.slash("Fen Ashgrove", "require BugSack"); c1.slash("Fen Ashgrove", ""); c1.run(4)
+c1.require("Fen Ashgrove", "BugSack"); c1.slash("Fen Ashgrove", ""); c1.run(4)
 fen_truth = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing", "Fen Ashgrove": "installed"}
 check(looks(c1, "Fen Ashgrove") == fen_truth and mismatches(c1, "Fen Ashgrove") == [],
       "leader change: a leader who joined last sees everyone %r" % looks(c1, "Fen Ashgrove"))
@@ -4478,7 +4504,7 @@ check(looks(c1, "Fen Ashgrove") == fen_truth and mismatches(c1, "Fen Ashgrove") 
 # C2. The party becomes a raid and a player moves to another subgroup: unit ids change (party2 becomes raid4), the group
 # channel changes (PARTY reaches only your own subgroup in a raid). An F message waiting in the queue goes to the raid.
 c2 = World(addon_party()[:3] + [dict(name="Fen Ashgrove", cls="MAGE", addon=True, map="Westfall", addons={"BugSack": "loaded"})])
-c2.slash(LEAD, "require BugSack"); c2.slash(LEAD, ""); c2.run(4)
+c2.require(LEAD, "BugSack"); c2.slash(LEAD, ""); c2.run(4)
 c2.g(CIRA).LOCKDOWN = True
 turn_on(c2, CIRA, "BugSack"); c2.run(3)               # her F waits in her queue, still meant for the party
 c2.raid = True
@@ -4500,7 +4526,7 @@ check(c2.g(LEAD).PR.Get(c2.guid(CIRA), "game.unit") == "raid4", "raid: the cache
 
 # C3. A player leaves and rejoins within seconds: the cache forgets her and builds her again with one automatic check
 c3 = World(addon_party()[:4])
-c3.slash(LEAD, "require BugSack"); c3.slash(LEAD, ""); c3.run(15)
+c3.require(LEAD, "BugSack"); c3.slash(LEAD, ""); c3.run(15)
 p_before = len(c3.prints(LEAD))
 q_before = len([1 for _, m, _ in news(c3.sent) if m.startswith("Q;")])
 gone = c3.members.pop(2); roster_update(c3); c3.run(2)
@@ -4519,7 +4545,7 @@ c4 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True, addons={"B
                  addons={"BugSack": "loaded"}),
             dict(name="Borin Stonehand", cls="WARRIOR", addon=True, realm="Silvermoon", guid="Player-22-0000BEEF",
                  addons={"BugSack": "disabled"})])
-c4.slash(LEAD, "require BugSack"); c4.slash(LEAD, ""); c4.run(4)
+c4.require(LEAD, "BugSack"); c4.slash(LEAD, ""); c4.run(4)
 AD, SM = "Borin Stonehand-ArgentDawn", "Borin Stonehand-Silvermoon"
 check(looks(c4, LEAD) == {LEAD: "installed", AD: "installed", SM: "notready"} and mismatches(c4, LEAD) == [],
       "realms: same name, each judged on their own row %r" % looks(c4, LEAD))
@@ -4533,7 +4559,7 @@ check(o and o["name"] == SM and V(o, "AddOns/BugSack") == "Disabled (O)", "realm
 # C5. Loading screens: a player behind one misses every message. A check, an ask or a row sent meanwhile is made good:
 # the query is asked again, the hello after the loading screen brings the asks back, even right after joining.
 c5 = World(addon_party()[:3])
-c5.slash(LEAD, "require BugSack")
+c5.require(LEAD, "BugSack")
 c5.fire(BORIN, "GROUP_JOINED"); c5.run(3.1)          # Borin's hello: just sent
 c5.loading.add(BORIN)
 c5.slash(LEAD, ""); c5.run(3.5)
@@ -4543,7 +4569,7 @@ check(looks(c5, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready
       "loading screen: after it, Borin answers and every row arrives %r" % looks(c5, LEAD))
 # An ask sent while the owner is loading
 c5b = World(addon_party()[:3])
-c5b.slash(LEAD, "require BugSack"); c5b.slash(LEAD, ""); c5b.run(0.2)
+c5b.require(LEAD, "BugSack"); c5b.slash(LEAD, ""); c5b.run(0.2)
 c5b.loading.add(CIRA); c5b.run(2)
 check(c5b.g(LEAD).PR.RowStatus(c5b.guid(CIRA), "addons") == "pending", "loading screen: the ask went unheard")
 c5b.loading.discard(CIRA); c5b.fire(CIRA, "PLAYER_ENTERING_WORLD"); c5b.run(5)
@@ -4553,7 +4579,7 @@ check(mismatches(c5b, LEAD) == [] and c5b.badge(LEAD, CIRA)[0] == "notready" and
 # C6. Combat and encounters. The game hides names and GUIDs: a roster update forgets nobody and names stay. A row asked
 # for in an encounter is whispered to the name from the cache. Messages blocked for a whole boss fight (90 s) still go out.
 c6 = World(addon_party()[:3])
-c6.slash(LEAD, "require BugSack"); c6.slash(LEAD, ""); c6.run(4)
+c6.require(LEAD, "BugSack"); c6.slash(LEAD, ""); c6.run(4)
 for n in c6.clients:
     c6.g(n).SECRET_UNITS = True
 c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.run(1)
@@ -4579,7 +4605,7 @@ check(c6.badge(LEAD, BORIN)[0] == "notready", "boss fight: after 90 s blocked, t
 # C7. A disconnect and reconnect within seconds: the game never shows them offline, their AllSet restarts. Rows
 # that were asked for meanwhile come with the hello; no chat line, the badge stays.
 c7 = World(addon_party()[:3])
-c7.slash(LEAD, "require BugSack"); c7.slash(LEAD, ""); c7.run(0.2)
+c7.require(LEAD, "BugSack"); c7.slash(LEAD, ""); c7.run(0.2)
 p_before = len(c7.prints(LEAD))
 del c7.clients[BORIN]; c7.run(2)
 add_client(c7, BORIN); c7.fire(BORIN, "PLAYER_ENTERING_WORLD"); c7.run(15)
@@ -4588,7 +4614,7 @@ check(c7.badge(LEAD, BORIN)[0] == "installed", "reconnect: Borin has AllSet")
 
 # C8. Two checks at the same time, and one starting while the other's rows are still arriving
 c8 = World(addon_party())
-c8.slash(LEAD, "require BugSack"); c8.slash(BORIN, "require Details")
+c8.require(LEAD, "BugSack"); c8.require(BORIN, "Details")
 c8.slash(LEAD, ""); c8.slash(BORIN, ""); c8.run(1); c8.slash(CIRA, ""); c8.run(15)
 check(looks(c8, LEAD) == TRUTH and looks(c8, BORIN)[CIRA] == "notready" and looks(c8, CIRA)[BORIN] == "installed",
       "overlapping checks: each leader judges with their own list %r %r" % (looks(c8, LEAD), looks(c8, BORIN)))
@@ -4673,9 +4699,9 @@ o = c11.open(LEAD, BORIN)
 check(V(o, "AddOns/Loaded add-ons") == "Unknown, newer AllSet" and V(o, "AllSet/Protocol Version") == "Newer than 2",
       "protocols: a newer protocol is Unknown, newer AllSet %r" % o["rows"])
 check(c11.badge(LEAD, BORIN)[0] == "installed", "protocols: without rules, a newer AllSet has AllSet")
-c11.slash(LEAD, "require BugSack")
+c11.require(LEAD, "BugSack")
 check(c11.badge(LEAD, BORIN)[0] == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
-c11.slash(LEAD, ""); c11.run(4); c11.slash(LEAD, "post")
+c11.slash(LEAD, ""); c11.run(4); c11.post(LEAD)
 check(not any(BORIN in m for _, m, _ in c11.chat), "protocols: nothing is posted for the player with the newer AllSet %r"
       % [m for _, m, _ in c11.chat])
 check(not any(";townCheck;" in m for _, m, _ in c11.sent) and [x for x in mismatches(c11, LEAD) if x[0] == CIRA] == []
@@ -4684,7 +4710,7 @@ check(not any(";townCheck;" in m for _, m, _ in c11.sent) and [x for x in mismat
 # C12. Clock jumps: the leader's computer sleeps for 2 minutes right after /allset. Every timer runs at once when it wakes,
 # before the answers that waited for it: they arrive late and correct the result. Nobody is taken for silent.
 c12 = World(addon_party()[:3])
-c12.slash(LEAD, "require BugSack"); c12.suspend(LEAD); c12.g(LEAD).SlashCmdList.ALLSET(""); c12.run(120)
+c12.require(LEAD, "BugSack"); c12.suspend(LEAD); c12.g(LEAD).SlashCmdList.ALLSET(""); c12.run(120)
 c12.resume(LEAD); c12.run(15)
 check(looks(c12, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"} and mismatches(c12, LEAD) == [],
       "clock jump: the late answers correct the result %r" % looks(c12, LEAD))
@@ -4715,7 +4741,7 @@ check(1 <= len(beats) <= 2, "heartbeat: one hello a minute (%d in 64 s)" % len(b
 
 # H2. A message dropped for good: Cira's F message is lost. Her next heartbeat brings the fingerprint, the leader asks.
 h2 = World(addon_party()[:3])
-h2.slash(LEAD, "require BugSack"); h2.slash(LEAD, ""); h2.run(4)
+h2.require(LEAD, "BugSack"); h2.slash(LEAD, ""); h2.run(4)
 h2.loading.add(LEAD); turn_on(h2, CIRA, "BugSack"); h2.run(3); h2.loading.discard(LEAD)
 check(h2.badge(LEAD, CIRA)[0] == "notready", "dropped F: the leader didn't hear it")
 h2.run(65)
@@ -4762,7 +4788,7 @@ check(looks(h3b, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "install
 FLAKY = dict(loss=0.2, latency=(0.5, 3.0))
 for seed in range(1, 6):
     n1 = World(addon_party(), net=dict(FLAKY, seed=seed))
-    n1.slash(LEAD, "require BugSack"); n1.slash(LEAD, ""); n1.run(90)
+    n1.require(LEAD, "BugSack"); n1.slash(LEAD, ""); n1.run(90)
     check(looks(n1, LEAD) == TRUTH and mismatches(n1, LEAD) == [] and stuck(n1, LEAD) == (0, 0, 0),
           "flaky network (seed %d): the party is right within 90 s %r %r %r"
           % (seed, looks(n1, LEAD), mismatches(n1, LEAD), stuck(n1, LEAD)))
@@ -4770,7 +4796,7 @@ for seed in range(1, 6):
           "flaky network (seed %d): the summary too" % seed)
 n2 = World(big_raid(), raid=True, net=dict(FLAKY, seed=7))
 for n in LONG[:2]:
-    n2.slash(RL, "require " + n)
+    n2.require(RL, n)
 n2.slash(RL, ""); n2.run(120)
 wrong = {k: v for k, v in looks(n2, RL).items() if v != "installed"}
 check(not wrong and mismatches(n2, RL) == [] and stuck(n2, RL) == (0, 0, 0),
@@ -4787,7 +4813,7 @@ check(sorted(n3.prints(LEAD)[-2:]) == ["|cffffcc00AllSet|r: " + BORIN + " has Al
       "slow network: one line for each late answer %r" % n3.prints(LEAD)[-2:])
 # Mixed up order: an F message overtaken by an older answer still ends with the newest row
 n4 = World(addon_party()[:3], net=dict(latency=(0.1, 3.0), seed=11))
-n4.slash(LEAD, "require BugSack"); n4.slash(LEAD, ""); n4.run(1)
+n4.require(LEAD, "BugSack"); n4.slash(LEAD, ""); n4.run(1)
 turn_on(n4, CIRA, "BugSack"); n4.run(80)
 check(n4.badge(LEAD, CIRA)[0] == "installed" and mismatches(n4, LEAD) == [], "messages overtaking each other: the newest row wins")
 

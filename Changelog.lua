@@ -5,6 +5,13 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "0.103-alpha", {
+        { "AddOns in two rows.", "The details panel shows a Required bar, 2 / 3 of the required add-ons loaded, and how many Others; hover either for the names and versions." },
+    } },
+    { "0.102-alpha", {
+        { "Fewer commands.", "/allset, /allset debug, /allset selftest and /allset help are left. The settings commands (require, unrequire, addons, talentpoints, durability, reagents, minimap) are gone until a settings window comes; everyone uses the defaults, and settings saved with them are dropped once. post and hide are gone too: click [Post to group] in the chat line, right-click a badge." },
+        { "", "An unknown word after /allset now gets one line pointing to /allset help instead of the whole list." },
+    } },
     { "0.101-alpha", {
         { "Debug panel: a Changelog tab.", "/allset debug now has a fourth tab with what changed in each version, newest first: the ten newest versions a bar each, the newest open and the one you have installed marked, the older ones under Older versions." },
     } },
