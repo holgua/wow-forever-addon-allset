@@ -49,11 +49,12 @@ local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 
 -- The AddOns list (Holger, 4 Dec 2026): the main add-ons of the addons row (Items.lua groups them on the player's
--- client) by their short names (PR.AddOnShortName: DBM, Details, PRR), loaded ones A to Z in white, then the others A to Z in grey with the game's word for why, "(disabled)".
--- AllSet and the add-ons this client requires (PR.Required: Pawn and Questie until the leader changes the list) are
--- green (Holger's pick C, 4 Dec 2026); a required one not loaded is orange with its word, and a required one the
--- player doesn't have comes last in orange, "Questie (missing)".
--- Made again only when the row or the required list changes. Its tooltip lists each one's version, from the same row.
+-- client) by their short names (PR.AddOnShortName: DBM, Details, PRR), loaded ones A to Z in white, then the others
+-- A to Z in grey with the game's word for why, "(disabled)". AllSet and the add-ons this client requires
+-- (PR.Required: Pawn and Questie until the leader changes the list) are green (Holger's pick C, 4 Dec 2026); a
+-- required one not loaded is orange with its word, and a required one the player doesn't have comes last in orange,
+-- "Questie (missing)". Made again only when the row or the required list changes. Its tooltip lists each one's full
+-- title and version, from the same row, in the same colours.
 local ADDONS_TIP = "addons"
 local GREY_CODE, GREEN_CODE, ORANGE_CODE = "|cff808080", "|cff40e640", "|cffff9933"
 local ORANGE_TEXT = { 1, 0.6, 0.2 }
