@@ -2613,7 +2613,7 @@ check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment s
 check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [197] * 8
       and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [41 * i for i in range(8)]
-      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(56, 336), (98, 336), (140, 336)],
+      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(55, 336), (98, 336), (141, 336)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below, 37 px 4 apart as in the game: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
 # The game's own slot frames (Holger, 3 Dec 2026), as the character window draws them (CharacterFrame.xml)
@@ -2644,6 +2644,36 @@ for frames_ in (True, "outside"):
         check(dsf[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and dsf[2]["frame"] == [own],
               "details: a game frame placed on something else (the window): that slot keeps the character window's "
               "frame from CharacterFrame.xml, the others take the game's: %r" % [dsf[1]["frame"], dsf[2]["frame"]])
+# Forever's own slot buttons (Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026) draw nothing behind
+# the button itself: the frame is the atlas UI-Character-Info-GearSlot on the button's child BorderFrame, 1 x 1 and
+# centred on it. 0.75 to 0.90-alpha looked only on the button and drew the grey retail frames in game (Holger's
+# screenshot, 4 Dec 2026)
+GEAR = ("UI-Character-Info-GearSlot", 47, 47, "CENTER", 0, 0, 0, 0, 1)
+wfv = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="forever")])
+click_minimap(wfv, SOLO)
+dfv = wfv.details(SOLO)["doll"]
+check(all(dfv[s]["frame"] == [GEAR] for s in range(1, 20))
+      and all(wfv.g(SOLO).PR.DollFrameSource(s) == "game" for s in range(1, 20)),
+      "details: on Forever every slot takes the frame on its slot button's BorderFrame (UI-Character-Info-GearSlot), "
+      "centred on the slot: %r" % {s: dfv[s]["frame"] for s in (1, 10, 16)})
+# The same buttons with nothing found behind them (the in-game failure): Forever's atlas itself when the game knows
+# it, centred at the atlas's size; the retail frames only when it doesn't
+for knows in (True, False):
+    wbr = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="bare")])
+    if knows:
+        wbr.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return name == "
+                                  "'UI-Character-Info-GearSlot' and { width = 50, height = 51 } or nil end }")
+    click_minimap(wbr, SOLO)
+    dbr = wbr.details(SOLO)["doll"]
+    src = {wbr.g(SOLO).PR.DollFrameSource(s) for s in range(1, 20)}
+    if knows:
+        check(all(dbr[s]["frame"] == [("UI-Character-Info-GearSlot", 50, 51, "CENTER", 0, 0, 0, 0, 1)] for s in range(1, 20))
+              and src == {"atlas"},
+              "details: no frame read from the slot buttons: Forever's slot atlas drawn itself, at its size: %r %r"
+              % (dbr[1]["frame"], src))
+    else:
+        check(dbr[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and src == {"retail"},
+              "details: neither the game's frame nor its atlas: the retail frames: %r %r" % (dbr[1]["frame"], src))
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns, while
 # the game doesn't draw the character (out of sight: the 3D character's tests are below)
 w47.clients[LEAD].execute("SEEN_UnitIsVisible = UnitIsVisible; UnitIsVisible = function() return false end")
@@ -2698,7 +2728,8 @@ check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37] and doll[5]["barAt"]
       "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
       % {s: doll[s]["barAt"] for s in (3, 5, 11)})
 # ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
-# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 5 px apart
+# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 6 px apart
+# (5 in the game; 6 since 4 Dec 2026, Holger: their bar 1 px wider, 6 px, like the others' 6 to 7)
 DB, SF = g47.PR.DOLL_BAR, g47.PR.SLOT_FRAME
 lw, lg = DB["left"][1], DB["left"][2]
 rw, rg = DB["right"][1], DB["right"][2]
@@ -2706,7 +2737,8 @@ bw, bg = DB["bottom"][1], DB["bottom"][2]
 LF, RF = SF["left"][1], SF["right"][1]
 check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
       and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
-      and -bg - bw >= -5 and -bg <= 0 and lw == 7 and rw == 7 and bw == 5,
+      and -bg - bw >= -(doll[17]["x"] - doll[16]["x"] - 37) and -bg <= 0 and lw == 7 and rw == 7 and bw == 6
+      and doll[17]["x"] - doll[16]["x"] - 37 == 6 and doll[18]["x"] - doll[17]["x"] - 37 == 6,
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""

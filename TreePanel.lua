@@ -447,9 +447,10 @@ function PR.NewTreePanel(o)
 
     -- The equipment slots as the game's character window places them and draws them (Holger, 3 Dec 2026: the game's
     -- own slot frames), around the class crest: left, right, then the weapons centred below. The sizes are the game's
-    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart, each in its frame from
+    -- (PaperDollFrame.xml): 37 px item buttons 4 px apart, the weapons 5 px apart (6 here since
+    -- 4 Dec 2026, Holger: room for their wear & tear bar 1 px wider, like the others), each in its frame from
     -- Char-Paperdoll-Parts (left 49 x 44, right 50 x 44, the weapons 42 x 53 with end pieces left and right).
-    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 5, o.crestSize or 128
+    local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 6, o.crestSize or 128
     local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
     local DOLL_W = o.dollW or 300
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
@@ -493,64 +494,123 @@ function PR.NewTreePanel(o)
                         "CharacterTrinket0Slot", "CharacterTrinket1Slot", "CharacterBackSlot", "CharacterMainHandSlot",
                         "CharacterSecondaryHandSlot", "CharacterRangedSlot", "CharacterTabardSlot" }
     PR.GAME_SLOT = GAME_SLOT
-    -- The game's frame around one slot: its slot button's background textures, each with its points on the button or
-    -- on another of them (index); nil when the game has no such button or draws nothing behind it
+    -- The game's frame around one slot: the background textures of its slot button and of the button's BorderFrame
+    -- (Forever, Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026: PaperDollItemSlotButtonTemplate
+    -- draws its frame, the atlas UI-Character-Info-GearSlot at its own size, on a 1 x 1 child frame BorderFrame
+    -- centred on the button, not on the button itself; 0.75 to 0.90-alpha read only the button and so drew the grey
+    -- retail frames), each with its points on the button or on another of them (index); a point on BorderFrame is
+    -- moved onto the button's centre. nil when the game has no such button or draws nothing behind it
+    local SIGN = { LEFT = -1, RIGHT = 1, TOP = 1, BOTTOM = -1 }
+    local function Offset(point, w, h)
+        local x, y = 0, 0
+        for word, sign in pairs(SIGN) do
+            if point:find(word, 1, true) then
+                if word == "LEFT" or word == "RIGHT" then x = sign * (w or 0) / 2 else y = sign * (h or 0) / 2 end
+            end
+        end
+        return x, y
+    end
+    -- BorderFrame's centre from the button's, when it is placed by its centre on the button's centre
+    local function BorderAt(b)
+        local bf = b.BorderFrame
+        if not (type(bf) == "table" and bf.GetRegions and bf.GetNumPoints and bf:GetNumPoints() == 1) then return nil end
+        local p, rel, rp, x, y = bf:GetPoint(1)
+        if p ~= "CENTER" or (rel ~= nil and rel ~= b) or (rp or p) ~= "CENTER" then return nil end
+        local w, h = bf:GetSize()
+        return bf, x or 0, y or 0, w, h
+    end
     local gameFrames = {}
     local function ReadGameFrame(slot)
         local b = _G[GAME_SLOT[slot]]
         if not (b and b.GetRegions) then return nil end
-        local regions, index = { b:GetRegions() }, {}
         local icon = b.icon or b.Icon or _G[GAME_SLOT[slot] .. "IconTexture"]
-        local n = 0
-        for _, r in ipairs(regions) do
-            local layer = r.IsObjectType and r:IsObjectType("Texture") and r ~= icon and r:GetDrawLayer()
-            if layer == "BACKGROUND" then n = n + 1; index[r] = n end
+        local bf, bx, by, bw, bh = BorderAt(b)
+        local found, index = {}, {}
+        local function Take(owner, ...)
+            for _, r in ipairs({ ... }) do
+                local layer = r.IsObjectType and r:IsObjectType("Texture") and r ~= icon and r:GetDrawLayer()
+                if layer == "BACKGROUND" then found[#found + 1] = { r, owner }; index[r] = #found end
+            end
         end
+        Take(b, b:GetRegions())
+        if bf then Take(bf, bf:GetRegions()) end
         local parts = {}
-        for _, r in ipairs(regions) do
-            if index[r] then
-                local _, sub = r:GetDrawLayer()
-                local w, h = r:GetSize()
-                local atlas = r.GetAtlas and r:GetAtlas()
-                local file = not atlas and r:GetTexture()
-                local np = r.GetNumPoints and r:GetNumPoints() or 0
-                local part = { atlas = atlas, file = file, w = w, h = h, layer = "BACKGROUND", sub = sub,
-                               shown = not r.IsShown or r:IsShown(), points = {} }
-                if r.GetTexCoord then
-                    local tc = { r:GetTexCoord() }
-                    if #tc == 8 then part.tc = tc end
+        for i, e in ipairs(found) do
+            local r, owner = e[1], e[2]
+            local _, sub = r:GetDrawLayer()
+            local w, h = r:GetSize()
+            local atlas = r.GetAtlas and r:GetAtlas()
+            local file = not atlas and r:GetTexture()
+            local np = r.GetNumPoints and r:GetNumPoints() or 0
+            local part = { atlas = atlas, file = file, w = w, h = h, layer = "BACKGROUND", sub = sub,
+                           shown = not r.IsShown or r:IsShown(), points = {} }
+            if r.GetTexCoord and not atlas then             -- an atlas brings its own
+                local tc = { r:GetTexCoord() }
+                if #tc == 8 then part.tc = tc end
+            end
+            if r.GetVertexColor then
+                local cr, cg, cb, ca = r:GetVertexColor()
+                if cr then part.color = { cr, cg, cb, ca or 1 } end
+            end
+            for k = 1, np do
+                local p, rel, rp, x, y = r:GetPoint(k)
+                rel = rel or owner
+                rp, x, y = rp or p, x or 0, y or 0
+                if rel == b then
+                    part.points[#part.points + 1] = { p, 0, rp, x, y }
+                elseif bf and rel == bf then
+                    local ox, oy = Offset(rp, bw, bh)
+                    part.points[#part.points + 1] = { p, 0, "CENTER", x + bx + ox, y + by + oy }
+                elseif index[rel] then
+                    part.points[#part.points + 1] = { p, index[rel], rp, x, y }
+                else
+                    part.points = nil; break
                 end
-                if r.GetVertexColor then
-                    local cr, cg, cb, ca = r:GetVertexColor()
-                    if cr then part.color = { cr, cg, cb, ca or 1 } end
-                end
-                for i = 1, np do
-                    local p, rel, rp, x, y = r:GetPoint(i)
-                    local at = (rel == nil or rel == b) and 0 or index[rel]
-                    if not at then part.points = nil; break end
-                    part.points[#part.points + 1] = { p, at, rp or p, x or 0, y or 0 }
-                end
-                if (atlas or file) and part.points and #part.points > 0 and w and h and w >= 1 and h >= 1 then
-                    parts[index[r]] = part
-                end
+            end
+            if (atlas or file) and part.points and #part.points > 0 and w and h and w >= 1 and h >= 1 then
+                parts[i] = part
             end
         end
         -- every part kept, and each one placed on the button or on a kept part
-        for i = 1, n do if not parts[i] then return nil end end
-        return n > 0 and parts or nil
+        for i = 1, #found do if not parts[i] then return nil end end
+        return #found > 0 and parts or nil
     end
+    -- Without a frame read from the game: Forever's slot frame atlas itself, centred, at its own size, when the game
+    -- knows it; then the retail frames
+    local GEAR_SLOT = "UI-Character-Info-GearSlot"
+    PR.GEAR_SLOT_ATLAS = GEAR_SLOT
+    local atlasFrame
+    local function AtlasFrame()
+        if atlasFrame == nil then
+            local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(GEAR_SLOT)
+            local w, h = info and info.width, info and info.height
+            atlasFrame = (w and h and w >= 1 and h >= 1)
+                and { { atlas = GEAR_SLOT, w = w, h = h, layer = "BACKGROUND", sub = 0,
+                        points = { { "CENTER", 0, "CENTER", 0, 0 } } } } or false
+        end
+        return atlasFrame or nil
+    end
+    -- A slot's frame parts and where they came from: "game" (read from the game's slot button), "atlas" (Forever's
+    -- atlas), "retail" (Char-Paperdoll-Parts)
     local function FrameParts(slot, side)
         local parts = gameFrames[slot]
         if parts == nil then parts = ReadGameFrame(slot) or false; gameFrames[slot] = parts end   -- read once
-        return parts or SLOT_FRAME[slot] or SLOT_FRAME[side]
+        if parts then return parts, "game" end
+        local a = AtlasFrame()
+        if a then return a, "atlas" end
+        return SLOT_FRAME[slot] or SLOT_FRAME[side], "retail"
     end
     PR.DollFrameParts = FrameParts
+    function PR.DollFrameSource(slot)
+        local _, source = FrameParts(slot, CELL_SIDE[slot])
+        return source
+    end
     local DASH, DASHES = 7, { 3, 15, 27 }          -- a dashed border: three dashes on each side
     -- The wear & tear bar (Holger, 3 Dec 2026, option B: the bar along the bottom got lost on busy icons): up the slot's
     -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom
     -- (7 px since 4 Dec 2026, Holger: 1 px wider, grown toward the character; the icon side stays put);
-    -- the weapons' bar on their left, in the 5 px between them. Width, and the gap to the icon
-    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 5, 0 } }
+    -- the weapons' bar on their left, in the 6 px between them (5 until 0.89-alpha). Width, and the gap to the icon
+    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 6, 0 } }
     PR.DOLL_BAR = CELL_BAR
     local function Cell(l, i)
         local doll = l.doll
