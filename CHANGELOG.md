@@ -1,5 +1,13 @@
 # AllSet
 
+## 0.109-alpha
+
+- **Your own changes show at once.** A gear swap, a loot or a repair shows in your own panel, badge and figure about a second later, even right after another change (it could take up to 30 seconds).
+
+## 0.108-alpha
+
+- **Shorter messages between AllSets.** A check and the heartbeat send about half as much, and no message is too long for the game any more: a hunter's answer no longer goes missing in an encounter. Everyone in the group needs this version: a player on an older AllSet shows as "Unknown, older AllSet" until they update.
+
 ## 0.107-alpha
 
 - **Items without durability, judged by age only.** A ring or idol's tooltip drops the "Durability None" row and the durability line of the scale, and says Condition is what age leaves.

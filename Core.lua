@@ -90,6 +90,37 @@ function PR.DisplayName(unit)
 end
 
 -- Called twice a second while the panel is open: finds the one unit without building the whole roster
+-- Whether a message's sender (CHAT_MSG_ADDON gives "Name-Realm", or "Name") is this unit
+local function NameIs(name, sender)
+    return name ~= nil and (sender == name or sender:sub(1, #name + 1) == name .. "-")
+end
+local function SenderIs(unit, sender)
+    return NameIs(PR.FullName(unit), sender) or NameIs(PR.DisplayName(unit), sender)
+end
+
+-- The group member who sent a message (protocol 3): by the last 8 characters of their GUID; by the sender's name too
+-- when two members share those (players from two realms), and by the name alone for a message without an id this
+-- AllSet can read (an AllSet on another protocol). nil for someone not in the group. Names are compared only then, so
+-- an ordinary message makes no garbage.
+local function EndsWith(g, id) return #g >= 8 and g:find(id, #g - 7, true) == #g - 7 end
+
+function PR.SenderGUID(id, sender)
+    local units, n = GroupUnits()
+    local found, count = nil, 0
+    for i = 1, n do
+        local g = UnitGUID(units[i])
+        if g and not Secret(g) and (id and EndsWith(g, id) or not id and sender and SenderIs(units[i], sender)) then
+            if not id then return g end
+            found, count = found or g, count + 1
+        end
+    end
+    if count <= 1 or not sender then return count == 1 and found or nil end
+    for i = 1, n do
+        local g = UnitGUID(units[i])
+        if g and not Secret(g) and EndsWith(g, id) and SenderIs(units[i], sender) then return g end
+    end
+end
+
 function PR.UnitForGUID(guid)
     local units, n = GroupUnits()
     for i = 1, n do
@@ -705,25 +736,37 @@ local function RefreshTalents()
 end
 
 -- Bags and food change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
--- a change, and send an F message at most every 30 s (a check reads them fresh anyway). Nothing is sent before this
--- player's hello. Reagents change with every shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and
--- new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED).
+-- a change, so that this player's own panel, badge and figure show it at once, and send an F message at most every 30 s
+-- (a check reads them fresh anyway): a change within 30 s of the last F message goes out when the 30 s are over, with
+-- the rows as they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own
+-- panel, because the read waited for the send). Nothing is sent before this player's hello. Reagents change with every
+-- shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and new ammo goes into the ammo slot
+-- (PLAYER_EQUIPMENT_CHANGED).
 local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, UPDATE_INVENTORY_DURABILITY = true,
                           PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true }
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 local FREQUENT_EVERY = 30
-local frequentQueued, frequentSentAt = false, -100
+local frequentQueued, frequentSentAt, frequentSendQueued = false, -100, false
 -- An item the game hasn't fully loaded (PR.FoodPending) is read again every PENDING_EVERY seconds, at most PENDING_TRIES
 -- times in a row, even when no event comes: the "Use:" text of an item can arrive with no ITEM_DATA_LOAD_RESULT of its
 -- own (Holger, 4 Dec 2026: a German druid's Lesser Mana Potions stayed uncounted)
 local PENDING_EVERY, PENDING_TRIES = 5, 14
 local pendingTries = 0
 local QueueFrequent
+local function SendFrequent()
+    frequentSendQueued = false
+    frequentSentAt = GetTime()
+    PR.SendFingerprints()
+end
 local function RefreshFrequent()
     frequentQueued = false
     if PR.RefreshFrequentRows() then
         PR.StoreOwnRows()
-        if helloAt >= 0 then frequentSentAt = GetTime(); PR.SendFingerprints() end
+        if helloAt >= 0 and not frequentSendQueued then
+            local wait = frequentSentAt + FREQUENT_EVERY - GetTime()
+            if wait <= 0 then SendFrequent()
+            else frequentSendQueued = true; C_Timer.After(wait, SendFrequent) end
+        end
         Changed()
     end
     if not PR.FoodPending() then
@@ -737,7 +780,7 @@ end
 function QueueFrequent()
     if PR.loggedIn and not frequentQueued then
         frequentQueued = true
-        C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)
+        C_Timer.After(1, RefreshFrequent)
     end
 end
 -- An item in the bags the game hadn't loaded yet (its food and drink kind is unknown until then)
@@ -761,7 +804,7 @@ local function TrainerShown()
     end
 end
 
-f:SetScript("OnEvent", function(_, event, a1, a2, a3)
+f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     if event == "TRAINER_SHOW" then
         C_Timer.After(0, TrainerShown)
     elseif FREQUENT_EVENTS[event] then
@@ -810,7 +853,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
         -- Logged in or reloaded in a group: the badges come by themselves (a loading screen between zones isn't one)
         if event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and PR.initialized then PR.ScheduleAuto(true) end
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
-        PR.OnAddonMessage(a2, a3)
+        PR.OnAddonMessage(a2, a3, a4)
     elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
         PR.QueueRosterScan()
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then

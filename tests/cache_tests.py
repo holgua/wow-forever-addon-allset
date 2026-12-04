@@ -16,13 +16,15 @@ def hear(w, viewer, sender, kind, channel="PARTY", **fields):
     """The viewer's AllSet hears one message from sender, built with PR.Encode; replies are delivered"""
     g = w.g(viewer)
     g.NOW = w.now
+    if "guid" in fields:                    # protocol 3: the sender's short id
+        fields["id"] = fields.pop("guid")[-8:]
     msg = g.PR.Encode(kind, lua_table(w, viewer, fields))
     g.FIRE("CHAT_MSG_ADDON", "AllSet", msg, channel, sender)
     w.deliver()
     return msg
 
 
-def hear_raw(w, viewer, sender, msg, channel="WHISPER"):
+def hear_raw(w, viewer, sender, msg, channel="PARTY"):
     g = w.g(viewer)
     g.NOW = w.now
     g.FIRE("CHAT_MSG_ADDON", "AllSet", msg, channel, sender)
@@ -30,13 +32,14 @@ def hear_raw(w, viewer, sender, msg, channel="WHISPER"):
 
 
 def own_fps(w, name):
-    """A player's own fingerprints as their AllSet sends them: {item: fp}"""
-    text = w.g(name).PR.OwnFingerprints()
-    return dict(x.split("=", 1) for x in text.split(",") if x)
+    """A player's own fingerprints as their AllSet sends them: {item name: fp}"""
+    return fps_of("F;3;x;" + w.g(name).PR.OwnFingerprints())
 
 
 def fps_text(d):
-    return ",".join("%s=%s" % kv for kv in d.items())
+    """{item name: fp} as protocol 3 sends it: key=fp, unknown values short"""
+    short = {v: k for k, v in UNKNOWN_WIRE.items()}
+    return ",".join("%s=%s" % (KEY_OF[k], short.get(v, v)) for k, v in d.items())
 
 
 def row_messages(w, name, item):
@@ -46,7 +49,7 @@ def row_messages(w, name, item):
 
 
 def asks(w, since, sender=LEAD, item=None):
-    return [m for s, m, _ in w.sent[since:] if s == sender and m.startswith("K;") and (item is None or (";%s;" % item) in m)]
+    return [m for s, m, _ in w.sent[since:] if s == sender and is_kind(m, "K", item)]
 
 
 # ---------------------------------------------------------------------------
@@ -164,11 +167,14 @@ check(P.RowStatus(borin, "addons") == "here" and P.Row(borin, "addons").loaded =
 # His AllSet doesn't know an item (an AllSet before equipment)
 partial = {k: v for k, v in fps.items() if k != "equipment"}
 hear(wc2, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(partial))
+check(P.RowStatus(borin, "equipment") == "here",
+      "row status: an item an F message doesn't name stays as it was (protocol 3: F names only what changed)")
+hear(wc2, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fps_text(partial))
 check(P.RowStatus(borin, "equipment") == "older" and P.Row(borin, "equipment") is not None
       and P.RowStatus(borin, "addons") == "here",
-      "row status: an item missing from the fingerprints is older (the row held is still handed out); the other "
+      "row status: an item missing from a hello's fingerprints is older (the row held is still handed out); the other "
       "items stay here")
-hear(wc2, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(fps))
+hear(wc2, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fps_text(fps))
 check(P.RowStatus(borin, "equipment") == "here", "row status: older -> here once the item is announced again")
 # An AllSet before protocol 2: every row older
 P.OnFingerprints(borin, None)
@@ -264,7 +270,7 @@ wc3b = World(addon_party()[:3])
 wc3b.slash(LEAD, ""); wc3b.run(3.5)
 k = [m for s, m, _ in wc3b.sent if s == LEAD and m.startswith("K;")]
 items = [m.split(";")[3] for m in k]
-check(len(items) == len(set(items)) and all(m.count(",") == 1 for m in k if ";addons;" in m),
+check(len(items) == len(set(items)) and all(m.count(",") == 1 for m in k if is_kind(m, "K", "addons")),
       "fingerprints: the first check asks once per item, for both players in one message: %r" % k)
 # The fingerprint itself: the same value the same everywhere, 6 safe characters, different values differ
 fp_a = wc3.g(LEAD).PR.Fingerprint
@@ -380,8 +386,8 @@ check(P.players[borin] is None and P.Get(borin, "allset.state") is None and P.Ro
 check(P.RowsArriving() == 0, "lifecycle: ... and with the parts of a row still arriving")
 check(P.players[cira] is not None and P.Row(cira, "addons") is not None, "lifecycle: the others stay as they were")
 # A message from Borin still on its way when he left
-fps_b = dict(x.split("=", 1) for x in borin_client.globals().PR.OwnFingerprints().split(","))
-hear(wc5, LEAD, "Borin Stonehand", "A", checkId="1", version="1", guid=borin, fingerprints=fps_text(fps_b))
+fps_b = fps_of("F;3;x;" + borin_client.globals().PR.OwnFingerprints())
+hear(wc5, LEAD, "Borin Stonehand", "H", checkId="1", version="1", guid=borin, fingerprints=fps_text(fps_b))
 for m_ in parts_b:
     hear_raw(wc5, LEAD, "Borin Stonehand", m_)
 wc5.run(1)
@@ -571,8 +577,8 @@ g.BAGS[0].free = g.BAGS[0].free - 1
 wc7.now += 40
 n = len(wc7.sent)
 wc7.slash("Borin Stonehand", ""); wc7.run(3.5)
-mine = [m for s, m, _ in wc7.sent[n:] if s == LEAD and m.startswith("A;")]
-check(len(mine) == 1 and e.fp != fp1 and ("space=" + e.fp) in mine[0],
+mine = [m for s, m, _ in wc7.sent[n:] if s == LEAD and is_answer(m)]
+check(len(mine) == 1 and e.fp != fp1 and fps_of(mine[0]).get("space") == e.fp,
       "own rows: an answer to another player's check is read fresh and carries the new fingerprint")
 gb = wc7.g("Borin Stonehand")
 check(gb.PR.Row(me, "space") is not None and gb.PR.CacheEntry(me, "space").fp == e.fp,
