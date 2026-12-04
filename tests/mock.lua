@@ -968,7 +968,11 @@ function DEBUG_PANEL(frameName)
                                             bar = c.track.shown and (c.fill.shown and c.fill.h or 0),
                                             barAt = c.track.shown and { c.track.point, c.track.relPoint, c.track.x,
                                                                         c.track.w, c.track.h } or false,
-                                            barColor = c.fill.shown and { c.fill.r, c.fill.g, c.fill.b } or false }
+                                            barColor = c.fill.shown and { c.fill.r, c.fill.g, c.fill.b } or false,
+                                            -- an empty bar's dark shade: colour, width, height, point, x (inside the border)
+                                            dark = c.dark.shown and { { c.dark.r, c.dark.g, c.dark.b }, c.dark.w, c.dark.h,
+                                                                      c.dark.point, c.dark.x, c.dark.y } or false,
+                                            fillW = rawget(c.fill, "w") or false }
                     end
                 end
                 text = "doll"

@@ -330,7 +330,9 @@ class World:
                               "dashed": bool(c.dashed),
                               "bar": round(c.bar, 2) if c.bar is not False else None,
                               "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
-                              "barAt": list(c.barAt.values()) if c.barAt else None}
+                              "barAt": list(c.barAt.values()) if c.barAt else None,
+                              "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
+                              "fillW": c.fillW}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
                 "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
@@ -3042,6 +3044,14 @@ check({s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 1
       == {1: ("25", True, None), 2: ("25", True, None), 13: ("30", True, None), 14: ("30", True, None)},
       "details: an empty head or neck before 25, trinket before 30: dashed with that level, no bar: %r"
       % {s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 13, 14)})
+# the empty bar is as wide as a filled one (Holger, 4 Dec 2026: the dark red filled the whole track, 7 px against 5):
+# a 7 px black track with the dark shade inside its 1 px border, the same 5 px as a filled bar's fill
+filled = next(c for c in doll.values() if c["bar"] and c["bar"] > 0 and c["barAt"])
+check(doll[7]["dark"] and doll[7]["barAt"][3] == filled["barAt"][3] == 7
+      and doll[7]["dark"][1] == filled["fillW"] == 5 and doll[7]["dark"][2] == doll[7]["barAt"][4] - 2
+      and doll[7]["dark"][3:] == ["BOTTOMLEFT", 1, 1] and not filled["dark"],
+      "details: an empty bar is as wide as a filled one: dark shade 5 px inside the 1 px border of the 7 px track: %r %r"
+      % (doll[7]["dark"], filled["fillW"]))
 aw = lambda a, red=None: g47.PR.AgeWear(a, red)
 check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 73, 88, 100, 100]
       and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],

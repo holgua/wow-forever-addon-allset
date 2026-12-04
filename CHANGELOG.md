@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.116-alpha
+
+- **Where every item sits.** Hovering Condition above the paper doll shows a map of every equipped item by its age and durability, in the colours of its condition: bigger icons count more, the worst item is framed in white, and empty slots sit in the red corner.
+
 ## 0.115-alpha
 
 - **Spells to learn.** The details panel's Available spells row is now called Spells to learn, and it counts a higher rank of a spell the player already has (Seal of the Crusader 2, Devotion Aura 3), which it left out before.
