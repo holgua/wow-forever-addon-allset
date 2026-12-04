@@ -180,6 +180,10 @@ class Canvas:
             self.layer(lambda d: d.rectangle(b, fill=(24, 22, 20), outline=(70, 66, 60), width=S), a)
         elif "interface\\icons\\" in low or re.fullmatch(r"\d+(\.0+)?", name):
             c = hashed(name)
+            if n.get("desaturated"):            # grey, as SetDesaturated draws it
+                c = (sum(c) // 3,) * 3
+            if vert:                            # darkened by its vertex colour
+                c = tuple(round(x * v / 255) for x, v in zip(c, vert))
 
             def icon(d):
                 d.rectangle(b, fill=c)
@@ -280,6 +284,13 @@ class Canvas:
                     x += space
                 yy += lh
         self.layer(draw, n.get("alpha", 1))
+
+    def line(self, n):
+        (x1, y1), (x2, y2) = n["p1"], n["p2"]
+        a = self.box([x1, y1, x1 + 1, y1 + 1]), self.box([x2, y2, x2 + 1, y2 + 1])
+        c = rgb(n.get("color")) if n.get("color") else WHITE
+        w = max(1, round(float(n.get("thickness") or 1) * S))
+        self.layer(lambda d: d.line([a[0][0], a[0][1], a[1][0], a[1][1]], fill=c, width=w), n.get("alpha", 1))
 
     def tooltip(self, n):
         b = self.box(n["rect"])
