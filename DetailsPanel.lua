@@ -45,12 +45,14 @@ end
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
+local NEUTRAL = { 0.45, 0.45, 0.45 }       -- a bar with no target to meet: Others, full and grey
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 
 -- AddOns, two rows (Holger's pick C, 4 Dec 2026; one comma list of every add-on until then). Required: a bar of the
 -- required add-ons the player has loaded out of all of them, "1 / 3", green when all are, red otherwise (one is
 -- enough for Not ready); the required ones are AllSet and the add-ons this client requires (PR.Required: Pawn and
--- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not.
+-- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not, on a full grey bar (Holger, 4 Dec 2026: the same
+-- look as Required, no target to meet).
 -- Hovering Required lists each required one, AllSet first, then the list's order, with its version in green, or
 -- in orange its state, "Disabled", "Missing"; hovering Others lists the others with their full title and version,
 -- the ones not loaded in grey with their state. Made again only when the row or the required list changes.
@@ -116,7 +118,7 @@ local function AddOnsGroup(guid)
     else
         local c = AddOnsCounts(row)
         pool.KeyTip(Bar(rows, "Required", c.text, c.have, c.total, c.have == c.total and GREEN or RED), REQUIRED_TIP)
-        pool.KeyTip(Add(rows, "Others", c.othersText), OTHERS_TIP)
+        pool.KeyTip(Bar(rows, "Others", c.othersText, 1, 1, NEUTRAL), OTHERS_TIP)
     end
     return Grp("AddOns", rows)
 end

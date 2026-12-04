@@ -581,6 +581,8 @@ def _checks(screens, ok):
                 want = int(m3.group(1)) / 100
             elif m4:
                 want = int(m4.group(1)) / int(m4.group(2)) if int(m4.group(2)) else 0
+            elif t == "None" or t.isdigit():                # AddOns' Others: no target, always a full grey bar
+                want = 1
             else:
                 bad.append("%s: no rule for a bar reading %r" % (s["id"], t))
                 continue
