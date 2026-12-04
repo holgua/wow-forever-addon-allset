@@ -1263,7 +1263,7 @@ check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; 
 check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 3{N}").replace("{N}", N),
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
 check(d["groups"][2] == ("Talents: Unspent talent points = 2{N}; Last class trainer visit = Unknown, not seen at a class "
-      "trainer{N}; Available spells = Unknown, not seen at a class trainer{N}; Weapon skills = None{N}").replace("{N}", N),
+      "trainer{N}; Spells to learn = Unknown, not seen at a class trainer{N}; Weapon skills = None{N}").replace("{N}", N),
       "panel: talents, and the class trainer not seen yet: " + d["groups"][2])
 N12 = " · network, 2 min 12 s ago"     # the last rows arrive a second after the others: the send queue keeps to 1 a second
 check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
@@ -1328,7 +1328,7 @@ check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ag
       "panel: a player without AllSet: not installed, a local conclusion: " + d["groups"][1])
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
 check(head(w32.cache(LEAD)) == head(cache), "panel: the Cache tab is the same in every player's panel: " + w32.cache(LEAD))
-check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Available spells = None; Weapon skills = None", "Equipment: Equipped items = None",
+check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Spells to learn = None; Weapon skills = None", "Equipment: Equipped items = None",
       "Consumables: Buff food = None; Plain food = None; Good health potions = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
@@ -2865,7 +2865,7 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categor
       "4 Dec 2026): %r" % dp["groups"])
 check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Spells to learn = Unknown; "
       "Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
@@ -3158,10 +3158,45 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
 SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
            "Empty slots  9"]
-check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
-      and tip[1] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
+check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
+      and tip[1][:6] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
-      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled, Shift for more: %r" % (tip,))
+      "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the map: %r"
+      % (tip,))
+# Where every item sits (Holger's pick A, 4 Dec 2026): a map over empty lines at the tooltip's bottom, age across,
+# durability up; shoulders (age 1, 70 / 70), chest (age 9, 20 / 100) and the ring (age 16, no durability: the strip on
+# top) by their icons, sized by slot weight; the ring, the worst item, framed in white; the 9 empty slots he could
+# fill in the red corner, framed in red, with "Empty"
+mf = g47.PR.wearMap
+mkids = [k for k in mf.children.values() if k.shown]
+micons = [k for k in mkids if k.kind == "Texture" and k.layer == "OVERLAY"]
+mtexts = [k.text for k in mkids if k.kind == "FontString"]
+LIM21 = 20 - 12 * 11 / 50
+MX = lambda share: 44 + min(1, share) * (428 - 44)
+MY = lambda d: -226 + d * 180 / 100
+def mcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2), k.w + 2)
+items_ = [mcentre(k) for k in micons if "FakeSlot" not in str(k.tex) and "PaperDoll" not in str(k.tex)]
+empties_ = [k for k in micons if "PaperDoll" in str(k.tex)]
+check(mf.shown and w47.clients[LEAD].eval("PR.wearMap.parent == GameTooltip") and mf.w == 440 and (mf.point, mf.relPoint, mf.x, mf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
+      and len(tip[0]) - 6 == -(-mf.h // 12),
+      "details: the map over empty lines at the tooltip's bottom, 440 px wide: %r" % ((mf.shown, mf.w, mf.h),))
+check(sorted(items_) == sorted([(round(MX(1 / LIM21), 2), MY(100), 18), (round(MX(9 / LIM21), 2), MY(20), 22),
+                                (round(MX(16 / LIM21), 2), -27, 15)]),
+      "details: the map: each item at its age and durability, sized by slot weight, the ring in the strip: %r" % items_)
+check(len(empties_) == 9 and "Empty" in mtexts and "None" in mtexts and "Durability" in mtexts
+      and g47.PR.MAP_AGE_TEXT in mtexts and ["100%", "50%", "30%", "0%"] == [t_ for t_ in mtexts if t_.endswith("%")]
+      and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in mtexts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")],
+      "details: the map: 9 empty slots, its labels and ticks: %d %r" % (len(empties_), mtexts))
+white = [k for k in mkids if k.kind == "Texture" and k.layer == "BORDER" and (k.r, k.g, k.b) == (1, 1, 1)]
+rx, ry, _ = [c for c in items_ if c[2] == 15][0]
+check(len(white) == 1 and round(white[0].x + white[0].w / 2, 2) == rx and white[0].w == 21,
+      "details: the map: the worst item, the ring, framed in white: %r" % [(k.x, k.w) for k in white])
+# the bands: green up to a quarter of the age limit and from 50%, yellow to half and the durability minimum, red beyond
+bands = sorted((round(k.x), round(k.y), round(k.w), round(k.h), (k.r, k.g, k.b)) for k in mkids
+               if k.kind == "Texture" and k.layer == "BACKGROUND" and k.y <= -46)
+check(bands == sorted([(44, -46, 96, 90, GREEN), (140, -46, 96, 126, YELLOW), (44, -136, 96, 36, YELLOW),
+                       (236, -46, 192, 180, RED), (44, -172, 192, 54, RED)]),
+      "details: the map's colours are boxes nested in the top left corner: %r" % bands)
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
 c47 = w47.clients[LEAD]
 c47.execute("SHIFT_DOWN = true")
@@ -3193,7 +3228,7 @@ ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
 check(len(gold_curve) == 3 and ys == sorted(ys),
       "details: Shift: the age curve falls from 100%% left at the top to none at the bottom, like the bars: %r" % ys)
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
-check(not cf.shown, "details: Shift: the charts go with the tooltip")
+check(not cf.shown and not g47.PR.wearMap.shown, "details: Shift: the charts go with the tooltip, the map isn't shown")
 # Shift let go and pressed while the tooltip shows: filled again at once
 c47.execute("SHIFT_DOWN = false")
 t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
@@ -3206,8 +3241,8 @@ check(lines[:5] == SUMMARY and lines[5] == " " and g47.PR.wearCharts.shown,
 c47.execute("SHIFT_DOWN = false")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
 lines = list(g47.GameTooltip.lines.values())
-check(lines[-1] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown,
-      "details: letting go of Shift brings the short tooltip back: %r" % (lines,))
+check(lines[5] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown and g47.PR.wearMap.shown,
+      "details: letting go of Shift brings the short tooltip and the map back: %r" % (lines,))
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
                                                          0.7, 0.55, 1, 0.55, 0.55, 0],
@@ -3487,7 +3522,7 @@ dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
 check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
-                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown; "
+                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Spells to learn = Unknown; "
                        "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
@@ -4032,13 +4067,15 @@ MAGE_BOOK = [("Fireball", "Rank 4"), ("Frostbolt", "Rank 3"), ("Arcane Intellect
 MAGE_TRAINER = dict(services=[
     dict(name="Frost", kind="header", collapsed=True),
     dict(name="Frostbolt", rank="Rank 3", kind="used", level=14, cost=900),
-    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
-    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400),
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)],
+         icon=135846),
+    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400, icon=135848),
     dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
     dict(name="Fire", kind="header"),
     dict(name="Fireball", rank="Rank 4", kind="used", level=18, cost=1800),
-    dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)]),
-    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),
+    dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)],
+         icon=135812),
+    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),     # no icon given
     dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)]),
 ])
 
@@ -4063,7 +4100,7 @@ check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Spells to learn = Unknown; "
       "Weapon skills = 0 / 4" and "Talents/Last class trainer visit" not in dp["textColors"],
       "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
 
@@ -4106,15 +4143,15 @@ w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "2_18_-",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
-check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostbolt:Rank 4",
-      "trainer: the spells row, by level: %s" % gc48.PR.OwnRow("spells").value)
+check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1:135848,18:1800:Frostbolt:Rank 4:135846",
+      "trainer: the spells row, by level, with each icon: %s" % gc48.PR.OwnRow("spells").value)
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Spells to learn = 2; "
       "Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
-      and "Talents/Available spells" not in dp["textColors"],
+      and "Talents/Spells to learn" not in dp["textColors"],
       "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][1], dp["textColors"]))
 
 # Learns Frost Nova at the trainer: one fewer
@@ -4130,16 +4167,16 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
 w48.slash(LEAD, ""); w48.run(4)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Spells to learn = 3; "
       "Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
       "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
 
-# The tooltip on Available spells: the spells new since the visit in red, the ones left at the visit in grey, the cost
+# The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost
 start = len(w48.sent)
-t = w48.g(LEAD).DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
-check(list(t.lines.values()) == ["Available spells", "Checking..."], "trainer: the tooltip until the list is here: %r"
+t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
+check(list(t.lines.values()) == ["Spells to learn", "Checking..."], "trainer: the tooltip until the list is here: %r"
       % list(t.lines.values()))
 w48.run(2)
 asked = kinds_sent(w48, start)
@@ -4147,16 +4184,19 @@ check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "
       "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
 lines = tip_now(w48, LEAD)
 colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
-check(lines == ["Available spells", "New since the last visit", "Blizzard (Rank 1)  Level 20", "Fireball (Rank 5)  Level 24",
-                "Left at a visit", "Frostbolt (Rank 4)  Level 18", "Training cost  88s"],
-      "trainer: the tooltip lists them, new since the visit first, then the cost in all: %r" % lines)
-check(colors[2][:3] == (1, 0.3, 0.3) and colors[5][:3] == (0.5, 0.5, 0.5),
-      "trainer: new ones red, ones left at a visit grey: %r" % colors)
+Q, IND = "|TInterface\\Icons\\INV_Misc_QuestionMark:24:24|t ", "|TInterface\\Common\\spacer:1:24|t "
+check(lines == ["Spells to learn", "New since the last visit", Q + "Blizzard (Rank 1)", IND + "Level 20 · 20s",
+                "|T135812:24:24|t Fireball (Rank 5)", IND + "Level 24 · 50s",
+                "Left at a visit", "|T135846:24:24|t Frostbolt (Rank 4)", IND + "Level 18 · 18s", "Training cost  88s"],
+      "trainer: the tooltip (variant C): each spell's icon and name, under it its level and cost, new since the visit "
+      "first, a spell the trainer gave no icon for a question mark, then the cost in all: %r" % lines)
+check(colors[2][:3] == (1, 0.3, 0.3) and colors[3][:3] == (0.5, 0.5, 0.5) and colors[7][:3] == (1, 1, 1),
+      "trainer: new ones red, ones left at a visit white, level and cost grey: %r" % colors)
 
 # The debug panel: the facts, with source and age
 d = open_panel(w48, LEAD, C48)
 check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
-                   r"network, [^;]+ ago; Available spells = 3 · after the visit from level 20 · network, [^;]+ ago; "
+                   r"network, [^;]+ ago; Spells to learn = 3 · after the visit from level 20 · network, [^;]+ ago; "
                    r"Weapon skills = None · network, [^;]+ ago",
                    d["groups"][2]) is not None, "trainer: debug panel: " + d["groups"][2])
 
@@ -4174,6 +4214,19 @@ w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "1_24_-", "trainer: a new visit: Level 24, nothing after it: %s"
       % gc48.PR.OwnRow("trainer").value)
 
+# Forever's trainer (Holger's level 22 Paladin, 4 Dec 2026): learned spells aren't listed, and a requirement the player
+# has can come back as not met. Six spells to learn, not four: a rank whose lower rank is in the spellbook counts.
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", False)]),
+    dict(name="Arcane Intellect", rank="Rank 3", kind="available", level=24, cost=3000,
+         reqs=[("Arcane Intellect (Rank 2)", None)]),
+    dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
+    dict(name="Cone of Cold", rank="Rank 1", kind="available", level=24, cost=3000, reqs=[("", False)])]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("spells").value == "18:1800:Frostbolt:Rank 4:,24:3000:Arcane Intellect:Rank 3:,24:3000:Cone of Cold:Rank 1:",
+      "trainer: a requirement said not met but in the spellbook counts as met, a talent's missing first rank still "
+      "doesn't, a requirement without a name doesn't block: %s" % gc48.PR.OwnRow("spells").value)
+
 # Units: encoding and decoding, ranks, money
 dec = g48.PR.ITEM_BY_NAME.trainer.decode
 check(dec("5_16_18").count == 5 and dec("5_16_18").visit == 16 and dec("5_16_18").new == 18 and dec("2_24_-").new is None
@@ -4182,7 +4235,12 @@ check(dec("5_16_18").count == 5 and dec("5_16_18").visit == 16 and dec("5_16_18"
 sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4,24:5000:Fireball:")
 check(sp.known and sp.spells[1].name == "Frostbolt" and sp.spells[1].rank == "Rank 4" and sp.spells[2].rank == ""
       and sp.spells[2].cost == 5000 and g48.PR.ITEM_BY_NAME.spells.decode("-").known
-      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known, "trainer: the spell list decodes, a spell without a rank too")
+      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known and sp.spells[1].icon is None,
+      "trainer: the spell list decodes, a spell without a rank too, a list from before icons too")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball::,26:6000:Frost Nova::135848")
+check([(x.name, x.rank, x.icon) for x in sp.spells.values()] == [("Frostbolt", "Rank 4", 135846), ("Fireball", "", None),
+                                                                 ("Frost Nova", "", 135848)],
+      "trainer: the spell list decodes each icon, a spell without an icon or a rank too")
 check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
       == (12, 3, 0, 0), "trainer: rank numbers in any language")
 check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 1000000)] == ["0c", "5c", "1s 20c", "88s", "1g 14s", "100g"],
