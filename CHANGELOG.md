@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.119-alpha
+
+- **A player's talent trees.** The details panel's Talents group shows the trees each player put points in, *Arms 8, Fury 3*. Click it for their three talent trees as the game's talent window draws them, every talent with its rank; hover a talent for its tooltip.
+
 ## 0.118-alpha
 
 - **An empty Ranged slot you can't use says so.** In the details panel it is dimmed, and its tooltip lists the ranged weapons the class could learn ("Bows, Crossbows, Guns, Thrown: not learned", or "Paladin: none to learn"); it no longer counts in Condition.
