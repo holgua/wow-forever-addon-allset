@@ -31,7 +31,7 @@ read_globals = {
     "hooksecurefunc", "issecretvalue", "tinsert", "GetCursorPosition", "GetMinimapShape", "Minimap",
     "GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceLevelReq", "GetTrainerServiceCost",
     "GetTrainerServiceNumAbilityReq", "GetTrainerServiceAbilityReq", "IsTradeskillTrainer", "GetTrainerServiceTypeFilter",
-    "SetTrainerServiceTypeFilter", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine",
+    "SetTrainerServiceTypeFilter", "GetTrainerServiceIcon", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine",
     "CharacterFrame", "CharacterWristSlot", "PaperDollFrame", "PaperDollItemsFrame", "ToggleCharacter", "Screenshot",
 }
 

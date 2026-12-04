@@ -1,5 +1,14 @@
 # AllSet
 
+## 0.115-alpha
+
+- **Spells to learn.** The details panel's Available spells row is now called Spells to learn, and it counts a higher rank of a spell the player already has (Seal of the Crusader 2, Devotion Aura 3), which it left out before.
+- **Spells to learn tooltip.** Each spell with its icon, as on the trainer, and under its name the level it needs and what it costs. Icons show after the player's next class trainer visit.
+
+## 0.114-alpha
+
+- **Weapon skills in the details panel.** A bar under Talents shows how many weapons a player knows out of all their class can use, *5 / 14*, green with all of them, yellow otherwise. Hover it for the weapon masters of their faction that teach the missing ones, with what each costs.
+
 ## 0.113-alpha
 
 - **Empty slots count from realistic levels.** In Condition, an empty Head or Neck slot counts as 0% only from level 25, Trinkets from 30 and Shoulders from 15; before that the slot shows the level it opens at.
