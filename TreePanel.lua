@@ -20,6 +20,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil, nil, nil
+        e[12], e[13] = nil, nil
         return e
     end
     function p.L()
@@ -75,6 +76,13 @@ function PR.ModelPool()
         c[8], c[9], c[12] = bar, barColor, upgrade or false
         e[11][#e[11] + 1] = c
         return c
+    end
+    -- A row that is one text across the key and value columns, no key: a list, "AllSet, Bagnon, Questie", wrapped
+    -- only after its ", " (never inside a name, Holger, 4 Dec 2026); tip is what its tooltip shows
+    function p.List(rows, text, tip)
+        local e = p.Add(rows, "", text)
+        e[9], e[13] = tip, true
+        return e
     end
     -- What the tooltip of a row's key shows (handed to the panel's tooltip function)
     function p.KeyTip(e, tip) e[9] = tip; return e end
@@ -531,7 +539,7 @@ function PR.NewTreePanel(o)
     -- The wear & tear bar (Holger, 3 Dec 2026, option B: the bar along the bottom got lost on busy icons): up the slot's
     -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom
     -- (7 px since 4 Dec 2026, Holger: 1 px wider, grown toward the character; the icon side stays put);
-    -- the weapons' bar on their left, in the 6 px between them (5 until 0.84-alpha). Width, and the gap to the icon
+    -- the weapons' bar on their left, in the 6 px between them (5 until 0.85-alpha). Width, and the gap to the icon
     local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 6, 0 } }
     PR.DOLL_BAR = CELL_BAR
     local function Cell(l, i)
@@ -712,6 +720,7 @@ function PR.NewTreePanel(o)
 
     local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
+
     -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
     -- going down), then the blocks are placed in columns
     local y, nCat, nSub, nLine
@@ -722,10 +731,55 @@ function PR.NewTreePanel(o)
         d.kind, d.obj, d.path, d.collapsed, d.x, d.y = kind, obj, path, collapsed, x, y
     end
 
+    -- A list row (p.List): its text across the key and value columns, broken into lines only after a ", ", so a
+    -- name of several words stays on one line; broken again only when the text changes
+    local LIST_W = KEY_W + 12 + ICON_W + VALUE_W
+    local measure
+    local function Width(s)
+        measure:SetText(s)
+        return measure:GetStringWidth() or 0
+    end
+    local function BreakList(text)
+        if not measure then
+            measure = f.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            measure:Hide()
+        end
+        local out, line = {}, nil
+        for item in (text .. ", "):gmatch("(.-), ") do
+            if not line then line = item
+            elseif Width(line .. ", " .. item .. ",") <= LIST_W then line = line .. ", " .. item
+            else out[#out + 1] = line .. ","; line = item end
+        end
+        out[#out + 1] = line or ""
+        measure:SetText("")
+        return table.concat(out, "\n")
+    end
+    local function ListRow(l, row, n, path)
+        if not l.list then l.list = Text(f.content, "GameFontHighlightSmall", LIST_W) end
+        l.key:SetText("")
+        if l.listSrc ~= row[2] then l.listSrc, l.listText = row[2], BreakList(row[2]) end
+        l.list:SetText(l.listText)
+        l.list:Show()
+        if row[9] ~= nil then
+            local h = KeyHover(l)
+            h.tip = row[9]
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", l.list, "TOPLEFT")
+            h:SetPoint("BOTTOMRIGHT", l.list, "BOTTOMRIGHT")
+            h:Show()
+        elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+        if l.doll then l.doll:Hide() end
+        Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
+        local rowH = H(l.list)
+        if l.stripe then l.stripe:SetShown(n % 2 == 0); l.stripe:SetHeight(rowH + 8) end
+        if o.plates then y = y - rowH - 9 else y = y - rowH - 5 end
+    end
+
     local function DrawRows(rows, path)
         for n, row in ipairs(rows) do
             nLine = nLine + 1
             local l = Line(nLine)
+            if row[13] then ListRow(l, row, n, path) else
             l.key:SetText(row[1])
             l.key:Show()
             if row[6] then
@@ -786,6 +840,7 @@ function PR.NewTreePanel(o)
             elseif o.plates then y = y - rowH - 8     -- a little more room, for the stripes (8: the details panel with the
             -- class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
             else y = y - rowH - 5 end
+            end
         end
     end
 
@@ -818,6 +873,7 @@ function PR.NewTreePanel(o)
         if d.kind == "row" then
             local l = d.obj
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
+            if l.list then l.list:ClearAllPoints(); l.list:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy) end
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
             if l.doll and l.doll:IsShown() then
@@ -850,6 +906,7 @@ function PR.NewTreePanel(o)
         for _, b in ipairs(subs) do b:Hide() end
         for _, l in ipairs(lines) do
             l.key:Hide(); l.value:Hide()
+            if l.list then l.list:Hide() end
             if l.stripe then l.stripe:Hide() end
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
