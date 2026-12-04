@@ -2,9 +2,9 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
---   AddOns     One list, no key (Holger, 4 Dec 2026): every add-on the player has once, by its title, its libraries and
---              modules left out, A to Z, then the ones not loaded in grey with why, "Auctionator (disabled)";
---              hovering it shows each one's version
+--   AddOns     One list, no key (Holger, 4 Dec 2026): every add-on the player has once, by its short name, its
+--              libraries and modules left out, A to Z, then the ones not loaded in grey with why, "Auctionator
+--              (disabled)"; hovering it shows each one's full title and version
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
 --              when a trainer spell came in after it; Available spells: "None" in green or the number, a tooltip lists them
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
@@ -49,14 +49,16 @@ local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 
 -- The AddOns list (Holger, 4 Dec 2026): the main add-ons of the addons row (Items.lua groups them on the player's
--- client), loaded ones A to Z in white, then the others A to Z in grey with the game's word for why, "(disabled)".
--- Made again only when the row changes. Its tooltip lists each one's version, from the same row.
+-- client) by their short names (PR.AddOnShortName: DBM, Details, PRR), loaded ones A to Z in white, then the others
+-- A to Z in grey with the game's word for why, "(disabled)". Made again only when the row changes. Its tooltip lists
+-- each one's full title and version, from the same row.
 local ADDONS_TIP = "addons"
 local GREY_CODE = "|cff808080"
 local function NotLoaded(g) return g.letter ~= "L" end
-local function GroupLabel(g)
-    if not NotLoaded(g) then return g.name end
-    return g.name .. " (" .. PR.AddOnStateInfo(g.letter).label:lower() .. ")"
+local function GroupLabel(g, full)
+    local name = full and g.title or g.name
+    if not NotLoaded(g) then return name end
+    return name .. " (" .. PR.AddOnStateInfo(g.letter).label:lower() .. ")"
 end
 local addonsText = {}            -- [the row's decoded value] = text
 local function AddOnsText(row)
@@ -644,8 +646,8 @@ local function BarValue(guid, tip)
                  mana = food.manaPotions })[tip.kind]
     return n
 end
--- The AddOns list's tooltip: each add-on in the list's order with its version, as its TOC writes it; the ones not
--- loaded in grey
+-- The AddOns list's tooltip: each add-on in the list's order by its full title with its version, as its TOC writes it
+-- (or its title, "Questie v12.17.1"); the ones not loaded in grey
 local function AddOnsTooltip(guid)
     local T = GameTooltip
     T:SetText("AddOns", 1, 1, 1)
@@ -654,7 +656,7 @@ local function AddOnsTooltip(guid)
     for _, g in ipairs(PR.AddOnsInOrder(row)) do
         local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
         local c = NotLoaded(g) and GREY or 1
-        T:AddDoubleLine(GroupLabel(g), v or "Unknown", c, c, c, v and c or GREY, v and c or GREY, v and c or GREY)
+        T:AddDoubleLine(GroupLabel(g, true), v or "Unknown", c, c, c, v and c or GREY, v and c or GREY, v and c or GREY)
     end
 end
 local function BarTooltip(tip, guid)

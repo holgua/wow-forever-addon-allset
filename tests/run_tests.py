@@ -3926,16 +3926,18 @@ check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" a
       "addons: every folder still in the row for the required add-ons rule, modules and libraries too")
 o_ = wa_.open(LEAD, "Borin Stonehand")
 da_ = wa_.details(LEAD)
-check(da_["rows"]["AddOns/List"] == "AllSet, Bagnon, CircleA,\n<DBM> Deadly Boss Mods, Questie, WeakAuras,\n"
-      "|cff808080Auctionator (disabled)|r,\n|cff808080Leatrix Plus (out of date)|r",
-      "addons: the list: each main add-on once by its title, A to Z by letters and digits, the ones not loaded last in "
-      "grey with the game's word for why; lines broken only after a comma: %r" % da_["rows"]["AddOns/List"])
+check(da_["rows"]["AddOns/List"] == "AllSet, Bagnon, CircleA, DBM, Questie,\nWeakAuras, |cff808080Auctionator (disabled)|r,\n"
+      "|cff808080Leatrix Plus (out of date)|r",
+      "addons: the list: each main add-on once by its short name (the tag <DBM> starts its title with), A to Z by "
+      "letters and digits, the ones not loaded last in grey with the game's word for why; lines broken only after a "
+      "comma: %r" % da_["rows"]["AddOns/List"])
 t_ = wa_.hover(LEAD, "AddOns/List", 0)
 check(t_ is not None and t_[0] == ["AddOns", "AllSet  %s" % ga_.PR.Get(BO_, "allset.version"), "Bagnon  10.2.4",
                                    "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21", "Questie  9.5.1",
                                    "WeakAuras  Unknown", "Auctionator (disabled)  10.2.5",
                                    "Leatrix Plus (out of date)  1.15.30"],
-      "addons: hovering the list: each add-on with its version, in the list's order, Unknown without one: %r"
+      "addons: hovering the list: each add-on by its full title with its version, in the list's order, Unknown "
+      "without one: %r"
       % (t_ and t_[0],))
 check(t_[1][-1] == (0.5, 0.5, 0.5) and t_[1][2] == (1, 1, 1) and t_[1][3] == (0.5, 0.5, 0.5),
       "addons: the tooltip's versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
@@ -3954,6 +3956,72 @@ check(ga_.PR.PlainAddOnText("|cff33ff99Bag|r|TInterface\\Icons\\x:16|tnon,  Plus
 check(ga_.PR.IsLibraryAddOn("LibStub") and ga_.PR.IsLibraryAddOn("!LibX") and ga_.PR.IsLibraryAddOn("Ace3")
       and ga_.PR.IsLibraryAddOn("Helpers", "Library") and not ga_.PR.IsLibraryAddOn("Liberty")
       and not ga_.PR.IsLibraryAddOn("Questie", "Quests"), "addons: libraries by name or X-Category, Liberty isn't one")
+
+# The AddOns list cleaned up (Holger's screenshot, 4 Dec 2026, his pick C: short names): parts named after their main
+# add-on with a capital letter after it (QuestieDB, MacroManagerData) belong to it, versions in titles go to the
+# tooltip, and each add-on is listed by its short name
+pc = party()
+pc[1]["addons"] = {
+    "Auctionator": dict(state="loaded", version="11.0.4"),
+    "Details": dict(state="loaded", title="Details! Damage Meter"),
+    "ForeverBuffed": dict(state="loaded", title="Forever Buffed"),
+    "ForeverMail": "loaded",
+    "MacroManager": dict(state="loaded", version="1.3.2"),
+    "MacroManagerData": "loaded",
+    "Pawn": "loaded",
+    "Pawnshop": "loaded",
+    "PRR": dict(state="loaded", title="PRR: Professions Recipes Reagents"),
+    "Questie": dict(state="loaded", title="|cFFFFFFFFQuestie|r |cFF40C7EBv12.17.1|r"),
+    "QuestieDB": dict(state="loaded", title="QuestieDB v1.1.9"),
+    "QuestieTrace": dict(state="loaded", title="QuestieTrace v1.15.0"),
+}
+wc_ = World(pc)
+wc_.slash(LEAD, ""); wc_.run(10)
+gc_ = wc_.g(LEAD)
+own_ = wc_.g("Borin Stonehand").PR.OwnRow("addons").value
+check(own_ == "AllSet:L,Auctionator:L=11.0.4,Details:L:Details! Damage Meter,ForeverBuffed:L:Forever Buffed,"
+              "ForeverMail:L,MacroManager:L=1.3.2,MacroManagerData:L>6,Pawn:L,Pawnshop:L,"
+              "PRR:L:PRR: Professions Recipes Reagents,Questie:L=v12.17.1,QuestieDB:L>11,QuestieTrace:L>11",
+      "addons: a folder named after another add-on and then a capital letter is part of it (QuestieDB, "
+      "MacroManagerData; not Pawnshop), a version in the title goes to the version, not the title: %s" % own_)
+wc_.open(LEAD, "Borin Stonehand")
+check(wc_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
+      == "AllSet, Auctionator, Details, Forever Buffed, ForeverMail, MacroManager, Pawn, Pawnshop, PRR, Questie",
+      "addons: the screenshot's add-ons, each once by its short name, no versions: %r"
+      % wc_.details(LEAD)["rows"]["AddOns/List"])
+t_ = wc_.hover(LEAD, "AddOns/List", 0)
+check(t_ is not None and t_[0][1:] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
+                                       "Auctionator  11.0.4", "Details! Damage Meter  Unknown", "Forever Buffed  Unknown",
+                                       "ForeverMail  Unknown", "MacroManager  1.3.2", "Pawn  Unknown",
+                                       "Pawnshop  Unknown", "PRR: Professions Recipes Reagents  Unknown",
+                                       "Questie  v12.17.1"],
+      "addons: the tooltip has each one's full title and its version, the one from Questie's title too: %r"
+      % (t_ and t_[0],))
+# a row from AllSet 0.95-alpha or older: grouped by name and cleaned up on the client that shows it
+old_ = wc_.clients[LEAD].eval(
+    """(function() local r = PR.DecodeRow(PR.ITEM_BY_NAME.addons,
+    "AllSet:L,MacroManager:L,MacroManagerData:L,PRR:L:PRR: Professions Recipes Reagents,Questie:L:Questie v12.17.1,"
+    .. "QuestieDB:L:QuestieDB v1.1.9,QuestieTrace:L:QuestieTrace v1.15.0")
+    local t = {} for _, g in ipairs(r.groups) do t[#t + 1] = g.name .. "|" .. g.title .. "|" .. (g.version or "-") end
+    return table.concat(t, ";") end)()""")
+check(old_ == "AllSet|AllSet|-;MacroManager|MacroManager|-;PRR|PRR: Professions Recipes Reagents|-;"
+              "Questie|Questie|v12.17.1",
+      "addons: an older AllSet's row is grouped by name and its titles' versions go to the tooltip here: %s" % old_)
+# unit: versions in titles, short names
+P_ = gc_.PR
+splits_ = {"Questie v12.17.1": ("Questie", "v12.17.1"), "QuestieDB v1.1.9": ("QuestieDB", "v1.1.9"),
+           "Bagnon 10.2.4": ("Bagnon", "10.2.4"), "Foo - v2": ("Foo", "v2"), "Foo (1.2)": ("Foo", "1.2"),
+           "Foo [v3-beta]": ("Foo", "v3-beta"), "Leatrix Plus": ("Leatrix Plus", None), "Plus 2": ("Plus 2", None),
+           "Foo (2)": ("Foo (2)", None), "1.2.3": ("1.2.3", None), "WoW 2.0 Tools": ("WoW 2.0 Tools", None)}
+got_ = {k: tuple(P_.SplitTitleVersion(k)) for k in splits_}
+check(got_ == splits_, "addons: a version at the end of a title is split off, other numbers stay: %r" % got_)
+shorts_ = {("<DBM> Deadly Boss Mods", "DBM-Core"): "DBM", ("PRR: Professions Recipes Reagents", "PRR"): "PRR",
+           ("Details! Damage Meter", "Details"): "Details", ("Forever Buffed", "ForeverBuffed"): "Forever Buffed",
+           ("Leatrix Plus", "Leatrix_Plus"): "Leatrix Plus", ("Questie", "Questie"): "Questie",
+           ("[WA] WeakAuras", "WeakAuras"): "WA", (": odd", "Odd"): ": odd", ("Bagnon Plus", "Bagnon_Plus"): "Bagnon Plus"}
+got_ = {k: P_.AddOnShortName(*k) for k in shorts_}
+check(got_ == shorts_, "addons: short names: a leading tag, the part before a colon, the folder name when the title only "
+      "adds words to it, else the title: %r" % got_)
 
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
