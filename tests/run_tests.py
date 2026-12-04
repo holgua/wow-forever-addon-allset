@@ -36,7 +36,8 @@ def check(cond, name):
 # ---------------------------------------------------------------------------
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "e": "equipment", "r": "reagents", "f": "food",
-        "p": "petFood", "b": "bagList", "c": "bagContents", "l": "foodList", "w": "pawn", "n": "trainer", "x": "spells"}
+        "p": "petFood", "b": "bagList", "c": "bagContents", "l": "foodList", "w": "pawn", "n": "trainer", "x": "spells",
+        "k": "weaponSkills"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
@@ -145,7 +146,7 @@ class World:
                 self.clients[key_of(m)] = self._client(i, version)
 
     def _roster(self, lua, members=None):
-        keys = ("level", "role", "map", "near", "unseen", "afk", "dnd", "dead", "ghost", "splitName", "realm")
+        keys = ("level", "role", "map", "near", "unseen", "afk", "dnd", "dead", "ghost", "splitName", "realm", "faction")
         rows = []
         for i, m in enumerate(members or self.members):
             d = {"name": m["name"], "guid": m["guid"], "class": m["cls"], "online": m["online"],
@@ -1260,7 +1261,7 @@ check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; 
 check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 3{N}").replace("{N}", N),
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
 check(d["groups"][2] == ("Talents: Unspent talent points = 2{N}; Last class trainer visit = Unknown, not seen at a class "
-      "trainer{N}; Available spells = Unknown, not seen at a class trainer{N}").replace("{N}", N),
+      "trainer{N}; Available spells = Unknown, not seen at a class trainer{N}; Weapon skills = None{N}").replace("{N}", N),
       "panel: talents, and the class trainer not seen yet: " + d["groups"][2])
 N12 = " · network, 2 min 12 s ago"     # the last rows arrive a second after the others: the send queue keeps to 1 a second
 check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
@@ -1325,7 +1326,7 @@ check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ag
       "panel: a player without AllSet: not installed, a local conclusion: " + d["groups"][1])
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
 check(head(w32.cache(LEAD)) == head(cache), "panel: the Cache tab is the same in every player's panel: " + w32.cache(LEAD))
-check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Available spells = None", "Equipment: Equipped items = None",
+check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Available spells = None; Weapon skills = None", "Equipment: Equipped items = None",
       "Consumables: Buff food = None; Plain food = None; Good health potions = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
@@ -2862,8 +2863,8 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categor
       "4 Dec 2026): %r" % dp["groups"])
 check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
-      and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown; "
+      "Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
@@ -2877,7 +2878,8 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Good health potions": (2, 5, YELLOW),
                      "Consumables/Good mana potions": (5, 5, GREEN), "AddOns/Required": (1, 1, GREEN),
-                     "AddOns/Others": (1, 1, (0.45, 0.45, 0.45))},     # Others: a full grey bar, no target (4 Dec 2026)
+                     "AddOns/Others": (1, 1, (0.45, 0.45, 0.45)),
+                     "Talents/Weapon skills": (0, 7, YELLOW)},     # Others: a full grey bar, no target (4 Dec 2026)
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 pc = lambda n: tuple(g47.PR.PotionColor(n).values())
@@ -3475,7 +3477,8 @@ dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
 check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
-                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
+                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown; "
+                       "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
                            "Good health potions = Unknown; Good mana potions = Unknown",
@@ -4050,8 +4053,8 @@ check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
-      and "Talents/Last class trainer visit" not in dp["textColors"],
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown; "
+      "Weapon skills = 0 / 4" and "Talents/Last class trainer visit" not in dp["textColors"],
       "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
 
 # A profession trainer, then a pet trainer: not the class trainer, nothing kept
@@ -4098,7 +4101,8 @@ check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostb
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2; "
+      "Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
       and "Talents/Available spells" not in dp["textColors"],
       "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][1], dp["textColors"]))
@@ -4116,7 +4120,8 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
 w48.slash(LEAD, ""); w48.run(4)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3; "
+      "Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
       "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
@@ -4141,7 +4146,8 @@ check(colors[2][:3] == (1, 0.3, 0.3) and colors[5][:3] == (0.5, 0.5, 0.5),
 # The debug panel: the facts, with source and age
 d = open_panel(w48, LEAD, C48)
 check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
-                   r"network, [^;]+ ago; Available spells = 3 · after the visit from level 20 · network, [^;]+ ago",
+                   r"network, [^;]+ ago; Available spells = 3 · after the visit from level 20 · network, [^;]+ ago; "
+                   r"Weapon skills = None · network, [^;]+ ago",
                    d["groups"][2]) is not None, "trainer: debug panel: " + d["groups"][2])
 
 # Paladin auras keep only their newest rank in the spellbook: a lower rank on the kept list counts as learned
@@ -4389,6 +4395,103 @@ got_ = {k: P_.AddOnShortName(*k) for k in shorts_}
 check(got_ == shorts_, "addons: short names: a leading tag, the part before a colon, the folder name when the title only "
       "adds words to it, else the title: %r" % got_)
 
+# 49. Weapon skills (Holger, 4 Dec 2026, his pick B, never red): which weapon skills each player knows, Shield and Dual
+# Wield too, inline in base 36; the details panel's Talents bar counts the weapons of the class, its tooltip lists the
+# missing ones by weapon master of the player's faction.
+WARRIOR_WEAPONS = [201, 198, 202, 1180, 264, 9116]     # 1H Swords, 1H Maces, 2H Swords, Daggers, Bows, Shield
+
+
+def weapons_party():
+    p = party()
+    p[1].update(level=22, spells=WARRIOR_WEAPONS)
+    p[0].update(spells=[196, 197, 198, 199, 201, 202, 200, 9116])   # every Paladin weapon
+    p[2].update(level=18, spells=[198, 227, 200])                    # Polearms: not on a Druid's list
+    return p
+
+
+w49 = World(weapons_party())
+w49.slash(LEAD, ""); w49.run(10)
+B49 = "Borin Stonehand"
+gb49, g49 = w49.g(B49), w49.g(LEAD)
+P49 = g49.PR
+own49 = gb49.PR.OwnRow("weaponSkills").value
+# bits in PR.WEAPON_SKILLS' order: 1hm 3, 1hs 5, 2hs 6, dag 9, bow 11, shd 16
+check(own49 == gb49.PR.ToBase36(4 + 16 + 32 + 256 + 1024 + 32768),
+      "weapons: one bit per known skill in base 36: %s" % own49)
+check(len(own49) <= 8 and fps_of([m for s_, m, _ in w49.sent if is_answer(m) and s_ == B49][-1]).get("weaponSkills") == own49,
+      "weapons: short enough to travel inline in the answer: %s" % own49)
+dec49 = w49.clients[LEAD].eval("""(function() local r = PR.DecodeRow(PR.ITEM_BY_NAME.weaponSkills, "%s")
+    local t = {} for _, w in ipairs(PR.WEAPON_SKILLS) do if r.skills[w.code] then t[#t + 1] = w.code end end
+    return table.concat(t, ",") end)()""" % own49)
+check(dec49 == "1hm,1hs,2hs,dag,bow,shd", "weapons: decoded on the leader's client as a set of codes: %s" % dec49)
+check(w49.clients[LEAD].eval("""(function() local a = PR.DecodeRow(PR.ITEM_BY_NAME.weaponSkills, "unknown-api")
+    local b = PR.ITEM_BY_NAME.weaponSkills.decode("0") local c = PR.ITEM_BY_NAME.weaponSkills.decode("x!")
+    return not a.known and b.known and next(b.skills) == nil and not c.known end)()"""),
+      "weapons: unknown, none known, and a value that doesn't parse")
+w49.open(LEAD, B49)
+dp49 = w49.details(LEAD)
+check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.90, 0.72, 0.20)),
+      "weapons: a Warrior with 5 of 14 weapons: a yellow bar, never red: %r %r"
+      % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
+t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10s",
+                                     "    Two-Handed Axes  10s", "    Two-Handed Maces  10s", "    Fist Weapons  10s",
+                                     "    Guns  10s", "Woo Ping, Stormwind", "    Polearms  1g", "    Staves  10s",
+                                     "    Crossbows  10s", "Bixi Wobblebonk, Ironforge", "    Thrown  10s", "Learned",
+                                     "    One-Handed Maces", "    One-Handed Swords", "    Two-Handed Swords",
+                                     "    Daggers", "    Bows", "Training cost  1g 80s"],
+      "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
+w49.open(LEAD, LEAD)
+dp49 = w49.details(LEAD)
+check(dp49["rows"]["Talents/Weapon skills"] == "7 / 7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.50, 0.74, 0.29)),
+      "weapons: every weapon of the class learned: a full green bar: %r" % dp49["rows"].get("Talents/Weapon skills"))
+t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and t49[0] == ["Weapon skills", "Learned", "    One-Handed Axes", "    Two-Handed Axes",
+                                     "    One-Handed Maces", "    Two-Handed Maces", "    One-Handed Swords",
+                                     "    Two-Handed Swords", "    Polearms"],
+      "weapons: all learned: the tooltip lists them, no cost: %r" % (t49 and t49[0],))
+w49.open(LEAD, "Cira Moonwhisper")
+dp49 = w49.details(LEAD)
+check(dp49["rows"]["Talents/Weapon skills"] == "2 / 5",
+      "weapons: a skill the class's list doesn't have (Druid Polearms) isn't counted: %r" % dp49["rows"].get("Talents/Weapon skills"))
+t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and "    Polearms  1g" not in t49[0], "weapons: and isn't offered either: %r" % (t49 and t49[0],))
+# unit: the route for the Horde, and a weapon level the player hasn't reached
+route49 = w49.clients[LEAD].eval("""(function() local _, _, missing = PR.WeaponSkillCounts("HUNTER", { known = true,
+    skills = { bow = true, ["1ha"] = true } })
+    local t = {} for _, stop in ipairs(PR.WeaponRoute(missing, "Horde")) do
+        local c = {} for _, w in ipairs(stop.skills) do c[#c + 1] = w.code end
+        t[#t + 1] = (stop.master and stop.master.name or "-") .. ":" .. table.concat(c, ",") end
+    return table.concat(t, ";") end)()""")
+check(route49 == "Sayoc:2ha,sta,dag,fis,thr;Archibald:1hs,2hs,pol,cbw;Ansekhwa:gun",
+      "weapons: a Horde Hunter's route, the master who teaches the most first: %s" % route49)
+route49 = w49.clients[LEAD].eval("""(function() local _, _, missing = PR.WeaponSkillCounts("MAGE", { known = true,
+    skills = {} })
+    local t = {} for _, stop in ipairs(PR.WeaponRoute(missing, nil)) do
+        local c = {} for _, w in ipairs(stop.skills) do c[#c + 1] = w.code end
+        t[#t + 1] = (stop.master and stop.master.name or "-") .. ":" .. table.concat(c, ",") end
+    return table.concat(t, ";") end)()""")
+check(route49 == "-:1hs,sta,dag,wnd", "weapons: without a known faction, one list with no master: %s" % route49)
+check(w49.clients[LEAD].eval('PR.WeaponSkillCounts("DEATHKNIGHT", { known = true, skills = {} })') is None,
+      "weapons: a class AllSet has no list for counts nothing")
+w49b = World([dict(m_, level=18) if m_["name"] == B49 else m_ for m_ in weapons_party()])
+w49b.slash(LEAD, ""); w49b.run(10)
+w49b.open(LEAD, B49)
+w49b.details(LEAD)
+t49 = w49b.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and "    Polearms  Level 20" in t49[0],
+      "weapons: below level 20, Polearms says the level it needs: %r" % (t49 and t49[0],))
+w49c = World([dict(m_, spells=[], no_spellbook=True) if m_["name"] == B49 else m_ for m_ in weapons_party()])
+check(w49c.g(B49).PR.OwnRow("weaponSkills").value == "unknown-api", "weapons: without the spellbook API: unknown-api")
+w49c.slash(LEAD, ""); w49c.run(10)
+w49c.open(LEAD, B49)
+check(w49c.details(LEAD)["rows"]["Talents/Weapon skills"] == "Unknown, the game didn't say",
+      "weapons: the game didn't say: %r" % w49c.details(LEAD)["rows"].get("Talents/Weapon skills"))
+# The debug panel: the facts, every known skill by name
+d49 = open_panel(w49, LEAD, B49)
+check(re.search(r"Weapon skills = One-Handed Maces, One-Handed Swords, Two-Handed Swords, Daggers, Bows, Shield · ",
+                d49["groups"][2]) is not None, "weapons: debug panel: " + d49["groups"][2])
+
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
 def refused(w):
@@ -4438,7 +4541,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 34000, "budget: first check in a raid of 40 is at most 34.0 KB (protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 34400, "budget: first check in a raid of 40 is at most 34.4 KB (raised from 34.0 KB on 4 Dec 2026 for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -5065,7 +5168,7 @@ check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       and w3a.guid("Borin Stonehand") not in ans3["Borin Stonehand"],
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
 check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "food", "bagList",
-                                            "bagContents", "foodList", "pawn", "trainer", "spells"},
+                                            "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.badge(LEAD, "Borin Stonehand")[0] == "installed" and mismatches(w3a, LEAD) == [],
       "protocol 3: the leader holds every row after the check")

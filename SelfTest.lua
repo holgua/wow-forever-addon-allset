@@ -318,6 +318,19 @@ steps[#steps + 1] = function()
             Report(true, "Equipment slots: the game has no slot frames of its own, not looked at")
         end
     end
+    -- Weapon skills: every class starts with a weapon, so knowing none means the game doesn't know the proficiency
+    -- spells AllSet reads (Classic's IDs, PR.WEAPON_SKILLS)
+    local me = PR.myGUID
+    local row = me and PR.Row(me, "weaponSkills")
+    local have, total = PR.WeaponSkillCounts(PR.Get(me, "game.classFile"), row)
+    if not (row and row.known) then
+        Report(false, "Weapon skills: the game didn't say which weapons you know")
+    elseif not have then
+        Report(true, "Weapon skills: AllSet has no weapon list for your class, not looked at")
+    else
+        Report(have > 0, ("Weapon skills: the game says you know %d of your class's %d weapons"):format(have, total)
+            .. (have > 0 and "" or ", but every class starts with one"))
+    end
     Shot()
     local m = Model(f)
     hides = 0
