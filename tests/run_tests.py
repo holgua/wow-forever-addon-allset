@@ -103,7 +103,8 @@ def kind_letter(m):
 
 
 def trainer_table(lua, t):
-    """A trainer window for the fake client: dict(tradeskill, services=[dict(name, rank, kind, level, cost, reqs)])"""
+    """A trainer window for the fake client: dict(tradeskill, services=[dict(name, rank, kind, level, cost, reqs)]).
+    rank is what the trainer window shows; Forever's API doesn't give it (AllSet reads it from the requirement)."""
     services = []
     for x in t["services"]:
         x = dict(x)
@@ -4323,11 +4324,12 @@ start = len(w48.sent)
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 saved = gc48.AllSetDB.trainer[C]
 kept = [(s_.name, s_.rank, s_.level, s_.cost) for s_ in saved.spells.values()]
-check(saved.level == 18 and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "Rank 1", 10, 400),
-                                      ("Fireball", "Rank 5", 24, 5000), ("Blizzard", "Rank 1", 20, 2000),
+check(saved.level == 18 and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "", 10, 400),
+                                      ("Fireball", "Rank 5", 24, 5000), ("Blizzard", "", 20, 2000),
                                       ("Frostbolt", "Rank 5", 26, 6000)],
       "trainer: the visit keeps the level and every spell not learned, the later ones too (closed header and hidden "
-      "ones included); not Ice Barrier, whose first rank is a talent the trainer doesn't teach: %r" % kept)
+      "ones included); not Ice Barrier, whose first rank is a talent the trainer doesn't teach; the rank from the "
+      "requirement of the rank below, none for a first rank: %r" % kept)
 check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
       and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
       "trainer: its filters and headers are put back as the player left them")
@@ -4348,7 +4350,7 @@ w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "2_18_-",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
-check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1:135848,18:1800:Frostbolt:Rank 4:135846",
+check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova::135848,18:1800:Frostbolt:Rank 4:135846",
       "trainer: the spells row, by level, with each icon: %s" % gc48.PR.OwnRow("spells").value)
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
@@ -4390,12 +4392,12 @@ check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "
 lines = tip_now(w48, LEAD)
 colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
 Q, IND = "|TInterface\\Icons\\INV_Misc_QuestionMark:24:24|t ", "|TInterface\\Common\\spacer:1:24|t "
-check(lines == ["Spells to learn", "New since the last visit", Q + "Blizzard (Rank 1)", IND + "Level 20 · 20s",
+check(lines == ["Spells to learn", "New since the last visit", Q + "Blizzard", IND + "Level 20 · 20s",
                 "|T135812:24:24|t Fireball (Rank 5)", IND + "Level 24 · 50s",
                 "Left at a visit", "|T135846:24:24|t Frostbolt (Rank 4)", IND + "Level 18 · 18s", "Training cost  88s"],
       "trainer: the tooltip (variant C): each spell's icon and name, under it its level and cost, new since the visit "
       "first, a spell the trainer gave no icon for a question mark, then the cost in all: %r" % lines)
-check(colors[2][:3] == (1, 0.3, 0.3) and colors[3][:3] == (0.5, 0.5, 0.5) and colors[7][:3] == (1, 1, 1),
+check(len(colors) > 7 and colors[2][:3] == (1, 0.3, 0.3) and colors[3][:3] == (0.5, 0.5, 0.5) and colors[7][:3] == (1, 1, 1),
       "trainer: new ones red, ones left at a visit white, level and cost grey: %r" % colors)
 
 # The debug panel: the facts, with source and age
@@ -4413,8 +4415,8 @@ check(gc48.PR.OwnRow("trainer").value == "2_18_20", "trainer: a higher rank lear
 
 # The next visit: green again, the list now from this visit
 gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
-    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800),
-    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000)]))
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)])]))
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "1_24_-", "trainer: a new visit: Level 24, nothing after it: %s"
       % gc48.PR.OwnRow("trainer").value)
@@ -4428,9 +4430,43 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
     dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
     dict(name="Cone of Cold", rank="Rank 1", kind="available", level=24, cost=3000, reqs=[("", False)])]))
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.PR.OwnRow("spells").value == "18:1800:Frostbolt:Rank 4:,24:3000:Arcane Intellect:Rank 3:,24:3000:Cone of Cold:Rank 1:",
+check(gc48.PR.OwnRow("spells").value == "18:1800:Frostbolt:Rank 4:,24:3000:Arcane Intellect:Rank 3:,24:3000:Cone of Cold::",
       "trainer: a requirement said not met but in the spellbook counts as met, a talent's missing first rank still "
       "doesn't, a requirement without a name doesn't block: %s" % gc48.PR.OwnRow("spells").value)
+
+# Holger's level 22 Paladin's trainer, as Forever gave it (4 Dec 2026): name and type, no rank; Seal of the Crusader 2
+# and Devotion Aura 3 need the rank below, which the spellbook has ("Rank 1", "Rank 2"). Six spells to learn: read in
+# Classic's order every rank was "available", rank 0, and those two counted as learned.
+n_book = len(MAGE_BOOK) + 2            # the mage book and the two spells learned above
+for i_, sp_ in enumerate([("Seal of the Crusader", "Rank 1"), ("Devotion Aura", "Rank 2"), ("Concentration Aura", ""),
+                          ("Seal of Righteousness", "Rank 1"), ("Seal of Righteousness", "Rank 2"),
+                          ("Seal of Righteousness", "Rank 3")]):
+    gc48.BOOK[n_book + 1 + i_] = w48.clients[C48].table_from(list(sp_))
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+    dict(name="Righteous Fury", kind="available", level=16, cost=1000),
+    dict(name="Seal of Fury", kind="available", level=22, cost=2000),
+    dict(name="Seal of the Crusader", rank="Rank 2", kind="available", level=12, cost=1000,
+         reqs=[("Seal of the Crusader (Rank 1)", True)]),
+    dict(name="Devotion Aura", rank="Rank 3", kind="available", level=20, cost=1800, reqs=[("Devotion Aura (Rank 2)", True)]),
+    dict(name="Exorcism", kind="available", level=20, cost=1800),
+    dict(name="Seal of Justice", kind="available", level=22, cost=2000)]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("trainer").value == "6_24_-", "trainer: Holger's Paladin trainer: 6 spells to learn, not 4: %s"
+      % gc48.PR.OwnRow("trainer").value)
+check(gc48.PR.OwnRow("spells").value == "12:1000:Seal of the Crusader:Rank 2:,16:1000:Righteous Fury::,"
+      "20:1800:Devotion Aura:Rank 3:,20:1800:Exorcism::,22:2000:Seal of Fury::,22:2000:Seal of Justice::",
+      "trainer: Holger's Paladin trainer: each rank from the requirement of the rank below: %s"
+      % gc48.PR.OwnRow("spells").value)
+
+# A visit kept by an AllSet that read the trainer in Classic's order (a type where the rank is): its ranks are lost, so
+# it is no visit until the next one
+gc48.AllSetDB.trainer[C].spells[1].rank = "available"
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
+      "trainer: a visit kept with spell types for ranks counts as no visit: %s" % gc48.PR.OwnRow("trainer").value)
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("trainer").value == "6_24_-", "trainer: the next visit counts again: %s"
+      % gc48.PR.OwnRow("trainer").value)
 
 # Units: encoding and decoding, ranks, money
 dec = g48.PR.ITEM_BY_NAME.trainer.decode

@@ -1224,6 +1224,18 @@ end
 -- a weapon master, a pet trainer: none of its spells is in the spellbook). Every filter is turned on and every header
 -- opened for the read, then put back as they were.
 local TRAINER_FILTERS = { "available", "unavailable", "used" }
+-- Forever's trainer gives each spell's name and type, not its rank (GetTrainerServiceInfo: name, type, icon, as on
+-- the modern client; Holger's level 22 Paladin, 4 Dec 2026: read in Classic's order, every rank was "available", so
+-- Seal of the Crusader 2 and Devotion Aura 3 counted as learned). The rank comes from the spell's requirement of its
+-- own lower rank: needs "Seal of the Crusader (Rank 1)", so it is Rank 2, in the client's own word. A spell without
+-- one is a first rank or has no ranks: "", which counts as learned once the spell is in the spellbook at all.
+local function SpellRank(name, reqs)
+    for _, q in ipairs(reqs) do
+        local n = PR.RankNumber(q.rank)
+        if q.base == name and n > 0 then return (q.rank:gsub("%d+", tostring(n + 1), 1)) end
+    end
+    return ""
+end
 -- Turns one trainer filter on or off. The game's own argument is 1/0 on older clients and true/false on newer ones, so
 -- the number is tried first, then the boolean; a refusal never reaches the player as an error.
 function PR.SetTrainerFilter(t, on)
@@ -1246,30 +1258,35 @@ function PR.ReadClassTrainer()
     end
     local closed = {}
     for i = 1, GetNumTrainerServices() or 0 do
-        local name, _, kind, expanded = GetTrainerServiceInfo(i)
+        local name, kind, _, expanded = GetTrainerServiceInfo(i)
         if kind == "header" and not expanded and name then closed[name] = true end
     end
     if next(closed) and ExpandTrainerSkillLine then ExpandTrainerSkillLine(0) end
     local services, taught, ours = {}, {}, false
     for i = 1, GetNumTrainerServices() or 0 do
-        local name, rank, kind = GetTrainerServiceInfo(i)
+        local name, kind = GetTrainerServiceInfo(i)
         if type(name) == "string" and kind ~= "header" then
-            rank = type(rank) == "string" and rank or ""
+            local reqs = {}
+            for r = 1, GetTrainerServiceNumAbilityReq and GetTrainerServiceNumAbilityReq(i) or 0 do
+                local ability, has = GetTrainerServiceAbilityReq(i, r)
+                if type(ability) == "string" and ability ~= "" then
+                    local base, req = ability:match("^(.-)%s*%((.-)%)$")
+                    reqs[#reqs + 1] = { base = base or ability, rank = req or "", has = has }
+                end
+            end
+            local rank = SpellRank(name, reqs)
             if ranks[name] then ours = true end
             taught[name .. "|" .. PR.RankNumber(rank)] = true
-            services[#services + 1] = { i, name, rank, kind }
+            services[#services + 1] = { i, name, rank, kind, reqs }
         end
     end
     local spells = {}
     for _, s in ipairs(services) do
         local i, name, rank, kind = s[1], s[2], s[3], s[4]
         local blocked = false            -- needs a spell this player lacks and this trainer doesn't teach
-        local n = GetTrainerServiceNumAbilityReq and GetTrainerServiceNumAbilityReq(i) or 0
-        for r = 1, n do
-            local ability, has = GetTrainerServiceAbilityReq(i, r)
-            if not has and type(ability) == "string" and ability ~= "" then
-                local base, req = ability:match("^(.-)%s*%((.-)%)$")
-                base = base or ability
+        for _, q in ipairs(s[5]) do
+            if not q.has then
+                local base, req = q.base, q.rank
                 -- The game's own trainer window doesn't trust hasReq alone either ("hasReq or used"), and Forever's
                 -- trainer lists no learned spells: a spell in the spellbook, at any rank, isn't one this player lacks
                 -- (Seal of the Crusader 2 and Devotion Aura 3 were left out for a level 22 Paladin, 4 Dec 2026)
@@ -1286,7 +1303,7 @@ function PR.ReadClassTrainer()
     end
     if next(closed) and CollapseTrainerSkillLine then
         for i = GetNumTrainerServices() or 0, 1, -1 do
-            local name, _, kind = GetTrainerServiceInfo(i)
+            local name, kind = GetTrainerServiceInfo(i)
             if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
         end
     end
@@ -1306,11 +1323,19 @@ function PR.SaveClassTrainer()
     return true
 end
 
+-- A visit kept before 4 Dec 2026 (evening) read the trainer in Classic's order: a spell type where its rank should be. Its ranks
+-- are lost, so it counts as no visit until the next one.
+local SERVICE_TYPES = { available = true, unavailable = true, used = true }
+local function StaleVisit(visit)
+    for _, s in ipairs(visit.spells or {}) do if SERVICE_TYPES[s.rank] then return true end end
+    return false
+end
+
 -- The spells this player has the level for and hasn't learned, from the last visit's list, by level then name; and
 -- the visit. nil, why when it is unknown.
 local function Unlearned()
     local visit = PR.db and PR.db.trainer and PR.db.trainer[PR.myGUID]
-    if not visit then return nil, "x" end
+    if not visit or StaleVisit(visit) then return nil, "x" end
     local ranks = Spellbook()
     if not ranks then return nil, "unknown-api" end
     local level = UnitLevel("player")

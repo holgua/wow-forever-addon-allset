@@ -428,6 +428,24 @@ function TOOLTIP_JSON()
     return out
 end
 function RAW(o, k) return rawget(o, k) end
+-- Every row of a panel with a tooltip: its path and key, and where its hover frame, key, value and bar are, as
+-- { left, bottom, right, top } (nil for one not shown)
+function ROW_HOVERS(frameName)
+    local f, out = _G[frameName], {}
+    local function R(o) if o and rawget(o, "shown") then rects, busy = {}, {}; return RECT(o) end end
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        local l = d.kind == "row" and d.obj
+        local h = l and rawget(l, "keyHover")
+        if h and h.shown then
+            local list = rawget(l, "list")
+            out[#out + 1] = { path = d.path, key = (list and list.shown) and "List" or l.key:GetText(), hover = R(h),
+                              keyRect = R((list and list.shown) and list or l.key), value = R(l.value),
+                              bar = R(rawget(l, "bar")) }
+        end
+    end
+    return out
+end
 
 -- Where the game put an object, as GetRect hands it back: left, bottom, width, height
 function VISUAL_RECT(o)

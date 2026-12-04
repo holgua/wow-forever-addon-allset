@@ -1112,14 +1112,12 @@ function PR.NewTreePanel(o)
         if row[9] ~= nil then
             local h = KeyHover(l)
             h.tip = row[9]
-            h:ClearAllPoints()
-            h:SetPoint("TOPLEFT", l.list, "TOPLEFT")
-            h:SetPoint("BOTTOMRIGHT", l.list, "BOTTOMRIGHT")
             h:Show()
         elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
         if l.doll then l.doll:Hide() end
         Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
         local rowH = H(l.list)
+        l.rowH, l.nSegs = rowH, 0
         if l.stripe then l.stripe:SetShown(n % 2 == 0); l.stripe:SetHeight(rowH + 8) end
         if o.plates then y = y - rowH - 9 else y = y - rowH - 5 end
     end
@@ -1140,12 +1138,9 @@ function PR.NewTreePanel(o)
             end
             local c = row[7]
             if c then l.value:SetTextColor(c[1], c[2], c[3]) else l.value:SetTextColor(1, 1, 1) end
-            if row[9] ~= nil then
+            if row[9] ~= nil then            -- placed over the whole row (Place)
                 local h = KeyHover(l)
                 h.tip = row[9]
-                h:ClearAllPoints()                 -- the key, and the bar with it on a bar row: the whole row
-                h:SetPoint("TOPLEFT", l.key, "TOPLEFT")
-                h:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT")
                 h:Show()
             elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
             -- What a click on the row opened: a gold outline around the row (o.selected)
@@ -1206,6 +1201,7 @@ function PR.NewTreePanel(o)
             Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
             local bar = row[3] or l.nSegs > 0
             local rowH = math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value))
+            l.rowH = rowH
             if l.stripe then l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 7) end
             if graphH then y = y - graphH - 5
             elseif row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
@@ -1268,6 +1264,16 @@ function PR.NewTreePanel(o)
             if l.list then l.list:ClearAllPoints(); l.list:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy) end
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
+            -- A row's tooltip on the whole row: the key, the gap and the value or bar, as tall as the row (Holger,
+            -- 4 Dec 2026: "all tooltips to work on the complete row"; before, a text row's only on its key). Over the
+            -- bar too, where it does what the bar does.
+            if l.keyHover and l.keyHover:IsShown() then
+                local h = l.keyHover
+                h:ClearAllPoints()
+                h:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
+                local segs = l.nSegs and l.nSegs > 0       -- segments keep a tooltip each: the key alone then
+                h:SetSize(segs and KEY_W or COL_W - 8 - d.x, l.rowH or BAR_H)
+            end
             if l.graph and l.graph:IsShown() then
                 l.graph:ClearAllPoints()
                 l.graph:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
