@@ -3,11 +3,12 @@
 # Once a day it asks Blizzard's version service (product "wowf", no login) which client is live. A new build of the
 # same version (1.60.1.71139 to 1.60.1.71200) changes nothing. A new version whose interface number is above the
 # one in AllSet.toc (1.61.0 is 16100) gets, without anyone asking:
-#   1. a branch auto/interface-<number>: ## Interface and ## X-Notes-Checked in AllSet.toc, a CHANGELOG.md entry
-#      for the next version (scripts/client_check.py)
+#   1. a branch auto/interface-<number>: ## Interface in AllSet.toc, a changelog fragment
+#      changes/interface-<number>.md (scripts/client_check.py), which the release puts under the next version
 #   2. the tests; red stops here and leaves the branch for a look
 #   3. a pull request, merged at once
-#   4. the Release workflow on main (a merge with GITHUB_TOKEN starts no workflow by itself): tag, GitHub release
+#   4. the Release workflow on main (a merge with GITHUB_TOKEN starts no workflow by itself): CHANGELOG.md, tag,
+#      GitHub release
 #   5. the Upload to CurseForge workflow for that version, unless release.yml uploads to CurseForge itself
 #
 # Actions → "Game client check" → Run workflow runs it now. The repository setting "Allow GitHub Actions to create
@@ -57,10 +58,11 @@ jobs:
             echo "::warning::$branch is already there from an earlier run; delete it to try again."
             exit 0
           fi
+          # The version the Release workflow will give it, to wait for its tag below
           last=$(git tag -l "0.*" | grep -E "^0\.[0-9]+-alpha$" | cut -d. -f2 | cut -d- -f1 | sort -n | tail -1)
           version="0.$(( ${last:-0} + 1 ))-alpha"
           git switch -c "$branch"
-          python3 scripts/client_check.py bump "$IFACE" "$CLIENT" "$version"
+          python3 scripts/client_check.py bump "$IFACE" "$CLIENT"
           git diff
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -86,11 +88,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Works with WoW Forever $CLIENT"
+          git add -A AllSet.toc changes
+          git commit -m "Works with WoW Forever $CLIENT"
           git push -u origin "$BRANCH"
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main \
                  -f title="Works with WoW Forever $CLIENT" \
-                 -f body="WoW Forever $CLIENT is live (interface $IFACE). AllSet.toc says $IFACE now, as $VERSION. Tests passed. Opened and merged by the Game client check workflow." \
+                 -f body="WoW Forever $CLIENT is live (interface $IFACE). AllSet.toc says $IFACE now; the release makes it $VERSION. Tests passed. Opened and merged by the Game client check workflow." \
                  --jq .number)
           gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true

@@ -3,15 +3,18 @@
 # CHANNEL "alpha" uploads alpha files to CurseForge (testers set AllSet's Release Type to Alpha in the CurseForge app);
 # an empty CHANNEL uploads release files.
 #
-# 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job:
-#    tests, then the commit is tagged MAJOR.<highest N so far + 1>[-CHANNEL] (N starts at 1), unless a
-#    version already contains it (its push arrived after a later one's): then nothing is released.
+# 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job on main as
+#    it is now: tests, then the next version MAJOR.<highest N so far + 1>[-CHANNEL] (N starts at 1). The changelog
+#    fragments in changes/ go into CHANGELOG.md under that version and are deleted (scripts/release_notes.py,
+#    Holger, 4 Dec 2026: pull requests no longer write the version, so two of them never collide), committed to
+#    main as "Release <version>" and tagged. Nothing is released when a version already contains the pushed commit
+#    (its push arrived after a later one's). When main moved on while the tests ran, a new run releases main.
 # 2. The "version" job then starts this workflow again on the new tag (a tag pushed with GITHUB_TOKEN
 #    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
 #    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
 #
 # Manual fallback (Actions → Release → Run workflow):
-#   on main: releases main (tags it first if it has no version yet, otherwise re-uploads that version);
+#   on main: releases main (makes the next version first if it has none yet, otherwise re-uploads that version);
 #   on a tag such as 0.3-alpha: re-uploads that version.
 #
 # To move to version 1: set MAJOR to "1" and CHANNEL to "" in a pull request. The next release after the merge is 1.1.
@@ -47,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main        # main as it is now, which may hold later merges than the push that started this run
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
@@ -60,27 +64,50 @@ jobs:
 
       - name: Tag the next version
         id: tag
+        env:
+          PUSHED: ${{ github.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git fetch --tags --force origin
-          existing=$(git tag --points-at HEAD | grep -E "^${MAJOR}\.[0-9]+(-(alpha|beta))?$" | head -1 || true)
+          versions() { grep -E "^${MAJOR}\.[0-9]+(-(alpha|beta))?$" || true; }
+          existing=$(git tag --points-at HEAD | versions | head -1)
           if [ -n "$existing" ]; then
-            echo "This commit is already version $existing."
-            echo "version=$existing" >> "$GITHUB_OUTPUT"
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "main is already version $existing: uploading it again."
+              echo "version=$existing" >> "$GITHUB_OUTPUT"
+            else
+              echo "::notice::main is already version $existing, which contains this push."
+              echo "version=" >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
-          # GitHub can deliver a push late: #36's arrived 17 minutes after #37's, so its older commit became
-          # 0.25-alpha after 0.24-alpha and players lost #37. A commit a released version already contains gets none.
-          newer=$(git tag --contains HEAD | grep -E "^${MAJOR}\.[0-9]+(-(alpha|beta))?$" | head -1 || true)
+          # GitHub can deliver a push late: #36's arrived 17 minutes after #37's. A commit a released version
+          # already contains gets none of its own.
+          newer=$(git tag --contains "$PUSHED" | versions | head -1)
           if [ -n "$newer" ]; then
             echo "::notice::Version $newer already contains this commit, so it gets no version of its own."
             echo "version=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          last=$(git tag -l "${MAJOR}.*" | grep -E "^${MAJOR}\.[0-9]+(-(alpha|beta))?$" | cut -d. -f2 | cut -d- -f1 | sort -n | tail -1 || true)
+          last=$(git tag -l "${MAJOR}.*" | versions | cut -d. -f2 | cut -d- -f1 | sort -n | tail -1)
           next="${MAJOR}.$(( ${last:-0} + 1 ))${CHANNEL:+-$CHANNEL}"
+          python scripts/release_notes.py check
+          python scripts/release_notes.py release "$next"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A CHANGELOG.md changes
+          git commit -m "Release $next"
+          if ! git push origin HEAD:main; then
+            # Another merge landed while this run tested main. It may change only docs, which starts no release:
+            # a new run tests main as it is now and releases everything in it.
+            echo "::notice::main moved on while this run tested it; a new run releases main as it is now."
+            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git tag "$next"
           git push origin "refs/tags/$next"
-          echo "Tagged version $next."
+          echo "Released $next."
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
       - name: Start the release run
