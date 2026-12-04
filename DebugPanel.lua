@@ -184,7 +184,8 @@ end
 local function TalentsGroup(guid)
     local status = PR.RowStatus(guid, "unspentTalentPoints")
     local n = PR.Row(guid, "unspentTalentPoints")
-    local value, held = nil, PR.HasRow(guid, "unspentTalentPoints")
+    local value
+    local held = PR.HasRow(guid, "unspentTalentPoints")
     if not held then value = ROW_STATUS[status] .. (status == "older" and Tag(guid, "unspentTalentPoints") or "")
     elseif n == nil then value = "Unknown, the game didn't say" .. Tag(guid, "unspentTalentPoints")
     else value = tostring(n) .. Tag(guid, "unspentTalentPoints") end
