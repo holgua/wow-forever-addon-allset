@@ -1173,10 +1173,10 @@ function PR.ShowWearMap(guid, worstSlot)
     local stripY = -16                                           -- the strip's top
     local top = stripY - MAP_STRIP_H - 8                         -- the plot's top
     local bottom = top - MAP_PLOT_H
-    local function X(share) return x0 + math.min(1, share) * (x1 - x0) end
-    local function Y(d) return bottom + d * MAP_PLOT_H / 100 end
+    local function AtAge(share) return x0 + math.min(1, share) * (x1 - x0) end
+    local function AtDur(d) return bottom + d * MAP_PLOT_H / 100 end
     local function Band(a, b, lo, hi, c)
-        f.Rect(X(a), Y(hi), X(b) - X(a), Y(hi) - Y(lo), { c[1], c[2], c[3], 0.25 }, "BACKGROUND")
+        f.Rect(AtAge(a), AtDur(hi), AtAge(b) - AtAge(a), AtDur(hi) - AtDur(lo), { c[1], c[2], c[3], 0.25 }, "BACKGROUND")
     end
     local dmin = 100 - red
     Band(0, 0.25, 100 - WEAR_YELLOW, 100, GREEN)
@@ -1184,17 +1184,17 @@ function PR.ShowWearMap(guid, worstSlot)
     Band(0.5, 1, 0, 100, RED); Band(0, 0.5, 0, dmin, RED)
     for _, b in ipairs({ { 0, 0.25, GREEN }, { 0.25, 0.5, YELLOW }, { 0.5, 1, RED } }) do      -- the strip
         local c = b[3]
-        f.Rect(X(b[1]), stripY, X(b[2]) - X(b[1]), MAP_STRIP_H, { c[1], c[2], c[3], 0.18 }, "BACKGROUND")
+        f.Rect(AtAge(b[1]), stripY, AtAge(b[2]) - AtAge(b[1]), MAP_STRIP_H, { c[1], c[2], c[3], 0.18 }, "BACKGROUND")
     end
     f.Text("GameFontHighlightSmall", 0, 0, "Durability", "TOPLEFT")
     f.Text("GameFontDisableSmall", x0 - 4, stripY - MAP_STRIP_H / 2 + 5, MAP_NONE_TEXT, "TOPRIGHT")
     for _, v in ipairs({ 100, 100 - WEAR_YELLOW, dmin, 0 }) do
-        f.Line(x0, Y(v), x1, Y(v), GRID, 1)
-        f.Text("GameFontDisableSmall", x0 - 4, Y(v) + 5, v .. "%", "TOPRIGHT")
+        f.Line(x0, AtDur(v), x1, AtDur(v), GRID, 1)
+        f.Text("GameFontDisableSmall", x0 - 4, AtDur(v) + 5, v .. "%", "TOPRIGHT")
     end
     for _, x in ipairs({ 0, 0.25, 0.5, 1 }) do
-        f.Line(X(x), stripY, X(x), bottom, GRID, 1)
-        f.Text("GameFontDisableSmall", X(x), bottom - 3, Fraction(x), x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP")
+        f.Line(AtAge(x), stripY, AtAge(x), bottom, GRID, 1)
+        f.Text("GameFontDisableSmall", AtAge(x), bottom - 3, Fraction(x), x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP")
     end
     f.Text("GameFontHighlightSmall", (x0 + x1) / 2, bottom - 18, MAP_AGE_TEXT, "TOP")
     local items, empties = {}, {}
@@ -1226,7 +1226,7 @@ function PR.ShowWearMap(guid, worstSlot)
     end)
     for _, it in ipairs(items) do
         local size = IconSize(it.k)
-        local x, y = X(it.share), it.dur and Y(it.dur) or stripY - MAP_STRIP_H / 2
+        local x, y = AtAge(it.share), it.dur and AtDur(it.dur) or stripY - MAP_STRIP_H / 2
         x = math.max(x0 + size / 2, math.min(x1 - size / 2, x))
         y = math.max(bottom + size / 2, math.min(stripY - size / 2, y))
         if it.slot == worstSlot then f.Rect(x - size / 2 - 3, y + size / 2 + 3, size + 6, size + 6, WHITE, "BORDER") end
