@@ -233,6 +233,10 @@ def run(ns):
     g.PR.RefreshDebugPanel()
     add("party-debug-network", "Debug panel: the Network tab (Now, Last check, Traffic, Messages)",
         dump(w, LEAD, g.AllSetDebugPanel))
+    g.DEBUG_TAB("Changelog")
+    g.PR.RefreshDebugPanel()
+    add("party-debug-changelog", "Debug panel: the Changelog tab (the newest version open, the others closed)",
+        dump(w, LEAD, g.AllSetDebugPanel))
     g.DEBUG_TAB("Player")
     g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
@@ -296,7 +300,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     def selftest():
         n = len(g.PRINTS)
         w.slash(LEAD, "selftest")
-        w.run(6)
+        w.run(8)
         out = [l.split(": ", 1)[1] for l in list(g.PRINTS.values())[n:]]
         print("\n".join(out)) if os.environ.get("SELFTEST_PRINT") else None
         return out
@@ -354,7 +358,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     c.execute("PR.Slash('selftest')")
     c.execute("PR.Slash('selftest')")
     ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset selftest: one at a time")
-    w.run(6)
+    w.run(8)
     g.COMBAT = True
     n_ = len(g.PRINTS)
     w.slash(LEAD, "selftest")
@@ -481,7 +485,7 @@ TEXT_FAULTS = [
     (re.compile(r"\bnil\b"), "nil"),
     (re.compile(r"\b(?:nan|NaN|inf|-?inf|1\.#IND|1\.#INF)\b"), "a number that isn't one"),
     (re.compile(r"table: 0x|function: 0x"), "a Lua value"),
-    (re.compile(r"%[-+ #0-9.]*[dsfgiqx]"), "a format code left in"),
+    (re.compile(r"%[-+#0-9.]*[dsfgiqx]"), "a format code left in"),
     (re.compile(r"\.\.\.|…"), "an ellipsis"),
 ]
 

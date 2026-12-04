@@ -54,7 +54,7 @@ local function TextFault(t)
         return "not a number"
     end
     if t:find("table: ") or t:find("function: ") then return "a Lua value" end
-    if t:find("%%[-+ #0-9.]*[dsfgiqx]") then return "a format code" end
+    if t:find("%%[-+#0-9.]*[dsfgiqx]") then return "a format code" end
     if (t:find("%.%.%.") or t:find("\226\128\166")) and t ~= "Checking..." then return "an ellipsis" end
 end
 -- How full a bar should be for the number on it, or nil when AllSet has no such bar

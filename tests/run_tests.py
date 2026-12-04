@@ -2,6 +2,7 @@
 
 Run:  pip install lupa  &&  python tests/run_tests.py
 """
+import importlib.util
 import os
 import random
 import re
@@ -1147,8 +1148,8 @@ check(w32.open(LEAD, "Cira Moonwhisper") is not None, "a click on Cira's orange 
 d = open_panel(w32, LEAD, "Cira Moonwhisper")
 check(len(d["groups"]) == 8 and not g32.DEBUG_TOGGLE("Cache"),
       "the Player tab has no Cache or Network category: they are tabs of their own: %r" % d["groups"][7:])
-check([b.name for b in g32.AllSetDebugPanel.topTabs.values()] == ["Player", "Cache", "Network"],
-      "the debug panel's tabs on top: Player, Cache, Network")
+check([b.name for b in g32.AllSetDebugPanel.topTabs.values()] == ["Player", "Cache", "Network", "Changelog"],
+      "the debug panel's tabs on top: Player, Cache, Network, Changelog")
 d = debug_panel(w32, LEAD)
 check(d["title"] == "Cira Moonwhisper (AllSet Debug Panel)" and d["name"] == "Cira Moonwhisper",
       "panel: one headline, the player and the window: %r" % d["title"])
@@ -2631,6 +2632,59 @@ def garbage46(fn):
     return kb
 kb46 = garbage46(g46.PR.OnAddonMessage) - garbage46(g46.PR.Decode)
 check(kb46 < 1, "network: counting 500 messages makes no garbage (%.2f KB)" % kb46)
+g46.DEBUG_TAB("Player"); g46.PR.HideDebugPanel()
+
+# ---------------------------------------------------------------------------
+# 46c. The Changelog tab (Holger's pick A, 4 Dec 2026): what changed in each version, from Changelog.lua, which the
+# release writes from CHANGELOG.md. The newest ten versions a category each, the newest open, then Older versions.
+# ---------------------------------------------------------------------------
+_rn_spec = importlib.util.spec_from_file_location("release_notes46c", os.path.join(ADDON_DIR, "scripts", "release_notes.py"))
+rn46 = importlib.util.module_from_spec(_rn_spec); _rn_spec.loader.exec_module(rn46)
+_log46 = open(os.path.join(ADDON_DIR, "CHANGELOG.md"), encoding="utf-8").read()
+check(open(os.path.join(ADDON_DIR, "Changelog.lua"), encoding="utf-8").read() == rn46.lua(_log46),
+      "changelog tab: Changelog.lua is written from CHANGELOG.md as it is (python scripts/release_notes.py lua)")
+_vers46 = rn46.entries(_log46)
+check(len(g46.PR.CHANGELOG) == len(_vers46) and g46.PR.CHANGELOG[1][1] == _vers46[0][0]
+      and g46.PR.CHANGELOG[len(_vers46)][1] == _vers46[-1][0],
+      "changelog tab: the game holds every version of CHANGELOG.md, newest first (%d)" % len(_vers46))
+g46.PR.ShowDebugPanel(w46.guid(LEAD))
+d46c = w46.tab(LEAD, "Changelog")
+names46c = [x.split(":")[0].replace(" (closed)", "") for x in d46c["groups"]]
+newest46, newest_items46 = _vers46[0]
+check(names46c == [v for v, _ in _vers46[:10]] + ["Older versions"],
+      "changelog tab: the newest ten versions a category each, newest first, then Older versions: %r" % names46c)
+check(d46c["groups"][0].startswith(names46c[0] + ": ")
+      and all(x == n + " (closed)" for x, n in zip(d46c["groups"][1:], names46c[1:])),
+      "changelog tab: the newest version open, the others and Older versions closed: %r" % d46c["groups"][:3])
+_head, _text = newest_items46[0]
+check(("|cffffffff%s|r |cffc8c8c8%s|r" % (_head, _text)) in d46c["groups"][0] if _head else _text in d46c["groups"][0],
+      "changelog tab: each change a paragraph, its headline in white, the rest in grey: %r" % d46c["groups"][0])
+check(all("**" not in x and "`" not in x for x in d46c["groups"]), "changelog tab: no Markdown marks left")
+check(g46.DEBUG_TOGGLE("Older versions"), "changelog tab: Older versions opens with a click")
+d46c = w46.panel(LEAD)
+older46 = d46c["groups"][-1]
+check(older46.startswith("Older versions: [%s (closed)]" % _vers46[10][0]) and ("[%s (closed)]" % _vers46[-1][0]) in older46,
+      "changelog tab: Older versions holds every older version as a closed subcategory: %r" % older46[:200])
+check(g46.DEBUG_TOGGLE("Older versions/" + _vers46[10][0]), "changelog tab: an older version opens with a click")
+older46 = w46.panel(LEAD)["groups"][-1]
+check(rn46.plain(_vers46[10][1][0][1]) in older46, "changelog tab: an older version opened shows its changes")
+check(g46.AllSetDB.debugCollapsed["Older versions"] is False and g46.DEBUG_TOGGLE("Older versions")
+      and g46.AllSetDB.debugCollapsed["Older versions"] is None
+      and g46.DEBUG_TOGGLE(names46c[1]),
+      "changelog tab: what is opened is kept, like the other tabs")
+d46c = w46.panel(LEAD)
+check(d46c["groups"][1].startswith(names46c[1] + ": ") and d46c["groups"][-1] == "Older versions (closed)",
+      "changelog tab: a version opened, Older versions closed again: %r" % d46c["groups"][1][:80])
+# The version installed says so (the zip's PR.VERSION is the newest version in its Changelog.lua)
+_c46 = World(party()); _gc = _c46.g(LEAD)
+_gc.PR.VERSION = _vers46[1][0]
+_gc.PR.ShowDebugPanel(_c46.guid(LEAD))
+_names = [x.split(":")[0].replace(" (closed)", "") for x in _c46.tab(LEAD, "Changelog")["groups"]]
+check(_names[1] == _vers46[1][0] + " · installed" and _names[0] == _vers46[0][0],
+      "changelog tab: the installed version's category says so: %r" % _names[:2])
+_gc.PR.CHANGELOG = _c46.clients[LEAD].table()
+check(_c46.tab(LEAD, "Changelog")["groups"] == ["Changelog: Changelog = None"],
+      "changelog tab: without a changelog, Changelog None: %r" % _c46.panel(LEAD)["groups"])
 g46.DEBUG_TAB("Player"); g46.PR.HideDebugPanel()
 
 # ---------------------------------------------------------------------------

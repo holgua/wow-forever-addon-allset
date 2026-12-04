@@ -1,0 +1,407 @@
+-- AllSet: the changelog, newest version first, for the debug panel's Changelog tab. Written by
+-- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.
+-- PR.CHANGELOG = { { version, { { headline ("" without one), text }, ... } }, ... }
+local _, ns = ...
+local PR = ns.PR
+
+PR.CHANGELOG = {
+    { "0.99-alpha", {
+        { "Condition instead of Wear & tear.", "The equipment bar and the item tooltips now say Condition 76%, not Wear & tear 76% left: one number everywhere, 100% is new, 0% worn out." },
+    } },
+    { "0.98-alpha", {
+        { "A cleaner AddOns list.", "Each add-on appears once by a short name (Questie, not QuestieDB or QuestieTrace; PRR, DBM, Details), with no version numbers. Hover the list for each one's full name and version." },
+        { "Pawn and Questie are required by default.", "In the details panel's AddOns list, AllSet and the add-ons your group requires are green, and a required one that is off or missing shows in orange. Change the list with /allset require and /allset unrequire." },
+    } },
+    { "0.97-alpha", {
+        { "Weapon wear & tear bars as wide as the others.", "On the details panel's paper doll, the bar beside Main Hand, Off Hand and Ranged is now 7 px, like the side slots' bars." },
+    } },
+    { "0.96-alpha", {
+        { "A cleaner AddOns list.", "Each add-on appears once by a short name (Questie, not QuestieDB or QuestieTrace; PRR, DBM, Details), with no version numbers. Hover the list for each one's full name and version." },
+    } },
+    { "0.95-alpha", {
+        { "Debug panel: Cache and Network tabs.", "/allset debug now has three tabs on top. Player is the panel as before. Cache shows the group table: a line per player, their answer to the last check, when AllSet last heard from them and, per shared item, whether their row is held, a newer one on its way, asked for, given up or fetched only on hover; hover a cell for its fingerprints, asks and parts. Network shows combat and lockdown, the send queue, the last check, a graph of the last minute's messages, response times and problems." },
+    } },
+    { "0.94-alpha", {
+        { "", "No change for players." },
+    } },
+    { "0.93-alpha", {
+        { "Fixed: Pawn's upgrade arrow missing on an empty slot.", "With the off hand empty, Pawn counts a one-handed weapon in the bags as an upgrade for it, but the details panel drew the arrow only on slots with an item, so it showed nowhere. An empty slot now gets the arrow too, and its tooltip says Pawn: an upgrade for this slot is in the bags under Not equipped." },
+    } },
+    { "0.92-alpha", {
+        { "A new description in the game's AddOns list.", "It now says what AllSet is for, seeing who is ready for the dungeon without asking, what makes a player not ready, and what a click on a badge shows." },
+    } },
+    { "0.91-alpha", {
+        { "Fixed: the equipment slots in the details panel had grey frames.", "From 0.75-alpha to 0.90-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. /allset selftest now fails if any slot still has a grey frame." },
+    } },
+    { "0.90-alpha", {
+        { "Wider weapon wear & tear bars.", "The bars beside Main Hand, Off Hand and Ranged in the details panel are 1 px wider too, 6 instead of 5; the three weapon slots sit 1 px further apart to make room." },
+    } },
+    { "0.89-alpha", {
+        { "What is in a player's bags.", "Click the Bags row in the details panel, or a special bag's row such as Reagent Bag: a bag window opens beside the panel with that player's bags of that type, each bag with its name, its free slots and every slot in order, the item's icon framed in its quality colour and the stack count. Hover an item for the game's own tooltip, random suffix included (\"of the Monkey\"). Click the same row again, the window's close button or Esc to close it; the other row switches; a side tab shows another player's bags of the same type. The row you clicked has a gold outline, and the bar's tooltip says what a click does." },
+        { "", "What is in the bags is fetched from the player's AllSet only while the window shows it: \"Checking...\" for a second or two, then the bags; your own show at once. Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40." },
+    } },
+    { "0.88-alpha", {
+        { "Potion rows that say what they count.", "In the details panel they are now Good health potions and Good mana potions: only potions strong enough to matter count, and the bar still says how many are left (7 left). In user tests, players saw a smaller number than the potions in their bags and thought AllSet had miscounted." },
+        { "Their tooltips in plain words.", "The rule comes first, under the title: Each heals at least 10% of full health (94), with the number for that player. Each potion that counts says what one of them heals (heals 34%), and each one that doesn't says why (heals only 9%, needs level 21). Healthstones aren't listed any more, since they aren't potions. The scale ends in 5 or more left, the bar's own words." },
+    } },
+    { "0.87-alpha", {
+        { "Fixed: potions, food or drinks sometimes never counted for a whole session.", "Right after login the game can name an item before it has loaded the item's \"Use:\" text. AllSet read the bags three times within a second as other items loaded, then gave up on the item until the next reload, so a German druid's two Geringer Manatrank (Lesser Mana Potion) showed 0 left and the tooltip None. AllSet now reads such an item again every 5 seconds by itself and gives up only after a minute." },
+    } },
+    { "0.86-alpha", {
+        { "No more \"Checking...\" while a player's gear, bags or food update.", "When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to \"Checking...\" for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value \"newer on its way\"." },
+    } },
+    { "0.85-alpha", {
+        { "AddOns on the details panel.", "A new AddOns section at the top lists the player's add-ons, each one once, by the name the game's AddOns list shows: Questie, not its libraries, and Deadly Boss Mods, not each of its modules. Loaded add-ons come first, A to Z, then the ones that aren't loaded, in grey with why: \"Auctionator (disabled)\". The list breaks only between add-ons, never inside a name. Hover it for each add-on's version." },
+        { "", "The details panel is a little taller. On a screen too short for it, it flows into two columns, as it already did on small screens." },
+        { "", "Each player's AllSet works out which add-ons belong together from their own add-ons' files (what each one requires, folder names such as Bagnon_Config, and libraries such as Ace3 or LibStub), and sends that with its add-on list, with each add-on's version. Everyone in the group needs this version to see the grouping." },
+    } },
+    { "0.84-alpha", {
+        { "The AllSet tab on the character window is back.", "Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing." },
+        { "", "/allset selftest now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one." },
+    } },
+    { "0.83-alpha", {
+        { "Class trainer, in the details panel.", "Under Unspent talent points, two new rows. Last class trainer visit is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. Available spells is how many trainer spells the player has the level for and hasn't learned: None in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all." },
+        { "", "It all comes from the game itself: at each visit AllSet keeps the trainer's list of spells, so nothing has to be updated when WoW Forever changes its trainers. Both rows say Unknown until AllSet has seen the player at their class trainer once." },
+        { "", "The details panel's rows sit 1 px closer together, so the panel still fits a 900 px high screen in one column." },
+    } },
+    { "0.82-alpha", {
+        { "Fixed: health and mana potions dropped for their level.", "A potion more than 15 levels below you didn't count, so at level 22 five Lesser Healing Potions showed as none. A potion now counts when it restores at least 10% of your maximum health (a mana potion: mana), and its bar's tooltip says how much: Lesser Healing Potion ×5, 16% of health, or 8% of health, too little under Not counted. Food and drinks still count by level." },
+    } },
+    { "0.81-alpha", {
+        { "Wider wear & tear bars.", "The bar beside each equipment slot in the details panel is 1 px wider, 7 instead of 6, grown toward the character, so it is easier to read. The weapons' bar stays 5 px: it already fills the gap between them." },
+    } },
+    { "0.80-alpha", {
+        { "Worn out at a level.", "An item's tooltip now says at which character level the item is worn out by age, \"Worn out at level 32\", instead of how many levels behind its wearer that happens (\"17.1 levels\" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says \"Not before level 60\"; a shirt or tabard \"Never\"." },
+    } },
+    { "0.79-alpha", {
+        { "Fixed: a Lua error from /allset selftest.", "The self-test opened and closed your character window itself, and the game then failed to show your health on the player frame (\"attempt to compare a secret number value\"), again on every close until a reload. It now asks you to open the character window (C) and waits 20 s; it never opens or closes the game's windows. If you ran the self-test in 0.78-alpha, type /reload once." },
+        { "Removed: the AllSet tab on the character window.", "It never showed on WoW Forever. The AllSet button at the bottom left of the character sheet stays, and opens your details panel right of the window's side tabs." },
+        { "Fixed:", "the self-test reported the details panel as overlapping (\"two 191x519 frames\"): it took the window's border and its title for two frames side by side. Both cover the whole window and are now left out of that check." },
+    } },
+    { "0.78-alpha", {
+        { "/allset selftest.", "AllSet looks at its own screens and says in chat what is wrong, one line per check: a badge on every group frame, the minimap button on the minimap's edge, the AllSet tab below the character window's side tabs and its button on the character sheet, and your details panel (no -0% or other broken text, every bar as full as its number, nothing overlapping, every texture known to the game, the 3D character steady). It opens the character window and your details panel for a moment and closes them again. /allset selftest shots also takes a screenshot of each screen. Not in combat." },
+        { "", "Behind the scenes, every screen is now drawn and checked automatically with each change, so fewer layout bugs reach the game." },
+    } },
+    { "0.77-alpha", {
+        { "Wear & tear, explained in the game.", "Hold Shift over the Wear & tear bar above the paper doll: its tooltip shows two charts. One is what age leaves of an item, from new to worn out, with a dot for each of the player's items in its quality colour, next to durability's straight line. The other is how many levels an item lasts at each level, for each rarity, marked at the player's level. Without Shift, the tooltip's last line says so." },
+        { "", "Every wear & tear bar and scale now reads the same way: more is less worn and green, less is more worn and red. An item tooltip's scale runs from worn out on the left to new on the right, like the bars." },
+    } },
+    { "0.76-alpha", {
+        { "A wear & tear bar you can see.", "On the details panel's paper doll, each item's wear & tear bar now runs up the side of its slot, between the item and the character, as tall as the slot, instead of a thin strip along the bottom of the icon. It fills from the bottom with what is left: green, yellow or red. The icon stays uncovered. The weapons' bars are on their left." },
+    } },
+    { "0.75-alpha", {
+        { "Fixed: the paper doll's slot frames.", "They were grey stone with studs only under each slot, from another version of the game. Each slot now takes its frame from WoW Forever's own character window, bronze with gold studs on every corner, so the details panel's slots look like your character sheet." },
+    } },
+    { "0.74-alpha", {
+        { "", "The details panel's Wear & tear bar for the whole character now shows the number it fills to: what is left of your gear, \"76% left\", like the bars on each slot. It used to show the wear & tear, so \"24%\" sat on a bar three quarters full." },
+    } },
+    { "0.73-alpha", {
+        { "No more \"-0%\".", "An item with no wear & tear, and a character with none, now show 0% in the details panel and its tooltips." },
+    } },
+    { "0.72-alpha", {
+        { "Fixed:", "the AllSet tab on the character window was missing on WoW Forever. It now sits below the window's last side tab (Character, Reputation, Skills, Honor, Currency and so on), drawn like them around AllSet's icon, and opens your details panel." },
+    } },
+    { "0.71-alpha", {
+        { "Fixed:", "the 3D character in the details panel flickered, with a black frame every second or so. The panel no longer hides the paper doll for a moment each time it updates, so the character stays on screen." },
+    } },
+    { "0.70-alpha", {
+        { "", "Healthstones never count as health potions, in every game language: AllSet now knows them by item ID (every rank, and the Improved Healthstone versions), not by their English name." },
+    } },
+    { "0.69-alpha", {
+        { "Pawn's upgrade arrows.", "When a player has the Pawn add-on, AllSet asks Pawn about the gear in their bags. A slot with an upgrade waiting in the bags gets a green arrow in its top left corner on the paper doll, and its tooltip says so. Everyone in the group sees the arrows, also without Pawn. The debug panel lists the slots under Equipment." },
+    } },
+    { "0.68-alpha", {
+        { "Tooltips on every bar.", "Hover a bar in the details panel to see what it counts. Bags lists each bag with its free and total slots; a special bag's bar lists only bags of that type. Buff food, Plain food, Drinks, Health potions and Mana potions list each item with its count and the level it requires, then, under Not counted, what the player carries that doesn't count and why: Level 1, too low (more than 15 levels below the player), Level 25, too high, or a Healthstone (Never counted). Item names show in their quality colour. At the bottom, the bar's colour scale with a white mark for the player." },
+        { "", "These lists travel only when someone hovers a bar, and only from the player hovered. A check doesn't send them, so a raid's traffic stays as it was. The tooltip shows Checking... for a moment, then fills in by itself." },
+    } },
+    { "0.67-alpha", {
+        { "Slots like the character window.", "The details panel's equipment slots now use the game's own slot frames from the character window, at the same size, and each item is framed in its quality colour (white, green, blue, purple) as the character window frames it. Poor items have no colour frame. Empty slots show the game's empty slot picture as the character window does." },
+        { "Fixed:", "an item that requires no level, such as the Ring of Iron Will, had no wear & tear. Its age now counts from its item level. Shirts and tabards still have no age." },
+        { "Wear & tear for the whole character.", "A new Wear & tear row above the paper doll shows one number for all equipped items, with a bar of what is left. It is a weighted average: head, chest, legs and the main hand count the most, rings and neck the least; shirt and tabard don't count. Hover it for the worst item and how many items are red." },
+    } },
+    { "0.66-alpha", {
+        { "German game clients.", "Food, drinks and potions are now counted on a game running in German too (they showed \"Unknown, game not in English\" before). AllSet reads the German item text (\"Gesundheit\", \"Mana\", \"satt\", \"Stellt … wieder her\"); German and English players in one group send the same numbers. A game in another language still shows \"Unknown, game not in English or German\"." },
+    } },
+    { "0.65-alpha", {
+        { "Your character in 3D.", "The middle of the details panel's paper doll now shows the player's character in 3D, like the game's character window: the whole body, wearing what they wear now, between the slot columns. When the game doesn't show that player (too far away, in another zone or offline), the class crest stays in its place, and the character comes back by itself when they are near again." },
+    } },
+    { "0.64-alpha", {
+        { "A wider details panel.", "The details panel is 300 px wide instead of 270: longer bars, more room for the labels, and the paper doll's slots further apart around a larger class crest." },
+    } },
+    { "0.63-alpha", {
+        { "Badges clear of the name.", "The badge on the group frames is smaller and sits inside the frame's right edge, centred on the health bar, so it no longer covers the player's name or sticks out of the frame." },
+    } },
+    { "0.62-alpha", {
+        { "An AllSet tab on the character window.", "Below the side tabs on the right of the character window (Character, Reputation, Skills and the rest) sits one more, in the same style, with AllSet's icon. Click it to open your own details panel next to the window, and again to close it; the tab is lit while the panel is open." },
+        { "Fixed:", "the AllSet button at the bottom left of the character sheet didn't show: the character model covered it. It now sits above the model, as tall as Pawn's button and level with it, and opens the details panel next to the side tabs instead of over them." },
+    } },
+    { "0.61-alpha", {
+        { "Wear & tear by level and rarity.", "An item now wears out by age faster at higher levels: it is worn out 20 levels behind its wearer up to level 10, and that limit shrinks to 8 levels at level 60. Better items last longer: Poor items wear out at 0.75 of the limit, Common at 0.9, Uncommon at 1, Rare at 1.25, Epic and above at 1.5." },
+        { "Worn out at.", "An item's tooltip shows the age at which it is worn out (\"Worn out at 17.4 levels\"), and the scale's age ticks move with it." },
+    } },
+    { "0.60-alpha", {
+        { "Health and mana potions.", "The details panel has a new Consumables group with Buff food, Plain food, Drinks, Health potions and Mana potions, each a bar with \"2 left\". A potion bar is full at 5, red with none, yellow with 1 or 2, green from 3. Players without mana (warriors, rogues) have no Mana potions row, as they have no Drinks row. The Bags group now shows only bag space." },
+        { "", "A potion counts when the game files it as a potion and its \"Use:\" line restores health or mana, and it fits your level: required level at most yours and at most 15 below it. A Rejuvenation Potion counts as both. Healthstones, elixirs, bandages and potions that do something else (Swiftness, Troll's Blood) don't count." },
+        { "", "The debug panel's Food and drink category is now Consumables, with Health potions and Mana potions rows." },
+        { "", "Potions travel in the same row as food and drink, so checks send no extra messages. A player whose AllSet is older shows \"Unknown, older AllSet\" for potions." },
+    } },
+    { "0.59-alpha", {
+        { "A sharp class crest.", "The class picture in the middle of the details panel's paper doll is now the game's round class crest with its gold ring, drawn at full sharpness instead of a small class icon stretched up." },
+    } },
+    { "0.58-alpha", {
+        { "Switch between players in the details panel.", "Tabs down the right edge of the details panel, one per group member in group order, show each player's class crest; the open player's tab is lit and the name shows on hover. Click a tab to see that player in the same place. In a raid, the tabs fill as many columns as the panel's height needs." },
+        { "Fixed:", "the player's name was hidden behind the window's title bar." },
+        { "Easier to read bars.", "The text on the bag and food bars is outlined, so it stays readable where the bar's fill ends." },
+    } },
+    { "0.57-alpha", {
+        { "A narrower details panel.", "The details panel is 270 px wide instead of 506: the bars are shorter and the paper doll sits closer around a smaller class crest. Nothing in it is left out." },
+        { "No Durability row.", "The details panel no longer has the row of durability blocks: each item's wear & tear bar in the paper doll covers it. Hover an item for its exact durability." },
+        { "No scroll bar.", "The details panel is always as tall as its groups." },
+        { "No AllSet tag.", "The small AllSet in the details panel's bottom right corner is gone." },
+    } },
+    { "0.56-alpha", {
+        { "AllSet on the character sheet.", "A small AllSet button sits at the bottom left of the character window's paper doll, across from where Pawn puts its button. Click it to open your own details panel next to the character window." },
+    } },
+    { "0.55-alpha", {
+        { "Round badges.", "The badges on the group frames now look like AllSet's minimap button: the icon in a circle with the game's gold ring around it. The states, colours and icons stay the same." },
+        { "Badges stay.", "A badge no longer fades: green and grey ones used to go 2 minutes after a check. Every player keeps their badge as long as they are in the group, so you can always click it for their details. Right-click still hides them all." },
+    } },
+    { "0.54-alpha", {
+        { "Badges by themselves.", "Every player in a group now gets the badges without typing /allset: when the group forms, when someone joins or comes back online, and after your own login or reload. The leader's AllSet checks the group and everyone else's takes part in that same check, so one check serves the whole group. When the leader doesn't have AllSet, one of the others checks a few seconds later." },
+        { "Chat stays quiet.", "The chat lines about the group go only to whoever typed /allset." },
+        { "Shared once.", "A player's bag space, equipment, food and add-on list now go to the whole group once, for everyone who needs them, instead of to each player who asks." },
+    } },
+    { "0.53-alpha", {
+        { "The details panel in the game's own window.", "It uses the same frame as the Character and Reputation windows: dark brown background, the name in the title bar, the portrait in the corner and the game's close button." },
+        { "Groups like the character window's stats.", "Talents, Bags and Equipment each have a header plate and are always open; nothing to collapse. Labels are gold and every other row sits on a faint stripe." },
+        { "A fuller bag bar is a fuller bag.", "The bag bars now fill with the slots in use, so a nearly full bar means a nearly full bag. The text on them still says how many slots are free, \"8 / 54 free\", and the colours stay: green up to 60% full, yellow below 80%, red from 80%." },
+    } },
+    { "0.52-alpha", {
+        { "Fixed:", "hovering an item in the details panel no longer raises a Lua error (\"attempt to perform arithmetic on a secret number value\"). The wear & tear scale is now placed in the tooltip by AllSet itself." },
+    } },
+    { "0.51-alpha", {
+        { "The minimap button opens only your details panel.", "The debug panel no longer opens next to it." },
+        { "A badge opens that player's details panel.", "Click any badge to see what that player needs to know, in the same panel you get for yourself." },
+        { "The debug panel with /allset debug.", "It opens for the group member you have targeted, or for you with no one targeted." },
+    } },
+    { "0.50-alpha", {
+        { "The class crest in the middle.", "The paper doll's slots now sit around the player's round class crest from the game, in place of the dark figure." },
+    } },
+    { "0.49-alpha", {
+        { "Wear & tear on every item.", "Each item on the paper doll has a bar along its bottom instead of a number, in a plain grey frame. The bar shows what is left of the item: it shrinks as the item wears out or falls behind, green up to 50% wear & tear, yellow up to 70%, red above. Wear & tear is the worse of two things: the durability the item has lost, and its age, how many levels it is behind its wearer (age 5 counts as 50%, age 10 as 70%, age 20 as 100%). So an item that is new but broken is as urgent as an old item that was just repaired." },
+        { "The tooltip explains it.", "Hover an item for its wear & tear, durability and age, one line on what wear & tear is, and a small scale that shows where the item sits on age and on durability." },
+    } },
+    { "0.48-alpha", {
+        { "Equipment as a paper doll.", "The details panel shows the equipment slots the way the game's character window does, around a dark figure, below the Durability row. Each item shows its icon and its age in the corner: how many levels the player is past the level the item requires. Green up to 5, yellow up to 10, red from 11, so the red ones are the first to replace. Hover a slot for the item in its quality colour, its item level, durability and age. A slot the player is too low for has a dashed frame with the level it opens at." },
+    } },
+    { "0.47-alpha", {
+        { "A header like the game's character window.", "The details panel now opens with the player's round portrait, their name in gold, \"Level 22 Paladin\" with the class in its colour, and their location. The Player category is gone, so the panel starts with Talents. A small AllSet sits in the bottom corner." },
+        { "Durability in one place.", "The equipment rows show the item and its level, for example \"Sterling Silver Shoulders (Level 27)\". Durability is only in the Durability row." },
+    } },
+    { "0.46-alpha", {
+        { "Durability at a glance.", "The details panel's Equipment category starts with a Durability row: one block per item that has durability, in slot order, red below the durability minimum (30% unless the leader set another), yellow below 50%, green otherwise. Hover a block for the item in its quality colour, \"Durability 18 / 100 (18%)\" and its item level; hover the label for the worn items, weakest first, and the rest in one line." },
+        { "No status icons.", "The check marks, crosses and waiting icons are gone from the details panel: the colours say it." },
+    } },
+    { "0.45-alpha", {
+        { "Plain food as a bar.", "In the details panel Plain food is now a bar like Buff food and Drinks: \"12 left\", full at 20 or more, red below 5, yellow below 10, green from 10, with the same check or cross." },
+    } },
+    { "0.44-alpha", {
+        { "Bars that look like the game's.", "The details panel's bars now use the fill of the game's own modern health bars, darker on the left and lighter on the right, in the game's muted green, yellow and red, instead of the older texture with a bright stripe along the top. On a client without that texture they keep the older one." },
+    } },
+    { "0.43-alpha", {
+        { "Bars fill with what you have left.", "In the details panel every bar now works like a health bar: full and green is good, short and red is running out. Bags read \"8 / 54 free\" and fill by free slots; Buff food and Drinks fill by what is left (full at 20 or more). The colours change at the same points as before." },
+        { "Fewer icons.", "A yellow row has no icon now; the check and the cross stay, and so does the waiting icon for a value that is unknown or not here yet." },
+    } },
+    { "0.42-alpha", {
+        { "Status icons in the details panel.", "A narrow column between label and value shows the game's ready check icons on every row that says whether something needs attention: a green check (all good), a yellow alert (getting low, fix it soon), a red cross (fix it before the run) or the waiting icon (unknown, or not here yet). Rows that don't say that, such as Plain food or Equipment, leave it empty." },
+        { "Unspent talent points in colour.", "\"None\" in green, or \"2 unspent\" in red: one unspent point is already too many." },
+        { "", "A row the details panel has no value for says \"Unknown\" instead of \"None\", so it can't be mistaken for \"no unspent talent points\"." },
+    } },
+    { "0.41-alpha", {
+        { "Food and drink bars.", "In the details panel every bar now fills as something needs attention. Bags read \"46 / 54 full\". Buff food and Drinks are bars too, with \"3 left\" on them: the bar fills as they run out (empty at 20 or more), red below 5, yellow below 10, green from 10. Plain food is a number. No Drinks row for a player without mana." },
+    } },
+    { "0.40-alpha", {
+        { "Empty slots say when they can be filled.", "In the details panel, an empty Neck, Finger, Trinket or Back slot shows \"Available from level 15\" instead of \"Not equipped\" while the player is below the lowest level any item for that slot requires on WoW Forever: Neck 13, Finger 15, Trinket 18, Back 3. Other empty slots still say \"Not equipped\"." },
+        { "Bag fullness bars.", "In the details panel, Bags and each type of special bag are now a bar as low as a line of text, filled by how many slots are taken, with \"22 / 54\" (taken slots / all slots) on it: green up to 60% full, yellow below 80%, red from 80%. Food and Drinks stay text." },
+    } },
+    { "0.39-alpha", {
+        { "A details panel.", "The minimap button now opens two panels for you: the new details panel on the left and the panel with everything AllSet knows on the right. The details panel shows only what you need to know, without sources, ages or versions: Player (name, class, level, location), Talents (unspent talent points), Bags (\"Bags: 32 of 54 free\", one row per type of special bag such as \"Reagent Bag: 4 of 6 free\", \"Food: 51x Buff, 10x Plain\", \"Drinks: 0x Mana\", no Drinks for a player without mana) and Equipment (every slot, for example \"Shoulder: Sterling Silver Shoulders (Level 27, Durability 100%)\", or \"Not equipped\"). It is a first version; it will become the panel players see by default. Like the other panel, its categories open and close, and it can be dragged anywhere; each panel keeps its own place and opens there from then on. A badge still opens the full panel." },
+    } },
+    { "0.38-alpha", {
+        { "A Network category in the panel.", "Closed at first, like Cache, and the same in every player's panel. It shows AllSet's own messages: how many it sent and received per second in the last minute, how many whole rows and how many KB, and the average size of a row; how long answers take to arrive after a check and how long a row takes from the ask until it is complete, on average and at worst, with whose; problems (messages the game throttled, messages given up, messages waiting to be sent, rows asked for that haven't come, rows half received), each \"None\" when there is none; and the three largest messages by type." },
+        { "The panel's headline says what it is:", "\"Thorlas Verringtan (AllSet Debug Panel)\", on one line, instead of the name with \"AllSet\" below it." },
+    } },
+    { "0.37-alpha", {
+        { "One Equipment category.", "Durability and Item level are now one category in the panel, with one row per equipment slot: the item's name, its item level and its durability, for example \"Chest: Robe of the Moccasin · iLvl 27 · 55 of 55 (100%)\", or \"Not equipped\". Rings, trinkets and other items without durability show only the name and item level. While your game hasn't loaded an item yet, the row shows its item ID until it has. The durability check works as before." },
+        { "Fewer messages.", "Equipment travels as one row instead of two, so the first check of a session asks for one row fewer per player. A player on AllSet 0.36 or older shows Equipment as Unknown, older AllSet, and isn't judged on durability until they update." },
+    } },
+    { "0.36-alpha", {
+        { "Cache counts real changes.", "A value is written to the cache only when it changes. Before, the open panel wrote every value of the player it shows twice a second, so Most written keys showed game.status, game.class and game.classFile \"every 0.6 s\" while nothing had changed. Now Most written keys, Last update and Oldest value say how often and when a value really changed, and a value's age in the panel (\"· local, 4 min ago\") is the time since it last changed. Your own rows read again before every answer, and fingerprints heard again in a hello, are no write either unless they changed." },
+    } },
+    { "0.35-alpha", {
+        { "AllSet keeps up on a bad connection.", "A query, an ask or a part of a row that gets lost or arrives late is made good: players whose answer didn't arrive are asked again three times, 5 seconds apart, and a row that hasn't arrived 8 seconds after it was asked for is asked for again, up to six times. A late answer still corrects the badge, and if your check said \"Not installed\" for that player, you get one line in chat saying they have AllSet." },
+        { "A heartbeat.", "Every AllSet in a group sends its hello once a minute, whether or not anything changed. A lost hello, a lost update or a player who zoned during a check is made good within a minute." },
+        { "An AllSet that goes silent is noticed.", "When nothing has been heard from a player's AllSet for about 2.5 minutes while they are online, your AllSet asks them again; no answer turns their badge to No AllSet, with one line in chat. Not while the game blocks every add-on message (restricted content), and not right after your computer wakes from sleep." },
+        { "Boss fights don't lose updates.", "An update blocked by the game for longer than a minute still goes out when the game allows it again." },
+        { "Raids, realms and encounters.", "Messages waiting to be sent when a party becomes a raid now go to the raid, not to your old subgroup. Players from other realms with the same name are told apart, and their rows are asked for once. In an encounter, when the game hides names and GUIDs, AllSet keeps what it knew instead of forgetting the group or showing \"raid4\" as a name." },
+        { "A player whose AllSet is newer than yours", "is shown as \"Unknown, newer AllSet\" instead of \"older\", and is never told to update." },
+    } },
+    { "0.34-alpha", {
+        { "A changed row can't be replaced by an older copy.", "When a player changed something (turned an add-on on, looted) while their previous row was still on its way, the older copy could arrive last and replace the new one. Their panel then showed the old values and waited for a row that wasn't asked for again until the next check. Now only the row the player announced last is kept." },
+        { "Players who left stay gone.", "A message a player sent just before leaving the group no longer brings them back into the Cache category." },
+        { "Cache counts only what holds a value.", "Values, Values per player and Oldest value no longer count keys that were cleared (such as a player's rows after they stopped answering)." },
+    } },
+    { "0.33-alpha", {
+        { "A Cache category you can read.", "The panel's two cache categories are now one, Cache, the same in every player's panel. It answers: how many values AllSet holds (local and network) and how much space they take, when the last value was written and which value is oldest, which players are in sync and why the others aren't (\"Missing: Brannock (No AllSet)\"), which values the game didn't give and why (\"food · game not in English\", \"unspentTalentPoints · secret value\", \"itemLevels · item not loaded: Shoulder\"), how many values each player has, and the three keys read and written most and least, with how often (\"durability: 38 writes · every 30 s\"). The per-row fingerprints, asks and parts are gone; a Network category will follow." },
+        { "", "When the game doesn't give a value, each player's AllSet now also sends why." },
+    } },
+    { "0.32-alpha", {
+        { "Buff food counts at any level.", "Forever's cooked buff food (Boiled Clams, Westfall Stew, Redridge Goulash and so on) mostly requires level 1 or 5, so a level 22 player's buff food showed as 0. Any food that makes you well fed now counts as buff food, whatever its level. Plain food and drinks still count only when they require at most 15 levels below yours." },
+    } },
+    { "0.31-alpha", {
+        { "Item level in every player's panel.", "A new Item level category, below Durability, lists every equipment slot in order, Head to Tabard, with the item level of what is worn there, for example \"Main Hand = 31\", or \"Not equipped\" for an empty slot. The levels come from each player's own AllSet, like durability, and stay current while the panel is open: a gear change goes out at most once every 30 seconds. Item level is shown, never judged. Players whose AllSet is older show \"Equipped items: Unknown, older AllSet\"." },
+    } },
+    { "0.30-alpha", {
+        { "The panel fills your screen in columns.", "The categories flow into as many columns as it takes to fit your screen's height, so you don't have to scroll. Values are wider, so \"· local, 0 s ago\" no longer wraps onto a second line." },
+        { "Move the panel", "by dragging it. It opens where you left it from then on, for every player and after a reload." },
+        { "One row per kind of bag.", "Bags shows \"Normal bags\", then one row per type of special bag (\"Soul Bags\", \"Quivers\", \"Reagent Bags\"), each added up. Every player's AllSet now adds up its bags before sending, so a player on 0.29-alpha or older shows \"Unknown, older AllSet\" under Bags until they update." },
+        { "A shorter Player category:", "Name, Class (the game's word only, \"Paladin\"), Level, Role and Location. Name for whispers, GUID, Unit, Within 40 yd and Status are gone, and AllSet no longer measures the distance." },
+        { "A shorter AllSet category:", "Version (the version number, or \"Not installed\") and Protocol Version. State, Last check, Answer, Badge shown since, Offline since and Waiting for a changed row are gone." },
+    } },
+    { "0.29-alpha", {
+        { "Food counts again.", "Food in your level range, such as Mutton Chop, showed as 0. The game can show an item's tooltip before its \"Use:\" line has loaded, and AllSet then took the item for \"not food\" for the rest of the session. Now it asks the game for the item and reads it again. AllSet also recognises food and drink by the game's own Food & Drink item type instead of the words \"remain seated\"." },
+    } },
+    { "0.28-alpha", {
+        { "Badges are AllSet's own painted icons.", "Ready: the thumbs-up on green. Not ready: a thumbs-down on yellow. No AllSet: a thumbs-down on red. Checking: an hourglass on blue. Offline: plain grey. Not ready and no AllSet keep the orange frame outline." },
+        { "", "Badges are a little larger (20 instead of 16 pixels), so the icons stay readable." },
+    } },
+    { "0.27-alpha", {
+        { "One panel for every player.", "A click on a badge opens that player's panel, the collapsible tree like the Statistics tab, with everything AllSet knows about them. The old details window is gone; everything it showed is in the tree. The minimap button opens your own panel." },
+        { "", "The panel shows facts, not verdicts: no Rules category, no \"Shown as\" line and no orange values. Whether a player is ready stays on the badge and in the chat line." },
+        { "", "New Talents category with the unspent talent points. Categories run Player, AllSet, Talents, Durability, Food and drink, Reagents, Bags, AddOns, then Cache and Cache, whole group, which start closed." },
+        { "", "Names appear as the group frames show them (\"Thorlas Verringtan\", not \"Thorlas-Verringtan\"), in the panel, on badge tooltips and in chat lines. The panel adds \"Name for whispers\" with the name AllSet whispers to." },
+        { "", "Every key sits in one column and long keys and values wrap between words." },
+        { "", "Durability lists only the equipped items, without an \"Items with durability\" row." },
+        { "", "/allset debug is gone. To see your own panel, click the minimap button." },
+    } },
+    { "0.26-alpha", {
+        { "Hunter pet food is back.", "0.25-alpha was built from an older change and left out the pet food count that came with 0.24-alpha. This version has everything 0.24-alpha had." },
+        { "", "A late change can no longer be released after a newer one." },
+    } },
+    { "0.25-alpha", {
+        { "", "Released by mistake from an older change: the same as 0.24-alpha without hunter pet food. Update to 0.26-alpha." },
+    } },
+    { "0.24-alpha", {
+        { "The debug panel is a tree, like the Statistics tab.", "Each group is a category bar you click to close or open: Player, AllSet, Cache, Rules, Bags, Durability, Reagents, Food and drink, AddOns and Cache, whole group. In Cache, every shared row (addons, unspentTalentPoints, bags, durability, reagents, food) is a subcategory of its own with the small plus/minus button. What you close stays closed, for every player and after a reload." },
+        { "", "Everything the debug panel showed is still there, and every value still ends with where it came from and how old it is. What used to sit in a group's heading is now its first row: \"Normal bags\", \"Items with durability\", \"Loaded add-ons\", and the reagent's source and age on \"Count\"." },
+        { "Hunter pet food.", "A hunter's \"Food and drink\" line now ends with how much food their pet eats and still likes, for example \"10 buff food, 30 plain food, 40 drinks, 25 pet food\". The game says what the pet eats, so it follows the pet's own diet (meat, fish, bread, fruit, cheese, fungus). Food more than 20 item levels below the pet's level doesn't count, because the pet gets little happiness from it. While no pet is out the line says \"no pet out\"." },
+        { "", "The debug panel's Food and drink group has a Pet food row for hunters, with its source and age." },
+        { "", "Pet food goes out with every answer and at most every 30 seconds when it changes: after loot, eating, summoning or dismissing a pet, or the pet levelling up. It never makes a player not ready. Other classes send nothing." },
+    } },
+    { "0.23-alpha", {
+        { "AllSet has a button on the minimap.", "The round thumbs-up button on the edge of the minimap shows that AllSet is loaded. Click it to check the group, the same as /allset. Drag it to move it around the minimap; it stays where you leave it. Hide it with /allset minimap off and bring it back with /allset minimap on." },
+    } },
+    { "0.22-alpha", {
+        { "Food and drink in every player's details.", "A new line under \"Durability\" shows how much a player carries that fits their level, for example \"Food and drink: 5 buff food, 20 plain food, 40 drinks\". Buff food is food that makes you well fed; plain food and drinks only restore health or mana. Conjured food and water count as plain food and drinks, and food that restores both health and mana counts as plain food and as a drink. Warriors and rogues have no mana, so their line has no drinks: \"10 buff food, 30 plain food\". The class reagent line (Ammo, Soul Shard, Ankh, Rebirth seeds) moves below it, so every other line stays in its place for every class." },
+        { "", "Only food and drink that fits the player counts: its required level is at most their level and no more than 15 levels below it, so a stack of level 1 bread doesn't count for a level 40 player, but the best water a vendor sells still counts at level 60." },
+        { "", "The debug panel has a new Food and drink group with Buff food, Plain food and Drinks (no Drinks for players without mana), each with its source and age." },
+        { "", "Food and drink is shared like bag space: a change goes out at most once every 30 seconds, and every check reads it fresh. It never makes a player not ready. Players whose AllSet is older show \"Food and drink: Unknown, older AllSet\", and players whose game isn't in English show \"Unknown\" for now." },
+    } },
+    { "0.21-alpha", {
+        { "Class reagents in every player's details.", "Hunters, Warlocks, Shamans and Druids get one more line under \"Unspent talent points\" with the one reagent a dungeon run can't do without: \"Ammo: 1400\" (what's in the ammo slot), \"Soul Shard: 14\", \"Ankh: 3\" or \"Rebirth seeds: 12\". Rebirth seeds count only the seeds for the Rebirth ranks the druid knows. The line shows up once the player knows a spell that uses the reagent, so a Shaman below level 30 gets no Ankh line. Other classes have no such line." },
+        { "", "A player who carries none of their reagent is not ready: orange badge, the count in orange, and \"no Ankh\" in your chat line. Post to group tells them \"restock Ankh\". Turn this off with /allset reagents off." },
+        { "", "The debug panel has a new Reagents group: the reagent, its item IDs, the count and the list version." },
+        { "", "The count goes out with every answer and at most every 30 seconds when it changes. A change never brings a badge back or writes a chat line. Players whose AllSet is older show \"Unknown, older AllSet\"." },
+    } },
+    { "0.20-alpha", {
+        { "Durability in every player's details.", "A new line under \"Unspent talent points\" shows the equipped item with the lowest durability, for example \"Durability: Lowest 18% (Chest)\", or the broken items by name: \"Broken: Feet, Hands\". Players with nothing that has durability equipped show \"No items with durability\"." },
+        { "Worn-out gear makes a player not ready.", "An equipped item below 30% durability, or a broken one, turns the badge orange, and the line shows the minimum: \"Lowest 18% (Chest), min. 30%\". The chat line names the item (\"Chest at 18% durability\", \"Feet, Hands broken\"), and Post to group asks the player to repair. Set your own minimum with /allset durability 50, or turn it off with /allset durability off." },
+        { "", "The debug panel has a new Durability group: every equipped item that has durability, in slot order, with its current and maximum durability, for example \"Chest = 18 of 100 (18%) · network, 12 s ago\". Items below the minimum are orange." },
+        { "", "Durability is shared like bag space: a change (a death, a repair, new gear) goes out at most once every 30 seconds, and every check reads it fresh. Players whose AllSet is older show \"Durability: Unknown, older AllSet\" and aren't judged on it." },
+        { "", "AllSet now keeps to the game's limit on hidden add-on messages by itself and folds new requests into ones still waiting, so a raid filling up quickly sends fewer messages and none are refused." },
+    } },
+    { "0.19-alpha", {
+        { "Bag space in every player's details.", "A new group under \"Unspent talent points\" shows how much room a player has: \"Bag space: 12 of 80 free (15%)\" for the backpack and every normal bag, then one line per special bag type, such as \"Soul Bag: 4 of 24 free (17%)\", \"Quiver\" or \"Herb Bag\". Bags of the same type are added up, and the names are the game's own words. A player with no special bags gets only the first line." },
+        { "", "The debug panel has a new Bags group: every bag slot (Backpack, Bag 1 to 4, Reagent bag) with its free and total slots and its type, or \"No bag\"." },
+        { "", "Bag space is shared like the add-on list. A change goes out at most once every 30 seconds, and every check reads it fresh. A bag change never brings a badge back or writes a chat line. Players whose AllSet is older show \"Bag space: Unknown, older AllSet\"." },
+    } },
+    { "0.18-alpha", {
+        { "The debug panel shows where every value came from and how old it is.", "Each value ends with its source and age, for example \"Westfall · local, 3 s ago\" or \"Version 0.17-alpha · network, 2 min 9 s ago\". Local means your own game told AllSet; network means the player's AllSet sent it. Rule results have no age: they are worked out fresh every time." },
+        { "\"Group table\" is now \"Cache\".", "For each shared row it shows when it entered, the fingerprint heard, held and asked for (with how many asks this session), and how many parts of a row are on their way. A new last group, \"Cache, whole group\", shows how many players and values AllSet holds, the last write, and the asks, rows and messages still on their way." },
+        { "", "Under the hood, every value the badges, details, chat lines and debug panel show is now read from one place, for you and for everyone else. Nothing changes in what AllSet sends." },
+    } },
+    { "0.17-alpha", {
+        { "The details panel is now the debug panel.", "Clicking a player's name in their details opens the same panel as before, now titled \"Debug panel\". The name's tooltip reads \"Click: debug panel\"." },
+    } },
+    { "0.16-alpha", {
+        { "\"Within 40 yd\" works.", "The game never told AllSet whether a player is in range, so details never said \"(within 40 yd)\". AllSet now measures the distance itself. Where the game won't say, the details panel shows \"Within 40 yd: Unknown\" instead of \"No\"." },
+    } },
+    { "0.15-alpha", {
+        { "All details about a player, one more click away.", "Click the player's name in their details to see everything AllSet knows about them, grouped: Player (GUID, unit, class, level, role, location, within 40 yd, status), AllSet (state, what their badge shows, version, protocol, your last check and their answer, times), Group table (each shared row with its fingerprints), Rules (each rule: Pass, Fail, Off or not judged, and why) and AddOns (every add-on with its state). It stays current while it's open and scrolls when it's taller than the screen. Closing the details closes it too." },
+        { "", "With /allset debug you can open it for yourself." },
+    } },
+    { "0.14-alpha", {
+        { "Every add-on in a player's details.", "Under \"AddOns: N of M loaded\" you now see all of the player's add-ons: first the ones that aren't loaded (with their state, orange when required), then every loaded one (\"Loaded\")." },
+    } },
+    { "0.13-alpha", {
+        { "/allset debug lets you try AllSet alone.", "While you're not in a group, your own badge shows on your player frame, with the same colours as in a group. Click it for your own details: location, status, unspent talent points and add-ons. /allset require and /allset talentpoints change your badge right away, and [Post to group] prints only in your own chat." },
+        { "", "Debug sends nothing. It ends when you type /allset debug again, join a group or reload." },
+        { "", "/allset alone now points to /allset debug." },
+    } },
+    { "0.12-alpha", {
+        { "Unspent talent points make a player not ready.", "Their badge turns orange, their details show \"Unspent talent points: 2\" in orange, and your chat line and [Post to group] name them (\"spend 2 unspent talent points\"). Every player's details show the number, 0 included." },
+        { "", "A player who levels up or spends points is updated right away, with one short message and no new check." },
+        { "", "/allset talentpoints off turns this off (and on turns it back on); the number still shows." },
+        { "", "Players whose AllSet is older than this version show \"Unspent talent points: Unknown, older AllSet\" and aren't judged on it." },
+    } },
+    { "0.11-alpha", {
+        { "", "AllSet's icon is sharper: the gauntlet fills more of the icon, with stronger contrast and darker corners." },
+    } },
+    { "0.10-alpha", {
+        { "", "AllSet has its own icon in the AddOns list and in the add-on menu next to the minimap: an armoured gauntlet giving a thumbs-up." },
+    } },
+    { "0.9-alpha", {
+        { "", "No changes for players. Inside, every hidden message AllSet sends is defined in one place (Messages.lua), and the tests check every message against it. The messages on the wire are the same as in 0.8-alpha." },
+    } },
+    { "0.8-alpha", {
+        { "", "The description in the game's AddOns list says what AllSet does now: badges for has AllSet, no AllSet, not ready and offline, each player's details, and required add-ons." },
+    } },
+    { "0.7-alpha", {
+        { "Every player's details show their add-ons.", "\"AddOns: 12 of 14 loaded\", then each add-on that isn't loaded with its state (Disabled, Out of date and so on). Required add-ons that fail are orange and say \"required\"; one that isn't installed shows as \"Missing, required\"." },
+        { "", "/allset require also finds add-ons your group members have, not only your own." },
+        { "", "Changing your required list sends nothing to the group: badges and details update right away from what AllSet already knows." },
+        { "", "Checks are lighter: after the first check of a session, each player answers with one short message, and add-on lists are sent again only when someone's add-ons change." },
+        { "", "When a player turns on an add-on or reloads with different add-ons, their details and your chat line update by themselves." },
+        { "", "Players whose AllSet is older than this version show \"AddOns: Unknown, older AllSet\". Everyone needs this version for add-on checks; the old messages are gone." },
+    } },
+    { "0.6-alpha", {
+        { "", "No changes in the game. The download no longer contains the install scripts by mistake (0.4-alpha and 0.5-alpha did), so the install scripts accept it again. From this version on, new versions are on GitHub only, not on CurseForge." },
+    } },
+    { "0.5-alpha", {
+        { "", "No changes for players. Inside, AllSet now keeps three things apart: what players reported, the rules that judge it (Rules.lua, with the rules AllSet ships in one table) and what badges, the overlay and chat lines show. This prepares sharing more about each player later." },
+    } },
+    { "0.4-alpha", {
+        { "No false \"No AllSet\" when messages are held back.", "The game can refuse add-on messages when too many are sent at once or in restricted content. AllSet now sends them again instead of losing them, and an answer that arrives after the 3-second wait still turns that player's orange badge green (or \"Not ready\", with their add-ons). [Post to group] uses the corrected result." },
+        { "", "Lighter in raids: a burst of group changes or answers is handled once per frame instead of once per event, and players who leave the group are forgotten." },
+    } },
+    { "0.3-alpha", {
+        { "Required add-ons.", "Keep a list of up to 10 add-ons everyone in your group must have: /allset require <name> adds one of your own add-ons (part of its name is enough), /allset unrequire <name> removes one, /allset addons shows the list. The list is saved for your account." },
+        { "", "With a list, every check also asks each player's AllSet about those add-ons. A player who has AllSet but is missing one, or has it disabled, out of date or unable to load, gets the orange badge. Their overlay says \"Not ready\" and lists only the add-ons that fail, in the AddOns menu's words." },
+        { "", "Your chat line names them, for example \"Not ready: Cira Moonwhisper (BugSack: Disabled)\". [Post to group] tells each of them what to do: \"turn on BugSack in the AddOns menu\", \"install Details\"." },
+        { "", "When a not-ready player reloads, AllSet checks again by itself, so they turn green once their add-ons are fixed." },
+        { "", "Players whose AllSet is older than this version can't report add-ons; they show \"Required add-ons: Unknown, older AllSet\"." },
+        { "", "With an empty list (the default) nothing changes." },
+    } },
+    { "0.2-alpha", {
+        { "", "No changes for players. First version on the CurseForge alpha channel, for testers." },
+    } },
+    { "0.1", {
+        { "", "First release, for WoW Forever." },
+        { "", "/allset puts a badge on every player in your group frames: has AllSet, doesn't have it, offline, or checking." },
+        { "", "Click a badge for that player's details: role, level, class, AllSet, location and status (online, AFK, dead, ghost, or offline and for how long). The details stay current while open." },
+        { "", "One private chat line after each check, with [Post to group] to tell the missing players where to get it. Long lists go over several lines; nothing is cut short." },
+        { "", "Checks again by itself when someone joins or comes online, if you've run a check this session. A player who installs AllSet turns green as soon as they log in." },
+        { "", "Green and grey badges go away after 2 minutes; orange ones stay. Right-click a badge or type /allset hide to hide them all. Badges are hidden during combat." },
+        { "", "Works in parties, raids and instance groups. Also in the add-on menu next to the minimap." },
+    } },
+}
