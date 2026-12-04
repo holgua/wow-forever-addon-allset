@@ -17,7 +17,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 
 | File | What it does |
 | --- | --- |
-| `Comm.lua` | Hidden add-on messages (prefix `AllSet`, protocol 2): what AllSet does with each message type, the send queue within the add-on message allowance, rows in parts, traffic counts for the Network tab. |
+| `Comm.lua` | Hidden add-on messages (prefix `AllSet`, protocol 3): what AllSet does with each message type, the send queue within the add-on message allowance, rows in parts, traffic counts for the Network tab. |
 | `Messages.lua` | The one place that defines the messages (`PR.MESSAGES`, `PR.Encode`/`PR.Decode`); a test checks every message sent against it. |
 | `Items.lua` | The one place that defines what players share (`PR.ITEMS`: add-ons, talents, bags, equipment, reagents, food and potions, pet food, Pawn upgrades, class trainer, on-demand lists), how each is read and decoded, fingerprints. |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`); the group table's fingerprints, asks and rows in parts; read and write counts. |

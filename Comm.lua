@@ -7,7 +7,7 @@ ns.PR = PR
 _G.AllSet = PR
 
 PR.PREFIX = "AllSet"
-PR.PROTOCOL = 2
+PR.PROTOCOL = 3
 
 local function ReadVersion()
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -145,6 +145,41 @@ local allowance, allowanceAt = ALLOWANCE, nil
 
 local Enqueue
 local function MyGUID() return UnitGUID("player") or "" end
+local function MyId() return PR.ShortId(MyGUID()) end
+local function KeyOf(name) local item = PR.ITEM_BY_NAME[name]; return item and item.key or name end
+local function NameOfKey(key) local item = key and PR.ITEM_BY_KEY[key]; return item and item.name or key end
+
+-- Fingerprints (protocol 3): queries and hellos carry every item, F messages only those changed since they were last
+-- sent; what doesn't fit in one message follows in F messages, so no message is over 255 bytes.
+local announced = {}       -- [item name] = the fingerprint or inline value last sent in a Q, H or F message
+local function OwnList(changedOnly)
+    local list = {}
+    for _, item in ipairs(PR.ITEMS) do
+        local fp = PR.OwnRow(item.name).fp
+        if fp and (not changedOnly or announced[item.name] ~= fp) then list[#list + 1] = { item.name, fp } end
+    end
+    return list
+end
+
+-- The messages that carry these fingerprints: the first of this type with these fields, the rest in F messages
+local function WithFingerprints(kind, fields, list)
+    for _, x in ipairs(list) do announced[x[1]] = x[2] end
+    local msgs, i = {}, 1
+    repeat
+        fields.fingerprints = ""
+        local room, field = PR.MSG_MAX - #PR.Encode(kind, fields), ""
+        while list[i] do
+            local one = PR.EncodeFingerprints({ list[i] })
+            if field ~= "" and #field + 1 + #one > room then break end
+            field = field == "" and one or (field .. "," .. one)
+            i = i + 1
+        end
+        fields.fingerprints = field
+        msgs[#msgs + 1] = PR.Encode(kind, fields)
+        kind, fields = "F", { id = MyId() }
+    until not list[i]
+    return msgs
+end
 
 local resultNames
 local function Outcome(result)
@@ -177,9 +212,21 @@ local function Pump()
         C_Timer.After((1 - allowance) * REGEN + 0.01, Pump)
         return
     end
+    if item.announce and item.dirty then         -- a hello or F message is built as it leaves: the newest fingerprints
+        item.dirty = nil
+        local list = OwnList(item.announce == "F")
+        if #list == 0 then                       -- nothing changed since the last one went out
+            table.remove(queue, 1)
+            C_Timer.After(0, Pump)
+            return
+        end
+        local msgs = WithFingerprints(item.announce, { id = MyId(), checkId = "", version = PR.VERSION }, list)
+        item.msg = table.remove(msgs, 1)
+        item.rest = msgs
+    end
     if item.ask and PR.StillToAsk then
         -- Someone else asked for these rows meanwhile, or they started arriving: they come to the whole group
-        local head = PR.Encode("K", { guid = MyGUID(), item = item.ask, ids = "" })
+        local head = PR.Encode("K", { id = MyId(), item = KeyOf(item.ask), ids = "" })
         local ids = PR.StillToAsk(item.ask, item.msg:sub(#head + 1), item.at)
         if not ids then
             table.remove(queue, 1)
@@ -204,21 +251,21 @@ local function Pump()
     end
     allowance = allowance - 1
     table.remove(queue, 1)
-    if outcome == "drop" and item.channel == "WHISPER" then
-        -- The game wouldn't whisper this player (a name it can't resolve): the group channel reaches them too
-        Enqueue(item.msg, PR.GROUP, nil, nil, item.rowBytes)
-    elseif outcome == "drop" then
+    if outcome == "drop" then
         PR.net.dropped, PR.net.droppedAt = PR.net.dropped + 1, now
     else
         local b, bytes = Bucket(), #item.msg
         sentN[b], sentB[b] = sentN[b] + 1, sentB[b] + bytes
         if item.rowBytes then rowsSent[b], rowBytes[b] = rowsSent[b] + 1, rowBytes[b] + item.rowBytes end
         if item.query then querySentAt[item.query] = now end
+        for i = #(item.rest or {}), 1, -1 do     -- fingerprints that didn't fit: right after it
+            table.insert(queue, 1, { msg = item.rest[i], channel = PR.GROUP, at = item.at })
+        end
         local kind = item.msg:byte(1)
         local l = PR.net.largest[kind]
         if not l or bytes > l.bytes then
             local _, m = PR.Decode(item.msg)
-            Largest(kind, bytes, MyGUID(), m and m.item)
+            Largest(kind, bytes, MyGUID(), m and NameOfKey(m.item))
         end
     end
     C_Timer.After(SEND_GAP, Pump)
@@ -238,20 +285,17 @@ function PR.Send(msg, channel, target, ask) Enqueue(msg, channel, target, ask) e
 -- hello, so that its version is heard too).
 local function Announce(kind)
     if not PR.GroupChannel() then return end
-    local fields = { version = PR.VERSION, guid = UnitGUID("player") or "", fingerprints = PR.OwnFingerprints() }
     for _, q in ipairs(queue) do
         if q.announce then
-            if kind == "H" then q.announce = "H" end
-            q.msg = PR.Encode(q.announce, fields)
+            if kind == "H" then q.announce, q.msg = "H", "H" end
+            q.dirty = true
             return
         end
     end
-    queue[#queue + 1] = { msg = PR.Encode(kind, fields), channel = PR.GROUP, at = GetTime(), announce = kind }
+    queue[#queue + 1] = { msg = kind, channel = PR.GROUP, at = GetTime(), announce = kind, dirty = true }
     if not sending then sending = true; Pump() end
 end
 
--- The messages the send queue expects it may send right now (the allowance, ALLOWANCE at most, regained REGEN
--- seconds a message; the game's real numbers on Forever aren't measured yet), and ALLOWANCE
 function PR.Allowance()
     local now = GetTime()
     local have = math.min(ALLOWANCE, allowance + (allowanceAt and (now - allowanceAt) / REGEN or ALLOWANCE))
@@ -283,11 +327,13 @@ function PR.SendQuery(checkId, guids)
     for k, at in pairs(querySentAt) do                     -- answers to a check over 2 min ago aren't timed any more
         if GetTime() - at > 120 then querySentAt[k] = nil end
     end
-    local function Query(ids, fps)
-        return PR.Encode("Q", { checkId = checkId, guid = MyGUID(), ids = ids, fingerprints = fps })
+    local function Query(ids)
+        return PR.Encode("Q", { id = MyId(), checkId = checkId, ids = ids, fingerprints = "" })
     end
     if not guids or #guids == 0 then
-        Enqueue(Query("", PR.OwnFingerprints()), PR.GROUP, nil, nil, nil, id)
+        local msgs = WithFingerprints("Q", { id = MyId(), checkId = checkId, ids = "" }, OwnList())
+        Enqueue(msgs[1], PR.GROUP, nil, nil, nil, id)
+        for i = 2, #msgs do Enqueue(msgs[i], PR.GROUP) end
         return
     end
     local cur = ""
@@ -299,9 +345,11 @@ function PR.SendQuery(checkId, guids)
     if cur ~= "" then Enqueue(Query(cur), PR.GROUP, nil, nil, nil, id) end
 end
 
+-- The answer to a query: a hello that carries the query's id
 local function SendAnswer(checkId)
-    PR.Send(PR.Encode("A", { checkId = checkId, version = PR.VERSION, guid = MyGUID(),
-                             fingerprints = PR.OwnFingerprints() }), PR.GROUP)
+    for _, msg in ipairs(WithFingerprints("H", { id = MyId(), checkId = checkId, version = PR.VERSION }, OwnList())) do
+        PR.Send(msg, PR.GROUP)
+    end
 end
 
 function PR.SendHello() Announce("H") end
@@ -311,7 +359,7 @@ function PR.SendFingerprints() Announce("F") end
 -- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each. An ask for the same row
 -- that is still waiting in the queue takes in as many of them as fit.
 function PR.SendAsk(item, guids, channel)
-    local head = PR.Encode("K", { guid = MyGUID(), item = item, ids = "" })        -- ends with ";"
+    local head = PR.Encode("K", { id = MyId(), item = KeyOf(item), ids = "" })        -- ends with ";"
     local waiting = {}
     for _, q in ipairs(queue) do
         if q.ask == item and q.channel == channel then waiting[#waiting + 1] = q end
@@ -337,7 +385,7 @@ end
 -- One of this client's rows, split so that no message is longer than the game allows
 function PR.RowMessages(item, row)
     local head = function(part, parts)
-        return PR.Encode("I", { guid = MyGUID(), item = item, fp = row.fp, part = part .. "/" .. parts, value = "" })
+        return PR.Encode("I", { id = MyId(), item = KeyOf(item), fp = row.fp, part = part .. "/" .. parts, value = "" })
     end
     local room = PR.MSG_MAX - #head(99, 99)
     local chunks, value = {}, row.value
@@ -409,94 +457,102 @@ function PR.ForgetIncoming(inGroup)
     end
 end
 
-local function Valid(guid) return guid and guid ~= "" and guid ~= MyGUID() end
-
--- The fingerprints field as a table; nil from an AllSet older than protocol 2, "newer" from one newer than this one
-local function Fingerprints(protocol, text)
-    protocol = tonumber(protocol)
-    if protocol and protocol > PR.PROTOCOL then return "newer" end
-    if protocol ~= PR.PROTOCOL or not text then return nil end
-    return PR.DecodeFingerprints(text)
-end
-
 -- Whether a query is for this player: to everyone, or naming this player (asked again, the answer didn't arrive)
 local function ForMe(ids)
     if not ids or ids == "" then return true end
     return ("," .. ids .. ","):find("," .. PR.ShortId(MyGUID()) .. ",", 1, true) ~= nil
 end
 
--- Incoming
-function PR.OnAddonMessage(text, channel)
+-- Incoming. sender: the name the game gives with the message (CHAT_MSG_ADDON), to tell apart two members whose GUIDs
+-- end the same, and to know who sent a message of another protocol, whose fields this AllSet can't read.
+function PR.OnAddonMessage(text, channel, sender)
     local kind, m = PR.Decode(text)
-    if kind and m.guid == MyGUID() then return end            -- our own, echoed back: every type carries the sender
-    local b, bytes = Bucket(), #(text or "")
+    local protocol = kind and tonumber(m.protocol)
+    -- Protocol 3 on: every message starts with the protocol and the sender's id. An older layout (protocols 2 and 1:
+    -- "H;2;<version>;<GUID>;...", "A;<checkId>;2;...") has no such id: its sender by name only.
+    local layout3 = protocol and protocol >= 3 and m.id and #m.id == 8
+    if not kind and text and text:byte(1) == 65 and text:byte(2) == 59 then kind, protocol = "A", 2 end   -- "A;"
+    if not kind or not protocol then return end                -- a type this AllSet doesn't know: ignored on purpose
+    if protocol == PR.PROTOCOL and not layout3 then return end -- broken: no sender
+    local guid = PR.SenderGUID and PR.SenderGUID(layout3 and m.id or nil, sender)
+    if guid == MyGUID() then return end                        -- our own, echoed back
+    local b, bytes = Bucket(), #text
     recvN[b], recvB[b] = recvN[b] + 1, recvB[b] + bytes
-    if kind then
-        local l = PR.net.largest[text:byte(1)]
-        if not l or bytes > l.bytes then Largest(text:byte(1), bytes, m.guid, m.item) end
-    end
+    local item = layout3 and m.item and PR.ITEM_BY_KEY[m.item]
+    local l = PR.net.largest[text:byte(1)]
+    if not l or bytes > l.bytes then Largest(text:byte(1), bytes, guid, item and item.name or nil) end
+    if not guid then return end                                -- not in the group (any more)
     -- Any message from another player's AllSet: it is still there (Core.lua watches for one that goes silent)
-    if kind and Valid(m.guid) and PR.players[m.guid] then PR.Put(m.guid, "allset.heardAt", GetTime(), "network") end
+    if PR.players[guid] then PR.Put(guid, "allset.heardAt", GetTime(), "network") end
+    if protocol ~= PR.PROTOCOL then
+        -- Another protocol: that player has AllSet, an older or a newer one; nothing is asked of them. A query from
+        -- protocol 3 on is answered: every AllSet from 3 on reads the answer up to its fingerprints.
+        if kind == "Q" and layout3 and m.checkId and m.checkId ~= "" and ForMe(m.ids) then
+            SendAnswer(m.checkId)
+        end
+        if kind == "Q" or kind == "H" or kind == "A" then
+            PR.OnSeen(guid, nil)
+            PR.OnFingerprints(guid, (layout3 and protocol > PR.PROTOCOL) and "newer" or nil)
+        end
+        return
+    end
     if kind == "Q" then
-        if not m.checkId or m.checkId == "" or not Valid(m.guid) then return end   -- broken, or our own query
+        if not m.checkId or m.checkId == "" then return end      -- broken
         -- Answer even in combat: Forever blocks some add-on messages in combat, but where it doesn't,
         -- the leader still sees this player correctly.
         if ForMe(m.ids) then
             if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- bags, durability: as they are right now
             SendAnswer(m.checkId)
         end
-        if PR.OnSeen then PR.OnSeen(m.guid, nil) end          -- whoever asks has AllSet too
-        if (not m.ids or m.ids == "") and PR.OnQueryHeard then
-            PR.OnQueryHeard(m.checkId, m.guid)
-            if m.fingerprints and PR.OnFingerprints then PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints)) end
+        PR.OnSeen(guid, nil)                                     -- whoever asks has AllSet too
+        if not m.ids or m.ids == "" then
+            PR.OnQueryHeard(m.checkId, guid)
+            PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints))
         end
-    elseif kind == "A" then
-        if not (m.checkId and Valid(m.guid) and PR.OnSeen) then return end
+    elseif kind == "H" and m.checkId and m.checkId ~= "" then  -- the answer to a query
         local asked = querySentAt[m.checkId]
-        if asked then Note(PR.net.answer, GetTime() - asked, m.guid) end
-        local late = PR.OnSeen(m.guid, m.version, m.checkId)
-        PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints))
-        if late and PR.OnLateAnswer then PR.OnLateAnswer(m.guid) end
+        if asked then Note(PR.net.answer, GetTime() - asked, guid) end
+        local late = PR.OnSeen(guid, m.version, m.checkId)
+        PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints))
+        if late and PR.OnLateAnswer then PR.OnLateAnswer(guid) end
     elseif kind == "H" then
-        if not (Valid(m.guid) and PR.OnSeen) then return end
-        PR.OnSeen(m.guid, m.version, nil, true)
-        PR.OnFingerprints(m.guid, Fingerprints(m.protocol, m.fingerprints), true, true)
-    elseif kind == "F" then
-        local fps = Fingerprints(m.protocol, m.fingerprints)
-        if Valid(m.guid) and type(fps) == "table" and PR.OnFingerprints then PR.OnFingerprints(m.guid, fps, true) end
+        PR.OnSeen(guid, m.version, nil, true)
+        PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, true)
+    elseif kind == "F" then                                    -- only the items that changed
+        PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, false, true)
     elseif kind == "K" then
-        if tonumber(m.protocol) ~= PR.PROTOCOL or not Valid(m.guid) or not m.item or not m.ids then return end
+        if not item or not m.ids then return end
         local me = PR.ShortId(MyGUID())
         for id in m.ids:gmatch("[^,]+") do
-            if id == me then SendRow(m.guid, m.item); break end
+            if id == me then SendRow(guid, item.name); break end
         end
-        if PR.OnAskHeard then PR.OnAskHeard(m.item, m.ids) end   -- the rows come to the group: no need to ask too
+        if PR.OnAskHeard then PR.OnAskHeard(item.name, m.ids) end   -- the rows come to the group: no need to ask too
     elseif kind == "I" then
-        local guid, item, fp, value = m.guid, m.item, m.fp, m.value
+        local fp, value = m.fp, m.value
         local part, total = (m.part or ""):match("^(%d+)/(%d+)$")
         part, total = tonumber(part), tonumber(total)
-        if tonumber(m.protocol) ~= PR.PROTOCOL or not Valid(guid) or not PR.ITEM_BY_NAME[item] or not fp or fp == ""
-           or not part or not total or part < 1 or part > total or total > 40 or not value then return end
-        if PR.WantsRow and not PR.WantsRow(guid, item, fp) then return end    -- held already, or not in the group
-        local key = guid .. "|" .. item .. "|" .. fp
+        if not item or not fp or fp == "" or not part or not total or part < 1 or part > total or total > 40
+           or not value then return end
+        local name = item.name
+        if PR.WantsRow and not PR.WantsRow(guid, name, fp) then return end    -- held already, or not in the group
+        local key = guid .. "|" .. name .. "|" .. fp
         local r = incoming[key]
         if not r or r.total ~= total then r = { parts = {}, sizes = {}, total = total }; incoming[key] = r; Expire(key, r) end
         r.parts[part], r.sizes[part], r.at = value, #text, GetTime()
         local got = 0
         for i = 1, r.total do if r.parts[i] then got = got + 1 end end
-        if PR.OnRowPart then PR.OnRowPart(guid, item, got, r.total, fp) end
+        if PR.OnRowPart then PR.OnRowPart(guid, name, got, r.total, fp) end
         if got < r.total then return end
         incoming[key] = nil
         local whole = table.concat(r.parts)
         if PR.Fingerprint(whole) ~= fp then                     -- a part from another version of the row
-            if PR.OnRowLost then PR.OnRowLost(guid, item) end
+            if PR.OnRowLost then PR.OnRowLost(guid, name) end
             return
         end
         local size = 0
         for i = 1, r.total do size = size + r.sizes[i] end
         local bk = Bucket()
         rowsRecv[bk], rowBytes[bk] = rowsRecv[bk] + 1, rowBytes[bk] + size
-        if PR.OnRow then PR.OnRow(guid, item, fp, whole) end
+        if PR.OnRow then PR.OnRow(guid, name, fp, whole) end
     end
-    -- any other type: ignored on purpose
 end

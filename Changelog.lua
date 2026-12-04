@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "0.107-alpha", {
+        { "Items without durability, judged by age only.", "A ring or idol's tooltip drops the \"Durability None\" row and the durability line of the scale, and says Condition is what age leaves." },
+    } },
     { "0.106-alpha", {
         { "Class trainer.", "Opening the list of spells you can learn no longer shows an error." },
     } },
