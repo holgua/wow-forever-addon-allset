@@ -78,9 +78,9 @@ end
 -- foodList rows and of everything in their bagContents row once fetched (the details panel's tooltips, the bag
 -- window), as this client's game knows them: game.itemNames = { [item ID] = name }, for those items now, and with
 -- them, by item ID, their quality (0 Poor to 7 Heirloom, for the colour of the name, game.itemQualities), the level
--- they require (0 for none, game.itemRequiredLevels) and their icon (a file ID, game.itemIcons), all from C_Item.GetItemInfo. Names don't change, so the game
--- is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is written only when a
--- name is added or an item is gone.
+-- they require (0 for none, game.itemRequiredLevels) and their icon (a file ID, game.itemIcons), all from
+-- C_Item.GetItemInfo. Names don't change, so the game is asked only for an ID that has none yet (and to load it when
+-- it hasn't), and the cache is written only when a name is added or an item is gone.
 -- Read for the player whose panel is open, right before it redraws.
 local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
 local NONE = {}
