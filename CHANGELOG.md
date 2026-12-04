@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.118-alpha
+
+- **An empty Ranged slot you can't use says so.** In the details panel it is dimmed, and its tooltip lists the ranged weapons the class could learn ("Bows, Crossbows, Guns, Thrown: not learned", or "Paladin: none to learn"); it no longer counts in Condition.
+
 ## 0.117-alpha
 
 - **Empty slot bars as wide as the others.** The dark red bar next to an empty slot on the paper doll now has the same black border and width as the green bars.
