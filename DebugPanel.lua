@@ -241,7 +241,7 @@ local function ReagentsGroup(guid)
 end
 
 -- Buff food, plain food, drinks, health potions and mana potions that fit the player's level, each row with the source
--- and age of the food row it comes from. No Drinks and no Mana potions row for a player without mana. Pet food last,
+-- and age of the food row it comes from. No Drinks and no Good mana potions row for a player without mana. Pet food last,
 -- for a hunter only, from the petFood row.
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
@@ -258,17 +258,17 @@ local function FoodGroup(guid)
         local status = row and ("Unknown, the game didn't say" .. Tag(guid, "food")) or ROW_STATUS[PR.RowStatus(guid, "food")]
         Add(rows, "Buff food", status)
         Add(rows, "Plain food", status)
-        Add(rows, "Health potions", status)
+        Add(rows, "Good health potions", status)
     else
         Row(rows, "Buff food", tostring(row.buff), guid, "food")
         Row(rows, "Plain food", tostring(row.food), guid, "food")
         if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
         if not row.potions then                                              -- an AllSet from before potions
-            Row(rows, "Health potions", ROW_STATUS.older, guid, "food")
-            if row.drinks then Row(rows, "Mana potions", ROW_STATUS.older, guid, "food") end
+            Row(rows, "Good health potions", ROW_STATUS.older, guid, "food")
+            if row.drinks then Row(rows, "Good mana potions", ROW_STATUS.older, guid, "food") end
         else
-            Row(rows, "Health potions", tostring(row.healthPotions), guid, "food")
-            if row.manaPotions then Row(rows, "Mana potions", tostring(row.manaPotions), guid, "food") end
+            Row(rows, "Good health potions", tostring(row.healthPotions), guid, "food")
+            if row.manaPotions then Row(rows, "Good mana potions", tostring(row.manaPotions), guid, "food") end
         end
     end
     PetFoodRow(rows, guid)

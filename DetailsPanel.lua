@@ -9,8 +9,8 @@
 --              when a trainer spell came in after it; Available spells: "None" in green or the number, a tooltip lists them
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
---   Consumables  Buff food, Plain food, Drinks, Health potions and Mana potions each a bar "3 left" (Drinks and Mana
---              potions only with mana), filled by what is left: green, yellow, red.
+--   Consumables  Buff food, Plain food, Drinks, Good health potions and Good mana potions each a bar "3 left" (Drinks
+--              and Good mana potions only with mana), filled by what is left: green, yellow, red.
 --   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
@@ -188,8 +188,8 @@ local TIP = {
     buff = { item = "foodList", title = "Buff food", kind = "buff", scale = "supply" },
     food = { item = "foodList", title = "Plain food", kind = "food", scale = "supply" },
     drink = { item = "foodList", title = "Drinks", kind = "drink", scale = "supply" },
-    health = { item = "foodList", title = "Health potions", kind = "health", scale = "potions" },
-    mana = { item = "foodList", title = "Mana potions", kind = "mana", scale = "potions" },
+    health = { item = "foodList", title = "Good health potions", kind = "health", scale = "potions" },
+    mana = { item = "foodList", title = "Good mana potions", kind = "mana", scale = "potions" },
 }
 local specialTip = {}       -- [bag type] = the tooltip of that type's bar
 local function SpecialTip(t)
@@ -214,8 +214,10 @@ local function BagsGroup(guid)
     return Grp("Bags", rows)
 end
 
--- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Health potions and Mana
--- potions, all from the food row. No Drinks and no Mana potions without mana.
+-- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Good health potions and
+-- Good mana potions, all from the food row. No Drinks and no Good mana potions without mana. "Good" (Holger, 4 Dec 2026,
+-- after user tests: players didn't see that only potions strong enough count; "Useful health potions" didn't fit the
+-- 110 px key column): a potion that restores at least PR.POTION_MIN_SHARE percent, the count left on the bar.
 local function ConsumablesGroup(guid)
     local rows = L()
     local food = PR.Row(guid, "food")
@@ -224,18 +226,18 @@ local function ConsumablesGroup(guid)
         Add(rows, "Buff food", why)
         Add(rows, "Plain food", why)
         Add(rows, "Drinks", why)
-        Add(rows, "Health potions", why)
-        Add(rows, "Mana potions", why)
+        Add(rows, "Good health potions", why)
+        Add(rows, "Good mana potions", why)
     else
         Supply(rows, "Buff food", food.buff, TIP.buff)
         Supply(rows, "Plain food", food.food, TIP.food)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
         if not food.potions then                                            -- an AllSet from before potions
-            Add(rows, "Health potions", ROW_STATUS.older)
-            if food.drinks then Add(rows, "Mana potions", ROW_STATUS.older) end
+            Add(rows, "Good health potions", ROW_STATUS.older)
+            if food.drinks then Add(rows, "Good mana potions", ROW_STATUS.older) end
         else
-            Potions(rows, "Health potions", food.healthPotions, TIP.health)
-            if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana) end
+            Potions(rows, "Good health potions", food.healthPotions, TIP.health)
+            if food.manaPotions then Potions(rows, "Good mana potions", food.manaPotions, TIP.mana) end
         end
     end
     return Grp("Consumables", rows)
@@ -458,7 +460,7 @@ local BAR_SCALES = {          -- bands (from, to, colour), the tick labels at 0,
     supply = { max = SUPPLY_FULL, at = { 0, 5, 10, SUPPLY_FULL }, colors = { RED, YELLOW, GREEN },
                ticks = { "0", "5", "10", SUPPLY_FULL .. " or more" } },
     potions = { max = POTIONS_FULL, at = { 0, 1, 3, POTIONS_FULL }, colors = { RED, YELLOW, GREEN },
-                ticks = { "0", "1", "3", POTIONS_FULL .. " or more" } },
+                ticks = { "0", "1", "3", POTIONS_FULL .. " or more left" } },     -- the bar's words
 }
 local BAR_SCALE_W, BAR_STRIP_W, BAR_SCALE_LINES = 240, 224, 2
 local barScale
@@ -513,10 +515,7 @@ end
 local GREY = 0.5
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
 local WHY = { l = "too low", h = "too high", w = "too little" }
--- A potion's share of the player's health (mana potions: mana), the reason it counts or not: "16% of health"
-local function Share(tip, it)
-    return it.share and ("%d%% of %s"):format(it.share, tip.kind == "mana" and "mana" or "health") or nil
-end
+local DIM = 0.72
 local function BagsTooltip(T, guid, tip, list)
     local any = false
     for _, b in ipairs(list.bags) do
@@ -528,13 +527,13 @@ local function BagsTooltip(T, guid, tip, list)
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
 end
+-- Food and drink: what counts, its count and required level, then what doesn't and why ("Level 1, too low")
 local function FoodTooltip(T, guid, tip, list)
     local reqs = PR.Get(guid, "game.itemRequiredLevels")
     local any, out = false, false
     for _, it in ipairs(list.items) do
         if it[tip.kind] and not it.why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                            Share(tip, it) or Level(reqs and reqs[it.itemID]),
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(reqs and reqs[it.itemID]),
                             1, 1, 1, 1, 1, 1)
             any = true
         elseif it[tip.kind] then out = true end
@@ -546,10 +545,51 @@ local function FoodTooltip(T, guid, tip, list)
     for _, it in ipairs(list.items) do
         if it[tip.kind] and it.why then
             local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
-            local why = it.why == "s" and "Never counted"
-                or (it.why == "w" and Share(tip, it) and (Share(tip, it) .. ", too little"))
-                or (reqs and reqs[it.itemID] and (Level(reqs[it.itemID]) .. ", " .. WHY[it.why]))
+            local why = reqs and reqs[it.itemID] and (Level(reqs[it.itemID]) .. ", " .. WHY[it.why])
                 or (WHY[it.why]:gsub("^%l", string.upper))
+            T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
+        end
+    end
+end
+-- Good health and mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why):
+-- the rule once, in plain words, under the title, "Each heals at least 10% of full health (94)" (the number from this
+-- client's view of the player's maximum, game.healthMax and game.manaMax, left out when unknown); then each potion that
+-- counts with what one of them restores, "heals 34%"; then "Not counted", each with why: "heals only 9%", "needs level
+-- 21". Healthstones aren't potions and are left out. A potion judged by level (the owner's game didn't say the maximum)
+-- shows its level, as food does.
+local POTION_WORDS = {
+    health = { rule = "Each heals at least %d%% of full health", verb = "heals", max = "game.healthMax" },
+    mana = { rule = "Each restores at least %d%% of full mana", verb = "restores", max = "game.manaMax" },
+}
+local function PotionTooltip(T, guid, tip, list)
+    local w, min = POTION_WORDS[tip.kind], PR.POTION_MIN_SHARE
+    local rule = w.rule:format(min)
+    local max = PR.Get(guid, w.max)
+    if type(max) == "number" and max > 0 then rule = ("%s (%d)"):format(rule, math.ceil(max * min / 100)) end
+    T:AddLine(rule, DIM, DIM, DIM, true)
+    local reqs = PR.Get(guid, "game.itemRequiredLevels")
+    local any, out = false, false
+    for _, it in ipairs(list.items) do
+        if it[tip.kind] and not it.why then
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
+                            it.share and ("%s %d%%"):format(w.verb, it.share) or Level(reqs and reqs[it.itemID]),
+                            1, 1, 1, 1, 1, 1)
+            any = true
+        elseif it[tip.kind] and it.why ~= "s" then out = true end
+    end
+    if not any then T:AddLine("None", GREY, GREY, GREY) end
+    if not out then return end
+    T:AddLine("Not counted", 1, 0.82, 0)
+    local names = PR.Get(guid, "game.itemNames")
+    for _, it in ipairs(list.items) do
+        if it[tip.kind] and it.why and it.why ~= "s" then
+            local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
+            local req = reqs and reqs[it.itemID]
+            local why
+            if it.why == "w" and it.share then why = ("%s only %d%%"):format(w.verb, it.share)
+            elseif it.why == "h" and req then why = "needs level " .. req
+            elseif req then why = Level(req) .. ", " .. WHY[it.why]
+            else why = WHY[it.why]:gsub("^%l", string.upper) end
             T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
         end
     end
@@ -625,6 +665,7 @@ local function BarTooltip(tip, guid)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return
+    elseif POTION_WORDS[tip.kind] then PotionTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
         local open = PR.BagWindowShows and PR.BagWindowShows(tip.bagKind or "")
