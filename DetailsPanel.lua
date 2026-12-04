@@ -2,6 +2,9 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
+--   AddOns     One list, no key (Holger, 4 Dec 2026): every add-on the player has once, by its title, its libraries and
+--              modules left out, A to Z, then the ones not loaded in grey with why, "Auctionator (disabled)";
+--              hovering it shows each one's version
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
@@ -43,6 +46,45 @@ end
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
+
+-- The AddOns list (Holger, 4 Dec 2026): the main add-ons of the addons row (Items.lua groups them on the player's
+-- client), loaded ones A to Z in white, then the others A to Z in grey with the game's word for why, "(disabled)".
+-- Made again only when the row changes. Its tooltip lists each one's version, from the same row.
+local ADDONS_TIP = "addons"
+local GREY_CODE = "|cff808080"
+local function NotLoaded(g) return g.letter ~= "L" end
+local function GroupLabel(g)
+    if not NotLoaded(g) then return g.name end
+    return g.name .. " (" .. PR.AddOnStateInfo(g.letter).label:lower() .. ")"
+end
+local addonsText = {}            -- [the row's decoded value] = text
+local function AddOnsText(row)
+    local t = addonsText[row]
+    if t then return t end
+    local parts = {}
+    for _, g in ipairs(row.groups) do if not NotLoaded(g) then parts[#parts + 1] = g.name end end
+    for _, g in ipairs(row.groups) do
+        if NotLoaded(g) then parts[#parts + 1] = GREY_CODE .. GroupLabel(g) .. "|r" end
+    end
+    t = #parts > 0 and table.concat(parts, ", ") or "None"
+    for k in pairs(addonsText) do addonsText[k] = nil end      -- only the latest: a row is replaced, never edited
+    addonsText[row] = t
+    return t
+end
+-- The groups in the list's order: loaded first, then the others
+function PR.AddOnsInOrder(row)
+    local out = {}
+    for _, g in ipairs(row.groups) do if not NotLoaded(g) then out[#out + 1] = g end end
+    for _, g in ipairs(row.groups) do if NotLoaded(g) then out[#out + 1] = g end end
+    return out
+end
+local function AddOnsGroup(guid)
+    local rows = L()
+    local status = PR.RowStatus(guid, "addons")
+    if status ~= "here" then pool.List(rows, Status(guid, "addons"))
+    else pool.List(rows, AddOnsText(PR.Row(guid, "addons")), ADDONS_TIP) end
+    return Grp("AddOns", rows)
+end
 
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
 local unspentText = {}
@@ -493,6 +535,19 @@ local function BarValue(guid, tip)
                  mana = food.manaPotions })[tip.kind]
     return n
 end
+-- The AddOns list's tooltip: each add-on in the list's order with its version, as its TOC writes it; the ones not
+-- loaded in grey
+local function AddOnsTooltip(guid)
+    local T = GameTooltip
+    T:SetText("AddOns", 1, 1, 1)
+    local row = PR.Row(guid, "addons")
+    if not row then T:AddLine(ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown", GREY, GREY, GREY); return end
+    for _, g in ipairs(PR.AddOnsInOrder(row)) do
+        local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
+        local c = NotLoaded(g) and GREY or 1
+        T:AddDoubleLine(GroupLabel(g), v or "Unknown", c, c, c, v and c or GREY, v and c or GREY, v and c or GREY)
+    end
+end
 local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
@@ -507,6 +562,7 @@ end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
 function PR.DetailsTipStamp(tip, guid)
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
+    if tip == ADDONS_TIP then local e = PR.CacheEntry(guid, "addons"); return "addons", e and e.fp end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
     local status = PR.RowStatus(guid, tip.item)
@@ -520,6 +576,7 @@ end
 -- colour of its share, what wear & tear is, then the scale.
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
+    if tip == ADDONS_TIP then AddOnsTooltip(guid); return end
     if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
@@ -899,7 +956,8 @@ function PR.DetailsPanelModel(guid)
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
     model.sub2 = state.zone or "Location unknown"
-    g[1], g[2], g[3], g[4], g[5] = TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid), EquipmentGroup(guid), nil
+    g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid),
+                                         EquipmentGroup(guid), nil
     model.tabs = Tabs(guid)
     return model
 end

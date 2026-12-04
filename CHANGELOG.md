@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.81-alpha
+
+- **AddOns on the details panel.** A new AddOns section at the top lists the player's add-ons, each one once, by the name the game's AddOns list shows: Questie, not its libraries, and Deadly Boss Mods, not each of its modules. Loaded add-ons come first, A to Z, then the ones that aren't loaded, in grey with why: "Auctionator (disabled)". The list breaks only between add-ons, never inside a name. Hover it for each add-on's version.
+- The details panel is a little taller. On a screen too short for it, it flows into two columns, as it already did on small screens.
+- Each player's AllSet works out which add-ons belong together from their own add-ons' files (what each one requires, folder names such as Bagnon_Config, and libraries such as Ace3 or LibStub), and sends that with its add-on list, with each add-on's version. Everyone in the group needs this version to see the grouping.
+
 ## 0.80-alpha
 
 - **Worn out at a level.** An item's tooltip now says at which character level the item is worn out by age, "Worn out at level 32", instead of how many levels behind its wearer that happens ("17.1 levels" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says "Not before level 60"; a shirt or tabard "Never".
