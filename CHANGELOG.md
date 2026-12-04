@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.94-alpha
+
+- No change for players.
+
 ## 0.93-alpha
 
 - **Fixed: Pawn's upgrade arrow missing on an empty slot.** With the off hand empty, Pawn counts a one-handed weapon in the bags as an upgrade for it, but the details panel drew the arrow only on slots with an item, so it showed nowhere. An empty slot now gets the arrow too, and its tooltip says *Pawn: an upgrade for this slot is in the bags* under *Not equipped*.
