@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.99-alpha
+
+- **Condition instead of Wear & tear.** The equipment bar and the item tooltips now say *Condition 76%*, not *Wear & tear 76% left*: one number everywhere, 100% is new, 0% worn out.
+
 ## 0.98-alpha
 
 - **A cleaner AddOns list.** Each add-on appears once by a short name (Questie, not QuestieDB or QuestieTrace; PRR, DBM, Details), with no version numbers. Hover the list for each one's full name and version.
