@@ -2890,8 +2890,8 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][4] == "Equipment: Condition = 7%;  = doll" and "Equipment/Durability" not in eq,
-      "details: Equipment: the whole character's wear & tear (three items, 13 empty slots he could fill) and the paper "
+check(dp["groups"][4] == "Equipment: Condition = 10%;  = doll" and "Equipment/Durability" not in eq,
+      "details: Equipment: the whole character's wear & tear (three items, 9 empty slots he could fill) and the paper "
       "doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r" % dp["groups"][4])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
@@ -3030,10 +3030,16 @@ check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
       and doll[17]["x"] - doll[16]["x"] - 37 == 7 and doll[18]["x"] - doll[17]["x"] - 37 == 7,
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
-check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
-      and doll[1]["border"] is None and not doll[1]["dashed"] and not doll[1]["dimmed"] and doll[1]["bar"] == 0,
+check(doll[7]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Legs" and doll[7]["text"] == ""
+      and doll[7]["border"] is None and not doll[7]["dashed"] and not doll[7]["dimmed"] and doll[7]["bar"] == 0,
       "details: an empty slot he could fill: the game's empty slot picture as the character window shows it, an empty "
-      "bar (an item at 0%%, Holger's pick B, 4 Dec 2026): %r" % doll[1])
+      "bar (an item at 0%%, Holger's pick B, 4 Dec 2026): %r" % doll[7])
+# Head, Neck and the trinkets empty at level 21 (Holger's level 22 Paladin, 4 Dec 2026): not open yet, dashed with
+# the level they open at (25, 30), no bar, not counted
+check({s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 13, 14)}
+      == {1: ("25", True, None), 2: ("25", True, None), 13: ("30", True, None), 14: ("30", True, None)},
+      "details: an empty head or neck before 25, trinket before 30: dashed with that level, no bar: %r"
+      % {s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 13, 14)})
 aw = lambda a, red=None: g47.PR.AgeWear(a, red)
 check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 73, 88, 100, 100]
       and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],
@@ -3096,9 +3102,12 @@ check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(1
 check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
-tip = w47.hover(LEAD, "Equipment/", -1)
-check(tip == (["Head", "Not equipped", "Condition  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED]),
+tip = w47.hover(LEAD, "Equipment/", -7)
+check(tip == (["Legs", "Not equipped", "Condition  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED]),
       "details: an empty slot he could fill: Not equipped in orange, Condition 0%% in red: %r" % (tip,))
+tip = w47.hover(LEAD, "Equipment/", -1)
+check(tip == (["Head", "Available from level 25"], [(0.6, 0.6, 0.6), WHITE]),
+      "details: an empty head slot at level 21: Available from level 25, no Condition: %r" % (tip,))
 
 # An item's durability in its tooltip: red below the durability rule's minimum, yellow below 50%, green
 dc = lambda c, m, mn=None: tuple(g47.PR.DurabilityColor(c, m, mn).values())
@@ -3121,11 +3130,11 @@ check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no 
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
 eqb = dp["bars"].get("Equipment/Condition")
-# and 13 empty slots he could fill at level 21, each an item at 0% (Holger's pick B, 4 Dec 2026): head, legs, main
-# hand 1; hands, waist, feet 0.75; trinkets 0.7; neck, back, wrist, finger 2, off hand 0.55 (not shirt, tabard, and
-# ranged: a paladin's relic): (62% * 2.3 + 100% * 9.4) / 11.7 = 92.5% wear & tear, 7% left, red
-check(eqb is not None and eqb[0] == 7 and eqb[1] == 100 and eqb[2] == RED
-      and dp["rows"]["Equipment/Condition"] == "7%"
+# and 9 empty slots he could fill at level 21, each an item at 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1;
+# hands, waist, feet 0.75; back, wrist, finger 2, off hand 0.55 (not shirt, tabard, ranged: a paladin's relic; not
+# head, neck and trinkets: open from 25 and 30): (62% * 2.3 + 100% * 6.45) / 8.75 = 90% wear & tear, 10% left, red
+check(eqb is not None and eqb[0] == 10 and eqb[1] == 100 and eqb[2] == RED
+      and dp["rows"]["Equipment/Condition"] == "10%"
       and list(dp["rows"]).index("Equipment/Condition") < list(dp["rows"]).index("Equipment/"),
       "details: Condition for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Condition")))
@@ -3135,8 +3144,8 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
       "details: where each item of the row is worn, from C_Item.GetItemInfoInstant (an off hand next to a two-hander "
       "can't be filled): %r" % (locs and dict(locs.items()),))
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
-SUMMARY = ["Equipment", "Condition  7%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
-           "Empty slots  13"]
+SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
+           "Empty slots  9"]
 check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
       and tip[1] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
@@ -3237,8 +3246,8 @@ check(len(tr_) == 40 and [t.name for t in tr_] == ["Raider %02d Longlastname" % 
       and len(cols_) == -(-40 // ((int(hr_) - 40 + 3) // 35)) and cols_ == [-2 + 35 * i for i in range(len(cols_))],
       "details: a raid of 40 in as many columns of tabs as the window's height needs, group order: %d tabs, "
       "columns %r, height %r" % (len(tr_), cols_, hr_))
-check(not doll[12]["dashed"] and not doll[13]["dashed"] and doll[12]["text"] == "",
-      "details: at level 21 an empty ring or trinket slot is just not equipped")
+check(not doll[12]["dashed"] and doll[12]["text"] == "" and doll[13]["dashed"] and doll[13]["text"] == "30",
+      "details: at level 21 an empty ring slot is just not equipped, a trinket slot opens at 30")
 
 # The bars use the modern unit frames' tintable health bar fill when the game has it, the old texture when it doesn't
 def bar_texture(atlas):
@@ -3254,11 +3263,15 @@ check(bar_texture(True) == "UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Statu
       "details: bars use the modern health bar atlas when the game has it")
 check(bar_texture(False) == "Interface\\TargetingFrame\\UI-StatusBar", "details: the old bar texture without it")
 
-# A slot no item fits yet at the player's level: a dashed grey frame with the level it opens at (the lowest required
-# level on WoW Forever), "Available from level 15" in its tooltip; a slot with items from level 1 is just empty
-for lvl, dashed, plain in ((10, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18}, (15, 7, 19)), (2, {2: 13, 11: 15, 12: 15, 13: 18, 14: 18, 15: 3}, (4,)),
-                           (18, {}, (2, 11, 13))):
-    wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest")])
+# A slot no item fits yet at the player's level: a dashed grey frame with the level it opens at (Head and Neck 25,
+# Trinkets 30, Shoulder 15, Holger, 4 Dec 2026; Finger 15, Back 3), "Available from level 15" in its tooltip; a slot with items from
+# level 1 is just empty
+for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14: 30}, (15, 7, 19)),
+                           (2, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14: 30, 15: 3}, (4,)),
+                           (22, {1: 25, 2: 25, 13: 30, 14: 30}, (11, 15)), (25, {13: 30, 14: 30}, (1, 2, 11)),
+                           (30, {}, (1, 2, 3, 11, 13, 14))):
+    wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest",
+                     equipped={5: 27, 16: 30}, durability={5: [90, 100], 16: [80, 105]})])
     click_minimap(wl, SOLO)
     dl = wl.details(SOLO)["doll"]
     got = {s: int(c["text"]) for s, c in dl.items() if c["dashed"]}
@@ -3371,8 +3384,8 @@ wp.run(2)
 
 # Empty slots the player could fill (Holger's pick B, 4 Dec 2026): each counts in Condition as an item at 0%. Unit
 # checks of PR.FillableSlot on hand-built cache values: the slot counts for something (not Shirt or Tabard), is open at
-# the player's level (Neck 13, Finger 15, Trinket 18, Back 3), the off hand only next to a one-handed main hand, the
-# ranged slot not for Paladins, Druids and Shamans; a Pawn upgrade in the bags makes any empty slot one
+# the player's level (Head and Neck 25, Trinket 30, Shoulder 15, Finger 15, Back 3), the off hand only next to a one-handed main hand,
+# the ranged slot not for Paladins, Druids and Shamans; a Pawn upgrade in the bags makes any empty slot one
 cp = wp.clients[LEAD]
 fill = cp.eval("""function(class, level, slot, mainLoc, upgrade)
     local g = "Player-0-FILL"
@@ -3380,10 +3393,18 @@ fill = cp.eval("""function(class, level, slot, mainLoc, upgrade)
     PR.Put(g, "game.itemEquipLocs", mainLoc and { [50016] = mainLoc } or nil, "local")
     local row = { known = true, slots = { [16] = mainLoc and { itemID = 50016 } or nil } }
     return PR.FillableSlot(g, slot, row, upgrade and { [slot] = true } or false) end""")
-check([fill("WARRIOR", 14, 11), fill("WARRIOR", 15, 11), fill("WARRIOR", 12, 2), fill("WARRIOR", 13, 2),
-       fill("WARRIOR", 17, 13), fill("WARRIOR", 18, 14), fill("WARRIOR", 2, 15), fill("WARRIOR", 3, 15),
-       fill("WARRIOR", 1, 1)] == [False, True, False, True, False, True, False, True, True],
-      "fill: a slot counts from the level it opens at: Finger 15, Neck 13, Trinket 18, Back 3, the rest from 1")
+check([fill("WARRIOR", 14, 11), fill("WARRIOR", 15, 11), fill("WARRIOR", 2, 15), fill("WARRIOR", 3, 15),
+       fill("WARRIOR", 1, 5), fill("WARRIOR", 1, 10)] == [False, True, False, True, True, True],
+      "fill: a slot counts from the level it opens at: Finger 15, Back 3, chest and hands from 1")
+# Holger's level 22 Paladin (4 Dec 2026): red bars on Head, Neck and both trinkets he had nothing to put in. Head and
+# Neck count from 25, trinkets from 30; a Pawn upgrade for one in the bags makes it count before that
+check([fill("PALADIN", 22, s) for s in (1, 2, 13, 14)] == [False] * 4
+      and [fill("PALADIN", 24, s) for s in (1, 2)] == [False] * 2 and [fill("PALADIN", 25, s) for s in (1, 2)] == [True] * 2
+      and [fill("PALADIN", 29, s) for s in (13, 14)] == [False] * 2 and [fill("PALADIN", 30, s) for s in (13, 14)] == [True] * 2
+      and [fill("PALADIN", 22, s, None, True) for s in (1, 2, 13, 14)] == [True] * 4,
+      "fill: Head and Neck count from level 25, trinkets from 30, earlier with a Pawn upgrade for them")
+check([fill("WARRIOR", 14, 3), fill("WARRIOR", 15, 3), fill("WARRIOR", 14, 3, None, True)] == [False, True, True],
+      "fill: Shoulder counts from level 15 (Holger, 4 Dec 2026; from 1 until then)")
 check(not fill("WARRIOR", 60, 4) and not fill("WARRIOR", 60, 19) and not fill("WARRIOR", 60, 4, None, True),
       "fill: never Shirt or Tabard, not even with a Pawn upgrade (they count for nothing)")
 check(fill("WARRIOR", 20, 17, "INVTYPE_WEAPON") and not fill("WARRIOR", 20, 17, "INVTYPE_2HWEAPON")
