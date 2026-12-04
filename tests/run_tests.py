@@ -1870,11 +1870,14 @@ orig_level = gc41.UnitLevel
 gc41.UnitLevel = w41.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 10 end return 1 end")
 gc41.PR.RefreshOwnRows("food")
 check(gc41.PR.OwnRow("food").value.startswith("3,"), "food: Boiled Clams is buff food: %r" % gc41.PR.OwnRow("food").value)
-# A Food & Drink item whose text never says what it restores: read 3 times, then neither, and nothing waits any more
+# A Food & Drink item whose text never says what it restores: read 3 times over 60 s, then neither, and nothing waits
 gc41.CONTENTS[1][11] = w41.clients["Cira Moonwhisper"].table_from([90002, 1])
 for _ in range(3):
     gc41.PR.RefreshOwnRows("food")
-check(not gc41.PR.FoodPending(), "food: an item that restores nothing stops being asked for after 3 reads")
+check(gc41.PR.FoodPending(), "food: 3 reads within a second are not enough to give up on an item (its text may still come)")
+gc41.NOW = gc41.NOW + 60
+gc41.PR.RefreshOwnRows("food")
+check(not gc41.PR.FoodPending(), "food: an item that restores nothing stops being asked for after 3 reads and 60 s")
 gc41.CONTENTS[1][9] = None; gc41.CONTENTS[1][10] = None; gc41.CONTENTS[1][11] = None
 gc41.UnitLevel = orig_level
 gc41.PR.RefreshOwnRows("food")
@@ -1890,12 +1893,14 @@ for slot_, item_ in _potions.items():
     gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
 for _ in range(3):                                   # the potions that restore nothing are read 3 times, then left
     gc41.PR.RefreshOwnRows("food")
+gc41.NOW = gc41.NOW + 60                             # ... once 60 s have passed
+gc41.PR.RefreshOwnRows("food")
 check(gc41.PR.OwnRow("food").value == "0,16,20,9,3",
       "potions: 3 Healing Potions (level 12), 5 Lesser Healing Potions (level 3, 160 of 895 health, 18%%) and a "
       "Rejuvenation Potion are health potions, 2 Minor Mana Potions and the "
       "Rejuvenation Potion mana potions; a Greater one (21) too high; Swiftness, "
       "Troll's Blood (regenerates), a Healthstone, an elixir and a bandage are no potions: %r" % gc41.PR.OwnRow("food").value)
-check(not gc41.PR.FoodPending(), "potions: nothing left waiting after 3 reads")
+check(not gc41.PR.FoodPending(), "potions: nothing left waiting after 3 reads and 60 s")
 for slot_ in _potions:                               # out of the bags and back in: a change to announce
     gc41.CONTENTS[0][slot_] = None
 gc41.PR.RefreshOwnRows("food")
@@ -1967,6 +1972,40 @@ check(food_row(w_de, "Cira Moonwhisper").endswith(";0,6,8,2,0"),
 _o = w_de.open(LEAD, "Cira Moonwhisper")
 check((V(_o, "Consumables/Plain food"), V(_o, "Consumables/Drinks"), V(_o, "Consumables/Health potions"))
       == ("6", "8", "2"), "an English leader sees a German player's counts: %r" % G(_o, "Consumables"))
+# Holger, 4 Dec 2026: a level 30 druid on a German client had 2 Geringer Manatrank (Lesser Mana Potion), Mana potions
+# said 0 and its tooltip None. At login every item that loads reads the bags again, three times within a second, before
+# the potion's "Use:" text was there, and the potion was taken for no potion for the rest of the session. Now it is
+# read again every 5 s, also with no event, and given up on only after 60 s.
+p_mp = party()[:3]
+p_mp[2]["locale"] = "deDE"
+p_mp[2]["contents"] = {0: {1: [3385, 2]}}
+w_mp = World(p_mp)
+g_mp = w_mp.g("Cira Moonwhisper")
+g_mp.UnitLevel = w_mp.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 30 end return 1 end")
+g_mp.ITEM_DB[3385].noUse = True
+w_mp.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w_mp.run(1.5)   # login: the bags are read
+for id_ in (4540, 2288, 118):                            # other items loading: each one reads the bags again
+    w_mp.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", id_, True); w_mp.run(1.5)
+check(g_mp.PR.OwnRow("food").value == "0,0,0,0,0" and g_mp.PR.FoodPending(),
+      "German Geringer Manatrank without its \"Use:\" text yet: not counted, still waiting: %r" % g_mp.PR.OwnRow("food").value)
+g_mp.ITEM_DB[3385].noUse = None                          # the text arrives, with no event of its own
+w_mp.run(40)
+check(g_mp.PR.OwnRow("food").value == "0,0,0,0,2" and g_mp.PR.OwnRow("foodList").value == "3385:2:m:32"
+      and not g_mp.PR.FoodPending(),
+      "German Geringer Manatrank: counted once its text is there, read again by itself (\"Stellt 280 bis 360 Punkt(e) "
+      "Mana wieder her\", 320 of 1000 mana): %r %r" % (g_mp.PR.OwnRow("food").value, g_mp.PR.OwnRow("foodList").value))
+w_mp.slash(LEAD, ""); w_mp.run(3.5)
+check(food_row(w_mp, "Cira Moonwhisper").endswith(";0,0,0,0,2"), "German mana potions: the leader hears 2: %r"
+      % food_row(w_mp, "Cira Moonwhisper"))
+# An item whose text never comes: read again every 5 s, given up after 60 s, then no more reads
+g_mp.ITEM_DB[3385].noUse = True
+g_mp.CONTENTS[0][2] = w_mp.clients["Cira Moonwhisper"].table_from([3770, 4])
+g_mp.ITEM_DB[3770].noUse = True
+w_mp.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w_mp.run(90)
+check(not g_mp.PR.FoodPending(), "an item whose text never comes is given up after 60 s")
+w_mp.run(120)
+check(not g_mp.PR.FoodPending(), "and nothing is read again for it afterwards")
+g_mp.ITEM_DB[3770].noUse = None
 _de_words = w_de.clients["Cira Moonwhisper"].eval("AllSet.TOOLTIP_WORDS.deDE.wellFed")
 check(not g_de.string.find("ein sattel aus leder", _de_words) and g_de.string.find("werdet ihr satt und", _de_words),
       "German buff food: \"satt\" as a whole word, not inside \"Sattel\"")

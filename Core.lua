@@ -758,6 +758,12 @@ local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 local FREQUENT_EVERY = 30
 local frequentQueued, frequentSentAt = false, -100
+-- An item the game hasn't fully loaded (PR.FoodPending) is read again every PENDING_EVERY seconds, at most PENDING_TRIES
+-- times in a row, even when no event comes: the "Use:" text of an item can arrive with no ITEM_DATA_LOAD_RESULT of its
+-- own (Holger, 4 Dec 2026: a German druid's Lesser Mana Potions stayed uncounted)
+local PENDING_EVERY, PENDING_TRIES = 5, 14
+local pendingTries = 0
+local QueueFrequent
 local function RefreshFrequent()
     frequentQueued = false
     if PR.RefreshFrequentRows() then
@@ -765,9 +771,15 @@ local function RefreshFrequent()
         if helloAt >= 0 then frequentSentAt = GetTime(); PR.SendFingerprints() end
         Changed()
     end
+    if not PR.FoodPending() then
+        pendingTries = 0
+    elseif pendingTries < PENDING_TRIES then
+        pendingTries = pendingTries + 1
+        C_Timer.After(PENDING_EVERY, function() if PR.FoodPending() then QueueFrequent() end end)
+    end
 end
 
-local function QueueFrequent()
+function QueueFrequent()
     if PR.loggedIn and not frequentQueued then
         frequentQueued = true
         C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)

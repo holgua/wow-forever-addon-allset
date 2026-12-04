@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.85-alpha
+
+- **Fixed: potions, food or drinks sometimes never counted for a whole session.** Right after login the game can name an item before it has loaded the item's "Use:" text. AllSet read the bags three times within a second as other items loaded, then gave up on the item until the next reload, so a German druid's two Geringer Manatrank (Lesser Mana Potion) showed *0 left* and the tooltip *None*. AllSet now reads such an item again every 5 seconds by itself and gives up only after a minute.
+
 ## 0.84-alpha
 
 - **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.

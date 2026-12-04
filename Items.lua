@@ -385,7 +385,9 @@ end
 -- line (a potion that regenerates health over an hour, Troll's Blood, is no health potion), one that restores both
 -- (Rejuvenation) counts in both. Healthstones are not potions (Holger, 3 Dec 2026: a warlock makes them on the spot),
 -- whatever class the game files them under. The game can hand out the tooltip before the "Use:" text has loaded: then
--- the item is asked for and read again, up to FOOD_TRIES times, and only then taken for neither.
+-- the item is asked for and read again, and only taken for neither once it has been read FOOD_TRIES times over at
+-- least FOOD_GIVE_UP seconds (Holger, 4 Dec 2026: a German druid's Lesser Mana Potions were never counted; three reads
+-- come within a second at login, when every item loading reads the bags again, before the "Use:" text was there).
 -- Conjured food and water read the same as bought food and water, so they count as plain food and drinks. A buff
 -- drink (mana and "well fed") counts as buff food and as a drink.
 -- It fits the player's level when its required level (C_Item.GetItemInfo) is at most the player's level and, for plain
@@ -403,6 +405,8 @@ end
 PR.FOOD_LEVEL_WINDOW = 15
 PR.POTION_MIN_SHARE = 10
 local FOOD_TRIES = 3
+PR.FOOD_GIVE_UP = 60
+local foodFirstTry = {}  -- [itemID] = when its tooltip was first read without a "Use:" text that says what it restores
 local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
 -- [itemID] = { buff, food, drink, health, mana, level, amount } or false (none of them); only for items the game has loaded
 local foodKind = {}
@@ -493,7 +497,8 @@ local function FoodKind(itemID)
     end
     if not kind then
         foodTries[itemID] = (foodTries[itemID] or 0) + 1
-        if foodTries[itemID] < FOOD_TRIES then                       -- the "Use:" text hasn't loaded yet
+        foodFirstTry[itemID] = foodFirstTry[itemID] or GetTime()
+        if foodTries[itemID] < FOOD_TRIES or GetTime() - foodFirstTry[itemID] < PR.FOOD_GIVE_UP then   -- not loaded yet
             if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
             foodPending = true
             return nil
