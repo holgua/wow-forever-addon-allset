@@ -3039,8 +3039,9 @@ al = lambda lv, q=None: round(g47.PR.AgeLimit(lv, q), 2)
 check([al(lv) for lv in (None, 1, 10, 21, 35, 60, 70)] == [20, 20, 20, 17.36, 14, 8, 8],
       "details: age limit 20 levels up to level 10, then down in a straight line to 8 at level 60: %r"
       % [al(lv) for lv in (None, 1, 10, 21, 35, 60, 70)])
-check([al(35, q) for q in (0, 1, 2, 3, 4, 5, None)] == [10.5, 12.6, 14, 17.5, 21, 21, 14],
-      "details: rarity: Poor 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic and above 1.5, unknown 1")
+check([al(35, q) for q in (0, 1, 2, 3, 4, 5, 6, None)] == [10.5, 12.6, 14, 17.5, 21, 24.5, 24.5, 14],
+      "details: rarity: Poor 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic 1.5, Legendary and Artifact 1.75, unknown 1: %r"
+      % [al(35, q) for q in (0, 1, 2, 3, 4, 5, 6, None)])
 awl = lambda a, lim: round(g47.PR.AgeWear(a, None, lim), 2)
 check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 85, 100, 100]
       and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 100],
@@ -3133,12 +3134,14 @@ check(lines[:4] == SUMMARY and all(l == " " for l in lines[4:]) and len(lines) -
 check("Age share" in texts and "Age limit at level 21" in texts
       and "What age leaves of an item: 50% at a quarter of its age limit, 30% (the durability minimum) at half, none at "
           "the limit. Durability lost counts straight." in texts
-      and ["Poor x0.75", "Common x0.9", "Uncommon x1", "Rare x1.25", "Epic x1.5"] == [t_ for t_ in texts if " x" in t_][::-1]
+      and ["Poor x0.75", "Common x0.9", "Uncommon x1", "Rare x1.25", "Epic x1.5", "Legendary x1.75"] == [t_ for t_ in texts if " x" in t_][::-1]
       and ["100%", "50%", "30%", "0%"] == [t_ for t_ in texts if t_.endswith("%")]
       and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in texts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")][:4],
       "details: Shift: the charts' headings, text, rarity labels and ticks: %r" % texts)
 # a dot per aged item the total counts (shoulders, chest, ring), in its quality colour, and one per rarity at level 21
-check(len(dots) == 3 + 5, "details: Shift: three item dots and five at the player's level: %d" % len(dots))
+check(len(dots) == 3 + 6, "details: Shift: three item dots and six at the player's level: %d" % len(dots))
+check(any(texts[i:i + 6] == ["0", "10", "20", "30", "40", "1"] for i in range(len(texts))),
+      "details: Shift: the age limit axis goes to 40, room for Legendary's 35: %r" % texts)
 lns = shown("Line")
 gold_curve = [l for l in lns if (l.r, l.g, l.b) == (1, 0.82, 0)]
 ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
@@ -3271,6 +3274,16 @@ ts = wq.hover(SOLO, "Equipment/", -4)[0]
 check(th[6] == "    Age  Worn" and th[4].startswith("Condition  ") and th[4] != "Condition  Unknown"
       and ts[4:6] == ["Condition  Unknown", "    Age  None"],
       "details: no required level: age from the item level; a shirt none: %r %r" % (th, ts))
+# An Heirloom scales with its wearer, so it is always new (Holger, 4 Dec 2026); a Legendary lasts 1.75 times the limit
+wh = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, map="Elwynn Forest",
+                equipped={1: 24})])
+wh.clients[SOLO].execute("QUALITY_OF[50001] = 7")
+click_minimap(wh, SOLO)
+th = wh.hover(SOLO, "Equipment/", -1)[0]
+check(th[1].startswith("|cff00ccff") and th[4] == "Condition  100%" and th[6] == "    Age  New",
+      "details: an Heirloom is always new: %r" % (th,))
+check(round(wq.g(SOLO).PR.AgeLimit(30, 5), 2) == round(wq.g(SOLO).PR.AgeLimit(30, 4) * 1.75 / 1.5, 2),
+      "details: Legendary's age limit is 1.75 times Uncommon's")
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
 # Pawn's upgrade arrows (Holger, 3 Dec 2026): with Pawn installed, AllSet asks it about the gear in the bags and marks the
