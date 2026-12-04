@@ -1,6 +1,6 @@
 -- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a click opens your own
 -- panel (for now), with everything AllSet holds about you. Drag it around the minimap's edge; the position is saved.
--- /allset minimap on|off. Display only: it decides nothing and reads no player state.
+-- Hidden only through PR.SetMinimapButton (a config UI to come). Display only: it decides nothing and reads no player state.
 local _, ns = ...
 local PR = ns.PR
 
