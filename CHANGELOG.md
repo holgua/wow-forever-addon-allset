@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.97-alpha
+
+- **Weapon wear & tear bars as wide as the others.** On the details panel's paper doll, the bar beside Main Hand, Off Hand and Ranged is now 7 px, like the side slots' bars.
+
 ## 0.96-alpha
 
 - **A cleaner AddOns list.** Each add-on appears once by a short name (Questie, not QuestieDB or QuestieTrace; PRR, DBM, Details), with no version numbers. Hover the list for each one's full name and version.
