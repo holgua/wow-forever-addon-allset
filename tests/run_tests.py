@@ -2698,7 +2698,7 @@ check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment s
 check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [197] * 8
       and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [41 * i for i in range(8)]
-      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(55, 336), (98, 336), (141, 336)],
+      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(54, 336), (98, 336), (142, 336)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below, 37 px 4 apart as in the game: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
 # The game's own slot frames (Holger, 3 Dec 2026), as the character window draws them (CharacterFrame.xml)
@@ -2813,8 +2813,8 @@ check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37] and doll[5]["barAt"]
       "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
       % {s: doll[s]["barAt"] for s in (3, 5, 11)})
 # ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
-# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 6 px apart
-# (5 in the game; 6 since 4 Dec 2026, Holger: their bar 1 px wider, 6 px, like the others' 6 to 7)
+# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 7 px apart
+# (5 in the game; 7 since 4 Dec 2026, Holger: their bar 7 px, as wide as the side slots' bars)
 DB, SF = g47.PR.DOLL_BAR, g47.PR.SLOT_FRAME
 lw, lg = DB["left"][1], DB["left"][2]
 rw, rg = DB["right"][1], DB["right"][2]
@@ -2822,8 +2822,8 @@ bw, bg = DB["bottom"][1], DB["bottom"][2]
 LF, RF = SF["left"][1], SF["right"][1]
 check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
       and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
-      and -bg - bw >= -(doll[17]["x"] - doll[16]["x"] - 37) and -bg <= 0 and lw == 7 and rw == 7 and bw == 6
-      and doll[17]["x"] - doll[16]["x"] - 37 == 6 and doll[18]["x"] - doll[17]["x"] - 37 == 6,
+      and -bg - bw >= -(doll[17]["x"] - doll[16]["x"] - 37) and -bg <= 0 and lw == 7 and rw == 7 and bw == 7
+      and doll[17]["x"] - doll[16]["x"] - 37 == 7 and doll[18]["x"] - doll[17]["x"] - 37 == 7,
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
