@@ -528,9 +528,10 @@ function PR.NewTreePanel(o)
     PR.DollFrameParts = FrameParts
     local DASH, DASHES = 7, { 3, 15, 27 }          -- a dashed border: three dashes on each side
     -- The wear & tear bar (Holger, 3 Dec 2026, option B: the bar along the bottom got lost on busy icons): up the slot's
-    -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom;
+    -- inner side, on the slot frame between the icon and the character, as tall as the slot, filling from the bottom
+    -- (7 px since 4 Dec 2026, Holger: 1 px wider, grown toward the character; the icon side stays put);
     -- the weapons' bar on their left, in the 5 px between them. Width, and the gap to the icon
-    local CELL_BAR = { left = { 6, 1 }, right = { 6, 1 }, bottom = { 5, 0 } }
+    local CELL_BAR = { left = { 7, 1 }, right = { 7, 1 }, bottom = { 5, 0 } }
     PR.DOLL_BAR = CELL_BAR
     local function Cell(l, i)
         local doll = l.doll

@@ -2585,8 +2585,9 @@ check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
 # Holger, 3 Dec 2026 (option B): the bar runs up the slot's inner side, outside the icon, as tall as the slot:
 # right of the left column, left of the right column and of the weapons
-check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37] and doll[5]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37]
-      and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 6, 37],
+# 7 px wide (Holger, 4 Dec 2026: 1 px wider than the 6 before, grown toward the character, so the edge by the icon stays)
+check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37] and doll[5]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37]
+      and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 7, 37],
       "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
       % {s: doll[s]["barAt"] for s in (3, 5, 11)})
 # ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
@@ -2598,7 +2599,7 @@ bw, bg = DB["bottom"][1], DB["bottom"][2]
 LF, RF = SF["left"][1], SF["right"][1]
 check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
       and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
-      and -bg - bw >= -5 and -bg <= 0 and lw >= 6 and rw >= 6,
+      and -bg - bw >= -5 and -bg <= 0 and lw == 7 and rw == 7 and bw == 5,
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""

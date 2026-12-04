@@ -1,9 +1,13 @@
 # AllSet
 
-## 0.81-alpha
+## 0.82-alpha
 
 - **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
 - `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
+
+## 0.81-alpha
+
+- **Wider wear & tear bars.** The bar beside each equipment slot in the details panel is 1 px wider, 7 instead of 6, grown toward the character, so it is easier to read. The weapons' bar stays 5 px: it already fills the gap between them.
 
 ## 0.80-alpha
 
