@@ -736,25 +736,37 @@ local function RefreshTalents()
 end
 
 -- Bags and food change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
--- a change, and send an F message at most every 30 s (a check reads them fresh anyway). Nothing is sent before this
--- player's hello. Reagents change with every shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and
--- new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED).
+-- a change, so that this player's own panel, badge and figure show it at once, and send an F message at most every 30 s
+-- (a check reads them fresh anyway): a change within 30 s of the last F message goes out when the 30 s are over, with
+-- the rows as they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own
+-- panel, because the read waited for the send). Nothing is sent before this player's hello. Reagents change with every
+-- shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and new ammo goes into the ammo slot
+-- (PLAYER_EQUIPMENT_CHANGED).
 local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, UPDATE_INVENTORY_DURABILITY = true,
                           PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true }
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 local FREQUENT_EVERY = 30
-local frequentQueued, frequentSentAt = false, -100
+local frequentQueued, frequentSentAt, frequentSendQueued = false, -100, false
 -- An item the game hasn't fully loaded (PR.FoodPending) is read again every PENDING_EVERY seconds, at most PENDING_TRIES
 -- times in a row, even when no event comes: the "Use:" text of an item can arrive with no ITEM_DATA_LOAD_RESULT of its
 -- own (Holger, 4 Dec 2026: a German druid's Lesser Mana Potions stayed uncounted)
 local PENDING_EVERY, PENDING_TRIES = 5, 14
 local pendingTries = 0
 local QueueFrequent
+local function SendFrequent()
+    frequentSendQueued = false
+    frequentSentAt = GetTime()
+    PR.SendFingerprints()
+end
 local function RefreshFrequent()
     frequentQueued = false
     if PR.RefreshFrequentRows() then
         PR.StoreOwnRows()
-        if helloAt >= 0 then frequentSentAt = GetTime(); PR.SendFingerprints() end
+        if helloAt >= 0 and not frequentSendQueued then
+            local wait = frequentSentAt + FREQUENT_EVERY - GetTime()
+            if wait <= 0 then SendFrequent()
+            else frequentSendQueued = true; C_Timer.After(wait, SendFrequent) end
+        end
         Changed()
     end
     if not PR.FoodPending() then
@@ -768,7 +780,7 @@ end
 function QueueFrequent()
     if PR.loggedIn and not frequentQueued then
         frequentQueued = true
-        C_Timer.After(math.max(1, frequentSentAt + FREQUENT_EVERY - GetTime()), RefreshFrequent)
+        C_Timer.After(1, RefreshFrequent)
     end
 end
 -- An item in the bags the game hadn't loaded yet (its food and drink kind is unknown until then)
