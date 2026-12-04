@@ -3180,40 +3180,73 @@ check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " f
       and not g47.PR.wearCharts,
       "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the map: %r"
       % (tip,))
-# Where every item sits (Holger's pick A, 4 Dec 2026): a map over empty lines at the tooltip's bottom, age across,
-# durability up; shoulders (age 1, 70 / 70), chest (age 9, 20 / 100) and the ring (age 16, no durability: the strip on
-# top) by their icons, sized by slot weight; the ring, the worst item, framed in white; the 9 empty slots he could
-# fill in the red corner, framed in red, with "Empty"
+# Where every item sits (Holger's pick A, 4 Dec 2026; drawn as his pick A1, "soft field"): a map over empty lines at
+# the tooltip's bottom, age across, durability up, its ground one picture; shoulders (age 1, 70 / 70), chest (age 9,
+# 20 / 100) and the ring (age 16, no durability: the strip on top) by their icons cut round, in a ring of their quality
+# colour on a glow of their condition colour, sized by slot weight; the ring, the worst item, in a white ring; the 9
+# empty slots he could fill in the bottom right corner, in red rings, with "Empty"
 mf = g47.PR.wearMap
 mkids = [k for k in mf.children.values() if k.shown]
-micons = [k for k in mkids if k.kind == "Texture" and k.layer == "OVERLAY"]
+mtexs = [k for k in mkids if k.kind == "Texture"]
 mtexts = [k.text for k in mkids if k.kind == "FontString"]
 LIM21 = 20 - 12 * 11 / 50
 MX = lambda share: 44 + min(1, share) * (428 - 44)
 MY = lambda d: -226 + d * 180 / 100
-def mcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2), k.w + 2)
-items_ = [mcentre(k) for k in micons if "FakeSlot" not in str(k.tex) and "PaperDoll" not in str(k.tex)]
-empties_ = [k for k in micons if "PaperDoll" in str(k.tex)]
+def mcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2), k.w)
+def media(k, name): return str(k.tex).endswith("\\Media\\" + name)
+rings = [k for k in mtexs if media(k, "Ring") and k.layer == "OVERLAY"]
+item_rings = sorted(mcentre(k) for k in rings if (k.vr, k.vg, k.vb) != (1, 0.3, 0.3))
+icons_ = [k for k in mtexs if k.layer == "ARTWORK" and "PaperDoll" not in str(k.tex)]
+empties_ = [k for k in mtexs if k.layer == "ARTWORK" and "PaperDoll" in str(k.tex)]
+masked = w47.clients[LEAD].eval("(function() local n = 0; for _, k in pairs(PR.wearMap.children) do "
+                                "if k.shown and rawget(k, 'mask') then n = n + 1 end end; return n end)()")
 check(mf.shown and w47.clients[LEAD].eval("PR.wearMap.parent == GameTooltip") and mf.w == 440 and (mf.point, mf.relPoint, mf.x, mf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
       and len(tip[0]) - 6 == -(-mf.h // 12),
       "details: the map over empty lines at the tooltip's bottom, 440 px wide: %r" % ((mf.shown, mf.w, mf.h),))
-check(sorted(items_) == sorted([(round(MX(1 / LIM21), 2), MY(100), 18), (round(MX(9 / LIM21), 2), MY(20), 22),
-                                (round(MX(16 / LIM21), 2), -27, 15)]),
-      "details: the map: each item at its age and durability, sized by slot weight, the ring in the strip: %r" % items_)
-check(len(empties_) == 9 and "Empty" in mtexts and "None" in mtexts and "Durability" in mtexts
-      and g47.PR.MAP_AGE_TEXT in mtexts and ["100%", "50%", "30%", "0%"] == [t_ for t_ in mtexts if t_.endswith("%")]
+check(item_rings == sorted([(round(MX(1 / LIM21), 2), MY(100), 21), (round(MX(9 / LIM21), 2), MY(20), 25),
+                            (round(MX(16 / LIM21), 2), -27, 18)]),
+      "details: the map: each item at its age and durability, sized by slot weight (25 px at 1, 21 at 0.75, 18 at "
+      "0.55), the ring in the strip: %r" % item_rings)
+check(sorted((c[0], c[1]) for c in map(mcentre, icons_)) == [(c[0], c[1]) for c in item_rings]
+      and all(abs(k.w - 0.78 * c[2]) < 0.01 for k, c in zip(sorted(icons_, key=mcentre), item_rings))
+      and all((k.tcL, k.tcR, k.tcT, k.tcB) == (0.08, 0.92, 0.08, 0.92) for k in icons_),
+      "details: the map: each item's icon cut round inside its ring: %r" % [mcentre(k) for k in icons_])
+by_size = {round(k.w): (k.vr, k.vg, k.vb) for k in rings if (k.vr, k.vg, k.vb) != (1, 0.3, 0.3)}
+glows = {round(k.w / 1.9): (round(k.vr, 2), round(k.vg, 2), round(k.vb, 2)) for k in mtexs if media(k, "Glow")}
+check(by_size.get(21) == by_size.get(25) == by_size.get(18) == tuple(g47.PR.QUALITY_RGB[2][i] for i in (1, 2, 3)) and len(rings) == 3 + 9
+      and glows == {21: GREEN, 25: RED, 18: RED},
+      "details: the map: rings in the items' quality colour, glows in their condition colour (shoulders green, chest "
+      "and ring red): %r %r" % (by_size, glows))
+check(len(empties_) == 9 and masked == 3 + 9 and len([k for k in rings if (k.vr, k.vg, k.vb) == (1, 0.3, 0.3)]) == 9
+      and "Empty" in mtexts and "None" in mtexts and "Durability" in mtexts
+      and g47.PR.MAP_AGE_TEXT in mtexts
+      and ["100%", "50%", "30%", "0%", "75%", "50%", "30%"] == [t_ for t_ in mtexts if t_.endswith("%")]
       and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in mtexts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")],
-      "details: the map: 9 empty slots, its labels and ticks: %d %r" % (len(empties_), mtexts))
-white = [k for k in mkids if k.kind == "Texture" and k.layer == "BORDER" and (k.r, k.g, k.b) == (1, 1, 1)]
-rx, ry, _ = [c for c in items_ if c[2] == 15][0]
-check(len(white) == 1 and round(white[0].x + white[0].w / 2, 2) == rx and white[0].w == 21,
-      "details: the map: the worst item, the ring, framed in white: %r" % [(k.x, k.w) for k in white])
-# the bands: green up to a quarter of the age limit and from 50%, yellow to half and the durability minimum, red beyond
-bands = sorted((round(k.x), round(k.y), round(k.w), round(k.h), (k.r, k.g, k.b)) for k in mkids
-               if k.kind == "Texture" and k.layer == "BACKGROUND" and k.y <= -46)
-check(bands == sorted([(44, -46, 96, 90, GREEN), (140, -46, 96, 126, YELLOW), (44, -136, 96, 36, YELLOW),
-                       (236, -46, 192, 180, RED), (44, -172, 192, 54, RED)]),
-      "details: the map's colours are boxes nested in the top left corner: %r" % bands)
+      "details: the map: 9 empty slots in red rings, its labels and ticks, the contours' numbers: %d %r"
+      % (len(empties_), mtexts))
+white = [k for k in mtexs if media(k, "Ring") and k.layer == "BORDER"]
+rx, ry, _ = [c for c in item_rings if c[2] == 18][0]
+check(len(white) == 1 and mcentre(white[0])[:2] == (rx, ry) and white[0].w == 24 and (white[0].vr, white[0].vg, white[0].vb) == (1, 1, 1),
+      "details: the map: the worst item, the ring, in a white ring: %r" % [mcentre(k) for k in white])
+# its ground: one picture for the plot, one for the strip; the lines where condition is 75%, 50% and 30% turn up at
+# the age that leaves that much (an eighth, a quarter and half of the age limit) and go on through the strip
+grounds = sorted((str(k.tex).split("\\")[-1], round(k.x), round(k.y), round(k.w), round(k.h)) for k in mtexs
+                 if k.layer == "BACKGROUND")
+check(grounds == [("ConditionField", 44, -46, 384, 180), ("ConditionStrip", 44, -16, 384, 22)],
+      "details: the map's ground is two pictures, the plot and the strip: %r" % grounds)
+mlines = [k for k in mkids if k.kind == "Line"]
+ups = sorted({round(l["from"][3], 2) for l in mlines if l["from"][3] == l["to"][3] and l["to"][4] == -46})
+flats = sorted({round(l["from"][4], 2) for l in mlines if l["from"][4] == l["to"][4] and l["from"][3] == 44})
+check(ups == [MX(0.125), MX(0.25), MX(0.5)] and flats == sorted([MY(75), MY(50), MY(30)]),
+      "details: the map's contours: up at 1/8, 1/4 and 1/2 of the age limit, along 75%%, 50%% and 30%%: %r %r"
+      % (ups, flats))
+# PR.ShareLeaving turns PR.AgeWear round, also with another durability minimum
+c47_ = w47.clients[LEAD]
+check(c47_.eval("PR.ShareLeaving(75, 70)") == 0.125 and c47_.eval("PR.ShareLeaving(50, 70)") == 0.25
+      and c47_.eval("PR.ShareLeaving(30, 70)") == 0.5 and c47_.eval("PR.ShareLeaving(0, 70)") == 1
+      and all(abs(c47_.eval("PR.AgeWear(PR.ShareLeaving(%d, %d) * 20, %d, 20)" % (c, red_, red_)) - (100 - c)) < 1e-9
+              for red_ in (50, 60, 70, 80) for c in (5, 20, 30, 40, 50, 65, 90)),
+      "the share of the age limit that leaves a condition, PR.AgeWear turned round")
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
 c47 = w47.clients[LEAD]
 c47.execute("SHIFT_DOWN = true")

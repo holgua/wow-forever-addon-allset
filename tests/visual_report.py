@@ -166,6 +166,10 @@ class Canvas:
         if "interface\\addons\\allset\\media" in low:
             im = tga(name)
             if im:
+                if vert:                            # tinted by its vertex colour, as the game does
+                    r_, g_, b_, a_ = im.split()
+                    im = Image.merge("RGBA", (r_.point(lambda v: v * vert[0] // 255), g_.point(lambda v: v * vert[1] // 255),
+                                              b_.point(lambda v: v * vert[2] // 255), a_))
                 self.paste(im, n["rect"], a, n.get("masked"))
                 return
         if "white8x8" in low:
@@ -177,7 +181,10 @@ class Canvas:
         elif "whiteiconframe" in low:
             self.layer(lambda d: d.rectangle(b, outline=vert or WHITE, width=2 * S), a)
         elif "ui-paperdoll-slot-" in low:
-            self.layer(lambda d: d.rectangle(b, fill=(24, 22, 20), outline=(70, 66, 60), width=S), a)
+            if n.get("masked"):                     # cut round
+                self.layer(lambda d: d.ellipse(b, fill=(24, 22, 20), outline=(70, 66, 60), width=S), a)
+            else:
+                self.layer(lambda d: d.rectangle(b, fill=(24, 22, 20), outline=(70, 66, 60), width=S), a)
         elif "interface\\icons\\" in low or re.fullmatch(r"\d+(\.0+)?", name):
             c = hashed(name)
             if n.get("desaturated"):            # grey, as SetDesaturated draws it
@@ -188,7 +195,21 @@ class Canvas:
             def icon(d):
                 d.rectangle(b, fill=c)
                 d.polygon([(b[0], b[3]), (b[2], b[1]), (b[2], b[3])], fill=tuple(x // 2 for x in c))
-            self.layer(icon, a)
+            if n.get("masked"):                     # cut round
+                im = Image.new("RGBA", (b[2] - b[0] + 1, b[3] - b[1] + 1), (0, 0, 0, 0))
+                d_ = ImageDraw.Draw(im)
+                d_.rectangle([0, 0, im.width - 1, im.height - 1], fill=c)
+                d_.polygon([(0, im.height - 1), (im.width - 1, 0), (im.width - 1, im.height - 1)], fill=tuple(x // 2 for x in c))
+                m = Image.new("L", im.size, 0)
+                ImageDraw.Draw(m).ellipse([0, 0, im.width - 1, im.height - 1], fill=255)
+                im.putalpha(m)
+                lay = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
+                lay.paste(im, (b[0], b[1]))
+                if a < 1:
+                    lay.putalpha(lay.getchannel("A").point(lambda v: round(v * a)))
+                self.img.alpha_composite(lay)
+            else:
+                self.layer(icon, a)
         elif "questionmark" in low:
             self.layer(lambda d: (d.rectangle(b, fill=(40, 40, 40)), d.text(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), "?",
                                   fill=WHITE, font=font(14 * S), anchor="mm")), a)
