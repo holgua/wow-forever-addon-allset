@@ -1233,7 +1233,8 @@ local function DecodeTrainerList(value)
 end
 
 PR.ITEMS = {
-    { name = "addons", key = "a", what = "Every installed add-on: folder name, state, and its group (module, library, or version and title)",
+    { name = "addons", key = "a",
+      what = "Every installed add-on: folder name, state, and its group (module, library, or version and title)",
       read = ReadAddOns, decode = DecodeAddOns },
     { name = "unspentTalentPoints", key = "t", what = "How many talent points are unspent, or unknown", inline = true,
       read = ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
@@ -1255,7 +1256,8 @@ PR.ITEMS = {
       frequent = true, onDemand = true, read = ReadFoodList, decode = DecodeFoodList },
     { name = "pawn", key = "w", what = "The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn",
       inline = true, frequent = true, read = ReadUpgrades, decode = DecodeUpgrades },
-    { name = "trainer", key = "n", what = "The level of the last class trainer visit, how many trainer spells this player has the level for "
+    { name = "trainer", key = "n",
+      what = "The level of the last class trainer visit, how many trainer spells this player has the level for "
           .. "and hasn't learned, and the lowest level of one that came in after the visit",
       inline = true, frequent = true, read = ReadTrainer, decode = DecodeTrainer },
     { name = "spells", key = "x", what = "Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank",
