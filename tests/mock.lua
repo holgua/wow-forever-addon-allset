@@ -474,6 +474,7 @@ ITEM_DB[4540].de = "Benutzen: Stellt im Verlauf von 18 Sek. 76 Punkt(e) Gesundhe
 ITEM_DB[2288].de = "Benutzen: Stellt im Verlauf von 21 Sek. insgesamt 436,8 Mana wieder her. Ihr müsst beim Trinken "
     .. "sitzen bleiben."                                                     -- Herbeigezaubertes frisches Wasser
 ITEM_DB[5512].de = "Benutzen: Stellt sofort 100 Punkt(e) Gesundheit wieder her."  -- made up: a Healthstone filed as a potion
+ITEM_DB[3385].de = "Benutzen: Stellt 280 bis 360 Punkt(e) Mana wieder her. (2 Min. Abklingzeit)"  -- Geringer Manatrank
 ITEM_DB[118].de = "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her. (2 Min. Abklingzeit)"  -- Schwacher Heiltrank
 for id, l in pairs({ [4540] = 5, [4542] = 25, [3220] = 25 }) do ITEM_DB[id].ilvl = l end
 -- A hunter's pet: Python sets PET = { level, diet = { "Meat", "Fish" } }, or nil (no pet out); PET_API_MISSING: no C_PetInfo
@@ -684,7 +685,7 @@ if CHARACTER_SHEET ~= false then
     -- PaperDollFrame.xml, read 4 Dec 2026): no background texture on the button itself, a 1 x 1 child frame
     -- BorderFrame centred on it, and on that the atlas UI-Character-Info-GearSlot centred at its own size (47 x 47
     -- here, a stand-in: the atlas's real size is the game's).
-    -- "bare": the slot buttons with nothing behind them (what 0.75 to 0.86-alpha found on Forever, looking only on the
+    -- "bare": the slot buttons with nothing behind them (what 0.75 to 0.87-alpha found on Forever, looking only on the
     -- button). true: a frame texture on the button itself, a cap below the main hand placed on that frame, the icon
     -- above them; "outside": the same, the head's frame placed on something AllSet can't follow (the window)
     if GAME_SLOT_FRAMES == "forever" or GAME_SLOT_FRAMES == "bare" then
