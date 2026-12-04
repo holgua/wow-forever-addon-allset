@@ -236,12 +236,12 @@ class Canvas:
         space = f.getlength(" ")
         for para_i, para in enumerate(_split_lines(runs)):
             cur, curw = [], 0.0
-            for word, c in para:
-                ww = f.getlength(word)
+            for word in para:
+                ww = sum(f.getlength(t) for t, _ in word)
                 if cur and n.get("width") and curw + space + ww > width + 1:
                     lines.append(cur)
                     cur, curw = [], 0.0
-                cur.append((word, c))
+                cur.append(word)
                 curw += (space if len(cur) > 1 else 0) + ww
             lines.append(cur)
         lh = round(size * S) + 2 * S
@@ -253,11 +253,13 @@ class Canvas:
         def draw(d):
             yy = y
             for line in lines:
-                lw = sum(f.getlength(w) for w, _ in line) + space * max(0, len(line) - 1)
+                lw = sum(f.getlength(t) for w in line for t, _ in w) + space * max(0, len(line) - 1)
                 x = b[0] if just == "LEFT" else (b[2] - lw if just == "RIGHT" else (b[0] + b[2]) / 2 - lw / 2)
-                for word, c in line:
-                    d.text((x, yy), word, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
-                    x += f.getlength(word) + space
+                for word in line:
+                    for t, c in word:      # a word in several colours ("|cff40e640AllSet|r,"): its parts side by side
+                        d.text((x, yy), t, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
+                        x += f.getlength(t)
+                    x += space
                 yy += lh
         self.layer(draw, n.get("alpha", 1))
 
@@ -275,15 +277,21 @@ class Canvas:
 
 
 def _split_lines(runs):
-    """Runs of (text, colour) into paragraphs of (word, colour), split at line breaks"""
-    paras, cur = [], []
+    """Runs of (text, colour) into paragraphs of words, split at line breaks; a word is a list of (text, colour), as a
+    colour code inside a word doesn't break it ("|cff40e640AllSet|r," is one word in two colours)"""
+    paras, cur, glued = [], [], False
     for text, c in runs:
         pieces = text.split("\n")
         for i, piece in enumerate(pieces):
             if i > 0:
                 paras.append(cur)
-                cur = []
-            cur.extend((w, c) for w in piece.split())
+                cur, glued = [], False
+            for j, w in enumerate(piece.split()):
+                if j == 0 and glued and cur and piece[:1] not in (" ", "\t"):
+                    cur[-1].append((w, c))
+                else:
+                    cur.append([(w, c)])
+            glued = bool(piece) and piece[-1] not in (" ", "\t")
     paras.append(cur)
     return paras
 

@@ -50,29 +50,51 @@ local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }               
 
 -- The AddOns list (Holger, 4 Dec 2026): the main add-ons of the addons row (Items.lua groups them on the player's
 -- client) by their short names (PR.AddOnShortName: DBM, Details, PRR), loaded ones A to Z in white, then the others
--- A to Z in grey with the game's word for why, "(disabled)". Made again only when the row changes. Its tooltip lists
--- each one's full title and version, from the same row.
+-- A to Z in grey with the game's word for why, "(disabled)". AllSet and the add-ons this client requires
+-- (PR.Required: Pawn and Questie until the leader changes the list) are green (Holger's pick C, 4 Dec 2026); a
+-- required one not loaded is orange with its word, and a required one the player doesn't have comes last in orange,
+-- "Questie (missing)". Made again only when the row or the required list changes. Its tooltip lists each one's full
+-- title and version, from the same row, in the same colours.
 local ADDONS_TIP = "addons"
-local GREY_CODE = "|cff808080"
+local GREY_CODE, GREEN_CODE, ORANGE_CODE = "|cff808080", "|cff40e640", "|cffff9933"
+local ORANGE_TEXT = { 1, 0.6, 0.2 }
 local function NotLoaded(g) return g.letter ~= "L" end
 local function GroupLabel(g, full)
     local name = full and g.title or g.name
     if not NotLoaded(g) then return name end
     return name .. " (" .. PR.AddOnStateInfo(g.letter).label:lower() .. ")"
 end
-local addonsText = {}            -- [the row's decoded value] = text
-local function AddOnsText(row)
-    local t = addonsText[row]
-    if t then return t end
-    local parts = {}
-    for _, g in ipairs(row.groups) do if not NotLoaded(g) then parts[#parts + 1] = g.name end end
-    for _, g in ipairs(row.groups) do
-        if NotLoaded(g) then parts[#parts + 1] = GREY_CODE .. GroupLabel(g) .. "|r" end
+-- Is this add-on (a folder name) one to show green or orange: AllSet, or on the required list
+local function IsKey(folder)
+    if folder == "AllSet" then return true end
+    local l = folder:lower()
+    for _, n in ipairs(PR.Required()) do if n:lower() == l then return true end end
+    return false
+end
+-- The required add-ons the row doesn't hold at all, in list order
+local missing = {}
+local function MissingRequired(row)
+    for k in pairs(missing) do missing[k] = nil end
+    for _, n in ipairs(PR.Required()) do
+        if not row.byName[n:lower()] then missing[#missing + 1] = n end
     end
-    t = #parts > 0 and table.concat(parts, ", ") or "None"
-    for k in pairs(addonsText) do addonsText[k] = nil end      -- only the latest: a row is replaced, never edited
-    addonsText[row] = t
-    return t
+    return missing
+end
+local MISSING_WORD = " (" .. PR.AddOnStateInfo("M").label:lower() .. ")"
+local addonsRow, addonsStamp, addonsTextLast
+local function AddOnsText(row)
+    if row == addonsRow and PR.requiredStamp == addonsStamp then return addonsTextLast end
+    local parts = {}
+    for _, g in ipairs(row.groups) do
+        if not NotLoaded(g) then parts[#parts + 1] = IsKey(g.folder) and (GREEN_CODE .. g.name .. "|r") or g.name end
+    end
+    for _, g in ipairs(row.groups) do
+        if NotLoaded(g) then parts[#parts + 1] = (IsKey(g.folder) and ORANGE_CODE or GREY_CODE) .. GroupLabel(g) .. "|r" end
+    end
+    for _, n in ipairs(MissingRequired(row)) do parts[#parts + 1] = ORANGE_CODE .. n .. MISSING_WORD .. "|r" end
+    addonsRow, addonsStamp = row, PR.requiredStamp        -- only the latest: a row is replaced, never edited
+    addonsTextLast = #parts > 0 and table.concat(parts, ", ") or "None"
+    return addonsTextLast
 end
 -- The groups in the list's order: loaded first, then the others
 function PR.AddOnsInOrder(row)
@@ -655,8 +677,17 @@ local function AddOnsTooltip(guid)
     if not row then T:AddLine(ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown", GREY, GREY, GREY); return end
     for _, g in ipairs(PR.AddOnsInOrder(row)) do
         local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
-        local c = NotLoaded(g) and GREY or 1
-        T:AddDoubleLine(GroupLabel(g, true), v or "Unknown", c, c, c, v and c or GREY, v and c or GREY, v and c or GREY)
+        local r, gr, b = 1, 1, 1                                   -- the list's colours: white, grey, green, orange
+        if IsKey(g.folder) then
+            local c = NotLoaded(g) and ORANGE_TEXT or GREEN_TEXT
+            r, gr, b = c[1], c[2], c[3]
+        elseif NotLoaded(g) then r, gr, b = GREY, GREY, GREY end
+        local vr, vg, vb = r, gr, b
+        if not v then vr, vg, vb = GREY, GREY, GREY end
+        T:AddDoubleLine(GroupLabel(g, true), v or "Unknown", r, gr, b, vr, vg, vb)
+    end
+    for _, n in ipairs(MissingRequired(row)) do
+        T:AddLine(n .. MISSING_WORD, ORANGE_TEXT[1], ORANGE_TEXT[2], ORANGE_TEXT[3])
     end
 end
 local function BarTooltip(tip, guid)
