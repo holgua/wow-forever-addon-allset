@@ -209,17 +209,27 @@ def run(ns):
     add("party-debug-own", "Debug panel: your own (/allset debug)", dump(w, LEAD, g.AllSetDebugPanel))
     g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
+
+    # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks
+    def open_character():
+        g.CharacterFrame.Show(g.CharacterFrame)
+        c.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+        w.run(1)
+    open_character()
     g.TICK()
-    add("character-window", "Character window: AllSet's button on the character sheet, no side tab of AllSet's",
+    add("character-window", "Character window: AllSet's side tab below the game's, and its button on the character sheet",
         dump(w, LEAD, g.CharacterFrame))
     g.PR.HideDetailsPanel()
-    button = g.PR.CharacterButton()
-    button.sc.OnClick(button, "LeftButton")
+    tab = g.PR.CharacterTab()
+    ok(tab is not None and c.eval("AllSetCharacterTab:IsVisible()")
+       and c.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]"),
+       "character window: AllSet's side tab shown, below the last of Forever's six side tabs")
+    tab.sc.OnClick(tab, "LeftButton")
     g.TICK()
-    add("character-window-open", "Character window: AllSet's button clicked, your details panel right of the side tabs",
-        dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
+    add("character-window-open", "Character window: AllSet's tab clicked, your details panel right of the side tabs, "
+        "the tab lit", dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
 
-    # /allset selftest in the test client: everything passes; with AllSet's button gone it says so
+    # /allset selftest in the test client: everything passes; with AllSet's tab or button gone it says so
     def selftest():
         n = len(g.PRINTS)
         w.slash(LEAD, "selftest")
@@ -241,13 +251,29 @@ def run(ns):
     button.Show(button)
     ok(any("Fail" in l and "AllSet's button not shown" in l for l in lines) and lines[-1].endswith(" 1 failed."),
        "/allset selftest: a missing character sheet button is a failure %s" % [l for l in lines if "Fail" in l])
+    ok(any("Pass" in l and "AllSet's side tab below the last of 6 side tabs" in l for l in lines),
+       "/allset selftest: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
+       % [l for l in lines if "side tab" in l])
+    tab = g.PR.CharacterTab()
+    tab.Hide(tab)
+    lines = selftest()
+    tab.Show(tab)
+    ok(any("Fail" in l and "AllSet's side tab not shown (6 side tabs found)" in l for l in lines)
+       and lines[-1].endswith(" 1 failed."),
+       "/allset selftest: a missing side tab is a failure %s" % [l for l in lines if "Fail" in l])
+    c.execute("AllSetCharacterTab:ClearAllPoints(); AllSetCharacterTab:SetPoint('TOPLEFT', CharacterFrame.ModeTabs.Tabs[5], "
+              "'TOPLEFT', 0, 0)")
+    lines = selftest()
+    open_character()
+    ok(any("Fail" in l and "AllSet's side tab not below the last of 6 side tabs" in l for l in lines),
+       "/allset selftest: AllSet's tab over a side tab is a failure %s" % [l for l in lines if "Fail" in l])
     # The character window closed: it asks the player to open it and waits; opened, it looks at it
     g.CharacterFrame.Hide(g.CharacterFrame)
     n = len(g.PRINTS)
     w.slash(LEAD, "selftest")
     w.run(3)
     asked = [l for l in list(g.PRINTS.values())[n:] if "Open your character window (C)" in l]
-    g.CharacterFrame.Show(g.CharacterFrame)
+    open_character()
     w.run(8)
     out = list(g.PRINTS.values())[n:]
     ok(asked and any("Pass" in l and "AllSet's button on the character sheet" in l for l in out)

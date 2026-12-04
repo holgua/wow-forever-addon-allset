@@ -13,6 +13,14 @@ local WRIST_X, WRIST_Y = -6, -18
 
 local button
 
+-- Where the character sheet button and AllSet's side tab open your details panel: right of the window's side tabs
+-- (CharacterFrame.ModeTabs), else right of the window. Reads where they are, changes nothing on them
+function PR.CharacterPanelAnchor()
+    local window = CharacterFrame
+    local tabs = window and type(window.ModeTabs) == "table" and window.ModeTabs.GetRight and window.ModeTabs or nil
+    return tabs or window
+end
+
 local function Tooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("AllSet")
@@ -61,13 +69,8 @@ local function Make(parent)
     else b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 22, 14) end
 
     -- Right of the window's side tabs, level with the first (Forever's column of them, CharacterFrame.ModeTabs, 64 px
-    -- wide at the window's top right, 30 below its top; Forever's CharacterFrame.xml, read 4 Dec 2026); right of the
-    -- window without them. Reads where they are, changes nothing on them
-    b:SetScript("OnClick", function(self)
-        local window = CharacterFrame
-        local tabs = window and type(window.ModeTabs) == "table" and window.ModeTabs.GetRight and window.ModeTabs or nil
-        PR.ShowOwnDetailsPanel(tabs or window or self, false)
-    end)
+    -- wide at the window's top right, 30 below its top; Forever's CharacterFrame.xml, read 4 Dec 2026)
+    b:SetScript("OnClick", function(self) PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end)
     b:SetScript("OnEnter", Tooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
