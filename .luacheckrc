@@ -34,3 +34,6 @@ read_globals = {
     "SetTrainerServiceTypeFilter", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine",
     "CharacterFrame", "CharacterWristSlot", "PaperDollFrame", "PaperDollItemsFrame", "ToggleCharacter", "Screenshot",
 }
+
+-- Written by scripts/release_notes.py from CHANGELOG.md: one changelog line per Lua line
+files["Changelog.lua"] = { max_line_length = false }
