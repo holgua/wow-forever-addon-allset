@@ -22,7 +22,9 @@ PR.DEFAULT_RULES = {
           if PR.Get(guid, "allset.state") == "no" then return { rule = "has-allset" } end
       end },
     { name = "required-addons", uses = "addons",
-      settings = { required = {} },     -- empty: nothing is required until a leader adds an add-on
+      -- Pawn and Questie until a leader changes the list (Holger's pick C, 4 Dec 2026: the add-ons a new or returning
+      -- player needs most; they are green in the details panel's AddOns list, and a player without them is not ready)
+      settings = { required = { "Pawn", "Questie" } },
       check = function(guid, settings)
           local problems = PR.AddOnProblems(guid, settings.required)
           if problems and #problems > 0 then return { rule = "required-addons", problems = problems } end
@@ -73,12 +75,18 @@ function PR.RuleSettings(name)
         return current[name]
     end
     if name == "required-addons" then
-        if not PR.db.required then
-            PR.db.required = {}
-            for i, n in ipairs(rule.settings.required) do PR.db.required[i] = n end
+        -- The leader's list, saved in AllSetDB.requiredAddOns from the first time it is read (a copy of the defaults).
+        -- Until 0.95-alpha it was AllSetDB.required and started empty: a list a leader filled is kept, an empty one
+        -- gives way to the defaults.
+        if not PR.db.requiredAddOns then
+            local old = PR.db.required
+            local from = (old and #old > 0) and old or rule.settings.required
+            PR.db.requiredAddOns = {}
+            for i, n in ipairs(from) do PR.db.requiredAddOns[i] = n end
+            PR.db.required = nil
         end
         current[name] = current[name] or {}
-        current[name].required = PR.db.required
+        current[name].required = PR.db.requiredAddOns
         return current[name]
     end
     return rule.settings
