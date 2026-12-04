@@ -271,7 +271,7 @@ def run(ns):
         w.run(1)
     open_character()
     g.TICK()
-    add("character-window", "Character window: AllSet's side tab below the game's, and its button on the character sheet",
+    add("character-window", "Character window: AllSet's side tab below the game's, no button on the character sheet (off by default)",
         dump(w, LEAD, g.CharacterFrame))
     g.PR.HideDetailsPanel()
     tab = g.PR.CharacterTab()
@@ -335,12 +335,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset selftest: never opens or closes the game's windows itself (that taints them) %r"
        % list(g.GAME_WINDOW_CALLS.values()))
-    button = g.PR.CharacterButton()
-    button.Hide(button)
     lines = selftest()
-    button.Show(button)
-    ok(any("Fail" in l and "AllSet's button not shown" in l for l in lines) and lines[-1].endswith(" 1 failed."),
-       "/allset selftest: a missing character sheet button is a failure %s" % [l for l in lines if "Fail" in l])
+    ok(g.PR.CharacterButton() is None and not any("character sheet" in l for l in lines),
+       "/allset selftest: no character sheet button by default, none checked")
     ok(any("Pass" in l and "AllSet's side tab below the last of 6 side tabs" in l for l in lines),
        "/allset selftest: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
        % [l for l in lines if "side tab" in l])
@@ -387,7 +384,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     open_character()
     w.run(8)
     out = list(g.PRINTS.values())[n:]
-    ok(asked and any("Pass" in l and "AllSet's button on the character sheet" in l for l in out)
+    ok(asked and any("Pass" in l and "AllSet's side tab" in l for l in out)
        and out[-1].endswith(" 0 failed.") and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset selftest: asks you to open the character window, waits, then checks it %r" % out[-3:])
     # Never opened: after 20 s it goes on without it

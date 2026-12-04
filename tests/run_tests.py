@@ -221,6 +221,10 @@ class World:
         req = m.get("required", [])
         if req is not None:
             g.AllSetDB = lua.table_from({"requiredAddOns": lua.table_from(list(req)), "settingsReset": 1})
+        if m.get("character_button"):       # the character sheet button is off by default
+            if req is None:
+                g.AllSetDB = lua.table_from({})
+            g.AllSetDB.characterButton = True
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         lua.execute(MOCK)
@@ -2223,7 +2227,9 @@ fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if
 check(fg == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Good health potions = Unknown, older AllSet", "debug panel: older AllSet: " + fg)
 
 # 42. The minimap button: shows AllSet is loaded, a click opens your own panel, drag moves it, /allset minimap off hides it
-w37 = World(party()[:3])
+p37b = party()[:3]
+p37b[0]["character_button"] = True      # the character sheet button is off by default
+w37 = World(p37b)
 g37 = w37.g(LEAD)
 mb = g37.PR.MinimapButton()
 check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
@@ -2263,13 +2269,20 @@ check(mb.IsShown(mb) and g37.AllSetDB.minimap.hide is None and g37.AllSetDB.mini
 
 # 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
 # right); a click opens your own details panel next to the character window, and checks nothing
+wdf = World([dict(name=SOLO, cls="MAGE", addon=True, level=20)])
+check(wdf.g(SOLO).PR.CharacterButton() is None and wdf.g(SOLO).AllSetCharacterButton is None
+      and True,
+      "character sheet: no AllSet button by default (the side tab opens the panel), no error")
+wdf.g(SOLO).PR.db.characterButton = True
+wdf.g(SOLO).PR.UpdateCharacterButton()
+check(wdf.g(SOLO).PR.CharacterButton() is not None, "character sheet: the button is made when characterButton is saved as true")
 cb = g37.PR.CharacterButton()
 check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollItemsFrame"),
       "character sheet: the button is on the frame of the item slots, above Forever's character model, after login")
 check(cb.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
       and cb.relPoint == "BOTTOMLEFT" and cb.x == -6 and cb.y == -18 and cb.h == 24,
       "character sheet: bottom left, below the left slot column, where Pawn's goes on the left, as tall as Pawn's")
-wpd = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_items_frame=True)])
+wpd = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, no_items_frame=True)])
 check(wpd.clients[SOLO].eval("AllSetCharacterButton.parent == PaperDollFrame"),
       "character sheet: on the paper doll itself when the game has no frame for the item slots")
 check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 48,
@@ -2291,10 +2304,10 @@ check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel
 w37.clients[LEAD].execute("CB_BEFORE = PR.CharacterButton()")
 w37.fire(LEAD, "PLAYER_LOGIN")
 check(w37.clients[LEAD].eval("PR.CharacterButton() == CB_BEFORE"), "character sheet: one button, not a new one per login")
-wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_character_sheet=True)])
+wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, no_character_sheet=True)])
 check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterButton is None,
       "character sheet: a client without it gets no button and no error")
-wnt = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
+wnt = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, side_tabs=0)])
 bnt = wnt.g(SOLO).PR.CharacterButton()
 bnt.sc.OnClick(bnt, "LeftButton")
 check(wnt.clients[SOLO].eval("AllSetDetailsPanel.rel == CharacterFrame"),
@@ -2367,7 +2380,7 @@ check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]"), "ch
 check(len(list(g37.GAME_WINDOW_CALLS.values())) == 0 and c37.eval("rawget(CharacterFrame, 'hides') or 0") == 0,
       "character tab: never opens or closes the character window")
 # No side tabs: it waits a frame for them to be laid out, then sits low on the window's right edge
-w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
+w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, side_tabs=0)])
 c0t = w0t.clients[SOLO]
 c0t.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 check(w0t.g(SOLO).PR.CharacterTab() is None, "character tab: no side tabs yet: it waits a frame for them")

@@ -76,8 +76,11 @@ local function Make(parent)
     return b
 end
 
+-- Off by default (Holger, 4 Dec 2026: AllSet's side tab on the character window opens the panel; the button was a
+-- second way in). Made only when the saved variable `characterButton` is true: no command, no setting screen.
 -- The character sheet is part of the game's own UI, there from login; without it there is no button.
 function PR.UpdateCharacterButton()
+    if not (PR.db and PR.db.characterButton) then return end
     -- Forever's character model covers PaperDollFrame's own children (found in game, 3 Dec 2026: the button didn't
     -- show), so the button goes on the frame that holds the item slots, as Pawn does on Forever
     local sheet = PaperDollItemsFrame or PaperDollFrame
