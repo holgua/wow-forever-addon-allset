@@ -327,9 +327,12 @@ local function Pct(d) return PR.Percent(d[1], d[2]) end
 -- the sooner it wants replacing; false for an item that requires no level, nil while the game hasn't loaded it.
 -- An item that requires no level (the game says 0, as for the Ring of Iron Will on Forever, Holger in game, 3 Dec
 -- 2026) is aged from its item level instead; a shirt or tabard has no age.
+-- An Heirloom (quality 7) scales with its wearer, so it is always new (Holger, 4 Dec 2026): age 0.
 Age = function(guid, s)
     local reqs, level = PR.Get(guid, "game.itemRequiredLevels"), PR.GameState(guid).level
     local req = s.itemID and reqs and reqs[s.itemID]
+    local quals = PR.Get(guid, "game.itemQualities")
+    if s.itemID and quals and quals[s.itemID] == 7 then return 0, level end
     if req == 0 then
         if s.slot == 4 or s.slot == 19 then return false end
         req = s.itemLevel
@@ -352,12 +355,13 @@ local WEAR_YELLOW = 50
 local function RedLimit() return math.max(WEAR_YELLOW, 100 - DurabilityMin()) end
 -- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
--- 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic and above 1.5.
-PR.RARITY_LIFE = { [0] = 0.75, 0.9, 1, 1.25, 1.5 }
+-- 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic 1.5, Legendary and Artifact 1.75 (Holger, 4 Dec 2026; an Heirloom is
+-- always new, see Age).
+PR.RARITY_LIFE = { [0] = 0.75, 0.9, 1, 1.25, 1.5, 1.75 }
 function PR.AgeLimit(level, quality)
     local n = 20
     if level and level >= 60 then n = 8 elseif level and level > 10 then n = 20 - 12 * (level - 10) / 50 end
-    local f = quality and (PR.RARITY_LIFE[quality] or (quality > 4 and PR.RARITY_LIFE[4])) or 1
+    local f = quality and (PR.RARITY_LIFE[quality] or (quality > 5 and PR.RARITY_LIFE[5])) or 1
     return n * f
 end
 function PR.AgeWear(age, red, limit)
@@ -895,9 +899,9 @@ end
 -- shift", then only its two charts): side by side, what age leaves of an item (its curve, worn out at the bottom in red
 -- like every wear & tear bar, durability's straight line, a dot per item of this player's in its quality colour) and
 -- the age limit by level per rarity, marked at the player's level. Laid over empty lines like the item scale.
-local CHART_COL_W, CHART_GAP, PLOT_H, LIMIT_PLOT_W = 230, 20, 110, 130
+local CHART_COL_W, CHART_GAP, PLOT_H, LIMIT_PLOT_W = 230, 20, 110, 100
 local CHARTS_W = 2 * CHART_COL_W + CHART_GAP
-local RARITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic" }
+local RARITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local charts
 local function ChartsFrame()
     if charts then return charts end
@@ -1025,11 +1029,11 @@ function PR.ShowWearCharts(guid)
         f.Rect(x - 4, y + 4, 8, 8, DOT_EDGE, "OVERLAY")
         f.Rect(x - 3, y + 3, 6, 6, c, "OVERLAY")
     end
-    -- the right plot: wearer level 1 to 60 across, the age limit up to 30 levels
+    -- the right plot: wearer level 1 to 60 across, the age limit up to 40 levels (Legendary reaches 35)
     local px = rx + 22
     local function PX(lv) return px + (lv - 1) * LIMIT_PLOT_W / 59 end
-    local function PY(n) return top - (30 - n) * PLOT_H / 30 end
-    for _, n in ipairs({ 0, 10, 20, 30 }) do
+    local function PY(n) return top - (40 - n) * PLOT_H / 40 end
+    for _, n in ipairs({ 0, 10, 20, 30, 40 }) do
         f.Line(px, PY(n), px + LIMIT_PLOT_W, PY(n), GRID, 1)
         f.Text("GameFontDisableSmall", px - 3, PY(n) + 5, tostring(n), "TOPRIGHT")
     end
@@ -1037,8 +1041,14 @@ function PR.ShowWearCharts(guid)
         f.Text("GameFontDisableSmall", PX(lv), PY(0) - 3, tostring(lv), "TOP")
     end
     if level then f.Line(PX(math.min(60, level)), top, PX(math.min(60, level)), PY(0), AXIS, 1) end
-    local labelY                                      -- the rarity labels, one under the other, never on top
-    for q = 4, 0, -1 do
+    -- the rarity labels, one under the other, never on top of each other, the lowest no lower than the plot's bottom
+    local labelYs, labelY = {}, nil
+    for q = 5, 0, -1 do
+        labelY = math.min(PY(PR.AgeLimit(60, q)) + 6, labelY and labelY - 12 or 0)
+        labelYs[q] = labelY
+    end
+    local lift = math.max(0, PY(0) + 10 - labelYs[0])
+    for q = 5, 0, -1 do
         local c = QUALITY_RGB[q]
         f.Line(PX(1), PY(PR.AgeLimit(1, q)), PX(10), PY(PR.AgeLimit(10, q)), c, 2)
         f.Line(PX(10), PY(PR.AgeLimit(10, q)), PX(60), PY(PR.AgeLimit(60, q)), c, 2)
@@ -1046,8 +1056,7 @@ function PR.ShowWearCharts(guid)
             local y = PY(PR.AgeLimit(level, q))
             f.Rect(PX(math.min(60, level)) - 3, y + 3, 6, 6, c, "OVERLAY")
         end
-        labelY = math.min(PY(PR.AgeLimit(60, q)) + 6, labelY and labelY - 12 or 0)
-        local lab = f.Text("GameFontHighlightSmall", PX(60) + 10, labelY,
+        local lab = f.Text("GameFontHighlightSmall", PX(60) + 8, labelYs[q] + lift,
             ("%s x%s"):format(RARITY_NAMES[q], ("%g"):format(PR.RARITY_LIFE[q])), "TOPLEFT")
         lab:SetTextColor(c[1], c[2], c[3])
     end

@@ -178,6 +178,13 @@ def run(ns):
     g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
     add("tooltip-wear-total", "Tooltip: Cira's Condition row", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
+    # With Shift held: the age share and age limit charts, every rarity Poor to Legendary
+    w.clients[LEAD].execute("SHIFT_DOWN = true")
+    g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
+    add("tooltip-wear-charts", "Tooltip: Cira's Condition row with Shift held, the age share and age limit charts",
+        tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
+    w.clients[LEAD].execute("SHIFT_DOWN = false")
     g.PR.RefreshDetailsPanel()
     doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
     cells = _cells(g)
