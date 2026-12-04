@@ -1,9 +1,13 @@
 # AllSet
 
-## 0.86-alpha
+## 0.87-alpha
 
 - **Potion rows that say what they count.** In the details panel they are now *Good health potions* and *Good mana potions*: only potions strong enough to matter count, and the bar still says how many are left (*7 left*). In user tests, players saw a smaller number than the potions in their bags and thought AllSet had miscounted.
 - **Their tooltips in plain words.** The rule comes first, under the title: *Each heals at least 10% of full health (94)*, with the number for that player. Each potion that counts says what one of them heals (*heals 34%*), and each one that doesn't says why (*heals only 9%*, *needs level 21*). Healthstones aren't listed any more, since they aren't potions. The scale ends in *5 or more left*, the bar's own words.
+
+## 0.86-alpha
+
+- **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
 
 ## 0.85-alpha
 
