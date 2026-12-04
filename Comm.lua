@@ -113,6 +113,18 @@ function PR.NetLoad(t)
     return t
 end
 
+-- The last minute second by second, oldest first, now last: messages sent into up and received into down (lists
+-- of BUCKETS numbers, 0 for a second with none or before the add-on loaded), for the debug panel's graph
+function PR.NetSeconds(up, down)
+    local now = math.floor(GetTime())
+    for k = 1, BUCKETS do
+        local s = now - BUCKETS + k
+        local i = s % BUCKETS + 1
+        local here = bucketAt[i] == s
+        up[k], down[k] = here and sentN[i] or 0, here and recvN[i] or 0
+    end
+end
+
 -- The queries this client sent: [checkId] = when the last query of that check left
 local querySentAt = {}
 
@@ -236,6 +248,25 @@ local function Announce(kind)
     end
     queue[#queue + 1] = { msg = PR.Encode(kind, fields), channel = PR.GROUP, at = GetTime(), announce = kind }
     if not sending then sending = true; Pump() end
+end
+
+-- The messages the send queue expects it may send right now (the allowance, ALLOWANCE at most, regained REGEN
+-- seconds a message; the game's real numbers on Forever aren't measured yet), and ALLOWANCE
+function PR.Allowance()
+    local now = GetTime()
+    local have = math.min(ALLOWANCE, allowance + (allowanceAt and (now - allowanceAt) / REGEN or ALLOWANCE))
+    return math.max(0, math.floor(have)), ALLOWANCE
+end
+
+-- The types of the messages waiting to be sent, each once, in queue order ("K", "H"), written into t
+function PR.QueuedKinds(t)
+    for i = #t, 1, -1 do t[i] = nil end
+    for _, q in ipairs(queue) do
+        local kind = q.msg:sub(1, 1)
+        local seen = false
+        for _, k in ipairs(t) do if k == kind then seen = true end end
+        if not seen then t[#t + 1] = kind end
+    end
 end
 
 -- Messages waiting to be sent (all = false: not counting a hello or F message, which is never dropped)

@@ -218,7 +218,21 @@ def run(ns):
     # The debug panel, the minimap button and the character window with AllSet's tab and button
     g.PR.ShowDebugPanel(w.guid(LEAD))
     g.PR.RefreshDebugPanel()
-    add("party-debug-own", "Debug panel: your own (/allset debug)", dump(w, LEAD, g.AllSetDebugPanel))
+    add("party-debug-own", "Debug panel: your own (/allset debug), the Player tab", dump(w, LEAD, g.AllSetDebugPanel))
+    g.DEBUG_TAB("Cache")
+    g.PR.RefreshDebugPanel()
+    add("party-debug-cache", "Debug panel: the Cache tab (Summary, the Group table, Unknown values, Reads and writes)",
+        dump(w, LEAD, g.AllSetDebugPanel))
+    t = g.DEBUG_CELL_HOVER("Cira Moonwhisper", "Equipment", None, True)
+    ok(t is not None and list(t.lines.values())[0] == "Cira Moonwhisper · equipment",
+       "debug panel: a Group table cell has a tooltip with that player's entry")
+    add("tooltip-group-table-cell", "Tooltip: Cira's equipment cell in the Group table", tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
+    g.DEBUG_TAB("Network")
+    g.PR.RefreshDebugPanel()
+    add("party-debug-network", "Debug panel: the Network tab (Now, Last check, Traffic, Messages)",
+        dump(w, LEAD, g.AllSetDebugPanel))
+    g.DEBUG_TAB("Player")
     g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
 
@@ -402,6 +416,16 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     settle(wr, [lead_r])
     add("raid-group-frames", "Group frames: a raid of 40 after a check", unit_frames(wr, lead_r))
     add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", details(wr, lead_r, lead_r, "minimap"))
+    gr = wr.g(lead_r)
+    gr.PR.HideDetailsPanel()
+    gr.PR.ShowDebugPanel(wr.guid(lead_r))
+    gr.DEBUG_TAB("Cache")
+    gr.NOW = wr.now
+    gr.PR.RefreshDebugPanel()
+    add("raid-debug-cache", "Debug panel in a raid of 40: the Cache tab, a line per player in the Group table",
+        dump(wr, lead_r, gr.AllSetDebugPanel))
+    gr.DEBUG_TAB("Player")
+    gr.AllSetDebugPanel.Hide(gr.AllSetDebugPanel)
 
     # ------------------------------------------------------------------------------------------------------------
     # Alone, on a client without the game's window template: the panel's own dark frame
@@ -608,8 +632,13 @@ def _checks(screens, ok):
         root = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] in ("AllSetDetailsPanel", "AllSetDebugPanel")), None)
         if not root:
             continue
+        # A panel taller than the screen scrolls (the debug panel's Cache tab in a raid of 40): its scroll frame clips
+        # what is below it, so only what shows in it counts
+        scroll = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == root["name"] + ".scroll"), None)
         for n in s["nodes"]:
             if n.get("rect") and n["name"].startswith(root["name"] + ".scroll") and n["t"] in ("text", "tex", "fill"):
+                if scroll and scroll.get("rect") and n["rect"][3] <= scroll["rect"][1]:
+                    continue
                 if not _inside(n["rect"], root["rect"], 1):
                     bad.append("%s: %s %s" % (s["id"], n["name"].rsplit(".", 1)[-1], _plain(n.get("text") or "")))
     ok(not bad, "everything in a panel stays inside its window %s" % bad[:5])

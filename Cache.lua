@@ -30,6 +30,7 @@ local ASK_LATER = 1.5       -- the asks of a client that didn't send the query: 
 local ASK_SPREAD = 1
 local ASK_AGAIN = 8         -- a row asked for that isn't here 8 s later is asked for again (the ask or a part got lost),
 local ASK_TRIES = 6         -- up to 6 times per fingerprint
+PR.ASK_TRIES = ASK_TRIES    -- the debug panel: a row asked for this often that isn't here is given up
 
 local wanted = {}           -- [item] = { [guid] = true }: rows to ask for in the next batch
 local askQueued = false

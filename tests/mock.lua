@@ -92,6 +92,8 @@ function SHARED.GetHighlightTexture(self) return rawget(self, "highlight") end
 function SHARED.SetCheckedTexture(self, t) self.checkedTex = t end
 function SHARED.GetCheckedTexture(self) return rawget(self, "checkedTex") end
 function SHARED.SetChecked(self, v) self.checked = v and true or false end
+-- shared, not a field of every object: a new field would change the order pairs() walks a frame's fields in
+function SHARED.GetUnboundedStringWidth(self) return self:GetStringWidth() end
 function SHARED.GetChecked(self) return rawget(self, "checked") or false end
 local function Obj(kind, parent)
     local o = { kind = kind, parent = parent, shown = true, ev = {}, sc = {}, children = {}, unit = false, guid = false, model = false, edges = false, state = false }
@@ -852,6 +854,24 @@ function DEBUG_PANEL(frameName)
             Flush()
             cur, parts, path = d.obj.label:GetText() .. (d.collapsed and " (closed)" or ""), {}, d.path
             assert(d.obj:IsShown() and d.obj.plus.shown == d.collapsed, "category bar drawn with its plus or minus")
+        elseif d.kind == "grid" then
+            -- a table: its column names, then each row's cells joined by " | "; rows["Group table/<first cell>/<column>"]
+            local gf = d.obj
+            assert(gf.shown, "a table drawn")
+            local head = {}
+            for j, fs in ipairs(gf.heads) do if fs.shown then head[j] = fs:GetText() end end
+            parts[#parts + 1] = table.concat(head, " | ")
+            for _, line in ipairs(gf.rows) do
+                if line[1] and line[1].shown then
+                    local cells = {}
+                    for j = 1, #head do
+                        cells[j] = line[j]:GetText()
+                        rows[d.path .. "/" .. cells[1] .. "/" .. head[j]] = cells[j]
+                        if line[j].r == 0.5 then tcolors[d.path .. "/" .. cells[1] .. "/" .. head[j]] = "dim" end
+                    end
+                    parts[#parts + 1] = table.concat(cells, " | ")
+                end
+            end
         elseif d.kind == "sub" then
             parts[#parts + 1] = "[" .. d.obj.label:GetText() .. (d.collapsed and " (closed)" or "") .. "]"
             path = d.path
@@ -923,6 +943,14 @@ function DEBUG_PANEL(frameName)
                 end
                 text = "doll"
             end
+            local gr = rawget(l, "graph")
+            if gr and gr.shown then
+                local up, down = {}, {}
+                for j, t in ipairs(gr.up) do up[j] = t.shown and t.h or 0 end
+                for j, t in ipairs(gr.down) do down[j] = t.shown and t.h or 0 end
+                bars[d.path .. "/graph"] = { up = up, down = down }
+                text = "graph · " .. gr.caption:GetText()
+            end
             local icon = rawget(l, "icon")
             if icon and icon.shown then icons[d.path .. "/" .. key] = icon.tex end
             local v = l.value
@@ -958,6 +986,38 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
             target.sc.OnEnter(target)
             if target.sc.OnLeave and not stay then target.sc.OnLeave(target) end
             return { lines = GameTooltip.lines, colors = GameTooltip.colors }
+        end
+    end
+end
+-- Show a tab on top of the debug panel (or the panel named) by its name: "Player", "Cache", "Network"
+function DEBUG_TAB(name, frameName)
+    local f = _G[frameName or "AllSetDebugPanel"]
+    for _, b in ipairs(rawget(f, "topTabs") or {}) do
+        if b.name == name then b.sc.OnClick(b, "LeftButton"); return true end
+    end
+    return false
+end
+-- Put the mouse on a cell of a table in the debug panel: the row whose first cell is first, the column named; returns
+-- GameTooltip's lines and colours, or nil when that cell has no tooltip. stay: the mouse stays there (no OnLeave)
+function DEBUG_CELL_HOVER(first, column, frameName, stay)
+    local f = _G[frameName or "AllSetDebugPanel"]
+    for _, gf in ipairs(rawget(f, "grids") or {}) do
+        if gf.shown then
+            local col
+            for j, fs in ipairs(gf.heads) do if fs.shown and fs:GetText() == column then col = j end end
+            for _, line in ipairs(gf.rows) do
+                if col and line[1] and line[1].shown and line[1]:GetText() == first then
+                    for _, h in ipairs(gf.hovers) do
+                        if h.shown and h.cell == line[col] then
+                            GameTooltip.lines, GameTooltip.colors = {}, {}
+                            h.sc.OnEnter(h)
+                            if not stay then h.sc.OnLeave(h) end
+                            return { lines = GameTooltip.lines, colors = GameTooltip.colors }
+                        end
+                    end
+                    return nil
+                end
+            end
         end
     end
 end

@@ -1,16 +1,18 @@
--- AllSet: the debug panel, the one panel AllSet has. A click on a badge opens it for that player, the minimap button
--- for yourself. Everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
--- category per group:
---   Player (what the game shows), AllSet (state, version, protocol, the last check), Talents (unspent talent points),
---   Equipment (every equipment slot: item, item level, durability), Consumables (buff food, plain food, drinks,
---   health potions, mana potions, a hunter's pet food), Reagents (the class reagent: item IDs, count, list version),
---   Bags (normal bags together, each special bag type, every bag slot), AddOns (every add-on with its state and
---   letter) and Cache (the cache as a whole, the same for every player: values, size, sync, unknown values, the keys
---   read and written most and least) and Network (this client's add-on messages: load, response times, problems,
---   the largest messages). Cache and Network start closed.
+-- AllSet: the debug panel, opened by /allset debug for your target in the group or yourself. Three tabs on top:
+--   Player   everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
+--            category per group: Player (what the game shows), AllSet (version, protocol), Talents (unspent talent
+--            points, the class trainer), Equipment (every equipment slot: item, item level, durability; Pawn
+--            upgrades), Consumables (buff food, plain food, drinks, health potions, mana potions, a hunter's pet
+--            food), Reagents (the class reagent: item IDs, count, list version), Bags (normal bags together, each
+--            special bag type) and AddOns (every add-on with its state and letter)
+--   Cache    the cache as a whole, the same for every player: values, size, sync, the group table (each player's
+--            rows as this client holds them), unknown values, the keys read and written most and least
+--   Network  this client's add-on messages: combat and lockdown, the send queue, the last check, the last minute's
+--            load, response times, problems, the largest messages
+-- (Holger, 4 Dec 2026: the Cache and Network tabs only show data AllSet already keeps.)
 -- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
--- Every value comes from the cache and carries its source and age: "· local, 41 s ago". A category whose rows all
--- come from one cache entry carries it once, on its first row.
+-- Every value on the Player tab comes from the cache and carries its source and age: "· local, 41 s ago". A
+-- category whose rows all come from one cache entry carries it once, on its first row.
 -- It only formats; text is never cut short. The categories flow, in order, into as few columns as it takes to fit
 -- the screen's height, as many as the screen is wide; only a panel that still doesn't fit scrolls.
 local _, ns = ...
@@ -275,15 +277,15 @@ local function FoodGroup(guid)
     return Grp("Consumables", rows)
 end
 
--- The Cache category: the cache as a whole, the same for every player's panel. Built only while it is open, from the
--- entries themselves (PR.countReads is off meanwhile: looking doesn't count as a read).
---   Values           every entry that holds a written value (not nil), and how many of them are local and network
---   Size             the bytes the values hold: a string its length, a number 8, true/false 1, a table its keys and
---                    values; an estimate of the data, not of the game's memory for it
---   Last update      the last write, its key and player; Oldest value: the entry written longest ago
---   Players in sync  players whose every row is held as they announced it; the others with why
+-- The Cache tab: the cache as a whole, the same for every player's panel. Built only while it shows, from the entries
+-- themselves (PR.countReads is off meanwhile: looking doesn't count as a read).
+--   Summary          Values (every entry that holds a written value, how many local and network), Size (the bytes the
+--                    values hold, an estimate), Last update, Oldest value, Players in sync (the others with why)
+--   Group table      one line per player in group order: their answer to the last check, the last message heard from
+--                    them, each shared item's row as this client holds it, their values and size; a cell's tooltip has
+--                    its entry (fingerprints held and announced, asks, parts arriving)
 --   Unknown values   per player, each row whose value the game didn't give, with why
---   Values per player, then the three most and least read and written keys, with how often on average
+--   Reads and writes the three most and least read and written keys, with how often on average
 local function Name(guid)
     local p = PR.players[guid]
     local e = p and (p["game.displayName"] or p["game.name"])
@@ -379,29 +381,70 @@ local function Counted(counts, present, noun, nouns)
     return most, least
 end
 
-local function ByCountThenName(a, b)
-    if a.n ~= b.n then return a.n > b.n end
-    return a.name < b.name
+-- The players in group order (yourself alone when not in a group); anyone the cache holds who isn't in the roster
+-- (an encounter keeps a GUID secret) after them
+local function Players()
+    local list, seen = {}, {}
+    for _, m in ipairs(PR.Roster()) do
+        if PR.players[m.guid] and not seen[m.guid] then list[#list + 1] = m.guid; seen[m.guid] = true end
+    end
+    local rest = {}
+    for guid in pairs(PR.players) do if not seen[guid] then rest[#rest + 1] = guid end end
+    table.sort(rest, function(a, b) return Name(a) < Name(b) end)
+    for _, guid in ipairs(rest) do list[#list + 1] = guid end
+    return list
 end
 
 -- What an equipped item can lack, in the Unknown values list
 local EQUIPMENT_UNKNOWN = { { "itemID", "item ID unknown" }, { "itemLevel", "item level unknown" },
                             { "durability", "durability unknown" } }
-local function CacheGroup(closed)
-    local rows, subs = L(), L()
-    if closed then return Grp("Cache", rows, subs) end
-    PR.countReads = false
+
+-- The Group table's column names for the shared items (Items.lua); an item not named here shows its key
+local ITEM_LABEL = { addons = "AddOns", unspentTalentPoints = "Talents", space = "Bags", equipment = "Equipment",
+                     reagents = "Reagents", food = "Food", petFood = "Pet food", bagList = "Bag list",
+                     foodList = "Food list", pawn = "Pawn", trainer = "Trainer", spells = "Spells",
+                     bagContents = "Bag contents" }
+-- The rows fetched only while the bag window shows them (a click on a Bags row); the other onDemand rows on hover
+local ON_CLICK = { bagContents = true }
+local CHECK_ANSWER = { you = "you", answered = "answered", noanswer = "no answer", waiting = "waiting",
+                       offline = "offline" }
+local GRID_NOTE = "Check: their answer to the last check. Last heard: the last message from them. Then one column per "
+    .. "shared item. held: the row as announced · newer: a row is held and shown, a newer one is announced · 2/3: "
+    .. "parts here of the row arriving · asked 2: asked twice for it · gave up: asked " .. (PR.ASK_TRIES or 6)
+    .. " times, it never arrived · announced: not asked for yet · on hover, on click: fetched only while the details "
+    .. "panel's tooltip or the bag window shows it · no row: this class doesn't send it · none: nothing held or "
+    .. "announced · older AllSet: their AllSet doesn't send it. Hover a cell for its entry."
+
+-- A cell of the Group table: the row of one item for one player as this client holds it, and whether it is the usual
+-- state (grey)
+local function CellText(guid, item)
+    if not Sends(guid, item.name) then return "no row", true end
+    local status = PR.RowStatus(guid, item.name)
+    if status == "here" then return "held", true end
+    if status == "none" then return "none", false end
+    if status == "older" then return "older AllSet", false end
+    if status == "newer" then return "newer AllSet", false end
+    local e = PR.players[guid][item.name]
+    local detail
+    local usual = false
+    if e.parts and e.partsTotal then detail = ("%d/%d"):format(e.parts, e.partsTotal)
+    elseif e.askedFp and e.askedFp == e.heard and (e.tries or 0) >= PR.ASK_TRIES then detail = "gave up"
+    elseif e.askedFp and e.askedFp == e.heard then detail = "asked " .. (e.tries or 1)
+    elseif item.onDemand then detail, usual = ON_CLICK[item.name] and "on click" or "on hover", true
+    else detail = "announced" end
+    if e.fp then return "newer, " .. detail, false end
+    return detail, usual
+end
+
+local function SummaryGroup(players)
+    local rows = L()
     local now = GetTime()
     local all, byLocal, byNet, bytes, seen = 0, 0, 0, 0, {}
     local oldest, oldestGUID, oldestKey
-    local players, present = {}, {}
-    local unknown = {}
-    for guid, p in pairs(PR.players) do
-        local n = 0
-        for key, e in pairs(p) do
-            present[key] = true
+    for _, guid in ipairs(players) do
+        for key, e in pairs(PR.players[guid]) do
             if e.source and e.value ~= nil then             -- a key written nil holds no value
-                n = n + 1
+                all = all + 1
                 if e.source == "network" then byNet = byNet + 1 else byLocal = byLocal + 1 end
                 bytes = bytes + Bytes(e.value, seen)
                 if not oldest or e.updatedAt < oldest or (e.updatedAt == oldest and key < oldestKey) then
@@ -409,8 +452,6 @@ local function CacheGroup(closed)
                 end
             end
         end
-        all = all + n
-        players[#players + 1] = { guid = guid, name = Name(guid), n = n }
     end
     Add(rows, "Values", ("%d · %d local, %d network"):format(all, byLocal, byNet))
     Add(rows, "Size", Size(bytes))
@@ -418,25 +459,60 @@ local function CacheGroup(closed)
         and ("%s · %s, %s"):format(PR.Ago(now - PR.lastWriteAt), PR.lastWriteKey, Name(PR.lastWriteGUID)) or "None")
     Add(rows, "Oldest value", oldest and ("%s · %s, %s"):format(PR.Ago(now - oldest), oldestKey, Name(oldestGUID))
         or "None")
-
-    table.sort(players, ByCountThenName)
     local inSync, missing = 0, nil
-    for _, pl in ipairs(players) do
-        local why = OutOfSync(pl.guid)
+    for _, guid in ipairs(players) do
+        local why = OutOfSync(guid)
         if why then
-            local text = ("%s (%s)"):format(pl.name, why)
+            local text = ("%s (%s)"):format(Name(guid), why)
             missing = missing and (missing .. ", " .. text) or text
         else
             inSync = inSync + 1
         end
-        -- Unknown values: the rows whose value the game didn't give, and items not loaded yet
-        local p = PR.players[pl.guid]
+    end
+    Add(rows, "Players in sync", ("%d of %d"):format(inSync, #players) .. (missing and (" · Missing: " .. missing) or ""))
+    return Grp("Summary", rows)
+end
+
+local function GroupTable(players, closed)
+    local g = pool.Grid("Group table", GRID_NOTE)
+    if closed then return g end
+    local head = g.head
+    head[1], head[2], head[3] = "Player", "Check", "Last heard"
+    for _, item in ipairs(PR.ITEMS) do head[#head + 1] = ITEM_LABEL[item.name] or item.name end
+    head[#head + 1] = "Values"
+    head[#head + 1] = "Size"
+    local now = GetTime()
+    for _, guid in ipairs(players) do
+        local r = pool.GridRow(g)
+        pool.GridCell(r, Name(guid))
+        local answer = PR.Get(guid, "check.answer")
+        pool.GridCell(r, CHECK_ANSWER[answer] or "none", answer == "you" or answer == "answered")
+        local heard = PR.Get(guid, "allset.heardAt")
+        pool.GridCell(r, heard and PR.Ago(now - heard) or "none")
+        for _, item in ipairs(PR.ITEMS) do
+            local text, usual = CellText(guid, item)
+            pool.GridCell(r, text, usual, E(guid, item.name))
+        end
+        local n, bytes, seen = 0, 0, {}
+        for _, e in pairs(PR.players[guid]) do
+            if e.source and e.value ~= nil then n = n + 1; bytes = bytes + Bytes(e.value, seen) end
+        end
+        pool.GridCell(r, tostring(n))
+        pool.GridCell(r, Size(bytes))
+    end
+    return g
+end
+
+local function UnknownGroup(players)
+    local u = L()
+    for _, guid in ipairs(players) do
+        local p = PR.players[guid]
         for _, item in ipairs(PR.ITEMS) do
             local e = p[item.name]
             if e and e.fp and e.unknown then
-                unknown[#unknown + 1] = E(pl.name, item.name .. " · " .. (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]))
+                Add(u, Name(guid), item.name .. " · " .. (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]))
             elseif item.name == "equipment" and e and e.fp and type(e.value) == "table" and e.value.slots then
-                -- What the game didn't give for an equipped item: "equipment · item level not loaded: Shoulder"
+                -- What the game didn't give for an equipped item: "equipment · item level unknown: Shoulder"
                 for _, what in ipairs(EQUIPMENT_UNKNOWN) do
                     local slots
                     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
@@ -445,37 +521,74 @@ local function CacheGroup(closed)
                             slots = slots and (slots .. ", " .. PR.SlotName(slot)) or PR.SlotName(slot)
                         end
                     end
-                    if slots then unknown[#unknown + 1] = E(pl.name, "equipment · " .. what[2] .. ": " .. slots) end
+                    if slots then Add(u, Name(guid), "equipment · " .. what[2] .. ": " .. slots) end
                 end
             end
         end
     end
-    Add(rows, "Players in sync", ("%d of %d"):format(inSync, #players) .. (missing and (" · Missing: " .. missing) or ""))
-
-    local u = L()
-    for i, e in ipairs(unknown) do u[i] = e end
     if #u == 0 then Add(u, "None", "") end
-    subs[#subs + 1] = Grp("Unknown values", u)
-    local per = L()
-    for _, pl in ipairs(players) do Add(per, pl.name, tostring(pl.n)) end
-    subs[#subs + 1] = Grp("Values per player", per)
-    local mostRead, leastRead = Counted(PR.cacheReads, present, "read", "reads")
-    local mostWritten, leastWritten = Counted(PR.cacheWrites, present, "write", "writes")
-    subs[#subs + 1] = Grp("Most read keys", mostRead)
-    subs[#subs + 1] = Grp("Least read keys", leastRead)
-    subs[#subs + 1] = Grp("Most written keys", mostWritten)
-    subs[#subs + 1] = Grp("Least written keys", leastWritten)
-    PR.countReads = true
-    return Grp("Cache", rows, subs)
+    return Grp("Unknown values", u)
 end
 
--- The Network category: this client's add-on messages, the same for every player's panel. Built only while it is open.
--- The numbers come from Comm.lua (PR.net, PR.NetLoad); response times are measured on this client's clock only.
---   Load, last minute   messages, whole rows and bytes per second, sent and received; the average row (all its parts)
---   Response time       Answer: query to answer; Row: first ask to the row's last part. Average and worst, with who
---   Problems            refusals for the throttle, messages given up, the send queue, rows asked for that aren't
---                       here, rows half received: "None" when there are none
---   Largest messages    the three message types with the longest message, its size and whose it was
+local function ReadsGroup()
+    local present = {}
+    for _, p in pairs(PR.players) do for key in pairs(p) do present[key] = true end end
+    local subs = L()
+    local mostRead, leastRead = Counted(PR.cacheReads, present, "read", "reads")
+    local mostWritten, leastWritten = Counted(PR.cacheWrites, present, "write", "writes")
+    subs[1] = Grp("Most read keys", mostRead)
+    subs[2] = Grp("Least read keys", leastRead)
+    subs[3] = Grp("Most written keys", mostWritten)
+    subs[4] = Grp("Least written keys", leastWritten)
+    return Grp("Reads and writes", L(), subs)
+end
+
+-- A Group table cell's tooltip: the entry of that player's item, every line in the same place ("None" for what the
+-- entry doesn't hold)
+local function Fp(fp) return "fingerprint " .. tostring(fp) end
+function PR.DebugCellTooltip(tip)
+    local guid, name = tip[1], tip[2]
+    local e = PR.players[guid] and PR.players[guid][name]
+    local now = GetTime()
+    PR.countReads = false
+    local t = GameTooltip
+    t:SetText(("%s · %s"):format(Name(guid), name), 1, 1, 1)
+    local function Line(k, v) t:AddDoubleLine(k, v, 1, 0.82, 0, 1, 1, 1) end
+    e = e or {}
+    Line("Held", e.fp and ("%s · %s"):format(Fp(e.fp), Size(Bytes(e.value, {}))) or "None")
+    Line("Written", e.source and e.updatedAt and ("%s · %s · first %s"):format(PR.Ago(now - e.updatedAt), e.source,
+        PR.Ago(now - (e.enteredAt or e.updatedAt))) or "None")
+    Line("Announced", e.heard and ("%s · %s"):format(Fp(e.heard), PR.Ago(now - (e.heardAt or now))) or "None")
+    Line("Asked", e.askedFp and ("for %s %s · %d %s for it · %d %s in all"):format(e.askedFp,
+        PR.Ago(now - (e.askedAt or now)), e.tries or 0, (e.tries or 0) == 1 and "time" or "times", e.asks or 0,
+        (e.asks or 0) == 1 and "ask" or "asks") or "None")
+    -- another player's ask for it, or its parts arriving: it comes to the whole group, so this client doesn't ask
+    Line("Counted as asked", e.coveredAt and PR.Ago(now - e.coveredAt) or "None")
+    Line("Arriving", e.parts and e.partsTotal and ("%d of %d parts · first part %s"):format(e.parts, e.partsTotal,
+        PR.Ago(now - (e.partsAt or now))) or "None")
+    Line("Unknown", e.fp and e.unknown and (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]) or "None")
+    PR.countReads = true
+end
+
+local function CacheTab(groups, closed)
+    PR.countReads = false
+    local players = Players()
+    groups[1] = SummaryGroup(players)
+    groups[2] = GroupTable(players, closed and closed("Group table"))
+    groups[3] = UnknownGroup(players)
+    groups[4] = ReadsGroup()
+    groups[5] = nil
+    PR.countReads = true
+end
+
+-- The Network tab: this client's add-on messages, the same for every player's panel. Built only while it shows. The
+-- numbers come from Comm.lua (PR.net, PR.NetLoad, PR.NetSeconds, the send queue) and Core.lua (PR.check, combat);
+-- times are on this client's clock only.
+--   Now          combat, the last lockdown refusal, the allowance AllSet expects, the send queue, the group channel
+--   Last check   the check running or the last one: when, who started it, players, answers, done or waiting
+--   Traffic      the last minute: messages a second as a graph, then the rates, the average row, the busiest second
+--   Messages     response times; problems (throttled, dropped, open asks, rows arriving, rows given up after every ask);
+--                the three message types with the longest message, its size and whose it was
 local netLoad = {}
 
 -- "0.8", "12", "0.02", "less than 0.01": a rate per second, never shown as 0 when something was counted
@@ -520,40 +633,107 @@ local function BySize(a, b)
 end
 local largest = {}
 
-local function NetworkGroup(closed)
-    local subs = L()
-    if closed then return Grp("Network", L(), subs) end
-    PR.countReads = false
-    local now, net = GetTime(), PR.net
+local function TypeName(kind)
+    local def = PR.MESSAGE_BY_TYPE[kind]
+    return ("%s (%s)"):format(def and def.name or kind, kind)
+end
+
+local queuedKinds = {}
+local function NowGroup(now)
+    local rows = L()
+    Add(rows, "Combat", PR.inCombat and "In combat" or "Not in combat")
+    Add(rows, "Last lockdown", PR.lockdownAt and ("Refused " .. PR.Ago(now - PR.lockdownAt)) or "None")
+    local have, most = PR.Allowance()
+    Add(rows, "Allowance", ("%d of %d messages (expected, not measured on Forever)"):format(have, most))
+    local waiting, oldest = PR.QueueSize(), PR.QueueOldest()
+    local kinds
+    PR.QueuedKinds(queuedKinds)
+    for _, kind in ipairs(queuedKinds) do kinds = Append(kinds, TypeName(kind)) end
+    Add(rows, "Waiting to send", waiting == 0 and "None" or ("%d %s · oldest queued %s · %s"):format(waiting,
+        waiting == 1 and "message" or "messages", PR.Ago(now - oldest), kinds or ""))
+    Add(rows, "Channel", PR.GroupChannel() or "Not in a group")
+    return Grp("Now", rows)
+end
+
+local function LastCheckGroup(now)
+    local rows = L()
+    local c = PR.check
+    if not c then
+        for _, k in ipairs({ "Check", "Started by", "Players", "Answers", "Status" }) do Add(rows, k, "None") end
+        return Grp("Last check", rows)
+    end
+    Add(rows, "Check", ("%s · %s"):format(c.id, PR.Ago(now - c.at)))
+    Add(rows, "Started by", c.shared and "Another player's query"
+        or (c.auto and "This client, automatically" or "This client, /allset"))
+    local players, offline, asked, answered, noAnswer, waiting = 0, 0, 0, 0, nil, nil
+    for _, m in ipairs(c.roster) do
+        if PR.players[m.guid] and PR.Get(m.guid, "check.at") == c.at then
+            players = players + 1
+            local a = PR.Get(m.guid, "check.answer")
+            if a == "offline" then offline = offline + 1
+            else
+                asked = asked + 1
+                if a == "answered" or a == "you" then answered = answered + 1
+                elseif a == "noanswer" then noAnswer = Append(noAnswer, Name(m.guid))
+                else waiting = Append(waiting, Name(m.guid)) end
+            end
+        end
+    end
+    Add(rows, "Players", ("%d · %s offline"):format(players, offline == 0 and "none" or tostring(offline)))
+    Add(rows, "Answers", ("%d of %d"):format(answered, asked) .. (noAnswer and (" · no answer: " .. noAnswer) or "")
+        .. (waiting and (" · waiting: " .. waiting) or ""))
+    Add(rows, "Status", c.done and "Done" or "Waiting for answers")
+    return Grp("Last check", rows)
+end
+
+local function TrafficGroup()
     PR.NetLoad(netLoad)
     local sec = netLoad.seconds
     local rows = L()
+    local up, down = L(), L()
+    PR.NetSeconds(up, down)
+    pool.Graph(rows, up, down, "Messages a second over the last minute, now on the right: sent above the line, "
+        .. "received below")
     Add(rows, "Messages", ("%s/s sent · %s/s received"):format(Rate(netLoad.sent / sec), Rate(netLoad.received / sec)))
     Add(rows, "Rows", ("%s/s sent · %s/s received"):format(Rate(netLoad.rowsSent / sec), Rate(netLoad.rowsReceived / sec)))
     Add(rows, "Traffic", ("%s KB/s sent · %s KB/s received"):format(Rate(netLoad.sentBytes / 1024 / sec),
                                                                    Rate(netLoad.receivedBytes / 1024 / sec)))
     local nRows = netLoad.rowsSent + netLoad.rowsReceived
     Add(rows, "Average row", nRows > 0 and Size(math.floor(netLoad.rowBytes / nRows + 0.5)) or "None")
-    subs[#subs + 1] = Grp("Load, last minute", rows)
+    local mostUp, mostDown = 0, 0
+    for i = 1, #up do mostUp = math.max(mostUp, up[i]) end
+    for i = 1, #down do mostDown = math.max(mostDown, down[i]) end
+    Add(rows, "Busiest second", ("%d sent · %d received"):format(mostUp, mostDown))
+    local subs = L()
+    subs[1] = Grp("Load, last minute", rows)
+    return Grp("Traffic", L(), subs)
+end
 
-    rows = L()
+local function MessagesGroup(now)
+    local net = PR.net
+    local subs = L()
+    local rows = L()
     Add(rows, "Answer", ResponseTime(net.answer))
     Add(rows, "Row", ResponseTime(net.row, true))
-    subs[#subs + 1] = Grp("Response time", rows)
+    subs[1] = Grp("Response time", rows)
 
     rows = L()
     Add(rows, "Throttled", Times(net.throttled, net.throttledAt, now))
     Add(rows, "Dropped", Times(net.dropped, net.droppedAt, now))
-    local waiting, oldest = PR.QueueSize(), PR.QueueOldest()
-    Add(rows, "Waiting to send", waiting == 0 and "None" or ("%d %s · oldest queued %s"):format(waiting,
-        waiting == 1 and "message" or "messages", PR.Ago(now - oldest)))
-    -- Rows asked for that aren't here yet: per player, the items
-    local open
+    -- Rows asked for that aren't here yet, per player; those asked for every time allowed are given up
+    local open, gaveUp
     for guid, p in pairs(PR.players) do
         local items
         for _, item in ipairs(PR.ITEMS) do
             local e = p[item.name]
-            if e and e.askedFp and e.askedFp == e.heard and e.fp ~= e.heard then items = Append(items, item.name) end
+            if e and e.askedFp and e.askedFp == e.heard and e.fp ~= e.heard then
+                if (e.tries or 0) >= PR.ASK_TRIES then
+                    gaveUp = Append(gaveUp, ("%s (%s, asked %d times, last %s)"):format(Name(guid), item.name,
+                        e.tries, PR.Ago(now - (e.askedAt or now))))
+                else
+                    items = Append(items, item.name)
+                end
+            end
         end
         if items then open = Append(open, ("%s (%s)"):format(Name(guid), items)) end
     end
@@ -562,7 +742,8 @@ local function NetworkGroup(closed)
     PR.EachRowArriving(Arriving)
     Add(rows, "Rows arriving", arriving or "None")
     arriving = nil
-    subs[#subs + 1] = Grp("Problems", rows)
+    Add(rows, "Rows given up", gaveUp or "None")
+    subs[2] = Grp("Problems", rows)
 
     rows = L()
     for i = #largest, 1, -1 do largest[i] = nil end
@@ -570,45 +751,70 @@ local function NetworkGroup(closed)
     table.sort(largest, BySize)
     for i = 1, math.min(3, #largest) do
         local l = largest[i]
-        local def = PR.MESSAGE_BY_TYPE[l.kind]
         local who = Who(l.guid, l.name)
-        Add(rows, ("%s (%s)"):format(def and def.name or l.kind, l.kind),
-            ("%s · %s"):format(Size(l.bytes), l.item and (l.item .. ", " .. who) or who))
+        Add(rows, TypeName(l.kind), ("%s · %s"):format(Size(l.bytes), l.item and (l.item .. ", " .. who) or who))
     end
     if #rows == 0 then Add(rows, "None", "") end
-    subs[#subs + 1] = Grp("Largest messages", rows)
-    PR.countReads = true
-    return Grp("Network", L(), subs)
+    subs[3] = Grp("Largest messages", rows)
+    return Grp("Messages", L(), subs)
 end
 
--- Everything the panel shows for one player, or nil if they are not in the group any more. Reads nothing but the
--- cache. A tree like the game's Statistics tab: groups are categories
--- { name, rows = { { key, value } }, subs = { { name, rows } } }, rows first, then the subcategories. closed(name)
--- says which categories are closed: the Cache category isn't built then. The tables are reused: a model is
--- valid until the next one is made.
+local function NetworkTab(groups)
+    PR.countReads = false
+    local now = GetTime()
+    groups[1] = NowGroup(now)
+    groups[2] = LastCheckGroup(now)
+    groups[3] = TrafficGroup()
+    groups[4] = MessagesGroup(now)
+    groups[5] = nil
+    PR.countReads = true
+end
+
+-- The debug panel's tabs: the player, then the cache and the network, the same for every player
+PR.DEBUG_TABS = { "Player", "Cache", "Network" }
+
+-- Everything the panel shows on a tab (tab: "Player", the default, "Cache" or "Network"), or nil if the player is
+-- not in the group any more. Reads nothing but the cache (and, on the Network tab, Comm.lua's counts). A tree like
+-- the game's Statistics tab: groups are categories { name, rows = { { key, value } }, subs = { { name, rows } } },
+-- rows first, then the subcategories, or a table (p.Grid: head, cells, note). closed(name) says which categories are
+-- closed. The tables are reused: a model is valid until the next one is made.
 local model = { groups = {} }
-function PR.DebugPanelModel(guid, closed)
+function PR.DebugPanelModel(guid, closed, tab)
     if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
     Reuse()
     local g = model.groups
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
     model.class = PR.Get(guid, "game.classFile")
-    g[1], g[2], g[3], g[4] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), EquipmentGroup(guid)
-    g[5], g[6], g[7], g[8] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
-    g[9] = CacheGroup(closed and closed("Cache"))
-    g[10] = NetworkGroup(closed and closed("Network"))
-    g[11] = nil
+    model.tab = tab or "Player"
+    if model.tab == "Cache" then
+        CacheTab(g, closed)
+    elseif model.tab == "Network" then
+        NetworkTab(g)
+    else
+        g[1], g[2], g[3], g[4] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), EquipmentGroup(guid)
+        g[5], g[6], g[7], g[8] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
+        g[9] = nil
+    end
     return model
 end
 
--- The frame (TreePanel.lua). The Cache and Network categories start closed: they are for debugging AllSet, not the
--- player.
+-- The frame (TreePanel.lua), with the tabs on top; the tab last shown is kept (AllSetDB.debugTab)
 local f = PR.NewTreePanel({ frameName = "AllSetDebugPanel", headline = " (AllSet Debug Panel)", posKey = "debugPos",
-                            collapsedKey = "debugCollapsed", closedAtFirst = { ["Cache"] = true, ["Network"] = true },
+                            collapsedKey = "debugCollapsed", topTabs = PR.DEBUG_TABS, tabKey = "debugTab",
                             keyW = KEY_W, valueW = VALUE_W,
-                            model = function(guid, closed) return PR.DebugPanelModel(guid, closed) end,
+                            model = function(guid, closed, tab) return PR.DebugPanelModel(guid, closed, tab) end,
+                            tooltip = function(tip) PR.DebugCellTooltip(tip) end,
+                            tipStamp = function() return math.floor(GetTime()), 0 end,
                             refresh = function() PR.RefreshDebugPanel() end })
 PR.debugPanel = f
+
+-- Shows a tab ("Player", "Cache", "Network"), as a click on it does
+function PR.ShowDebugTab(name)
+    for _, b in ipairs(f.topTabs) do
+        if b.name == name then b:GetScript("OnClick")(b, "LeftButton"); return true end
+    end
+    return false
+end
 
 function PR.RefreshDebugPanel() f.Refresh() end
 

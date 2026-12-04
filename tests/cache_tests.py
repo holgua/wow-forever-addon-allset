@@ -434,14 +434,30 @@ for _ in range(10):
 
 
 def cache_category(guid):
-    """The Cache category as the panel builds it: (rows, {subcategory: rows}); the other categories' reads not counted"""
+    """The debug panel's Cache tab as the panel builds it: (the Summary's rows, {"Unknown values" and each Reads and
+    writes subcategory: rows}); the other categories' reads not counted"""
     P.countReads = False
-    m = P.DebugPanelModel(guid, lambda name: False)
+    m = P.DebugPanelModel(guid, lambda name: False, "Cache")
     P.countReads = True
-    grp = m.groups[9]
-    rows = [(r[1], r[2]) for r in grp.rows.values()]
-    subs = {s.name: [(r[1], r[2]) for r in s.rows.values()] for s in grp.subs.values()}
+    groups = {g_.name: g_ for g_ in m.groups.values()}
+    rows = [(r[1], r[2]) for r in groups["Summary"].rows.values()]
+    subs = {s.name: [(r[1], r[2]) for r in s.rows.values()] for s in groups["Reads and writes"].subs.values()}
+    subs["Unknown values"] = [(r[1], r[2]) for r in groups["Unknown values"].rows.values()]
     return rows, subs
+
+
+def group_table(guid):
+    """The Cache tab's Group table as the panel builds it: {player: {column: (text, grey)}}"""
+    P.countReads = False
+    m = P.DebugPanelModel(guid, lambda name: False, "Cache")
+    P.countReads = True
+    t = next(g_ for g_ in m.groups.values() if g_.name == "Group table")
+    head = list(t.head.values())
+    out = {}
+    for r in t.cells.values():
+        cells = list(r.values())
+        out[cells[0][1]] = {h: (c[1], bool(c[3])) for h, c in zip(head, cells)}
+    return out
 
 
 at(1100)
@@ -456,8 +472,11 @@ check(rows[3] == ("Oldest value", "1 min 40 s ago · game.displayName, Arin Ligh
 check(rows[4] == ("Players in sync", "1 of 3 · Missing: Borin Stonehand (no check this session), Cira Moonwhisper (Checking)"),
       "cache numbers: who is in sync and why not: %r" % (rows[4],))
 check(subs["Unknown values"] == [("None", "")], "cache numbers: no unknown values: %r" % subs["Unknown values"])
-check(subs["Values per player"] == [("Borin Stonehand", "3"), ("Cira Moonwhisper", "3"), ("Arin Lightbringer", "2")],
-      "cache numbers: values per player, most first, then by name: %r" % subs["Values per player"])
+gt = group_table(A)
+check([(n, gt[n]["Values"][0], gt[n]["Size"][0]) for n in gt] == [("Arin Lightbringer", "2", "23 bytes"),
+      ("Borin Stonehand", "3", "24 bytes"), ("Cira Moonwhisper", "3", "30 bytes")],
+      "cache numbers: the Group table: values and size per player, in group order: %r"
+      % [(n, gt[n]["Values"][0], gt[n]["Size"][0]) for n in gt])
 check(subs["Most read keys"] == [("allset.state", "30 reads · every 1.7 s"), ("game.displayName", "20 reads · every 2.5 s"),
                                  ("game.level", "10 reads · every 5 s")],
       "cache numbers: the three keys read most: %r" % subs["Most read keys"])
