@@ -2712,7 +2712,7 @@ check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment s
 check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
       and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [197] * 8
       and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [41 * i for i in range(8)]
-      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(55, 336), (98, 336), (141, 336)],
+      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(54, 336), (98, 336), (142, 336)],
       "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below, 37 px 4 apart as in the game: %r"
       % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
 # The game's own slot frames (Holger, 3 Dec 2026), as the character window draws them (CharacterFrame.xml)
@@ -2827,8 +2827,8 @@ check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37] and doll[5]["barAt"]
       "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
       % {s: doll[s]["barAt"] for s in (3, 5, 11)})
 # ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
-# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 6 px apart
-# (5 in the game; 6 since 4 Dec 2026, Holger: their bar 1 px wider, 6 px, like the others' 6 to 7)
+# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 7 px apart
+# (5 in the game; 7 since 4 Dec 2026, Holger: their bar 7 px, as wide as the side slots' bars)
 DB, SF = g47.PR.DOLL_BAR, g47.PR.SLOT_FRAME
 lw, lg = DB["left"][1], DB["left"][2]
 rw, rg = DB["right"][1], DB["right"][2]
@@ -2836,8 +2836,8 @@ bw, bg = DB["bottom"][1], DB["bottom"][2]
 LF, RF = SF["left"][1], SF["right"][1]
 check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
       and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
-      and -bg - bw >= -(doll[17]["x"] - doll[16]["x"] - 37) and -bg <= 0 and lw == 7 and rw == 7 and bw == 6
-      and doll[17]["x"] - doll[16]["x"] - 37 == 6 and doll[18]["x"] - doll[17]["x"] - 37 == 6,
+      and -bg - bw >= -(doll[17]["x"] - doll[16]["x"] - 37) and -bg <= 0 and lw == 7 and rw == 7 and bw == 7
+      and doll[17]["x"] - doll[16]["x"] - 37 == 7 and doll[18]["x"] - doll[17]["x"] - 37 == 7,
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
@@ -3940,16 +3940,18 @@ check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" a
       "addons: every folder still in the row for the required add-ons rule, modules and libraries too")
 o_ = wa_.open(LEAD, "Borin Stonehand")
 da_ = wa_.details(LEAD)
-check(da_["rows"]["AddOns/List"] == "AllSet, Bagnon, CircleA,\n<DBM> Deadly Boss Mods, Questie, WeakAuras,\n"
-      "|cff808080Auctionator (disabled)|r,\n|cff808080Leatrix Plus (out of date)|r",
-      "addons: the list: each main add-on once by its title, A to Z by letters and digits, the ones not loaded last in "
-      "grey with the game's word for why; lines broken only after a comma: %r" % da_["rows"]["AddOns/List"])
+check(da_["rows"]["AddOns/List"] == "AllSet, Bagnon, CircleA, DBM, Questie,\nWeakAuras, |cff808080Auctionator (disabled)|r,\n"
+      "|cff808080Leatrix Plus (out of date)|r",
+      "addons: the list: each main add-on once by its short name (the tag <DBM> starts its title with), A to Z by "
+      "letters and digits, the ones not loaded last in grey with the game's word for why; lines broken only after a "
+      "comma: %r" % da_["rows"]["AddOns/List"])
 t_ = wa_.hover(LEAD, "AddOns/List", 0)
 check(t_ is not None and t_[0] == ["AddOns", "AllSet  %s" % ga_.PR.Get(BO_, "allset.version"), "Bagnon  10.2.4",
                                    "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21", "Questie  9.5.1",
                                    "WeakAuras  Unknown", "Auctionator (disabled)  10.2.5",
                                    "Leatrix Plus (out of date)  1.15.30"],
-      "addons: hovering the list: each add-on with its version, in the list's order, Unknown without one: %r"
+      "addons: hovering the list: each add-on by its full title with its version, in the list's order, Unknown "
+      "without one: %r"
       % (t_ and t_[0],))
 check(t_[1][-1] == (0.5, 0.5, 0.5) and t_[1][2] == (1, 1, 1) and t_[1][3] == (0.5, 0.5, 0.5),
       "addons: the tooltip's versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
@@ -3968,6 +3970,72 @@ check(ga_.PR.PlainAddOnText("|cff33ff99Bag|r|TInterface\\Icons\\x:16|tnon,  Plus
 check(ga_.PR.IsLibraryAddOn("LibStub") and ga_.PR.IsLibraryAddOn("!LibX") and ga_.PR.IsLibraryAddOn("Ace3")
       and ga_.PR.IsLibraryAddOn("Helpers", "Library") and not ga_.PR.IsLibraryAddOn("Liberty")
       and not ga_.PR.IsLibraryAddOn("Questie", "Quests"), "addons: libraries by name or X-Category, Liberty isn't one")
+
+# The AddOns list cleaned up (Holger's screenshot, 4 Dec 2026, his pick C: short names): parts named after their main
+# add-on with a capital letter after it (QuestieDB, MacroManagerData) belong to it, versions in titles go to the
+# tooltip, and each add-on is listed by its short name
+pc = party()
+pc[1]["addons"] = {
+    "Auctionator": dict(state="loaded", version="11.0.4"),
+    "Details": dict(state="loaded", title="Details! Damage Meter"),
+    "ForeverBuffed": dict(state="loaded", title="Forever Buffed"),
+    "ForeverMail": "loaded",
+    "MacroManager": dict(state="loaded", version="1.3.2"),
+    "MacroManagerData": "loaded",
+    "Pawn": "loaded",
+    "Pawnshop": "loaded",
+    "PRR": dict(state="loaded", title="PRR: Professions Recipes Reagents"),
+    "Questie": dict(state="loaded", title="|cFFFFFFFFQuestie|r |cFF40C7EBv12.17.1|r"),
+    "QuestieDB": dict(state="loaded", title="QuestieDB v1.1.9"),
+    "QuestieTrace": dict(state="loaded", title="QuestieTrace v1.15.0"),
+}
+wc_ = World(pc)
+wc_.slash(LEAD, ""); wc_.run(10)
+gc_ = wc_.g(LEAD)
+own_ = wc_.g("Borin Stonehand").PR.OwnRow("addons").value
+check(own_ == "AllSet:L,Auctionator:L=11.0.4,Details:L:Details! Damage Meter,ForeverBuffed:L:Forever Buffed,"
+              "ForeverMail:L,MacroManager:L=1.3.2,MacroManagerData:L>6,Pawn:L,Pawnshop:L,"
+              "PRR:L:PRR: Professions Recipes Reagents,Questie:L=v12.17.1,QuestieDB:L>11,QuestieTrace:L>11",
+      "addons: a folder named after another add-on and then a capital letter is part of it (QuestieDB, "
+      "MacroManagerData; not Pawnshop), a version in the title goes to the version, not the title: %s" % own_)
+wc_.open(LEAD, "Borin Stonehand")
+check(wc_.details(LEAD)["rows"]["AddOns/List"].replace(",\n", ", ")
+      == "AllSet, Auctionator, Details, Forever Buffed, ForeverMail, MacroManager, Pawn, Pawnshop, PRR, Questie",
+      "addons: the screenshot's add-ons, each once by its short name, no versions: %r"
+      % wc_.details(LEAD)["rows"]["AddOns/List"])
+t_ = wc_.hover(LEAD, "AddOns/List", 0)
+check(t_ is not None and t_[0][1:] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
+                                       "Auctionator  11.0.4", "Details! Damage Meter  Unknown", "Forever Buffed  Unknown",
+                                       "ForeverMail  Unknown", "MacroManager  1.3.2", "Pawn  Unknown",
+                                       "Pawnshop  Unknown", "PRR: Professions Recipes Reagents  Unknown",
+                                       "Questie  v12.17.1"],
+      "addons: the tooltip has each one's full title and its version, the one from Questie's title too: %r"
+      % (t_ and t_[0],))
+# a row from AllSet 0.95-alpha or older: grouped by name and cleaned up on the client that shows it
+old_ = wc_.clients[LEAD].eval(
+    """(function() local r = PR.DecodeRow(PR.ITEM_BY_NAME.addons,
+    "AllSet:L,MacroManager:L,MacroManagerData:L,PRR:L:PRR: Professions Recipes Reagents,Questie:L:Questie v12.17.1,"
+    .. "QuestieDB:L:QuestieDB v1.1.9,QuestieTrace:L:QuestieTrace v1.15.0")
+    local t = {} for _, g in ipairs(r.groups) do t[#t + 1] = g.name .. "|" .. g.title .. "|" .. (g.version or "-") end
+    return table.concat(t, ";") end)()""")
+check(old_ == "AllSet|AllSet|-;MacroManager|MacroManager|-;PRR|PRR: Professions Recipes Reagents|-;"
+              "Questie|Questie|v12.17.1",
+      "addons: an older AllSet's row is grouped by name and its titles' versions go to the tooltip here: %s" % old_)
+# unit: versions in titles, short names
+P_ = gc_.PR
+splits_ = {"Questie v12.17.1": ("Questie", "v12.17.1"), "QuestieDB v1.1.9": ("QuestieDB", "v1.1.9"),
+           "Bagnon 10.2.4": ("Bagnon", "10.2.4"), "Foo - v2": ("Foo", "v2"), "Foo (1.2)": ("Foo", "1.2"),
+           "Foo [v3-beta]": ("Foo", "v3-beta"), "Leatrix Plus": ("Leatrix Plus", None), "Plus 2": ("Plus 2", None),
+           "Foo (2)": ("Foo (2)", None), "1.2.3": ("1.2.3", None), "WoW 2.0 Tools": ("WoW 2.0 Tools", None)}
+got_ = {k: tuple(P_.SplitTitleVersion(k)) for k in splits_}
+check(got_ == splits_, "addons: a version at the end of a title is split off, other numbers stay: %r" % got_)
+shorts_ = {("<DBM> Deadly Boss Mods", "DBM-Core"): "DBM", ("PRR: Professions Recipes Reagents", "PRR"): "PRR",
+           ("Details! Damage Meter", "Details"): "Details", ("Forever Buffed", "ForeverBuffed"): "Forever Buffed",
+           ("Leatrix Plus", "Leatrix_Plus"): "Leatrix Plus", ("Questie", "Questie"): "Questie",
+           ("[WA] WeakAuras", "WeakAuras"): "WA", (": odd", "Odd"): ": odd", ("Bagnon Plus", "Bagnon_Plus"): "Bagnon Plus"}
+got_ = {k: P_.AddOnShortName(*k) for k in shorts_}
+check(got_ == shorts_, "addons: short names: a leading tag, the part before a colon, the folder name when the title only "
+      "adds words to it, else the title: %r" % got_)
 
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------

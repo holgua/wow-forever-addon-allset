@@ -52,10 +52,71 @@ function PR.IsLibraryAddOn(folder, category)
     return type(category) == "string" and category:lower():match("^lib") ~= nil
 end
 
+-- A version written into a title (Questie's "Questie v12.17.1", Holger's screenshot, 4 Dec 2026): the title without
+-- it and the version, or the title and nil. A version at the end: "v12.17.1", "1.2.3", "(1.2)", "[v2]", after a
+-- space or " - "; a number without a dot or a "v" ("Plus 2") isn't one.
+function PR.SplitTitleVersion(title)
+    if type(title) ~= "string" then return title, nil end
+    local head, v = title:match("^(.-)%s*[%(%[]%s*([vV]?%d[%w%.%-]*)%s*[%)%]]$")
+    if not (head and v and (v:find("%.") or v:find("^[vV]"))) then
+        head, v = title:match("^(.-)%s+%-?%s*([vV]%d[%w%.%-]*)$")
+        if not head then head, v = title:match("^(.-)%s+%-?%s*(%d+%.%d[%w%.%-]*)$") end
+    end
+    head = head and head:gsub("%s*%-$", "")
+    if not head or head == "" then return title, nil end
+    return head, v
+end
+
+-- The name the details panel lists an add-on by (Holger's pick C, 4 Dec 2026: short names; the tooltip has the full
+-- title): the tag a title starts with ("<DBM> Deadly Boss Mods": DBM), the part before a colon ("PRR: Professions
+-- Recipes Reagents": PRR), the folder name when the title only adds words to it ("Details! Damage Meter", folder
+-- Details: Details, spelled as in the title), otherwise the title
+function PR.AddOnShortName(title, folder)
+    if type(title) ~= "string" or title == "" then return folder end
+    local tag = title:match("^[<%[%(]%s*([^>%]%)]-)%s*[>%]%)]")
+    if tag and tag:find("%w") then return tag end
+    local before = title:match("^(.-):")
+    if before and before:find("%w") then return (before:gsub("%s+$", "")) end
+    local want = type(folder) == "string" and folder:lower():gsub("[^%w]", "") or ""
+    local have = title:lower():gsub("[^%w]", "")
+    if want ~= "" and #have > #want and have:sub(1, #want) == want then
+        local n, i = 0, 0
+        while n < #want do i = i + 1; if title:sub(i, i):find("%w") then n = n + 1 end end
+        return title:sub(1, i)
+    end
+    return title
+end
+
+-- The add-on an add-on is part of by its name: the longest other folder name it starts with, followed by "_", "-",
+-- "." (Bagnon_Config, DBM-Party) or a capital letter or digit (QuestieDB, MacroManagerData, Holger's screenshot,
+-- 4 Dec 2026; not Pawnshop); libraries never. The entry number, or nil.
+local function NameParent(list, n)
+    local folder, best, parent = list[n].folder, 0, nil
+    local f = folder:lower()
+    for j, b in ipairs(list) do
+        local g = b.folder:lower()
+        if j ~= n and not b.lib and #g > best and #g < #f and f:sub(1, #g) == g
+           and folder:sub(#g + 1, #g + 1):match("[_%-%.%u%d]") then
+            parent, best = j, #g
+        end
+    end
+    return parent
+end
+
+-- Follows each entry's parent up to the main add-on; a circle of add-ons requiring each other stops
+local function ToMainAddOn(list)
+    for _, a in ipairs(list) do
+        local root, steps = a.parent, 0
+        while root and list[root].parent and steps < #list do root, steps = list[root].parent, steps + 1 end
+        if root and (list[root].parent == nil) then a.parent = root
+        elseif root then a.parent = nil end
+    end
+end
+
 -- This client's add-ons, grouped: { { folder, letter, index (the game's), lib, parent (an entry number) }, ... },
 -- parent being the group's main add-on. A module is an add-on that requires another installed add-on that isn't a
--- library (RequiredDeps, the first one), or else one whose folder name starts with another's and then "_", "-" or
--- "." (Bagnon_Config, DBM-Party); followed up to the main add-on.
+-- library (RequiredDeps, the first one), or else one whose folder name starts with another's (NameParent); followed
+-- up to the main add-on.
 local function AddOnGroups()
     local num, getInfo = API("GetNumAddOns"), API("GetAddOnInfo")
     if not (num and getInfo) then return {} end
@@ -76,23 +137,9 @@ local function AddOnGroups()
             local j = type(dep) == "string" and byName[dep:lower()]
             if j and j ~= n and not list[j].lib then a.parent = j; break end
         end
-        if not a.parent then
-            local f, best = a.folder:lower(), 0
-            for j, b in ipairs(list) do
-                local g = b.folder:lower()
-                if j ~= n and not b.lib and #g > best and #g < #f and f:sub(1, #g) == g
-                   and f:sub(#g + 1, #g + 1):match("[_%-%.]") then
-                    a.parent, best = j, #g
-                end
-            end
-        end
+        if not a.parent then a.parent = NameParent(list, n) end
     end
-    for _, a in ipairs(list) do         -- up to the main add-on; a circle of add-ons requiring each other stops
-        local root, steps = a.parent, 0
-        while root and list[root].parent and steps < #list do root, steps = list[root].parent, steps + 1 end
-        if root and (list[root].parent == nil) then a.parent = root
-        elseif root then a.parent = nil end
-    end
+    ToMainAddOn(list)
     return list
 end
 PR.AddOnGroups = AddOnGroups
@@ -107,8 +154,11 @@ local function ReadAddOns()
         else
             -- AllSet's own version travels in every answer and hello already (allset.version)
             local version = a.folder ~= "AllSet" and getMeta and PR.PlainAddOnText(getMeta(a.index, "Version"), true)
-            if version then s = s .. "=" .. version end
             local title = PR.PlainAddOnText(getMeta and getMeta(a.index, "Title") or select(2, getInfo(a.index)))
+            local inTitle
+            title, inTitle = PR.SplitTitleVersion(title)          -- the version goes to the tooltip, not the list
+            version = version or (a.folder ~= "AllSet" and PR.PlainAddOnText(inTitle, true)) or nil
+            if version then s = s .. "=" .. version end
             if title and title ~= a.folder then s = s .. ":" .. title end
         end
         parts[#parts + 1] = s
@@ -117,8 +167,9 @@ local function ReadAddOns()
 end
 
 -- { list = { { folder, letter, parent, lib, title, version }, ... }, byName = { [folder:lower()] = letter },
---   loaded = n, groups = { { folder, letter, name, version }, ... } } the main add-ons, not libraries, A to Z by name
---   (letters and digits only: "<DBM> Deadly Boss Mods" goes under D)
+--   loaded = n, groups = { { folder, letter, name, title, version }, ... } } the main add-ons, not libraries, A to Z
+--   by name (PR.AddOnShortName; letters and digits only), title the full one for the tooltip. A row from an older
+--   AllSet is grouped by name and its titles' versions taken out here too (NameParent, PR.SplitTitleVersion).
 local function DecodeAddOns(value)
     local list, byName, loaded, groups = {}, {}, 0, {}
     for entry in (value or ""):gmatch("[^,]+") do
@@ -139,9 +190,17 @@ local function DecodeAddOns(value)
     end
     for _, a in ipairs(list) do
         if a.parent and not list[a.parent] then a.parent = nil end         -- a part that doesn't add up: its own
+    end
+    for n, a in ipairs(list) do
+        if not a.parent and not a.lib then a.parent = NameParent(list, n) end
+    end
+    ToMainAddOn(list)
+    for _, a in ipairs(list) do
         if not a.parent and not a.lib then
-            local name = a.title or a.folder
-            groups[#groups + 1] = { folder = a.folder, letter = a.letter, name = name, version = a.version,
+            local title, inTitle = PR.SplitTitleVersion(a.title or a.folder)
+            local name = PR.AddOnShortName(title, a.folder)
+            groups[#groups + 1] = { folder = a.folder, letter = a.letter, name = name, title = title,
+                                    version = a.version or (a.folder ~= "AllSet" and inTitle) or nil,
                                     sortKey = name:lower():gsub("[^%w]", "") }
         end
     end
