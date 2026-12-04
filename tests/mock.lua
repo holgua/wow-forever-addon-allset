@@ -320,6 +320,13 @@ GetUnitName = function(u, showServer)
 end
 GetRaidRosterInfo = function(i) local m = RAID and ROSTER[i]; if m then return m.name, 0, m.subgroup end end
 UnitClass = function(u) local c = Field(u, "class"); return c and (c:sub(1, 1) .. c:sub(2):lower()), c end
+-- faction: "Alliance" (the default) or "Horde"; "none" for a unit without one
+UnitFactionGroup = function(u)
+    if Member(u) == nil then return nil end
+    local f = Field(u, "faction") or "Alliance"
+    if f == "none" then return nil end
+    return f, f
+end
 UnitIsConnected = function(u) return Field(u, "online") end
 UnitLevel = function(u) if Hidden(u) then return SECRET end return Field(u, "level") or 20 end
 UnitGroupRolesAssigned = function(u) return Field(u, "role") or "NONE" end

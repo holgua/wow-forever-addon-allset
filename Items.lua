@@ -1034,7 +1034,7 @@ end
 local function DecodeUpgrades(value)
     if value == "-" then return { known = true, pawn = false, slots = {} } end
     if value == "unknown" then return { known = false, slots = {} } end
-    local mask = type(value) == "string" and value:match("^[0-9a-z]+$") and tonumber(value, 36)
+    local mask = type(value) == "string" and value ~= "unknown" and value:match("^[0-9a-z]+$") and tonumber(value, 36)
     if not mask then return { known = false, slots = {} } end
     local slots = {}
     for slot = 1, 19 do
@@ -1232,6 +1232,130 @@ local function DecodeTrainerList(value)
     return { known = true, spells = spells }
 end
 
+-- Weapon skills (Holger, 4 Dec 2026): which weapon skills this player knows, Shield and Dual Wield too (the details
+-- panel's Weapon skills bar counts the weapons; the paper doll reads the ranged ones, Shield and Dual Wield for the
+-- slots a player can fill). Read from the proficiency spells (WoW Forever 1.60.1 keeps Classic's IDs; to check in
+-- game), one bit per skill in PR.WEAPON_SKILLS' order, in base 36: "2u9r"; "0" for none. A later AllSet that adds a
+-- skill takes a new key. Weapon masters teach the weapons for 10s each, Polearms for 1g from level 20; Wands come with
+-- the class (Mage, Priest, Warlock) and Shield and Dual Wield from the class trainer.
+PR.WEAPON_SKILLS = {
+    { code = "1ha", name = "One-Handed Axes", spell = 196, cost = 1000 },
+    { code = "2ha", name = "Two-Handed Axes", spell = 197, cost = 1000 },
+    { code = "1hm", name = "One-Handed Maces", spell = 198, cost = 1000 },
+    { code = "2hm", name = "Two-Handed Maces", spell = 199, cost = 1000 },
+    { code = "1hs", name = "One-Handed Swords", spell = 201, cost = 1000 },
+    { code = "2hs", name = "Two-Handed Swords", spell = 202, cost = 1000 },
+    { code = "pol", name = "Polearms", spell = 200, cost = 10000, level = 20 },
+    { code = "sta", name = "Staves", spell = 227, cost = 1000 },
+    { code = "dag", name = "Daggers", spell = 1180, cost = 1000 },
+    { code = "fis", name = "Fist Weapons", spell = 15590, cost = 1000 },
+    { code = "bow", name = "Bows", spell = 264, cost = 1000 },
+    { code = "cbw", name = "Crossbows", spell = 5011, cost = 1000 },
+    { code = "gun", name = "Guns", spell = 266, cost = 1000 },
+    { code = "thr", name = "Thrown", spell = 2567, cost = 1000 },
+    { code = "wnd", name = "Wands", spell = 5009 },
+    { code = "shd", name = "Shield", spell = 9116 },
+    { code = "dw", name = "Dual Wield", spell = 674 },
+}
+PR.WEAPON_SKILL_BY_CODE = {}
+for _, w in ipairs(PR.WEAPON_SKILLS) do PR.WEAPON_SKILL_BY_CODE[w.code] = w end
+-- The weapons each class can use, the ones it starts with too (Wowhead's and LFCarry's WoW Forever weapon master
+-- guides, 4 Dec 2026; Druid Polearms left out: the guides disagree). The details panel's bar counts these.
+PR.WEAPON_CLASSES = {
+    WARRIOR = { "1ha", "2ha", "1hm", "2hm", "1hs", "2hs", "pol", "sta", "dag", "fis", "bow", "cbw", "gun", "thr" },
+    PALADIN = { "1ha", "2ha", "1hm", "2hm", "1hs", "2hs", "pol" },
+    HUNTER = { "1ha", "2ha", "1hs", "2hs", "pol", "sta", "dag", "fis", "bow", "cbw", "gun", "thr" },
+    ROGUE = { "1ha", "1hm", "1hs", "dag", "fis", "bow", "cbw", "gun", "thr" },
+    SHAMAN = { "1ha", "2ha", "1hm", "2hm", "sta", "dag", "fis" },
+    DRUID = { "1hm", "2hm", "sta", "dag", "fis" },
+    PRIEST = { "1hm", "sta", "dag", "wnd" },
+    MAGE = { "1hs", "sta", "dag", "wnd" },
+    WARLOCK = { "1hs", "sta", "dag", "wnd" },
+}
+-- The weapon masters of each faction and what each teaches (the same guides)
+PR.WEAPON_MASTERS = {
+    Alliance = {
+        { name = "Buliwyf Stonehand", city = "Ironforge", teaches = { "1ha", "2ha", "1hm", "2hm", "fis", "gun" } },
+        { name = "Woo Ping", city = "Stormwind", teaches = { "1hs", "2hs", "pol", "sta", "dag", "cbw" } },
+        { name = "Bixi Wobblebonk", city = "Ironforge", teaches = { "dag", "cbw", "thr" } },
+        { name = "Ilyenia Moonfire", city = "Darnassus", teaches = { "sta", "dag", "fis", "bow", "thr" } },
+    },
+    Horde = {
+        { name = "Sayoc", city = "Orgrimmar", teaches = { "1ha", "2ha", "sta", "dag", "fis", "bow", "thr" } },
+        { name = "Archibald", city = "Undercity", teaches = { "1hs", "2hs", "pol", "dag", "cbw" } },
+        { name = "Ansekhwa", city = "Thunder Bluff", teaches = { "1hm", "2hm", "sta", "gun" } },
+        { name = "Hanashi", city = "Orgrimmar", teaches = { "1ha", "2ha", "sta", "bow", "thr" } },
+    },
+}
+
+-- A class's weapons (PR.WEAPON_CLASSES) against a decoded weaponSkills row: how many it knows, how many the class
+-- can use, and the ones it lacks in PR.WEAPON_SKILLS' order. nil for a class AllSet has no list for.
+function PR.WeaponSkillCounts(classFile, row)
+    local list = PR.WEAPON_CLASSES[classFile or ""]
+    if not (list and row and row.known) then return nil end
+    local have, missing = 0, {}
+    for _, w in ipairs(PR.WEAPON_SKILLS) do
+        for _, code in ipairs(list) do
+            if code == w.code then
+                if row.skills[code] then have = have + 1 else missing[#missing + 1] = w end
+            end
+        end
+    end
+    return have, #list, missing
+end
+-- Where to learn the missing weapons (a list from PR.WeaponSkillCounts): the fewest weapon masters of the faction,
+-- the one who teaches the most of them first (ties: PR.WEAPON_MASTERS' order), each { master, skills } in
+-- PR.WEAPON_SKILLS' order; a weapon no master of the faction teaches (Wands) in a last entry without a master.
+-- Without a known faction, one entry without a master.
+function PR.WeaponRoute(missing, faction)
+    local masters = PR.WEAPON_MASTERS[faction or ""] or {}
+    local left = {}
+    for _, w in ipairs(missing) do left[w.code] = w end
+    local route = {}
+    while true do
+        local best, bestN = nil, 0
+        for _, m in ipairs(masters) do
+            local n = 0
+            for _, code in ipairs(m.teaches) do if left[code] then n = n + 1 end end
+            if n > bestN then best, bestN = m, n end
+        end
+        if not best then break end
+        local skills = {}
+        for _, w in ipairs(missing) do
+            for _, code in ipairs(best.teaches) do
+                if code == w.code and left[code] then skills[#skills + 1] = w; left[code] = nil end
+            end
+        end
+        route[#route + 1] = { master = best, skills = skills }
+    end
+    local rest = {}
+    for _, w in ipairs(missing) do if left[w.code] then rest[#rest + 1] = w end end
+    if #rest > 0 then route[#route + 1] = { skills = rest } end
+    return route
+end
+
+local function ReadWeaponSkills()
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+    if not isKnown then return "unknown-api" end
+    local mask, bit = 0, 1
+    for _, w in ipairs(PR.WEAPON_SKILLS) do
+        if isKnown(w.spell) then mask = mask + bit end
+        bit = bit * 2
+    end
+    return PR.ToBase36(mask)
+end
+-- { known = false } when the game didn't say, else { known = true, skills = { ["bow"] = true, ... } }
+local function DecodeWeaponSkills(value)
+    local mask = type(value) == "string" and value ~= "unknown" and value:match("^[0-9a-z]+$") and tonumber(value, 36)
+    if not mask then return { known = false } end
+    local set = {}
+    for _, w in ipairs(PR.WEAPON_SKILLS) do
+        if mask % 2 == 1 then set[w.code] = true end
+        mask = math.floor(mask / 2)
+    end
+    return { known = true, skills = set }
+end
+
 PR.ITEMS = {
     { name = "addons", key = "a",
       what = "Every installed add-on: folder name, state, and its group (module, library, or version and title)",
@@ -1262,6 +1386,8 @@ PR.ITEMS = {
       inline = true, frequent = true, read = ReadTrainer, decode = DecodeTrainer },
     { name = "spells", key = "x", what = "Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank",
       frequent = true, onDemand = true, read = ReadTrainerList, decode = DecodeTrainerList },
+    { name = "weaponSkills", key = "k", what = "Which weapon skills this player knows, Shield and Dual Wield too",
+      inline = true, frequent = true, read = ReadWeaponSkills, decode = DecodeWeaponSkills },
 }
 
 PR.ITEM_BY_NAME = {}
