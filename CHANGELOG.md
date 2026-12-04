@@ -1,5 +1,10 @@
 # AllSet
 
+## 0.86-alpha
+
+- **Potion rows that say what they count.** In the details panel they are now *Good health potions* and *Good mana potions*: only potions strong enough to matter count, and the bar still says how many are left (*7 left*). In user tests, players saw a smaller number than the potions in their bags and thought AllSet had miscounted.
+- **Their tooltips in plain words.** The rule comes first, under the title: *Each heals at least 10% of full health (94)*, with the number for that player. Each potion that counts says what one of them heals (*heals 34%*), and each one that doesn't says why (*heals only 9%*, *needs level 21*). Healthstones aren't listed any more, since they aren't potions. The scale ends in *5 or more left*, the bar's own words.
+
 ## 0.85-alpha
 
 - **AddOns on the details panel.** A new AddOns section at the top lists the player's add-ons, each one once, by the name the game's AddOns list shows: Questie, not its libraries, and Deadly Boss Mods, not each of its modules. Loaded add-ons come first, A to Z, then the ones that aren't loaded, in grey with why: "Auctionator (disabled)". The list breaks only between add-ons, never inside a name. Hover it for each add-on's version.
