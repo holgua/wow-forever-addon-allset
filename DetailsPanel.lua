@@ -1284,24 +1284,68 @@ function PR.ShowWearCharts(guid)
 end
 
 
--- Where every item sits (Holger's pick A, 4 Dec 2026), on hovering Condition: a map, age across (new on the left, at
--- its age limit on the right, past it at the edge), durability up (100% at the top). Condition is the lower of the
--- two, so its colours are boxes nested in the top left corner: green while age is under a quarter of the limit and
--- durability at least 50%, yellow up to half the limit and the durability minimum, red beyond either. Items without
--- durability (neck, rings, trinkets) sit in a strip above it, at their age; every empty slot the player could fill in
--- the red corner, framed in red, with "Empty". Each item is its icon framed in its quality colour, bigger the more its
--- slot counts (PR.SLOT_WEIGHT: 22 px at 1 to 15 px at 0.55), the worst item framed in white. Items whose age or
--- durability isn't known aren't drawn. Laid over empty lines like the charts.
+-- Where every item sits (Holger's pick A, 4 Dec 2026; drawn as his pick A1, "soft field", 4 Dec 2026), on hovering
+-- Condition: a map, age across (new on the left, at its age limit on the right, past it at the edge), durability up
+-- (100% at the top). Its ground is one picture (Media/ConditionField, scripts/condition_map_textures.py): every point
+-- shaded by the condition an item there would have, one smooth blend from deep red through amber to green, with a
+-- soft vignette and round corners; both axes are shares, so it is the same for every player. Condition is the lower
+-- of the two, so where it is 75%, 50% and the durability minimum is an L, drawn as a line with a round corner and its
+-- number at the top. Items without durability (neck, rings, trinkets) sit in a strip above it (Media/ConditionStrip,
+-- the same blend by age), at their age; every empty slot the player could fill in the bottom right corner, its empty
+-- slot picture in a red ring, with "Empty". Each item is its icon, round, in a ring of its quality colour, on a glow
+-- of its condition colour (green, yellow, red), bigger the more its slot counts (PR.SLOT_WEIGHT: 18 px at 0.55 to 25
+-- px at 1), the worst item in a white ring. Items whose age or durability isn't known aren't drawn. Laid over empty
+-- lines like the charts.
 local MAP_W, MAP_LEFT, MAP_PLOT_H, MAP_STRIP_H = 440, 44, 180, 22
 local MAP_EMPTY_TEXT, MAP_NONE_TEXT, MAP_AGE_TEXT = "Empty", "None", "Age: levels behind, a share of its age limit"
 PR.MAP_AGE_TEXT = MAP_AGE_TEXT
+local MAP_MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
+local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local WHITE = { 1, 1, 1 }
-local function IconSize(k) return math.floor(15 + (k - 0.55) / 0.45 * 7 + 0.5) end
+local CONTOUR, CONTOUR_FAINT = { 1, 1, 1, 0.8 }, { 1, 1, 1, 0.35 }
+local function IconSize(k) return math.floor(15 + (k - 0.55) / 0.45 * 7 + 0.5) + 3 end
+PR.MapIconSize = IconSize
+-- The share of the age limit at which age leaves c% (PR.AgeWear turned round)
+function PR.ShareLeaving(c, red)
+    local w = 100 - c
+    if w <= WEAR_YELLOW then return w / WEAR_YELLOW * 0.25 end
+    if w <= red and red > WEAR_YELLOW then return 0.25 + (w - WEAR_YELLOW) / (red - WEAR_YELLOW) * 0.25 end
+    return math.min(1, 0.5 + (w - red) / (100 - red) * 0.5)
+end
 local map
+-- A picture from Media/ (or any file) at x, y (top left), w x h, tinted c; round = masked round, an icon's border cut
+local images, imagesUsed = {}, 0
+local function Image(f, x, y, w, h, file, layer, c, round)
+    local pool = images
+    imagesUsed = imagesUsed + 1
+    local key = (round and "r" or "p") .. imagesUsed
+    local t = pool[key]
+    if not t then
+        t = f:CreateTexture(nil, layer)
+        if round then
+            local m = f:CreateMaskTexture()
+            m:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(t)
+            t:AddMaskTexture(m)
+        end
+        pool[key] = t
+    end
+    t:SetDrawLayer(layer)
+    t:SetTexture(file)
+    if round then t:SetTexCoord(0.08, 0.92, 0.08, 0.92) else t:SetTexCoord(0, 1, 0, 1) end
+    t:SetVertexColor(c and c[1] or 1, c and c[2] or 1, c and c[3] or 1)
+    t:SetAlpha(c and c[4] or 1)
+    t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y); t:SetSize(w, h); t:Show()
+    return t
+end
+local function HideImages()
+    for _, t in pairs(images) do t:Hide() end
+    imagesUsed = 0
+end
 function PR.ShowWearMap(guid, worstSlot)
     if not map then map = NewChartFrame(); PR.wearMap = map end
     local f = map
-    f.Reset()
+    f.Reset(); HideImages()
     local red, row = RedLimit(), PR.Row(guid, "equipment")
     local x0, x1 = MAP_LEFT, MAP_W - 12
     local stripY = -16                                           -- the strip's top
@@ -1309,28 +1353,36 @@ function PR.ShowWearMap(guid, worstSlot)
     local bottom = top - MAP_PLOT_H
     local function AtAge(share) return x0 + math.min(1, share) * (x1 - x0) end
     local function AtDur(d) return bottom + d * MAP_PLOT_H / 100 end
-    local function Band(a, b, lo, hi, c)
-        f.Rect(AtAge(a), AtDur(hi), AtAge(b) - AtAge(a), AtDur(hi) - AtDur(lo), { c[1], c[2], c[3], 0.25 }, "BACKGROUND")
-    end
-    local dmin = 100 - red
-    Band(0, 0.25, 100 - WEAR_YELLOW, 100, GREEN)
-    Band(0.25, 0.5, dmin, 100, YELLOW); Band(0, 0.25, dmin, 100 - WEAR_YELLOW, YELLOW)
-    Band(0.5, 1, 0, 100, RED); Band(0, 0.5, 0, dmin, RED)
-    for _, b in ipairs({ { 0, 0.25, GREEN }, { 0.25, 0.5, YELLOW }, { 0.5, 1, RED } }) do      -- the strip
-        local c = b[3]
-        f.Rect(AtAge(b[1]), stripY, AtAge(b[2]) - AtAge(b[1]), MAP_STRIP_H, { c[1], c[2], c[3], 0.18 }, "BACKGROUND")
-    end
+    Image(f, x0, top, x1 - x0, MAP_PLOT_H, MAP_MEDIA .. "ConditionField", "BACKGROUND")
+    Image(f, x0, stripY, x1 - x0, MAP_STRIP_H, MAP_MEDIA .. "ConditionStrip", "BACKGROUND")
     f.Text("GameFontHighlightSmall", 0, 0, "Durability", "TOPLEFT")
     f.Text("GameFontDisableSmall", x0 - 4, stripY - MAP_STRIP_H / 2 + 5, MAP_NONE_TEXT, "TOPRIGHT")
+    local dmin = 100 - red
     for _, v in ipairs({ 100, 100 - WEAR_YELLOW, dmin, 0 }) do
-        f.Line(x0, AtDur(v), x1, AtDur(v), GRID, 1)
         f.Text("GameFontDisableSmall", x0 - 4, AtDur(v) + 5, v .. "%", "TOPRIGHT")
     end
     for _, x in ipairs({ 0, 0.25, 0.5, 1 }) do
-        f.Line(AtAge(x), stripY, AtAge(x), bottom, GRID, 1)
         f.Text("GameFontDisableSmall", AtAge(x), bottom - 3, Fraction(x), x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP")
     end
     f.Text("GameFontHighlightSmall", (x0 + x1) / 2, bottom - 18, MAP_AGE_TEXT, "TOP")
+    -- where condition is 75%, 50% and the minimum: along durability c from the left, a round corner, up at the age
+    -- that leaves c, on through the strip
+    for _, c in ipairs({ 75, 100 - WEAR_YELLOW, dmin }) do
+        local col, thick = c == 75 and CONTOUR_FAINT or CONTOUR, c == 75 and 1 or 1.5
+        local cx, cy = AtAge(PR.ShareLeaving(c, red)), AtDur(c)
+        local r = math.min(8, cx - x0, top - cy)
+        f.Line(x0, cy, cx - r, cy, col, thick)
+        local px, py = cx - r, cy
+        for i = 1, 4 do
+            local a = i * math.pi / 8
+            local nx, ny = cx - r + r * math.sin(a), cy + r - r * math.cos(a)
+            f.Line(px, py, nx, ny, col, thick)
+            px, py = nx, ny
+        end
+        f.Line(cx, cy + r, cx, top, col, thick)
+        f.Line(cx, stripY - MAP_STRIP_H, cx, stripY, col, thick)
+        f.Text("GameFontHighlightSmall", cx + 3, top - 3, c .. "%", "TOPLEFT")
+    end
     local items, empties = {}, {}
     if row and row.known then
         local class, quals = PR.Get(guid, "game.classFile"), PR.Get(guid, "game.itemQualities")
@@ -1343,8 +1395,10 @@ function PR.ShowWearMap(guid, worstSlot)
                 local age, d = Age(guid, s), s.durability
                 if age and d ~= false and not (d and d[2] <= 0) then
                     local q = s.itemID and quals and quals[s.itemID]
-                    items[#items + 1] = { slot = slot, k = k, share = age / Limit(guid, s),
+                    local limit = Limit(guid, s)
+                    items[#items + 1] = { slot = slot, k = k, share = age / limit,
                                           dur = d and d[1] * 100 / d[2], q = q,
+                                          wear = PR.WearAndTear(age, d or nil, limit),
                                           icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON }
                 end
             elseif not s and k > 0 and PR.FillableSlot(guid, slot, row, upgrades) then
@@ -1360,20 +1414,31 @@ function PR.ShowWearMap(guid, worstSlot)
     end)
     for _, it in ipairs(items) do
         local size = IconSize(it.k)
+        local h = size / 2
         local x, y = AtAge(it.share), it.dur and AtDur(it.dur) or stripY - MAP_STRIP_H / 2
-        x = math.max(x0 + size / 2, math.min(x1 - size / 2, x))
-        y = math.max(bottom + size / 2, math.min(stripY - size / 2, y))
-        if it.slot == worstSlot then f.Rect(x - size / 2 - 3, y + size / 2 + 3, size + 6, size + 6, WHITE, "BORDER") end
-        f.Icon(x, y, size, it.icon, QUALITY_RGB[it.q] or QUALITY_RGB[1])
+        x = math.max(x0 + h, math.min(x1 - h, x))
+        y = math.max(bottom + h, math.min(stripY - h, y))
+        local g = size * 1.9
+        local c = PR.WearColor(it.wear, red)
+        Image(f, x - g / 2, y + g / 2, g, g, MAP_MEDIA .. "Glow", "BORDER", { c[1], c[2], c[3], 0.9 })
+        if it.slot == worstSlot then
+            Image(f, x - h - 3, y + h + 3, size + 6, size + 6, MAP_MEDIA .. "Ring", "BORDER", WHITE)
+        end
+        local ih = size * 0.39
+        Image(f, x - ih, y + ih, 2 * ih, 2 * ih, it.icon, "ARTWORK", nil, true)
+        Image(f, x - h, y + h, size, size, MAP_MEDIA .. "Ring", "OVERLAY", QUALITY_RGB[it.q] or QUALITY_RGB[1])
     end
-    local ex = x1 - 2
+    local ex = x1 - 4
     for _, e in ipairs(empties) do
         local size = IconSize(e.k)
-        f.Icon(ex - size / 2, bottom + 2 + size / 2, size, EMPTY_ICON[e.slot], RED_TEXT)
-        ex = ex - size - 4
+        local h, ih = size / 2, size * 0.39
+        local x, y = ex - h, bottom + 4 + h
+        Image(f, x - ih, y + ih, 2 * ih, 2 * ih, EMPTY_ICON[e.slot], "ARTWORK", nil, true)
+        Image(f, x - h, y + h, size, size, MAP_MEDIA .. "Ring", "OVERLAY", RED_TEXT)
+        ex = ex - size - 3
     end
     if #empties > 0 then
-        f.Text("GameFontHighlightSmall", ex - 2, bottom + 14, MAP_EMPTY_TEXT, "TOPRIGHT")
+        f.Text("GameFontHighlightSmall", ex - 2, bottom + 16, MAP_EMPTY_TEXT, "TOPRIGHT")
             :SetTextColor(RED_TEXT[1], RED_TEXT[2], RED_TEXT[3])
     end
     local height = -(bottom - 32)
