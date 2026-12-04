@@ -1,8 +1,14 @@
 # AllSet
 
-## 0.83-alpha
+## 0.84-alpha
 
 - **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
+
+## 0.83-alpha
+
+- **Class trainer, in the details panel.** Under Unspent talent points, two new rows. *Last class trainer visit* is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. *Available spells* is how many trainer spells the player has the level for and hasn't learned: *None* in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all.
+- It all comes from the game itself: at each visit AllSet keeps the trainer's list of spells, so nothing has to be updated when WoW Forever changes its trainers. Both rows say *Unknown* until AllSet has seen the player at their class trainer once.
+- The details panel's rows sit 1 px closer together, so the panel still fits a 900 px high screen in one column.
 
 ## 0.82-alpha
 
