@@ -1470,7 +1470,14 @@ check(V(o, "Bags/Normal bags") == "10 of 36 free (28%)", "panel: the new bag spa
 check(gl34.PR.Get(borin, "check.badgeSince") == since and len(w34.prints(LEAD)) == prints,
       "a bag change writes no chat line")
 start = len(w34.sent)
-gb34.BAGS[1].free = 9; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(10)
+gb34.BAGS[1].free = 9; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(1.5)
+# Your own panel doesn't wait for the 30 s: it shows the change 1 s later (Holger, 4 Dec 2026: a gear swap right
+# after a loot took up to 30 s to show). The debug panel opened straight away reads only the cache.
+gb34.PR.ShowDebugPanel(borin)
+check(V(w34.panel("Borin Stonehand"), "Bags/Normal bags") == "9 of 36 free (25%)",
+      "another loot 10 s later: Borin's own panel shows it within 2 s: " + G(w34.panel("Borin Stonehand"), "Bags"))
+gb34.PR.HideDebugPanel()
+w34.run(8.5)
 check(not any(m.startswith("F;") for _, m, _ in w34.sent[start:]), "another loot 10 s later: nothing sent yet")
 w34.run(25)
 check(len([m for _, m, _ in w34.sent[start:] if m.startswith("F;")]) == 1, "30 s after the last one: one F message")
@@ -1740,7 +1747,13 @@ check(len(w39b.prints(LEAD)) == prints, "a gear change writes no chat line")
 # hasn't loaded yet: the item ID until it has
 gb39.EQUIPPED[4] = False
 w39b.g(LEAD).NAME_LATE = w39b.clients[LEAD].table_from({50004: True})
-w39b.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED"); w39b.run(31)
+w39b.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED"); w39b.run(1.5)
+# A second gear swap 2 s after the first: Borin's own panel shows it 1 s later, not after the 30 s between F messages
+gb39.PR.ShowDebugPanel(w39b.guid("Borin Stonehand"))
+check(V(w39b.panel("Borin Stonehand"), "Equipment/Shirt") == "Gear 4 · iLvl unknown",
+      "a second gear swap: your own panel shows it within 2 s: " + G(w39b.panel("Borin Stonehand"), "Equipment"))
+gb39.PR.HideDebugPanel()
+w39b.run(29.5)
 o = open_panel(w39b, LEAD, "Borin Stonehand")
 check(V(o, "Equipment/Shirt") == "Item ID 50004 · iLvl unknown" and V(o, "Equipment/Neck") == "Gear 2 · iLvl 25",
       "an item not loaded yet: its ID, iLvl unknown: " + G(o, "Equipment"))
