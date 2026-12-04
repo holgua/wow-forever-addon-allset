@@ -218,7 +218,7 @@ steps[#steps + 1] = function()
     if CharacterFrame:IsShown() then return 0.5 end
     if not asked then
         asked = true
-        PR.Print(("Open your character window (C) to check AllSet's tab and button; the test goes on without it in %d s.")
+        PR.Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
             :format(WAIT_FOR_WINDOW))
     end
     if waited >= WAIT_FOR_WINDOW then
