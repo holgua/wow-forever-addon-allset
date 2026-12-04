@@ -130,6 +130,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 a bar row's KeyTip is on its bar too)
 --   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
+--   click         function(tip, guid) for a left click on a row with a tooltip (its key, or its bar on a bar row)
+--   selected      function(tip, guid) -> true for the row to show as open (a gold outline): what a click opened
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
@@ -365,6 +367,13 @@ function PR.NewTreePanel(o)
     end
     f.TipEnter = TipEnter
     local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
+    -- A left click on a row with a tooltip: handed to o.click with what the model handed over
+    local function RowClick(self, button)
+        if not (o.click and self.tip ~= nil and (button == nil or button == "LeftButton")) then return end
+        o.click(self.tip, f.guid)
+        if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end   -- what it says now
+    end
+    f.RowClick = RowClick
 
     -- A value shown as a bar, as low as a row of text: the unit frames' health bar fill on a dark track with a thin
     -- dark border, the text centred on it. Made the first time a row needs one.
@@ -394,6 +403,7 @@ function PR.NewTreePanel(o)
             b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
             b:SetScript("OnEnter", TipEnter)
             b:SetScript("OnLeave", TipLeave)
+            b:SetScript("OnMouseUp", RowClick)
             b.allsetPanel = f
             l.bar = b
         end
@@ -428,6 +438,7 @@ function PR.NewTreePanel(o)
             h:EnableMouse(true)
             h:SetScript("OnEnter", TipEnter)
             h:SetScript("OnLeave", TipLeave)
+            h:SetScript("OnMouseUp", RowClick)
             h.allsetPanel = f
             l.keyHover = h
         end
@@ -798,6 +809,23 @@ function PR.NewTreePanel(o)
                 h:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT")
                 h:Show()
             elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+            -- What a click on the row opened: a gold outline around the row (o.selected)
+            local sel = o.selected and row[9] ~= nil and o.selected(row[9], f.guid)
+            if sel then
+                if not l.sel then
+                    l.sel = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+                    if l.sel.SetBackdrop then
+                        l.sel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8",
+                                            edgeSize = 1 })
+                        l.sel:SetBackdropColor(1, 0.82, 0, 0.12)
+                        l.sel:SetBackdropBorderColor(1, 0.82, 0, 1)
+                    end
+                end
+                l.sel:ClearAllPoints()
+                l.sel:SetPoint("TOPLEFT", l.key, "TOPLEFT", -4, 3)
+                l.sel:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT", 4, -3)
+                l.sel:Show()
+            elseif l.sel then l.sel:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
             local segs = row[8]
             l.nSegs = segs and #segs or 0
@@ -910,6 +938,7 @@ function PR.NewTreePanel(o)
             if l.bar then l.bar:Hide() end
             if l.icon then l.icon:Hide() end
             if l.keyHover then l.keyHover:Hide() end
+            if l.sel then l.sel:Hide() end
             -- not the paper doll: hiding it for a moment makes the game reload the 3D character, a black frame on
             -- every redraw (Holger in game, 3 Dec 2026); a line drawn without one hides it, and so does an unused line
             if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
@@ -1075,6 +1104,8 @@ function PR.NewTreePanel(o)
             b:Show()
         end
         for i = n + 1, #f.tabs do f.tabs[i]:Hide() end
+        -- how far the side tabs stick out right of the window (what opens beside it goes beyond them)
+        f.tabsW = n > 0 and (math.floor((n - 1) / perCol) + 1) * (TAB + TAB_GAP) - 2 or 0
     end
 
     -- The game rows read again right before drawing; hidden when the player isn't in the group any more

@@ -14,9 +14,10 @@
 --   frequent true: the value changes all the time (bags with every loot, equipment with every death and
 --           gear change). Read again right before every answer and check, announced in an F message at
 --           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
---   onDemand true: only the details panel's tooltips use it (Holger, 3 Dec 2026). Its fingerprint travels like any
---           other, but a client asks for the row only while the mouse is on a bar that shows it (PR.AskOnDemand), never
---           in a check: a raid of 40 would otherwise send twice as much while playing
+--   onDemand true: only the details panel's tooltips and the bag window use it (Holger, 3 and 4 Dec 2026). Its
+--           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
+--           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
+--           send twice as much while playing
 local _, ns = ...
 local PR = ns.PR
 
@@ -257,6 +258,46 @@ local function ReadBagList()
     return table.concat(parts, ",")
 end
 
+-- What is in each bag, for the bag window a click on a Bags row opens (onDemand, Holger, 4 Dec 2026): bags separated by
+-- "/", each "<bag>:<bag's item ID>:<slots>[:<class>.<subclass>]=" (the same bag and special-bag type as bagList), then
+-- its slots in order, comma-separated: "" an empty slot, "<item ID>", "x<count>" after a stack of more than one, and
+-- "s<suffix ID>" after an item with a random suffix ("of the Monkey", from its link), "?" what the game didn't give.
+-- Empty slots at a bag's end are left out: "0:0:16=4542x8,,2589x20,15210s1203/5:22250:6:1.11=765x4".
+local function SlotText(c, bag, i)
+    local info = c.GetContainerItemInfo(bag, i)
+    if info == nil then return "" end
+    local id, count, link = info.itemID, info.stackCount, info.hyperlink
+    if type(id) ~= "number" or PR.Secret(id) then return "?" end
+    local text = tostring(id)
+    if type(count) == "number" and not PR.Secret(count) and count > 1 then text = text .. "x" .. count end
+    local suffix = type(link) == "string" and not PR.Secret(link)
+        and link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)")
+    if suffix and suffix ~= "0" then text = text .. "s" .. suffix end
+    return text
+end
+local function ReadBagContents()
+    local c = C_Container
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo) then
+        return "unknown-api"
+    end
+    local bags = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do
+        local n, _, itemID, kind = BagInfo(slot)
+        if n then
+            local slots, last = {}, 0
+            for i = 1, n do
+                local text = SlotText(c, slot.bag, i)
+                slots[i] = text
+                if text ~= "" then last = i end
+            end
+            for i = n, last + 1, -1 do slots[i] = nil end
+            bags[#bags + 1] = ("%d:%s:%d%s=%s"):format(slot.bag, itemID and tostring(itemID) or "?", n,
+                                                       kind and (":" .. kind) or "", table.concat(slots, ","))
+        end
+    end
+    return table.concat(bags, "/")
+end
+
 -- The game's names for special bags (C_Item.GetItemSubClassInfo gives them in the player's language); these
 -- English ones only when it doesn't. Item class 1 is Container, 11 is Quiver.
 local BAG_TYPE_NAMES = {
@@ -285,6 +326,41 @@ local function DecodeBagList(value)
             bag = tonumber(bag)
             out.bags[#out.bags + 1] = { bag = bag, label = label[bag] or ("Bag " .. bag), itemID = tonumber(id),
                                         free = tonumber(free), total = tonumber(total), kind = kind ~= "" and kind or nil }
+        end
+    end
+    return out
+end
+
+-- { known, bags = { { bag, label, itemID (0 the backpack, nil unknown), total, free, kind (nil for a normal bag),
+--   slots = { [slot] = { itemID, count, suffix } or { unknown = true } } } } }
+local function DecodeBagContents(value)
+    if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
+    local label = {}
+    for _, slot in ipairs(PR.BAG_SLOTS) do label[slot.bag] = slot.label end
+    local out = { known = true, bags = {} }
+    for part in value:gmatch("[^/]+") do
+        local bag, id, total, kind, list = part:match("^(%d+):([%d?]+):(%d+):?([%d.?]*)=(.*)$")
+        if bag then
+            bag, total = tonumber(bag), tonumber(total)
+            local b = { bag = bag, label = label[bag] or ("Bag " .. bag), itemID = tonumber(id), total = total,
+                        free = total, kind = kind ~= "" and kind or nil, slots = {} }
+            local i = 0
+            for text in (list .. ","):gmatch("([^,]*),") do
+                i = i + 1
+                if i > total then break end
+                if text == "?" then
+                    b.slots[i] = { unknown = true }; b.free = b.free - 1
+                elseif text ~= "" then
+                    local item, count, suffix = text:match("^(%d+)x?(%d*)s?(%-?%d*)$")
+                    if item then
+                        b.slots[i] = { itemID = tonumber(item), count = tonumber(count) or 1, suffix = tonumber(suffix) }
+                    else
+                        b.slots[i] = { unknown = true }
+                    end
+                    b.free = b.free - 1
+                end
+            end
+            out.bags[#out.bags + 1] = b
         end
     end
     return out
@@ -1104,6 +1180,8 @@ PR.ITEMS = {
       inline = true, frequent = true, read = ReadPetFood, decode = DecodePetFood },
     { name = "bagList", what = "Each bag: its item ID, free and total slots, and a special bag's type",
       frequent = true, onDemand = true, read = ReadBagList, decode = DecodeBagList },
+    { name = "bagContents", what = "What is in each bag: every slot's item ID, stack count and random suffix",
+      frequent = true, onDemand = true, read = ReadBagContents, decode = DecodeBagContents },
     { name = "foodList", what = "Each food, drink, potion and Healthstone in the bags: count, kind and why it doesn't count",
       frequent = true, onDemand = true, read = ReadFoodList, decode = DecodeFoodList },
     { name = "pawn", what = "The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn",

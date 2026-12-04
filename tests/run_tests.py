@@ -3420,14 +3420,14 @@ start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Bags/Bags")
 w47b.run(2)
 t = tip_now(w47b, LEAD)
-check(t == ["Bags", "Backpack  2 / 16 free", "Bag 1  10 / 20 free", " ", " "],
+check(t == ["Bags", "Backpack  2 / 16 free", "Bag 1  10 / 20 free", "Click: what is in them", " ", " "],
       "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag: %r" % t)
 check(abs(g47b.PR.barScale.value - 24 * 100 / 36) < 0.01 and g47b.PR.barScale.ticks[1].text == "0% used",
       "tooltips: the bag scale marks the share used")
 check([m.split(";")[0] for m in kinds_sent(w47b, start)] == ["K", "I"], "tooltips: the bag list asked for once")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Bags/Reagent Bag")
-check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", " ", " "], "tooltips: a special bag lists its bags only: %r" % t)
+check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", "Click: what is in them", " ", " "], "tooltips: a special bag lists its bags only: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 
 # A change while nobody looks costs one F message, no row; the next look asks for the new one
@@ -3478,6 +3478,138 @@ w47c.details(LEAD)
 t = tip_lines(w47c, LEAD, "Consumables/Plain food")
 check(t == ["Plain food", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
 g47c.GameTooltip.Hide(g47c.GameTooltip)
+
+# 47d. The bag window (Holger, 4 Dec 2026): a click on a Bags row shows that player's bags of that type, with what is
+# in them. The contents are a row of their own (bagContents), fetched only while the window shows them
+BC = "0:0:16=3220x3,4542x10,1205x5,4540x20,118x5,1251x10,929x2,5512,1710/1:?:20=4542x4/5:35000:6:1.11="
+w47d = World(tips_party())
+for n_ in (LEAD, "Borin Stonehand"):
+    w47d.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w47d.run(4)
+gb47d = w47d.g("Borin Stonehand")
+check(gb47d.PR.OwnRow("bagContents").value == BC,
+      "bag window: the row: each bag, its item ID, slots and type, then every slot in order, a stack's count, "
+      "empty slots at the end left out: %s" % gb47d.PR.OwnRow("bagContents").value)
+start = len(w47d.sent)
+w47d.slash(LEAD, ""); w47d.run(30)
+check(not kinds_sent(w47d, start, "bagContents"), "bag window: a check never asks for what is in the bags")
+g47d = w47d.g(LEAD)
+B = w47d.guid("Borin Stonehand")
+check(g47d.PR.RowStatus(B, "bagContents") == "pending", "bag window: its fingerprint is heard, its row isn't fetched")
+g47d.TICK()
+g47d.PR.ShowDetailsPanel(B)
+w47d.details(LEAD)
+check(not g47d.DEBUG_BAGS().shown, "bag window: closed until a row is clicked")
+t = tip_lines(w47d, LEAD, "Bags/Bags")
+check(t[-3] == "Click: what is in them", "bag window: the Bags bar's tooltip says a click shows what is in them: %r" % t)
+start = len(w47d.sent)
+check(g47d.DEBUG_CLICK("Bags/Bags", "bar"), "bag window: the Bags bar takes a click")
+d = g47d.DEBUG_BAGS()
+check(d.shown and d.title == "Borin Stonehand: Bags" and d.status == "Checking..." and not list(d.bags.values()),
+      "bag window: opens at once, Checking... until the bags are here: %r" % [d.shown, d.title, d.status])
+check(g47d.DEBUG_ROW_SELECTED("Bags/Bags") and not g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag"),
+      "bag window: the row clicked shows a gold outline, the other doesn't")
+check(list(g47d.GameTooltip.lines.values())[-3] == "Click: close the bag window",
+      "bag window: the tooltip under the mouse says what a click does now: %r" % list(g47d.GameTooltip.lines.values()))
+g47d.GameTooltip.Hide(g47d.GameTooltip)
+w47d.run(3)
+w47d.details(LEAD)
+sent = kinds_sent(w47d, start, "bagContents")
+check([m.split(";")[0] for m in sent] == ["K", "I"] and B[-8:] in sent[0],
+      "bag window: the click asks for that player's bags alone, and they come: %r" % sent)
+d = g47d.DEBUG_BAGS()
+check(d.status is False and list(d.bags.values()) == ["Backpack  7 / 16 free", "Bag 1  19 / 20 free"],
+      "bag window: Bags shows the normal bags only, each with its name and free slots: %r" % list(d.bags.values()))
+slots = list(d.slots.values())
+check(len(slots) == 36 and slots[:10] == ["3220 x3", "4542 x10", "1205 x5", "4540 x20", "118 x5", "1251 x10",
+                                          "929 x2", "5512", "1710", ""] and slots[16] == "4542 x4" and slots[17] == "",
+      "bag window: every slot in order, a stack's count, empty slots empty: %r" % slots[:18])
+item = list(d.cells.values())[7]
+item.sc.OnEnter(item)
+check(g47d.GameTooltip.item == "id:5512", "bag window: hovering a slot shows the game's tooltip of its item: %r"
+      % g47d.GameTooltip.item)
+g47d.GameTooltip.Hide(g47d.GameTooltip)
+# The other row switches, the same row closes
+check(g47d.DEBUG_CLICK("Bags/Reagent Bag", 0), "bag window: the Reagent Bag key takes a click")
+w47d.details(LEAD)
+d = g47d.DEBUG_BAGS()
+check(d.shown and d.title == "Borin Stonehand: Reagent Bag" and len(list(d.bags.values())) == 1
+      and list(d.bags.values())[0].endswith("6 / 6 free") and list(d.slots.values()) == [""] * 6,
+      "bag window: a special bag's row shows its bags only: %r" % [d.title, list(d.bags.values())])
+check(g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag") and not g47d.DEBUG_ROW_SELECTED("Bags/Bags"),
+      "bag window: the outline moves to the row clicked")
+g47d.DEBUG_CLICK("Bags/Reagent Bag", "bar")
+w47d.details(LEAD)
+check(not g47d.DEBUG_BAGS().shown and not g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag"),
+      "bag window: clicking the same row again closes it, and its outline goes")
+# A change while the window shows it is fetched again; while it is closed, it isn't
+g47d.DEBUG_CLICK("Bags/Bags", "bar")
+gb47d.CONTENTS[1][2] = gb47d.CONTENTS[1][1]
+gb47d.CONTENTS[1][1] = None
+w47d.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
+start = len(w47d.sent)
+for _ in range(80):
+    w47d.run(0.5); w47d.details(LEAD)
+d = g47d.DEBUG_BAGS()
+slots = list(d.slots.values())
+check(slots[16] == "" and slots[17] == "4542 x4" and kinds_sent(w47d, start, "bagContents"),
+      "bag window: a change while it shows is fetched and drawn: %r" % slots[16:18])
+g47d.PR.bagWindow.Hide(g47d.PR.bagWindow)
+gb47d.CONTENTS[1][1] = gb47d.CONTENTS[1][2]
+gb47d.CONTENTS[1][2] = None
+w47d.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
+start = len(w47d.sent)
+for _ in range(80):
+    w47d.run(0.5); w47d.details(LEAD)
+check(not [m for m in kinds_sent(w47d, start, "bagContents") if m.startswith("K") or m.startswith("I")],
+      "bag window: a change while it is closed isn't fetched: %r" % kinds_sent(w47d, start, "bagContents"))
+# Another player's side tab: their bags of the same type; your own come at once, nothing asked
+g47d.DEBUG_CLICK("Bags/Bags", "bar")
+start = len(w47d.sent)
+g47d.PR.ShowDetailsPanel(g47d.PR.myGUID)
+w47d.details(LEAD)
+d = g47d.DEBUG_BAGS()
+check(d.shown and d.title == LEAD + ": Bags" and d.status is False and list(d.bags.values())
+      and not kinds_sent(w47d, start, "bagContents"),
+      "bag window: it follows the panel to another player, your own bags at once with nothing sent: %r"
+      % [d.title, d.status, list(d.bags.values())])
+# Closing the panel closes it
+g47d.PR.HideDetailsPanel()
+check(not g47d.DEBUG_BAGS().shown, "bag window: closing the details panel closes it")
+# An AllSet without the row: Unknown, older AllSet
+w47e = World(tips_party())
+w47e.clients["Borin Stonehand"].execute(
+    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'bagContents' then "
+    "AllSet.ITEM_BY_NAME.bagContents = nil; table.remove(AllSet.ITEMS, i) end end")
+w47e.slash(LEAD, ""); w47e.run(3.5)
+g47e = w47e.g(LEAD)
+g47e.TICK()
+g47e.PR.ShowDetailsPanel(w47e.guid("Borin Stonehand"))
+w47e.details(LEAD)
+g47e.DEBUG_CLICK("Bags/Bags", "bar")
+w47e.details(LEAD)
+d = g47e.DEBUG_BAGS()
+check(d.status == "Unknown, older AllSet", "bag window: an AllSet without the row: %r" % d.status)
+
+# The row read and decoded on its own: a random suffix from the item's link, a slot the game didn't give, a bag
+# without contents, and rows that don't parse
+w47f = World([dict(name=LEAD, cls="PALADIN", addon=True, bags={0: dict(total=4, free=1), 1: dict(total=2, free=2)},
+                   contents={0: {1: [15210, 1, 1203], 2: [4542, 1], 4: [2589, 20]}})])
+g47f = w47f.g(LEAD)
+check(g47f.PR.OwnRow("bagContents").value == "0:0:4=15210s1203,4542,,2589x20/1:?:2=",
+      "bag window: a random suffix travels with its item, a single item has no count: %s"
+      % g47f.PR.OwnRow("bagContents").value)
+dec = g47f.PR.ITEM_BY_NAME.bagContents.decode
+v = dec("0:0:4=15210s1203,?,,2589x20/5:35000:6:1.11=765x4")
+b0, b5 = v.bags[1], v.bags[2]
+check(v.known and b0.total == 4 and b0.free == 1 and b0.slots[1].itemID == 15210 and b0.slots[1].suffix == 1203
+      and b0.slots[1].count == 1 and b0.slots[2].unknown and b0.slots[3] is None and b0.slots[4].count == 20
+      and b5.kind == "1.11" and b5.itemID == 35000 and b5.free == 5 and b5.slots[1].itemID == 765,
+      "bag window: decoded: every slot, its count and suffix, a slot not given unknown, free slots counted")
+v = dec("0:0:2=1,2,3,4")
+check(v.known and v.bags[1].free == 0 and v.bags[1].slots[3] is None, "bag window: no more slots than the bag has")
+check(not dec("unknown-api").known and not dec(None).known and len(list(dec("garbage").bags.values())) == 0,
+      "bag window: an unknown row and one that doesn't parse")
 
 # 48. The class trainer (Holger, 4 Dec 2026): when each player last visited their class trainer, and the trainer spells
 # they have the level for and haven't learned. Only the game's own data: the trainer window's list, kept at each visit,
@@ -3754,7 +3886,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 40500, "budget: first check in a raid of 40 is at most 40.5 KB (the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 41200, "budget: first check in a raid of 40 is at most 41.2 KB (the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -3766,7 +3898,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 7300, "budget: a later check is at most 7.3 KB (the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x) (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 8000, "budget: a later check is at most 8.0 KB (the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint) (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 
