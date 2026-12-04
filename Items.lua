@@ -16,7 +16,8 @@
 --           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
 --   onDemand true: only the details panel's tooltips and the bag window use it (Holger, 3 and 4 Dec 2026). Its
 --           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
---           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise send twice as much while playing
+--           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
+--           send twice as much while playing
 local _, ns = ...
 local PR = ns.PR
 
