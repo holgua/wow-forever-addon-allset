@@ -302,7 +302,7 @@ def run(ns):
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
         details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
 
-    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.81-alpha on Forever: it looked only
+    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.83-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
                  window=True, slot_frames="bare")]

@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.84-alpha
+
+- **Fixed: the equipment slots in the details panel had grey frames.** Since 0.75-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.
+
 ## 0.83-alpha
 
 - **Class trainer, in the details panel.** Under Unspent talent points, two new rows. *Last class trainer visit* is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. *Available spells* is how many trainer spells the player has the level for and hasn't learned: *None* in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all.

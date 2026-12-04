@@ -2499,7 +2499,7 @@ for frames_ in (True, "outside"):
               "frame from CharacterFrame.xml, the others take the game's: %r" % [dsf[1]["frame"], dsf[2]["frame"]])
 # Forever's own slot buttons (Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026) draw nothing behind
 # the button itself: the frame is the atlas UI-Character-Info-GearSlot on the button's child BorderFrame, 1 x 1 and
-# centred on it. 0.75 to 0.81-alpha looked only on the button and drew the grey retail frames in game (Holger's
+# centred on it. 0.75 to 0.83-alpha looked only on the button and drew the grey retail frames in game (Holger's
 # screenshot, 4 Dec 2026)
 GEAR = ("UI-Character-Info-GearSlot", 47, 47, "CENTER", 0, 0, 0, 0, 1)
 wfv = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="forever")])
