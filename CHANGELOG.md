@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.79-alpha
+
+- **Worn out at a level.** An item's tooltip now says at which character level the item is worn out by age, "Worn out at level 32", instead of how many levels behind its wearer that happens ("17.1 levels" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says "Not before level 60"; a shirt or tabard "Never".
+
 ## 0.78-alpha
 
 - **`/allset selftest`.** AllSet looks at its own screens and says in chat what is wrong, one line per check: a badge on every group frame, the minimap button on the minimap's edge, the AllSet tab below the character window's side tabs and its button on the character sheet, and your details panel (no *-0%* or other broken text, every bar as full as its number, nothing overlapping, every texture known to the game, the 3D character steady). It opens the character window and your details panel for a moment and closes them again. `/allset selftest shots` also takes a screenshot of each screen. Not in combat.

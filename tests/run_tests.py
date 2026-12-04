@@ -2648,13 +2648,31 @@ awl = lambda a, lim: round(g47.PR.AgeWear(a, None, lim), 2)
 check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 85, 100, 100]
       and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 100],
       "details: the curve scales with the limit: half at a quarter, the red limit at half, 100%% at the limit")
+# "Worn out at" is a character level (Holger, 3 Dec 2026: "17.1 levels" read like level 17.1): the first level where the
+# item's age reaches the age limit of that level, which shrinks as the wearer levels
+def wol(req, q=None, lv=None):
+    r = g47.PR.WornOutLevel(req, q, lv)
+    return r if isinstance(r, tuple) else (r,)
+check(wol(17, 2, 22) == (32,) and wol(5) == (23,) and wol(12) == (28,) and wol(1) == (19,) and wol(0) == (19,),
+      "details: worn out at: Holger's Defender Girdle (requires 17, Uncommon) at level 32; from level 5 at 23: %r"
+      % [wol(17, 2, 22), wol(5), wol(12), wol(1), wol(0)])
+check(wol(55, 4) == (None, 60) and wol(55, 2) == (None, 60) and wol(52, 2) == (60,) and wol(58, 4, 70) == (70,),
+      "details: worn out at: nothing by level 60 gives none and the level searched to; past 60 the limit stays 8 times "
+      "rarity: %r" % [wol(55, 4), wol(55, 2), wol(52, 2), wol(58, 4, 70)])
+def wol_ref(req, f, top=60):      # the same by hand: the first level whose age reaches its limit
+    for l in range(max(1, int(req)), top + 1):
+        n = 20 if l <= 10 else (8 if l >= 60 else 20 - 12 * (l - 10) / 50)
+        if l - req >= n * f - 1e-9:
+            return l
+check(all(wol(r, q)[0] == wol_ref(r, f) for r in range(0, 61) for q, f in ((0, .75), (1, .9), (2, 1), (3, 1.25), (4, 1.5))),
+      "details: worn out at: every required level and rarity as worked out by hand")
 WEAR_TEXT = ("Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
              "Age wears faster at higher levels; better items last longer.")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
 check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", "Wear & tear  96%", "Durability  None",
-               "Age  16 levels", "Worn out at  17.4 levels", WEAR_TEXT] + SCALE_ROOM,
+               "Age  16 levels", "Worn out at  level 23", WEAR_TEXT] + SCALE_ROOM,
               [GREY, WHITE, WHITE, RED, GREY, RED, WHITE, GOLD] + [GOLD] * 4),
       "details: a slot's tooltip: slot, item, item level, wear & tear, durability (none for a ring), age, its age "
       "limit, what wear & tear is: %r" % (tip,))
@@ -2682,7 +2700,7 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLO
       "details: durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
 check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", "Wear & tear  80%", "Durability  20 / 100 (20%)",
-               "Age  9 levels", "Worn out at  17.4 levels", WEAR_TEXT] + SCALE_ROOM,
+               "Age  9 levels", "Worn out at  level 28", WEAR_TEXT] + SCALE_ROOM,
               [GREY, WHITE, WHITE, RED, RED, RED, WHITE, GOLD] + [GOLD] * 4),
       "details: a worn item's tooltip: durability in red: %r" % (tip,))
 sf = g47.PR.wearScale
@@ -2859,10 +2877,11 @@ tq = {s: [l for l in wq.hover(SOLO, "Equipment/", -s)[0] if l.startswith("Worn o
 th = wq.hover(SOLO, "Equipment/", -1)[0]
 ts = wq.hover(SOLO, "Equipment/", -4)[0]
 check(th[5] == "Age  6 levels" and th[3].startswith("Wear & tear  ") and th[3] != "Wear & tear  Unknown"
-      and ts[3:6] == ["Wear & tear  Unknown", "Durability  None", "Age  None"],
+      and ts[3:6] == ["Wear & tear  Unknown", "Durability  None", "Age  None"] and ts[6] == "Worn out at  Never",
       "details: no required level: age from the item level; a shirt none: %r %r" % (th, ts))
-check(tq == {5: ["Worn out at  19 levels"], 16: ["Worn out at  11.4 levels"], 1: ["Worn out at  22.8 levels"]},
-      "details: at level 30 an Uncommon item is worn out at 15.2 levels, Poor 11.4, Rare 19, Epic 22.8: %r" % tq)
+check(tq == {5: ["Worn out at  level 43"], 16: ["Worn out at  level 40"], 1: ["Worn out at  level 43"]},
+      "details: worn out at a level that rarity moves: a Poor item of level 30 at 40, a Rare one of 27 at 43, an Epic "
+      "one of 24 at 43: %r" % tq)
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
 # Pawn's upgrade arrows (Holger, 3 Dec 2026): with Pawn installed, AllSet asks it about the gear in the bags and marks the
