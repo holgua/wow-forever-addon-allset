@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "0.116-alpha", {
+        { "Where every item sits.", "Hovering Condition above the paper doll shows a map of every equipped item by its age and durability, in the colours of its condition: bigger icons count more, the worst item is framed in white, and empty slots sit in the red corner." },
+    } },
     { "0.115-alpha", {
         { "Spells to learn.", "The details panel's Available spells row is now called Spells to learn, and it counts a higher rank of a spell the player already has (Seal of the Crusader 2, Devotion Aura 3), which it left out before." },
         { "Spells to learn tooltip.", "Each spell with its icon, as on the trainer, and under its name the level it needs and what it costs. Icons show after the player's next class trainer visit." },
