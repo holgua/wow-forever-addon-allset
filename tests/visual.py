@@ -77,7 +77,7 @@ def run(ns):
     p[2]["durability"] = {3: [20, 50], 5: [12, 80], 8: [3, 40], 16: [40, 70]}
     p[2]["equipped"] = {3: 12, 5: 11, 8: 12, 16: 12}
     # The class trainer (4 Dec 2026): Borin visited his at 20 and left two spells (green); Cira's last visit AllSet saw was
-    # at 16, and spells came in at 18 (red)
+    # at 16, and spells came in at 18 (red); Entangling Roots kept without an icon (a visit before icons were kept)
     p[1]["book"] = [("Heroic Strike", "Rank 3"), ("Battle Shout", "Rank 2")]
     p[1]["trainer"] = dict(services=[
         dict(name="Heroic Strike", rank="Rank 3", kind="used", level=16, cost=600),
@@ -89,8 +89,8 @@ def run(ns):
     w.fire("Borin Stonehand", "TRAINER_SHOW")
     w.clients["Cira Moonwhisper"].execute("""
         AllSetDB.trainer = { [UnitGUID("player")] = { level = 16, spells = {
-            { name = "Rejuvenation", rank = "Rank 3", level = 16, cost = 1800 },
-            { name = "Healing Touch", rank = "Rank 4", level = 18, cost = 2000 },
+            { name = "Rejuvenation", rank = "Rank 3", level = 16, cost = 1800, icon = 136081 },
+            { name = "Healing Touch", rank = "Rank 4", level = 18, cost = 2000, icon = 136041 },
             { name = "Entangling Roots", rank = "Rank 2", level = 18, cost = 2000 },
             { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } }""")
     settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])

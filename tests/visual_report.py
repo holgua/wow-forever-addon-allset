@@ -225,8 +225,13 @@ class Canvas:
         width = (R - L) * S
         # colour codes into runs, then words into lines no wider than the frame
         runs, col = [], base
-        for part in re.split(r"(\|c[0-9a-fA-F]{8}|\|r)", n["text"]):
-            if part.startswith("|c") and len(part) == 10:
+        for part in re.split(r"(\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t)", n["text"]):
+            if part.startswith("|T"):          # an inline texture: one token as wide as its height, drawn as an icon
+                parts_ = part[2:-2].split(":")
+                h_ = parts_[1] if len(parts_) > 1 else "0"
+                w_ = parts_[2] if len(parts_) > 2 and parts_[2] else h_
+                runs.append((ICON + parts_[0] + ICON_H + h_ + ICON_H + w_, col))
+            elif part.startswith("|c") and len(part) == 10:
                 col = tuple(int(part[i:i + 2], 16) for i in (4, 6, 8))
             elif part == "|r":
                 col = base
@@ -237,7 +242,7 @@ class Canvas:
         for para_i, para in enumerate(_split_lines(runs)):
             cur, curw = [], 0.0
             for word in para:
-                ww = sum(f.getlength(t) for t, _ in word)
+                ww = sum(tw(f, t, size) for t, _ in word)
                 if cur and n.get("width") and curw + space + ww > width + 1:
                     lines.append(cur)
                     cur, curw = [], 0.0
@@ -255,14 +260,23 @@ class Canvas:
         def draw(d):
             yy = y
             for li, line in enumerate(lines):
-                lw = sum(f.getlength(t) for w in line for t, _ in w) + space * max(0, len(line) - 1)
+                lw = sum(tw(f, t, size) for w in line for t, _ in w) + space * max(0, len(line) - 1)
                 lw += lead if li == 0 else 0
                 x = b[0] if just == "LEFT" else (b[2] - lw if just == "RIGHT" else (b[0] + b[2]) / 2 - lw / 2)
                 x += lead if li == 0 else 0
                 for word in line:
                     for t, c in word:      # a word in several colours ("|cff40e640AllSet|r,"): its parts side by side
-                        d.text((x, yy), t, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
-                        x += f.getlength(t)
+                        if t.startswith(ICON) and "spacer" in t.lower():
+                            pass               # the game's empty texture: only its width
+                        elif t.startswith(ICON):
+                            h = float(t.split(ICON_H)[1]) * S
+                            ib = [x, yy + lh / 2 - h / 2 - S, x + h, yy + lh / 2 + h / 2 - S]
+                            ic = hashed(t[1:].split(ICON_H)[0])
+                            d.rectangle(ib, fill=ic)
+                            d.polygon([(ib[0], ib[3]), (ib[2], ib[1]), (ib[2], ib[3])], fill=tuple(v // 2 for v in ic))
+                        else:
+                            d.text((x, yy), t, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
+                        x += tw(f, t, size)
                     x += space
                 yy += lh
         self.layer(draw, n.get("alpha", 1))
@@ -278,6 +292,16 @@ class Canvas:
                 continue
             getattr(self, n["t"])(n)
         return self.img.convert("RGB")
+
+
+ICON, ICON_H = "\x01", "\x02"      # an inline texture's token in a text's runs: ICON, file, ICON_H, height, ICON_H, width
+
+
+def tw(f, t, size):
+    """A token's width: an inline texture's, a text's as the font measures it"""
+    if t.startswith(ICON):
+        return float(t.split(ICON_H)[2] or size) * S
+    return f.getlength(t)
 
 
 def _split_lines(runs):

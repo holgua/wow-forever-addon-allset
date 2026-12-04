@@ -21,7 +21,19 @@ FONT_SIZE = { GameFontNormal = 12, GameFontHighlight = 12, GameFontNormalLarge =
               NumberFontNormalSmall = 10, GameFontNormalHuge = 20, GameTooltipText = 12 }
 CHAR_W = 0.5            -- an average character's width, in font sizes (Friz Quadrata)
 
-function PLAIN(text) return (tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- A text without its colour codes; an inline texture ("|T<file>:<height>:<width>|t") counts as characters as wide as it is
+function PLAIN(text)
+    text = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return (text:gsub("|T[^:|]*:(%d+):?(%d*)[^|]*|t", function(h, w)
+        return ("#"):rep(math.ceil(tonumber(w ~= "" and w or h) / (12 * CHAR_W)))
+    end))
+end
+-- The tallest inline texture in a text, or 0
+function ICON_HEIGHT(text)
+    local h = 0
+    for n in tostring(text):gmatch("|T[^:|]*:(%d+)[^|]*|t") do h = math.max(h, tonumber(n)) end
+    return h
+end
 function FONT_OF(fs)
     local size = rawget(fs, "fontSize") or FONT_SIZE[rawget(fs, "fontObject") or ""] or 12
     return size
@@ -355,7 +367,7 @@ function VISUAL_TOOLTIP()
     local heights, h = {}, TIP_PAD * 2
     for i, t in ipairs(lines) do
         local n = GameTooltip.wraps[i] and TEXT_LINES(t, sizes[i], width) or 1
-        heights[i] = n * sizes[i] + (n - 1) * 2
+        heights[i] = math.max(n * sizes[i] + (n - 1) * 2, ICON_HEIGHT(t))      -- an inline icon makes its line taller
         h = h + heights[i] + (i > 1 and TIP_GAP or 0)
     end
     GameTooltip.w, GameTooltip.h = width + TIP_PAD * 2, h

@@ -1147,6 +1147,7 @@ function PR.ReadClassTrainer()
         if kind ~= "used" and not blocked and not Learned(ranks, spell) then
             spell.level = GetTrainerServiceLevelReq and tonumber(GetTrainerServiceLevelReq(i)) or 0
             spell.cost = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i))) or 0
+            spell.icon = GetTrainerServiceIcon and tonumber((GetTrainerServiceIcon(i))) or nil     -- a file ID
             spells[#spells + 1] = spell
         end
     end
@@ -1212,25 +1213,29 @@ local function DecodeTrainer(value)
     return { known = true, count = tonumber(count), visit = tonumber(visit), new = tonumber(new) }
 end
 
--- The spells row: each spell of the trainer row, by level: "<level>:<cost in copper>:<name>:<rank>", comma-separated:
--- "18:1800:Frostbolt:Rank 4,24:5000:Fireball:Rank 5". "," ":" and ";" are left out of names. "-" for none, "x"
--- before a visit AllSet saw.
+-- The spells row: each spell of the trainer row, by level: "<level>:<cost in copper>:<name>:<rank>:<icon file ID>",
+-- comma-separated: "18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball:Rank 5:". The icon is empty when the trainer
+-- gave none (a visit saved before icons were kept). "," ":" and ";" are left out of names. "-" for none, "x" before a
+-- visit AllSet saw.
 local function Clean(text) return (text:gsub("[,:;]", "")) end
 local function ReadTrainerList()
     local list, visit = Unlearned()
     if not list then return visit end
     if #list == 0 then return "-" end
     local parts = {}
-    for i, s in ipairs(list) do parts[i] = ("%d:%d:%s:%s"):format(s.level, s.cost or 0, Clean(s.name), Clean(s.rank)) end
+    for i, s in ipairs(list) do
+        parts[i] = ("%d:%d:%s:%s:%s"):format(s.level, s.cost or 0, Clean(s.name), Clean(s.rank), s.icon or "")
+    end
     return table.concat(parts, ",")
 end
--- { known = false } or { known = true, spells = { { level, cost, name, rank } } }
+-- { known = false } or { known = true, spells = { { level, cost, name, rank, icon (nil when not given) } } }
 local function DecodeTrainerList(value)
     if value == "x" then return { known = false, seen = false } end
     if value == "-" then return { known = true, spells = {} } end
     local spells = {}
-    for level, cost, name, rank in (value or ""):gmatch("(%d+):(%d+):([^:,]+):([^,]*)") do
-        spells[#spells + 1] = { level = tonumber(level), cost = tonumber(cost), name = name, rank = rank }
+    for level, cost, name, rank, icon in (value or ""):gmatch("(%d+):(%d+):([^:,]+):([^:,]*):?([^:,]*)") do
+        spells[#spells + 1] = { level = tonumber(level), cost = tonumber(cost), name = name, rank = rank,
+                                icon = tonumber(icon) }
     end
     if #spells == 0 then return { known = false } end
     return { known = true, spells = spells }
@@ -1264,7 +1269,8 @@ PR.ITEMS = {
       what = "The level of the last class trainer visit, how many trainer spells this player has the level for "
           .. "and hasn't learned, and the lowest level of one that came in after the visit",
       inline = true, frequent = true, read = ReadTrainer, decode = DecodeTrainer },
-    { name = "spells", key = "x", what = "Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank",
+    { name = "spells", key = "x",
+      what = "Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank, icon",
       frequent = true, onDemand = true, read = ReadTrainerList, decode = DecodeTrainerList },
 }
 

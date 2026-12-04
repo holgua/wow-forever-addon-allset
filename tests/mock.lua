@@ -396,7 +396,7 @@ if not SPELLBOOK_MISSING then
     C_SpellBook.GetSpellBookItemType = function(slot) local b = BOOK[slot]; if b then return b[3] and 3 or 1 end end
 end
 -- A trainer window, as the classic trainer API shows it: Python sets TRAINER, { tradeskill, services = { { name, rank,
--- kind (header, available, unavailable, used), level, cost, reqs = { { ability, has } }, collapsed (a header) } } }.
+-- kind (header, available, unavailable, used), level, cost, icon (a file ID), reqs = { { ability, has } }, collapsed (a header) } } }.
 -- The filters (available, unavailable, used) hide services of their kind when off, a collapsed header the services
 -- under it, as the game's list does. TRAINER_FILTER starts as the player left it.
 TRAINER_FILTER = TRAINER_FILTER or { available = true, unavailable = true, used = true }
@@ -415,6 +415,7 @@ GetTrainerServiceInfo = function(i)
 end
 GetTrainerServiceLevelReq = function(i) local s = TrainerList()[i]; return s and s.level or 0 end
 GetTrainerServiceCost = function(i) local s = TrainerList()[i]; return s and s.cost or 0, 0 end
+GetTrainerServiceIcon = function(i) local s = TrainerList()[i]; return s and s.icon end
 GetTrainerServiceNumAbilityReq = function(i) local s = TrainerList()[i]; return s and s.reqs and #s.reqs or 0 end
 GetTrainerServiceAbilityReq = function(i, r) local s = TrainerList()[i]; local q = s and s.reqs and s.reqs[r]
     if q then return q[1], q[2] end end

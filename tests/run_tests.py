@@ -3998,13 +3998,15 @@ MAGE_BOOK = [("Fireball", "Rank 4"), ("Frostbolt", "Rank 3"), ("Arcane Intellect
 MAGE_TRAINER = dict(services=[
     dict(name="Frost", kind="header", collapsed=True),
     dict(name="Frostbolt", rank="Rank 3", kind="used", level=14, cost=900),
-    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
-    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400),
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)],
+         icon=135846),
+    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400, icon=135848),
     dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
     dict(name="Fire", kind="header"),
     dict(name="Fireball", rank="Rank 4", kind="used", level=18, cost=1800),
-    dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)]),
-    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),
+    dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)],
+         icon=135812),
+    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),     # no icon given
     dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)]),
 ])
 
@@ -4072,8 +4074,8 @@ w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "2_18_-",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
-check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostbolt:Rank 4",
-      "trainer: the spells row, by level: %s" % gc48.PR.OwnRow("spells").value)
+check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1:135848,18:1800:Frostbolt:Rank 4:135846",
+      "trainer: the spells row, by level, with each icon: %s" % gc48.PR.OwnRow("spells").value)
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
@@ -4111,11 +4113,14 @@ check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "
       "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
 lines = tip_now(w48, LEAD)
 colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
-check(lines == ["Spells to learn", "New since the last visit", "Blizzard (Rank 1)  Level 20", "Fireball (Rank 5)  Level 24",
-                "Left at a visit", "Frostbolt (Rank 4)  Level 18", "Training cost  88s"],
-      "trainer: the tooltip lists them, new since the visit first, then the cost in all: %r" % lines)
-check(colors[2][:3] == (1, 0.3, 0.3) and colors[5][:3] == (0.5, 0.5, 0.5),
-      "trainer: new ones red, ones left at a visit grey: %r" % colors)
+Q, IND = "|TInterface\\Icons\\INV_Misc_QuestionMark:24:24|t ", "|TInterface\\Common\\spacer:1:24|t "
+check(lines == ["Spells to learn", "New since the last visit", Q + "Blizzard (Rank 1)", IND + "Level 20 · 20s",
+                "|T135812:24:24|t Fireball (Rank 5)", IND + "Level 24 · 50s",
+                "Left at a visit", "|T135846:24:24|t Frostbolt (Rank 4)", IND + "Level 18 · 18s", "Training cost  88s"],
+      "trainer: the tooltip (variant C): each spell's icon and name, under it its level and cost, new since the visit "
+      "first, a spell the trainer gave no icon for a question mark, then the cost in all: %r" % lines)
+check(colors[2][:3] == (1, 0.3, 0.3) and colors[3][:3] == (0.5, 0.5, 0.5) and colors[7][:3] == (1, 1, 1),
+      "trainer: new ones red, ones left at a visit white, level and cost grey: %r" % colors)
 
 # The debug panel: the facts, with source and age
 d = open_panel(w48, LEAD, C48)
@@ -4146,7 +4151,7 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
     dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
     dict(name="Cone of Cold", rank="Rank 1", kind="available", level=24, cost=3000, reqs=[("", False)])]))
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.PR.OwnRow("spells").value == "18:1800:Frostbolt:Rank 4,24:3000:Arcane Intellect:Rank 3,24:3000:Cone of Cold:Rank 1",
+check(gc48.PR.OwnRow("spells").value == "18:1800:Frostbolt:Rank 4:,24:3000:Arcane Intellect:Rank 3:,24:3000:Cone of Cold:Rank 1:",
       "trainer: a requirement said not met but in the spellbook counts as met, a talent's missing first rank still "
       "doesn't, a requirement without a name doesn't block: %s" % gc48.PR.OwnRow("spells").value)
 
@@ -4158,7 +4163,12 @@ check(dec("5_16_18").count == 5 and dec("5_16_18").visit == 16 and dec("5_16_18"
 sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4,24:5000:Fireball:")
 check(sp.known and sp.spells[1].name == "Frostbolt" and sp.spells[1].rank == "Rank 4" and sp.spells[2].rank == ""
       and sp.spells[2].cost == 5000 and g48.PR.ITEM_BY_NAME.spells.decode("-").known
-      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known, "trainer: the spell list decodes, a spell without a rank too")
+      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known and sp.spells[1].icon is None,
+      "trainer: the spell list decodes, a spell without a rank too, a list from before icons too")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball::,26:6000:Frost Nova::135848")
+check([(x.name, x.rank, x.icon) for x in sp.spells.values()] == [("Frostbolt", "Rank 4", 135846), ("Fireball", "", None),
+                                                                 ("Frost Nova", "", 135848)],
+      "trainer: the spell list decodes each icon, a spell without an icon or a rank too")
 check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
       == (12, 3, 0, 0), "trainer: rank numbers in any language")
 check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 1000000)] == ["0c", "5c", "1s 20c", "88s", "1g 14s", "100g"],
