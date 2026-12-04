@@ -2,6 +2,8 @@
 
 ## 0.84-alpha
 
+- **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
+- `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
 - **Fixed: the equipment slots in the details panel had grey frames.** Since 0.75-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.
 
 ## 0.83-alpha
