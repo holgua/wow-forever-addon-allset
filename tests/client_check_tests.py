@@ -27,17 +27,13 @@ check(cc.interface_for("1.60.1") is None and cc.interface_for(None) is None and 
       "client check: a version it can't turn into an interface number gives none")
 
 _toc = open(os.path.join(ADDON_DIR, "AllSet.toc"), encoding="utf-8").read()
-_log = open(os.path.join(ADDON_DIR, "CHANGELOG.md"), encoding="utf-8").read()
 check(re.fullmatch(r"\d{5,6}", str(cc.toc_interface(_toc))),
       "client check: reads AllSet.toc's interface number (%s)" % cc.toc_interface(_toc))
 check(cc.toc_interface("## Interface: 16001, 16100\n") == 16100, "client check: the highest number on a list counts")
 
-_t, _l = cc.bump(_toc, _log, 16100, "1.61.0", "0.99-alpha")
-check(cc.toc_interface(_t) == 16100 and "## X-Notes-Checked: 0.99-alpha" in _t,
-      "client check: the bump writes the interface and the Notes version into AllSet.toc")
-check(_t.replace("## Interface: 16100", "").replace("## X-Notes-Checked: 0.99-alpha", "")
-      == re.sub(r"^## (Interface|X-Notes-Checked):.*$", "", _toc, flags=re.M),
+_t, _name, _frag = cc.bump(_toc, 16100, "1.61.0")
+check(cc.toc_interface(_t) == 16100, "client check: the bump writes the interface into AllSet.toc")
+check(_t.replace("## Interface: 16100", "") == re.sub(r"^## Interface:.*$", "", _toc, flags=re.M),
       "client check: the bump changes nothing else in AllSet.toc")
-check(re.search(r"^## (\S+)", _l, re.M).group(1) == "0.99-alpha"
-      and "## 0.99-alpha\n\n- Works with WoW Forever 1.61.0.\n\n## " in _l and _l.endswith(_log[_log.find("\n## ") + 1:]),
-      "client check: the bump adds the new version on top of CHANGELOG.md and keeps the rest")
+check(_name == "interface-16100.md" and _frag == "- Works with WoW Forever 1.61.0.\n\nNotes: reread\n",
+      "client check: the bump writes a changelog fragment, not CHANGELOG.md (%s: %r)" % (_name, _frag))

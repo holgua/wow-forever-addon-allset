@@ -1,0 +1,48 @@
+# Changelog fragments (scripts/release_notes.py, run by .github/workflows/release.yml): pull requests write
+# changes/<PR number>-<slug>.md, the release moves them into CHANGELOG.md under the next version.
+# Run by run_tests.py, which defines check() and ADDON_DIR.
+import importlib.util as _ilu
+
+_spec = _ilu.spec_from_file_location("release_notes", os.path.join(ADDON_DIR, "scripts", "release_notes.py"))
+rn = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(rn)
+
+GOOD = "- **Bag window.** Click a Bags row.\n\nNotes: reread\n"
+check(rn.problems("115-bag-window.md", GOOD) == [] and rn.problems("interface-16100.md", GOOD) == [],
+      "release notes: a fragment with a line and the Notes marker is fine, with a PR number or without")
+check(len(rn.problems("Bag Window.md", GOOD)) == 1 and len(rn.problems("115_bag.md", GOOD)) == 1,
+      "release notes: a name not <PR number>-<slug>.md is refused")
+check(any("Notes: reread" in p for p in rn.problems("1-a.md", "- **A.** Text.\n")),
+      "release notes: a fragment without \"Notes: reread\" at its end is refused (the Notes weren't reread)")
+check(any("- " in p for p in rn.problems("1-a.md", "Bag window.\n\nNotes: reread\n")),
+      "release notes: a fragment without a changelog line is refused")
+check(any("heading" in p for p in rn.problems("1-a.md", "## 0.94-alpha\n\n- A.\n\nNotes: reread\n")),
+      "release notes: a fragment with its own version heading is refused")
+check(any("ellipsis" in p for p in rn.problems("1-a.md", "- Shows the bags...\n\nNotes: reread\n"))
+      and rn.problems("1-a.md", "- Shows \"Checking...\" first.\n\nNotes: reread\n") == [],
+      "release notes: an ellipsis is refused, the progress marker \"Checking...\" isn't")
+check(rn.order(["120-b.md", "README.md", "interface-16100.md", "9-a.md", "115-c.md"])
+      == ["9-a.md", "115-c.md", "120-b.md", "interface-16100.md"],
+      "release notes: fragments by PR number (9 before 115), then those without one, README.md left out")
+
+LOG = "# AllSet\n\n## 0.93-alpha\n\n- Old line.\n\n## 0.92-alpha\n\n- Older line.\n"
+new = rn.release(LOG, [("120-b.md", "- B.\n\nNotes: reread\n"), ("115-a.md", "\n- A one.\n- A two.\n\nNotes: reread\n")],
+                 "0.94-alpha")
+check(new == "# AllSet\n\n## 0.94-alpha\n\n- A one.\n- A two.\n- B.\n\n## 0.93-alpha\n\n- Old line.\n\n## 0.92-alpha\n\n- Older line.\n",
+      "release notes: the release puts every fragment under the new version on top, in PR order, without the "
+      "marker, and keeps the rest: %r" % new)
+check(rn.release(LOG, [], "0.94-alpha").startswith("# AllSet\n\n## 0.94-alpha\n\n- No change for players.\n\n## 0.93-alpha"),
+      "release notes: a release without fragments says so under its version")
+check(rn.release(LOG, [("1-a.md", "- New.\n\nNotes: reread\n")], "0.93-alpha")
+      == "# AllSet\n\n## 0.93-alpha\n\n- Old line.\n- New.\n\n## 0.92-alpha\n\n- Older line.\n",
+      "release notes: a heading for this version already on top (written by hand) takes the fragments, no second heading")
+check(rn.release("# AllSet\n", [("1-a.md", GOOD)], "0.1-alpha") == "# AllSet\n\n## 0.1-alpha\n\n- **Bag window.** Click a Bags row.\n",
+      "release notes: the first version in an empty CHANGELOG.md")
+
+# The fragments waiting in changes/ now follow the format (the release refuses to run otherwise)
+_dir = os.path.join(ADDON_DIR, "changes")
+_names = rn.order(os.listdir(_dir)) if os.path.isdir(_dir) else []
+_bad = [p for n in _names for p in rn.problems(n, open(os.path.join(_dir, n), encoding="utf-8").read())]
+check(_bad == [], "release notes: every fragment in changes/ follows the format: %s" % "; ".join(_bad))
+_heads = re.findall(r"^## (\S+)", open(os.path.join(ADDON_DIR, "CHANGELOG.md"), encoding="utf-8").read(), re.M)
+check(len(_heads) == len(set(_heads)), "release notes: every version once in CHANGELOG.md")

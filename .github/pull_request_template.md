@@ -17,4 +17,4 @@
 
 ## Release
 
-- [ ] `CHANGELOG.md` entry under the next version (only for a change to the add-on), `## Notes` and `## X-Notes-Checked` in `AllSet.toc` reread
+- [ ] Changelog fragment `changes/<PR number>-<slug>.md` (only for a change for players), ending in `Notes: reread` after rereading `## Notes` in `AllSet.toc`; `CHANGELOG.md` and the version untouched
