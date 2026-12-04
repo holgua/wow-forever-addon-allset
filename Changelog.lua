@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "0.105-alpha", {
+        { "Others looks like Required.", "In the details panel's AddOns, the Others count now sits on a full grey bar, as Required's number sits on its bar." },
+    } },
     { "0.104-alpha", {
         { "Item tooltips read as one block.", "Hover an equipment slot: Condition, with Durability (just the percentage) and Age (New, Worn or Old) under it, then the explanation in grey, then the chart. The \"Worn out at\" line is gone." },
     } },
