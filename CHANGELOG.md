@@ -1,8 +1,13 @@
 # AllSet
 
-## 0.88-alpha
+## 0.89-alpha
 
 - **Wider weapon wear & tear bars.** The bars beside Main Hand, Off Hand and Ranged in the details panel are 1 px wider too, 6 instead of 5; the three weapon slots sit 1 px further apart to make room.
+
+## 0.88-alpha
+
+- **Potion rows that say what they count.** In the details panel they are now *Good health potions* and *Good mana potions*: only potions strong enough to matter count, and the bar still says how many are left (*7 left*). In user tests, players saw a smaller number than the potions in their bags and thought AllSet had miscounted.
+- **Their tooltips in plain words.** The rule comes first, under the title: *Each heals at least 10% of full health (94)*, with the number for that player. Each potion that counts says what one of them heals (*heals 34%*), and each one that doesn't says why (*heals only 9%*, *needs level 21*). Healthstones aren't listed any more, since they aren't potions. The scale ends in *5 or more left*, the bar's own words.
 
 ## 0.87-alpha
 

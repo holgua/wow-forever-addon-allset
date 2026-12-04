@@ -1139,7 +1139,7 @@ check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 
       and d["groups"][3].split("; Pawn upgrades = ")[1].startswith("No Pawn · network, "),
       "panel: equipment, every slot in order: item, item level, durability, Not equipped for an empty one: "
       + d["groups"][3])
-check(d["groups"][4] == "Consumables: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}; Health potions = 0{N}; Mana potions = 0{N}".replace("{N}", N),
+check(d["groups"][4] == "Consumables: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}; Good health potions = 0{N}; Good mana potions = 0{N}".replace("{N}", N),
       "panel: food and drink, each count with its source and age: " + d["groups"][4])
 check(d["groups"][5] == "Reagents: Reagent = Rebirth seeds; Item IDs = 17034, 17035, 17036, 17037, 17038; "
       "Count = No spell uses it yet" + N + "; List version = 1",
@@ -1191,7 +1191,7 @@ check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ag
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
 check(head(d["groups"][8]) == head(cache), "panel: the Cache category is the same in every player's panel: " + d["groups"][8])
 check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Available spells = None", "Equipment: Equipped items = None",
-      "Consumables: Buff food = None; Plain food = None; Health potions = None; Pet food = None",
+      "Consumables: Buff food = None; Plain food = None; Good health potions = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
       "panel: no talents, equipment, food, reagent, bags or add-on row: %r" % d["groups"][2:8])
@@ -1838,23 +1838,23 @@ check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,10,-,0,-") and food_row(
       % [food_row(w41, "Borin Stonehand"), food_row(w41, "Cira Moonwhisper")])
 check(w41.badge(LEAD, "Borin Stonehand")[0] != "notready", "food and drink make nobody not ready")
 o = w41.open(LEAD, "Borin Stonehand")
-check(G(o, "Consumables") == "Consumables: Buff food = 3; Plain food = 10; Health potions = 0", "overlay: no drinks for a player without mana: %r" % G(o, "Consumables"))
+check(G(o, "Consumables") == "Consumables: Buff food = 3; Plain food = 10; Good health potions = 0", "overlay: no drinks for a player without mana: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, "Cira Moonwhisper")
-check(G(o, "Consumables") == "Consumables: Buff food = 0; Plain food = 16; Drinks = 14; Health potions = 0; Mana potions = 0", "overlay: Cira: %r" % G(o, "Consumables"))
+check(G(o, "Consumables") == "Consumables: Buff food = 0; Plain food = 16; Drinks = 14; Good health potions = 0; Good mana potions = 0", "overlay: Cira: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, LEAD)
-check(G(o, "Consumables") == "Consumables: Buff food = 0; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0", "overlay: yourself, nothing in your bags: %r" % G(o, "Consumables"))
+check(G(o, "Consumables") == "Consumables: Buff food = 0; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0", "overlay: yourself, nothing in your bags: %r" % G(o, "Consumables"))
 _g = G(w41.open(LEAD, "Dax Ironfoot"), "Consumables")
-check(_g == "Consumables: Buff food = None; Plain food = None; Health potions = None; Pet food = None", "no AllSet, a hunter: None: %r" % _g)
-check(G(w41.open(LEAD, "Eli Dawnshade"), "Consumables") == "Consumables: Buff food = None; Plain food = None; Health potions = None", "offline, never checked: None")
+check(_g == "Consumables: Buff food = None; Plain food = None; Good health potions = None; Pet food = None", "no AllSet, a hunter: None: %r" % _g)
+check(G(w41.open(LEAD, "Eli Dawnshade"), "Consumables") == "Consumables: Buff food = None; Plain food = None; Good health potions = None", "offline, never checked: None")
 d = open_debug_panel(w41, LEAD, "Borin Stonehand")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
-check(re.fullmatch(r"Consumables: Buff food = 3 · network, \d+ s ago; Plain food = 10 · network, \d+ s ago; Health potions = 0 · network, \d+ s ago", fg) is not None,
+check(re.fullmatch(r"Consumables: Buff food = 3 · network, \d+ s ago; Plain food = 10 · network, \d+ s ago; Good health potions = 0 · network, \d+ s ago", fg) is not None,
       "debug panel: no Drinks row for a player without mana: " + fg)
 d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.fullmatch(r"Consumables: Buff food = 0 · network, \d+ s ago; Plain food = 16 · network, \d+ s ago; "
-                   r"Drinks = 14 · network, \d+ s ago; Health potions = 0 · network, \d+ s ago; "
-                   r"Mana potions = 0 · network, \d+ s ago", fg) is not None, "debug panel: five counts, each with source and age: " + fg)
+                   r"Drinks = 14 · network, \d+ s ago; Good health potions = 0 · network, \d+ s ago; "
+                   r"Good mana potions = 0 · network, \d+ s ago", fg) is not None, "debug panel: five counts, each with source and age: " + fg)
 
 # Eating: one F message, the leader asks, the row arrives; no chat line, no badge back
 gb41 = w41.g("Borin Stonehand")
@@ -1867,7 +1867,7 @@ sent = [m for _, m, _ in news(w41.sent[start:])]
 check([m[0] for m in sent] == ["F", "K", "I"] and sent[-1].endswith(";food;" + sent[-1].split(";")[4] + ";1/1;3,4,-,0,-"),
       "eating: one F message, the leader asks, Borin whispers the row: %r" % sent)
 open_panel(w41, LEAD, "Borin Stonehand")
-check(G(w41.panel(LEAD), "Consumables") == "Consumables: Buff food = 3; Plain food = 4; Health potions = 0", "overlay: after eating")
+check(G(w41.panel(LEAD), "Consumables") == "Consumables: Buff food = 3; Plain food = 4; Good health potions = 0", "overlay: after eating")
 check(len(w41.prints(LEAD)) == prints, "eating writes no chat line")
 
 # A level-up: food that was fine is now too low (cornbread, level 15, at level 31)
@@ -1958,12 +1958,12 @@ check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20,9,3"), "potions: 
 gl41 = w41.g(LEAD)
 gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
-check(dc["rows"]["Consumables/Health potions"] == "9 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
-      and dc["bars"]["Consumables/Health potions"][:2] == (5, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
+check(dc["rows"]["Consumables/Good health potions"] == "9 left" and dc["rows"]["Consumables/Good mana potions"] == "3 left"
+      and dc["bars"]["Consumables/Good health potions"][:2] == (5, 5) and dc["bars"]["Consumables/Good mana potions"][:2] == (3, 5),
       "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
 d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
-check(re.search(r"; Health potions = 9 · network, \d+ s ago; Mana potions = 3 · network, \d+ s ago$", fg) is not None,
+check(re.search(r"; Good health potions = 9 · network, \d+ s ago; Good mana potions = 3 · network, \d+ s ago$", fg) is not None,
       "potions: the debug panel's counts with source and age: %r" % fg)
 # A food row from an AllSet before potions: three counts, the potion rows say older AllSet
 _cc.execute("AllSet.readFood = AllSet.ITEM_BY_NAME.food.read; AllSet.ITEM_BY_NAME.food.read = function() return '0,16,20' end")
@@ -1971,8 +1971,8 @@ w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
 gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
-check(dc["rows"]["Consumables/Drinks"] == "20 left" and dc["rows"]["Consumables/Health potions"] == "Unknown, older AllSet"
-      and dc["rows"]["Consumables/Mana potions"] == "Unknown, older AllSet",
+check(dc["rows"]["Consumables/Drinks"] == "20 left" and dc["rows"]["Consumables/Good health potions"] == "Unknown, older AllSet"
+      and dc["rows"]["Consumables/Good mana potions"] == "Unknown, older AllSet",
       "potions: a row without potions from an older AllSet: %r" % dc["groups"])
 _cc.execute("AllSet.ITEM_BY_NAME.food.read = AllSet.readFood")
 for slot_ in _potions:
@@ -2016,7 +2016,7 @@ check(food_row(w_de, "Cira Moonwhisper").endswith(";0,6,8,2,0"),
       "German client: the row on the wire is the same numbers an English client sends: %r"
       % food_row(w_de, "Cira Moonwhisper"))
 _o = w_de.open(LEAD, "Cira Moonwhisper")
-check((V(_o, "Consumables/Plain food"), V(_o, "Consumables/Drinks"), V(_o, "Consumables/Health potions"))
+check((V(_o, "Consumables/Plain food"), V(_o, "Consumables/Drinks"), V(_o, "Consumables/Good health potions"))
       == ("6", "8", "2"), "an English leader sees a German player's counts: %r" % G(_o, "Consumables"))
 # Holger, 4 Dec 2026: a level 30 druid on a German client had 2 Geringer Manatrank (Lesser Mana Potion), Mana potions
 # said 0 and its tooltip None. At login every item that loads reads the bags again, three times within a second, before
@@ -2077,9 +2077,9 @@ check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · ne
 w43 = World(party()[:3])
 w43.clients["Borin Stonehand"].execute("AllSet.ITEMS[6] = nil; AllSet.ITEM_BY_NAME.food = nil")
 w43.slash(LEAD, ""); w43.run(3.5)
-check(G(w43.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Health potions = Unknown, older AllSet", "an AllSet without food: Unknown, older AllSet")
+check(G(w43.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Good health potions = Unknown, older AllSet", "an AllSet without food: Unknown, older AllSet")
 fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Consumables"))
-check(fg == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Health potions = Unknown, older AllSet", "debug panel: older AllSet: " + fg)
+check(fg == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Good health potions = Unknown, older AllSet", "debug panel: older AllSet: " + fg)
 
 # 42. The minimap button: shows AllSet is loaded, a click opens your own panel, drag moves it, /allset minimap off hides it
 w37 = World(party()[:3])
@@ -2258,13 +2258,13 @@ check(",petFood=13" in answers["Dax Ironfoot"] and all("petFood=" not in m for s
       "pet food: inline in a hunter's answer only: %r" % sorted(answers.values()))
 check(not any(";petFood;" in m for _, m, _ in w44.sent if m.startswith("K;")), "pet food: inline, nobody asks for it")
 o = w44.open(LEAD, "Dax Ironfoot")
-check(G(o, "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = 13", "overlay: pet food last on the food line: %r" % G(o, "Consumables"))
-check(G(w44.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = 0; Plain food = 0; Health potions = 0", "overlay: no pet food for other classes")
+check(G(o, "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = 13", "overlay: pet food last on the food line: %r" % G(o, "Consumables"))
+check(G(w44.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = 0; Plain food = 0; Good health potions = 0", "overlay: no pet food for other classes")
 d = open_debug_panel(w44, LEAD, "Dax Ironfoot")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.fullmatch(r"Consumables: Buff food = 5 · network, \d+ s ago; Plain food = 0 · network, \d+ s ago; "
-                   r"Drinks = 0 · network, \d+ s ago; Health potions = 0 · network, \d+ s ago; "
-                   r"Mana potions = 0 · network, \d+ s ago; Pet food = 13 · network, \d+ s ago", fg) is not None,
+                   r"Drinks = 0 · network, \d+ s ago; Good health potions = 0 · network, \d+ s ago; "
+                   r"Good mana potions = 0 · network, \d+ s ago; Pet food = 13 · network, \d+ s ago", fg) is not None,
       "debug panel: Pet food in the Consumables branch: " + fg)
 open_debug_panel(w44, LEAD, "Borin Stonehand"); w44.g(LEAD).DEBUG_TOGGLE("Cache")
 d = w44.panel(LEAD)
@@ -2282,7 +2282,7 @@ w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
 sent = [m for _, m, _ in w44.sent[start:]]
 check(len(sent) == 1 and sent[0].startswith("F;") and "petFood=-" in sent[0], "pet dismissed: one F message: %r" % sent)
 open_panel(w44, LEAD, "Dax Ironfoot")
-check(G(w44.panel(LEAD), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = No pet out" and len(w44.prints(LEAD)) == prints,
+check(G(w44.panel(LEAD), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = No pet out" and len(w44.prints(LEAD)) == prints,
       "overlay: no pet out, no chat line")
 # Another pet that eats bread: the game's answer per item is asked again for the new diet
 w44.now += 40; w44.run(0)
@@ -2305,13 +2305,13 @@ p45 = pet_party()
 p45[3]["no_pet_api"] = True
 w45 = World(p45)
 w45.slash(LEAD, ""); w45.run(3.5)
-check(G(w45.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = Unknown, the game didn't say", "no pet API: unknown")
+check(G(w45.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = Unknown, the game didn't say", "no pet API: unknown")
 fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "debug panel: " + fg)
 w46 = World(pet_party())
 w46.clients["Dax Ironfoot"].execute("AllSet.ITEMS[7] = nil; AllSet.ITEM_BY_NAME.petFood = nil")
 w46.slash(LEAD, ""); w46.run(3.5)
-check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Health potions = 0; Mana potions = 0; Pet food = Unknown, older AllSet",
+check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = Unknown, older AllSet",
       "an AllSet without pet food: unknown, older AllSet")
 fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(fg.endswith("; Pet food = Unknown, older AllSet"), "debug panel: older AllSet: " + fg)
@@ -2582,13 +2582,13 @@ check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 check(dp["groups"][3] == "Consumables: Buff food = 51 left; Plain food = 10 left; Drinks = 0 left; "
-      "Health potions = 2 left; Mana potions = 13 left",
+      "Good health potions = 2 left; Good mana potions = 13 left",
       "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
-                     "Consumables/Drinks": (0, 20, RED), "Consumables/Health potions": (2, 5, YELLOW),
-                     "Consumables/Mana potions": (5, 5, GREEN)},
+                     "Consumables/Drinks": (0, 20, RED), "Consumables/Good health potions": (2, 5, YELLOW),
+                     "Consumables/Good mana potions": (5, 5, GREEN)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 pc = lambda n: tuple(g47.PR.PotionColor(n).values())
@@ -3045,9 +3045,9 @@ g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
 check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
       and db["rows"]["Consumables/Plain food"] == "4 left" and db["bars"]["Consumables/Plain food"] == (4, 20, RED)
-      and db["rows"]["Consumables/Health potions"] == "0 left" and db["bars"]["Consumables/Health potions"] == (0, 5, RED)
-      and "Consumables/Drinks" not in db["rows"] and "Consumables/Mana potions" not in db["rows"],
-      "details: no Drinks and no Mana potions row for a player without mana: %r" % db["groups"][2])
+      and db["rows"]["Consumables/Good health potions"] == "0 left" and db["bars"]["Consumables/Good health potions"] == (0, 5, RED)
+      and "Consumables/Drinks" not in db["rows"] and "Consumables/Good mana potions" not in db["rows"],
+      "details: no Drinks and no Good mana potions row for a player without mana: %r" % db["groups"][2])
 check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "details: network equipment row")
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
@@ -3056,7 +3056,7 @@ check(dd["groups"] == ["AddOns: List = Unknown",
                        "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
-                           "Health potions = Unknown; Mana potions = Unknown",
+                           "Good health potions = Unknown; Good mana potions = Unknown",
                            "Equipment: Equipped items = Unknown"],
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
 check(not dd["icons"] and not dd["textColors"], "details: unknown rows: no icon, no colour: %r" % dd["icons"])
@@ -3306,14 +3306,17 @@ check(g47b.PR.barScale.value == 14 and g47b.PR.barScale.shown, "tooltips: the sc
 check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
       "tooltips: food's scale runs from 0 to 20 or more")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
-t = tip_lines(w47b, LEAD, "Consumables/Health potions")
-check(t == ["Health potions", "|cffffffffItem 929|r |cffffffff×2|r  34% of health", "Not counted",
-            "Item 118 ×5  9% of health, too little", "Item 5512 ×1  Never counted", "Item 1710 ×1  Level 21, too high",
-            " ", " "],
-      "tooltips: health potions, from the same list without asking again, each with the share of health it restores; "
-      "one under 10%% doesn't count, a Healthstone never does, a potion above the player's level doesn't either: %r" % t)
-check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more",
-      "tooltips: potions' scale runs from 0 to 5 or more")
+t = tip_lines(w47b, LEAD, "Consumables/Good health potions")
+# In plain words (Holger, 4 Dec 2026, after user tests): the rule once under the title with the number for this player
+# (940 health: 94), what one potion heals, then why each other one doesn't count; Healthstones left out: not potions
+check(t == ["Good health potions", "Each heals at least 10% of full health (94)",
+            "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", "Not counted",
+            "Item 118 ×5  heals only 9%", "Item 1710 ×1  needs level 21", " ", " "],
+      "tooltips: good health potions, from the same list without asking again: the rule with this player's number, "
+      "what one potion heals; one under 10%% heals only that much, one above the player's level needs that level, "
+      "a Healthstone isn't listed: %r" % t)
+check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more left",
+      "tooltips: potions' scale runs from 0 to 5 or more left, the bar's words")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 # A potion counts by the share of health or mana it restores (Holger, 4 Dec 2026: at level 22, 1 Healing Potion and 5
 # Lesser Healing Potions showed "1 left", the Lesser ones "Level 3, too low")
@@ -3350,12 +3353,46 @@ check(g_pot2.PR.OwnRow("food").value == "0,0,-,1,-" and g_pot2.PR.OwnRow("foodLi
 w_pot.slash(LEAD, ""); w_pot.run(3.5)
 gl_pot = w_pot.g(LEAD)
 gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
-t = tip_lines(w_pot, LEAD, "Consumables/Health potions")
+t = tip_lines(w_pot, LEAD, "Consumables/Good health potions")
 w_pot.run(2)
-t = tip_lines(w_pot, LEAD, "Consumables/Health potions")
-check(t[:5] == ["Health potions", "|cffffffffItem 929|r |cffffffff×1|r  31% of health",
-                "|cffffffffItem 858|r |cffffffff×5|r  16% of health", "Not counted", "Item 118 ×3  8% of health, too little"],
-      "potions: the leader's tooltip says the share of health each potion restores: %r" % t)
+t = tip_lines(w_pot, LEAD, "Consumables/Good health potions")
+check(t[2:6] == ["|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
+                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", "Not counted", "Item 118 ×3  heals only 8%"],
+      "potions: the leader's tooltip says what one of each potion heals: %r" % t)
+gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
+# The number in the rule is the leader's view of Borin's maximum health; unknown (secret, or never said): no number
+_B = w_pot.guid("Borin Stonehand")
+gl_pot.PR.Put(_B, "game.healthMax", 1030, "local")
+gl_pot.UnitHealthMax = None
+t = tip_lines(w_pot, LEAD, "Consumables/Good health potions")
+check(t[1] == "Each heals at least 10% of full health (103)", "potions: the rule's number is 10%% of full health, "
+      "kept while the game doesn't say it again: %r" % t[1])
+gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
+gl_pot.PR.Put(_B, "game.healthMax", None, "local")
+t = tip_lines(w_pot, LEAD, "Consumables/Good health potions")
+check(t[1] == "Each heals at least 10% of full health", "potions: no maximum known, no number: %r" % t[1])
+gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
+check(gl_pot.PR.Get(_B, "game.manaMax") is None, "potions: a warrior has no maximum mana")
+# Mana potions: restores, of full mana; only Healthstones not counted: no Not counted heading
+p_mana = party()[:3]
+p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1]}}
+w_mana = World(p_mana)
+_cira = p_mana[2]["name"]
+w_mana.g(_cira).UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
+w_mana.g(_cira).PR.RefreshOwnRows("food")
+w_mana.slash(LEAD, ""); w_mana.run(3.5)
+gm = w_mana.g(LEAD)
+gm.PR.ShowDetailsPanel(w_mana.guid(_cira)); w_mana.run(1)
+tip_lines(w_mana, LEAD, "Consumables/Good mana potions"); w_mana.run(2)
+t = tip_lines(w_mana, LEAD, "Consumables/Good mana potions")
+check(t[0] == "Good mana potions" and t[1] == "Each restores at least 10% of full mana (100)"
+      and all(" restores " in x for x in t[2:-2]) and "Not counted" not in t,
+      "potions: mana potions say restores, of full mana, with the number: %r %r" % (t, gm.PR.Get(w_mana.guid(_cira), "game.manaMax")))
+gm.GameTooltip.Hide(gm.GameTooltip)
+t = tip_lines(w_mana, LEAD, "Consumables/Good health potions")
+check(t[1].startswith("Each heals at least 10% of full health") and "Not counted" not in t and "Item 5512" not in " ".join(t),
+      "potions: a Healthstone alone isn't listed, so no Not counted heading: %r" % t)
+gm.GameTooltip.Hide(gm.GameTooltip)
 
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
 check(t == ["Buff food", "|cffffffffItem 3220|r |cffffffff×3|r  Level 15", " ", " "], "tooltips: buff food: %r" % t)
@@ -3395,9 +3432,9 @@ g47b.GameTooltip.Hide(g47b.GameTooltip)
 start = len(w47b.sent)
 g47b.PR.ShowDetailsPanel(g47b.PR.myGUID)
 w47b.details(LEAD)
-t = tip_lines(w47b, LEAD, "Consumables/Health potions")
+t = tip_lines(w47b, LEAD, "Consumables/Good health potions")
 w47b.run(2)
-check(t[0] == "Health potions" and t[1] != "Checking..." and not kinds_sent(w47b, start, "foodList"),
+check(t[0] == "Good health potions" and t[1] != "Checking..." and not kinds_sent(w47b, start, "foodList"),
       "tooltips: your own list is at hand, nothing asked: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 # The Cache category: lists never fetched don't make a player out of sync
