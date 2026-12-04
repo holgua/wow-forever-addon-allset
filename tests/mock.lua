@@ -373,6 +373,45 @@ end
 SPELLS, ITEMS = SPELLS or {}, ITEMS or {}
 if AMMO == nil then AMMO = { id = 2512, count = 200 } end
 if not SPELLBOOK_MISSING then C_SpellBook = { IsSpellKnown = function(id) return SPELLS[id] == true end } end
+-- The spellbook by name, as the game's spellbook window shows it: Python sets BOOK, { { name, rank, future } } (rank the
+-- subtext, "Rank 3" or ""; future: shown in the spellbook, not learned), in one skill line.
+BOOK = BOOK or {}
+if not SPELLBOOK_MISSING then
+    C_SpellBook.GetNumSpellBookSkillLines = function() return 1 end
+    C_SpellBook.GetSpellBookSkillLineInfo = function(i) if i == 1 then return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end end
+    C_SpellBook.GetSpellBookItemName = function(slot) local b = BOOK[slot]; if b then return b[1], b[2] or "" end end
+    C_SpellBook.GetSpellBookItemType = function(slot) local b = BOOK[slot]; if b then return b[3] and 3 or 1 end end
+end
+-- A trainer window, as the classic trainer API shows it: Python sets TRAINER, { tradeskill, services = { { name, rank,
+-- kind (header, available, unavailable, used), level, cost, reqs = { { ability, has } }, collapsed (a header) } } }.
+-- The filters (available, unavailable, used) hide services of their kind when off, a collapsed header the services
+-- under it, as the game's list does. TRAINER_FILTER starts as the player left it.
+TRAINER_FILTER = TRAINER_FILTER or { available = true, unavailable = true, used = true }
+local function TrainerList()
+    local out, hidden = {}, false
+    for _, s in ipairs(TRAINER and TRAINER.services or {}) do
+        if s.kind == "header" then out[#out + 1] = s; hidden = s.collapsed
+        elseif not hidden and TRAINER_FILTER[s.kind] then out[#out + 1] = s end
+    end
+    return out
+end
+GetNumTrainerServices = function() return #TrainerList() end
+GetTrainerServiceInfo = function(i)
+    local s = TrainerList()[i]
+    if s then return s.name, s.rank or "", s.kind, s.kind == "header" and not s.collapsed or nil end
+end
+GetTrainerServiceLevelReq = function(i) local s = TrainerList()[i]; return s and s.level or 0 end
+GetTrainerServiceCost = function(i) local s = TrainerList()[i]; return s and s.cost or 0, 0 end
+GetTrainerServiceNumAbilityReq = function(i) local s = TrainerList()[i]; return s and s.reqs and #s.reqs or 0 end
+GetTrainerServiceAbilityReq = function(i, r) local s = TrainerList()[i]; local q = s and s.reqs and s.reqs[r]
+    if q then return q[1], q[2] end end
+IsTradeskillTrainer = function() return TRAINER and TRAINER.tradeskill or false end
+GetTrainerServiceTypeFilter = function(t) return TRAINER_FILTER[t] end
+SetTrainerServiceTypeFilter = function(t, on) TRAINER_FILTER[t] = on == 1 or on == true end
+ExpandTrainerSkillLine = function(i)
+    for _, s in ipairs(TRAINER and TRAINER.services or {}) do if s.kind == "header" then s.collapsed = false end end
+end
+CollapseTrainerSkillLine = function(i) local s = TrainerList()[i]; if s and s.kind == "header" then s.collapsed = true end end
 if not AMMO_SLOT_MISSING then INVSLOT_AMMO = 0 end
 GetInventoryItemID = function(_, inv)
     if inv == 0 then return AMMO and AMMO.id or nil end
@@ -468,6 +507,13 @@ C_TooltipInfo = {
     end,
 }
 GetLocale = function() return LOCALE or "enUS" end
+-- Maximum health: HEALTH_MAX (a test sets it), else about what a character has at its level; secret with HEALTH_SECRET
+UnitHealthMax = function(u)
+    if HEALTH_SECRET then return SECRET end
+    if HEALTH_MAX then return HEALTH_MAX end
+    local level = UnitLevel(u)
+    return type(level) == "number" and not issecretvalue(level) and (40 + 45 * level) or 100
+end
 UnitPowerMax = function(u, power)
     if MANA_SECRET then return SECRET end
     local c = select(2, UnitClass(u))
@@ -580,7 +626,8 @@ C_AddOns.GetAddOnEnableState = function(x) local a = FindAddOn(x); if not a or a
 -- Add-on messages. Modelled on retail (The War Within / Midnight), not yet measured on Forever:
 -- each prefix may send THROTTLE_BURST messages at once and gets one more every THROTTLE_REGEN seconds;
 -- in restricted content (LOCKDOWN = true) the game refuses add-on messages.
-Enum = { SendAddonMessageResult = { Success = 0, InvalidPrefix = 1, InvalidMessage = 2, AddonMessageThrottle = 3,
+Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 }, SpellBookItemType = { Spell = 1, FutureSpell = 3 },
+        SendAddonMessageResult = { Success = 0, InvalidPrefix = 1, InvalidMessage = 2, AddonMessageThrottle = 3,
     InvalidChatType = 4, NotInGroup = 5, TargetRequired = 6, InvalidChannel = 7, ChannelThrottle = 8,
     GeneralError = 9, NotInGuild = 10, AddOnMessageLockdown = 11 } }
 THROTTLE_BURST, THROTTLE_REGEN = 10, 1

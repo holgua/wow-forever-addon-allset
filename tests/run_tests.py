@@ -19,6 +19,17 @@ def check(cond, name):
     results.append((bool(cond), name))
 
 
+def trainer_table(lua, t):
+    """A trainer window for the fake client: dict(tradeskill, services=[dict(name, rank, kind, level, cost, reqs)])"""
+    services = []
+    for x in t["services"]:
+        x = dict(x)
+        if "reqs" in x:
+            x["reqs"] = lua.table_from([lua.table_from(list(r)) for r in x["reqs"]])
+        services.append(lua.table_from(x))
+    return lua.table_from({"tradeskill": t.get("tradeskill", False), "services": lua.table_from(services)})
+
+
 def key_of(m):
     """A member's name for whispers and the World's key: "Name", or "Name-Realm" for a player from another realm"""
     return m["name"] + ("-" + m["realm"] if m.get("realm") else "")
@@ -114,6 +125,10 @@ class World:
         if "ammo" in m:
             g.AMMO = lua.table_from(m["ammo"]) if m["ammo"] else False
         g.SPELLBOOK_MISSING = m.get("no_spellbook", False)
+        if "book" in m:                     # the spellbook by name: [(name, rank)] or [(name, rank, future)]
+            g.BOOK = lua.table_from([lua.table_from(list(b)) for b in m["book"]])
+        if "trainer" in m:                  # the trainer window this player opens (TRAINER_SHOW)
+            g.TRAINER = trainer_table(lua, m["trainer"])
         g.AMMO_SLOT_MISSING = m.get("no_ammo_slot", False)
         name = key_of(self.members[idx])
         self.known[name] = self.members[idx]
@@ -1111,7 +1126,9 @@ check(d["groups"][0] == ("Player: Name = Cira Moonwhisper{L}; Class = Druid{L}; 
       "panel: Player, read from the game just now, unchanged since it entered the cache, so no write: " + d["groups"][0])
 check(d["groups"][1] == ("AllSet: Version = 1{N}; Protocol Version = 2{N}").replace("{N}", N),
       "panel: AllSet, plain state, no verdict: " + d["groups"][1])
-check(d["groups"][2] == "Talents: Unspent talent points = 2" + N, "panel: talents: " + d["groups"][2])
+check(d["groups"][2] == ("Talents: Unspent talent points = 2{N}; Last class trainer visit = Unknown, not seen at a class "
+      "trainer{N}; Available spells = Unknown, not seen at a class trainer{N}").replace("{N}", N),
+      "panel: talents, and the class trainer not seen yet: " + d["groups"][2])
 N12 = " · network, 2 min 12 s ago"     # the last rows arrive a second after the others: the send queue keeps to 1 a second
 check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
       "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 90 of 100 (90%); Waist = Not equipped; "
@@ -1173,7 +1190,7 @@ check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ag
       "panel: a player without AllSet: not installed, a local conclusion: " + d["groups"][1])
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
 check(head(d["groups"][8]) == head(cache), "panel: the Cache category is the same in every player's panel: " + d["groups"][8])
-check(d["groups"][2:8] == ["Talents: Unspent talent points = None", "Equipment: Equipped items = None",
+check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Available spells = None", "Equipment: Equipped items = None",
       "Consumables: Buff food = None; Plain food = None; Health potions = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
@@ -1868,7 +1885,8 @@ gc41.PR.RefreshOwnRows("food")
 check(gc41.PR.OwnRow("food").value == "0,16,20,0,0", "food: back as before")
 
 # Health and mana potions (Holger, 3 Dec 2026): Consumable > Potion items whose "Use:" line restores health or mana, at
-# most 15 levels below the player, counted in the food row. Cira is a level 19 druid.
+# least 10% of the player's maximum health or mana (4 Dec 2026), counted in the food row. Cira is a level 19 druid,
+# 895 health and 1000 mana in the fake client.
 _cc = w41.clients["Cira Moonwhisper"]
 _potions = {5: [929, 3], 6: [858, 5], 7: [1710, 2], 8: [2455, 2], 9: [2456, 1], 10: [2459, 4], 11: [3382, 6],
             12: [5512, 1], 13: [2454, 3], 14: [1251, 10]}
@@ -1876,9 +1894,10 @@ for slot_, item_ in _potions.items():
     gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
 for _ in range(3):                                   # the potions that restore nothing are read 3 times, then left
     gc41.PR.RefreshOwnRows("food")
-check(gc41.PR.OwnRow("food").value == "0,16,20,4,3",
-      "potions: 3 Healing Potions (level 12) and a Rejuvenation Potion are health potions, 2 Minor Mana Potions and the "
-      "Rejuvenation Potion mana potions; a Lesser Healing Potion (3) is too low, a Greater one (21) too high; Swiftness, "
+check(gc41.PR.OwnRow("food").value == "0,16,20,9,3",
+      "potions: 3 Healing Potions (level 12), 5 Lesser Healing Potions (level 3, 160 of 895 health, 18%%) and a "
+      "Rejuvenation Potion are health potions, 2 Minor Mana Potions and the "
+      "Rejuvenation Potion mana potions; a Greater one (21) too high; Swiftness, "
       "Troll's Blood (regenerates), a Healthstone, an elixir and a bandage are no potions: %r" % gc41.PR.OwnRow("food").value)
 check(not gc41.PR.FoodPending(), "potions: nothing left waiting after 3 reads")
 for slot_ in _potions:                               # out of the bags and back in: a change to announce
@@ -1888,16 +1907,16 @@ for slot_, item_ in _potions.items():
     gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
-check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20,4,3"), "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
+check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20,9,3"), "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
 gl41 = w41.g(LEAD)
 gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
-check(dc["rows"]["Consumables/Health potions"] == "4 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
-      and dc["bars"]["Consumables/Health potions"][:2] == (4, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
+check(dc["rows"]["Consumables/Health potions"] == "9 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
+      and dc["bars"]["Consumables/Health potions"][:2] == (5, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
       "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
 d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
-check(re.search(r"; Health potions = 4 · network, \d+ s ago; Mana potions = 3 · network, \d+ s ago$", fg) is not None,
+check(re.search(r"; Health potions = 9 · network, \d+ s ago; Mana potions = 3 · network, \d+ s ago$", fg) is not None,
       "potions: the debug panel's counts with source and age: %r" % fg)
 # A food row from an AllSet before potions: three counts, the potion rows say older AllSet
 _cc.execute("AllSet.readFood = AllSet.ITEM_BY_NAME.food.read; AllSet.ITEM_BY_NAME.food.read = function() return '0,16,20' end")
@@ -2380,7 +2399,8 @@ def details_party():
     # with durability, a ring without
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
-    # Healing Potion (level 12) and Lesser Mana Potion (14) fit level 21, Minor Mana Potion (5) is too low
+    # Healing Potion (level 12, 32% of 985 health), Lesser Mana Potion (14, 32% of 1000 mana) and Minor Mana Potion (5,
+    # 16%) fit level 21
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
     p[0]["durability"] = {3: [70, 70], 5: [20, 100]}
     p[0]["equipped"] = {3: 27, 5: 25, 11: 22}
@@ -2413,7 +2433,7 @@ DETAILS = ["AddOns", "Talents", "Bags", "Consumables", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categories in order, AddOns on top (Holger, "
       "4 Dec 2026): %r" % dp["groups"])
 check(dp["groups"][0] == "AddOns: List = AllSet", "details: AllSet alone: the list says AllSet: %r" % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
       and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
@@ -2421,7 +2441,7 @@ check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 check(dp["groups"][3] == "Consumables: Buff food = 51 left; Plain food = 10 left; Drinks = 0 left; "
-      "Health potions = 2 left; Mana potions = 6 left",
+      "Health potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
@@ -2531,8 +2551,9 @@ check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
 # Holger, 3 Dec 2026 (option B): the bar runs up the slot's inner side, outside the icon, as tall as the slot:
 # right of the left column, left of the right column and of the weapons
-check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37] and doll[5]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 6, 37]
-      and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 6, 37],
+# 7 px wide (Holger, 4 Dec 2026: 1 px wider than the 6 before, grown toward the character, so the edge by the icon stays)
+check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37] and doll[5]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37]
+      and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 7, 37],
       "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
       % {s: doll[s]["barAt"] for s in (3, 5, 11)})
 # ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
@@ -2544,7 +2565,7 @@ bw, bg = DB["bottom"][1], DB["bottom"][2]
 LF, RF = SF["left"][1], SF["right"][1]
 check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
       and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
-      and -bg - bw >= -5 and -bg <= 0 and lw >= 6 and rw >= 6,
+      and -bg - bw >= -5 and -bg <= 0 and lw == 7 and rw == 7 and bw == 5,
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
@@ -2889,7 +2910,7 @@ dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
 check(dd["groups"] == ["AddOns: List = Unknown",
-                       "Talents: Unspent talent points = Unknown",
+                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Available spells = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
                            "Health potions = Unknown; Mana potions = Unknown",
@@ -3072,9 +3093,10 @@ g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
 # a check never asks for them
 def tips_party():
     p = party()
-    # Borin, warrior level 20 (no mana): backpack, a 20-slot bag and a reagent bag; buff food (Blood Sausage, level 15),
-    # Cornbread (15) in two bags, Bread (level 1, too low), Melon Juice (a drink: no mana, left out), Minor Healing
-    # Potion (1, too low), Healing Potion (12), a Healthstone (never counted), Greater Healing Potion (21, too high),
+    # Borin, warrior level 20 (no mana, 940 health): backpack, a 20-slot bag and a reagent bag; buff food (Blood
+    # Sausage, level 15), Cornbread (15) in two bags, Bread (level 1, too low), Melon Juice (a drink: no mana, left
+    # out), Minor Healing Potion (80 health, 9%, too little), Healing Potion (320, 34%), a Healthstone (never counted),
+    # Greater Healing Potion (21, too high),
     # a bandage (not food at all)
     p[1]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
@@ -3104,7 +3126,7 @@ for n_ in (LEAD, "Borin Stonehand"):
     w47b.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 w47b.run(4)
 gb47b = w47b.g("Borin Stonehand")
-check(gb47b.PR.OwnRow("foodList").value == "3220:3:b,4542:14:f,4540:20:f:l,118:5:h:l,929:2:h,5512:1:h:s,1710:1:h:h",
+check(gb47b.PR.OwnRow("foodList").value == "3220:3:b,4542:14:f,4540:20:f:l,118:5:h:w9,929:2:h:34,5512:1:h:s,1710:1:h:h",
       "tooltips: the food list: every food, drink and potion with its count, kinds and why it doesn't count, stacks "
       "added up, no drinks without mana, Healthstones never counted, no bandage: %s" % gb47b.PR.OwnRow("foodList").value)
 check(gb47b.PR.OwnRow("food").value == "3,14,-,2,-", "tooltips: the food row counts what the list says counts: %s"
@@ -3142,14 +3164,56 @@ check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text =
       "tooltips: food's scale runs from 0 to 20 or more")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Consumables/Health potions")
-check(t == ["Health potions", "|cffffffffItem 929|r |cffffffff×2|r  Level 12", "Not counted",
-            "Item 118 ×5  Level 1, too low", "Item 5512 ×1  Never counted", "Item 1710 ×1  Level 21, too high",
+check(t == ["Health potions", "|cffffffffItem 929|r |cffffffff×2|r  34% of health", "Not counted",
+            "Item 118 ×5  9% of health, too little", "Item 5512 ×1  Never counted", "Item 1710 ×1  Level 21, too high",
             " ", " "],
-      "tooltips: health potions, from the same list without asking again; a Healthstone never counts, a potion above "
-      "the player's level doesn't either: %r" % t)
+      "tooltips: health potions, from the same list without asking again, each with the share of health it restores; "
+      "one under 10%% doesn't count, a Healthstone never does, a potion above the player's level doesn't either: %r" % t)
 check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more",
       "tooltips: potions' scale runs from 0 to 5 or more")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
+# A potion counts by the share of health or mana it restores (Holger, 4 Dec 2026: at level 22, 1 Healing Potion and 5
+# Lesser Healing Potions showed "1 left", the Lesser ones "Level 3, too low")
+_g = w47b.g(LEAD)
+check([_g.PR.PotionAmount(x) for x in ("restores 140 to 180 health", "stellt 140 bis 180 punkt(e) gesundheit",
+                                       "instantly restores 100 health", "restores 1,050 to 1,750 health",
+                                       "stellt 1.050 bis 1.750 punkt(e) gesundheit", "restores health")]
+      == [160, 160, 100, 1400, 1400, None],
+      "potions: the amount: the average of a range, a single number, thousands separators in English and German, none")
+_fit = lambda *a: list(_g.PR.PotionFit(*a))
+check(_fit(160, 1030, 22, 3) == [None, 16] and _fit(80, 1030, 22, 1) == ["w", 8] and _fit(100, 1000, 22, 1) == [None, 10]
+      and _fit(None, 1030, 22, 3) == ["l", None] and _fit(160, None, 22, 3) == ["l", None]
+      and _fit(160, None, 22, 7) == [None, None] and _fit(None, None, 22, 6) == ["l", None],
+      "potions: count from 10% of the maximum, the share rounded; with no amount or maximum, 15 levels decide")
+p_pot = party()[:2]
+p_pot[1]["contents"] = {0: {1: [929, 1], 2: [858, 5], 3: [118, 3], 4: [2455, 2]}}
+w_pot = World(p_pot)
+g_pot = w_pot.g("Borin Stonehand")
+g_pot.UnitLevel = w_pot.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+g_pot.PR.RefreshOwnRows("food")
+check(g_pot.PR.OwnRow("food").value == "0,0,-,6,-" and g_pot.PR.OwnRow("foodList").value == "929:1:h:31,858:5:h:16,118:3:h:w8",
+      "potions: Holger's bags at level 22 (1030 health): the Healing Potion (31%%) and 5 Lesser Healing Potions (16%%) "
+      "count, Minor Healing Potions (8%%) don't: %r %r" % (g_pot.PR.OwnRow("food").value, g_pot.PR.OwnRow("foodList").value))
+g_pot.HEALTH_SECRET = True
+g_pot.PR.RefreshOwnRows("food")
+check(g_pot.PR.OwnRow("food").value == "0,0,-,6,-", "potions: maximum health secret (combat): the last one known still decides")
+w_pot2 = World(p_pot)
+g_pot2 = w_pot2.g("Borin Stonehand")
+g_pot2.UnitLevel = w_pot2.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+g_pot2.UnitHealthMax = None
+g_pot2.PR.RefreshOwnRows("food")
+check(g_pot2.PR.OwnRow("food").value == "0,0,-,1,-" and g_pot2.PR.OwnRow("foodList").value == "929:1:h,858:5:h:l,118:3:h:l",
+      "potions: a game that never said the maximum: 15 levels decide, as for food: %r" % g_pot2.PR.OwnRow("foodList").value)
+w_pot.slash(LEAD, ""); w_pot.run(3.5)
+gl_pot = w_pot.g(LEAD)
+gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
+t = tip_lines(w_pot, LEAD, "Consumables/Health potions")
+w_pot.run(2)
+t = tip_lines(w_pot, LEAD, "Consumables/Health potions")
+check(t[:5] == ["Health potions", "|cffffffffItem 929|r |cffffffff×1|r  31% of health",
+                "|cffffffffItem 858|r |cffffffff×5|r  16% of health", "Not counted", "Item 118 ×3  8% of health, too little"],
+      "potions: the leader's tooltip says the share of health each potion restores: %r" % t)
+
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
 check(t == ["Buff food", "|cffffffffItem 3220|r |cffffffff×3|r  Level 15", " ", " "], "tooltips: buff food: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
@@ -3211,6 +3275,153 @@ w47c.details(LEAD)
 t = tip_lines(w47c, LEAD, "Consumables/Plain food")
 check(t == ["Plain food", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
 g47c.GameTooltip.Hide(g47c.GameTooltip)
+
+# 48. The class trainer (Holger, 4 Dec 2026): when each player last visited their class trainer, and the trainer spells
+# they have the level for and haven't learned. Only the game's own data: the trainer window's list, kept at each visit,
+# and the spellbook. The visit level travels inline; the spell list (spells) only on hover.
+MAGE_BOOK = [("Fireball", "Rank 4"), ("Frostbolt", "Rank 3"), ("Arcane Intellect", "Rank 2"), ("Frost Armor", ""),
+             ("Blizzard", "Rank 1", True)]            # Blizzard: a future spell the spellbook shows, not learned
+MAGE_TRAINER = dict(services=[
+    dict(name="Frost", kind="header", collapsed=True),
+    dict(name="Frostbolt", rank="Rank 3", kind="used", level=14, cost=900),
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
+    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400),
+    dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
+    dict(name="Fire", kind="header"),
+    dict(name="Fireball", rank="Rank 4", kind="used", level=18, cost=1800),
+    dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)]),
+    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)]),
+])
+
+
+def trainer_party():
+    p = party()
+    p[2].update(cls="MAGE", level=18, book=MAGE_BOOK, trainer=MAGE_TRAINER)
+    return p
+
+
+w48 = World(trainer_party())
+for n_ in w48.clients:
+    w48.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w48.run(4)
+C48 = "Cira Moonwhisper"
+gc48, g48 = w48.g(C48), w48.g(LEAD)
+check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
+      "trainer: before a class trainer visit AllSet saw: not seen (x), and nothing unknown in the cache")
+w48.slash(LEAD, ""); w48.run(4)
+check(",trainer=x," in [m for s_, m, _ in w48.sent if m.startswith("A;") and s_ == C48][-1],
+      "trainer: travels inline in the answer")
+C = w48.guid(C48)
+g48.PR.ShowDetailsPanel(C)
+dp = w48.details(LEAD)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; Available spells = Unknown"
+      and "Talents/Last class trainer visit" not in dp["textColors"],
+      "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
+
+# A profession trainer, then a pet trainer: not the class trainer, nothing kept
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[dict(name="Growl", rank="Rank 2", kind="available", level=10, cost=100)]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
+check(gc48.AllSetDB.trainer is None, "trainer: a profession trainer and a pet trainer are not the class trainer")
+
+# The class trainer, its Frost header closed and the unavailable spells hidden, as the player left them
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+start = len(w48.sent)
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+saved = gc48.AllSetDB.trainer[C]
+kept = [(s_.name, s_.rank, s_.level, s_.cost) for s_ in saved.spells.values()]
+check(saved.level == 18 and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "Rank 1", 10, 400),
+                                      ("Fireball", "Rank 5", 24, 5000), ("Blizzard", "Rank 1", 20, 2000),
+                                      ("Frostbolt", "Rank 5", 26, 6000)],
+      "trainer: the visit keeps the level and every spell not learned, the later ones too (closed header and hidden "
+      "ones included); not Ice Barrier, whose first rank is a talent the trainer doesn't teach: %r" % kept)
+check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
+      and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
+      "trainer: its filters and headers are put back as the player left them")
+check(gc48.PR.OwnRow("trainer").value == "2_18_-",
+      "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
+      % gc48.PR.OwnRow("trainer").value)
+check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova:Rank 1,18:1800:Frostbolt:Rank 4",
+      "trainer: the spells row, by level: %s" % gc48.PR.OwnRow("spells").value)
+check(any(m.startswith("F;") and ",trainer=2_18_-," in m for s_, m, _ in w48.sent[start:] if s_ == C48),
+      "trainer: the group hears the visit at once (F message)")
+dp = w48.details(LEAD)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 2"
+      and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
+      and "Talents/Available spells" not in dp["textColors"],
+      "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][1], dp["textColors"]))
+
+# Learns Frost Nova at the trainer: one fewer
+gc48.BOOK[len(MAGE_BOOK) + 1] = w48.clients[C48].table_from(["Frost Nova", "Rank 1"])
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "1_18_-", "trainer: a spell learned counts no more: %s" % gc48.PR.OwnRow("trainer").value)
+
+# Four levels later without a visit: Blizzard (20) and Fireball 5 (24) came in after it: red
+w48.member(C48)["level"] = 24
+w48.sync_roster()
+w48.fire(C48, "PLAYER_LEVEL_UP", 24); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "3_18_20",
+      "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
+w48.slash(LEAD, ""); w48.run(4)
+dp = w48.details(LEAD)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Available spells = 3"
+      and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
+      "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][1], dp["textColors"]))
+check(not any(m.startswith("K;") and ";spells;" in m for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
+
+# The tooltip on Available spells: the spells new since the visit in red, the ones left at the visit in grey, the cost
+start = len(w48.sent)
+t = w48.g(LEAD).DEBUG_HOVER("Talents/Available spells", 0, "AllSetDetailsPanel", True)
+check(list(t.lines.values()) == ["Available spells", "Checking..."], "trainer: the tooltip until the list is here: %r"
+      % list(t.lines.values()))
+w48.run(2)
+asked = kinds_sent(w48, start)
+check([m.split(";")[0] for m in asked] == ["K", "I"] and ";spells;" in asked[0],
+      "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
+lines = tip_now(w48, LEAD)
+colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
+check(lines == ["Available spells", "New since the last visit", "Blizzard (Rank 1)  Level 20", "Fireball (Rank 5)  Level 24",
+                "Left at a visit", "Frostbolt (Rank 4)  Level 18", "Training cost  88s"],
+      "trainer: the tooltip lists them, new since the visit first, then the cost in all: %r" % lines)
+check(colors[2][:3] == (1, 0.3, 0.3) and colors[5][:3] == (0.5, 0.5, 0.5),
+      "trainer: new ones red, ones left at a visit grey: %r" % colors)
+
+# The debug panel: the facts, with source and age
+d = open_panel(w48, LEAD, C48)
+check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
+                   r"network, [^;]+ ago; Available spells = 3 · after the visit from level 20 · network, [^;]+ ago",
+                   d["groups"][2]) is not None, "trainer: debug panel: " + d["groups"][2])
+
+# Paladin auras keep only their newest rank in the spellbook: a lower rank on the kept list counts as learned
+gc48.BOOK[len(MAGE_BOOK) + 2] = w48.clients[C48].table_from(["Fireball", "Rank 6"])
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "2_18_20", "trainer: a higher rank learned counts the lower one as learned: %s"
+      % gc48.PR.OwnRow("trainer").value)
+
+# The next visit: green again, the list now from this visit
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800),
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000)]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("trainer").value == "1_24_-", "trainer: a new visit: Level 24, nothing after it: %s"
+      % gc48.PR.OwnRow("trainer").value)
+
+# Units: encoding and decoding, ranks, money
+dec = g48.PR.ITEM_BY_NAME.trainer.decode
+check(dec("5_16_18").count == 5 and dec("5_16_18").visit == 16 and dec("5_16_18").new == 18 and dec("2_24_-").new is None
+      and dec("x").known is False and dec("x").seen is False and dec("unknown").known is False
+      and dec("unknown").seen is None, "trainer: the value decodes")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4,24:5000:Fireball:")
+check(sp.known and sp.spells[1].name == "Frostbolt" and sp.spells[1].rank == "Rank 4" and sp.spells[2].rank == ""
+      and sp.spells[2].cost == 5000 and g48.PR.ITEM_BY_NAME.spells.decode("-").known
+      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known, "trainer: the spell list decodes, a spell without a rank too")
+check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
+      == (12, 3, 0, 0), "trainer: rank numbers in any language")
+check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 1000000)] == ["0c", "5c", "1s 20c", "88s", "1g 14s", "100g"],
+      "trainer: money as the game counts it")
 
 # The cache on its own: unit tests for Cache.lua
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
@@ -3340,7 +3551,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 39300, "budget: first check in a raid of 40 is at most 39.3 KB (the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 40500, "budget: first check in a raid of 40 is at most 40.5 KB (the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -3352,7 +3563,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 6100, "budget: a later check is at most 6.1 KB (the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value) (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 7300, "budget: a later check is at most 7.3 KB (the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x) (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 

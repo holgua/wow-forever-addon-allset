@@ -178,15 +178,27 @@ local function EquipmentGroup(guid)
     return Grp("Equipment", rows)
 end
 
--- Unspent talent points: "2 · network, 12 s ago"
+-- Unspent talent points: "2 · network, 12 s ago". The class trainer: the level of the last visit AllSet saw, and the
+-- trainer spells the player has the level for and hasn't learned, "5 · after the visit from level 18".
+local function RowValue(guid, item, fmt)
+    local status = PR.RowStatus(guid, item)
+    local row = PR.Row(guid, item)
+    if status ~= "here" then return ROW_STATUS[status] .. (status == "older" and Tag(guid, item) or "") end
+    return fmt(row) .. Tag(guid, item)
+end
+local function NotKnown(t) return t.seen == false and "Unknown, not seen at a class trainer" or "Unknown, the game didn't say" end
 local function TalentsGroup(guid)
-    local status = PR.RowStatus(guid, "unspentTalentPoints")
-    local n = PR.Row(guid, "unspentTalentPoints")
-    local value
-    if status ~= "here" then value = ROW_STATUS[status] .. (status == "older" and Tag(guid, "unspentTalentPoints") or "")
-    elseif n == nil then value = "Unknown, the game didn't say" .. Tag(guid, "unspentTalentPoints")
-    else value = tostring(n) .. Tag(guid, "unspentTalentPoints") end
-    return One("Talents", "Unspent talent points", value)
+    local rows = L()
+    Add(rows, "Unspent talent points", RowValue(guid, "unspentTalentPoints", function(n)
+        return n == nil and "Unknown, the game didn't say" or tostring(n) end))
+    Add(rows, "Last class trainer visit", RowValue(guid, "trainer", function(t)
+        return t.known and ("Level " .. t.visit) or NotKnown(t) end))
+    Add(rows, "Available spells", RowValue(guid, "trainer", function(t)
+        if not t.known then return NotKnown(t) end
+        if t.count == 0 then return "None" end
+        return t.new and ("%d · after the visit from level %d"):format(t.count, t.new) or (t.count .. " · none after the visit")
+    end))
+    return Grp("Talents", rows)
 end
 
 -- The class reagent, the same keys for every player: which reagent and its item IDs, the count with the row's source
