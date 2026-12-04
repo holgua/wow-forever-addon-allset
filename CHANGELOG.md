@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.91-alpha
+
+- **A new description in the game's AddOns list.** It now says what AllSet is for, seeing who is ready for the dungeon without asking, what makes a player not ready, and what a click on a badge shows.
+
 ## 0.90-alpha
 
 - **Wider weapon wear & tear bars.** The bars beside Main Hand, Off Hand and Ranged in the details panel are 1 px wider too, 6 instead of 5; the three weapon slots sit 1 px further apart to make room.
