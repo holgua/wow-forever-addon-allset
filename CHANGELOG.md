@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.91-alpha
+
+- **Fixed: the equipment slots in the details panel had grey frames.** From 0.75-alpha to 0.90-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.
+
 ## 0.90-alpha
 
 - **Wider weapon wear & tear bars.** The bars beside Main Hand, Off Hand and Ranged in the details panel are 1 px wider too, 6 instead of 5; the three weapon slots sit 1 px further apart to make room.

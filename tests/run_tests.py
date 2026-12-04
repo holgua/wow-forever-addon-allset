@@ -2644,6 +2644,36 @@ for frames_ in (True, "outside"):
         check(dsf[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and dsf[2]["frame"] == [own],
               "details: a game frame placed on something else (the window): that slot keeps the character window's "
               "frame from CharacterFrame.xml, the others take the game's: %r" % [dsf[1]["frame"], dsf[2]["frame"]])
+# Forever's own slot buttons (Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026) draw nothing behind
+# the button itself: the frame is the atlas UI-Character-Info-GearSlot on the button's child BorderFrame, 1 x 1 and
+# centred on it. 0.75 to 0.90-alpha looked only on the button and drew the grey retail frames in game (Holger's
+# screenshot, 4 Dec 2026)
+GEAR = ("UI-Character-Info-GearSlot", 47, 47, "CENTER", 0, 0, 0, 0, 1)
+wfv = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="forever")])
+click_minimap(wfv, SOLO)
+dfv = wfv.details(SOLO)["doll"]
+check(all(dfv[s]["frame"] == [GEAR] for s in range(1, 20))
+      and all(wfv.g(SOLO).PR.DollFrameSource(s) == "game" for s in range(1, 20)),
+      "details: on Forever every slot takes the frame on its slot button's BorderFrame (UI-Character-Info-GearSlot), "
+      "centred on the slot: %r" % {s: dfv[s]["frame"] for s in (1, 10, 16)})
+# The same buttons with nothing found behind them (the in-game failure): Forever's atlas itself when the game knows
+# it, centred at the atlas's size; the retail frames only when it doesn't
+for knows in (True, False):
+    wbr = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="bare")])
+    if knows:
+        wbr.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return name == "
+                                  "'UI-Character-Info-GearSlot' and { width = 50, height = 51 } or nil end }")
+    click_minimap(wbr, SOLO)
+    dbr = wbr.details(SOLO)["doll"]
+    src = {wbr.g(SOLO).PR.DollFrameSource(s) for s in range(1, 20)}
+    if knows:
+        check(all(dbr[s]["frame"] == [("UI-Character-Info-GearSlot", 50, 51, "CENTER", 0, 0, 0, 0, 1)] for s in range(1, 20))
+              and src == {"atlas"},
+              "details: no frame read from the slot buttons: Forever's slot atlas drawn itself, at its size: %r %r"
+              % (dbr[1]["frame"], src))
+    else:
+        check(dbr[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and src == {"retail"},
+              "details: neither the game's frame nor its atlas: the retail frames: %r %r" % (dbr[1]["frame"], src))
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns, while
 # the game doesn't draw the character (out of sight: the 3D character's tests are below)
 w47.clients[LEAD].execute("SEEN_UnitIsVisible = UnitIsVisible; UnitIsVisible = function() return false end")
