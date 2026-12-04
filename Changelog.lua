@@ -5,6 +5,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "0.120-alpha", {
+        { "Spells to learn counts every spell the trainer lists.", "A higher rank of a spell you already have (Seal of the Crusader 2, Devotion Aura 3) counted as learned. Open your class trainer once after updating: until then the row says Unknown." },
+        { "Tooltips on the whole row.", "In the details panel, a row's tooltip shows wherever the mouse is on the row: its name, the space between and its value." },
+    } },
     { "0.119-alpha", {
         { "A player's talent trees.", "The details panel's Talents group shows the trees each player put points in, Arms 8, Fury 3. Click it for their three talent trees as the game's talent window draws them, every talent with its rank; hover a talent for its tooltip." },
     } },
