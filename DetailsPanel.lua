@@ -51,8 +51,8 @@ local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }               
 -- AddOns, two rows (Holger's pick C, 4 Dec 2026; one comma list of every add-on until then). Required: a bar of the
 -- required add-ons the player has loaded out of all of them, "1 / 3", green when all are, red otherwise (one is
 -- enough for Not ready); the required ones are AllSet and the add-ons this client requires (PR.Required: Pawn and
--- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not, on a full grey bar (Holger, 4 Dec 2026: the same
--- look as Required, no target to meet).
+-- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not, on a full
+-- grey bar (Holger, 4 Dec 2026: the same look as Required, no target to meet).
 -- Hovering Required lists each required one, AllSet first, then the list's order, with its version in green, or
 -- in orange its state, "Disabled", "Missing"; hovering Others lists the others with their full title and version,
 -- the ones not loaded in grey with their state. Made again only when the row or the required list changes.
