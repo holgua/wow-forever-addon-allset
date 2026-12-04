@@ -46,3 +46,21 @@ _bad = [p for n in _names for p in rn.problems(n, open(os.path.join(_dir, n), en
 check(_bad == [], "release notes: every fragment in changes/ follows the format: %s" % "; ".join(_bad))
 _heads = re.findall(r"^## (\S+)", open(os.path.join(ADDON_DIR, "CHANGELOG.md"), encoding="utf-8").read(), re.M)
 check(len(_heads) == len(set(_heads)), "release notes: every version once in CHANGELOG.md")
+
+# Changelog.lua (the debug panel's Changelog tab): written from CHANGELOG.md by the release
+LOG2 = ("# AllSet\n\n## 0.3-alpha\n\n- **Bag window.** Click a *Bags* row: `/allset debug`.\n- A plain line, 50% of 1 | 2.\n\n"
+        "## 0.2-alpha\n\nNo changes for players. Inside, \"quotes\" and a back\\slash.\n\n## 0.1\n\nFirst release.\n")
+check(rn.entries(LOG2) == [("0.3-alpha", [("Bag window.", "Click a Bags row: /allset debug."), ("", "A plain line, 50% of 1 | 2.")]),
+                           ("0.2-alpha", [("", "No changes for players. Inside, \"quotes\" and a back\\slash.")]),
+                           ("0.1", [("", "First release.")])],
+      "release notes: the changelog's versions newest first, each line an entry, its bold headline apart, no Markdown: %r"
+      % rn.entries(LOG2))
+check(rn.plain("**A** *b* `c` 2 * 3 * 4") == "A b c 2 * 3 * 4", "release notes: Markdown marks out, a lone * kept")
+from lupa import lua51 as _lua51
+_rt = _lua51.LuaRuntime()
+_rt.execute("ns = { PR = {} }")
+_rt.execute("local f = assert(loadstring(...)); f('AllSet', ns)", rn.lua(LOG2))
+_cl = _rt.eval("ns.PR.CHANGELOG")
+check(len(_cl) == 3 and _cl[1][1] == "0.3-alpha" and _cl[1][2][1][1] == "Bag window." and _cl[1][2][2][2] == "A plain line, 50% of 1 || 2."
+      and _cl[2][2][1][2] == "No changes for players. Inside, \"quotes\" and a back\\slash." and _cl[3][1] == "0.1",
+      "release notes: Changelog.lua loads in Lua and holds every version and line, \"|\" doubled for the game's font")

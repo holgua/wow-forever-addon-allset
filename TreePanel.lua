@@ -84,6 +84,12 @@ function PR.ModelPool()
         e[9], e[13] = tip, true
         return e
     end
+    -- A row that is one paragraph across the key and value columns, no key, wrapped between words (a changelog line)
+    function p.Para(rows, text)
+        local e = p.Add(rows, "", text)
+        e[13] = "para"
+        return e
+    end
     -- A row that is a graph over its whole width: up (a list of numbers, oldest first) as bars above a line, down below
     -- it, on one scale, with caption under it
     function p.Graph(rows, up, down, caption)
@@ -1089,7 +1095,9 @@ function PR.NewTreePanel(o)
     local function ListRow(l, row, n, path)
         if not l.list then l.list = Text(f.content, "GameFontHighlightSmall", LIST_W) end
         l.key:SetText("")
-        if l.listSrc ~= row[2] then l.listSrc, l.listText = row[2], BreakList(row[2]) end
+        if l.listSrc ~= row[2] then
+            l.listSrc, l.listText = row[2], row[13] == "para" and row[2] or BreakList(row[2])
+        end
         l.list:SetText(l.listText)
         l.list:Show()
         if row[9] ~= nil then

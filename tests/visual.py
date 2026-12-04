@@ -237,6 +237,19 @@ def run(ns):
     g.PR.RefreshDebugPanel()
     add("party-debug-network", "Debug panel: the Network tab (Now, Last check, Traffic, Messages)",
         dump(w, LEAD, g.AllSetDebugPanel))
+    # A fixed changelog, so the picture doesn't change with every release (which writes Changelog.lua anew)
+    real_changelog = g.PR.CHANGELOG
+    c.execute("""PR.CHANGELOG = {
+        { "0.12-alpha", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it with that player's bags, every slot in order." },
+                          { "", "Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40." } } },
+        { "0.11-alpha", { { "Potion rows that say what they count.", "Only potions strong enough to matter count." } } },
+        { "0.10-alpha", { { "", "No change for players." } } } }
+        for i = 9, 1, -1 do PR.CHANGELOG[#PR.CHANGELOG + 1] = { "0." .. i .. "-alpha", { { "", "Version " .. i .. "." } } } end""")
+    g.DEBUG_TAB("Changelog")
+    g.PR.RefreshDebugPanel()
+    add("party-debug-changelog", "Debug panel: the Changelog tab (the newest version open, the others closed)",
+        dump(w, LEAD, g.AllSetDebugPanel))
+    g.PR.CHANGELOG = real_changelog
     g.DEBUG_TAB("Player")
     g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
@@ -300,7 +313,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     def selftest():
         n = len(g.PRINTS)
         w.slash(LEAD, "selftest")
-        w.run(6)
+        w.run(8)
         out = [l.split(": ", 1)[1] for l in list(g.PRINTS.values())[n:]]
         print("\n".join(out)) if os.environ.get("SELFTEST_PRINT") else None
         return out
@@ -379,7 +392,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     c.execute("PR.Slash('selftest')")
     c.execute("PR.Slash('selftest')")
     ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset selftest: one at a time")
-    w.run(6)
+    w.run(8)
     g.COMBAT = True
     n_ = len(g.PRINTS)
     w.slash(LEAD, "selftest")
@@ -506,7 +519,7 @@ TEXT_FAULTS = [
     (re.compile(r"\bnil\b"), "nil"),
     (re.compile(r"\b(?:nan|NaN|inf|-?inf|1\.#IND|1\.#INF)\b"), "a number that isn't one"),
     (re.compile(r"table: 0x|function: 0x"), "a Lua value"),
-    (re.compile(r"%[-+ #0-9.]*[dsfgiqx]"), "a format code left in"),
+    (re.compile(r"%[-+#0-9.]*[dsfgiqx]"), "a format code left in"),
     (re.compile(r"\.\.\.|…"), "an ellipsis"),
 ]
 

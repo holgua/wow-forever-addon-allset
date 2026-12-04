@@ -26,6 +26,7 @@ Minimap.lua
 CharacterButton.lua
 CharacterTab.lua
 TreePanel.lua
+Changelog.lua
 DebugPanel.lua
 DetailsPanel.lua
 BagWindow.lua

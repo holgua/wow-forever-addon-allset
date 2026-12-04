@@ -12,15 +12,17 @@ AllSet answers those questions on your group frames. Every player gets a round b
 - **Hourglass on blue:** checking
 - **Plain grey:** offline
 
-Click a badge to open that player's **details panel** (below). Type `/allset debug` for the **debug panel** of the group member you have targeted, or your own with no one targeted: a collapsible tree like the game's Statistics tab, with everything AllSet knows about them: their name as the group frames show it, class, level, role and where they are, their AllSet version, unspent talent points, their equipment (every slot with the item's name, item level and durability, or "Not equipped"), how much buff food, plain food and drink they carry that fits their level (no drinks for warriors and rogues; for hunters, also the food their pet eats), for Hunters, Warlocks, Shamans and Druids their one class reagent (Ammo, Soul Shard, Ankh or Rebirth seeds), free slots in their normal bags and in each type of special bag, every add-on with its state, and a Cache category about what AllSet holds for the whole group: how many values, which players are in sync, which values the game didn't give and why, and which keys are read and written most, and a Network category about AllSet's messages: how many go and come each second, how long answers and rows take to arrive, what the game throttled or AllSet gave up, and the largest messages. The panel shows the facts; whether a player is ready is on the badge and in the chat line. Every value shows where it came from (your own game, or the player's AllSet over the network) and how old it is, and stays current while the panel is open. Click a category bar to close or open it; what you close stays closed. The categories fill as many columns as it takes to fit your screen without scrolling. Drag the panel to move it; it opens there from then on.
+Click a badge to open that player's **details panel** (below). Type `/allset debug` for the **debug panel** of the group member you have targeted, or your own with no one targeted: a collapsible tree like the game's Statistics tab, with everything AllSet knows about them: their name as the group frames show it, class, level, role and where they are, their AllSet version, unspent talent points, their equipment (every slot with the item's name, item level and durability, or "Not equipped"), how much buff food, plain food and drink they carry that fits their level (no drinks for warriors and rogues; for hunters, also the food their pet eats), for Hunters, Warlocks, Shamans and Druids their one class reagent (Ammo, Soul Shard, Ankh or Rebirth seeds), free slots in their normal bags and in each type of special bag, every add-on with its state, and a Cache category about what AllSet holds for the whole group: how many values, which players are in sync, which values the game didn't give and why, and which keys are read and written most, and a Network category about AllSet's messages: how many go and come each second, how long answers and rows take to arrive, what the game throttled or AllSet gave up, and the largest messages. A **Changelog** tab lists what changed in each version, the newest open, the ten newest a bar each, the rest under *Older versions*. The panel shows the facts; whether a player is ready is on the badge and in the chat line. Every value shows where it came from (your own game, or the player's AllSet over the network) and how old it is, and stays current while the panel is open. Click a category bar to close or open it; what you close stays closed. The categories fill as many columns as it takes to fit your screen without scrolling. Drag the panel to move it; it opens there from then on.
 
-Unspent talent points make a player not ready too: their badge shows not ready and the chat line says how many points are unspent. New players often forget them after a level-up. Turn this off with `/allset talentpoints off`.
+Unspent talent points make a player not ready too: their badge shows not ready and the chat line says how many points are unspent. New players often forget them after a level-up.
 
-So does worn-out gear: a player whose most worn equipped item is below 30% durability, or broken, is not ready, and the chat line says which item, for example *"Chest at 18% durability"*. Set your own minimum with `/allset durability 50`, or turn it off with `/allset durability off`.
+So does worn-out gear: a player whose most worn equipped item is below 30% durability, or broken, is not ready, and the chat line says which item, for example *"Chest at 18% durability"*.
 
-So does carrying no Ammo (Hunter), no Soul Shard (Warlock), no Ankh (Shaman) or no Rebirth seeds (Druid), once the player knows a spell that uses it. Turn this off with `/allset reagents off`.
+So does carrying no Ammo (Hunter), no Soul Shard (Warlock), no Ankh (Shaman) or no Rebirth seeds (Druid), once the player knows a spell that uses it.
 
-AllSet starts with Pawn and Questie as the add-ons everyone needs. Does your group use others, such as a boss-mod? Add them with `/allset require <name>`, or take one off with `/allset unrequire <name>`. The check shows who is missing one or has it turned off: their badge shows not ready and the chat line names the add-ons that fail. Every player's panel shows how many of the required add-ons they have loaded, *2 / 3*, and how many others they have; hover either for the names.
+Pawn and Questie are the add-ons everyone needs. The check shows who is missing one or has it turned off: their badge shows not ready and the chat line names the add-ons that fail. Every player's panel shows how many of the required add-ons they have loaded, *2 / 3*, and how many others they have; hover either for the names.
+
+These settings can't be changed yet: a settings window comes in a later version.
 
 When you type `/allset`, your chat gets one line only you see, for example *"3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. [Post to group]"*. Click **[Post to group]** to tell the missing players where to get it.
 
@@ -35,16 +37,7 @@ Everyone in the group needs it. Tell your group: *"Install AllSet from CurseForg
 
 | Command | What it does |
 | --- | --- |
-| `/allset` | Check who has AllSet and show the badges |
-| `/allset post` | Tell the group who still needs AllSet |
-| `/allset hide` | Hide the badges |
-| `/allset require <name>` | Add one of your add-ons to the list everyone must have (up to 10; part of the name is enough) |
-| `/allset unrequire <name>` | Remove an add-on from that list |
-| `/allset addons` | Show that list |
-| `/allset talentpoints on` or `off` | Whether unspent talent points make a player not ready (on at first) |
-| `/allset reagents on` or `off` | Whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready (on at first) |
-| `/allset durability on`, `off` or a percentage | The lowest durability an equipped item may have before its player is not ready (30% at first) |
-| `/allset minimap on` or `off` | Show or hide the AllSet button on the minimap |
+| `/allset` | Check the group now and get the result in chat |
 | `/allset debug` | Open the debug panel of the group member you have targeted, or your own |
 | `/allset selftest` | AllSet looks at its own badges, buttons and your details panel and says in chat what is wrong; it asks you to open your character window (`/allset selftest shots` also takes screenshots) |
 | `/allset help` | List the commands |
