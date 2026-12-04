@@ -120,7 +120,10 @@ end
 function PR.Look(guid)
     local state = PR.State(guid)
     if state == "installed" then
-        if #PR.Required() > 0 and PR.RowStatus(guid, "addons") == "pending" then return "checking" end
+        -- the last add-on row held counts while a newer one is on its way: checking only with none held
+        if #PR.Required() > 0 and not PR.HasRow(guid, "addons") and PR.RowStatus(guid, "addons") == "pending" then
+            return "checking"
+        end
         if PR.NotReady(guid) then return "notready" end
     end
     return state

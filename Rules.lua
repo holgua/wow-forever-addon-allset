@@ -117,7 +117,8 @@ function PR.Required() return PR.RuleSettings("required-addons").required end
 -- Required add-ons: which add-ons fail for one player
 ---------------------------------------------------------------------------
 -- The required add-ons that fail for this player, in list order: { { name, letter }, ... }.
--- An add-on that isn't in the player's row is missing (M). nil while their row isn't here.
+-- An add-on that isn't in the player's row is missing (M). nil while no row is held (the last one held counts while
+-- a newer one is on its way).
 function PR.AddOnProblems(guid, required)
     if #required == 0 then return nil end
     local status = PR.RowStatus(guid, "addons")

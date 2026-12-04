@@ -1,8 +1,12 @@
 # AllSet
 
-## 0.86-alpha
+## 0.87-alpha
 
 - **Fixed: potions, food or drinks sometimes never counted for a whole session.** Right after login the game can name an item before it has loaded the item's "Use:" text. AllSet read the bags three times within a second as other items loaded, then gave up on the item until the next reload, so a German druid's two Geringer Manatrank (Lesser Mana Potion) showed *0 left* and the tooltip *None*. AllSet now reads such an item again every 5 seconds by itself and gives up only after a minute.
+
+## 0.86-alpha
+
+- **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
 
 ## 0.85-alpha
 
