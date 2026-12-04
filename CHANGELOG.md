@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.104-alpha
+
+- **Item tooltips read as one block.** Hover an equipment slot: Condition, with Durability (just the percentage) and Age (New, Worn or Old) under it, then the explanation in grey, then the chart. The "Worn out at" line is gone.
+
 ## 0.103-alpha
 
 - **AddOns in two rows.** The details panel shows a Required bar, *2 / 3* of the required add-ons loaded, and how many Others; hover either for the names and versions.
