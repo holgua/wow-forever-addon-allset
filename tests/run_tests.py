@@ -5720,6 +5720,32 @@ check(report_lines(sample, True) == ["PASS a", "FAIL b", "PASS c", "2 passed, 1 
       "output: -v prints every check in order, then the summary line")
 check(report_lines([(True, "a")], False) == ["1 passed, 0 failed"], "output: a quiet run with no failures prints one line")
 
+# luacheck (settings in .luacheckrc): the same check as the Tests workflow's lint job, run here when luacheck is on the
+# PATH, so a change is linted before it is pushed. Without it the lint is skipped with a line saying so (CI still runs it).
+def lint_outcome(found, returncode, output):
+    """(passed, line) for the lint check: None when luacheck is not installed, a pass or a fail otherwise."""
+    if not found:
+        return None, "lint: luacheck is not installed here, so the lint check is skipped (the Tests workflow runs it)"
+    if returncode == 0:
+        return True, "lint: luacheck passed"
+    return False, "lint: luacheck found problems:\n" + output.strip()
+
+
+check(lint_outcome(False, 0, "")[0] is None, "lint: without luacheck the check is skipped, not failed")
+check(lint_outcome(True, 0, "")[0] is True, "lint: luacheck exit 0 passes")
+check(lint_outcome(True, 1, "x.lua:1:1: (W111)")[0] is False, "lint: luacheck exit 1 fails")
+check("W111" in lint_outcome(True, 1, "x.lua:1:1: (W111)")[1], "lint: a failure prints luacheck's own lines")
+
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+_luacheck = shutil.which("luacheck")
+if _luacheck:
+    _lint = subprocess.run([_luacheck, ".", "--codes"], cwd=ADDON_DIR, capture_output=True, text=True)
+    _lint_ok, _lint_line = lint_outcome(True, _lint.returncode, _lint.stdout + _lint.stderr)
+    check(_lint_ok, _lint_line)
+else:
+    print(lint_outcome(False, 0, "")[1])
+
 fails = [n for ok, n in results if not ok and n]
 print("\n".join(report_lines(results, VERBOSE)))
 sys.exit(1 if fails else 0)
