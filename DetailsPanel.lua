@@ -427,7 +427,11 @@ end
 
 local GREY = 0.5
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
-local WHY = { l = "too low", h = "too high" }
+local WHY = { l = "too low", h = "too high", w = "too little" }
+-- A potion's share of the player's health (mana potions: mana), the reason it counts or not: "16% of health"
+local function Share(tip, it)
+    return it.share and ("%d%% of %s"):format(it.share, tip.kind == "mana" and "mana" or "health") or nil
+end
 local function BagsTooltip(T, guid, tip, list)
     local any = false
     for _, b in ipairs(list.bags) do
@@ -444,7 +448,8 @@ local function FoodTooltip(T, guid, tip, list)
     local any, out = false, false
     for _, it in ipairs(list.items) do
         if it[tip.kind] and not it.why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(reqs and reqs[it.itemID]),
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
+                            Share(tip, it) or Level(reqs and reqs[it.itemID]),
                             1, 1, 1, 1, 1, 1)
             any = true
         elseif it[tip.kind] then out = true end
@@ -457,6 +462,7 @@ local function FoodTooltip(T, guid, tip, list)
         if it[tip.kind] and it.why then
             local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
             local why = it.why == "s" and "Never counted"
+                or (it.why == "w" and Share(tip, it) and (Share(tip, it) .. ", too little"))
                 or (reqs and reqs[it.itemID] and (Level(reqs[it.itemID]) .. ", " .. WHY[it.why]))
                 or (WHY[it.why]:gsub("^%l", string.upper))
             T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)

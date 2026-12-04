@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.80-alpha
+
+- **Fixed: health and mana potions dropped for their level.** A potion more than 15 levels below you didn't count, so at level 22 five Lesser Healing Potions showed as none. A potion now counts when it restores at least 10% of your maximum health (a mana potion: mana), and its bar's tooltip says how much: *Lesser Healing Potion ×5, 16% of health*, or *8% of health, too little* under Not counted. Food and drinks still count by level.
+
 ## 0.79-alpha
 
 - **Fixed: a Lua error from `/allset selftest`.** The self-test opened and closed your character window itself, and the game then failed to show your health on the player frame ("attempt to compare a secret number value"), again on every close until a reload. It now asks you to open the character window (C) and waits 20 s; it never opens or closes the game's windows. If you ran the self-test in 0.78-alpha, type `/reload` once.

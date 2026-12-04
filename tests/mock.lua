@@ -459,6 +459,13 @@ C_TooltipInfo = {
     end,
 }
 GetLocale = function() return LOCALE or "enUS" end
+-- Maximum health: HEALTH_MAX (a test sets it), else about what a character has at its level; secret with HEALTH_SECRET
+UnitHealthMax = function(u)
+    if HEALTH_SECRET then return SECRET end
+    if HEALTH_MAX then return HEALTH_MAX end
+    local level = UnitLevel(u)
+    return type(level) == "number" and not issecretvalue(level) and (40 + 45 * level) or 100
+end
 UnitPowerMax = function(u, power)
     if MANA_SECRET then return SECRET end
     local c = select(2, UnitClass(u))
