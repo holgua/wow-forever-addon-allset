@@ -1,4 +1,4 @@
--- AllSet: the debug panel, opened by /allset debug for your target in the group or yourself. Three tabs on top:
+-- AllSet: the debug panel, opened by /allset debug for your target in the group or yourself. Four tabs on top:
 --   Player   everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
 --            category per group: Player (what the game shows), AllSet (version, protocol), Talents (unspent talent
 --            points, the class trainer), Equipment (every equipment slot: item, item level, durability; Pawn
@@ -9,6 +9,7 @@
 --            rows as this client holds them), unknown values, the keys read and written most and least
 --   Network  this client's add-on messages: combat and lockdown, the send queue, the last check, the last minute's
 --            load, response times, problems, the largest messages
+--   Changelog what changed in each version, newest first (Changelog.lua)
 -- (Holger, 4 Dec 2026: the Cache and Network tabs only show data AllSet already keeps.)
 -- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
 -- Every value on the Player tab comes from the cache and carries its source and age: "· local, 41 s ago". A
@@ -770,8 +771,75 @@ local function NetworkTab(groups)
     PR.countReads = true
 end
 
--- The debug panel's tabs: the player, then the cache and the network, the same for every player
-PR.DEBUG_TABS = { "Player", "Cache", "Network" }
+-- The Changelog tab (Holger's pick A, 4 Dec 2026): one category per version for the newest CHANGELOG_RECENT,
+-- newest first, then "Older versions" with a subcategory per version, from PR.CHANGELOG (Changelog.lua, written from
+-- CHANGELOG.md with every release). The newest is open at first, the rest closed, so 99 versions don't fill three
+-- columns with bars. The installed version says so. Each change is a paragraph, its headline in white, the rest in
+-- grey. The texts are made once, so a redraw makes no new strings.
+local CHANGELOG_RECENT = 10
+local OLDER = "Older versions"
+local changeTexts, versionNames = {}, {}
+local function ChangeText(head, text)
+    local key = head .. "\n" .. text
+    local t = changeTexts[key]
+    if not t then
+        if head ~= "" then t = "|cffffffff" .. head .. "|r |cffc8c8c8" .. text .. "|r"
+        else t = "|cffc8c8c8" .. text .. "|r" end
+        changeTexts[key] = t
+    end
+    return t
+end
+function PR.ChangelogCategory(version)
+    local n = versionNames[version]
+    if not n then
+        n = version == PR.VERSION and (version .. " · installed") or version
+        versionNames[version] = n
+    end
+    return n
+end
+-- Closed until opened: every version but the newest, and the older versions
+local closedAtFirst = setmetatable({}, { __index = function(_, path)
+    local log = PR.CHANGELOG
+    if not (log and log[1]) then return false end
+    if path == OLDER or path:sub(1, #OLDER + 1) == OLDER .. "/" then return true end
+    for i = 2, math.min(#log, CHANGELOG_RECENT) do
+        if path == PR.ChangelogCategory(log[i][1]) then return true end
+    end
+    return false
+end })
+
+local function Changes(rows, v)
+    for _, c in ipairs(v[2]) do pool.Para(rows, ChangeText(c[1], c[2])) end
+end
+local function ChangelogTab(groups, closed)
+    local log = PR.CHANGELOG or {}
+    local n = 0
+    for i = 1, math.min(#log, CHANGELOG_RECENT) do
+        local name = PR.ChangelogCategory(log[i][1])
+        local rows = L()
+        if not (closed and closed(name)) then Changes(rows, log[i]) end
+        n = n + 1
+        groups[n] = Grp(name, rows)
+    end
+    if #log > CHANGELOG_RECENT then
+        local subs = L()
+        if not (closed and closed(OLDER)) then
+            for i = CHANGELOG_RECENT + 1, #log do
+                local name = PR.ChangelogCategory(log[i][1])
+                local rows = L()
+                if not (closed and closed(OLDER .. "/" .. name)) then Changes(rows, log[i]) end
+                subs[#subs + 1] = Grp(name, rows)
+            end
+        end
+        n = n + 1
+        groups[n] = Grp(OLDER, L(), subs)
+    end
+    if n == 0 then n = 1; groups[1] = One("Changelog", "Changelog", "None") end
+    groups[n + 1] = nil
+end
+
+-- The debug panel's tabs: the player, then the cache and the network, the same for every player, and the changelog
+PR.DEBUG_TABS = { "Player", "Cache", "Network", "Changelog" }
 
 -- Everything the panel shows on a tab (tab: "Player", the default, "Cache" or "Network"), or nil if the player is
 -- not in the group any more. Reads nothing but the cache (and, on the Network tab, Comm.lua's counts). A tree like
@@ -790,6 +858,8 @@ function PR.DebugPanelModel(guid, closed, tab)
         CacheTab(g, closed)
     elseif model.tab == "Network" then
         NetworkTab(g)
+    elseif model.tab == "Changelog" then
+        ChangelogTab(g, closed)
     else
         g[1], g[2], g[3], g[4] = PlayerGroup(guid), AllSetGroup(guid), TalentsGroup(guid), EquipmentGroup(guid)
         g[5], g[6], g[7], g[8] = FoodGroup(guid), ReagentsGroup(guid), BagsGroup(guid), AddOnsGroup(guid)
@@ -800,7 +870,7 @@ end
 
 -- The frame (TreePanel.lua), with the tabs on top; the tab last shown is kept (AllSetDB.debugTab)
 local f = PR.NewTreePanel({ frameName = "AllSetDebugPanel", headline = " (AllSet Debug Panel)", posKey = "debugPos",
-                            collapsedKey = "debugCollapsed", topTabs = PR.DEBUG_TABS, tabKey = "debugTab",
+                            collapsedKey = "debugCollapsed", closedAtFirst = closedAtFirst, topTabs = PR.DEBUG_TABS, tabKey = "debugTab",
                             keyW = KEY_W, valueW = VALUE_W,
                             model = function(guid, closed, tab) return PR.DebugPanelModel(guid, closed, tab) end,
                             tooltip = function(tip) PR.DebugCellTooltip(tip) end,
@@ -808,7 +878,7 @@ local f = PR.NewTreePanel({ frameName = "AllSetDebugPanel", headline = " (AllSet
                             refresh = function() PR.RefreshDebugPanel() end })
 PR.debugPanel = f
 
--- Shows a tab ("Player", "Cache", "Network"), as a click on it does
+-- Shows a tab ("Player", "Cache", "Network", "Changelog"), as a click on it does
 function PR.ShowDebugTab(name)
     for _, b in ipairs(f.topTabs) do
         if b.name == name then b:GetScript("OnClick")(b, "LeftButton"); return true end

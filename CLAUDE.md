@@ -32,7 +32,8 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `TreePanel.lua` | The window both panels are built from (`PR.NewTreePanel`, `PR.ModelPool`): tree, columns, bars, lists, grids, graphs, paper doll, side tabs, tooltips. |
 | `DetailsPanel.lua` | The details panel: header, AddOns, Talents, Bags, Consumables, Equipment with the paper doll, wear & tear, their tooltips. |
 | `BagWindow.lua` | The bag window opened from a Bags row of the details panel. |
-| `DebugPanel.lua` | `/allset debug`: Player, Cache and Network tabs, facts only. |
+| `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` with every release: `PR.CHANGELOG` for the debug panel's Changelog tab. Never edit by hand. |
+| `DebugPanel.lua` | `/allset debug`: Player, Cache, Network and Changelog tabs, facts only. |
 | `SelfTest.lua` | `/allset selftest`: AllSet checks its own screens in the real game. |
 
 There are no libraries. Players are matched by GUID.
