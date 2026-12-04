@@ -1,5 +1,11 @@
 # AllSet
 
+## 0.80-alpha
+
+- **Class trainer, in the details panel.** Under Unspent talent points, two new rows. *Last class trainer visit* is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. *Available spells* is how many trainer spells the player has the level for and hasn't learned: *None* in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all.
+- It all comes from the game itself: at each visit AllSet keeps the trainer's list of spells, so nothing has to be updated when WoW Forever changes its trainers. Both rows say *Unknown* until AllSet has seen the player at their class trainer once.
+- The details panel's rows sit 1 px closer together, so the panel still fits a 900 px high screen in one column.
+
 ## 0.79-alpha
 
 - **Fixed: a Lua error from `/allset selftest`.** The self-test opened and closed your character window itself, and the game then failed to show your health on the player frame ("attempt to compare a secret number value"), again on every close until a reload. It now asks you to open the character window (C) and waits 20 s; it never opens or closes the game's windows. If you ran the self-test in 0.78-alpha, type `/reload` once.
