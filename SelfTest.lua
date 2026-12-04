@@ -1,5 +1,5 @@
 -- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens
--- your details panel and your bag window for a moment, then the debug panel's tabs, asks you to open the character
+-- your details panel, your bag window and your talent window for a moment, then the debug panel's tabs, asks you to open the character
 -- window (it never opens or closes the game's windows itself: that taints them), reads back where the game put each
 -- frame, and checks what the test client can't: the game's own frames (group frames, the character sheet, the
 -- minimap), its textures, and the 3D character.
@@ -364,6 +364,63 @@ steps[#steps + 1] = function()
             local ok = rb and rp and not Overlap(rb, rp, 1)
             Report(ok, ok and "Bag window: beside the details panel" or "Bag window: over the details panel")
             Shot()
+        end
+    end
+    -- the talent window, as a click on your Talent trees row opens it
+    if PR.ToggleTalentWindow and PR.detailsPanel.guid then PR.ToggleTalentWindow() end
+    return 0.6
+end
+-- Your talent trees as AllSet reads them from the game (the talents row): every tab with talents, no two talents in
+-- one place (the tier and column worked out from posX/posY); then the window; then, for each other class in the
+-- group whose trees are here, whether this client's game has their talents' icons
+local function TalentFaults(row)
+    if not (row and row.known and #row.trees > 0) then return "not read from the game" end
+    local n = 0
+    for _, tree in ipairs(row.trees) do
+        if #tree.talents == 0 then return tree.name .. " has no talents" end
+        local seen = {}
+        for _, t in ipairs(tree.talents) do
+            local at = t.tier * 100 + t.col
+            if seen[at] then return ("%s: two talents in tier %d, column %d"):format(tree.name, t.tier + 1, t.col + 1) end
+            seen[at] = true
+            n = n + 1
+        end
+    end
+    return nil, n
+end
+steps[#steps + 1] = function()
+    local me = PR.myGUID
+    local fault, n = TalentFaults(me and PR.Row(me, "talents"))
+    Report(not fault, fault and ("Talent trees: " .. fault)
+        or ("Talent trees: %d tabs, %d talents read from the game"):format(#PR.Row(me, "talents").trees, n))
+    local f, panel = PR.talentWindow, PR.detailsPanel
+    if f then
+        if not Visible(f) then
+            Report(false, "Talent window: didn't open")
+        else
+            CheckFrame("Talent window", f)
+            local rt, rp = Rect(f), Rect(panel)
+            local ok = rt and rp and not Overlap(rt, rp, 1)
+            Report(ok, ok and "Talent window: beside the details panel" or "Talent window: over the details panel")
+            Shot()
+        end
+    end
+    local myClass = me and PR.Get(me, "game.classFile")
+    local done = {}
+    for guid in pairs(PR.players) do
+        local class = PR.Get(guid, "game.classFile")
+        local row = guid ~= me and PR.Row(guid, "talents")
+        if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
+            done[class] = true
+            PR.RefreshSpellIcons(guid)
+            local icons, have, total = PR.Get(guid, "game.spellIcons"), 0, 0
+            for _, tree in ipairs(row.trees) do
+                for _, t in ipairs(tree.talents) do
+                    total = total + 1
+                    if t.spellID and icons and icons[t.spellID] then have = have + 1 end
+                end
+            end
+            Report(have == total, ("Talent icons of another class (%s): %d of %d"):format(class, have, total))
         end
     end
     PR.HideDetailsPanel()
