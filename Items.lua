@@ -1089,6 +1089,14 @@ end
 -- a weapon master, a pet trainer: none of its spells is in the spellbook). Every filter is turned on and every header
 -- opened for the read, then put back as they were.
 local TRAINER_FILTERS = { "available", "unavailable", "used" }
+-- Turns one trainer filter on or off. The game's own argument is 1/0 on older clients and true/false on newer ones, so
+-- the number is tried first, then the boolean; a refusal never reaches the player as an error.
+function PR.SetTrainerFilter(t, on)
+    if not SetTrainerServiceTypeFilter then return false end
+    if pcall(SetTrainerServiceTypeFilter, t, on and 1 or 0) then return true end
+    return (pcall(SetTrainerServiceTypeFilter, t, on and true or false))
+end
+
 function PR.ReadClassTrainer()
     if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
     if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
@@ -1098,7 +1106,7 @@ function PR.ReadClassTrainer()
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
         for _, t in ipairs(TRAINER_FILTERS) do
             filters[t] = GetTrainerServiceTypeFilter(t) and true or false
-            if not filters[t] then SetTrainerServiceTypeFilter(t, 1) end
+            if not filters[t] then PR.SetTrainerFilter(t, true) end
         end
     end
     local closed = {}
@@ -1142,7 +1150,7 @@ function PR.ReadClassTrainer()
             if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
         end
     end
-    for t, on in pairs(filters) do if not on then SetTrainerServiceTypeFilter(t, 0) end end
+    for t, on in pairs(filters) do if not on then PR.SetTrainerFilter(t, false) end end
     if not ours then return nil end
     local level = UnitLevel("player")
     if type(level) ~= "number" or PR.Secret(level) then return nil end
