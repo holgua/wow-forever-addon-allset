@@ -454,8 +454,11 @@ end
 local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
 local function X(w) return SCALE_LABEL_W + (100 - w) * STRIP_W / 100 end      -- w: wear & tear; 0 on the right
 local STRIP_TOP = -20
-local function ShowScale(a, w, limit)
+local function ShowScale(a, w, limit, noDurability)
     local f = ScaleFrame()
+    -- an item without durability (a ring, an idol): age only, the durability line and its percentages are left out
+    f.durLabel:SetShown(not noDurability)
+    for i = 1, 4 do f.bottom[i]:SetShown(not noDurability) end
     limit = limit or 20
     -- the unit on the right end ("0 levels"): on the left, "17.4 levels" ran into the half mark (Holger's screenshot,
     -- 4 Dec 2026)
@@ -497,6 +500,8 @@ PR.TOTAL_WEAR_TEXT = "The condition of every equipped item, each counted as much
 PR.SHIFT_TEXT = "Shift: how it is worked out"
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
+PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Age wears faster at higher "
+    .. "levels; better items last longer."
 PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its "
     .. "wearer). Age wears faster at higher levels; better items last longer."
 
@@ -780,11 +785,12 @@ function PR.DetailsTooltip(tip, guid)
         else
             T:AddDoubleLine("Condition", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
+        -- an item without durability (d nil: a ring, an idol) is judged by age alone, so it has no Durability row
         if d then
             local c = PR.DurabilityColor(d[1], d[2])
             T:AddDoubleLine(CHILD .. "Durability", Pct(d) .. "%", 1, 1, 1, c[1], c[2], c[3])
-        else
-            T:AddDoubleLine(CHILD .. "Durability", d == false and "Unknown" or "None", 1, 1, 1, 0.6, 0.6, 0.6)
+        elseif d == false then
+            T:AddDoubleLine(CHILD .. "Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         if age then
             local c = PR.WearColor(a)
@@ -793,8 +799,8 @@ function PR.DetailsTooltip(tip, guid)
             T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         T:AddLine(" ")
-        T:AddLine(PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-        ShowScale(a, w, limit)
+        T:AddLine(d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+        ShowScale(a, w, limit, d == nil)
         return
     end
     if tip == WEAR_TIP then                -- the whole character's wear & tear

@@ -2968,19 +2968,22 @@ check([aw(a, 20) for a in (0, 5, 5.1, 10, 10.1, 20, 30)] == ["New", "New", "Worn
       % [aw(a, 20) for a in (0, 5, 5.1, 10, 10.1, 20, 30)])
 WEAR_TEXT = ("Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its wearer). "
              "Age wears faster at higher levels; better items last longer.")
+AGE_ONLY_TEXT = ("Condition is what age leaves: the levels the item is behind its wearer. "
+                 "Age wears faster at higher levels; better items last longer.")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
 EXPLAIN = (0.66, 0.66, 0.66)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  4%", "    Durability  None",
-               "    Age  Old", " ", WEAR_TEXT] + SCALE_ROOM,
-              [GREY, WHITE, WHITE, GOLD, RED, GREY, RED, GOLD, EXPLAIN] + [GOLD] * 4),
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  4%",
+               "    Age  Old", " ", AGE_ONLY_TEXT] + SCALE_ROOM,
+              [GREY, WHITE, WHITE, GOLD, RED, RED, GOLD, EXPLAIN] + [GOLD] * 4),
       "details: a slot's tooltip (Holger, 4 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
       "condition with durability (none for a ring) and age in words indented under it, then what condition is in "
       "grey: %r" % (tip,))
 sf = g47.PR.wearScale
 x = lambda w: 62 + (100 - w) * 230 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(16)), 2) and not sf.durMark.shown
+      and not sf.durLabel.shown and not any(sf.bottom[i].shown for i in range(1, 5))
       and [sf.top[i].text for i in range(1, 5)] == ["0 levels", "4.3", "8.7", "17.4"]
       and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
       and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(50), x(70), x(100)]
@@ -3182,7 +3185,7 @@ check(dq[16]["border"] is None and dq[5]["border"] == (0.0, 0.44, 0.87) and dq[1
 th = wq.hover(SOLO, "Equipment/", -1)[0]
 ts = wq.hover(SOLO, "Equipment/", -4)[0]
 check(th[6] == "    Age  Worn" and th[4].startswith("Condition  ") and th[4] != "Condition  Unknown"
-      and ts[4:7] == ["Condition  Unknown", "    Durability  None", "    Age  None"],
+      and ts[4:6] == ["Condition  Unknown", "    Age  None"],
       "details: no required level: age from the item level; a shirt none: %r %r" % (th, ts))
 # An Heirloom scales with its wearer, so it is always new (Holger, 4 Dec 2026); a Legendary lasts 1.75 times the limit
 wh = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, map="Elwynn Forest",
@@ -3894,6 +3897,20 @@ check(saved.level == 18 and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost 
 check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
       and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
       "trainer: its filters and headers are put back as the player left them")
+# A client whose filter call takes true/false only (Holger's error, 0.104-alpha), the player's own filter state false
+gc48.TRAINER_FILTER_BOOLEAN_ONLY = True
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+gc48.TRAINER_FILTER.used = False
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.AllSetDB.trainer[C].level == 18 and gc48.TRAINER_FILTER.unavailable is False
+      and gc48.TRAINER_FILTER.used is False and gc48.TRAINER_FILTER.available is True,
+      "trainer: a client taking only true/false for a filter: no error, the visit is kept, the player's filters put back")
+gc48.TRAINER_FILTER_BOOLEAN_ONLY = None
+gc48.TRAINER_FILTER.used = True
+gc48.TRAINER_FILTER.unavailable = False
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "2_18_-",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
