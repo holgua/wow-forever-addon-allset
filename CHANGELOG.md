@@ -1,8 +1,13 @@
 # AllSet
 
-## 0.84-alpha
+## 0.85-alpha
 
 - **Fixed: Pawn's upgrade arrow missing on an empty slot.** With the off hand empty, Pawn counts a one-handed weapon in the bags as an upgrade for it, but the details panel drew the arrow only on slots with an item, so it showed nowhere. An empty slot now gets the arrow too, and its tooltip says *Pawn: an upgrade for this slot is in the bags* under *Not equipped*.
+
+## 0.84-alpha
+
+- **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
+- `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
 
 ## 0.83-alpha
 

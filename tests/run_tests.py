@@ -2076,14 +2076,74 @@ wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_character_shee
 check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterButton is None,
       "character sheet: a client without it gets no button and no error")
 wnt = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
-check(wnt.clients[SOLO].eval("AllSetCharacterTab == nil and PR.CharacterTab == nil and PR.CharacterSideTabs == nil"),
-      "character window: AllSet adds no side tab of its own (Holger, 4 Dec 2026: it never showed on Forever, removed)")
 bnt = wnt.g(SOLO).PR.CharacterButton()
 bnt.sc.OnClick(bnt, "LeftButton")
 check(wnt.clients[SOLO].eval("AllSetDetailsPanel.rel == CharacterFrame"),
       "character sheet: without side tabs, the details panel opens right of the character window")
 
-# 42c. The game's windows are the player's to open and close (Holger in game, 4 Dec 2026: the self-test's ToggleCharacter
+# 42c. AllSet's side tab on the character window, below Forever's side tabs (it showed there in 0.78-alpha; 0.79-alpha
+# removed it on a self-test that looked for Buttons and found none of Forever's tabs, which are plain Frames; back on
+# Holger's word, 4 Dec 2026: "BRING IT BACK"). A click opens your own details panel and lights the tab
+_toc = open(os.path.join(ADDON_DIR, "AllSet.toc")).read().split("\n")
+check("CharacterTab.lua" in _toc and _toc.index("CharacterTab.lua") > _toc.index("CharacterButton.lua"),
+      "character tab: CharacterTab.lua is loaded, after CharacterButton.lua")
+c37 = w37.clients[LEAD]
+check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6
+      and c37.eval("PR.CharacterSideTabs(CharacterFrame)[1] == CharacterFrame.ModeTabs.Tabs[1]")
+      and c37.eval("PR.CharacterSideTabs(CharacterFrame)[6] == CharacterFrame.ModeTabs.Tabs[6]"),
+      "character tab: Forever's six side tabs (Frames that take clicks, not Buttons) found, top to bottom")
+check(g37.PR.CharacterTab() is None and g37.AllSetCharacterTab is None, "character tab: made only when the window first opens")
+c37.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+ct = g37.PR.CharacterTab()
+check(ct is not None and c37.eval("AllSetCharacterTab.parent == CharacterFrame") and ct.w == 32 and ct.h == 32
+      and ct.level > c37.eval("CharacterFrame:GetFrameLevel()"),
+      "character tab: a 32 px tab on the character window (not in the tabs' clipping column), above it")
+check(ct.point == "TOPLEFT" and c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]")
+      and ct.relPoint == "BOTTOMLEFT" and ct.x == 0 and ct.y == -13 and ct.bg.y == 11,
+      "character tab: below the last side tab, its art (11 px above the tab) 2 px apart like them")
+check(ct.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ct.bg.tex == "Interface\\SpellBook\\SpellBook-SkillLineTab"
+      and ct.highlight is not None and ct.checkedTex is not None,
+      "character tab: AllSet's icon in the classic side tab, as 0.78-alpha drew it, with a highlight and a lit look")
+check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6, "character tab: its own tab isn't taken for a side tab")
+ct.sc.OnEnter(ct)
+check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"], "character tab: tooltip")
+g37.PR.HideDetailsPanel()
+sent37 = len(w37.sent)
+ct.sc.OnClick(ct, "LeftButton")
+dp37 = g37.AllSetDetailsPanel
+check(dp37.IsShown(dp37) and w37.details(LEAD)["name"] == LEAD and ct.checked and len(w37.sent) == sent37,
+      "character tab: a click opens your own details panel, lights the tab and sends nothing")
+check(dp37.point == "TOPLEFT" and c37.eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs") and dp37.relPoint == "TOPRIGHT",
+      "character tab: the panel opens right of the side tabs, where the character sheet button opens it")
+ct.sc.OnClick(ct, "LeftButton")
+check(not dp37.IsShown(dp37) and not ct.checked, "character tab: a second click closes it and the tab goes dark")
+g37.PR.ShowOwnDetailsPanel(None, False)
+ct.sc.OnUpdate(ct, 0.3)
+check(ct.checked, "character tab: lit while your panel is open, however it was opened")
+g37.PR.HideDetailsPanel()
+ct.sc.OnUpdate(ct, 0.3)
+check(not ct.checked, "character tab: dark once it is closed")
+# A tab hidden (Honor before it's earned) isn't one; placed again each time the window opens and a frame later
+c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Hide(); CharacterFrame.sc.OnShow(CharacterFrame)")
+check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]") and c37.eval("PR.CharacterTab() == AllSetCharacterTab"),
+      "character tab: below the last side tab shown, still one tab")
+w37.run(1)
+c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Show(); CharacterFrame.sc.OnShow(CharacterFrame)")
+check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]"), "character tab: below the sixth again once it shows")
+check(len(list(g37.GAME_WINDOW_CALLS.values())) == 0 and c37.eval("rawget(CharacterFrame, 'hides') or 0") == 0,
+      "character tab: never opens or closes the character window")
+# No side tabs: it waits a frame for them to be laid out, then sits low on the window's right edge
+w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
+c0t = w0t.clients[SOLO]
+c0t.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+check(w0t.g(SOLO).PR.CharacterTab() is None, "character tab: no side tabs yet: it waits a frame for them")
+w0t.run(1)
+t0 = w0t.g(SOLO).PR.CharacterTab()
+check(t0 is not None and t0.point == "BOTTOMLEFT" and c0t.eval("AllSetCharacterTab.rel == CharacterFrame")
+      and t0.relPoint == "BOTTOMRIGHT" and t0.x == 0 and t0.y == 36,
+      "character tab: no side tabs at all: low on the window's right edge")
+
+# 42d. The game's windows are the player's to open and close (Holger in game, 4 Dec 2026: the self-test's ToggleCharacter
 # ran the character window's OnShow and OnHide tainted by AllSet, and the game's health text failed on a secret value,
 # then again on every close until a reload). No AllSet file calls the functions that show or hide them
 _lua = [f for f in os.listdir(ADDON_DIR) if f.endswith(".lua")]

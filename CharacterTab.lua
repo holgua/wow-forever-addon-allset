@@ -1,0 +1,166 @@
+-- AllSet: a tab of its own on the character window, below the game's side tabs (Holger, 3 Dec 2026; it showed there
+-- in 0.78-alpha, was removed in 0.79-alpha on a self-test that couldn't find Forever's tabs, and is back, Holger,
+-- 4 Dec 2026: "BRING IT BACK"). A 32 px side tab of the classic look (SpellBook-SkillLineTab) around AllSet's icon,
+-- as 0.78-alpha drew it on Forever. A click opens your own details panel right of the side tabs and lights the tab; a
+-- second click closes it. Display only: it decides nothing, reads no player state, and never shows, hides or changes
+-- the character window or its tabs (that taints them: secret values then fail in the game's own code).
+local _, ns = ...
+local PR = ns.PR
+
+local ICON = "Interface\\AddOns\\AllSet\\Media\\AllSet"
+local SIZE = 32
+local SLACK = 8                    -- how far off the window's right edge a side tab may start
+local MIN_SIZE, MAX_SIZE = 20, 80  -- a side tab is about this big
+local MAX_ASPECT = 1.5             -- and about square (Forever's are a little taller than wide)
+local GAP, MAX_GAP = 2, 8          -- below the last tab: as far as the tabs are apart (Forever's: 2), never over it
+local LOW = 36                     -- with no side tabs: this far above the window's bottom right
+local BG_TOP = 11                  -- the classic tab's art reaches this far above the tab: kept clear of the last one
+
+local tab
+
+-- How a frame's coordinates compare with the window's (a tab column may have a scale of its own)
+local function Scale(f, window)
+    if f.GetEffectiveScale and window.GetEffectiveScale then
+        local a, b = f:GetEffectiveScale(), window:GetEffectiveScale()
+        if a and b and b > 0 then return a / b end
+    end
+    return 1
+end
+
+-- A shown frame that takes clicks and is laid out. Forever's side tabs are plain Frames that take clicks
+-- (LargeSideTabButtonTemplate in CharacterFrame.ModeTabs, not Buttons): until 0.79-alpha AllSet looked only for Buttons,
+-- found none on Forever, and the self-test said "0 side tabs found"
+local function IsShownTab(b)
+    if type(b) ~= "table" or b == tab or not (b.IsObjectType and b.IsShown and b.GetTop) then return false end
+    if not (b:IsObjectType("Button") or (b:IsObjectType("Frame") and b.IsMouseEnabled and b:IsMouseEnabled())) then
+        return false
+    end
+    return b:IsShown() and b:GetTop() ~= nil
+end
+
+-- A shown tab about square that starts at the window's right edge, within its height
+local function IsSideTab(b, window)
+    if not IsShownTab(b) then return false end
+    local l, r, t, bt = b:GetLeft(), b:GetRight(), b:GetTop(), b:GetBottom()
+    local wr, wt, wb = window:GetRight(), window:GetTop(), window:GetBottom()
+    if not (l and r and t and bt and wr and wt and wb) then return false end
+    local k = Scale(b, window)
+    l, r, t, bt = l * k, r * k, t * k, bt * k
+    local w, h = r - l, t - bt
+    return l >= wr - SLACK and l <= wr + SLACK and w >= MIN_SIZE and w <= MAX_SIZE and h >= MIN_SIZE and h <= MAX_SIZE
+           and math.max(w, h) <= MAX_ASPECT * math.min(w, h) and t <= wt + SLACK and bt >= wb - SLACK
+end
+
+-- The side tabs shown, top to bottom. Forever keeps its own list (CharacterFrame.ModeTabs.Tabs, three levels below the
+-- window); otherwise the window's frames that look like side tabs, four levels deep
+local found = {}
+local function Collect(window, depth, ...)
+    for i = 1, select("#", ...) do
+        local c = select(i, ...)
+        if IsSideTab(c, window) then found[#found + 1] = c
+        elseif depth < 4 and c.GetChildren then Collect(window, depth + 1, c:GetChildren()) end
+    end
+end
+local function ByTop(a, b) return a:GetTop() * Scale(a, CharacterFrame or a) > b:GetTop() * Scale(b, CharacterFrame or b) end
+function PR.CharacterSideTabs(window)
+    for i = #found, 1, -1 do found[i] = nil end
+    if not (window and window.GetChildren) then return found end
+    local list = type(window.ModeTabs) == "table" and window.ModeTabs.Tabs
+    if type(list) == "table" then
+        for _, b in pairs(list) do if IsShownTab(b) then found[#found + 1] = b end end
+    end
+    if #found == 0 then Collect(window, 1, window:GetChildren()) end
+    table.sort(found, ByTop)
+    return found
+end
+
+local function OwnPanelOpen()
+    local p = PR.detailsPanel
+    return p and p:IsShown() and p.guid ~= nil and p.guid == UnitGUID("player") or false
+end
+
+-- Below the last side tab shown, at its left edge, its art as far from it as the tabs are apart; with none, low on
+-- the window's right edge
+local function Place(window, tabs)
+    local last, prev = tabs[#tabs], tabs[#tabs - 1]
+    tab:ClearAllPoints()
+    if not last then
+        tab:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", 0, LOW)
+        return
+    end
+    local gap = GAP
+    if prev and prev:GetBottom() and last:GetTop() then
+        gap = math.min(MAX_GAP, math.max(0, (prev:GetBottom() - last:GetTop()) * Scale(last, window)))
+    end
+    tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -(gap + BG_TOP))
+end
+
+-- On the window itself, not on the tabs' own frame (it may clip what is outside its tabs), above the window's edge
+local function Make(window)
+    local b = CreateFrame("CheckButton", "AllSetCharacterTab", window)
+    b:SetFrameLevel(window:GetFrameLevel() + 10)
+    b:SetSize(SIZE, SIZE)
+    b:RegisterForClicks("LeftButtonUp")
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
+    bg:SetSize(64, 64)
+    bg:SetPoint("TOPLEFT", b, "TOPLEFT", -3, BG_TOP)
+    b.bg = bg
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(ICON)
+    icon:SetAllPoints(b)
+    b.icon = icon
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
+    b:SetScript("OnClick", function(self)
+        if OwnPanelOpen() then PR.HideDetailsPanel()
+        else PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end
+        self:SetChecked(OwnPanelOpen())
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("AllSet")
+        GameTooltip:AddLine("Click: your details panel", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Lit while your own details panel is open, however it was opened or closed
+    local acc = 0
+    b:SetScript("OnUpdate", function(self, elapsed)
+        acc = acc + (elapsed or 0)
+        if acc < 0.2 then return end
+        acc = 0
+        local open = OwnPanelOpen()
+        if self:GetChecked() ~= open then self:SetChecked(open) end
+    end)
+    return b
+end
+
+-- Made the first time the character window opens, placed again every time and a frame after: the game adds tabs as a
+-- character levels, and may lay them out late
+function PR.UpdateCharacterTab(late)
+    local window = CharacterFrame
+    if not window then return end
+    local tabs = PR.CharacterSideTabs(window)
+    if not tab then
+        if #tabs == 0 and not late then
+            C_Timer.After(0, function() PR.UpdateCharacterTab(true) end)
+            return
+        end
+        tab = Make(window)
+    end
+    Place(window, tabs)
+    tab:SetChecked(OwnPanelOpen())
+    if not late then C_Timer.After(0, function() PR.UpdateCharacterTab(true) end) end
+end
+
+function PR.CharacterTab() return tab end
+
+-- The player opens the window; AllSet only listens (HookScript runs after the game's own OnShow, untouched)
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+    if CharacterFrame and CharacterFrame.HookScript then
+        CharacterFrame:HookScript("OnShow", function() PR.UpdateCharacterTab() end)
+    end
+end)
