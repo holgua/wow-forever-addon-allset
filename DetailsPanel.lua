@@ -297,11 +297,12 @@ local function ConsumablesGroup(guid)
     return Grp("Consumables", rows)
 end
 
--- The lowest level any item for these slots requires on WoW Forever, from the item lists of the WoW Forever wiki
--- (wowforever.wiki.fextralife.com: Necklaces 13 to 60, Rings 15 to 60, Trinkets 18 to 60, Cloaks 3 to 60; 3 Dec 2026).
--- An empty slot below that level says when it can first be filled. The other slots have items from level 1, or no
--- known minimum: "Not equipped".
-local FIRST_LEVEL = { [2] = 13, [11] = 15, [12] = 15, [13] = 18, [14] = 18, [15] = 3 }
+-- The level from which an empty slot counts (Holger, 4 Dec 2026): Head and Neck 25, Trinkets 30, Shoulders 15, from
+-- when leveling guides and the auction houses show items for them (Azure Silk Hood at 24, about 140 on the auction
+-- house; trinkets only from rare drops before level 50; Rough Bronze Shoulders at 17); Rings 15 and Cloaks 3, the
+-- lowest level any item for them requires on WoW Forever (wowforever.wiki.fextralife.com, 3 Dec 2026). An empty slot
+-- below that level says when it can first be filled. The other slots have items from level 1: "Not equipped".
+local FIRST_LEVEL = { [1] = 25, [2] = 25, [3] = 15, [11] = 15, [12] = 15, [13] = 30, [14] = 30, [15] = 3 }
 PR.SLOT_FIRST_LEVEL = FIRST_LEVEL
 local availableText = {}        -- [slot] = "Available from level 15": made once
 local function Empty(slot, level)

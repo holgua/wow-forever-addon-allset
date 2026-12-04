@@ -1335,11 +1335,11 @@ function PR.WeaponRoute(missing, faction)
 end
 
 local function ReadWeaponSkills()
-    local book = C_SpellBook and C_SpellBook.IsSpellKnown
-    if not book then return "unknown-api" end
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown
+    if not isKnown then return "unknown-api" end
     local mask, bit = 0, 1
     for _, w in ipairs(PR.WEAPON_SKILLS) do
-        if book(w.spell) then mask = mask + bit end
+        if isKnown(w.spell) then mask = mask + bit end
         bit = bit * 2
     end
     return PR.ToBase36(mask)
