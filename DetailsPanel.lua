@@ -226,7 +226,7 @@ Age = function(guid, s)
         req = s.itemLevel
     end
     if not (req and level) then return nil end
-    return math.max(0, level - req)
+    return math.max(0, level - req), req
 end
 -- An item's age limit for its wearer's level and its rarity
 local function Limit(guid, s)
@@ -250,6 +250,18 @@ function PR.AgeLimit(level, quality)
     if level and level >= 60 then n = 8 elseif level and level > 10 then n = 20 - 12 * (level - 10) / 50 end
     local f = quality and (PR.RARITY_LIFE[quality] or (quality > 4 and PR.RARITY_LIFE[4])) or 1
     return n * f
+end
+-- The character level at which an item is worn out by age alone (Holger, 3 Dec 2026: "Worn out at 17.1 levels" read like
+-- a level): the first level at which its age, that level minus the level it requires (req), reaches the age limit for
+-- that level and its rarity. The limit shrinks as the wearer levels, so it is found level by level, not req plus
+-- today's limit. A level already past when the item is worn out. nil when it isn't worn out by level 60 or the
+-- wearer's level, whichever is higher (the second value).
+function PR.WornOutLevel(req, quality, level)
+    local top = math.max(60, level or 0)
+    for l = math.max(1, math.floor(req)), top do
+        if l - req >= PR.AgeLimit(l, quality) - 1e-9 then return l end
+    end
+    return nil, top
 end
 function PR.AgeWear(age, red, limit)
     red, limit = red or RedLimit(), limit or 20
@@ -522,7 +534,8 @@ function PR.DetailsTooltip(tip, guid)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
         local up = PR.Row(guid, "pawn")
         if up and up.known and up.slots[s.slot] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
-        local age, limit = Age(guid, s), Limit(guid, s)
+        local age, req = Age(guid, s)
+        local limit = Limit(guid, s)
         local wear, a, w = PR.WearAndTear(age, d, limit)
         if wear then
             local c = PR.WearColor(wear)
@@ -544,7 +557,13 @@ function PR.DetailsTooltip(tip, guid)
         else
             T:AddDoubleLine("Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
-        T:AddDoubleLine("Worn out at", Levels(limit), 1, 1, 1, 1, 1, 1)
+        if age then
+            local quals = PR.Get(guid, "game.itemQualities")
+            local at, top = PR.WornOutLevel(req, s.itemID and quals and quals[s.itemID], PR.GameState(guid).level)
+            T:AddDoubleLine("Worn out at", at and ("level " .. at) or ("Not before level " .. top), 1, 1, 1, 1, 1, 1)
+        else
+            T:AddDoubleLine("Worn out at", age == false and "Never" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+        end
         T:AddLine(PR.WEAR_TEXT, 1, 0.82, 0, true)
         ShowScale(a, w, limit)
         return

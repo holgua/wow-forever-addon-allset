@@ -1,8 +1,16 @@
 # AllSet
 
-## 0.80-alpha
+## 0.82-alpha
 
 - **Fixed: health and mana potions dropped for their level.** A potion more than 15 levels below you didn't count, so at level 22 five Lesser Healing Potions showed as none. A potion now counts when it restores at least 10% of your maximum health (a mana potion: mana), and its bar's tooltip says how much: *Lesser Healing Potion ×5, 16% of health*, or *8% of health, too little* under Not counted. Food and drinks still count by level.
+
+## 0.81-alpha
+
+- **Wider wear & tear bars.** The bar beside each equipment slot in the details panel is 1 px wider, 7 instead of 6, grown toward the character, so it is easier to read. The weapons' bar stays 5 px: it already fills the gap between them.
+
+## 0.80-alpha
+
+- **Worn out at a level.** An item's tooltip now says at which character level the item is worn out by age, "Worn out at level 32", instead of how many levels behind its wearer that happens ("17.1 levels" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says "Not before level 60"; a shirt or tabard "Never".
 
 ## 0.79-alpha
 
