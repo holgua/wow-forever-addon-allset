@@ -200,7 +200,7 @@ local function TalentsGroup(guid)
         return n == nil and "Unknown, the game didn't say" or tostring(n) end))
     Add(rows, "Last class trainer visit", RowValue(guid, "trainer", function(t)
         return t.known and ("Level " .. t.visit) or NotKnown(t) end))
-    Add(rows, "Available spells", RowValue(guid, "trainer", function(t)
+    Add(rows, "Spells to learn", RowValue(guid, "trainer", function(t)
         if not t.known then return NotKnown(t) end
         if t.count == 0 then return "None" end
         return t.new and ("%d · after the visit from level %d"):format(t.count, t.new) or (t.count .. " · none after the visit")
