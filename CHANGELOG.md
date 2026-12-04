@@ -1,9 +1,13 @@
 # AllSet
 
-## 0.86-alpha
+## 0.87-alpha
 
 - **What is in a player's bags.** Click the Bags row in the details panel, or a special bag's row such as Reagent Bag: a bag window opens beside the panel with that player's bags of that type, each bag with its name, its free slots and every slot in order, the item's icon framed in its quality colour and the stack count. Hover an item for the game's own tooltip, random suffix included ("of the Monkey"). Click the same row again, the window's close button or Esc to close it; the other row switches; a side tab shows another player's bags of the same type. The row you clicked has a gold outline, and the bar's tooltip says what a click does.
 - What is in the bags is fetched from the player's AllSet only while the window shows it: "Checking..." for a second or two, then the bags; your own show at once. Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40.
+
+## 0.86-alpha
+
+- **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
 
 ## 0.85-alpha
 

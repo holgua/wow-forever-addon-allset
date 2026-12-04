@@ -81,9 +81,9 @@ function PR.AddOnsInOrder(row)
 end
 local function AddOnsGroup(guid)
     local rows = L()
-    local status = PR.RowStatus(guid, "addons")
-    if status ~= "here" then pool.List(rows, Status(guid, "addons"))
-    else pool.List(rows, AddOnsText(PR.Row(guid, "addons")), ADDONS_TIP) end
+    local row = PR.Row(guid, "addons")         -- the row held, also while a newer one is on its way
+    if not row then pool.List(rows, Status(guid, "addons"))
+    else pool.List(rows, AddOnsText(row), ADDONS_TIP) end
     return Grp("AddOns", rows)
 end
 
@@ -96,10 +96,9 @@ local SPELLS_TIP = { item = "spells", title = "Available spells" }
 local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Available spells"
 local visitText, countText = {}, {}       -- made once, not on every redraw
 local function TrainerRows(rows, guid)
-    local status = PR.RowStatus(guid, "trainer")
-    local t = status == "here" and PR.Row(guid, "trainer")
+    local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
     if not (t and t.known) then
-        local why = status == "pending" and ROW_STATUS.pending or "Unknown"
+        local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending or "Unknown"
         Add(rows, VISIT_KEY, why)
         Add(rows, SPELLS_KEY, why)
         return
@@ -119,10 +118,10 @@ local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
     local key = "Unspent talent points"
-    if PR.RowStatus(guid, "unspentTalentPoints") ~= "here" then
+    local n = PR.Row(guid, "unspentTalentPoints")
+    if not PR.HasRow(guid, "unspentTalentPoints") then
         Add(rows, key, Status(guid, "unspentTalentPoints"))
     else
-        local n = PR.Row(guid, "unspentTalentPoints")
         if not n then Add(rows, key, NOT_GIVEN)
         elseif n == 0 then Look(Add(rows, key, "None"), nil, GREEN_TEXT)
         else
@@ -621,9 +620,8 @@ end
 local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
-    local status = PR.RowStatus(guid, tip.item)
-    local list = status == "here" and PR.Row(guid, tip.item)
-    if not list then T:AddLine(ROW_STATUS[status] or "Unknown", GREY, GREY, GREY)
+    local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
+    if not list then T:AddLine(ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown", GREY, GREY, GREY)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return
@@ -640,10 +638,9 @@ function PR.DetailsTipStamp(tip, guid)
     if tip == ADDONS_TIP then local e = PR.CacheEntry(guid, "addons"); return "addons", e and e.fp end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
-    local status = PR.RowStatus(guid, tip.item)
-    local e = status == "here" and PR.players[guid] and PR.players[guid][tip.item]
+    local e = PR.players[guid] and PR.players[guid][tip.item]
     local names = PR.CacheEntry(guid, "game.itemNames")
-    return e and e.fp or status, names and names.updatedAt
+    return e and e.fp or PR.RowStatus(guid, tip.item), names and names.updatedAt
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item

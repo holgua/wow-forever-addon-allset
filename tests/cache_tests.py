@@ -148,9 +148,11 @@ gb.PR.StoreOwnRows()
 fps = own_fps(wc2, "Borin Stonehand")
 n = len(wc2.sent)
 hear(wc2, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(fps))
-check(P.RowStatus(borin, "addons") == "pending" and P.Row(borin, "addons") is None and e.fp == old_fp
+check(P.RowStatus(borin, "addons") == "pending" and P.Row(borin, "addons") is not None
+      and P.Row(borin, "addons").loaded == 4 and P.HasRow(borin, "addons") and e.fp == old_fp
       and e.heard == fps["addons"] != old_fp,
-      "row status: here -> pending when a new fingerprint is announced; the old row is kept until the new one is here")
+      "row status: here -> pending when a new fingerprint is announced; the old row is kept and still handed out "
+      "until the new one is here")
 wc2.run(1)
 check(P.RowStatus(borin, "addons") == "here" and P.Row(borin, "addons").loaded == 3 and len(asks(wc2, n)) == 1,
       "row status: pending -> here again with one ask")
@@ -162,15 +164,18 @@ check(P.RowStatus(borin, "addons") == "here" and P.Row(borin, "addons").loaded =
 # His AllSet doesn't know an item (an AllSet before equipment)
 partial = {k: v for k, v in fps.items() if k != "equipment"}
 hear(wc2, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(partial))
-check(P.RowStatus(borin, "equipment") == "older" and P.Row(borin, "equipment") is None
+check(P.RowStatus(borin, "equipment") == "older" and P.Row(borin, "equipment") is not None
       and P.RowStatus(borin, "addons") == "here",
-      "row status: an item missing from the fingerprints is older; the other items stay here")
+      "row status: an item missing from the fingerprints is older (the row held is still handed out); the other "
+      "items stay here")
 hear(wc2, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(fps))
 check(P.RowStatus(borin, "equipment") == "here", "row status: older -> here once the item is announced again")
 # An AllSet before protocol 2: every row older
 P.OnFingerprints(borin, None)
-check(all(P.RowStatus(borin, i) == "older" for i in ("addons", "space", "equipment")) and P.Row(borin, "addons") is None,
-      "row status: here -> older for every item when the player's AllSet is older than protocol 2")
+check(all(P.RowStatus(borin, i) == "older" for i in ("addons", "space", "equipment"))
+      and P.Row(borin, "addons") is not None,
+      "row status: here -> older for every item when the player's AllSet is older than protocol 2 (the rows held "
+      "are still handed out)")
 n = len(wc2.sent)
 hear(wc2, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fps_text(fps))
 wc2.run(1)
@@ -553,3 +558,31 @@ check(len(mine) == 1 and e.fp != fp1 and ("space=" + e.fp) in mine[0],
 gb = wc7.g("Borin Stonehand")
 check(gb.PR.Row(me, "space") is not None and gb.PR.CacheEntry(me, "space").fp == e.fp,
       "own rows: the other player's check gets the new row")
+
+# ---------------------------------------------------------------------------
+# C8. The cache hands out what it holds (Holger, 4 Dec 2026: "the cache should always hand out data, if it has data,
+# even if it is old or currently being written")
+# ---------------------------------------------------------------------------
+wc8 = World(addon_party()[:3])
+P = wc8.g(LEAD).PR
+borin = wc8.guid("Borin Stonehand")
+check(not P.HasRow(borin, "space") and P.Row(borin, "space") is None,
+      "hand out: nothing held before the first check, no row")
+wc8.slash(LEAD, ""); wc8.run(3.5)
+e = P.CacheEntry(borin, "space")
+held_fp, held = e.fp, P.Row(borin, "space")
+check(P.HasRow(borin, "space") and held is not None, "hand out: setup, the row is held")
+P.OnFingerprints(borin, lua_table(wc8, LEAD, dict(own_fps(wc8, "Borin Stonehand"), space="zzzzzz")), True)
+check(P.RowStatus(borin, "space") == "pending" and P.HasRow(borin, "space")
+      and wc8.clients[LEAD].eval("function(v) return rawequal(v, PR.Row('%s', 'space')) end" % borin)(held),
+      "hand out: a newer fingerprint announced: the row held is still handed out, the status says pending")
+P.OnRowPart(borin, "space", 1, 3, "zzzzzz")
+check(e.parts == 1 and e.fp == held_fp
+      and wc8.clients[LEAD].eval("function(v) return rawequal(v, PR.Row('%s', 'space')) end" % borin)(held),
+      "hand out: while the newer row arrives in parts, the row held is still handed out")
+P.OnFingerprints(borin, lua_table(wc8, LEAD, dict(own_fps(wc8, "Borin Stonehand"), unspentTalentPoints="unknown-api")), True)
+check(P.HasRow(borin, "unspentTalentPoints") and P.Row(borin, "unspentTalentPoints") is None,
+      "hand out: a row held whose value is unknown: PR.HasRow is true, PR.Row nil")
+P.ForgetShared(borin)
+check(not P.HasRow(borin, "space") and P.Row(borin, "space") is None,
+      "hand out: a player whose rows are forgotten (no answer to a check) has none")

@@ -365,8 +365,20 @@ function PR.RowStatus(guid, item)
     return "none"
 end
 
--- The decoded row (Items.lua decode), or nil when it isn't here
+-- Whether the cache holds a whole row of this item for this player, the newest or not
+function PR.HasRow(guid, item)
+    local e = PR.players[guid] and PR.players[guid][item]
+    return (e and e.fp) and true or false
+end
+
+-- The decoded row (Items.lua decode) whenever the cache holds one: also while a newer one is announced or arriving
+-- in parts (Holger, 4 Dec 2026: the cache always hands out the data it has, even old or being written, so the panel
+-- keeps the last equipment, bags and food instead of "Checking..." until the new row is here). nil when it holds none;
+-- PR.RowStatus says whether the row is the newest. The value itself may be nil (unknown, the game didn't say) while a
+-- row is held: PR.HasRow tells them apart.
 function PR.Row(guid, item)
-    if PR.RowStatus(guid, item) ~= "here" then return nil end
-    return PR.players[guid][item].value
+    if PR.countReads then Count(PR.cacheReads, item) end
+    local e = PR.players[guid] and PR.players[guid][item]
+    if not (e and e.fp) then return nil end
+    return e.value
 end

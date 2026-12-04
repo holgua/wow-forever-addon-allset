@@ -335,6 +335,27 @@ def run(ns):
            "(hidden %d times, given its unit %d times)" % (sum(after) - sum(before), (R(model, "setUnits") or 0) - units))
 
     # ------------------------------------------------------------------------------------------------------------
+    # Stale while revalidate (Holger, 4 Dec 2026): Borin announces new equipment, bags and food; until those rows are
+    # here, his panel looks exactly as it did, the rows held, never "Checking..."
+    g.PR.HideDetailsPanel()
+    before = details(w, LEAD, "Borin Stonehand")
+    B = w.guid("Borin Stonehand")
+    fps = dict(x.split("=", 1) for x in w.g("Borin Stonehand").PR.OwnFingerprints().split(",") if x)
+    for i, item in enumerate(("equipment", "space", "food", "bagList", "foodList")):
+        fps[item] = "newer%d" % i
+    g.PR.OnFingerprints(B, c.table_from(fps), True)
+    g.NOW = w.now
+    g.PR.RefreshDetailsPanel()
+    pending = dump(w, LEAD, g.AllSetDetailsPanel)
+    ok(g.PR.RowStatus(B, "equipment") == "pending" and pending == before
+       and not any("Checking..." in (n.get("text") or "") for n in pending),
+       "a newer row on its way: the details panel shows the rows held, exactly as before")
+    add("party-details-borin-newer-on-its-way",
+        "Details panel: Borin while his new equipment, bags and food are on their way (the rows held, unchanged)",
+        pending)
+    g.PR.HideDetailsPanel()
+
+    # ------------------------------------------------------------------------------------------------------------
     # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
     classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
     raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
