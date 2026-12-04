@@ -26,7 +26,7 @@ read_globals = {
     "CreateFrame", "DEFAULT_CHAT_FRAME", "Enum", "EventRegistry", "GameTooltip", "GetAddOnMetadata",
     "GetNumGroupMembers", "GetNumSubgroupMembers", "GetTime", "InCombatLockdown", "IsInGroup", "IsInRaid",
     "LE_PARTY_CATEGORY_INSTANCE", "RAID_CLASS_COLORS", "SendChatMessage", "UIParent", "UISpecialFrames",
-    "UnitClass", "UnitExists", "UnitGUID", "UnitGroupRolesAssigned", "UnitIsAFK",
+    "UnitClass", "UnitFactionGroup", "UnitExists", "UnitGUID", "UnitGroupRolesAssigned", "UnitIsAFK",
     "UnitIsConnected", "UnitIsDND", "UnitIsDead", "UnitIsGhost", "UnitIsVisible", "UnitIsUnit", "UnitLevel", "UnitName",
     "hooksecurefunc", "issecretvalue", "tinsert", "GetCursorPosition", "GetMinimapShape", "Minimap",
     "GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceLevelReq", "GetTrainerServiceCost",
