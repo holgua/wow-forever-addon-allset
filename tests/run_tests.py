@@ -2220,15 +2220,26 @@ check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6
 check(g37.PR.CharacterTab() is None and g37.AllSetCharacterTab is None, "character tab: made only when the window first opens")
 c37.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 ct = g37.PR.CharacterTab()
-check(ct is not None and c37.eval("AllSetCharacterTab.parent == CharacterFrame") and ct.w == 32 and ct.h == 32
+check(ct is not None and c37.eval("AllSetCharacterTab.parent == CharacterFrame") and ct.w == 44 and ct.h == 50
       and ct.level > c37.eval("CharacterFrame:GetFrameLevel()"),
-      "character tab: a 32 px tab on the character window (not in the tabs' clipping column), above it")
+      "character tab: as big as Forever's side tabs (44 x 50, not 32 px; Holger, 4 Dec 2026), on the character window "
+      "(not in the tabs' clipping column), above it")
 check(ct.point == "TOPLEFT" and c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]")
-      and ct.relPoint == "BOTTOMLEFT" and ct.x == 0 and ct.y == -13 and ct.bg.y == 11,
-      "character tab: below the last side tab, its art (11 px above the tab) 2 px apart like them")
-check(ct.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ct.bg.tex == "Interface\\SpellBook\\SpellBook-SkillLineTab"
-      and ct.highlight is not None and ct.checkedTex is not None,
-      "character tab: AllSet's icon in the classic side tab, as 0.78-alpha drew it, with a highlight and a lit look")
+      and ct.relPoint == "BOTTOMLEFT" and ct.x == 0 and ct.y == -2,
+      "character tab: below the last side tab, 2 px apart like them")
+check(ct.bg.atlasName == "common-sidetab" and ct.selected.atlasName == "common-sidetab-selected"
+      and ct.hover.atlasName == "common-sidetab-hover" and ct.hover.layer == "HIGHLIGHT"
+      and ct.mask.atlasName == "common-sidetab-mask" and c37.eval("AllSetCharacterTab.icon.mask == AllSetCharacterTab.mask")
+      and c37.eval("rawget(AllSetCharacterTab, 'highlight') == nil and rawget(AllSetCharacterTab, 'checkedTex') == nil"),
+      "character tab: Forever's side tab art (background, selected, hover), AllSet's icon cut by its mask")
+check(ct.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ct.icon.w == 50 and ct.icon.h == 50
+      and ct.icon.point == "CENTER" and ct.icon.x == -3 and ct.icon.y == 0 and abs(ct.icon.tcL - 0.03125) < 1e-9
+      and abs(ct.icon.tcB - 0.96875) < 1e-9,
+      "character tab: the icon inset like Forever's: 50 px, its edge trimmed, 3 px left of the centre")
+ct.sc.OnMouseDown(ct, "LeftButton")
+_pressed = (ct.icon.x, ct.icon.y)
+ct.sc.OnMouseUp(ct, "LeftButton")
+check(_pressed == (-2, -1) and (ct.icon.x, ct.icon.y) == (-3, 0), "character tab: the icon moves 1 px while pressed, like theirs")
 check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6, "character tab: its own tab isn't taken for a side tab")
 ct.sc.OnEnter(ct)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"], "character tab: tooltip")
@@ -2236,15 +2247,19 @@ g37.PR.HideDetailsPanel()
 sent37 = len(w37.sent)
 ct.sc.OnClick(ct, "LeftButton")
 dp37 = g37.AllSetDetailsPanel
-check(dp37.IsShown(dp37) and w37.details(LEAD)["name"] == LEAD and ct.checked and len(w37.sent) == sent37,
+check(dp37.IsShown(dp37) and w37.details(LEAD)["name"] == LEAD and ct.checked and ct.selected.shown and len(w37.sent) == sent37,
       "character tab: a click opens your own details panel, lights the tab and sends nothing")
 check(dp37.point == "TOPLEFT" and c37.eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs") and dp37.relPoint == "TOPRIGHT",
       "character tab: the panel opens right of the side tabs, where the character sheet button opens it")
 ct.sc.OnClick(ct, "LeftButton")
-check(not dp37.IsShown(dp37) and not ct.checked, "character tab: a second click closes it and the tab goes dark")
+check(not dp37.IsShown(dp37) and not ct.checked and not ct.selected.shown, "character tab: a second click closes it and the tab goes dark")
 g37.PR.ShowOwnDetailsPanel(None, False)
 ct.sc.OnUpdate(ct, 0.3)
-check(ct.checked, "character tab: lit while your panel is open, however it was opened")
+check(ct.checked and ct.selected.shown, "character tab: lit while your panel is open, however it was opened")
+check(ct.selected.layer == "OVERLAY" and ct.selected.atlasName == "common-sidetab-selected" and ct.icon.layer == "ARTWORK"
+      and c37.eval("AllSetCharacterTab:GetCheckedTexture() == nil"),
+      "character tab: lit, only the game's selected frame shows over the icon (no checked texture: it went black, "
+      "Holger, 4 Dec 2026)")
 g37.PR.HideDetailsPanel()
 ct.sc.OnUpdate(ct, 0.3)
 check(not ct.checked, "character tab: dark once it is closed")
@@ -2267,6 +2282,11 @@ t0 = w0t.g(SOLO).PR.CharacterTab()
 check(t0 is not None and t0.point == "BOTTOMLEFT" and c0t.eval("AllSetCharacterTab.rel == CharacterFrame")
       and t0.relPoint == "BOTTOMRIGHT" and t0.x == 0 and t0.y == 36,
       "character tab: no side tabs at all: low on the window's right edge")
+check(t0.w == 32 and t0.h == 32 and t0.bg.tex == "Interface\\SpellBook\\SpellBook-SkillLineTab" and t0.bg.y == 11
+      and t0.highlight is not None and t0.checkedTex is not None and t0.checkedTex.blend == "ADD"
+      and t0.checkedTex.layer == "OVERLAY" and t0.checkedTex.tex == "Interface\\Buttons\\CheckButtonHilight" and c0t.eval("rawget(AllSetCharacterTab, 'selected') == nil"),
+      "character tab: no side tabs to copy: the classic 32 px side tab with its highlight and lit look, the lit look "
+      "added onto the icon (as a plain checked texture it drew a black square over it, Holger, 4 Dec 2026)")
 
 # 42d. The game's windows are the player's to open and close (Holger in game, 4 Dec 2026: the self-test's ToggleCharacter
 # ran the character window's OnShow and OnHide tainted by AllSet, and the game's health text failed on a secret value,
