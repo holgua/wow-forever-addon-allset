@@ -604,6 +604,18 @@ C_Item.GetItemInfo = function(id)
     end
     return getItemInfo(id)
 end
+-- Where an equipped item is worn: Python sets EQUIP_LOC: { [item ID] = "INVTYPE_2HWEAPON" }, else a one-handed
+-- weapon in the main hand and "INVTYPE_" .. its slot for the rest
+local getItemInfoInstant = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(id)
+    if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
+    local slot = id - 50000
+    if slot >= 1 and slot <= 19 then
+        local loc = EQUIP_LOC and EQUIP_LOC[id] or (slot == 16 and "INVTYPE_WEAPON" or "INVTYPE_SLOT" .. slot)
+        return id, "Armor", "Misc", loc, 130000 + slot, 4, 0
+    end
+    return getItemInfoInstant(id)
+end
 HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
 -- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt

@@ -2790,9 +2790,9 @@ fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
       "details: green up to 60% full, yellow below 80%, red from 80%")
 eq = dp["rows"]
-check(dp["groups"][4] == "Equipment: Condition = 38%;  = doll" and "Equipment/Durability" not in eq,
-      "details: Equipment: the whole character's wear & tear and the paper doll, no Durability row (Holger, 3 Dec 2026), "
-      "no text row per slot: %r" % dp["groups"][4])
+check(dp["groups"][4] == "Equipment: Condition = 7%;  = doll" and "Equipment/Durability" not in eq,
+      "details: Equipment: the whole character's wear & tear (three items, 13 empty slots he could fill) and the paper "
+      "doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r" % dp["groups"][4])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
 # grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
@@ -2931,8 +2931,9 @@ check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
       "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
       % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[1]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head" and doll[1]["text"] == ""
-      and doll[1]["border"] is None and not doll[1]["dashed"] and not doll[1]["dimmed"] and doll[1]["bar"] is None,
-      "details: an empty slot: the game's empty slot picture as the character window shows it, no bar: %r" % doll[1])
+      and doll[1]["border"] is None and not doll[1]["dashed"] and not doll[1]["dimmed"] and doll[1]["bar"] == 0,
+      "details: an empty slot he could fill: the game's empty slot picture as the character window shows it, an empty "
+      "bar (an item at 0%%, Holger's pick B, 4 Dec 2026): %r" % doll[1])
 aw = lambda a, red=None: g47.PR.AgeWear(a, red)
 check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 73, 88, 100, 100]
       and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],
@@ -2995,7 +2996,8 @@ check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
 tip = w47.hover(LEAD, "Equipment/", -1)
-check(tip == (["Head", "Not equipped"], [(0.6, 0.6, 0.6), (1, 1, 1)]), "details: an empty slot's tooltip: %r" % (tip,))
+check(tip == (["Head", "Not equipped", "Condition  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED]),
+      "details: an empty slot he could fill: Not equipped in orange, Condition 0%% in red: %r" % (tip,))
 
 # An item's durability in its tooltip: red below the durability rule's minimum, yellow below 50%, green
 dc = lambda c, m, mn=None: tuple(g47.PR.DurabilityColor(c, m, mn).values())
@@ -3018,15 +3020,24 @@ check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no 
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
 eqb = dp["bars"].get("Equipment/Condition")
-check(eqb is not None and eqb[0] == 38 and eqb[1] == 100 and eqb[2] == YELLOW
-      and dp["rows"]["Equipment/Condition"] == "38%"
+# and 13 empty slots he could fill at level 21, each an item at 0% (Holger's pick B, 4 Dec 2026): head, legs, main
+# hand 1; hands, waist, feet 0.75; trinkets 0.7; neck, back, wrist, finger 2, off hand 0.55 (not shirt, tabard, and
+# ranged: a paladin's relic): (62% * 2.3 + 100% * 9.4) / 11.7 = 92.5% wear & tear, 7% left, red
+check(eqb is not None and eqb[0] == 7 and eqb[1] == 100 and eqb[2] == RED
+      and dp["rows"]["Equipment/Condition"] == "7%"
       and list(dp["rows"]).index("Equipment/Condition") < list(dp["rows"]).index("Equipment/"),
       "details: Condition for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Condition")))
+locs = w47.clients[LEAD].eval("PR.Get(UnitGUID('player'), 'game.itemEquipLocs')")
+check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
+      == {50003: "INVTYPE_SLOT3", 50005: "INVTYPE_SLOT5", 50011: "INVTYPE_SLOT11"},
+      "details: where each item of the row is worn, from C_Item.GetItemInfoInstant (an off hand next to a two-hander "
+      "can't be filled): %r" % (locs and dict(locs.items()),))
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
-SUMMARY = ["Equipment", "Condition  38%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3"]
+SUMMARY = ["Equipment", "Condition  7%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
+           "Empty slots  13"]
 check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
-      and tip[1] == [GREY, YELLOW, WHITE, (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
+      and tip[1] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
       "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled, Shift for more: %r" % (tip,))
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
@@ -3039,7 +3050,7 @@ kids = list(cf.children.values())
 shown = lambda kind: [k for k in kids if k.kind == kind and k.shown]
 texts = [k.text for k in shown("FontString")]
 dots = [k for k in shown("Texture") if k.layer == "OVERLAY" and k.w == 6]
-check(lines[:4] == SUMMARY and all(l == " " for l in lines[4:]) and len(lines) - 4 == -(-cf.h // 12)
+check(lines[:5] == SUMMARY and all(l == " " for l in lines[5:]) and len(lines) - 5 == -(-cf.h // 12)
       and cf.shown and c47.eval("PR.wearCharts.parent == GameTooltip") and cf.w == 480
       and (cf.point, cf.relPoint, cf.x, cf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8),
       "details: Shift: the summary, then the charts over empty lines at the tooltip's bottom: %r" % (lines,))
@@ -3066,7 +3077,7 @@ g47.GameTooltip.shown = True
 c47.execute("SHIFT_DOWN = true")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
 lines = list(g47.GameTooltip.lines.values())
-check(lines[:4] == SUMMARY and lines[4] == " " and g47.PR.wearCharts.shown,
+check(lines[:5] == SUMMARY and lines[5] == " " and g47.PR.wearCharts.shown,
       "details: pressing Shift over the tooltip shows the charts at once: %r" % (lines,))
 c47.execute("SHIFT_DOWN = false")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
@@ -3237,13 +3248,60 @@ arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllS
                                "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
 check(sorted(arrows.values()) == [1, 11, 17], "pawn: the arrow on the empty Off Hand slot too: %r" % list(arrows.values()))
 tip = wp.hover(LEAD, "Equipment/", -17)
-check(tip[0] == ["Off Hand", "Not equipped", g47.PR.UPGRADE_TEXT] and tip[1][2] == (0.25, 0.9, 0.25),
+check(tip[0] == ["Off Hand", "Not equipped", "Condition  0%", g47.PR.UPGRADE_TEXT] and tip[1][3] == (0.25, 0.9, 0.25),
       "pawn: the empty slot's tooltip says an upgrade is in the bags, under Not equipped: %r" % (tip,))
 check(g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -18)[0],
       "pawn: an empty slot without an upgrade has no Pawn line")
 wp.clients[LEAD].execute("CONTENTS[0][5] = nil")
 wp.fire(LEAD, "BAG_UPDATE_DELAYED")
 wp.run(2)
+
+# Empty slots the player could fill (Holger's pick B, 4 Dec 2026): each counts in Condition as an item at 0%. Unit
+# checks of PR.FillableSlot on hand-built cache values: the slot counts for something (not Shirt or Tabard), is open at
+# the player's level (Neck 13, Finger 15, Trinket 18, Back 3), the off hand only next to a one-handed main hand, the
+# ranged slot not for Paladins, Druids and Shamans; a Pawn upgrade in the bags makes any empty slot one
+cp = wp.clients[LEAD]
+fill = cp.eval("""function(class, level, slot, mainLoc, upgrade)
+    local g = "Player-0-FILL"
+    PR.Put(g, "game.classFile", class, "local"); PR.Put(g, "game.level", level, "local")
+    PR.Put(g, "game.itemEquipLocs", mainLoc and { [50016] = mainLoc } or nil, "local")
+    local row = { known = true, slots = { [16] = mainLoc and { itemID = 50016 } or nil } }
+    return PR.FillableSlot(g, slot, row, upgrade and { [slot] = true } or false) end""")
+check([fill("WARRIOR", 14, 11), fill("WARRIOR", 15, 11), fill("WARRIOR", 12, 2), fill("WARRIOR", 13, 2),
+       fill("WARRIOR", 17, 13), fill("WARRIOR", 18, 14), fill("WARRIOR", 2, 15), fill("WARRIOR", 3, 15),
+       fill("WARRIOR", 1, 1)] == [False, True, False, True, False, True, False, True, True],
+      "fill: a slot counts from the level it opens at: Finger 15, Neck 13, Trinket 18, Back 3, the rest from 1")
+check(not fill("WARRIOR", 60, 4) and not fill("WARRIOR", 60, 19) and not fill("WARRIOR", 60, 4, None, True),
+      "fill: never Shirt or Tabard, not even with a Pawn upgrade (they count for nothing)")
+check(fill("WARRIOR", 20, 17, "INVTYPE_WEAPON") and not fill("WARRIOR", 20, 17, "INVTYPE_2HWEAPON")
+      and fill("WARRIOR", 20, 17) and fill("WARRIOR", 20, 17, "INVTYPE_2HWEAPON", True),
+      "fill: the off hand next to a one-handed or no main hand, not next to a two-hander unless Pawn has one for it")
+check([fill(c, 30, 18) for c in ("HUNTER", "WARRIOR", "ROGUE", "MAGE", "PRIEST", "WARLOCK")] == [True] * 6
+      and [fill(c, 30, 18) for c in ("PALADIN", "DRUID", "SHAMAN")] == [False] * 3
+      and fill("PALADIN", 30, 18, None, True),
+      "fill: ranged for bows, guns, thrown and wands, not a relic, unless Pawn has one in the bags")
+check(not cp.eval("PR.FillableSlot('Player-0-FILL', 1, { known = true, slots = { [1] = { itemID = 1 } } }, false)")
+      and not cp.eval("PR.FillableSlot('Player-0-FILL', 1, { known = false, slots = {} }, false)"),
+      "fill: an equipped slot or an unknown row is never one to fill")
+# Condition with empty slots: Arin (paladin 21) with every slot filled but the off hand, next to a two-hander: the off
+# hand doesn't count; with a one-hander it counts as an item at 0%, with the off hand's weight
+tw = cp.eval("""function(mainLoc)
+    local g = "Player-0-FILL"
+    PR.Put(g, "game.classFile", "PALADIN", "local"); PR.Put(g, "game.level", 21, "local")
+    PR.Put(g, "game.itemEquipLocs", { [50016] = mainLoc }, "local")
+    local row = { known = true, slots = {} }
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        if slot ~= 17 then row.slots[slot] = { itemID = 50000 + slot, durability = { 50, 100 } } end
+    end
+    local total, _, _, _, n, empty = PR.TotalWear(g, row)
+    return total, n, empty end""")
+t2, n2, e2 = tw("INVTYPE_2HWEAPON")
+t1, n1, e1 = tw("INVTYPE_WEAPON")
+SW = [1, .55, .75, 0, 1, .75, 1, .75, .55, .75, .55, .55, .7, .7, .55, 1, .55, .55, 0]   # PR.SLOT_WEIGHT
+W = sum(SW) - SW[16]                                                                  # every slot but the off hand
+check((round(t2, 3), e2) == (50, 0) and (round(t1, 3), e1) == (round((50 * W + 100 * .55) / (W + .55), 3), 1)
+      and n1 == n2,
+      "fill: Condition counts an empty off hand at 0%% only next to a one-hander: %r %r" % ((t2, e2), (t1, e1)))
 bg = wp.guid(LEAD)
 check(wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') "
                                           "return r and r.pawn and r.slots[1] and r.slots[11] and not r.slots[3] end)()" % bg),

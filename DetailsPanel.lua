@@ -492,7 +492,7 @@ local CHILD = "    "                   -- the indent of a row that is part of th
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.TOTAL_WEAR_TEXT = "The condition of every equipped item, each counted as much as the game makes its slot worth: "
-    .. "head, chest, legs and the main hand most, rings and neck least."
+    .. "head, chest, legs and the main hand most, rings and neck least. An empty slot the player could fill counts as 0%."
 PR.SHIFT_TEXT = "Shift: how it is worked out"
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
@@ -801,17 +801,23 @@ function PR.DetailsTooltip(tip, guid)
     end
     if tip == WEAR_TIP then                -- the whole character's wear & tear
         if PR.wearCharts then PR.wearCharts:Hide() end
-        local total, slot, worst, reds, n = PR.TotalWear(guid)
+        local total, slot, worst, reds, n, empty = PR.TotalWear(guid)
         if not total then return end
         local red = RedLimit()
         T:SetText("Equipment", 0.6, 0.6, 0.6)
         local c = PR.WearColor(total, red)
         T:AddDoubleLine("Condition", select(2, Left(total)), 1, 1, 1, c[1], c[2], c[3])
-        local wc = PR.WearColor(worst, red)
-        T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Row(guid, "equipment").slots[slot]),
-            ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), select(2, Left(worst))), 1, 1, 1, 1, 1, 1)
+        if worst then
+            local wc = PR.WearColor(worst, red)
+            T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Row(guid, "equipment").slots[slot]),
+                ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), select(2, Left(worst))), 1, 1, 1, 1, 1, 1)
+        else
+            T:AddDoubleLine("Worst item", "None", 1, 1, 1, 0.6, 0.6, 0.6)
+        end
         local rc = reds > 0 and RED_TEXT or GREEN_TEXT
         T:AddDoubleLine("Items in red", reds > 0 and ("%d of %d"):format(reds, n) or "None", 1, 1, 1, rc[1], rc[2], rc[3])
+        local ec = empty > 0 and RED_TEXT or GREEN_TEXT
+        T:AddDoubleLine("Empty slots", empty > 0 and tostring(empty) or "None", 1, 1, 1, ec[1], ec[2], ec[3])
         if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
         T:AddLine(PR.TOTAL_WEAR_TEXT, 1, 0.82, 0, true)
         T:AddLine(PR.SHIFT_TEXT, 0.25, 0.9, 0.25)
@@ -819,7 +825,13 @@ function PR.DetailsTooltip(tip, guid)
     end
     if type(tip) == "number" then          -- an empty slot
         T:SetText(PR.SlotName(tip), 0.6, 0.6, 0.6)
-        T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
+        if PR.FillableSlot(guid, tip) then          -- counts as an item at 0%
+            T:AddLine("Not equipped", ORANGE_TEXT[1], ORANGE_TEXT[2], ORANGE_TEXT[3])
+            local c = PR.WearColor(100, RedLimit())
+            T:AddDoubleLine("Condition", "0%", 1, 1, 1, c[1], c[2], c[3])
+        else
+            T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
+        end
         local up = PR.Row(guid, "pawn")
         if up and up.known and up.slots[tip] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
         return
@@ -858,8 +870,11 @@ local function DollRow(rows, guid, row)
             local later = first and level and level < first
             -- an empty slot gets the arrow too (Holger, 4 Dec 2026): a one-handed weapon in the bags with the off hand
             -- empty is a Pawn upgrade for the off hand, and the arrow showed nowhere
+            -- one the player could fill: an empty bar, an item at 0% (Holger's pick B, 4 Dec 2026)
+            local fill = not later and PR.FillableSlot(guid, slot, row, upgrades or false)
             pool.Cell(e, slot, EMPTY_ICON[slot], later and LATER or nil, later and Number(first) or nil,
-                      later and LATER or nil, later, later, slot, nil, nil, upgrades and upgrades[slot])
+                      later and LATER or nil, later, later, slot, fill and 0 or nil, fill and PR.WearColor(100, red) or nil,
+                      upgrades and upgrades[slot])
         end
     end
 end
@@ -877,25 +892,63 @@ local function SlotWeight(slot, class)
     end
     return PR.SLOT_WEIGHT[slot] or 0
 end
+-- An empty slot the player could fill (Holger's pick B, 4 Dec 2026: it counts in Condition as an item at 0%): the slot
+-- counts for something (never Shirt or Tabard), it is open at the player's level (PR.SLOT_FIRST_LEVEL, the others from
+-- level 1), the off hand only next to a main hand that isn't two-handed (game.itemEquipLocs; not while that isn't
+-- known), the ranged slot not for Paladins, Druids and Shamans (relics: few, none at low level). A Pawn upgrade in the
+-- bags for the slot makes any other empty slot one: the item is already there.
+local RELIC_CLASS = { PALADIN = true, DRUID = true, SHAMAN = true }
+function PR.FillableSlot(guid, slot, row, upgrades)
+    row = row or PR.Row(guid, "equipment")
+    if not (row and row.known) or row.slots[slot] then return false end
+    local class = PR.Get(guid, "game.classFile")
+    if SlotWeight(slot, class) == 0 then return false end
+    if upgrades == nil then
+        local up = PR.Row(guid, "pawn")
+        upgrades = up and up.known and up.slots or false
+    end
+    if upgrades and upgrades[slot] then return true end
+    local first = FIRST_LEVEL[slot]
+    if first then
+        local level = PR.GameState(guid).level
+        if not (level and level >= first) then return false end
+    end
+    if slot == 17 then
+        local main = row.slots[16]
+        if main then
+            local locs = PR.Get(guid, "game.itemEquipLocs")
+            local loc = main.itemID and locs and locs[main.itemID]
+            if not loc or loc == "INVTYPE_2HWEAPON" then return false end
+        end
+    elseif slot == 18 then
+        if not class or RELIC_CLASS[class] then return false end
+    end
+    return true
+end
+
 function PR.TotalWear(guid, row)
     row = row or PR.Row(guid, "equipment")
     if not (row and row.known) then return nil end
     local class, red = PR.Get(guid, "game.classFile"), RedLimit()
-    local sum, weights, worstSlot, worst, reds, n = 0, 0, nil, nil, 0, 0
+    local up = PR.Row(guid, "pawn")
+    local upgrades = up and up.known and up.slots or false
+    local sum, weights, worstSlot, worst, reds, n, empty = 0, 0, nil, nil, 0, 0, 0
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
-        local k = s and SlotWeight(slot, class) or 0
-        if k > 0 then
+        local k = SlotWeight(slot, class)
+        if s and k > 0 then
             local w = PR.WearAndTear(Age(guid, s), s.durability, Limit(guid, s))
             if w then
                 sum, weights, n = sum + w * k, weights + k, n + 1
                 if w > red then reds = reds + 1 end
                 if not worst or w > worst then worstSlot, worst = slot, w end
             end
+        elseif not s and k > 0 and PR.FillableSlot(guid, slot, row, upgrades) then
+            sum, weights, empty = sum + 100 * k, weights + k, empty + 1      -- an item at 0%
         end
     end
     if weights == 0 then return nil end
-    return sum / weights, worstSlot, worst, reds, n
+    return sum / weights, worstSlot, worst, reds, n, empty
 end
 -- The whole character's wear & tear with Shift held (Holger, 3 Dec 2026: "all of the explainer in the tooltip on
 -- shift", then only its two charts): side by side, what age leaves of an item (its curve, worn out at the bottom in red
