@@ -97,8 +97,7 @@ class World:
         g.LOCALE = self.members[idx].get("locale")
         g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
         g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
-        g.SIDE_TABS = self.members[idx].get("side_tabs", 2)     # the character window's side tabs
-        g.SIDE_TABS_FOREVER = self.members[idx].get("forever_tabs", False)   # Forever's own: how many
+        g.SIDE_TABS = self.members[idx].get("side_tabs", 6)     # the character window's side tabs, as Forever's: how many
         g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
         g.GAME_SLOT_FRAMES = self.members[idx].get("slot_frames", False)    # the character window's slot frames
         if self.members[idx].get("pet"):
@@ -2049,7 +2048,7 @@ w37.deliver(); w37.run(4)
 dp37 = g37.AllSetDetailsPanel
 check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37 and w37.panel(LEAD) is None,
       "character sheet: a click opens your own details panel only and checks nothing")
-check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == FakeCharacterSideTab1")
+check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs")
       and dp37.relPoint == "TOPRIGHT", "character sheet: the details panel opens right of the character window's side tabs")
 w37.clients[LEAD].execute("CB_BEFORE = PR.CharacterButton()")
 w37.fire(LEAD, "PLAYER_LOGIN")
@@ -2058,99 +2057,21 @@ wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, no_character_shee
 check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterButton is None,
       "character sheet: a client without it gets no button and no error")
 wnt = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
+check(wnt.clients[SOLO].eval("AllSetCharacterTab == nil and PR.CharacterTab == nil and PR.CharacterSideTabs == nil"),
+      "character window: AllSet adds no side tab of its own (Holger, 4 Dec 2026: it never showed on Forever, removed)")
 bnt = wnt.g(SOLO).PR.CharacterButton()
 bnt.sc.OnClick(bnt, "LeftButton")
 check(wnt.clients[SOLO].eval("AllSetDetailsPanel.rel == CharacterFrame"),
       "character sheet: without side tabs, the details panel opens right of the character window")
 
-# 42c. The character window's side tabs: an AllSet tab below the last one, copied from it (frame, highlight, checked)
-# around AllSet's icon; a click opens your own details panel next to the tabs and lights the tab, a second closes it
-c37 = w37.clients[LEAD]
-check(g37.PR.CharacterTab() is None, "character tab: made only when the character window first opens")
-c37.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
-ct = g37.PR.CharacterTab()
-check(ct is not None and c37.eval("AllSetCharacterTab.parent == CharacterFrame") and ct.w == 40 and ct.h == 40,
-      "character tab: on the character window, the size of its side tabs")
-check(ct.point == "TOPLEFT" and c37.eval("AllSetCharacterTab.rel == FakeCharacterSideTab2") and ct.relPoint == "BOTTOMLEFT"
-      and ct.x == 0 and ct.y == -8, "character tab: below the last side tab, as far from it as the tabs are apart")
-texs = [c.tex for c in ct.children.values() if c.kind == "Texture"]
-check("Interface\\FakeSideTab\\Frame" in texs and "Interface\\AddOns\\AllSet\\Media\\AllSet" in texs
-      and not any(t and t.startswith("Interface\\FakeSideTab\\Icon") for t in texs),
-      "character tab: the side tab's frame around AllSet's icon, not the other tab's icon: %r" % texs)
-check(ct.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ct.icon.layer == "ARTWORK"
-      and c37.eval("AllSetCharacterTab.icon.rel == AllSetCharacterTab"), "character tab: the icon where the side tab has its own")
-check(ct.highlight.tex == "Interface\\FakeSideTab\\Highlight" and ct.checkedTex.tex == "Interface\\FakeSideTab\\Checked",
-      "character tab: the side tab's highlight and checked look")
-ct.sc.OnEnter(ct)
-check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"], "character tab: tooltip")
-g37.PR.HideDetailsPanel()
-sent37 = len(w37.sent)
-ct.sc.OnClick(ct, "LeftButton")
-dp37 = g37.AllSetDetailsPanel
-check(dp37.IsShown(dp37) and w37.details(LEAD)["name"] == LEAD and ct.checked and len(w37.sent) == sent37,
-      "character tab: a click opens your own details panel, lights the tab and sends nothing")
-check(dp37.point == "TOPLEFT" and c37.eval("AllSetDetailsPanel.rel == FakeCharacterSideTab1") and dp37.relPoint == "TOPRIGHT",
-      "character tab: the panel opens right of the side tabs, level with the first")
-ct.sc.OnClick(ct, "LeftButton")
-check(not dp37.IsShown(dp37) and not ct.checked, "character tab: a second click closes it and the tab goes dark")
-g37.PR.ShowOwnDetailsPanel(None, False)
-ct.sc.OnUpdate(ct, 0.3)
-check(ct.checked, "character tab: lit while your panel is open, however it was opened")
-g37.PR.HideDetailsPanel()
-ct.sc.OnUpdate(ct, 0.3)
-check(not ct.checked, "character tab: dark once it is closed")
-c37.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
-check(c37.eval("PR.CharacterTab() == AllSetCharacterTab") and c37.eval("AllSetCharacterTab.rel == FakeCharacterSideTab2"),
-      "character tab: one tab, placed again each time the window opens")
-check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 2, "character tab: its own tab isn't taken for a side tab")
-# More tabs (a higher level): still below the last; none to copy: the classic side tab's look at the window's edge
-w3t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=6)])
-w3t.clients[SOLO].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
-check(w3t.clients[SOLO].eval("AllSetCharacterTab.rel == FakeCharacterSideTab6"), "character tab: below the sixth of six side tabs")
-w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
-c0t = w0t.clients[SOLO]
-c0t.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
-check(w0t.g(SOLO).PR.CharacterTab() is None, "character tab: no side tabs yet: it waits a frame for them to be laid out")
-w0t.run(1)
-t0 = w0t.g(SOLO).PR.CharacterTab()
-check(t0 is not None and t0.point == "BOTTOMLEFT" and c0t.eval("AllSetCharacterTab.rel == CharacterFrame")
-      and t0.relPoint == "BOTTOMRIGHT" and t0.w == 32 and t0.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet"
-      and t0.level > c0t.eval("CharacterFrame:GetFrameLevel()"),
-      "character tab: no side tabs to copy: a 32 px side tab of the classic look low on the window's right edge, "
-      "above the window, not under the first side tab")
-
-# 42d. Forever's own side tabs (Holger, 3 Dec 2026: the tab was missing in game): CharacterFrame.ModeTabs.Tabs, three
-# levels below the window in a frame that clips; the AllSet tab goes below the last, on the window, drawn like them
-wft = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0, forever_tabs=6)])
-cft = wft.clients[SOLO]
-gft = wft.g(SOLO)
-check(len(list(gft.PR.CharacterSideTabs(gft.CharacterFrame).values())) == 6
-      and cft.eval("PR.CharacterSideTabs(CharacterFrame)[1] == CharacterFrame.ModeTabs.Tabs[1]")
-      and cft.eval("PR.CharacterSideTabs(CharacterFrame)[6] == CharacterFrame.ModeTabs.Tabs[6]"),
-      "Forever tabs: all six found, top to bottom, from the window's own list")
-cft.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
-ft = gft.PR.CharacterTab()
-check(ft is not None and cft.eval("AllSetCharacterTab.parent == CharacterFrame") and ft.w == 44 and ft.h == 50
-      and ft.level == 7, "Forever tabs: the AllSet tab on the window (not in the clipping column), their size and level")
-check(ft.point == "TOPLEFT" and cft.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]")
-      and ft.relPoint == "BOTTOMLEFT" and ft.y == -2, "Forever tabs: below the sixth, 2 apart like them")
-atl = [c.GetAtlas(c) for c in ft.children.values() if c.kind == "Texture"]
-check("common-sidetab" in atl and not any(a and a.startswith("FakeForeverIcon") for a in atl)
-      and ft.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ft.icon.layer == "ARTWORK",
-      "Forever tabs: their frame around AllSet's icon, not the last tab's icon: %r" % atl)
-check(ft.checkedTex is not None and ft.checkedTex.GetAtlas(ft.checkedTex) == "common-sidetab-selected",
-      "Forever tabs: lit with their selected look")
-gft.PR.HideDetailsPanel()
-ft.sc.OnClick(ft, "LeftButton")
-check(gft.AllSetDetailsPanel.IsShown(gft.AllSetDetailsPanel) and ft.checked
-      and cft.eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs.Tabs[1]"),
-      "Forever tabs: a click opens your own details panel right of the first tab")
-# A tab hidden (Honor before it's earned) isn't one; the AllSet tab goes below the last one shown
-cft.execute("CharacterFrame.ModeTabs.Tabs[6]:Hide(); CharacterFrame.sc.OnShow(CharacterFrame)")
-check(cft.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]"), "Forever tabs: below the last one shown")
-wft.run(1)
-check(cft.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]") and cft.eval("PR.CharacterTab() == AllSetCharacterTab"),
-      "Forever tabs: placed again a frame later, still one tab")
+# 42c. The game's windows are the player's to open and close (Holger in game, 4 Dec 2026: the self-test's ToggleCharacter
+# ran the character window's OnShow and OnHide tainted by AllSet, and the game's health text failed on a secret value,
+# then again on every close until a reload). No AllSet file calls the functions that show or hide them
+_lua = [f for f in os.listdir(ADDON_DIR) if f.endswith(".lua")]
+_calls = [(f, m.group(0)) for f in _lua for m in re.finditer(
+    r"\b(ToggleCharacter|ShowUIPanel|HideUIPanel|ToggleFrame|ToggleGameMenu)\s*\(|\bCharacterFrame\s*:\s*(Show|Hide|SetShown)\b",
+    re.sub(r"--[^\n]*", "", open(os.path.join(ADDON_DIR, f)).read()))]
+check(_lua and not _calls, "taint: no AllSet file opens or closes the game's windows %r" % _calls)
 
 
 # 44. Hunter pet food: what the hunter's pet eats and still likes, in the Consumables branch
@@ -3506,6 +3427,12 @@ def churn(w, rounds, base):
 CLEAR_CHAT = "for i = #PRINTS, 1, -1 do PRINTS[i] = nil end"
 for r in range(0, 40, 20):
     churn(wp7, 20, r); wp7.clients[RL].execute(CLEAR_CHAT); g7.collectgarbage("collect")
+# Lua's string table doubles once its strings outnumber its slots and shrinks again only below a quarter: a one-off
+# 32 KB step whenever AllSet's own strings sit near a power of two (4 Dec 2026: removing the character tab moved them
+# there). Grown before the first count, as a long session grows it, so the budget measures what joins keep
+wp7.clients[RL].execute("local t = {} for i = 1, 20000 do t[i] = 'warm-' .. i end t = nil")
+for _ in range(6):
+    g7.collectgarbage("collect")        # each collection halves a table less than a quarter full, until it isn't
 kb1 = g7.collectgarbage("count")
 for r in range(40, 200, 20):
     churn(wp7, 20, r); wp7.clients[RL].execute(CLEAR_CHAT); g7.collectgarbage("collect")

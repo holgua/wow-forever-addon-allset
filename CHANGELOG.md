@@ -1,8 +1,14 @@
 # AllSet
 
-## 0.79-alpha
+## 0.80-alpha
 
 - **Worn out at a level.** An item's tooltip now says at which character level the item is worn out by age, "Worn out at level 32", instead of how many levels behind its wearer that happens ("17.1 levels" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says "Not before level 60"; a shirt or tabard "Never".
+
+## 0.79-alpha
+
+- **Fixed: a Lua error from `/allset selftest`.** The self-test opened and closed your character window itself, and the game then failed to show your health on the player frame ("attempt to compare a secret number value"), again on every close until a reload. It now asks you to open the character window (C) and waits 20 s; it never opens or closes the game's windows. If you ran the self-test in 0.78-alpha, type `/reload` once.
+- **Removed: the AllSet tab on the character window.** It never showed on WoW Forever. The AllSet button at the bottom left of the character sheet stays, and opens your details panel right of the window's side tabs.
+- **Fixed:** the self-test reported the details panel as overlapping ("two 191x519 frames"): it took the window's border and its title for two frames side by side. Both cover the whole window and are now left out of that check.
 
 ## 0.78-alpha
 

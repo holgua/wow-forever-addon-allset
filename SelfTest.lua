@@ -1,6 +1,8 @@
 -- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens your
--- details panel and the character window for a moment, reads back where the game put each frame, and checks what the
--- test client can't: the game's own frames (group frames, side tabs, the minimap), its textures, and the 3D character.
+-- details panel for a moment, asks you to open the character window (it never opens or closes the game's windows
+-- itself: that taints them), reads back where the game put each frame, and checks what the
+-- test client can't: the game's own frames (group frames, the character sheet, the minimap), its textures, and the 3D
+-- character.
 -- "/allset selftest shots" also takes a screenshot of each screen (the game's Screenshots folder).
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local _, ns = ...
@@ -106,13 +108,22 @@ local function CheckFrame(name, frame)
     -- frames of the same size under the same parent (slots, tabs) never overlap; nor do two texts
     local rects = {}
     for _, f in ipairs(frames) do rects[f] = Rect(f) end
+    -- A layer over its whole parent isn't one of a row: the window's border (NineSlice) and AllSet's title layer are
+    -- both as big as the window (Holger in game, 4 Dec 2026: "two 191x519 frames", a false failure)
+    local function Layer(f)
+        local p = f.GetParent and f:GetParent()
+        local rf, rp = rects[f], p and (rects[p] or Rect(p))
+        if not (rf and rp) then return false end
+        for k = 1, 4 do if math.abs(rf[k] - rp[k]) > 0.5 then return false end end
+        return true
+    end
     for i, a in ipairs(frames) do
         local ra = rects[a]
-        if ra and ra[3] - ra[1] >= 10 and ra[4] - ra[2] >= 10 then
+        if ra and ra[3] - ra[1] >= 10 and ra[4] - ra[2] >= 10 and not Layer(a) then
             for j = i + 1, #frames do
                 local b = frames[j]
                 local rb = rects[b]
-                if rb and b:GetParent() == a:GetParent() and math.abs((ra[3] - ra[1]) - (rb[3] - rb[1])) < 0.5
+                if rb and not Layer(b) and b:GetParent() == a:GetParent() and math.abs((ra[3] - ra[1]) - (rb[3] - rb[1])) < 0.5
                    and math.abs((ra[4] - ra[2]) - (rb[4] - rb[2])) < 0.5 and Overlap(ra, rb, 1) then
                     overlaps[#overlaps + 1] = ("two %dx%d frames"):format(ra[3] - ra[1], ra[4] - ra[2])
                 end
@@ -195,37 +206,30 @@ steps[#steps + 1] = function()
     end
     return 0
 end
-local openedCharacter
+-- The character window: the player opens it. AllSet never shows or hides it itself: the game's own code it runs on
+-- show and hide then runs tainted by AllSet and fails on secret values (Holger in game, 4 Dec 2026: ToggleCharacter
+-- from here broke the player frame's health text). It waits up to WAIT_FOR_WINDOW seconds for the window.
+local WAIT_FOR_WINDOW, waited, asked = 20, 0, false
 steps[#steps + 1] = function()
     if not CharacterFrame then
         Report(true, "Character window: the game has none, not looked at")
         return 0
     end
-    if not CharacterFrame:IsShown() and ToggleCharacter then
-        ToggleCharacter("PaperDollFrame")
-        openedCharacter = true
+    if CharacterFrame:IsShown() then return 0.5 end
+    if not asked then
+        asked = true
+        PR.Print(("Open your character window (C) to check AllSet's button; the test goes on without it in %d s.")
+            :format(WAIT_FOR_WINDOW))
     end
-    return 0.5
+    if waited >= WAIT_FOR_WINDOW then
+        Report(true, ("Character window: not opened within %d s, not looked at"):format(WAIT_FOR_WINDOW))
+        return 0
+    end
+    waited = waited + 0.25
+    return 0.25, true
 end
 steps[#steps + 1] = function()
     if not (CharacterFrame and CharacterFrame:IsShown()) then return 0 end
-    local tab = PR.CharacterTab and PR.CharacterTab()
-    local tabs = PR.CharacterSideTabs and PR.CharacterSideTabs(CharacterFrame) or {}
-    local last = tabs[#tabs]
-    if not Visible(tab) then
-        Report(false, ("Character window: AllSet's side tab not shown (%d side tabs found)"):format(#tabs))
-    elseif last then
-        local rt, rl = Rect(tab), Rect(last)
-        local ok = rt and rl and rt[4] <= rl[2] + 1 and math.abs(rt[1] - rl[1]) <= 2
-        for _, t in ipairs(tabs) do
-            local r = Rect(t)
-            if r and rt and Overlap(r, rt, 1) then ok = false end
-        end
-        Report(ok, ok and ("Character window: AllSet's tab below the last of %d side tabs"):format(#tabs)
-            or ("Character window: AllSet's tab not below the last of %d side tabs"):format(#tabs))
-    else
-        Report(Visible(tab), "Character window: no side tabs found, AllSet's tab at the window's top right")
-    end
     local button = _G.AllSetCharacterButton
     if button then
         local rb, rw = Rect(button), Rect(CharacterFrame)
@@ -237,8 +241,6 @@ steps[#steps + 1] = function()
     return 0.2
 end
 steps[#steps + 1] = function()
-    if openedCharacter and CharacterFrame and CharacterFrame:IsShown() and ToggleCharacter then ToggleCharacter("PaperDollFrame") end
-    openedCharacter = nil
     PR.ShowOwnDetailsPanel()
     PR.RefreshDetailsPanel()
     return 0.6
@@ -299,14 +301,15 @@ function PR.SelfTest(arg)
     if InCombatLockdown and InCombatLockdown() then
         return PR.Print("No self-test in combat: it opens windows. Try again after the fight.")
     end
-    results, running = {}, true
+    results, running, waited, asked = {}, true, 0, false
     shots = (arg == "shots") and 0 or nil
     local i = 0
     local function Next()
         i = i + 1
         if not steps[i] then return Finish() end
-        local ok, wait = pcall(steps[i])
-        if not ok then Report(false, ("Step %d stopped: %s"):format(i, tostring(wait))); wait = 0 end
+        local ok, wait, again = pcall(steps[i])
+        if not ok then Report(false, ("Step %d stopped: %s"):format(i, tostring(wait))); wait, again = 0, false end
+        if again then i = i - 1 end             -- the step waits for something and runs again
         C_Timer.After(wait or 0, Next)
     end
     Next()
