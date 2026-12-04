@@ -1,8 +1,13 @@
 # AllSet
 
-## 0.84-alpha
+## 0.85-alpha
 
 - **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
+
+## 0.84-alpha
+
+- **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
+- `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
 
 ## 0.83-alpha
 
