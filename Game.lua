@@ -71,6 +71,12 @@ function PR.RefreshGameRows(guid, unit)
     -- whether this client's game draws the member's character now (near enough, in the same zone): the 3D model in
     -- the details panel, else the class crest
     Put(guid, "game.visible", status ~= "offline" and Flag(UnitIsVisible, unit))
+    -- the most health and mana the member has, for the details panel's potion tooltips ("Each heals at least 10% of
+    -- full health (94)"); no mana is nil
+    local health = UnitHealthMax and Known(UnitHealthMax(unit))
+    Put(guid, "game.healthMax", health == KEEP and KEEP or (type(health) == "number" and health > 0 and health or nil))
+    local mana = UnitPowerMax and Known(UnitPowerMax(unit, Enum and Enum.PowerType and Enum.PowerType.Mana or 0))
+    Put(guid, "game.manaMax", mana == KEEP and KEEP or (type(mana) == "number" and mana > 0 and mana or nil))
     return true
 end
 

@@ -122,7 +122,7 @@ def run(ns):
 
     add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
         details(w, LEAD, LEAD, "minimap"))
-    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions; class trainer visited "
+    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Good mana potions; class trainer visited "
         "at his level, 2 spells left), opened from his badge",
         details(w, LEAD, "Borin Stonehand"))
     add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
@@ -135,7 +135,7 @@ def run(ns):
     details(w, LEAD, "Borin Stonehand")
     rows = dict(g.DEBUG_PANEL("AllSetDetailsPanel").rows.items())
     for row, sid in (("Bags/Bags", "bags"), ("Bags/Reagent Bag", "reagent-bag"), ("Consumables/Buff food", "buff-food"),
-                     ("Consumables/Health potions", "health-potions")):
+                     ("Consumables/Good health potions", "health-potions")):
         if row not in rows:
             ok(False, "the details panel has a %s row to hover" % row)
             continue
