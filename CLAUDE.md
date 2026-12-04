@@ -22,7 +22,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Items.lua` | The one place that defines what players share (`PR.ITEMS`: add-ons, talents, bags, equipment, reagents, food and potions, pet food, Pawn upgrades, class trainer, on-demand lists), how each is read and decoded, fingerprints. |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`); the group table's fingerprints, asks and rows in parts; read and write counts. |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
-| `AddOns.lua` | This client's add-on states and the commands that edit the required list. |
+| `AddOns.lua` | This client's add-on states and `PR.SetRequired` for the required list (no command; a config UI comes later). |
 | `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache. |
 | `Core.lua` | Roster, `PR.State`, `PR.Look`, checks (manual and automatic), heartbeat, chat lines, slash commands. |
 | `Badges.lua` | Round badges on the group frames, one per state; click opens that player's details panel. |

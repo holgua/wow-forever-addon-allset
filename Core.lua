@@ -408,10 +408,7 @@ end
 ---------------------------------------------------------------------------
 -- Chat lines. Nothing is ever cut short: long name lists go over several lines.
 ---------------------------------------------------------------------------
-function PR.PostLink()
-    if EventRegistry then return "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h" end
-    return "Type /allset post to tell the group."
-end
+function PR.PostLink() return "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h" end
 
 -- "Cira Moonwhisper (BugSack: Disabled, Details: Missing)"
 local function NotReadyText(list)
@@ -503,7 +500,7 @@ function PR.PostLines(s)
 end
 
 function PR.Post()
-    if not PR.last then return PR.Print("Run a check first: /allset") end
+    if not PR.last then return end
     local channel = PR.GroupChannel()
     for _, line in ipairs(PR.PostLines(PR.last)) do
         if channel then SendChatMessage(line, channel) else PR.Print(line:sub(#CHAT_TAG + 1)) end
@@ -519,75 +516,30 @@ end
 ---------------------------------------------------------------------------
 -- Commands and add-on menu
 ---------------------------------------------------------------------------
+-- No settings here (Holger, 4 Dec 2026): they come back in a config UI. Every player uses the defaults until then.
 local HELP = {
-    "/allset  - check who in the group has AllSet",
-    "/allset post  - tell the group who still needs AllSet",
-    "/allset hide  - hide the badges",
-    "/allset addons  - list the add-ons everyone must have",
-    "/allset require <name>  - add one of your add-ons to that list",
-    "/allset unrequire <name>  - remove an add-on from that list",
-    "/allset talentpoints on|off  - whether unspent talent points make a player not ready",
-    "/allset durability on|off|<percent>  - the lowest durability an equipped item may have",
-    "/allset reagents on|off  - whether no Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready",
-    "/allset minimap on|off  - show or hide the AllSet button on the minimap",
-    "/allset debug  - the debug panel for your target in the group, or for you",
-    "/allset selftest  - AllSet looks at its own screens and says what is wrong (selftest shots: with screenshots)",
+    { "/allset", "check the group now and get the result in chat" },
+    { "/allset debug", "the debug panel for your target in the group, or for you" },
+    { "/allset selftest", "AllSet checks its own screens (/allset selftest shots: with screenshots)" },
 }
+
+function PR.PrintHelp()
+    PR.Print("commands")
+    for _, l in ipairs(HELP) do DEFAULT_CHAT_FRAME:AddMessage(l[1] .. "  |cffc8c8c8" .. l[2] .. "|r") end
+end
 
 function PR.Slash(msg)
     local cmd = ((msg or ""):match("^%s*(%S*)") or ""):lower()
-    if cmd == "" or cmd == "check" then
+    if cmd == "" then
         PR.StartCheck(false)
-    elseif cmd == "post" then
-        PR.Post()
-    elseif cmd == "hide" then
-        PR.HideBadges()
-    elseif cmd == "addons" then
-        PR.PrintRequired()
-    elseif cmd == "require" then
-        PR.Require((msg or ""):match("^%s*%S+%s*(.*)$"))
-    elseif cmd == "unrequire" then
-        PR.Unrequire((msg or ""):match("^%s*%S+%s*(.*)$"))
-    elseif cmd == "talentpoints" then
-        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
-        if arg == "on" or arg == "off" then PR.SetRuleEnabled("unspent-talent-points", arg == "on") end
-        PR.Print(PR.RuleEnabled("unspent-talent-points")
-            and "Unspent talent points make a player not ready. Turn off: /allset talentpoints off"
-            or "Unspent talent points don't make a player not ready. Turn on: /allset talentpoints on")
-    elseif cmd == "durability" then
-        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
-        local n = tonumber((arg:gsub("%%$", "")))
-        if arg == "on" or arg == "off" then
-            PR.SetRuleEnabled("durability", arg == "on")
-        elseif n and n >= 1 and n <= 100 and n == math.floor(n) then
-            PR.SetDurabilityMin(n)
-            PR.SetRuleEnabled("durability", true)
-        elseif arg ~= "" then
-            return PR.Print("Durability takes on, off or a whole percentage from 1 to 100: /allset durability 30")
-        end
-        local min = PR.RuleSettings("durability").min
-        PR.Print(PR.RuleEnabled("durability")
-            and ("An equipped item below %d%% durability makes a player not ready. Turn off: /allset durability off")
-                :format(min)
-            or "Durability doesn't make a player not ready. Turn on: /allset durability on")
-    elseif cmd == "reagents" then
-        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
-        if arg == "on" or arg == "off" then PR.SetRuleEnabled("reagents", arg == "on") end
-        PR.Print(PR.RuleEnabled("reagents")
-            and "No Ammo, Soul Shard, Ankh or Rebirth seeds make a player not ready. Turn off: /allset reagents off"
-            or "No Ammo, Soul Shard, Ankh or Rebirth seeds don't make a player not ready. Turn on: /allset reagents on")
     elseif cmd == "debug" then
         PR.ShowDebugCommand()
     elseif cmd == "selftest" then
         PR.SelfTest(((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower())
-    elseif cmd == "minimap" then
-        local arg = ((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower()
-        if arg == "on" or arg == "off" then PR.SetMinimapButton(arg == "on") end
-        PR.Print(PR.db.minimap and PR.db.minimap.hide
-            and "The minimap button is hidden. Show it: /allset minimap on"
-            or "The minimap button is shown. Hide it: /allset minimap off")
+    elseif cmd == "help" then
+        PR.PrintHelp()
     else
-        for _, l in ipairs(HELP) do PR.Print(l) end
+        PR.Print(('No command "%s". The commands: /allset help'):format(((msg or ""):match("^%s*(%S*)"))))
     end
 end
 
@@ -832,6 +784,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3)
     elseif event == "ADDON_LOADED" then
         AllSetDB = AllSetDB or {}
         PR.db = AllSetDB
+        PR.ResetOldSettings(AllSetDB)
         PR.myGUID = UnitGUID("player")
         C_ChatInfo.RegisterAddonMessagePrefix(PR.PREFIX)
         PR.inCombat = InCombatLockdown and InCombatLockdown() or false
