@@ -3273,7 +3273,7 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14
                            (22, {1: 25, 2: 25, 13: 30, 14: 30}, (11, 15)), (25, {13: 30, 14: 30}, (1, 2, 11)),
                            (30, {}, (1, 2, 3, 11, 13, 14))):
     wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest",
-                     equipped={5: 27, 16: 30}, durability={5: [90, 100], 16: [80, 105]})])
+                     equipped={5: 27, 16: 30}, durability={5: [90, 100], 16: [80, 105]}, spells=[5009])])
     click_minimap(wl, SOLO)
     dl = wl.details(SOLO)["doll"]
     got = {s: int(c["text"]) for s, c in dl.items() if c["dashed"]}
@@ -4491,6 +4491,53 @@ check(w49c.details(LEAD)["rows"]["Talents/Weapon skills"] == "Unknown, the game 
 d49 = open_panel(w49, LEAD, B49)
 check(re.search(r"Weapon skills = One-Handed Maces, One-Handed Swords, Two-Handed Swords, Daggers, Bows, Shield · ",
                 d49["groups"][2]) is not None, "weapons: debug panel: " + d49["groups"][2])
+
+# 50. Slots the player can't use (Holger's pick B, 4 Dec 2026): an empty Ranged slot with none of Bows, Crossbows,
+# Guns, Thrown and Wands learned is dimmed in a dashed frame with no level, its tooltip says so and lists what the class
+# could learn ("<Class>: none to learn" without any), and it never counts in Condition. Not without the weaponSkills
+# row, and not with a Pawn upgrade for the slot in the bags.
+cu = w49.clients[LEAD]
+unusable = cu.eval("""function(class, codes, slot, upgrade, noRow)
+    local g = "Player-0-UNUSE"
+    PR.Put(g, "game.classFile", class, "local")
+    local skills = {} for c in (codes or ""):gmatch("[^,]+") do skills[c] = true end
+    PR.__RowOrig = PR.__RowOrig or PR.Row
+    local orig = PR.__RowOrig
+    PR.Row = function(guid, name)
+        if guid == g and name == "weaponSkills" then return not noRow and { known = true, skills = skills } or nil end
+        if guid == g and name == "pawn" then return { known = true, slots = upgrade and { [18] = true } or {} } end
+        return orig(guid, name) end
+    local r = PR.UnusableSlot(g, slot or 18)
+    return r and table.concat(r, ",") end""")
+check([unusable("WARRIOR", "1hs,shd"), unusable("MAGE", "sta"), unusable("PALADIN", "shd"), unusable("HUNTER", "")]
+      == ["Bows,Crossbows,Guns,Thrown", "Wands", "", "Bows,Crossbows,Guns,Thrown"],
+      "unusable: no ranged skill: the ranged weapons the class could learn, none for a Paladin")
+check([unusable("WARRIOR", "gun"), unusable("PRIEST", "wnd"), unusable("WARRIOR", "", 17),
+       unusable("WARRIOR", "", 18, True), unusable("WARRIOR", "", 18, False, True)] == [None] * 5,
+      "unusable: not with a ranged skill, not the off hand, not with a Pawn upgrade, not without the row")
+cu.execute("PR.Row = PR.__RowOrig")
+# In the panel: Borin, a Warrior with no ranged skill; Arin, a Paladin
+w50 = World([dict(m_, spells=[201, 198, 9116]) if m_["name"] == B49 else m_ for m_ in weapons_party()])
+w50.slash(LEAD, ""); w50.run(10)
+w50.open(LEAD, B49)
+dp50 = w50.details(LEAD)
+c50 = dp50["doll"][18]
+check(c50["dashed"] and c50["dimmed"] and c50["text"] == "" and c50["bar"] is None,
+      "unusable: dimmed in a dashed frame, no level, no bar: %r" % c50)
+t50 = w50.hover(LEAD, "Equipment/", -18)
+check(t50 == (["Ranged", "No weapon skill for it", "Bows, Crossbows, Guns, Thrown: not learned"],
+              [(0.6, 0.6, 0.6), (1, 1, 1), (0.6, 0.6, 0.6)]),
+      "unusable: the tooltip names what the Warrior could learn: %r" % (t50,))
+check(not w50.g(LEAD).PR.FillableSlot(w50.guid(B49), 18), "unusable: and it doesn't count in Condition")
+w50.open(LEAD, LEAD)
+w50.details(LEAD)
+t50 = w50.hover(LEAD, "Equipment/", -18)
+check(t50 is not None and t50[0] == ["Ranged", "No weapon skill for it", "Paladin: none to learn"],
+      "unusable: a Paladin has none to learn: %r" % (t50,))
+w50.open(LEAD, "Cira Moonwhisper")
+check(w50.details(LEAD)["doll"][18]["dashed"], "unusable: a Druid's empty Ranged slot too")
+w49.open(LEAD, B49)
+check(not w49.details(LEAD)["doll"][18]["dashed"], "unusable: a Warrior with Bows: an ordinary empty slot")
 
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
