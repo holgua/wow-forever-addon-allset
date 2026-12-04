@@ -340,7 +340,9 @@ class World:
                               "dashed": bool(c.dashed),
                               "bar": round(c.bar, 2) if c.bar is not False else None,
                               "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
-                              "barAt": list(c.barAt.values()) if c.barAt else None}
+                              "barAt": list(c.barAt.values()) if c.barAt else None,
+                              "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
+                              "fillW": c.fillW}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
                 "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
@@ -3058,6 +3060,14 @@ check({s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 1
       == {1: ("25", True, None), 2: ("25", True, None), 13: ("30", True, None), 14: ("30", True, None)},
       "details: an empty head or neck before 25, trinket before 30: dashed with that level, no bar: %r"
       % {s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 13, 14)})
+# the empty bar is as wide as a filled one (Holger, 4 Dec 2026: the dark red filled the whole track, 7 px against 5):
+# a 7 px black track with the dark shade inside its 1 px border, the same 5 px as a filled bar's fill
+filled = next(c for c in doll.values() if c["bar"] and c["bar"] > 0 and c["barAt"])
+check(doll[7]["dark"] and doll[7]["barAt"][3] == filled["barAt"][3] == 7
+      and doll[7]["dark"][1] == filled["fillW"] == 5 and doll[7]["dark"][2] == doll[7]["barAt"][4] - 2
+      and doll[7]["dark"][3:] == ["BOTTOMLEFT", 1, 1] and not filled["dark"],
+      "details: an empty bar is as wide as a filled one: dark shade 5 px inside the 1 px border of the 7 px track: %r %r"
+      % (doll[7]["dark"], filled["fillW"]))
 aw = lambda a, red=None: g47.PR.AgeWear(a, red)
 check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 73, 88, 100, 100]
       and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],
@@ -3164,10 +3174,45 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
 SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
            "Empty slots  9"]
-check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
-      and tip[1] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
+check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
+      and tip[1][:6] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
-      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled, Shift for more: %r" % (tip,))
+      "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the map: %r"
+      % (tip,))
+# Where every item sits (Holger's pick A, 4 Dec 2026): a map over empty lines at the tooltip's bottom, age across,
+# durability up; shoulders (age 1, 70 / 70), chest (age 9, 20 / 100) and the ring (age 16, no durability: the strip on
+# top) by their icons, sized by slot weight; the ring, the worst item, framed in white; the 9 empty slots he could
+# fill in the red corner, framed in red, with "Empty"
+mf = g47.PR.wearMap
+mkids = [k for k in mf.children.values() if k.shown]
+micons = [k for k in mkids if k.kind == "Texture" and k.layer == "OVERLAY"]
+mtexts = [k.text for k in mkids if k.kind == "FontString"]
+LIM21 = 20 - 12 * 11 / 50
+MX = lambda share: 44 + min(1, share) * (428 - 44)
+MY = lambda d: -226 + d * 180 / 100
+def mcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2), k.w + 2)
+items_ = [mcentre(k) for k in micons if "FakeSlot" not in str(k.tex) and "PaperDoll" not in str(k.tex)]
+empties_ = [k for k in micons if "PaperDoll" in str(k.tex)]
+check(mf.shown and w47.clients[LEAD].eval("PR.wearMap.parent == GameTooltip") and mf.w == 440 and (mf.point, mf.relPoint, mf.x, mf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
+      and len(tip[0]) - 6 == -(-mf.h // 12),
+      "details: the map over empty lines at the tooltip's bottom, 440 px wide: %r" % ((mf.shown, mf.w, mf.h),))
+check(sorted(items_) == sorted([(round(MX(1 / LIM21), 2), MY(100), 18), (round(MX(9 / LIM21), 2), MY(20), 22),
+                                (round(MX(16 / LIM21), 2), -27, 15)]),
+      "details: the map: each item at its age and durability, sized by slot weight, the ring in the strip: %r" % items_)
+check(len(empties_) == 9 and "Empty" in mtexts and "None" in mtexts and "Durability" in mtexts
+      and g47.PR.MAP_AGE_TEXT in mtexts and ["100%", "50%", "30%", "0%"] == [t_ for t_ in mtexts if t_.endswith("%")]
+      and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in mtexts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")],
+      "details: the map: 9 empty slots, its labels and ticks: %d %r" % (len(empties_), mtexts))
+white = [k for k in mkids if k.kind == "Texture" and k.layer == "BORDER" and (k.r, k.g, k.b) == (1, 1, 1)]
+rx, ry, _ = [c for c in items_ if c[2] == 15][0]
+check(len(white) == 1 and round(white[0].x + white[0].w / 2, 2) == rx and white[0].w == 21,
+      "details: the map: the worst item, the ring, framed in white: %r" % [(k.x, k.w) for k in white])
+# the bands: green up to a quarter of the age limit and from 50%, yellow to half and the durability minimum, red beyond
+bands = sorted((round(k.x), round(k.y), round(k.w), round(k.h), (k.r, k.g, k.b)) for k in mkids
+               if k.kind == "Texture" and k.layer == "BACKGROUND" and k.y <= -46)
+check(bands == sorted([(44, -46, 96, 90, GREEN), (140, -46, 96, 126, YELLOW), (44, -136, 96, 36, YELLOW),
+                       (236, -46, 192, 180, RED), (44, -172, 192, 54, RED)]),
+      "details: the map's colours are boxes nested in the top left corner: %r" % bands)
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
 c47 = w47.clients[LEAD]
 c47.execute("SHIFT_DOWN = true")
@@ -3199,7 +3244,7 @@ ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
 check(len(gold_curve) == 3 and ys == sorted(ys),
       "details: Shift: the age curve falls from 100%% left at the top to none at the bottom, like the bars: %r" % ys)
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
-check(not cf.shown, "details: Shift: the charts go with the tooltip")
+check(not cf.shown and not g47.PR.wearMap.shown, "details: Shift: the charts go with the tooltip, the map isn't shown")
 # Shift let go and pressed while the tooltip shows: filled again at once
 c47.execute("SHIFT_DOWN = false")
 t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
@@ -3212,8 +3257,8 @@ check(lines[:5] == SUMMARY and lines[5] == " " and g47.PR.wearCharts.shown,
 c47.execute("SHIFT_DOWN = false")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
 lines = list(g47.GameTooltip.lines.values())
-check(lines[-1] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown,
-      "details: letting go of Shift brings the short tooltip back: %r" % (lines,))
+check(lines[5] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown and g47.PR.wearMap.shown,
+      "details: letting go of Shift brings the short tooltip and the map back: %r" % (lines,))
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
                                                          0.7, 0.55, 1, 0.55, 0.55, 0],
@@ -3289,7 +3334,7 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14
                            (22, {1: 25, 2: 25, 13: 30, 14: 30}, (11, 15)), (25, {13: 30, 14: 30}, (1, 2, 11)),
                            (30, {}, (1, 2, 3, 11, 13, 14))):
     wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest",
-                     equipped={5: 27, 16: 30}, durability={5: [90, 100], 16: [80, 105]})])
+                     equipped={5: 27, 16: 30}, durability={5: [90, 100], 16: [80, 105]}, spells=[5009])])
     click_minimap(wl, SOLO)
     dl = wl.details(SOLO)["doll"]
     got = {s: int(c["text"]) for s, c in dl.items() if c["dashed"]}
@@ -4720,6 +4765,53 @@ check(w49c.details(LEAD)["rows"]["Talents/Weapon skills"] == "Unknown, the game 
 d49 = open_panel(w49, LEAD, B49)
 check(re.search(r"Weapon skills = One-Handed Maces, One-Handed Swords, Two-Handed Swords, Daggers, Bows, Shield · ",
                 d49["groups"][2]) is not None, "weapons: debug panel: " + d49["groups"][2])
+
+# 50. Slots the player can't use (Holger's pick B, 4 Dec 2026): an empty Ranged slot with none of Bows, Crossbows,
+# Guns, Thrown and Wands learned is dimmed in a dashed frame with no level, its tooltip says so and lists what the class
+# could learn ("<Class>: none to learn" without any), and it never counts in Condition. Not without the weaponSkills
+# row, and not with a Pawn upgrade for the slot in the bags.
+cu = w49.clients[LEAD]
+unusable = cu.eval("""function(class, codes, slot, upgrade, noRow)
+    local g = "Player-0-UNUSE"
+    PR.Put(g, "game.classFile", class, "local")
+    local skills = {} for c in (codes or ""):gmatch("[^,]+") do skills[c] = true end
+    PR.__RowOrig = PR.__RowOrig or PR.Row
+    local orig = PR.__RowOrig
+    PR.Row = function(guid, name)
+        if guid == g and name == "weaponSkills" then return not noRow and { known = true, skills = skills } or nil end
+        if guid == g and name == "pawn" then return { known = true, slots = upgrade and { [18] = true } or {} } end
+        return orig(guid, name) end
+    local r = PR.UnusableSlot(g, slot or 18)
+    return r and table.concat(r, ",") end""")
+check([unusable("WARRIOR", "1hs,shd"), unusable("MAGE", "sta"), unusable("PALADIN", "shd"), unusable("HUNTER", "")]
+      == ["Bows,Crossbows,Guns,Thrown", "Wands", "", "Bows,Crossbows,Guns,Thrown"],
+      "unusable: no ranged skill: the ranged weapons the class could learn, none for a Paladin")
+check([unusable("WARRIOR", "gun"), unusable("PRIEST", "wnd"), unusable("WARRIOR", "", 17),
+       unusable("WARRIOR", "", 18, True), unusable("WARRIOR", "", 18, False, True)] == [None] * 5,
+      "unusable: not with a ranged skill, not the off hand, not with a Pawn upgrade, not without the row")
+cu.execute("PR.Row = PR.__RowOrig")
+# In the panel: Borin, a Warrior with no ranged skill; Arin, a Paladin
+w50 = World([dict(m_, spells=[201, 198, 9116]) if m_["name"] == B49 else m_ for m_ in weapons_party()])
+w50.slash(LEAD, ""); w50.run(10)
+w50.open(LEAD, B49)
+dp50 = w50.details(LEAD)
+c50 = dp50["doll"][18]
+check(c50["dashed"] and c50["dimmed"] and c50["text"] == "" and c50["bar"] is None,
+      "unusable: dimmed in a dashed frame, no level, no bar: %r" % c50)
+t50 = w50.hover(LEAD, "Equipment/", -18)
+check(t50 == (["Ranged", "No weapon skill for it", "Bows, Crossbows, Guns, Thrown: not learned"],
+              [(0.6, 0.6, 0.6), (1, 1, 1), (0.6, 0.6, 0.6)]),
+      "unusable: the tooltip names what the Warrior could learn: %r" % (t50,))
+check(not w50.g(LEAD).PR.FillableSlot(w50.guid(B49), 18), "unusable: and it doesn't count in Condition")
+w50.open(LEAD, LEAD)
+w50.details(LEAD)
+t50 = w50.hover(LEAD, "Equipment/", -18)
+check(t50 is not None and t50[0] == ["Ranged", "No weapon skill for it", "Paladin: none to learn"],
+      "unusable: a Paladin has none to learn: %r" % (t50,))
+w50.open(LEAD, "Cira Moonwhisper")
+check(w50.details(LEAD)["doll"][18]["dashed"], "unusable: a Druid's empty Ranged slot too")
+w49.open(LEAD, B49)
+check(not w49.details(LEAD)["doll"][18]["dashed"], "unusable: a Warrior with Bows: an ordinary empty slot")
 
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------

@@ -530,8 +530,6 @@ end
 local CHILD = "    "                   -- the indent of a row that is part of the one above it
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
-PR.TOTAL_WEAR_TEXT = "The condition of every equipped item, each counted as much as the game makes its slot worth: "
-    .. "head, chest, legs and the main hand most, rings and neck least. An empty slot the player could fill counts as 0%."
 PR.SHIFT_TEXT = "Shift: how it is worked out"
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
@@ -894,6 +892,7 @@ function PR.DetailsTooltip(tip, guid)
     end
     if tip == WEAR_TIP then                -- the whole character's wear & tear
         if PR.wearCharts then PR.wearCharts:Hide() end
+        if PR.wearMap then PR.wearMap:Hide() end
         local total, slot, worst, reds, n, empty = PR.TotalWear(guid)
         if not total then return end
         local red = RedLimit()
@@ -912,8 +911,8 @@ function PR.DetailsTooltip(tip, guid)
         local ec = empty > 0 and RED_TEXT or GREEN_TEXT
         T:AddDoubleLine("Empty slots", empty > 0 and tostring(empty) or "None", 1, 1, 1, ec[1], ec[2], ec[3])
         if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
-        T:AddLine(PR.TOTAL_WEAR_TEXT, 1, 0.82, 0, true)
         T:AddLine(PR.SHIFT_TEXT, 0.25, 0.9, 0.25)
+        PR.ShowWearMap(guid, slot)
         return
     end
     if type(tip) == "number" then          -- an empty slot
@@ -923,7 +922,17 @@ function PR.DetailsTooltip(tip, guid)
             local c = PR.WearColor(100, RedLimit())
             T:AddDoubleLine("Condition", "0%", 1, 1, 1, c[1], c[2], c[3])
         else
-            T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
+            local can = PR.UnusableSlot(guid, tip)
+            if can then       -- Holger's pick B: what they could learn for it, or that their class has none
+                T:AddLine("No weapon skill for it", 1, 1, 1)
+                if #can > 0 then
+                    T:AddLine(table.concat(can, ", ") .. ": not learned", 0.6, 0.6, 0.6, true)
+                else
+                    T:AddLine((PR.Get(guid, "game.class") or "This class") .. ": none to learn", 0.6, 0.6, 0.6, true)
+                end
+            else
+                T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
+            end
         end
         local up = PR.Row(guid, "pawn")
         if up and up.known and up.slots[tip] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
@@ -965,8 +974,11 @@ local function DollRow(rows, guid, row)
             -- empty is a Pawn upgrade for the off hand, and the arrow showed nowhere
             -- one the player could fill: an empty bar, an item at 0% (Holger's pick B, 4 Dec 2026)
             local fill = not later and PR.FillableSlot(guid, slot, row, upgrades or false)
-            pool.Cell(e, slot, EMPTY_ICON[slot], later and LATER or nil, later and Number(first) or nil,
-                      later and LATER or nil, later, later, slot, fill and 0 or nil, fill and PR.WearColor(100, red) or nil,
+            -- one the player can't use (Holger's pick B, 4 Dec 2026): dimmed in a dashed frame, like one that opens later,
+            -- with no level in the corner
+            local off = later or PR.UnusableSlot(guid, slot, upgrades or false) ~= nil
+            pool.Cell(e, slot, EMPTY_ICON[slot], off and LATER or nil, later and Number(first) or nil,
+                      later and LATER or nil, off, off, slot, fill and 0 or nil, fill and PR.WearColor(100, red) or nil,
                       upgrades and upgrades[slot])
         end
     end
@@ -991,6 +1003,39 @@ end
 -- known), the ranged slot not for Paladins, Druids and Shamans (relics: few, none at low level). A Pawn upgrade in the
 -- bags for the slot makes any other empty slot one: the item is already there.
 local RELIC_CLASS = { PALADIN = true, DRUID = true, SHAMAN = true }
+
+-- An empty Ranged slot the player can't use (Holger's pick B, 4 Dec 2026): their weaponSkills row is here and holds
+-- none of Bows, Crossbows, Guns, Thrown and Wands, and no Pawn upgrade for the slot is in the bags. Returns the names of
+-- those their class can learn (PR.WEAPON_CLASSES, in PR.WEAPON_SKILLS' order; empty for a Paladin, Druid or Shaman, or
+-- a class AllSet has no list for), else nil. Only the Ranged slot: any class can hold an off-hand item.
+local RANGED_SKILLS = { "bow", "cbw", "gun", "thr", "wnd" }
+local rangedOfClass = {}        -- [classFile] = the names of the ranged weapons it can learn
+function PR.UnusableSlot(guid, slot, upgrades)
+    if slot ~= 18 then return nil end
+    local skills = PR.Row(guid, "weaponSkills")
+    if not (skills and skills.known and skills.skills) then return nil end
+    for _, code in ipairs(RANGED_SKILLS) do
+        if skills.skills[code] then return nil end
+    end
+    if upgrades == nil then
+        local up = PR.Row(guid, "pawn")
+        upgrades = up and up.known and up.slots or false
+    end
+    if upgrades and upgrades[slot] then return nil end
+    local class = PR.Get(guid, "game.classFile") or ""
+    local can = rangedOfClass[class]
+    if not can then                 -- made once per class: the panel redraws twice a second
+        can = {}
+        for _, code in ipairs(RANGED_SKILLS) do
+            for _, c in ipairs(PR.WEAPON_CLASSES[class] or {}) do
+                if c == code then can[#can + 1] = PR.WEAPON_SKILL_BY_CODE[code].name end
+            end
+        end
+        rangedOfClass[class] = can
+    end
+    return can
+end
+
 function PR.FillableSlot(guid, slot, row, upgrades)
     row = row or PR.Row(guid, "equipment")
     if not (row and row.known) or row.slots[slot] then return false end
@@ -1014,7 +1059,7 @@ function PR.FillableSlot(guid, slot, row, upgrades)
             if not loc or loc == "INVTYPE_2HWEAPON" then return false end
         end
     elseif slot == 18 then
-        if not class or RELIC_CLASS[class] then return false end
+        if not class or RELIC_CLASS[class] or PR.UnusableSlot(guid, slot, upgrades) then return false end
     end
     return true
 end
@@ -1050,9 +1095,9 @@ end
 local CHART_COL_W, CHART_GAP, PLOT_H, LIMIT_PLOT_W = 230, 20, 110, 100
 local CHARTS_W = 2 * CHART_COL_W + CHART_GAP
 local RARITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-local charts
-local function ChartsFrame()
-    if charts then return charts end
+-- A frame laid over a tooltip's empty lines, drawing with lines, font strings and textures it keeps and reuses; it
+-- goes with the tooltip
+local function NewChartFrame()
     local f = CreateFrame("Frame", nil, GameTooltip)
     f:SetSize(CHARTS_W, 200)
     local lines, used = {}, 0
@@ -1087,20 +1132,40 @@ local function ChartsFrame()
         t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
         t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y); t:SetSize(w, h); t:Show()
     end
+    -- an icon centred on x, y, size px, in a 1 px frame of colour c
+    local icons, iused = {}, 0
+    function f.Icon(x, y, size, texture, c)
+        local h = size / 2
+        f.Rect(x - h, y + h, size, size, c, "ARTWORK")
+        iused = iused + 1
+        local t = icons[iused]
+        if not t then t = f:CreateTexture(nil, "OVERLAY"); icons[iused] = t end
+        t:SetTexture(texture)
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x - h + 1, y + h - 1); t:SetSize(size - 2, size - 2)
+        t:Show()
+        return t
+    end
     function f.Reset()
         for i = 1, used do lines[i]:Hide() end
         for i = 1, tused do labels[i]:Hide() end
         for i = 1, rused do rects[i]:Hide() end
-        used, tused, rused = 0, 0, 0
+        for i = 1, iused do icons[i]:Hide() end
+        used, tused, rused, iused = 0, 0, 0, 0
     end
-    f.counts = function() return used, tused, rused end
+    f.counts = function() return used, tused, rused, iused end
     local function Off() f:Hide() end
     GameTooltip:HookScript("OnHide", Off)
     GameTooltip:HookScript("OnTooltipCleared", Off)
     f:Hide()
-    charts = f
-    PR.wearCharts = f
     return f
+end
+local charts
+local function ChartsFrame()
+    if charts then return charts end
+    charts = NewChartFrame()
+    PR.wearCharts = charts
+    return charts
 end
 local GRID, AXIS, DOT_EDGE = { 1, 1, 1, 0.15 }, { 0.75, 0.75, 0.75 }, { 0, 0, 0 }
 local DUR_LINE = { 0.6, 0.67, 0.73 }
@@ -1218,6 +1283,109 @@ function PR.ShowWearCharts(guid)
     f:Show()
 end
 
+
+-- Where every item sits (Holger's pick A, 4 Dec 2026), on hovering Condition: a map, age across (new on the left, at
+-- its age limit on the right, past it at the edge), durability up (100% at the top). Condition is the lower of the
+-- two, so its colours are boxes nested in the top left corner: green while age is under a quarter of the limit and
+-- durability at least 50%, yellow up to half the limit and the durability minimum, red beyond either. Items without
+-- durability (neck, rings, trinkets) sit in a strip above it, at their age; every empty slot the player could fill in
+-- the red corner, framed in red, with "Empty". Each item is its icon framed in its quality colour, bigger the more its
+-- slot counts (PR.SLOT_WEIGHT: 22 px at 1 to 15 px at 0.55), the worst item framed in white. Items whose age or
+-- durability isn't known aren't drawn. Laid over empty lines like the charts.
+local MAP_W, MAP_LEFT, MAP_PLOT_H, MAP_STRIP_H = 440, 44, 180, 22
+local MAP_EMPTY_TEXT, MAP_NONE_TEXT, MAP_AGE_TEXT = "Empty", "None", "Age: levels behind, a share of its age limit"
+PR.MAP_AGE_TEXT = MAP_AGE_TEXT
+local WHITE = { 1, 1, 1 }
+local function IconSize(k) return math.floor(15 + (k - 0.55) / 0.45 * 7 + 0.5) end
+local map
+function PR.ShowWearMap(guid, worstSlot)
+    if not map then map = NewChartFrame(); PR.wearMap = map end
+    local f = map
+    f.Reset()
+    local red, row = RedLimit(), PR.Row(guid, "equipment")
+    local x0, x1 = MAP_LEFT, MAP_W - 12
+    local stripY = -16                                           -- the strip's top
+    local top = stripY - MAP_STRIP_H - 8                         -- the plot's top
+    local bottom = top - MAP_PLOT_H
+    local function AtAge(share) return x0 + math.min(1, share) * (x1 - x0) end
+    local function AtDur(d) return bottom + d * MAP_PLOT_H / 100 end
+    local function Band(a, b, lo, hi, c)
+        f.Rect(AtAge(a), AtDur(hi), AtAge(b) - AtAge(a), AtDur(hi) - AtDur(lo), { c[1], c[2], c[3], 0.25 }, "BACKGROUND")
+    end
+    local dmin = 100 - red
+    Band(0, 0.25, 100 - WEAR_YELLOW, 100, GREEN)
+    Band(0.25, 0.5, dmin, 100, YELLOW); Band(0, 0.25, dmin, 100 - WEAR_YELLOW, YELLOW)
+    Band(0.5, 1, 0, 100, RED); Band(0, 0.5, 0, dmin, RED)
+    for _, b in ipairs({ { 0, 0.25, GREEN }, { 0.25, 0.5, YELLOW }, { 0.5, 1, RED } }) do      -- the strip
+        local c = b[3]
+        f.Rect(AtAge(b[1]), stripY, AtAge(b[2]) - AtAge(b[1]), MAP_STRIP_H, { c[1], c[2], c[3], 0.18 }, "BACKGROUND")
+    end
+    f.Text("GameFontHighlightSmall", 0, 0, "Durability", "TOPLEFT")
+    f.Text("GameFontDisableSmall", x0 - 4, stripY - MAP_STRIP_H / 2 + 5, MAP_NONE_TEXT, "TOPRIGHT")
+    for _, v in ipairs({ 100, 100 - WEAR_YELLOW, dmin, 0 }) do
+        f.Line(x0, AtDur(v), x1, AtDur(v), GRID, 1)
+        f.Text("GameFontDisableSmall", x0 - 4, AtDur(v) + 5, v .. "%", "TOPRIGHT")
+    end
+    for _, x in ipairs({ 0, 0.25, 0.5, 1 }) do
+        f.Line(AtAge(x), stripY, AtAge(x), bottom, GRID, 1)
+        f.Text("GameFontDisableSmall", AtAge(x), bottom - 3, Fraction(x), x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP")
+    end
+    f.Text("GameFontHighlightSmall", (x0 + x1) / 2, bottom - 18, MAP_AGE_TEXT, "TOP")
+    local items, empties = {}, {}
+    if row and row.known then
+        local class, quals = PR.Get(guid, "game.classFile"), PR.Get(guid, "game.itemQualities")
+        local icons = PR.Get(guid, "game.itemIcons")
+        local up = PR.Row(guid, "pawn")
+        local upgrades = up and up.known and up.slots or false
+        for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+            local s, k = row.slots[slot], SlotWeight(slot, class)
+            if s and k > 0 then
+                local age, d = Age(guid, s), s.durability
+                if age and d ~= false and not (d and d[2] <= 0) then
+                    local q = s.itemID and quals and quals[s.itemID]
+                    items[#items + 1] = { slot = slot, k = k, share = age / Limit(guid, s),
+                                          dur = d and d[1] * 100 / d[2], q = q,
+                                          icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON }
+                end
+            elseif not s and k > 0 and PR.FillableSlot(guid, slot, row, upgrades) then
+                empties[#empties + 1] = { slot = slot, k = k }
+            end
+        end
+    end
+    -- the bigger ones first, so a smaller one on top of one stays in sight; the worst item last
+    table.sort(items, function(a, b)
+        if (a.slot == worstSlot) ~= (b.slot == worstSlot) then return b.slot == worstSlot end
+        if a.k ~= b.k then return a.k > b.k end
+        return a.slot < b.slot
+    end)
+    for _, it in ipairs(items) do
+        local size = IconSize(it.k)
+        local x, y = AtAge(it.share), it.dur and AtDur(it.dur) or stripY - MAP_STRIP_H / 2
+        x = math.max(x0 + size / 2, math.min(x1 - size / 2, x))
+        y = math.max(bottom + size / 2, math.min(stripY - size / 2, y))
+        if it.slot == worstSlot then f.Rect(x - size / 2 - 3, y + size / 2 + 3, size + 6, size + 6, WHITE, "BORDER") end
+        f.Icon(x, y, size, it.icon, QUALITY_RGB[it.q] or QUALITY_RGB[1])
+    end
+    local ex = x1 - 2
+    for _, e in ipairs(empties) do
+        local size = IconSize(e.k)
+        f.Icon(ex - size / 2, bottom + 2 + size / 2, size, EMPTY_ICON[e.slot], RED_TEXT)
+        ex = ex - size - 4
+    end
+    if #empties > 0 then
+        f.Text("GameFontHighlightSmall", ex - 2, bottom + 14, MAP_EMPTY_TEXT, "TOPRIGHT")
+            :SetTextColor(RED_TEXT[1], RED_TEXT[2], RED_TEXT[3])
+    end
+    local height = -(bottom - 32)
+    f:SetSize(MAP_W, height)
+    for _ = 1, math.ceil(height / 12) do GameTooltip:AddLine(" ") end
+    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(MAP_W) end
+    f:SetParent(GameTooltip)
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+    f:Show()
+    return #items, #empties
+end
 
 -- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
 -- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, like the slot bars ("less is worse"), with

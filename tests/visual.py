@@ -259,6 +259,9 @@ def run(ns):
         lines = hover_cell(i)
         if lines and lines[0] == "Head":
             add("tooltip-slot-head-new", "Tooltip: your head slot, a new item at full durability", tooltip(w, LEAD))
+        if lines and lines[0] == "Ranged":
+            add("tooltip-slot-ranged-cant-use", "Tooltip: your Ranged slot: a Paladin has no ranged weapon to learn",
+                tooltip(w, LEAD))
         if lines and lines[0] == "Finger 1":
             add("tooltip-slot-finger-no-durability", "Tooltip: your Finger 1, a ring: no durability, so age only",
                 tooltip(w, LEAD))
