@@ -146,11 +146,15 @@ def run(ns):
         add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Borin Stonehand")
-    if g.DEBUG_HOVER("AddOns/List", 0, "AllSetDetailsPanel", True) is None:
-        ok(False, "the details panel's AddOns list has a tooltip")
-    else:
-        add("tooltip-addons", "Tooltip: Borin's AddOns list, each add-on's version", tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
+    # AddOns (Holger's pick C, 4 Dec 2026): the Required bar and the Others count, each with a tooltip
+    for row, part, sid, what in (("AddOns/Required", "bar", "addons-required", "Required bar, each required add-on"),
+                                 ("AddOns/Others", 0, "addons-others", "Others row, each other add-on's version")):
+        details(w, LEAD, "Borin Stonehand")
+        if g.DEBUG_HOVER(row, part, "AllSetDetailsPanel", True) is None:
+            ok(False, "the details panel's %s row has a tooltip" % row)
+        else:
+            add("tooltip-" + sid, "Tooltip: Borin's AddOns %s" % what, tooltip(w, LEAD))
+        g.GameTooltip.Hide(g.GameTooltip)
     # The bag window (Holger, 4 Dec 2026): a click on Borin's Bags row, then on his Reagent Bag row
     details(w, LEAD, "Borin Stonehand")
     for row, sid, what in (("Bags/Bags", "bags", "Bags"), ("Bags/Reagent Bag", "reagent-bag", "Reagent Bag")):
@@ -567,6 +571,7 @@ def _checks(screens, ok):
             m1 = re.fullmatch(r"(\d+) / (\d+) free", t)
             m2 = re.fullmatch(r"(\d+) left", t)
             m3 = re.fullmatch(r"(\d+)%(?: left)?", t)
+            m4 = re.fullmatch(r"(\d+) / (\d+)", t)          # AddOns' Required: loaded of all required
             if m1:
                 free, total = int(m1.group(1)), int(m1.group(2))
                 want = (total - free) / total if total else 0
@@ -574,6 +579,8 @@ def _checks(screens, ok):
                 want = min(int(m2.group(1)), hi) / hi if hi else 0
             elif m3:
                 want = int(m3.group(1)) / 100
+            elif m4:
+                want = int(m4.group(1)) / int(m4.group(2)) if int(m4.group(2)) else 0
             else:
                 bad.append("%s: no rule for a bar reading %r" % (s["id"], t))
                 continue

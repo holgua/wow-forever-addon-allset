@@ -44,7 +44,7 @@ end
 -- The list
 ---------------------------------------------------------------------------
 -- The list changed: the rule judges the rows this client already holds again; nothing is sent
-PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns list knows to make its text again
+PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns rows know to count again
 
 -- Replace the required list (folder names); for the config UI to come, and the tests
 function PR.SetRequired(names)

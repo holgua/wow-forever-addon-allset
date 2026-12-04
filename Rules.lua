@@ -23,7 +23,7 @@ PR.DEFAULT_RULES = {
       end },
     { name = "required-addons", uses = "addons",
       -- Pawn and Questie until a leader changes the list (Holger's pick C, 4 Dec 2026: the add-ons a new or returning
-      -- player needs most; they are green in the details panel's AddOns list, and a player without them is not ready)
+      -- player needs most; they fill the Required bar in the details panel's AddOns group, and a player without them is not ready)
       settings = { required = { "Pawn", "Questie" } },
       check = function(guid, settings)
           local problems = PR.AddOnProblems(guid, settings.required)
