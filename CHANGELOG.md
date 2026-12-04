@@ -1,9 +1,14 @@
 # AllSet
 
-## 0.84-alpha
+## 0.85-alpha
 
 - **What is in a player's bags.** Click the Bags row in the details panel, or a special bag's row such as Reagent Bag: a bag window opens beside the panel with that player's bags of that type, each bag with its name, its free slots and every slot in order, the item's icon framed in its quality colour and the stack count. Hover an item for the game's own tooltip, random suffix included ("of the Monkey"). Click the same row again, the window's close button or Esc to close it; the other row switches; a side tab shows another player's bags of the same type. The row you clicked has a gold outline, and the bar's tooltip says what a click does.
 - What is in the bags is fetched from the player's AllSet only while the window shows it: "Checking..." for a second or two, then the bags; your own show at once. Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40.
+
+## 0.84-alpha
+
+- **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
+- `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
 
 ## 0.83-alpha
 
