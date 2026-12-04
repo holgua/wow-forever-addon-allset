@@ -708,8 +708,9 @@ end
 -- a change, so that this player's own panel, badge and figure show it at once, and send an F message at most every 30 s
 -- (a check reads them fresh anyway): a change within 30 s of the last F message goes out when the 30 s are over, with
 -- the rows as they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own
--- panel, because the read waited for the send). Nothing is sent before this player's hello. Reagents change with every shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and
--- new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED).
+-- panel, because the read waited for the send). Nothing is sent before this player's hello. Reagents change with every
+-- shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and new ammo goes into the ammo slot
+-- (PLAYER_EQUIPMENT_CHANGED).
 local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, UPDATE_INVENTORY_DURABILITY = true,
                           PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true }
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
