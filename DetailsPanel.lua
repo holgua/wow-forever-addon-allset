@@ -49,10 +49,10 @@ local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
     local key = "Unspent talent points"
-    if PR.RowStatus(guid, "unspentTalentPoints") ~= "here" then
+    local n = PR.Row(guid, "unspentTalentPoints")
+    if not PR.HasRow(guid, "unspentTalentPoints") then
         Add(rows, key, Status(guid, "unspentTalentPoints"))
     else
-        local n = PR.Row(guid, "unspentTalentPoints")
         if not n then Add(rows, key, NOT_GIVEN)
         elseif n == 0 then Look(Add(rows, key, "None"), nil, GREEN_TEXT)
         else
@@ -502,9 +502,8 @@ end
 local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
-    local status = PR.RowStatus(guid, tip.item)
-    local list = status == "here" and PR.Row(guid, tip.item)
-    if not list then T:AddLine(ROW_STATUS[status] or "Unknown", GREY, GREY, GREY)
+    local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
+    if not list then T:AddLine(ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown", GREY, GREY, GREY)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
@@ -515,10 +514,9 @@ function PR.DetailsTipStamp(tip, guid)
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
-    local status = PR.RowStatus(guid, tip.item)
-    local e = status == "here" and PR.players[guid] and PR.players[guid][tip.item]
+    local e = PR.players[guid] and PR.players[guid][tip.item]
     local names = PR.CacheEntry(guid, "game.itemNames")
-    return e and e.fp or status, names and names.updatedAt
+    return e and e.fp or PR.RowStatus(guid, tip.item), names and names.updatedAt
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item

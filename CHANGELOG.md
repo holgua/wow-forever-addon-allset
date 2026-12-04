@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.83-alpha
+
+- **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
+
 ## 0.82-alpha
 
 - **Fixed: health and mana potions dropped for their level.** A potion more than 15 levels below you didn't count, so at level 22 five Lesser Healing Potions showed as none. A potion now counts when it restores at least 10% of your maximum health (a mana potion: mana), and its bar's tooltip says how much: *Lesser Healing Potion ×5, 16% of health*, or *8% of health, too little* under Not counted. Food and drinks still count by level.
