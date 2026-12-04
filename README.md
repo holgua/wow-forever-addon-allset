@@ -1,8 +1,10 @@
 # AllSet
 
-**Is everyone all set? Find out in one click.**
+**Is everyone all set? Know before the first pull, without asking.**
 
-AllSet is a group check for WoW Forever, made for whoever leads groups of new or returning players. In a group, every player on your group frames gets a round badge by itself, when the group forms, someone joins or comes back online, or you log in or reload. Type `/allset` to check again any time:
+You lead a group of new or returning players to a dungeon in WoW Forever. At the door it turns out the tank's chest is at 12% durability, the healer has no drinks, the hunter is out of ammo, someone has three unspent talent points and someone else has no boss mod. You find out at the first wipe, or by asking five people five questions in chat.
+
+AllSet answers those questions on your group frames. Every player gets a round badge by itself, when the group forms, someone joins or comes back online, or you log in or reload; nobody has to type anything. Click a badge to see why: that player's gear, bags, food, potions, trainer spells and add-ons. Your own panel shows what to sort out before you leave town. Type `/allset` to check again any time:
 
 - **Thumbs-up on green** (AllSet's icon): has AllSet and is ready
 - **Thumbs-down on yellow, with an orange frame outline:** not ready

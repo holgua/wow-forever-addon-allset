@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.92-alpha
+
+- **A new description in the game's AddOns list.** It now says what AllSet is for, seeing who is ready for the dungeon without asking, what makes a player not ready, and what a click on a badge shows.
+
 ## 0.91-alpha
 
 - **Fixed: the equipment slots in the details panel had grey frames.** From 0.75-alpha to 0.90-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.

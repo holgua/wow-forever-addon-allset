@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: Badges on your group frames show by themselves who is set up: has AllSet, no AllSet, not ready (a required add-on fails, talent points unspent, gear below 30% durability, no class reagent) or offline. Click a badge for a player's details and bags, the minimap button or character tab for yours.
-## X-Notes-Checked: 0.91-alpha
+## Notes: See who in your group is ready for the dungeon without asking: a badge on each group frame. Not ready: a required add-on missing or off, unspent talent points, gear below 30% durability, no class reagent. Click a badge for their gear, bags, food, potions and trainer spells. Everyone needs AllSet.
+## X-Notes-Checked: 0.92-alpha
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
