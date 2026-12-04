@@ -2,7 +2,8 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
---   Talents    Unspent talent points: "None" in green or "2 unspent" in red
+--   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
+--              when a trainer spell came in after it; Available spells: "None" in green or the number, a tooltip lists them
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
 --   Consumables  Buff food, Plain food, Drinks, Health potions and Mana potions each a bar "3 left" (Drinks and Mana
@@ -44,6 +45,33 @@ end
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
 
+-- The class trainer (Holger, 4 Dec 2026), two rows under Unspent talent points. Last class trainer visit: "Level 16",
+-- red when a trainer spell came in after it (forgotten or due, the same to a leader), green otherwise. Available
+-- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
+-- white (leaving a spell out is the player's choice); its tooltip lists them. Both "Unknown" before AllSet saw the
+-- player at their class trainer, and for an AllSet without these rows; "Checking..." while the row is on its way.
+local SPELLS_TIP = { item = "spells", title = "Available spells" }
+local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Available spells"
+local visitText, countText = {}, {}       -- made once, not on every redraw
+local function TrainerRows(rows, guid)
+    local status = PR.RowStatus(guid, "trainer")
+    local t = status == "here" and PR.Row(guid, "trainer")
+    if not (t and t.known) then
+        local why = status == "pending" and ROW_STATUS.pending or "Unknown"
+        Add(rows, VISIT_KEY, why)
+        Add(rows, SPELLS_KEY, why)
+        return
+    end
+    visitText[t.visit] = visitText[t.visit] or ("Level " .. t.visit)
+    Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, t.new and RED_TEXT or GREEN_TEXT)
+    if t.count == 0 then
+        pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, GREEN_TEXT), SPELLS_TIP)
+    else
+        countText[t.count] = countText[t.count] or tostring(t.count)
+        pool.KeyTip(Add(rows, SPELLS_KEY, countText[t.count]), SPELLS_TIP)
+    end
+end
+
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
 local unspentText = {}
 local function TalentsGroup(guid)
@@ -60,6 +88,7 @@ local function TalentsGroup(guid)
             Look(Add(rows, key, unspentText[n]), nil, RED_TEXT)
         end
     end
+    TrainerRows(rows, guid)
     return Grp("Talents", rows)
 end
 
@@ -481,6 +510,38 @@ local function FoodTooltip(T, guid, tip, list)
         end
     end
 end
+-- Available spells: the ones that came in after the last class trainer visit in red, then the ones left at a visit in
+-- grey, each with the level it needs, then what they cost in all
+function PR.Money(copper)
+    local g, si, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = g .. "g" end
+    if si > 0 then parts[#parts + 1] = si .. "s" end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+    return table.concat(parts, " ")
+end
+local function SpellName(s) return s.rank ~= "" and (s.name .. " (" .. s.rank .. ")") or s.name end
+local function SpellsTooltip(T, guid, list)
+    local t = PR.Row(guid, "trainer")
+    local visit = t and t.known and t.visit or 0
+    local cost = 0
+    for pass = 1, 2 do
+        local header = false
+        for _, s in ipairs(list.spells) do
+            if (pass == 1) == (s.level > visit) then
+                if not header then
+                    T:AddLine(pass == 1 and "New since the last visit" or "Left at a visit", 1, 0.82, 0)
+                    header = true
+                end
+                local c = pass == 1 and RED_TEXT or { GREY, GREY, GREY }
+                T:AddDoubleLine(SpellName(s), "Level " .. s.level, c[1], c[2], c[3], c[1], c[2], c[3])
+                cost = cost + (s.cost or 0)
+            end
+        end
+    end
+    if #list.spells == 0 then T:AddLine("None", GREY, GREY, GREY); return end
+    T:AddDoubleLine("Training cost", PR.Money(cost), 1, 1, 1, 1, 1, 1)
+end
 -- Where this player is on the bar's scale: used slots in percent, or how many are left
 local function BarValue(guid, tip)
     if tip.scale == "bags" then
@@ -507,8 +568,9 @@ local function BarTooltip(tip, guid)
     if not list then T:AddLine(ROW_STATUS[status] or "Unknown", GREY, GREY, GREY)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
+    elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return
     else FoodTooltip(T, guid, tip, list) end
-    ShowBarScale(tip.scale, BarValue(guid, tip))
+    if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
 end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
 function PR.DetailsTipStamp(tip, guid)

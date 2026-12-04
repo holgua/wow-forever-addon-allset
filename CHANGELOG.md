@@ -1,9 +1,15 @@
 # AllSet
 
-## 0.83-alpha
+## 0.84-alpha
 
 - **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
 - `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
+
+## 0.83-alpha
+
+- **Class trainer, in the details panel.** Under Unspent talent points, two new rows. *Last class trainer visit* is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. *Available spells* is how many trainer spells the player has the level for and hasn't learned: *None* in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all.
+- It all comes from the game itself: at each visit AllSet keeps the trainer's list of spells, so nothing has to be updated when WoW Forever changes its trainers. Both rows say *Unknown* until AllSet has seen the player at their class trainer once.
+- The details panel's rows sit 1 px closer together, so the panel still fits a 900 px high screen in one column.
 
 ## 0.82-alpha
 
