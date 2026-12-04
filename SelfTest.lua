@@ -285,7 +285,7 @@ steps[#steps + 1] = function()
     CheckFrame("Details panel", f)
     -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
     -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's slot
-    -- atlas (0.75 to 0.85-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
+    -- atlas (0.75 to 0.86-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
     if PR.DollFrameSource and PR.GAME_SLOT then
         local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(PR.GEAR_SLOT_ATLAS) and true
         local grey, n = {}, 0

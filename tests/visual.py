@@ -323,6 +323,27 @@ def run(ns):
            "(hidden %d times, given its unit %d times)" % (sum(after) - sum(before), (R(model, "setUnits") or 0) - units))
 
     # ------------------------------------------------------------------------------------------------------------
+    # Stale while revalidate (Holger, 4 Dec 2026): Borin announces new equipment, bags and food; until those rows are
+    # here, his panel looks exactly as it did, the rows held, never "Checking..."
+    g.PR.HideDetailsPanel()
+    before = details(w, LEAD, "Borin Stonehand")
+    B = w.guid("Borin Stonehand")
+    fps = dict(x.split("=", 1) for x in w.g("Borin Stonehand").PR.OwnFingerprints().split(",") if x)
+    for i, item in enumerate(("equipment", "space", "food", "bagList", "foodList")):
+        fps[item] = "newer%d" % i
+    g.PR.OnFingerprints(B, c.table_from(fps), True)
+    g.NOW = w.now
+    g.PR.RefreshDetailsPanel()
+    pending = dump(w, LEAD, g.AllSetDetailsPanel)
+    ok(g.PR.RowStatus(B, "equipment") == "pending" and pending == before
+       and not any("Checking..." in (n.get("text") or "") for n in pending),
+       "a newer row on its way: the details panel shows the rows held, exactly as before")
+    add("party-details-borin-newer-on-its-way",
+        "Details panel: Borin while his new equipment, bags and food are on their way (the rows held, unchanged)",
+        pending)
+    g.PR.HideDetailsPanel()
+
+    # ------------------------------------------------------------------------------------------------------------
     # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
     classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
     raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
@@ -342,7 +363,7 @@ def run(ns):
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
         details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
 
-    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.85-alpha on Forever: it looked only
+    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.86-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
                  window=True, slot_frames="bare")]

@@ -1,8 +1,12 @@
 # AllSet
 
+## 0.87-alpha
+
+- **Fixed: the equipment slots in the details panel had grey frames.** From 0.75-alpha to 0.86-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.
+
 ## 0.86-alpha
 
-- **Fixed: the equipment slots in the details panel had grey frames.** From 0.75-alpha to 0.85-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. `/allset selftest` now fails if any slot still has a grey frame.
+- **No more "Checking..." while a player's gear, bags or food update.** When a party member's equipment, bags or consumables change, their details panel keeps showing what AllSet already has (the paper doll, the bars, the bar tooltips' lists) until the new data arrives, then switches to it. Before, the paper doll and the bars gave way to "Checking..." for a moment every time. Badges keep their verdict meanwhile too, and the debug panel marks such a value "newer on its way".
 
 ## 0.85-alpha
 

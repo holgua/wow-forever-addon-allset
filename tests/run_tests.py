@@ -1512,6 +1512,48 @@ check(V(o, "Equipment/Head") == "Gear 1 · iLvl 24 · 6 of 60 (10%)"
       and V(o, "Equipment/Chest") == "Gear 5 · iLvl 27 · 100 of 100 (100%)",
       "panel: the new durability: " + G(o, "Equipment"))
 check(len(w36.prints(LEAD)) == prints, "a durability change writes no chat line")
+# Stale while revalidate (Holger, 4 Dec 2026): another change while the leader looks at Borin's details panel. Until the
+# new row is here, the panel, the debug panel and the badge keep the row held, never "Checking..."
+B36 = w36.guid("Borin Stonehand")
+gl36.PR.HideDebugPanel()
+gl36.PR.ShowDetailsPanel(B36)
+before36 = w36.details(LEAD)
+check(before36["doll"] and "Wear & tear" in str(before36["groups"]), "stale while revalidate: setup, the doll is drawn")
+w36.now += 40; w36.run(0)                       # frequent rows are announced at most every 30 s
+gb36.DURABILITY[1][1] = 30
+w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+for _ in range(40):                              # read again 1 s later, then the F message; stop once it is heard
+    w36.run(0.05)
+    if gl36.PR.RowStatus(B36, "equipment") == "pending":
+        break
+e36 = gl36.PR.CacheEntry(B36, "equipment")
+check(gl36.PR.RowStatus(B36, "equipment") == "pending" and e36.heard != e36.fp,
+      "stale while revalidate: setup, the new fingerprint is heard and the row isn't here yet")
+mid36 = w36.details(LEAD)
+check(mid36["groups"] == before36["groups"] and mid36["doll"] == before36["doll"] and mid36["bars"] == before36["bars"]
+      and "Checking..." not in str(mid36["rows"]),
+      "stale while revalidate: the details panel keeps the paper doll and bars held while the new row arrives: %r"
+      % mid36["groups"])
+row36 = gl36.PR.Row(B36, "equipment")
+check(row36 is not None and row36.slots[1].durability[1] == 6,
+      "stale while revalidate: PR.Row hands out the row held while a newer one is pending")
+check(w36.badge(LEAD, "Borin Stonehand")[0] == "notready",
+      "stale while revalidate: the badge keeps its verdict from the row held")
+dbg36 = w36.open(LEAD, "Borin Stonehand")
+head36 = dbg36["rows"].get("Equipment/Head") or ""
+check(head36.startswith("Gear 1 · iLvl 24 · 6 of 60 (10%) · network, ") and head36.endswith(" · newer on its way"),
+      "stale while revalidate: the debug panel shows the row held and that a newer one is on its way: %r" % head36)
+gl36.PR.HideDebugPanel()
+gl36.PR.ShowDetailsPanel(B36)
+w36.run(2)
+after36 = w36.details(LEAD)
+check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipment").slots[1].durability[1] == 30
+      and after36["doll"] != before36["doll"],
+      "stale while revalidate: the new row replaces the one held once it is here")
+check(not w36.open(LEAD, "Borin Stonehand")["rows"]["Equipment/Head"].endswith("newer on its way"),
+      "stale while revalidate: the debug panel's note goes once the newest row is here")
+gl36.PR.HideDebugPanel()
+gl36.PR.HideDetailsPanel()
 # Repaired: green again
 gb36.DURABILITY[1][1] = 60
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(31)
@@ -2565,7 +2607,7 @@ for frames_ in (True, "outside"):
               "frame from CharacterFrame.xml, the others take the game's: %r" % [dsf[1]["frame"], dsf[2]["frame"]])
 # Forever's own slot buttons (Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026) draw nothing behind
 # the button itself: the frame is the atlas UI-Character-Info-GearSlot on the button's child BorderFrame, 1 x 1 and
-# centred on it. 0.75 to 0.85-alpha looked only on the button and drew the grey retail frames in game (Holger's
+# centred on it. 0.75 to 0.86-alpha looked only on the button and drew the grey retail frames in game (Holger's
 # screenshot, 4 Dec 2026)
 GEAR = ("UI-Character-Info-GearSlot", 47, 47, "CENTER", 0, 0, 0, 0, 1)
 wfv = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="forever")])
@@ -3329,10 +3371,14 @@ w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
 t = tip_lines(w47b, LEAD, "Consumables/Plain food")
-check(t[1] == "Checking...", "tooltips: an older list isn't shown as the current one: %r" % t)
+check(t[1] == "|cffffffffItem 4542|r |cffffffff×14|r  Level 15",
+      "tooltips: while the new list is on its way, the last one held is shown, not Checking...: %r" % t)
+start = len(w47b.sent)
 w47b.run(2)
+check([m.split(";")[0] for m in kinds_sent(w47b, start)] == ["K", "I"],
+      "tooltips: the list held is shown and the new one is still asked for: %r" % kinds_sent(w47b, start))
 t = tip_now(w47b, LEAD)
-check(t[1] == "|cffffffffItem 4542|r |cffffffff×13|r  Level 15", "tooltips: the new list: %r" % t)
+check(t[1] == "|cffffffffItem 4542|r |cffffffff×13|r  Level 15", "tooltips: the new list replaces it by itself: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 # Your own panel: your own lists, nothing sent
 start = len(w47b.sent)
