@@ -3881,6 +3881,20 @@ check(saved.level == 18 and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost 
 check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
       and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
       "trainer: its filters and headers are put back as the player left them")
+# A client whose filter call takes true/false only (Holger's error, 0.104-alpha), the player's own filter state false
+gc48.TRAINER_FILTER_BOOLEAN_ONLY = True
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+gc48.TRAINER_FILTER.used = False
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.AllSetDB.trainer[C].level == 18 and gc48.TRAINER_FILTER.unavailable is False
+      and gc48.TRAINER_FILTER.used is False and gc48.TRAINER_FILTER.available is True,
+      "trainer: a client taking only true/false for a filter: no error, the visit is kept, the player's filters put back")
+gc48.TRAINER_FILTER_BOOLEAN_ONLY = None
+gc48.TRAINER_FILTER.used = True
+gc48.TRAINER_FILTER.unavailable = False
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "2_18_-",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
