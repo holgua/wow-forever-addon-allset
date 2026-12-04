@@ -118,6 +118,18 @@ def run(ns):
         w.details(LEAD)
         add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
+    # The bag window (Holger, 4 Dec 2026): a click on Borin's Bags row, then on his Reagent Bag row
+    details(w, LEAD, "Borin Stonehand")
+    for row, sid, what in (("Bags/Bags", "bags", "Bags"), ("Bags/Reagent Bag", "reagent-bag", "Reagent Bag")):
+        ok(g.DEBUG_CLICK(row, "bar"), "the details panel's %s row takes a click" % row)
+        w.run(3)
+        g.NOW = w.now
+        g.PR.RefreshDetailsPanel()
+        bags = g.DEBUG_BAGS()
+        ok(bags.shown and bags.status is False, "the bag window shows Borin's %s once they are here" % what)
+        add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
+            dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
+    g.PR.bagWindow.Hide(g.PR.bagWindow)
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Equipment/Wear & tear", 0, "AllSetDetailsPanel", True)
     add("tooltip-wear-total", "Tooltip: Cira's Wear & tear row", tooltip(w, LEAD))

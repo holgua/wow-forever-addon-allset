@@ -1,5 +1,5 @@
 -- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens your
--- details panel for a moment, asks you to open the character window (it never opens or closes the game's windows
+-- details panel and your bag window for a moment, asks you to open the character window (it never opens or closes the game's windows
 -- itself: that taints them), reads back where the game put each frame, and checks what the
 -- test client can't: the game's own frames (group frames, the character sheet, the minimap), its textures, and the 3D
 -- character.
@@ -278,6 +278,23 @@ steps[#steps + 1] = function()
             or ("3D character: hidden %d times in 2 s while the panel redrew (it flickers)"):format(hides))
     else
         Report(true, "3D character: not shown for you (the class crest instead), not looked at")
+    end
+    -- the bag window, as a click on your Bags row opens it
+    if PR.ToggleBagWindow and PR.detailsPanel.guid then PR.ToggleBagWindow(PR.detailsPanel.guid, "") end
+    return 0.6
+end
+steps[#steps + 1] = function()
+    local f, panel = PR.bagWindow, PR.detailsPanel
+    if f then
+        if not Visible(f) then
+            Report(false, "Bag window: didn't open")
+        else
+            CheckFrame("Bag window", f)
+            local rb, rp = Rect(f), Rect(panel)
+            local ok = rb and rp and not Overlap(rb, rp, 1)
+            Report(ok, ok and "Bag window: beside the details panel" or "Bag window: over the details panel")
+            Shot()
+        end
     end
     PR.HideDetailsPanel()
     return 0

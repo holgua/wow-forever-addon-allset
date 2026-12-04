@@ -205,6 +205,7 @@ local QUALITY_RGB = {}
 for q, hex in pairs(QUALITY) do
     QUALITY_RGB[q] = { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
 end
+PR.QUALITY, PR.QUALITY_RGB = QUALITY, QUALITY_RGB          -- the bag window's too
 local function ItemName(guid, s)
     local names, quals = PR.Get(guid, "game.itemNames"), PR.Get(guid, "game.itemQualities")
     local name = s.itemID and names and names[s.itemID]
@@ -374,6 +375,8 @@ PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.TOTAL_WEAR_TEXT = "The wear & tear of every equipped item, each counted as much as the game makes its slot worth: "
     .. "head, chest, legs and the main hand most, rings and neck least."
 PR.SHIFT_TEXT = "Shift: how it is worked out"
+PR.BAGS_CLICK_TEXT = "Click: what is in them"
+PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
 PR.WEAR_TEXT = "Wear & tear is the worse of two things: durability lost, and age (levels the item is behind its wearer). "
     .. "Age wears faster at higher levels; better items last longer."
 
@@ -502,6 +505,10 @@ local function BarTooltip(tip, guid)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
+    if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
+        local open = PR.BagWindowShows and PR.BagWindowShows(tip.bagKind or "")
+        T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, 0.25, 0.9, 0.25)
+    end
     ShowBarScale(tip.scale, BarValue(guid, tip))
 end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
@@ -910,11 +917,27 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, p
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
+                            -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)
+                            click = function(tip, guid)
+                                if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then
+                                    PR.ToggleBagWindow(guid, tip.bagKind or "")
+                                end
+                            end,
+                            selected = function(tip)
+                                return type(tip) == "table" and tip.item == "bagList" and PR.BagWindowShows ~= nil
+                                    and PR.BagWindowShows(tip.bagKind or "")
+                            end,
                             refresh = function() PR.RefreshDetailsPanel() end })
 PR.detailsPanel = f
 
-function PR.RefreshDetailsPanel() f.Refresh() end
-function PR.HideDetailsPanel() f:Hide() end
+function PR.RefreshDetailsPanel()
+    f.Refresh()
+    if PR.RefreshBagWindow then PR.RefreshBagWindow() end
+end
+function PR.HideDetailsPanel()
+    f:Hide()
+    if PR.bagWindow then PR.bagWindow:Hide() end
+end
 
 -- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
 -- minimap button

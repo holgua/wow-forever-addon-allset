@@ -214,6 +214,9 @@ function GameTooltip:AddDoubleLine(l, rt, lr, lg, lb, r, g, b)
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
     if RECORD then self.doubles[#self.lines] = { l, rt, lr or 1, lg or 0.82, lb or 0 } end      -- the visual tests
 end
+-- The game's item tooltip: which item it was asked for (the bag window's slots)
+function GameTooltip:SetItemByID(id) self.item = "id:" .. id end
+function GameTooltip:SetHyperlink(link) self.item = link end
 function GameTooltip:SetMinimumWidth(w) if RECORD then self.minWidth = w end end
 -- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
 -- 3 Dec 2026), so it must never be called
@@ -354,7 +357,11 @@ if not BAGS_MISSING then
         ContainerIDToInventoryID = function(bag) return 30 + bag end,
         GetContainerItemInfo = function(bag, slot)
             local c = CONTENTS[bag] and CONTENTS[bag][slot]
-            if c then return { itemID = c[1], stackCount = c[2], hyperlink = "|Hitem:" .. c[1] .. "|h" } end
+            if c then      -- c[3]: a random suffix ID, in the link where the game puts it
+                local link = c[3] and ("|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:20:0|h[Item]|h|r"):format(c[1], c[3])
+                    or ("|Hitem:" .. c[1] .. "|h")
+                return { itemID = c[1], stackCount = c[2], hyperlink = link }
+            end
         end,
     }
 end
@@ -440,7 +447,7 @@ if not PET_API_MISSING then
         end,
     }
 end
--- What is in the bags: Python sets CONTENTS = { [bag] = { [slot] = { itemID, count } } }
+-- What is in the bags: Python sets CONTENTS = { [bag] = { [slot] = { itemID, count, suffix ID or nil } } }
 CONTENTS = CONTENTS or {}
 RETRIEVING_ITEM_INFO = "Retrieving item information"
 LOAD_REQUESTS = {}
@@ -848,6 +855,53 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
             return { lines = GameTooltip.lines, colors = GameTooltip.colors }
         end
     end
+end
+-- A left click on a row's bar ("bar") or key (0) in the details panel (or the panel named), by its path: "Bags/Bags"
+function DEBUG_CLICK(rowPath, index, frameName)
+    local f = _G[frameName or "AllSetDetailsPanel"]
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
+            local l = d.obj
+            local target = index == "bar" and rawget(l, "bar") or rawget(l, "keyHover")
+            if not (target and target.shown and target.sc.OnMouseUp) then return false end
+            target.sc.OnMouseUp(target, "LeftButton")
+            return true
+        end
+    end
+    return false
+end
+-- Whether a row of the details panel shows the gold outline of what a click opened
+function DEBUG_ROW_SELECTED(rowPath, frameName)
+    local f = _G[frameName or "AllSetDetailsPanel"]
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
+            local sel = rawget(d.obj, "sel")
+            return sel ~= nil and sel.shown
+        end
+    end
+    return nil
+end
+-- The bag window as drawn: { shown, title, status, bags = { "name  2 / 16 free" }, slots = { "id xN" or "" per slot } }
+function DEBUG_BAGS()
+    local f = AllSetBagWindow
+    local out = { shown = f.shown, title = f.title.text, status = rawget(f.status, "shown") and f.status.text or false,
+                  bags = {}, slots = {}, cells = {} }
+    for _, h in ipairs(f.heads) do
+        if h.name.shown then out.bags[#out.bags + 1] = h.name.text .. "  " .. h.free.text end
+    end
+    for _, s in ipairs(f.slots) do
+        if s.shown then
+            local t = ""
+            if rawget(s.icon, "shown") then
+                t = tostring(rawget(s, "itemID") or "?") .. (rawget(s.count, "shown") and (" x" .. s.count.text) or "")
+            end
+            out.slots[#out.slots + 1] = t
+            out.cells[#out.cells + 1] = s
+        end
+    end
+    return out
 end
 -- Click a category bar or subcategory in the debug panel (or the panel named) by its path: "AddOns", "Cache/addons"
 function DEBUG_TOGGLE(path, frameName)
