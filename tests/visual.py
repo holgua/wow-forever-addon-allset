@@ -202,6 +202,17 @@ def run(ns):
         add("tooltip-weapon-skills", "Tooltip: Borin's Weapon skills bar (where to learn the missing ones)", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
+    # Every row's tooltip on the whole row (Holger, 4 Dec 2026, as Condition's already was): from the key's left edge
+    # across the gap to the value's or bar's right edge, and as tall as the key and the value
+    hovers = json.loads(g.ENC(g.ROW_HOVERS("AllSetDetailsPanel")))
+    bad = []
+    for r in hovers:
+        h, parts = r.get("hover"), [x for x in (r.get("keyRect"), r.get("value"), r.get("bar")) if x]
+        if not h or not all(_inside(x, h) for x in parts) or not parts or abs(h[0] - r["keyRect"][0]) > 0.5:
+            bad.append("%s/%s: %r over %r" % (r["path"], r["key"], h, parts))
+    paths = {r["path"] + "/" + r["key"] for r in hovers}
+    ok(not bad and {"Talents/Spells to learn", "Talents/Talent trees", "Equipment/Condition"} <= paths,
+       "every row's tooltip is on the whole row, key, gap and value (%d rows) %s" % (len(hovers), bad[:3]))
     g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
     w.run(2)
     w.details(LEAD)

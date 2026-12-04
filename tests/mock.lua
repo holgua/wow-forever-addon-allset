@@ -476,9 +476,11 @@ local function TrainerList()
     return out
 end
 GetNumTrainerServices = function() return #TrainerList() end
+-- Forever's order (Holger's level 22 Paladin, 4 Dec 2026): name, type, icon, as on the modern client; no rank. A
+-- header's 4th value, whether it is open, is an assumption (Forever's Paladin trainer showed no header).
 GetTrainerServiceInfo = function(i)
     local s = TrainerList()[i]
-    if s then return s.name, s.rank or "", s.kind, s.kind == "header" and not s.collapsed or nil end
+    if s then return s.name, s.kind, s.icon, s.kind == "header" and not s.collapsed or nil end
 end
 GetTrainerServiceLevelReq = function(i) local s = TrainerList()[i]; return s and s.level or 0 end
 GetTrainerServiceCost = function(i) local s = TrainerList()[i]; return s and s.cost or 0, 0 end
