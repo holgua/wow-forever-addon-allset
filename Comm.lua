@@ -468,8 +468,8 @@ end
 function PR.OnAddonMessage(text, channel, sender)
     local kind, m = PR.Decode(text)
     local protocol = kind and tonumber(m.protocol)
-    -- Protocol 3 on: every message starts with the protocol and the sender's id. An older layout (protocol 2 and 1,
-    -- before 0.105-alpha: "H;2;<version>;<GUID>;...", "A;<checkId>;2;...") has no such id: its sender by name only.
+    -- Protocol 3 on: every message starts with the protocol and the sender's id. An older layout (protocols 2 and 1:
+    -- "H;2;<version>;<GUID>;...", "A;<checkId>;2;...") has no such id: its sender by name only.
     local layout3 = protocol and protocol >= 3 and m.id and #m.id == 8
     if not kind and text and text:byte(1) == 65 and text:byte(2) == 59 then kind, protocol = "A", 2 end   -- "A;"
     if not kind or not protocol then return end                -- a type this AllSet doesn't know: ignored on purpose
