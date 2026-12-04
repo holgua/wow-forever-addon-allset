@@ -3146,10 +3146,45 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
 SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
            "Empty slots  9"]
-check(tip[0] == SUMMARY + [g47.PR.TOTAL_WEAR_TEXT, "Shift: how it is worked out"]
-      and tip[1] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), GOLD, (0.25, 0.9, 0.25)]
+check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
+      and tip[1][:6] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
-      "details: its tooltip: wear & tear, the worst item, how many are red, how it is totalled, Shift for more: %r" % (tip,))
+      "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the map: %r"
+      % (tip,))
+# Where every item sits (Holger's pick A, 4 Dec 2026): a map over empty lines at the tooltip's bottom, age across,
+# durability up; shoulders (age 1, 70 / 70), chest (age 9, 20 / 100) and the ring (age 16, no durability: the strip on
+# top) by their icons, sized by slot weight; the ring, the worst item, framed in white; the 9 empty slots he could
+# fill in the red corner, framed in red, with "Empty"
+mf = g47.PR.wearMap
+mkids = [k for k in mf.children.values() if k.shown]
+micons = [k for k in mkids if k.kind == "Texture" and k.layer == "OVERLAY"]
+mtexts = [k.text for k in mkids if k.kind == "FontString"]
+LIM21 = 20 - 12 * 11 / 50
+MX = lambda share: 44 + min(1, share) * (428 - 44)
+MY = lambda d: -226 + d * 180 / 100
+def mcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2), k.w + 2)
+items_ = [mcentre(k) for k in micons if "FakeSlot" not in str(k.tex) and "PaperDoll" not in str(k.tex)]
+empties_ = [k for k in micons if "PaperDoll" in str(k.tex)]
+check(mf.shown and w47.clients[LEAD].eval("PR.wearMap.parent == GameTooltip") and mf.w == 440 and (mf.point, mf.relPoint, mf.x, mf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
+      and len(tip[0]) - 6 == -(-mf.h // 12),
+      "details: the map over empty lines at the tooltip's bottom, 440 px wide: %r" % ((mf.shown, mf.w, mf.h),))
+check(sorted(items_) == sorted([(round(MX(1 / LIM21), 2), MY(100), 18), (round(MX(9 / LIM21), 2), MY(20), 22),
+                                (round(MX(16 / LIM21), 2), -27, 15)]),
+      "details: the map: each item at its age and durability, sized by slot weight, the ring in the strip: %r" % items_)
+check(len(empties_) == 9 and "Empty" in mtexts and "None" in mtexts and "Durability" in mtexts
+      and g47.PR.MAP_AGE_TEXT in mtexts and ["100%", "50%", "30%", "0%"] == [t_ for t_ in mtexts if t_.endswith("%")]
+      and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in mtexts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")],
+      "details: the map: 9 empty slots, its labels and ticks: %d %r" % (len(empties_), mtexts))
+white = [k for k in mkids if k.kind == "Texture" and k.layer == "BORDER" and (k.r, k.g, k.b) == (1, 1, 1)]
+rx, ry, _ = [c for c in items_ if c[2] == 15][0]
+check(len(white) == 1 and round(white[0].x + white[0].w / 2, 2) == rx and white[0].w == 21,
+      "details: the map: the worst item, the ring, framed in white: %r" % [(k.x, k.w) for k in white])
+# the bands: green up to a quarter of the age limit and from 50%, yellow to half and the durability minimum, red beyond
+bands = sorted((round(k.x), round(k.y), round(k.w), round(k.h), (k.r, k.g, k.b)) for k in mkids
+               if k.kind == "Texture" and k.layer == "BACKGROUND" and k.y <= -46)
+check(bands == sorted([(44, -46, 96, 90, GREEN), (140, -46, 96, 126, YELLOW), (44, -136, 96, 36, YELLOW),
+                       (236, -46, 192, 180, RED), (44, -172, 192, 54, RED)]),
+      "details: the map's colours are boxes nested in the top left corner: %r" % bands)
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
 c47 = w47.clients[LEAD]
 c47.execute("SHIFT_DOWN = true")
@@ -3181,7 +3216,7 @@ ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
 check(len(gold_curve) == 3 and ys == sorted(ys),
       "details: Shift: the age curve falls from 100%% left at the top to none at the bottom, like the bars: %r" % ys)
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
-check(not cf.shown, "details: Shift: the charts go with the tooltip")
+check(not cf.shown and not g47.PR.wearMap.shown, "details: Shift: the charts go with the tooltip, the map isn't shown")
 # Shift let go and pressed while the tooltip shows: filled again at once
 c47.execute("SHIFT_DOWN = false")
 t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
@@ -3194,8 +3229,8 @@ check(lines[:5] == SUMMARY and lines[5] == " " and g47.PR.wearCharts.shown,
 c47.execute("SHIFT_DOWN = false")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
 lines = list(g47.GameTooltip.lines.values())
-check(lines[-1] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown,
-      "details: letting go of Shift brings the short tooltip back: %r" % (lines,))
+check(lines[5] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown and g47.PR.wearMap.shown,
+      "details: letting go of Shift brings the short tooltip and the map back: %r" % (lines,))
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
                                                          0.7, 0.55, 1, 0.55, 0.55, 0],

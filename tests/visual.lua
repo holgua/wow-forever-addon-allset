@@ -45,7 +45,9 @@ end
 function TEXT_SIZE(fs)
     local text = rawget(fs, "text") or ""
     local size = FONT_OF(fs)
+    -- a width of 0 is no width in the game: the text is as wide as it is (the charts' labels, SetWidth(0))
     local w = rawget(fs, "w")
+    if w == 0 then w = nil end
     local widest = 0
     for para in (PLAIN(text) .. "\n"):gmatch("(.-)\n") do widest = math.max(widest, #para) end
     local natural = widest * size * CHAR_W
