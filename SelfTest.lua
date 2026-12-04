@@ -261,6 +261,26 @@ steps[#steps + 1] = function()
         return 0
     end
     CheckFrame("Details panel", f)
+    -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
+    -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's slot
+    -- atlas (0.75 to 0.81-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
+    if PR.DollFrameSource and PR.GAME_SLOT then
+        local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(PR.GEAR_SLOT_ATLAS) and true
+        local grey, n = {}, 0
+        for slot = 1, 19 do
+            local source = PR.DollFrameSource(slot)
+            if source ~= "retail" then n = n + 1
+            elseif atlas or _G[PR.GAME_SLOT[slot]] then grey[#grey + 1] = PR.SlotName(slot) end
+        end
+        if #grey > 0 then
+            Report(false, ("Equipment slots: %d in the grey retail frame, not the character window's: %s")
+                :format(#grey, table.concat(grey, ", ")))
+        elseif n > 0 then
+            Report(true, ("Equipment slots: %d in the character window's frame"):format(n))
+        else
+            Report(true, "Equipment slots: the game has no slot frames of its own, not looked at")
+        end
+    end
     Shot()
     local m = Model(f)
     hides = 0

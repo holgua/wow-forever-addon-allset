@@ -614,10 +614,34 @@ if CHARACTER_SHEET ~= false then
     -- Forever's frame for the item slots, above the character model (PAPERDOLL_ITEMS_FRAME = false: a client without it)
     if PAPERDOLL_ITEMS_FRAME ~= false then PaperDollItemsFrame = CreateFrame("Frame", "PaperDollItemsFrame", PaperDollFrame) end
     CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollItemsFrame or PaperDollFrame)
-    -- GAME_SLOT_FRAMES: every slot button of the character window with a frame behind it, as Forever draws them: a
-    -- bronze frame on the button, a cap below the main hand placed on that frame, the icon above them; "outside": the
-    -- head's frame placed on something AllSet can't follow (the window)
-    if GAME_SLOT_FRAMES then
+    -- GAME_SLOT_FRAMES: every slot button of the character window with a frame behind it.
+    -- "forever": as Forever's PaperDollItemSlotButtonTemplate draws it (Blizzard_UIPanels_Game/Camelot/
+    -- PaperDollFrame.xml, read 4 Dec 2026): no background texture on the button itself, a 1 x 1 child frame
+    -- BorderFrame centred on it, and on that the atlas UI-Character-Info-GearSlot centred at its own size (47 x 47
+    -- here, a stand-in: the atlas's real size is the game's).
+    -- "bare": the slot buttons with nothing behind them (what 0.75 to 0.81-alpha found on Forever, looking only on the
+    -- button). true: a frame texture on the button itself, a cap below the main hand placed on that frame, the icon
+    -- above them; "outside": the same, the head's frame placed on something AllSet can't follow (the window)
+    if GAME_SLOT_FRAMES == "forever" or GAME_SLOT_FRAMES == "bare" then
+        local names = { "CharacterHeadSlot", "CharacterNeckSlot", "CharacterShoulderSlot", "CharacterShirtSlot",
+                        "CharacterChestSlot", "CharacterWaistSlot", "CharacterLegsSlot", "CharacterFeetSlot",
+                        "CharacterWristSlot", "CharacterHandsSlot", "CharacterFinger0Slot", "CharacterFinger1Slot",
+                        "CharacterTrinket0Slot", "CharacterTrinket1Slot", "CharacterBackSlot", "CharacterMainHandSlot",
+                        "CharacterSecondaryHandSlot", "CharacterRangedSlot", "CharacterTabardSlot" }
+        for _, name in ipairs(names) do
+            local b = _G[name] or CreateFrame("Button", name, PaperDollItemsFrame or PaperDollFrame)
+            _G[name] = b
+            local icon = b:CreateTexture(nil, "BORDER"); icon:SetTexture("Interface\\FakeSlot\\Empty"); b.icon = icon
+            icon:SetAllPoints()
+            if GAME_SLOT_FRAMES == "forever" then
+                local bf = CreateFrame("Frame", nil, b)
+                bf:SetSize(1, 1); bf:SetPoint("CENTER")
+                b.BorderFrame = bf
+                local t = bf:CreateTexture(nil, "BACKGROUND")
+                t:SetAtlas("UI-Character-Info-GearSlot"); t:SetSize(47, 47); t:SetPoint("CENTER")
+            end
+        end
+    elseif GAME_SLOT_FRAMES then
         local names = { "CharacterHeadSlot", "CharacterNeckSlot", "CharacterShoulderSlot", "CharacterShirtSlot",
                         "CharacterChestSlot", "CharacterWaistSlot", "CharacterLegsSlot", "CharacterFeetSlot",
                         "CharacterWristSlot", "CharacterHandsSlot", "CharacterFinger0Slot", "CharacterFinger1Slot",
