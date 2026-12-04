@@ -233,10 +233,19 @@ def run(ns):
     g.PR.RefreshDebugPanel()
     add("party-debug-network", "Debug panel: the Network tab (Now, Last check, Traffic, Messages)",
         dump(w, LEAD, g.AllSetDebugPanel))
+    # A fixed changelog, so the picture doesn't change with every release (which writes Changelog.lua anew)
+    real_changelog = g.PR.CHANGELOG
+    c.execute("""PR.CHANGELOG = {
+        { "0.12-alpha", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it with that player's bags, every slot in order." },
+                          { "", "Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40." } } },
+        { "0.11-alpha", { { "Potion rows that say what they count.", "Only potions strong enough to matter count." } } },
+        { "0.10-alpha", { { "", "No change for players." } } } }
+        for i = 9, 1, -1 do PR.CHANGELOG[#PR.CHANGELOG + 1] = { "0." .. i .. "-alpha", { { "", "Version " .. i .. "." } } } end""")
     g.DEBUG_TAB("Changelog")
     g.PR.RefreshDebugPanel()
     add("party-debug-changelog", "Debug panel: the Changelog tab (the newest version open, the others closed)",
         dump(w, LEAD, g.AllSetDebugPanel))
+    g.PR.CHANGELOG = real_changelog
     g.DEBUG_TAB("Player")
     g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
