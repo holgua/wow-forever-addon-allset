@@ -1,10 +1,18 @@
 # AllSet
 
-## 0.80-alpha
+## 0.82-alpha
 
 - **Class trainer, in the details panel.** Under Unspent talent points, two new rows. *Last class trainer visit* is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. *Available spells* is how many trainer spells the player has the level for and hasn't learned: *None* in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all.
 - It all comes from the game itself: at each visit AllSet keeps the trainer's list of spells, so nothing has to be updated when WoW Forever changes its trainers. Both rows say *Unknown* until AllSet has seen the player at their class trainer once.
 - The details panel's rows sit 1 px closer together, so the panel still fits a 900 px high screen in one column.
+
+## 0.81-alpha
+
+- **Wider wear & tear bars.** The bar beside each equipment slot in the details panel is 1 px wider, 7 instead of 6, grown toward the character, so it is easier to read. The weapons' bar stays 5 px: it already fills the gap between them.
+
+## 0.80-alpha
+
+- **Worn out at a level.** An item's tooltip now says at which character level the item is worn out by age, "Worn out at level 32", instead of how many levels behind its wearer that happens ("17.1 levels" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says "Not before level 60"; a shirt or tabard "Never".
 
 ## 0.79-alpha
 
