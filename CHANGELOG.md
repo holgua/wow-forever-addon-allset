@@ -1,9 +1,13 @@
 # AllSet
 
-## 0.82-alpha
+## 0.83-alpha
 
 - **The AllSet tab on the character window is back.** Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing.
 - `/allset selftest` now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one.
+
+## 0.82-alpha
+
+- **Fixed: health and mana potions dropped for their level.** A potion more than 15 levels below you didn't count, so at level 22 five Lesser Healing Potions showed as none. A potion now counts when it restores at least 10% of your maximum health (a mana potion: mana), and its bar's tooltip says how much: *Lesser Healing Potion ×5, 16% of health*, or *8% of health, too little* under Not counted. Food and drinks still count by level.
 
 ## 0.81-alpha
 

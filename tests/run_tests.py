@@ -1864,7 +1864,8 @@ gc41.PR.RefreshOwnRows("food")
 check(gc41.PR.OwnRow("food").value == "0,16,20,0,0", "food: back as before")
 
 # Health and mana potions (Holger, 3 Dec 2026): Consumable > Potion items whose "Use:" line restores health or mana, at
-# most 15 levels below the player, counted in the food row. Cira is a level 19 druid.
+# least 10% of the player's maximum health or mana (4 Dec 2026), counted in the food row. Cira is a level 19 druid,
+# 895 health and 1000 mana in the fake client.
 _cc = w41.clients["Cira Moonwhisper"]
 _potions = {5: [929, 3], 6: [858, 5], 7: [1710, 2], 8: [2455, 2], 9: [2456, 1], 10: [2459, 4], 11: [3382, 6],
             12: [5512, 1], 13: [2454, 3], 14: [1251, 10]}
@@ -1872,9 +1873,10 @@ for slot_, item_ in _potions.items():
     gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
 for _ in range(3):                                   # the potions that restore nothing are read 3 times, then left
     gc41.PR.RefreshOwnRows("food")
-check(gc41.PR.OwnRow("food").value == "0,16,20,4,3",
-      "potions: 3 Healing Potions (level 12) and a Rejuvenation Potion are health potions, 2 Minor Mana Potions and the "
-      "Rejuvenation Potion mana potions; a Lesser Healing Potion (3) is too low, a Greater one (21) too high; Swiftness, "
+check(gc41.PR.OwnRow("food").value == "0,16,20,9,3",
+      "potions: 3 Healing Potions (level 12), 5 Lesser Healing Potions (level 3, 160 of 895 health, 18%%) and a "
+      "Rejuvenation Potion are health potions, 2 Minor Mana Potions and the "
+      "Rejuvenation Potion mana potions; a Greater one (21) too high; Swiftness, "
       "Troll's Blood (regenerates), a Healthstone, an elixir and a bandage are no potions: %r" % gc41.PR.OwnRow("food").value)
 check(not gc41.PR.FoodPending(), "potions: nothing left waiting after 3 reads")
 for slot_ in _potions:                               # out of the bags and back in: a change to announce
@@ -1884,16 +1886,16 @@ for slot_, item_ in _potions.items():
     gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
-check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20,4,3"), "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
+check(food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,20,9,3"), "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
 gl41 = w41.g(LEAD)
 gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
-check(dc["rows"]["Consumables/Health potions"] == "4 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
-      and dc["bars"]["Consumables/Health potions"][:2] == (4, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
+check(dc["rows"]["Consumables/Health potions"] == "9 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
+      and dc["bars"]["Consumables/Health potions"][:2] == (5, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
       "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
 d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
-check(re.search(r"; Health potions = 4 · network, \d+ s ago; Mana potions = 3 · network, \d+ s ago$", fg) is not None,
+check(re.search(r"; Health potions = 9 · network, \d+ s ago; Mana potions = 3 · network, \d+ s ago$", fg) is not None,
       "potions: the debug panel's counts with source and age: %r" % fg)
 # A food row from an AllSet before potions: three counts, the potion rows say older AllSet
 _cc.execute("AllSet.readFood = AllSet.ITEM_BY_NAME.food.read; AllSet.ITEM_BY_NAME.food.read = function() return '0,16,20' end")
@@ -2436,7 +2438,8 @@ def details_party():
     # with durability, a ring without
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
-    # Healing Potion (level 12) and Lesser Mana Potion (14) fit level 21, Minor Mana Potion (5) is too low
+    # Healing Potion (level 12, 32% of 985 health), Lesser Mana Potion (14, 32% of 1000 mana) and Minor Mana Potion (5,
+    # 16%) fit level 21
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
     p[0]["durability"] = {3: [70, 70], 5: [20, 100]}
     p[0]["equipped"] = {3: 27, 5: 25, 11: 22}
@@ -2475,7 +2478,7 @@ check(dp["groups"][1] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][1])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 check(dp["groups"][2] == "Consumables: Buff food = 51 left; Plain food = 10 left; Drinks = 0 left; "
-      "Health potions = 2 left; Mana potions = 6 left",
+      "Health potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][2])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
@@ -3124,9 +3127,10 @@ g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
 # a check never asks for them
 def tips_party():
     p = party()
-    # Borin, warrior level 20 (no mana): backpack, a 20-slot bag and a reagent bag; buff food (Blood Sausage, level 15),
-    # Cornbread (15) in two bags, Bread (level 1, too low), Melon Juice (a drink: no mana, left out), Minor Healing
-    # Potion (1, too low), Healing Potion (12), a Healthstone (never counted), Greater Healing Potion (21, too high),
+    # Borin, warrior level 20 (no mana, 940 health): backpack, a 20-slot bag and a reagent bag; buff food (Blood
+    # Sausage, level 15), Cornbread (15) in two bags, Bread (level 1, too low), Melon Juice (a drink: no mana, left
+    # out), Minor Healing Potion (80 health, 9%, too little), Healing Potion (320, 34%), a Healthstone (never counted),
+    # Greater Healing Potion (21, too high),
     # a bandage (not food at all)
     p[1]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
                     5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
@@ -3156,7 +3160,7 @@ for n_ in (LEAD, "Borin Stonehand"):
     w47b.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 w47b.run(4)
 gb47b = w47b.g("Borin Stonehand")
-check(gb47b.PR.OwnRow("foodList").value == "3220:3:b,4542:14:f,4540:20:f:l,118:5:h:l,929:2:h,5512:1:h:s,1710:1:h:h",
+check(gb47b.PR.OwnRow("foodList").value == "3220:3:b,4542:14:f,4540:20:f:l,118:5:h:w9,929:2:h:34,5512:1:h:s,1710:1:h:h",
       "tooltips: the food list: every food, drink and potion with its count, kinds and why it doesn't count, stacks "
       "added up, no drinks without mana, Healthstones never counted, no bandage: %s" % gb47b.PR.OwnRow("foodList").value)
 check(gb47b.PR.OwnRow("food").value == "3,14,-,2,-", "tooltips: the food row counts what the list says counts: %s"
@@ -3194,14 +3198,56 @@ check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text =
       "tooltips: food's scale runs from 0 to 20 or more")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Consumables/Health potions")
-check(t == ["Health potions", "|cffffffffItem 929|r |cffffffff×2|r  Level 12", "Not counted",
-            "Item 118 ×5  Level 1, too low", "Item 5512 ×1  Never counted", "Item 1710 ×1  Level 21, too high",
+check(t == ["Health potions", "|cffffffffItem 929|r |cffffffff×2|r  34% of health", "Not counted",
+            "Item 118 ×5  9% of health, too little", "Item 5512 ×1  Never counted", "Item 1710 ×1  Level 21, too high",
             " ", " "],
-      "tooltips: health potions, from the same list without asking again; a Healthstone never counts, a potion above "
-      "the player's level doesn't either: %r" % t)
+      "tooltips: health potions, from the same list without asking again, each with the share of health it restores; "
+      "one under 10%% doesn't count, a Healthstone never does, a potion above the player's level doesn't either: %r" % t)
 check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more",
       "tooltips: potions' scale runs from 0 to 5 or more")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
+# A potion counts by the share of health or mana it restores (Holger, 4 Dec 2026: at level 22, 1 Healing Potion and 5
+# Lesser Healing Potions showed "1 left", the Lesser ones "Level 3, too low")
+_g = w47b.g(LEAD)
+check([_g.PR.PotionAmount(x) for x in ("restores 140 to 180 health", "stellt 140 bis 180 punkt(e) gesundheit",
+                                       "instantly restores 100 health", "restores 1,050 to 1,750 health",
+                                       "stellt 1.050 bis 1.750 punkt(e) gesundheit", "restores health")]
+      == [160, 160, 100, 1400, 1400, None],
+      "potions: the amount: the average of a range, a single number, thousands separators in English and German, none")
+_fit = lambda *a: list(_g.PR.PotionFit(*a))
+check(_fit(160, 1030, 22, 3) == [None, 16] and _fit(80, 1030, 22, 1) == ["w", 8] and _fit(100, 1000, 22, 1) == [None, 10]
+      and _fit(None, 1030, 22, 3) == ["l", None] and _fit(160, None, 22, 3) == ["l", None]
+      and _fit(160, None, 22, 7) == [None, None] and _fit(None, None, 22, 6) == ["l", None],
+      "potions: count from 10% of the maximum, the share rounded; with no amount or maximum, 15 levels decide")
+p_pot = party()[:2]
+p_pot[1]["contents"] = {0: {1: [929, 1], 2: [858, 5], 3: [118, 3], 4: [2455, 2]}}
+w_pot = World(p_pot)
+g_pot = w_pot.g("Borin Stonehand")
+g_pot.UnitLevel = w_pot.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+g_pot.PR.RefreshOwnRows("food")
+check(g_pot.PR.OwnRow("food").value == "0,0,-,6,-" and g_pot.PR.OwnRow("foodList").value == "929:1:h:31,858:5:h:16,118:3:h:w8",
+      "potions: Holger's bags at level 22 (1030 health): the Healing Potion (31%%) and 5 Lesser Healing Potions (16%%) "
+      "count, Minor Healing Potions (8%%) don't: %r %r" % (g_pot.PR.OwnRow("food").value, g_pot.PR.OwnRow("foodList").value))
+g_pot.HEALTH_SECRET = True
+g_pot.PR.RefreshOwnRows("food")
+check(g_pot.PR.OwnRow("food").value == "0,0,-,6,-", "potions: maximum health secret (combat): the last one known still decides")
+w_pot2 = World(p_pot)
+g_pot2 = w_pot2.g("Borin Stonehand")
+g_pot2.UnitLevel = w_pot2.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+g_pot2.UnitHealthMax = None
+g_pot2.PR.RefreshOwnRows("food")
+check(g_pot2.PR.OwnRow("food").value == "0,0,-,1,-" and g_pot2.PR.OwnRow("foodList").value == "929:1:h,858:5:h:l,118:3:h:l",
+      "potions: a game that never said the maximum: 15 levels decide, as for food: %r" % g_pot2.PR.OwnRow("foodList").value)
+w_pot.slash(LEAD, ""); w_pot.run(3.5)
+gl_pot = w_pot.g(LEAD)
+gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
+t = tip_lines(w_pot, LEAD, "Consumables/Health potions")
+w_pot.run(2)
+t = tip_lines(w_pot, LEAD, "Consumables/Health potions")
+check(t[:5] == ["Health potions", "|cffffffffItem 929|r |cffffffff×1|r  31% of health",
+                "|cffffffffItem 858|r |cffffffff×5|r  16% of health", "Not counted", "Item 118 ×3  8% of health, too little"],
+      "potions: the leader's tooltip says the share of health each potion restores: %r" % t)
+
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
 check(t == ["Buff food", "|cffffffffItem 3220|r |cffffffff×3|r  Level 15", " ", " "], "tooltips: buff food: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
