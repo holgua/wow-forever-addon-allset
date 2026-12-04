@@ -420,7 +420,13 @@ GetTrainerServiceAbilityReq = function(i, r) local s = TrainerList()[i]; local q
     if q then return q[1], q[2] end end
 IsTradeskillTrainer = function() return TRAINER and TRAINER.tradeskill or false end
 GetTrainerServiceTypeFilter = function(t) return TRAINER_FILTER[t] end
-SetTrainerServiceTypeFilter = function(t, on) TRAINER_FILTER[t] = on == 1 or on == true end
+-- Strict as the game is: no value, or (TRAINER_FILTER_BOOLEAN_ONLY, as the newer client) a number, is an error
+SetTrainerServiceTypeFilter = function(t, on)
+    if on == nil or (TRAINER_FILTER_BOOLEAN_ONLY and type(on) ~= "boolean") then
+        error("Missing on/off parameter in SetTrainerServiceTypeFilter", 2)
+    end
+    TRAINER_FILTER[t] = on == 1 or on == true
+end
 ExpandTrainerSkillLine = function(i)
     for _, s in ipairs(TRAINER and TRAINER.services or {}) do if s.kind == "header" then s.collapsed = false end end
 end

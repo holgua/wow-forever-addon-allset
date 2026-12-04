@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.106-alpha
+
+- **Class trainer.** Opening the list of spells you can learn no longer shows an error.
+
 ## 0.105-alpha
 
 - **Others looks like Required.** In the details panel's AddOns, the Others count now sits on a full grey bar, as Required's number sits on its bar.
