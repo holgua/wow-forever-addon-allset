@@ -2776,7 +2776,8 @@ GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Good health potions": (2, 5, YELLOW),
-                     "Consumables/Good mana potions": (5, 5, GREEN), "AddOns/Required": (1, 1, GREEN)},
+                     "Consumables/Good mana potions": (5, 5, GREEN), "AddOns/Required": (1, 1, GREEN),
+                     "AddOns/Others": (1, 1, (0.45, 0.45, 0.45))},     # Others: a full grey bar, no target (4 Dec 2026)
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 pc = lambda n: tuple(g47.PR.PotionColor(n).values())
