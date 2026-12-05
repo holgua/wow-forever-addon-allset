@@ -61,8 +61,10 @@ try {
     Get-Versions $saved | ForEach-Object { Write-Host $_ }; exit 0
   }
 
-  # This copy's version. Raise it with every change to how the script works: an older copy then stops and
-  # says to download the new one, instead of quietly doing what the old one did. The script never runs the new copy itself.
+  # This copy's version. Raise it with every change to how the script works: an older copy then replaces itself with
+  # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
+  # so only for a whole copy of this script (the same batch part, byte for byte, and its own address) and only once a
+  # run; where it can't, it stops, changes nothing and says how to download the new one.
   $scriptVersion = 3
   $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
   $latestScript = ''
@@ -71,6 +73,28 @@ try {
     try { $latestScript = (Invoke-WebRequest -Uri $scriptUrl -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' } -TimeoutSec 20).Content } catch { }
   }
   if ("$latestScript" -match '(?m)^\s*\$scriptVersion = (\d+)\s*$' -and [int]$Matches[1] -gt $scriptVersion) {
+    $latestVersion = $Matches[1]
+    $self = $env:ALLSET_SELF
+    if (-not $env:ALLSET_UPDATED -and $self -and (Test-Path -LiteralPath $self) -and $latestScript.Length -lt 200000 -and
+        $latestScript.Contains("`$scriptUrl = '$scriptUrl'")) {
+      # cmd.exe goes on reading this file after PowerShell returns, at the same byte offset: only a copy whose batch
+      # part (up to "#>") is the same, byte for byte, may replace it.
+      $own = [IO.File]::ReadAllText($self)
+      $batch = $own.Substring(0, $own.IndexOf('#>') + 2)
+      if ($own.IndexOf('#>') -gt 0 -and $latestScript.StartsWith($batch, [StringComparison]::Ordinal)) {
+        $newCopy = "$self.new"
+        try {
+          [IO.File]::WriteAllText($newCopy, $latestScript)
+          Move-Item -LiteralPath $newCopy -Destination $self -Force
+          Write-Host "Updated this install script to its newest copy (version $latestVersion); running that now."
+          $env:ALLSET_UPDATED = '1'; $env:ALLSET_NO_PAUSE = '1'
+          $p = Start-Process -FilePath $env:ComSpec -ArgumentList '/c', "`"`"$self`"`"" -NoNewWindow -Wait -PassThru
+          exit $p.ExitCode
+        } catch {
+          Remove-Item -LiteralPath $newCopy -Force -ErrorAction SilentlyContinue
+        }
+      }
+    }
     Fail "This copy of the install script is out of date. Nothing was changed. Download the new one and run that instead: $scriptUrl - open that link in the browser, press Ctrl+S, save it as install-allset-windows.cmd (not .txt) in place of this copy, then double-click it as before."
   }
 

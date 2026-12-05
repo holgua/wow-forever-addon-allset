@@ -37,8 +37,8 @@ $hdr = @{ 'User-Agent' = 'AllSet-test' }; if ($env:GITHUB_TOKEN) { $hdr['Authori
 # A release whose zip is still uploading doesn't count: the script rightly installs the one before it
 # (a merge to main during this run once failed the test with "got 0.57-alpha, newest 0.58-alpha").
 $newest = Invoke-RestMethod -Uri 'https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags' -Headers $hdr |
-  ForEach-Object { $_ } | ForEach-Object { $_.ref -replace '^refs/tags/', '' } | Where-Object { $_ -match '^\d+\.\d+(-[a-z]+)?$' } |
-  Sort-Object { [int]($_ -replace '^(\d+)\..*$', '$1') }, { [int]($_ -replace '^\d+\.(\d+).*$', '$1') } -Descending |
+  ForEach-Object { $_ } | ForEach-Object { $_.ref -replace '^refs/tags/', '' } | Where-Object { $_ -match '^\d+(\.\d+)?(-[a-z]+)?$' } |
+  Sort-Object { [int]($_ -replace '^(\d+).*$', '$1') }, { if ($_ -match '^\d+\.(\d+)') { [int]$Matches[1] } else { 0 } } -Descending |
   Select-Object -First 3 |
   Where-Object {
     try { Invoke-WebRequest -Method Head -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-test' } `
@@ -116,13 +116,24 @@ Run
 Remove-Item Env:ALLSET_TAGS_FILE; Remove-Item Env:ALLSET_FORCE
 if ($code -ne 0 -and $out -match "Couldn't find an AllSet download" -and (Test-Path -LiteralPath $toc)) { Pass 'no download for any tag: clear error, install kept' } else { Fail 'no download for any tag' }
 
-# An outdated copy of the script stops and links the new one; a current copy carries on.
+# An outdated copy replaces itself with the newest copy and runs it; a copy that isn't a whole script doesn't
+# replace it: it stops, links the new one and says how to save it. A current copy carries on.
+$original = Join-Path $PSScriptRoot '..\install-allset-windows.cmd'
 $newer = Join-Path $work 'newer.cmd'
-Set-Content -LiteralPath $newer -Value '  $scriptVersion = 999'
+[IO.File]::WriteAllText($newer, ([IO.File]::ReadAllText($original) -replace '(?m)^(\s*)\$scriptVersion = \d+', '$1$scriptVersion = 999'))
 $env:ALLSET_LATEST_SCRIPT_FILE = $newer; $env:ALLSET_FORCE = '1'
 Run
+$replaced = [IO.File]::ReadAllText($installer) -match '(?m)^\s*\$scriptVersion = 999'
+$leftovers = @(Get-ChildItem -LiteralPath $scripts -Force | Where-Object { $_.Name -ne 'install.cmd' }).Count
+if ($code -eq 0 -and $out -match 'Updated this install script to its newest copy \(version 999\)' -and $replaced -and $leftovers -eq 0 -and ([regex]::Matches($out, 'Updated this install script')).Count -eq 1) { Pass 'outdated script: replaces itself with the newest copy and runs it, once' } else { Fail 'outdated script: replaces itself' }
+Copy-Item -LiteralPath $original -Destination $installer -Force
+$stub = Join-Path $work 'stub.cmd'
+Set-Content -LiteralPath $stub -Value '  $scriptVersion = 999'
+$env:ALLSET_LATEST_SCRIPT_FILE = $stub
+Run
 Remove-Item Env:ALLSET_FORCE
-if ($code -ne 0 -and $out -match 'out of date' -and $out -match 'install-allset-windows\.cmd' -and $out -match 'Ctrl\+S' -and (Test-Path -LiteralPath $toc)) { Pass 'outdated script: says so, links the new one and how to save it' } else { Fail 'outdated script' }
+$kept = [IO.File]::ReadAllText($installer) -eq [IO.File]::ReadAllText($original)
+if ($code -ne 0 -and $out -match 'out of date' -and $out -match 'install-allset-windows\.cmd' -and $out -match 'Ctrl\+S' -and $kept -and (Test-Path -LiteralPath $toc)) { Pass 'not a whole script: kept this copy, links the new one and how to save it' } else { Fail 'outdated script, not a whole copy' }
 $env:ALLSET_LATEST_SCRIPT_FILE = $installer
 Run
 Remove-Item Env:ALLSET_LATEST_SCRIPT_FILE
