@@ -170,8 +170,8 @@ end
 
 -- { list = { { folder, letter, parent, lib, title, version }, ... }, byName = { [folder:lower()] = letter },
 --   loaded = n, groups = { { folder, letter, name, title, version }, ... } } the main add-ons, not libraries, A to Z
---   by name (PR.AddOnShortName; letters and digits only), title the full one for the tooltip. A row from an older
---   AllSet is grouped by name and its titles' versions taken out here too (NameParent, PR.SplitTitleVersion).
+--   by name (PR.AddOnShortName; letters and digits only), title the full one for the tooltip. The owner's AllSet
+--   groups them and takes versions out of titles (AddOnGroups, PR.SplitTitleVersion).
 local function DecodeAddOns(value)
     local list, byName, loaded, groups = {}, {}, 0, {}
     for entry in (value or ""):gmatch("[^,]+") do
@@ -193,16 +193,13 @@ local function DecodeAddOns(value)
     for _, a in ipairs(list) do
         if a.parent and not list[a.parent] then a.parent = nil end         -- a part that doesn't add up: its own
     end
-    for n, a in ipairs(list) do
-        if not a.parent and not a.lib then a.parent = NameParent(list, n) end
-    end
-    ToMainAddOn(list)
+    ToMainAddOn(list)                                                         -- a part of a part: its main add-on
     for _, a in ipairs(list) do
         if not a.parent and not a.lib then
-            local title, inTitle = PR.SplitTitleVersion(a.title or a.folder)
+            local title = a.title or a.folder
             local name = PR.AddOnShortName(title, a.folder)
             groups[#groups + 1] = { folder = a.folder, letter = a.letter, name = name, title = title,
-                                    version = a.version or (a.folder ~= "AllSet" and inTitle) or nil,
+                                    version = a.version,
                                     sortKey = name:lower():gsub("[^%w]", "") }
         end
     end
@@ -368,8 +365,7 @@ end
 -- Bag space, added up on this client per kind of bag: "<free>/<total>" for the normal bags (the backpack and every
 -- normal bag together), then ",<class>.<subclass>:<free>/<total>" (the bag's item class) for each type of special
 -- bag, in bag order, its bags added up: "8/30,1.1:4/24,1.11:18/18". "?" for a special bag whose type the game
--- doesn't say. Item space since 0.30-alpha (Holger, 3 Dec 2026); it replaces bags, one row per bag slot, so an
--- AllSet of 0.29-alpha or older shows it as Unknown, older AllSet, and the other way round. "unknown" when the game
+-- doesn't say (Holger, 3 Dec 2026). "unknown" when the game
 -- has no container API. A bag is special when the game gives it a bag family (only
 -- some items fit: soul shards, herbs, arrows) or it sits in the reagent bag slot. The keyring is left out: it
 -- holds only keys. WoW Forever 1.60.1: C_Container.GetContainerNumFreeSlots (free slots and bag family) and
@@ -586,7 +582,7 @@ end
 -- is missing, the item level "?" when only the item level API is). Read for this player's own gear only: the item ID
 -- (GetInventoryItemID), the item level the tooltip shows (C_Item.GetDetailedItemLevelInfo on the item's link) and
 -- current and maximum durability (GetInventoryItemDurability). Slots 1 (head) to 19 (tabard), the game's INVSLOT
--- numbers. Replaced the durability and itemLevels rows in 0.37-alpha.
+-- numbers.
 local FIRST_SLOT, LAST_SLOT = 1, 19
 local function Known(v) return type(v) == "number" and not PR.Secret(v) end
 local function ReadEquipment()
@@ -745,8 +741,7 @@ end
 
 -- Food, drink and potions: how many items of buff food, plain food, drinks, health potions and mana potions this
 -- player carries that fit their level, as "<buff>,<plain>,<drinks>,<health potions>,<mana potions>": "5,20,40,3,2".
--- Drinks and mana potions are "-" for a player without mana (warriors, rogues): "10,30,-,2,-". Before potions, the
--- row had only the first three; such a row decodes with potions unknown.
+-- Drinks and mana potions are "-" for a player without mana (warriors, rogues): "10,30,-,2,-".
 -- "unknown" when the game has no container, item or tooltip API, or the client's language has no words in
 -- PR.TOOLTIP_WORDS (English and German so far; the item text is read in the game's language). Stacks are added up;
 -- an item that restores health and mana counts as plain food and as a drink.
@@ -1006,15 +1001,14 @@ local function DecodeFoodList(value)
     return out
 end
 
--- { known, buff, food, drinks (nil for a player without mana), potions (false for a row from before potions),
---   healthPotions, manaPotions (nil for a player without mana) }
+-- { known, buff, food, drinks (nil for a player without mana), healthPotions, manaPotions (nil for a player without
+--   mana) }
 local function DecodeFood(value)
     value = value or ""
     local buff, food, drink, health, mana = value:match("^(%d+),(%d+),([%d-]+),(%d+),([%d-]+)$")
-    if not buff then buff, food, drink = value:match("^(%d+),(%d+),([%d-]+)$") end
     if not buff then return { known = false } end
     return { known = true, buff = tonumber(buff), food = tonumber(food), drinks = tonumber(drink),
-             potions = health ~= nil, healthPotions = tonumber(health), manaPotions = tonumber(mana) }
+             healthPotions = tonumber(health), manaPotions = tonumber(mana) }
 end
 
 -- Hunter pet food: how many items in the bags the hunter's current pet eats and still likes, as a number: "40". "-"
