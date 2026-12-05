@@ -267,6 +267,12 @@ PlayerLine = function(guid, required)
     end
 end
 
+-- A player announced a row they changed (RowSync.lua): remember what their badge and chat line said, so that a chat
+-- line follows once the new row is here and changed it (PR.OnRowArrived)
+function PR.WatchForChange(guid)
+    PR.Put(guid, "check.watch", PR.BeforeKey(guid), "network")
+end
+
 -- A row arrived: a late one corrects the last result; one the player changed gets a chat line
 function PR.OnRowArrived(guid)
     local check = PR.check
@@ -639,6 +645,7 @@ function PR.RosterChanged()
     end
     known = fresh
     PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
+    PR.ForgetAsksOf(fresh)
     if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
     if recheck then PR.ScheduleAuto() end
     Changed()
