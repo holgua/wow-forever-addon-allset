@@ -1,5 +1,9 @@
 # AllSet
 
+## 150-alpha
+
+- **Your AllSet decides what counts.** Each player now sends what food, drinks, potions and pet food they carry, with each one's required level and what a potion restores, and your own AllSet decides what fits their level, with your view of their level and health. A group member's level-up changes their counts at once, without waiting for a new message. The debug panel's Consumables shows those numbers as they arrive: each required level with its count, and what a potion restores.
+
 ## 149-alpha
 
 - **Food and potions are judged by what they do.** An item's name and flavour text no longer decide whether it counts as food or a drink, and a Rejuvenation Potion's share of your health uses its health range.
