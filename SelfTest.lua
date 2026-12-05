@@ -366,7 +366,7 @@ steps[#steps + 1] = function()
             Shot()
         end
     end
-    -- the talent window, as a click on your Talent trees row opens it
+    -- the talent window, as a click on your Unspent talent points row opens it
     if PR.ToggleTalentWindow and PR.detailsPanel.guid then PR.ToggleTalentWindow() end
     return 0.6
 end
