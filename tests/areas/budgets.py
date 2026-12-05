@@ -36,11 +36,14 @@ per_sender = {}
 for sender, m, _ in msgs:
     kinds[kind_letter(m)] = kinds.get(kind_letter(m), 0) + 1
     per_sender[sender] = per_sender.get(sender, 0) + 1
-check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
-      "budget: the first check of a session is 40 messages plus 12 asks (2 per item for the others' rows, 1 per item for "
-      "the checker's) and 40 add-on rows in 3 parts, 40 space rows, 40 equipment rows and 40 food rows in 1 part %r" % kinds)
-check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
-      "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
+check(kinds == {"Q": 1, "A": 39, "K": 13, "I": 244},
+      "budget: the first check of a session is 40 messages plus 13 asks (2 per item for the others' rows, 1 per item for "
+      "the checker's) and 40 add-on rows in 3 parts, 40 space rows, 40 equipment rows, 40 food rows and the 4 hunters' "
+      "pet food rows in 1 part (12 asks and 240 rows until 5 Dec 2026: the petFood row carries raw numbers, too long "
+      "to travel inline) %r" % kinds)
+check(per_sender[RL] <= 16 and max(v for k, v in per_sender.items() if k != RL) <= 9,
+      "budget: first check: the checker sends at most 16 messages (15 until the petFood ask, 5 Dec 2026), everyone "
+      "else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
 check(sum(len(m) for _, m, _ in msgs) <= 38600, "budget: first check in a raid of 40 is at most 38.6 KB (raised from 34.5 KB on 5 Dec 2026, no change to the protocol: the fake client's players now wear six more armour items, about 100 bytes more per equipment row, 4.1 KB for 40, because readiness follows Condition and a player in three items was always not ready; raised from 34.4 KB on 4 Dec 2026 for the talents fingerprint in every answer, its row only while a details panel shows the player; raised from 34.0 KB the same day for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
@@ -54,14 +57,17 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 4800, "budget: a later check is at most 4.8 KB (4.6 KB until the inline weaponSkills value and the talents fingerprint, 4 Dec 2026, in every answer, the talents row only while a details panel shows the player; protocol 3, 4 Dec 2026: down from 8.0 KB, short keys and sender ids; the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint) (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 4840, "budget: a later check is at most 4.84 KB (4.8 KB until 5 Dec 2026: the "
+      "hunters' petFood fingerprint, 6 characters where an inline count of 1 to 2 was, 20 bytes for the 4 hunters of a raid "
+      "of 40; 4.6 KB until the inline weaponSkills value and the talents fingerprint, 4 Dec 2026, in every answer, the talents row only while a details panel shows the player; protocol 3, 4 Dec 2026: down from 8.0 KB, short keys and sender ids; the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint) (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 start = len(wp1.sent)
 wp1.run(60)
 beats = [m for _, m, _ in wp1.sent[start:] if is_hello(m)]
-check(len(beats) == 40 and sum(len(m) for m in beats) <= 4600,
-      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 4.6 KB (protocol 3, 4 Dec 2026) (%d, %d bytes)"
+check(len(beats) == 40 and sum(len(m) for m in beats) <= 4640,
+      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 4.64 KB (protocol 3, 4 Dec 2026; 4.6 KB until "
+      "5 Dec 2026, the hunters' petFood fingerprint in place of an inline count, 20 bytes) (%d, %d bytes)"
       % (len(beats), sum(len(m) for m in beats)))
 
 # P2. A raid forms: 38 players join, one every 2 seconds, after the leader has checked
