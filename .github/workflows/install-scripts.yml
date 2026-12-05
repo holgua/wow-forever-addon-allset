@@ -39,7 +39,7 @@ jobs:
           git fetch --tags --force origin
           # The tag is on the "Release <version>" commit the run added on top of $SHA (changelog fragments, 4 Dec
           # 2026), so look for the first version that contains $SHA, not one on $SHA itself.
-          tag=$(git tag --contains "$SHA" --sort=v:refname | grep -E '^[0-9]+\.[0-9]+(-(alpha|beta))?$' | head -1 || true)
+          tag=$(git tag --contains "$SHA" --sort=v:refname | python3 scripts/version.py filter | head -1 || true)
           if [ -z "$tag" ]; then echo "::error::No version contains $SHA."; exit 1; fi
           for i in $(seq 1 60); do
             if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null | grep -qx "AllSet-$tag-forever.zip"; then

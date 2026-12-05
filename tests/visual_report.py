@@ -165,6 +165,12 @@ class Canvas:
             return
         if "interface\\addons\\allset\\media" in low:
             im = tga(name)
+            if im and n.get("tc"):                  # cut to its texture coordinates, as the game does
+                l_, r_, t_, b_ = n["tc"]
+                w_, h_ = im.size
+                box = (round(l_ * w_), round(t_ * h_), round(r_ * w_), round(b_ * h_))
+                if box[2] > box[0] and box[3] > box[1]:
+                    im = im.crop(box)
             if im:
                 if vert:                            # tinted by its vertex colour, as the game does
                     r_, g_, b_, a_ = im.split()

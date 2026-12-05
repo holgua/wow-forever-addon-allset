@@ -327,6 +327,7 @@ class World:
         if d is None:
             return None
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
+        tails = {k: v.tail for k, v in d.bars.items() if v.tail is not None}     # p.Bar's striped tail
         icons = {k: v.split("\\")[-1] for k, v in d.icons.items()}
         tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
         segs = {k: [(s.r, s.g, s.b) for s in v.values()] for k, v in d.segs.items()}
@@ -345,7 +346,7 @@ class World:
                               "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
                               "fillW": c.fillW}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
+                "bars": bars, "tails": tails, "icons": icons, "textColors": tcolors, "segs": segs,
                 "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
 
     def hover(self, viewer, row, index):
@@ -2894,6 +2895,10 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
 pc = lambda n: tuple(g47.PR.PotionColor(n).values())
 check([pc(n) for n in (0, 1, 2, 3, 5, 9)] == [RED, YELLOW, YELLOW, GREEN, GREEN, GREEN],
       "details: potions: red at none, yellow at 1 or 2, green from 3")
+# Plain food counts the buff food toward its colour (Holger's pick A, 5 Dec 2026: every buff food heals too, and a
+# player with plenty of it may live on it alone): a striped tail after the fill, the text still the plain food
+check(dp["tails"] == {"Consumables/Plain food": 51}, "details: Plain food's bar has the buff food as its tail, no other "
+      "bar has one: %r" % dp["tails"])
 sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
       "details: buff food, plain food and drinks: red below 5, yellow below 10, green from 10")
@@ -3784,12 +3789,12 @@ asked = kinds_sent(w47b, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "foodList"),
       "tooltips: the mouse on the bar asks for that player's list alone, and it comes: %r" % asked)
 t = tip_now(w47b, LEAD)
-check(t == ["Plain food", "|cffffffffItem 4542|r |cffffffff×14|r  Level 15", "Not counted",
+check(t == ["Plain food", "|cffffffffItem 4542|r |cffffffff×14|r  Level 15", "With buff food  17", "Not counted",
             "Item 4540 ×20  Level 1, too low", " ", " "],
-      "tooltips: once here, the tooltip fills again by itself: what counts, its count and level, then what doesn't "
-      "and why: %r" % t)
-check(g47b.PR.barScale.value == 14 and g47b.PR.barScale.shown, "tooltips: the scale marks how many are left (%r)"
-      % g47b.PR.barScale.value)
+      "tooltips: once here, the tooltip fills again by itself: what counts, its count and level, plain food with the "
+      "buff food (its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
+check(g47b.PR.barScale.value == 17 and g47b.PR.barScale.shown, "tooltips: the Plain food scale marks plain food and "
+      "buff food together, what its colour says (%r)" % g47b.PR.barScale.value)
 check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
       "tooltips: food's scale runs from 0 to 20 or more")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
@@ -4513,6 +4518,10 @@ exec(compile(open(CLIENT_CHECK_TESTS).read(), CLIENT_CHECK_TESTS, "exec"))
 # Changelog fragments, moved into CHANGELOG.md by the release: unit tests for scripts/release_notes.py
 RELEASE_NOTES_TESTS = os.path.join(HERE, "release_notes_tests.py")
 exec(compile(open(RELEASE_NOTES_TESTS).read(), RELEASE_NOTES_TESTS, "exec"))
+
+# Version numbers, picked by the release: unit tests for scripts/version.py
+VERSION_TESTS = os.path.join(HERE, "version_tests.py")
+exec(compile(open(VERSION_TESTS).read(), VERSION_TESTS, "exec"))
 
 # The pull request check that code changes come with test changes: unit tests for scripts/tests_changed.py
 TESTS_CHANGED_TESTS = os.path.join(HERE, "tests_changed_tests.py")
@@ -5768,6 +5777,42 @@ check(report_lines(sample, False) == ["FAIL b", "2 passed, 1 failed"],
 check(report_lines(sample, True) == ["PASS a", "FAIL b", "PASS c", "2 passed, 1 failed"],
       "output: -v prints every check in order, then the summary line")
 check(report_lines([(True, "a")], False) == ["1 passed, 0 failed"], "output: a quiet run with no failures prints one line")
+
+# Plain food with buff food (Holger, 5 Dec 2026: "if someone has a lot of buff food with them, plain foods are not
+# that important anymore"; his pick A): another player's Plain food bar is coloured by plain and buff food together,
+# the buff food a striped tail after the fill, the text still the plain food alone. Without buff food: as before.
+# Last, in one world: a world made earlier in the file changes how the flaky raid above loses its messages.
+wpf = World(details_party())
+for n_ in (LEAD, "Borin Stonehand"):
+    wpf.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wpf.run(4)
+wpf.slash(LEAD, ""); wpf.run(3.5)
+gpf, cpf = wpf.g(LEAD), wpf.clients["Borin Stonehand"]
+
+
+def plain_food_bar(buff, plain):
+    wpf.now += 40; wpf.run(0)
+    bag = {2: cpf.table_from([4542, plain])}
+    if buff:
+        bag[1] = cpf.table_from([3220, buff])
+    wpf.g("Borin Stonehand").CONTENTS[0] = cpf.table_from(bag)
+    wpf.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); wpf.run(3)
+    gpf.TICK()
+    gpf.PR.ShowDetailsPanel(wpf.guid("Borin Stonehand"))
+    d = wpf.details(LEAD)
+    return d["bars"].get("Consumables/Plain food"), d["tails"].get("Consumables/Plain food"), \
+        d["rows"].get("Consumables/Plain food")
+
+
+GREEN_, YELLOW_, RED_ = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
+_pf = plain_food_bar(18, 2)
+check(_pf == ((2, 20, GREEN_), 18, "2 left"),
+      "plain food with buff food: 2 plain food and 18 buff food is green, the buff food its tail, \"2 left\": %r" % (_pf,))
+_pf = plain_food_bar(6, 2)
+check(_pf == ((2, 20, YELLOW_), 6, "2 left"), "plain food with buff food: 2 and 6 is yellow: %r" % (_pf,))
+_pf = plain_food_bar(0, 2)
+check(_pf == ((2, 20, RED_), None, "2 left"), "plain food without buff food: 2 is red, no tail, as before: %r" % (_pf,))
+
 
 # luacheck (settings in .luacheckrc): the same check as the Tests workflow's lint job, run here when luacheck is on the
 # PATH, so a change is linted before it is pushed. Without it the lint is skipped with a line saying so (CI still runs it).

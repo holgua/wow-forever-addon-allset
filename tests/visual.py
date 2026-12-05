@@ -150,7 +150,7 @@ def run(ns):
     details(w, LEAD, "Borin Stonehand")
     rows = dict(g.DEBUG_PANEL("AllSetDetailsPanel").rows.items())
     for row, sid in (("Bags/Bags", "bags"), ("Bags/Reagent Bag", "reagent-bag"), ("Consumables/Buff food", "buff-food"),
-                     ("Consumables/Good health potions", "health-potions")):
+                     ("Consumables/Plain food", "plain-food"), ("Consumables/Good health potions", "health-potions")):
         if row not in rows:
             ok(False, "the details panel has a %s row to hover" % row)
             continue

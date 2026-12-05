@@ -100,6 +100,11 @@ list=$(tags 0.99-alpha 1.0-beta 1.10 1.2-beta 1.9 v2-test nightly)
 indented=$(printf '%s' "$list" | python3 -m json.tool 2>/dev/null || printf '%s' "$list")
 [ "$(pick "$indented")" = "1.10" ] && pass "reads indented tag lists" || fail "reads indented tag lists"
 [ -z "$(pick "$(tags nightly)")" ] && pass "no version tag: picks nothing" || fail "no version tag"
+# Single numbers since 5 Dec 2026 (125-alpha, 140-beta, 150): each newer than every 0.N version before it.
+list=$(tags 0.124-alpha 0.99-alpha 125-alpha 126-beta 127 9-alpha nightly)
+[ "$(pick "$list")" = "127" ] && pass "picks 127 over 126-beta and 0.124-alpha" || fail "picks 127 (got $(pick "$list"))"
+list=$(tags 0.124-alpha 0.125-alpha 125-alpha)
+[ "$(pick "$list")" = "125-alpha" ] && pass "picks 125-alpha over 0.125-alpha" || fail "picks 125-alpha (got $(pick "$list"))"
 
 # A version tagged a moment ago whose download isn't there yet: installs the one before it.
 real=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')

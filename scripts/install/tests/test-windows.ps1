@@ -98,6 +98,11 @@ $got = Pick (Tags '0.99-alpha' '1.0-beta' '1.10' '1.2-beta' '1.9' 'v2-test' 'nig
 if ($got -eq '1.10') { Pass 'picks 1.10 over 1.9 and 0.99-alpha' } else { Fail "picks 1.10 (got $got)" }
 $got = Pick (Tags 'nightly')
 if (-not $got) { Pass 'no version tag: picks nothing' } else { Fail "no version tag (got $got)" }
+# Single numbers since 5 Dec 2026 (125-alpha, 140-beta, 150): each newer than every 0.N version before it.
+$got = Pick (Tags '0.124-alpha' '0.99-alpha' '125-alpha' '126-beta' '127' '9-alpha' 'nightly')
+if ($got -eq '127') { Pass 'picks 127 over 126-beta and 0.124-alpha' } else { Fail "picks 127 (got $got)" }
+$got = Pick (Tags '0.124-alpha' '0.125-alpha' '125-alpha')
+if ($got -eq '125-alpha') { Pass 'picks 125-alpha over 0.125-alpha' } else { Fail "picks 125-alpha (got $got)" }
 
 # A version tagged a moment ago whose download isn't there yet: installs the one before it.
 $real = "$installed"
