@@ -715,7 +715,7 @@ function PR.RosterChanged()
     known = fresh
     PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     PR.ForgetAsksOf(fresh)
-    if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
+    PR.ForgetIncoming(fresh)
     if not others then PR.focus = {} end                -- out of the group: nobody to say anything about
     sawGroup = others
     if arrival and PR.initialized then PR.ScheduleAuto(true)
