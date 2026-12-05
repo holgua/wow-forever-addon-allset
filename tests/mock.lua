@@ -1226,6 +1226,22 @@ function DEBUG_ROW_SELECTED(rowPath, frameName)
     end
     return nil
 end
+-- What the gold outline of a row is anchored to at its right end: "keyHover" (key to value), "bar" or "key" (the row has none)
+function DEBUG_ROW_SELECTED_END(rowPath, frameName)
+    local f = _G[frameName or "AllSetDetailsPanel"]
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
+            local sel = rawget(d.obj, "sel")
+            if not (sel and sel.shown) then return nil end
+            local rel = rawget(sel, "rel")
+            for _, n in ipairs({ "keyHover", "bar", "key" }) do
+                if rel == rawget(d.obj, n) then return n end
+            end
+        end
+    end
+    return nil
+end
 -- The bag window as drawn: { shown, title, status, bags = { "name  2 / 16 free" }, slots = { "id xN" or "" per slot } }
 function DEBUG_BAGS()
     local f = AllSetBagWindow
