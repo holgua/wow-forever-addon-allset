@@ -1,4 +1,4 @@
--- AllSet: the debug panel, opened by /allset debug for your target in the group or yourself. Four tabs on top:
+-- AllSet: the debug panel, opened by /allset debug for your target in the group or yourself. Five tabs on top:
 --   Player   everything AllSet holds about one player, as a collapsible tree like the game's Statistics tab, one
 --            category per group: Player (what the game shows), AllSet (version, protocol), Talents (unspent talent
 --            points, the class trainer), Equipment (every equipment slot: item, item level, durability; Pawn
@@ -9,9 +9,10 @@
 --            rows as this client holds them), unknown values, the keys read and written most and least
 --   Network  this client's add-on messages: combat and lockdown, the send queue, the last check, the last minute's
 --            load, response times, problems, the largest messages
+--   Settings the saved file: its format and mode, what was dropped on load, every saved key (Settings.lua)
 --   Changelog what changed in each version, newest first (Changelog.lua)
 -- (Holger, 4 Dec 2026: the Cache and Network tabs only show data AllSet already keeps.)
--- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
+-- Plain state only: no rule results, no verdict, no colours for pass or fail. Chat lines show those.
 -- Every value on the Player tab comes from the cache and carries its source and age: "· local, 41 s ago". A
 -- category whose rows all come from one cache entry carries it once, on its first row.
 -- It only formats; text is never cut short. The categories flow, in order, into as few columns as it takes to fit
@@ -767,6 +768,58 @@ local function NetworkTab(groups)
     PR.countReads = true
 end
 
+-- The Settings tab (Holger, 5 Dec 2026): the saved file as Settings.lua holds it. "Saved file": its format, whether
+-- this session writes it, how it was found on load and what was dropped; then one category per part of the file
+-- (settings, window, memory), every key of PR.SETTINGS in its order with its value and " · saved" or " · default".
+local PART_NAMES = { settings = "Settings", window = "Window", memory = "Memory" }
+local MODE_TEXT = { normal = "Normal", ["read-only"] = "Read-only, the file isn't written" }
+local function Names(t, sorted)
+    local out = {}
+    for k in pairs(t) do out[#out + 1] = k end
+    if sorted then table.sort(out) end
+    return out
+end
+function PR.SettingText(def, v)
+    local kind = def.kind
+    if kind == "flag" then return v and "On" or "Off" end
+    if v == nil then return "None" end
+    if kind == "int" or kind == "number" then return tostring(v) end
+    if kind == "text" then return v end
+    if kind == "list" then return table.concat(v, ", ") end
+    if kind == "names" then return table.concat(Names(v, true), ", ") end
+    if kind == "point" then return ("x %d, y %d"):format(v.x, v.y) end
+    if kind == "paths" then
+        local n = #Names(v)
+        return n == 1 and "1 category" or (n .. " categories")
+    end
+    if kind == "visits" then
+        local n = #Names(v)
+        return n == 1 and "1 character" or (n .. " characters")
+    end
+    return tostring(v)
+end
+local function SettingsTab(groups)
+    local rows = L()
+    Add(rows, "Format", tostring(PR.SettingsFormat()))
+    Add(rows, "Mode", MODE_TEXT[PR.settingsMode] or PR.settingsMode)
+    local load = PR.settingsLoad or ""
+    Add(rows, "Loaded", load:sub(1, 1):upper() .. load:sub(2))
+    local dropped = Names(PR.settingsDropped or {}, true)
+    if #dropped == 0 then Add(rows, "Dropped on load", "None")
+    else for _, k in ipairs(dropped) do Add(rows, "Dropped on load", k .. ": " .. PR.settingsDropped[k]) end end
+    groups[1] = Grp("Saved file", rows)
+    for i, part in ipairs(PR.SettingsParts()) do
+        local prow = L()
+        for _, def in ipairs(PR.SETTINGS) do
+            if def.part == part then
+                Add(prow, def.key, PR.SettingText(def, PR.Setting(def.key)) .. " · " .. PR.SettingSource(def.key))
+            end
+        end
+        groups[i + 1] = Grp(PART_NAMES[part], prow)
+    end
+    groups[#PR.SettingsParts() + 2] = nil
+end
+
 -- The Changelog tab (Holger's pick A, 4 Dec 2026): one category per version for the newest CHANGELOG_RECENT,
 -- newest first, then "Older versions" with a subcategory per version, from PR.CHANGELOG (Changelog.lua, written from
 -- CHANGELOG.md with every release). The newest is open at first, the rest closed, so 99 versions don't fill three
@@ -835,7 +888,7 @@ local function ChangelogTab(groups, closed)
 end
 
 -- The debug panel's tabs: the player, then the cache and the network, the same for every player, and the changelog
-PR.DEBUG_TABS = { "Player", "Cache", "Network", "Changelog" }
+PR.DEBUG_TABS = { "Player", "Cache", "Network", "Settings", "Changelog" }
 
 -- Everything the panel shows on a tab (tab: "Player", the default, "Cache" or "Network"), or nil if the player is
 -- not in the group any more. Reads nothing but the cache (and, on the Network tab, Comm.lua's counts). A tree like
@@ -854,6 +907,8 @@ function PR.DebugPanelModel(guid, closed, tab)
         CacheTab(g, closed)
     elseif model.tab == "Network" then
         NetworkTab(g)
+    elseif model.tab == "Settings" then
+        SettingsTab(g)
     elseif model.tab == "Changelog" then
         ChangelogTab(g, closed)
     else
@@ -864,7 +919,7 @@ function PR.DebugPanelModel(guid, closed, tab)
     return model
 end
 
--- The frame (TreePanel.lua), with the tabs on top; the tab last shown is kept (AllSetDB.debugTab)
+-- The frame (TreePanel.lua), with the tabs on top; the tab last shown is kept (the debugTab setting)
 local f = PR.NewTreePanel({ frameName = "AllSetDebugPanel", headline = " (AllSet Debug Panel)", posKey = "debugPos",
                             collapsedKey = "debugCollapsed", closedAtFirst = closedAtFirst, topTabs = PR.DEBUG_TABS, tabKey = "debugTab",
                             keyW = KEY_W, valueW = VALUE_W,
@@ -874,7 +929,7 @@ local f = PR.NewTreePanel({ frameName = "AllSetDebugPanel", headline = " (AllSet
                             refresh = function() PR.RefreshDebugPanel() end })
 PR.debugPanel = f
 
--- Shows a tab ("Player", "Cache", "Network", "Changelog"), as a click on it does
+-- Shows a tab ("Player", "Cache", "Network", "Settings", "Changelog"), as a click on it does
 function PR.ShowDebugTab(name)
     for _, b in ipairs(f.topTabs) do
         if b.name == name then b:GetScript("OnClick")(b, "LeftButton"); return true end

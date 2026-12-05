@@ -1,0 +1,271 @@
+-- AllSet: the saved file (AllSetDB). The one place that defines what AllSet saves (PR.SETTINGS) and the only file that
+-- reads or writes AllSetDB. Every other file reads a setting with PR.Setting and changes one with PR.SetSetting.
+--
+-- The saved file is treated like a message from another AllSet: it is checked against PR.SETTINGS before anything
+-- trusts it (Holger, 5 Dec 2026: "never makes a user run into errors, and can always fall back to the latest
+-- defaults"). Plan: https://claude.ai/artifact/3MixCYavfcs6UEFqrCxpSw
+--
+--   AllSetDB = { format = 1, settings = { ... }, window = { ... }, memory = { ... } }
+--   settings  the leader's choices: converted by a step when the format changes (from 1.0 on)
+--   window    where things are (panel places, what is closed, the minimap button's angle): dropped when the format
+--             changes
+--   memory    game data AllSet keeps (class trainer visits): dropped when the format changes, a visit after
+--             TRAINER_KEEP_DAYS
+--
+-- On load (PR.LoadSettings): every key is checked by its kind; one that fails is dropped and its default applies. A
+-- value equal to its default is never kept, so a new default reaches everyone who didn't change it. The file:
+--   not a table             start empty
+--   the current format      checked key by key
+--   older or no format      before 1.0, start on the defaults (no old settings are kept until the first stable
+--                           version); from 1.0, PR.SETTINGS_STEPS convert it one format at a time
+--   a newer format          checked key by key, read-only: the file stays as the game loaded it
+--   any error on the way    the defaults, read-only
+-- Read-only: changes last until logout, the file isn't touched (a newer or fixed AllSet can still use it).
+-- In normal mode the checked copy becomes AllSetDB, so the file only ever holds checked values.
+local _, ns = ...
+local PR = ns.PR
+
+PR.SETTINGS_FORMAT = 1
+PR.TRAINER_KEEP_DAYS = 90
+-- Steps from 1.0 on: [n] = function(file) that turns a file of format n - 1 into format n, in place on a copy, safe to
+-- run twice. Before 1.0 there are none: an older file starts on the defaults.
+PR.SETTINGS_STEPS = {}
+
+local PARTS = { "settings", "window", "memory" }
+
+---------------------------------------------------------------------------
+-- The kinds: each check returns the value to keep, or nil when it fails
+---------------------------------------------------------------------------
+local function Finite(v) return type(v) == "number" and v == v and v > -math.huge and v < math.huge end
+
+local CHECK = {}
+-- a whole number from min to max
+function CHECK.int(v, def)
+    if Finite(v) and v == math.floor(v) and v >= def.min and v <= def.max then return v end
+end
+-- a number from min to max
+function CHECK.number(v, def)
+    if Finite(v) and v >= def.min and v <= def.max then return v end
+end
+-- true, or nothing
+function CHECK.flag(v) if v == true then return true end end
+-- a short text
+function CHECK.text(v) if type(v) == "string" and v ~= "" and #v <= 100 then return v end end
+-- { [name] = true } of names def.known accepts; unknown names dropped
+function CHECK.names(v, def)
+    if type(v) ~= "table" then return nil end
+    local out
+    for k, x in pairs(v) do
+        if type(k) == "string" and x == true and (not def.known or def.known(k)) then
+            out = out or {}
+            out[k] = true
+        end
+    end
+    return out
+end
+-- a list of add-on folder names, without repeats
+function CHECK.list(v)
+    if type(v) ~= "table" then return nil end
+    local out, seen = {}, {}
+    for _, x in ipairs(v) do
+        if type(x) == "string" and x ~= "" and #x <= 100 and not seen[x] then
+            seen[x] = true
+            out[#out + 1] = x
+        end
+    end
+    return out[1] and out or nil
+end
+-- a window's top left corner on the screen: { x, y }
+function CHECK.point(v)
+    if type(v) == "table" and Finite(v.x) and Finite(v.y) and math.abs(v.x) < 100000 and math.abs(v.y) < 100000 then
+        return { x = v.x, y = v.y }
+    end
+end
+-- { [category path] = true | false }: what was opened or closed against how it starts
+function CHECK.paths(v)
+    if type(v) ~= "table" then return nil end
+    local out
+    for k, x in pairs(v) do
+        if type(k) == "string" and type(x) == "boolean" then
+            out = out or {}
+            out[k] = x
+        end
+    end
+    return out
+end
+-- { [GUID] = visit }: the class trainer visits, each { at, level, spells = { { name, rank, level, cost, icon } } }
+local function Spell(s)
+    if type(s) ~= "table" or type(s.name) ~= "string" then return nil end
+    return { name = s.name, rank = type(s.rank) == "string" and s.rank or nil,
+             level = Finite(s.level) and s.level or 0, cost = Finite(s.cost) and s.cost or 0,
+             icon = Finite(s.icon) and s.icon or nil }
+end
+function CHECK.visits(v, def)
+    if type(v) ~= "table" then return nil end
+    local now, keep = def.now and def.now() or nil, PR.TRAINER_KEEP_DAYS * 86400
+    local out
+    for guid, visit in pairs(v) do
+        if type(guid) == "string" and type(visit) == "table" and Finite(visit.at) and Finite(visit.level)
+            and type(visit.spells) == "table" and not (now and now - visit.at > keep) then
+            local spells = {}
+            for _, s in ipairs(visit.spells) do spells[#spells + 1] = Spell(s) end
+            out = out or {}
+            out[guid] = { at = visit.at, level = visit.level, spells = spells }
+        end
+    end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- What AllSet saves. key: its name in its part of the file; default: a value or a function (read when asked, so it
+-- can come from the file that owns it); nil means none.
+---------------------------------------------------------------------------
+local function KnownRule(name)
+    for _, r in ipairs(PR.DEFAULT_RULES or {}) do
+        if r.name == name and r.settings and r.settings.enabled ~= nil then return true end
+    end
+    return false
+end
+local function Now() return time and time() or nil end
+
+PR.SETTINGS = {
+    { key = "rulesOff", part = "settings", kind = "names", known = KnownRule },   -- rules switched off
+    { key = "durabilityMin", part = "settings", kind = "int", min = 1, max = 100,  -- the durability rule's minimum, %
+      default = function() return PR.RuleDefault and PR.RuleDefault("durability", "min") end },
+    { key = "requiredAdded", part = "settings", kind = "list" },      -- required add-ons added to the defaults
+    { key = "requiredRemoved", part = "settings", kind = "list" },    -- default required add-ons taken out
+    { key = "characterButton", part = "settings", kind = "flag" },    -- the button on the character sheet
+    { key = "minimapHidden", part = "settings", kind = "flag" },      -- the minimap button hidden
+    { key = "minimapAngle", part = "window", kind = "number", min = 0, max = 360, default = 225 },
+    { key = "debugPos", part = "window", kind = "point" },
+    { key = "detailsPos", part = "window", kind = "point" },
+    { key = "debugCollapsed", part = "window", kind = "paths" },
+    { key = "detailsCollapsed", part = "window", kind = "paths" },
+    { key = "debugTab", part = "window", kind = "text" },
+    { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
+}
+local BY_KEY = {}
+for _, def in ipairs(PR.SETTINGS) do BY_KEY[def.key] = def end
+
+local function Default(def)
+    if type(def.default) == "function" then return def.default() end
+    return def.default
+end
+
+---------------------------------------------------------------------------
+-- The file as AllSet holds it
+---------------------------------------------------------------------------
+local file = { format = PR.SETTINGS_FORMAT, settings = {}, window = {}, memory = {} }
+PR.settingsMode = "normal"      -- "normal" | "read-only"
+PR.settingsLoad = "not loaded"  -- how the file was found: "as saved", "started empty", "older format", ...
+PR.settingsDropped = {}         -- [key] = why it was dropped on load
+PR.settingsStamp = 0            -- one more with every change, for what is worked out from settings (the required list)
+
+local function Empty()
+    return { format = PR.SETTINGS_FORMAT, settings = {}, window = {}, memory = {} }
+end
+
+-- The checked copy of a file: only keys that pass, none equal to their default
+local function Decode(raw, dropped)
+    local out = Empty()
+    for _, def in ipairs(PR.SETTINGS) do
+        local part = raw[def.part]
+        local v = type(part) == "table" and part[def.key] or nil
+        if v ~= nil then
+            local clean = CHECK[def.kind](v, def)
+            if clean == nil then dropped[def.key] = "wrong type or out of range"
+            elseif clean ~= Default(def) then out[def.part][def.key] = clean end
+        end
+    end
+    return out
+end
+
+local function Copy(t)
+    if type(t) ~= "table" then return t end
+    local c = {}
+    for k, v in pairs(t) do c[k] = Copy(v) end
+    return c
+end
+
+-- Load the file the game handed over (AllSetDB). Never raises an error.
+function PR.LoadSettings()
+    local raw = AllSetDB
+    local dropped = {}
+    local ok, err = pcall(function()
+        if type(raw) ~= "table" then
+            file, PR.settingsMode = Empty(), "normal"
+            PR.settingsLoad = raw == nil and "started empty" or "not a table, started empty"
+            return
+        end
+        local fmt = raw.format
+        if fmt == PR.SETTINGS_FORMAT then
+            file, PR.settingsMode, PR.settingsLoad = Decode(raw, dropped), "normal", "as saved"
+        elseif type(fmt) == "number" and fmt > PR.SETTINGS_FORMAT then
+            file, PR.settingsMode = Decode(raw, dropped), "read-only"
+            PR.settingsLoad = ("made by a newer AllSet (format %d)"):format(fmt)
+        else
+            -- Older or no format: the steps, one format at a time, on a copy; none for a format before the first
+            local from = type(fmt) == "number" and fmt >= 1 and fmt == math.floor(fmt) and fmt or 0
+            local copy = Copy(raw)
+            for n = from + 1, PR.SETTINGS_FORMAT do
+                local step = PR.SETTINGS_STEPS[n]
+                if not step then copy = nil; break end
+                step(copy)
+                copy.format = n
+            end
+            if copy then
+                file, PR.settingsLoad = Decode(copy, dropped), ("converted from format %d"):format(from)
+            else
+                file, PR.settingsLoad = Empty(), "older format, started on the defaults"
+            end
+            PR.settingsMode = "normal"
+        end
+    end)
+    if not ok then
+        file, PR.settingsMode, dropped = Empty(), "read-only", {}
+        PR.settingsLoad = "error, started on the defaults: " .. tostring(err)
+    end
+    PR.settingsDropped = dropped
+    PR.settingsLoaded = true
+    if PR.settingsMode == "normal" then AllSetDB = file end
+    PR.settingsStamp = PR.settingsStamp + 1
+end
+
+-- A setting: the saved value if there is one, else its default. Tables handed out are AllSet's own: never change one,
+-- hand a new one to PR.SetSetting. An undefined key raises an error (a test finds it; no player can cause one).
+function PR.Setting(key)
+    local def = BY_KEY[key]
+    if not def then error("AllSet: no setting " .. tostring(key)) end
+    local v = file[def.part][key]
+    if v == nil then return Default(def) end
+    return v
+end
+
+-- Where a setting comes from: "saved" or "default"
+function PR.SettingSource(key)
+    local def = BY_KEY[key]
+    return def and file[def.part][key] ~= nil and "saved" or "default"
+end
+
+-- Change a setting. A value that fails its check changes nothing (returns false); nil or the default removes the
+-- saved one.
+function PR.SetSetting(key, value)
+    local def = BY_KEY[key]
+    if not def then error("AllSet: no setting " .. tostring(key)) end
+    local clean
+    if value ~= nil then
+        clean = CHECK[def.kind](value, def)
+        if clean == nil then
+            if not (type(value) == "table" and next(value) == nil) then return false end   -- {}: nothing to keep
+        elseif clean == Default(def) then
+            clean = nil
+        end
+    end
+    file[def.part][key] = clean
+    PR.settingsStamp = PR.settingsStamp + 1
+    return true
+end
+
+-- The file's format number and its parts, for the debug panel
+function PR.SettingsFormat() return file.format end
+function PR.SettingsParts() return PARTS end

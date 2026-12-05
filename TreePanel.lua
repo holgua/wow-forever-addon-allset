@@ -1,7 +1,7 @@
 -- AllSet: the window both panels are made of (the debug panel and the details panel). A collapsible tree in the
 -- style of the game's Statistics tab: each category is a wide bar with its name in gold and a minus (open) or plus
 -- (closed) on the right; each subcategory has the small plus/minus button on the left. Keys on the left, values
--- right-aligned. Clicking a category or subcategory opens or closes it, and what is closed stays closed (in AllSetDB,
+-- right-aligned. Clicking a category or subcategory opens or closes it, and what is closed stays closed (saved,
 -- by "Category" or "Category/Subcategory"). The categories flow, in order, into as few columns as it takes to fit the
 -- screen's height, as many as the screen is wide; only a panel that still doesn't fit scrolls. Dragged anywhere, it
 -- opens there from then on. Built from plain frames, so it doesn't depend on the game's own Statistics code.
@@ -143,8 +143,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 -- A new panel. o:
 --   frameName     the global name of the frame ("AllSetDebugPanel")
 --   headline      what follows the player's name in the headline (" (AllSet Debug Panel)")
---   posKey        where AllSetDB keeps where it was dragged to ("debugPos")
---   collapsedKey  where AllSetDB keeps what is closed ("debugCollapsed")
+--   posKey        the setting (Settings.lua) that keeps where it was dragged to ("debugPos")
+--   collapsedKey  the setting that keeps what is closed ("debugCollapsed")
 --   closedAtFirst categories closed until opened ({ Cache = true })
 --   keyW, valueW  the widths of the key and value columns
 --   fit           no scroll bar: the window grows to the tree's height (more columns first, as for any panel)
@@ -167,7 +167,7 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   click         function(tip, guid) for a left click on a row with a tooltip (its key, or its bar on a bar row)
 --   selected      function(tip, guid) -> true for the row to show as open (a gold outline): what a click opened
 --   topTabs       tabs on top, below the headline ({ "Player", "Cache", "Network" }): one is shown at a time, the
---                 model is asked for that one (its third argument); tabKey: where AllSetDB keeps the one last shown
+--                 model is asked for that one (its third argument); tabKey: the setting that keeps the one last shown
 -- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
@@ -209,10 +209,10 @@ function PR.NewTreePanel(o)
         self:StopMovingOrSizing()
         local left, top = self:GetLeft(), self:GetTop()
         if not (left and top) then return end
-        PR.db = PR.db or {}
-        PR.db[o.posKey] = { x = math.floor(left + 0.5), y = math.floor(top + 0.5) }
+        local x, y = math.floor(left + 0.5), math.floor(top + 0.5)
+        PR.SetSetting(o.posKey, { x = x, y = y })
         self:ClearAllPoints()
-        self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", PR.db[o.posKey].x, PR.db[o.posKey].y)
+        self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
     end)
 
     f.stripe = f:CreateTexture(nil, "ARTWORK")
@@ -302,7 +302,7 @@ function PR.NewTreePanel(o)
 
     local function Collapsed(path)
         if o.plates then return false end
-        local c = PR.db and PR.db[o.collapsedKey]
+        local c = PR.Setting(o.collapsedKey)
         local v = c and c[path]
         if v == nil then return CLOSED_AT_FIRST[path] or false end
         return v
@@ -324,8 +324,7 @@ function PR.NewTreePanel(o)
     local function TopTabClick(b)
         if f.topTab == b.name then return end
         f.topTab = b.name
-        PR.db = PR.db or {}
-        if o.tabKey then PR.db[o.tabKey] = b.name ~= o.topTabs[1] and b.name or nil end
+        if o.tabKey then PR.SetSetting(o.tabKey, b.name ~= o.topTabs[1] and b.name or nil) end
         if GameTooltip then GameTooltip:Hide() end
         f.Refresh()
     end
@@ -367,11 +366,12 @@ function PR.NewTreePanel(o)
 
     local Draw
     local function Toggle(button)
-        PR.db = PR.db or {}
-        PR.db[o.collapsedKey] = PR.db[o.collapsedKey] or {}
         local closed = not Collapsed(button.path)
         if closed == (CLOSED_AT_FIRST[button.path] or false) then closed = nil end   -- back to how it starts: nothing saved
-        PR.db[o.collapsedKey][button.path] = closed
+        local c = {}
+        for k, v in pairs(PR.Setting(o.collapsedKey) or {}) do c[k] = v end
+        c[button.path] = closed
+        PR.SetSetting(o.collapsedKey, c)
         if f.model then Draw(f.model) end
     end
 
@@ -1548,7 +1548,7 @@ function PR.NewTreePanel(o)
         if not PR.RefreshGameRows(f.guid) then f:Hide(); return end
         PR.RefreshItemNames(f.guid)
         if o.topTabs and not f.topTab then
-            local saved = PR.db and o.tabKey and PR.db[o.tabKey]
+            local saved = o.tabKey and PR.Setting(o.tabKey)
             f.topTab = o.topTabs[1]
             for _, name in ipairs(o.topTabs) do if name == saved then f.topTab = saved end end
         end
@@ -1597,8 +1597,8 @@ function PR.NewTreePanel(o)
         if f.guid ~= guid then f.portraitFor = nil end
         f.guid = guid
         f:ClearAllPoints()
-        local pos = PR.db and PR.db[o.posKey]
-        if pos and type(pos.x) == "number" and type(pos.y) == "number" then
+        local pos = PR.Setting(o.posKey)
+        if pos then
             f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
         elseif place then place(f)
         else f:SetPoint("CENTER") end
