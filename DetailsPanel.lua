@@ -1486,7 +1486,7 @@ function PR.HideDetailsPanel()
     if PR.talentWindow then PR.talentWindow:Hide() end
 end
 
--- Opens where it was last dragged to; until then next to what was clicked: right of a badge, below and left of the
+-- Opens where it was last dragged to; until then next to what was clicked: below and left of the
 -- minimap button
 function PR.ShowDetailsPanel(guid, anchor, below)
     f:ShowFor(guid, anchor and function(panel)

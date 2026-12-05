@@ -163,32 +163,9 @@ local function Shot() if shots and Screenshot then Screenshot(); shots = shots +
 -- The steps, each run after the one before has had time to draw
 local steps = {}
 steps[#steps + 1] = function()
-    -- Badges: one on every group member's group frame, inside it
-    if not (IsInGroup and IsInGroup()) then
-        Report(true, "Badges: not in a group, not looked at")
-        return 0
-    end
-    local n, bad = 0, {}
-    for guid in PR.EachPlayer() do
-        local b = PR.BadgeFor and PR.BadgeFor(guid)
-        local who = PR.Get and PR.Get(guid, "game.name") or guid
-        if not Visible(b) then
-            bad[#bad + 1] = ("%s has none"):format(who)
-        else
-            n = n + 1
-            local rb, ru = Rect(b), Rect(b:GetParent())
-            if not (rb and ru and Inside(rb, ru, 1)) then bad[#bad + 1] = ("%s's sticks out of the frame"):format(who) end
-        end
-    end
-    Report(#bad == 0, #bad == 0 and ("Badges: on %d group frames, each inside its frame"):format(n)
-        or ("Badges: %s"):format(table.concat(bad, "; ")))
-    Shot()
-    return 0.3
-end
-steps[#steps + 1] = function()
     -- The minimap button: on the minimap's edge
     local b = PR.MinimapButton and PR.MinimapButton()
-    if PR.db and PR.db.minimap and PR.db.minimap.hide then
+    if PR.Setting("minimapHidden") then
         Report(true, "Minimap button: hidden, not looked at")
     elseif not Visible(b) then
         Report(false, "Minimap button: not shown")

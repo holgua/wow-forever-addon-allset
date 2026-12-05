@@ -48,9 +48,7 @@ PR.requiredStamp = 0       -- counts changes to the list, so the details panel's
 
 -- Replace the required list (folder names); for the config UI to come, and the tests
 function PR.SetRequired(names)
-    local list = PR.Required()
-    for i = #list, 1, -1 do list[i] = nil end
-    for i, n in ipairs(names) do list[i] = n end
+    PR.SaveRequired(names)
     PR.requiredStamp = PR.requiredStamp + 1
     if PR.check and PR.check.done then PR.last = PR.Summary(PR.check.roster) end
     PR.Changed()
