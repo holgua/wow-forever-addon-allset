@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.125-alpha
+
+- **The AllSet tab's tooltip is just "AllSet".** The line "Click: your details panel" is gone.
+
 ## 0.124-alpha
 
 - **Condition at a glance.** Hover Condition: every item on one strip from red to green, its icon above at its age and below at its durability, the worst framed in white, in place of the map.
