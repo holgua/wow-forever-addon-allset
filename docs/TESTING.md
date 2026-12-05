@@ -24,7 +24,7 @@
 - **`heartbeat_flaky.py`**: the 60-second hello, and a flaky, slow network (20% lost, 0.5 to 3 s late, overtaking) in a party and a raid of 40.
 - **`budgets.py`** and **`memory.py`**: the performance budgets below.
 - **`screens.py`**: the visual tests (`tests/visual.py`, below).
-- **`repo_checks.py`**: the repository and the tools: `## Notes` and the icon in `AllSet.toc`, `luacheck`, the runner itself (every file runs once, a file stopped by an error), `--coverage`'s function list and report, and `visual_report.py` (`--update`, `--update <screen>`, the changed screens named).
+- **`repo_checks.py`**: the repository and the tools: `## Notes` and the icon in `AllSet.toc`, `luacheck`, the runner itself (every file runs once, a file stopped by an error), `--coverage`'s function list and report, and `visual_report.py` (`--update`, `--update <screen>`, the changed screens named; only where Pillow is installed, so not in the Release workflow's runs).
 
 ### The unit test files (`tests/`)
 
