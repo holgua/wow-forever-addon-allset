@@ -48,6 +48,9 @@ function SetPortraitTexture(tex, unit) tex.portraitUnit = unit end
 local function NOOP() end
 -- Methods only some tests need, shared by every object so making one costs nothing more
 SHARED = {}
+-- Calls to the four widget methods a redraw makes most (SetText, SetPoint, Show, SetTextColor), for the panel's
+-- performance budget (review PR 5)
+WIDGET_CALLS = 0
 -- Where a frame sits on screen (left, right, top, bottom set by a test), what it holds, and its textures as the
 -- game hands them back
 -- a Line: its ends as { point, relativeTo, x, y } (shared, so every fake frame stays as small as before)
@@ -156,9 +159,9 @@ local function Obj(kind, parent)
     function o:SetScript(k, fn) self.sc[k] = fn end
     function o:HookScript(k, fn) local old = rawget(self.sc, k); self.sc[k] = function(...) if old then old(...) end; fn(...) end end
     function o:GetScript(k) return self.sc[k] end
-    function o:SetText(t) self.text = t end
+    function o:SetText(t) self.text = t; WIDGET_CALLS = WIDGET_CALLS + 1 end
     function o:GetText() return rawget(self, "text") end
-    function o:Show() self.shown = true end
+    function o:Show() self.shown = true; WIDGET_CALLS = WIDGET_CALLS + 1 end
     function o:Hide()
         local was = self.shown
         self.shown = false; self.hides = (rawget(self, "hides") or 0) + 1
@@ -197,12 +200,13 @@ local function Obj(kind, parent)
         return 5.5 * #t
     end
     function o:SetPoint(point, rel, relPoint, x, y)
+        WIDGET_CALLS = WIDGET_CALLS + 1
         self.point, self.rel, self.relPoint, self.x, self.y = point, rel, relPoint, x, y
         if RECORD then RECORD_POINT(self, point, rel, relPoint, x, y) end
     end
     function o:GetLeft() return rawget(self, "left") end
     function o:GetTop() return rawget(self, "top") end
-    function o:SetTextColor(r, g, b, a) self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end      -- no table: keeps garbage counts about AllSet
+    function o:SetTextColor(r, g, b, a) WIDGET_CALLS = WIDGET_CALLS + 1; self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end      -- no table: keeps garbage counts about AllSet
     function o:SetColorTexture(r, g, b, a) self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end
     function o:SetTexture(t) self.tex = t; self.atlasName = nil end
     function o:SetAtlas(a) self.atlasName = a; self.tex = nil; self.tcL, self.tcR, self.tcT, self.tcB = 0, 1, 0, 1 end
