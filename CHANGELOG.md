@@ -1,5 +1,9 @@
 # AllSet
 
+## 146-alpha
+
+- **The gold outline covers the whole row.** Unspent talent points and Last class trainer visit now show it from the label to the value, not around the label alone.
+
 ## 145-alpha
 
 - **The details panel works only when something changes.** Open, it used to redraw every row twice a second; now it redraws when something it shows changed, which saves work in a raid of 40.
