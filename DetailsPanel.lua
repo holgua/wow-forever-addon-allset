@@ -233,6 +233,19 @@ local SUPPLY_FULL = PR.GradeFull and PR.GradeFull("supply") or 20
 -- of it may live on it alone) counts toward the colour and shows as a striped tail after the fill; the text stays n.
 -- What Plain food's colour and scale count: the plain food and the buff food together
 local function FoodForColor(food) return food.food + food.buff end
+-- What the Consumables bars count: the rules' counts (PR.FoodCounts, Rules.lua: the limits on level and potion
+-- strength), or without rules every item the food row lists. nil while no food row is held.
+local function FoodCounts(guid)
+    if PR.FoodCounts then return PR.FoodCounts(guid) end
+    local row = PR.Row(guid, "food")
+    if type(row) ~= "table" then return nil end
+    return row.known and row.all or row
+end
+-- Why a food list entry doesn't count (nil when it does) and a potion's share, from the rules; without rules all count
+local function Fit(guid, it)
+    if PR.FoodItemFit then return PR.FoodItemFit(guid, it) end
+    return nil, nil
+end
 local function Supply(rows, key, n, tip, with)
     local color = BarColor("supply", n + (with or 0))
     pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color, with), tip)
@@ -280,12 +293,13 @@ local function BagsGroup(guid)
 end
 
 -- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Good health potions and
--- Good mana potions, all from the food row. No Drinks and no Good mana potions without mana. "Good" (Holger, 4 Dec 2026,
+-- Good mana potions, all from the food row as the rules count it (PR.FoodCounts). No Drinks and no Good mana potions
+-- without mana. "Good" (Holger, 4 Dec 2026,
 -- after user tests: players didn't see that only potions strong enough count; "Useful health potions" didn't fit the
 -- 110 px key column): a potion that restores at least PR.POTION_MIN_SHARE percent, the count left on the bar.
 local function ConsumablesGroup(guid)
     local rows = L()
-    local food = PR.Row(guid, "food")
+    local food = FoodCounts(guid)
     if not food or not food.known then
         local why = food and NOT_GIVEN or Status(guid, "food")
         Add(rows, "Buff food", why)
@@ -488,25 +502,26 @@ local function BagsTooltip(T, guid, tip, list)
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
 end
--- Food and drink: what counts, its count and required level, then what doesn't and why ("Level 1, too low")
--- An item's name and required level as this client's game knows them (game.items), nil while it doesn't
-local function NameAndLevel(items, id)
+-- Food and drink: what counts, its count and required level (from the row), then what doesn't and why ("Level 1, too
+-- low", the rules' word, PR.FoodItemFit)
+-- An item's name as this client's game knows it (game.items), nil while it doesn't
+local function GameName(items, id)
     local it = items and items[id]
-    if it then return it.name, it.requiredLevel end
+    if it then return it.name end
 end
 local function FoodTooltip(T, guid, tip, list)
     local items = PR.Get(guid, "game.items")
     local any, out = false, false
     for _, it in ipairs(list.items) do
-        if it[tip.kind] and not it.why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                            Level(select(2, NameAndLevel(items, it.itemID))), 1, 1, 1, 1, 1, 1)
+        local why = it[tip.kind] and Fit(guid, it)
+        if it[tip.kind] and not why then
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(it.level), 1, 1, 1, 1, 1, 1)
             any = true
-        elseif it[tip.kind] then out = true end
+        elseif why then out = true end
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
     if tip.kind == "food" then          -- the colour counts the buff food too (Holger's pick A, 5 Dec 2026)
-        local food = PR.Row(guid, "food")
+        local food = FoodCounts(guid)
         if food and food.known and food.buff > 0 then
             T:AddDoubleLine("With buff food", tostring(FoodForColor(food)), 1, 0.82, 0, 1, 1, 1)
         end
@@ -514,12 +529,11 @@ local function FoodTooltip(T, guid, tip, list)
     if not out then return end
     T:AddLine("Not counted", 1, 0.82, 0)
     for _, it in ipairs(list.items) do
-        if it[tip.kind] and it.why then
-            local name, req = NameAndLevel(items, it.itemID)
-            name = name or ("Item ID " .. it.itemID)
-            local why = req and (Level(req) .. ", " .. WHY[it.why])
-                or (WHY[it.why]:gsub("^%l", string.upper))
-            T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
+        local why = it[tip.kind] and Fit(guid, it)
+        if why then
+            local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
+            T:AddDoubleLine(name .. " ×" .. it.count, Level(it.level) .. ", " .. WHY[why],
+                            GREY, GREY, GREY, GREY, GREY, GREY)
         end
     end
 end
@@ -527,42 +541,45 @@ end
 -- the rule once, in plain words, under the title, "Each heals at least 10% of full health (94)" (the number from this
 -- client's view of the player's maximum, game.healthMax and game.manaMax, left out when unknown); then each potion that
 -- counts with what one of them restores, "heals 34%"; then "Not counted", each with why: "heals only 9%", "needs level
--- 21". Healthstones aren't potions and are left out. A potion judged by level (the owner's game didn't say the maximum)
--- shows its level, as food does.
+-- 21" (the rules' word and share, PR.FoodItemFit, Rules.lua). Healthstones aren't potions and are left out. A potion
+-- judged by level (this client doesn't know the maximum) shows its level, as food does. No rule line without rules.
 local POTION_WORDS = {
     health = { rule = "Each heals at least %d%% of full health", verb = "heals", max = "game.healthMax" },
     mana = { rule = "Each restores at least %d%% of full mana", verb = "restores", max = "game.manaMax" },
 }
 local function PotionTooltip(T, guid, tip, list)
     local w, min = POTION_WORDS[tip.kind], PR.POTION_MIN_SHARE
-    local rule = w.rule:format(min)
-    local max = PR.Get(guid, w.max)
-    if type(max) == "number" and max > 0 then rule = ("%s (%d)"):format(rule, math.ceil(max * min / 100)) end
-    T:AddLine(rule, DIM, DIM, DIM, true)
+    if min then
+        local rule = w.rule:format(min)
+        local max = PR.Get(guid, w.max)
+        if type(max) == "number" and max > 0 then rule = ("%s (%d)"):format(rule, math.ceil(max * min / 100)) end
+        T:AddLine(rule, DIM, DIM, DIM, true)
+    end
     local items = PR.Get(guid, "game.items")
     local any, out = false, false
     for _, it in ipairs(list.items) do
-        if it[tip.kind] and not it.why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                            it.share and ("%s %d%%"):format(w.verb, it.share)
-                                or Level(select(2, NameAndLevel(items, it.itemID))),
-                            1, 1, 1, 1, 1, 1)
-            any = true
-        elseif it[tip.kind] and it.why ~= "s" then out = true end
+        if it[tip.kind] then
+            local why, share = Fit(guid, it)
+            if not why then
+                T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
+                                share and ("%s %d%%"):format(w.verb, share) or Level(it.level), 1, 1, 1, 1, 1, 1)
+                any = true
+            else out = true end
+        end
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
     if not out then return end
     T:AddLine("Not counted", 1, 0.82, 0)
     for _, it in ipairs(list.items) do
-        if it[tip.kind] and it.why and it.why ~= "s" then
-            local name, req = NameAndLevel(items, it.itemID)
-            name = name or ("Item ID " .. it.itemID)
-            local why
-            if it.why == "w" and it.share then why = ("%s only %d%%"):format(w.verb, it.share)
-            elseif it.why == "h" and req then why = "needs level " .. req
-            elseif req then why = Level(req) .. ", " .. WHY[it.why]
-            else why = WHY[it.why]:gsub("^%l", string.upper) end
-            T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
+        local why, share
+        if it[tip.kind] then why, share = Fit(guid, it) end
+        if why then
+            local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
+            local text
+            if why == "w" then text = ("%s only %d%%"):format(w.verb, share)
+            elseif why == "h" then text = "needs level " .. it.level
+            else text = Level(it.level) .. ", " .. WHY[why] end
+            T:AddDoubleLine(name .. " ×" .. it.count, text, GREY, GREY, GREY, GREY, GREY, GREY)
         end
     end
 end
@@ -621,7 +638,7 @@ local function BarValue(guid, tip)
         end
         return total and total > 0 and (total - free) * 100 / total or nil
     end
-    local food = PR.Row(guid, "food")
+    local food = FoodCounts(guid)
     if not (food and food.known) then return nil end
     if tip.kind == "food" then return FoodForColor(food) end     -- the colour counts the buff food too
     return ({ buff = food.buff, drink = food.drinks, health = food.healthPotions, mana = food.manaPotions })[tip.kind]

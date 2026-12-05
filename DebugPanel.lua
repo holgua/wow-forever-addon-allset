@@ -243,16 +243,39 @@ local function ReagentsGroup(guid)
     return Grp("Reagents", rows)
 end
 
--- Buff food, plain food, drinks, health potions and mana potions that fit the player's level, each row with the source
--- and age of the food row it comes from. No Drinks and no Good mana potions row for a player without mana. Pet food last,
--- for a hunter only, from the petFood row.
+-- Buff food, plain food, drinks, health potions, mana potions and Healthstones as the food row has them, raw (facts,
+-- no limits applied: Holger, 5 Dec 2026, the rules apply them): each required level with its count, "20 (level 45), 4
+-- (level 5)", a potion with what it restores, "5 (level 35, restores 500)". Each row with the source and age of the
+-- food row. No Drinks and no Mana potions row for a player without mana. Pet food last, for a hunter only, from the
+-- petFood row: the pet's level, then each item level with its count.
+local FOOD_KINDS = { { "Buff food", "buff" }, { "Plain food", "food" }, { "Drinks", "drink", true },
+                     { "Health potions", "health" }, { "Mana potions", "mana", true }, { "Healthstones", "stone" } }
+local function FoodEntries(row, kind)
+    local order, sum = {}, {}          -- one part per required level and amount, by level (an item that is plain food
+    for _, e in ipairs(row.entries) do -- and a drink is its own entry in the row)
+        if e[kind] then
+            local text = e.amount and ("level %d, restores %d"):format(e.level, e.amount) or ("level %d"):format(e.level)
+            if not sum[text] then sum[text] = 0; order[#order + 1] = { text = text, level = e.level, amount = e.amount or 0 } end
+            sum[text] = sum[text] + e.count
+        end
+    end
+    table.sort(order, function(x, y) if x.level ~= y.level then return x.level < y.level end return x.amount < y.amount end)
+    local parts = {}
+    for i, o in ipairs(order) do parts[i] = ("%d (%s)"):format(sum[o.text], o.text) end
+    return #parts > 0 and table.concat(parts, ", ") or "None"
+end
+local function PetFoodEntries(row)
+    local parts = {}
+    for _, e in ipairs(row.items) do parts[#parts + 1] = ("%d (item level %d)"):format(e.count, e.itemLevel) end
+    return ("Pet level %d: %s"):format(row.level, #parts > 0 and table.concat(parts, ", ") or "none")
+end
 local function PetFoodRow(rows, guid)
     if PR.Get(guid, "game.classFile") ~= "HUNTER" then return end
     local row = PR.Row(guid, "petFood")
     if not row then Add(rows, "Pet food", PET_FOOD_STATUS[PR.RowStatus(guid, "petFood")] or "None")
     elseif not row.known then Row(rows, "Pet food", "Unknown, the game didn't say", guid, "petFood")
     elseif not row.pet then Row(rows, "Pet food", "No pet out", guid, "petFood")
-    else Row(rows, "Pet food", tostring(row.count), guid, "petFood") end
+    else Row(rows, "Pet food", PetFoodEntries(row), guid, "petFood") end
 end
 local function FoodGroup(guid)
     local row = PR.Row(guid, "food")
@@ -261,13 +284,12 @@ local function FoodGroup(guid)
         local status = row and ("Unknown, the game didn't say" .. Tag(guid, "food")) or ROW_STATUS[PR.RowStatus(guid, "food")]
         Add(rows, "Buff food", status)
         Add(rows, "Plain food", status)
-        Add(rows, "Good health potions", status)
+        Add(rows, "Health potions", status)
+        Add(rows, "Healthstones", status)
     else
-        Row(rows, "Buff food", tostring(row.buff), guid, "food")
-        Row(rows, "Plain food", tostring(row.food), guid, "food")
-        if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
-        Row(rows, "Good health potions", tostring(row.healthPotions), guid, "food")
-        if row.manaPotions then Row(rows, "Good mana potions", tostring(row.manaPotions), guid, "food") end
+        for _, k in ipairs(FOOD_KINDS) do
+            if row.mana or not k[3] then Row(rows, k[1], FoodEntries(row, k[2]), guid, "food") end
+        end
     end
     PetFoodRow(rows, guid)
     return Grp("Consumables", rows)

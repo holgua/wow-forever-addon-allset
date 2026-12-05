@@ -38,17 +38,20 @@ PR.ITEMS = {
     -- How many of the class's one reagent this player carries (no row for other classes)
     { name = "reagents", key = "r",
       inline = true, frequent = true, read = PR.ReadReagents, decode = PR.DecodeReagents },
-    -- How many items of buff food, plain food, drinks, health and mana potions fit the player's level
-    { name = "food", key = "f", frequent = true, read = PR.ReadFood, decode = PR.DecodeFood },
-    -- How many items a hunter's pet eats and still likes (no row for other classes)
-    { name = "petFood", key = "p", inline = true, frequent = true, read = PR.ReadPetFood, decode = PR.DecodePetFood },
+    -- Buff food, plain food, drinks, health and mana potions and Healthstones: each required level with its count, and
+    -- what a potion restores (raw: the checker's rules decide what counts, Rules.lua; key f until 5 Dec 2026)
+    { name = "food", key = "o", frequent = true, read = PR.ReadFood, decode = PR.DecodeFood },
+    -- The level of a hunter's pet and each item level of what it eats, with its count (no row for other classes; raw:
+    -- the checker's rules decide what the pet still likes; key p, the count it liked, until 5 Dec 2026)
+    { name = "petFood", key = "h", frequent = true, read = PR.ReadPetFood, decode = PR.DecodePetFood },
     -- Each bag: its item ID, free and total slots, and a special bag's type
     { name = "bagList", key = "b", frequent = true, onDemand = true, read = PR.ReadBagList, decode = PR.DecodeBagList },
     -- What is in each bag: every slot's item ID, stack count and random suffix
     { name = "bagContents", key = "c",
       frequent = true, onDemand = true, read = PR.ReadBagContents, decode = PR.DecodeBagContents },
-    -- Each food, drink, potion and Healthstone in the bags: count, kind and why it doesn't count
-    { name = "foodList", key = "l",
+    -- Each food, drink, potion and Healthstone in the bags: count, kind, required level and what a potion restores
+    -- (key l, with why it didn't count, until 5 Dec 2026)
+    { name = "foodList", key = "i",
       frequent = true, onDemand = true, read = PR.ReadFoodList, decode = PR.DecodeFoodList },
     -- The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn
     { name = "pawn", key = "w", inline = true, frequent = true, read = PR.ReadUpgrades, decode = PR.DecodeUpgrades },

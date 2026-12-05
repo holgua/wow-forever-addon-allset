@@ -236,6 +236,93 @@ function PR.Violations(guid)
     return out
 end
 
+---------------------------------------------------------------------------
+-- Consumables: which food, drinks, potions and pet food count
+---------------------------------------------------------------------------
+-- Each player's AllSet sends what it carries as raw numbers (the food, foodList and petFood rows: required level,
+-- count, what a potion restores; Consumables.lua), and the limits are applied here, on the checker's copy (Holger,
+-- 5 Dec 2026: "send the raw numbers"; each player's own AllSet applied them before), with the checker's view of the
+-- player's level and maximum health and mana (game.level, game.healthMax, game.manaMax, Game.lua).
+-- Food, drinks and potions count when their required level is at most the player's level and, for plain food, drinks
+-- and potions, at most FOOD_LEVEL_WINDOW below it. Buff food counts at any level (Holger, 3 Dec 2026): Forever's
+-- cooked buff food mostly requires level 1 or 5, and it is carried for Well Fed, not for the health it restores. Food
+-- and water come in tiers 10 levels apart (5, 15, 25, 35, 45) and vendors sell nothing above level 45, so a window of
+-- 15 keeps the best tier a vendor sells at every level, up to level 60.
+-- A potion is drunk in an emergency, one every 2 minutes, so an older tier still helps as long as it restores a real
+-- share of the player's health or mana (Holger, 4 Dec 2026: 5 Lesser Healing Potions at level 22 counted as none). It
+-- counts when what it restores ("Restores 140 to 180 health": 160) is at least POTION_MIN_SHARE percent of the
+-- player's maximum health (a health potion) or mana (a mana potion; Rejuvenation by health) and its required level at
+-- most the player's. A Lesser Healing Potion restores about 16% at level 22 and drops below 10% around level 30; a
+-- Minor Healing Potion is under 10% from about level 20. While the checker doesn't know the maximum, or the potion's
+-- text had no number, FOOD_LEVEL_WINDOW decides for potions too. Healthstones are not potions (Holger, 3 Dec 2026: a
+-- warlock makes them on the spot) and never count. Without the player's level, only the potions' share is judged.
+-- A hunter's pet gets less happiness from food far below its level and refuses it 30 levels below, so pet food counts
+-- when its item level is at most PET_FOOD_LEVEL_WINDOW below the pet's level (the pet's level is in the row).
+PR.FOOD_LEVEL_WINDOW = 15
+PR.POTION_MIN_SHARE = 10
+PR.PET_FOOD_LEVEL_WINDOW = 20
+
+local function Known(v) return type(v) == "number" and not PR.Secret(v) and v > 0 and v or nil end
+-- Whether one food row or food list entry counts: nil when it does, else why not: "s" a Healthstone, "h" above the
+-- player's level, "w" a potion that restores less than POTION_MIN_SHARE percent, "l" more than FOOD_LEVEL_WINDOW
+-- levels below the player; and, for a potion whose share is known, the percent of the player's health (mana for a mana
+-- potion) it restores. level, healthMax, manaMax: the checker's view of the player, nil when unknown.
+function PR.FoodFit(e, level, healthMax, manaMax)
+    if e.stone then return "s", nil end
+    if level and e.level > level then return "h", nil end
+    if e.potion then
+        local max = e.health and healthMax or manaMax
+        local share = e.amount and max and math.floor(e.amount * 100 / max + 0.5) or nil
+        if share then return share < PR.POTION_MIN_SHARE and "w" or nil, share end
+    elseif e.buff then return nil, nil end
+    if level and e.level < level - PR.FOOD_LEVEL_WINDOW then return "l", nil end
+    return nil, nil
+end
+-- The same for one entry of a player's food or foodList row, with this client's view of that player
+function PR.FoodItemFit(guid, e)
+    return PR.FoodFit(e, Known(PR.Get(guid, "game.level")), Known(PR.Get(guid, "game.healthMax")),
+                      Known(PR.Get(guid, "game.manaMax")))
+end
+
+-- What counts of a player's food row: { known, buff, food, drinks (nil without mana), healthPotions, manaPotions (nil
+-- without mana) }, or nil while no food row is held. Worked out again only when the row, the level or a maximum changed
+-- (the panel asks on every redraw); never stored in the cache.
+local foodCounts = {}         -- [guid] = { row, level, healthMax, manaMax, out }
+local FOOD_UNKNOWN = { known = false }
+function PR.FoodCounts(guid)
+    local row = PR.Row(guid, "food")
+    if type(row) ~= "table" then return nil end
+    if not row.known then return FOOD_UNKNOWN end
+    local level, hm, mm = Known(PR.Get(guid, "game.level")), Known(PR.Get(guid, "game.healthMax")),
+                          Known(PR.Get(guid, "game.manaMax"))
+    local m = foodCounts[guid]
+    if m and m.row == row and m.level == level and m.hm == hm and m.mm == mm then return m.out end
+    local out = { known = true, buff = 0, food = 0, drinks = row.mana and 0 or nil, healthPotions = 0,
+                  manaPotions = row.mana and 0 or nil }
+    for _, e in ipairs(row.entries) do
+        if not PR.FoodFit(e, level, hm, mm) then
+            if e.buff then out.buff = out.buff + e.count end
+            if e.food then out.food = out.food + e.count end
+            if e.drink and out.drinks then out.drinks = out.drinks + e.count end
+            if e.health then out.healthPotions = out.healthPotions + e.count end
+            if e.mana and out.manaPotions then out.manaPotions = out.manaPotions + e.count end
+        end
+    end
+    foodCounts[guid] = { row = row, level = level, hm = hm, mm = mm, out = out }
+    return out
+end
+
+-- How many items of a hunter's petFood row the pet still likes, or nil while no row is held, the row is unknown or no
+-- pet is out
+function PR.PetFoodCount(row)
+    if not (row and row.known and row.pet) then return nil end
+    local n = 0
+    for _, e in ipairs(row.items) do
+        if e.itemLevel >= row.level - PR.PET_FOOD_LEVEL_WINDOW then n = n + e.count end
+    end
+    return n
+end
+
 -- Weapon skills: meaning the panel and the self-test read from a decoded weaponSkills row and GameData.lua's tables
 -- A class's weapons (PR.WEAPON_CLASSES) against a decoded weaponSkills row: how many it knows, how many the class
 -- can use, and the ones it lacks in PR.WEAPON_SKILLS' order. nil for a class AllSet has no list for.
