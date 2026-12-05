@@ -3,6 +3,7 @@
 Run:  pip install lupa  &&  python tests/run_tests.py
 Prints only the failed checks and the summary line; -v (--verbose) prints every check.
 """
+import heapq
 import importlib.util
 import os
 import random
@@ -145,7 +146,8 @@ class World:
         self.raid = raid
         self.members = members
         self.outbox = []        # sent this frame, not yet on the wire
-        self.wire = []          # (due, seq, receiver, p, m, ch, sender): on their way to one receiver
+        self.wire = []          # heap of (due, seq, receiver, p, m, ch, sender): on their way to one receiver
+        self._heard = set()     # clients that heard a message in this deliver (run() asks their next timer again)
         self.seq = 0
         self.net = net or {}
         self.rng = random.Random(self.net.get("seed", 1))
@@ -385,13 +387,17 @@ class World:
     def member(self, key):
         return next(m for m in self.members if key_of(m) == key)
 
-    def _reaches(self, sender, receiver, ch, target):
+    def _member_index(self):
+        """{member key: index in members}, built once per message instead of once per receiver"""
+        return {key_of(m): i for i, m in enumerate(self.members)}
+
+    def _reaches(self, sender, receiver, ch, target, idx=None):
         """Whether a message on this channel reaches this receiver, as the game routes it"""
         if receiver == sender:
             return ch != "WHISPER"                # the game echoes group messages to their sender
         if ch == "WHISPER":
             return receiver == target             # a whisper reaches only its target ("Name" or "Name-Realm")
-        idx = {key_of(m): i for i, m in enumerate(self.members)}
+        idx = idx if idx is not None else self._member_index()
         if sender not in idx or receiver not in idx:
             return False                          # not in the group (any more)
         if ch == "PARTY" and self.raid:           # in a raid, PARTY reaches only your own subgroup
@@ -400,14 +406,18 @@ class World:
         return True
 
     def deliver(self):
-        """Put this frame's messages on the wire and hand over every message that has arrived by now"""
+        """Put this frame's messages on the wire and hand over every message that has arrived by now.
+        The wire is a heap ordered by (arrival, sequence): the earliest message goes first, as before, without
+        searching every message in flight each time."""
+        waiting = []                              # due, but its receiver sleeps: back on the wire afterwards
         while True:
             while self.outbox:
                 p, m, ch, sender, target = self.outbox.pop(0)
                 self.sent.append((sender, m, ch))
                 ALL_SENT.append((m, ch, self.guid(sender)))
+                idx = self._member_index()
                 for name in list(self.clients):
-                    if not self._reaches(sender, name, ch, target):
+                    if not self._reaches(sender, name, ch, target, idx):
                         continue
                     if name != sender and self.rng.random() < self.net.get("loss", 0):
                         self.lost += 1
@@ -415,37 +425,62 @@ class World:
                     lat = self.net.get("latency")
                     due = self.now + (self.rng.uniform(*lat) if lat and name != sender else 0)
                     self.seq += 1
-                    self.wire.append((due, self.seq, name, p, m, ch, sender))
-            due = [x for x in self.wire if x[0] <= self.now + 1e-9 and x[2] not in self.suspended]
-            if not due:
+                    heapq.heappush(self.wire, (due, self.seq, name, p, m, ch, sender))
+            x = None
+            while self.wire and self.wire[0][0] <= self.now + 1e-9:
+                y = heapq.heappop(self.wire)
+                if y[2] in self.suspended:
+                    waiting.append(y)
+                else:
+                    x = y
+                    break
+            if x is None:
                 break
-            x = min(due)
-            self.wire.remove(x)
             _, _, name, p, m, ch, sender = x
             lua = self.clients.get(name)
             if lua is None or name in self.loading:
                 continue                          # left the game, or behind a loading screen: missed
             lua.globals().NOW = self.now
             lua.globals().FIRE("CHAT_MSG_ADDON", p, m, ch, sender)
+            self._heard.add(name)
+        for y in waiting:
+            heapq.heappush(self.wire, y)
+
+    def _next_wire(self, end):
+        """When the next message reaches a client that isn't asleep, if before end; None otherwise"""
+        if not self.suspended:
+            t = self.wire[0][0] if self.wire else None
+        else:
+            t = min((x[0] for x in self.wire if x[2] not in self.suspended), default=None)
+        return t if t is not None and t <= end + 1e-9 and t > self.now else None
 
     def run(self, seconds):
+        """Run every client's timers and the wire for this many seconds. Each client's next timer is kept and asked
+        again only after that client ran a timer or heard a message (nothing else changes its timers meanwhile)."""
         end = self.now + seconds
+        self._heard = set()
         self.deliver()
+        nexts = {n: lua.globals().NEXT_DUE() for n, lua in self.clients.items()}
         while True:
-            dues = [(lua.globals().NEXT_DUE(), n) for n, lua in self.clients.items() if n not in self.suspended]
+            dues = [(nexts[n], n) for n in self.clients if n not in self.suspended]
             dues = [(d, n) for d, n in dues if d is not None and d <= end + 1e-9]
-            wire = [x[0] for x in self.wire if x[0] <= end + 1e-9 and x[2] not in self.suspended and x[0] > self.now]
-            if not dues and not wire:
+            wire = self._next_wire(end)
+            if not dues and wire is None:
                 break
-            t = min([d for d, _ in dues] + wire)
+            t = min([d for d, _ in dues] + ([wire] if wire is not None else []))
             self.now = max(self.now, t)
-            for lua in self.clients.values():
-                lua.globals().NOW = self.now
+            self._heard = set()
             for d, n in dues:
                 if d <= self.now + 1e-9:
-                    self.clients[n].globals().RUN_DUE()
+                    g = self.clients[n].globals()
+                    g.NOW = self.now
+                    g.RUN_DUE()
+                    self._heard.add(n)
                     break
             self.deliver()
+            for n in self._heard:
+                if n in self.clients:
+                    nexts[n] = self.clients[n].globals().NEXT_DUE()
         self.now = end
         for lua in self.clients.values():
             lua.globals().NOW = self.now
@@ -6303,6 +6338,25 @@ n3.run(10)
 check(n3.last(LEAD)["missing"] == [] and n3.last(LEAD)["installed"] == 3, "slow network: the late answers correct it")
 check(sorted(n3.prints(LEAD)[-2:]) == ["|cffffcc00AllSet|r: " + BORIN + " has AllSet.", "|cffffcc00AllSet|r: " + CIRA + " has AllSet."],
       "slow network: one line for each late answer %r" % n3.prints(LEAD)[-2:])
+# The harness itself: the wire hands each client its messages in the order they arrive (a heap since 5 Dec 2026),
+# and every message on the wire is handed over or still waiting, none skipped
+nh = World(addon_party()[:3], net=dict(latency=(0.1, 3.0), seed=5))
+heard_at = []
+_fire = nh.g(LEAD).FIRE
+
+
+def _record(event, *args):
+    if event == "CHAT_MSG_ADDON":
+        heard_at.append(nh.now)
+    return _fire(event, *args)
+
+
+nh.g(LEAD).FIRE = _record
+nh.require(LEAD, "BugSack"); nh.slash(LEAD, ""); nh.run(1)
+turn_on(nh, CIRA, "BugSack"); nh.run(80)
+check(len(heard_at) > 10 and heard_at == sorted(heard_at) and nh.wire == [],
+      "harness: a client hears its messages in the order they arrive, and the wire ends empty (%d heard)" % len(heard_at))
+
 # Mixed up order: an F message overtaken by an older answer still ends with the newest row
 n4 = World(addon_party()[:3], net=dict(latency=(0.1, 3.0), seed=11))
 n4.require(LEAD, "BugSack"); n4.slash(LEAD, ""); n4.run(1)
