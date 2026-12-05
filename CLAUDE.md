@@ -21,7 +21,8 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Messages.lua` | The one place that defines the messages (`PR.MESSAGES`, `PR.Encode`/`PR.Decode`); a test checks every message sent against it. |
 | `Settings.lua` | The saved file (`AllSetDB`): `PR.SETTINGS` defines every saved key, its check and default; `PR.Setting`/`PR.SetSetting`; a format number, checked on load, never an error, the defaults when in doubt. Nothing else names `AllSetDB`. |
 | `Items.lua` | The one place that defines what players share (`PR.ITEMS`: add-ons, talents, talent trees, bags, equipment, reagents, food and potions, pet food, Pawn upgrades, class trainer, on-demand lists), how each is read and decoded, fingerprints. |
-| `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`); the group table's fingerprints, asks and rows in parts; read and write counts. |
+| `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`, `PR.PutRow`); stores, decides nothing; the only file that touches `PR.players`; `PR.KEYS`; read and write counts. |
+| `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache. |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
 | `AddOns.lua` | This client's add-on states and `PR.SetRequired` for the required list (no command; a config UI comes later). |
 | `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache. |

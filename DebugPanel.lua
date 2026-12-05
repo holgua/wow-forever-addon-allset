@@ -424,9 +424,11 @@ local function CellText(guid, item)
     local e = PR.Peek(guid, item.name)
     local detail
     local usual = false
-    if e.parts and e.partsTotal then detail = ("%d/%d"):format(e.parts, e.partsTotal)
-    elseif e.askedFp and e.askedFp == e.heard and (e.tries or 0) >= PR.ASK_TRIES then detail = "gave up"
-    elseif e.askedFp and e.askedFp == e.heard then detail = "asked " .. (e.tries or 1)
+    local got, total = PR.PartsArriving(guid, item.name, e.heard)
+    local asked, tries = PR.AskState(guid, item.name)
+    if got then detail = ("%d/%d"):format(got, total)
+    elseif asked == "gave up" then detail = "gave up"
+    elseif asked then detail = "asked " .. tries
     elseif item.onDemand then detail, usual = ON_CLICK[item.name] and "on click" or ON_OPEN[item.name] and "on open" or "on hover", true
     else detail = "announced" end
     if e.fp then return "newer, " .. detail, false end
@@ -551,17 +553,19 @@ function PR.DebugCellTooltip(tip)
     t:SetText(("%s · %s"):format(Name(guid), name), 1, 1, 1)
     local function Line(k, v) t:AddDoubleLine(k, v, 1, 0.82, 0, 1, 1, 1) end
     e = e or {}
+    local r = PR.SyncRecord(guid, name) or {}
+    local got, total, firstAt = PR.PartsArriving(guid, name, e.heard)
     Line("Held", e.fp and ("%s · %s"):format(Fp(e.fp), Size(Bytes(e.value, {}))) or "None")
     Line("Written", e.source and e.updatedAt and ("%s · %s · first %s"):format(PR.Ago(now - e.updatedAt), e.source,
         PR.Ago(now - (e.enteredAt or e.updatedAt))) or "None")
     Line("Announced", e.heard and ("%s · %s"):format(Fp(e.heard), PR.Ago(now - (e.heardAt or now))) or "None")
-    Line("Asked", e.askedFp and ("for %s %s · %d %s for it · %d %s in all"):format(e.askedFp,
-        PR.Ago(now - (e.askedAt or now)), e.tries or 0, (e.tries or 0) == 1 and "time" or "times", e.asks or 0,
-        (e.asks or 0) == 1 and "ask" or "asks") or "None")
+    Line("Asked", r.askedFp and ("for %s %s · %d %s for it · %d %s in all"):format(r.askedFp,
+        PR.Ago(now - (r.askedAt or now)), r.tries or 0, (r.tries or 0) == 1 and "time" or "times", r.asks or 0,
+        (r.asks or 0) == 1 and "ask" or "asks") or "None")
     -- another player's ask for it, or its parts arriving: it comes to the whole group, so this client doesn't ask
-    Line("Counted as asked", e.coveredAt and PR.Ago(now - e.coveredAt) or "None")
-    Line("Arriving", e.parts and e.partsTotal and ("%d of %d parts · first part %s"):format(e.parts, e.partsTotal,
-        PR.Ago(now - (e.partsAt or now))) or "None")
+    Line("Counted as asked", r.coveredAt and PR.Ago(now - r.coveredAt) or "None")
+    Line("Arriving", got and ("%d of %d parts · first part %s"):format(got, total, PR.Ago(now - (firstAt or now)))
+        or "None")
     Line("Unknown", e.fp and e.unknown and (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]) or "None")
     PR.countReads = true
 end
@@ -721,11 +725,11 @@ local function MessagesGroup(now)
     for guid in PR.EachPlayer() do
         local items
         for _, item in ipairs(PR.ITEMS) do
-            local e = PR.Peek(guid, item.name)
-            if e and e.askedFp and e.askedFp == e.heard and e.fp ~= e.heard then
-                if (e.tries or 0) >= PR.ASK_TRIES then
+            local asked, tries = PR.AskState(guid, item.name)
+            if asked then
+                if asked == "gave up" then
                     gaveUp = Append(gaveUp, ("%s (%s, asked %d times, last %s)"):format(Name(guid), item.name,
-                        e.tries, PR.Ago(now - (e.askedAt or now))))
+                        tries, PR.Ago(now - (PR.SyncRecord(guid, item.name).askedAt or now))))
                 else
                     items = Append(items, item.name)
                 end
