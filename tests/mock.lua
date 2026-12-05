@@ -340,7 +340,7 @@ UnitIsGhost = function(u) return Field(u, "ghost") end
 -- Whether the game draws the member's character for this client: online and not out of sight (unseen: too far away
 -- or in another zone); always for yourself
 UnitIsVisible = function(u) local m = Member(u); return m ~= nil and m.online and (m == ROSTER[ME] or not m.unseen) end
-UnitIsGroupLeader = function(u) return u == "player" and ME == (LEADER_INDEX or 1) end
+UnitIsGroupLeader = function(u) local m = Member(u); return m ~= nil and m == ROSTER[LEADER_INDEX or 1] end
 UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
 -- Like the game: UnitInRange only ever hands add-ons secret values (SecretReturns); UnitDistanceSquared
 -- measures. DISTANCE_UNCHECKED = true: the game doesn't say (as in some instances).
@@ -886,9 +886,9 @@ for line in io.lines(ADDON_DIR .. "/AllSet.toc") do
 end
 for _, f in ipairs(files) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 PR = ns.PR
--- How often the expensive work runs: COUNT.Roster, COUNT.RefreshDebugPanel, COUNT.DebugPanelModel
+-- How often the expensive work runs: COUNT.Roster, COUNT.RefreshDebugPanel, COUNT.RefreshDetailsPanel, COUNT.DebugPanelModel
 COUNT = {}
-for _, fn in ipairs({ "Roster", "RefreshDebugPanel", "DebugPanelModel" }) do
+for _, fn in ipairs({ "Roster", "RefreshDebugPanel", "RefreshDetailsPanel", "DebugPanelModel" }) do
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
 end
