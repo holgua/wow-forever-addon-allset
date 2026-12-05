@@ -1,5 +1,13 @@
 # AllSet
 
+## 147-alpha
+
+- **Your counts stay put in a fight.** When the game hides a value in combat, the group keeps seeing your last food, bag and gear counts instead of Unknown; AllSet reads them again after the fight.
+- **The trainer window is left as you had it.** Its filters and closed headers go back even if AllSet's read of the list fails.
+- **The badges are back on the group frames**, round, right below each player's role icon: has AllSet, not ready, no AllSet, checking, offline. Hover one: the game's own tooltip for that player says what it means, and why a player isn't ready.
+- The badge takes no clicks and no hover of its own: click-casting, mouseover heals and the player's menu work on it as on the rest of the frame, in combat too.
+- **Less work after every loot.** AllSet reads your bags once per update instead of seven times.
+
 ## 146-alpha
 
 - **The gold outline covers the whole row.** Unspent talent points and Last class trainer visit now show it from the label to the value, not around the label alone.
