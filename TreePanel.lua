@@ -1183,7 +1183,7 @@ function PR.NewTreePanel(o)
                 end
                 l.sel:ClearAllPoints()
                 l.sel:SetPoint("TOPLEFT", l.key, "TOPLEFT", -4, 3)
-                l.sel:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.key, "BOTTOMRIGHT", 4, -3)
+                l.sel:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.value, "BOTTOMRIGHT", 4, -3)
                 l.sel:Show()
             elseif l.sel then l.sel:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
