@@ -13,7 +13,10 @@ from lupa import lua51
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERBOSE = any(a in ("-v", "--verbose") for a in sys.argv[1:])
 ARGS = [a for a in sys.argv[1:] if a not in ("-v", "--verbose")]
-ADDON_DIR = ARGS[0] if ARGS else os.path.dirname(HERE)
+REPO = os.path.dirname(HERE)
+# The add-on the simulated players load: the repository, or a folder given on the command line, such as the packaged
+# .release/AllSet the Release workflow tests before it uploads (docs, scripts and the changelog are read from REPO)
+ADDON_DIR = ARGS[0] if ARGS else REPO
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
@@ -2938,9 +2941,9 @@ g46.DEBUG_TAB("Player"); g46.PR.HideDebugPanel()
 # 46c. The Changelog tab (Holger's pick A, 4 Dec 2026): what changed in each version, from Changelog.lua, which the
 # release writes from CHANGELOG.md. The newest ten versions a category each, the newest open, then Older versions.
 # ---------------------------------------------------------------------------
-_rn_spec = importlib.util.spec_from_file_location("release_notes46c", os.path.join(ADDON_DIR, "scripts", "release_notes.py"))
+_rn_spec = importlib.util.spec_from_file_location("release_notes46c", os.path.join(REPO, "scripts", "release_notes.py"))
 rn46 = importlib.util.module_from_spec(_rn_spec); _rn_spec.loader.exec_module(rn46)
-_log46 = open(os.path.join(ADDON_DIR, "CHANGELOG.md"), encoding="utf-8").read()
+_log46 = open(os.path.join(REPO, "CHANGELOG.md"), encoding="utf-8").read()
 check(open(os.path.join(ADDON_DIR, "Changelog.lua"), encoding="utf-8").read() == rn46.lua(_log46),
       "changelog tab: Changelog.lua is written from CHANGELOG.md as it is (python scripts/release_notes.py lua)")
 _vers46 = rn46.entries(_log46)
@@ -6326,7 +6329,7 @@ check(all(tuple(f.values())[0] == n for t_, d in defs.items()
       and all(len(list(d["fields"].values())) == len(WIRE_FIELDS[t_]) for t_, d in defs.items()),
       "messages: Messages.lua's fields are protocol 3's, in its order")
 check(gm.PR.Decode("Z;3;whatever") is None, "messages: a type Messages.lua doesn't define is ignored")
-proto = open(os.path.join(ADDON_DIR, "docs", "PROTOCOL.md")).read()
+proto = open(os.path.join(REPO, "docs", "PROTOCOL.md")).read()
 check("Messages.lua" in proto and "Q;<checkId>" not in proto,
       "messages: docs/PROTOCOL.md points to Messages.lua instead of repeating the formats")
 
@@ -6416,7 +6419,7 @@ import shutil  # noqa: E402
 import subprocess  # noqa: E402
 _luacheck = shutil.which("luacheck")
 if _luacheck:
-    _lint = subprocess.run([_luacheck, ".", "--codes"], cwd=ADDON_DIR, capture_output=True, text=True)
+    _lint = subprocess.run([_luacheck, ".", "--codes"], cwd=REPO, capture_output=True, text=True)
     _lint_ok, _lint_line = lint_outcome(True, _lint.returncode, _lint.stdout + _lint.stderr)
     check(_lint_ok, _lint_line)
 else:

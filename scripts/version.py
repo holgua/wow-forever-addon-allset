@@ -9,6 +9,9 @@ single number is one higher than the last of them (0.130-alpha, then 131-alpha).
   python scripts/version.py next <alpha|beta|stable>   reads tags on stdin, prints the next version with that label
   python scripts/version.py label <version>            prints alpha, beta or stable; fails on a tag that isn't one
   python scripts/version.py filter                     reads tags on stdin, prints only the versions
+  python scripts/version.py first [<label>]            reads tags on stdin, prints the lowest version (with that label)
+  python scripts/version.py reach                      reads tags on stdin, prints the phase that reaches every player
+                                                       who has a version: stable once there is one, else beta, else alpha
 """
 import re
 import sys
@@ -38,6 +41,21 @@ def next_version(tags, label):
     return name(max(numbers, default=0) + 1, label)
 
 
+def first(tags, label=None):
+    """The lowest version among tags (with that label), None without one: the first version that holds a commit"""
+    found = sorted((p[0], t) for t, p in ((t, parse(t)) for t in tags) if p and (label is None or p[1] == label))
+    return found[0][1] if found else None
+
+
+def reach(tags):
+    """The phase a release needs so that every player who has AllSet gets it (the daily client check, Holger, 5 Dec
+    2026): CurseForge players on Release get only stable versions, on Beta beta and stable ones. Stable once there is a
+    stable version, else beta once there is a beta, else alpha. The 0.N versions don't count: 0.1, the only one
+    without a label, came before the alpha channel and never reached CurseForge."""
+    labels = {p[1] for p in map(parse, (t for t in tags if not t.startswith("0."))) if p}
+    return "stable" if "stable" in labels else "beta" if "beta" in labels else "alpha"
+
+
 def main(argv):
     if argv[:1] == ["next"] and len(argv) == 2 and argv[1] in LABELS:
         print(next_version(sys.stdin.read().split(), argv[1]))
@@ -48,6 +66,14 @@ def main(argv):
             print("%s is not a version such as 125-alpha, 140-beta or 150." % argv[1], file=sys.stderr)
             return 1
         print(p[1])
+        return 0
+    if argv[:1] == ["first"] and len(argv) <= 2 and (len(argv) == 1 or argv[1] in LABELS):
+        v = first(sys.stdin.read().split(), argv[1] if len(argv) == 2 else None)
+        if v:
+            print(v)
+        return 0
+    if argv == ["reach"]:
+        print(reach(sys.stdin.read().split()))
         return 0
     if argv == ["filter"]:
         for t in sys.stdin.read().split():

@@ -1,9 +1,9 @@
 # Changelog fragments (scripts/release_notes.py, run by .github/workflows/release.yml): pull requests write
 # changes/<PR number>-<slug>.md, the release moves them into CHANGELOG.md under the next version.
-# Run by run_tests.py, which defines check() and ADDON_DIR.
+# Run by run_tests.py, which defines check() and REPO.
 import importlib.util as _ilu
 
-_spec = _ilu.spec_from_file_location("release_notes", os.path.join(ADDON_DIR, "scripts", "release_notes.py"))
+_spec = _ilu.spec_from_file_location("release_notes", os.path.join(REPO, "scripts", "release_notes.py"))
 rn = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(rn)
 
@@ -45,11 +45,11 @@ check(rn.release("# AllSet\n", [("1-a.md", GOOD)], "0.1-alpha") == "# AllSet\n\n
       "release notes: the first version in an empty CHANGELOG.md")
 
 # The fragments waiting in changes/ now follow the format (the release refuses to run otherwise)
-_dir = os.path.join(ADDON_DIR, "changes")
+_dir = os.path.join(REPO, "changes")
 _names = rn.order(os.listdir(_dir)) if os.path.isdir(_dir) else []
 _bad = [p for n in _names for p in rn.problems(n, open(os.path.join(_dir, n), encoding="utf-8").read())]
 check(_bad == [], "release notes: every fragment in changes/ follows the format: %s" % "; ".join(_bad))
-_heads = re.findall(r"^## (\S+)", open(os.path.join(ADDON_DIR, "CHANGELOG.md"), encoding="utf-8").read(), re.M)
+_heads = re.findall(r"^## (\S+)", open(os.path.join(REPO, "CHANGELOG.md"), encoding="utf-8").read(), re.M)
 check(len(_heads) == len(set(_heads)), "release notes: every version once in CHANGELOG.md")
 
 # Changelog.lua (the debug panel's Changelog tab): written from CHANGELOG.md by the release

@@ -8,8 +8,12 @@
 #   2. the tests; red stops here and leaves the branch for a look
 #   3. a pull request, merged at once
 #   4. the Release workflow on main (a merge with GITHUB_TOKEN starts no workflow by itself): CHANGELOG.md, tag,
-#      GitHub release
-#   5. the Upload to CurseForge workflow for that version, unless release.yml uploads to CurseForge itself
+#      GitHub release. In the phase that reaches every player who has AllSet (Holger, 5 Dec 2026): stable once there
+#      is a stable version, else beta once there is a beta, else alpha (scripts/version.py reach). A stable or beta
+#      release is main as it is, alpha work merged since the last one included.
+#   5. the Upload to CurseForge workflow for that version, unless release.yml uploads to CurseForge itself. The
+#      version is the first one with that phase that holds the merge, read from the tags once it is there (until
+#      5 Dec 2026 it was guessed before merging, and a merge released in between made it wait for the wrong one)
 #
 # Actions → "Game client check" → Run workflow runs it now. The repository setting "Allow GitHub Actions to create
 # and approve pull requests" (Settings → Actions → General) must be on, and the CF_API_KEY secret set for step 5.
@@ -35,7 +39,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -58,15 +62,15 @@ jobs:
             echo "::warning::$branch is already there from an earlier run; delete it to try again."
             exit 0
           fi
-          # The version the Release workflow will give it, to wait for its tag below
-          version=$(git tag -l | python3 scripts/version.py next alpha)
+          # The phase the Release workflow gives it: the one that reaches every player who has AllSet
+          phase=$(git tag -l | python3 scripts/version.py reach)
           git switch -c "$branch"
           python3 scripts/client_check.py bump "$IFACE" "$CLIENT"
           git diff
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "phase=$phase" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         if: steps.change.outputs.branch != ''
         with:
           python-version: "3.12"
@@ -74,14 +78,15 @@ jobs:
       - name: Run tests
         if: steps.change.outputs.branch != ''
         run: |
-          pip install lupa
+          pip install lupa==2.8
           python tests/run_tests.py
 
       - name: Merge and release
+        id: merge
         if: steps.change.outputs.branch != ''
         env:
           BRANCH: ${{ steps.change.outputs.branch }}
-          VERSION: ${{ steps.change.outputs.version }}
+          PHASE: ${{ steps.change.outputs.phase }}
           CLIENT: ${{ steps.live.outputs.client }}
           IFACE: ${{ steps.live.outputs.interface }}
         run: |
@@ -92,30 +97,35 @@ jobs:
           git push -u origin "$BRANCH"
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main \
                  -f title="Works with WoW Forever $CLIENT" \
-                 -f body="WoW Forever $CLIENT is live (interface $IFACE). AllSet.toc says $IFACE now; the release makes it $VERSION. Tests passed. Opened and merged by the Game client check workflow." \
+                 -f body="WoW Forever $CLIENT is live (interface $IFACE). AllSet.toc says $IFACE now; the release makes it the next $PHASE version. Tests passed. Opened and merged by the Game client check workflow." \
                  --jq .number)
-          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash
+          merged=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash --jq .sha)
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
-          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main
-          echo "Merged #$pr; the Release workflow makes $VERSION."
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase="$PHASE"
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+          echo "Merged #$pr as $merged; the Release workflow makes the next $PHASE version."
 
       - name: Upload to CurseForge
         if: steps.change.outputs.branch != ''
         env:
-          VERSION: ${{ steps.change.outputs.version }}
+          PHASE: ${{ steps.change.outputs.phase }}
+          MERGED: ${{ steps.merge.outputs.merged }}
         run: |
           if grep -qE '^ *CURSEFORGE: *"on"' .github/workflows/release.yml; then
             echo "release.yml uploads to CurseForge itself."
             exit 0
           fi
-          # The Release workflow runs the tests before it tags: wait for the tag, up to 30 minutes.
+          # The Release workflow runs the tests before it tags: wait, up to 30 minutes, for the first version with this
+          # phase that holds the merge (another merge released meanwhile can't be taken for it)
           for i in $(seq 1 90); do
-            if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" > /dev/null; then
-              gh workflow run curseforge.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="$VERSION"
-              echo "Started the CurseForge upload of $VERSION."
+            git fetch -q --tags --force origin
+            version=$(git tag --contains "$MERGED" | python3 scripts/version.py first "$PHASE")
+            if [ -n "$version" ]; then
+              gh workflow run curseforge.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="$version"
+              echo "Started the CurseForge upload of $version."
               exit 0
             fi
             sleep 20
           done
-          echo "::error::$VERSION wasn't tagged within 30 minutes, so it wasn't uploaded to CurseForge. Run Upload to CurseForge with $VERSION once it is."
+          echo "::error::No $PHASE version holds $MERGED after 30 minutes, so nothing was uploaded to CurseForge. Run Upload to CurseForge with that version once it is tagged."
           exit 1
