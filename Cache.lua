@@ -51,8 +51,8 @@ PR.players = {}             -- [guid] = { [key] = entry }: only the current grou
 ---------------------------------------------------------------------------
 -- Entries: write and read
 ---------------------------------------------------------------------------
--- The entry for one player and key, made on first use
-local function Entry(guid, key)
+-- The entry for one player and key, made on first use: the cache's own writes, and tests that build a row by hand
+function PR.Entry(guid, key)
     local p = PR.players[guid]
     if not p then p = {}; PR.players[guid] = p end
     local e = p[key]
@@ -93,7 +93,7 @@ end
 
 -- Write a value. Returns true when the value changed. The same value from the same source is no write.
 function PR.Put(guid, key, value, source)
-    local e = Entry(guid, key)
+    local e = PR.Entry(guid, key)
     local changed = e.value ~= value
     if changed or e.source ~= source or not e.updatedAt then
         e.value = value
@@ -154,7 +154,7 @@ end
 -- Store a row: its fingerprint and its value as sent (raw, decoded here by the item's decode). A row with the
 -- fingerprint the entry holds already is no write. Returns true when the row held changed.
 function PR.PutRow(guid, item, fp, raw, source)
-    local e = Entry(guid, item)
+    local e = PR.Entry(guid, item)
     local changed = e.fp ~= fp
     if changed then e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], raw); e.fp = fp end
     if changed or e.source ~= source or not e.updatedAt then Stamp(guid, item, e, source) end
@@ -164,7 +164,7 @@ end
 -- The fingerprint a player announced for an item (nil: their AllSet doesn't send it). Not a write: it changes what
 -- PR.RowStatus says, not the row held.
 function PR.SetHeard(guid, item, fp)
-    local e = Entry(guid, item)
+    local e = PR.Entry(guid, item)
     e.heard, e.heardAt = fp, GetTime()
 end
 
