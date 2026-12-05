@@ -1,5 +1,5 @@
 -- AllSet: the talent window (Holger, 4 Dec 2026, his pick A of three mockups: the game's talent window). A click on
--- the Talent trees row in the details panel's Talents group opens it beside the panel, right of its side tabs: that
+-- a click on the Unspent talent points or Last class trainer visit row in the details panel's Talents group opens it beside the panel, right of its side tabs: that
 -- player's three talent trees side by side as the game's talent window draws them, each tree's icon, name and points
 -- on top, then every talent in its tier and column, an untaken one dark, a taken one in colour in a gold frame with
 -- its rank, the prerequisite arrows (gold from a taken talent, grey otherwise); hovering a talent shows the game's
@@ -50,25 +50,6 @@ function PR.TalentWindowModel(guid)
         end
     end
     return model
-end
-
--- The Talent trees row's value: the trees with points, most first, "Retribution 13, Holy 5"; "None" when no point is
--- spent; nil while the row isn't here (the row's status instead)
-local summaries = {}
-local textOf = setmetatable({}, { __mode = "k" })   -- [decoded row] = its text: made once per row, not every redraw
-function PR.TalentTreesText(row)
-    if not (row and row.known and #row.trees > 0) then return nil end
-    if textOf[row] then return textOf[row] end
-    local list = {}
-    for _, tree in ipairs(row.trees) do if tree.points > 0 then list[#list + 1] = tree end end
-    if #list == 0 then textOf[row] = "None"; return "None" end
-    table.sort(list, function(a, b) return a.points > b.points end)
-    local parts = {}
-    for i, tree in ipairs(list) do parts[i] = tree.name .. " " .. tree.points end
-    local text = table.concat(parts, ", ")
-    summaries[text] = summaries[text] or text       -- the same string every redraw
-    textOf[row] = summaries[text]
-    return summaries[text]
 end
 
 ---------------------------------------------------------------------------
@@ -295,7 +276,7 @@ function PR.RefreshTalentWindow()
     Place()
 end
 
--- A click on the Talent trees row: the trees, or closed when they already show
+-- A click on one of those rows: the trees, or closed when they already show
 function PR.ToggleTalentWindow()
     if f:IsShown() then f:Hide(); return end
     if PR.bagWindow then PR.bagWindow:Hide() end
