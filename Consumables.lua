@@ -95,11 +95,14 @@ local foodKind = {}
 local foodTries = {}     -- [itemID] = reads without a "Use:" text that says what it restores
 local healthstone = {}   -- [itemID] = true: a Healthstone, never counted, listed in the foodList row
 local foodPending, petFoodPending = false, false
--- The tooltip words FoodKind looks for, per game language (GetLocale), lower case. German from the Forever 1.60.1
--- client's own text, quoted by German item databases (3 Dec 2026): food "Stellt im Verlauf von 18 Sek. 76 Punkt(e)
--- Gesundheit wieder her.", water "... Punkt(e) Mana wieder her.", buff food "... werdet Ihr satt und erhaltet ...",
--- potions "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her.". German puts the amount and the word between
--- "Stellt" and "wieder her", so a potion's line must hold both ends.
+-- The tooltip words FoodKind looks for, per game language (GetLocale), lower case. Checked against the Forever 1.60.1
+-- client's own tooltips in English and German as foreverchanges.pro shows them (5 Dec 2026): bread "Use: Restores 21
+-- health over 18 sec." / "Benutzen: Stellt im Verlauf von 18 Sek. 21 Punkt(e) Gesundheit wieder her.", water "Use:
+-- Restores 191 mana over 18 sec." / "... insgesamt ? Mana wieder her.", buff food (Goretusk Liver Pie) "... you will
+-- become well fed and gain ..." / "... werdet Ihr satt und erhaltet ...", potions "Use: Restores 140 to 180 mana." /
+-- "Benutzen: Stellt 140 bis 180 Punkt(e) Mana wieder her.", Rejuvenation both. Troll's Blood is an Elixir on Forever
+-- ("1 Stunde lang alle 5 Sekunden 2 Punkt(e) Gesundheit regenerieren"), never a potion. German puts the amount and the
+-- word between "Stellt" and "wieder her", so a potion's line must hold both ends.
 --   health, mana   plain text that says what it restores
 --   wellFed        a pattern for buff food ("satt" as a whole word, not in "Sattel")
 --   restores, restoresEnd   a potion restores health or mana: "restores" before the word, "restoresEnd" (if any) after
@@ -122,13 +125,18 @@ local function Words()
     return w
 end
 
--- What a potion restores, from its "Use:" text from "restores" to the word: the average of "140 to 180" (160), or the one
--- number ("restores 100 health"); thousands separators of either language ("1,050", "1.050") are dropped. nil without one.
-function PR.PotionAmount(text)
+-- What a potion restores of one resource, from its "Use:" text: the average of the range right before the word ("140 to
+-- 180 health": 160), or the one number there ("restores 100 health"); thousands separators of either language ("1,050",
+-- "1.050") are dropped. A Rejuvenation Potion names both ranges ("Restores 90 to 150 mana and 112 to 188 health", Forever
+-- 1.60.1; German "Stellt 90 bis 150 Punkt(e) Mana und 112 bis 188 Punkt(e) Gesundheit wieder her"): the health is the
+-- range before "health", not the first one. Without a word, the last range or number in the text. nil without one.
+function PR.PotionAmount(text, word)
     text = text:gsub("(%d)[,.](%d%d%d)%f[%D]", "%1%2")
-    local a, b = text:match("(%d+)%D+(%d+)")
+    local at = word and text:find(word, 1, true)
+    local before = at and text:sub(1, at - 1) or text
+    local a, b = before:match("(%d+)%s+%a+%s+(%d+)%D*$")
     if a then return (tonumber(a) + tonumber(b)) / 2 end
-    a = text:match("%d+")
+    a = before:match("(%d+)%D*$")
     return a and tonumber(a) or nil
 end
 
@@ -140,10 +148,14 @@ local function FoodKind(itemID)
     if not potion and (classID ~= 0 or subClassID ~= 5) then foodKind[itemID] = false; return false end   -- > Food & Drink
     local level = select(5, C_Item.GetItemInfo(itemID))
     local data = C_TooltipInfo.GetItemByID(itemID)
+    -- Every line but the item's name (the first) and its flavour text (in quotes): "Mana Biscuit" or a flavour line that
+    -- mentions mana or "healthy" says nothing about what the item restores (review of item reading, 5 Dec 2026)
     local text = {}
-    for _, line in ipairs(data and data.lines or {}) do
+    for i, line in ipairs(data and data.lines or {}) do
         local t = line.leftText
-        if type(t) == "string" and not PR.Secret(t) then text[#text + 1] = t:lower() end
+        if type(t) == "string" and not PR.Secret(t) and (i > 1 or #data.lines == 1) and not t:find('^%s*"') then
+            text[#text + 1] = t:lower()
+        end
     end
     text = table.concat(text, "\n")
     if type(level) ~= "number" or PR.Secret(level) or text == "" or (RETRIEVING_ITEM_INFO
@@ -162,7 +174,8 @@ local function FoodKind(itemID)
         local ms, me = text:find(restoresMana)
         if hs or ms then
             kind = { health = hs ~= nil, mana = ms ~= nil, level = level,
-                     amount = PR.PotionAmount(text:sub(hs or ms, he or me)) }
+                     amount = hs and PR.PotionAmount(text:sub(hs, he), words.health)
+                         or PR.PotionAmount(text:sub(ms, me), words.mana) }
         end
     else
         local buff = text:find(words.wellFed) ~= nil
