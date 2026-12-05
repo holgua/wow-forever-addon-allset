@@ -136,12 +136,15 @@ check(re.match(r"Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 \(87%\) · netw
                r"Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 \(18%\); ",
                d["groups"][3]) is not None,
       "panel: the first slot carries the row's source and age, once: " + d["groups"][3])
-names = w36.g(LEAD).PR.Get(borin, "game.itemNames")
-check(dict(names.items()) == {50001: "Gear 1", 50005: "Gear 5", 50010: "Gear 10", 50016: "Gear 16"},
-      "cache: the item names, as the checker's game knows them, a local value: %r" % dict(names.items()))
-writes = w36.g(LEAD).PR.cacheWrites["game.itemNames"].n
+items = w36.g(LEAD).PR.Get(borin, "game.items")
+names = {k: v.name for k, v in items.items()}
+check(names == {50001: "Gear 1", 50005: "Gear 5", 50010: "Gear 10", 50016: "Gear 16"},
+      "cache: the item names, as the checker's game knows them, a local value: %r" % names)
+check(all(v.quality is not None and v.requiredLevel is not None and v.icon is not None for v in items.values()),
+      "cache: each item's name, quality, required level and icon in one entry of game.items")
+writes = w36.g(LEAD).PR.cacheWrites["game.items"].n
 w36.run(5)
-check(w36.g(LEAD).PR.cacheWrites["game.itemNames"].n == writes, "the open panel doesn't write unchanged item names")
+check(w36.g(LEAD).PR.cacheWrites["game.items"].n == writes, "the open panel doesn't write unchanged item names")
 
 # The leader's minimum: on, off, a percentage (saved only when it isn't 30)
 w36.rule(LEAD, "durability", True, 15)
@@ -369,7 +372,7 @@ o = open_panel(w39b, LEAD, "Borin Stonehand")
 check((V(o, "Equipment/Head"), V(o, "Equipment/Neck"), V(o, "Equipment/Main Hand"))
       == ("Not equipped", "Gear 2 · iLvl 25", "Gear 16 · iLvl 33 · 80 of 105 (76%)"),
       "panel: the new gear: " + G(o, "Equipment"))
-check(50001 not in dict(w39b.g(LEAD).PR.Get(w39b.guid("Borin Stonehand"), "game.itemNames").items()),
+check(50001 not in dict(w39b.g(LEAD).PR.Get(w39b.guid("Borin Stonehand"), "game.items").items()),
       "cache: the name of an item taken off is forgotten")
 check(len(w39b.prints(LEAD)) == prints, "a gear change writes no chat line")
 # An item level the game hasn't loaded yet: iLvl unknown for that slot, the rest as they are. A name the checker's game
@@ -533,7 +536,7 @@ gl40e = w40e.g(LEAD)
 b40e, c40e = w40e.guid("Borin Stonehand"), w40e.guid("Cira Moonwhisper")
 v40e = gl40e.PR.Violation(b40e, "durability")
 check(w40e.look(LEAD, "Borin Stonehand") == "notready" and v40e.condition == 0 and v40e.min == 30
-      and gl40e.PR.Get(b40e, "game.itemRequiredLevels") is not None,
+      and gl40e.PR.Get(b40e, "game.items") is not None,
       "condition rule: old gear, fully repaired, is red and not ready, its item levels looked up without a panel open")
 check(w40e.look(LEAD, "Cira Moonwhisper") == "installed" and gl40e.PR.Violation(c40e, "durability") is None,
       "condition rule: one broken item in otherwise good gear leaves Condition green: ready (durability alone made "
@@ -544,6 +547,17 @@ check("Not ready: Borin Stonehand (Condition 0% (min. 30%))." in line and "Cira"
 w40e.post(LEAD)
 check("AllSet: Borin Stonehand: repair or replace gear (Condition 0% (min. 30%))." in [m for _, m, _ in w40e.chat],
       "condition rule: the post tells him what to do")
+# A rule's setting changed after the check: the next post judges again on the rows held, nothing sent (PR.RulesChanged,
+# review PR 7, 5 Dec 2026: the setters only save and signal)
+sent40e = len(w40e.sent)
+gl40e.PR.SetRuleEnabled("durability", False)
+check("Borin Stonehand" not in w40e.last(LEAD)["notready"] and len(w40e.sent) == sent40e,
+      "condition rule switched off: the last result no longer names Borin, nothing sent")
+gl40e.PR.SetRuleEnabled("durability", True)
+gl40e.PR.SetDurabilityMin(1)
+check("Borin Stonehand" in w40e.last(LEAD)["notready"] and len(w40e.sent) == sent40e,
+      "condition rule on again at 1%%: Condition 0%% still below it, Borin not ready again")
+gl40e.PR.SetDurabilityMin(30)
 # The panel and the rule agree: the details panel's Condition is the rule's
 gl40e.PR.ShowDetailsPanel(b40e); w40e.run(0.6)
 check(w40e.details(LEAD)["rows"].get("Equipment/Condition") == "0%",

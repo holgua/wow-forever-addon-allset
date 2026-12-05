@@ -47,19 +47,19 @@ function PR.BagWindowModel(guid, kind)
     local row = status == "here" and PR.Row(guid, "bagContents")
     if not row then model.status = ROW_STATUS[status] or "Unknown"; return model end
     if not row.known then model.status = NOT_GIVEN; return model end
-    local names, quals, icons = PR.Get(guid, "game.itemNames"), PR.Get(guid, "game.itemQualities"),
-                                PR.Get(guid, "game.itemIcons")
+    local items = PR.Get(guid, "game.items")
     for _, b in ipairs(row.bags) do
         if (b.kind or "") == kind then
             local n = #model.bags + 1
             local m = bagPool[n] or {}
             bagPool[n] = m
             local id = b.itemID
-            m.name = id and id > 0 and names and names[id] or b.label
-            m.quality = id and id > 0 and quals and quals[id] or nil
-            m.icon = (id == 0 and BACKPACK_ICON) or (id and icons and icons[id]) or BAG_ICON
+            local it = id and id > 0 and items and items[id]
+            m.name = it and it.name or b.label
+            m.quality = it and it.quality or nil
+            m.icon = (id == 0 and BACKPACK_ICON) or (it and it.icon) or BAG_ICON
             m.free, m.total, m.slots = FreeText(b.free, b.total), b.total, b.slots
-            m.icons, m.quals = icons, quals
+            m.items = items
             model.bags[n] = m
         end
     end
@@ -175,9 +175,10 @@ local function Draw(m)
             local it = b.slots[k]
             s.itemID, s.suffix = it and it.itemID or false, it and it.suffix or false
             if it then
-                s.icon:SetTexture((it.itemID and b.icons and b.icons[it.itemID]) or UNKNOWN_ICON)
+                local known = it.itemID and b.items and b.items[it.itemID]
+                s.icon:SetTexture(known and known.icon or UNKNOWN_ICON)
                 s.icon:Show()
-                local q = it.itemID and b.quals and b.quals[it.itemID]
+                local q = known and known.quality
                 local qc = q and q >= 1 and PR.QUALITY_RGB and PR.QUALITY_RGB[q]
                 if qc then s.quality:SetVertexColor(qc[1], qc[2], qc[3]); s.quality:Show() else s.quality:Hide() end
                 local n = it.count or 1
@@ -216,9 +217,9 @@ end
 
 -- What it shows changed: another player, another type, the row, or an item's name, quality or icon arriving
 local function Stamp(guid, kind)
-    local names = PR.CacheEntry(guid, "game.itemIcons")
+    local items = PR.CacheEntry(guid, "game.items")
     local name = PR.Get(guid, "game.displayName")
-    return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), names and names.updatedAt, name
+    return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), items and items.updatedAt, name
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed; asks for the row meanwhile

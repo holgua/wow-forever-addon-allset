@@ -107,6 +107,26 @@ w23.post(LEAD)
 check(w23.chat[-1][1] == "AllSet: Borin Stonehand: update Bb, install the add-ons Cc needs, "
       "turn on the add-ons Dd needs in the AddOns menu, reinstall Ee, install Ff.", "post: " + w23.chat[-1][1])
 
+# An older client: no C_AddOns.GetAddOnEnableState, the global one takes the character first (review finding 16,
+# 5 Dec 2026: it was given the add-on first); the state is read by the game's index, not looked up again by name
+cb23 = w23.clients["Borin Stonehand"]
+old23 = cb23.eval("""(function()
+    local calls = {}
+    local keep = C_AddOns.GetAddOnEnableState
+    C_AddOns.GetAddOnEnableState = nil
+    GetAddOnEnableState = function(character, addon)
+        calls[#calls + 1] = tostring(character) .. "|" .. tostring(addon)
+        return keep(addon)
+    end
+    local states = {}
+    for i = 1, C_AddOns.GetNumAddOns() do states[#states + 1] = C_AddOns.GetAddOnInfo(i) .. ":" .. PR.AddOnState(i) end
+    C_AddOns.GetAddOnEnableState, GetAddOnEnableState = keep, nil
+    return table.concat(states, ","), calls[1] end)()""")
+check(re.fullmatch(r"Borin Stonehand\|\d+", old23[1] or "") is not None,
+      "older client: the global GetAddOnEnableState gets the character, then the add-on's index: %r" % (old23,))
+check(old23[0].split(",")[1:] == ["Aa:L", "Bb:V", "Cc:D", "Dd:B", "Ee:E"],
+      "older client: the same states as with C_AddOns: %r" % old23[0])
+
 # 24. Ten long folder names in a raid of 40: rows in several parts, nothing cut short
 names = ["Some-Really-Long-AddOn-Folder-Name-Number-%02d" % i for i in range(10)]
 raid24 = [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True,

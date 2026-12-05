@@ -32,7 +32,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`, `PR.PutRow`); stores, decides nothing; the only file that touches `PR.players`; `PR.KEYS`; read and write counts. |
 | `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache. |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
-| `AddOns.lua` | This client's add-on states, the addons row (every add-on, grouped) read and decoded, and `PR.SetRequired` for the required list (no command; a config UI comes later). |
+| `AddOns.lua` | This client's add-on states, the addons row (every add-on, grouped) read and decoded, and `PR.SetRequired` for the required list (no command; a config UI comes later); the chat wording is in `Core.lua`. |
 | `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache; the weapon skill counts and route. |
 | `Grades.lua` | Grades (`PR.Grade`: good, warn, bad) for every value the panel colours, and the tooltips' colour scales from the same edges; the panel only turns a grade into a colour. |
 | `Wear.lua` | Wear & tear, one model (`PR.SlotWear`): every slot's and the whole character's Condition from the cache, worked out once per change; the doll, Condition and its tooltips read it. |

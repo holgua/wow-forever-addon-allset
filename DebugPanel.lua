@@ -146,13 +146,14 @@ local function EquipmentGroup(guid)
     local key = "Equipped items"
     if not row then return One("Equipment", key, ROW_STATUS[PR.RowStatus(guid, "equipment")]) end
     if not row.known then return One("Equipment", key, "Unknown, the game didn't say" .. Tag(guid, "equipment")) end
-    local names = PR.Get(guid, "game.itemNames")
+    local items = PR.Get(guid, "game.items")
     local rows = L()
     for i, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s, value = row.slots[slot], "Not equipped"
         if s then
             s.text = s.text or {}             -- the text is kept on the row: no new string on every redraw
-            local name = s.itemID and names and names[s.itemID]
+            local it = s.itemID and items and items[s.itemID]
+            local name = it and it.name
             value = s.text[name or false]
             if not value then
                 local item = name or (s.itemID and ("Item ID " .. s.itemID)) or "Unknown item"
