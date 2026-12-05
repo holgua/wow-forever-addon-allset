@@ -5,7 +5,7 @@
 -- (Game.lua). State: everything is written into the cache (Cache.lua) and read only from there (PR.Get,
 -- PR.Row, PR.State). Rules: this file. A rule reads the cache and returns a violation or nothing, calculated
 -- on every call and never stored; it never reads the game, sends a message or decides how anything looks.
--- Display: badges and chat lines show the state with the violations on top; the panel shows the state only.
+-- Display: chat lines show the state with the violations on top; the panel shows the state only.
 local _, ns = ...
 local PR = ns.PR
 
@@ -13,7 +13,7 @@ local PR = ns.PR
 --   name      what the rule is called in code and tests
 --   always    on for everyone, can't be switched off
 --   uses      the reported data the rule reads
---   settings  the defaults; a leader's own changes are saved in AllSetDB and override them
+--   settings  the defaults; a leader's own changes are saved (Settings.lua) and override them
 --   check     function(guid, settings) -> a violation table, or nil when the player passes. It reads the
 --             player's values in the cache only (PR.Get, PR.Row, PR.RowStatus)
 PR.DEFAULT_RULES = {
@@ -61,48 +61,70 @@ local BY_NAME = {}
 for _, r in ipairs(PR.DEFAULT_RULES) do BY_NAME[r.name] = r end
 local current = {}          -- [rule name] = the settings table handed to check, reused (no garbage per call)
 
--- The leader's settings for a rule: their saved overrides, else a copy of the defaults. No command changes them since
--- 4 Dec 2026 (a config UI will; PR.ResetOldSettings drops what the commands saved).
--- A rule the leader switched off is saved in AllSetDB.off ({ [rule name] = true }), a lowest durability the leader
--- set in AllSetDB.durabilityMin (a whole percentage).
+-- The leader's settings for a rule: their saved changes (Settings.lua), else the defaults. No command changes them
+-- since 4 Dec 2026 (a config UI will). Saved: rules switched off (rulesOff), the lowest durability (durabilityMin),
+-- the required add-ons as changes to the default list (requiredAdded, requiredRemoved: a new default reaches every
+-- leader who didn't take it out).
+local requiredList, requiredFor = {}, nil
+local function RequiredList(defaults)
+    if requiredFor == PR.settingsStamp then return requiredList end
+    requiredFor = PR.settingsStamp
+    for i = #requiredList, 1, -1 do requiredList[i] = nil end
+    local out = {}
+    for _, n in ipairs(PR.Setting("requiredRemoved") or {}) do out[n] = true end
+    for _, n in ipairs(defaults) do
+        if not out[n] then out[n] = true; requiredList[#requiredList + 1] = n end
+    end
+    for _, n in ipairs(PR.Setting("requiredAdded") or {}) do
+        if not out[n] then out[n] = true; requiredList[#requiredList + 1] = n end
+    end
+    return requiredList
+end
+
 function PR.RuleSettings(name)
     local rule = BY_NAME[name]
     if not rule or not rule.settings then return nil end
-    PR.db = PR.db or {}
     if rule.settings.enabled ~= nil then
         current[name] = current[name] or {}
-        current[name].enabled = not (PR.db.off and PR.db.off[name])
-        if rule.settings.min then current[name].min = PR.db.durabilityMin or rule.settings.min end
+        local off = PR.Setting("rulesOff")
+        current[name].enabled = not (off and off[name])
+        if rule.settings.min then current[name].min = PR.Setting("durabilityMin") end
         return current[name]
     end
     if name == "required-addons" then
-        -- The leader's list, saved in AllSetDB.requiredAddOns from the first time it is read (a copy of the defaults)
-        if not PR.db.requiredAddOns then
-            PR.db.requiredAddOns = {}
-            for i, n in ipairs(rule.settings.required) do PR.db.requiredAddOns[i] = n end
-        end
         current[name] = current[name] or {}
-        current[name].required = PR.db.requiredAddOns
+        current[name].required = RequiredList(rule.settings.required)
         return current[name]
     end
     return rule.settings
 end
 
--- What the settings commands saved, dropped once (Holger, 4 Dec 2026: the commands are gone, a config UI comes later):
--- nobody keeps a rule off, or the minimap button hidden, with no way back. Moving the minimap button isn't a setting.
-function PR.ResetOldSettings(db)
-    if db.settingsReset then return end
-    db.off, db.durabilityMin, db.requiredAddOns, db.required = nil, nil, nil, nil
-    if db.minimap then db.minimap.hide = nil end
-    db.settingsReset = 1
+-- A rule's default setting (Settings.lua reads the durability minimum's from here)
+function PR.RuleDefault(name, setting)
+    local rule = BY_NAME[name]
+    return rule and rule.settings and rule.settings[setting]
+end
+
+-- Save the required list (folder names) as changes to the defaults
+function PR.SaveRequired(names)
+    local defaults, want, isDefault = BY_NAME["required-addons"].settings.required, {}, {}
+    for _, n in ipairs(names) do want[n] = true end
+    local added, removed = {}, {}
+    for _, n in ipairs(defaults) do
+        isDefault[n] = true
+        if not want[n] then removed[#removed + 1] = n end
+    end
+    for _, n in ipairs(names) do if not isDefault[n] then added[#added + 1] = n end end
+    PR.SetSetting("requiredAdded", added)
+    PR.SetSetting("requiredRemoved", removed)
 end
 
 -- Switch a rule that has an "enabled" setting on or off for this leader (saved)
 function PR.SetRuleEnabled(name, on)
-    PR.db = PR.db or {}
-    PR.db.off = PR.db.off or {}
-    PR.db.off[name] = (not on) or nil
-    if next(PR.db.off) == nil then PR.db.off = nil end
+    local off = {}
+    for k in pairs(PR.Setting("rulesOff") or {}) do off[k] = true end
+    off[name] = (not on) or nil
+    PR.SetSetting("rulesOff", off)
     if PR.Changed then PR.Changed() end
 end
 
@@ -110,8 +132,7 @@ function PR.RuleEnabled(name) return PR.RuleSettings(name).enabled end
 
 -- Set the lowest durability the durability rule allows, 1 to 100 % (saved only when it isn't the default)
 function PR.SetDurabilityMin(percent)
-    PR.db = PR.db or {}
-    PR.db.durabilityMin = percent ~= BY_NAME.durability.settings.min and percent or nil
+    PR.SetSetting("durabilityMin", percent)
     if PR.Changed then PR.Changed() end
 end
 
@@ -187,7 +208,7 @@ function PR.Violation(guid, name)
     return rule.check(guid, PR.RuleSettings(name))
 end
 
--- Whether this player breaks any rule other than has-allset (makes no garbage: badges ask for 40 players)
+-- Whether this player breaks any rule other than has-allset (makes no garbage: a raid check asks for 40 players)
 function PR.NotReady(guid)
     for _, rule in ipairs(PR.DEFAULT_RULES) do
         if not rule.always and rule.check(guid, PR.RuleSettings(rule.name)) then return true end

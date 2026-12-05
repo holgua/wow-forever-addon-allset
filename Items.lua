@@ -15,7 +15,7 @@
 --           at most 8 characters; an unknown value travels short ("?s", PR.WireValue)
 --   frequent true: the value changes all the time (bags with every loot, equipment with every death and
 --           gear change). Read again right before every answer and check, announced in an F message at
---           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
+--           most every 30 s (Core.lua), and a change writes no chat line (Cache.lua)
 --   onDemand true: only the details panel's tooltips and the bag window use it (Holger, 3 and 4 Dec 2026). Its
 --           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
 --           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
@@ -1174,8 +1174,8 @@ end
 -- The class trainer (Holger, 4 Dec 2026): when this player last opened a class trainer of their class, and the trainer
 -- spells they have the level for and haven't learned. Only the game's own data, no spell table shipped with AllSet
 -- (Holger: "no problems with updates then"): at every visit AllSet saves the level and the trainer's list, every spell
--- it shows (also the ones for later levels) with the level it needs and its cost, in AllSetDB.trainer[guid]. Between
--- visits it compares that list with the level and the spellbook. Not seen at a class trainer yet: unknown.
+-- it shows (also the ones for later levels) with the level it needs and its cost, in the saved trainer setting by
+-- GUID (Settings.lua). Between visits it compares that list with the level and the spellbook. Not seen at a class trainer yet: unknown.
 -- The trainer itself leaves out quest spells and the other faction's; a spell that needs a spell this player doesn't
 -- have and the trainer doesn't teach (the first rank of a talent this player hasn't taken) is left out here.
 function PR.RankNumber(text) return tonumber(type(text) == "string" and text:match("(%d+)") or "") or 0 end
@@ -1311,25 +1311,20 @@ end
 -- The class trainer window opened: keep what it shows for this character. Returns true when it was a class trainer.
 function PR.SaveClassTrainer()
     local visit = PR.ReadClassTrainer()
-    if not (visit and PR.db and PR.myGUID) then return false end
-    PR.db.trainer = PR.db.trainer or {}
-    PR.db.trainer[PR.myGUID] = visit
-    return true
-end
-
--- A visit kept before 4 Dec 2026 (evening) read the trainer in Classic's order: a spell type where its rank should be. Its ranks
--- are lost, so it counts as no visit until the next one.
-local SERVICE_TYPES = { available = true, unavailable = true, used = true }
-local function StaleVisit(visit)
-    for _, s in ipairs(visit.spells or {}) do if SERVICE_TYPES[s.rank] then return true end end
-    return false
+    if not (visit and PR.myGUID and time) then return false end
+    visit.at = time()                      -- a visit not renewed in PR.TRAINER_KEEP_DAYS is dropped (Settings.lua)
+    local all = {}
+    for guid, v in pairs(PR.Setting("trainer") or {}) do all[guid] = v end
+    all[PR.myGUID] = visit
+    return PR.SetSetting("trainer", all)
 end
 
 -- The spells this player has the level for and hasn't learned, from the last visit's list, by level then name; and
 -- the visit. nil, why when it is unknown.
 local function Unlearned()
-    local visit = PR.db and PR.db.trainer and PR.db.trainer[PR.myGUID]
-    if not visit or StaleVisit(visit) then return nil, "x" end
+    local trainer = PR.Setting("trainer")
+    local visit = trainer and PR.myGUID and trainer[PR.myGUID]
+    if not visit then return nil, "x" end
     local ranks = Spellbook()
     if not ranks then return nil, "unknown-api" end
     local level = UnitLevel("player")
