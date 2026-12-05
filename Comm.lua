@@ -541,7 +541,11 @@ function PR.OnAddonMessage(text, _, sender)
         if PR.WantsRow and not PR.WantsRow(guid, name, fp) then return end    -- held already, or not in the group
         local key = guid .. "|" .. name .. "|" .. fp
         local r = incoming[key]
-        if not r or r.total ~= total then r = { parts = {}, sizes = {}, total = total, firstAt = GetTime() }; incoming[key] = r; Expire(key, r) end
+        if not r or r.total ~= total then
+            r = { parts = {}, sizes = {}, total = total, firstAt = GetTime() }
+            incoming[key] = r
+            Expire(key, r)
+        end
         r.parts[part], r.sizes[part], r.at = value, #text, GetTime()
         local got = 0
         for i = 1, r.total do if r.parts[i] then got = got + 1 end end
