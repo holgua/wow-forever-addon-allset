@@ -224,9 +224,11 @@ function PR.SupplyColor(n)
     if n < 10 then return YELLOW end
     return GREEN
 end
-local function Supply(rows, key, n, tip)
-    local color = PR.SupplyColor(n)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), tip)
+-- with (Plain food: the buff food, Holger's pick A, 5 Dec 2026: every buff food heals too, and a player with plenty
+-- of it may live on it alone) counts toward the colour and shows as a striped tail after the fill; the text stays n.
+local function Supply(rows, key, n, tip, with)
+    local color = PR.SupplyColor(n + (with or 0))
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color, with), tip)
 end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
@@ -290,7 +292,7 @@ local function ConsumablesGroup(guid)
         Add(rows, "Good mana potions", why)
     else
         Supply(rows, "Buff food", food.buff, TIP.buff)
-        Supply(rows, "Plain food", food.food, TIP.food)
+        Supply(rows, "Plain food", food.food, TIP.food, food.buff)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
         if not food.potions then                                            -- an AllSet from before potions
             Add(rows, "Good health potions", ROW_STATUS.older)
@@ -615,6 +617,12 @@ local function FoodTooltip(T, guid, tip, list)
         elseif it[tip.kind] then out = true end
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
+    if tip.kind == "food" then          -- the colour counts the buff food too (Holger's pick A, 5 Dec 2026)
+        local food = PR.Row(guid, "food")
+        if food and food.known and food.buff > 0 then
+            T:AddDoubleLine("With buff food", tostring(food.food + food.buff), 1, 0.82, 0, 1, 1, 1)
+        end
+    end
     if not out then return end
     T:AddLine("Not counted", 1, 0.82, 0)
     local names = PR.Get(guid, "game.itemNames")
@@ -670,41 +678,46 @@ local function PotionTooltip(T, guid, tip, list)
         end
     end
 end
--- Spells to learn: the ones that came in after the last class trainer visit in red, then the ones left at a visit in
--- white, each with its icon, the level it needs and its cost, then what they cost in all
+-- Money with the game's coin icons, as the trainer shows it (Holger's pick A, 5 Dec 2026; "1g 29s 60c" until then):
+-- "1|Tgold|t 29|Tsilver|t 60|Tcopper|t", a coin left out at 0, "0|Tcopper|t" for nothing
+local COINS = { { 10000, "Interface\\MoneyFrame\\UI-GoldIcon" }, { 100, "Interface\\MoneyFrame\\UI-SilverIcon" },
+                { 1, "Interface\\MoneyFrame\\UI-CopperIcon" } }
+local COIN_ICON = "|T%s:12:12:2:0|t"
 function PR.Money(copper)
-    local g, si, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
     local parts = {}
-    if g > 0 then parts[#parts + 1] = g .. "g" end
-    if si > 0 then parts[#parts + 1] = si .. "s" end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+    for i, coin in ipairs(COINS) do
+        local n = math.floor(copper / coin[1])
+        if i > 1 then n = n % 100 end
+        if n > 0 or (i == #COINS and #parts == 0) then
+            parts[#parts + 1] = n .. COIN_ICON:format(coin[2])
+        end
+    end
     return table.concat(parts, " ")
 end
 local function SpellName(s) return s.rank ~= "" and (s.name .. " (" .. s.rank .. ")") or s.name end
--- Variant C (Holger, 4 Dec 2026): each spell's icon (the trainer's, a question mark for a list kept before icons
--- were) beside its name, and under the name its level and cost in grey, indented past the icon
-local SPELL_ICON, NO_ICON = "|T%s:24:24|t ", "Interface\\Icons\\INV_Misc_QuestionMark"
-local SPELL_INDENT = "|TInterface\\Common\\spacer:1:24|t "      -- as wide as the icon: an empty texture, then the space
+-- Spells to learn (Holger's pick A, 5 Dec 2026; two lines per spell, variant C, until then): one gold header per level,
+-- "Level 20", an empty line above each but the first; a level whose spells came in after the last class trainer visit
+-- in red, "Level 24, new since the last visit"; under it each spell on one line, its icon (the trainer's, a question
+-- mark for a list kept before icons were) and name, its cost on the right; then an empty line and the Training cost.
+local SPELL_ICON, NO_ICON = "|T%s:16:16|t ", "Interface\\Icons\\INV_Misc_QuestionMark"
+local NEW_LEVEL = "Level %d, new since the last visit"
 local function SpellsTooltip(T, guid, list)
+    if #list.spells == 0 then T:AddLine("None", GREY, GREY, GREY); return end
     local t = PR.Row(guid, "trainer")
     local visit = t and t.known and t.visit or 0
-    local cost = 0
-    for pass = 1, 2 do
-        local header = false
-        for _, s in ipairs(list.spells) do
-            if (pass == 1) == (s.level > visit) then
-                if not header then
-                    T:AddLine(pass == 1 and "New since the last visit" or "Left at a visit", 1, 0.82, 0)
-                    header = true
-                end
-                local c = pass == 1 and RED_TEXT or { 1, 1, 1 }
-                T:AddLine(SPELL_ICON:format(s.icon or NO_ICON) .. SpellName(s), c[1], c[2], c[3])
-                T:AddLine(SPELL_INDENT .. "Level " .. s.level .. " · " .. PR.Money(s.cost or 0), GREY, GREY, GREY)
-                cost = cost + (s.cost or 0)
-            end
+    local cost, level = 0, nil
+    for _, s in ipairs(list.spells) do             -- the row comes by level
+        if s.level ~= level then
+            if level then T:AddLine(" ") end
+            level = s.level
+            if level > visit then T:AddLine(NEW_LEVEL:format(level), RED_TEXT[1], RED_TEXT[2], RED_TEXT[3])
+            else T:AddLine("Level " .. level, 1, 0.82, 0) end
         end
+        T:AddDoubleLine(SPELL_ICON:format(s.icon or NO_ICON) .. SpellName(s), PR.Money(s.cost or 0),
+                        1, 1, 1, 1, 1, 1)
+        cost = cost + (s.cost or 0)
     end
-    if #list.spells == 0 then T:AddLine("None", GREY, GREY, GREY); return end
+    T:AddLine(" ")
     T:AddDoubleLine("Training cost", PR.Money(cost), 1, 1, 1, 1, 1, 1)
 end
 -- Where this player is on the bar's scale: used slots in percent, or how many are left
@@ -721,9 +734,8 @@ local function BarValue(guid, tip)
     end
     local food = PR.Row(guid, "food")
     if not (food and food.known) then return nil end
-    local n = ({ buff = food.buff, food = food.food, drink = food.drinks, health = food.healthPotions,
-                 mana = food.manaPotions })[tip.kind]
-    return n
+    if tip.kind == "food" then return food.food + food.buff end     -- the colour counts the buff food too
+    return ({ buff = food.buff, drink = food.drinks, health = food.healthPotions, mana = food.manaPotions })[tip.kind]
 end
 -- The AddOns rows' tooltips. Required: each required add-on, its version in green ("Unknown" in grey without one;
 -- AllSet's from allset.version), or its state in orange, "Disabled", "Missing". Others: each other add-on by its full

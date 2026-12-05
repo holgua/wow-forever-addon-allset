@@ -327,6 +327,7 @@ class World:
         if d is None:
             return None
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
+        tails = {k: v.tail for k, v in d.bars.items() if v.tail is not None}     # p.Bar's striped tail
         icons = {k: v.split("\\")[-1] for k, v in d.icons.items()}
         tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
         segs = {k: [(s.r, s.g, s.b) for s in v.values()] for k, v in d.segs.items()}
@@ -345,7 +346,7 @@ class World:
                               "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
                               "fillW": c.fillW}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars, "icons": icons, "textColors": tcolors, "segs": segs,
+                "bars": bars, "tails": tails, "icons": icons, "textColors": tcolors, "segs": segs,
                 "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
 
     def hover(self, viewer, row, index):
@@ -2904,6 +2905,10 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
 pc = lambda n: tuple(g47.PR.PotionColor(n).values())
 check([pc(n) for n in (0, 1, 2, 3, 5, 9)] == [RED, YELLOW, YELLOW, GREEN, GREEN, GREEN],
       "details: potions: red at none, yellow at 1 or 2, green from 3")
+# Plain food counts the buff food toward its colour (Holger's pick A, 5 Dec 2026: every buff food heals too, and a
+# player with plenty of it may live on it alone): a striped tail after the fill, the text still the plain food
+check(dp["tails"] == {"Consumables/Plain food": 51}, "details: Plain food's bar has the buff food as its tail, no other "
+      "bar has one: %r" % dp["tails"])
 sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
       "details: buff food, plain food and drinks: red below 5, yellow below 10, green from 10")
@@ -3794,12 +3799,12 @@ asked = kinds_sent(w47b, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "foodList"),
       "tooltips: the mouse on the bar asks for that player's list alone, and it comes: %r" % asked)
 t = tip_now(w47b, LEAD)
-check(t == ["Plain food", "|cffffffffItem 4542|r |cffffffff×14|r  Level 15", "Not counted",
+check(t == ["Plain food", "|cffffffffItem 4542|r |cffffffff×14|r  Level 15", "With buff food  17", "Not counted",
             "Item 4540 ×20  Level 1, too low", " ", " "],
-      "tooltips: once here, the tooltip fills again by itself: what counts, its count and level, then what doesn't "
-      "and why: %r" % t)
-check(g47b.PR.barScale.value == 14 and g47b.PR.barScale.shown, "tooltips: the scale marks how many are left (%r)"
-      % g47b.PR.barScale.value)
+      "tooltips: once here, the tooltip fills again by itself: what counts, its count and level, plain food with the "
+      "buff food (its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
+check(g47b.PR.barScale.value == 17 and g47b.PR.barScale.shown, "tooltips: the Plain food scale marks plain food and "
+      "buff food together, what its colour says (%r)" % g47b.PR.barScale.value)
 check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
       "tooltips: food's scale runs from 0 to 20 or more")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
@@ -4409,15 +4414,18 @@ check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "
       "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
 lines = tip_now(w48, LEAD)
 colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
-Q, IND = "|TInterface\\Icons\\INV_Misc_QuestionMark:24:24|t ", "|TInterface\\Common\\spacer:1:24|t "
-check(lines == ["Spells to learn", "New since the last visit", Q + "Blizzard", IND + "Level 20 · 20s",
-                "|T135812:24:24|t Fireball (Rank 5)", IND + "Level 24 · 50s",
-                "Left at a visit", "|T135846:24:24|t Frostbolt (Rank 4)", IND + "Level 18 · 18s", "Training cost  88s"],
-      "trainer: the tooltip (variant C): each spell's icon and name, under it its level and cost, new since the visit "
-      "first, a spell the trainer gave no icon for a question mark, then the cost in all: %r" % lines)
-check(len(colors) > 7 and colors[2][:3] == (1, 0.3, 0.3) and colors[3][:3] == (0.5, 0.5, 0.5) and colors[7][:3] == (1, 1, 1),
-      "trainer: new ones red, ones left at a visit white, level and cost grey: %r" % colors)
-
+Q = "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t "
+SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
+check(lines == ["Spells to learn", "Level 18", "|T135846:16:16|t Frostbolt (Rank 4)  18" + SILVER, " ",
+                "Level 20, new since the last visit", Q + "Blizzard  20" + SILVER, " ",
+                "Level 24, new since the last visit", "|T135812:16:16|t Fireball (Rank 5)  50" + SILVER, " ",
+                "Training cost  88" + SILVER],
+      "trainer: the tooltip (Holger's pick A, 5 Dec 2026): a header per level, an empty line above each but the first, "
+      "a level that came in after the visit says so, each spell on one line with its icon and its cost in coins, a "
+      "spell the trainer gave no icon for a question mark, then an empty line and the cost in all: %r" % lines)
+check(len(colors) == 11 and colors[1][:3] == (1, 0.82, 0) and colors[4][:3] == (1, 0.3, 0.3)
+      and colors[2][:3] == (1, 1, 1) and colors[5][:3] == (1, 1, 1),
+      "trainer: a level header gold, a level new since the visit red, every spell white: %r" % colors)
 # The debug panel: the facts, with source and age
 d = open_panel(w48, LEAD, C48)
 check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
@@ -4502,8 +4510,12 @@ check([(x.name, x.rank, x.icon) for x in sp.spells.values()] == [("Frostbolt", "
       "trainer: the spell list decodes each icon, a spell without an icon or a rank too")
 check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
       == (12, 3, 0, 0), "trainer: rank numbers in any language")
-check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 1000000)] == ["0c", "5c", "1s 20c", "88s", "1g 14s", "100g"],
-      "trainer: money as the game counts it")
+GOLD, COPPER = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t", "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
+check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 12960, 1000000)]
+      == ["0" + COPPER, "5" + COPPER, "1" + SILVER + " 20" + COPPER, "88" + SILVER, "1" + GOLD + " 14" + SILVER,
+          "1" + GOLD + " 29" + SILVER + " 60" + COPPER, "100" + GOLD],
+      "trainer: money as the game counts it, with its coin icons, a coin left out at 0: %r"
+      % [g48.PR.Money(c) for c in (0, 120, 12960)])
 
 # The cache on its own: unit tests for Cache.lua
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
@@ -4766,12 +4778,12 @@ check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talent
       "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
       % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10s",
-                                     "    Two-Handed Axes  10s", "    Two-Handed Maces  10s", "    Fist Weapons  10s",
-                                     "    Guns  10s", "Woo Ping, Stormwind", "    Polearms  1g", "    Staves  10s",
-                                     "    Crossbows  10s", "Bixi Wobblebonk, Ironforge", "    Thrown  10s", "Learned",
+check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10" + SILVER,
+                                     "    Two-Handed Axes  10" + SILVER, "    Two-Handed Maces  10" + SILVER, "    Fist Weapons  10" + SILVER,
+                                     "    Guns  10" + SILVER, "Woo Ping, Stormwind", "    Polearms  1" + GOLD, "    Staves  10" + SILVER,
+                                     "    Crossbows  10" + SILVER, "Bixi Wobblebonk, Ironforge", "    Thrown  10" + SILVER, "Learned",
                                      "    One-Handed Maces", "    One-Handed Swords", "    Two-Handed Swords",
-                                     "    Daggers", "    Bows", "Training cost  1g 80s"],
+                                     "    Daggers", "    Bows", "Training cost  1" + GOLD + " 80" + SILVER],
       "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
 w49.open(LEAD, LEAD)
 dp49 = w49.details(LEAD)
@@ -5777,6 +5789,42 @@ check(report_lines(sample, False) == ["FAIL b", "2 passed, 1 failed"],
 check(report_lines(sample, True) == ["PASS a", "FAIL b", "PASS c", "2 passed, 1 failed"],
       "output: -v prints every check in order, then the summary line")
 check(report_lines([(True, "a")], False) == ["1 passed, 0 failed"], "output: a quiet run with no failures prints one line")
+
+# Plain food with buff food (Holger, 5 Dec 2026: "if someone has a lot of buff food with them, plain foods are not
+# that important anymore"; his pick A): another player's Plain food bar is coloured by plain and buff food together,
+# the buff food a striped tail after the fill, the text still the plain food alone. Without buff food: as before.
+# Last, in one world: a world made earlier in the file changes how the flaky raid above loses its messages.
+wpf = World(details_party())
+for n_ in (LEAD, "Borin Stonehand"):
+    wpf.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wpf.run(4)
+wpf.slash(LEAD, ""); wpf.run(3.5)
+gpf, cpf = wpf.g(LEAD), wpf.clients["Borin Stonehand"]
+
+
+def plain_food_bar(buff, plain):
+    wpf.now += 40; wpf.run(0)
+    bag = {2: cpf.table_from([4542, plain])}
+    if buff:
+        bag[1] = cpf.table_from([3220, buff])
+    wpf.g("Borin Stonehand").CONTENTS[0] = cpf.table_from(bag)
+    wpf.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); wpf.run(3)
+    gpf.TICK()
+    gpf.PR.ShowDetailsPanel(wpf.guid("Borin Stonehand"))
+    d = wpf.details(LEAD)
+    return d["bars"].get("Consumables/Plain food"), d["tails"].get("Consumables/Plain food"), \
+        d["rows"].get("Consumables/Plain food")
+
+
+GREEN_, YELLOW_, RED_ = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
+_pf = plain_food_bar(18, 2)
+check(_pf == ((2, 20, GREEN_), 18, "2 left"),
+      "plain food with buff food: 2 plain food and 18 buff food is green, the buff food its tail, \"2 left\": %r" % (_pf,))
+_pf = plain_food_bar(6, 2)
+check(_pf == ((2, 20, YELLOW_), 6, "2 left"), "plain food with buff food: 2 and 6 is yellow: %r" % (_pf,))
+_pf = plain_food_bar(0, 2)
+check(_pf == ((2, 20, RED_), None, "2 left"), "plain food without buff food: 2 is red, no tail, as before: %r" % (_pf,))
+
 
 # luacheck (settings in .luacheckrc): the same check as the Tests workflow's lint job, run here when luacheck is on the
 # PATH, so a change is linted before it is pushed. Without it the lint is skipped with a line saying so (CI still runs it).

@@ -983,7 +983,8 @@ function DEBUG_PANEL(frameName)
             if bar and bar.shown then
                 assert(not l.value.shown, "a bar's row shows no text value beside it")
                 text = bar.text:GetText()
-                bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b }
+                bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
+                                                  tail = rawget(bar, "tailPart") }
             end
             if (rawget(l, "nSegs") or 0) > 0 then
                 assert(not l.value.shown and not (bar and bar.shown), "a row of blocks shows no text or bar beside it")
