@@ -61,6 +61,8 @@ never as an address). Two helpers say what failed by themselves:
 
 New checks use these; older checks move over when their part of the tests is changed.
 
+**Waiting** (5 Dec 2026, test suite review step 4). `w.check(name)` is `/allset` on that player's client and then `w.settle()`: it runs until the group is quiet (nothing on the wire or in a send queue, no check waiting for answers, no message sent for the add-on's own `WAIT`), and stops with an error after 120 s of a group that never gets quiet. `timer("WAIT")` and `timer("ASK_AGAIN", "RowSync.lua")` read the add-on's timers from its source. New tests use these instead of a fixed `w.run(3.5)` after a check, so they don't break when a timer changes; a fixed wait stays where the test is about timing (budgets, memory, the debug panel's ages, automatic checks within `AUTO_GAP`).
+
 ## Which tests a change needs (Holger, 3 Dec 2026)
 
 Every change to code (Lua, `AllSet.toc`, `Media/`, `scripts/`) comes in the same pull request with the tests that cover it, of each kind that applies:
