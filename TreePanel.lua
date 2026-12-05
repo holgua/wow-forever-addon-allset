@@ -20,7 +20,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil, nil, nil
-        e[12], e[13], e[14], e[15] = nil, nil, nil, nil
+        e[12], e[13], e[14], e[15], e[16] = nil, nil, nil, nil, nil
         return e
     end
     function p.L()
@@ -37,10 +37,12 @@ function PR.ModelPool()
         rows[#rows + 1] = e
         return e
     end
-    -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it
-    function p.Bar(rows, k, text, part, total, color)
+    -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it; tail (optional) a
+    -- striped stretch in the same colour right after the fill, something else that counts toward the colour (Plain
+    -- food: the buff food, Holger's pick A, 5 Dec 2026)
+    function p.Bar(rows, k, text, part, total, color, tail)
         local e = p.Add(rows, k, text)
-        e[3], e[4], e[5] = part, total, color
+        e[3], e[4], e[5], e[16] = part, total, color, tail
         return e
     end
     -- A row's status icon (a texture path, shown in the icon column) and its value's text colour ({ r, g, b })
@@ -481,6 +483,20 @@ function PR.NewTreePanel(o)
         if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(MODERN_BAR) then return MODERN_BAR end
         return "Interface\\TargetingFrame\\UI-StatusBar"
     end
+    local STRIPES, STRIPES_W = "Interface\\AddOns\\AllSet\\Media\\Stripes", 256   -- scripts/stripes_texture.py
+    local function Tail(b, part, total, tail, color)
+        local from = math.min(part, total)
+        local n = tail and math.min(tail, total - from) or 0
+        b.tailPart = n > 0 and tail or nil
+        if n <= 0 then b.tail:Hide(); return end
+        local w = math.min(VALUE_W * n / total, STRIPES_W)
+        b.tail:ClearAllPoints()
+        b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
+        b.tail:SetSize(w, BAR_H)
+        b.tail:SetTexCoord(0, w / STRIPES_W, 0, 1)          -- cut, not squeezed: the stripes keep their slant
+        b.tail:SetVertexColor(color[1], color[2], color[3])
+        b.tail:Show()
+    end
     local function Bar(l)
         if not l.bar then
             local b = CreateFrame("StatusBar", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -491,6 +507,9 @@ function PR.NewTreePanel(o)
                 b:SetBackdropColor(0, 0, 0, 0.6)
                 b:SetBackdropBorderColor(0, 0, 0, 1)
             end
+            b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: diagonal stripes, tinted, cut to its width
+            b.tail:SetTexture(STRIPES)
+            b.tail:Hide()
             b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             local file, size = b.text:GetFont()       -- outlined: readable over the fill's bright edge (found in game)
             if file then b.text:SetFont(file, size, "OUTLINE") end
@@ -1189,6 +1208,7 @@ function PR.NewTreePanel(o)
                 b:SetMinMaxValues(0, math.max(1, row[4]))
                 b:SetValue(row[3])
                 b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
+                Tail(b, row[3], math.max(1, row[4]), row[16], row[5])
                 b.text:SetText(row[2])
                 b.tip = row[9]
                 b:Show()
