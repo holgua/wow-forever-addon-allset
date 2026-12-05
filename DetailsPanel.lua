@@ -124,6 +124,11 @@ local function AddOnsGroup(guid)
     return Grp("AddOns", rows)
 end
 
+-- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row or the Last class trainer visit row
+-- opens it (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
+local TALENTS_TIP = { item = "talents", title = "Talent trees" }
+PR.TALENTS_TIP = TALENTS_TIP
+
 -- The class trainer (Holger, 4 Dec 2026), two rows under Unspent talent points. Last class trainer visit: "Level 16",
 -- red when a trainer spell came in after it (forgotten or due, the same to a leader), green otherwise. Available
 -- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
@@ -136,33 +141,18 @@ local function TrainerRows(rows, guid)
     local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
     if not (t and t.known) then
         local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending or "Unknown"
-        Add(rows, VISIT_KEY, why)
+        pool.KeyTip(Add(rows, VISIT_KEY, why), TALENTS_TIP)
         Add(rows, SPELLS_KEY, why)
         return
     end
     visitText[t.visit] = visitText[t.visit] or ("Level " .. t.visit)
-    Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, t.new and RED_TEXT or GREEN_TEXT)
+    pool.KeyTip(Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, t.new and RED_TEXT or GREEN_TEXT), TALENTS_TIP)
     if t.count == 0 then
         pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, GREEN_TEXT), SPELLS_TIP)
     else
         countText[t.count] = countText[t.count] or tostring(t.count)
         pool.KeyTip(Add(rows, SPELLS_KEY, countText[t.count]), SPELLS_TIP)
     end
-end
-
--- Talent trees (Holger, 4 Dec 2026): the trees with points, most first, "Retribution 13, Holy 5", "None" with no point
--- spent, in white (where the points go is the player's choice); "Checking..." while the talents row is on its way, the
--- row asked for while the panel shows the player (building this row asks). A click opens the talent window
--- (TalentWindow.lua); the tooltip says so.
-local TALENTS_TIP = { item = "talents", title = "Talent trees" }
-PR.TALENTS_TIP = TALENTS_TIP
-local function TalentTreesRow(rows, guid)
-    local key = "Talent trees"
-    PR.AskOnDemand(guid, "talents")         -- while the panel shows the player: their trees, for this row
-    local row = PR.Row(guid, "talents")
-    local text = PR.TalentTreesText(row)
-    if text then pool.KeyTip(Add(rows, key, text), TALENTS_TIP); return end
-    pool.KeyTip(Add(rows, key, row and NOT_GIVEN or Status(guid, "talents")), TALENTS_TIP)
 end
 
 -- Weapon skills (Holger's pick B, 4 Dec 2026; always green, Holger 5 Dec 2026: a missing weapon is something to do,
@@ -189,16 +179,15 @@ local function TalentsGroup(guid)
     local key = "Unspent talent points"
     local n = PR.Row(guid, "unspentTalentPoints")
     if not PR.HasRow(guid, "unspentTalentPoints") then
-        Add(rows, key, Status(guid, "unspentTalentPoints"))
+        pool.KeyTip(Add(rows, key, Status(guid, "unspentTalentPoints")), TALENTS_TIP)
     else
-        if not n then Add(rows, key, NOT_GIVEN)
-        elseif n == 0 then Look(Add(rows, key, "None"), nil, GREEN_TEXT)
+        if not n then pool.KeyTip(Add(rows, key, NOT_GIVEN), TALENTS_TIP)
+        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), nil, GREEN_TEXT), TALENTS_TIP)
         else
             unspentText[n] = unspentText[n] or (n .. " unspent")       -- made once, not on every redraw
-            Look(Add(rows, key, unspentText[n]), nil, RED_TEXT)
+            pool.KeyTip(Look(Add(rows, key, unspentText[n]), nil, RED_TEXT), TALENTS_TIP)
         end
     end
-    TalentTreesRow(rows, guid)
     TrainerRows(rows, guid)
     WeaponRow(rows, guid)
     return Grp("Talents", rows)
