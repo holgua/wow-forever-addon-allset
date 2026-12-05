@@ -4,10 +4,12 @@ on the harness in tests/harness.py (each simulated player runs its own copy of t
 Run:  pip install lupa  &&  python tests/run_tests.py
       python tests/run_tests.py bags_equipment network     only these files (names from tests/areas/, or cache_tests ...)
       python tests/run_tests.py .release/AllSet            the add-on in another folder (the Release workflow's zip)
+      python tests/run_tests.py --coverage                 instead of the checks: the add-on functions no test calls
 Prints only the failed checks, each with its detail, and the summary line; -v (--verbose) prints every check.
 """
 import json
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -41,11 +43,13 @@ def run_one(name, path, out):
     except Exception:
         harness.check(False, "%s: stopped by an error, its later checks didn't run" % name, traceback.format_exc())
     with open(out, "w") as f:
-        json.dump({"results": [list(r) for r in harness.results], "sent": [list(m) for m in harness.ALL_SENT]}, f)
+        json.dump({"results": [list(r) for r in harness.results], "sent": [list(m) for m in harness.ALL_SENT],
+                   "called": sorted(harness.CALLED)}, f)
 
 
 def run_all(chosen, jobs):
-    """Run the chosen files, jobs at a time; their checks in file order and every message sent"""
+    """Run the chosen files, jobs at a time: their checks in file order, every message sent, the lines they printed,
+    and (with --coverage) every add-on function called"""
     tmp = tempfile.mkdtemp(prefix="allset-tests-")
 
     def one(item):
@@ -54,19 +58,60 @@ def run_all(chosen, jobs):
         p = subprocess.run([sys.executable, os.path.abspath(__file__), "--one", name, path, out],
                            capture_output=True, text=True)
         if p.returncode != 0 or not os.path.exists(out):
-            return [(False, "%s: the test process ended without results" % name, (p.stdout + p.stderr)[-3000:])], [], ""
+            return ([(False, "%s: the test process ended without results" % name, (p.stdout + p.stderr)[-3000:])],
+                    [], "", [])
         with open(out) as f:
             d = json.load(f)
-        return [tuple(r) for r in d["results"]], [tuple(m) for m in d["sent"]], p.stdout
+        return [tuple(r) for r in d["results"]], [tuple(m) for m in d["sent"]], p.stdout, d.get("called", [])
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         done = list(pool.map(one, chosen))
-    results, sent, printed = [], [], []
-    for r, s, out in done:
+    results, sent, printed, called = [], [], [], set()
+    for r, s, out, c in done:
         results += r
         sent += s
         printed += [l for l in out.splitlines() if l.strip()]
-    return results, sent, printed
+        called.update(c)
+    return results, sent, printed, called
+
+
+# A function definition in the add-on's Lua: "function A.B:c(", "local function c(", "x = function(", "x.y = function("
+FUNCTION_DEF = re.compile(r"(?:\bfunction\s+([\w.:]+)\s*\(|([\w.\[\]\"']+)\s*=\s*function\s*\(|\bfunction\s*\()")
+
+
+def addon_functions(addon_dir):
+    """Every function the add-on defines: {file: [(line, name)]}, the files AllSet.toc loads, in its order; a function
+    without a name is "unnamed"""
+    out = {}
+    for line in open(os.path.join(addon_dir, "AllSet.toc"), encoding="utf-8"):
+        f = line.strip()
+        if not f.endswith(".lua") or f.startswith("#"):
+            continue
+        defs = []
+        for n, text in enumerate(open(os.path.join(addon_dir, f), encoding="utf-8"), 1):
+            code = text.split("--", 1)[0]
+            m = FUNCTION_DEF.search(code)
+            if m:
+                defs.append((n, m.group(1) or m.group(2) or "unnamed"))
+        out[f] = defs
+    return out
+
+
+def coverage_lines(functions, called):
+    """The coverage report: for each file with functions no test called, how many were called and the ones that
+    weren't (name and line); then the total. called holds "<source>:<line>" as the hook records it."""
+    hit = {}
+    for k in called:
+        source, _, line = k.rpartition(":")
+        hit.setdefault(os.path.basename(source.lstrip("@")), set()).add(int(line) if line.isdigit() else -1)
+    lines, total, total_hit = [], 0, 0
+    for f, defs in functions.items():
+        miss = [(n, name) for n, name in defs if n not in hit.get(f, set())]
+        total, total_hit = total + len(defs), total_hit + len(defs) - len(miss)
+        if miss:
+            lines.append("%s: %d of %d called; not called: %s" % (f, len(defs) - len(miss), len(defs),
+                                                                 ", ".join("%s (line %d)" % (nm, n) for n, nm in miss)))
+    return lines + ["Add-on functions the tests call: %d of %d" % (total_hit, total)]
 
 
 def check_messages(ALL_SENT):
@@ -117,10 +162,13 @@ def main():
         run_one(*args[1:4])
         return
     verbose = any(a in ("-v", "--verbose") for a in args)
-    args = [a for a in args if a not in ("-v", "--verbose")]
+    coverage = "--coverage" in args
+    args = [a for a in args if a not in ("-v", "--verbose", "--coverage")]
     folders = [a for a in args if os.path.isdir(a)]
     if folders:
         os.environ["ALLSET_ADDON_DIR"] = os.path.abspath(folders[0])
+    if coverage:
+        os.environ["ALLSET_COVERAGE"] = "1"
     names = [a for a in args if a not in folders]
     every = files()
     unknown = [n for n in names if n not in dict(every)]
@@ -128,11 +176,14 @@ def main():
         print("No test file named %s. The files: %s" % (", ".join(unknown), ", ".join(n for n, _ in every)))
         sys.exit(2)
     chosen = [(n, p) for n, p in every if not names or n in names]
-    results, sent, printed = run_all(chosen, max(2, os.cpu_count() or 2))
-    for line in dict.fromkeys(printed):       # a line every file prints (luacheck not installed) once
-        print(line)
+    results, sent, printed, called = run_all(chosen, max(2, os.cpu_count() or 2))
     sys.path.insert(0, HERE)
     import harness
+    if coverage:                              # a report, not a test run: the hook changes timing and garbage
+        print("\n".join(coverage_lines(addon_functions(harness.ADDON_DIR), called)))
+        return
+    for line in dict.fromkeys(printed):       # a line every file prints (luacheck not installed) once
+        print(line)
     if not names:                             # every message of a whole run, against Messages.lua
         check_messages(sent)
         results += harness.results

@@ -107,9 +107,29 @@ _dir = tempfile.mkdtemp(prefix="allset-runner-")
 _broken = os.path.join(_dir, "broken.py")
 with open(_broken, "w") as _f:
     _f.write('check(True, "before the error")\nraise ValueError("on purpose")\ncheck(True, "never reached")\n')
-_res, _sent, _ = run_tests.run_all([("broken", _broken)], 1)
+_res, _sent, _, _ = run_tests.run_all([("broken", _broken)], 1)
 check_eq([(r[0], r[1]) for r in _res],
          [(True, "before the error"), (False, "broken: stopped by an error, its later checks didn't run")],
          "runner: a file stopped by an error keeps its earlier checks and fails once, by name")
 check(len(_res) == 2 and "ValueError: on purpose" in (_res[1][2] or ""), "runner: the failure's detail is the error",
       _res[1:])
+
+# `--coverage`: every function the add-on defines, and the report of the ones no test called
+_cov = os.path.join(_dir, "addon")
+os.makedirs(_cov)
+with open(os.path.join(_cov, "AllSet.toc"), "w") as _f:
+    _f.write("## Title: AllSet\n# B.lua\nB.lua\nA.lua\nMedia\\x.tga\n")
+with open(os.path.join(_cov, "A.lua"), "w") as _f:
+    _f.write('local function one() end\n-- function commented()\nPR.Two = function(x)\n'
+             'function PR.Three(a) end\nf:SetScript("OnShow", function() end)\nlocal s = "no function here"\n')
+with open(os.path.join(_cov, "B.lua"), "w") as _f:
+    _f.write("function p:Draw() end\n")
+_fns = run_tests.addon_functions(_cov)
+check_eq(list(_fns.items()), [("B.lua", [(1, "p:Draw")]),
+                              ("A.lua", [(1, "one"), (3, "PR.Two"), (4, "PR.Three"), (5, "unnamed")])],
+         "coverage: every function each file in AllSet.toc defines, in the .toc's order, with its line and name")
+check_eq(run_tests.coverage_lines(_fns, {"@/x/B.lua:1", "@/x/A.lua:1", "@/x/A.lua:4", "@/x/A.lua:0", "=[C]:-1"}),
+         ["A.lua: 2 of 4 called; not called: PR.Two (line 3), unnamed (line 5)",
+          "Add-on functions the tests call: 3 of 5"],
+         "coverage: the report names each function no test called, by file, then the total")
+shutil.rmtree(_dir, ignore_errors=True)
