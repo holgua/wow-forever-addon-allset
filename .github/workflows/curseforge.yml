@@ -1,21 +1,21 @@
 # Uploads one chosen version of AllSet to CurseForge, on request. Normal releases go to GitHub Releases only
 # (CURSEFORGE: "off" in release.yml); this is the way to put a version on CurseForge without turning that on.
 #
-# Actions → "Upload to CurseForge" → Run workflow, and type the version, such as 0.61-alpha.
+# Actions → "Upload to CurseForge" → Run workflow, and type the version, such as 125-alpha.
 # From a terminal or a Claude thread:
 #   gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/curseforge.yml/dispatches \
-#     -f ref=main -f 'inputs[version]=0.61-alpha'
+#     -f ref=main -f 'inputs[version]=125-alpha'
 #
 # It builds the zip from that version's tag with the same packager as release.yml and uploads it to CurseForge
 # only: the GitHub release and the tags are left as they are. The file type on CurseForge follows the version
-# (alpha for 0.N-alpha). Needs the CF_API_KEY repository secret (see docs/RELEASING.md).
+# (alpha for 125-alpha, beta for 140-beta, release for 150). Needs the CF_API_KEY repository secret (see docs/RELEASING.md).
 name: Upload to CurseForge
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to upload, such as 0.61-alpha (an existing tag)"
+        description: "Version to upload, such as 125-alpha (an existing tag)"
         required: true
         type: string
 
@@ -35,8 +35,8 @@ jobs:
     steps:
       - name: Check the version and the token
         run: |
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(-(alpha|beta))?$ ]]; then
-            echo "::error::\"$VERSION\" is not a version such as 0.61-alpha."
+          if ! [[ "$VERSION" =~ ^(0\.)?[0-9]+(-(alpha|beta))?$ ]]; then
+            echo "::error::\"$VERSION\" is not a version such as 125-alpha, 140-beta or 150."
             exit 1
           fi
           if [ -z "$CF_API_KEY" ]; then

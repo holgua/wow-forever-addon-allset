@@ -41,10 +41,11 @@ check_package() {
   done < <(find "$dir/AllSet" -mindepth 1 -print0)
 }
 
-# Reads the repository's tag list and prints its versions, highest first: 1.10, 1.9, 1.0-beta, 0.12-alpha, 0.9-alpha.
+# Reads the repository's tag list and prints its versions, highest first: 126, 125-beta, 124-alpha, 0.12-alpha, 0.9-alpha
+# (one number since 5 Dec 2026, 0.N-alpha before; a single number is newer than every 0.N).
 # Tags, not GitHub's release list: the list once left out 0.20-alpha for more than 15 minutes after it was published.
 list_versions() {
-  grep -Eo '"ref": *"refs/tags/[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?"' \
+  grep -Eo '"ref": *"refs/tags/[0-9]+(\.[0-9]+)?(-[0-9A-Za-z]+)?"' \
     | sed 's/.*refs\/tags\/\([^"]*\)"/\1/' \
     | awk '{ split($0, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
     | sort -k1,1nr -k2,2nr -u | cut -d' ' -f3- || true
@@ -98,7 +99,7 @@ fi
 
 # This copy's version. Raise it with every change to how the script works: an older copy then stops and
 # says to download the new one, instead of quietly doing what the old one did. The script never runs the new copy itself.
-SCRIPT_VERSION=3
+SCRIPT_VERSION=4
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh"
 [ -n "$DOWNLOADER" ] || fail "Needs curl or wget to download AllSet. Install one (sudo apt install curl) and run again. Nothing was changed."
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then

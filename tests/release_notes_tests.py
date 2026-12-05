@@ -33,6 +33,11 @@ check(new == "# AllSet\n\n## 0.94-alpha\n\n- A one.\n- A two.\n- B.\n\n## 0.93-a
       "marker, and keeps the rest: %r" % new)
 check(rn.release(LOG, [], "0.94-alpha").startswith("# AllSet\n\n## 0.94-alpha\n\n- No change for players.\n\n## 0.93-alpha"),
       "release notes: a release without fragments says so under its version")
+check(rn.release(LOG, [], "94-beta", "0.93-alpha").startswith("# AllSet\n\n## 94-beta\n\n- The same as 0.93-alpha, now as a beta.\n\n## 0.93-alpha")
+      and "- The same as 94-beta, now as a stable version.\n" in rn.release(LOG, [], "95", "94-beta"),
+      "release notes: a beta or stable version promoted with no fragment says which version it is the same as")
+check(rn.release(LOG, [("1-a.md", GOOD)], "94-beta", "0.93-alpha").startswith("# AllSet\n\n## 94-beta\n\n- **Bag window.**"),
+      "release notes: a promoted version with fragments lists them, not the \"same as\" line")
 check(rn.release(LOG, [("1-a.md", "- New.\n\nNotes: reread\n")], "0.93-alpha")
       == "# AllSet\n\n## 0.93-alpha\n\n- Old line.\n- New.\n\n## 0.92-alpha\n\n- Older line.\n",
       "release notes: a heading for this version already on top (written by hand) takes the fragments, no second heading")

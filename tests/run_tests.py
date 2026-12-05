@@ -4529,6 +4529,10 @@ exec(compile(open(CLIENT_CHECK_TESTS).read(), CLIENT_CHECK_TESTS, "exec"))
 RELEASE_NOTES_TESTS = os.path.join(HERE, "release_notes_tests.py")
 exec(compile(open(RELEASE_NOTES_TESTS).read(), RELEASE_NOTES_TESTS, "exec"))
 
+# Version numbers, picked by the release: unit tests for scripts/version.py
+VERSION_TESTS = os.path.join(HERE, "version_tests.py")
+exec(compile(open(VERSION_TESTS).read(), VERSION_TESTS, "exec"))
+
 # The pull request check that code changes come with test changes: unit tests for scripts/tests_changed.py
 TESTS_CHANGED_TESTS = os.path.join(HERE, "tests_changed_tests.py")
 exec(compile(open(TESTS_CHANGED_TESTS).read(), TESTS_CHANGED_TESTS, "exec"))
