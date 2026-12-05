@@ -165,7 +165,8 @@ local function TalentTreesRow(rows, guid)
     pool.KeyTip(Add(rows, key, row and NOT_GIVEN or Status(guid, "talents")), TALENTS_TIP)
 end
 
--- Weapon skills (Holger's pick B, 4 Dec 2026, always green, Holger 5 Dec 2026: a missing weapon is something to do, not a fault): a bar of
+-- Weapon skills (Holger's pick B, 4 Dec 2026; always green, Holger 5 Dec 2026: a missing weapon is something to do,
+-- not a fault): a bar of
 -- the weapons the player knows out of all their class can use (PR.WEAPON_CLASSES), "5 / 14"; its tooltip lists the missing ones by weapon master. "Unknown" for a class AllSet has no list for.
 local WEAPON_TIP, WEAPON_KEY = "weaponSkills", "Weapon skills"
 local weaponText = {}       -- made once per count, not on every redraw
