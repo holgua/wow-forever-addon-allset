@@ -20,6 +20,18 @@ ADDON_DIR = os.environ.get("ALLSET_ADDON_DIR") or REPO
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
+# python tests/run_tests.py --coverage: every client records each add-on function it calls ("@<path>:<line where the
+# function is defined>"), for the report of functions no test calls. The hook slows the run and makes garbage, so the
+# checks of that run aren't judged.
+COVERAGE = os.environ.get("ALLSET_COVERAGE") == "1"
+CALLED = set()
+COVERAGE_HOOK = """
+    local seen, add, getinfo = {}, COV_ADD, debug.getinfo
+    debug.sethook(function()
+        local i = getinfo(2, "S")
+        local k = i.source .. ":" .. i.linedefined
+        if not seen[k] then seen[k] = true; add(k) end
+    end, "c")"""
 
 
 def check(cond, name, detail=None):
@@ -316,6 +328,9 @@ class World:
         g.AllSetDB = lua.table_from(db)
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
+        if COVERAGE:
+            g.COV_ADD = CALLED.add
+            lua.execute(COVERAGE_HOOK)
         lua.execute(MOCK)
         if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
             lua.execute(m["lua"])
