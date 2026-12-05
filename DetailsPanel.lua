@@ -46,8 +46,26 @@ end
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
-local NEUTRAL = { 0.45, 0.45, 0.45 }       -- a bar with no target to meet: Others, full and grey
+local NEUTRAL = { 0.45, 0.45, 0.45 }       -- a bar with no target to meet (Others), or no grade: full and grey
 local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
+local ORANGE_TEXT = { 1, 0.6, 0.2 }
+local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
+
+-- Colours come from grades (Grades.lua, the rules layer): the panel turns "good", "warn" and "bad" into a colour and
+-- decides nothing itself. Without grades a bar is neutral grey and a text white: plain state (the layer rule).
+local BAR_COLOR = { good = GREEN, warn = YELLOW, bad = RED }
+local TEXT_COLOR = { good = GREEN_TEXT, warn = ORANGE_TEXT, bad = RED_TEXT }
+local function Grade(kind, ...) return PR.Grade and PR.Grade(kind, ...) end
+local function BarColor(kind, ...) return BAR_COLOR[Grade(kind, ...)] or NEUTRAL end
+local function TextColor(kind, ...) return TEXT_COLOR[Grade(kind, ...)] end       -- nil: white
+-- A colour scale's edges and band colours (PR.GradeScale), or nil without grades
+local function Scale(kind)
+    local sc = PR.GradeScale and PR.GradeScale(kind)
+    if not sc then return nil end
+    sc.colors = sc.colors or {}
+    for i, g in ipairs(sc.grades) do sc.colors[i] = BAR_COLOR[g] end
+    return sc
+end
 
 -- AddOns, two rows (Holger's pick C, 4 Dec 2026; one comma list of every add-on until then). Required: a bar of the
 -- required add-ons the player has loaded out of all of them, "1 / 3", green when all are, red otherwise (one is
@@ -58,7 +76,6 @@ local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }               
 -- in orange its state, "Disabled", "Missing"; hovering Others lists the others with their full title and version,
 -- the ones not loaded in grey with their state. Made again only when the row or the required list changes.
 local REQUIRED_TIP, OTHERS_TIP = "addons.required", "addons.others"
-local ORANGE_TEXT = { 1, 0.6, 0.2 }
 local function NotLoaded(g) return g.letter ~= "L" end
 local function StateWord(letter) return PR.AddOnStateInfo(letter).label end
 -- Is this add-on (a folder name) a required one: AllSet, or on the required list
@@ -118,7 +135,7 @@ local function AddOnsGroup(guid)
         Add(rows, "Others", why)
     else
         local c = AddOnsCounts(row)
-        pool.KeyTip(Bar(rows, "Required", c.text, c.have, c.total, c.have == c.total and GREEN or RED), REQUIRED_TIP)
+        pool.KeyTip(Bar(rows, "Required", c.text, c.have, c.total, BarColor("required", c.have, c.total)), REQUIRED_TIP)
         pool.KeyTip(Bar(rows, "Others", c.othersText, 1, 1, NEUTRAL), OTHERS_TIP)
     end
     return Grp("AddOns", rows)
@@ -146,9 +163,9 @@ local function TrainerRows(rows, guid)
         return
     end
     visitText[t.visit] = visitText[t.visit] or ("Level " .. t.visit)
-    pool.KeyTip(Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, t.new and RED_TEXT or GREEN_TEXT), TALENTS_TIP)
+    pool.KeyTip(Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, TextColor("trainer", t.new)), TALENTS_TIP)
     if t.count == 0 then
-        pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, GREEN_TEXT), SPELLS_TIP)
+        pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, TextColor("spells", 0)), SPELLS_TIP)
     else
         countText[t.count] = countText[t.count] or tostring(t.count)
         pool.KeyTip(Add(rows, SPELLS_KEY, countText[t.count]), SPELLS_TIP)
@@ -182,10 +199,10 @@ local function TalentsGroup(guid)
         pool.KeyTip(Add(rows, key, Status(guid, "unspentTalentPoints")), TALENTS_TIP)
     else
         if not n then pool.KeyTip(Add(rows, key, NOT_GIVEN), TALENTS_TIP)
-        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), nil, GREEN_TEXT), TALENTS_TIP)
+        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), nil, TextColor("unspent", n)), TALENTS_TIP)
         else
             unspentText[n] = unspentText[n] or (n .. " unspent")       -- made once, not on every redraw
-            pool.KeyTip(Look(Add(rows, key, unspentText[n]), nil, RED_TEXT), TALENTS_TIP)
+            pool.KeyTip(Look(Add(rows, key, unspentText[n]), nil, TextColor("unspent", n)), TALENTS_TIP)
         end
     end
     TrainerRows(rows, guid)
@@ -195,12 +212,7 @@ end
 
 -- A fuller bar is more of the thing: a fuller bag, or more food left (Holger's user test, 3 Dec 2026: players read a
 -- short bag bar as an empty bag). Bags: filled by used slots, the text the free ones, "8 / 54 free"; green up to 60%
--- full, yellow below 80%, red from 80%.
-function PR.FullnessColor(used, total)
-    if total <= 0 or used <= 0.6 * total then return GREEN end
-    if used < 0.8 * total then return YELLOW end
-    return RED
-end
+-- full, yellow below 80%, red from 80% (the "bags" grade).
 local texts = {}            -- [kind][number(s)] = text: made once, not on every redraw
 local function Text(kind, fmt, a, b)
     local t = texts[kind]
@@ -212,35 +224,28 @@ local function Text(kind, fmt, a, b)
 end
 local function Fullness(rows, key, free, total, tip)
     local used = math.max(0, total - free)
-    local color = PR.FullnessColor(used, total)
+    local color = BarColor("bags", used, total)
     pool.KeyTip(Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color), tip)  -- filled by what is used
 end
 
 -- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
--- SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow below 10, green from 10.
-local SUPPLY_FULL = 20
-function PR.SupplyColor(n)
-    if n < 5 then return RED end
-    if n < 10 then return YELLOW end
-    return GREEN
-end
+-- SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow below 10, green from 10 (the "supply" grade).
+local SUPPLY_FULL = PR.GradeFull and PR.GradeFull("supply") or 20
 -- with (Plain food: the buff food, Holger's pick A, 5 Dec 2026: every buff food heals too, and a player with plenty
 -- of it may live on it alone) counts toward the colour and shows as a striped tail after the fill; the text stays n.
+-- What Plain food's colour and scale count: the plain food and the buff food together
+local function FoodForColor(food) return food.food + food.buff end
 local function Supply(rows, key, n, tip, with)
-    local color = PR.SupplyColor(n + (with or 0))
+    local color = BarColor("supply", n + (with or 0))
     pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color, with), tip)
 end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
--- red at none, yellow at 1 or 2, green from 3. Fewer than food: a potion is drunk at most once every 2 minutes.
-local POTIONS_FULL = 5
-function PR.PotionColor(n)
-    if n < 1 then return RED end
-    if n < 3 then return YELLOW end
-    return GREEN
-end
+-- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
+-- every 2 minutes.
+local POTIONS_FULL = PR.GradeFull and PR.GradeFull("potions") or 5
 local function Potions(rows, key, n, tip)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, PR.PotionColor(n)), tip)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, BarColor("potions", n)), tip)
 end
 
 -- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
@@ -316,17 +321,8 @@ local function Empty(slot, level)
 end
 
 -- An item's durability in its tooltip: red below the durability rule's minimum (30% unless the leader set another),
--- yellow below 50%, green.
-local WORN = 50
-local function DurabilityMin()
-    local s = PR.RuleSettings and PR.RuleSettings("durability")
-    return s and s.min or 30
-end
-function PR.DurabilityColor(cur, max, min)
-    if cur * 100 < (min or DurabilityMin()) * max then return RED end
-    if cur * 100 < WORN * max then return YELLOW end
-    return GREEN
-end
+-- yellow below 50%, green (the "durability" grade).
+local function DurabilityMin() return PR.DurabilityMin and PR.DurabilityMin() or 30 end
 local Age, Levels
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
@@ -373,8 +369,10 @@ end
 -- quarter of the item's age limit is 50% (durability 50%, where yellow starts), half of it is where red starts (100%
 -- minus the durability rule's minimum, 70% unless the leader set another), the limit itself is 100%. Green up to 50%,
 -- yellow up to the red limit, red above.
-local WEAR_YELLOW = 50
-local function RedLimit() return math.max(WEAR_YELLOW, 100 - DurabilityMin()) end
+-- Where age's share of wear & tear bends (PR.AgeWear): half at a quarter of the age limit, the red limit at half of it.
+-- The edges are the wear grade's (Grades.lua); without grades the ones AllSet ships with, so the numbers stay the same.
+local WEAR_YELLOW = PR.WEAR_WARN or 50
+local function RedLimit() return PR.WearRedLimit and PR.WearRedLimit() or 70 end
 -- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
 -- 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic 1.5, Legendary and Artifact 1.75 (Holger, 4 Dec 2026; an Heirloom is
@@ -401,18 +399,13 @@ function PR.WearAndTear(age, d, limit)
     if a and w then return math.max(a, w), a, w end
     return a or w, a, w
 end
-function PR.WearColor(w, red)
-    if w <= WEAR_YELLOW then return GREEN end
-    if w <= (red or RedLimit()) then return YELLOW end
-    return RED
-end
+-- Wear & tear's colour: green up to 50%, yellow up to the red limit, red above (the "wear" grade)
+local function WearColor(w, red) return BarColor("wear", w, red) end
 -- Age in the game world's words (Holger's pick A, 4 Dec 2026), one per band of the scale: New up to a quarter of the age
--- limit (green), Worn up to half (yellow), Old beyond (red). a: age's share of wear & tear (PR.AgeWear).
-function PR.AgeWord(a, red)
-    if a <= WEAR_YELLOW then return "New" end
-    if a <= (red or RedLimit()) then return "Worn" end
-    return "Old"
-end
+-- limit (green), Worn up to half (yellow), Old beyond (red). a: age's share of wear & tear (PR.AgeWear). nil without
+-- grades.
+local AGE_WORD = { good = "New", warn = "Worn", bad = "Old" }
+function PR.AgeWord(a, red) return AGE_WORD[Grade("wear", a, red)] end
 -- Levels as the tooltip writes them: whole, or with one decimal ("11.5 levels"); bare for the scale's inner ticks
 Levels = function(n, bare)
     local t = math.abs(n - math.floor(n + 0.5)) < 0.05 and ("%d"):format(math.floor(n + 0.5)) or ("%.1f"):format(n)
@@ -453,9 +446,8 @@ local function ScaleFrame()
     f.durLabel = Label("GameFontHighlightSmall"); f.durLabel:SetPoint("LEFT", f, "TOPLEFT", 0, -37)
     f.durLabel:SetText("Durability")
     f.bands, f.top, f.bottom = {}, {}, {}
-    for i, c in ipairs({ GREEN, YELLOW, RED }) do
+    for i = 1, 3 do                    -- coloured on every show, from the wear grade's bands
         local t = f:CreateTexture(nil, "ARTWORK")
-        t:SetColorTexture(c[1], c[2], c[3])
         t:SetHeight(STRIP_H)
         f.bands[i] = t
     end
@@ -486,10 +478,12 @@ local function ShowScale(a, w, limit, noDurability)
     -- 4 Dec 2026)
     f.top[2]:SetText(Levels(limit / 4, true)); f.top[3]:SetText(Levels(limit / 2, true))
     f.top[4]:SetText(Levels(limit, true))
-    local red, min = RedLimit(), DurabilityMin()
-    local at = { 0, WEAR_YELLOW, red, 100 }
+    local min = DurabilityMin()
+    local sc = Scale("wear")
+    local at = sc and sc.at or { 0, WEAR_YELLOW, RedLimit(), 100 }
     for i = 1, 3 do
-        local b = f.bands[i]
+        local b, c = f.bands[i], sc and sc.colors[i] or NEUTRAL
+        b:SetColorTexture(c[1], c[2], c[3])
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", f, "TOPLEFT", X(at[i + 1]), STRIP_TOP)
         b:SetWidth(X(at[i]) - X(at[i + 1]))
@@ -528,13 +522,20 @@ PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what 
 -- The bars' tooltips (Holger, 3 Dec 2026): what the bar counts, item by item, then its colour scale with this player
 -- marked. The list is a row of its own (bagList, foodList), fetched only while the mouse is on the bar
 -- (PR.AskOnDemand): "Checking..." until it is here.
-local BAR_SCALES = {          -- bands (from, to, colour), the tick labels at 0, the 1st and 2nd edge and the end
-    bags = { max = 100, at = { 0, 60, 80, 100 }, colors = { GREEN, YELLOW, RED }, ticks = { "0% used", "60%", "80%", "100%" } },
-    supply = { max = SUPPLY_FULL, at = { 0, 5, 10, SUPPLY_FULL }, colors = { RED, YELLOW, GREEN },
-               ticks = { "0", "5", "10", SUPPLY_FULL .. " or more" } },
-    potions = { max = POTIONS_FULL, at = { 0, 1, 3, POTIONS_FULL }, colors = { RED, YELLOW, GREEN },
-                ticks = { "0", "1", "3", POTIONS_FULL .. " or more left" } },     -- the bar's words
-}
+-- The bands and their edges are the grade's (PR.GradeScale); the tick labels at 0, the 1st and 2nd edge and the end are
+-- the bar's words, made once per kind. No scale without grades.
+local TICK_WORDS = { bags = { "%d%% used", "%d%%", "%d%%", "%d%%" }, supply = { "%d", "%d", "%d", "%d or more" },
+                     potions = { "%d", "%d", "%d", "%d or more left" } }
+local tickText = {}
+local function Ticks(kind, at)
+    local t = tickText[kind]
+    if not t then
+        t = {}
+        for i = 1, 4 do t[i] = TICK_WORDS[kind][i]:format(at[i]) end
+        tickText[kind] = t
+    end
+    return t
+end
 local BAR_SCALE_W, BAR_STRIP_W, BAR_SCALE_LINES = 240, 224, 2
 local barScale
 local function BarScaleFrame()
@@ -558,7 +559,9 @@ local function BarScaleFrame()
     return f
 end
 local function ShowBarScale(kind, value)
-    local sc, f = BAR_SCALES[kind], BarScaleFrame()
+    local sc = Scale(kind)
+    if not sc then return end
+    local f, ticks = BarScaleFrame(), Ticks(kind, sc.at)
     local function BX(v) return 8 + math.min(v, sc.max) * BAR_STRIP_W / sc.max end
     for i = 1, 3 do
         local b, c = f.bands[i], sc.colors[i]
@@ -570,7 +573,7 @@ local function ShowBarScale(kind, value)
     local POINT = { "TOPLEFT", "TOP", "TOP", "TOPRIGHT" }
     for i = 1, 4 do
         local t = f.ticks[i]
-        t:SetText(sc.ticks[i])
+        t:SetText(ticks[i])
         t:ClearAllPoints()
         t:SetPoint(POINT[i], f, "TOPLEFT", BX(sc.at[i]), -2 - STRIP_H - 2)
     end
@@ -615,7 +618,7 @@ local function FoodTooltip(T, guid, tip, list)
     if tip.kind == "food" then          -- the colour counts the buff food too (Holger's pick A, 5 Dec 2026)
         local food = PR.Row(guid, "food")
         if food and food.known and food.buff > 0 then
-            T:AddDoubleLine("With buff food", tostring(food.food + food.buff), 1, 0.82, 0, 1, 1, 1)
+            T:AddDoubleLine("With buff food", tostring(FoodForColor(food)), 1, 0.82, 0, 1, 1, 1)
         end
     end
     if not out then return end
@@ -705,7 +708,8 @@ local function SpellsTooltip(T, guid, list)
         if s.level ~= level then
             if level then T:AddLine(" ") end
             level = s.level
-            if level > visit then T:AddLine(NEW_LEVEL:format(level), RED_TEXT[1], RED_TEXT[2], RED_TEXT[3])
+            local c = level > visit and TextColor("trainer", true) or nil
+            if level > visit then T:AddLine(NEW_LEVEL:format(level), (c or GOLD_TEXT)[1], (c or GOLD_TEXT)[2], (c or GOLD_TEXT)[3])
             else T:AddLine("Level " .. level, 1, 0.82, 0) end
         end
         T:AddDoubleLine(SPELL_ICON:format(s.icon or NO_ICON) .. SpellName(s), PR.Money(s.cost or 0),
@@ -729,7 +733,7 @@ local function BarValue(guid, tip)
     end
     local food = PR.Row(guid, "food")
     if not (food and food.known) then return nil end
-    if tip.kind == "food" then return food.food + food.buff end     -- the colour counts the buff food too
+    if tip.kind == "food" then return FoodForColor(food) end     -- the colour counts the buff food too
     return ({ buff = food.buff, drink = food.drinks, health = food.healthPotions, mana = food.manaPotions })[tip.kind]
 end
 -- The AddOns rows' tooltips. Required: each required add-on, its version in green ("Unknown" in grey without one;
@@ -786,7 +790,7 @@ local function WeaponTooltip(guid)
         T:AddLine(m and (m.name .. ", " .. m.city) or "To learn", 1, 0.82, 0)
         for _, w in ipairs(stop.skills) do
             if w.level and not (level and level >= w.level) then
-                local o = ORANGE_TEXT
+                local o = TextColor("later") or WHITE_TEXT
                 T:AddDoubleLine(CHILD .. w.name, "Level " .. w.level, 1, 1, 1, o[1], o[2], o[3])
             else
                 T:AddDoubleLine(CHILD .. w.name, w.cost and PR.Money(w.cost) or "Unknown", 1, 1, 1, 1, 1, 1)
@@ -864,21 +868,21 @@ function PR.DetailsTooltip(tip, guid)
         -- after; then the explanation in grey; then the scale
         T:AddLine(" ")
         if wear then
-            local c = PR.WearColor(wear)
+            local c = WearColor(wear)
             T:AddDoubleLine("Condition", select(2, Left(wear)), 1, 1, 1, c[1], c[2], c[3])
         else
             T:AddDoubleLine("Condition", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         -- an item without durability (d nil: a ring, an idol) is judged by age alone, so it has no Durability row
         if d then
-            local c = PR.DurabilityColor(d[1], d[2])
+            local c = BarColor("durability", d[1], d[2])
             T:AddDoubleLine(CHILD .. "Durability", Pct(d) .. "%", 1, 1, 1, c[1], c[2], c[3])
         elseif d == false then
             T:AddDoubleLine(CHILD .. "Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         if age then
-            local c = PR.WearColor(a)
-            T:AddDoubleLine(CHILD .. "Age", PR.AgeWord(a), 1, 1, 1, c[1], c[2], c[3])
+            local c = WearColor(a)
+            T:AddDoubleLine(CHILD .. "Age", PR.AgeWord(a) or Levels(age), 1, 1, 1, c[1], c[2], c[3])
         else
             T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
@@ -894,18 +898,18 @@ function PR.DetailsTooltip(tip, guid)
         if not total then return end
         local red = RedLimit()
         T:SetText("Equipment", 0.6, 0.6, 0.6)
-        local c = PR.WearColor(total, red)
+        local c = WearColor(total, red)
         T:AddDoubleLine("Condition", select(2, Left(total)), 1, 1, 1, c[1], c[2], c[3])
         if worst then
-            local wc = PR.WearColor(worst, red)
+            local wc = WearColor(worst, red)
             T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Row(guid, "equipment").slots[slot]),
                 ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), select(2, Left(worst))), 1, 1, 1, 1, 1, 1)
         else
             T:AddDoubleLine("Worst item", "None", 1, 1, 1, 0.6, 0.6, 0.6)
         end
-        local rc = reds > 0 and RED_TEXT or GREEN_TEXT
+        local rc = TextColor("problems", reds) or WHITE_TEXT
         T:AddDoubleLine("Items in red", reds > 0 and ("%d of %d"):format(reds, n) or "None", 1, 1, 1, rc[1], rc[2], rc[3])
-        local ec = empty > 0 and RED_TEXT or GREEN_TEXT
+        local ec = TextColor("problems", empty) or WHITE_TEXT
         T:AddDoubleLine("Empty slots", empty > 0 and tostring(empty) or "None", 1, 1, 1, ec[1], ec[2], ec[3])
         if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
         T:AddLine(PR.SHIFT_TEXT, 0.25, 0.9, 0.25)
@@ -915,8 +919,9 @@ function PR.DetailsTooltip(tip, guid)
     if type(tip) == "number" then          -- an empty slot
         T:SetText(PR.SlotName(tip), 0.6, 0.6, 0.6)
         if PR.FillableSlot(guid, tip) then          -- counts as an item at 0%
-            T:AddLine("Not equipped", ORANGE_TEXT[1], ORANGE_TEXT[2], ORANGE_TEXT[3])
-            local c = PR.WearColor(100, RedLimit())
+            local o = TextColor("later") or WHITE_TEXT
+            T:AddLine("Not equipped", o[1], o[2], o[3])
+            local c = WearColor(100, RedLimit())
             T:AddDoubleLine("Condition", "0%", 1, 1, 1, c[1], c[2], c[3])
         else
             local can = PR.UnusableSlot(guid, tip)
@@ -963,7 +968,7 @@ local function DollRow(rows, guid, row)
             local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
             local q = s.itemID and quals and quals[s.itemID]
             pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
-                      wear and (100 - wear) / 100, wear and PR.WearColor(wear, red), upgrades and upgrades[slot])
+                      wear and (100 - wear) / 100, wear and WearColor(wear, red), upgrades and upgrades[slot])
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
@@ -975,7 +980,7 @@ local function DollRow(rows, guid, row)
             -- with no level in the corner
             local off = later or PR.UnusableSlot(guid, slot, upgrades or false) ~= nil
             pool.Cell(e, slot, EMPTY_ICON[slot], off and LATER or nil, later and Number(first) or nil,
-                      later and LATER or nil, off, off, slot, fill and 0 or nil, fill and PR.WearColor(100, red) or nil,
+                      later and LATER or nil, off, off, slot, fill and 0 or nil, fill and WearColor(100, red) or nil,
                       upgrades and upgrades[slot])
         end
     end
@@ -1075,7 +1080,7 @@ function PR.TotalWear(guid, row)
             local w = PR.WearAndTear(Age(guid, s), s.durability, Limit(guid, s))
             if w then
                 sum, weights, n = sum + w * k, weights + k, n + 1
-                if w > red then reds = reds + 1 end
+                if Grade("wear", w, red) == "bad" then reds = reds + 1 end
                 if not worst or w > worst then worstSlot, worst = slot, w end
             end
         elseif not s and k > 0 and PR.FillableSlot(guid, slot, row, upgrades) then
@@ -1210,7 +1215,9 @@ function PR.ShowWearCharts(guid)
     local lx, lw = 30, CHART_COL_W - 40
     local function LX(share) return lx + share * lw end
     local function LY(left) return top - (100 - left) * PLOT_H / 100 end
-    local bands = { { 100, 100 - WEAR_YELLOW, GREEN }, { 100 - WEAR_YELLOW, 100 - red, YELLOW }, { 100 - red, 0, RED } }
+    local sc = Scale("wear")
+    local c1, c2, c3 = sc and sc.colors[1] or NEUTRAL, sc and sc.colors[2] or NEUTRAL, sc and sc.colors[3] or NEUTRAL
+    local bands = { { 100, 100 - WEAR_YELLOW, c1 }, { 100 - WEAR_YELLOW, 100 - red, c2 }, { 100 - red, 0, c3 } }
     for _, b in ipairs(bands) do
         f.Rect(lx, LY(b[1]), lw, LY(b[1]) - LY(b[2]), { b[3][1], b[3][2], b[3][3], 0.22 }, "BACKGROUND")
     end
@@ -1344,8 +1351,10 @@ function PR.ShowWearBar(guid, worstSlot)
     local h = CBAR_ICON / 2
     local stripTop = -14 - math.max(1, nA) * CBAR_STEP - 2
     local stripBottom = stripTop - STRIP_H
-    local at = { 0, WEAR_YELLOW, red, 100 }
-    for i, c in ipairs({ GREEN, YELLOW, RED }) do
+    local sc = Scale("wear")
+    local at = sc and sc.at or { 0, WEAR_YELLOW, red, 100 }
+    for i = 1, 3 do
+        local c = sc and sc.colors[i] or NEUTRAL
         f.Rect(CX(at[i + 1]), stripTop, CX(at[i]) - CX(at[i + 1]), STRIP_H, c, "ARTWORK")
     end
     local POINT = { "RIGHT", "", "", "LEFT" }
@@ -1395,7 +1404,7 @@ local function EquipmentGroup(guid)
     local total = PR.TotalWear(guid, row)
     if total then
         local left, text = Left(total)
-        pool.KeyTip(Bar(rows, "Condition", text, left, 100, PR.WearColor(total, RedLimit())), WEAR_TIP)
+        pool.KeyTip(Bar(rows, "Condition", text, left, 100, WearColor(total, RedLimit())), WEAR_TIP)
     else
         Add(rows, "Condition", "Unknown")
     end

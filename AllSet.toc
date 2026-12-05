@@ -21,6 +21,7 @@ Items.lua
 Cache.lua
 Game.lua
 Rules.lua
+Grades.lua
 Badges.lua
 Minimap.lua
 CharacterButton.lua

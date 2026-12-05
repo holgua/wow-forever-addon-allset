@@ -24,6 +24,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
 | `AddOns.lua` | This client's add-on states and `PR.SetRequired` for the required list (no command; a config UI comes later). |
 | `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache. |
+| `Grades.lua` | Grades (`PR.Grade`: good, warn, bad) for every value the panel colours, and the tooltips' colour scales from the same edges; the panel only turns a grade into a colour. |
 | `Core.lua` | Roster, `PR.State`, `PR.Look`, checks (manual and automatic), heartbeat, chat lines, slash commands. |
 | `Badges.lua` | Round badges on the group frames, one per state; click opens that player's details panel. |
 | `Minimap.lua` | The minimap button: opens your own details panel. |
@@ -39,7 +40,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 
 There are no libraries. Players are matched by GUID.
 
-**Layers** (decided 2 Dec 2026). Retrieving state (each player's own client, and what the game shows about anyone), state (`PR.players`, `PR.State`, `PR.GameState`), rules (`Rules.lua`, optional, on top of the state) and display (badges, panel, chat) stay apart. The UI works with no rules and shows plain state; rules only add meaning on top. Display code formats and decides nothing; rules read no game API and send nothing. Design note: https://claude.ai/artifact/7RCiZZNhNfzp9t2qAyhZE9
+**Layers** (decided 2 Dec 2026). Retrieving state (each player's own client, and what the game shows about anyone), state (`PR.players`, `PR.State`, `PR.GameState`), rules (`Rules.lua` and `Grades.lua`, optional, on top of the state) and display (badges, panel, chat) stay apart. The UI works with no rules and shows plain state; rules only add meaning on top. Display code formats and decides nothing; rules read no game API and send nothing. Design note: https://claude.ai/artifact/7RCiZZNhNfzp9t2qAyhZE9
 
 **Everything through the cache** (decided 2 Dec 2026). Every value the panel, badges, chat lines and rules use is read from the cache (`PR.Get`, `PR.Row`, `PR.State`, `PR.GameState`), for every player, yourself included. Writers put values in: local (Game.lua, Core.lua, your own rows) or network (Comm.lua, another player's AllSet). Local rows that aren't shared items are never sent; this changed nothing on the wire. Rule verdicts and the look are calculated on the fly, never stored. Each entry records its source, when it entered and when it was last updated; nothing is judged valid or expired for now. A test removes the game API and checks that the panel, rules and summary still work. Plan: https://claude.ai/artifact/L9WSUixEmS4k3jrnhjnxpk
 
