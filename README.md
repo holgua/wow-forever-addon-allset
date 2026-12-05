@@ -8,7 +8,7 @@ AllSet answers those questions without asking. It checks the group by itself, wh
 
 Unspent talent points make a player not ready too: the chat line says how many points are unspent. New players often forget them after a level-up.
 
-So does worn-out gear: a player whose most worn equipped item is below 30% durability, or broken, is not ready, and the chat line says which item, for example *"Chest at 18% durability"*.
+So does worn-out gear: a player whose Condition, the whole character's as the details panel shows it (durability, how far the items are behind their wearer's level, and empty slots they could fill), is below 30% is not ready, and the chat line says so, for example *"Condition 25% (min. 30%)"*.
 
 So does carrying no Ammo (Hunter), no Soul Shard (Warlock), no Ankh (Shaman) or no Rebirth seeds (Druid), once the player knows a spell that uses it.
 

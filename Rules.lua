@@ -36,15 +36,20 @@ PR.DEFAULT_RULES = {
           local points = PR.Row(guid, "unspentTalentPoints")
           if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
       end },
+    -- Condition (Holger, 5 Dec 2026, his answer to the details panel review: "Condition over Durability"; the lowest
+    -- item's durability until then): a player is not ready when the whole character's Condition is red, the same
+    -- Condition the details panel shows (PR.WearTotals, Wear.lua: wear & tear from durability, age and the empty slots to
+    -- fill). Red is wear & tear above the red limit, 100% minus min (30% unless the leader set another), so Condition
+    -- below min. Still called "durability" in code and in the saved settings (durabilityMin, rulesOff).
     { name = "durability", uses = "equipment",
-      settings = { enabled = true, min = 30 },   -- on: an equipped item below 30% durability makes a player not ready
+      settings = { enabled = true, min = 30 },   -- on: Condition below 30% makes a player not ready
       check = function(guid, settings)
           if not settings.enabled then return nil end
-          local row = PR.Row(guid, "equipment")
-          local low = row and row.lowest and row.lowest.durability
-          if low and low[1] * 100 < settings.min * low[2] then
-              return { rule = "durability", slot = row.lowest.name, percent = PR.Percent(low[1], low[2]),
-                       broken = row.broken, min = settings.min }
+          local t = PR.WearTotals and PR.WearTotals(guid)
+          local total = t and t.total
+          if total and total > math.max(PR.WEAR_WARN or 50, 100 - settings.min) then
+              local left = 100 - math.ceil(total - 1e-9)
+              return { rule = "durability", condition = left > 0 and left or 0, min = settings.min }
           end
       end },
     { name = "reagents", uses = "reagents",
