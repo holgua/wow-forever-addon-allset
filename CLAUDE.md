@@ -72,7 +72,7 @@ python tests/visual_report.py            # the pictures against tests/visual/gol
 
 `tests/mock.lua` is a fake WoW client; `tests/run_tests.py` runs one copy of the add-on per simulated player with a shared fake network and clock, and also runs `tests/cache_tests.py`, `tests/client_check_tests.py`, `tests/tests_changed_tests.py`, `tests/release_notes_tests.py` and the visual tests (`tests/visual.py`, which write `tests/visual/out/screens.json` for `tests/visual_report.py`). The **Tests** workflow runs them, `visual_report.py` and `luacheck .` (settings in `.luacheckrc`; a new game API goes in its `read_globals`) on every push. **`docs/TESTING.md`** has what each covers, the performance budgets with their history and the "Not covered by the tests" list.
 
-The full run takes about 3 minutes. While fixing a failure, keep its output out of the conversation: read the summary line and the FAIL lines only.
+The full run takes about a minute and a half. While fixing a failure, keep its output out of the conversation: read the summary line and the FAIL lines only.
 
 ### Which tests a change needs (Holger, 3 Dec 2026)
 
