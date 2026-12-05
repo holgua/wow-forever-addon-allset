@@ -9,7 +9,7 @@ from harness import *  # noqa: F401,F403
 
 w34 = World(bag_party())
 w34.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w34.run(4)
-w34.slash(LEAD, ""); w34.run(3.5)
+w34.check(LEAD)
 borin = w34.guid("Borin Stonehand")
 answer = next(m for s_, m, _ in w34.sent if is_answer(m) and s_ == "Borin Stonehand")
 check("space" in fps_of(answer), "bag space: its fingerprint travels in the answer: " + answer)
@@ -33,7 +33,7 @@ check(G(o, "Bags") == "Bags: Normal bags = 14 of 30 free (47%)", "panel: yoursel
 # An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
 w34b = World(party()[:2])
 w34b.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'space' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w34b.slash(LEAD, ""); w34b.run(3.5)
+w34b.check(LEAD)
 check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Normal bags = Unknown, older AllSet"
       and not any(is_kind(m, "K", "space") for _, m, _ in w34b.sent),
       "bag space: an older AllSet shows Unknown, older AllSet")
@@ -70,7 +70,7 @@ check(len([m for _, m, _ in w34.sent[start:] if is_kind(m, "F")]) == 1, "30 s af
 check(V(w34.panel(LEAD), "Bags/Normal bags") == "9 of 36 free (25%)", "panel: the latest bag space")
 # A check reads bags fresh, without waiting for the 30 s
 gb34.BAGS[1].free = 20
-w34.slash(LEAD, ""); w34.run(3.5)
+w34.check(LEAD)
 check(V(w34.panel(LEAD), "Bags/Normal bags") == "20 of 36 free (56%)", "a check reads the bags fresh")
 # Percentages: never 0% while a slot is free, never 100% while one is taken
 fmt = w34.g(LEAD).PR.FreeText
@@ -79,7 +79,7 @@ check((fmt(1, 200), fmt(199, 200), fmt(0, 16), fmt(16, 16)) == ("1 of 200 free (
 # An AllSet without the bags item
 w35 = World(party()[:3])
 w35.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'space' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w35.slash(LEAD, ""); w35.run(3.5)
+w35.check(LEAD)
 check(V(w35.open(LEAD, "Borin Stonehand"), "Bags/Normal bags") == "Unknown, older AllSet", "an AllSet without bags: Unknown, older AllSet")
 
 # 36. Equipment: every equipped item with its item ID, item level and durability, one row per player; durability
@@ -93,7 +93,7 @@ def durability_party():
 
 w36 = World(durability_party())
 w36.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w36.run(4)
-w36.slash(LEAD, ""); w36.run(3.5)
+w36.check(LEAD)
 borin, cira = w36.guid("Borin Stonehand"), w36.guid("Cira Moonwhisper")
 answer = next(m for s_, m, _ in w36.sent if is_answer(m) and s_ == "Borin Stonehand")
 check("equipment" in fps_of(answer) and not any(k.startswith("?") for k in fps_of(answer)),
@@ -261,7 +261,7 @@ p37[3]["addon"] = True
 p37[3]["durability"] = {}
 p37[3]["equipped"] = {}
 w37 = World(p37)
-w37.slash(LEAD, ""); w37.run(3.5)
+w37.check(LEAD)
 d = w37.open(LEAD, "Borin Stonehand")
 check(V(d, "Equipment/Head") == "Gear 1 · iLvl 24 · Durability unknown" and w37.look(LEAD, "Borin Stonehand") == "installed",
       "no durability API: the items are there, their durability unknown, not judged: " + d["groups"][3])
@@ -296,7 +296,7 @@ check(dec.slots[2].durability is None and dec.lowest.slot == 6 and list(dec.brok
       "decoded: no durability, the lowest item first on a tie, broken items in slot order, a bad entry skipped")
 w38 = World(party()[:3])
 w38.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'equipment' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w38.slash(LEAD, ""); w38.run(3.5)
+w38.check(LEAD)
 check(V(w38.open(LEAD, "Borin Stonehand"), "Equipment/Equipped items") == "Unknown, older AllSet",
       "an AllSet without equipment (0.36 and older): Unknown, older AllSet")
 check(w38.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without equipment is not judged on durability")
@@ -307,7 +307,7 @@ check((pct(1, 200), pct(199, 200), pct(0, 35), pct(35, 35)) == (1, 99, 0, 100), 
 # The send queue keeps to the game's allowance and folds new asks into one still waiting
 w39 = World(party()[:3])
 g39 = w39.g(LEAD)
-w39.slash(LEAD, ""); w39.run(3.5)
+w39.check(LEAD)
 g39.LOCKDOWN = True
 start = len(w39.sent)
 T39 = w39.clients[LEAD].table_from
@@ -338,7 +338,7 @@ p39b[1]["durability"] = {1: [60, 60], 5: [90, 100], 16: [80, 105]}      # should
 p39b[2]["no_item_level"] = True
 w39b = World(p39b)
 w39b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w39b.run(4)
-w39b.slash(LEAD, ""); w39b.run(3.5)
+w39b.check(LEAD)
 rows = [m for s_, m, _ in w39b.sent if is_kind(m, "I", "equipment")]
 check(any(m.endswith(";1:50001:24:60/60,3:50003:22:-,5:50005:27:90/100,16:50016:31:80/105,17:50017:19:-,19:50019:1:-")
           for m in rows) and all(len(m) <= 255 for m in rows),
@@ -428,7 +428,7 @@ w40 = World(reagent_party())
 for n in w40.clients:
     w40.fire(n, "PLAYER_ENTERING_WORLD", True, False)
 w40.run(4)
-w40.slash(LEAD, ""); w40.run(3.5)
+w40.check(LEAD)
 answers = {s_: m for s_, m, _ in w40.sent if is_answer(m)}
 check(fps_of(answers["Borin Stonehand"]).get("reagents") == "1_0" and fps_of(answers["Cira Moonwhisper"]).get("reagents") == "1_5"
       and fps_of(answers["Dax Ironfoot"]).get("reagents") == "1_0" and fps_of(answers["Eli Dawnshade"]).get("reagents") == "1_14",
@@ -484,7 +484,7 @@ p40[1]["spells"] = []
 p40[1]["items"] = {17030: 3}
 w40b = World(p40)
 w40b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w40b.run(4)
-w40b.slash(LEAD, ""); w40b.run(3.5)
+w40b.check(LEAD)
 o = w40b.open(LEAD, "Borin Stonehand")
 check(V(o, "Reagents/Count") == "No spell uses it yet" and w40b.g(LEAD).PR.Get(w40b.guid("Borin Stonehand"), "reagents") is not None
       and fps_of([m for s_, m, _ in w40b.sent if is_answer(m) and s_ == "Borin Stonehand"][0]).get("reagents") == "1_-",
@@ -510,14 +510,14 @@ p40c = reagent_party()[:5]
 p40c[3]["no_ammo_slot"] = True
 p40c[4]["no_spellbook"] = True
 w40c = World(p40c)
-w40c.slash(LEAD, ""); w40c.run(3.5)
+w40c.check(LEAD)
 check((V(w40c.open(LEAD, "Dax Ironfoot"), "Reagents/Count"), V(w40c.open(LEAD, "Eli Dawnshade"), "Reagents/Count"))
       == ("Unknown, the game didn't say", "Unknown, the game didn't say")
       and w40c.look(LEAD, "Dax Ironfoot") == "installed",
       "no ammo slot or spell book in the game: Unknown, not judged")
 w40d = World(reagent_party()[:2])
 w40d.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'reagents' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w40d.slash(LEAD, ""); w40d.run(3.5)
+w40d.check(LEAD)
 check(V(w40d.open(LEAD, "Borin Stonehand"), "Reagents/Count") == "Unknown, older AllSet" and w40d.look(LEAD, "Borin Stonehand") == "installed",
       "an AllSet without reagents: Unknown, older AllSet, not judged")
 
@@ -528,7 +528,7 @@ p40e = party()[:3]
 p40e[1].update(full_gear(20)); p40e[1]["level"] = 40
 p40e[2].update(full_gear(20)); p40e[2]["durability"][5] = [0, 50]
 w40e = World(p40e)
-w40e.slash(LEAD, ""); w40e.run(4)
+w40e.check(LEAD)
 gl40e = w40e.g(LEAD)
 b40e, c40e = w40e.guid("Borin Stonehand"), w40e.guid("Cira Moonwhisper")
 v40e = gl40e.PR.Violation(b40e, "durability")

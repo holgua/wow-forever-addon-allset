@@ -8,7 +8,7 @@ from harness import *  # noqa: F401,F403
 
 
 w30 = World(talent_party())
-w30.slash(LEAD, ""); w30.run(3.5)
+w30.check(LEAD)
 answers = [m for s_, m, _ in w30.sent if is_answer(m)]
 check(any(fps_of(m).get("unspentTalentPoints") == "2" for m in answers) and any(fps_of(m).get("unspentTalentPoints") == "0" for m in answers),
       "unspent talent points travel in the answer: %r" % answers[:1])
@@ -67,7 +67,7 @@ p31[2]["no_talents"] = True
 w31 = World(p31)
 gb = w31.g("Borin Stonehand")
 w31.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'unspentTalentPoints' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w31.slash(LEAD, ""); w31.run(3.5)
+w31.check(LEAD)
 o = w31.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "Unknown, older AllSet" and w31.look(LEAD, "Borin Stonehand") == "installed",
       "an AllSet without the item: Unknown, older AllSet, not judged")
@@ -110,7 +110,7 @@ check(gl.PR.DEFAULT_RULES[4].settings.enabled and gl.PR.DEFAULT_RULES[4].setting
       "default rules: durability is on, lowest item at least 30%")
 check(gl.PR.DEFAULT_RULES[1].always and list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"],
       "default rules: 'has AllSet' is always on, the required add-ons list starts with Pawn and Questie")
-wl.slash(LEAD, ""); wl.run(3.5)
+wl.check(LEAD)
 cira, dax = wl.guid("Cira Moonwhisper"), wl.guid("Dax Ironfoot")
 v = gl.PR.Violation(cira, "required-addons")
 check(wl.look(LEAD, "Cira Moonwhisper") == "notready"

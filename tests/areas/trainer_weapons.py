@@ -39,7 +39,7 @@ C48 = "Cira Moonwhisper"
 gc48, g48 = w48.g(C48), w48.g(LEAD)
 check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
       "trainer: before a class trainer visit AllSet saw: not seen (x), and nothing unknown in the cache")
-w48.slash(LEAD, ""); w48.run(4)
+w48.check(LEAD)
 check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get("trainer") == "x",
       "trainer: travels inline in the answer")
 C = w48.guid(C48)
@@ -111,7 +111,7 @@ w48.sync_roster()
 w48.fire(C48, "PLAYER_LEVEL_UP", 24); w48.run(31)
 check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
-w48.slash(LEAD, ""); w48.run(4)
+w48.check(LEAD)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18, new spells; "
       "Spells to learn = 3; Weapon skills = 0 / 4"

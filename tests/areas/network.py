@@ -10,10 +10,10 @@ from harness import *  # noqa: F401,F403
 # C1. The leader changes mid-run: a player who never checked becomes the checker. Their cache held fingerprints only;
 # the first check asks for every row, and they see what the old leader sees.
 c1 = World(addon_party())
-c1.require(LEAD, "BugSack"); c1.slash(LEAD, ""); c1.run(4)
+c1.require(LEAD, "BugSack"); c1.check(LEAD)
 turn_on(c1, CIRA, "BugGrabber"); c1.run(5)          # an F message: the leader asks, the row comes to everyone
 check(c1.g(BORIN).PR.RowStatus(c1.guid(CIRA), "addons") == "here", "leader change: before, Borin holds the new row too")
-c1.require(BORIN, "BugSack"); c1.slash(BORIN, ""); c1.run(4)
+c1.require(BORIN, "BugSack"); c1.check(BORIN)
 check(looks(c1, BORIN) == looks(c1, LEAD) == TRUTH, "leader change: the new leader sees what the old one sees %r"
       % looks(c1, BORIN))
 check(mismatches(c1, BORIN) == [] and mismatches(c1, LEAD) == [], "leader change: both hold every row as it is now %r"
@@ -22,7 +22,7 @@ check(mismatches(c1, BORIN) == [] and mismatches(c1, LEAD) == [], "leader change
 c1.members[4] = dict(name="Fen Ashgrove", cls="MAGE", addon=True, online=True, guid="Player-1-00000099", map="Westfall",
                      addons={"BugSack": "loaded"})       # Fen takes the offline Eli's place
 add_client(c1, "Fen Ashgrove"); roster_update(c1)
-c1.require("Fen Ashgrove", "BugSack"); c1.slash("Fen Ashgrove", ""); c1.run(4)
+c1.require("Fen Ashgrove", "BugSack"); c1.check("Fen Ashgrove")
 fen_truth = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing", "Fen Ashgrove": "installed"}
 check(looks(c1, "Fen Ashgrove") == fen_truth and mismatches(c1, "Fen Ashgrove") == [],
       "leader change: a leader who joined last sees everyone %r" % looks(c1, "Fen Ashgrove"))
@@ -30,7 +30,7 @@ check(looks(c1, "Fen Ashgrove") == fen_truth and mismatches(c1, "Fen Ashgrove") 
 # C2. The party becomes a raid and a player moves to another subgroup: unit ids change (party2 becomes raid4), the group
 # channel changes (PARTY reaches only your own subgroup in a raid). An F message waiting in the queue goes to the raid.
 c2 = World(addon_party()[:3] + [dict(name="Fen Ashgrove", cls="MAGE", addon=True, map="Westfall", addons={"BugSack": "loaded"})])
-c2.require(LEAD, "BugSack"); c2.slash(LEAD, ""); c2.run(4)
+c2.require(LEAD, "BugSack"); c2.check(LEAD)
 c2.g(CIRA).LOCKDOWN = True
 turn_on(c2, CIRA, "BugSack"); c2.run(3)               # her F waits in her queue, still meant for the party
 c2.raid = True
@@ -45,7 +45,7 @@ check(c2.look(LEAD, CIRA) == "installed", "raid: the F message queued in the par
 check(all(ch == "RAID" for s_, m, ch in c2.sent if s_ == CIRA and m[0] == "F"), "raid: it went out on RAID")
 o = c2.open(LEAD, CIRA)
 check(o and o["name"] == CIRA and V(o, "Player/Class") == "Druid", "raid: her panel opens")
-c2.slash(LEAD, ""); c2.run(4)
+c2.check(LEAD)
 check(looks(c2, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "installed", "Fen Ashgrove": "installed"}
       and mismatches(c2, LEAD) == [], "raid: a check reaches every subgroup %r" % looks(c2, LEAD))
 check(c2.g(LEAD).PR.Get(c2.guid(CIRA), "game.unit") == "raid4", "raid: the cache follows her to raid4")
@@ -71,7 +71,7 @@ c4 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True, addons={"B
                  addons={"BugSack": "loaded"}),
             dict(name="Borin Stonehand", cls="WARRIOR", addon=True, realm="Silvermoon", guid="Player-22-0000BEEF",
                  addons={"BugSack": "disabled"})])
-c4.require(LEAD, "BugSack"); c4.slash(LEAD, ""); c4.run(4)
+c4.require(LEAD, "BugSack"); c4.check(LEAD)
 AD, SM = "Borin Stonehand-ArgentDawn", "Borin Stonehand-Silvermoon"
 check(looks(c4, LEAD) == {LEAD: "installed", AD: "installed", SM: "notready"} and mismatches(c4, LEAD) == [],
       "realms: same name, each judged on their own row %r" % looks(c4, LEAD))
@@ -88,7 +88,7 @@ c5 = World(addon_party()[:3])
 c5.require(LEAD, "BugSack")
 c5.fire(BORIN, "GROUP_JOINED"); c5.run(3.1)          # Borin's hello: just sent
 c5.loading.add(BORIN)
-c5.slash(LEAD, ""); c5.run(3.5)
+c5.check(LEAD)
 check(c5.look(LEAD, BORIN) == "missing", "loading screen: no answer within 3 s")
 c5.loading.discard(BORIN); c5.fire(BORIN, "PLAYER_ENTERING_WORLD"); c5.run(15)
 check(looks(c5, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"} and mismatches(c5, LEAD) == [],
@@ -105,7 +105,7 @@ check(mismatches(c5b, LEAD) == [] and c5b.look(LEAD, CIRA) == "notready" and stu
 # C6. Combat and encounters. The game hides names and GUIDs: a roster update forgets nobody and names stay. A row asked
 # for in an encounter is whispered to the name from the cache. Messages blocked for a whole boss fight (90 s) still go out.
 c6 = World(addon_party()[:3])
-c6.require(LEAD, "BugSack"); c6.slash(LEAD, ""); c6.run(4)
+c6.require(LEAD, "BugSack"); c6.check(LEAD)
 for n in c6.clients:
     c6.g(n).SECRET_UNITS = True
 c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.run(1)
@@ -132,7 +132,7 @@ check(c6.look(LEAD, BORIN) == "notready", "boss fight: after 90 s blocked, the F
 # C6b. Everything secret at once. The fake client's secrets are as strict as the game's (5 Dec 2026): type() gives the
 # real type, and arithmetic, ordering, indexing or calling one is an error. Every panel, tab and badge still draws.
 c6b = World(addon_party()[:3])
-c6b.require(LEAD, "BugSack"); c6b.slash(LEAD, ""); c6b.run(4)
+c6b.require(LEAD, "BugSack"); c6b.check(LEAD)
 g6b = c6b.g(LEAD)
 _sec = c6b.clients[LEAD].execute("""
     local function errs(f) return not pcall(f) end
@@ -199,7 +199,7 @@ check(refused(c8) == 0, "overlapping checks: nothing refused by the throttle")
 # older one never replaces the newer one, and nothing is left half arrived.
 c9 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True),
             dict(name="Borin Stonehand", cls="WARRIOR", addon=True, addons={n: "loaded" for n in LONG})])
-c9.slash(LEAD, ""); c9.run(4)
+c9.check(LEAD)
 gb9, ga9 = c9.g(BORIN), c9.g(LEAD)
 old = list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values())
 for a in gb9.ADDONS.values():
@@ -268,14 +268,14 @@ c11.clients[CIRA].execute('''
     local item = { name = "townCheck", key = "z", read = function() return "Goldshire" end, decode = function(v) return v end }
     table.insert(PR.ITEMS, item); PR.IndexItems()
     PR.RefreshOwnRows()''')
-c11.slash(LEAD, ""); c11.run(4)
+c11.check(LEAD)
 o = c11.open(LEAD, BORIN)
 check(V(o, "AddOns/Loaded add-ons") == "Unknown, newer AllSet" and V(o, "AllSet/Protocol Version") == "Newer than 3",
       "protocols: a newer protocol is Unknown, newer AllSet %r" % o["rows"])
 check(c11.look(LEAD, BORIN) == "installed", "protocols: without rules, a newer AllSet has AllSet")
 c11.require(LEAD, "BugSack")
 check(c11.look(LEAD, BORIN) == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
-c11.slash(LEAD, ""); c11.run(4); c11.post(LEAD)
+c11.check(LEAD); c11.post(LEAD)
 check(not any(BORIN in m for _, m, _ in c11.chat), "protocols: nothing is posted for the player with the newer AllSet %r"
       % [m for _, m, _ in c11.chat])
 check(not any(is_kind(m, "K") and wire(m)[1]["item"] == "?z" for _, m, _ in c11.sent) and [x for x in mismatches(c11, LEAD) if x[0] == CIRA] == []
