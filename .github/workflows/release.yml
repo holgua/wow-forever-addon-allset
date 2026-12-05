@@ -1,24 +1,28 @@
-# Releases AllSet automatically. Versions are <MAJOR>.<N>[-<CHANNEL>]: 0.2-alpha, 0.3-alpha ... N counts up by one
-# with every release; MAJOR and CHANNEL are set below. The tag is just the version, such as 0.12-alpha.
-# CHANNEL "alpha" uploads alpha files to CurseForge (testers set AllSet's Release Type to Alpha in the CurseForge app);
-# an empty CHANNEL uploads release files.
+# Releases AllSet automatically. Versions are one number, one higher with every release, with the phase as a label
+# (Holger, 5 Dec 2026): 125-alpha, 126-alpha, 140-beta, 150. The number never starts again, so alphas, betas and
+# stable versions take turns on one count (150, 151-alpha, 154-beta, 156). The tag is just the version.
+# The label is the CurseForge file type: "alpha" an alpha file, "beta" a beta file, none a release file that every
+# player gets. Until 4 Dec 2026 versions were 0.N-alpha; the count goes on from them (0.124-alpha, then 125-alpha).
+# scripts/version.py has the rules.
 #
 # 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job on main as
-#    it is now: tests, then the next version MAJOR.<highest N so far + 1>[-CHANNEL] (N starts at 1). The changelog
-#    fragments in changes/ go into CHANGELOG.md under that version and are deleted, and Changelog.lua (the debug
-#    panel's Changelog tab) is written from it (scripts/release_notes.py,
-#    Holger, 4 Dec 2026: pull requests no longer write the version, so two of them never collide), committed to
-#    main as "Release <version>" and tagged. Nothing is released when a version already contains the pushed commit
-#    (its push arrived after a later one's). When main moved on while the tests ran, a new run releases main.
+#    it is now: tests, then the next version, always an alpha. The changelog fragments in changes/ go into
+#    CHANGELOG.md under that version and are deleted, and Changelog.lua (the debug panel's Changelog tab) is
+#    written from it (scripts/release_notes.py, Holger, 4 Dec 2026: pull requests no longer write the version, so
+#    two of them never collide), committed to main as "Release <version>" and tagged. Nothing is released when a
+#    version already contains the pushed commit (its push arrived after a later one's). When main moved on while
+#    the tests ran, a new run releases main.
 # 2. The "version" job then starts this workflow again on the new tag (a tag pushed with GITHUB_TOKEN
 #    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
 #    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
 #
-# Manual fallback (Actions → Release → Run workflow):
-#   on main: releases main (makes the next version first if it has none yet, otherwise re-uploads that version);
-#   on a tag such as 0.3-alpha: re-uploads that version.
+# A beta or a stable version is made by hand, from main as it is now (never from an older version, or alpha
+# testers would be "updated" to older code): Actions → Release → Run workflow on main, phase "beta" or "stable".
+# It gets the next number; when main is already a version, its changelog says it is the same as that one.
 #
-# To move to version 1: set MAJOR to "1" and CHANNEL to "" in a pull request. The next release after the merge is 1.1.
+# Manual fallback (Actions → Release → Run workflow, phase "alpha"):
+#   on main: releases main (makes the next version first if it has none yet, otherwise re-uploads that version);
+#   on a tag such as 125-alpha: re-uploads that version.
 name: Release
 
 on:
@@ -31,10 +35,14 @@ on:
       - ".github/workflows/release.yml"
       - "!tests/**"
   workflow_dispatch:
+    inputs:
+      phase:
+        description: "alpha (the default, as for every merge), beta or stable: makes main the next version with that label"
+        type: choice
+        options: [alpha, beta, stable]
+        default: alpha
 
 env:
-  MAJOR: "0"         # the version before the dot
-  CHANNEL: "alpha"   # CurseForge release type until version 1: "alpha", "beta", or "" for release
   CURSEFORGE: "off"  # "on" uploads every release to CurseForge too; "off" makes GitHub releases only (paused 2 Dec 2026)
 
 permissions:
@@ -67,33 +75,40 @@ jobs:
         id: tag
         env:
           PUSHED: ${{ github.sha }}
+          PHASE: ${{ inputs.phase }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git fetch --tags --force origin
-          versions() { grep -E "^${MAJOR}\.[0-9]+(-(alpha|beta))?$" || true; }
+          versions() { python scripts/version.py filter; }
+          phase="${PHASE:-alpha}"   # a merge is always an alpha
           existing=$(git tag --points-at HEAD | versions | head -1)
+          promoted=""
           if [ -n "$existing" ]; then
-            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-              echo "main is already version $existing: uploading it again."
-              echo "version=$existing" >> "$GITHUB_OUTPUT"
-            else
+            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
               echo "::notice::main is already version $existing, which contains this push."
               echo "version=" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
-            exit 0
+            if [ "$(python scripts/version.py label "$existing")" = "$phase" ]; then
+              echo "main is already version $existing: uploading it again."
+              echo "version=$existing" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # main as it is now, already an alpha (or beta), promoted: the same code under the next number.
+            promoted="$existing"
+          elif [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            # GitHub can deliver a push late: #36's arrived 17 minutes after #37's. A commit a released version
+            # already contains gets none of its own.
+            newer=$(git tag --contains "$PUSHED" | versions | head -1)
+            if [ -n "$newer" ]; then
+              echo "::notice::Version $newer already contains this commit, so it gets no version of its own."
+              echo "version=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
-          # GitHub can deliver a push late: #36's arrived 17 minutes after #37's. A commit a released version
-          # already contains gets none of its own.
-          newer=$(git tag --contains "$PUSHED" | versions | head -1)
-          if [ -n "$newer" ]; then
-            echo "::notice::Version $newer already contains this commit, so it gets no version of its own."
-            echo "version=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          last=$(git tag -l "${MAJOR}.*" | versions | cut -d. -f2 | cut -d- -f1 | sort -n | tail -1)
-          next="${MAJOR}.$(( ${last:-0} + 1 ))${CHANNEL:+-$CHANNEL}"
+          next=$(git tag -l | python scripts/version.py next "$phase")
           python scripts/release_notes.py check
-          python scripts/release_notes.py release "$next"
+          python scripts/release_notes.py release "$next" $promoted
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A CHANGELOG.md changes Changelog.lua
@@ -112,7 +127,7 @@ jobs:
             # Another merge landed while this run tested main. It may change only docs, which starts no release:
             # a new run tests main as it is now and releases everything in it.
             echo "::notice::main moved on while this run tested it; a new run releases main as it is now."
-            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main
+            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase="$phase"
             echo "version=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -141,8 +156,8 @@ jobs:
 
       - name: Check the tag is a version number
         run: |
-          if ! [[ "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+(-(alpha|beta))?$ ]]; then
-            echo "::error::$GITHUB_REF_NAME is not a version such as 0.12 or 0.12-alpha."
+          if ! [[ "$GITHUB_REF_NAME" =~ ^(0\.)?[0-9]+(-(alpha|beta))?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version such as 125-alpha, 140-beta or 150."
             exit 1
           fi
 

@@ -59,8 +59,7 @@ jobs:
             exit 0
           fi
           # The version the Release workflow will give it, to wait for its tag below
-          last=$(git tag -l "0.*" | grep -E "^0\.[0-9]+-alpha$" | cut -d. -f2 | cut -d- -f1 | sort -n | tail -1)
-          version="0.$(( ${last:-0} + 1 ))-alpha"
+          version=$(git tag -l | python3 scripts/version.py next alpha)
           git switch -c "$branch"
           python3 scripts/client_check.py bump "$IFACE" "$CLIENT"
           git diff

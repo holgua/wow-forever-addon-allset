@@ -6,8 +6,11 @@ game's AddOns list). The Release workflow picks the next version, moves every fr
 and deletes the fragments, so two pull requests never touch the same line.
 
   python scripts/release_notes.py check               fails on a fragment that doesn't follow the format
-  python scripts/release_notes.py release <version>   writes the fragments into CHANGELOG.md and deletes them, then
-                                                      Changelog.lua from it
+  python scripts/release_notes.py release <version> [<same as>]
+                                                      writes the fragments into CHANGELOG.md and deletes them, then
+                                                      Changelog.lua from it. <same as> is the version a beta or stable
+                                                      version was promoted from: with no fragment, the new version says
+                                                      it is the same as that one
   python scripts/release_notes.py lua                 writes Changelog.lua from CHANGELOG.md
 
 Changelog.lua is the changelog for the debug panel's Changelog tab in the game (PR.CHANGELOG). The release writes it
@@ -59,11 +62,19 @@ def entry(text):
     return "\n".join(l.rstrip() for l in text.strip().splitlines() if l.rstrip() != MARKER).strip()
 
 
-def release(changelog, fragments, version):
+def same_as(version, earlier):
+    """The changelog line of a version promoted from an earlier one with no change: 154-beta from 153-alpha"""
+    phase = "a beta" if version.endswith("-beta") else "an alpha" if version.endswith("-alpha") else "a stable version"
+    return "- The same as %s, now as %s." % (earlier, phase)
+
+
+def release(changelog, fragments, version, promoted_from=None):
     """CHANGELOG.md with the fragments ([(name, text)]) under a new heading for version, on top of the older ones.
-    A heading for this version already on top (written by hand) takes the fragments below its own lines."""
+    A heading for this version already on top (written by hand) takes the fragments below its own lines.
+    promoted_from: the version this one was promoted from (a beta or stable version made by hand from main)."""
     texts = dict(fragments)
-    body = "\n".join(entry(texts[n]) for n in order(texts)) or NOTHING
+    body = "\n".join(entry(texts[n]) for n in order(texts)) or (same_as(version, promoted_from) if promoted_from
+                                                                 else NOTHING)
     at = changelog.find("\n## ")
     if at < 0:
         return changelog.rstrip("\n") + "\n\n## %s\n\n%s\n" % (version, body)
@@ -143,11 +154,11 @@ def main(argv):
         found = [p for n, t in texts for p in problems(n, t)]
         print("\n".join(found) if found else "%d changelog fragments, all fine." % len(texts))
         return 1 if found else 0
-    if argv[:1] == ["release"] and len(argv) == 2:
+    if argv[:1] == ["release"] and len(argv) in (2, 3):
         path = os.path.join(ROOT, "CHANGELOG.md")
         changelog = open(path, encoding="utf-8").read()
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(release(changelog, texts, argv[1]))
+            f.write(release(changelog, texts, argv[1], argv[2] if len(argv) == 3 else None))
         for n in names:
             os.remove(os.path.join(CHANGES, n))
         write_lua()

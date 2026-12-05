@@ -38,9 +38,10 @@ function Test-Package($dir) {
   }
 }
 
-# The repository's version tags, highest first: 1.10, 1.9, 1.0-beta, 0.12-alpha, 0.9-alpha.
+# The repository's version tags, highest first: 126, 125-beta, 124-alpha, 0.12-alpha, 0.9-alpha
+# (one number since 5 Dec 2026, 0.N-alpha before; a single number is newer than every 0.N).
 # Tags, not GitHub's release list: the list once left out 0.20-alpha for more than 15 minutes after it was published.
-$versionTag = '^refs/tags/((\d+)\.(\d+)(-[0-9A-Za-z]+)?)$'
+$versionTag = '^refs/tags/((\d+)(?:\.(\d+))?(-[0-9A-Za-z]+)?)$'
 function Get-Versions($refs) {
   @($refs | ForEach-Object { $_ } | Where-Object { $_.ref -cmatch $versionTag } | ForEach-Object {
       [pscustomobject]@{ Version = $_.ref -creplace $versionTag, '$1'; Major = [int]($_.ref -creplace $versionTag, '$2'); Minor = [int]($_.ref -creplace $versionTag, '$3') } } |
@@ -62,7 +63,7 @@ try {
 
   # This copy's version. Raise it with every change to how the script works: an older copy then stops and
   # says to download the new one, instead of quietly doing what the old one did. The script never runs the new copy itself.
-  $scriptVersion = 2
+  $scriptVersion = 3
   $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
   $latestScript = ''
   if ($env:ALLSET_LATEST_SCRIPT_FILE) { $latestScript = Get-Content -LiteralPath $env:ALLSET_LATEST_SCRIPT_FILE -Raw }   # the tests use a saved copy
