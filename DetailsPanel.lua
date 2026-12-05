@@ -292,13 +292,8 @@ local function ConsumablesGroup(guid)
         Supply(rows, "Buff food", food.buff, TIP.buff)
         Supply(rows, "Plain food", food.food, TIP.food)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
-        if not food.potions then                                            -- an AllSet from before potions
-            Add(rows, "Good health potions", ROW_STATUS.older)
-            if food.drinks then Add(rows, "Good mana potions", ROW_STATUS.older) end
-        else
-            Potions(rows, "Good health potions", food.healthPotions, TIP.health)
-            if food.manaPotions then Potions(rows, "Good mana potions", food.manaPotions, TIP.mana) end
-        end
+        Potions(rows, "Good health potions", food.healthPotions, TIP.health)
+        if food.manaPotions then Potions(rows, "Good mana potions", food.manaPotions, TIP.mana) end
     end
     return Grp("Consumables", rows)
 end
@@ -1461,7 +1456,7 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, p
                             -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)
                             click = function(tip, guid)
                                 if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then
-                                    PR.ToggleBagWindow(guid, tip.bagKind or "")
+                                    PR.ToggleBagWindow(tip.bagKind or "")
                                 elseif tip == TALENTS_TIP and PR.ToggleTalentWindow then
                                     PR.ToggleTalentWindow()      -- the Talent trees row (TalentWindow.lua)
                                 end

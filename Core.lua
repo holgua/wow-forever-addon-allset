@@ -98,21 +98,18 @@ local function SenderIs(unit, sender)
     return NameIs(PR.FullName(unit), sender) or NameIs(PR.DisplayName(unit), sender)
 end
 
--- The group member who sent a message (protocol 3): by the last 8 characters of their GUID; by the sender's name too
--- when two members share those (players from two realms), and by the name alone for a message without an id this
--- AllSet can read (an AllSet on another protocol). nil for someone not in the group. Names are compared only then, so
+-- The group member who sent a message: by the last 8 characters of their GUID, and by the sender's name too when two
+-- members share those (players from two realms). nil for someone not in the group. Names are compared only then, so
 -- an ordinary message makes no garbage.
 local function EndsWith(g, id) return #g >= 8 and g:find(id, #g - 7, true) == #g - 7 end
 
 function PR.SenderGUID(id, sender)
+    if not id then return end
     local units, n = GroupUnits()
     local found, count = nil, 0
     for i = 1, n do
         local g = UnitGUID(units[i])
-        if g and not Secret(g) and (id and EndsWith(g, id) or not id and sender and SenderIs(units[i], sender)) then
-            if not id then return g end
-            found, count = found or g, count + 1
-        end
+        if g and not Secret(g) and EndsWith(g, id) then found, count = found or g, count + 1 end
     end
     if count <= 1 or not sender then return count == 1 and found or nil end
     for i = 1, n do
@@ -623,14 +620,10 @@ function PR.RosterChanged()
         local was = known[m.guid]
         PR.RefreshGameRows(m.guid, m.unit)
         if was == nil then
-            -- first seen: not offline, or already offline when we first saw them (duration unknown)
-            PR.Put(m.guid, "game.offlineSince", nil, "local")
             if online and PR.initialized then PR.focus[m.guid] = true; recheck = true end
         elseif was and not online then
-            PR.Put(m.guid, "game.offlineSince", now, "local")
             PR.Put(m.guid, "check.badgeSince", now, "local")
         elseif not was and online then
-            PR.Put(m.guid, "game.offlineSince", nil, "local")
             PR.focus[m.guid] = true
             recheck = true
         end
