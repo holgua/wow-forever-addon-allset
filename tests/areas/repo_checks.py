@@ -138,41 +138,53 @@ shutil.rmtree(_dir, ignore_errors=True)
 import contextlib  # noqa: E402
 import json  # noqa: E402
 import io  # noqa: E402
-import visual_report  # noqa: E402
 
 
-def _tip(text):
-    return [{"rect": [20.0, 818.0, 172.0, 880.0], "name": "GameTooltip", "t": "tooltip", "alpha": 1.0, "kind": "GameTooltip"},
-            {"justify": "LEFT", "color": [1.0, 1.0, 1.0, 1.0], "text": text, "alpha": 1.0, "rect": [30.0, 856.0, 72.0, 870.0],
-             "name": "GameTooltip.line1", "kind": "FontString", "t": "text", "size": 14.0}]
+# visual_report.py needs Pillow. The Tests workflow installs it; the Release workflow's runs, which test the add-on
+# again before they upload it, install only lupa, and stopped at "No module named 'PIL'" (releases of PRs 179 and
+# 180, 5 Dec 2026). There these checks are left out: they test a tool, not the add-on.
+def _visual_report_checks(visual_report):
+
+    def _tip(text):
+        return [{"rect": [20.0, 818.0, 172.0, 880.0], "name": "GameTooltip", "t": "tooltip", "alpha": 1.0, "kind": "GameTooltip"},
+                {"justify": "LEFT", "color": [1.0, 1.0, 1.0, 1.0], "text": text, "alpha": 1.0, "rect": [30.0, 856.0, 72.0, 870.0],
+                 "name": "GameTooltip.line1", "kind": "FontString", "t": "text", "size": 14.0}]
 
 
-def _report(screens, *argv):
-    with open(os.path.join(_vis, "screens.json"), "w") as f:
-        json.dump({"commit": "", "checks": [], "screens": [{"id": i, "title": i, "nodes": _tip(t)} for i, t in screens]}, f)
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        code = visual_report.main(list(argv), OUT=_vis, GOLDEN=_gold)
-    return code, out.getvalue(), sorted(os.listdir(_gold))
+    def _report(screens, *argv):
+        with open(os.path.join(_vis, "screens.json"), "w") as f:
+            json.dump({"commit": "", "checks": [], "screens": [{"id": i, "title": i, "nodes": _tip(t)} for i, t in screens]}, f)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = visual_report.main(list(argv), OUT=_vis, GOLDEN=_gold)
+        return code, out.getvalue(), sorted(os.listdir(_gold))
 
 
-_vis = tempfile.mkdtemp(prefix="allset-visual-")
-_gold = os.path.join(_vis, "golden")
-os.makedirs(os.path.join(_gold))
-open(os.path.join(_gold, "old.png"), "wb").close()
-check_eq(_report([("a", "One"), ("b", "Two")], "--update")[::2], (0, ["a.png", "b.png"]),
-         "visual report: --update takes every picture and removes the golden ones without a screen")
-check_eq(_report([("a", "One"), ("b", "Two")])[0], 0, "visual report: no change, exit 0")
-_code, _out, _ = _report([("a", "Uno"), ("b", "Dos")])
-check(_code == 1 and "- a (`a`): " in _out and "- b (`b`): " in _out and "pixels differ" in _out
-      and "--update a b`" in _out, "visual report: each changed screen named, with its pixels and the command that takes it", _out)
-_before = open(os.path.join(_gold, "b.png"), "rb").read()
-_code, _out, _ = _report([("a", "Uno"), ("b", "Dos")], "--update", "a")
-check(_code == 1 and "- a (" not in _out and "- b (`b`)" in _out and open(os.path.join(_gold, "b.png"), "rb").read() == _before,
-      "visual report: --update a takes only a's picture; b still differs and fails", _out)
-check_eq(_report([("a", "Uno"), ("b", "Dos")], "--update", "b")[0], 0, "visual report: then --update b leaves nothing changed")
-_code, _out, _ = _report([("a", "Uno")], "--update", "a", "zz")
-check(_code == 2 and "No such screen: zz" in _out and "The screens: a" in _out,
-      "visual report: an unknown screen changes nothing and lists the screens", _out)
-check_eq(_report([("a", "Uno")], "a")[0], 2, "visual report: a screen without --update is refused")
-shutil.rmtree(_vis, ignore_errors=True)
+    _vis = tempfile.mkdtemp(prefix="allset-visual-")
+    _gold = os.path.join(_vis, "golden")
+    os.makedirs(os.path.join(_gold))
+    open(os.path.join(_gold, "old.png"), "wb").close()
+    check_eq(_report([("a", "One"), ("b", "Two")], "--update")[::2], (0, ["a.png", "b.png"]),
+             "visual report: --update takes every picture and removes the golden ones without a screen")
+    check_eq(_report([("a", "One"), ("b", "Two")])[0], 0, "visual report: no change, exit 0")
+    _code, _out, _ = _report([("a", "Uno"), ("b", "Dos")])
+    check(_code == 1 and "- a (`a`): " in _out and "- b (`b`): " in _out and "pixels differ" in _out
+          and "--update a b`" in _out, "visual report: each changed screen named, with its pixels and the command that takes it", _out)
+    _before = open(os.path.join(_gold, "b.png"), "rb").read()
+    _code, _out, _ = _report([("a", "Uno"), ("b", "Dos")], "--update", "a")
+    check(_code == 1 and "- a (" not in _out and "- b (`b`)" in _out and open(os.path.join(_gold, "b.png"), "rb").read() == _before,
+          "visual report: --update a takes only a's picture; b still differs and fails", _out)
+    check_eq(_report([("a", "Uno"), ("b", "Dos")], "--update", "b")[0], 0, "visual report: then --update b leaves nothing changed")
+    _code, _out, _ = _report([("a", "Uno")], "--update", "a", "zz")
+    check(_code == 2 and "No such screen: zz" in _out and "The screens: a" in _out,
+          "visual report: an unknown screen changes nothing and lists the screens", _out)
+    check_eq(_report([("a", "Uno")], "a")[0], 2, "visual report: a screen without --update is refused")
+    shutil.rmtree(_vis, ignore_errors=True)
+
+
+try:
+    import visual_report  # noqa: E402
+except ImportError:
+    visual_report = None
+if visual_report is not None:
+    _visual_report_checks(visual_report)
