@@ -23,7 +23,7 @@ check(list(w20.g(LEAD).PR.Required().values()) == ["BugSack", "Details"]
       and lua_list(saved(w20.g(LEAD), "requiredRemoved")) == ["Pawn", "Questie"],
       "list is saved, as changes to the defaults")
 
-w20.slash(LEAD, ""); w20.run(3.5)
+w20.check(LEAD)
 check(w20.look(LEAD, "Borin Stonehand") == "installed", "all required add-ons loaded: green")
 check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "a required add-on fails: orange with outline")
 check(w20.look(LEAD, "Dax Ironfoot") == "missing", "no AllSet: still orange")
@@ -71,17 +71,17 @@ check(w20.look(LEAD, "Cira Moonwhisper") == "installed", "after her reload Cira 
 check(w20.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "chat: " + w20.prints(LEAD)[-1])
 check(len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD]) == q_before,
       "a changed row needs no new check from the leader")
-w20.slash(LEAD, ""); w20.run(3.5)
+w20.check(LEAD)
 check(w20.prints(LEAD)[-1] == "|cffffcc00AllSet|r: 3 of 5 have AllSet and the required add-ons. Not installed: Dax Ironfoot. "
       "Offline: Eli Dawnshade. " + LINK, "summary when everyone with AllSet is set up: " + w20.prints(LEAD)[-1])
 n_before = len(w20.sent)
-w20.slash(LEAD, ""); w20.run(3.5)
+w20.check(LEAD)
 check(kinds_of(w20.sent[n_before:]) == {"Q": 1, "A": 2}, "rows the leader holds aren't sent again: %r" % kinds_of(w20.sent[n_before:]))
 
 # 22. A player on an older AllSet can't send rows: unknown, and not ready when add-ons are required
 w22 = World(addon_party()[:3])
 w22.clients["Borin Stonehand"].execute("PR.PROTOCOL = 1")
-w22.slash(LEAD, ""); w22.run(3.5)
+w22.check(LEAD)
 check(w22.look(LEAD, "Borin Stonehand") == "installed", "older AllSet, no rules: has AllSet")
 o = w22.open(LEAD, "Borin Stonehand")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = Unknown, older AllSet", "older AllSet: " + G(o, "AddOns"))
@@ -98,7 +98,7 @@ w23 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True,
                   addons={"Aa": "ondemand", "Bb": "outdated", "Cc": "dep_missing", "Dd": "dep_disabled", "Ee": "corrupt"})])
 for n in ("Aa", "Bb", "Cc", "Dd", "Ee", "Ff"):
     w23.require(LEAD, n)
-w23.slash(LEAD, ""); w23.run(3.5)
+w23.check(LEAD)
 o = w23.open(LEAD, "Borin Stonehand")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 6; AllSet = Loaded (L); Aa = Loaded (L); Bb = Out of date (V); "
       "Cc = Dependency missing (D); Dd = Dependency disabled (B); Ee = Can't load (E)",
@@ -117,7 +117,7 @@ w24 = World(raid24, raid=True)
 L24 = "Raider 00 Longlastname"
 for n in names:
     w24.require(L24, n)
-w24.slash(L24, ""); w24.run(3.5)
+w24.check(L24)
 rows24 = [m for s, m, ch in w24.sent if is_kind(m, "I")]
 check(len(rows24) >= 78 and all(len(m) <= 255 for m in rows24), "rows split into parts of at most 255 bytes (%d)" % len(rows24))
 check(len([1 for s, m, ch in w24.sent if is_kind(m, "K", "addons") and s == L24]) <= 2,
@@ -147,12 +147,12 @@ o = w20.open(LEAD, "Cira Moonwhisper")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = 3 of 4; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L); "
       "Details = Loaded (L)" and o["colors"] == {}, "plain state, no colours: " + G(o, "AddOns"))
 w20.set_required(LEAD, [])
-w20.slash(LEAD, ""); w20.run(3.5)
+w20.check(LEAD)
 check(w20.prints(LEAD)[-1].startswith("|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed"), "empty list: version 1 line")
 
 # 26. Not ready, then offline
 w26 = World(addon_party()[:3])
-w26.require(LEAD, "BugSack"); w26.slash(LEAD, ""); w26.run(3.5)
+w26.require(LEAD, "BugSack"); w26.check(LEAD)
 w26.members[2]["online"] = False
 del w26.clients["Cira Moonwhisper"]
 w26.sync_roster(frames=False)
@@ -171,7 +171,7 @@ for msg in ["K;3;00000001;a", "K;3;;a;00000002", "K;2;00000001;a;00000002", "K;3
     w27.g("Borin Stonehand").FIRE("CHAT_MSG_ADDON", "AllSet", msg, "PARTY", "Someone")
 w27.deliver()
 check(len(w27.sent) == 0, "broken messages are ignored")
-w27.slash(LEAD, ""); w27.run(3.5)
+w27.check(LEAD)
 bad = "I;3;%s;a;zzzzzz;1/1;Fake:L" % w27.guid("Borin Stonehand")[-8:]
 w27.g(LEAD).FIRE("CHAT_MSG_ADDON", "AllSet", bad, "WHISPER", "Someone")
 o = w27.open(LEAD, "Borin Stonehand")
@@ -180,7 +180,7 @@ check(G(o, "AddOns") == "AddOns: Loaded add-ons = 4 of 4; AllSet = Loaded (L); B
 
 # 29. An add-on loads after login (load on demand): the row changes without a reload
 w29 = World(addon_party()[:3])
-w29.require(LEAD, "BugSack"); w29.slash(LEAD, ""); w29.run(3.5)
+w29.require(LEAD, "BugSack"); w29.check(LEAD)
 check(w29.look(LEAD, "Cira Moonwhisper") == "notready", "before: BugSack off")
 gc = w29.g("Cira Moonwhisper")
 for a in gc.ADDONS.values():

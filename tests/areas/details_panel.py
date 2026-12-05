@@ -14,7 +14,7 @@ w47 = World(details_party())
 for n_ in (LEAD, "Borin Stonehand"):
     w47.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 w47.run(4)
-w47.slash(LEAD, ""); w47.run(3.5)
+w47.check(LEAD)
 g47 = w47.g(LEAD)
 o = click_minimap(w47, LEAD)
 dp = w47.details(LEAD)
@@ -875,7 +875,7 @@ check(re.match(r"No Pawn · local, ", wp.panel("Borin Stonehand")["rows"].get("E
 
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
-w47.slash(LEAD, ""); w47.run(3.5)
+w47.check(LEAD)
 borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
@@ -1027,7 +1027,7 @@ check(ch.setUnits == 2 and not gm.AllSetDetailsPanel.shown, "details: no charact
 wp = World(details_party())
 gp = wp.g(LEAD)
 borin = wp.guid("Borin Stonehand")
-wp.slash(LEAD, ""); wp.run(3.5)
+wp.check(LEAD)
 gp.NOW = wp.now
 gp.PR.detailsPanel.ShowFor(gp.PR.detailsPanel, borin)
 wp.details(LEAD)
@@ -1172,7 +1172,7 @@ g_pot2.UnitHealthMax = None
 g_pot2.PR.RefreshOwnRows("food")
 check(g_pot2.PR.OwnRow("food").value == "0,0,-,1,-" and g_pot2.PR.OwnRow("foodList").value == "929:1:h,858:5:h:l,118:3:h:l",
       "potions: a game that never said the maximum: 15 levels decide, as for food: %r" % g_pot2.PR.OwnRow("foodList").value)
-w_pot.slash(LEAD, ""); w_pot.run(3.5)
+w_pot.check(LEAD)
 gl_pot = w_pot.g(LEAD)
 gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
 t = tip_lines(w_pot, LEAD, "Consumables/Good health potions")
@@ -1202,7 +1202,7 @@ w_mana = World(p_mana)
 _cira = p_mana[2]["name"]
 w_mana.g(_cira).UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
 w_mana.g(_cira).PR.RefreshOwnRows("food")
-w_mana.slash(LEAD, ""); w_mana.run(3.5)
+w_mana.check(LEAD)
 gm = w_mana.g(LEAD)
 gm.PR.ShowDetailsPanel(w_mana.guid(_cira)); w_mana.run(1)
 tip_lines(w_mana, LEAD, "Consumables/Good mana potions"); w_mana.run(2)
@@ -1270,7 +1270,7 @@ w47c = World(tips_party())
 w47c.clients["Borin Stonehand"].execute(
     "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].onDemand then AllSet.ITEM_BY_NAME[AllSet.ITEMS[i].name] = nil; "
     "table.remove(AllSet.ITEMS, i) end end")
-w47c.slash(LEAD, ""); w47c.run(3.5)
+w47c.check(LEAD)
 g47c = w47c.g(LEAD)
 g47c.TICK()
 g47c.PR.ShowDetailsPanel(w47c.guid("Borin Stonehand"))
@@ -1393,7 +1393,7 @@ w47e = World(tips_party())
 w47e.clients["Borin Stonehand"].execute(
     "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'bagContents' then "
     "AllSet.ITEM_BY_NAME.bagContents = nil; table.remove(AllSet.ITEMS, i) end end")
-w47e.slash(LEAD, ""); w47e.run(3.5)
+w47e.check(LEAD)
 g47e = w47e.g(LEAD)
 g47e.TICK()
 g47e.PR.ShowDetailsPanel(w47e.guid("Borin Stonehand"))
@@ -1561,7 +1561,7 @@ p = talents_party()
 p[1]["talent_nodes"] = [n[:4] + (0,) + n[5:] for n in WARRIOR_NODES]
 p[2]["no_talent_trees"] = True
 w47h = World(p)
-w47h.slash(LEAD, ""); w47h.run(3.5)
+w47h.check(LEAD)
 g47h = w47h.g(LEAD)
 g47h.TICK()
 g47h.PR.ShowDetailsPanel(w47h.guid("Cira Moonwhisper"))
@@ -1580,7 +1580,7 @@ check(list(g47h.DEBUG_TALENTS().trees.values()) == ["Arms 0", "Fury 0", "Protect
 # An icon the game hasn't loaded: a question mark, the game asked to load it, then drawn
 w47j = World(talents_party())
 w47j.clients["Arin Lightbringer"].globals().SPELL_ICONS[12282] = False
-w47j.slash(LEAD, ""); w47j.run(3.5)
+w47j.check(LEAD)
 g47j = w47j.g(LEAD)
 g47j.TICK()
 g47j.PR.ShowDetailsPanel(w47j.guid("Borin Stonehand"))
@@ -1601,7 +1601,7 @@ w47k = World(talents_party())
 w47k.clients["Borin Stonehand"].execute(
     "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'talents' then "
     "AllSet.ITEM_BY_NAME.talents = nil; table.remove(AllSet.ITEMS, i) end end")
-w47k.slash(LEAD, ""); w47k.run(3.5)
+w47k.check(LEAD)
 g47k = w47k.g(LEAD)
 g47k.TICK()
 g47k.PR.ShowDetailsPanel(w47k.guid("Borin Stonehand"))
