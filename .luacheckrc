@@ -35,7 +35,7 @@ read_globals = {
     "GetLocale", "GetUnitName", "IsShiftKeyDown", "time", "RETRIEVING_ITEM_INFO", "UnitPowerMax", "UnitHealthMax",
     "GetInventoryItemDurability", "GetInventoryItemID", "GetInventoryItemLink", "INVSLOT_AMMO", "NUM_BAG_SLOTS",
     "NUM_REAGENTBAG_SLOTS", "C_ClassTalents", "C_Texture", "SetPortraitTexture", "GameTooltip_InsertFrame", "C_XMLUtil", "ButtonFrameTemplate_HideButtonBar", "GameFontNormal", "CLASS_ICON_TCOORDS", "C_Traits", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit", "UnitIsGroupLeader",
-    "CreateFrame", "DEFAULT_CHAT_FRAME", "Enum", "EventRegistry", "GameTooltip", "GetAddOnMetadata",
+    "CreateFrame", "DEFAULT_CHAT_FRAME", "GetAddOnEnableState", "Enum", "EventRegistry", "GameTooltip", "GetAddOnMetadata",
     "GetNumGroupMembers", "GetNumSubgroupMembers", "GetTime", "InCombatLockdown", "IsInGroup", "IsInRaid",
     "LE_PARTY_CATEGORY_INSTANCE", "RAID_CLASS_COLORS", "SendChatMessage", "UIParent", "UISpecialFrames",
     "UnitClass", "UnitFactionGroup", "UnitExists", "UnitGUID", "UnitGroupRolesAssigned", "UnitIsAFK",

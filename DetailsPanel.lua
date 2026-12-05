@@ -327,10 +327,11 @@ for q, hex in pairs(QUALITY) do
 end
 PR.QUALITY, PR.QUALITY_RGB = QUALITY, QUALITY_RGB          -- the bag window's too
 local function ItemName(guid, s)
-    local names, quals = PR.Get(guid, "game.itemNames"), PR.Get(guid, "game.itemQualities")
-    local name = s.itemID and names and names[s.itemID]
+    local items = PR.Get(guid, "game.items")
+    local it = s.itemID and items and items[s.itemID]
+    local name = it and it.name
     if not name then return s.itemID and ("Item ID " .. s.itemID) or "Unknown item" end
-    local q = quals and QUALITY[quals[s.itemID]]
+    local q = QUALITY[it.quality]
     return q and ("|cff" .. q .. name .. "|r") or name
 end
 local function Pct(d) return PR.Percent(d[1], d[2]) end
@@ -488,13 +489,18 @@ local function BagsTooltip(T, guid, tip, list)
     if not any then T:AddLine("None", GREY, GREY, GREY) end
 end
 -- Food and drink: what counts, its count and required level, then what doesn't and why ("Level 1, too low")
+-- An item's name and required level as this client's game knows them (game.items), nil while it doesn't
+local function NameAndLevel(items, id)
+    local it = items and items[id]
+    if it then return it.name, it.requiredLevel end
+end
 local function FoodTooltip(T, guid, tip, list)
-    local reqs = PR.Get(guid, "game.itemRequiredLevels")
+    local items = PR.Get(guid, "game.items")
     local any, out = false, false
     for _, it in ipairs(list.items) do
         if it[tip.kind] and not it.why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(reqs and reqs[it.itemID]),
-                            1, 1, 1, 1, 1, 1)
+            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
+                            Level(select(2, NameAndLevel(items, it.itemID))), 1, 1, 1, 1, 1, 1)
             any = true
         elseif it[tip.kind] then out = true end
     end
@@ -507,11 +513,11 @@ local function FoodTooltip(T, guid, tip, list)
     end
     if not out then return end
     T:AddLine("Not counted", 1, 0.82, 0)
-    local names = PR.Get(guid, "game.itemNames")
     for _, it in ipairs(list.items) do
         if it[tip.kind] and it.why then
-            local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
-            local why = reqs and reqs[it.itemID] and (Level(reqs[it.itemID]) .. ", " .. WHY[it.why])
+            local name, req = NameAndLevel(items, it.itemID)
+            name = name or ("Item ID " .. it.itemID)
+            local why = req and (Level(req) .. ", " .. WHY[it.why])
                 or (WHY[it.why]:gsub("^%l", string.upper))
             T:AddDoubleLine(name .. " ×" .. it.count, why, GREY, GREY, GREY, GREY, GREY, GREY)
         end
@@ -533,12 +539,13 @@ local function PotionTooltip(T, guid, tip, list)
     local max = PR.Get(guid, w.max)
     if type(max) == "number" and max > 0 then rule = ("%s (%d)"):format(rule, math.ceil(max * min / 100)) end
     T:AddLine(rule, DIM, DIM, DIM, true)
-    local reqs = PR.Get(guid, "game.itemRequiredLevels")
+    local items = PR.Get(guid, "game.items")
     local any, out = false, false
     for _, it in ipairs(list.items) do
         if it[tip.kind] and not it.why then
             T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                            it.share and ("%s %d%%"):format(w.verb, it.share) or Level(reqs and reqs[it.itemID]),
+                            it.share and ("%s %d%%"):format(w.verb, it.share)
+                                or Level(select(2, NameAndLevel(items, it.itemID))),
                             1, 1, 1, 1, 1, 1)
             any = true
         elseif it[tip.kind] and it.why ~= "s" then out = true end
@@ -546,11 +553,10 @@ local function PotionTooltip(T, guid, tip, list)
     if not any then T:AddLine("None", GREY, GREY, GREY) end
     if not out then return end
     T:AddLine("Not counted", 1, 0.82, 0)
-    local names = PR.Get(guid, "game.itemNames")
     for _, it in ipairs(list.items) do
         if it[tip.kind] and it.why and it.why ~= "s" then
-            local name = names and names[it.itemID] or ("Item ID " .. it.itemID)
-            local req = reqs and reqs[it.itemID]
+            local name, req = NameAndLevel(items, it.itemID)
+            name = name or ("Item ID " .. it.itemID)
             local why
             if it.why == "w" and it.share then why = ("%s only %d%%"):format(w.verb, it.share)
             elseif it.why == "h" and req then why = "needs level " .. req
@@ -721,8 +727,8 @@ function PR.DetailsTipStamp(tip, guid)
     end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
-    local names = PR.CacheEntry(guid, "game.itemNames")
-    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), names and names.updatedAt
+    local items = PR.CacheEntry(guid, "game.items")
+    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), items and items.updatedAt
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
@@ -841,8 +847,7 @@ local numberText = {}
 local function Number(n) numberText[n] = numberText[n] or tostring(n); return numberText[n] end
 local function DollRow(rows, guid, row)
     local e = pool.Doll(rows)
-    local icons, level = PR.Get(guid, "game.itemIcons"), PR.GameState(guid).level
-    local quals = PR.Get(guid, "game.itemQualities")
+    local items, level = PR.Get(guid, "game.items"), PR.GameState(guid).level
     local up = PR.Row(guid, "pawn")
     local upgrades = up and up.known and up.slots
     local red = RedLimit()
@@ -852,8 +857,9 @@ local function DollRow(rows, guid, row)
         local ws = sw and sw.slots[slot] or NO_WEAR
         if s then
             local wear = ws.wear
-            local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
-            local q = s.itemID and quals and quals[s.itemID]
+            local it = s.itemID and items and items[s.itemID]
+            local icon = it and it.icon or UNKNOWN_ICON
+            local q = it and it.quality
             pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
                       wear and (100 - wear) / 100, wear and WearColor(wear, red), upgrades and upgrades[slot])
         else
@@ -1031,13 +1037,14 @@ function PR.ShowWearBar(guid, worstSlot)
     local sw = PR.SlotWear(guid)
     local ages, durs = {}, {}
     if sw then
-        local icons = PR.Get(guid, "game.itemIcons")
+        local items = PR.Get(guid, "game.items")
         for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
             local it = sw.slots[slot]
             local s = it.item
             if s and it.weight > 0 then
                 local q = it.quality
-                local icon = s.itemID and icons and icons[s.itemID] or UNKNOWN_ICON
+                local known = s.itemID and items and items[s.itemID]
+                local icon = known and known.icon or UNKNOWN_ICON
                 if it.age then ages[#ages + 1] = { slot = slot, q = q, icon = icon, x = CX(it.a) } end
                 if it.w then durs[#durs + 1] = { slot = slot, q = q, icon = icon, x = CX(it.w) } end
             end

@@ -389,7 +389,9 @@ check(eqb is not None and eqb[0] == 10 and eqb[1] == 100 and eqb[2] == RED
       and list(dp["rows"]).index("Equipment/Condition") < list(dp["rows"]).index("Equipment/"),
       "details: Condition for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Condition")))
-locs = w47.clients[LEAD].eval("PR.Get(UnitGUID('player'), 'game.itemEquipLocs')")
+locs = w47.clients[LEAD].eval("""(function() local t = {}
+    for id, it in pairs(PR.Get(UnitGUID('player'), 'game.items') or {}) do t[id] = it.equipLoc end
+    return t end)()""")
 check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
       == {50003: "INVTYPE_SLOT3", 50005: "INVTYPE_SLOT5", 50011: "INVTYPE_SLOT11"},
       "details: where each item of the row is worn, from C_Item.GetItemInfoInstant (an off hand next to a two-hander "
@@ -709,7 +711,7 @@ cp = wp.clients[LEAD]
 fill = cp.eval("""function(class, level, slot, mainLoc, upgrade)
     local g = "Player-0-FILL"
     PR.Put(g, "game.classFile", class, "local"); PR.Put(g, "game.level", level, "local")
-    PR.Put(g, "game.itemEquipLocs", mainLoc and { [50016] = mainLoc } or nil, "local")
+    PR.Put(g, "game.items", mainLoc and { [50016] = { equipLoc = mainLoc } } or nil, "local")
     local row = { known = true, slots = { [16] = mainLoc and { itemID = 50016 } or nil } }
     return PR.FillableSlot(g, slot, row, upgrade and { [slot] = true } or false) end""")
 check([fill("WARRIOR", 14, 11), fill("WARRIOR", 15, 11), fill("WARRIOR", 2, 15), fill("WARRIOR", 3, 15),
@@ -741,7 +743,7 @@ check(not cp.eval("PR.FillableSlot('Player-0-FILL', 1, { known = true, slots = {
 tw = cp.eval("""function(mainLoc)
     local g = "Player-0-FILL"
     PR.Put(g, "game.classFile", "PALADIN", "local"); PR.Put(g, "game.level", 21, "local")
-    PR.Put(g, "game.itemEquipLocs", { [50016] = mainLoc }, "local")
+    PR.Put(g, "game.items", { [50016] = { equipLoc = mainLoc } }, "local")
     local row = { known = true, slots = {} }
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         if slot ~= 17 then row.slots[slot] = { itemID = 50000 + slot, durability = { 50, 100 } } end
@@ -760,8 +762,15 @@ check((round(t2, 3), e2) == (50, 0) and (round(t1, 3), e1) == (round((50 * W + 1
 sw_set = cp.eval("""function(class, level, slots, quals, reqs, locs, pawn, skills)
     local g = "Player-0-WEAR"
     PR.Put(g, "game.classFile", class, "local"); PR.Put(g, "game.level", level, "local")
-    PR.Put(g, "game.itemQualities", quals, "local"); PR.Put(g, "game.itemRequiredLevels", reqs, "local")
-    PR.Put(g, "game.itemEquipLocs", locs, "local")
+    local items                         -- game.items from one map per fact, as the checks below give them
+    for field, m in pairs({ quality = quals or false, requiredLevel = reqs or false, equipLoc = locs or false }) do
+        for id, v in pairs(m or {}) do
+            items = items or {}
+            items[id] = items[id] or {}
+            items[id][field] = v
+        end
+    end
+    PR.Put(g, "game.items", items, "local")
     local function Held(item, value)
         local e = PR.Entry(g, item)
         e.value, e.fp = value, value and tostring(value) or nil
@@ -837,11 +846,14 @@ follows("the equipment row", "local e = PR.Entry(G, 'equipment'); e.value = { kn
         lambda b, a: round(a.slots[5].w, 3) == 90)
 follows("the level", "PR.Put(G, 'game.level', 40, 'local')", lambda b, a: a.slots[16].age == 20 and b.slots[16].age == 10)
 follows("the class", "PR.Put(G, 'game.classFile', 'HUNTER', 'local')", lambda b, a: a.slots[16].weight == 0.55)
-follows("the item qualities", "PR.Put(G, 'game.itemQualities', { [5] = 2, [16] = 4 }, 'local')",
+follows("an item's quality", "PR.Put(G, 'game.items', { [5] = { quality = 2, requiredLevel = 20 }, [16] = { quality = 4, "
+        "requiredLevel = 20, equipLoc = 'INVTYPE_WEAPON' } }, 'local')",
         lambda b, a: a.slots[16].limit > b.slots[16].limit)
-follows("the required levels", "PR.Put(G, 'game.itemRequiredLevels', { [5] = 20, [16] = 38 }, 'local')",
+follows("an item's required level", "PR.Put(G, 'game.items', { [5] = { quality = 2, requiredLevel = 20 }, [16] = "
+        "{ quality = 4, requiredLevel = 38, equipLoc = 'INVTYPE_WEAPON' } }, 'local')",
         lambda b, a: a.slots[16].age == 2)
-follows("the equip locations", "PR.Put(G, 'game.itemEquipLocs', { [16] = 'INVTYPE_2HWEAPON' }, 'local')",
+follows("an item's equip location", "PR.Put(G, 'game.items', { [5] = { quality = 2, requiredLevel = 20 }, [16] = "
+        "{ quality = 4, requiredLevel = 38, equipLoc = 'INVTYPE_2HWEAPON' } }, 'local')",
         lambda b, a: b.slots[17].fill and not a.slots[17].fill)
 follows("the Pawn row", "local e = PR.Entry(G, 'pawn'); e.value = { known = true, slots = { [17] = true } }; e.fp = 'p2'",
         lambda b, a: a.slots[17].fill)

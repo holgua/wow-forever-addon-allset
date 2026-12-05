@@ -210,6 +210,14 @@ local function Changed()
 end
 PR.Changed = Changed
 
+-- A rule's setting changed (the required list, a rule switched on or off, the durability minimum): the last check's
+-- result is judged again on the rows this client holds, for the next [Post to group]; nothing is sent
+function PR.RulesChanged()
+    local check = PR.check
+    if check and check.done then PR.last = PR.Summary(check.roster) end
+    Changed()
+end
+
 -- Something told us this player has AllSet: an answer, a query of their own, or their hello.
 -- Returns true for a late answer that turns a player shown without AllSet into one with it, after the result was printed.
 function PR.OnSeen(guid, version, checkId, isHello)
@@ -272,10 +280,28 @@ function PR.TalentPointsText(n)
     return n .. (n == 1 and " unspent talent point" or " unspent talent points")
 end
 
+-- What a chat line tells a player to do about an add-on, by its letter (PR.ADDON_STATES)
+local ADDON_TELL = {
+    O = "turn on %s in the AddOns menu",
+    M = "install %s",
+    V = "update %s",
+    D = "install the add-ons %s needs",
+    B = "turn on the add-ons %s needs in the AddOns menu",
+    E = "reinstall %s",
+}
+local TELL_UNKNOWN = "reinstall %s"         -- a letter from a newer AllSet
+
+-- "BugSack: Disabled, Details: Missing"
+local function ProblemText(probs)
+    local parts = {}
+    for _, x in ipairs(probs) do parts[#parts + 1] = x.name .. ": " .. PR.AddOnStateInfo(x.letter).label end
+    return table.concat(parts, ", ")
+end
+
 -- "BugSack: Disabled, 2 unspent talent points, no Ankh"
 function PR.NotReadyText(info)
     local parts = {}
-    if info.problems then parts[#parts + 1] = PR.ProblemText(info.problems) end
+    if info.problems then parts[#parts + 1] = ProblemText(info.problems) end
     if info.points then parts[#parts + 1] = PR.TalentPointsText(info.points) end
     if info.durability then parts[#parts + 1] = PR.DurabilityText(info.durability) end
     if info.reagent then parts[#parts + 1] = "no " .. info.reagent end
@@ -550,7 +576,7 @@ local function NotReadyLines(s)
             if prob.letter == "U" then
                 todo[#todo + 1] = "update AllSet"
             elseif prob.letter ~= "N" then
-                todo[#todo + 1] = PR.AddOnStateInfo(prob.letter).tell:format(prob.name)
+                todo[#todo + 1] = (ADDON_TELL[prob.letter] or TELL_UNKNOWN):format(prob.name)
             end
         end
         if x.points then todo[#todo + 1] = "spend " .. PR.TalentPointsText(x.points) end

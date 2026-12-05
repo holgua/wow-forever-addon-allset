@@ -1,6 +1,6 @@
 -- AllSet: add-ons. This client's state per add-on, the addons row (every add-on, grouped, read here and decoded on
--- every other client; schema: Items.lua), setting the required list (a setting of the required-addons rule, Rules.lua;
--- no command, a config UI will), and the wording.
+-- every other client; schema: Items.lua), and setting the required list (a setting of the required-addons rule,
+-- Rules.lua; no command, a config UI will). What a chat line tells a player to do is Core.lua's.
 local _, ns = ...
 local PR = ns.PR
 
@@ -8,32 +8,38 @@ local PR = ns.PR
 -- Labels use the words of the game's AddOns menu.
 PR.ADDON_STATES = {
     L = { label = "Loaded" },
-    O = { label = "Disabled",            tell = "turn on %s in the AddOns menu" },
-    M = { label = "Missing",             tell = "install %s" },
-    V = { label = "Out of date",         tell = "update %s" },
-    D = { label = "Dependency missing",  tell = "install the add-ons %s needs" },
-    B = { label = "Dependency disabled", tell = "turn on the add-ons %s needs in the AddOns menu" },
-    E = { label = "Can't load",          tell = "reinstall %s" },
+    O = { label = "Disabled" },
+    M = { label = "Missing" },
+    V = { label = "Out of date" },
+    D = { label = "Dependency missing" },
+    B = { label = "Dependency disabled" },
+    E = { label = "Can't load" },
     U = { label = "Unknown, older AllSet" },             -- never sent: the player's AllSet didn't answer
     N = { label = "Unknown, newer AllSet" },             -- never sent: the player's AllSet speaks a newer protocol
 }
-local UNKNOWN_LETTER = { label = "Not loaded", tell = "reinstall %s" }   -- a letter from a newer AllSet
+local UNKNOWN_LETTER = { label = "Not loaded" }          -- a letter from a newer AllSet
 
 function PR.AddOnStateInfo(letter) return PR.ADDON_STATES[letter] or UNKNOWN_LETTER end
 
 local function API(name) return (C_AddOns and C_AddOns[name]) or _G[name] end
 
--- This client's state for one add-on folder name
-function PR.AddOnState(name)
+-- Whether this character has an add-on turned on (0 off), from the game's index: C_AddOns takes the add-on first, the
+-- old global the character first
+local function EnableState(index)
+    local me = UnitName("player")
+    if C_AddOns and C_AddOns.GetAddOnEnableState then return C_AddOns.GetAddOnEnableState(index, me) end
+    if GetAddOnEnableState then return GetAddOnEnableState(me, index) end
+end
+
+-- This client's state for one add-on, by the game's index (1 to GetNumAddOns)
+function PR.AddOnState(index)
     local getInfo = API("GetAddOnInfo")
     if not getInfo then return "E" end
-    local ok, folder, _, _, loadable, reason = pcall(getInfo, name)
-    if not ok or not folder or reason == "MISSING" then return "M" end
+    local folder, _, _, loadable, reason = getInfo(index)
+    if not folder or reason == "MISSING" then return "M" end
     local isLoaded = API("IsAddOnLoaded")
-    if isLoaded and isLoaded(name) then return "L" end
-    local getEnable = API("GetAddOnEnableState")
-    local enabled = getEnable and getEnable(name, UnitName("player"))
-    if reason == "DISABLED" or enabled == 0 then return "O" end
+    if isLoaded and isLoaded(index) then return "L" end
+    if reason == "DISABLED" or EnableState(index) == 0 then return "O" end
     if reason == "INTERFACE_VERSION" then return "V" end
     if reason == "DEP_MISSING" then return "D" end
     if reason == "DEP_DISABLED" then return "B" end
@@ -147,7 +153,7 @@ local function AddOnGroups()
         local folder = getInfo(i)
         if type(folder) == "string" and folder ~= "" and not folder:find("[,:;]") then
             local category = getMeta and getMeta(i, "X-Category")
-            list[#list + 1] = { folder = folder, letter = PR.AddOnState(folder), index = i,
+            list[#list + 1] = { folder = folder, letter = PR.AddOnState(i), index = i,
                                 lib = PR.IsLibraryAddOn(folder, category) }
             byName[folder:lower()] = #list
         end
@@ -236,20 +242,10 @@ PR.ReadAddOns, PR.DecodeAddOns = ReadAddOns, DecodeAddOns
 -- The list changed: the rule judges the rows this client already holds again; nothing is sent
 PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns rows know to count again
 
--- Replace the required list (folder names); for the config UI to come, and the tests
+-- Replace the required list (folder names); for the config UI to come, and the tests. Only saves and says so: what
+-- follows from a changed rule is Core.lua's (PR.RulesChanged).
 function PR.SetRequired(names)
     PR.SaveRequired(names)
     PR.requiredStamp = PR.requiredStamp + 1
-    if PR.check and PR.check.done then PR.last = PR.Summary(PR.check.roster) end
-    PR.Changed()
-end
-
----------------------------------------------------------------------------
--- Wording for chat lines and the panel
----------------------------------------------------------------------------
--- "BugSack: Disabled, Details: Missing"
-function PR.ProblemText(probs)
-    local parts = {}
-    for _, x in ipairs(probs) do parts[#parts + 1] = x.name .. ": " .. PR.AddOnStateInfo(x.letter).label end
-    return table.concat(parts, ", ")
+    PR.RulesChanged()
 end

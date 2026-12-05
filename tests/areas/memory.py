@@ -44,6 +44,11 @@ for _ in range(6):
 kb1 = g7.collectgarbage("count")
 for r in range(40, 200, 20):
     churn(wp7, 20, r); wp7.clients[RL].execute(CLEAR_CHAT); g7.collectgarbage("collect")
+# Counted the same way as kb1 (5 Dec 2026, one game.items map in place of five): how many strings live at once between
+# two collections depends on when the collector runs, so the joins can double the string table twice (96 KB) and a
+# collection halves it only once. Collected until it stops shrinking, kb2 is what the joins keep, as kb1 is.
+for _ in range(6):
+    g7.collectgarbage("collect")
 kb2 = g7.collectgarbage("count")
 players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)

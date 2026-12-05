@@ -130,10 +130,10 @@ check(cache.startswith("Cache: Values = %d · %d local, %d network; Size = " % t
 EVERY = r"(once|all at once|more than 10 a second|every [\d.]+ (s|min|h))"
 COUNTED = r"[\w.]+ = (0 {n}s|1 {n} · once|\d+ {n}s · " + EVERY + ")"
 SUB = lambda n: "; ".join([COUNTED.format(n=n)] * 3)
-# The last write: the names, qualities, required levels and icons of the group's items, looked up for Condition when the
+# The last write: the group's items (names, qualities, required levels, icons), looked up for Condition when the
 # check's summary was made (5 Dec 2026: readiness follows Condition, which needs their levels; until then only when
 # Cira's panel opened), Arin's last
-check(re.search(r"; Size = \d+\.\d KB; Last update = 2 min 10 s ago · game\.itemIcons, Arin Lightbringer; "
+check(re.search(r"; Size = \d+\.\d KB; Last update = 2 min 10 s ago · game\.items, Arin Lightbringer; "
                 r"Oldest value = 2 min 13 s ago · addons, Arin Lightbringer; "
                 r"Players in sync = 3 of 5 · Missing: Dax Ironfoot \(No AllSet\), Eli Dawnshade \(Offline\); "
                 r"\[Unknown values\]; None = ; "

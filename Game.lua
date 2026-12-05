@@ -1,6 +1,6 @@
 -- AllSet: what the game shows about any group member, written into the cache as local rows (Cache.lua).
--- The only file that reads a member's class, level, role, zone and status from the game, and the names of the items
--- in their equipment row.
+-- The only file that reads a member's class, level, role, zone and status from the game, and the names and facts of
+-- the items in their rows.
 -- Written on every roster scan (join, leave, online, offline), on flag events for that member, and twice a
 -- second for the one player whose panel is open, right before it redraws. Reading is cheap; only a value that
 -- changed is a write (PR.Put), so the cache's write counts say how often the game's view really changes.
@@ -83,21 +83,38 @@ function PR.RefreshGameRows(guid, unit)
     return true
 end
 
--- The names of the items in a member's equipment row, and of the bags, food, drinks and potions in their bagList and
--- foodList rows and of everything in their bagContents row once fetched (the details panel's tooltips, the bag
--- window), as this client's game knows them: game.itemNames = { [item ID] = name }, for those items now, and with
--- them, by item ID, their quality (0 Poor to 7 Heirloom, for the colour of the name, game.itemQualities), the level
--- they require (0 for none, game.itemRequiredLevels) and their icon (a file ID, game.itemIcons), all from
--- C_Item.GetItemInfo, and where it is worn (the equip location, "INVTYPE_2HWEAPON", game.itemEquipLocs, from
--- C_Item.GetItemInfoInstant: an empty off hand next to a two-hander can't be filled). Names don't change, so the
--- game is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is written only when
--- a name is added or an item is gone.
+-- The items in a member's equipment row, and the bags, food, drinks and potions in their bagList and foodList rows and
+-- everything in their bagContents row once fetched (the details panel's tooltips, the bag window), as this client's
+-- game knows them: game.items = { [item ID] = { name, quality, requiredLevel, icon, equipLoc } }, for those items now.
+-- name, quality (0 Poor to 7 Heirloom, for the colour of the name), requiredLevel (0 for none) and icon (a file ID)
+-- from C_Item.GetItemInfo; equipLoc where it is worn ("INVTYPE_2HWEAPON", from C_Item.GetItemInfoInstant: an empty
+-- off hand next to a two-hander can't be filled; known before the rest is loaded). Names don't
+-- change, so the game is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is
+-- written only when an item is added or gone: a new map then, never an edited one.
 -- Read for the player whose panel is open, right before it redraws.
 local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
 local NONE = {}
 local function Held(guid, item)
     local row = PR.Row(guid, item)                              -- the row held, even while a newer one is on its way
     return type(row) == "table" and row or nil
+end
+local function Number(v) return type(v) == "number" and not Secret(v) and v or nil end
+local function Name(v) return type(v) == "string" and not Secret(v) and v ~= "" and v or nil end
+-- One item's facts from the game; only equipLoc (or nil) while it hasn't loaded the rest (asked to load them meanwhile)
+local function ReadItem(id)
+    local loc = C_Item and C_Item.GetItemInfoInstant and Name(select(4, C_Item.GetItemInfoInstant(id)))
+    local name, quality, requiredLevel, icon, _
+    if C_Item and C_Item.GetItemInfo then
+        name, _, quality, _, requiredLevel, _, _, _, _, icon = C_Item.GetItemInfo(id)
+    end
+    name = Name(name)
+    if not name then
+        if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+        return loc and { equipLoc = loc } or nil
+    end
+    return { name = name, quality = Number(quality), requiredLevel = Number(requiredLevel),
+             icon = (type(icon) == "number" or type(icon) == "string") and not Secret(icon) and icon or nil,
+             equipLoc = loc }
 end
 function PR.RefreshItemNames(guid)
     for id in pairs(itemIDs) do itemIDs[id] = nil end
@@ -117,53 +134,25 @@ function PR.RefreshItemNames(guid)
     end
     local food = Held(guid, "foodList")
     for _, it in ipairs(food and food.items or NONE) do itemIDs[it.itemID] = true; any = true end
-    local names = PR.Get(guid, "game.itemNames")
-    if not any and not names then return end
+    local items = PR.Get(guid, "game.items")
+    if not any and not items then return end
     local missing, gone = false, false
-    -- An item without a name is a change only once the game has it (asked to load it meanwhile): nothing is made while
+    -- An item the game hasn't loaded is a change only once it has (asked to load it meanwhile): nothing is made while
     -- it hasn't, as an item that never loads would otherwise cost new tables on every redraw
     for id in pairs(itemIDs) do
-        if not (names and names[id]) and C_Item and C_Item.GetItemInfo then
-            local name = C_Item.GetItemInfo(id)
-            if type(name) == "string" and not Secret(name) and name ~= "" then missing = true
+        if not (items and items[id] and items[id].name) and C_Item and C_Item.GetItemInfo then
+            if Name(C_Item.GetItemInfo(id)) then missing = true
             elseif C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
         end
     end
-    for id in pairs(names or NONE) do if not itemIDs[id] then gone = true end end
+    for id in pairs(items or NONE) do if not itemIDs[id] then gone = true end end
     if not (missing or gone) then return end
-    local quals, reqs, icons = PR.Get(guid, "game.itemQualities"), PR.Get(guid, "game.itemRequiredLevels"),
-                               PR.Get(guid, "game.itemIcons")
-    local locs = PR.Get(guid, "game.itemEquipLocs")
-    local new, newQ, newR, newI, newE, added = {}, {}, {}, {}, {}, false
-    local function Number(v) return type(v) == "number" and not Secret(v) and v or nil end
+    local new = {}
     for id in pairs(itemIDs) do
-        local name, q, req, icon = names and names[id], quals and quals[id], reqs and reqs[id], icons and icons[id]
-        local loc = locs and locs[id]
-        if not loc and C_Item and C_Item.GetItemInfoInstant then
-            loc = select(4, C_Item.GetItemInfoInstant(id))
-        end
-        if not name and C_Item and C_Item.GetItemInfo then
-            local _
-            name, _, q, _, req, _, _, _, _, icon = C_Item.GetItemInfo(id)
-            if type(name) ~= "string" or Secret(name) or name == "" then
-                name, q, req, icon = nil, nil, nil, nil
-                if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
-            else
-                added = true
-            end
-        end
-        new[id] = name
-        newQ[id], newR[id] = Number(q), Number(req)
-        newI[id] = (type(icon) == "number" or type(icon) == "string") and not Secret(icon) and icon or nil
-        newE[id] = type(loc) == "string" and not Secret(loc) and loc ~= "" and loc or nil
+        local old = items and items[id]
+        new[id] = old and old.name and old or ReadItem(id)
     end
-    if added or gone then
-        Put(guid, "game.itemNames", new)
-        Put(guid, "game.itemQualities", newQ)
-        Put(guid, "game.itemRequiredLevels", newR)
-        Put(guid, "game.itemEquipLocs", newE)
-        Put(guid, "game.itemIcons", newI)
-    end
+    Put(guid, "game.items", new)
 end
 
 -- The icons of the talents in a member's talents row once fetched (the talent window), as this client's game knows
