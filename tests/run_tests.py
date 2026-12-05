@@ -1049,7 +1049,7 @@ check("AllSet: Cira Moonwhisper: spend 2 unspent talent points." in posted, "pos
 
 # Spending points one after the other sends one message
 gc = w30.g("Cira Moonwhisper")
-w30.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
+w30.run(3)          # let the first fingerprints settle
 start = len(w30.sent)
 gc.UNSPENT = 1; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(0.3)
 gc.UNSPENT = 0; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED"); w30.run(3)
@@ -1548,7 +1548,7 @@ check(w34b.g(LEAD).PR.ITEM_BY_NAME.space.decode("8/30,?:4/6").types[1].name == "
 
 # Looting: bags change all the time. One F message at most every 30 s, no chat line, no badge coming back
 gb34, gl34 = w34.g("Borin Stonehand"), w34.g(LEAD)
-w34.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
+w34.run(3)          # let the first fingerprints settle
 w34.now += 200; w34.run(0)
 since = gl34.PR.Get(borin, "check.badgeSince")
 prints = len(w34.prints(LEAD))
@@ -1821,7 +1821,7 @@ check(re.match(r"Gear 1 · iLvl 24 · 60 of 60 \(100%\) · local, ", own["rows"]
       "panel: your own equipment is local: %r" % own["rows"]["Equipment/Head"])
 # A gear change: one F message, the leader asks, the row arrives; no chat line
 gb39 = w39b.g("Borin Stonehand")
-w39b.run(3)         # the talent trees the details panel asked for (its Talent trees row) come first
+w39b.run(3)         # let the first fingerprints settle
 w39b.now += 200; w39b.run(0)
 prints = len(w39b.prints(LEAD))
 start = len(w39b.sent)
@@ -1917,7 +1917,7 @@ check("Players in sync = 5 of 5;" in w40.cache(LEAD), "panel: Cache: a Warrior s
 
 # Buying Ankhs: one F message, no chat line, no faded badge back; the leader's overlay follows
 gb40 = w40.g("Borin Stonehand")
-w40.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
+w40.run(3)          # let the first fingerprints settle
 w40.now += 200; w40.run(0)
 prints = len(w40.prints(LEAD))
 start = len(w40.sent)
@@ -2020,7 +2020,7 @@ check(re.fullmatch(r"Consumables: Buff food = 0 · network, \d+ s ago; Plain foo
 
 # Eating: one F message, the leader asks, the row arrives; no chat line, no badge back
 gb41 = w41.g("Borin Stonehand")
-w41.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
+w41.run(3)          # let the first fingerprints settle
 w41.now += 200; w41.run(0)
 prints = len(w41.prints(LEAD))
 start = len(w41.sent)
@@ -2368,7 +2368,7 @@ ct.sc.OnMouseUp(ct, "LeftButton")
 check(_pressed == (-2, -1) and (ct.icon.x, ct.icon.y) == (-3, 0), "character tab: the icon moves 1 px while pressed, like theirs")
 check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6, "character tab: its own tab isn't taken for a side tab")
 ct.sc.OnEnter(ct)
-check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"], "character tab: tooltip")
+check(list(g37.GameTooltip.lines.values()) == ["AllSet"], "character tab: tooltip")
 g37.PR.HideDetailsPanel()
 sent37 = len(w37.sent)
 ct.sc.OnClick(ct, "LeftButton")
@@ -2460,7 +2460,7 @@ check("Players in sync = 4 of 4;" in w44.cache(LEAD)
 
 # The pet goes away: no pet out. One F message, nothing asked, no chat line
 gd44 = w44.g("Dax Ironfoot")
-w44.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
+w44.run(3)          # let the first fingerprints settle
 w44.now += 200; w44.run(0)
 prints = len(w44.prints(LEAD))
 start = len(w44.sent)
@@ -2882,7 +2882,7 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categor
       "4 Dec 2026): %r" % dp["groups"])
 check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Retribution 13; Last class trainer visit = Unknown; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; "
       "Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
@@ -3154,7 +3154,7 @@ check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(
 tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][4:7] == ["Condition  88%", "    Durability  100%", "    Age  New"] and tip[1][4:7] == [GREEN, GREEN, GREEN],
       "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then): %r" % (tip,))
-check(w47.hover(LEAD, "Talents/Unspent talent points", 0) is None, "details: no tooltip on rows without a bar")
+check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
@@ -3178,75 +3178,51 @@ SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffc
 check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
       and tip[1][:6] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
-      "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the map: %r"
+      "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the condition bar: %r"
       % (tip,))
-# Where every item sits (Holger's pick A, 4 Dec 2026; drawn as his pick A1, "soft field"): a map over empty lines at
-# the tooltip's bottom, age across, durability up, its ground one picture; shoulders (age 1, 70 / 70), chest (age 9,
-# 20 / 100) and the ring (age 16, no durability: the strip on top) by their icons cut round, in a ring of their quality
-# colour on a glow of their condition colour, sized by slot weight; the ring, the worst item, in a white ring; the 9
-# empty slots he could fill in the bottom right corner, in red rings, with "Empty"
-mf = g47.PR.wearMap
-mkids = [k for k in mf.children.values() if k.shown]
-mtexs = [k for k in mkids if k.kind == "Texture"]
-mtexts = [k.text for k in mkids if k.kind == "FontString"]
-LIM21 = 20 - 12 * 11 / 50
-MX = lambda share: 44 + min(1, share) * (428 - 44)
-MY = lambda d: -226 + d * 180 / 100
-def mcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2), k.w)
-def media(k, name): return str(k.tex).endswith("\\Media\\" + name)
-rings = [k for k in mtexs if media(k, "Ring") and k.layer == "OVERLAY"]
-item_rings = sorted(mcentre(k) for k in rings if (k.vr, k.vg, k.vb) != (1, 0.3, 0.3))
-icons_ = [k for k in mtexs if k.layer == "ARTWORK" and "PaperDoll" not in str(k.tex)]
-empties_ = [k for k in mtexs if k.layer == "ARTWORK" and "PaperDoll" in str(k.tex)]
-masked = w47.clients[LEAD].eval("(function() local n = 0; for _, k in pairs(PR.wearMap.children) do "
-                                "if k.shown and rawget(k, 'mask') then n = n + 1 end end; return n end)()")
-check(mf.shown and w47.clients[LEAD].eval("PR.wearMap.parent == GameTooltip") and mf.w == 440 and (mf.point, mf.relPoint, mf.x, mf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
-      and len(tip[0]) - 6 == -(-mf.h // 12),
-      "details: the map over empty lines at the tooltip's bottom, 440 px wide: %r" % ((mf.shown, mf.w, mf.h),))
-check(item_rings == sorted([(round(MX(1 / LIM21), 2), MY(100), 21), (round(MX(9 / LIM21), 2), MY(20), 25),
-                            (round(MX(16 / LIM21), 2), -27, 18)]),
-      "details: the map: each item at its age and durability, sized by slot weight (25 px at 1, 21 at 0.75, 18 at "
-      "0.55), the ring in the strip: %r" % item_rings)
-check(sorted((c[0], c[1]) for c in map(mcentre, icons_)) == [(c[0], c[1]) for c in item_rings]
-      and all(abs(k.w - 0.78 * c[2]) < 0.01 for k, c in zip(sorted(icons_, key=mcentre), item_rings))
-      and all((k.tcL, k.tcR, k.tcT, k.tcB) == (0.08, 0.92, 0.08, 0.92) for k in icons_),
-      "details: the map: each item's icon cut round inside its ring: %r" % [mcentre(k) for k in icons_])
-by_size = {round(k.w): (k.vr, k.vg, k.vb) for k in rings if (k.vr, k.vg, k.vb) != (1, 0.3, 0.3)}
-glows = {round(k.w / 1.9): (round(k.vr, 2), round(k.vg, 2), round(k.vb, 2)) for k in mtexs if media(k, "Glow")}
-check(by_size.get(21) == by_size.get(25) == by_size.get(18) == tuple(g47.PR.QUALITY_RGB[2][i] for i in (1, 2, 3)) and len(rings) == 3 + 9
-      and glows == {21: GREEN, 25: RED, 18: RED},
-      "details: the map: rings in the items' quality colour, glows in their condition colour (shoulders green, chest "
-      "and ring red): %r %r" % (by_size, glows))
-check(len(empties_) == 9 and masked == 3 + 9 and len([k for k in rings if (k.vr, k.vg, k.vb) == (1, 0.3, 0.3)]) == 9
-      and "Empty" in mtexts and "None" in mtexts and "Durability" in mtexts
-      and g47.PR.MAP_AGE_TEXT in mtexts
-      and ["100%", "50%", "30%", "0%", "75%", "50%", "30%"] == [t_ for t_ in mtexts if t_.endswith("%")]
-      and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in mtexts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")],
-      "details: the map: 9 empty slots in red rings, its labels and ticks, the contours' numbers: %d %r"
-      % (len(empties_), mtexts))
-white = [k for k in mtexs if media(k, "Ring") and k.layer == "BORDER"]
-rx, ry, _ = [c for c in item_rings if c[2] == 18][0]
-check(len(white) == 1 and mcentre(white[0])[:2] == (rx, ry) and white[0].w == 24 and (white[0].vr, white[0].vg, white[0].vb) == (1, 1, 1),
-      "details: the map: the worst item, the ring, in a white ring: %r" % [mcentre(k) for k in white])
-# its ground: one picture for the plot, one for the strip; the lines where condition is 75%, 50% and 30% turn up at
-# the age that leaves that much (an eighth, a quarter and half of the age limit) and go on through the strip
-grounds = sorted((str(k.tex).split("\\")[-1], round(k.x), round(k.y), round(k.w), round(k.h)) for k in mtexs
-                 if k.layer == "BACKGROUND")
-check(grounds == [("ConditionField", 44, -46, 384, 180), ("ConditionStrip", 44, -16, 384, 22)],
-      "details: the map's ground is two pictures, the plot and the strip: %r" % grounds)
-mlines = [k for k in mkids if k.kind == "Line"]
-ups = sorted({round(l["from"][3], 2) for l in mlines if l["from"][3] == l["to"][3] and l["to"][4] == -46})
-flats = sorted({round(l["from"][4], 2) for l in mlines if l["from"][4] == l["to"][4] and l["from"][3] == 44})
-check(ups == [MX(0.125), MX(0.25), MX(0.5)] and flats == sorted([MY(75), MY(50), MY(30)]),
-      "details: the map's contours: up at 1/8, 1/4 and 1/2 of the age limit, along 75%%, 50%% and 30%%: %r %r"
-      % (ups, flats))
-# PR.ShareLeaving turns PR.AgeWear round, also with another durability minimum
-c47_ = w47.clients[LEAD]
-check(c47_.eval("PR.ShareLeaving(75, 70)") == 0.125 and c47_.eval("PR.ShareLeaving(50, 70)") == 0.25
-      and c47_.eval("PR.ShareLeaving(30, 70)") == 0.5 and c47_.eval("PR.ShareLeaving(0, 70)") == 1
-      and all(abs(c47_.eval("PR.AgeWear(PR.ShareLeaving(%d, %d) * 20, %d, 20)" % (c, red_, red_)) - (100 - c)) < 1e-9
-              for red_ in (50, 60, 70, 80) for c in (5, 20, 30, 40, 50, 65, 90)),
-      "the share of the age limit that leaves a condition, PR.AgeWear turned round")
+# Where every item sits (Holger's pick A, 5 Dec 2026, in place of the map): one strip like an item tooltip's scale over
+# empty lines at the tooltip's bottom, what is left from red on the left to green on the right; each counted item's
+# icon in a frame of its quality colour above it at its age and below it at its durability: shoulders (age 1, 70 / 70),
+# chest (age 9, 20 / 100) above and below, the ring (age 16, no durability) only above, in a white frame as the worst
+# item; the 9 empty slots are only the "Empty slots" line
+bf = g47.PR.wearBar
+bkids = [k for k in bf.children.values() if k.shown]
+btexs = [k for k in bkids if k.kind == "Texture"]
+btexts = [k.text for k in bkids if k.kind == "FontString"]
+CX = lambda w: 62 + (100 - min(100, w)) * 230 / 100
+def bcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2))
+bicons = [k for k in btexs if k.layer == "OVERLAY"]
+bframes = [k for k in btexs if k.layer == "ARTWORK" and k.w == 16]
+check(bf.shown and w47.clients[LEAD].eval("PR.wearBar.parent == GameTooltip") and bf.w == 300
+      and (bf.point, bf.relPoint, bf.x, bf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
+      and len(tip[0]) - 6 == -(-bf.h // 12) and bf.h == 78,
+      "details: the condition bar over empty lines at the tooltip's bottom, 300 px wide: %r" % ((bf.shown, bf.w, bf.h),))
+check(sorted(bcentre(k) for k in bicons) == sorted([(round(CX(AW21(1)), 2), -24), (round(CX(AW21(9)), 2), -24),
+                                                    (round(CX(AW21(16)), 2), -24), (round(CX(0), 2), -52),
+                                                    (round(CX(80), 2), -52)]),
+      "details: the condition bar: each item's icon above the strip at its age, below it at its durability, the ring "
+      "only above: %r" % sorted(bcentre(k) for k in bicons))
+check(len(bframes) == 5 and all((k.r, k.g, k.b) == tuple(g47.PR.QUALITY_RGB[2][i] for i in (1, 2, 3)) for k in bframes)
+      and all("PaperDoll" not in str(k.tex) for k in bicons),
+      "details: the condition bar: icons in a frame of their quality colour, no empty slots: %r"
+      % [(k.r, k.g, k.b) for k in bframes])
+bands = sorted((round(k.x, 2), round(k.w, 2), (k.r, k.g, k.b)) for k in btexs if k.h == 6 and k.y == -34)
+check(bands == [(62, round(CX(70) - 62, 2), RED), (round(CX(70), 2), round(CX(50) - CX(70), 2), YELLOW),
+                (round(CX(50), 2), round(CX(0) - CX(50), 2), GREEN)],
+      "details: the condition bar: red to the durability minimum, yellow to 50%%, green, like an item's scale: %r" % bands)
+white = [k for k in btexs if k.layer == "BORDER" and k.w == 20 and (k.r, k.g, k.b) == (1, 1, 1)]
+check(len(white) == 1 and bcentre(white[0]) == (round(CX(AW21(16)), 2), -24),
+      "details: the condition bar: the worst item, the ring, in a white frame: %r" % [bcentre(k) for k in white])
+check([t_ for t_ in btexts if t_ in ("0 levels", "1/4 limit", "1/2 limit", "limit")] == ["0 levels", "1/4 limit", "1/2 limit", "limit"]
+      and [t_ for t_ in btexts if t_.endswith("%")] == ["100%", "50%", "30%", "0%"]
+      and "Age" in btexts and "Durability" in btexts and len(btexts) == 10,
+      "details: the condition bar: age ticks on top, durability's below, its two labels: %r" % btexts)
+# PR.ConditionStack: icons that would touch go a row further from the strip, the others stay next to it
+st = w47.clients[LEAD].eval("(function() local l = { { x = 100, slot = 1 }, { x = 110, slot = 2 }, { x = 105, slot = 3 }, "
+                            "{ x = 140, slot = 4 } }; local n = PR.ConditionStack(l); local o = {}; "
+                            "for _, it in ipairs(l) do o[#o + 1] = it.slot .. ':' .. it.row end; "
+                            "return n .. ' ' .. table.concat(o, ' ') end)()")
+check(st == "3 1:0 3:1 2:2 4:0", "PR.ConditionStack: touching icons stack, the rest stay in the first row: %r" % st)
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
 c47 = w47.clients[LEAD]
 c47.execute("SHIFT_DOWN = true")
@@ -3278,7 +3254,7 @@ ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
 check(len(gold_curve) == 3 and ys == sorted(ys),
       "details: Shift: the age curve falls from 100%% left at the top to none at the bottom, like the bars: %r" % ys)
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
-check(not cf.shown and not g47.PR.wearMap.shown, "details: Shift: the charts go with the tooltip, the map isn't shown")
+check(not cf.shown and not g47.PR.wearBar.shown, "details: Shift: the charts go with the tooltip, the condition bar isn't shown")
 # Shift let go and pressed while the tooltip shows: filled again at once
 c47.execute("SHIFT_DOWN = false")
 t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
@@ -3291,8 +3267,8 @@ check(lines[:5] == SUMMARY and lines[5] == " " and g47.PR.wearCharts.shown,
 c47.execute("SHIFT_DOWN = false")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
 lines = list(g47.GameTooltip.lines.values())
-check(lines[5] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown and g47.PR.wearMap.shown,
-      "details: letting go of Shift brings the short tooltip and the map back: %r" % (lines,))
+check(lines[5] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown and g47.PR.wearBar.shown,
+      "details: letting go of Shift brings the short tooltip and the condition bar back: %r" % (lines,))
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
                                                          0.7, 0.55, 1, 0.55, 0.55, 0],
@@ -3572,7 +3548,7 @@ dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
 check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
-                       "Talents: Unspent talent points = Unknown; Talent trees = Unknown; Last class trainer visit = Unknown; Spells to learn = Unknown; "
+                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Spells to learn = Unknown; "
                        "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
@@ -3808,7 +3784,7 @@ check(g47b.PR.RowStatus(B, "foodList") == "pending" and g47b.PR.RowStatus(B, "fo
 g47b.TICK()
 g47b.PR.ShowDetailsPanel(B)
 w47b.details(LEAD)
-w47b.run(3)         # the talent trees the details panel asked for (its Talent trees row) come first
+w47b.run(3)         # let the first fingerprints settle
 # Cache: a player is in sync without the lists
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Consumables/Plain food")
@@ -4110,8 +4086,8 @@ check(v.known and v.bags[1].free == 0 and v.bags[1].slots[3] is None, "bag windo
 check(not dec("unknown-api").known and not dec(None).known and len(list(dec("garbage").bags.values())) == 0,
       "bag window: an unknown row and one that doesn't parse")
 
-# 47g. The talent window (Holger, 4 Dec 2026, his pick A): the Talent trees row in the Talents group, the trees with
-# points, opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
+# 47g. The talent window (Holger, 4 Dec 2026, his pick A): a click on the Unspent talent points row or the Last class trainer visit row in the Talents group
+# opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
 # trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the details panel shows
 # that player
 WARRIOR_TABS = [(11650, "Arms", 132355), (11657, "Fury", 132347), (11670, "Protection", 134952)]
@@ -4146,29 +4122,39 @@ g47g.TICK()
 start = len(w47g.sent)
 g47g.PR.ShowDetailsPanel(B)
 d = w47g.details(LEAD)
-check(d["rows"]["Talents/Talent trees"] == "Checking...", "talent window: the row says Checking... until the trees "
-      "are here: %r" % d["rows"].get("Talents/Talent trees"))
+check("Talents/Talent trees" not in d["rows"] and list(d["groups"])[1].startswith(
+      "Talents: Unspent talent points = None; Last class trainer visit = "),
+      "talent window: no Talent trees row: %r" % d["groups"][1])
+check(not kinds_sent(w47g, start, "talents"), "talent window: showing the details panel asks for nothing")
+t = g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
+check(t is not None and list(t.lines.values()) == ["Talent trees", "Click: show the talent trees"],
+      "talent window: the Unspent talent points row's tooltip says a click shows the trees: %r" % (t and list(t.lines.values())))
+g47g.GameTooltip.Hide(g47g.GameTooltip)
+check(not g47g.DEBUG_TALENTS().shown, "talent window: closed until a row is clicked")
+check(g47g.DEBUG_CLICK("Talents/Unspent talent points", 0), "talent window: the Unspent talent points row takes a click")
+w47g.details(LEAD)
+check(g47g.DEBUG_TALENTS().shown, "talent window: the click opens it")
 w47g.run(3)
-d = w47g.details(LEAD)
+w47g.details(LEAD)
 sent = kinds_sent(w47g, start, "talents")
 check([kind_letter(m) for m in sent] == ["K", "I"] and B[-8:] in sent[0],
-      "talent window: showing the player's details panel asks for their trees alone, and they come: %r" % sent)
-check(d["rows"]["Talents/Talent trees"] == "Arms 5, Fury 3" and list(d["groups"])[1].startswith(
-      "Talents: Unspent talent points = None; Talent trees = Arms 5, Fury 3; "),
-      "talent window: Talent trees, below Unspent talent points: the trees with points, most first: %r" % d["groups"][1])
-check("Talents/Talent trees" not in d["textColors"], "talent window: the row in white, no verdict")
-t = g47g.DEBUG_HOVER("Talents/Talent trees", 0, "AllSetDetailsPanel", True)
+      "talent window: opening it asks for the player's trees alone, and they come: %r" % sent)
+g47g.DEBUG_CLICK("Talents/Last class trainer visit", 0)
+w47g.details(LEAD)
+check(not g47g.DEBUG_TALENTS().shown, "talent window: the Last class trainer visit row closes it too")
+t = g47g.DEBUG_HOVER("Talents/Last class trainer visit", 0, "AllSetDetailsPanel", True)
 check(t is not None and list(t.lines.values()) == ["Talent trees", "Click: show the talent trees"],
-      "talent window: the row's tooltip says a click shows the trees: %r" % (t and list(t.lines.values())))
-check(not g47g.DEBUG_TALENTS().shown, "talent window: closed until the row is clicked")
+      "talent window: the Last class trainer visit row's tooltip says the same: %r" % (t and list(t.lines.values())))
+g47g.GameTooltip.Hide(g47g.GameTooltip)
 start = len(w47g.sent)
-check(g47g.DEBUG_CLICK("Talents/Talent trees", 0), "talent window: the Talent trees row takes a click")
+check(g47g.DEBUG_CLICK("Talents/Last class trainer visit", 0), "talent window: the Last class trainer visit row takes a click")
 w47g.details(LEAD)
 d = g47g.DEBUG_TALENTS()
 check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
       and list(d.trees.values()) == ["Arms 5", "Fury 3", "Protection 0"],
       "talent window: the three trees side by side, each with its name and points: %r" % [d.title, list(d.trees.values())])
-check(g47g.DEBUG_ROW_SELECTED("Talents/Talent trees"), "talent window: the row clicked shows a gold outline")
+check(g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"), "talent window: the row clicked shows a gold outline")
+g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
 check(list(g47g.GameTooltip.lines.values())[-1] == "Click: close the talent trees",
       "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.GameTooltip.lines.values()))
 g47g.GameTooltip.Hide(g47g.GameTooltip)
@@ -4200,7 +4186,7 @@ for _ in range(10):
     w47g.run(0.5); w47g.details(LEAD)
 d = g47g.DEBUG_TALENTS()
 check(list(d.talents.values())[1] == "73,-74 16462 1/5 taken 1" and list(d.trees.values())[0] == "Arms 6"
-      and w47g.details(LEAD)["rows"]["Talents/Talent trees"] == "Arms 6, Fury 3"
+      
       and any(is_kind(m, "F") and "talents" in fps_of(m) for _, m, _ in w47g.sent[start:])
       and [kind_letter(m) for m in kinds_sent(w47g, start, "talents")] == ["K", "I"],
       "talent window: a point spent is announced, fetched and drawn: %r" % [list(d.trees.values()),
@@ -4210,7 +4196,7 @@ check(list(d.arrows.values())[0].endswith("gold"), "talent window: the arrow fro
 g47g.DEBUG_CLICK("Bags/Bags", "bar")
 w47g.details(LEAD)
 check(g47g.DEBUG_BAGS().shown and not g47g.DEBUG_TALENTS().shown, "talent window: the bag window takes its place")
-g47g.DEBUG_CLICK("Talents/Talent trees", 0)
+g47g.DEBUG_CLICK("Talents/Unspent talent points", 0)
 w47g.details(LEAD)
 check(g47g.DEBUG_TALENTS().shown and not g47g.DEBUG_BAGS().shown, "talent window: and gives it back")
 # Your own trees at once, nothing asked
@@ -4218,15 +4204,15 @@ start = len(w47g.sent)
 g47g.PR.ShowDetailsPanel(g47g.PR.myGUID)
 d = w47g.details(LEAD)
 t = g47g.DEBUG_TALENTS()
-check(d["rows"]["Talents/Talent trees"] == "Retribution 13" and t.shown and t.title == LEAD + ": Talents"
+check(t.shown and t.title == LEAD + ": Talents"
       and list(t.trees.values()) == ["Holy 0", "Protection 0", "Retribution 13"] and not kinds_sent(w47g, start, "talents"),
       "talent window: it follows the panel to another player, your own trees at once with nothing sent: %r"
-      % [d["rows"]["Talents/Talent trees"], list(t.trees.values())])
-g47g.DEBUG_CLICK("Talents/Talent trees", 0)
+      % [list(t.trees.values())])
+g47g.DEBUG_CLICK("Talents/Unspent talent points", 0)
 w47g.details(LEAD)
-check(not g47g.DEBUG_TALENTS().shown and not g47g.DEBUG_ROW_SELECTED("Talents/Talent trees"),
+check(not g47g.DEBUG_TALENTS().shown and not g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"),
       "talent window: clicking the row again closes it, and its outline goes")
-g47g.DEBUG_CLICK("Talents/Talent trees", 0)
+g47g.DEBUG_CLICK("Talents/Unspent talent points", 0)
 g47g.PR.HideDetailsPanel()
 check(not g47g.DEBUG_TALENTS().shown, "talent window: closing the details panel closes it")
 
@@ -4239,20 +4225,16 @@ w47h = World(p)
 w47h.slash(LEAD, ""); w47h.run(3.5)
 g47h = w47h.g(LEAD)
 g47h.TICK()
-rows = {}
-for who in ("Borin Stonehand", "Cira Moonwhisper"):
-    g47h.PR.ShowDetailsPanel(w47h.guid(who))
-    w47h.details(LEAD); w47h.run(3)
-    rows[who] = w47h.details(LEAD)["rows"]["Talents/Talent trees"]
-check(rows == {"Borin Stonehand": "None", "Cira Moonwhisper": "Unknown, the game didn't say"},
-      "talent window: no point spent: None; a game without the API: Unknown, the game didn't say: %r" % rows)
+g47h.PR.ShowDetailsPanel(w47h.guid("Cira Moonwhisper"))
+g47h.DEBUG_CLICK("Talents/Unspent talent points", 0)
+w47h.details(LEAD); w47h.run(3)
 check(w47h.g("Cira Moonwhisper").PR.OwnRow("talents").value == "unknown-api", "talent window: without the API: unknown-api")
-g47h.DEBUG_CLICK("Talents/Talent trees", 0)
 w47h.details(LEAD)
 d = g47h.DEBUG_TALENTS()
 check(d.shown and d.status == "Unknown, the game didn't say" and not list(d.trees.values()),
       "talent window: without the trees, the window says so: %r" % [d.status])
 g47h.PR.ShowDetailsPanel(w47h.guid("Borin Stonehand"))
+w47h.details(LEAD); w47h.run(3)
 w47h.details(LEAD)
 check(list(g47h.DEBUG_TALENTS().trees.values()) == ["Arms 0", "Fury 0", "Protection 0"],
       "talent window: it follows the panel: %r" % list(g47h.DEBUG_TALENTS().trees.values()))
@@ -4264,7 +4246,8 @@ g47j = w47j.g(LEAD)
 g47j.TICK()
 g47j.PR.ShowDetailsPanel(w47j.guid("Borin Stonehand"))
 w47j.details(LEAD); w47j.run(3)
-g47j.DEBUG_CLICK("Talents/Talent trees", 0)
+g47j.DEBUG_CLICK("Talents/Unspent talent points", 0)
+w47j.details(LEAD); w47j.run(3)
 w47j.details(LEAD)
 d = g47j.DEBUG_TALENTS()
 check(list(d.cells.values())[0].icon.tex == "Interface\\Icons\\INV_Misc_QuestionMark" and (g47j.SPELL_LOADS or 0) > 0,
@@ -4283,9 +4266,11 @@ w47k.slash(LEAD, ""); w47k.run(3.5)
 g47k = w47k.g(LEAD)
 g47k.TICK()
 g47k.PR.ShowDetailsPanel(w47k.guid("Borin Stonehand"))
-d = w47k.details(LEAD)
-check(d["rows"]["Talents/Talent trees"] == "Unknown, older AllSet", "talent window: an AllSet without the row: %r"
-      % d["rows"]["Talents/Talent trees"])
+g47k.DEBUG_CLICK("Talents/Unspent talent points", 0)
+w47k.details(LEAD); w47k.run(3)
+w47k.details(LEAD)
+check(g47k.DEBUG_TALENTS().status == "Unknown, older AllSet", "talent window: an AllSet without the row: %r"
+      % g47k.DEBUG_TALENTS().status)
 # The row decoded on its own
 dec = g47k.PR.ITEM_BY_NAME.talents.decode
 v = dec("2:7:A b=00299h6>11>01,0z119hg/0::C=")
@@ -4339,7 +4324,7 @@ check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Checking...; Last class trainer visit = Unknown; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; "
       "Spells to learn = Unknown; Weapon skills = 0 / 4" and "Talents/Last class trainer visit" not in dp["textColors"],
       "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
 
@@ -4388,7 +4373,7 @@ check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova::135848,18:1800:Frost
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Retribution 13; Last class trainer visit = Level 18; Spells to learn = 2; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Spells to learn = 2; "
       "Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
       and "Talents/Spells to learn" not in dp["textColors"],
@@ -4407,7 +4392,7 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
 w48.slash(LEAD, ""); w48.run(4)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Talent trees = Retribution 13; Last class trainer visit = Level 18; Spells to learn = 3; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Spells to learn = 3; "
       "Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
       "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][1], dp["textColors"]))
@@ -4580,7 +4565,7 @@ row_ = ga_.PR.Row(BO_, "addons")
 check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" and row_.loaded == 14,
       "addons: every folder still in the row for the required add-ons rule, modules and libraries too")
 o_ = wa_.open(LEAD, "Borin Stonehand")
-wa_.run(3)          # the talent trees the details panel asked for (its Talent trees row) come first
+wa_.run(3)          # let the first fingerprints settle
 da_ = wa_.details(LEAD)
 # AddOns as two rows (Holger's pick C, 4 Dec 2026): Required, a bar of the required add-ons loaded out of all of them
 # (AllSet and the leader's list), and Others, a count of the other main add-ons, loaded or not
