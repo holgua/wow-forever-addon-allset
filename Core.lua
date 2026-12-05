@@ -10,8 +10,10 @@ local SILENT = 150          -- an AllSet not heard from for 2 heartbeats and a h
 local AUTO_GAP = 10         -- at most one automatic re-check every 10 seconds
 local AUTO_LEAD = 1         -- an automatic check starts 1 s after a join on the leader's client (later if it checked in
 local AUTO_OTHERS = 12      -- the last 10 s), 12 to 15 s after it on everyone else's: so the leader's query comes first,
-local AUTO_SPREAD = 3       -- and everyone takes part in it (when the leader has no AllSet, one of the others' does)
+local AUTO_SPREAD = 3       -- and everyone takes part in it (when the leader has no AllSet: the AllSet with the lowest GUID)
 local AUTO_OWN = 3          -- after this client's own login or reload, 3 to 6 s: nobody else checks for it
+local LOCKDOWN_HOLD = 150   -- no automatic check while the game refused a message for lockdown in the last 150 s
+                            -- (restricted content: nobody could answer, and every AllSet would turn orange)
 local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
 local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
@@ -293,13 +295,24 @@ PR.counter = 0
 function PR.StartCheck(auto, only, shared)
     if InCombatLockdown and InCombatLockdown() then
         if shared then return end
-        if auto then PR.retryAfterCombat = true else PR.Print("Not during combat. Try again after the fight.") end
+        -- After the fight, through PR.ScheduleAuto: the first checker goes first and the others take part in its
+        -- check. A check of silent players isn't kept: the heartbeat looks for them again.
+        if auto and not only and not PR.autoAfter then PR.autoAfter, PR.autoSince = "combat", GetTime()
+        elseif not auto then PR.Print("Not during combat. Try again after the fight.") end
+        return
+    end
+    if auto and not shared and PR.lockdownAt and GetTime() - PR.lockdownAt < LOCKDOWN_HOLD then
+        if not only and not PR.autoAfter then
+            PR.autoAfter, PR.autoSince = "lockdown", GetTime()
+            C_Timer.After(PR.lockdownAt + LOCKDOWN_HOLD - GetTime() + 0.1, PR.AutoAfterLockdown)
+        end
         return
     end
     if not auto then PR.typed = true end
-    -- One check at a time; /allset takes over from another player's check this client takes part in
+    -- One check at a time; /allset takes over from another player's check this client takes part in. An automatic
+    -- check of the whole group asked for meanwhile is scheduled when this one is done (PR.FinishCheck).
     if PR.check and not PR.check.done and (auto or not PR.check.shared) then
-        if auto then C_Timer.After(WAIT + 0.5, function() PR.StartCheck(true, only) end) end
+        if auto and not only and not PR.autoAfterCheck then PR.autoAfterCheck = GetTime() end
         return
     end
 
@@ -392,6 +405,11 @@ function PR.FinishCheck(id)
         end
     end
     Changed()
+    if PR.autoAfterCheck then
+        local since = PR.autoAfterCheck
+        PR.autoAfterCheck = nil
+        PR.ScheduleAuto(false, since)
+    end
 end
 
 -- Players online whose answer hasn't arrived are asked again, ASK_AGAIN seconds apart, ASK_TIMES times: a query or an
@@ -591,13 +609,27 @@ local known = {}            -- [guid] = online (true/false) at the last look
 -- Every AllSet in a group checks it on its own when a player joins or comes online, so that every player's panels are up to
 -- date without typing /allset. The leader's goes first; the others wait a little longer and, when they hear a query
 -- meanwhile, take part in that check instead of sending their own (PR.OnQueryHeard).
--- own: after this client's login or reload
-function PR.ScheduleAuto(own)
+-- own: after this client's login or reload. since: when the check was first asked for (held back by a fight, a
+-- lockdown or a check running): a full query heard since then covers it
+-- The AllSet that goes first, the same on every client without a message: the leader, unless the leader is offline or
+-- known to have no AllSet; then the online AllSet with the lowest GUID (this client counts as one)
+function PR.FirstChecker()
+    local first
+    for _, m in ipairs(PR.Roster()) do
+        local state = m.guid == PR.myGUID and "yes" or PR.Get(m.guid, "allset.state")
+        if UnitIsGroupLeader and UnitIsGroupLeader(m.unit) and state ~= "no" and PR.IsOnline(m.unit) then return m.guid end
+        if state == "yes" and PR.IsOnline(m.unit) and (not first or m.guid < first) then first = m.guid end
+    end
+    return first
+end
+
+function PR.ScheduleAuto(own, since)
     if not PR.GroupChannel() or PR.autoPending then return end
     PR.autoPending = true
-    local since = GetTime()
+    since = since or GetTime()
     local wait = math.max(0, AUTO_GAP - (GetTime() - (PR.lastAuto or -AUTO_GAP)))
-    local extra = Leader() and AUTO_LEAD or ((own and AUTO_OWN or AUTO_OTHERS) + math.random() * AUTO_SPREAD)
+    local first = PR.myGUID and PR.FirstChecker() == PR.myGUID
+    local extra = first and AUTO_LEAD or ((own and AUTO_OWN or AUTO_OTHERS) + math.random() * AUTO_SPREAD)
     C_Timer.After(wait + extra, function()
         PR.autoPending = false
         if lastFullQuery >= since then return end         -- another player's check, shared, covered it
@@ -605,14 +637,43 @@ function PR.ScheduleAuto(own)
     end)
 end
 
+-- An automatic check held back by combat or lockdown: scheduled as any other, once the fight or the lockdown is over
+function PR.AutoAfterLockdown()
+    if PR.autoAfter ~= "lockdown" then return end
+    if PR.lockdownAt and GetTime() - PR.lockdownAt < LOCKDOWN_HOLD then     -- refused again meanwhile: wait on
+        C_Timer.After(PR.lockdownAt + LOCKDOWN_HOLD - GetTime() + 0.1, PR.AutoAfterLockdown)
+        return
+    end
+    PR.autoAfter = nil
+    PR.ScheduleAuto(false, PR.autoSince)
+end
+
 -- Another player's query to the whole group: this client takes part in that check, unless it is in one already
 -- (the player who asks has AllSet: they count as answered)
+local heardInCombat          -- { id =, at = }: the last query to the whole group heard during a fight
 function PR.OnQueryHeard(checkId, guid)
-    lastFullQuery = GetTime()
-    if PR.check and not PR.check.done then return end
     early[checkId] = early[checkId] or {}
     early[checkId][guid] = true
+    -- In a fight this client can't take part yet: it does after the fight (PR.AfterCombat), with the answers heard
+    -- meanwhile, instead of a query of its own
+    if InCombatLockdown and InCombatLockdown() then heardInCombat = { id = checkId, at = GetTime() }; return end
+    lastFullQuery = GetTime()
+    if PR.check and not PR.check.done then return end
     PR.StartCheck(true, nil, checkId)
+end
+
+-- The fight is over: an automatic check held back by it takes part in a query heard during the fight, when one came
+-- after it was held back, or is scheduled as any other (the first checker first, the others take part in its check)
+function PR.AfterCombat()
+    local heard = heardInCombat
+    heardInCombat = nil
+    if PR.autoAfter ~= "combat" then return end
+    PR.autoAfter = nil
+    if heard and heard.at >= PR.autoSince and not (PR.check and not PR.check.done) then
+        PR.StartCheck(true, nil, heard.id)
+    else
+        PR.ScheduleAuto(false, PR.autoSince)
+    end
 end
 
 function PR.RosterChanged()
@@ -852,18 +913,15 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
         PR.QueueRosterScan()
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
-        PR.RefreshGameStatus(a1)
-        if PR.RefreshDebugPanel then PR.RefreshDebugPanel() end
-        if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
+        -- fires for every unit (target, nameplates) many times a second in a fight: a group member's change only,
+        -- drawn once a frame
+        if PR.RefreshGameStatus(a1) then Changed() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         PR.inCombat = true
         Changed()
     elseif event == "PLAYER_REGEN_ENABLED" then
         PR.inCombat = false
         Changed()
-        if PR.retryAfterCombat then
-            PR.retryAfterCombat = false
-            PR.StartCheck(true)
-        end
+        PR.AfterCombat()
     end
 end)
