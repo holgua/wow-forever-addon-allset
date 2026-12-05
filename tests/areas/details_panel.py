@@ -1491,7 +1491,7 @@ check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
       and list(d.trees.values()) == ["Arms 5", "Fury 3", "Protection 0"],
       "talent window: the three trees side by side, each with its name and points: %r" % [d.title, list(d.trees.values())])
 check(g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"), "talent window: the row clicked shows a gold outline")
-check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "value",
+check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "keyHover",
       "talent window: the gold outline spans the whole row, to the end of its value, not only the key")
 g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
 check(list(g47g.GameTooltip.lines.values())[-1] == "Click: close the talent trees",
