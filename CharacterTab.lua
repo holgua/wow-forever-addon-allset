@@ -27,6 +27,7 @@ local ART = { Background = "common-sidetab", Mask = "common-sidetab-mask", Selec
 local ICON_SIZE, ICON_X, ICON_TRIM = 50, -3, 0.03125
 
 local tab
+local placedBelow, placedCount      -- the last side tab AllSet sits below, and how many there were
 
 -- How a frame's coordinates compare with the window's (a tab column may have a scale of its own)
 local function Scale(f, window)
@@ -93,6 +94,7 @@ end
 -- the window's right edge
 local function Place(window, tabs)
     local last, prev = tabs[#tabs], tabs[#tabs - 1]
+    placedBelow, placedCount = last, #tabs
     tab:ClearAllPoints()
     if not last then
         tab:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", 0, LOW)
@@ -203,14 +205,18 @@ local function Make(window, model)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- Lit while your own details panel is open, however it was opened or closed
+    -- Lit while your own details panel is open, however it was opened or closed: at once when the panel shows or
+    -- hides (PR.LightCharacterTab, hooked below); this poll, twice a second, catches the panel switching to another
+    -- player, and places the tab again when the game's side tabs changed (a new one after a level-up)
     local acc = 0
     b:SetScript("OnUpdate", function(self, elapsed)
         acc = acc + (elapsed or 0)
-        if acc < 0.2 then return end
+        if acc < 0.5 then return end
         acc = 0
         local open = OwnPanelOpen()
         if self:GetChecked() ~= open then Light(self, open) end
+        local tabs = PR.CharacterSideTabs(CharacterFrame)
+        if tabs[#tabs] ~= placedBelow or #tabs ~= placedCount then Place(CharacterFrame, tabs) end
     end)
     return b
 end
@@ -235,11 +241,20 @@ end
 
 function PR.CharacterTab() return tab end
 
+-- The own details panel opened or closed: the tab lights or goes dark in the same frame
+function PR.LightCharacterTab()
+    if tab then Light(tab, OwnPanelOpen()) end
+end
+
 -- The player opens the window; AllSet only listens (HookScript runs after the game's own OnShow, untouched)
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function()
     if CharacterFrame and CharacterFrame.HookScript then
         CharacterFrame:HookScript("OnShow", function() PR.UpdateCharacterTab() end)
+    end
+    if PR.detailsPanel and PR.detailsPanel.HookScript then
+        PR.detailsPanel:HookScript("OnShow", function() PR.LightCharacterTab() end)
+        PR.detailsPanel:HookScript("OnHide", function() PR.LightCharacterTab() end)
     end
 end)

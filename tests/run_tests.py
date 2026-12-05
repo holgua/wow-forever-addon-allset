@@ -2419,15 +2419,31 @@ check(dp37.point == "TOPLEFT" and c37.eval("AllSetDetailsPanel.rel == CharacterF
 ct.sc.OnClick(ct, "LeftButton")
 check(not dp37.IsShown(dp37) and not ct.checked and not ct.selected.shown, "character tab: a second click closes it and the tab goes dark")
 g37.PR.ShowOwnDetailsPanel(None, False)
-ct.sc.OnUpdate(ct, 0.3)
+ct.sc.OnUpdate(ct, 0.6)
 check(ct.checked and ct.selected.shown, "character tab: lit while your panel is open, however it was opened")
 check(ct.selected.layer == "OVERLAY" and ct.selected.atlasName == "common-sidetab-selected" and ct.icon.layer == "ARTWORK"
       and c37.eval("AllSetCharacterTab:GetCheckedTexture() == nil"),
       "character tab: lit, only the game's selected frame shows over the icon (no checked texture: it went black, "
       "Holger, 4 Dec 2026)")
+# The fake client doesn't run OnShow/OnHide on Show/Hide (the game does): run them as it would
 g37.PR.HideDetailsPanel()
-ct.sc.OnUpdate(ct, 0.3)
+dp37.sc.OnHide(dp37)
+check(not ct.checked and not ct.selected.shown, "character tab: dark in the same frame the panel closes (no poll)")
+g37.PR.ShowOwnDetailsPanel(None, False)
+dp37.sc.OnShow(dp37)
+check(ct.checked and ct.selected.shown, "character tab: lit in the same frame the panel opens (no poll)")
+g37.PR.HideDetailsPanel()
+ct.sc.OnUpdate(ct, 0.6)
 check(not ct.checked, "character tab: dark once it is closed")
+# A side tab added while the window is open (a level-up): AllSet's tab moves below it on its next look, no reopening
+c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Hide()")
+ct.sc.OnUpdate(ct, 0.6)
+check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]"),
+      "character tab: a side tab that went away: the tab moves up under the last one shown, window still open")
+c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Show()")
+ct.sc.OnUpdate(ct, 0.6)
+check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]"),
+      "character tab: a side tab added: the tab moves below it, window still open")
 # A tab hidden (Honor before it's earned) isn't one; placed again each time the window opens and a frame later
 c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Hide(); CharacterFrame.sc.OnShow(CharacterFrame)")
 check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]") and c37.eval("PR.CharacterTab() == AllSetCharacterTab"),
@@ -4103,6 +4119,18 @@ d = g47d.DEBUG_BAGS()
 slots = list(d.slots.values())
 check(slots[16] == "" and slots[17] == "4542 x4" and kinds_sent(w47d, start, "bagContents"),
       "bag window: a change while it shows is fetched and drawn: %r" % slots[16:18])
+# No room right of the panel (and its side tabs): the bag window goes left of it, not over its tabs; with room, right
+c47d = w47d.clients[LEAD]
+c47d.execute("AllSetDetailsPanel.GetRect = function() return 1200, 100, 300, 500 end; AllSetDetailsPanel.tabsW = 40")
+g47d.PR.RefreshBagWindow()
+check(c47d.eval("AllSetBagWindow.point == 'TOPRIGHT' and AllSetBagWindow.rel == AllSetDetailsPanel")
+      and c47d.eval("AllSetBagWindow.relPoint == 'TOPLEFT'") and c47d.eval("AllSetBagWindow.x == -4"),
+      "bag window: no room right of the panel and its side tabs: opens left of the panel")
+c47d.execute("AllSetDetailsPanel.GetRect = function() return 100, 100, 300, 500 end")
+g47d.PR.RefreshBagWindow()
+check(c47d.eval("AllSetBagWindow.point == 'TOPLEFT' and AllSetBagWindow.relPoint == 'TOPRIGHT' and AllSetBagWindow.x == 44"),
+      "bag window: with room, right of the panel's side tabs")
+c47d.execute("AllSetDetailsPanel.GetRect = nil")
 g47d.PR.bagWindow.Hide(g47d.PR.bagWindow)
 gb47d.CONTENTS[1][1] = gb47d.CONTENTS[1][2]
 gb47d.CONTENTS[1][2] = None
