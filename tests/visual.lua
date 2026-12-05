@@ -312,14 +312,19 @@ end
 function DUMP_JSON(root) return Enc(DUMP(root)) end
 function ENC(v) return Enc(v) end
 
--- The parts of a group frame AllSet anchors to: the health bar across its top, the name on it
+-- The parts of a group frame AllSet anchors to: the health bar across its top, the role icon in its top left corner
+-- (12 x 12, 3 px in, in a gold ring as Forever draws it), the name right of it
 function VISUAL_UNITFRAME(uf)
     uf.healthBar = CreateFrame("StatusBar", nil, uf)
     uf.healthBar:SetPoint("TOPLEFT", uf, "TOPLEFT", 1, -1); uf.healthBar:SetPoint("BOTTOMRIGHT", uf, "BOTTOMRIGHT", -1, 9)
     uf.healthBar:SetMinMaxValues(0, 1); uf.healthBar:SetValue(1)
+    uf.roleIcon = uf.healthBar:CreateTexture(nil, "OVERLAY")       -- over the health bar, as the game draws it
+    uf.roleIcon:SetSize(12, 12)
+    uf.roleIcon:SetPoint("TOPLEFT", uf, "TOPLEFT", 3, -3)
+    uf.roleIcon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
     uf.nameText = uf.healthBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    uf.nameText:SetPoint("TOPLEFT", uf, "TOPLEFT", 4, -4)
-    uf.nameText:SetWidth(50)
+    uf.nameText:SetPoint("TOPLEFT", uf, "TOPLEFT", 17, -4)
+    uf.nameText:SetWidth(52)
 end
 
 -- The game's own frames where the game has them on a 1600x900 screen: the minimap at the top right, the group frames
@@ -361,7 +366,8 @@ function VISUAL_SETUP()
         uf:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20 + col * 76, -220 - row * 38)
         local unit = rawget(uf, "unit")
         if unit then
-            uf.nameText:SetText(UnitName(unit))
+            -- the first name: the game cuts a name short to one line on its group frames (the game's text, not AllSet's)
+            uf.nameText:SetText(((UnitName(unit)) or ""):match("^%S*"))
             local _, class = UnitClass(unit)
             local c = RAID_CLASS_COLORS[class or ""]
             uf.healthBar:SetStatusBarColor(c.r, c.g, c.b)
