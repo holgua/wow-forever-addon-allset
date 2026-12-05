@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: See who in your group is ready for the dungeon: type /allset. Not ready: a required add-on (Pawn, Questie) missing or off, unspent talent points, gear below 30% durability, no class reagent. The minimap button: each player's talents, gear, bags, food, potions, spells, weapons. Everyone needs AllSet.
+## Notes: See who in your group is ready for the dungeon: type /allset. Not ready: a required add-on (Pawn, Questie) missing or off, unspent talent points, Condition below 30%, no class reagent. The minimap button: each player's talents, gear, bags, food, potions, spells, weapons. Everyone needs AllSet.
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB

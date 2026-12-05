@@ -53,14 +53,14 @@ There are no libraries. Players are matched by GUID.
 - **No ellipsis.** Never cut text short. Long names, labels and values wrap; long chat lists go over several lines (each group chat line at most 255 characters). "Checking..." is a progress marker, not truncation.
 - **No redundancy.** Every piece of information appears once per chat line and once per panel category.
 - **Precision.** Every value is precise and every label says exactly what it is: "Location: Westfall (within 40 yd)", "Status: Offline for 28 min", "Drink 4 (min. 10)".
-- **Helpful and actionable.** Show information only if it changes what the leader does. Not shown: versions, update/query/inspect times, item level, portrait, race, guild, spec.
+- **Helpful and actionable.** Show information only if it changes what the leader does. Not shown: versions, update/query/inspect times, portrait, race, guild, spec. Agreed exception: an item's tooltip shows its item level (Holger, 3 Dec 2026).
 - **Reliable location.** A key that appears for one player appears for every player, in the same place (Location and Status in the Player category for everyone; a row's status such as Checking or None where its value would be). Agreed exceptions: Drinks and Good mana potions only with mana, Pet food only for hunters, the reagent rows only for classes with a reagent, the AddOns category is two rows, Required and Others, every add-on in their tooltips (Holger, 4 Dec 2026).
 - **The debug panel is the agreed exception** (Holger, 2 Dec 2026): it is the window opened by `/allset debug`, and shows everything AllSet holds, so versions, times and fingerprints appear there. It shows facts, never rule results ("not rule checked", Holger, 2 Dec 2026); readiness is in chat. Its keys stay in the same place for every player.
-- **For an experienced leader.** No fixing advice, no explanations of add-on behaviour in the panel.
+- **For an experienced leader.** No fixing advice, no explanations of add-on behaviour in the panel. Agreed exception: how Condition is worked out, the grey line in an item's tooltip and the charts on Shift (Holger, 3 and 4 Dec 2026).
 - **No window, no bar.** Badges and chat lines carry everything. There is no "Check again" button: the panel must always show the latest state.
 - **Show it.** For UI work, show Holger a rendered picture of the result, not only text (Holger, 3 Dec 2026).
 - Use WoW Forever's own words (Durability, Drink, AddOns, Tank/Healer/Damage, AFK, Ghost).
-- Accessibility: badge states differ by shape and colour (the details panel's bag bars are green, yellow, red by fullness, Holger, 3 Dec 2026, and always carry their numbers) (thumbs-up, thumbs-down, hourglass, blank; green, yellow, red, blue, grey: Holger's icons, 2 Dec 2026); orange, not red, everywhere else.
+- Accessibility: badge states differ by shape and colour (the details panel's bag bars are green, yellow, red by fullness, Holger, 3 Dec 2026, and always carry their numbers) (thumbs-up, thumbs-down, hourglass, blank; green, yellow, red, blue, grey: Holger's icons, 2 Dec 2026). The details panel's colours come from grades (`Grades.lua`): bars green, yellow, red; text green, orange, red, red for what makes a player not ready or needs doing (unspent talent points, "Level 16, new spells", items in red, empty slots), orange for what is not yet within reach (Holger, 5 Dec 2026: the panel's colours win, the "orange, not red, everywhere else" rule went). A colour never says something alone: the words or the number say it too.
 
 ## Tests
 

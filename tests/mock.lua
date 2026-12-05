@@ -717,7 +717,12 @@ C_Item = {
 }
 -- Equipped items with durability: Python sets DURABILITY: { [slot] = { current, max } }, or DURABILITY_MISSING (no
 -- durability API). A slot in DURABILITY is equipped.
-DURABILITY = DURABILITY or { [1] = { 60, 60 }, [5] = { 90, 100 }, [16] = { 80, 105 } }
+-- By default a player in most of their armour (5 Dec 2026: Condition decides readiness, and every empty slot they
+-- could fill counts as an item at 0%, so a player with three items was always not ready): head, chest and main hand
+-- as before, shoulders, waist, legs, feet, wrists and hands in good repair; rings, back, off hand and ranged empty
+-- (Condition about 70%)
+DURABILITY = DURABILITY or { [1] = { 60, 60 }, [3] = { 50, 50 }, [5] = { 90, 100 }, [6] = { 30, 30 }, [7] = { 65, 65 },
+                             [8] = { 40, 40 }, [9] = { 30, 30 }, [10] = { 30, 30 }, [16] = { 80, 105 } }
 if not DURABILITY_MISSING then
     GetInventoryItemDurability = function(slot) local d = DURABILITY[slot]; if d then return d[1], d[2] end end
 end
