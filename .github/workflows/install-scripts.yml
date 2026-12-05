@@ -27,11 +27,14 @@ jobs:
   release:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.zip.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Wait for the new version's zip on GitHub Releases
+        id: zip
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ github.event.workflow_run.head_sha }}
@@ -40,10 +43,17 @@ jobs:
           # The tag is on the "Release <version>" commit the run added on top of $SHA (changelog fragments, 4 Dec
           # 2026), so look for the first version that contains $SHA, not one on $SHA itself.
           tag=$(git tag --contains "$SHA" --sort=v:refname | python3 scripts/version.py filter | head -1 || true)
-          if [ -z "$tag" ]; then echo "::error::No version contains $SHA."; exit 1; fi
+          if [ -z "$tag" ]; then
+            # That Release run made no version: main had moved on, and it started a new run, which releases $SHA too
+            # (started with GITHUB_TOKEN, so its end starts no check). Nothing new to install: the install tests are
+            # skipped (an error here until 5 Dec 2026, a red run for nothing)
+            echo "::notice::No version contains $SHA yet: a later Release run releases it. Install tests skipped."
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           for i in $(seq 1 60); do
             if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' 2>/dev/null | grep -qx "AllSet-$tag-forever.zip"; then
-              echo "AllSet-$tag-forever.zip is published."; exit 0
+              echo "AllSet-$tag-forever.zip is published."; echo "tag=$tag" >> "$GITHUB_OUTPUT"; exit 0
             fi
             sleep 15
           done
@@ -51,18 +61,18 @@ jobs:
 
   macos:
     needs: release
-    if: always() && (github.event_name != 'workflow_run' || needs.release.result == 'success')
+    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-macos.sh
 
   linux:
     needs: release
-    if: always() && (github.event_name != 'workflow_run' || needs.release.result == 'success')
+    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-linux.sh
       - name: Finds a Lutris-style Wine prefix by itself
         run: |
@@ -79,9 +89,9 @@ jobs:
 
   windows:
     needs: release
-    if: always() && (github.event_name != 'workflow_run' || needs.release.result == 'success')
+    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - shell: pwsh
         run: ./scripts/install/tests/test-windows.ps1

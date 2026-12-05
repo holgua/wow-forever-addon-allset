@@ -1,8 +1,8 @@
 # The pull request check that code changes come with test changes (scripts/tests_changed.py).
-# Run by run_tests.py, which defines check() and ADDON_DIR.
+# Run by run_tests.py, which defines check() and REPO.
 import importlib.util as _ilu
 
-_spec = _ilu.spec_from_file_location("tests_changed", os.path.join(ADDON_DIR, "scripts", "tests_changed.py"))
+_spec = _ilu.spec_from_file_location("tests_changed", os.path.join(REPO, "scripts", "tests_changed.py"))
 tc = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(tc)
 

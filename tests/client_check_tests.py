@@ -1,8 +1,8 @@
 # The daily game client check (scripts/client_check.py, run by .github/workflows/client-check.yml).
-# Run by run_tests.py, which defines check() and ADDON_DIR.
+# Run by run_tests.py, which defines check() and REPO.
 import importlib.util as _ilu
 
-_spec = _ilu.spec_from_file_location("client_check", os.path.join(ADDON_DIR, "scripts", "client_check.py"))
+_spec = _ilu.spec_from_file_location("client_check", os.path.join(REPO, "scripts", "client_check.py"))
 cc = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(cc)
 
@@ -26,7 +26,7 @@ check(cc.interface_for("1.61.0.72000") == 16100 and cc.interface_for("2.0.0.1") 
 check(cc.interface_for("1.60.1") is None and cc.interface_for(None) is None and cc.interface_for("1.100.0.5") is None,
       "client check: a version it can't turn into an interface number gives none")
 
-_toc = open(os.path.join(ADDON_DIR, "AllSet.toc"), encoding="utf-8").read()
+_toc = open(os.path.join(REPO, "AllSet.toc"), encoding="utf-8").read()
 check(re.fullmatch(r"\d{5,6}", str(cc.toc_interface(_toc))),
       "client check: reads AllSet.toc's interface number (%s)" % cc.toc_interface(_toc))
 check(cc.toc_interface("## Interface: 16001, 16100\n") == 16100, "client check: the highest number on a list counts")
