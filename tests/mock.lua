@@ -260,6 +260,8 @@ function CLICK_LINK(link) local c = EventRegistry.cbs.SetItemRef; if c then c.fn
 -- time
 TIMERS = {}
 GetTime = function() return NOW end
+EPOCH = 1796428800             -- the calendar time (time()) at NOW = 0: 5 Dec 2026
+time = function() return EPOCH + math.floor(NOW) end
 C_Timer = { After = function(d, fn) TIMERS[#TIMERS + 1] = { due = NOW + d, fn = fn } end }
 function NEXT_DUE()
     local m
