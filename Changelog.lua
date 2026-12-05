@@ -5,6 +5,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "136-alpha", {
+        { "AllSet's tab on the character window", "moves below a new side tab at once (a level-up adds one) and lights or goes dark in the same moment your panel opens or closes." },
+        { "The bag window", "opens left of the details panel when there is no room on its right, instead of over its tabs." },
+    } },
     { "135-alpha", {
         { "Fewer checks, no false orange.", "A player joining or coming back online is checked once for the whole group, also after a fight and when the leader has no AllSet. During a boss encounter, where the game blocks add-on messages, badges keep what AllSet knew instead of turning orange." },
     } },
