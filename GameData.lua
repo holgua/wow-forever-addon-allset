@@ -1,0 +1,102 @@
+-- AllSet: static game data AllSet ships with, Classic's where WoW Forever's isn't checked yet: weapon skills,
+-- weapon masters, class reagents, Healthstones, equip locations. Read by the readers, the rules and the panels.
+local _, ns = ...
+local PR = ns.PR
+
+-- Weapon skills, Shield and Dual Wield too, in the weaponSkills row's bit order (WeaponSkills.lua): a later AllSet
+-- that adds one takes a new key. code (on the panel's side), name, proficiency spell (Classic's IDs, to check in
+-- game), cost in copper at a weapon master: 10s each, Polearms 1g from level 20; Wands come with the class (Mage,
+-- Priest, Warlock), Shield and Dual Wield from the class trainer.
+PR.WEAPON_SKILLS = {
+    { code = "1ha", name = "One-Handed Axes", spell = 196, cost = 1000 },
+    { code = "2ha", name = "Two-Handed Axes", spell = 197, cost = 1000 },
+    { code = "1hm", name = "One-Handed Maces", spell = 198, cost = 1000 },
+    { code = "2hm", name = "Two-Handed Maces", spell = 199, cost = 1000 },
+    { code = "1hs", name = "One-Handed Swords", spell = 201, cost = 1000 },
+    { code = "2hs", name = "Two-Handed Swords", spell = 202, cost = 1000 },
+    { code = "pol", name = "Polearms", spell = 200, cost = 10000, level = 20 },
+    { code = "sta", name = "Staves", spell = 227, cost = 1000 },
+    { code = "dag", name = "Daggers", spell = 1180, cost = 1000 },
+    { code = "fis", name = "Fist Weapons", spell = 15590, cost = 1000 },
+    { code = "bow", name = "Bows", spell = 264, cost = 1000 },
+    { code = "cbw", name = "Crossbows", spell = 5011, cost = 1000 },
+    { code = "gun", name = "Guns", spell = 266, cost = 1000 },
+    { code = "thr", name = "Thrown", spell = 2567, cost = 1000 },
+    { code = "wnd", name = "Wands", spell = 5009 },
+    { code = "shd", name = "Shield", spell = 9116 },
+    { code = "dw", name = "Dual Wield", spell = 674 },
+}
+PR.WEAPON_SKILL_BY_CODE = {}
+for _, w in ipairs(PR.WEAPON_SKILLS) do PR.WEAPON_SKILL_BY_CODE[w.code] = w end
+-- The weapons each class can use, the ones it starts with too (Wowhead's and LFCarry's WoW Forever weapon master
+-- guides, 4 Dec 2026; Druid Polearms left out: the guides disagree). The details panel's bar counts these.
+PR.WEAPON_CLASSES = {
+    WARRIOR = { "1ha", "2ha", "1hm", "2hm", "1hs", "2hs", "pol", "sta", "dag", "fis", "bow", "cbw", "gun", "thr" },
+    PALADIN = { "1ha", "2ha", "1hm", "2hm", "1hs", "2hs", "pol" },
+    HUNTER = { "1ha", "2ha", "1hs", "2hs", "pol", "sta", "dag", "fis", "bow", "cbw", "gun", "thr" },
+    ROGUE = { "1ha", "1hm", "1hs", "dag", "fis", "bow", "cbw", "gun", "thr" },
+    SHAMAN = { "1ha", "2ha", "1hm", "2hm", "sta", "dag", "fis" },
+    DRUID = { "1hm", "2hm", "sta", "dag", "fis" },
+    PRIEST = { "1hm", "sta", "dag", "wnd" },
+    MAGE = { "1hs", "sta", "dag", "wnd" },
+    WARLOCK = { "1hs", "sta", "dag", "wnd" },
+}
+-- The weapon masters of each faction and what each teaches (the same guides)
+PR.WEAPON_MASTERS = {
+    Alliance = {
+        { name = "Buliwyf Stonehand", city = "Ironforge", teaches = { "1ha", "2ha", "1hm", "2hm", "fis", "gun" } },
+        { name = "Woo Ping", city = "Stormwind", teaches = { "1hs", "2hs", "pol", "sta", "dag", "cbw" } },
+        { name = "Bixi Wobblebonk", city = "Ironforge", teaches = { "dag", "cbw", "thr" } },
+        { name = "Ilyenia Moonfire", city = "Darnassus", teaches = { "sta", "dag", "fis", "bow", "thr" } },
+    },
+    Horde = {
+        { name = "Sayoc", city = "Orgrimmar", teaches = { "1ha", "2ha", "sta", "dag", "fis", "bow", "thr" } },
+        { name = "Archibald", city = "Undercity", teaches = { "1hs", "2hs", "pol", "dag", "cbw" } },
+        { name = "Ansekhwa", city = "Thunder Bluff", teaches = { "1hm", "2hm", "sta", "gun" } },
+        { name = "Hanashi", city = "Orgrimmar", teaches = { "1ha", "2ha", "sta", "bow", "thr" } },
+    },
+}
+
+-- The equipment slots each equip location fits (the game's INVTYPE names, INVSLOT numbers), for Pawn's upgrades
+PR.INVTYPE_SLOTS = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 }, INVTYPE_CHEST = { 5 },
+    INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 },
+    INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
+    INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_SHIELD = { 17 },
+    INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
+    INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 }, INVTYPE_TABARD = { 19 },
+}
+
+-- Class reagents (the reagents row, Consumables.lua): the one reagent per class that a dungeon run can't do without,
+-- and nothing else. Hunter: the ammo in the ammo slot (no ammo, no Auto Shot). Warlock: Soul Shard (Healthstone,
+-- Soulstone, summons). Shaman: Ankh (Reincarnation). Druid: the seeds for Rebirth. Spell and item IDs are WoW
+-- Forever's (checked against ReReagent's table, built from the Forever client data, Interface 16001).
+--   label    what the panel and chat call it
+--   ammo     true: count the ammo slot's item, in the bags (INVSLOT_AMMO: to check in game, the modern client has none)
+--   counts   { { item, spells } }: the item is counted (bags only) when this player knows one of its spells; every
+--            counted item adds to the one number (Rebirth: each rank's own seed, only for the ranks learned)
+-- PR.SHARD_SPELLS: the Warlock spells that use a Soul Shard.
+PR.SHARD_SPELLS = { 6366, 17951, 17952, 17953, 6201, 6202, 5699, 11729, 11730, 693, 20752, 20755, 20756, 20757,
+                    2362, 17727, 17728, 698, 17877, 18867, 18868, 18869, 18870, 18871, 6353, 17924, 1098, 11725,
+                    11726, 691, 713, 712, 697 }
+PR.REAGENTS = {
+    HUNTER = { label = "Ammo", ammo = true },
+    WARLOCK = { label = "Soul Shard", counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
+    SHAMAN = { label = "Ankh", counts = { { item = 17030, spells = { 20608, 21169 } } } },
+    DRUID = { label = "Rebirth seeds", counts = {
+        { item = 17034, spells = { 20484 } },     -- Maple Seed, Rebirth rank 1 (level 20)
+        { item = 17035, spells = { 20739 } },     -- Stranglethorn Seed, rank 2 (30)
+        { item = 17036, spells = { 20742 } },     -- Ashwood Seed, rank 3 (40)
+        { item = 17037, spells = { 20747 } },     -- Hornbeam Seed, rank 4 (50)
+        { item = 17038, spells = { 20748 } },     -- Ironwood Seed, rank 5 (60)
+    } },
+}
+
+-- Healthstones by item ID, in every game language: Minor, Lesser, plain, Greater and Major, each with its two
+-- Improved Healthstone versions. WoW Forever's items (endgametools.com/en/wow-forever, gamemaps.net; 5509, 19008 and
+-- 19009 from warcraft.wiki.gg's Healthstone (Classic) page), 3 Dec 2026.
+PR.HEALTHSTONES = {}
+for _, id in ipairs({ 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012,
+                      19013 }) do
+    PR.HEALTHSTONES[id] = true
+end

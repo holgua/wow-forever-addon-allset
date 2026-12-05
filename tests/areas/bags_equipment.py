@@ -32,7 +32,7 @@ o = w34.open(LEAD, LEAD)
 check(G(o, "Bags") == "Bags: Normal bags = 14 of 30 free (47%)", "panel: yourself, no special bags: " + G(o, "Bags"))
 # An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
 w34b = World(party()[:2])
-w34b.clients["Borin Stonehand"].execute("table.remove(AllSet.ITEMS, 3); AllSet.ITEM_BY_NAME.space = nil")
+w34b.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'space' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w34b.check(LEAD)
 check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Normal bags = Unknown, older AllSet"
       and not any(is_kind(m, "K", "space") for _, m, _ in w34b.sent),
@@ -78,7 +78,7 @@ check((fmt(1, 200), fmt(199, 200), fmt(0, 16), fmt(16, 16)) == ("1 of 200 free (
       "0 of 16 free (0%)", "16 of 16 free (100%)"), "percentages are honest at the edges")
 # An AllSet without the bags item
 w35 = World(party()[:3])
-w35.clients["Borin Stonehand"].execute("AllSet.ITEMS[3] = nil; AllSet.ITEM_BY_NAME.bags = nil")
+w35.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'space' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w35.check(LEAD)
 check(V(w35.open(LEAD, "Borin Stonehand"), "Bags/Normal bags") == "Unknown, older AllSet", "an AllSet without bags: Unknown, older AllSet")
 
@@ -295,7 +295,7 @@ check(dec.slots[2].durability is None and dec.lowest.slot == 6 and list(dec.brok
       and dec.slots[8].itemLevel is False and dec.slots[9] is None,
       "decoded: no durability, the lowest item first on a tie, broken items in slot order, a bad entry skipped")
 w38 = World(party()[:3])
-w38.clients["Borin Stonehand"].execute("table.remove(AllSet.ITEMS, 4); AllSet.ITEM_BY_NAME.equipment = nil")
+w38.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'equipment' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w38.check(LEAD)
 check(V(w38.open(LEAD, "Borin Stonehand"), "Equipment/Equipped items") == "Unknown, older AllSet",
       "an AllSet without equipment (0.36 and older): Unknown, older AllSet")
@@ -516,7 +516,7 @@ check((V(w40c.open(LEAD, "Dax Ironfoot"), "Reagents/Count"), V(w40c.open(LEAD, "
       and w40c.look(LEAD, "Dax Ironfoot") == "installed",
       "no ammo slot or spell book in the game: Unknown, not judged")
 w40d = World(reagent_party()[:2])
-w40d.clients["Borin Stonehand"].execute("AllSet.ITEMS[5] = nil; AllSet.ITEM_BY_NAME.reagents = nil")
+w40d.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'reagents' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w40d.check(LEAD)
 check(V(w40d.open(LEAD, "Borin Stonehand"), "Reagents/Count") == "Unknown, older AllSet" and w40d.look(LEAD, "Borin Stonehand") == "installed",
       "an AllSet without reagents: Unknown, older AllSet, not judged")

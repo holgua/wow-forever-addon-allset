@@ -265,8 +265,8 @@ check(all(FP(row) != FP(row.replace(n + ":L", n + ":" + x)) for n in LONG for x 
 c11 = World(addon_party()[:3])
 c11.clients[BORIN].execute("PR.PROTOCOL = 4")
 c11.clients[CIRA].execute('''
-    local item = { name = "townCheck", key = "z", what = "made up", read = function() return "Goldshire" end, decode = function(v) return v end }
-    table.insert(PR.ITEMS, item); PR.ITEM_BY_NAME.townCheck = item
+    local item = { name = "townCheck", key = "z", read = function() return "Goldshire" end, decode = function(v) return v end }
+    table.insert(PR.ITEMS, item); PR.IndexItems()
     PR.RefreshOwnRows()''')
 c11.check(LEAD)
 o = c11.open(LEAD, BORIN)

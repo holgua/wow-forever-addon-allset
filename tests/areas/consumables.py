@@ -261,7 +261,7 @@ check(V(w42.open(LEAD, "Borin Stonehand"), "Consumables/Buff food") == "Unknown,
 fg = next(x for x in open_debug_panel(w42, LEAD, "Cira Moonwhisper")["groups"] if x.startswith("Consumables"))
 check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · network, "), "debug panel: unknown: " + fg)
 w43 = World(party()[:3])
-w43.clients["Borin Stonehand"].execute("AllSet.ITEMS[6] = nil; AllSet.ITEM_BY_NAME.food = nil")
+w43.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'food' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w43.check(LEAD)
 check(G(w43.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Good health potions = Unknown, older AllSet", "an AllSet without food: Unknown, older AllSet")
 fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Consumables"))
@@ -332,7 +332,7 @@ check(G(w45.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff foo
 fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "debug panel: " + fg)
 w46 = World(pet_party())
-w46.clients["Dax Ironfoot"].execute("AllSet.ITEMS[7] = nil; AllSet.ITEM_BY_NAME.petFood = nil")
+w46.clients["Dax Ironfoot"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'petFood' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w46.check(LEAD)
 check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = Unknown, older AllSet",
       "an AllSet without pet food: unknown, older AllSet")

@@ -107,9 +107,9 @@ def extra_items(w, names, n, inline):
         w.clients[name].execute("""
             for i = 1, %d do
                 local key = (%r):sub(i, i)
-                local item = { name = "extra" .. key, key = key, inline = %s, what = "made up",
+                local item = { name = "extra" .. key, key = key, inline = %s,
                                read = function() return %s end, decode = function(v) return v end }
-                table.insert(PR.ITEMS, item); PR.ITEM_BY_NAME[item.name] = item
+                table.insert(PR.ITEMS, item); PR.IndexItems()
             end
             PR.RefreshOwnRows()""" % (n, letters, "true" if inline else "false",
                                        '"unknown-secret"' if inline else '"value of " .. key'))

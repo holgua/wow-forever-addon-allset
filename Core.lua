@@ -32,6 +32,17 @@ function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. t
 function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 local Secret = PR.Secret
 
+-- A whole number 0 or more in base 36, lower case: 1295 is "zz" (the talents, pawn and weaponSkills rows)
+function PR.ToBase36(n)
+    local out = ""
+    repeat
+        local d = n % 36
+        out = ("0123456789abcdefghijklmnopqrstuvwxyz"):sub(d + 1, d + 1) .. out
+        n = math.floor(n / 36)
+    until n == 0
+    return out
+end
+
 -- Your own rows read fresh and stored, the game's view of you read, nothing sent: what your own details panel, bag
 -- window and debug panel show is never older than the moment they draw. nil when the game doesn't know you yet.
 function PR.RefreshSelf()

@@ -18,6 +18,14 @@ Messages.lua
 Settings.lua
 Core.lua
 AddOns.lua
+GameData.lua
+Talents.lua
+Bags.lua
+Equipment.lua
+Consumables.lua
+Pawn.lua
+Trainer.lua
+WeaponSkills.lua
 Items.lua
 Cache.lua
 RowSync.lua
