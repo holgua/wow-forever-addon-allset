@@ -1361,8 +1361,10 @@ check(d["groups"][2] == ("Talents: Unspent talent points = 2{N}; Last class trai
       "panel: talents, and the class trainer not seen yet: " + d["groups"][2])
 N12 = " · network, 2 min 12 s ago"     # the last rows arrive a second after the others: the send queue keeps to 1 a second
 check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 1 · iLvl 24 · 60 of 60 (100%){N}; Neck = Not equipped; "
-      "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 90 of 100 (90%); Waist = Not equipped; "
-      "Legs = Not equipped; Feet = Not equipped; Wrist = Not equipped; Hands = Not equipped; Finger 1 = Not equipped; "
+      "Shoulder = Gear 3 · iLvl 20 · 50 of 50 (100%); Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 90 of 100 (90%); "
+      "Waist = Gear 6 · iLvl 20 · 30 of 30 (100%); Legs = Gear 7 · iLvl 20 · 65 of 65 (100%); "
+      "Feet = Gear 8 · iLvl 20 · 40 of 40 (100%); Wrist = Gear 9 · iLvl 20 · 30 of 30 (100%); "
+      "Hands = Gear 10 · iLvl 20 · 30 of 30 (100%); Finger 1 = Not equipped; "
       "Finger 2 = Not equipped; Trinket 1 = Not equipped; Trinket 2 = Not equipped; Back = Not equipped; "
       "Main Hand = Gear 16 · iLvl 30 · 80 of 105 (76%); Off Hand = Not equipped; Ranged = Not equipped; "
       "Tabard = Not equipped").replace("{N}", N)
@@ -1390,9 +1392,10 @@ check(cache.startswith("Cache: Values = %d · %d local, %d network; Size = " % t
 EVERY = r"(once|all at once|more than 10 a second|every [\d.]+ (s|min|h))"
 COUNTED = r"[\w.]+ = (0 {n}s|1 {n} · once|\d+ {n}s · " + EVERY + ")"
 SUB = lambda n: "; ".join([COUNTED.format(n=n)] * 3)
-# The last write: the names, qualities, required levels and icons of Cira's items, which her panel looked up when it
-# opened (icons last)
-check(re.search(r"; Size = \d+\.\d KB; Last update = 0 s ago · game\.itemIcons, Cira Moonwhisper; "
+# The last write: the names, qualities, required levels and icons of the group's items, looked up for Condition when the
+# check's summary was made (5 Dec 2026: readiness follows Condition, which needs their levels; until then only when
+# Cira's panel opened), Arin's last
+check(re.search(r"; Size = \d+\.\d KB; Last update = 2 min 10 s ago · game\.itemIcons, Arin Lightbringer; "
                 r"Oldest value = 2 min 13 s ago · addons, Arin Lightbringer; "
                 r"Players in sync = 3 of 5 · Missing: Dax Ironfoot \(No AllSet\), Eli Dawnshade \(Offline\); "
                 r"\[Unknown values\]; None = ; "
@@ -1691,7 +1694,7 @@ check(len(rows) == 2 and all(len(m) <= 255 for m in rows)
       and any(m.endswith(";1:50001:24:-,5:50005:27:50/100,8:50008:20:0/40,10:50010:20:0/35,16:50016:30:-") for m in rows),
       "equipment: one row in one part per player, slot:item ID:item level:durability, - without durability: %r" % rows)
 check(not any(wire(m)[1].get("item", "").startswith("?") for _, m, _ in w36.sent), "no durability or itemLevels rows")
-check(w36.look(LEAD, "Borin Stonehand") == "notready", "Chest at 18%: Borin is not ready")
+check(w36.look(LEAD, "Borin Stonehand") == "notready", "Condition 26% (chest at 18%, empty slots): Borin is not ready")
 check(w36.look(LEAD, "Arin Lightbringer") == "installed", "every item above 30%: green")
 o = w36.open(LEAD, "Borin Stonehand")
 check(G(o, "Equipment").split("; Pawn upgrades = ")[0] == "Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 (87%); Neck = Not equipped; "
@@ -1709,12 +1712,15 @@ check(G(o, "Equipment") == "Equipment: Equipped items = None", "no AllSet: one r
 o = w36.open(LEAD, "Eli Dawnshade")
 check(G(o, "Equipment").startswith("Equipment: "), "offline: the category is in the same place")
 line = w36.prints(LEAD)[-1]
-check("Not ready: Borin Stonehand (Chest at 18% durability), Cira Moonwhisper (Feet, Hands broken)." in line,
+# Readiness follows Condition (Holger, 5 Dec 2026), the whole character's as the details panel shows it: Borin's chest
+# at 18% and five empty slots he could fill, Cira's broken feet and hands, both red
+check("Not ready: Borin Stonehand (Condition 26% (min. 30%)), Cira Moonwhisper (Condition 25% (min. 30%))." in line,
       "chat line: " + line)
 w36.post(LEAD)
 posted = [m for _, m, _ in w36.chat]
-check("AllSet: Borin Stonehand: repair (Chest at 18% durability)." in posted
-      and "AllSet: Cira Moonwhisper: repair (Feet, Hands broken)." in posted, "post to group: %r" % posted)
+check("AllSet: Borin Stonehand: repair or replace gear (Condition 26% (min. 30%))." in posted
+      and "AllSet: Cira Moonwhisper: repair or replace gear (Condition 25% (min. 30%))." in posted,
+      "post to group: %r" % posted)
 d = open_panel(w36, LEAD, "Borin Stonehand")
 check(re.match(r"Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 \(87%\) · network, \d+ s ago; Neck = Not equipped; "
                r"Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 \(18%\); ",
@@ -1730,7 +1736,7 @@ check(w36.g(LEAD).PR.cacheWrites["game.itemNames"].n == writes, "the open panel 
 # The leader's minimum: on, off, a percentage (saved only when it isn't 30)
 w36.rule(LEAD, "durability", True, 15)
 check(w36.look(LEAD, "Borin Stonehand") in ("installed", None) and saved(w36.g(LEAD), "durabilityMin") == 15,
-      "minimum 15%: Chest at 18% passes, saved")
+      "minimum 15%: Condition 26% passes, saved")
 w36.rule(LEAD, "durability", False)
 check(w36.look(LEAD, "Cira Moonwhisper") != "notready"
       and V(open_panel(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)",
@@ -1857,7 +1863,7 @@ check(re.match(r"Not equipped · network, ", d["rows"]["Equipment/Head"])
       "nothing equipped: every slot Not equipped: " + d["groups"][3])
 w37.g(LEAD).PR.ShowDebugPanel(w37.guid(LEAD))
 cache = w37.cache(LEAD)
-check("Borin Stonehand = equipment · durability unknown: Head, Chest, Main Hand" in cache
+check("Borin Stonehand = equipment · durability unknown: Head, Shoulder, Chest, Waist, Legs, Feet, Wrist, Hands, Main Hand" in cache
       and "Cira Moonwhisper = equipment · the game has no API for it" in cache,
       "panel: Cache: unknown durability per slot, and a row the game has no API for: " + cache)
 # A secret durability or item ID (restricted content): "?" on the wire, unknown in the panel, not judged
@@ -1866,7 +1872,8 @@ w37.clients["Arin Lightbringer"].execute("""SAVED_DUR, SAVED_ID = GetInventoryIt
     GetInventoryItemDurability = function() return SECRET, SECRET end
     GetInventoryItemID = function(_, slot) if slot == 5 then return SECRET end return SAVED_ID(_, slot) end""")
 gb37.PR.RefreshOwnRows("equipment")
-check(gb37.PR.OwnRow("equipment").value == "1:50001:24:?,5:?:27:?,16:50016:30:?",
+check(gb37.PR.OwnRow("equipment").value == "1:50001:24:?,3:50003:20:?,5:?:27:?,6:50006:20:?,7:50007:20:?,8:50008:20:?,"
+      "9:50009:20:?,10:50010:20:?,16:50016:30:?",
       "secret durability and item ID: ? on the wire: " + gb37.PR.OwnRow("equipment").value)
 dec = gb37.PR.ITEM_BY_NAME.equipment.decode(gb37.PR.OwnRow("equipment").value)
 check(dec.known and dec.slots[5].itemID is False and dec.slots[1].durability is False and dec.lowest is None
@@ -1917,6 +1924,7 @@ check(g39.PR.QueueSize() == 0 and dict(g39.REFUSED.items()).get("throttle", 0) =
 # empty slot
 p39b = party()[:4]
 p39b[1]["equipped"] = {1: 24, 3: 22, 5: 27, 16: 31, 17: 19, 19: 1}
+p39b[1]["durability"] = {1: [60, 60], 5: [90, 100], 16: [80, 105]}      # shoulders, off hand and tabard without
 p39b[2]["no_item_level"] = True
 w39b = World(p39b)
 w39b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w39b.run(4)
@@ -1982,15 +1990,28 @@ REINCARNATION, REBIRTH = [20608], [20484, 20739]
 SHARD_SPELLS = [6201, 697]          # Create Healthstone, Summon Voidwalker
 
 
+def full_gear(level):
+    """Every slot but shirt and tabard filled with an item of the player's level, armour and weapons in good repair:
+    Condition 100%, so a fixture about something else isn't not ready for its gear (Condition decides, 5 Dec 2026)"""
+    dur = {s: [50, 50] for s in (1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18)}
+    return dict(durability=dur, equipped={s: level for s in list(dur) + [2, 11, 12, 13, 14, 15]})
+
+
+def geared(members):
+    for m in members:
+        m.update(full_gear(m.get("level", 20)))
+    return members
+
+
 def reagent_party():
-    return [dict(name="Arin Lightbringer", cls="WARRIOR", addon=True, role="TANK", level=40),
+    return geared([dict(name="Arin Lightbringer", cls="WARRIOR", addon=True, role="TANK", level=40),
             dict(name="Borin Stonehand", cls="SHAMAN", addon=True, role="HEALER", level=40, spells=REINCARNATION,
                  items={17030: 0}),
             dict(name="Cira Moonwhisper", cls="DRUID", addon=True, role="HEALER", level=30, spells=REBIRTH,
                  items={17034: 2, 17035: 3, 17036: 5}),
             dict(name="Dax Ironfoot", cls="HUNTER", addon=True, role="DAMAGER", level=40, ammo=False),
             dict(name="Eli Dawnshade", cls="WARLOCK", addon=True, role="DAMAGER", level=40, spells=SHARD_SPELLS,
-                 items={6265: 14})]
+                 items={6265: 14})])
 
 
 w40 = World(reagent_party())
@@ -2089,6 +2110,46 @@ w40d.clients["Borin Stonehand"].execute("AllSet.ITEMS[5] = nil; AllSet.ITEM_BY_N
 w40d.slash(LEAD, ""); w40d.run(3.5)
 check(V(w40d.open(LEAD, "Borin Stonehand"), "Reagents/Count") == "Unknown, older AllSet" and w40d.look(LEAD, "Borin Stonehand") == "installed",
       "an AllSet without reagents: Unknown, older AllSet, not judged")
+
+# 40b. Readiness follows Condition (Holger, 5 Dec 2026, "Condition over Durability"): the rule reads the same Condition
+# the details panel shows, nobody's panel open. Borin, level 40, in level 20 gear fully repaired: every item Old, red,
+# not ready. Cira, level 20 in gear of her level, her chest broken: one item at 0%, Condition still green, ready.
+p40e = party()[:3]
+p40e[1].update(full_gear(20)); p40e[1]["level"] = 40
+p40e[2].update(full_gear(20)); p40e[2]["durability"][5] = [0, 50]
+w40e = World(p40e)
+w40e.slash(LEAD, ""); w40e.run(4)
+gl40e = w40e.g(LEAD)
+b40e, c40e = w40e.guid("Borin Stonehand"), w40e.guid("Cira Moonwhisper")
+v40e = gl40e.PR.Violation(b40e, "durability")
+check(w40e.look(LEAD, "Borin Stonehand") == "notready" and v40e.condition == 0 and v40e.min == 30
+      and gl40e.PR.Get(b40e, "game.itemRequiredLevels") is not None,
+      "condition rule: old gear, fully repaired, is red and not ready, its item levels looked up without a panel open")
+check(w40e.look(LEAD, "Cira Moonwhisper") == "installed" and gl40e.PR.Violation(c40e, "durability") is None,
+      "condition rule: one broken item in otherwise good gear leaves Condition green: ready (durability alone made "
+      "her not ready until 5 Dec 2026)")
+line = w40e.prints(LEAD)[-1]
+check("Not ready: Borin Stonehand (Condition 0% (min. 30%))." in line and "Cira" not in line.split("Not ready:")[1],
+      "condition rule: the chat line says Condition and its minimum: " + line)
+w40e.post(LEAD)
+check("AllSet: Borin Stonehand: repair or replace gear (Condition 0% (min. 30%))." in [m for _, m, _ in w40e.chat],
+      "condition rule: the post tells him what to do")
+# The panel and the rule agree: the details panel's Condition is the rule's
+gl40e.PR.ShowDetailsPanel(b40e); w40e.run(0.6)
+check(w40e.details(LEAD)["rows"].get("Equipment/Condition") == "0%",
+      "condition rule: the details panel shows the same Condition, 0%")
+gl40e.PR.HideDetailsPanel()
+# PR.WearTotals, the rule's, is PR.SlotWear's totals without the slots; a leader's minimum moves the red line for both
+tw40e = gl40e.PR.WearTotals(c40e)
+sw40e = gl40e.PR.SlotWear(c40e)
+check(tw40e.slots is None and sw40e.slots is not None
+      and (tw40e.total, tw40e.n, tw40e.empty, tw40e.reds) == (sw40e.total, sw40e.n, sw40e.empty, sw40e.reds),
+      "WearTotals: the same totals as SlotWear, no slot tables (14 KB a player)")
+w40e.rule(LEAD, "durability", True, 1)
+check(w40e.look(LEAD, "Borin Stonehand") == "notready", "condition rule: a minimum of 1%: Borin's 0% is still below it")
+w40e.rule(LEAD, "durability", False)
+check(w40e.look(LEAD, "Borin Stonehand") == "installed", "condition rule off: Borin's old gear is shown, not judged")
+w40e.rule(LEAD, "durability", True, 30)
 
 # 41. Consumables: buff food, plain food and drinks that fit each player's level, counted on their own client
 def food_party():
@@ -3892,7 +3953,7 @@ check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
                            "Good health potions = Unknown; Good mana potions = Unknown",
-                           "Equipment: Equipped items = Unknown"],
+                           "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
 check(not dd["icons"] and not dd["textColors"], "details: unknown rows: no icon, no colour: %r" % dd["icons"])
 # Unspent talent points: one is already too many
@@ -4733,10 +4794,11 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
 w48.slash(LEAD, ""); w48.run(4)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Spells to learn = 3; "
-      "Weapon skills = 0 / 4"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18, new spells; "
+      "Spells to learn = 3; Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
-      "trainer: a spell came in after the visit: Level 18 in red: %r %r" % (dp["groups"][1], dp["textColors"]))
+      "trainer: a spell came in after the visit: \"Level 18, new spells\" in red, the words say it, not the colour alone "
+      "(Holger's pick A, 5 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
 
 # The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost
@@ -5421,7 +5483,7 @@ check(kinds == {"Q": 1, "A": 39, "K": 12, "I": 240},
 check(per_sender[RL] <= 15 and max(v for k, v in per_sender.items() if k != RL) <= 9,
       "budget: first check: the checker sends at most 15 messages, everyone else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 34500, "budget: first check in a raid of 40 is at most 34.5 KB (raised from 34.4 KB on 4 Dec 2026 for the talents fingerprint in every answer, its row only while a details panel shows the player; raised from 34.0 KB the same day for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 38600, "budget: first check in a raid of 40 is at most 38.6 KB (raised from 34.5 KB on 5 Dec 2026, no change to the protocol: the fake client's players now wear six more armour items, about 100 bytes more per equipment row, 4.1 KB for 40, because readiness follows Condition and a player in three items was always not ready; raised from 34.4 KB on 4 Dec 2026 for the talents fingerprint in every answer, its row only while a details panel shows the player; raised from 34.0 KB the same day for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -5838,7 +5900,8 @@ check(c6.look(LEAD, CIRA) == "installed", "encounter: Cira's row is whispered to
 for n in c6.clients:
     c6.g(n).SECRET_UNITS = False
 c6.g(BORIN).LOCKDOWN = True
-c6.g(BORIN).DURABILITY[5][1] = 10
+for _slot in (1, 3, 5, 7, 16):      # head, shoulders, chest, legs and main hand broken: Condition red
+    c6.g(BORIN).DURABILITY[_slot][1] = 0
 c6.fire(BORIN, "UPDATE_INVENTORY_DURABILITY"); c6.run(90)
 check(c6.look(LEAD, BORIN) == "installed", "boss fight: Borin's F message is blocked")
 c6.g(BORIN).LOCKDOWN = False; c6.run(5)
@@ -6286,10 +6349,10 @@ check(notes and len(notes) <= 300 and "..." not in notes and "\u2026" not in not
 check("X-Notes-Checked" not in toc,
       "toc: no X-Notes-Checked (a branch from before changelog fragments): end your changes/ file with "
       "\"Notes: reread\" instead")
-# The Notes name the durability rule's minimum: it must be the one AllSet ships with
+# The Notes name the Condition rule's minimum (the durability rule in code): it must be the one AllSet ships with
 _rules_src = open(os.path.join(ROOT, "Rules.lua"), encoding="utf-8").read()
 _min = re.search(r"settings = \{ enabled = true, min = (\d+) \}", _rules_src).group(1)
-check(("below %s%% durability" % _min) in notes,
+check(("Condition below %s%%" % _min) in notes,
       "toc: Notes say the durability minimum AllSet ships with (%s%%): %r" % (_min, notes))
 
 # ---------------------------------------------------------------------------

@@ -161,9 +161,11 @@ end
 --   total: the weighted average of the counted items' wear & tear and of the empty slots to fill (at 100), nil when
 --     none counts; worstSlot, worst: the item with the most; reds: how many items are red (the wear grade's "bad");
 --     n: how many items count; empty: how many empty slots count.
-local function Compute(row, class, level, quals, reqs, locs, upgrades, skills, red)
+-- detail: with slots (the details panel's one player); without, only the totals (the rule, for every player: the
+-- slots' tables are about 14 KB a player)
+local function Compute(row, class, level, quals, reqs, locs, upgrades, skills, red, detail)
     if not (row and row.known) then return nil end
-    local out = { slots = {}, reds = 0, n = 0, empty = 0, red = red }
+    local out = { slots = detail and {} or nil, reds = 0, n = 0, empty = 0, red = red }
     local sum, weights = 0, 0
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
@@ -173,8 +175,10 @@ local function Compute(row, class, level, quals, reqs, locs, upgrades, skills, r
             local q = s.itemID and quals and quals[s.itemID]
             local limit = PR.AgeLimit(level, q)
             local wear, a, w = PR.WearAndTear(age, s.durability, limit, red)
-            out.slots[slot] = { item = s, weight = k, quality = q, age = age, req = req, limit = limit,
-                                wear = wear, a = a, w = w }
+            if detail then
+                out.slots[slot] = { item = s, weight = k, quality = q, age = age, req = req, limit = limit,
+                                    wear = wear, a = a, w = w }
+            end
             if wear and k > 0 then
                 sum, weights, out.n = sum + wear * k, weights + k, out.n + 1
                 if PR.Grade and PR.Grade("wear", wear, red) == "bad" then out.reds = out.reds + 1 end
@@ -182,7 +186,7 @@ local function Compute(row, class, level, quals, reqs, locs, upgrades, skills, r
             end
         else
             local fill = Fillable(slot, row, upgrades, class, level, locs, skills)
-            out.slots[slot] = { weight = k, fill = fill, unusable = Unusable(slot, skills, upgrades, class) }
+            if detail then out.slots[slot] = { weight = k, fill = fill, unusable = Unusable(slot, skills, upgrades, class) } end
             if fill then sum, weights, out.empty = sum + 100 * k, weights + k, out.empty + 1 end
         end
     end
@@ -190,40 +194,55 @@ local function Compute(row, class, level, quals, reqs, locs, upgrades, skills, r
     return out
 end
 
--- PR.SlotWear(guid): the table above for a player's equipment row as the cache holds it, worked out again only when
--- one of its inputs changed: the equipment, pawn and weaponSkills rows, the class, the level, the item data the game
--- gave (qualities, required levels, equip locations) and the red limit (the durability rule's minimum). The cache
--- puts a new table in whenever a row or item data changes (a row is decoded anew per fingerprint, the item data is
--- made anew when an item is added or gone), so comparing them by identity is comparing their fingerprints and
--- updatedAt. The panel redraws twice a second; this is what keeps that from being four loops of work each time.
-local memo = {}                 -- [guid] = { inputs..., out }
-local memoCount = 0
-local KEYS = { "row", "class", "level", "quals", "reqs", "locs", "upgrades", "skills", "red" }
-local inputs = {}               -- reused
-function PR.SlotWear(guid)
-    if not guid then return nil end
+-- PR.SlotWear(guid): the table above for a player's equipment row as the cache holds it, and PR.WearTotals(guid): the
+-- same without slots. Each is worked out again only when one of its inputs changed: the equipment, pawn and
+-- weaponSkills rows, the class, the level, the item data the game gave (qualities, required levels, equip locations)
+-- and the red limit (the durability rule's minimum). The cache puts a new table in whenever a row or item data changes
+-- (a row is decoded anew per fingerprint, the item data is made anew when an item is added or gone), so comparing them
+-- by identity is comparing their fingerprints and updatedAt. The panel redraws twice a second and the rule runs for
+-- every player on every look; this keeps that from being work each time.
+-- SlotWear keeps one player's (the details panel shows one at a time); WearTotals one small table per equipment row,
+-- weakly: when a player leaves and the cache lets go of their row, it goes with it.
+-- (WearTotals' tables are found by the row, and never hold it: in the game's Lua 5.1 a weak key that its own value holds
+-- is never let go)
+local KEYS = { "class", "level", "quals", "reqs", "locs", "upgrades", "skills", "red" }
+local function Inputs(guid, into)
     local up = PR.Row(guid, "pawn")
-    inputs.row, inputs.class, inputs.level = PR.Row(guid, "equipment"), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
-    inputs.quals, inputs.reqs = PR.Get(guid, "game.itemQualities"), PR.Get(guid, "game.itemRequiredLevels")
-    inputs.locs, inputs.upgrades = PR.Get(guid, "game.itemEquipLocs"), up and up.known and up.slots or false
-    inputs.skills, inputs.red = PR.Row(guid, "weaponSkills"), RedLimit()
-    local m = memo[guid]
-    if m then
-        local same = true
-        for _, k in ipairs(KEYS) do
-            if m[k] ~= inputs[k] then same = false; break end
-        end
-        if same then return m.out end
-    else
-        if memoCount >= 60 then memo, memoCount = {}, 0 end   -- players who left: start again, it costs one compute each
-        m = {}
-        memo[guid], memoCount = m, memoCount + 1
+    into.row, into.class, into.level = PR.Row(guid, "equipment"), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
+    into.quals, into.reqs = PR.Get(guid, "game.itemQualities"), PR.Get(guid, "game.itemRequiredLevels")
+    into.locs, into.upgrades = PR.Get(guid, "game.itemEquipLocs"), up and up.known and up.slots or false
+    into.skills, into.red = PR.Row(guid, "weaponSkills"), RedLimit()
+    return type(into.row) == "table" and into.row.known
+end
+local function Same(m, inputs)
+    for _, k in ipairs(KEYS) do
+        if m[k] ~= inputs[k] then return false end
     end
+    return true
+end
+local function Keep(m, inputs, detail)
     for _, k in ipairs(KEYS) do m[k] = inputs[k] end
     m.out = Compute(inputs.row, inputs.class, inputs.level, inputs.quals, inputs.reqs, inputs.locs, inputs.upgrades,
-                    inputs.skills, inputs.red)
-    PR.slotWearComputes = (PR.slotWearComputes or 0) + 1
+                    inputs.skills, inputs.red, detail)
     return m.out
+end
+local inputs = {}               -- reused
+local full = {}                 -- the one player's with slots
+function PR.SlotWear(guid)
+    if not (guid and Inputs(guid, inputs)) then return nil end
+    if full.guid == guid and full.row == inputs.row and Same(full, inputs) then return full.out end
+    full.guid, full.row = guid, inputs.row
+    PR.slotWearComputes = (PR.slotWearComputes or 0) + 1
+    return Keep(full, inputs, true)
+end
+local totals = setmetatable({}, { __mode = "k" })      -- [equipment row] = { inputs..., out }
+function PR.WearTotals(guid)
+    if not (guid and Inputs(guid, inputs)) then return nil end
+    if full.guid == guid and full.row == inputs.row and Same(full, inputs) then return full.out end
+    local m = totals[inputs.row]
+    if m and Same(m, inputs) then return m.out end
+    if not m then m = {}; totals[inputs.row] = m end
+    return Keep(m, inputs, false)
 end
 
 -- The whole character's wear & tear: the total (nil when no item counts), the worst item's slot and its wear & tear,
@@ -235,9 +254,9 @@ function PR.TotalWear(guid, row)
         local up = PR.Row(guid, "pawn")
         t = Compute(row, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"), PR.Get(guid, "game.itemQualities"),
                     PR.Get(guid, "game.itemRequiredLevels"), PR.Get(guid, "game.itemEquipLocs"),
-                    up and up.known and up.slots or false, PR.Row(guid, "weaponSkills"), RedLimit())
+                    up and up.known and up.slots or false, PR.Row(guid, "weaponSkills"), RedLimit(), false)
     else
-        t = PR.SlotWear(guid)
+        t = PR.WearTotals(guid)
     end
     if not (t and t.total) then return nil end
     return t.total, t.worstSlot, t.worst, t.reds, t.n, t.empty

@@ -143,7 +143,8 @@ local TALENTS_TIP = { item = "talents", title = "Talent trees" }
 PR.TALENTS_TIP = TALENTS_TIP
 
 -- The class trainer (Holger, 4 Dec 2026), two rows under Unspent talent points. Last class trainer visit: "Level 16",
--- red when a trainer spell came in after it (forgotten or due, the same to a leader), green otherwise. Available
+-- green; "Level 16, new spells", red, when a trainer spell came in after it (forgotten or due, the same to a leader;
+-- Holger's pick A, 5 Dec 2026: the words say it, not the colour alone; the same "Level 16" in red until then). Available
 -- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
 -- white (leaving a spell out is the player's choice); its tooltip lists them. Both "Unknown" before AllSet saw the
 -- player at their class trainer, and for an AllSet without these rows; "Checking..." while the row is on its way.
@@ -158,8 +159,9 @@ local function TrainerRows(rows, guid)
         Add(rows, SPELLS_KEY, why)
         return
     end
-    visitText[t.visit] = visitText[t.visit] or ("Level " .. t.visit)
-    pool.KeyTip(Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, TextColor("trainer", t.new)), TALENTS_TIP)
+    local key = t.new and -t.visit or t.visit
+    visitText[key] = visitText[key] or ("Level " .. t.visit .. (t.new and ", new spells" or ""))
+    pool.KeyTip(Look(Add(rows, VISIT_KEY, visitText[key]), nil, TextColor("trainer", t.new)), TALENTS_TIP)
     if t.count == 0 then
         pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, TextColor("spells", 0)), SPELLS_TIP)
     else
@@ -1072,8 +1074,9 @@ end
 -- "Wear & tear" until then, which read backwards with 100% good)
 local function EquipmentGroup(guid)
     local row = PR.Row(guid, "equipment")
-    if not row then return One("Equipment", "Equipped items", Status(guid, "equipment")) end
-    if not row.known then return One("Equipment", "Equipped items", NOT_GIVEN) end
+    -- without the row: Condition says why, where its value would be (reliable location; "Equipped items" until 5 Dec 2026)
+    if not row then return One("Equipment", "Condition", Status(guid, "equipment")) end
+    if not row.known then return One("Equipment", "Condition", NOT_GIVEN) end
     local rows = L()
     local sw = PR.SlotWear(guid)
     local total = sw and sw.total

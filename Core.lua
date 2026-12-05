@@ -250,10 +250,10 @@ function PR.NotReadyInfo(guid)
     return { problems = a and a.problems, points = t and t.points, durability = d, reagent = r and r.label }
 end
 
--- "Chest at 18% durability", "Hands, Feet broken"
+-- "Condition 25% (min. 30%)": the whole character's, as the details panel shows it (Holger, 5 Dec 2026; "Chest at 18%
+-- durability" or "Hands, Feet broken" until then)
 function PR.DurabilityText(v)
-    if #v.broken > 0 then return table.concat(v.broken, ", ") .. " broken" end
-    return ("%s at %d%% durability"):format(v.slot, v.percent)
+    return ("Condition %d%% (min. %d%%)"):format(v.condition, v.min)
 end
 
 -- "2 unspent talent points", "1 unspent talent point"
@@ -294,6 +294,7 @@ end
 
 -- A row arrived: a late one corrects the last result; one the player changed gets a chat line
 function PR.OnRowArrived(guid)
+    PR.RefreshItemNames(guid)               -- a new equipment row: the levels and qualities Condition's age needs
     local check = PR.check
     if check and check.done then PR.last = PR.Summary(check.roster) end
     local before = PR.Get(guid, "check.watch")
@@ -464,6 +465,7 @@ end
 function PR.Summary(roster)
     local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {}, required = #PR.Required() }
     for _, m in ipairs(roster) do
+        PR.RefreshItemNames(m.guid)         -- the levels and qualities Condition's age needs (Wear.lua)
         local state = PR.Look(m.guid)
         local name = PR.Get(m.guid, "game.displayName") or m.name or m.unit
         if state == "installed" or (state == "checking" and PR.Get(m.guid, "allset.state") == "yes") then
@@ -541,7 +543,7 @@ local function NotReadyLines(s)
             end
         end
         if x.points then todo[#todo + 1] = "spend " .. PR.TalentPointsText(x.points) end
-        if x.durability then todo[#todo + 1] = "repair (" .. PR.DurabilityText(x.durability) .. ")" end
+        if x.durability then todo[#todo + 1] = "repair or replace gear (" .. PR.DurabilityText(x.durability) .. ")" end
         if x.reagent then todo[#todo + 1] = "restock " .. x.reagent end
         local head = CHAT_TAG .. x.name .. ": "
         if #todo > 0 then
