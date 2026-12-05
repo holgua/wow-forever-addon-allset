@@ -10,6 +10,19 @@
 
 **How strict the fake client is** (5 Dec 2026, from the release pipeline and test client review). A fake widget has the mock's methods and, per widget type, the game methods AllSet calls only for their effect on screen (`GAME_METHODS` in `mock.lua`, checked against Forever 1.60.1's `Blizzard_APIDocumentationGenerated`); anything else is nil, as in the game, so a misspelt method errors and a field AllSet never set is nil (until then every unknown key was a working no-op function: `not f.topTab` was false, and the debug panel's saved tab after a reload was never tested). A new game method AllSet calls goes into `GAME_METHODS` for the widget types that have it. Secrets follow the game (warcraft.wiki.gg, "Secret aspects"): `type()` gives the real type (`SECRET` a number, `SECRET_STRING` a name or GUID, `SECRET_BOOL`), and arithmetic, ordering, indexing and calling one are errors; concatenating one gives a secret string. Each fake player draws from its own `math.random` (`RANDOM_SEED`), so a scenario doesn't change the ones after it; the tests' Lua takes it from the C library, one sequence for the whole file before. Events reach every frame that registered them, of any type. luacheck's `wow_lua` std leaves out `io`, `debug`, `package`, `require`, `loadfile`, `dofile` and all of `os` but `time`, `date` and `clock`, which the tests' Lua has and the game doesn't.
 
+## Writing a check
+
+`check(cond, name, detail)` records one check. The name says what must hold and stays the same from run to run: put
+values in `detail`, which is printed under a failed check only (a Lua table is printed as the lists and dicts it holds,
+never as an address). Two helpers say what failed by themselves:
+
+- `check_eq(got, expected, name)`: got must equal expected (Lua tables compared as lists and dicts); a failure prints
+  what was expected and what came, and for two dicts each key that differs.
+- `check_all(name, part=cond, ...)`: every part must hold; a failure names the parts that were false. Use it instead of
+  joining conditions with `and`.
+
+New checks use these; older checks move over when their part of the tests is changed.
+
 ## Which tests a change needs (Holger, 3 Dec 2026)
 
 Every change to code (Lua, `AllSet.toc`, `Media/`, `scripts/`) comes in the same pull request with the tests that cover it, of each kind that applies:

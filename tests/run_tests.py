@@ -23,8 +23,59 @@ results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
 
 
-def check(cond, name):
-    results.append((bool(cond), name))
+def check(cond, name, detail=None):
+    """One check. name says what must hold and stays the same from run to run; detail (printed under a failed check
+    only) says what was found, so values go there, not into the name."""
+    if detail is not None and not isinstance(detail, str):
+        detail = repr(lua_plain(detail))
+    results.append((bool(cond), name, detail))
+
+
+def lua_plain(v, depth=6):
+    """A value as a failure line shows it: a Lua table as a list (keys 1..n) or a dict, nested tables too, so a
+    detail never prints a table's address"""
+    if lua51.lua_type(v) == "table":
+        if depth <= 0:
+            return "{...}"
+        d = {k: lua_plain(x, depth - 1) for k, x in v.items()}
+        if d and all(isinstance(k, int) for k in d) and sorted(d) == list(range(1, len(d) + 1)):
+            return [d[i] for i in range(1, len(d) + 1)]
+        return d
+    if lua51.lua_type(v) is not None:
+        return "<Lua %s>" % lua51.lua_type(v)
+    if isinstance(v, dict):
+        return {k: lua_plain(x, depth - 1) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return type(v)(lua_plain(x, depth - 1) for x in v)
+    return v
+
+
+def differences(got, expected):
+    """What differs between two values, in words: the keys of two dicts that differ, or both values"""
+    if isinstance(got, dict) and isinstance(expected, dict):
+        out = []
+        for k in sorted(set(got) | set(expected), key=repr):
+            if k not in got:
+                out.append("%r missing (expected %r)" % (k, expected[k]))
+            elif k not in expected:
+                out.append("%r not expected (got %r)" % (k, got[k]))
+            elif got[k] != expected[k]:
+                out.append("%r: expected %r, got %r" % (k, expected[k], got[k]))
+        return "; ".join(out)
+    return "expected %r, got %r" % (expected, got)
+
+
+def check_eq(got, expected, name):
+    """got must equal expected; Lua tables are compared as the lists and dicts they hold. A failure prints what was
+    expected and what came."""
+    got, expected = lua_plain(got), lua_plain(expected)
+    check(got == expected, name, None if got == expected else differences(got, expected))
+
+
+def check_all(name, **parts):
+    """Every part must hold; a failure names the parts that didn't: check_all("bags: ...", free=f == 3, total=t == 16)"""
+    false = [k for k, v in parts.items() if not v]
+    check(not false, name, "false: " + ", ".join(false) if false else None)
 
 
 # ---------------------------------------------------------------------------
@@ -3872,7 +3923,6 @@ sw_set = cp.eval("""function(class, level, slots, quals, reqs, locs, pawn, skill
     return row end""")
 SWG = "Player-0-WEAR"
 sw = lambda: cp.eval("PR.SlotWear('%s')" % SWG)
-T = lambda d: {k: d[k] for k in d}
 same = cp.eval("function(a, b) return rawequal(a, b) end")
 # Heirloom (quality 7): always new; a ring (no durability): judged by age alone; a shirt that requires no level: no
 # age, counts for nothing
@@ -3883,17 +3933,17 @@ r = sw()
 chest, ring, shirt = r.slots[5], r.slots[11], r.slots[4]
 lim30 = cp.eval("PR.AgeLimit(30, 2)")
 check(chest.age == 0 and chest.a == 0 and round(chest.w, 3) == 60 and round(chest.wear, 3) == 60 and chest.weight == 1,
-      "wear: an Heirloom is always new; its wear & tear is what its durability lost: %r" % (T(chest),))
+      "wear: an Heirloom is always new; its wear & tear is what its durability lost", lua_plain(chest))
 check(ring.age == 5 and ring.w is None and round(ring.wear, 3) == round(cp.eval("PR.AgeWear(5, nil, %r)" % lim30), 3)
       and ring.limit == lim30 and ring.weight == 0.55,
-      "wear: a ring has no durability: its wear & tear is its age's share: %r" % (T(ring),))
+      "wear: a ring has no durability: its wear & tear is its age's share", lua_plain(ring))
 check(shirt.age is False and shirt.wear is None and shirt.weight == 0,
-      "wear: a shirt that requires no level has no age and counts for nothing: %r" % (T(shirt),))
+      "wear: a shirt that requires no level has no age and counts for nothing", lua_plain(shirt))
 fills = sum(r.slots[s].weight for s in range(1, 20) if r.slots[s].fill)
 check(r.n == 2 and r.empty == 15 and round(r.total, 3) == round((60 + ring.wear * 0.55 + 100 * fills) / (1.55 + fills), 3)
       and r.worstSlot == 5
       and round(r.worst, 3) == 60 and r.reds == 0,
-      "wear: the total is the weighted average of the counted items, the worst one named: %r" % (T(r),))
+      "wear: the total is the weighted average of the counted items, the worst one named", lua_plain(r))
 # Two-hander and an empty off hand: not one to fill; a one-hander: one to fill at 0%
 sw_set("WARRIOR", 30, cp.eval("{ [16] = { itemID = 16, durability = { 100, 100 } } }"), cp.eval("{ [16] = 2 }"),
        cp.eval("{ [16] = 30 }"), cp.eval("{ [16] = 'INVTYPE_2HWEAPON' }"))
@@ -3916,8 +3966,8 @@ for cls, fill_ in (("PALADIN", False), ("DRUID", False), ("SHAMAN", False), ("WA
     sw_set(cls, 30, None)
     check(sw().slots[18].fill is fill_, "wear: an empty ranged slot to fill for a %s: %r" % (cls, fill_))
 sw_set("MAGE", 30, None, None, None, None, None, cp.eval("{ swd = true }"))
-check(not sw().slots[18].fill and list(sw().slots[18].unusable.values()) == ["Wands"],
-      "wear: a Mage without Wands can't use the ranged slot, names what to learn: %r" % (sw().slots[18].unusable,))
+check_all("wear: a Mage without Wands can't use the ranged slot, names what to learn",
+          not_to_fill=not sw().slots[18].fill, names_wands=lua_plain(sw().slots[18].unusable) == ["Wands"])
 # Worked out once: the same inputs hand out the same table and work nothing out; each input changed once is followed
 sw_set("WARRIOR", 30, cp.eval("{ [5] = { itemID = 5, durability = { 40, 100 } }, [16] = { itemID = 16 } }"),
        cp.eval("{ [5] = 2, [16] = 2 }"), cp.eval("{ [5] = 20, [16] = 20 }"), cp.eval("{ [16] = 'INVTYPE_WEAPON' }"))
@@ -5845,8 +5895,7 @@ check(sorted(db.keys()) == ["format", "memory", "settings", "window"]
       and set(dict(db["settings"].items()).keys()) <= {"requiredAdded", "requiredRemoved"}
       and len(lua_list(db["settings"].requiredAdded)) <= 10
       and not list(db["window"].keys()) and not list(db["memory"].keys()),
-      "saved variables: the format and the leader's change to the required list, nothing else: %r"
-      % {k: (dict(v.items()) if not isinstance(v, int) else v) for k, v in db.items()})
+      "saved variables: the format and the leader's change to the required list, nothing else", lua_plain(db))
 
 # P8. Garbage while an overlay is open in a raid of 40 (it redraws twice a second)
 g6 = wp6.g(RL)
@@ -6593,9 +6642,19 @@ visual.run(globals())
 
 
 def report_lines(res, verbose):
-    """The lines a run prints: every check with -v, otherwise only the failed ones; then the summary line."""
-    lines = [("PASS " if ok else "FAIL ") + n for ok, n in res if n and (verbose or not ok)]
-    return lines + ["%d passed, %d failed" % (len([1 for ok, n in res if ok and n]), len([1 for ok, n in res if not ok and n]))]
+    """The lines a run prints: every check with -v, otherwise only the failed ones, each failed one followed by its
+    detail, indented; then the summary line. An entry is (ok, name) or (ok, name, detail)."""
+    lines, passed, failed = [], 0, 0
+    for r in res:
+        ok, n, detail = (tuple(r) + (None,))[:3]
+        if not n:
+            continue
+        passed, failed = passed + bool(ok), failed + (not ok)
+        if verbose or not ok:
+            lines.append(("PASS " if ok else "FAIL ") + n)
+            if not ok and detail:
+                lines.append("     " + str(detail))
+    return lines + ["%d passed, %d failed" % (passed, failed)]
 
 
 sample = [(True, "a"), (False, "b"), (True, "c"), (True, "")]
@@ -6604,6 +6663,31 @@ check(report_lines(sample, False) == ["FAIL b", "2 passed, 1 failed"],
 check(report_lines(sample, True) == ["PASS a", "FAIL b", "PASS c", "2 passed, 1 failed"],
       "output: -v prints every check in order, then the summary line")
 check(report_lines([(True, "a")], False) == ["1 passed, 0 failed"], "output: a quiet run with no failures prints one line")
+check(report_lines([(False, "b", "expected 1, got 2"), (True, "c", None)], True)
+      == ["FAIL b", "     expected 1, got 2", "PASS c", "1 passed, 1 failed"],
+      "output: a failed check's detail is printed under it, indented; a passed one's never")
+
+# The helpers that say what failed: check_eq prints expected and got (Lua tables as lists and dicts, never an
+# address), check_all names the parts that were false. Each one is run here on its own list, so these trial
+# failures don't count in the run.
+_kept = results[:]
+del results[:]
+_lt = lua51.LuaRuntime().eval("{ 10, 20, { x = 1 } }")
+check_eq(_lt, [10, 20, {"x": 1}], "t1")
+check_eq({"a": 1, "b": 2}, {"a": 1, "b": 3, "c": 4}, "t2")
+check_eq(5, 6, "t3")
+check_all("t4", one=True, two=False, three=1 > 2)
+check_all("t5", one=True)
+_trial = results[:]
+results[:] = _kept
+check(_trial[0] == (True, "t1", None), "check_eq: a Lua table equals the list and dict it holds", _trial[0])
+check(_trial[1] == (False, "t2", "'b': expected 3, got 2; 'c' missing (expected 4)"),
+      "check_eq: two dicts that differ name each key that differs", _trial[1])
+check(_trial[2] == (False, "t3", "expected 6, got 5"), "check_eq: two values that differ print both", _trial[2])
+check(_trial[3] == (False, "t4", "false: two, three") and _trial[4] == (True, "t5", None),
+      "check_all: a failure names the parts that were false, in order", _trial[3:5])
+check("Lua table at" not in repr(lua_plain(lua51.LuaRuntime().eval("{ { { 1 } } }"))),
+      "lua_plain: nested Lua tables print as lists, never as an address")
 
 # Plain food with buff food (Holger, 5 Dec 2026: "if someone has a lot of buff food with them, plain foods are not
 # that important anymore"; his pick A): another player's Plain food bar is coloured by plain and buff food together,
@@ -6666,6 +6750,6 @@ if _luacheck:
 else:
     print(lint_outcome(False, 0, "")[1])
 
-fails = [n for ok, n in results if not ok and n]
+fails = [r[1] for r in results if not r[0] and r[1]]
 print("\n".join(report_lines(results, VERBOSE)))
 sys.exit(1 if fails else 0)
