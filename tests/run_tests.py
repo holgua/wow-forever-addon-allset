@@ -172,7 +172,7 @@ class World:
             rows.append(lua.table_from(d))
         return lua.table_from(rows)
 
-    def _client(self, idx, version):
+    def _client(self, idx, version, alone=False):
         lua = lua51.LuaRuntime()
         g = lua.globals()
         g.ADDON_DIR = ADDON_DIR
@@ -180,6 +180,9 @@ class World:
         g.ME = idx + 1
         g.RANDOM_SEED = self.net.get("seed", 1) * 1000 + idx + 1     # each client's own math.random (mock.lua)
         g.RAID = self.raid
+        if alone:                                   # the game hasn't reported the group yet
+            g.ROSTER = lua.table_from([self._roster(lua)[idx + 1]])
+            g.ME, g.RAID = 1, False
         g.NOW = self.now
         g.COMBAT = False
         g.VERSION_STR = version
@@ -525,10 +528,13 @@ def news(sent):
     return [x for x in sent if not routine(x[1])]
 
 
-def add_client(w, name, version="1"):
+def add_client(w, name, version="1", late_roster=False):
+    """late_roster: the game reports the group only after the login (the test fires PLAYER_ENTERING_WORLD, then
+    w.sync_roster() and GROUP_ROSTER_UPDATE)"""
     idx = next(i for i, m in enumerate(w.members) if key_of(m) == name)
-    w.clients[name] = w._client(idx, version)
-    w.sync_roster()
+    w.clients[name] = w._client(idx, version, alone=late_roster)
+    if not late_roster:
+        w.sync_roster()
 
 
 def party():
@@ -5675,6 +5681,24 @@ del c7.clients[BORIN]; c7.run(2)
 add_client(c7, BORIN); c7.fire(BORIN, "PLAYER_ENTERING_WORLD"); c7.run(15)
 check(mismatches(c7, LEAD) == [] and stuck(c7, LEAD) == (0, 0, 0), "reconnect: every row arrives %r" % mismatches(c7, LEAD))
 check(c7.look(LEAD, BORIN) == "installed", "reconnect: Borin has AllSet")
+
+# C7b. A login in the game's real order: the group arrives after PLAYER_ENTERING_WORLD. It is this client's arrival,
+# not five players joining: nobody in focus, the client's own check at 3 to 6 s (it waited 12 to 15 s before)
+c7b = World(addon_party()[:4])
+c7b.slash(LEAD, ""); c7b.run(30)
+del c7b.clients[BORIN]; c7b.run(2)
+add_client(c7b, BORIN, late_roster=True)
+c7b.fire(BORIN, "PLAYER_ENTERING_WORLD", True, False); c7b.run(1)
+c7b.sync_roster(); c7b.fire(BORIN, "GROUP_ROSTER_UPDATE")
+n0 = len(c7b.sent)
+c7b.run(7)
+gb = c7b.g(BORIN)
+check([s for s, m, _ in c7b.sent[n0:] if is_query(m, True)] == [BORIN] and gb.PR.check
+      and next(iter(gb.PR.check.focus.keys()), None) is None,
+      "login, group reported late: Borin's own check within 7 s, nobody in focus")
+c7b.run(10)
+check(all(c7b.look(BORIN, key_of(m)) in ("installed", "missing", "notready") for m in c7b.members),
+      "login, group reported late: Borin sees everyone: %r" % {key_of(m): c7b.look(BORIN, key_of(m)) for m in c7b.members})
 
 # C8. Two checks at the same time, and one starting while the other's rows are still arriving
 c8 = World(addon_party())

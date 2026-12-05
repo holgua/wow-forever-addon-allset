@@ -682,17 +682,25 @@ function PR.AfterCombat()
     end
 end
 
+-- After a login or reload the game can report the group only after PLAYER_ENTERING_WORLD (Holger, 5 Dec 2026): the
+-- first roster with other players within LOGIN_ROSTER seconds of it is this client's own arrival, not everyone joining
+-- at once: nobody is put in focus, and the check is this client's own (3 to 6 s), not one for a join (12 to 15 s)
+local LOGIN_ROSTER = 10
+local sawGroup = false      -- the last roster scan saw other players
 function PR.RosterChanged()
     local fresh, now = {}, GetTime()
     local recheck = false
     local roster, complete = PR.Roster()
+    local others = false
+    for _, m in ipairs(roster) do if m.guid ~= PR.myGUID then others = true end end
+    local arrival = others and not sawGroup and PR.enteredAt and now - PR.enteredAt < LOGIN_ROSTER
     for _, m in ipairs(roster) do
         local online = PR.IsOnline(m.unit)
         fresh[m.guid] = online
         local was = known[m.guid]
         PR.RefreshGameRows(m.guid, m.unit)
         if was == nil then
-            if online and PR.initialized then PR.focus[m.guid] = true; recheck = true end
+            if online and PR.initialized and not arrival then PR.focus[m.guid] = true; recheck = true end
         elseif was and not online then
             PR.Put(m.guid, "check.badgeSince", now, "local")
         elseif not was and online then
@@ -708,7 +716,10 @@ function PR.RosterChanged()
     PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     PR.ForgetAsksOf(fresh)
     if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
-    if recheck then PR.ScheduleAuto() end
+    if not others then PR.focus = {} end                -- out of the group: nobody to say anything about
+    sawGroup = others
+    if arrival and PR.initialized then PR.ScheduleAuto(true)
+    elseif recheck then PR.ScheduleAuto() end
     Changed()
 end
 
@@ -914,7 +925,10 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)
         -- Logged in or reloaded in a group: the check comes by itself (a loading screen between zones isn't one)
-        if event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and PR.initialized then PR.ScheduleAuto(true) end
+        if event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and PR.initialized then
+            PR.enteredAt = GetTime()
+            PR.ScheduleAuto(true)                                -- no group yet: the first roster with one does it
+        end
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
         PR.OnAddonMessage(a2, a3, a4)
     elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
