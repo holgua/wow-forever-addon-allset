@@ -1500,11 +1500,13 @@ check(len(msgs) > 1, "cache: Cira's add-on row needs %d parts" % len(msgs))
 g33.NOW = w33.now
 g33.PR.players[cira].addons.fp = None          # as if it hadn't arrived yet: parts of a row held are ignored
 g33.FIRE("CHAT_MSG_ADDON", "AllSet", msgs[0], "WHISPER", "Cira Moonwhisper")
-check(E(cira, "addons").parts == 1 and E(cira, "addons").partsTotal == len(msgs), "cache: 1 part of %d here" % len(msgs))
+check((g33.PR.PartsArriving(cira, "addons", E(cira, "addons").heard) or (None, None))[:2] == (1, len(msgs)),
+      "cache: 1 part of %d here" % len(msgs))
 check(g33.PR.RowsArriving() == 1, "cache: one row arriving")
 for m_ in msgs[1:]:
     g33.FIRE("CHAT_MSG_ADDON", "AllSet", m_, "WHISPER", "Cira Moonwhisper")
-check(E(cira, "addons").parts is None and g33.PR.RowsArriving() == 0, "cache: the whole row arrived, no parts left")
+check(g33.PR.PartsArriving(cira, "addons", E(cira, "addons").heard) is None and g33.PR.RowsArriving() == 0,
+      "cache: the whole row arrived, no parts left")
 open_debug_panel(w33, LEAD, "Cira Moonwhisper")
 d = w33.panel(LEAD)
 # Reads and writes are counted per key, all players together; working out the Cache category doesn't count
@@ -2778,7 +2780,8 @@ check(n46 > 0 and re.match(r"^%d times? · last \d+ s ago$" % n46, R46("Problems
 # Waiting to send, Dropped: blocked for over a minute, an ask waits and is given up
 g46.LOCKDOWN = True
 g46.PR.players[w46.guid("Borin Stonehand")].addons.fp = None
-g46.PR.players[w46.guid("Borin Stonehand")].addons.tries = 6    # asked often enough: not asked again meanwhile
+if g46.PR.SyncRecord(w46.guid("Borin Stonehand"), "addons") is not None:   # asked often enough: not asked again meanwhile
+    g46.PR.SyncRecord(w46.guid("Borin Stonehand"), "addons").tries = 6
 g46.PR.SendAsk("addons", w46.clients[LEAD].table_from([w46.guid("Borin Stonehand")]), "PARTY")
 w46.run(5)
 d46 = debug_panel(w46, LEAD)
@@ -2808,7 +2811,7 @@ check(R46("Problems/Open asks") == "Cira Moonwhisper (addons)", "network: a row 
 check(R46("Problems/Rows arriving") == "Borin Stonehand (space, 1 of 2 parts)",
       "network: a row half received: " + R46("Problems/Rows arriving"))
 # A row asked for every time allowed: given up, no longer an open ask
-ca46 = g46.PR.players[cira46].addons
+ca46 = g46.PR.SyncRecord(cira46, "addons")
 tries46 = ca46.tries
 ca46.tries = g46.PR.ASK_TRIES
 sp46.heard = "yyyyyy"                          # the half row is the one announced
