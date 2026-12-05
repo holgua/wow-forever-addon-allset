@@ -770,6 +770,63 @@ w12.fire(LEAD, "PLAYER_REGEN_ENABLED"); w12.run(4)
 after = len([1 for s, m, _ in w12.sent if is_query(m)])
 check(before == 1 and after == 2, "auto check waits for combat to end (%d -> %d)" % (before, after))
 
+# 12b. A join during a fight that everyone is in: after it, one query to the whole group, not one per AllSet
+w12b = World(party()[:4])
+w12b.slash(LEAD, ""); w12b.run(30)
+for n in w12b.clients:
+    w12b.g(n).COMBAT = True; w12b.fire(n, "PLAYER_REGEN_DISABLED")
+w12b.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
+w12b.sync_roster()
+for n in list(w12b.clients):
+    w12b.fire(n, "GROUP_ROSTER_UPDATE")
+w12b.run(30)
+before = len([1 for s, m, _ in w12b.sent if is_query(m, True)])
+for n in list(w12b.clients):                     # they leave combat one after the other, 1 s apart
+    w12b.g(n).COMBAT = False; w12b.fire(n, "PLAYER_REGEN_ENABLED"); w12b.run(1)
+w12b.run(40)
+full = [s for s, m, _ in w12b.sent if is_query(m, True)][before:]
+check(full == [LEAD], "after a fight: one query to the whole group, the leader's (%r)" % full)
+check(all(w12b.badge(n, "Hal Greaves")[0] == "missing" for n in w12b.clients),
+      "after a fight: every AllSet shows the joiner without AllSet: %r"
+      % {n: w12b.badge(n, "Hal Greaves")[0] for n in w12b.clients})
+
+# 12c. A check of silent players refused in a fight stays theirs: no query to the whole group after it
+w12c = World(party()[:4])
+w12c.slash(LEAD, ""); w12c.run(30)
+before = len([1 for s, m, _ in w12c.sent if is_query(m, True)])
+w12c.g(LEAD).COMBAT = True
+w12c.g(LEAD).PR.StartCheck(True, w12c.clients[LEAD].eval('{ ["%s"] = true }' % w12c.members[1]["guid"]))
+w12c.g(LEAD).COMBAT = False; w12c.fire(LEAD, "PLAYER_REGEN_ENABLED"); w12c.run(30)
+after = len([1 for s, m, _ in w12c.sent if is_query(m, True)])
+check(after == before, "a silence check refused in a fight doesn't come back as a check of the whole group (%d -> %d)"
+      % (before, after))
+
+# 12d. Restricted content: while the game refuses add-on messages, no automatic check turns AllSets orange; the
+# check comes once messages go through again for 150 s
+w12d = World(party()[:4])
+w12d.slash(LEAD, ""); w12d.run(30)
+for n in w12d.clients:
+    w12d.g(n).LOCKDOWN = True; w12d.fire(n, "GROUP_JOINED")
+w12d.run(5)
+check(all(w12d.g(n).PR.lockdownAt for n in w12d.clients), "lockdown: every client saw a refusal")
+before = len([1 for s, m, _ in w12d.sent if is_query(m, True)])
+w12d.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
+w12d.sync_roster()
+for n in list(w12d.clients):
+    w12d.fire(n, "GROUP_ROSTER_UPDATE")
+w12d.run(60)
+check(len([1 for s, m, _ in w12d.sent if is_query(m, True)]) == before and
+      w12d.badge(LEAD, "Borin Stonehand")[0] == "installed" and w12d.badge(LEAD, "Hal Greaves")[0] == "checking",
+      "lockdown: no automatic check, Borin stays green, the joiner checking: %s, %s"
+      % (w12d.badge(LEAD, "Borin Stonehand")[0], w12d.badge(LEAD, "Hal Greaves")[0]))
+for n in w12d.clients:
+    w12d.g(n).LOCKDOWN = False
+w12d.run(200)
+full = [s for s, m, _ in w12d.sent if is_query(m, True)][before:]
+check(full == [LEAD] and w12d.badge(LEAD, "Hal Greaves")[0] == "missing" and
+      w12d.badge(LEAD, "Borin Stonehand")[0] == "installed",
+      "lockdown over: one automatic check, the joiner orange, Borin green (%r)" % full)
+
 # 13. Raid of 40 with 10 long-named players missing: names over several lines, nothing cut
 classes = ["WARRIOR", "MAGE", "PRIEST", "ROGUE", "DRUID", "HUNTER", "WARLOCK", "PALADIN", "SHAMAN"]
 raid = [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=(i < 30)) for i in range(40)]
@@ -5229,6 +5286,40 @@ other = "Raider 07 Longlastname"
 reset_counts(wp6, other)
 wp6.run(4)
 check(counts(wp6, other).get("Roster", 0) <= 2, "storm: a player who didn't check does almost no work (%r)" % counts(wp6, other))
+
+# P6b. Status flags (AFK, dead) fire for every unit many times a second in a fight: 100 in one frame, one redraw
+wp6.open(RL, "Raider 05 Longlastname")
+for m in wp6.members[1:11]:
+    m["afk"] = True
+wp6.sync_roster(frames=False)
+reset_counts(wp6, RL)
+for i in range(100):
+    wp6.g(RL).FIRE("UNIT_FLAGS", "raid%d" % (i % 40 + 1))
+    wp6.g(RL).FIRE("UNIT_FLAGS", "target")
+wp6.run(0)
+c = counts(wp6, RL)
+afk = [wp6.g(RL).PR.Get(m["guid"], "game.status") for m in wp6.members[1:11]]
+check(c.get("RefreshDebugPanel", 0) == 1 and c.get("RefreshDetailsPanel", 0) == 1 and afk == ["afk"] * 10,
+      "storm: 200 status flag events in one frame, 10 players AFK: one redraw: %r, %r" % (c, afk))
+
+# P6c. A join when the leader has no AllSet, on a network that takes 0.2 to 0.8 s: one query to the whole group, from
+# the AllSet with the lowest GUID (before: every AllSet's timer that fired before it heard another's query sent one)
+for size in (10, 25):
+    ms = [dict(name="Lead Without", cls="WARRIOR", addon=False)]
+    ms += [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True) for i in range(size - 1)]
+    wj = World(ms, raid=True, net=dict(latency=(0.2, 0.8), seed=3))
+    wj.slash("Raider 05 Longlastname", ""); wj.run(60)
+    n0 = len(wj.sent)
+    wj.members.append(dict(name="New Joiner", cls="ROGUE", addon=False, online=True, guid="Player-1-00000099"))
+    wj.sync_roster()
+    for n in list(wj.clients):
+        wj.fire(n, "GROUP_ROSTER_UPDATE")
+    wj.run(40)
+    full = [s for s, m, _ in wj.sent[n0:] if is_query(m, True)]
+    check(full == ["Raider 00 Longlastname"], "join, leader without AllSet, %d players: one query from the first AllSet (%r)"
+          % (size, full))
+    check(all(wj.badge(n, "New Joiner")[0] == "missing" for n in wj.clients),
+          "join, leader without AllSet, %d players: every AllSet shows the joiner orange" % size)
 
 # P7. Memory: 200 players come and go over a long evening; memory and saved variables stay small
 # (a raid of 10: every joiner's AllSet now checks the group and takes every row, which a raid of 40 makes slow to simulate
