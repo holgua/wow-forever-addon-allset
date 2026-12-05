@@ -211,7 +211,7 @@ end
 -- why the value is unknown.
 local function ScanFood(each)
     local c = C_Container
-    if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfoInstant
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfoInstant
             and C_Item.GetItemInfo and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return "unknown-api" end
     if not Words() then return "unknown-locale" end
     local level = UnitLevel("player")
@@ -220,12 +220,11 @@ local function ScanFood(each)
     foodPending = false
     local maxHealth = MaxOf("health", UnitHealthMax and UnitHealthMax("player"))
     local maxMana = MaxOf("mana", UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0))
-    for _, slot in ipairs(PR.BAG_SLOTS) do
-        local total = c.GetContainerNumSlots(slot.bag)
-        for i = 1, (type(total) == "number" and not PR.Secret(total)) and total or 0 do
-            local info = c.GetContainerItemInfo(slot.bag, i)
-            local id, count = info and info.itemID, info and info.stackCount
-            if type(id) == "number" and type(count) == "number" and not PR.Secret(id) and not PR.Secret(count) then
+    local snap = PR.BagSnapshot()
+    for _, bag in ipairs(snap and snap.bags or {}) do
+        for _, item in ipairs(PR.BagItems(bag)) do
+            local id, count = item and item.id, item and item.count
+            if id and count then
                 local kind = FoodKind(id)
                 if kind and (kind.health or kind.mana) and not (kind.food or kind.drink or kind.buff) then   -- a potion
                     local why, share = PR.PotionFit(kind.amount, kind.health and maxHealth or maxMana, level, kind.level)
@@ -330,7 +329,7 @@ local petEats, petDiet = {}, nil      -- [itemID] = true | false for the diet pe
 local function ReadPetFood()
     if select(2, UnitClass("player")) ~= "HUNTER" then return nil end
     local c, p = C_Container, C_PetInfo
-    if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and p and p.CanPetEatItem and p.GetPetFoodTypes
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo and p and p.CanPetEatItem and p.GetPetFoodTypes
             and C_Item and C_Item.GetItemInfo) then return "unknown-api" end
     if not UnitExists("pet") then return "-" end
     local level = UnitLevel("pet")
@@ -341,12 +340,11 @@ local function ReadPetFood()
     if diet ~= petDiet then petEats, petDiet = {}, diet end
     petFoodPending = false
     local total = 0
-    for _, slot in ipairs(PR.BAG_SLOTS) do
-        local slots = c.GetContainerNumSlots(slot.bag)
-        for i = 1, (type(slots) == "number" and not PR.Secret(slots)) and slots or 0 do
-            local info = c.GetContainerItemInfo(slot.bag, i)
-            local id, count = info and info.itemID, info and info.stackCount
-            if type(id) == "number" and type(count) == "number" and not PR.Secret(id) and not PR.Secret(count) then
+    local snap = PR.BagSnapshot()
+    for _, bag in ipairs(snap and snap.bags or {}) do
+        for _, item in ipairs(PR.BagItems(bag)) do
+            local id, count = item and item.id, item and item.count
+            if id and count then
                 local eats = petEats[id]
                 if eats == nil then
                     local can = p.CanPetEatItem(id)

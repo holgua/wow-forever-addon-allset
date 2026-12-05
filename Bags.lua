@@ -25,13 +25,15 @@ do
     end
 end
 
--- One bag slot: its slots and free slots, the bag's item ID (0 for the backpack, nil when the game doesn't say) and,
--- for a special bag, its type ("<class>.<subclass>", "?" when the game doesn't say); nil when the slot holds no bag
-local function BagInfo(slot)
-    local c, bag = C_Container, slot.bag
+-- One bag slot as the game shows it now: { slot, bag, n (its slots), free (nil when the game doesn't say), itemID (0 for
+-- the backpack, nil when the game doesn't say), kind (a special bag's type, "<class>.<subclass>", "?" when the game
+-- doesn't say; nil for a normal bag) }; nil when the slot holds no bag or its size is hidden
+local function BagInfo(c, slot)
+    local bag = slot.bag
     local n = c.GetContainerNumSlots(bag)
+    if not (type(n) == "number" and n > 0 and not PR.Secret(n)) then return nil end
     local f, family = c.GetContainerNumFreeSlots(bag)
-    if not (type(n) == "number" and n > 0 and not PR.Secret(n) and type(f) == "number" and not PR.Secret(f)) then return end
+    if type(f) ~= "number" or PR.Secret(f) then f = nil end
     local inv = c.ContainerIDToInventoryID and bag > 0 and c.ContainerIDToInventoryID(bag)
     local itemID = bag == 0 and 0 or (inv and GetInventoryItemID and GetInventoryItemID("player", inv))
     if PR.Secret(itemID) or type(itemID) ~= "number" then itemID = nil end
@@ -43,17 +45,64 @@ local function BagInfo(slot)
         end
         kind = (classID and subClassID) and (classID .. "." .. subClassID) or "?"
     end
-    return n, f, itemID, kind
+    return { slot = slot, bag = bag, n = n, free = f, itemID = itemID, kind = kind }
+end
+
+-- The bags, read once per refresh (review, 5 Dec 2026: seven readers each walked every slot through C_Container, one
+-- second after every loot). PR.BagSnapshot() gives { bags = { BagInfo, ... } } in bag order, nil without the container
+-- API; PR.BagItems(bag) what is in one bag's slots, read on the first ask: [i] = false for an empty slot, else
+-- { id, count, link }, each nil when the game hides it or doesn't say. Inside PR.WithBagSnapshot(fn) (a refresh of
+-- this client's rows) every reader gets the same snapshot; outside one each call reads the bags again.
+local snapshot, depth = nil, 0
+function PR.WithBagSnapshot(fn)
+    depth = depth + 1
+    local ok, result = pcall(fn)
+    depth = depth - 1
+    if depth == 0 then snapshot = nil end
+    if not ok then error(result, 0) end
+    return result
+end
+function PR.BagSnapshot()
+    if depth > 0 and snapshot ~= nil then return snapshot or nil end
+    local c, s = C_Container, false
+    if c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots then
+        s = { bags = {} }
+        for _, slot in ipairs(PR.BAG_SLOTS) do
+            local b = BagInfo(c, slot)
+            if b then s.bags[#s.bags + 1] = b end
+        end
+    end
+    if depth > 0 then snapshot = s end
+    return s or nil
+end
+function PR.BagItems(b)
+    if b.items then return b.items end
+    local c, items = C_Container, {}
+    if c and c.GetContainerItemInfo then
+        for i = 1, b.n do
+            local info = c.GetContainerItemInfo(b.bag, i)
+            if info == nil then
+                items[i] = false
+            else
+                local id, count, link = info.itemID, info.stackCount, info.hyperlink
+                items[i] = { id = type(id) == "number" and not PR.Secret(id) and id or nil,
+                             count = type(count) == "number" and not PR.Secret(count) and count or nil,
+                             link = type(link) == "string" and not PR.Secret(link) and link or nil }
+            end
+        end
+    end
+    b.items = items
+    return items
 end
 
 local function ReadBags()
-    local c = C_Container
-    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown-api" end
+    local snap = PR.BagSnapshot()
+    if not snap then return "unknown-api" end
     local free, total = 0, 0
     local kinds, byKind = {}, {}
-    for _, slot in ipairs(PR.BAG_SLOTS) do
-        local n, f, _, kind = BagInfo(slot)
-        if n then
+    for _, b in ipairs(snap.bags) do
+        local n, f, kind = b.n, b.free, b.kind
+        if f then
             if kind then
                 local t = byKind[kind]
                 if not t then
@@ -76,14 +125,13 @@ end
 -- and ":<class>.<subclass>" after a special bag (the same test as the space row), comma-separated in bag order:
 -- "0:0:2/16,1:4245:2/14,5:22250:4/12:1.11". The backpack's item ID is 0, "?" when the game doesn't say.
 local function ReadBagList()
-    local c = C_Container
-    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots) then return "unknown-api" end
+    local snap = PR.BagSnapshot()
+    if not snap then return "unknown-api" end
     local parts = {}
-    for _, slot in ipairs(PR.BAG_SLOTS) do
-        local n, f, itemID, kind = BagInfo(slot)
-        if n then
-            parts[#parts + 1] = ("%d:%s:%d/%d%s"):format(slot.bag, itemID and tostring(itemID) or "?", f, n,
-                                                         kind and (":" .. kind) or "")
+    for _, b in ipairs(snap.bags) do
+        if b.free then
+            parts[#parts + 1] = ("%d:%s:%d/%d%s"):format(b.bag, b.itemID and tostring(b.itemID) or "?", b.free, b.n,
+                                                         b.kind and (":" .. b.kind) or "")
         end
     end
     return table.concat(parts, ",")
@@ -94,36 +142,31 @@ end
 -- its slots in order, comma-separated: "" an empty slot, "<item ID>", "x<count>" after a stack of more than one, and
 -- "s<suffix ID>" after an item with a random suffix ("of the Monkey", from its link), "?" what the game didn't give.
 -- Empty slots at a bag's end are left out: "0:0:16=4542x8,,2589x20,15210s1203/5:22250:6:1.11=765x4".
-local function SlotText(c, bag, i)
-    local info = c.GetContainerItemInfo(bag, i)
-    if info == nil then return "" end
-    local id, count, link = info.itemID, info.stackCount, info.hyperlink
-    if type(id) ~= "number" or PR.Secret(id) then return "?" end
+local function SlotText(item)
+    if not item then return "" end
+    local id, count, link = item.id, item.count, item.link
+    if not id then return "?" end
     local text = tostring(id)
-    if type(count) == "number" and not PR.Secret(count) and count > 1 then text = text .. "x" .. count end
-    local suffix = type(link) == "string" and not PR.Secret(link)
-        and link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)")
+    if count and count > 1 then text = text .. "x" .. count end
+    local suffix = link and link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)")
     if suffix and suffix ~= "0" then text = text .. "s" .. suffix end
     return text
 end
 local function ReadBagContents()
-    local c = C_Container
-    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo) then
-        return "unknown-api"
-    end
+    local snap = PR.BagSnapshot()
+    if not (snap and C_Container.GetContainerItemInfo) then return "unknown-api" end
     local bags = {}
-    for _, slot in ipairs(PR.BAG_SLOTS) do
-        local n, _, itemID, kind = BagInfo(slot)
-        if n then
-            local slots, last = {}, 0
+    for _, b in ipairs(snap.bags) do
+        if b.free then
+            local n, items, slots, last = b.n, PR.BagItems(b), {}, 0
             for i = 1, n do
-                local text = SlotText(c, slot.bag, i)
+                local text = SlotText(items[i])
                 slots[i] = text
                 if text ~= "" then last = i end
             end
             for i = n, last + 1, -1 do slots[i] = nil end
-            bags[#bags + 1] = ("%d:%s:%d%s=%s"):format(slot.bag, itemID and tostring(itemID) or "?", n,
-                                                       kind and (":" .. kind) or "", table.concat(slots, ","))
+            bags[#bags + 1] = ("%d:%s:%d%s=%s"):format(b.bag, b.itemID and tostring(b.itemID) or "?", n,
+                                                       b.kind and (":" .. b.kind) or "", table.concat(slots, ","))
         end
     end
     return table.concat(bags, "/")
