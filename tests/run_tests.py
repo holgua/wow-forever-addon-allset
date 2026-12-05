@@ -809,6 +809,26 @@ check(full == [LEAD] and w12d.look(LEAD, "Hal Greaves") == "missing" and
       w12d.look(LEAD, "Borin Stonehand") == "installed",
       "lockdown over: one automatic check, the joiner orange, Borin green (%r)" % full)
 
+# 12e. Unit: PR.Later runs work once per key however often it is asked for, and the session's phases come in order
+wl = World(party()[:2])
+gl = wl.g(LEAD)
+wl.clients[LEAD].execute("LATER_RUNS = 0")
+inc = wl.clients[LEAD].eval("function() LATER_RUNS = LATER_RUNS + 1 end")
+first, second = gl.PR.Later("test", 2, inc), gl.PR.Later("test", 2, inc)
+check(first is True and second is False and gl.PR.timers["test"] == wl.now + 2,
+      "Later: the first call schedules, the second finds it waiting, the timers table says when it runs")
+gl.PR.Later("other", 1, inc)
+wl.run(1.5)
+check(gl.LATER_RUNS == 1 and gl.PR.timers["other"] is None and gl.PR.timers["test"] is not None,
+      "Later: each key on its own")
+wl.run(1)
+check(gl.LATER_RUNS == 2 and gl.PR.timers["test"] is None and gl.PR.Later("test", 0, inc) is True,
+      "Later: after it ran, the key can be scheduled again")
+check(gl.PR.phase == "loggedIn" and gl.PR.Reached("loaded") and not gl.PR.Reached("announced"),
+      "phase: after the login, before the first hello: %s" % gl.PR.phase)
+wl.fire(LEAD, "PLAYER_ENTERING_WORLD", True, False); wl.run(4)
+check(gl.PR.phase == "announced" and gl.PR.Reached("loggedIn"), "phase: announced after the first hello: %s" % gl.PR.phase)
+
 # 13. Raid of 40 with 10 long-named players missing: names over several lines, nothing cut
 classes = ["WARRIOR", "MAGE", "PRIEST", "ROGUE", "DRUID", "HUNTER", "WARLOCK", "PALADIN", "SHAMAN"]
 raid = [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=(i < 30)) for i in range(40)]

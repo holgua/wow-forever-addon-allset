@@ -168,17 +168,34 @@ end
 
 local PlayerLine           -- below: one player's line in chat
 
+-- Where this client is in its session, in order: "loaded" (ADDON_LOADED, the first roster scan done), "loggedIn"
+-- (PLAYER_LOGIN: own rows may be read), "announced" (the first hello went out: F messages may follow it)
+local PHASES = { loaded = 1, loggedIn = 2, announced = 3 }
+PR.phase = nil
+function PR.Reached(phase) return (PHASES[PR.phase] or 0) >= PHASES[phase] end
+local function Enter(phase) if not PR.Reached(phase) then PR.phase = phase end end
+
+-- Work that waits: fn runs once, delay seconds from now, however often it is asked for meanwhile under the same key
+-- (a burst of events in one frame, five talent points spent one after the other). Returns true when this call
+-- scheduled it, false when it was waiting already. PR.timers: [key] = when it runs, for the debug panel and the tests.
+PR.timers = {}
+function PR.Later(key, delay, fn)
+    if PR.timers[key] then return false end
+    PR.timers[key] = GetTime() + delay
+    C_Timer.After(delay, function()
+        PR.timers[key] = nil
+        fn()
+    end)
+    return true
+end
+
 -- The panels are redrawn at most once a frame, however many answers or events arrive in it
-local panelQueued = false
+local function Redraw()
+    PR.RefreshDebugPanel()
+    if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
+end
 local function Changed()
-    if PR.RefreshDebugPanel and not panelQueued then
-        panelQueued = true
-        C_Timer.After(0, function()
-            panelQueued = false
-            PR.RefreshDebugPanel()
-            if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
-        end)
-    end
+    if PR.RefreshDebugPanel then PR.Later("redraw", 0, Redraw) end
 end
 PR.Changed = Changed
 
@@ -700,7 +717,7 @@ function PR.RosterChanged()
         local was = known[m.guid]
         PR.RefreshGameRows(m.guid, m.unit)
         if was == nil then
-            if online and PR.initialized and not arrival then PR.focus[m.guid] = true; recheck = true end
+            if online and PR.Reached("loaded") and not arrival then PR.focus[m.guid] = true; recheck = true end
         elseif was and not online then
             PR.Put(m.guid, "check.badgeSince", now, "local")
         elseif not was and online then
@@ -718,7 +735,7 @@ function PR.RosterChanged()
     PR.ForgetIncoming(fresh)
     if not others then PR.focus = {} end                -- out of the group: nobody to say anything about
     sawGroup = others
-    if arrival and PR.initialized then PR.ScheduleAuto(true)
+    if arrival and PR.Reached("loaded") then PR.ScheduleAuto(true)
     elseif recheck then PR.ScheduleAuto() end
     Changed()
 end
@@ -751,18 +768,16 @@ end
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
-local helloAt, helloQueued = -100, false
+local helloAt = -100
 local function Hello()
     -- At most one hello every 10 s; one asked for sooner goes out when the 10 s are over (a loading screen right
     -- after joining a group: the group's messages during it were missed, and the hello is how they find out)
     if GetTime() - helloAt < 10 then
-        if not helloQueued then
-            helloQueued = true
-            C_Timer.After(helloAt + 10 - GetTime(), function() helloQueued = false; Hello() end)
-        end
+        PR.Later("hello", helloAt + 10 - GetTime(), Hello)
         return
     end
     helloAt = GetTime()
+    Enter("announced")
     local talents = PR.RefreshOwnRows("unspentTalentPoints")                  -- talents may load after AllSet
     if PR.RefreshOwnRows("talents") then talents = true end
     if PR.RefreshFrequentRows() or talents then PR.StoreOwnRows() end
@@ -770,13 +785,7 @@ local function Hello()
 end
 
 -- Roster events come in bursts (a raid forming fires dozens in one frame): look at the roster once per frame
-local rosterQueued = false
-function PR.QueueRosterScan()
-    if not rosterQueued then
-        rosterQueued = true
-        C_Timer.After(0, function() rosterQueued = false; PR.RosterChanged() end)
-    end
-end
+function PR.QueueRosterScan() PR.Later("rosterScan", 0, PR.RosterChanged) end
 
 local f = CreateFrame("Frame")
 PR.frame = f
@@ -789,9 +798,7 @@ end
 local TALENT_EVENTS = { PLAYER_LEVEL_UP = true, TRAIT_CONFIG_UPDATED = true, TRAIT_TREE_CURRENCY_INFO_UPDATED = true }
 for e in pairs(TALENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 -- An add-on loaded after login (load on demand): this player's add-on row may have changed
-local refreshQueued = false
 local function RefreshOwnRows()
-    refreshQueued = false
     if PR.RefreshOwnRows() then
         PR.StoreOwnRows()
         PR.SendFingerprints()
@@ -801,9 +808,7 @@ end
 
 -- A level-up or a talent change: read the unspent talent points and the talent trees again, 1 s later, so that
 -- spending five points one after the other sends one F message, not five
-local talentsQueued = false
 local function RefreshTalents()
-    talentsQueued = false
     local points = PR.RefreshOwnRows("unspentTalentPoints")
     if PR.RefreshOwnRows("talents") or points then
         PR.StoreOwnRows()
@@ -823,7 +828,7 @@ local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true
                           PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true }
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 local FREQUENT_EVERY = 30
-local frequentQueued, frequentSentAt, frequentSendQueued = false, -100, false
+local frequentSentAt = -100
 -- An item the game hasn't fully loaded (PR.FoodPending) is read again every PENDING_EVERY seconds, at most PENDING_TRIES
 -- times in a row, even when no event comes: the "Use:" text of an item can arrive with no ITEM_DATA_LOAD_RESULT of its
 -- own (Holger, 4 Dec 2026: a German druid's Lesser Mana Potions stayed uncounted)
@@ -831,34 +836,28 @@ local PENDING_EVERY, PENDING_TRIES = 5, 14
 local pendingTries = 0
 local QueueFrequent
 local function SendFrequent()
-    frequentSendQueued = false
     frequentSentAt = GetTime()
     PR.SendFingerprints()
 end
+local function FoodStillPending() if PR.FoodPending() then QueueFrequent() end end
 local function RefreshFrequent()
-    frequentQueued = false
     if PR.RefreshFrequentRows() then
         PR.StoreOwnRows()
-        if helloAt >= 0 and not frequentSendQueued then
+        if PR.Reached("announced") and not PR.timers.frequentSend then
             local wait = frequentSentAt + FREQUENT_EVERY - GetTime()
-            if wait <= 0 then SendFrequent()
-            else frequentSendQueued = true; C_Timer.After(wait, SendFrequent) end
+            if wait <= 0 then SendFrequent() else PR.Later("frequentSend", wait, SendFrequent) end
         end
         Changed()
     end
     if not PR.FoodPending() then
         pendingTries = 0
-    elseif pendingTries < PENDING_TRIES then
+    elseif pendingTries < PENDING_TRIES and PR.Later("foodPending", PENDING_EVERY, FoodStillPending) then
         pendingTries = pendingTries + 1
-        C_Timer.After(PENDING_EVERY, function() if PR.FoodPending() then QueueFrequent() end end)
     end
 end
 
 function QueueFrequent()
-    if PR.loggedIn and not frequentQueued then
-        frequentQueued = true
-        C_Timer.After(1, RefreshFrequent)
-    end
+    if PR.Reached("loggedIn") then PR.Later("frequentRows", 1, RefreshFrequent) end
 end
 -- An item in the bags the game hadn't loaded yet (its food and drink kind is unknown until then)
 pcall(f.RegisterEvent, f, "ITEM_DATA_LOAD_RESULT")
@@ -876,14 +875,14 @@ local function TrainerShown()
     local list = PR.RefreshOwnRows("spells")
     if PR.RefreshOwnRows("trainer") or list then
         PR.StoreOwnRows()
-        if helloAt >= 0 then PR.SendFingerprints() end
+        if PR.Reached("announced") then PR.SendFingerprints() end
         Changed()
     end
 end
 
 f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     if event == "TRAINER_SHOW" then
-        C_Timer.After(0, TrainerShown)
+        PR.Later("trainer", 0, TrainerShown)
     elseif FREQUENT_EVENTS[event] then
         QueueFrequent()
     elseif PET_EVENTS[event] then
@@ -892,25 +891,19 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
         if PR.FoodPending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then
         if event == "PLAYER_LEVEL_UP" then QueueFrequent() end   -- which food and drink fit the level
-        if PR.loggedIn and not talentsQueued then
-            talentsQueued = true
-            C_Timer.After(1, RefreshTalents)
-        end
+        if PR.Reached("loggedIn") then PR.Later("talentRows", 1, RefreshTalents) end
     elseif event == "ADDON_LOADED" and a1 ~= ADDON then
-        if PR.loggedIn and not refreshQueued then
-            refreshQueued = true
-            C_Timer.After(2, RefreshOwnRows)
-        end
+        if PR.Reached("loggedIn") then PR.Later("addonRows", 2, RefreshOwnRows) end
     elseif event == "ADDON_LOADED" then
         PR.LoadSettings()
         PR.myGUID = UnitGUID("player")
         C_ChatInfo.RegisterAddonMessagePrefix(PR.PREFIX)
         PR.inCombat = InCombatLockdown and InCombatLockdown() or false
         PR.RosterChanged()
-        PR.initialized = true
+        Enter("loaded")
     elseif event == "PLAYER_LOGIN" then
         PR.myGUID = UnitGUID("player")
-        PR.loggedIn = true
+        Enter("loggedIn")
         -- The heartbeat: a hello every HEARTBEAT seconds while in a group, so that a lost hello or F message is made good
         -- within a minute and the group can tell this AllSet is still there; and a look for AllSets that went silent
         local lastBeat = GetTime()
@@ -925,7 +918,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)
         -- Logged in or reloaded in a group: the check comes by itself (a loading screen between zones isn't one)
-        if event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and PR.initialized then
+        if event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and PR.Reached("loaded") then
             PR.enteredAt = GetTime()
             PR.ScheduleAuto(true)                                -- no group yet: the first roster with one does it
         end
