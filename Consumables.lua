@@ -329,8 +329,8 @@ local petEats, petDiet = {}, nil      -- [itemID] = true | false for the diet pe
 local function ReadPetFood()
     if select(2, UnitClass("player")) ~= "HUNTER" then return nil end
     local c, p = C_Container, C_PetInfo
-    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo and p and p.CanPetEatItem and p.GetPetFoodTypes
-            and C_Item and C_Item.GetItemInfo) then return "unknown-api" end
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo
+            and p and p.CanPetEatItem and p.GetPetFoodTypes and C_Item and C_Item.GetItemInfo) then return "unknown-api" end
     if not UnitExists("pet") then return "-" end
     local level = UnitLevel("pet")
     if PR.Secret(level) then return "unknown-secret" end

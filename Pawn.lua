@@ -42,8 +42,8 @@ local function ReadUpgrades()
     local found, level = {}, UnitLevel("player")
     local snap = PR.BagSnapshot()
     for _, bag in ipairs(snap and snap.bags or {}) do
-        for _, item in ipairs(PR.BagItems(bag)) do
-            local link = item and item.link
+        for _, slotItem in ipairs(PR.BagItems(bag)) do
+            local link = slotItem and slotItem.link
             if link then
                 local _, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
                 if INVTYPE_SLOTS[equipLoc] then
