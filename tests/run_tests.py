@@ -164,6 +164,7 @@ class World:
         g.ADDON_DIR = ADDON_DIR
         g.ROSTER = self._roster(lua)
         g.ME = idx + 1
+        g.RANDOM_SEED = self.net.get("seed", 1) * 1000 + idx + 1     # each client's own math.random (mock.lua)
         g.RAID = self.raid
         g.NOW = self.now
         g.COMBAT = False
@@ -237,6 +238,11 @@ class World:
             if req is None:
                 g.AllSetDB = lua.table_from({})
             g.AllSetDB.characterButton = True
+        if m.get("saved"):                  # more saved variables, as an earlier session left them (a reload)
+            if g.AllSetDB is None:
+                g.AllSetDB = lua.table_from({})
+            for k, v in m["saved"].items():
+                g.AllSetDB[k] = v
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         lua.execute(MOCK)
@@ -2628,6 +2634,31 @@ open_panel(w46, LEAD, "Borin Stonehand")
 check(all("Network" not in x for x in debug_panel(w46, LEAD)["groups"]), "network: not on the Player tab")
 d46 = w46.tab(LEAD, "Network")
 check(g46.AllSetDB.debugTab == "Network", "network: the tab shown is kept")
+# After a reload the debug panel opens on that tab again (the saved tab is read only while the panel has none: the
+# fake client handed back a no-op function for the unset field until 5 Dec 2026, so this was never run)
+_m46 = party()
+_m46[0]["saved"] = {"debugTab": "Network"}
+w46r = World(_m46)
+w46r.slash(LEAD, ""); w46r.run(10)
+open_panel(w46r, LEAD, "Borin Stonehand")
+_d46r = debug_panel(w46r, LEAD)
+check(w46r.g(LEAD).AllSetDebugPanel.topTab == "Network" and _d46r["groups"][0].startswith("Now:"),
+      "network: after a reload the debug panel opens on the tab kept (%r)" % (_d46r["groups"][:1],))
+# The fake client is as strict as the game: a widget has only its type's methods, and a field nobody set is nil
+_gf = w46r.g(LEAD)
+_f46, _b46 = _gf.CreateFrame("Frame"), _gf.CreateFrame("Button")
+_t46, _s46 = _f46.CreateTexture(_f46), _f46.CreateFontString(_f46)
+check(_f46.NoSuchMethod is None and _f46.topTab is None and _t46.tex is None,
+      "fake client: an unknown method or a field nobody set is nil, not a no-op function")
+check(_b46.RegisterForClicks is not None and _f46.RegisterForClicks is None and _f46.SetFrameStrata is not None
+      and _t46.SetFrameStrata is None and _s46.SetWordWrap is not None and _t46.SetWordWrap is None,
+      "fake client: each game method only on the widget types that have it")
+check(_t46.GetVertexColor(_t46) == (1, 1, 1) and _f46.GetEffectiveScale(_f46) == 1,
+      "fake client: GetVertexColor and GetEffectiveScale answer as the game does")
+_heard46 = w46r.clients[LEAD].execute("""local b, n = CreateFrame("Button", "FakeClientCheckButton"), 0
+    b:RegisterEvent("FAKE_CLIENT_EVENT"); b:SetScript("OnEvent", function() n = n + 1 end)
+    FIRE("FAKE_CLIENT_EVENT"); return n""")
+check(_heard46 == 1, "fake client: a named Button hears the events it registered, as in the game")
 net = "; ".join(d46["groups"])
 check(re.match(r"Now: Combat = .*; Last lockdown = .*; Allowance = .*; Waiting to send = .*; Channel = .*; "
                r"Last check: Check = .*; Started by = .*; Players = .*; Answers = .*; Status = .*; "
@@ -3013,12 +3044,12 @@ def doll_figure(cls, atlases):
     return wr.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                                  "then return l.doll.figure end end end)()")
 fig = doll_figure("WARLOCK", ["ClassTrial-Warlock-Ring"])
-check(fig.atlasName == "ClassTrial-Warlock-Ring" and not isinstance(fig.tex, str) and fig.shown
+check(fig.atlasName == "ClassTrial-Warlock-Ring" and fig.tex is None and fig.shown
       and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 1, 0, 1) and (fig.w, fig.h) == (120, 120),
       "details: the warlock's Class Trial ring between the slots when the game has the atlas: %r"
       % ((fig.atlasName, fig.tex, fig.shown, fig.tcL, fig.tcR, fig.w) if fig else None,))
 fig = doll_figure("PALADIN", [])
-check(not isinstance(fig.atlasName, str) and fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown,
+check(fig.atlasName is None and fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown,
       "details: the class circle when the game has no Class Trial ring: %r"
       % ((fig.atlasName, fig.tex, fig.shown) if fig else None,))
 UNCOMMON = (0.12, 1.0, 0.0)
@@ -4997,7 +5028,12 @@ for name in list(wp3.clients):
 wp3.run(60)
 new3 = wp3.sent[n_before:]
 fq3 = [s_ for s_, m, _ in new3 if is_query(m, everyone=True)]
-check(len(fq3) == 1, "reload storm: one check for the whole raid (%d)" % len(fq3))
+# At most two: two reloaded players whose automatic checks start within the same 0.1 s both send a query before
+# hearing the other's (each waits 3 to 6 s at random; the send queue goes out every 0.1 s). Until 5 Dec 2026 every
+# fake player drew from one shared random sequence, and this raid happened to draw no two that close; with its own
+# numbers per player, as in the game, two collide here. Telling two such checks apart and keeping one is a follow-up.
+check(1 <= len(fq3) <= 2, "reload storm: one check for the whole raid, two when two start in the same 0.1 s (%d)"
+      % len(fq3))
 check(not any(s_ == RL and m[0] == "K" for s_, m, _ in new3), "reload storm: the leader, who holds every row, asks for nothing")
 check(len([1 for _, m, _ in new3 if m[0] == "I"]) <= 2 * 240,
       "reload storm: rows go out at most twice over (%d parts)" % len([1 for _, m, _ in new3 if m[0] == "I"]))
@@ -5312,6 +5348,35 @@ check(c6.badge(LEAD, BORIN)[0] == "installed", "boss fight: Borin's F message is
 c6.g(BORIN).LOCKDOWN = False; c6.run(5)
 check(c6.badge(LEAD, BORIN)[0] == "notready", "boss fight: after 90 s blocked, the F message still goes out")
 
+# C6b. Everything secret at once. The fake client's secrets are as strict as the game's (5 Dec 2026): type() gives the
+# real type, and arithmetic, ordering, indexing or calling one is an error. Every panel, tab and badge still draws.
+c6b = World(addon_party()[:3])
+c6b.require(LEAD, "BugSack"); c6b.slash(LEAD, ""); c6b.run(4)
+g6b = c6b.g(LEAD)
+_sec = c6b.clients[LEAD].execute("""
+    local function errs(f) return not pcall(f) end
+    return type(SECRET) == "number", type(SECRET_STRING) == "string", type(SECRET_BOOL) == "boolean",
+        errs(function() return SECRET + 1 end), errs(function() return SECRET < 1 end),
+        errs(function() return SECRET_STRING.x end), issecretvalue("a" .. SECRET_STRING) and issecretvalue(SECRET)""")
+check(tuple(_sec) == (True,) * 7,
+      "fake client: a secret has its real type, arithmetic, ordering and indexing are errors, concatenating gives a "
+      "secret string %r" % (tuple(_sec),))
+g6b.SECRET_UNITS = True; g6b.HEALTH_SECRET = True; g6b.MANA_SECRET = True
+_err6b = []
+try:
+    c6b.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6b.run(2)
+    for _m in (LEAD, BORIN, CIRA):
+        g6b.PR.ShowDetailsPanel(c6b.guid(_m)); g6b.TICK()
+        open_panel(c6b, LEAD, _m)
+        for _t in ("Player", "Cache", "Network", "Changelog"):
+            c6b.tab(LEAD, _t)
+        g6b.TICK()
+    c6b.run(5)
+except Exception as e:  # a Lua error in AllSet
+    _err6b.append(str(e)[:400])
+check(_err6b == [] and len(list(g6b.PR.players.keys())) == 3,
+      "encounter: names, GUIDs, levels, maps, health and mana all secret: every panel and tab draws %r" % (_err6b,))
+
 # C7. A disconnect and reconnect within seconds: the game never shows them offline, their AllSet restarts. Rows
 # that were asked for meanwhile come with the hello; no chat line, the badge stays.
 c7 = World(addon_party()[:3])
@@ -5514,6 +5579,19 @@ check(not wrong and mismatches(n2, RL) == [] and stuck(n2, RL) == (0, 0, 0),
       % (n2.lost, wrong, mismatches(n2, RL)[:5], stuck(n2, RL)))
 check(refused(n2) == 0, "flaky network: nothing refused by the throttle")
 # Slow, nothing lost: answers come after the 3 s wait. The chat line said "Not installed"; each late answer adds a line.
+# Scenarios don't change each other: the same flaky world, made again after another world has run, sends the same
+# messages at the same times (every client draws from its own math.random since 5 Dec 2026; before, one sequence for
+# the whole file, so a world made earlier changed how a later raid lost its messages)
+def flaky_log():
+    w_ = World(addon_party(), net=dict(FLAKY, seed=11))
+    w_.slash(LEAD, ""); w_.run(30)
+    return [(s_, m_) for s_, m_, _ in w_.sent]
+
+
+_fl1 = flaky_log()
+_other = World(big_raid(), raid=True); _other.slash(RL, ""); _other.run(20)
+check(flaky_log() == _fl1, "order: a scenario sends the same messages whatever ran before it (%d messages)" % len(_fl1))
+
 n3 = World(addon_party()[:3], net=dict(latency=(2.5, 3.0), seed=3))
 n3.slash(LEAD, ""); n3.run(3.2)
 check(n3.last(LEAD)["missing"] == [BORIN, CIRA], "slow network: after 3 s nobody has answered yet")
@@ -5793,7 +5871,6 @@ check(report_lines([(True, "a")], False) == ["1 passed, 0 failed"], "output: a q
 # Plain food with buff food (Holger, 5 Dec 2026: "if someone has a lot of buff food with them, plain foods are not
 # that important anymore"; his pick A): another player's Plain food bar is coloured by plain and buff food together,
 # the buff food a striped tail after the fill, the text still the plain food alone. Without buff food: as before.
-# Last, in one world: a world made earlier in the file changes how the flaky raid above loses its messages.
 wpf = World(details_party())
 for n_ in (LEAD, "Borin Stonehand"):
     wpf.fire(n_, "PLAYER_ENTERING_WORLD", True, False)

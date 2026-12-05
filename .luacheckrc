@@ -1,5 +1,17 @@
 -- luacheck settings for AllSet (run: luacheck .). Catches stray globals, typos in API names and unused code.
-std = "lua51"
+-- The game's Lua: Lua 5.1 without io, debug, package, require, loadfile and dofile, and os with only time, date and
+-- clock (the tests' Lua has them all, so luacheck is what keeps AllSet off them)
+stds.wow_lua = {
+    globals = { _G = { other_fields = true, read_only = false } },
+    read_globals = {
+        "_VERSION", "assert", "collectgarbage", "error", "gcinfo", "getfenv", "getmetatable", "ipairs",
+        "loadstring", "next", "pairs", "pcall", "print", "rawequal", "rawget", "rawset", "select", "setfenv",
+        "setmetatable", "tonumber", "tostring", "type", "unpack", "xpcall",
+        coroutine = { other_fields = true }, math = { other_fields = true }, string = { other_fields = true },
+        table = { other_fields = true }, os = { fields = { "time", "date", "clock" } },
+    },
+}
+std = "wow_lua"
 max_line_length = 140
 exclude_files = { "tests/", ".release/" }
 ignore = {
