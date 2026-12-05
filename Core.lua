@@ -16,7 +16,6 @@ local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
 local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
 
-PR.players = {}             -- the cache (Cache.lua): [guid] = { [key] = entry }, only the current group
 PR.focus = {}               -- players who joined or came online since the last check: [guid] = true
 PR.typed = false            -- this player typed /allset (or chose AllSet in the add-on menu) this session: chat lines
 local lastFullQuery = -1e9  -- when the last check of the whole group started, ours or another player's
@@ -31,10 +30,18 @@ function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. t
 function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 local Secret = PR.Secret
 
-function PR.Player(guid)
-    local p = PR.players[guid]
-    if not p then p = {}; PR.players[guid] = p end
-    return p
+-- Your own rows read fresh and stored, the game's view of you read, nothing sent: what your own details panel, bag
+-- window and debug panel show is never older than the moment they draw. nil when the game doesn't know you yet.
+function PR.RefreshSelf()
+    local me = UnitGUID("player")
+    if not me then return nil end
+    PR.myGUID = PR.myGUID or me
+    PR.RefreshFrequentRows()
+    PR.StoreOwnRows()
+    PR.Put(me, "allset.state", "yes", "local")
+    PR.Put(me, "allset.version", PR.VERSION, "local")
+    if not PR.RefreshGameRows(me) then return nil end
+    return me
 end
 
 function PR.IsOnline(unit)
@@ -142,7 +149,7 @@ function PR.State(guid)
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
--- What badges and chat lines show: the state, with rule violations on top of it, calculated on
+-- What chat lines show: the state, with rule violations on top of it, calculated on
 -- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
 -- durability, no class reagent).
 function PR.Look(guid)
@@ -159,10 +166,9 @@ end
 
 local PlayerLine           -- below: one player's line in chat
 
--- Badges and the panel are redrawn at most once a frame, however many answers or events arrive in it
+-- The panels are redrawn at most once a frame, however many answers or events arrive in it
 local panelQueued = false
 local function Changed()
-    if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
     if PR.RefreshDebugPanel and not panelQueued then
         panelQueued = true
         C_Timer.After(0, function()
@@ -179,7 +185,7 @@ PR.Changed = Changed
 function PR.OnSeen(guid, version, checkId, isHello)
     -- A player the cache doesn't hold: one who just joined (the roster event may come after their hello) or one who
     -- just left (a late message). The next roster scan keeps the one and forgets the other.
-    if not PR.players[guid] then PR.QueueRosterScan() end
+    if not PR.HasPlayer(guid) then PR.QueueRosterScan() end
     local before = PR.Get(guid, "allset.state")
     PR.Put(guid, "allset.state", "yes", "network")
     if version and version ~= "" then PR.Put(guid, "allset.version", version, "network") end
@@ -283,7 +289,7 @@ PR.counter = 0
 -- auto: an automatic check (a join, a player online again). only: { [guid] = true }, a check of these players alone
 -- (their AllSet went silent): only they are asked, everyone else keeps what we know. shared: the id of another
 -- player's check of the whole group, just heard: this client takes part in it without a query of its own (the answers
--- go to the whole group), so that one query gives every player in the group their badges.
+-- go to the whole group), so that one query brings every player in the group up to date.
 function PR.StartCheck(auto, only, shared)
     if InCombatLockdown and InCombatLockdown() then
         if shared then return end
@@ -341,7 +347,6 @@ function PR.StartCheck(auto, only, shared)
     PR.StoreOwnRows()
     PR.ForgetAsks()
     PR.lastAuto = GetTime()
-    PR.ShowBadges()
 
     if not only then lastFullQuery = GetTime() end
     if not shared then PR.SendQuery(id, only and asked) end
@@ -583,8 +588,8 @@ function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
 ---------------------------------------------------------------------------
 local known = {}            -- [guid] = online (true/false) at the last look
 
--- Every AllSet in a group checks it on its own when a player joins or comes online, so that every player has badges
--- without typing /allset. The leader's goes first; the others wait a little longer and, when they hear a query
+-- Every AllSet in a group checks it on its own when a player joins or comes online, so that every player's panels are up to
+-- date without typing /allset. The leader's goes first; the others wait a little longer and, when they hear a query
 -- meanwhile, take part in that check instead of sending their own (PR.OnQueryHeard).
 -- own: after this client's login or reload
 function PR.ScheduleAuto(own)
@@ -633,9 +638,7 @@ function PR.RosterChanged()
         for guid, online in pairs(known) do if fresh[guid] == nil then fresh[guid] = online end end
     end
     known = fresh
-    for guid in pairs(PR.players) do                    -- the cache forgets players who left the group
-        if fresh[guid] == nil then PR.players[guid] = nil end
-    end
+    PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
     if recheck then PR.ScheduleAuto() end
     Changed()
@@ -731,7 +734,7 @@ local function RefreshTalents()
 end
 
 -- Bags and food change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
--- a change, so that this player's own panel, badge and figure show it at once, and send an F message at most every 30 s
+-- a change, so that this player's own panel and figure show it at once, and send an F message at most every 30 s
 -- (a check reads them fresh anyway): a change within 30 s of the last F message goes out when the 30 s are over, with
 -- the rows as they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own
 -- panel, because the read waited for the send). Nothing is sent before this player's hello. Reagents change with every
@@ -840,10 +843,9 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
             PR.WatchSilence()
         end
         C_Timer.After(HEARTBEAT, Beat)
-        if PR.ScanFrames then PR.ScanFrames() end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)
-        -- Logged in or reloaded in a group: the badges come by themselves (a loading screen between zones isn't one)
+        -- Logged in or reloaded in a group: the check comes by itself (a loading screen between zones isn't one)
         if event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and PR.initialized then PR.ScheduleAuto(true) end
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
         PR.OnAddonMessage(a2, a3, a4)
