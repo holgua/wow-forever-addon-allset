@@ -1006,6 +1006,14 @@ for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDebugPanel", "RefreshDet
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
 end
+-- and every call into the container API: COUNT["C_Container.GetContainerItemInfo"] ...
+for name, orig in pairs(C_Container or {}) do
+    C_Container[name] = function(...)
+        local key = "C_Container." .. name
+        COUNT[key] = (COUNT[key] or 0) + 1
+        return orig(...)
+    end
+end
 FIRE("ADDON_LOADED", "AllSet")
 FIRE("PLAYER_LOGIN")
 
