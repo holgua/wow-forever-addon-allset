@@ -763,3 +763,33 @@ _ok = wc11.clients[LEAD].eval("function() return pcall(PR.Uncounted, function() 
 check(_ok[0] is False and P.countReads is True, "reads: PR.Uncounted counts again after an error in what it ran")
 check(wc11.clients[LEAD].eval("function() return PR.Uncounted(function(a, b) return a + b, PR.countReads end, 2, 3) end")()[:2]
       == (5, False), "reads: PR.Uncounted passes arguments and results through, with counting off meanwhile")
+
+# ---------------------------------------------------------------------------
+# C12. Change stamps (review PR 5): what a window compares to know whether a player's state may have changed
+# ---------------------------------------------------------------------------
+wc12 = World(addon_party()[:3])
+g, P = wc12.g(LEAD), wc12.g(LEAD).PR
+borin, cira = wc12.guid("Borin Stonehand"), wc12.guid("Cira Moonwhisper")
+c0 = P.PlayerStamp(cira)
+P.Put(borin, "test.x", 1, "local")
+b1 = P.PlayerStamp(borin)
+check(b1 > c0 and P.KeyStamp("test.x") == b1 and P.PlayerStamp(cira) == c0,
+      "change stamps: a write moves its player's and its key's stamp, no one else's")
+P.Put(borin, "test.x", 1, "local")
+check(P.PlayerStamp(borin) == b1, "change stamps: writing what the cache holds moves nothing")
+P.SetHeard(borin, "space", "cccccc")
+b2 = P.PlayerStamp(borin)
+check(b2 > b1, "change stamps: a new fingerprint announced moves the stamp (it changes PR.RowStatus)")
+P.SetHeard(borin, "space", "cccccc")
+check(P.PlayerStamp(borin) == b2, "change stamps: the same fingerprint announced again moves nothing")
+P.PutRow(borin, "space", "cccccc", "unknown", "network")
+b3 = P.PlayerStamp(borin)
+P.ClearRow(borin, "space")
+check(b2 < b3 < P.PlayerStamp(borin), "change stamps: a row stored and a row cleared each move it")
+check(P.PlayerStamp("Player-1-77777777") == 0, "change stamps: 0 for a player never seen")
+b4, d0 = P.PlayerStamp(borin), P.dropStamp
+P.KeepPlayers(wc12.clients[LEAD].table_from({wc12.guid(LEAD): True, cira: True}))
+check(P.dropStamp > max(d0, b4) and P.PlayerStamp(borin) == 0 and P.PlayerStamp(cira) == c0,
+      "change stamps: a player leaving moves the drop stamp and forgets theirs; the others' stay")
+P.Put(borin, "test.x", 2, "local")
+check(P.PlayerStamp(borin) > P.dropStamp, "change stamps: a player back in the group gets a number never handed out")

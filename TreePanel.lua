@@ -153,7 +153,12 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   iconW         the width of a column of status icons between them (none when not given)
 --   model         function(guid, closed) -> { name, class, groups = { { name, rows = { { key, value } }, subs } } } or
 --                 nil when the player isn't in the group any more; closed(path) says what is closed
---   refresh       what redraws it twice a second (f.Refresh when not given)
+--   refresh       what is called twice a second (f.Tick when not given)
+--   update        function(guid) called before every redraw and tick: reads what the game shows into the cache
+--                 (Game.lua); false when the player isn't in the group any more (the window hides)
+--   stamp         function(guid) -> up to four values that change whenever anything the model shows does: f.Tick
+--                 builds and draws only when they moved (without it, on every tick); the model's tabsStamp does the
+--                 same for the side tabs
 --   portrait      the header of the game's character windows: the player's round portrait over the top left corner,
 --                 the name centred in gold, the model's sub1 and sub2 lines below it, a small "AllSet" at the bottom
 --                 right, in the game's own window (ButtonFrameTemplate) when it has it; without it, the headline is
@@ -168,7 +173,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   selected      function(tip, guid) -> true for the row to show as open (a gold outline): what a click opened
 --   topTabs       tabs on top, below the headline ({ "Player", "Cache", "Network" }): one is shown at a time, the
 --                 model is asked for that one (its third argument); tabKey: the setting that keeps the one last shown
--- Returns the frame, with f:Refresh(), f:ShowFor(guid, place) and f:Collapsed(path).
+-- Returns the frame, with f.Refresh() (always redraws), f.Tick() (redraws when the stamp moved), f:ShowFor(guid,
+-- place) and f:Collapsed(path).
 function PR.NewTreePanel(o)
     local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
     local PLATE_X = 10                         -- where the keys start under a header plate
@@ -372,7 +378,7 @@ function PR.NewTreePanel(o)
         for k, v in pairs(PR.Setting(o.collapsedKey) or {}) do c[k] = v end
         c[button.path] = closed
         PR.SetSetting(o.collapsedKey, c)
-        if f.model then Draw(f.model) end
+        f.Refresh()
     end
 
     -- A category: a wide bar, gold name, minus or plus on the right; or (o.plates) the character window's header plate,
@@ -468,6 +474,7 @@ function PR.NewTreePanel(o)
     local function RowClick(self, button)
         if not (o.click and self.tip ~= nil and (button == nil or button == "LeftButton")) then return end
         o.click(self.tip, f.guid)
+        f.Refresh()                     -- what the click opened or closed: its outline (o.selected) is no stamp's
         if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end   -- what it says now
     end
     f.RowClick = RowClick
@@ -1542,19 +1549,42 @@ function PR.NewTreePanel(o)
         f.tabsW = n > 0 and (math.floor((n - 1) / perCol) + 1) * (TAB + TAB_GAP) - 2 or 0
     end
 
-    -- The game rows read again right before drawing; hidden when the player isn't in the group any more
-    function f.Refresh()
-        if not f:IsShown() or not f.guid then return end
-        if not PR.RefreshGameRows(f.guid) then f:Hide(); return end
-        PR.RefreshItemNames(f.guid)
+    -- A tooltip of ours still open: filled again when what it shows changed (a row fetched on hover arrived). Looked at
+    -- on every tick, also when nothing else is redrawn: a tip stamp may ask for its row (PR.AskOnDemand).
+    local function CheckTip()
+        local tip = GameTooltip
+        local owner = o.tipStamp and tip and tip.GetOwner and tip:IsShown() and tip:GetOwner()
+        if owner and owner.allsetPanel == f and owner.tip ~= nil and owner:IsShown() then
+            local a, b2 = o.tipStamp(owner.tip, f.guid)
+            if a ~= owner.stampA or b2 ~= owner.stampB then TipEnter(owner) end
+        end
+    end
+
+    -- The panel's update(guid) first (review PR 5, 5 Dec 2026: the window reads nothing from the game itself; the
+    -- details and debug panels read the game rows into the cache there). false: the player isn't in the group any
+    -- more, and the window hides.
+    local function Update()
+        if not f:IsShown() or not f.guid then return false end
+        if o.update and o.update(f.guid) == false then f:Hide(); return false end
+        return true
+    end
+
+    -- Build the model and draw it. The stamp (o.stamp) is taken before the model is built: a write the model itself
+    -- causes moves it again, and the next tick draws once more rather than never.
+    local function Redraw()
         if o.topTabs and not f.topTab then
             local saved = o.tabKey and PR.Setting(o.tabKey)
             f.topTab = o.topTabs[1]
             for _, name in ipairs(o.topTabs) do if name == saved then f.topTab = saved end end
         end
+        if o.stamp then
+            f.stamp1, f.stamp2, f.stamp3, f.stamp4 = o.stamp(f.guid)
+            f.stampFor, f.stampTab = f.guid, f.topTab
+        end
         local m = o.model(f.guid, Collapsed, f.topTab)
         if not m then f:Hide(); return end
         f.model = m
+        f.redraws = (f.redraws or 0) + 1
         local color = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
         local r, g, b = 1, 0.82, 0
         if color then r, g, b = color.r, color.g, color.b end
@@ -1581,14 +1611,29 @@ function PR.NewTreePanel(o)
             f.title:SetTextColor(r, g, b)
         end
         Draw(m)
-        DrawTabs(m)
-        -- A tooltip of ours still open: filled again when what it shows changed (a row fetched on hover arrived)
-        local tip = GameTooltip
-        local owner = o.tipStamp and tip and tip.GetOwner and tip:IsShown() and tip:GetOwner()
-        if owner and owner.allsetPanel == f and owner.tip ~= nil and owner:IsShown() then
-            local a, b2 = o.tipStamp(owner.tip, f.guid)
-            if a ~= owner.stampA or b2 ~= owner.stampB then TipEnter(owner) end
+        -- The side tabs only when they, the player shown or the window's height changed (m.tabsStamp; every time
+        -- without one)
+        if m.tabsStamp == nil or m.tabsStamp ~= f.tabsDrawn or f.guid ~= f.tabsGUID or f.height ~= f.tabsHeight then
+            DrawTabs(m)
+            f.tabsDrawn, f.tabsGUID, f.tabsHeight = m.tabsStamp, f.guid, f.height
         end
+        CheckTip()
+    end
+
+    -- Always redrawn: when the panel opens, switches player or tab, on a click
+    function f.Refresh()
+        if Update() then Redraw() end
+    end
+
+    -- The twice-a-second look (and PR.Changed): with o.stamp, redrawn only when the stamp moved, the player or the tab
+    -- changed; otherwise nothing is built or drawn (review PR 5: an idle panel did all its work every 0.5 s).
+    function f.Tick()
+        if not Update() then return end
+        if o.stamp and f.stampFor == f.guid and f.stampTab == f.topTab then
+            local a, b, c, d = o.stamp(f.guid)
+            if a == f.stamp1 and b == f.stamp2 and c == f.stamp3 and d == f.stamp4 then CheckTip(); return end
+        end
+        Redraw()
     end
 
     -- Opens where it was last dragged to; until then where place(f) puts it, or in the middle
@@ -1610,7 +1655,7 @@ function PR.NewTreePanel(o)
     local acc = 0
     f:SetScript("OnUpdate", function(_, elapsed)
         acc = acc + (elapsed or 0)
-        if acc >= 0.5 then acc = 0; (o.refresh or f.Refresh)() end
+        if acc >= 0.5 then acc = 0; (o.refresh or f.Tick)() end
     end)
     return f
 end

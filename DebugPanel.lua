@@ -927,6 +927,7 @@ local f = PR.NewTreePanel({ frameName = "AllSetDebugPanel", headline = " (AllSet
                             model = function(guid, closed, tab) return PR.DebugPanelModel(guid, closed, tab) end,
                             tooltip = function(tip) PR.DebugCellTooltip(tip) end,
                             tipStamp = function() return math.floor(GetTime()), 0 end,
+                            update = function(guid) return PR.RefreshMember(guid) end,
                             refresh = function() PR.RefreshDebugPanel() end })
 PR.debugPanel = f
 

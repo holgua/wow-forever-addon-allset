@@ -3133,7 +3133,9 @@ check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == ["good", "good", "warn",
       "grades: bags good up to 60% full, warn below 80%, bad from 80%")
 # The UI works with no rules (the layer rule): without grades every bar is neutral grey, every value white, no scale
 _c47 = w47.clients[LEAD]
-_c47.execute("_G.SAVED_GRADE, _G.SAVED_SCALE = PR.Grade, PR.GradeScale; PR.Grade, PR.GradeScale = nil, nil")
+# (taking the file out while the panel is open changes no state, so the panel is redrawn by hand, as opening it does)
+_c47.execute("_G.SAVED_GRADE, _G.SAVED_SCALE = PR.Grade, PR.GradeScale; PR.Grade, PR.GradeScale = nil, nil; "
+             "PR.detailsPanel.Refresh()")
 _dn = w47.details(LEAD)
 _nobars = {k: v[2] for k, v in _dn["bars"].items() if k != "Talents/Weapon skills"}
 check(_nobars and all(c == (0.45, 0.45, 0.45) for c in _nobars.values()) and not _dn["textColors"],
@@ -3150,7 +3152,7 @@ _wb = sorted(set((k.r, k.g, k.b) for k in w47.g(LEAD).PR.wearScale.children.valu
                  if k.shown and k.kind == "Texture" and k.h == 6))
 check(_ws == [("New", None), ("Worn", None), ("Old", None)] and _wb == [(0.45, 0.45, 0.45)],
       "grades: without Grades.lua an item's wear strip is grey and its age words keep the font's colour: %r %r" % (_ws, _wb))
-_c47.execute("GameTooltip:Hide(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE")
+_c47.execute("GameTooltip:Hide(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; PR.detailsPanel.Refresh()")
 _tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
 check(_tg is not None and _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
       "grades: with Grades.lua the same tooltip has its colour scale")
@@ -5437,6 +5439,103 @@ for name in sorted(os.listdir(ADDON_DIR)):
                 re.findall(r'(?:posKey|collapsedKey|tabKey) = "(\w+)"', src):
             check(key in DEFS51, "settings: %s names %s, which PR.SETTINGS defines" % (name, key))
 
+# ---------------------------------------------------------------------------
+# The details panel redraws when what it shows changed, within one tick, and not otherwise (review PR 5, 5 Dec 2026:
+# it rebuilt and drew everything twice a second). Every input of its stamp is walked once.
+# ---------------------------------------------------------------------------
+wr5 = World(details_party())
+wr5.slash(LEAD, ""); wr5.run(20)
+gr5, cr5 = wr5.g(LEAD), wr5.clients[LEAD]
+fr5 = gr5.AllSetDetailsPanel
+borin5, cira5 = wr5.guid("Borin Stonehand"), wr5.guid("Cira Moonwhisper")
+gr5.PR.ShowDetailsPanel(borin5); wr5.run(1)
+
+
+def play(w, viewer, seconds, step=0.25):
+    """Time passes as in the game: timers, messages, and the open details panel's OnUpdate every frame (step s)"""
+    g, t = w.g(viewer), 0.0
+    while t < seconds - 1e-9:
+        w.run(step)
+        t += step
+        f = g.AllSetDetailsPanel
+        if f.shown and f.sc.OnUpdate:
+            f.sc.OnUpdate(f, step)
+
+
+def redraws5():
+    return fr5.redraws or 0
+
+
+def tabs5():
+    return sorted(b.name for b in fr5.tabs.values() if b.shown)
+
+
+n5, wc5 = redraws5(), gr5.WIDGET_CALLS; play(wr5, LEAD, 5)
+check(redraws5() == n5 and gr5.WIDGET_CALLS == wc5,
+      "redraw on change: nothing changed for 5 s (10 ticks), nothing redrawn (%d, %d widget calls)"
+      % (redraws5() - n5, gr5.WIDGET_CALLS - wc5))
+# Another player's state that no tab shows: no redraw
+wr5.members[2]["map"] = "Elwynn Forest"; wr5.sync_roster(frames=False)
+n5 = redraws5(); wr5.fire(LEAD, "GROUP_ROSTER_UPDATE"); play(wr5, LEAD, 3)
+check(gr5.PR.Get(cira5, "game.zone") == "Elwynn Forest" and redraws5() == n5,
+      "redraw on change: Cira moving to another zone doesn't redraw Borin's panel (%d, %r)"
+      % (redraws5() - n5, gr5.PR.Get(cira5, "game.zone")))
+# A level-up: read from the game on the next tick, shown
+wr5.members[1]["level"] = 21; wr5.sync_roster(frames=False)
+n5 = redraws5(); play(wr5, LEAD, 0.6)
+check(redraws5() > n5 and fr5.sub1.text.startswith("Level 21"),
+      "redraw on change: Borin's level-up shows within one tick: %r" % fr5.sub1.text)
+# A row arriving: Borin's gear breaks, his AllSet sends the new equipment row
+before5 = wr5.details(LEAD)["rows"].get("Equipment/Condition")
+wr5.g("Borin Stonehand").DURABILITY[1] = wr5.clients["Borin Stonehand"].table_from([0, 100])
+wr5.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+n5 = redraws5(); play(wr5, LEAD, 31)
+after5 = wr5.details(LEAD)["rows"].get("Equipment/Condition")
+check(redraws5() > n5 and after5 != before5 and after5 == "%d%%" % (100 - math.ceil(gr5.PR.SlotWear(borin5).total - 1e-9)),
+      "redraw on change: a new equipment row shows its Condition: %r then %r" % (before5, after5))
+n5, wc5 = redraws5(), gr5.WIDGET_CALLS; play(wr5, LEAD, 5)
+check(redraws5() == n5 and gr5.WIDGET_CALLS == wc5, "redraw on change: and then rests (%d)" % (redraws5() - n5))
+# The required list: the Required bar counts one more
+req5 = wr5.details(LEAD)["bars"]["AddOns/Required"][1]
+wr5.require(LEAD, "DBM-Core")
+n5 = redraws5(); play(wr5, LEAD, 0.6)
+check(redraws5() > n5 and wr5.details(LEAD)["bars"]["AddOns/Required"][1] == req5 + 1,
+      "redraw on change: a required add-on added shows on the Required bar at once")
+# A setting: the durability minimum moves the red limit the doll's bars are coloured by
+n5 = redraws5()
+wr5.rule(LEAD, "durability", True, min_=20); play(wr5, LEAD, 0.6)
+check(redraws5() > n5 and gr5.PR.SlotWear(borin5).red == 80, "redraw on change: the durability minimum redraws the panel")
+# Shift over the Condition tooltip, without the key event: the tick fills the tooltip again
+gr5.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
+gr5.GameTooltip.shown = True
+cr5.execute("SHIFT_DOWN = true")
+n5 = redraws5(); play(wr5, LEAD, 0.6)
+check(gr5.PR.wearCharts.shown and redraws5() == n5,
+      "redraw on change: Shift shows the charts within one tick, without redrawing the panel")
+cr5.execute("SHIFT_DOWN = false"); gr5.GameTooltip.sc.OnHide(gr5.GameTooltip)
+# The side tabs: a player leaving takes their tab away
+tabs_before5 = tabs5()
+gone5 = wr5.members.pop(3)
+wr5.known[key_of(gone5)] = gone5
+wr5.sync_roster(); wr5.fire(LEAD, "GROUP_ROSTER_UPDATE"); play(wr5, LEAD, 1)
+check("Dax Ironfoot" in tabs_before5 and tabs5() == [t for t in tabs_before5 if t != "Dax Ironfoot"],
+      "redraw on change: Dax leaving takes his side tab away: %r %r" % (tabs_before5, tabs5()))
+# A click (the bag window's outline) and a switch to another player always redraw
+n5 = redraws5()
+gr5.DEBUG_CLICK("Bags/Bags", 0)
+check(redraws5() > n5 and gr5.DEBUG_ROW_SELECTED("Bags/Bags"), "redraw on change: a click redraws at once (its outline)")
+gr5.DEBUG_CLICK("Bags/Bags", 0)
+gr5.PR.ShowDetailsPanel(cira5)
+check(fr5.title.text == "Cira Moonwhisper", "redraw on change: another player's panel draws at once: %r" % fr5.title.text)
+# Borin's own state while Cira's panel shows: no redraw (once the rows her panel asked for are here)
+play(wr5, LEAD, 5)
+wr5.members[1]["level"] = 22; wr5.sync_roster(frames=False)
+n5 = redraws5(); play(wr5, LEAD, 3)
+check(redraws5() == n5, "redraw on change: Borin's level-up doesn't redraw Cira's panel (%d)" % (redraws5() - n5))
+gr5.PR.HideDetailsPanel()
+n5 = redraws5(); play(wr5, LEAD, 3)
+check(redraws5() == n5, "redraw on change: a closed panel draws nothing")
+
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
 def refused(w):
@@ -5732,6 +5831,31 @@ kb = g6.collectgarbage("count") - k0
 g6.collectgarbage("restart")
 g6.DEBUG_TAB("Player")
 check(kb / 120 < 3, "garbage: with the Network tab shown, a redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
+
+# P9. The details panel in a raid of 40 (review PR 5): a tick with nothing changed builds and draws nothing; a change to
+# the player shown redraws that panel once. Measured on 5 Dec 2026: before, every tick read the cache 344 times and made
+# 339 widget calls (SetText, SetPoint, Show, SetTextColor) in a raid of 40.
+g6.PR.ShowDetailsPanel(wp6.guid("Raider 05 Longlastname")); play(wp6, RL, 1)
+fd6 = g6.AllSetDetailsPanel
+
+
+def reads6():
+    return sum(c.n for c in g6.PR.cacheReads.values())
+
+
+n6, r6, wc6 = fd6.redraws, reads6(), g6.WIDGET_CALLS
+play(wp6, RL, 5)
+idle_reads, idle_calls = (reads6() - r6) / 10, (g6.WIDGET_CALLS - wc6) / 10
+check(fd6.redraws == n6 and idle_calls == 0 and idle_reads <= 10,
+      "performance: an idle details panel in a raid of 40: no redraw, %.0f widget calls and %.0f cache reads a tick "
+      "(budget 0 and 10; before: 339 and 344)" % (idle_calls, idle_reads))
+n6, r6, wc6 = fd6.redraws, reads6(), g6.WIDGET_CALLS
+wp6.members[5]["level"] = 30; wp6.sync_roster(frames=False); play(wp6, RL, 0.5)
+ch_reads, ch_calls = reads6() - r6, g6.WIDGET_CALLS - wc6
+check(fd6.redraws == n6 + 1 and ch_calls <= 300 and ch_reads <= 60,
+      "performance: a level-up of the player shown in a raid of 40: one redraw, %d widget calls and %d cache reads "
+      "(budget 300 and 60; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
+g6.PR.HideDetailsPanel()
 
 # ---------------------------------------------------------------------------
 # Network and cache corner cases: what happens in real groups
