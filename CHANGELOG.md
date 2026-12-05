@@ -1,5 +1,9 @@
 # AllSet
 
+## 129-alpha
+
+- **An AllSet older than 0.108-alpha shows as No AllSet.** It is no longer read: every player needs a current AllSet.
+
 ## 128-alpha
 
 - **New version numbers.** From this version on, a version is one number with the phase after it, one higher than the last 0.N-alpha: an alpha such as 130-alpha, later betas such as 140-beta and stable versions such as 150. The number only goes up. Install scripts saved before this version say they are out of date: download them again.
