@@ -1,5 +1,21 @@
 # AllSet
 
+## 135-alpha
+
+- **Fewer checks, no false orange.** A player joining or coming back online is checked once for the whole group, also after a fight and when the leader has no AllSet. During a boss encounter, where the game blocks add-on messages, badges keep what AllSet knew instead of turning orange.
+
+## 134-alpha
+
+- No change for players.
+
+## 133-alpha
+
+- Nothing changes on screen: the details panel's Required bar and the not-ready rule now use one check of the required add-ons.
+
+## 132-alpha
+
+- No change for players.
+
 ## 131-alpha
 
 - **The badges on the group frames are gone for now.** The group frames are the game's own again; `/allset` says in chat who is ready, and the minimap button's details panel reaches every group member through its side tabs.

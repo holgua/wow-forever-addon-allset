@@ -205,8 +205,8 @@ end
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
 function PR.RefreshGameStatus(unit)
     local guid = unit and UnitGUID(unit)
-    if not guid or Secret(guid) or not PR.HasPlayer(guid) then return end
-    PR.Put(guid, "game.status", Status(unit), "local")
+    if not guid or Secret(guid) or not PR.HasPlayer(guid) then return false end
+    return PR.Put(guid, "game.status", Status(unit), "local")    -- true when it changed
 end
 
 -- What the game shows about a member, from the cache. No formatting: display does that.

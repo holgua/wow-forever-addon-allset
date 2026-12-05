@@ -1,0 +1,93 @@
+-- AllSet: grades, the rules layer's word on one value: "good", "warn" or "bad" (nil: no word). The details panel turns a
+-- grade into a colour and decides nothing itself (the layer rule, CLAUDE.md, decided 2 Dec 2026); without this file it
+-- draws every bar and value neutral, as plain state. Each kind's edges are defined once here, and the tooltips' colour
+-- scales are drawn from the same edges (PR.GradeScale), so a bar's colour and its scale can't disagree.
+-- Reads no game API and no cache: only the values it is handed, and the durability rule's minimum (PR.RuleSettings).
+local _, ns = ...
+local PR = ns.PR
+
+-- The durability rule's minimum, 30% unless the leader set another: an item's durability is bad below it
+function PR.DurabilityMin()
+    local s = PR.RuleSettings and PR.RuleSettings("durability")
+    return s and s.min or 30
+end
+-- Wear & tear (0 good, 100 worn out): good up to WEAR_WARN, warn up to the red limit (100% minus the durability minimum,
+-- 70% unless the leader set another), bad above
+local WEAR_WARN = 50
+PR.WEAR_WARN = WEAR_WARN
+function PR.WearRedLimit() return math.max(WEAR_WARN, 100 - PR.DurabilityMin()) end
+
+-- A bag is fuller the worse (Holger's user test, 3 Dec 2026): good up to 60% used, warn below 80%, bad from 80%
+local BAGS_WARN, BAGS_BAD = 60, 80
+-- Food and drink left: bad below 5, warn below 10, good from 10; the bar is full at 20 or more
+local SUPPLY_BAD, SUPPLY_WARN, SUPPLY_FULL = 5, 10, 20
+-- Potions left (one every 2 min at most, so fewer than food): bad at none, warn at 1 or 2, good from 3; full at 5
+local POTIONS_BAD, POTIONS_WARN, POTIONS_FULL = 1, 3, 5
+-- An item's durability: bad below the rule's minimum, warn below half
+local DURABILITY_WARN = 50
+
+local GRADE = {}
+-- used, total slots
+function GRADE.bags(used, total)
+    if total <= 0 or used * 100 <= BAGS_WARN * total then return "good" end
+    if used * 100 < BAGS_BAD * total then return "warn" end
+    return "bad"
+end
+-- n left
+function GRADE.supply(n)
+    if n < SUPPLY_BAD then return "bad" end
+    if n < SUPPLY_WARN then return "warn" end
+    return "good"
+end
+function GRADE.potions(n)
+    if n < POTIONS_BAD then return "bad" end
+    if n < POTIONS_WARN then return "warn" end
+    return "good"
+end
+-- cur, max durability points; min (optional) the minimum in percent, the rule's by default
+function GRADE.durability(cur, max, min)
+    if cur * 100 < (min or PR.DurabilityMin()) * max then return "bad" end
+    if cur * 100 < DURABILITY_WARN * max then return "warn" end
+    return "good"
+end
+-- w wear & tear in percent; red (optional) the red limit, the durability rule's by default
+function GRADE.wear(w, red)
+    if w <= WEAR_WARN then return "good" end
+    if w <= (red or PR.WearRedLimit()) then return "warn" end
+    return "bad"
+end
+-- Required add-ons loaded, have of total: all of them or not (one missing is enough for Not ready)
+function GRADE.required(have, total) return have == total and "good" or "bad" end
+-- Unspent talent points: one is already too many
+function GRADE.unspent(n) return n == 0 and "good" or "bad" end
+-- The last class trainer visit: bad when a trainer spell came in after it (forgotten or due, the same to a leader)
+function GRADE.trainer(newSince) return newSince and "bad" or "good" end
+-- Spells to learn: none is good; some is no word (leaving a spell out is the player's choice)
+function GRADE.spells(n) return n == 0 and "good" or nil end
+-- A count of problems (items in red, empty slots that count): none is good, any is bad
+function GRADE.problems(n) return n > 0 and "bad" or "good" end
+-- Something not yet within reach (a weapon skill below its level, an empty slot the player could fill): warn
+function GRADE.later() return "warn" end
+
+-- The grade of a value of this kind, or nil for no word (an unknown kind too)
+function PR.Grade(kind, ...)
+    local f = GRADE[kind]
+    return f and f(...) or nil
+end
+
+-- The colour scale a bar's tooltip draws, from the same edges as the grades: the value range (max), the edges at 0, the
+-- first and second edge and the end, and each band's grade, in drawing order (low values first). Made once per kind;
+-- the wear scale again when the durability minimum changes.
+local scales = {
+    bags = { max = 100, at = { 0, BAGS_WARN, BAGS_BAD, 100 }, grades = { "good", "warn", "bad" } },
+    supply = { max = SUPPLY_FULL, at = { 0, SUPPLY_BAD, SUPPLY_WARN, SUPPLY_FULL }, grades = { "bad", "warn", "good" } },
+    potions = { max = POTIONS_FULL, at = { 0, POTIONS_BAD, POTIONS_WARN, POTIONS_FULL }, grades = { "bad", "warn", "good" } },
+    wear = { max = 100, at = { 0, WEAR_WARN, 70, 100 }, grades = { "good", "warn", "bad" } },
+}
+function PR.GradeScale(kind)
+    local s = scales[kind]
+    if kind == "wear" then s.at[3] = PR.WearRedLimit() end
+    return s
+end
+-- Where a bar of this kind is full: SUPPLY_FULL food, POTIONS_FULL potions
+function PR.GradeFull(kind) return scales[kind] and scales[kind].max end
