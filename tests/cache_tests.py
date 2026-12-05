@@ -52,6 +52,26 @@ def asks(w, since, sender=LEAD, item=None):
     return [m for s, m, _ in w.sent[since:] if s == sender and is_kind(m, "K", item)]
 
 
+class _Rec:
+    """A row sync record (PR.SyncRecord) or None, read like one: a field of a missing record is None"""
+    def __init__(self, t):
+        self._t = t
+
+    def __getattr__(self, name):
+        return getattr(self._t, name) if self._t is not None else None
+
+
+def sync(P_, guid, item):
+    return _Rec(P_.SyncRecord(guid, item))
+
+
+def arriving(P_, guid, item, fp=None):
+    """(parts here, parts in all) of the row announced (or of fp) arriving right now, or None"""
+    e_ = P_.Peek(guid, item)
+    r_ = P_.PartsArriving(guid, item, fp or (e_.heard if e_ is not None else None))
+    return None if r_ is None else (r_[0], r_[1])
+
+
 # ---------------------------------------------------------------------------
 # C1. PR.Put and PR.Get: values, sources and times, per player and key
 # ---------------------------------------------------------------------------
@@ -215,14 +235,14 @@ hear(wc3, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fp
 wc3.run(1)
 e = P.CacheEntry(borin, "addons")
 t = P.CacheEntry(borin, "unspentTalentPoints")
-check(e.heard == fps_b["addons"] and e.fp is None and e.askedFp is None and not asks(wc3, n),
+check(e.heard == fps_b["addons"] and e.fp is None and sync(P, borin, "addons").askedFp is None and not asks(wc3, n),
       "fingerprints: before any check of your own, a fingerprint is kept and nothing is asked")
 check(t.heard == "0" and t.fp is None and t.value is None,
       "fingerprints: before any check, an inline value is kept as heard, not as a row")
 wc3.slash(LEAD, ""); wc3.run(3.5)
 check(t.fp == "0" and t.value == 0 and t.source == "network", "fingerprints: an inline value is the row once you check")
 check(len(asks(wc3, n, item="unspentTalentPoints")) == 0, "fingerprints: an inline item is never asked for")
-check(e.asks == 1 and e.askedFp == fps_b["addons"] and e.fp == fps_b["addons"], "fingerprints: a new one is asked for once")
+check(sync(P, borin, "addons").asks == 1 and sync(P, borin, "addons").askedFp == fps_b["addons"] and e.fp == fps_b["addons"], "fingerprints: a new one is asked for once")
 check(not any(s == "Cira Moonwhisper" and m.startswith("K;") and m.split(";")[-1].find(borin[-8:]) >= 0
                for s, m, _ in wc3.sent),
       "fingerprints: a player who takes part in the check doesn't ask for a row the leader asked for")
@@ -235,7 +255,7 @@ n = len(wc3.sent)
 for kind in ("F", "H"):
     hear(wc3, LEAD, "Borin Stonehand", kind, guid=borin, version="1", fingerprints=fps_text(fps_b))
 wc3.slash(LEAD, ""); wc3.run(3.5)
-check(not asks(wc3, n) and e.asks == 1, "fingerprints: the same fingerprint again asks for nothing, also in a new check")
+check(not asks(wc3, n) and sync(P, borin, "addons").asks == 1, "fingerprints: the same fingerprint again asks for nothing, also in a new check")
 # A new fingerprint heard three times before the ask goes out: one ask
 n = len(wc3.sent)
 new = dict(fps_b, addons="ZZZZZZ")                    # a row Borin can't send: his AllSet doesn't have it
@@ -243,7 +263,7 @@ for _ in range(3):
     hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
 check(P.asksWaiting == 1, "fingerprints: a new fingerprint heard three times waits as one ask")
 wc3.run(1)
-check(len(asks(wc3, n)) == 1 and e.asks == 2 and e.askedFp == "ZZZZZZ", "fingerprints: ... and goes out as one ask")
+check(len(asks(wc3, n)) == 1 and sync(P, borin, "addons").asks == 2 and sync(P, borin, "addons").askedFp == "ZZZZZZ", "fingerprints: ... and goes out as one ask")
 check(P.RowStatus(borin, "addons") == "pending" and e.fp == fps_b["addons"],
       "fingerprints: the row Borin sends back isn't the one announced: still pending, the row held stays")
 # No answer to an ask (lost on the way): asked again every 8 s, at most 6 times per fingerprint
@@ -251,19 +271,20 @@ wc3.run(30)
 check(len(asks(wc3, n)) == 4, "fingerprints: an ask with no answer is asked again every 8 s (%d)" % len(asks(wc3, n)))
 hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
 wc3.run(40)
-check(len(asks(wc3, n)) == 6 and e.asks == 7, "fingerprints: ... at most 6 times (%d, %d)" % (len(asks(wc3, n)), e.asks))
+check(len(asks(wc3, n)) == 6 and sync(P, borin, "addons").asks == 7,
+      "fingerprints: ... at most 6 times (%d, %d)" % (len(asks(wc3, n)), sync(P, borin, "addons").asks))
 n = len(wc3.sent)
 wc3.slash(LEAD, "")
 hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
 wc3.run(3.5)
-check(len(asks(wc3, n)) == 1 and e.asks == 8, "fingerprints: a new check asks again for a row that never came")
+check(len(asks(wc3, n)) == 1 and sync(P, borin, "addons").asks == 8, "fingerprints: a new check asks again for a row that never came")
 # Your own rows are never asked for
 n = len(wc3.sent)
 me_e = P.CacheEntry(me, "addons")
 me_e.fp = None
 P.AskMissing(me)
 wc3.run(1)
-check(not asks(wc3, n) and me_e.askedFp is None, "fingerprints: your own rows are never asked for")
+check(not asks(wc3, n) and sync(P, me, "addons").askedFp is None, "fingerprints: your own rows are never asked for")
 P.StoreOwnRows()
 # Asks for several players and items in one batch: one ask per item
 wc3b = World(addon_party()[:3])
@@ -311,26 +332,27 @@ def arrive(msgs):
 drop_row()
 arrive(reversed(parts))
 check(P.RowStatus(cira, "addons") == "here" and len(list(P.Row(cira, "addons").list.values())) == 11
-      and e.parts is None and P.RowsArriving() == 0, "parts: out of order, the row is whole")
+      and arriving(P, cira, "addons") is None and P.RowsArriving() == 0, "parts: out of order, the row is whole")
 drop_row()
 arrive([parts[0], parts[0]])
-check(e.parts == 1 and e.partsTotal == len(parts) and P.RowsArriving() == 1, "parts: a part twice counts once")
+check(arriving(P, cira, "addons") == (1, len(parts)) and P.RowsArriving() == 1, "parts: a part twice counts once")
 arrive(parts[1:])
-check(P.RowStatus(cira, "addons") == "here" and e.parts is None and P.RowsArriving() == 0,
+check(P.RowStatus(cira, "addons") == "here" and arriving(P, cira, "addons") is None and P.RowsArriving() == 0,
       "parts: the row is whole after the duplicate")
 drop_row()
 arrive(parts[:-1])
-check(e.parts == len(parts) - 1 and P.RowStatus(cira, "addons") == "pending" and P.RowsArriving() == 1,
+check(arriving(P, cira, "addons") == (len(parts) - 1, len(parts)) and P.RowStatus(cira, "addons") == "pending" and P.RowsArriving() == 1,
       "parts: one part missing: the row isn't here, the parts so far are counted")
 arrive(parts[-1:])
-check(P.RowStatus(cira, "addons") == "here" and e.parts is None, "parts: the missing part completes the row")
+check(P.RowStatus(cira, "addons") == "here" and arriving(P, cira, "addons") is None,
+      "parts: the missing part completes the row")
 # Parts of two versions of the row: kept apart, so that neither undoes the other
 other = parts[0].replace(";" + e.fp + ";", ";AAAAAA;", 1)
 drop_row()
 arrive([parts[0], parts[1], other])
 check(P.RowsArriving() == 2, "parts: a part of another version of the row is kept apart (%d)" % P.RowsArriving())
 arrive(parts[2:])
-check(P.RowStatus(cira, "addons") == "here" and e.parts is None and P.RowsArriving() == 1,
+check(P.RowStatus(cira, "addons") == "here" and arriving(P, cira, "addons") is None and P.RowsArriving() == 1,
       "parts: the version announced arrives whole, its earlier parts kept")
 wc4.run(31)
 check(P.RowsArriving() == 0, "parts: the other version's part is forgotten 30 s after it came")
@@ -340,7 +362,8 @@ bad = parts[:-1] + [parts[-1][:-1] + ("x" if parts[-1][-1] != "x" else "y")]
 arrive(bad)
 check(P.RowStatus(cira, "addons") == "pending" and e.value is None and e.fp is None,
       "parts: a whole row that doesn't match its fingerprint isn't applied")
-check(e.parts is None and P.RowsArriving() == 0, "parts: ... and leaves no part count behind (parts %r)" % e.parts)
+check(arriving(P, cira, "addons") is None and P.RowsArriving() == 0,
+      "parts: ... and leaves no part count behind (%r)" % (arriving(P, cira, "addons"),))
 # Parts from a player we don't show anything for, or who isn't in the group: ignored
 gb = wc4.g("Borin Stonehand")
 gb.PR.hasChecked = False                       # a client that shows nothing yet (before any check of the group)
@@ -349,15 +372,14 @@ check(gb.PR.CacheEntry(cira, "addons").fp is None and not gb.PR.hasChecked, "par
 for m_ in parts:
     gb.FIRE("CHAT_MSG_ADDON", "AllSet", m_, "PARTY", "Cira Moonwhisper")
 wc4.deliver()
-check(gb.PR.CacheEntry(cira, "addons").fp is None and gb.PR.CacheEntry(cira, "addons").parts is None,
+check(gb.PR.CacheEntry(cira, "addons").fp is None and gb.PR.RowsArriving() == 0,
       "parts: a client that never checked keeps no rows and no parts")
 # Rows go to the whole group, so most parts that pass by are for someone else: a row already held is ignored
 arrive(parts)
-check(P.RowStatus(cira, "addons") == "here" and e.parts is None, "parts: setup, Cira's row is held")
+check(P.RowStatus(cira, "addons") == "here" and P.RowsArriving() == 0, "parts: setup, Cira's row is held")
 held = e.updatedAt
 arrive(parts[:1])
-check(e.parts is None and P.RowsArriving() == 0 and e.updatedAt == held,
-      "parts: a part of a row already held is ignored (parts %r)" % e.parts)
+check(P.RowsArriving() == 0 and e.updatedAt == held, "parts: a part of a row already held is ignored")
 check(not P.WantsRow(cira, "addons", e.fp) and not P.WantsRow(cira, "addons", "ZZZZZZ")
       and not P.WantsRow("Player-1-99999999", "addons", "ZZZZZZ"),
       "parts: not wanted: the row held, another version while the one announced is held, a player not in the group")
@@ -522,11 +544,12 @@ check("Gale Waiting (no check this session)" in rows[4][1] and "Fenn Oldversion 
 P.hasChecked = True
 P.OnFingerprints(wt, lua_table(wc6, LEAD, {"addons": "aaaaaa", "space": "bbbbbb"}))
 hal = player("Hal Insync", "WARRIOR", 5); P.Put(hal, "allset.state", "yes", "network")
-sent = {i: ("unknown-api" if i == "unspentTalentPoints" else "fp%04d" % n_) for n_, i in enumerate(ITEMS)
-        if i not in ("reagents", "petFood")}
+# An inline item's fingerprint is its value: "unknown" for one the game didn't give. The others come as rows.
+sent = {i: ("unknown-api" if i == "unspentTalentPoints" else "unknown" if P.ITEM_BY_NAME[i].inline else "fp%04d" % n_)
+        for n_, i in enumerate(ITEMS) if i not in ("reagents", "petFood")}
 P.OnFingerprints(hal, lua_table(wc6, LEAD, sent))
 for i, fp in sent.items():
-    if i != "unspentTalentPoints":
+    if not P.ITEM_BY_NAME[i].inline:
         P.OnRow(hal, i, fp, "unknown-secret" if i == "equipment" else "unknown")
 rows, subs = cache_category(A)
 check(rows[4][1].startswith("2 of 8 · Missing: ") and "Gale Waiting (waiting for addons, space)" in rows[4][1]
@@ -601,8 +624,10 @@ P.OnFingerprints(borin, lua_table(wc8, LEAD, dict(own_fps(wc8, "Borin Stonehand"
 check(P.RowStatus(borin, "space") == "pending" and P.HasRow(borin, "space")
       and wc8.clients[LEAD].eval("function(v) return rawequal(v, PR.Row('%s', 'space')) end" % borin)(held),
       "hand out: a newer fingerprint announced: the row held is still handed out, the status says pending")
-P.OnRowPart(borin, "space", 1, 3, "zzzzzz")
-check(e.parts == 1 and e.fp == held_fp
+hear_part = P.Encode("I", wc8.clients[LEAD].table_from(
+    {"id": borin[-8:], "item": KEY_OF["space"], "fp": "zzzzzz", "part": "1/3", "value": "x"}))
+P.OnAddonMessage(hear_part, "PARTY", "Borin Stonehand")
+check(arriving(P, borin, "space") == (1, 3) and e.fp == held_fp
       and wc8.clients[LEAD].eval("function(v) return rawequal(v, PR.Row('%s', 'space')) end" % borin)(held),
       "hand out: while the newer row arrives in parts, the row held is still handed out")
 P.OnFingerprints(borin, lua_table(wc8, LEAD, dict(own_fps(wc8, "Borin Stonehand"), unspentTalentPoints="unknown-api")), True)
@@ -671,3 +696,60 @@ check(P.RowFp(borin, "addons") == P.CacheEntry(borin, "addons").fp and P.RowFp(b
 P.KeepPlayers(lc9.table_from({wc9.guid(LEAD): True, wc9.guid("Cira Moonwhisper"): True}))
 check(not P.HasPlayer(borin) and P.HasPlayer(wc9.guid("Cira Moonwhisper")) and P.Get(borin, "check.at") is None,
       "border: PR.KeepPlayers forgets everyone not in the set, with every entry")
+
+# ---------------------------------------------------------------------------
+# C10. The cache stores, the row sync decides (RowSync.lua): Cache.lua calls nothing but itself and the items'
+# decode, a row write is a change, and the sync keeps its bookkeeping off the cache's entries
+# ---------------------------------------------------------------------------
+_defined = set(re.findall(r"function PR\.(\w+)\(", _sources["Cache.lua"]))
+_called = set(re.findall(r"\bPR\.(\w+)\(", _sources["Cache.lua"]))
+_outside = sorted(_called - _defined - {"DecodeRow"})
+check(not _outside, "cache stores: Cache.lua calls nothing outside itself but the items' decode (%s)" % ", ".join(_outside))
+
+wc10 = World(addon_party()[:3])
+g, P = wc10.g(LEAD), wc10.g(LEAD).PR
+borin, cira = wc10.guid("Borin Stonehand"), wc10.guid("Cira Moonwhisper")
+g.NOW = 500
+P.SetHeard(borin, "space", "aaaaaa")
+e = P.CacheEntry(borin, "space")
+check(e.heard == "aaaaaa" and e.heardAt == 500 and e.updatedAt is None and P.RowStatus(borin, "space") == "none",
+      "row writes: a fingerprint heard is no write")
+w_before = P.cacheWrites["space"].n if P.cacheWrites["space"] else 0
+check(P.PutRow(borin, "space", "aaaaaa", "unknown", "network") is True and e.fp == "aaaaaa" and e.source == "network"
+      and e.updatedAt == 500 and P.cacheWrites["space"].n == w_before + 1,
+      "row writes: a new row is a write, and PR.PutRow says it changed")
+g.NOW = 510
+check(P.PutRow(borin, "space", "aaaaaa", "unknown", "network") is False and e.updatedAt == 500
+      and P.cacheWrites["space"].n == w_before + 1, "row writes: the same row again is no write")
+check(P.PutRow(borin, "space", "aaaaaa", "unknown", "local") is False and e.source == "local" and e.updatedAt == 510,
+      "row writes: the same row from another source moves the time, not the row")
+P.ClearRow(borin, "space")
+check(e.fp is None and e.heard is None and e.value is None and e.source == "local" and P.RowStatus(borin, "space") == "none",
+      "row writes: PR.ClearRow forgets the row and what was announced")
+P.ClearRow("Player-1-99999999", "space")
+check(not P.HasPlayer("Player-1-99999999"), "row writes: clearing a player the cache doesn't hold makes no entry")
+
+# The sync's bookkeeping: on its own record, not on the cache's entry
+wc10.slash(LEAD, ""); wc10.run(3.5)
+fps_b = own_fps(wc10, "Borin Stonehand")
+n = len(wc10.sent)
+hear(wc10, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(dict(fps_b, addons="ZZZZZZ")))
+wc10.run(1)
+e = P.CacheEntry(borin, "addons")
+r = sync(P, borin, "addons")
+check(r.askedFp == "ZZZZZZ" and r.tries == 1 and e.askedFp is None and e.tries is None and e.asks is None,
+      "row sync: what was asked is on the sync's record, not on the cache's entry")
+check(tuple(P.AskState(borin, "addons")) == ("asked", 1), "row sync: PR.AskState, asked once")
+wc10.run(50)
+_as = P.AskState(borin, "addons")
+check(_as is not None and tuple(_as) == ("gave up", 6), "row sync: PR.AskState, given up after 6 tries (%r, %r)" % (_as, sync(P, borin, "addons").tries))
+check(P.AskState(cira, "addons") is None, "row sync: PR.AskState is nil for a row that is here")
+# Parts of an older version arriving don't show as the announced row arriving
+P.OnAddonMessage(P.Encode("I", wc10.clients[LEAD].table_from(
+    {"id": borin[-8:], "item": KEY_OF["addons"], "fp": "YYYYYY", "part": "1/2", "value": "x"})), "PARTY", "Borin Stonehand")
+check(arriving(P, borin, "addons") is None and arriving(P, borin, "addons", "YYYYYY") == (1, 2),
+      "row sync: parts are counted per version: the announced row isn't arriving, the other one is")
+# A player who leaves is forgotten by the sync too: back in the group, their rows are asked for again
+check(P.SyncRecord(borin, "addons") is not None, "row sync: setup, Borin's record")
+P.ForgetAsksOf(wc10.clients[LEAD].table_from({wc10.guid(LEAD): True, cira: True}))
+check(P.SyncRecord(borin, "addons") is None, "row sync: PR.ForgetAsksOf forgets a player who left")

@@ -197,10 +197,20 @@ local function Draw(m)
     f:SetHeight(-y + PAD + 2)
 end
 
--- Beside the details panel, right of its side tabs
+-- Beside the details panel, right of its side tabs; left of the panel when the screen has no room on the right and
+-- more on the left (as the talent window does), so it never lands over the panel and its tabs
 local function Place()
     local panel = PR.detailsPanel
     f:ClearAllPoints()
+    local left, _, width = panel:GetRect()
+    local screen = UIParent:GetWidth()
+    if left and width and screen then
+        local right, before = screen - (left + width + (panel.tabsW or 0) + 4), left - 4
+        if right < WIDTH and before > right then
+            f:SetPoint("TOPRIGHT", panel, "TOPLEFT", -4, 0)
+            return
+        end
+    end
     f:SetPoint("TOPLEFT", panel, "TOPRIGHT", (panel.tabsW or 0) + 4, 0)
 end
 
