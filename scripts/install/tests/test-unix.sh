@@ -121,7 +121,7 @@ ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
 printf '#!/bin/bash\nSCRIPT_VERSION=999\n' > "$work/newer.sh"
 ALLSET_LATEST_SCRIPT_FILE="$work/newer.sh" ALLSET_FORCE=1 run; code=$?
 [ $code -ne 0 ] && out_has "out of date" && out_has "raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-" \
-  && [ -f "$addons/AllSet/AllSet.toc" ] && pass "outdated script: says so and links the new one" || fail "outdated script"
+  && out_has "Save Link As" && [ -f "$addons/AllSet/AllSet.toc" ] && pass "outdated script: says so, links the new one and how to save it" || fail "outdated script"
 ALLSET_LATEST_SCRIPT_FILE="$scripts/install.sh" run; code=$?
 [ $code -eq 0 ] && ! out_has "out of date" && pass "current script: carries on" || fail "current script"
 

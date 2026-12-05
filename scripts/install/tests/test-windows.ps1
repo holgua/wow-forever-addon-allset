@@ -122,7 +122,7 @@ Set-Content -LiteralPath $newer -Value '  $scriptVersion = 999'
 $env:ALLSET_LATEST_SCRIPT_FILE = $newer; $env:ALLSET_FORCE = '1'
 Run
 Remove-Item Env:ALLSET_FORCE
-if ($code -ne 0 -and $out -match 'out of date' -and $out -match 'install-allset-windows\.cmd' -and (Test-Path -LiteralPath $toc)) { Pass 'outdated script: says so and links the new one' } else { Fail 'outdated script' }
+if ($code -ne 0 -and $out -match 'out of date' -and $out -match 'install-allset-windows\.cmd' -and $out -match 'Ctrl\+S' -and (Test-Path -LiteralPath $toc)) { Pass 'outdated script: says so, links the new one and how to save it' } else { Fail 'outdated script' }
 $env:ALLSET_LATEST_SCRIPT_FILE = $installer
 Run
 Remove-Item Env:ALLSET_LATEST_SCRIPT_FILE

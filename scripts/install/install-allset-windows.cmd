@@ -71,7 +71,7 @@ try {
     try { $latestScript = (Invoke-WebRequest -Uri $scriptUrl -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' } -TimeoutSec 20).Content } catch { }
   }
   if ("$latestScript" -match '(?m)^\s*\$scriptVersion = (\d+)\s*$' -and [int]$Matches[1] -gt $scriptVersion) {
-    Fail "This copy of the install script is out of date. Nothing was changed. Download the new one and run that instead: $scriptUrl"
+    Fail "This copy of the install script is out of date. Nothing was changed. Download the new one and run that instead: $scriptUrl - open that link in the browser, press Ctrl+S, save it as install-allset-windows.cmd (not .txt) in place of this copy, then double-click it as before."
   }
 
   $wowDir = $env:WOW_DIR

@@ -72,6 +72,7 @@ latest_version=$(printf '%s\n' "$latest_script" | sed -n 's/^SCRIPT_VERSION=\([0
 if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
   echo "Error: This copy of the install script is out of date. Nothing was changed." >&2
   echo "Download the new one and run that instead: $SCRIPT_URL" >&2
+  echo "In the browser, right-click that link and choose Save Link As (or open it and press Ctrl+S), save it to Downloads in place of this copy, then run it as before: bash ~/Downloads/install-allset-macos.sh" >&2
   exit 1
 fi
 
