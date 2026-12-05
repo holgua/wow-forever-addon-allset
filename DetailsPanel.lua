@@ -373,84 +373,55 @@ local function Left(w)
 end
 local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
 
--- The scale at the bottom of an item's tooltip: a strip of what is left of the item, worn out on the left in red to new
--- on the right in green, like every wear & tear bar (Holger, 3 Dec 2026: "less is more wear and red"); age read on top
--- (all, half, a quarter of the item's age limit, 0), durability below (0%, the rule's minimum, 50%, 100%), a white mark
--- for the item on each
-local SCALE_W, SCALE_LABEL_W, SCALE_H, STRIP_H = 300, 62, 46, 6
-local SCALE_LINES = 4                  -- the empty lines under the text the scale covers
-local scale
-local function ScaleFrame()
-    if scale then return scale end
-    local f = CreateFrame("Frame", nil, GameTooltip)
-    f:SetSize(SCALE_W, SCALE_H)
-    local function Label(font) return f:CreateFontString(nil, "OVERLAY", font) end
-    f.ageLabel = Label("GameFontHighlightSmall"); f.ageLabel:SetPoint("LEFT", f, "TOPLEFT", 0, -9)
-    f.ageLabel:SetText("Age")
-    f.durLabel = Label("GameFontHighlightSmall"); f.durLabel:SetPoint("LEFT", f, "TOPLEFT", 0, -37)
-    f.durLabel:SetText("Durability")
-    f.bands, f.top, f.bottom = {}, {}, {}
-    for i = 1, 3 do                    -- coloured on every show, from the wear grade's bands
-        local t = f:CreateTexture(nil, "ARTWORK")
-        t:SetHeight(STRIP_H)
-        f.bands[i] = t
-    end
-    for i = 1, 4 do f.top[i] = Label("GameFontDisableSmall"); f.bottom[i] = Label("GameFontDisableSmall") end
-    f.top[1]:SetText("0 levels"); f.top[2]:SetText("5"); f.top[3]:SetText("10"); f.top[4]:SetText("20")
-    f.bottom[1]:SetText("100%"); f.bottom[2]:SetText("50%"); f.bottom[4]:SetText("0%")
-    f.ageMark = f:CreateTexture(nil, "OVERLAY"); f.ageMark:SetColorTexture(1, 1, 1); f.ageMark:SetSize(2, 9)
-    f.durMark = f:CreateTexture(nil, "OVERLAY"); f.durMark:SetColorTexture(1, 1, 1); f.durMark:SetSize(2, 9)
-    -- a tooltip the game or another add-on shows next does not keep it
-    local function Off() f:Hide() end
-    GameTooltip:HookScript("OnHide", Off)
-    GameTooltip:HookScript("OnTooltipCleared", Off)
-    f:Hide()
-    scale = f
-    PR.wearScale = f
-    return f
-end
-local STRIP_W = SCALE_W - SCALE_LABEL_W - 8
-local function X(w) return SCALE_LABEL_W + (100 - w) * STRIP_W / 100 end      -- w: wear & tear; 0 on the right
-local STRIP_TOP = -20
-local function ShowScale(a, w, limit, noDurability)
-    local f = ScaleFrame()
-    -- an item without durability (a ring, an idol): age only, the durability line and its percentages are left out
-    f.durLabel:SetShown(not noDurability)
-    for i = 1, 4 do f.bottom[i]:SetShown(not noDurability) end
-    limit = limit or 20
-    -- the unit on the right end ("0 levels"): on the left, "17.4 levels" ran into the half mark (Holger's screenshot,
-    -- 4 Dec 2026)
-    f.top[2]:SetText(Levels(limit / 4, true)); f.top[3]:SetText(Levels(limit / 2, true))
-    f.top[4]:SetText(Levels(limit, true))
-    local min = DurabilityMin()
+-- The wear strip (review PR 4, 5 Dec 2026: one drawer for both, which had their own copies), drawn on a tooltip overlay
+-- (PR.TooltipOverlay) by an item's tooltip and by Condition's: what is left, worn out on the left in red to new on the
+-- right in green, like every wear & tear bar (Holger, 3 Dec 2026: "less is more wear and red"), 230 px from x 62. Its
+-- age bands named with the Age line's words, Old, Worn, New, each in its band's colour (Holger's pick C, 5 Dec 2026:
+-- the item tooltip said levels, "17.4 / 8.7 / 4.3 / 0 levels", the Condition strip fractions, "limit / 1/2 limit /
+-- 1/4 limit / 0 levels"); durability's ticks below it (0%, the rule's minimum, 50%, 100%); "Age" and "Durability" on
+-- the left. Without grades the strip is grey and the words are the font's grey.
+local STRIP_H, STRIP_X, STRIP_W = 6, 62, 230
+local function SX(w) return STRIP_X + (100 - math.min(100, w)) * STRIP_W / 100 end   -- w: wear & tear; 0 on the right
+PR.WearStripX = SX
+local BAND_GRADES = { "good", "warn", "bad" }      -- the wear scale's bands, low wear first
+local TICK_POINT = { "TOPRIGHT", "TOP", "TOP", "TOPLEFT" }
+-- top: the strip's top; o: where its words go: wordsY and wordsPoint (the age words), ticksY (durability's ticks' top;
+-- nil: an item without durability, no ticks and no Durability label), ageY, durY and labelPoint (the two labels)
+local function WearStrip(f, top, o)
     local sc = Scale("wear")
     local at = sc and sc.at or { 0, WEAR_YELLOW, RedLimit(), 100 }
+    local grades = sc and sc.grades or BAND_GRADES
     for i = 1, 3 do
-        local b, c = f.bands[i], sc and sc.colors[i] or NEUTRAL
-        b:SetColorTexture(c[1], c[2], c[3])
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", X(at[i + 1]), STRIP_TOP)
-        b:SetWidth(X(at[i]) - X(at[i + 1]))
+        f.Rect(SX(at[i + 1]), top, SX(at[i]) - SX(at[i + 1]), STRIP_H, sc and sc.colors[i] or NEUTRAL, "ARTWORK")
+        f.Text("GameFontDisableSmall", (SX(at[i]) + SX(at[i + 1])) / 2, o.wordsY, AGE_WORD[grades[i]], o.wordsPoint, nil,
+               sc and TEXT_COLOR[grades[i]] or nil)
     end
-    f.bottom[3]:SetText(min .. "%")
-    local POINT = { "RIGHT", "", "", "LEFT" }
-    for i = 1, 4 do
-        f.top[i]:ClearAllPoints(); f.bottom[i]:ClearAllPoints()
-        f.top[i]:SetPoint("BOTTOM" .. POINT[i], f, "TOPLEFT", X(at[i]), STRIP_TOP + 2)
-        f.bottom[i]:SetPoint("TOP" .. POINT[i], f, "TOPLEFT", X(at[i]), STRIP_TOP - STRIP_H - 2)
+    f.Text("GameFontHighlightSmall", 0, o.ageY, "Age", o.labelPoint)
+    if o.ticksY then
+        local min = DurabilityMin() .. "%"
+        local ticks = { "100%", "50%", min, "0%" }
+        for i = 1, 4 do f.Text("GameFontDisableSmall", SX(at[i]), o.ticksY, ticks[i], TICK_POINT[i]) end
+        f.Text("GameFontHighlightSmall", 0, o.durY, "Durability", o.labelPoint)
     end
-    f.ageMark:SetShown(a ~= nil); f.durMark:SetShown(w ~= nil)
-    if a then f.ageMark:ClearAllPoints(); f.ageMark:SetPoint("BOTTOM", f, "TOPLEFT", X(a), STRIP_TOP - STRIP_H + 2) end
-    if w then f.durMark:ClearAllPoints(); f.durMark:SetPoint("TOP", f, "TOPLEFT", X(w), STRIP_TOP - 2) end
-    -- Room made with empty lines, the scale laid over them. Not GameTooltip_InsertFrame: the game's code does
-    -- arithmetic on the tooltip's lines, which can be secret values, and errors once AllSet called it (Holger, in game,
-    -- 3 Dec 2026). Nothing is written to GameTooltip itself, so the game's tooltip stays untainted.
-    for _ = 1, SCALE_LINES do GameTooltip:AddLine(" ") end
-    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(SCALE_W) end
-    f:SetParent(GameTooltip)
-    f:ClearAllPoints()
-    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
-    f:Show()
+end
+
+-- The scale at the bottom of an item's tooltip: the wear strip, a white mark above it at the item's age and one below
+-- it at its durability; an item without durability (a ring, an idol): age only
+local SCALE_W, SCALE_H, SCALE_LINES = 300, 46, 4
+local SCALE_TOP = -20
+local SCALE_WORDS = { wordsY = SCALE_TOP + 2, wordsPoint = "BOTTOM", ticksY = SCALE_TOP - STRIP_H - 2, ageY = -9,
+                      durY = -37, labelPoint = "LEFT" }
+local SCALE_AGE_ONLY = { wordsY = SCALE_TOP + 2, wordsPoint = "BOTTOM", ageY = -9, labelPoint = "LEFT" }
+local MARK = { 1, 1, 1 }
+local scale
+local function ShowScale(a, w, noDurability)
+    if not scale then scale = PR.TooltipOverlay(SCALE_W); PR.wearScale = scale end
+    local f = scale
+    f.Reset()
+    WearStrip(f, SCALE_TOP, noDurability and SCALE_AGE_ONLY or SCALE_WORDS)
+    f.ageMark = a and f.Rect(SX(a) - 1, SCALE_TOP - STRIP_H + 11, 2, 9, MARK, "OVERLAY") or nil
+    f.durMark = w and f.Rect(SX(w) - 1, SCALE_TOP - 2, 2, 9, MARK, "OVERLAY") or nil
+    f.Place(SCALE_H, SCALE_LINES)
 end
 local CHILD = "    "                   -- the indent of a row that is part of the one above it
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
@@ -481,55 +452,22 @@ local function Ticks(kind, at)
     return t
 end
 local BAR_SCALE_W, BAR_STRIP_W, BAR_SCALE_LINES = 240, 224, 2
+local BAR_TICK_POINT = { "TOPLEFT", "TOP", "TOP", "TOPRIGHT" }
 local barScale
-local function BarScaleFrame()
-    if barScale then return barScale end
-    local f = CreateFrame("Frame", nil, GameTooltip)
-    f:SetSize(BAR_SCALE_W, 26)
-    f.bands, f.ticks = {}, {}
-    for i = 1, 3 do
-        local t = f:CreateTexture(nil, "ARTWORK")
-        t:SetHeight(STRIP_H)
-        f.bands[i] = t
-    end
-    for i = 1, 4 do f.ticks[i] = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall") end
-    f.mark = f:CreateTexture(nil, "OVERLAY"); f.mark:SetColorTexture(1, 1, 1); f.mark:SetSize(2, 10)
-    local function Off() f:Hide() end
-    GameTooltip:HookScript("OnHide", Off)
-    GameTooltip:HookScript("OnTooltipCleared", Off)
-    f:Hide()
-    barScale = f
-    PR.barScale = f
-    return f
-end
 local function ShowBarScale(kind, value)
     local sc = Scale(kind)
     if not sc then return end
-    local f, ticks = BarScaleFrame(), Ticks(kind, sc.at)
+    if not barScale then barScale = PR.TooltipOverlay(BAR_SCALE_W); barScale.ticks = {}; PR.barScale = barScale end
+    local f, ticks = barScale, Ticks(kind, sc.at)
+    f.Reset()
     local function BX(v) return 8 + math.min(v, sc.max) * BAR_STRIP_W / sc.max end
-    for i = 1, 3 do
-        local b, c = f.bands[i], sc.colors[i]
-        b:SetColorTexture(c[1], c[2], c[3])
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", BX(sc.at[i]), -2)
-        b:SetWidth(BX(sc.at[i + 1]) - BX(sc.at[i]))
-    end
-    local POINT = { "TOPLEFT", "TOP", "TOP", "TOPRIGHT" }
+    for i = 1, 3 do f.Rect(BX(sc.at[i]), -2, BX(sc.at[i + 1]) - BX(sc.at[i]), STRIP_H, sc.colors[i], "ARTWORK") end
     for i = 1, 4 do
-        local t = f.ticks[i]
-        t:SetText(ticks[i])
-        t:ClearAllPoints()
-        t:SetPoint(POINT[i], f, "TOPLEFT", BX(sc.at[i]), -2 - STRIP_H - 2)
+        f.ticks[i] = f.Text("GameFontDisableSmall", BX(sc.at[i]), -2 - STRIP_H - 2, ticks[i], BAR_TICK_POINT[i])
     end
     f.value = value
-    f.mark:SetShown(value ~= nil)
-    if value then f.mark:ClearAllPoints(); f.mark:SetPoint("TOP", f, "TOPLEFT", BX(value), 0) end
-    for _ = 1, BAR_SCALE_LINES do GameTooltip:AddLine(" ") end
-    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(BAR_SCALE_W) end
-    f:SetParent(GameTooltip)
-    f:ClearAllPoints()
-    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
-    f:Show()
+    if value then f.Rect(BX(value) - 1, 0, 2, 10, MARK, "OVERLAY") end
+    f.Place(26, BAR_SCALE_LINES)
 end
 
 local GREY = 0.5
@@ -807,7 +745,7 @@ function PR.DetailsTooltip(tip, guid)
         local up = PR.Row(guid, "pawn")
         if up and up.known and up.slots[s.slot] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
         local sw = SlotWear(guid, s.slot) or NO_WEAR
-        local age, limit, wear, a, w = sw.age, sw.limit, sw.wear, sw.a, sw.w
+        local age, wear, a, w = sw.age, sw.wear, sw.a, sw.w
         -- one block (Holger, 4 Dec 2026): Condition, then Durability and Age indented under it, an empty line before and
         -- after; then the explanation in grey; then the scale
         T:AddLine(" ")
@@ -832,7 +770,7 @@ function PR.DetailsTooltip(tip, guid)
         end
         T:AddLine(" ")
         T:AddLine(d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-        ShowScale(a, w, limit, d == nil)
+        ShowScale(a, w, d == nil)
         return
     end
     if tip == WEAR_TIP then                -- the whole character's wear & tear
@@ -940,78 +878,14 @@ end
 local CHART_COL_W, CHART_GAP, PLOT_H, LIMIT_PLOT_W = 230, 20, 110, 100
 local CHARTS_W = 2 * CHART_COL_W + CHART_GAP
 local RARITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
--- A frame laid over a tooltip's empty lines, drawing with lines, font strings and textures it keeps and reuses; it
--- goes with the tooltip
-local function NewChartFrame()
-    local f = CreateFrame("Frame", nil, GameTooltip)
-    f:SetSize(CHARTS_W, 200)
-    local lines, used = {}, 0
-    function f.Line(x1, y1, x2, y2, c, thick)
-        used = used + 1
-        local l = lines[used]
-        if not l then l = f:CreateLine(nil, "ARTWORK"); lines[used] = l end
-        l:SetThickness(thick or 2)
-        l:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
-        l:SetStartPoint("TOPLEFT", f, x1, y1); l:SetEndPoint("TOPLEFT", f, x2, y2)
-        l:Show()
-    end
-    local labels, tused = {}, 0
-    function f.Text(font, x, y, text, point, width)
-        tused = tused + 1
-        local t = labels[tused]
-        if not t then t = f:CreateFontString(nil, "OVERLAY", font); labels[tused] = t end
-        if t.SetFontObject then t:SetFontObject(font) end
-        t:SetWidth(width or 0)
-        t:SetJustifyH(point and point:find("RIGHT") and "RIGHT" or point and not point:find("LEFT") and "CENTER" or "LEFT")
-        t:SetWordWrap(width ~= nil)
-        t:ClearAllPoints(); t:SetPoint(point or "TOPLEFT", f, "TOPLEFT", x, y)
-        t:SetText(text); t:Show()
-        return t
-    end
-    local rects, rused = {}, 0
-    function f.Rect(x, y, w, h, c, layer)
-        rused = rused + 1
-        local t = rects[rused]
-        if not t then t = f:CreateTexture(nil, layer or "ARTWORK"); rects[rused] = t end
-        t:SetDrawLayer(layer or "ARTWORK")
-        t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
-        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y); t:SetSize(w, h); t:Show()
-    end
-    -- an icon centred on x, y, size px, in a 1 px frame of colour c
-    local icons, iused = {}, 0
-    function f.Icon(x, y, size, texture, c)
-        local h = size / 2
-        f.Rect(x - h, y + h, size, size, c, "ARTWORK")
-        iused = iused + 1
-        local t = icons[iused]
-        if not t then t = f:CreateTexture(nil, "OVERLAY"); icons[iused] = t end
-        t:SetTexture(texture)
-        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x - h + 1, y + h - 1); t:SetSize(size - 2, size - 2)
-        t:Show()
-        return t
-    end
-    function f.Reset()
-        for i = 1, used do lines[i]:Hide() end
-        for i = 1, tused do labels[i]:Hide() end
-        for i = 1, rused do rects[i]:Hide() end
-        for i = 1, iused do icons[i]:Hide() end
-        used, tused, rused, iused = 0, 0, 0, 0
-    end
-    f.counts = function() return used, tused, rused, iused end
-    local function Off() f:Hide() end
-    GameTooltip:HookScript("OnHide", Off)
-    GameTooltip:HookScript("OnTooltipCleared", Off)
-    f:Hide()
-    return f
-end
 local charts
 local function ChartsFrame()
     if charts then return charts end
-    charts = NewChartFrame()
+    charts = PR.TooltipOverlay(CHARTS_W)
     PR.wearCharts = charts
     return charts
 end
+local CHART_NOTE = { 0.6, 0.6, 0.6 }
 local GRID, AXIS, DOT_EDGE = { 1, 1, 1, 0.15 }, { 0.75, 0.75, 0.75 }, { 0, 0, 0 }
 local DUR_LINE = { 0.6, 0.67, 0.73 }
 local function Fraction(n)
@@ -1039,14 +913,12 @@ function PR.ShowWearCharts(guid)
     f.Text("GameFontNormal", 0, head, "Age share")
     local t1 = f.Text("GameFontHighlightSmall", 0, head - 16, ("What age leaves of an item: %d%% at a quarter of its "
         .. "age limit, %d%% (the durability minimum) at half, none at the limit. Durability lost counts straight.")
-        :format(100 - WEAR_YELLOW, 100 - red), "TOPLEFT", CHART_COL_W)
-    t1:SetTextColor(0.6, 0.6, 0.6)
+        :format(100 - WEAR_YELLOW, 100 - red), "TOPLEFT", CHART_COL_W, CHART_NOTE)
     -- Right: the age limit by level, per rarity
     local rx = CHART_COL_W + CHART_GAP
     f.Text("GameFontNormal", rx, head, level and ("Age limit at level %d"):format(level) or "Age limit")
     local t2 = f.Text("GameFontHighlightSmall", rx, head - 16,
-        "20 levels up to level 10, down to 8 at level 60, times the item's rarity.", "TOPLEFT", CHART_COL_W)
-    t2:SetTextColor(0.6, 0.6, 0.6)
+        "20 levels up to level 10, down to 8 at level 60, times the item's rarity.", "TOPLEFT", CHART_COL_W, CHART_NOTE)
     local top = head - 16 - math.max(t1:GetStringHeight(), t2:GetStringHeight()) - 14
     -- the left plot: x a share of the age limit, y what is left (100% at the top)
     local lx, lw = 30, CHART_COL_W - 40
@@ -1070,7 +942,7 @@ function PR.ShowWearCharts(guid)
         local a, b = i / 10, i / 10 + 0.05
         f.Line(LX(a), LY(100 - a * 100), LX(b), LY(100 - b * 100), DUR_LINE, 1.5)
     end
-    f.Text("GameFontDisableSmall", LX(0.66), LY(38), "Durability", "BOTTOMLEFT"):SetTextColor(DUR_LINE[1], DUR_LINE[2], DUR_LINE[3])
+    f.Text("GameFontDisableSmall", LX(0.66), LY(38), "Durability", "BOTTOMLEFT", nil, DUR_LINE)
     local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 0 } }
     local GOLD = { 1, 0.82, 0 }
     for i = 1, 3 do
@@ -1110,18 +982,10 @@ function PR.ShowWearCharts(guid)
             local y = PY(PR.AgeLimit(level, q))
             f.Rect(PX(math.min(60, level)) - 3, y + 3, 6, 6, c, "OVERLAY")
         end
-        local lab = f.Text("GameFontHighlightSmall", PX(60) + 8, labelYs[q] + lift,
-            ("%s x%s"):format(RARITY_NAMES[q], ("%g"):format(PR.RARITY_LIFE[q])), "TOPLEFT")
-        lab:SetTextColor(c[1], c[2], c[3])
+        f.Text("GameFontHighlightSmall", PX(60) + 8, labelYs[q] + lift,
+            ("%s x%s"):format(RARITY_NAMES[q], ("%g"):format(PR.RARITY_LIFE[q])), "TOPLEFT", nil, c)
     end
-    local height = -(PY(0)) + 16
-    f:SetSize(CHARTS_W, height)
-    for _ = 1, math.ceil(height / 12) do GameTooltip:AddLine(" ") end
-    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(CHARTS_W) end
-    f:SetParent(GameTooltip)
-    f:ClearAllPoints()
-    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
-    f:Show()
+    f.Place(-(PY(0)) + 16)
 end
 
 
@@ -1133,11 +997,10 @@ end
 -- strip. The worst item in a white frame. An item without durability (neck, rings, trinkets) only above, one without
 -- an age (shirt, tabard) only below; one whose value isn't known isn't drawn there. Empty slots are the "Empty slots"
 -- line. Laid over empty lines like the charts.
-local CBAR_W, CBAR_LABEL_W, CBAR_ICON, CBAR_STEP = 300, 62, 16, 18
-local CBAR_STRIP_W = CBAR_W - CBAR_LABEL_W - 8
+local CBAR_W, CBAR_ICON, CBAR_STEP = 300, 16, 18
 local WHITE, STEM = { 1, 1, 1 }, { 1, 1, 1, 0.55 }
 PR.CBAR_ICON = CBAR_ICON
-local function CX(w) return CBAR_LABEL_W + (100 - math.min(100, w)) * CBAR_STRIP_W / 100 end
+local CX = SX
 -- Rows for icons along the strip: each in the first row where it touches none already there (sorted by x)
 local function Stack(list)
     table.sort(list, function(a, b) if a.x ~= b.x then return a.x < b.x end return a.slot < b.slot end)
@@ -1160,10 +1023,10 @@ end
 PR.ConditionStack = Stack
 local bar
 function PR.ShowWearBar(guid, worstSlot)
-    if not bar then bar = NewChartFrame(); PR.wearBar = bar end
+    if not bar then bar = PR.TooltipOverlay(CBAR_W); PR.wearBar = bar end
     local f = bar
     f.Reset()
-    local red, sw = RedLimit(), PR.SlotWear(guid)
+    local sw = PR.SlotWear(guid)
     local ages, durs = {}, {}
     if sw then
         local icons = PR.Get(guid, "game.itemIcons")
@@ -1182,22 +1045,9 @@ function PR.ShowWearBar(guid, worstSlot)
     local h = CBAR_ICON / 2
     local stripTop = -14 - math.max(1, nA) * CBAR_STEP - 2
     local stripBottom = stripTop - STRIP_H
-    local sc = Scale("wear")
-    local at = sc and sc.at or { 0, WEAR_YELLOW, red, 100 }
-    for i = 1, 3 do
-        local c = sc and sc.colors[i] or NEUTRAL
-        f.Rect(CX(at[i + 1]), stripTop, CX(at[i]) - CX(at[i + 1]), STRIP_H, c, "ARTWORK")
-    end
-    local POINT = { "RIGHT", "", "", "LEFT" }
-    local AGE_TICKS = { "0 levels", "1/4 limit", "1/2 limit", "limit" }
-    local DUR_TICKS = { "100%", "50%", DurabilityMin() .. "%", "0%" }
     local bottomTicks = stripBottom - 4 - math.max(1, nD) * CBAR_STEP - 2
-    for i = 1, 4 do
-        f.Text("GameFontDisableSmall", CX(at[i]), 0, AGE_TICKS[i], "TOP" .. POINT[i])
-        f.Text("GameFontDisableSmall", CX(at[i]), bottomTicks, DUR_TICKS[i], "TOP" .. POINT[i])
-    end
-    f.Text("GameFontHighlightSmall", 0, (stripTop + 4) / 2 - 6, "Age", "TOPLEFT")
-    f.Text("GameFontHighlightSmall", 0, (stripBottom + bottomTicks) / 2 + 6, "Durability", "TOPLEFT")
+    WearStrip(f, stripTop, { wordsY = 0, wordsPoint = "TOP", ticksY = bottomTicks, ageY = (stripTop + 4) / 2 - 6,
+                             durY = (stripBottom + bottomTicks) / 2 + 6, labelPoint = "TOPLEFT" })
     local function Draw(it, cy, stemFrom, stemTo)
         if stemFrom ~= stemTo then f.Rect(it.x - 0.5, stemFrom, 1, stemFrom - stemTo, STEM, "BORDER") end
         if it.slot == worstSlot then f.Rect(it.x - h - 2, cy + h + 2, CBAR_ICON + 4, CBAR_ICON + 4, WHITE, "BORDER") end
@@ -1211,14 +1061,7 @@ function PR.ShowWearBar(guid, worstSlot)
         local cy = stripBottom - 4 - it.row * CBAR_STEP - h
         Draw(it, cy, stripBottom, cy + h)
     end
-    local height = -(bottomTicks - 14)
-    f:SetSize(CBAR_W, height)
-    for _ = 1, math.ceil(height / 12) do GameTooltip:AddLine(" ") end
-    if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(CBAR_W) end
-    f:SetParent(GameTooltip)
-    f:ClearAllPoints()
-    f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
-    f:Show()
+    f.Place(-(bottomTicks - 14))
     return #ages, #durs
 end
 
