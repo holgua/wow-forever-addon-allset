@@ -1504,11 +1504,13 @@ check(len(msgs) > 1, "cache: Cira's add-on row needs %d parts" % len(msgs))
 g33.NOW = w33.now
 g33.PR.players[cira].addons.fp = None          # as if it hadn't arrived yet: parts of a row held are ignored
 g33.FIRE("CHAT_MSG_ADDON", "AllSet", msgs[0], "WHISPER", "Cira Moonwhisper")
-check(E(cira, "addons").parts == 1 and E(cira, "addons").partsTotal == len(msgs), "cache: 1 part of %d here" % len(msgs))
+check((g33.PR.PartsArriving(cira, "addons", E(cira, "addons").heard) or (None, None))[:2] == (1, len(msgs)),
+      "cache: 1 part of %d here" % len(msgs))
 check(g33.PR.RowsArriving() == 1, "cache: one row arriving")
 for m_ in msgs[1:]:
     g33.FIRE("CHAT_MSG_ADDON", "AllSet", m_, "WHISPER", "Cira Moonwhisper")
-check(E(cira, "addons").parts is None and g33.PR.RowsArriving() == 0, "cache: the whole row arrived, no parts left")
+check(g33.PR.PartsArriving(cira, "addons", E(cira, "addons").heard) is None and g33.PR.RowsArriving() == 0,
+      "cache: the whole row arrived, no parts left")
 open_debug_panel(w33, LEAD, "Cira Moonwhisper")
 d = w33.panel(LEAD)
 # Reads and writes are counted per key, all players together; working out the Cache category doesn't count
@@ -2423,15 +2425,31 @@ check(dp37.point == "TOPLEFT" and c37.eval("AllSetDetailsPanel.rel == CharacterF
 ct.sc.OnClick(ct, "LeftButton")
 check(not dp37.IsShown(dp37) and not ct.checked and not ct.selected.shown, "character tab: a second click closes it and the tab goes dark")
 g37.PR.ShowOwnDetailsPanel(None, False)
-ct.sc.OnUpdate(ct, 0.3)
+ct.sc.OnUpdate(ct, 0.6)
 check(ct.checked and ct.selected.shown, "character tab: lit while your panel is open, however it was opened")
 check(ct.selected.layer == "OVERLAY" and ct.selected.atlasName == "common-sidetab-selected" and ct.icon.layer == "ARTWORK"
       and c37.eval("AllSetCharacterTab:GetCheckedTexture() == nil"),
       "character tab: lit, only the game's selected frame shows over the icon (no checked texture: it went black, "
       "Holger, 4 Dec 2026)")
+# The fake client doesn't run OnShow/OnHide on Show/Hide (the game does): run them as it would
 g37.PR.HideDetailsPanel()
-ct.sc.OnUpdate(ct, 0.3)
+dp37.sc.OnHide(dp37)
+check(not ct.checked and not ct.selected.shown, "character tab: dark in the same frame the panel closes (no poll)")
+g37.PR.ShowOwnDetailsPanel(None, False)
+dp37.sc.OnShow(dp37)
+check(ct.checked and ct.selected.shown, "character tab: lit in the same frame the panel opens (no poll)")
+g37.PR.HideDetailsPanel()
+ct.sc.OnUpdate(ct, 0.6)
 check(not ct.checked, "character tab: dark once it is closed")
+# A side tab added while the window is open (a level-up): AllSet's tab moves below it on its next look, no reopening
+c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Hide()")
+ct.sc.OnUpdate(ct, 0.6)
+check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]"),
+      "character tab: a side tab that went away: the tab moves up under the last one shown, window still open")
+c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Show()")
+ct.sc.OnUpdate(ct, 0.6)
+check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]"),
+      "character tab: a side tab added: the tab moves below it, window still open")
 # A tab hidden (Honor before it's earned) isn't one; placed again each time the window opens and a frame later
 c37.execute("CharacterFrame.ModeTabs.Tabs[6]:Hide(); CharacterFrame.sc.OnShow(CharacterFrame)")
 check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[5]") and c37.eval("PR.CharacterTab() == AllSetCharacterTab"),
@@ -2791,7 +2809,8 @@ check(n46 > 0 and re.match(r"^%d times? · last \d+ s ago$" % n46, R46("Problems
 # Waiting to send, Dropped: blocked for over a minute, an ask waits and is given up
 g46.LOCKDOWN = True
 g46.PR.players[w46.guid("Borin Stonehand")].addons.fp = None
-g46.PR.players[w46.guid("Borin Stonehand")].addons.tries = 6    # asked often enough: not asked again meanwhile
+if g46.PR.SyncRecord(w46.guid("Borin Stonehand"), "addons") is not None:   # asked often enough: not asked again meanwhile
+    g46.PR.SyncRecord(w46.guid("Borin Stonehand"), "addons").tries = 6
 g46.PR.SendAsk("addons", w46.clients[LEAD].table_from([w46.guid("Borin Stonehand")]), "PARTY")
 w46.run(5)
 d46 = debug_panel(w46, LEAD)
@@ -2821,7 +2840,7 @@ check(R46("Problems/Open asks") == "Cira Moonwhisper (addons)", "network: a row 
 check(R46("Problems/Rows arriving") == "Borin Stonehand (space, 1 of 2 parts)",
       "network: a row half received: " + R46("Problems/Rows arriving"))
 # A row asked for every time allowed: given up, no longer an open ask
-ca46 = g46.PR.players[cira46].addons
+ca46 = g46.PR.SyncRecord(cira46, "addons")
 tries46 = ca46.tries
 ca46.tries = g46.PR.ASK_TRIES
 sp46.heard = "yyyyyy"                          # the half row is the one announced
@@ -4132,6 +4151,18 @@ d = g47d.DEBUG_BAGS()
 slots = list(d.slots.values())
 check(slots[16] == "" and slots[17] == "4542 x4" and kinds_sent(w47d, start, "bagContents"),
       "bag window: a change while it shows is fetched and drawn: %r" % slots[16:18])
+# No room right of the panel (and its side tabs): the bag window goes left of it, not over its tabs; with room, right
+c47d = w47d.clients[LEAD]
+c47d.execute("AllSetDetailsPanel.GetRect = function() return 1200, 100, 300, 500 end; AllSetDetailsPanel.tabsW = 40")
+g47d.PR.RefreshBagWindow()
+check(c47d.eval("AllSetBagWindow.point == 'TOPRIGHT' and AllSetBagWindow.rel == AllSetDetailsPanel")
+      and c47d.eval("AllSetBagWindow.relPoint == 'TOPLEFT'") and c47d.eval("AllSetBagWindow.x == -4"),
+      "bag window: no room right of the panel and its side tabs: opens left of the panel")
+c47d.execute("AllSetDetailsPanel.GetRect = function() return 100, 100, 300, 500 end")
+g47d.PR.RefreshBagWindow()
+check(c47d.eval("AllSetBagWindow.point == 'TOPLEFT' and AllSetBagWindow.relPoint == 'TOPRIGHT' and AllSetBagWindow.x == 44"),
+      "bag window: with room, right of the panel's side tabs")
+c47d.execute("AllSetDetailsPanel.GetRect = nil")
 g47d.PR.bagWindow.Hide(g47d.PR.bagWindow)
 gb47d.CONTENTS[1][1] = gb47d.CONTENTS[1][2]
 gb47d.CONTENTS[1][2] = None

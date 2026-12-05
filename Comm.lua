@@ -413,7 +413,7 @@ local function SendRow(askerGUID, item)
     end
 end
 
--- ["<guid>|<item>|<fp>"] = { parts = { [i] = text }, total, at }: one per fingerprint, so that parts of an older and a
+-- ["<guid>|<item>|<fp>"] = { parts = { [i] = text }, total, at, firstAt }: one per fingerprint, so that parts of an older and a
 -- newer value arriving mixed up (the row changed while it was on its way) both complete instead of undoing each other.
 -- A row that stops arriving (a part lost) is forgotten after INCOMING_MAX seconds; an ask sent again brings it whole.
 local incoming = {}
@@ -440,6 +440,16 @@ function PR.EachRowArriving(fn)
         for i = 1, r.total do if r.parts[i] then got = got + 1 end end
         fn(guid, item, got, r.total)
     end
+end
+
+-- The parts of one version of a row arriving right now: parts here, parts in all and when the first came; nil when
+-- none are (the debug panel, for the fingerprint announced)
+function PR.PartsArriving(guid, item, fp)
+    local r = fp and incoming[guid .. "|" .. item .. "|" .. fp]
+    if not r then return nil end
+    local got = 0
+    for i = 1, r.total do if r.parts[i] then got = got + 1 end end
+    return got, r.total, r.firstAt
 end
 
 -- When the oldest message waiting to be sent was queued (nil when none is waiting)
@@ -531,18 +541,19 @@ function PR.OnAddonMessage(text, _, sender)
         if PR.WantsRow and not PR.WantsRow(guid, name, fp) then return end    -- held already, or not in the group
         local key = guid .. "|" .. name .. "|" .. fp
         local r = incoming[key]
-        if not r or r.total ~= total then r = { parts = {}, sizes = {}, total = total }; incoming[key] = r; Expire(key, r) end
+        if not r or r.total ~= total then
+            r = { parts = {}, sizes = {}, total = total, firstAt = GetTime() }
+            incoming[key] = r
+            Expire(key, r)
+        end
         r.parts[part], r.sizes[part], r.at = value, #text, GetTime()
         local got = 0
         for i = 1, r.total do if r.parts[i] then got = got + 1 end end
-        if PR.OnRowPart then PR.OnRowPart(guid, name, got, r.total, fp) end
+        PR.OnRowPart(guid, name, fp)
         if got < r.total then return end
         incoming[key] = nil
         local whole = table.concat(r.parts)
-        if PR.Fingerprint(whole) ~= fp then                     -- a part from another version of the row
-            if PR.OnRowLost then PR.OnRowLost(guid, name) end
-            return
-        end
+        if PR.Fingerprint(whole) ~= fp then return end          -- a part from another version of the row: dropped
         local size = 0
         for i = 1, r.total do size = size + r.sizes[i] end
         local bk = Bucket()
