@@ -26,6 +26,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `AddOns.lua` | This client's add-on states and `PR.SetRequired` for the required list (no command; a config UI comes later). |
 | `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache. |
 | `Grades.lua` | Grades (`PR.Grade`: good, warn, bad) for every value the panel colours, and the tooltips' colour scales from the same edges; the panel only turns a grade into a colour. |
+| `Wear.lua` | Wear & tear, one model (`PR.SlotWear`): every slot's and the whole character's Condition from the cache, worked out once per change; the doll, Condition and its tooltips read it. |
 | `Core.lua` | Roster, `PR.State`, `PR.Look`, checks (manual and automatic), heartbeat, chat lines, slash commands. |
 | `Minimap.lua` | The minimap button: opens your own details panel. |
 | `CharacterButton.lua` | The button on the character sheet that opens your own details panel. |

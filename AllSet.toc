@@ -23,6 +23,7 @@ Cache.lua
 Game.lua
 Rules.lua
 Grades.lua
+Wear.lua
 Minimap.lua
 CharacterButton.lua
 CharacterTab.lua
