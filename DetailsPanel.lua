@@ -6,7 +6,7 @@
 --              other add-ons; hovering either lists them with their versions or why not loaded
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
 --              when a trainer spell came in after it; Spells to learn: "None" in green or the number, a tooltip lists them;
---              Weapon skills: a bar "5 / 14", green with all, yellow otherwise, a tooltip with where to learn the rest
+--              Weapon skills: a bar "5 / 14", always green, a tooltip with where to learn the rest
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
 --   Consumables  Buff food, Plain food, Drinks, Good health potions and Good mana potions each a bar "3 left" (Drinks
@@ -124,6 +124,11 @@ local function AddOnsGroup(guid)
     return Grp("AddOns", rows)
 end
 
+-- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row or the Last class trainer visit row
+-- opens it (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
+local TALENTS_TIP = { item = "talents", title = "Talent trees" }
+PR.TALENTS_TIP = TALENTS_TIP
+
 -- The class trainer (Holger, 4 Dec 2026), two rows under Unspent talent points. Last class trainer visit: "Level 16",
 -- red when a trainer spell came in after it (forgotten or due, the same to a leader), green otherwise. Available
 -- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
@@ -136,12 +141,12 @@ local function TrainerRows(rows, guid)
     local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
     if not (t and t.known) then
         local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending or "Unknown"
-        Add(rows, VISIT_KEY, why)
+        pool.KeyTip(Add(rows, VISIT_KEY, why), TALENTS_TIP)
         Add(rows, SPELLS_KEY, why)
         return
     end
     visitText[t.visit] = visitText[t.visit] or ("Level " .. t.visit)
-    Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, t.new and RED_TEXT or GREEN_TEXT)
+    pool.KeyTip(Look(Add(rows, VISIT_KEY, visitText[t.visit]), nil, t.new and RED_TEXT or GREEN_TEXT), TALENTS_TIP)
     if t.count == 0 then
         pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, GREEN_TEXT), SPELLS_TIP)
     else
@@ -150,24 +155,10 @@ local function TrainerRows(rows, guid)
     end
 end
 
--- Talent trees (Holger, 4 Dec 2026): the trees with points, most first, "Retribution 13, Holy 5", "None" with no point
--- spent, in white (where the points go is the player's choice); "Checking..." while the talents row is on its way, the
--- row asked for while the panel shows the player (building this row asks). A click opens the talent window
--- (TalentWindow.lua); the tooltip says so.
-local TALENTS_TIP = { item = "talents", title = "Talent trees" }
-PR.TALENTS_TIP = TALENTS_TIP
-local function TalentTreesRow(rows, guid)
-    local key = "Talent trees"
-    PR.AskOnDemand(guid, "talents")         -- while the panel shows the player: their trees, for this row
-    local row = PR.Row(guid, "talents")
-    local text = PR.TalentTreesText(row)
-    if text then pool.KeyTip(Add(rows, key, text), TALENTS_TIP); return end
-    pool.KeyTip(Add(rows, key, row and NOT_GIVEN or Status(guid, "talents")), TALENTS_TIP)
-end
-
--- Weapon skills (Holger's pick B, 4 Dec 2026, never red: a missing weapon is something to do, not a fault): a bar of
--- the weapons the player knows out of all their class can use (PR.WEAPON_CLASSES), "5 / 14", green with all, yellow
--- otherwise; its tooltip lists the missing ones by weapon master. "Unknown" for a class AllSet has no list for.
+-- Weapon skills (Holger's pick B, 4 Dec 2026; always green, Holger 5 Dec 2026: a missing weapon is something to do,
+-- not a fault): a bar of
+-- the weapons the player knows out of all their class can use (PR.WEAPON_CLASSES), "5 / 14"; its tooltip lists the
+-- missing ones by weapon master. "Unknown" for a class AllSet has no list for.
 local WEAPON_TIP, WEAPON_KEY = "weaponSkills", "Weapon skills"
 local weaponText = {}       -- made once per count, not on every redraw
 local function WeaponRow(rows, guid)
@@ -178,7 +169,7 @@ local function WeaponRow(rows, guid)
     if not have then Add(rows, WEAPON_KEY, "Unknown"); return end
     local key = have * 100 + total
     weaponText[key] = weaponText[key] or ("%d / %d"):format(have, total)
-    pool.KeyTip(Bar(rows, WEAPON_KEY, weaponText[key], have, total, have == total and GREEN or YELLOW), WEAPON_TIP)
+    pool.KeyTip(Bar(rows, WEAPON_KEY, weaponText[key], have, total, GREEN), WEAPON_TIP)
 end
 
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
@@ -188,16 +179,15 @@ local function TalentsGroup(guid)
     local key = "Unspent talent points"
     local n = PR.Row(guid, "unspentTalentPoints")
     if not PR.HasRow(guid, "unspentTalentPoints") then
-        Add(rows, key, Status(guid, "unspentTalentPoints"))
+        pool.KeyTip(Add(rows, key, Status(guid, "unspentTalentPoints")), TALENTS_TIP)
     else
-        if not n then Add(rows, key, NOT_GIVEN)
-        elseif n == 0 then Look(Add(rows, key, "None"), nil, GREEN_TEXT)
+        if not n then pool.KeyTip(Add(rows, key, NOT_GIVEN), TALENTS_TIP)
+        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), nil, GREEN_TEXT), TALENTS_TIP)
         else
             unspentText[n] = unspentText[n] or (n .. " unspent")       -- made once, not on every redraw
-            Look(Add(rows, key, unspentText[n]), nil, RED_TEXT)
+            pool.KeyTip(Look(Add(rows, key, unspentText[n]), nil, RED_TEXT), TALENTS_TIP)
         end
     end
-    TalentTreesRow(rows, guid)
     TrainerRows(rows, guid)
     WeaponRow(rows, guid)
     return Grp("Talents", rows)
