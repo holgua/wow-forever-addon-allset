@@ -5,6 +5,27 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "135-alpha", {
+        { "Fewer checks, no false orange.", "A player joining or coming back online is checked once for the whole group, also after a fight and when the leader has no AllSet. During a boss encounter, where the game blocks add-on messages, badges keep what AllSet knew instead of turning orange." },
+    } },
+    { "134-alpha", {
+        { "", "No change for players." },
+    } },
+    { "133-alpha", {
+        { "", "Nothing changes on screen: the details panel's Required bar and the not-ready rule now use one check of the required add-ons." },
+    } },
+    { "132-alpha", {
+        { "", "No change for players." },
+    } },
+    { "131-alpha", {
+        { "The badges on the group frames are gone for now.", "The group frames are the game's own again; /allset says in chat who is ready, and the minimap button's details panel reaches every group member through its side tabs." },
+    } },
+    { "130-alpha", {
+        { "Settings that never break AllSet.", "AllSet checks its saved settings when it loads: anything missing or wrong uses the latest default, and only what a leader changed is saved, so new defaults reach everyone. Settings start on the defaults once with this version. The debug panel has a Settings tab." },
+    } },
+    { "129-alpha", {
+        { "An AllSet older than 0.108-alpha shows as No AllSet.", "It is no longer read: every player needs a current AllSet." },
+    } },
     { "128-alpha", {
         { "New version numbers.", "From this version on, a version is one number with the phase after it, one higher than the last 0.N-alpha: an alpha such as 130-alpha, later betas such as 140-beta and stable versions such as 150. The number only goes up. Install scripts saved before this version say they are out of date: download them again." },
     } },

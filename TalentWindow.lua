@@ -16,7 +16,6 @@ local ICON, GAP_X, GAP_Y, PAD, TREE_PAD, TREE_GAP = 37, 12, 12, 14, 10, 8
 local MIN_ICON = 24         -- the smallest the talents get where the screen has no room beside the panel
 local HEAD_H, TITLE_H = 34, 30
 local MIN_COLS, MIN_TIERS = 4, 7
-PR.TALENT_WINDOW = { icon = ICON, gapX = GAP_X, gapY = GAP_Y }
 local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                      none = "Unknown" }
 local NOT_GIVEN = "Unknown, the game didn't say"
@@ -253,9 +252,8 @@ end
 
 -- What it shows changed: another player, the row, or a talent's icon arriving
 local function Stamp(guid)
-    local e = PR.players[guid] and PR.players[guid].talents
     local icons = PR.CacheEntry(guid, "game.spellIcons")
-    return guid, PR.RowStatus(guid, "talents"), e and e.fp, icons and icons.updatedAt, PR.Get(guid, "game.displayName")
+    return guid, PR.RowStatus(guid, "talents"), PR.RowFp(guid, "talents"), icons and icons.updatedAt, PR.Get(guid, "game.displayName")
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed

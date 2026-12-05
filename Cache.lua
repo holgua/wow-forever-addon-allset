@@ -1,4 +1,4 @@
--- AllSet: the cache. Every value the panel, badges, chat lines and rules use is read from here,
+-- AllSet: the cache. Every value the panels, chat lines and rules use is read from here,
 -- for every player in the group, yourself included. Nothing else holds a value the UI shows.
 --
 --   PR.players[guid][key] = entry
@@ -10,20 +10,39 @@
 -- sent it (Comm.lua). Everything heard over the network lands here. Local rows that aren't shared items are
 -- never sent. The cache records where a value came from and when; it judges nothing (no expiry, no validity).
 --
--- The keys:
---   game.unit, game.name (for whispers), game.displayName, game.class, game.classFile, game.level, game.role,
---   game.zone, game.status, game.offlineSince                              (Game.lua, Core.lua)
---   allset.state ("yes" | "no"), allset.version, allset.protocol (2 | "older")          (Core.lua, here)
---   check.at, check.answer, check.badgeSince, check.watch                                (Core.lua)
---   <item> (Items.lua): the group table, one row per player and item; entry.unknown says why its value is unknown
---   ("api", "secret", "locale", "" for no reason given; nil when it is known)
+-- The keys: PR.KEYS below, and one per item (Items.lua), the group table: one row per player and item;
+-- entry.unknown says why its value is unknown ("api", "secret", "locale", "" for no reason given; nil when known).
 --
 -- The group table. Every client keeps the fingerprints it hears (answers, hellos, F messages) in the item's
 -- entry (heard, heardAt). A client that shows something (it ran /allset this session) also keeps the rows
 -- (value, fp): it asks for a row only when it doesn't hold one with the announced fingerprint, and the owner
--- whispers it back. Players who leave the group are forgotten with every entry (Core.lua).
+-- sends it to the group.
+--
+-- The border. Only this file touches PR.players (a test checks it): everyone else reads through PR.Get, PR.Row,
+-- PR.RowFp, PR.RowStatus, PR.CacheEntry, PR.HasPlayer and PR.EachPlayer, and writes through PR.Put and the row
+-- calls below. The roster scan (Core.lua) says who is in the group: PR.KeepPlayers forgets everyone else.
 local _, ns = ...
 local PR = ns.PR
+
+-- Every key besides the items, and the file that writes it. A test checks that every key the add-on reads or writes
+-- is here or an item, and that every key here is used.
+PR.KEYS = {
+    ["game.unit"] = "Game.lua", ["game.name"] = "Game.lua",            -- game.name: the name for whispers
+    ["game.displayName"] = "Game.lua", ["game.class"] = "Game.lua", ["game.classFile"] = "Game.lua",
+    ["game.faction"] = "Game.lua", ["game.level"] = "Game.lua", ["game.role"] = "Game.lua", ["game.zone"] = "Game.lua",
+    ["game.status"] = "Game.lua", ["game.visible"] = "Game.lua", ["game.healthMax"] = "Game.lua",
+    ["game.manaMax"] = "Game.lua", ["game.itemNames"] = "Game.lua", ["game.itemQualities"] = "Game.lua",
+    ["game.itemRequiredLevels"] = "Game.lua", ["game.itemIcons"] = "Game.lua", ["game.itemEquipLocs"] = "Game.lua",
+    ["game.spellIcons"] = "Game.lua",
+    ["allset.state"] = "Core.lua",          -- "yes" | "no"
+    ["allset.version"] = "Core.lua",
+    ["allset.protocol"] = "Cache.lua",      -- 3 | "older" | "newer"
+    ["allset.heardAt"] = "Comm.lua",        -- the last message heard from their AllSet
+    ["check.at"] = "Core.lua", ["check.answer"] = "Core.lua", ["check.badgeSince"] = "Core.lua",
+    ["check.watch"] = "Cache.lua",
+}
+
+PR.players = {}             -- [guid] = { [key] = entry }: only the current group
 
 local ASK_DELAY = 0.3       -- asks arriving together (39 answers) go out as one or two messages
 local ASK_LATER = 1.5       -- the asks of a client that didn't send the query: 1.5 to 2.5 s
@@ -92,6 +111,37 @@ function PR.CacheEntry(guid, key)
     if PR.countReads then Count(PR.cacheReads, key) end
     local p = PR.players[guid]
     return p and p[key]
+end
+
+-- The whole entry without counting a read: for the debug panel and the network statistics, which look at the cache
+-- without being one of its readers
+function PR.Peek(guid, key)
+    local p = PR.players[guid]
+    return p and p[key]
+end
+
+---------------------------------------------------------------------------
+-- Players: who the cache holds
+---------------------------------------------------------------------------
+local NONE = {}
+
+-- Whether the cache holds this player (they are in the group, or a message from them is waiting for the roster scan)
+function PR.HasPlayer(guid)
+    return guid ~= nil and PR.players[guid] ~= nil
+end
+
+-- for guid in PR.EachPlayer(): every player the cache holds, in no order; makes no garbage
+local function NextPlayer(_, guid) return (next(PR.players, guid)) end
+function PR.EachPlayer() return NextPlayer, nil, nil end
+
+-- for key, entry in PR.EachEntry(guid): every entry the cache holds for a player, for the debug panel (not a read)
+function PR.EachEntry(guid) return next, PR.players[guid] or NONE, nil end
+
+-- The roster scan (Core.lua): forget every player not in the set given ([guid] = anything but nil), with every entry
+function PR.KeepPlayers(inGroup)
+    for guid in pairs(PR.players) do
+        if inGroup[guid] == nil then PR.players[guid] = nil end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -264,16 +314,17 @@ function PR.ForgetShared(guid)
     if p["allset.protocol"] then PR.Put(guid, "allset.protocol", nil, "local") end
 end
 
--- A player announced their fingerprints (nil: their AllSet is older than protocol 2, "newer": newer than this one).
+-- A player announced their fingerprints ("older" or "newer": their AllSet speaks an older or a newer protocol than
+-- this one, so their fingerprints can't be read).
 -- announce: a hello or F message, sent by the player on their own, not an answer to a check.
 -- partial: an F message, which names only the items that changed (protocol 3): the others stay as they were.
 -- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
 -- our asks too: rows still missing are asked for again.
 function PR.OnFingerprints(guid, fps, announce, hello, partial)
     if not PR.players[guid] and PR.QueueRosterScan then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
-    PR.Player(guid)
-    if not fps or fps == "newer" then
-        PR.Put(guid, "allset.protocol", fps or "older", "network")
+    if not PR.players[guid] then PR.players[guid] = {} end
+    if fps == "older" or fps == "newer" then
+        PR.Put(guid, "allset.protocol", fps, "network")
         PR.Changed()
         return
     end
@@ -366,6 +417,14 @@ function PR.RowStatus(guid, item)
     if e and e.fp and (not fp or e.fp == fp) then return "here" end
     if fp then return "pending" end
     return "none"
+end
+
+-- The fingerprint of the row held (the newest or not), or nil when the cache holds none: what a window compares to
+-- know whether the row it shows changed
+function PR.RowFp(guid, item)
+    if PR.countReads then Count(PR.cacheReads, item) end
+    local e = PR.players[guid] and PR.players[guid][item]
+    return e and e.fp
 end
 
 -- Whether the cache holds a whole row of this item for this player, the newest or not

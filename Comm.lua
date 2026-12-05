@@ -73,8 +73,7 @@ PR.net = {
 }
 
 local function NameOf(guid)
-    local p = guid and PR.players and PR.players[guid]
-    local e = p and (p["game.displayName"] or p["game.name"])
+    local e = guid and (PR.Peek(guid, "game.displayName") or PR.Peek(guid, "game.name"))
     return e and e.value
 end
 
@@ -464,35 +463,30 @@ local function ForMe(ids)
 end
 
 -- Incoming. sender: the name the game gives with the message (CHAT_MSG_ADDON), to tell apart two members whose GUIDs
--- end the same, and to know who sent a message of another protocol, whose fields this AllSet can't read.
-function PR.OnAddonMessage(text, channel, sender)
+-- end the same.
+function PR.OnAddonMessage(text, _, sender)
     local kind, m = PR.Decode(text)
     local protocol = kind and tonumber(m.protocol)
-    -- Protocol 3 on: every message starts with the protocol and the sender's id. An older layout (protocols 2 and 1:
-    -- "H;2;<version>;<GUID>;...", "A;<checkId>;2;...") has no such id: its sender by name only.
-    local layout3 = protocol and protocol >= 3 and m.id and #m.id == 8
-    if not kind and text and text:byte(1) == 65 and text:byte(2) == 59 then kind, protocol = "A", 2 end   -- "A;"
-    if not kind or not protocol then return end                -- a type this AllSet doesn't know: ignored on purpose
-    if protocol == PR.PROTOCOL and not layout3 then return end -- broken: no sender
-    local guid = PR.SenderGUID and PR.SenderGUID(layout3 and m.id or nil, sender)
+    -- Every message starts with its type, the protocol and the sender's id (protocol 3 on): anything else is ignored on
+    -- purpose (a type this AllSet doesn't know, a broken message, one of an AllSet before protocol 3)
+    if not protocol or not m.id or #m.id ~= 8 then return end
+    local guid = PR.SenderGUID and PR.SenderGUID(m.id, sender)
     if guid == MyGUID() then return end                        -- our own, echoed back
     local b, bytes = Bucket(), #text
     recvN[b], recvB[b] = recvN[b] + 1, recvB[b] + bytes
-    local item = layout3 and m.item and PR.ITEM_BY_KEY[m.item]
+    local item = m.item and PR.ITEM_BY_KEY[m.item]
     local l = PR.net.largest[text:byte(1)]
     if not l or bytes > l.bytes then Largest(text:byte(1), bytes, guid, item and item.name or nil) end
     if not guid then return end                                -- not in the group (any more)
     -- Any message from another player's AllSet: it is still there (Core.lua watches for one that goes silent)
-    if PR.players[guid] then PR.Put(guid, "allset.heardAt", GetTime(), "network") end
+    if PR.HasPlayer(guid) then PR.Put(guid, "allset.heardAt", GetTime(), "network") end
     if protocol ~= PR.PROTOCOL then
-        -- Another protocol: that player has AllSet, an older or a newer one; nothing is asked of them. A query from
-        -- protocol 3 on is answered: every AllSet from 3 on reads the answer up to its fingerprints.
-        if kind == "Q" and layout3 and m.checkId and m.checkId ~= "" and ForMe(m.ids) then
-            SendAnswer(m.checkId)
-        end
-        if kind == "Q" or kind == "H" or kind == "A" then
+        -- Another protocol: that player has AllSet, an older or a newer one; nothing is asked of them. Their query is
+        -- answered: every AllSet from protocol 3 on reads the answer up to its fingerprints.
+        if kind == "Q" and m.checkId and m.checkId ~= "" and ForMe(m.ids) then SendAnswer(m.checkId) end
+        if kind == "Q" or kind == "H" then
             PR.OnSeen(guid, nil)
-            PR.OnFingerprints(guid, (layout3 and protocol > PR.PROTOCOL) and "newer" or nil)
+            PR.OnFingerprints(guid, protocol > PR.PROTOCOL and "newer" or "older")
         end
         return
     end
@@ -501,7 +495,7 @@ function PR.OnAddonMessage(text, channel, sender)
         -- Answer even in combat: Forever blocks some add-on messages in combat, but where it doesn't,
         -- the leader still sees this player correctly.
         if ForMe(m.ids) then
-            if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- bags, durability: as they are right now
+            if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- space, food, equipment: as they are now
             SendAnswer(m.checkId)
         end
         PR.OnSeen(guid, nil)                                     -- whoever asks has AllSet too

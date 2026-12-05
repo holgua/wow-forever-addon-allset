@@ -37,8 +37,10 @@ has_zip() {
   if command -v curl >/dev/null 2>&1; then curl -fsIL -o /dev/null "$url"; else wget -q --spider "$url"; fi
 }
 newest=""
-for tag in $(grep -Eo '"refs/tags/[0-9]+\.[0-9]+(-[a-z]+)?"' "$work/tags.json" | tr -d '"' | sed 's|refs/tags/||' \
-  | sort -t. -k1,1n -k2,2n | tail -3 | sort -t. -k1,1nr -k2,2nr); do
+# 0.N-alpha until 5 Dec 2026, then one number (128-alpha, 140-beta, 150), each above every 0.N.
+for tag in $(grep -Eo '"refs/tags/[0-9]+(\.[0-9]+)?(-[a-z]+)?"' "$work/tags.json" | tr -d '"' | sed 's|refs/tags/||' \
+  | awk '{ n = split($0, p, /[.-]/); minor = ($0 ~ /^[0-9]+\./) ? p[2] : 0; printf "%d %d %s\n", p[1], minor, $0 }' \
+  | sort -k1,1nr -k2,2nr | head -3 | cut -d' ' -f3); do
   if has_zip "$tag"; then newest="$tag"; break; fi
 done
 installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
@@ -117,11 +119,25 @@ ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
 [ $code -ne 0 ] && out_has "Couldn't find an AllSet download" && [ -f "$addons/AllSet/AllSet.toc" ] \
   && pass "no download for any tag: clear error, install kept" || fail "no download for any tag"
 
-# An outdated copy of the script stops and links the new one; a current copy carries on.
-printf '#!/bin/bash\nSCRIPT_VERSION=999\n' > "$work/newer.sh"
+# An outdated copy replaces itself with the newest copy and runs it; a copy that isn't a whole script doesn't
+# replace it: it stops, links the new one and says how to save it. A current copy carries on.
+sed 's/^SCRIPT_VERSION=[0-9]*$/SCRIPT_VERSION=999/' "$src" > "$work/newer.sh"
 ALLSET_LATEST_SCRIPT_FILE="$work/newer.sh" ALLSET_FORCE=1 run; code=$?
+[ $code -eq 0 ] && out_has "Updated this install script to its newest copy (version 999)" && grep -qx 'SCRIPT_VERSION=999' "$scripts/install.sh" \
+  && [ "$(grep -c 'Updated this install script' "$work/out.txt")" = 1 ] && out_has "AllSet" && [ -z "$(ls -A "$scripts" | grep -v '^install.sh$')" ] \
+  && pass "outdated script: replaces itself with the newest copy and runs it, once" || fail "outdated script: replaces itself"
+cp "$src" "$scripts/install.sh"
+printf '#!/bin/bash\nSCRIPT_VERSION=999\n' > "$work/stub.sh"
+ALLSET_LATEST_SCRIPT_FILE="$work/stub.sh" ALLSET_FORCE=1 run; code=$?
 [ $code -ne 0 ] && out_has "out of date" && out_has "raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-" \
-  && [ -f "$addons/AllSet/AllSet.toc" ] && pass "outdated script: says so and links the new one" || fail "outdated script"
+  && out_has "Save Link As" && cmp -s "$src" "$scripts/install.sh" && [ -f "$addons/AllSet/AllSet.toc" ] \
+  && pass "not a whole script: kept this copy, links the new one and how to save it" || fail "outdated script, not a whole copy"
+chmod a-w "$scripts"
+ALLSET_LATEST_SCRIPT_FILE="$work/newer.sh" ALLSET_FORCE=1 run; code=$?
+chmod u+w "$scripts"
+if [ "$(id -u)" = 0 ]; then pass "read-only folder: skipped as root"
+else [ $code -ne 0 ] && out_has "Save Link As" && cmp -s "$src" "$scripts/install.sh" \
+  && pass "read-only folder: kept this copy, says how to download the new one" || fail "outdated script, read-only folder"; fi
 ALLSET_LATEST_SCRIPT_FILE="$scripts/install.sh" run; code=$?
 [ $code -eq 0 ] && ! out_has "out of date" && pass "current script: carries on" || fail "current script"
 

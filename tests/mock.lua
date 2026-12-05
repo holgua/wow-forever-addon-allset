@@ -314,6 +314,8 @@ function CLICK_LINK(link) local c = EventRegistry.cbs.SetItemRef; if c then c.fn
 -- time
 TIMERS = {}
 GetTime = function() return NOW end
+EPOCH = 1796428800             -- the calendar time (time()) at NOW = 0: 5 Dec 2026
+time = function() return EPOCH + math.floor(NOW) end
 C_Timer = { After = function(d, fn) TIMERS[#TIMERS + 1] = { due = NOW + d, fn = fn } end }
 function NEXT_DUE()
     local m
@@ -416,7 +418,7 @@ UnitIsGhost = function(u) return Field(u, "ghost") end
 -- Whether the game draws the member's character for this client: online and not out of sight (unseen: too far away
 -- or in another zone); always for yourself
 UnitIsVisible = function(u) local m = Member(u); return m ~= nil and m.online and (m == ROSTER[ME] or not m.unseen) end
-UnitIsGroupLeader = function(u) return u == "player" and ME == (LEADER_INDEX or 1) end
+UnitIsGroupLeader = function(u) local m = Member(u); return m ~= nil and m == ROSTER[LEADER_INDEX or 1] end
 UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
 -- Like the game: UnitInRange only ever hands add-ons secret values (SecretReturns); UnitDistanceSquared
 -- measures. DISTANCE_UNCHECKED = true: the game doesn't say (as in some instances).
@@ -847,7 +849,7 @@ CURSOR_X, CURSOR_Y = 0, 0
 GetCursorPosition = function() return CURSOR_X, CURSOR_Y end
 GetMinimapShape = function() return MINIMAP_SHAPE end
 
--- The game's own player frame (top left); AllSet puts your badge on it in debug
+-- The game's own player frame (top left)
 PlayerFrame = CreateFrame("Button", "PlayerFrame", UIParent)
 PlayerFrame.unit = "player"
 
@@ -962,9 +964,9 @@ for line in io.lines(ADDON_DIR .. "/AllSet.toc") do
 end
 for _, f in ipairs(files) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 PR = ns.PR
--- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDebugPanel, COUNT.DebugPanelModel
+-- How often the expensive work runs: COUNT.Roster, COUNT.RefreshDebugPanel, COUNT.RefreshDetailsPanel, COUNT.DebugPanelModel
 COUNT = {}
-for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDebugPanel", "DebugPanelModel" }) do
+for _, fn in ipairs({ "Roster", "RefreshDebugPanel", "RefreshDetailsPanel", "DebugPanelModel" }) do
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
 end
@@ -991,21 +993,13 @@ end
 SETUP_FRAMES()
 
 -- Test helpers
-function BADGE_OF(guid)
-    local b = PR.BadgeFor(guid)
-    return b and b.state or nil, b and b.outline:IsShown() or false
+-- What AllSet holds about a member's state, rules on top (PR.Look): nil before the first check, or for someone not in
+-- the group
+function LOOK_OF(guid)
+    if not (PR.hasChecked and PR.players[guid]) then return nil end
+    return PR.Look(guid)
 end
-function BADGE_ICON(guid)
-    local b = PR.BadgeFor(guid)
-    return b and b.mark.icon.tex or nil
-end
-function CLICK_BADGE(guid, button)
-    local b = PR.BadgeFor(guid)
-    if not b then return false end
-    b.sc.OnClick(b, button or "LeftButton")
-    return true
-end
-function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPanel() end
+function TICK() PR.RefreshDebugPanel(); PR.RefreshDetailsPanel() end
 -- The debug panel (or the panel named: DEBUG_PANEL("AllSetDetailsPanel")) as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...",
 -- "Cache: [addons]; Status = Here; ...", "AddOns (closed)", ... }, colors = { ["Rules/required-addons"] = "fail",
 -- ["Cache/addons/Status"] = ... }, rows = { ["Player/Status"] = "Online · local, 0 s ago", ... } }, or nil when it's

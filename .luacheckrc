@@ -32,7 +32,7 @@ globals = {
 -- The game's API that AllSet reads. A name missing here is a typo or a new API: add it on purpose.
 read_globals = {
     "BackdropTemplateMixin", "C_AddOns", "C_Container", "C_Item", "C_PetInfo", "C_SpellBook", "C_Spell", "C_TooltipInfo", "GetInventoryItemCount",
-    "GetLocale", "GetUnitName", "IsShiftKeyDown", "RETRIEVING_ITEM_INFO", "UnitPowerMax", "UnitHealthMax",
+    "GetLocale", "GetUnitName", "IsShiftKeyDown", "time", "RETRIEVING_ITEM_INFO", "UnitPowerMax", "UnitHealthMax",
     "GetInventoryItemDurability", "GetInventoryItemID", "GetInventoryItemLink", "INVSLOT_AMMO", "NUM_BAG_SLOTS",
     "NUM_REAGENTBAG_SLOTS", "C_ClassTalents", "C_Texture", "SetPortraitTexture", "GameTooltip_InsertFrame", "C_XMLUtil", "ButtonFrameTemplate_HideButtonBar", "GameFontNormal", "CLASS_ICON_TCOORDS", "C_Traits", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit", "UnitIsGroupLeader",
     "CreateFrame", "DEFAULT_CHAT_FRAME", "Enum", "EventRegistry", "GameTooltip", "GetAddOnMetadata",

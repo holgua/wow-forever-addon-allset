@@ -96,8 +96,8 @@ end
 local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
 local NONE = {}
 local function Held(guid, item)
-    local e = PR.players[guid] and PR.players[guid][item]       -- the row held, even while a newer one is on its way
-    return e and e.fp and type(e.value) == "table" and e.value or nil
+    local row = PR.Row(guid, item)                              -- the row held, even while a newer one is on its way
+    return type(row) == "table" and row or nil
 end
 function PR.RefreshItemNames(guid)
     for id in pairs(itemIDs) do itemIDs[id] = nil end
@@ -205,21 +205,19 @@ end
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
 function PR.RefreshGameStatus(unit)
     local guid = unit and UnitGUID(unit)
-    if not guid or Secret(guid) or not PR.players[guid] then return end
-    PR.Put(guid, "game.status", Status(unit), "local")
+    if not guid or Secret(guid) or not PR.HasPlayer(guid) then return false end
+    return PR.Put(guid, "game.status", Status(unit), "local")    -- true when it changed
 end
 
 -- What the game shows about a member, from the cache. No formatting: display does that.
 --   zone (name or nil),
 --   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
---   offlineFor (seconds, or nil when unknown), level (or nil), class (localized), role ("TANK" ...)
+--   level (or nil), class (localized), role ("TANK" ...)
 local game = {}             -- reused: the panel asks twice a second and must not make garbage
 function PR.GameState(guid)
     local get = PR.Get
     game.zone = get(guid, "game.zone")
     game.status = get(guid, "game.status")
-    local since = get(guid, "game.offlineSince")
-    game.offlineFor = (game.status == "offline" and since) and (GetTime() - since) or nil
     game.level = get(guid, "game.level")
     game.class = get(guid, "game.class")
     game.role = get(guid, "game.role")
