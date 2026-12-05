@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "133-alpha", {
+        { "", "Nothing changes on screen: the details panel's Required bar and the not-ready rule now use one check of the required add-ons." },
+    } },
     { "132-alpha", {
         { "", "No change for players." },
     } },
