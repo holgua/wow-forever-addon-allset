@@ -831,9 +831,8 @@ function PR.DetailsTipStamp(tip, guid)
     end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
-    local e = PR.players[guid] and PR.players[guid][tip.item]
     local names = PR.CacheEntry(guid, "game.itemNames")
-    return e and e.fp or PR.RowStatus(guid, tip.item), names and names.updatedAt
+    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), names and names.updatedAt
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
@@ -1414,7 +1413,7 @@ local function ByUnit(a, b)
 end
 local function Tabs(open)
     local n = 0
-    for guid in pairs(PR.players) do
+    for guid in PR.EachPlayer() do
         local unit = PR.Get(guid, "game.unit")
         if unit then
             n = n + 1
@@ -1435,7 +1434,7 @@ end
 -- Everything the details panel shows for one player, or nil if they are not in the group any more
 local model = { groups = {} }
 function PR.DetailsPanelModel(guid)
-    if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
+    if not (PR.HasPlayer(guid) and PR.Get(guid, "game.unit")) then return nil end
     Reuse()
     local g = model.groups
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
@@ -1498,7 +1497,7 @@ end
 
 -- The minimap button: your own details panel, in a group or not
 function PR.ShowOwnDetailsPanel(anchor, below)
-    local me = PR.ReadOwnPanelRows()
+    local me = PR.RefreshSelf()
     if me then PR.ShowDetailsPanel(me, anchor, below) end
 end
 

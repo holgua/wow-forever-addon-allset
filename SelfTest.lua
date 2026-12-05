@@ -169,7 +169,7 @@ steps[#steps + 1] = function()
         return 0
     end
     local n, bad = 0, {}
-    for guid in pairs(PR.players or {}) do
+    for guid in PR.EachPlayer() do
         local b = PR.BadgeFor and PR.BadgeFor(guid)
         local who = PR.Get and PR.Get(guid, "game.name") or guid
         if not Visible(b) then
@@ -407,7 +407,7 @@ steps[#steps + 1] = function()
     end
     local myClass = me and PR.Get(me, "game.classFile")
     local done = {}
-    for guid in pairs(PR.players) do
+    for guid in PR.EachPlayer() do
         local class = PR.Get(guid, "game.classFile")
         local row = guid ~= me and PR.Row(guid, "talents")
         if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
@@ -434,7 +434,7 @@ for _, tab in ipairs(PR.DEBUG_TABS) do
         local f = PR.debugPanel
         if tab == PR.DEBUG_TABS[1] then
             debugWas = { shown = f:IsShown(), guid = f.guid, tab = f.topTab }
-            local me = PR.ReadOwnPanelRows()
+            local me = PR.RefreshSelf()
             if not me then
                 Report(false, "Debug panel: the game doesn't know you yet")
                 return 0

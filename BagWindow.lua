@@ -206,10 +206,9 @@ end
 
 -- What it shows changed: another player, another type, the row, or an item's name, quality or icon arriving
 local function Stamp(guid, kind)
-    local e = PR.players[guid] and PR.players[guid].bagContents
     local names = PR.CacheEntry(guid, "game.itemIcons")
     local name = PR.Get(guid, "game.displayName")
-    return guid, kind, PR.RowStatus(guid, "bagContents"), e and e.fp, names and names.updatedAt, name
+    return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), names and names.updatedAt, name
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed; asks for the row meanwhile
@@ -218,7 +217,7 @@ function PR.RefreshBagWindow()
     local panel = PR.detailsPanel
     local guid = panel and panel:IsShown() and panel.guid
     if not guid then f:Hide(); return end
-    if guid == PR.myGUID then PR.RefreshFrequentRows(); PR.StoreOwnRows() end
+    if guid == PR.myGUID then PR.RefreshSelf() end
     PR.AskOnDemand(guid, "bagContents")
     Place()
     local a, b, c, d, e, g = Stamp(guid, f.kind)

@@ -281,8 +281,7 @@ end
 --   Unknown values   per player, each row whose value the game didn't give, with why
 --   Reads and writes the three most and least read and written keys, with how often on average
 local function Name(guid)
-    local p = PR.players[guid]
-    local e = p and (p["game.displayName"] or p["game.name"])
+    local e = PR.Peek(guid, "game.displayName") or PR.Peek(guid, "game.name")
     return e and e.value or guid
 end
 
@@ -304,7 +303,7 @@ end
 
 -- Whether this player sends the item at all: the reagent only for a class with one, pet food only for a Hunter
 local function Sends(guid, name)
-    local e = PR.players[guid]["game.classFile"]
+    local e = PR.Peek(guid, "game.classFile")
     local class = e and e.value or ""
     if name == "reagents" then return PR.REAGENTS[class] ~= nil end
     if name == "petFood" then return class == "HUNTER" end
@@ -380,10 +379,10 @@ end
 local function Players()
     local list, seen = {}, {}
     for _, m in ipairs(PR.Roster()) do
-        if PR.players[m.guid] and not seen[m.guid] then list[#list + 1] = m.guid; seen[m.guid] = true end
+        if PR.HasPlayer(m.guid) and not seen[m.guid] then list[#list + 1] = m.guid; seen[m.guid] = true end
     end
     local rest = {}
-    for guid in pairs(PR.players) do if not seen[guid] then rest[#rest + 1] = guid end end
+    for guid in PR.EachPlayer() do if not seen[guid] then rest[#rest + 1] = guid end end
     table.sort(rest, function(a, b) return Name(a) < Name(b) end)
     for _, guid in ipairs(rest) do list[#list + 1] = guid end
     return list
@@ -421,7 +420,7 @@ local function CellText(guid, item)
     if status == "none" then return "none", false end
     if status == "older" then return "older AllSet", false end
     if status == "newer" then return "newer AllSet", false end
-    local e = PR.players[guid][item.name]
+    local e = PR.Peek(guid, item.name)
     local detail
     local usual = false
     if e.parts and e.partsTotal then detail = ("%d/%d"):format(e.parts, e.partsTotal)
@@ -439,7 +438,7 @@ local function SummaryGroup(players)
     local all, byLocal, byNet, bytes, seen = 0, 0, 0, 0, {}
     local oldest, oldestGUID, oldestKey
     for _, guid in ipairs(players) do
-        for key, e in pairs(PR.players[guid]) do
+        for key, e in PR.EachEntry(guid) do
             if e.source and e.value ~= nil then             -- a key written nil holds no value
                 all = all + 1
                 if e.source == "network" then byNet = byNet + 1 else byLocal = byLocal + 1 end
@@ -452,7 +451,7 @@ local function SummaryGroup(players)
     end
     Add(rows, "Values", ("%d · %d local, %d network"):format(all, byLocal, byNet))
     Add(rows, "Size", Size(bytes))
-    Add(rows, "Last update", PR.lastWriteAt and PR.players[PR.lastWriteGUID or ""]
+    Add(rows, "Last update", PR.lastWriteAt and PR.HasPlayer(PR.lastWriteGUID)
         and ("%s · %s, %s"):format(PR.Ago(now - PR.lastWriteAt), PR.lastWriteKey, Name(PR.lastWriteGUID)) or "None")
     Add(rows, "Oldest value", oldest and ("%s · %s, %s"):format(PR.Ago(now - oldest), oldestKey, Name(oldestGUID))
         or "None")
@@ -491,7 +490,7 @@ local function GroupTable(players, closed)
             pool.GridCell(r, text, usual, E(guid, item.name))
         end
         local n, bytes, seen = 0, 0, {}
-        for _, e in pairs(PR.players[guid]) do
+        for _, e in PR.EachEntry(guid) do
             if e.source and e.value ~= nil then n = n + 1; bytes = bytes + Bytes(e.value, seen) end
         end
         pool.GridCell(r, tostring(n))
@@ -503,9 +502,8 @@ end
 local function UnknownGroup(players)
     local u = L()
     for _, guid in ipairs(players) do
-        local p = PR.players[guid]
         for _, item in ipairs(PR.ITEMS) do
-            local e = p[item.name]
+            local e = PR.Peek(guid, item.name)
             if e and e.fp and e.unknown then
                 Add(u, Name(guid), item.name .. " · " .. (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]))
             elseif item.name == "equipment" and e and e.fp and type(e.value) == "table" and e.value.slots then
@@ -529,7 +527,7 @@ end
 
 local function ReadsGroup()
     local present = {}
-    for _, p in pairs(PR.players) do for key in pairs(p) do present[key] = true end end
+    for guid in PR.EachPlayer() do for key in PR.EachEntry(guid) do present[key] = true end end
     local subs = L()
     local mostRead, leastRead = Counted(PR.cacheReads, present, "read", "reads")
     local mostWritten, leastWritten = Counted(PR.cacheWrites, present, "write", "writes")
@@ -545,7 +543,7 @@ end
 local function Fp(fp) return "fingerprint " .. tostring(fp) end
 function PR.DebugCellTooltip(tip)
     local guid, name = tip[1], tip[2]
-    local e = PR.players[guid] and PR.players[guid][name]
+    local e = PR.Peek(guid, name)
     local now = GetTime()
     PR.countReads = false
     local t = GameTooltip
@@ -600,7 +598,7 @@ local function Sec(x) return ("%.1f s"):format(x) end
 
 -- The player a statistic is about: their name now, or the name they had then (they may have left)
 local function Who(guid, name)
-    if guid and PR.players[guid] then return Name(guid) end
+    if PR.HasPlayer(guid) then return Name(guid) end
     return name or guid or "Unknown"
 end
 
@@ -664,7 +662,7 @@ local function LastCheckGroup(now)
         or (c.auto and "This client, automatically" or "This client, /allset"))
     local players, offline, asked, answered, noAnswer, waiting = 0, 0, 0, 0, nil, nil
     for _, m in ipairs(c.roster) do
-        if PR.players[m.guid] and PR.Get(m.guid, "check.at") == c.at then
+        if PR.HasPlayer(m.guid) and PR.Get(m.guid, "check.at") == c.at then
             players = players + 1
             local a = PR.Get(m.guid, "check.answer")
             if a == "offline" then offline = offline + 1
@@ -719,10 +717,10 @@ local function MessagesGroup(now)
     Add(rows, "Dropped", Times(net.dropped, net.droppedAt, now))
     -- Rows asked for that aren't here yet, per player; those asked for every time allowed are given up
     local open, gaveUp
-    for guid, p in pairs(PR.players) do
+    for guid in PR.EachPlayer() do
         local items
         for _, item in ipairs(PR.ITEMS) do
-            local e = p[item.name]
+            local e = PR.Peek(guid, item.name)
             if e and e.askedFp and e.askedFp == e.heard and e.fp ~= e.heard then
                 if (e.tries or 0) >= PR.ASK_TRIES then
                     gaveUp = Append(gaveUp, ("%s (%s, asked %d times, last %s)"):format(Name(guid), item.name,
@@ -844,7 +842,7 @@ PR.DEBUG_TABS = { "Player", "Cache", "Network", "Changelog" }
 -- closed. The tables are reused: a model is valid until the next one is made.
 local model = { groups = {} }
 function PR.DebugPanelModel(guid, closed, tab)
-    if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
+    if not (PR.HasPlayer(guid) and PR.Get(guid, "game.unit")) then return nil end
     Reuse()
     local g = model.groups
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
@@ -889,27 +887,13 @@ function PR.ShowDebugPanel(guid) f:ShowFor(guid) end
 
 function PR.HideDebugPanel() f:Hide() end
 
--- Your own rows read fresh and stored, the game's view of you read, nothing sent. False when the game doesn't know
--- you yet.
-function PR.ReadOwnPanelRows()
-    local me = UnitGUID("player")
-    if not me then return nil end
-    PR.myGUID = PR.myGUID or me
-    PR.RefreshFrequentRows()
-    PR.StoreOwnRows()
-    PR.Put(me, "allset.state", "yes", "local")
-    PR.Put(me, "allset.version", PR.VERSION, "local")
-    if not PR.RefreshGameRows(me) then return nil end
-    return me
-end
-
 -- /allset debug: the debug panel for your target when it is someone in your group, otherwise your own, in a group
 -- or not
 function PR.ShowDebugCommand()
     local target = UnitGUID("target")
-    if target and not PR.Secret(target) and target ~= UnitGUID("player") and PR.players[target] then
+    if target and not PR.Secret(target) and target ~= UnitGUID("player") and PR.HasPlayer(target) then
         return PR.ShowDebugPanel(target)
     end
-    local me = PR.ReadOwnPanelRows()
+    local me = PR.RefreshSelf()
     if me then PR.ShowDebugPanel(me) end
 end

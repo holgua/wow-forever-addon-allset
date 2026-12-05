@@ -16,7 +16,6 @@ local LINE_MAX = 255        -- longest line the game sends to group chat
 local CHAT_TAG = "AllSet: "
 local GET_IT = "Get it on CurseForge: search AllSet, game version WoW Forever."
 
-PR.players = {}             -- the cache (Cache.lua): [guid] = { [key] = entry }, only the current group
 PR.focus = {}               -- players who joined or came online since the last check: [guid] = true
 PR.typed = false            -- this player typed /allset (or chose AllSet in the add-on menu) this session: chat lines
 local lastFullQuery = -1e9  -- when the last check of the whole group started, ours or another player's
@@ -31,10 +30,18 @@ function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. t
 function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 local Secret = PR.Secret
 
-function PR.Player(guid)
-    local p = PR.players[guid]
-    if not p then p = {}; PR.players[guid] = p end
-    return p
+-- Your own rows read fresh and stored, the game's view of you read, nothing sent: what your own details panel, bag
+-- window and debug panel show is never older than the moment they draw. nil when the game doesn't know you yet.
+function PR.RefreshSelf()
+    local me = UnitGUID("player")
+    if not me then return nil end
+    PR.myGUID = PR.myGUID or me
+    PR.RefreshFrequentRows()
+    PR.StoreOwnRows()
+    PR.Put(me, "allset.state", "yes", "local")
+    PR.Put(me, "allset.version", PR.VERSION, "local")
+    if not PR.RefreshGameRows(me) then return nil end
+    return me
 end
 
 function PR.IsOnline(unit)
@@ -179,7 +186,7 @@ PR.Changed = Changed
 function PR.OnSeen(guid, version, checkId, isHello)
     -- A player the cache doesn't hold: one who just joined (the roster event may come after their hello) or one who
     -- just left (a late message). The next roster scan keeps the one and forgets the other.
-    if not PR.players[guid] then PR.QueueRosterScan() end
+    if not PR.HasPlayer(guid) then PR.QueueRosterScan() end
     local before = PR.Get(guid, "allset.state")
     PR.Put(guid, "allset.state", "yes", "network")
     if version and version ~= "" then PR.Put(guid, "allset.version", version, "network") end
@@ -633,9 +640,7 @@ function PR.RosterChanged()
         for guid, online in pairs(known) do if fresh[guid] == nil then fresh[guid] = online end end
     end
     known = fresh
-    for guid in pairs(PR.players) do                    -- the cache forgets players who left the group
-        if fresh[guid] == nil then PR.players[guid] = nil end
-    end
+    PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
     if recheck then PR.ScheduleAuto() end
     Changed()
