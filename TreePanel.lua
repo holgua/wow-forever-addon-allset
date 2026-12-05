@@ -1614,3 +1614,102 @@ function PR.NewTreePanel(o)
     end)
     return f
 end
+
+-- A picture laid over empty lines at the bottom of GameTooltip (review PR 4, 5 Dec 2026: written once for the item
+-- scale, the bars' scales, the Condition strip and the Shift charts, which each had their own copy). w: its width.
+-- It draws with lines, font strings, textures and framed icons it keeps and reuses (f.Line, f.Text, f.Rect, f.Icon;
+-- f.Reset hides them all before a new drawing), then f.Place(height, lines) makes the room: that many empty lines
+-- (by default one per 12 px), the tooltip at least w wide, the picture anchored 10 px in and 8 px up from its bottom
+-- left corner. Not GameTooltip_InsertFrame: the game's code does arithmetic on the tooltip's lines, which can be secret
+-- values, and errors once AllSet called it (Holger, in game, 3 Dec 2026). Nothing is written to GameTooltip itself, so
+-- the game's tooltip stays untainted. It goes with the tooltip (hidden, or cleared for the next one), and gives back
+-- the minimum width it set, so the next tooltip, AllSet's or the game's, isn't kept that wide.
+local FONT_RGB = { GameFontNormal = { 1, 0.82, 0 }, GameFontNormalSmall = { 1, 0.82, 0 },
+                   GameFontDisableSmall = { 0.5, 0.5, 0.5 } }
+local WHITE_RGB = { 1, 1, 1 }
+function PR.TooltipOverlay(w)
+    local f = CreateFrame("Frame", nil, GameTooltip)
+    f:SetSize(w, 20)
+    local lines, used = {}, 0
+    function f.Line(x1, y1, x2, y2, c, thick)
+        used = used + 1
+        local l = lines[used]
+        if not l then l = f:CreateLine(nil, "ARTWORK"); lines[used] = l end
+        l:SetThickness(thick or 2)
+        l:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+        l:SetStartPoint("TOPLEFT", f, x1, y1); l:SetEndPoint("TOPLEFT", f, x2, y2)
+        l:Show()
+    end
+    -- c: the text's colour; without, the font's own (also for a font string that had another colour last time)
+    local labels, tused = {}, 0
+    function f.Text(font, x, y, text, point, width, c)
+        tused = tused + 1
+        local t = labels[tused]
+        if not t then t = f:CreateFontString(nil, "OVERLAY", font); labels[tused] = t end
+        if t.SetFontObject then t:SetFontObject(font) end
+        if c or t.coloured then
+            local rgb = c or FONT_RGB[font] or WHITE_RGB
+            t:SetTextColor(rgb[1], rgb[2], rgb[3])
+            t.coloured = c ~= nil
+        end
+        t:SetWidth(width or 0)
+        t:SetJustifyH(point and point:find("RIGHT") and "RIGHT" or point and not point:find("LEFT") and "CENTER" or "LEFT")
+        t:SetWordWrap(width ~= nil)
+        t:ClearAllPoints(); t:SetPoint(point or "TOPLEFT", f, "TOPLEFT", x, y)
+        t:SetText(text); t:Show()
+        return t
+    end
+    local rects, rused = {}, 0
+    function f.Rect(x, y, rw, rh, c, layer)
+        rused = rused + 1
+        local t = rects[rused]
+        if not t then t = f:CreateTexture(nil, layer or "ARTWORK"); rects[rused] = t end
+        t:SetDrawLayer(layer or "ARTWORK")
+        t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y); t:SetSize(rw, rh); t:Show()
+        return t
+    end
+    -- an icon centred on x, y, size px, in a 1 px frame of colour c
+    local icons, iused = {}, 0
+    function f.Icon(x, y, size, texture, c)
+        local h = size / 2
+        f.Rect(x - h, y + h, size, size, c, "ARTWORK")
+        iused = iused + 1
+        local t = icons[iused]
+        if not t then t = f:CreateTexture(nil, "OVERLAY"); icons[iused] = t end
+        t:SetTexture(texture)
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x - h + 1, y + h - 1); t:SetSize(size - 2, size - 2)
+        t:Show()
+        return t
+    end
+    function f.Reset()
+        for i = 1, used do lines[i]:Hide() end
+        for i = 1, tused do labels[i]:Hide() end
+        for i = 1, rused do rects[i]:Hide() end
+        for i = 1, iused do icons[i]:Hide() end
+        used, tused, rused, iused = 0, 0, 0, 0
+    end
+    f.counts = function() return used, tused, rused, iused end
+    function f.Place(height, n)
+        f:SetSize(w, height)
+        for _ = 1, n or math.ceil(height / 12) do GameTooltip:AddLine(" ") end
+        if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(w) end
+        f.widened = true
+        f:SetParent(GameTooltip)
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+        f:Show()
+    end
+    local function Off()
+        f:Hide()
+        if f.widened then
+            f.widened = false
+            if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(0) end
+        end
+    end
+    GameTooltip:HookScript("OnHide", Off)
+    GameTooltip:HookScript("OnTooltipCleared", Off)
+    f:Hide()
+    return f
+end
