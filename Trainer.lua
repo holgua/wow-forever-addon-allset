@@ -70,30 +70,16 @@ function PR.SetTrainerFilter(t, on)
     return (pcall(SetTrainerServiceTypeFilter, t, on and true or false))
 end
 
-function PR.ReadClassTrainer()
-    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
-    if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
-    local ranks = Spellbook()
-    if not ranks then return nil end
-    local filters = {}
-    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
-        for _, t in ipairs(TRAINER_FILTERS) do
-            filters[t] = GetTrainerServiceTypeFilter(t) and true or false
-            if not filters[t] then PR.SetTrainerFilter(t, true) end
-        end
-    end
-    local closed = {}
-    for i = 1, GetNumTrainerServices() or 0 do
-        local name, kind, _, expanded = GetTrainerServiceInfo(i)
-        if kind == "header" and not expanded and name then closed[name] = true end
-    end
-    if next(closed) and ExpandTrainerSkillLine then ExpandTrainerSkillLine(0) end
+-- Every spell the open trainer shows that this player hasn't learned, and whether any of its spells is in the
+-- spellbook (a class trainer of this player's class). Run with every filter on and every header open.
+local function ReadServices(ranks)
     local services, taught, ours = {}, {}, false
     for i = 1, GetNumTrainerServices() or 0 do
         local name, kind = GetTrainerServiceInfo(i)
         if type(name) == "string" and kind ~= "header" then
             local reqs = {}
-            for r = 1, GetTrainerServiceNumAbilityReq and GetTrainerServiceNumAbilityReq(i) or 0 do
+            local numReqs = GetTrainerServiceAbilityReq and GetTrainerServiceNumAbilityReq
+            for r = 1, numReqs and numReqs(i) or 0 do
                 local ability, has = GetTrainerServiceAbilityReq(i, r)
                 if type(ability) == "string" and ability ~= "" then
                     local base, req = ability:match("^(.-)%s*%((.-)%)$")
@@ -127,14 +113,39 @@ function PR.ReadClassTrainer()
             spells[#spells + 1] = spell
         end
     end
-    if next(closed) and CollapseTrainerSkillLine then
-        for i = GetNumTrainerServices() or 0, 1, -1 do
-            local name, kind = GetTrainerServiceInfo(i)
-            if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
+    return spells, ours
+end
+
+function PR.ReadClassTrainer()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
+    if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
+    local ranks = Spellbook()
+    if not ranks then return nil end
+    local filters = {}
+    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
+        for _, t in ipairs(TRAINER_FILTERS) do
+            filters[t] = GetTrainerServiceTypeFilter(t) and true or false
+            if not filters[t] then PR.SetTrainerFilter(t, true) end
         end
     end
+    local closed = {}
+    for i = 1, GetNumTrainerServices() or 0 do
+        local name, kind, _, expanded = GetTrainerServiceInfo(i)
+        if kind == "header" and not expanded and name then closed[name] = true end
+    end
+    if next(closed) and ExpandTrainerSkillLine then pcall(ExpandTrainerSkillLine, 0) end
+    -- The read runs protected: whatever happens in it, the filters and headers go back as the player had them
+    local ok, spells, ours = pcall(ReadServices, ranks)
+    if next(closed) and CollapseTrainerSkillLine then
+        pcall(function()
+            for i = GetNumTrainerServices() or 0, 1, -1 do
+                local name, kind = GetTrainerServiceInfo(i)
+                if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
+            end
+        end)
+    end
     for t, on in pairs(filters) do if not on then PR.SetTrainerFilter(t, false) end end
-    if not ours then return nil end
+    if not (ok and ours) then return nil end
     local level = UnitLevel("player")
     if type(level) ~= "number" or PR.Secret(level) then return nil end
     return { level = level, spells = spells }

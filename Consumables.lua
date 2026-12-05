@@ -182,8 +182,9 @@ local function FoodKind(itemID)
     return kind
 end
 
--- True when an item in the bags wasn't loaded at the last read: read again when the game has loaded it
-function PR.FoodPending() return foodPending or petFoodPending or PR.UpgradesPending() end
+-- True when an item in the bags wasn't loaded at the last read, or a row is held while the game hides its values: read
+-- again when the game has loaded it, every few seconds (Core.lua) and after combat
+function PR.FoodPending() return foodPending or petFoodPending or PR.UpgradesPending() or PR.OwnRowsHeld() end
 
 local function HasMana()
     local max = UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)

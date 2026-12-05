@@ -121,18 +121,32 @@ function PR.OwnRow(name)
     return own[name]
 end
 
--- Read rows again (only this one when a name is given); returns true if a fingerprint changed
+-- Read rows again (only this one when a name is given); returns true if a fingerprint changed. A read that comes back
+-- "unknown-secret" (the game hides a value in combat or an encounter) keeps the last row known: hidden for now isn't a
+-- new value, and announcing it would replace a good row on every other client with Unknown. Such a row is held
+-- (PR.OwnRowsHeld) and read again after combat and with the items still loading.
+local held = {}          -- [name] = true: the last read was secret, the row before it is kept
 function PR.RefreshOwnRows(only)
     local changed = false
     for _, item in ipairs(PR.ITEMS) do
         if not only or only == item.name then
-            local before = own[item.name] and own[item.name].fp
+            local before = own[item.name]
             own[item.name] = nil
-            if PR.OwnRow(item.name).fp ~= before then changed = true end
+            local now = PR.OwnRow(item.name)
+            held[item.name] = nil
+            if type(now.value) == "string" and now.value:match("^unknown%-secret") and before
+               and type(before.value) == "string" and not before.value:match("^unknown") then
+                own[item.name], held[item.name] = before, true
+            elseif now.fp ~= (before and before.fp) then
+                changed = true
+            end
         end
     end
     return changed
 end
+
+-- True while a row is held because the game hid its values at the last read
+function PR.OwnRowsHeld() return next(held) ~= nil end
 
 -- Read the frequent rows again (bags, equipment, reagents, food and potions, pet food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()

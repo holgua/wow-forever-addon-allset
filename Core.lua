@@ -949,6 +949,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "PLAYER_REGEN_ENABLED" then
         PR.inCombat = false
         Changed()
+        if PR.OwnRowsHeld() then QueueFrequent() end           -- a row the game hid in combat: read it again now
         PR.AfterCombat()
     end
 end)

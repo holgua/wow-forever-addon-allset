@@ -72,6 +72,20 @@ check(visit48.level == 18 and gc48.EPOCH <= visit48.at <= gc48.time() and kept =
 check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
       and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
       "trainer: its filters and headers are put back as the player left them")
+# The read fails half way (review of item reading, 5 Dec 2026): before, the error left every filter on and every header
+# open in the player's trainer window. Now the window goes back as the player left it, no error reaches the player and
+# the visit kept before stays.
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+w48.clients[C48].execute("""SAVED_COST = GetTrainerServiceCost
+GetTrainerServiceCost = function() error("the game broke mid read") end""")
+_at = saved(gc48, "trainer")[C].at
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+w48.clients[C48].execute("GetTrainerServiceCost = SAVED_COST")
+check_all("trainer: a read that fails half way",
+          filters_put_back=(gc48.TRAINER_FILTER.unavailable, gc48.TRAINER_FILTER.available) == (False, True),
+          header_closed_again=gc48.TRAINER.services[1].collapsed is True,
+          visit_before_kept=saved(gc48, "trainer")[C].at == _at)
 # A client whose filter call takes true/false only (Holger's error, 0.104-alpha), the player's own filter state false
 gc48.TRAINER_FILTER_BOOLEAN_ONLY = True
 gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
