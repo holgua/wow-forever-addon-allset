@@ -102,11 +102,11 @@ def run(ns):
     w = World(p)
     w.fire("Borin Stonehand", "TRAINER_SHOW")
     w.clients["Cira Moonwhisper"].execute("""
-        AllSetDB.trainer = { [UnitGUID("player")] = { level = 16, spells = {
+        PR.SetSetting("trainer", { [UnitGUID("player")] = { at = time(), level = 16, spells = {
             { name = "Rejuvenation", rank = "Rank 3", level = 16, cost = 1800, icon = 136081 },
             { name = "Healing Touch", rank = "Rank 4", level = 18, cost = 2000, icon = 136041 },
             { name = "Entangling Roots", rank = "Rank 2", level = 18, cost = 2000 },
-            { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } }""")
+            { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } })""")
     settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])
     g = w.g(LEAD)
     c = w.clients[LEAD]
@@ -295,6 +295,10 @@ def run(ns):
     g.DEBUG_TAB("Network")
     g.PR.RefreshDebugPanel()
     add("party-debug-network", "Debug panel: the Network tab (Now, Last check, Traffic, Messages)",
+        dump(w, LEAD, g.AllSetDebugPanel))
+    g.DEBUG_TAB("Settings")
+    g.PR.RefreshDebugPanel()
+    add("party-debug-settings", "Debug panel: the Settings tab (the saved file, then each part's keys)",
         dump(w, LEAD, g.AllSetDebugPanel))
     # A fixed changelog, so the picture doesn't change with every release (which writes Changelog.lua anew)
     real_changelog = g.PR.CHANGELOG

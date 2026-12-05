@@ -80,7 +80,7 @@ end
 -- second way in). Made only when the saved variable `characterButton` is true: no command, no setting screen.
 -- The character sheet is part of the game's own UI, there from login; without it there is no button.
 function PR.UpdateCharacterButton()
-    if not (PR.db and PR.db.characterButton) then return end
+    if not PR.Setting("characterButton") then return end
     -- Forever's character model covers PaperDollFrame's own children (found in game, 3 Dec 2026: the button didn't
     -- show), so the button goes on the frame that holds the item slots, as Pawn does on Forever
     local sheet = PaperDollItemsFrame or PaperDollFrame

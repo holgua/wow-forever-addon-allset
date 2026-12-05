@@ -5,17 +5,10 @@ local _, ns = ...
 local PR = ns.PR
 
 local ICON = "Interface\\AddOns\\AllSet\\Media\\AllSet"
-local DEFAULT_ANGLE = 225           -- degrees, counter-clockwise from the right: lower left, like most minimap buttons
-
 local button
 
--- Saved in AllSetDB.minimap (angle, hide) only once the player moves or hides the button
-local NONE = {}
-local function Settings() return PR.db.minimap or NONE end
-local function Save(k, v)
-    PR.db.minimap = PR.db.minimap or {}
-    PR.db.minimap[k] = v
-end
+-- Saved (Settings.lua: minimapAngle, minimapHidden) only once the player moves or hides the button. The angle is in
+-- degrees, counter-clockwise from the right: 225 by default, lower left, like most minimap buttons.
 
 -- Where the button sits for an angle: on the edge of a round minimap, or along the edge of a square one
 function PR.MinimapButtonOffset(angle, width, height, shape)
@@ -31,9 +24,8 @@ function PR.MinimapButtonOffset(angle, width, height, shape)
 end
 
 local function Place()
-    local s = Settings()
     local shape = GetMinimapShape and GetMinimapShape() or "ROUND"
-    local x, y = PR.MinimapButtonOffset(s.angle or DEFAULT_ANGLE, Minimap:GetWidth(), Minimap:GetHeight(), shape)
+    local x, y = PR.MinimapButtonOffset(PR.Setting("minimapAngle"), Minimap:GetWidth(), Minimap:GetHeight(), shape)
     button:ClearAllPoints()
     button:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
@@ -45,7 +37,7 @@ local function FollowCursor()
     local cx, cy = GetCursorPosition()
     local scale = Minimap:GetEffectiveScale()
     local angle = math.deg(math.atan2(cy / scale - my, cx / scale - mx)) % 360
-    Save("angle", math.floor(angle * 10 + 0.5) / 10)
+    PR.SetSetting("minimapAngle", math.floor(angle * 10 + 0.5) / 10)
     Place()
 end
 
@@ -103,8 +95,8 @@ local function Make()
 end
 
 function PR.UpdateMinimapButton()
-    if not (PR.db and Minimap) then return end
-    if Settings().hide then
+    if not (PR.settingsLoaded and Minimap) then return end
+    if PR.Setting("minimapHidden") then
         if button then button:Hide() end
         return
     end
@@ -116,7 +108,7 @@ end
 function PR.MinimapButton() return button end
 
 function PR.SetMinimapButton(shown)
-    Save("hide", not shown or nil)
+    PR.SetSetting("minimapHidden", not shown or nil)
     PR.UpdateMinimapButton()
 end
 

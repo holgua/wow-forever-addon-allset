@@ -827,9 +827,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
             C_Timer.After(2, RefreshOwnRows)
         end
     elseif event == "ADDON_LOADED" then
-        AllSetDB = AllSetDB or {}
-        PR.db = AllSetDB
-        PR.ResetOldSettings(AllSetDB)
+        PR.LoadSettings()
         PR.myGUID = UnitGUID("player")
         C_ChatInfo.RegisterAddonMessagePrefix(PR.PREFIX)
         PR.inCombat = InCombatLockdown and InCombatLockdown() or false
