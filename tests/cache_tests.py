@@ -753,3 +753,13 @@ check(arriving(P, borin, "addons") is None and arriving(P, borin, "addons", "YYY
 check(P.SyncRecord(borin, "addons") is not None, "row sync: setup, Borin's record")
 P.ForgetAsksOf(wc10.clients[LEAD].table_from({wc10.guid(LEAD): True, cira: True}))
 check(P.SyncRecord(borin, "addons") is None, "row sync: PR.ForgetAsksOf forgets a player who left")
+
+# ---------------------------------------------------------------------------
+# C11. PR.Uncounted switches counting back on after an error
+# ---------------------------------------------------------------------------
+wc11 = World(addon_party()[:3])
+g, P = wc11.g(LEAD), wc11.g(LEAD).PR
+_ok = wc11.clients[LEAD].eval("function() return pcall(PR.Uncounted, function() error('broken look') end) end")()
+check(_ok[0] is False and P.countReads is True, "reads: PR.Uncounted counts again after an error in what it ran")
+check(wc11.clients[LEAD].eval("function() return PR.Uncounted(function(a, b) return a + b, PR.countReads end, 2, 3) end")()[:2]
+      == (5, False), "reads: PR.Uncounted passes arguments and results through, with counting off meanwhile")

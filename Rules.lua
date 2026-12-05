@@ -125,7 +125,7 @@ function PR.SetRuleEnabled(name, on)
     for k in pairs(PR.Setting("rulesOff") or {}) do off[k] = true end
     off[name] = (not on) or nil
     PR.SetSetting("rulesOff", off)
-    if PR.Changed then PR.Changed() end
+    PR.Changed()
 end
 
 function PR.RuleEnabled(name) return PR.RuleSettings(name).enabled end
@@ -133,7 +133,7 @@ function PR.RuleEnabled(name) return PR.RuleSettings(name).enabled end
 -- Set the lowest durability the durability rule allows, 1 to 100 % (saved only when it isn't the default)
 function PR.SetDurabilityMin(percent)
     PR.SetSetting("durabilityMin", percent)
-    if PR.Changed then PR.Changed() end
+    PR.Changed()
 end
 
 -- "18%": a share of a whole, rounded, but never 0% while something is left or 100% while something is missing
