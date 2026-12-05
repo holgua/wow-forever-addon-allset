@@ -3078,6 +3078,14 @@ check(_nobars and all(c == (0.45, 0.45, 0.45) for c in _nobars.values()) and not
 _tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
 check(_tn is not None and not _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
       "grades: without Grades.lua a bar's tooltip has no colour scale")
+_c47.execute("GameTooltip:Hide()")
+_c47.eval('DEBUG_HOVER("Equipment/", -5, "AllSetDetailsPanel", true)')
+_ws = [(k.text, k.r) for k in w47.g(LEAD).PR.wearScale.children.values()
+       if k.shown and k.kind == "FontString" and k.text in ("Old", "Worn", "New")]
+_wb = sorted(set((k.r, k.g, k.b) for k in w47.g(LEAD).PR.wearScale.children.values()
+                 if k.shown and k.kind == "Texture" and k.h == 6))
+check(_ws == [("New", None), ("Worn", None), ("Old", None)] and _wb == [(0.45, 0.45, 0.45)],
+      "grades: without Grades.lua an item's wear strip is grey and its age words keep the font's colour: %r %r" % (_ws, _wb))
 _c47.execute("GameTooltip:Hide(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE")
 _tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
 check(_tg is not None and _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
@@ -3313,16 +3321,27 @@ check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Conditi
       "grey: %r" % (tip,))
 sf = g47.PR.wearScale
 x = lambda w: 62 + (100 - w) * 230 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
-check(sf.shown and sf.ageMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(16)), 2) and not sf.durMark.shown
-      and not sf.durLabel.shown and not any(sf.bottom[i].shown for i in range(1, 5))
-      and [sf.top[i].text for i in range(1, 5)] == ["0 levels", "4.3", "8.7", "17.4"]
-      and [sf.bottom[i].text for i in range(1, 5)] == ["100%", "50%", "30%", "0%"]
-      and [round(sf.bands[i].x, 2) for i in range(1, 4)] == [x(50), x(70), x(100)]
-      and [round(sf.bands[i].w, 2) for i in range(1, 4)] == [115, 46, 69]
-      and [sf.top[i].point for i in range(1, 5)] == ["BOTTOMRIGHT", "BOTTOM", "BOTTOM", "BOTTOMLEFT"]
-      and round(sf.top[1].x, 2) == 292 and round(sf.top[4].x, 2) == 62,
-      "details: the scale below the tooltip: green on the right, red on the left, like every wear & tear bar; age on "
-      "top, durability below, a mark for the ring's age only")
+def overlay(f):
+    """What a tooltip overlay (PR.TooltipOverlay) shows: its textures and its font strings"""
+    kids = [k for k in f.children.values() if k.shown]
+    return ([k for k in kids if k.kind == "Texture"],
+            [(k.text, k.point, round(k.x, 2), k.y, (k.r, k.g, k.b) if k.r is not None else None)
+             for k in kids if k.kind == "FontString"])
+stex, stext = overlay(sf)
+marks = [(round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY"]
+sbands = sorted((round(k.x, 2), round(k.w, 2)) for k in stex if k.h == 6)
+# Age's bands named with the Age line's words, Old, Worn, New, each in its band's colour, centred over it (Holger's
+# pick C, 5 Dec 2026; levels "17.4 / 8.7 / 4.3 / 0 levels" until then)
+words = [(t_, p_, x_, y_, c_) for t_, p_, x_, y_, c_ in stext if t_ in ("Old", "Worn", "New")]
+check(sf.shown and marks == [(round(x(AW21(16)), 2), -15)]
+      and sbands == [(x(100), 69), (x(70), 46), (x(50), 115)]
+      and words == [("New", "BOTTOM", round((x(0) + x(50)) / 2, 2), -18, (0.25, 0.9, 0.25)),
+                    ("Worn", "BOTTOM", round((x(50) + x(70)) / 2, 2), -18, (1, 0.6, 0.2)),
+                    ("Old", "BOTTOM", round((x(70) + x(100)) / 2, 2), -18, (1, 0.3, 0.3))]
+      and [t_ for t_, *_ in stext] == ["New", "Worn", "Old", "Age"],
+      "details: the scale below the tooltip: green on the right, red on the left, like every wear & tear bar; age's "
+      "bands Old, Worn, New in their colours on top; a ring has no durability, so only an age mark and no ticks: %r %r %r"
+      % (marks, sbands, stext))
 check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
@@ -3343,9 +3362,14 @@ check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", " ", "Condition  
                "    Age  Old", " ", WEAR_TEXT] + SCALE_ROOM,
               [GREY, WHITE, WHITE, GOLD, RED, RED, RED, GOLD, EXPLAIN] + [GOLD] * 4),
       "details: a worn item's tooltip: durability in red: %r" % (tip,))
-sf = g47.PR.wearScale
-check(sf.ageMark.shown and sf.durMark.shown and round(sf.ageMark.x, 2) == round(x(AW21(9)), 2)
-      and round(sf.durMark.x, 2) == round(x(80), 2), "details: the scale marks the chest's age and its durability")
+stex, stext = overlay(g47.PR.wearScale)
+marks = sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY")
+check(marks == sorted([(round(x(AW21(9)), 2), -15), (round(x(80), 2), -22)])
+      and [(t_, p_, x_, y_) for t_, p_, x_, y_, _ in stext if t_.endswith("%")]
+      == [("100%", "TOPRIGHT", x(0), -28), ("50%", "TOP", x(50), -28), ("30%", "TOP", x(70), -28), ("0%", "TOPLEFT", x(100), -28)]
+      and "Durability" in [t_ for t_, *_ in stext],
+      "details: the scale marks the chest's age above the strip and its durability below, durability's ticks under it: "
+      "%r %r" % (marks, stext))
 tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][4:7] == ["Condition  88%", "    Durability  100%", "    Age  New"] and tip[1][4:7] == [GREEN, GREEN, GREEN],
       "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then): %r" % (tip,))
@@ -3408,10 +3432,34 @@ check(bands == [(62, round(CX(70) - 62, 2), RED), (round(CX(70), 2), round(CX(50
 white = [k for k in btexs if k.layer == "BORDER" and k.w == 20 and (k.r, k.g, k.b) == (1, 1, 1)]
 check(len(white) == 1 and bcentre(white[0]) == (round(CX(AW21(16)), 2), -24),
       "details: the condition bar: the worst item, the ring, in a white frame: %r" % [bcentre(k) for k in white])
-check([t_ for t_ in btexts if t_ in ("0 levels", "1/4 limit", "1/2 limit", "limit")] == ["0 levels", "1/4 limit", "1/2 limit", "limit"]
-      and [t_ for t_ in btexts if t_.endswith("%")] == ["100%", "50%", "30%", "0%"]
-      and "Age" in btexts and "Durability" in btexts and len(btexts) == 10,
-      "details: the condition bar: age ticks on top, durability's below, its two labels: %r" % btexts)
+check(btexts[:3] == ["New", "Worn", "Old"] and [t_ for t_ in btexts if t_.endswith("%")] == ["100%", "50%", "30%", "0%"]
+      and "Age" in btexts and "Durability" in btexts and len(btexts) == 9
+      and [w_ for w_ in overlay(bf)[1] if w_[0] in ("New", "Worn", "Old")] == [(w_[0], "TOP", w_[2], 0, w_[4]) for w_ in words]
+      and not any(t_ in btexts for t_ in ("0 levels", "1/4 limit", "1/2 limit", "limit")),
+      "details: the condition bar: Old, Worn, New on top like an item's scale (Holger's pick C, 5 Dec 2026: fractions "
+      "of the limit until then), durability's ticks below, its two labels: %r" % btexts)
+# PR.TooltipOverlay (review PR 4): one helper for every picture laid over a tooltip's empty lines. It makes the tooltip
+# at least as wide as the picture, and gives that back when the tooltip hides or is cleared, so the next tooltip isn't
+# kept that wide; a hidden overlay gives back nothing
+ov = w47.clients[LEAD].eval("""(function()
+    GameTooltip.sc.OnHide(GameTooltip)          -- every other overlay gone first
+    local seen, orig = {}, GameTooltip.SetMinimumWidth
+    GameTooltip.SetMinimumWidth = function(self, w) seen[#seen + 1] = w end
+    local f = PR.TooltipOverlay(123)
+    f.Text("GameFontDisableSmall", 0, 0, "x", "TOPLEFT", nil, { 1, 0, 0 })
+    f.Place(30)
+    local lines, shown = #GameTooltip.lines, f:IsShown()
+    GameTooltip.sc.OnHide(GameTooltip)
+    GameTooltip.sc.OnHide(GameTooltip)
+    f.Reset(); f.Place(30); GameTooltip.sc.OnTooltipCleared(GameTooltip)
+    f.Reset()
+    local t = f.Text("GameFontDisableSmall", 0, 0, "y")
+    GameTooltip.SetMinimumWidth = orig
+    return table.concat(seen, " ") .. "|" .. tostring(shown) .. "|" .. tostring(f:IsShown()) .. "|" .. t.r .. "," .. t.g
+end)()""")
+check(ov == "123 0 123 0|true|false|0.5,0.5",
+      "PR.TooltipOverlay: the minimum width set on Place, back to 0 once on hide and on clear; a font string reused "
+      "without a colour gets its font's own again: %r" % ov)
 # PR.ConditionStack: icons that would touch go a row further from the strip, the others stay next to it
 st = w47.clients[LEAD].eval("(function() local l = { { x = 100, slot = 1 }, { x = 110, slot = 2 }, { x = 105, slot = 3 }, "
                             "{ x = 140, slot = 4 } }; local n = PR.ConditionStack(l); local o = {}; "
