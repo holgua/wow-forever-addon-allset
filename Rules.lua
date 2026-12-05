@@ -5,7 +5,7 @@
 -- (Game.lua). State: everything is written into the cache (Cache.lua) and read only from there (PR.Get,
 -- PR.Row, PR.State). Rules: this file. A rule reads the cache and returns a violation or nothing, calculated
 -- on every call and never stored; it never reads the game, sends a message or decides how anything looks.
--- Display: badges and chat lines show the state with the violations on top; the panel shows the state only.
+-- Display: chat lines show the state with the violations on top; the panel shows the state only.
 local _, ns = ...
 local PR = ns.PR
 
@@ -157,7 +157,7 @@ function PR.Violation(guid, name)
     return rule.check(guid, PR.RuleSettings(name))
 end
 
--- Whether this player breaks any rule other than has-allset (makes no garbage: badges ask for 40 players)
+-- Whether this player breaks any rule other than has-allset (makes no garbage: a raid check asks for 40 players)
 function PR.NotReady(guid)
     for _, rule in ipairs(PR.DEFAULT_RULES) do
         if not rule.always and rule.check(guid, PR.RuleSettings(rule.name)) then return true end

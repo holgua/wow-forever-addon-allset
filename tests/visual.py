@@ -111,18 +111,7 @@ def run(ns):
     g = w.g(LEAD)
     c = w.clients[LEAD]
 
-    def unit_frames(w, viewer):
-        g = w.g(viewer)
-        nodes = []
-        for uf in g.UNITFRAMES.values():
-            if uf.shown:
-                nodes += dump(w, viewer, uf)
-        return nodes
-
-    add("party-group-frames", "Group frames: a party of 5 after a check (you, has AllSet, not ready, no AllSet, offline)",
-        unit_frames(w, LEAD))
-
-    def details(w, viewer, member, how="badge"):
+    def details(w, viewer, member, how="panel"):
         g = w.g(viewer)
         g.NOW = w.now
         if how == "minimap":
@@ -138,7 +127,7 @@ def run(ns):
     add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
         details(w, LEAD, LEAD, "minimap"))
     add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Good mana potions; class trainer visited "
-        "at his level, 2 spells left), opened from his badge",
+        "at his level, 2 spells left)",
         details(w, LEAD, "Borin Stonehand"))
     add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
         "after her last class trainer visit)",
@@ -503,7 +492,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     g.PR.HideDetailsPanel()
 
     # ------------------------------------------------------------------------------------------------------------
-    # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
+    # A raid of 40: the details panel with two columns of side tabs
     classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
     raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
                  level=20 + i % 5, map="Westfall") for i in range(40)]
@@ -511,7 +500,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wr = World(raid, raid=True)
     lead_r = raid[0]["name"]
     settle(wr, [lead_r])
-    add("raid-group-frames", "Group frames: a raid of 40 after a check", unit_frames(wr, lead_r))
     add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", details(wr, lead_r, lead_r, "minimap"))
     gr = wr.g(lead_r)
     gr.PR.HideDetailsPanel()
@@ -658,7 +646,7 @@ def _checks(screens, ok):
                     bad.append("%s: %r over %r" % (s["id"], _plain(a["text"]), _plain(b["text"])))
     ok(not bad, "no text overlaps another text %s" % bad[:5])
 
-    # Frames of the same size side by side (paper doll slots, side tabs, badges) never overlap
+    # Frames of the same size side by side (paper doll slots, side tabs) never overlap
     bad, n_sets = [], 0
     for s in screens:
         groups = {}
@@ -679,7 +667,7 @@ def _checks(screens, ok):
                 for b in fs[i + 1:]:
                     if _overlap(a["rect"], b["rect"], 1):
                         bad.append("%s: %s over %s" % (s["id"], a["name"].rsplit(".", 1)[-1], b["name"].rsplit(".", 1)[-1]))
-    ok(n_sets > 0 and not bad, "frames side by side don't overlap: slots, side tabs, badges (%d sets) %s" % (n_sets, bad[:5]))
+    ok(n_sets > 0 and not bad, "frames side by side don't overlap: slots, side tabs (%d sets) %s" % (n_sets, bad[:5]))
 
     # The paper doll's slot frames (the game's art around each slot) don't run into another slot
     bad = []
@@ -711,20 +699,6 @@ def _checks(screens, ok):
                 if _overlap(o["rect"], l["rect"], 1):
                     bad.append("%s: %s over the line %r" % (s["id"], o["name"].rsplit(".", 1)[-1], _plain(l["text"])))
     ok(not bad, "tooltip scales sit inside the tooltip, under its text %s" % bad[:5])
-
-    # Badges sit inside their group frame
-    bad, n_badges = [], 0
-    for s in screens:
-        if not s["id"].endswith("group-frames"):
-            continue
-        frames = {n["name"]: n for n in s["nodes"] if n["t"] == "frame"}
-        for n in s["nodes"]:
-            if n["t"] == "tex" and MEDIA in str(n.get("tex")).lower():
-                uf = frames.get(n["name"].split(".")[0])
-                n_badges += 1
-                if uf and not _inside(n["rect"], uf["rect"], 1):
-                    bad.append("%s: the badge on %s" % (s["id"], n["name"].split(".")[0]))
-    ok(n_badges > 0 and not bad, "every badge sits inside its group frame (%d badges) %s" % (n_badges, bad[:5]))
 
     # The panels' rows stay inside the window
     bad = []

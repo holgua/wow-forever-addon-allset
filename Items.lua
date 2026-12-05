@@ -15,7 +15,7 @@
 --           at most 8 characters; an unknown value travels short ("?s", PR.WireValue)
 --   frequent true: the value changes all the time (bags with every loot, equipment with every death and
 --           gear change). Read again right before every answer and check, announced in an F message at
---           most every 30 s (Core.lua), and a change neither brings a faded badge back nor writes a chat line (Cache.lua)
+--           most every 30 s (Core.lua), and a change writes no chat line (Cache.lua)
 --   onDemand true: only the details panel's tooltips and the bag window use it (Holger, 3 and 4 Dec 2026). Its
 --           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
 --           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
