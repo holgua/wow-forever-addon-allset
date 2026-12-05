@@ -261,6 +261,21 @@ _de_words = w_de.clients["Cira Moonwhisper"].eval("AllSet.TOOLTIP_WORDS.deDE.wel
 check(not g_de.string.find("ein sattel aus leder", _de_words) and g_de.string.find("werdet ihr satt und", _de_words),
       "German buff food: \"satt\" as a whole word, not inside \"Sattel\"")
 
+# What an item restores is read from its tooltip without its name and flavour text (review of item reading, 5 Dec 2026):
+# before, "Mana Muffin" with a flavour line about mana and "healthy" counted as a drink. And a Rejuvenation Potion's
+# share is its health range, not the mana range that comes first ("Restores 90 to 150 mana and 112 to 188 health",
+# Forever 1.60.1; before: 120, the mana range). In English and in German, Forever's own text.
+for _loc in ("enUS", "deDE"):
+    p_t = party()[:3]
+    p_t[2]["locale"] = _loc
+    p_t[2]["contents"] = {0: {1: [90004, 3], 2: [2456, 1], 3: [2455, 2]}}
+    w_t = World(p_t)
+    g_t = w_t.g("Cira Moonwhisper")
+    g_t.PR.RefreshOwnRows("food"); g_t.PR.RefreshOwnRows("foodList")
+    check_eq((g_t.PR.OwnRow("food").value, g_t.PR.OwnRow("foodList").value),
+             ("0,3,0,1,3", "90004:3:f,2456:1:hm:17,2455:2:m:16"),
+             "tooltips (%s): the muffin is plain food only; Rejuvenation counts by its health range (150 of 895 health, "
+             "17%%), Minor Mana Potions by theirs (160 of 1000 mana)" % _loc)
 # No tooltip API, a client in a language without tooltip words (French), an AllSet without the item
 p42 = party()[:3]
 p42[2]["locale"] = "frFR"

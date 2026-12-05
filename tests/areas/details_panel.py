@@ -1160,6 +1160,14 @@ check([_g.PR.PotionAmount(x) for x in ("restores 140 to 180 health", "stellt 140
                                        "stellt 1.050 bis 1.750 punkt(e) gesundheit", "restores health")]
       == [160, 160, 100, 1400, 1400, None],
       "potions: the amount: the average of a range, a single number, thousands separators in English and German, none")
+check([_g.PR.PotionAmount(x, w) for x, w in (("restores 90 to 150 mana and 112 to 188 health", "health"),
+                                              ("restores 90 to 150 mana and 112 to 188 health", "mana"),
+                                              ("stellt 90 bis 150 punkt(e) mana und 112 bis 188 punkt(e) gesundheit wieder her",
+                                               "gesundheit"),
+                                              ("stellt 90 bis 150 punkt(e) mana und 112 bis 188 punkt(e) gesundheit wieder her",
+                                               "mana"))]
+      == [150, 120, 150, 120],
+      "potions: the amount of one resource is the range right before its word (a Rejuvenation Potion names two)")
 _fit = lambda *a: list(_g.PR.PotionFit(*a))
 check(_fit(160, 1030, 22, 3) == [None, 16] and _fit(80, 1030, 22, 1) == ["w", 8] and _fit(100, 1000, 22, 1) == [None, 10]
       and _fit(None, 1030, 22, 3) == ["l", None] and _fit(160, None, 22, 3) == ["l", None]
