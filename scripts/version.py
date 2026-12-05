@@ -3,8 +3,8 @@
 A version is one number, one higher with every release, with the phase after it: 125-alpha, 140-beta, 150. The
 number never starts again: alphas, betas and stable versions take turns on the same count (150, 151-alpha,
 154-beta, 156). The label is all CurseForge reads: "alpha" makes an alpha file, "beta" a beta file, none a release
-file. Before 5 Dec 2026 versions were 0.N-alpha (0.2-alpha to 0.124-alpha); their N counts on the same scale, so
-the first single number is 125-alpha.
+file. Before 5 Dec 2026 versions were 0.N-alpha (0.2-alpha on); their N counts on the same scale, so the first
+single number is one higher than the last of them (0.130-alpha, then 131-alpha).
 
   python scripts/version.py next <alpha|beta|stable>   reads tags on stdin, prints the next version with that label
   python scripts/version.py label <version>            prints alpha, beta or stable; fails on a tag that isn't one

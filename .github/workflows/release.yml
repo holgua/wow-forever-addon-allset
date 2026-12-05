@@ -2,7 +2,7 @@
 # (Holger, 5 Dec 2026): 125-alpha, 126-alpha, 140-beta, 150. The number never starts again, so alphas, betas and
 # stable versions take turns on one count (150, 151-alpha, 154-beta, 156). The tag is just the version.
 # The label is the CurseForge file type: "alpha" an alpha file, "beta" a beta file, none a release file that every
-# player gets. Until 4 Dec 2026 versions were 0.N-alpha; the count goes on from them (0.124-alpha, then 125-alpha).
+# player gets. Until 5 Dec 2026 versions were 0.N-alpha; the count goes on from them (0.130-alpha, then 131-alpha).
 # scripts/version.py has the rules.
 #
 # 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job on main as
