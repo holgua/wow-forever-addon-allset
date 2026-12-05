@@ -10,6 +10,26 @@ do
     local ceil = math.ceil
     math.ceil = function(x) local n = ceil(x); if n == 0 and x < 0 then return -0.0 end; return n end
 end
+-- math.random as each player's own: the tests' Lua takes it from the C library, one sequence for every client in the
+-- process, so a client in one scenario changed the numbers another scenario drew (a world made earlier in the file
+-- changed how a later raid lost its messages). Each client draws from its own sequence, seeded by Python
+-- (RANDOM_SEED: the world's seed and the player's place), the same however many clients came before.
+do
+    local state
+    local function Seed(seed)       -- spread close seeds apart: seeds 1001 and 1002 would otherwise start alike
+        state = ((seed or 1) * 48271 + 12345) % 2147483646 + 1
+        for _ = 1, 8 do state = (state * 16807) % 2147483647 end
+    end
+    Seed(RANDOM_SEED)
+    math.random = function(m, n)
+        state = (state * 16807) % 2147483647
+        local r = (state - 1) / 2147483646
+        if not m then return r end
+        if not n then m, n = 1, m end
+        return m + math.floor(r * (n - m + 1))
+    end
+    math.randomseed = Seed
+end
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
 SlashCmdList = {}
@@ -24,7 +44,7 @@ CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.
 -- The game draws a unit's face into a texture
 function SetPortraitTexture(tex, unit) tex.portraitUnit = unit end
 
--- generic UI object; unknown methods are no-ops
+-- generic UI object: the methods below, the game's methods in GAME_METHODS, and nil for anything else (as in the game)
 local function NOOP() end
 -- Methods only some tests need, shared by every object so making one costs nothing more
 SHARED = {}
@@ -97,9 +117,42 @@ function SHARED.SetChecked(self, v) self.checked = v and true or false end
 -- shared, not a field of every object: a new field would change the order pairs() walks a frame's fields in
 function SHARED.GetUnboundedStringWidth(self) return self:GetStringWidth() end
 function SHARED.GetChecked(self) return rawget(self, "checked") or false end
+-- The game's widget methods that AllSet calls only for what they do on screen (strata, dragging, word wrap, zoom), each
+-- on the widget types that have it in the game (Blizzard_APIDocumentationGenerated, Forever 1.60.1). Anything else
+-- AllSet reads from a widget that the mock doesn't define and no test set is nil, as in the game: a misspelt method or
+-- one the widget type doesn't have errors ("attempt to call a nil value"), and a field AllSet never set reads as nil,
+-- not as a working function (until 5 Dec 2026 every unknown key was a no-op function, so `not f.topTab` was false
+-- before the panel had ever chosen a tab).
+local function Scale() return 1 end
+local function VertexColor(self) return rawget(self, "vr") or 1, rawget(self, "vg") or 1, rawget(self, "vb") or 1 end
+local FRAME_METHODS = { RegisterForDrag = NOOP, SetFrameStrata = NOOP, SetMovable = NOOP, StartMoving = NOOP,
+                        StopMovingOrSizing = NOOP, GetEffectiveScale = Scale }
+local BUTTON_METHODS = { RegisterForClicks = NOOP }
+GAME_METHODS = {
+    Frame = FRAME_METHODS,
+    Button = setmetatable(BUTTON_METHODS, { __index = FRAME_METHODS }),
+    CheckButton = BUTTON_METHODS,
+    PlayerModel = setmetatable({ SetPortraitZoom = NOOP }, { __index = FRAME_METHODS }),
+    FontString = { SetJustifyV = NOOP, SetWordWrap = NOOP, GetEffectiveScale = Scale },
+    Texture = { GetVertexColor = VertexColor, GetEffectiveScale = Scale },
+    MaskTexture = { GetEffectiveScale = Scale },
+    Line = { GetVertexColor = VertexColor, GetEffectiveScale = Scale },
+}
+OBJ_META = {}
+for kind, methods in pairs(GAME_METHODS) do
+    OBJ_META[kind] = { __index = function(_, k) return SHARED[k] or methods[k] end }
+end
+setmetatable(OBJ_META, { __index = function(t, kind)       -- ScrollFrame, StatusBar, GameTooltip: Frames
+    local m = { __index = function(_, k) return SHARED[k] or FRAME_METHODS[k] end }
+    rawset(t, kind, m)
+    return m
+end })
 local function Obj(kind, parent)
     local o = { kind = kind, parent = parent, shown = true, ev = {}, sc = {}, children = {}, unit = false, guid = false, model = false, edges = false, state = false }
-    function o:RegisterEvent(e) self.ev[e] = true end
+    function o:RegisterEvent(e)
+        self.ev[e] = true
+        if not EVENT_LISTED[self] then EVENT_LISTED[self] = true; EVENT_FRAMES[#EVENT_FRAMES + 1] = self end
+    end
     function o:SetScript(k, fn) self.sc[k] = fn end
     function o:HookScript(k, fn) local old = rawget(self.sc, k); self.sc[k] = function(...) if old then old(...) end; fn(...) end end
     function o:GetScript(k) return self.sc[k] end
@@ -179,9 +232,11 @@ local function Obj(kind, parent)
     function o:CreateMaskTexture(_, layer)
         local m = Obj("MaskTexture", self); m.layer = layer; self.children[#self.children + 1] = m; return m
     end
-    return setmetatable(o, { __index = function(_, k) return SHARED[k] or NOOP end })     -- one function: keeps garbage counts about AllSet
+    return setmetatable(o, OBJ_META[kind or "Frame"])     -- one metatable per widget type: keeps garbage counts about AllSet
 end
-FRAMES = {}
+-- Every frame that registered an event, in the order they first did: the game sends an event to any frame, of any
+-- type, named or not (until 5 Dec 2026 only unnamed Frames heard events here)
+EVENT_FRAMES, EVENT_LISTED = {}, {}
 -- WINDOW_TEMPLATE = true: the game knows ButtonFrameTemplate (C_XMLUtil.GetTemplateInfo), and a frame made from it has
 -- its parts: NineSlice, Bg, the portrait in PortraitContainer, CloseButton, Inset
 function C_XMLUtil_GetTemplateInfo(t) return WINDOW_TEMPLATE and t == "ButtonFrameTemplate" and {} or nil end
@@ -200,7 +255,6 @@ function CreateFrame(kind, name, parent, template)
         o.CloseButton = Obj("Button", o)
     end
     if parent then parent.frames = rawget(parent, "frames") or {}; parent.frames[#parent.frames + 1] = o end
-    if kind == "Frame" and not name then FRAMES[#FRAMES + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
     if name then _G[name] = o end
     return o
@@ -245,7 +299,7 @@ function GameTooltip:SetOwner(o)
     end
 end
 function GameTooltip:GetOwner() return rawget(self, "owner") end
-function FIRE(e, ...) for _, fr in ipairs(FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
+function FIRE(e, ...) for _, fr in ipairs(EVENT_FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
 function hooksecurefunc(name, fn)
     local orig = _G[name]
@@ -298,25 +352,49 @@ IsInGroup = function(cat) if cat == LE_PARTY_CATEGORY_INSTANCE then return false
 GetNumGroupMembers = function() return #ROSTER end
 GetNumSubgroupMembers = function() return #ROSTER - 1 end
 UnitExists = function(u) return Member(u) ~= nil end
-SECRET = setmetatable({}, { __tostring = function() return "secret" end })
-issecretvalue = function(v) return v == SECRET end
+-- Secret values as the game hands them to add-ons (warcraft.wiki.gg "Secret aspects", Midnight): type() gives the
+-- real type (a secret level is a "number", a secret name a "string"); arithmetic, ordering, indexing and calling one
+-- are errors; concatenating one gives a secret string. Not modelled, as Lua 5.1 can't: == with a non-secret of the
+-- same type (an error in the game, false here), # and a secret as a table key (errors in the game). SECRET is a
+-- secret number, SECRET_STRING a secret name or GUID, SECRET_BOOL a secret yes or no.
+SECRET_TYPES = {}
+do
+    local function Refuse(what) return function() error("attempt to " .. what .. " a secret value", 2) end end
+    local function Make(t)
+        local s = setmetatable({}, {
+            __tostring = function() return "secret" end,
+            __index = Refuse("index"), __newindex = Refuse("index"), __call = Refuse("call"),
+            __add = Refuse("perform arithmetic on"), __sub = Refuse("perform arithmetic on"),
+            __mul = Refuse("perform arithmetic on"), __div = Refuse("perform arithmetic on"),
+            __mod = Refuse("perform arithmetic on"), __pow = Refuse("perform arithmetic on"),
+            __unm = Refuse("perform arithmetic on"), __lt = Refuse("compare"), __le = Refuse("compare"),
+            __concat = function() return SECRET_STRING end,
+        })
+        SECRET_TYPES[s] = t
+        return s
+    end
+    SECRET, SECRET_STRING, SECRET_BOOL = Make("number"), Make("string"), Make("boolean")
+    local rawtype = type
+    type = function(v) return SECRET_TYPES[v] or rawtype(v) end
+end
+issecretvalue = function(v) return SECRET_TYPES[v] ~= nil end
 -- An other member's value while the game keeps it secret (SECRET_UNITS)
 local function Hidden(u, guidToo)
     if not SECRET_UNITS or Member(u) == nil or Member(u) == ROSTER[ME] then return false end
     return SECRET_UNITS ~= "names" or not guidToo
 end
-UnitGUID = function(u) if Hidden(u, true) then return SECRET end return Field(u, "guid") end
+UnitGUID = function(u) if Hidden(u, true) then return SECRET_STRING end return Field(u, "guid") end
 -- splitName: like Forever may do, UnitName hands back the first and the last name as two values (to check in game).
 -- realm: a player from another realm; UnitName gives the realm as its second value, GetUnitName(u, true) "Name-Realm".
 UnitName = function(u)
-    if Hidden(u) then return SECRET, SECRET end
+    if Hidden(u) then return SECRET_STRING, SECRET_STRING end
     local n = Field(u, "name")
     if n and Field(u, "realm") then return n, Field(u, "realm") end
     if n and Field(u, "splitName") then return n:match("^(%S+) (.+)$") end
     return n
 end
 GetUnitName = function(u, showServer)
-    if Hidden(u) then return SECRET end
+    if Hidden(u) then return SECRET_STRING end
     local n, realm = Field(u, "name"), Field(u, "realm")
     if n and realm and showServer then return n .. "-" .. realm end
     return n
@@ -344,7 +422,7 @@ UnitIsGroupLeader = function(u) local m = Member(u); return m ~= nil and m == RO
 UnitIsUnit = function(a, b) return UnitGUID(a) ~= nil and UnitGUID(a) == UnitGUID(b) end
 -- Like the game: UnitInRange only ever hands add-ons secret values (SecretReturns); UnitDistanceSquared
 -- measures. DISTANCE_UNCHECKED = true: the game doesn't say (as in some instances).
-UnitInRange = function(u) return SECRET, SECRET end
+UnitInRange = function(u) return SECRET_BOOL, SECRET_BOOL end
 UnitDistanceSquared = function(u)
     if DISTANCE_UNCHECKED or UnitIsUnit(u, "player") then return 0, false end
     return Field(u, "near") and 400 or 6400, true
