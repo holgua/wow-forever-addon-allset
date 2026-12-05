@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "135-alpha", {
+        { "Fewer checks, no false orange.", "A player joining or coming back online is checked once for the whole group, also after a fight and when the leader has no AllSet. During a boss encounter, where the game blocks add-on messages, badges keep what AllSet knew instead of turning orange." },
+    } },
     { "134-alpha", {
         { "", "No change for players." },
     } },
