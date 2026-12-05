@@ -73,6 +73,14 @@ function SHARED.IsObjectType(self, t)
     return self.kind == t or (t == "Button" and self.kind == "CheckButton") or (t == "Frame" and not NOT_FRAMES[self.kind])
 end
 function SHARED.EnableMouse(self, v) self.mouse = v and true or false end
+-- Whether the pointer is over a frame, mouse on or off, as the game works it out from where the frame is: MOUSE_OVER is
+-- the frame (or texture) under the pointer, and everything it sits on (its parents) counts as under it too
+MOUSE_OVER = nil
+function SHARED.IsMouseOver(self)
+    local x = MOUSE_OVER
+    while x do if x == self then return true end; x = rawget(x, "parent") end
+    return false
+end
 function SHARED.IsMouseEnabled(self) return rawget(self, "mouse") or false end
 function SHARED.GetAlpha(self) return rawget(self, "alpha") or 1 end
 function SHARED.GetDrawLayer(self) return rawget(self, "layer") end
@@ -303,6 +311,25 @@ function GameTooltip:SetOwner(o)
     end
 end
 function GameTooltip:GetOwner() return rawget(self, "owner") end
+-- The game's unit tooltip (TooltipDataProcessor, Midnight): a group frame's OnEnter builds it (UNIT_TOOLTIP), and
+-- every post call registered for units runs after the game's own lines; RefreshData builds it again for the same owner
+TOOLTIP_POST_CALLS = {}
+TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
+    TOOLTIP_POST_CALLS[kind] = TOOLTIP_POST_CALLS[kind] or {}
+    table.insert(TOOLTIP_POST_CALLS[kind], fn)
+end }
+function UNIT_TOOLTIP(owner, unit)
+    GameTooltip:SetOwner(owner)
+    GameTooltip.tooltipUnit = unit
+    GameTooltip:SetText(UnitName(unit) or "?")
+    for _, fn in ipairs(TOOLTIP_POST_CALLS[2] or {}) do fn(GameTooltip, { type = 2 }) end
+    GameTooltip:Show()
+end
+function GameTooltip:RefreshData()
+    self.refreshes = (rawget(self, "refreshes") or 0) + 1
+    local owner, unit = rawget(self, "owner"), rawget(self, "tooltipUnit")
+    if owner and unit then UNIT_TOOLTIP(owner, unit) end
+end
 function FIRE(e, ...) for _, fr in ipairs(EVENT_FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
 function hooksecurefunc(name, fn)
@@ -817,7 +844,7 @@ C_AddOns.GetAddOnEnableState = function(x) local a = FindAddOn(x); if not a or a
 -- Add-on messages. Modelled on retail (The War Within / Midnight), not yet measured on Forever:
 -- each prefix may send THROTTLE_BURST messages at once and gets one more every THROTTLE_REGEN seconds;
 -- in restricted content (LOCKDOWN = true) the game refuses add-on messages.
-Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 }, SpellBookItemType = { Spell = 1, FutureSpell = 3 },
+Enum = { TooltipDataType = { Unit = 2 }, SpellBookSpellBank = { Player = 0, Pet = 1 }, SpellBookItemType = { Spell = 1, FutureSpell = 3 },
         SendAddonMessageResult = { Success = 0, InvalidPrefix = 1, InvalidMessage = 2, AddonMessageThrottle = 3,
     InvalidChatType = 4, NotInGroup = 5, TargetRequired = 6, InvalidChannel = 7, ChannelThrottle = 8,
     GeneralError = 9, NotInGuild = 10, AddOnMessageLockdown = 11 } }
@@ -973,11 +1000,19 @@ for line in io.lines(ADDON_DIR .. "/AllSet.toc") do
 end
 for _, f in ipairs(files) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 PR = ns.PR
--- How often the expensive work runs: COUNT.Roster, COUNT.RefreshDebugPanel, COUNT.RefreshDetailsPanel, COUNT.DebugPanelModel
+-- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDebugPanel, COUNT.RefreshDetailsPanel, COUNT.DebugPanelModel
 COUNT = {}
-for _, fn in ipairs({ "Roster", "RefreshDebugPanel", "RefreshDetailsPanel", "DebugPanelModel" }) do
+for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDebugPanel", "RefreshDetailsPanel", "DebugPanelModel" }) do
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
+end
+-- and every call into the container API: COUNT["C_Container.GetContainerItemInfo"] ...
+for name, orig in pairs(C_Container or {}) do
+    C_Container[name] = function(...)
+        local key = "C_Container." .. name
+        COUNT[key] = (COUNT[key] or 0) + 1
+        return orig(...)
+    end
 end
 FIRE("ADDON_LOADED", "AllSet")
 FIRE("PLAYER_LOGIN")
@@ -994,6 +1029,11 @@ function SETUP_FRAMES()
         local name = RAID and ("CompactRaidFrame" .. i) or ("CompactPartyFrameMember" .. i)
         local uf = _G[name] or CreateFrame("Button", name, UIParent)
         if RECORD and not rawget(uf, "healthBar") then VISUAL_UNITFRAME(uf) end     -- the visual tests: its parts
+        if not rawget(uf, "roleIcon") then          -- the game's role icon, top left: 12 x 12, 3 px in
+            uf.roleIcon = uf:CreateTexture(nil, "ARTWORK")
+            uf.roleIcon:SetSize(12, 12)
+            uf.roleIcon:SetPoint("TOPLEFT", uf, "TOPLEFT", 3, -3)
+        end
         if not UNITFRAMES[i] or UNITFRAMES[i] ~= uf then UNITFRAMES[i] = uf end
         uf.shown = true
         CompactUnitFrame_SetUnit(uf, unit)
@@ -1008,7 +1048,28 @@ function LOOK_OF(guid)
     if not (PR.hasChecked and PR.players[guid]) then return nil end
     return PR.Look(guid)
 end
-function TICK() PR.RefreshDebugPanel(); PR.RefreshDetailsPanel() end
+-- A member's badge on the group frames: its state, or nil when they have none you can see
+function BADGE_OF(guid)
+    local b = PR.BadgeFor(guid)
+    return b and b.state or nil
+end
+function BADGE_ICON(guid)
+    local b = PR.BadgeFor(guid)
+    return b and b.mark.icon.tex or nil
+end
+-- The pointer on a member's group frame: on the badge (onBadge) or beside it; the game builds the frame's unit tooltip
+function HOVER_FRAME(guid, onBadge)
+    for _, uf in ipairs(UNITFRAMES) do
+        if uf.shown and UnitGUID(uf.unit) == guid then
+            local b = PR.BadgeFor(guid)
+            MOUSE_OVER = onBadge and b and b.mark.icon or uf
+            UNIT_TOOLTIP(uf, uf.unit)
+            return true
+        end
+    end
+    return false
+end
+function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPanel() end
 -- The debug panel (or the panel named: DEBUG_PANEL("AllSetDetailsPanel")) as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...",
 -- "Cache: [addons]; Status = Here; ...", "AddOns (closed)", ... }, colors = { ["Rules/required-addons"] = "fail",
 -- ["Cache/addons/Status"] = ... }, rows = { ["Player/Status"] = "Online · local, 0 s ago", ... } }, or nil when it's

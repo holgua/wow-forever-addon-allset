@@ -111,6 +111,19 @@ def run(ns):
     g = w.g(LEAD)
     c = w.clients[LEAD]
 
+    def unit_frames(w, viewer):
+        g = w.g(viewer)
+        g.NOW = w.now
+        g.TICK()
+        nodes = []
+        for uf in g.UNITFRAMES.values():
+            if uf.shown:
+                nodes += dump(w, viewer, uf)
+        return nodes
+
+    add("party-group-frames", "Group frames: a party of 5 after a check (you, has AllSet, not ready, no AllSet, offline), "
+        "each badge round, right below the role icon", unit_frames(w, LEAD))
+
     def details(w, viewer, member, how="panel"):
         g = w.g(viewer)
         g.NOW = w.now
@@ -384,6 +397,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset selftest: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
        % [l for l in lines if "side tab" in l])
     lines0 = lines
+    ok(any("Pass" in l and "Badges: on 5 group frames, each inside its frame below the role icon, no mouse" in l for l in lines),
+       "/allset selftest: a badge on each of the 5 group frames, below the role icon, no mouse %r"
+       % [l for l in lines if "Badges" in l])
     ok(any("Pass" in l and "Weapon skills: the game says you know 2 of your class's 7 weapons" in l for l in lines),
        "/allset selftest: reads your weapon skills %r" % [l for l in lines if "Weapon" in l])
     ok(any("Pass" in l and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
@@ -496,7 +512,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     g.PR.HideDetailsPanel()
 
     # ------------------------------------------------------------------------------------------------------------
-    # A raid of 40: the details panel with two columns of side tabs
+    # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
     classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
     raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
                  level=20 + i % 5, map="Westfall") for i in range(40)]
@@ -504,6 +520,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wr = World(raid, raid=True)
     lead_r = raid[0]["name"]
     settle(wr, [lead_r])
+    add("raid-group-frames", "Group frames: a raid of 40 after a check", unit_frames(wr, lead_r))
     add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", details(wr, lead_r, lead_r, "minimap"))
     gr = wr.g(lead_r)
     gr.PR.HideDetailsPanel()
@@ -703,6 +720,28 @@ def _checks(screens, ok):
                 if _overlap(o["rect"], l["rect"], 1):
                     bad.append("%s: %s over the line %r" % (s["id"], o["name"].rsplit(".", 1)[-1], _plain(l["text"])))
     ok(not bad, "tooltip scales sit inside the tooltip, under its text %s" % bad[:5])
+
+    # Badges sit inside their group frame, right below its role icon and no wider than it
+    bad, n_badges = [], 0
+    for s in screens:
+        if not s["id"].endswith("group-frames"):
+            continue
+        frames = {n["name"]: n for n in s["nodes"] if n["t"] == "frame"}
+        roles = {n["name"].split(".")[0]: n for n in s["nodes"] if n["t"] == "tex" and "portraitroles" in str(n.get("tex")).lower()}
+        for n in s["nodes"]:
+            if n["t"] == "tex" and MEDIA in str(n.get("tex")).lower():
+                top = n["name"].split(".")[0]
+                uf, role = frames.get(top), roles.get(top)
+                n_badges += 1
+                if uf and not _inside(n["rect"], uf["rect"], 1):
+                    bad.append("%s: the badge on %s sticks out" % (s["id"], top))
+                if role:
+                    L, B, R, T = n["rect"]
+                    rL, rB, rR, rT = role["rect"]
+                    if not (T <= rB + 0.01 and abs((L + R) / 2 - (rL + rR) / 2) < 0.5 and (R - L) <= (rR - rL) + 0.01):
+                        bad.append("%s: the badge on %s isn't right below its role icon" % (s["id"], top))
+    ok(n_badges > 0 and not bad, "every badge sits inside its group frame, right below the role icon (%d badges) %s"
+       % (n_badges, bad[:5]))
 
     # The panels' rows stay inside the window
     bad = []

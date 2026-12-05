@@ -187,20 +187,25 @@ function PR.RequiredStatus(guid, out)
 end
 
 -- The required add-ons that fail for this player, in list order: { { name, letter }, ... }; AllSet is the has-allset
--- rule's. nil while no row is held, or with nothing on the list.
+-- rule's. nil while no row is held, or with nothing on the list. None failing: one shared empty list, never changed, so
+-- that a player who passes costs no garbage (the badges ask for every group member on every change)
 local status_scratch = {}
+local NONE = {}
 function PR.AddOnProblems(guid, required)
     if #required == 0 then return nil end
     local st = PR.RequiredStatus(guid, status_scratch)
     if st.state == "older" then return { { name = "Required add-ons", letter = "U" } } end
     if st.state == "newer" then return { { name = "Required add-ons", letter = "N" } } end
     if not st.row then return nil end
-    local out = {}
+    local out
     for i = 1, st.n do
         local e = st[i]
-        if not e.allset and e.letter ~= "L" then out[#out + 1] = { name = e.name, letter = e.letter } end
+        if not e.allset and e.letter ~= "L" then
+            out = out or {}
+            out[#out + 1] = { name = e.name, letter = e.letter }
+        end
     end
-    return out
+    return out or NONE
 end
 
 ---------------------------------------------------------------------------

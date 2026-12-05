@@ -126,7 +126,10 @@ end
 -- new value, and announcing it would replace a good row on every other client with Unknown. Such a row is held
 -- (PR.OwnRowsHeld) and read again after combat and with the items still loading.
 local held = {}          -- [name] = true: the last read was secret, the row before it is kept
-function PR.RefreshOwnRows(only)
+-- All in one bag snapshot (PR.WithBagSnapshot): the bags are read once however many rows need them.
+local RefreshOwnRows
+function PR.RefreshOwnRows(only) return PR.WithBagSnapshot(function() return RefreshOwnRows(only) end) end
+function RefreshOwnRows(only)
     local changed = false
     for _, item in ipairs(PR.ITEMS) do
         if not only or only == item.name then
@@ -150,19 +153,23 @@ function PR.OwnRowsHeld() return next(held) ~= nil end
 
 -- Read the frequent rows again (bags, equipment, reagents, food and potions, pet food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()
-    local changed = false
-    for _, item in ipairs(PR.ITEMS) do
-        if item.frequent and PR.RefreshOwnRows(item.name) then changed = true end
-    end
-    return changed
+    return PR.WithBagSnapshot(function()
+        local changed = false
+        for _, item in ipairs(PR.ITEMS) do
+            if item.frequent and RefreshOwnRows(item.name) then changed = true end
+        end
+        return changed
+    end)
 end
 
 -- The fingerprints field of an answer, hello or F message (Messages.lua): "addons=k7Qx2m", one entry per item
 function PR.OwnFingerprints()
     local list = {}
-    for _, item in ipairs(PR.ITEMS) do
-        local fp = PR.OwnRow(item.name).fp
-        if fp then list[#list + 1] = { item.name, fp } end
-    end
+    PR.WithBagSnapshot(function()
+        for _, item in ipairs(PR.ITEMS) do
+            local fp = PR.OwnRow(item.name).fp
+            if fp then list[#list + 1] = { item.name, fp } end
+        end
+    end)
     return PR.EncodeFingerprints(list)
 end

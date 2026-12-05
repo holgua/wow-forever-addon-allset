@@ -217,3 +217,33 @@ for size in (10, 25):
           % (size, full))
     check(all(wj.look(n, "New Joiner") == "missing" for n in wj.clients),
           "join, leader without AllSet, %d players: every AllSet shows the joiner orange" % size)
+
+# P7. The bags are read once per refresh (review, 5 Dec 2026): a hunter with a pet and Pawn, whose space, bagList,
+# bagContents, food, foodList, petFood and pawn rows all read the bags, walks every bag slot once after a loot, not
+# once per row (before: GetContainerNumSlots 36 times and GetContainerItemInfo 4 to 5 times per slot)
+PAWN_BAGS = """
+PawnIsInitialized = true
+function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
+function PawnIsItemAnUpgrade(item) return nil end
+"""
+bag_party = [dict(name="Borin Stonehand", cls="WARRIOR", addon=True, level=20, map="Westfall"),
+             dict(name="Hela Swiftarrow", cls="HUNTER", addon=True, level=20, map="Westfall", pet=(20, ["Meat", "Fish"]),
+                  bags={0: dict(total=16, free=11), 1: dict(total=14, free=12), 5: dict(total=12, free=12)},
+                  contents={0: {1: [4540, 10], 2: [2287, 8], 3: [118, 2], 4: [60001, 1], 5: [3220, 3]},
+                            1: {1: [1205, 5], 7: [4542, 4]}},
+                  lua=PAWN_BAGS)]
+wb = World(bag_party)
+wb.slash("Borin Stonehand", ""); wb.run(10)
+HUNTER = "Hela Swiftarrow"
+reset_counts(wb, HUNTER)
+wb.fire(HUNTER, "BAG_UPDATE_DELAYED"); wb.run(3)
+c = counts(wb, HUNTER)
+rows = wb.clients[HUNTER].eval("PR.OwnRow('petFood').value .. '|' .. PR.OwnRow('pawn').value .. '|' .. PR.OwnRow('bagContents').value")
+check(c.get("C_Container.GetContainerNumSlots") == 6 and c.get("C_Container.GetContainerNumFreeSlots") == 3
+      and c.get("C_Container.GetContainerItemInfo") == 16 + 14 + 12,
+      "budget: one refresh after a loot reads each of the 6 bag slots once, the 3 bags in them once and each of their 42 slots once "
+      "(%r; rows %r)" % ({k: v for k, v in c.items() if k.startswith("C_Container")}, rows))
+check(not rows.startswith("unknown") and "|unknown" not in rows and "4540x10" in rows,
+      "budget: the bag snapshot feeds pet food, Pawn and the bag contents (%r)" % rows)
+check(wb.clients[HUNTER].eval("PR.BagSnapshot() ~= PR.BagSnapshot()"),
+      "budget: outside a refresh every read of the bags is new, so no stale bags are kept")

@@ -35,17 +35,16 @@ local function ReadUpgrades()
     local getData, isUpgrade = _G.PawnGetItemData, _G.PawnIsItemAnUpgrade
     if not (getData and isUpgrade) then return "-" end
     local c = C_Container
-    if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfo
+    if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo and C_Item and C_Item.GetItemInfo
             and C_Item.GetItemInfoInstant and GetInventoryItemID) then return "unknown-api" end
     if _G.PawnIsInitialized == false then upgradesPending = true; return "0" end
     upgradesPending = false
     local found, level = {}, UnitLevel("player")
-    for _, slot in ipairs(PR.BAG_SLOTS) do
-        local slots = c.GetContainerNumSlots(slot.bag)
-        for i = 1, (type(slots) == "number" and not PR.Secret(slots)) and slots or 0 do
-            local info = c.GetContainerItemInfo(slot.bag, i)
-            local link = info and info.hyperlink
-            if type(link) == "string" and not PR.Secret(link) then
+    local snap = PR.BagSnapshot()
+    for _, bag in ipairs(snap and snap.bags or {}) do
+        for _, slotItem in ipairs(PR.BagItems(bag)) do
+            local link = slotItem and slotItem.link
+            if link then
                 local _, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
                 if INVTYPE_SLOTS[equipLoc] then
                     local _, _, _, _, minLevel = C_Item.GetItemInfo(link)
