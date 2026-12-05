@@ -19,6 +19,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | --- | --- |
 | `Comm.lua` | Hidden add-on messages (prefix `AllSet`, protocol 3): what AllSet does with each message type, the send queue within the add-on message allowance, rows in parts, traffic counts for the Network tab. |
 | `Messages.lua` | The one place that defines the messages (`PR.MESSAGES`, `PR.Encode`/`PR.Decode`); a test checks every message sent against it. |
+| `Settings.lua` | The saved file (`AllSetDB`): `PR.SETTINGS` defines every saved key, its check and default; `PR.Setting`/`PR.SetSetting`; a format number, checked on load, never an error, the defaults when in doubt. Nothing else names `AllSetDB`. |
 | `Items.lua` | The one place that defines what players share (`PR.ITEMS`: add-ons, talents, talent trees, bags, equipment, reagents, food and potions, pet food, Pawn upgrades, class trainer, on-demand lists), how each is read and decoded, fingerprints. |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`); the group table's fingerprints, asks and rows in parts; read and write counts. |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
@@ -33,7 +34,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `BagWindow.lua` | The bag window opened from a Bags row of the details panel. |
 | `TalentWindow.lua` | The talent window opened from the Unspent talent points or Last class trainer visit row of the details panel: the player's three trees as the game draws them. |
 | `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` with every release: `PR.CHANGELOG` for the debug panel's Changelog tab. Never edit by hand. |
-| `DebugPanel.lua` | `/allset debug`: Player, Cache, Network and Changelog tabs, facts only. |
+| `DebugPanel.lua` | `/allset debug`: Player, Cache, Network, Settings and Changelog tabs, facts only. |
 | `SelfTest.lua` | `/allset selftest`: AllSet checks its own screens in the real game. |
 
 There are no libraries. Players are matched by GUID.

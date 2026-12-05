@@ -119,6 +119,20 @@ def key_of(m):
     return m["name"] + ("-" + m["realm"] if m.get("realm") else "")
 
 
+DEFAULT_REQUIRED = ["Pawn", "Questie"]      # the required add-ons AllSet ships with (Rules.lua)
+
+
+def saved(g, key):
+    """What the saved file holds for a setting, None when nothing: AllSetDB[part][key] (Settings.lua)"""
+    part = next(d.part for d in g.PR.SETTINGS.values() if d.key == key)
+    t = g.AllSetDB[part]
+    return None if t is None else t[key]
+
+
+def lua_list(t):
+    return [] if t is None else list(t.values())
+
+
 class World:
     def __init__(self, members, raid=False, version="1", net=None):
         # members: list of dicts name, cls, addon(bool), online(bool), realm, subgroup
@@ -231,12 +245,13 @@ class World:
         # The leader's required add-ons: an empty list, as a leader who cleared it, so the scenarios about other rules
         # aren't about Pawn and Questie; required=None for the list AllSet ships with (nothing saved yet)
         req = m.get("required", [])
-        if req is not None:
-            g.AllSetDB = lua.table_from({"requiredAddOns": lua.table_from(list(req)), "settingsReset": 1})
+        settings = {}
+        if req is not None:                 # saved as changes to the defaults (Settings.lua)
+            settings["requiredRemoved"] = lua.table_from([n for n in DEFAULT_REQUIRED if n not in req])
+            settings["requiredAdded"] = lua.table_from([n for n in req if n not in DEFAULT_REQUIRED])
         if m.get("character_button"):       # the character sheet button is off by default
-            if req is None:
-                g.AllSetDB = lua.table_from({})
-            g.AllSetDB.characterButton = True
+            settings["characterButton"] = True
+        g.AllSetDB = lua.table_from({"format": 1, "settings": lua.table_from(settings)})
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         lua.execute(MOCK)
@@ -817,7 +832,10 @@ w20 = World(addon_party(shipped=True))
 check(list(w20.g(LEAD).PR.Required().values()) == ["Pawn", "Questie"], "the list AllSet ships with (Holger's pick, 4 Dec 2026)")
 w20.set_required(LEAD, ["BugSack", "Details"])
 check(len(w20.sent) == 0, "changing the list before any check sends nothing")
-check(list(w20.g(LEAD).AllSetDB.requiredAddOns.values()) == ["BugSack", "Details"], "list is saved")
+check(list(w20.g(LEAD).PR.Required().values()) == ["BugSack", "Details"]
+      and lua_list(saved(w20.g(LEAD), "requiredAdded")) == ["BugSack", "Details"]
+      and lua_list(saved(w20.g(LEAD), "requiredRemoved")) == ["Pawn", "Questie"],
+      "list is saved, as changes to the defaults")
 
 w20.slash(LEAD, ""); w20.run(3.5)
 check(w20.look(LEAD, "Borin Stonehand") == "installed", "all required add-ons loaded: green")
@@ -1045,9 +1063,9 @@ w30.rule(LEAD, "unspent-talent-points", False)
 check(w30.look(LEAD, "Borin Stonehand") == "installed", "rule off: Borin is green")
 o = w30.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "1", "rule off: the panel still shows 1")
-check(dict(w30.g(LEAD).AllSetDB.off.items()) == {"unspent-talent-points": True}, "the switch is saved")
+check(dict(saved(w30.g(LEAD), "rulesOff").items()) == {"unspent-talent-points": True}, "the switch is saved")
 w30.rule(LEAD, "unspent-talent-points", True)
-check(w30.look(LEAD, "Borin Stonehand") == "notready" and w30.g(LEAD).AllSetDB.off is None, "rule on again")
+check(w30.look(LEAD, "Borin Stonehand") == "notready" and saved(w30.g(LEAD), "rulesOff") is None, "rule on again")
 
 # An AllSet that doesn't know the item, and a client without the talent API
 p31 = talent_party()[:3]
@@ -1115,7 +1133,7 @@ check(gl.PR.State(cira, "party2") == "installed" and gl.PR.Look(cira, "party2") 
 v = gl.PR.Violation(cira, "required-addons")
 check(v and [(x.name, x.letter) for x in v.problems.values()] == [("BugSack", "O")], "the rule names what fails")
 check(list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"]
-      and list(gl.AllSetDB.requiredAddOns.values()) == ["BugSack"],
+      and list(gl.PR.Required().values()) == ["BugSack"],
       "the leader's list is saved as an override; the shipped defaults stay as they are")
 ok = wl.clients[LEAD].execute("""
     local saved = {}
@@ -1227,8 +1245,8 @@ check(w32.open(LEAD, "Cira Moonwhisper") is not None, "Cira's panel opens")
 d = open_panel(w32, LEAD, "Cira Moonwhisper")
 check(len(d["groups"]) == 8 and not g32.DEBUG_TOGGLE("Cache"),
       "the Player tab has no Cache or Network category: they are tabs of their own: %r" % d["groups"][7:])
-check([b.name for b in g32.AllSetDebugPanel.topTabs.values()] == ["Player", "Cache", "Network", "Changelog"],
-      "the debug panel's tabs on top: Player, Cache, Network, Changelog")
+check([b.name for b in g32.AllSetDebugPanel.topTabs.values()] == ["Player", "Cache", "Network", "Settings", "Changelog"],
+      "the debug panel's tabs on top: Player, Cache, Network, Settings, Changelog")
 d = debug_panel(w32, LEAD)
 check(d["title"] == "Cira Moonwhisper (AllSet Debug Panel)" and d["name"] == "Cira Moonwhisper",
       "panel: one headline, the player and the window: %r" % d["title"])
@@ -1364,21 +1382,21 @@ g32.DEBUG_TAB("Player")
 d = debug_panel(w32, LEAD)
 check([x.split(":")[0] for x in d["groups"]] == CATEGORIES[:7] + ["AddOns (closed)"],
       "panel: the other categories stay where they are")
-check(dict(g32.AllSetDB.debugCollapsed.items()) == {"AddOns": True, "Reads and writes/Most read keys": True},
-      "panel: what is closed is saved: %r" % dict(g32.AllSetDB.debugCollapsed.items()))
+check(dict(saved(g32, "debugCollapsed").items()) == {"AddOns": True, "Reads and writes/Most read keys": True},
+      "panel: what is closed is saved: %r" % dict(saved(g32, "debugCollapsed").items()))
 d = open_panel(w32, LEAD, "Borin Stonehand")
 check(d["groups"][7] == "AddOns (closed)" and "[Most read keys (closed)]" in w32.cache(LEAD),
       "panel: closed stays closed for the next player")
 g32.DEBUG_TOGGLE("AddOns"); g32.DEBUG_TAB("Cache"); g32.DEBUG_TOGGLE("Reads and writes/Most read keys"); g32.DEBUG_TAB("Player")
 d = debug_panel(w32, LEAD)
 check(d["groups"][7].startswith("AddOns: Loaded add-ons = ") and re.search(r"\[Most read keys\]; [a-z]", w32.cache(LEAD))
-      and dict(g32.AllSetDB.debugCollapsed.items()) == {},
+      and saved(g32, "debugCollapsed") is None,
       "panel: clicking again opens them")
 g32.DEBUG_TAB("Cache"); g32.DEBUG_TOGGLE("Reads and writes")
 check(next(x for x in debug_panel(w32, LEAD)["groups"] if x.startswith("Reads and writes")) == "Reads and writes (closed)",
       "panel: a closed category hides its subcategories")
 g32.DEBUG_TOGGLE("Reads and writes")
-check("Reads and writes" not in g32.AllSetDB.debugCollapsed, "panel: back to how it starts, nothing saved")
+check(saved(g32, "debugCollapsed") is None, "panel: back to how it starts, nothing saved")
 g32.DEBUG_TAB("Player")
 g32.PR.HideDebugPanel()
 check(debug_panel(w32, LEAD) is None, "panel: closes")
@@ -1610,14 +1628,14 @@ check(w36.g(LEAD).PR.cacheWrites["game.itemNames"].n == writes, "the open panel 
 
 # The leader's minimum: on, off, a percentage (saved only when it isn't 30)
 w36.rule(LEAD, "durability", True, 15)
-check(w36.look(LEAD, "Borin Stonehand") in ("installed", None) and w36.g(LEAD).AllSetDB.durabilityMin == 15,
+check(w36.look(LEAD, "Borin Stonehand") in ("installed", None) and saved(w36.g(LEAD), "durabilityMin") == 15,
       "minimum 15%: Chest at 18% passes, saved")
 w36.rule(LEAD, "durability", False)
 check(w36.look(LEAD, "Cira Moonwhisper") != "notready"
       and V(open_panel(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)",
       "rule off: broken items are shown, not judged")
 w36.rule(LEAD, "durability", True, 30)
-check(w36.g(LEAD).AllSetDB.durabilityMin is None and w36.g(LEAD).PR.RuleEnabled("durability")
+check(saved(w36.g(LEAD), "durabilityMin") is None and w36.g(LEAD).PR.RuleEnabled("durability")
       and w36.look(LEAD, "Borin Stonehand") == "notready", "durability 30: on, the default, nothing saved")
 
 # A death: durability drops. One F message, the leader asks, the row arrives; no chat line
@@ -2204,7 +2222,7 @@ w37 = World(p37b)
 g37 = w37.g(LEAD)
 mb = g37.PR.MinimapButton()
 check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
-check(g37.AllSetDB.minimap is None, "minimap: nothing saved until the button is moved or hidden")
+check(saved(g37, "minimapAngle") is None and saved(g37, "minimapHidden") is None, "minimap: nothing saved until the button is moved or hidden")
 mb.sc.OnEnter(mb)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel", "Drag: move around the minimap"],
       "minimap: tooltip: %r" % list(g37.GameTooltip.lines.values()))
@@ -2225,17 +2243,17 @@ mb.sc.OnDragStart(mb)
 g37.CURSOR_X, g37.CURSOR_Y = 1000, 900
 mb.sc.OnUpdate(mb, 0.02)
 mb.sc.OnDragStop(mb)
-check(g37.AllSetDB.minimap.angle == 90 and mb.sc.OnUpdate is None, "minimap: dragging saves the angle (%r)" % g37.AllSetDB.minimap.angle)
+check(saved(g37, "minimapAngle") == 90 and mb.sc.OnUpdate is None, "minimap: dragging saves the angle (%r)" % saved(g37, "minimapAngle"))
 off = lambda a, shape=None: tuple(round(v, 1) for v in g37.PR.MinimapButtonOffset(a, 140, 140, shape))
 check(off(90) == (0, 80) and off(180) == (-80, 0) and off(45) == (56.6, 56.6),
       "minimap: on the edge of a round minimap: %r %r %r" % (off(90), off(180), off(45)))
 check(off(45, "SQUARE") == (75, 75) and off(90, "SQUARE") == (0, 75), "minimap: along the edge of a square minimap")
 g37.PR.SetMinimapButton(False)
-check(not mb.IsShown(mb) and g37.AllSetDB.minimap.hide, "minimap hidden (by the config UI to come): hidden and saved")
+check(not mb.IsShown(mb) and saved(g37, "minimapHidden"), "minimap hidden (by the config UI to come): hidden and saved")
 w37.fire(LEAD, "PLAYER_LOGIN")
 check(not mb.IsShown(mb), "minimap hidden: stays hidden after a reload")
 g37.PR.SetMinimapButton(True)
-check(mb.IsShown(mb) and g37.AllSetDB.minimap.hide is None and g37.AllSetDB.minimap.angle == 90,
+check(mb.IsShown(mb) and saved(g37, "minimapHidden") is None and saved(g37, "minimapAngle") == 90,
       "minimap shown: again where it was")
 
 # 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
@@ -2244,7 +2262,7 @@ wdf = World([dict(name=SOLO, cls="MAGE", addon=True, level=20)])
 check(wdf.g(SOLO).PR.CharacterButton() is None and wdf.g(SOLO).AllSetCharacterButton is None
       and True,
       "character sheet: no AllSet button by default (the side tab opens the panel), no error")
-wdf.g(SOLO).PR.db.characterButton = True
+wdf.g(SOLO).PR.SetSetting("characterButton", True)
 wdf.g(SOLO).PR.UpdateCharacterButton()
 check(wdf.g(SOLO).PR.CharacterButton() is not None, "character sheet: the button is made when characterButton is saved as true")
 cb = g37.PR.CharacterButton()
@@ -2262,7 +2280,7 @@ cb.sc.OnEnter(cb)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"],
       "character sheet: tooltip: %r" % list(g37.GameTooltip.lines.values()))
 g37.PR.HideDetailsPanel()
-g37.AllSetDB.detailsPos = None
+g37.PR.SetSetting("detailsPos", None)
 sent37 = len(w37.sent)
 g37.NOW = w37.now
 cb.sc.OnClick(cb, "LeftButton")
@@ -2564,7 +2582,7 @@ g45.DEBUG_TOGGLE("AddOns"); g45.DEBUG_TOGGLE("Equipment")
 check(p45.sc.OnDragStart is not None and p45.sc.OnDragStop is not None, "panel: can be dragged")
 p45.left, p45.top = 300.4, 700.6
 p45.sc.OnDragStop(p45)
-check(g45.AllSetDB.debugPos.x == 300 and g45.AllSetDB.debugPos.y == 701, "panel: where it was dropped is saved")
+check(saved(g45, "debugPos").x == 300 and saved(g45, "debugPos").y == 701, "panel: where it was dropped is saved")
 g45.PR.HideDebugPanel()
 w45.open(LEAD, "Borin Stonehand")
 check(p45.point == "TOPLEFT" and p45.relPoint == "BOTTOMLEFT" and (p45.x, p45.y) == (300, 701),
@@ -2578,7 +2596,7 @@ w46.slash(LEAD, ""); w46.run(10)
 open_panel(w46, LEAD, "Borin Stonehand")
 check(all("Network" not in x for x in debug_panel(w46, LEAD)["groups"]), "network: not on the Player tab")
 d46 = w46.tab(LEAD, "Network")
-check(g46.AllSetDB.debugTab == "Network", "network: the tab shown is kept")
+check(saved(g46, "debugTab") == "Network", "network: the tab shown is kept")
 net = "; ".join(d46["groups"])
 check(re.match(r"Now: Combat = .*; Last lockdown = .*; Allowance = .*; Waiting to send = .*; Channel = .*; "
                r"Last check: Check = .*; Started by = .*; Players = .*; Answers = .*; Status = .*; "
@@ -2770,8 +2788,8 @@ check(older46.startswith("Older versions: [%s (closed)]" % _vers46[10][0]) and (
 check(g46.DEBUG_TOGGLE("Older versions/" + _vers46[10][0]), "changelog tab: an older version opens with a click")
 older46 = w46.panel(LEAD)["groups"][-1]
 check(rn46.plain(_vers46[10][1][0][1]) in older46, "changelog tab: an older version opened shows its changes")
-check(g46.AllSetDB.debugCollapsed["Older versions"] is False and g46.DEBUG_TOGGLE("Older versions")
-      and g46.AllSetDB.debugCollapsed["Older versions"] is None
+check(saved(g46, "debugCollapsed")["Older versions"] is False and g46.DEBUG_TOGGLE("Older versions")
+      and (saved(g46, "debugCollapsed") is None or saved(g46, "debugCollapsed")["Older versions"] is None)
       and g46.DEBUG_TOGGLE(names46c[1]),
       "changelog tab: what is opened is kept, like the other tabs")
 d46c = w46.panel(LEAD)
@@ -3536,10 +3554,10 @@ dbf.sc.OnDragStart(dbf)
 check(dpf.point == "TOPRIGHT" and (dpf.left, dpf.top) == (400, 650),
       "details: dragging the debug panel leaves the details panel where it is")
 dbf.sc.OnDragStop(dbf)
-check(g47.AllSetDB.debugPos.x == 900 and g47.AllSetDB.detailsPos is None, "details: only the debug panel's place is saved")
+check(saved(g47, "debugPos").x == 900 and saved(g47, "detailsPos") is None, "details: only the debug panel's place is saved")
 dpf.left, dpf.top = 120.4, 640.6
 dpf.sc.OnDragStart(dpf); dpf.sc.OnDragStop(dpf)
-check(g47.AllSetDB.detailsPos.x == 120 and g47.AllSetDB.detailsPos.y == 641 and g47.AllSetDB.debugPos.x == 900,
+check(saved(g47, "detailsPos").x == 120 and saved(g47, "detailsPos").y == 641 and saved(g47, "debugPos").x == 900,
       "details: its own place is saved apart from the debug panel's")
 g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
 click_minimap(w47, LEAD)
@@ -3548,8 +3566,8 @@ check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641) and (dbf.point, dbf.x, 
       "details: both open where they were left")
 # A saved place keeps only the corner, never a width: dragged and opened again, still 300 px (Holger in game, 3 Dec 2026,
 # thought it looked 270; his screenshot measures 300)
-check(dpf.w == 2 * 276 + 16 + 24 and sorted(g47.AllSetDB.detailsPos.keys()) == ["x", "y"],
-      "details: still as wide after a drag and reopening: %r" % ((dpf.w, list(g47.AllSetDB.detailsPos.keys())),))
+check(dpf.w == 2 * 276 + 16 + 24 and sorted(saved(g47, "detailsPos").keys()) == ["x", "y"],
+      "details: still as wide after a drag and reopening: %r" % ((dpf.w, list(saved(g47, "detailsPos").keys())),))
 # The game's own window (Holger, 3 Dec 2026, like the Reputation window): ButtonFrameTemplate when the game has it, its
 # portrait, close button and inset; the name in the title bar; the panel's own dark frame without it
 ww = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest", window=True)])
@@ -3578,7 +3596,7 @@ plates = [d.obj for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind =
 check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and not p.minus.shown and not p.plus.shown
                                                         and p.kind == "Frame" for p in plates),
       "details: header plates with the names, no minus or plus, nothing to click")
-check(g47.AllSetDB.detailsCollapsed is None, "details: nothing closed, nothing saved")
+check(saved(g47, "detailsCollapsed") is None, "details: nothing closed, nothing saved")
 rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
@@ -4279,16 +4297,16 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MA
 w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
 gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[dict(name="Growl", rank="Rank 2", kind="available", level=10, cost=100)]))
 w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
-check(gc48.AllSetDB.trainer is None, "trainer: a profession trainer and a pet trainer are not the class trainer")
+check(saved(gc48, "trainer") is None, "trainer: a profession trainer and a pet trainer are not the class trainer")
 
 # The class trainer, its Frost header closed and the unavailable spells hidden, as the player left them
 gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 gc48.TRAINER_FILTER.unavailable = False
 start = len(w48.sent)
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-saved = gc48.AllSetDB.trainer[C]
-kept = [(s_.name, s_.rank, s_.level, s_.cost) for s_ in saved.spells.values()]
-check(saved.level == 18 and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "", 10, 400),
+visit48 = saved(gc48, "trainer")[C]
+kept = [(s_.name, s_.rank, s_.level, s_.cost) for s_ in visit48.spells.values()]
+check(visit48.level == 18 and gc48.EPOCH <= visit48.at <= gc48.time() and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "", 10, 400),
                                       ("Fireball", "Rank 5", 24, 5000), ("Blizzard", "", 20, 2000),
                                       ("Frostbolt", "Rank 5", 26, 6000)],
       "trainer: the visit keeps the level and every spell not learned, the later ones too (closed header and hidden "
@@ -4303,7 +4321,7 @@ gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 gc48.TRAINER_FILTER.unavailable = False
 gc48.TRAINER_FILTER.used = False
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.AllSetDB.trainer[C].level == 18 and gc48.TRAINER_FILTER.unavailable is False
+check(saved(gc48, "trainer")[C].level == 18 and gc48.TRAINER_FILTER.unavailable is False
       and gc48.TRAINER_FILTER.used is False and gc48.TRAINER_FILTER.available is True,
       "trainer: a client taking only true/false for a filter: no error, the visit is kept, the player's filters put back")
 gc48.TRAINER_FILTER_BOOLEAN_ONLY = None
@@ -4425,15 +4443,6 @@ check(gc48.PR.OwnRow("spells").value == "12:1000:Seal of the Crusader:Rank 2:,16
       "trainer: Holger's Paladin trainer: each rank from the requirement of the rank below: %s"
       % gc48.PR.OwnRow("spells").value)
 
-# A visit kept by an AllSet that read the trainer in Classic's order (a type where the rank is): its ranks are lost, so
-# it is no visit until the next one
-gc48.AllSetDB.trainer[C].spells[1].rank = "available"
-w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
-check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
-      "trainer: a visit kept with spell types for ranks counts as no visit: %s" % gc48.PR.OwnRow("trainer").value)
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.PR.OwnRow("trainer").value == "6_24_-", "trainer: the next visit counts again: %s"
-      % gc48.PR.OwnRow("trainer").value)
 
 # Units: encoding and decoding, ranks, money
 dec = g48.PR.ITEM_BY_NAME.trainer.decode
@@ -4586,24 +4595,12 @@ d_ = wr_.details(LEAD)
 check(d_["rows"]["AddOns/Required"] == "2 / 2" and d_["bars"]["AddOns/Required"] == (2, 2, GREEN_BAR)
       and d_["rows"]["AddOns/Others"] == "1",
       "all required loaded: a full green bar; an add-on no longer required counts as another: %r" % (d_["rows"],))
-check(list(gr_.AllSetDB.requiredAddOns.values()) == ["Questie"], "the leader's change is saved")
-# The settings commands are gone (Holger, 4 Dec 2026): what they saved is dropped once at load, so nobody keeps a rule
-# off or the minimap button hidden with no way back; the minimap button's place stays, and a later load drops nothing
-lua_ = wr_.clients["Cira Moonwhisper"]
-db_ = lua_.eval("""{ off = { reagents = true }, durabilityMin = 50, requiredAddOns = { "BugSack" }, required = { "Details" },
-                     minimap = { angle = 90, hide = true }, detailsPos = { x = 1, y = 2 } }""")
-lua_.globals().PR.ResetOldSettings(db_)
-check(db_.off is None and db_.durabilityMin is None and db_.requiredAddOns is None and db_.required is None
-      and db_.minimap.hide is None and db_.minimap.angle == 90 and db_.detailsPos.x == 1 and db_.settingsReset == 1,
-      "old settings dropped once, the places kept")
-db_.off = lua_.table_from({"reagents": True})
-lua_.globals().PR.ResetOldSettings(db_)
-check(db_.off.reagents, "a later load keeps what is saved after the reset (the config UI's)")
-lua_.globals().PR.db = lua_.table_from({})
-check(list(lua_.globals().PR.Required().values()) == ["Pawn", "Questie"], "nothing saved: the defaults")
-w_reset = World([dict(party()[0], required=None)])
-check(list(w_reset.g(LEAD).PR.Required().values()) == ["Pawn", "Questie"] and w_reset.g(LEAD).AllSetDB.settingsReset == 1,
-      "a fresh install: the defaults, marked as reset")
+check(lua_list(saved(gr_, "requiredRemoved")) == ["Pawn"] and saved(gr_, "requiredAdded") is None,
+      "the leader's change is saved as a change to the defaults: Pawn taken out")
+w_fresh = World([dict(party()[0], required=None)])
+check(list(w_fresh.g(LEAD).PR.Required().values()) == ["Pawn", "Questie"]
+      and saved(w_fresh.g(LEAD), "requiredAdded") is None and saved(w_fresh.g(LEAD), "requiredRemoved") is None,
+      "a fresh install: the defaults, nothing saved")
 
 # unit: plain titles and versions, libraries
 check(ga_.PR.PlainAddOnText("|cff33ff99Bag|r|TInterface\\Icons\\x:16|tnon,  Plus;") == "Bagnon Plus"
@@ -4822,6 +4819,181 @@ w50.open(LEAD, "Cira Moonwhisper")
 check(w50.details(LEAD)["doll"][18]["dashed"], "unusable: a Druid's empty Ranged slot too")
 w49.open(LEAD, B49)
 check(not w49.details(LEAD)["doll"][18]["dashed"], "unusable: a Warrior with Bows: an ordinary empty slot")
+
+# 51. The saved file (Settings.lua, Holger, 5 Dec 2026): checked against PR.SETTINGS on load, never an error, the
+# latest defaults for anything out of the ordinary
+# ---------------------------------------------------------------------------
+w51 = World([dict(party()[0], required=None)])
+c51 = w51.clients[LEAD]
+g51 = c51.globals()
+P51 = g51.PR
+
+
+def load51(lua_value):
+    """Hand AllSet a saved file (Lua source) and load it as the game would at login"""
+    c51.execute("AllSetDB = " + lua_value + "\nPR.LoadSettings()")
+
+
+def setting51(key):
+    return P51.Setting(key)
+
+
+DEFS51 = {d.key: d for d in P51.SETTINGS.values()}
+check(sorted(DEFS51) == sorted(["rulesOff", "durabilityMin", "requiredAdded", "requiredRemoved", "characterButton",
+                                "minimapHidden", "minimapAngle", "debugPos", "detailsPos", "debugCollapsed",
+                                "detailsCollapsed", "debugTab", "trainer"])
+      and all(d.part in ("settings", "window", "memory") for d in DEFS51.values()),
+      "settings: every saved key is defined once, in one of the three parts")
+
+# unit: each kind's check, through PR.SetSetting (false and nothing changed when it fails)
+load51("nil")
+check(P51.SetSetting("durabilityMin", 50) and setting51("durabilityMin") == 50
+      and not P51.SetSetting("durabilityMin", 0) and not P51.SetSetting("durabilityMin", 101)
+      and not P51.SetSetting("durabilityMin", 12.5) and not P51.SetSetting("durabilityMin", "50")
+      and setting51("durabilityMin") == 50, "settings: a whole number 1 to 100, nothing else")
+check(P51.SetSetting("minimapAngle", 90.5) and setting51("minimapAngle") == 90.5
+      and not P51.SetSetting("minimapAngle", 361) and not P51.SetSetting("minimapAngle", c51.eval("0/0"))
+      and not P51.SetSetting("minimapAngle", c51.eval("math.huge")), "settings: an angle 0 to 360, no NaN or infinity")
+check(P51.SetSetting("characterButton", True) and setting51("characterButton") is True
+      and not P51.SetSetting("characterButton", 1) and not P51.SetSetting("characterButton", "yes")
+      and P51.SetSetting("characterButton", None) and setting51("characterButton") is None, "settings: a switch is true or nothing")
+check(P51.SetSetting("rulesOff", c51.eval('{ durability = true, ["no-such-rule"] = true, ["has-allset"] = true }'))
+      and dict(setting51("rulesOff").items()) == {"durability": True},
+      "settings: only rules that can be switched off are kept")
+check(not P51.SetSetting("rulesOff", c51.eval('{ ["no-such-rule"] = true }')) and dict(setting51("rulesOff").items()) == {"durability": True}
+      and P51.SetSetting("rulesOff", c51.eval("{}")) and setting51("rulesOff") is None,
+      "settings: a set of unknown names changes nothing; an empty one removes it")
+check(P51.SetSetting("debugPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
+      and sorted(dict(setting51("debugPos").items()).items()) == [("x", 10), ("y", 20)]
+      and not P51.SetSetting("debugPos", c51.eval("{ x = 'a', y = 1 }")) and not P51.SetSetting("debugPos", c51.eval("{ x = 1e9, y = 1 }")),
+      "settings: a window place is x and y on the screen, nothing more")
+check(P51.SetSetting("requiredAdded", c51.eval('{ "BugSack", "BugSack", 5, "", "Details" }'))
+      and lua_list(setting51("requiredAdded")) == ["BugSack", "Details"], "settings: a list of folder names, no repeats")
+check(P51.SetSetting("detailsCollapsed", c51.eval('{ AddOns = true, Bags = false, [5] = true, Talents = "x" }'))
+      and dict(setting51("detailsCollapsed").items()) == {"AddOns": True, "Bags": False},
+      "settings: open and closed categories by path, true or false")
+check(P51.SetSetting("durabilityMin", 30) and saved(g51, "durabilityMin") is None and setting51("durabilityMin") == 30,
+      "settings: the default value is never saved")
+for k, v in [("debugTab", "x" * 101), ("debugTab", 5), ("trainer", "x")]:
+    check(not P51.SetSetting(k, v), "settings: %s refuses %r" % (k, v if len(str(v)) < 20 else str(v)[:20]))
+err = c51.eval('select(2, pcall(PR.Setting, "noSuchKey"))')
+check("no setting noSuchKey" in str(err), "settings: an undefined key is a mistake in AllSet's code, caught by the tests")
+
+# unit: a wrong value of every type for every key: loading never raises an error and every key gets its default
+BAD51 = ['"x"', "5", "-1", "1e300", "true", "false", "{}", "{ {} }", '{ x = "a" }', "{ { name = 5 } }", "0/0"]
+VALID51 = {"int": ["5"], "number": ["5"], "flag": ["true"], "text": ['"x"']}     # not wrong for that kind
+for key, d in DEFS51.items():
+    for bad in BAD51:
+        if bad in VALID51.get(d.kind, []):
+            continue
+        load51('{ format = 1, %s = { %s = %s } }' % (d.part, key, bad))
+        ok51 = P51.settingsMode == "normal" and P51.SettingSource(key) == "default"
+        check(ok51, "settings: %s = %s loads as the default (%s, %s)" % (key, bad, P51.settingsMode, P51.SettingSource(key)))
+load51('{ format = 1, settings = { durabilityMin = "50", rulesOff = 7, requiredAdded = { 5 } }, window = 3, memory = { trainer = { x = 1 } } }')
+check(P51.settingsMode == "normal" and setting51("durabilityMin") == 30 and setting51("rulesOff") is None
+      and sorted(dict(P51.settingsDropped.items())) == ["durabilityMin", "requiredAdded", "rulesOff", "trainer"]
+      and lua_list(P51.Required()) == ["Pawn", "Questie"],
+      "settings: every bad key dropped and named, the rest of AllSet works on the defaults: %r"
+      % dict(P51.settingsDropped.items()))
+
+# unit: the whole file
+for raw, how in [("nil", "started empty"), ('"x"', "not a table, started empty"), ("5", "not a table, started empty"),
+                 ("{}", "older format, started on the defaults"),
+                 ('{ format = "x", settings = { durabilityMin = 50 } }', "older format, started on the defaults"),
+                 ('{ durabilityMin = 50, requiredAddOns = { "BugSack" }, settingsReset = 1 }', "older format, started on the defaults")]:
+    load51(raw)
+    check(P51.settingsMode == "normal" and P51.settingsLoad == how and setting51("durabilityMin") == 30
+          and lua_list(P51.Required()) == ["Pawn", "Questie"] and g51.AllSetDB.format == 1,
+          "settings: %s: %s, the defaults, written as format 1 (%s)" % (raw, how, P51.settingsLoad))
+load51('{ format = 1, settings = { durabilityMin = 50 }, window = { debugTab = "Network" } }')
+check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 50 and setting51("debugTab") == "Network",
+      "settings: the current format loads as saved")
+
+# unit: a file from a newer AllSet is read, never written
+c51.execute('NEWER51 = { format = 99, settings = { durabilityMin = 50, futureKey = { 1, 2 } }, future = true }')
+c51.execute("AllSetDB = NEWER51\nPR.LoadSettings()")
+check(P51.settingsMode == "read-only" and P51.settingsLoad == "made by a newer AllSet (format 99)"
+      and setting51("durabilityMin") == 50, "settings: a newer file: read-only, its keys AllSet knows are used")
+P51.SetSetting("durabilityMin", 60)
+check(setting51("durabilityMin") == 60 and c51.eval("AllSetDB == NEWER51") and g51.NEWER51.settings.durabilityMin == 50
+      and g51.NEWER51.format == 99 and g51.NEWER51.future is True and g51.NEWER51.settings.futureKey[2] == 2,
+      "settings: a change lasts the session, the newer file stays exactly as loaded")
+
+# unit: steps from 1.0 on: a step that works converts, one that fails leaves the file alone and runs on the defaults
+c51.execute('''PR.SETTINGS_STEPS[1] = function(f) f.settings = { durabilityMin = f.durabilityMin } end''')
+load51('{ format = 0, durabilityMin = 45 }')
+check(P51.settingsLoad == "converted from format 0" and setting51("durabilityMin") == 45 and P51.settingsMode == "normal",
+      "settings: a step converts an older file: %s" % P51.settingsLoad)
+c51.execute('''PR.SETTINGS_STEPS[1] = function(f) error("broken step") end
+               OLD51 = { format = 0, durabilityMin = 45 }
+               AllSetDB = OLD51
+               PR.LoadSettings()
+               PR.SETTINGS_STEPS[1] = nil''')
+check(P51.settingsMode == "read-only" and "broken step" in P51.settingsLoad and setting51("durabilityMin") == 30
+      and c51.eval("AllSetDB == OLD51 and OLD51.durabilityMin == 45 and OLD51.format == 0"),
+      "settings: a step that fails: the defaults, the file untouched for a fixed AllSet: %s" % P51.settingsLoad)
+
+# unit: only changes are saved, so a new default reaches everyone who didn't change it
+load51('{ format = 1, settings = { durabilityMin = 30, requiredRemoved = { "Pawn" } } }')
+check(saved(g51, "durabilityMin") is None, "settings: a saved value equal to its default isn't kept")
+c51.execute('''local r = PR.DEFAULT_RULES
+               for _, x in ipairs(r) do
+                   if x.name == "durability" then x.settings.min = 40 end
+                   if x.name == "required-addons" then x.settings.required[3] = "DBM" end
+               end
+               PR.SetSetting("requiredAdded", { "BugSack" })''')
+check(setting51("durabilityMin") == 40 and lua_list(P51.Required()) == ["Questie", "DBM", "BugSack"],
+      "settings: a new default reaches a leader who didn't change it; the add-on they took out stays out: %r"
+      % lua_list(P51.Required()))
+c51.execute('''for _, x in ipairs(PR.DEFAULT_RULES) do
+                   if x.name == "durability" then x.settings.min = 30 end
+                   if x.name == "required-addons" then x.settings.required[3] = nil end
+               end''')
+P51.SetRequired(c51.table_from(["Questie", "Details"]))
+check(lua_list(saved(g51, "requiredRemoved")) == ["Pawn"] and lua_list(saved(g51, "requiredAdded")) == ["Details"]
+      and lua_list(P51.Required()) == ["Questie", "Details"], "settings: a list the leader sets is saved as its changes")
+
+# unit: class trainer visits older than 90 days are dropped on load
+c51.execute('''local now = time()
+               AllSetDB = { format = 1, memory = { trainer = {
+                   ["Player-1-A"] = { at = now - 91 * 86400, level = 10, spells = {} },
+                   ["Player-1-B"] = { at = now - 89 * 86400, level = 12, spells = { { name = "Fireball", level = 12, cost = 100 }, 5 } },
+                   ["Player-1-C"] = { level = 12, spells = {} } } } }
+               PR.LoadSettings()''')
+t51 = setting51("trainer")
+check(sorted(dict(t51.items())) == ["Player-1-B"] and len(lua_list(t51["Player-1-B"].spells)) == 1,
+      "settings: a visit after 90 days and one without a time are dropped, a spell that isn't one too")
+
+# integration: change settings, reload: they come back the same
+load51("nil")
+P51.SetDurabilityMin(15)
+P51.SetRuleEnabled("reagents", False)
+P51.SetSetting("debugPos", c51.eval("{ x = 300, y = 701 }"))
+c51.execute("PR.LoadSettings()")
+check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 15 and not P51.RuleEnabled("reagents")
+      and setting51("debugPos").x == 300, "settings: what was saved comes back after a reload")
+
+# visual: the debug panel's Settings tab
+P51.SetSetting("debugTab", None)
+c51.execute('AllSetDB.settings.durabilityMin = "x"\nPR.LoadSettings()')
+open_panel(w51, LEAD, LEAD)
+d51 = w51.tab(LEAD, "Settings")
+r51 = d51["rows"]
+check(r51.get("Saved file/Format") == "1" and r51.get("Saved file/Mode") == "Normal" and r51.get("Saved file/Loaded") == "As saved"
+      and r51.get("Saved file/Dropped on load") == "durabilityMin: wrong type or out of range"
+      and r51.get("Settings/durabilityMin") == "30 · default" and r51.get("Settings/rulesOff") == "reagents · saved"
+      and r51.get("Window/debugPos") == "x 300, y 701 · saved" and r51.get("Window/debugTab") == "Settings · saved"
+      and r51.get("Memory/trainer") == "None · default",
+      "settings tab: the file's format, mode and load, then every key with its value and where it comes from: %r" % r51)
+
+# code check: nothing gets around the checks: only Settings.lua names AllSetDB, every key the code names is defined
+for name in sorted(os.listdir(ADDON_DIR)):
+    if name.endswith(".lua") and name != "Settings.lua":
+        src = open(os.path.join(ADDON_DIR, name), encoding="utf-8").read()
+        check("AllSetDB" not in src, "settings: %s doesn't name AllSetDB" % name)
+        for key in re.findall(r'PR\.(?:Setting|SetSetting|SettingSource)\("(\w+)"', src) + \
+                re.findall(r'(?:posKey|collapsedKey|tabKey) = "(\w+)"', src):
+            check(key in DEFS51, "settings: %s names %s, which PR.SETTINGS defines" % (name, key))
 
 # Performance: message budget, lost messages, event storms, memory
 # ---------------------------------------------------------------------------
@@ -5054,8 +5226,12 @@ players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)
 check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
 db = dict(g7.AllSetDB.items())
-check(sorted(db.keys()) == ["requiredAddOns", "settingsReset"] and len(list(db["requiredAddOns"].values())) <= 10,
-      "saved variables: only the required list and the mark that old settings were dropped")
+check(sorted(db.keys()) == ["format", "memory", "settings", "window"]
+      and set(dict(db["settings"].items()).keys()) <= {"requiredAdded", "requiredRemoved"}
+      and len(lua_list(db["settings"].requiredAdded)) <= 10
+      and not list(db["window"].keys()) and not list(db["memory"].keys()),
+      "saved variables: the format and the leader's change to the required list, nothing else: %r"
+      % {k: (dict(v.items()) if not isinstance(v, int) else v) for k, v in db.items()})
 
 # P8. Garbage while an overlay is open in a raid of 40 (it redraws twice a second)
 g6 = wp6.g(RL)
