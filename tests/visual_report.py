@@ -4,6 +4,7 @@
     python tests/run_tests.py              # writes tests/visual/out/screens.json (every screen as the code draws it)
     python tests/visual_report.py          # draws them, compares, writes tests/visual/out/report.html
     python tests/visual_report.py --update # takes the new pictures as the golden ones (commit them)
+    python tests/visual_report.py --update party-details-borin raid-cache   # only those screens' pictures
 
 The pictures are AllSet's own frames, placed where its code puts them, drawn with simple shapes and colours for the
 game's textures (a stand-in, not the game's art). Exit code 1 when a picture differs from its golden one, so a pull
@@ -394,9 +395,18 @@ td{padding:6px 10px;border-top:1px solid #2a2d34;vertical-align:top}.t{font-weig
 figcaption{font-size:12px;color:#9aa0aa;margin-top:4px;max-width:360px}"""
 
 
-def main():
-    update = "--update" in sys.argv
+def main(argv=None, OUT=OUT, GOLDEN=GOLDEN):
+    """Draws, compares and reports; returns the exit code. --update takes every new picture as golden and removes
+    the golden ones without a screen; --update <screen> ... takes only those screens' pictures and compares the rest"""
+    argv = sys.argv[1:] if argv is None else argv
+    update = "--update" in argv
+    only = set(a for a in argv if a != "--update")
     data = json.load(open(os.path.join(OUT, "screens.json")))
+    unknown_ids = sorted(only - set(sc["id"] for sc in data["screens"]))
+    if unknown_ids or (only and not update):
+        print("No such screen: %s. The screens: %s" % (", ".join(unknown_ids), ", ".join(sc["id"] for sc in data["screens"]))
+              if unknown_ids else "Screens are named only with --update")
+        return 2
     os.makedirs(GOLDEN, exist_ok=True)
     pics = os.path.join(OUT, "pictures")
     shutil.rmtree(pics, ignore_errors=True)
@@ -410,7 +420,7 @@ def main():
         names.add(name)
         img.save(os.path.join(pics, name), optimize=True)
         gpath = os.path.join(GOLDEN, name)
-        if update:
+        if update and (not only or sc["id"] in only):
             img.save(gpath, optimize=True)
             same.append(sc)
             continue
@@ -426,7 +436,7 @@ def main():
         d.save(os.path.join(pics, sc["id"] + ".diff.png"), optimize=True)
         changed.append((sc, n, old.size != img.size))
     gone = sorted(f for f in os.listdir(GOLDEN) if f.endswith(".png") and f not in names)
-    if update:
+    if update and not only:
         for f in gone:
             os.remove(os.path.join(GOLDEN, f))
         gone = []
@@ -444,7 +454,7 @@ def main():
     if changed:
         p.append("<h2>Changed pictures</h2>")
         for sc, n, resized in changed:
-            p.append("<h3>%s</h3><div class='sub'>%s</div><div class='row'>" % (html.escape(sc["title"]),
+            p.append("<h3>%s (%s)</h3><div class='sub'>%s</div><div class='row'>" % (html.escape(sc["title"]), sc["id"],
                      "new screen, no golden picture yet" if n is None else
                      "%d pixels differ%s" % (n, ", and its size changed" if resized else "")))
             if n is not None:
@@ -469,16 +479,17 @@ def main():
     lines = ["### AllSet visual check", "",
              "%d of %d layout and text checks failed, %d of %d pictures changed." % (len(failed), len(checks), len(changed), len(data["screens"]))]
     for sc, n, _ in changed:
-        lines.append("- %s: %s" % (sc["title"], "new" if n is None else "%d pixels differ" % n))
+        lines.append("- %s (`%s`): %s" % (sc["title"], sc["id"], "new" if n is None else "%d pixels differ" % n))
     if changed:
         lines += ["", "The pictures and their differences are in the **visual-report** artifact. If the change is meant, "
-                  "run `python tests/visual_report.py --update` and commit `tests/visual/golden`."]
+                  "run `python tests/visual_report.py --update %s` and commit `tests/visual/golden`."
+                  % " ".join(sc["id"] for sc, _, _ in changed)]
     if summary:
         open(summary, "a").write("\n".join(lines) + "\n")
     print("\n".join(lines[2:]))
     print("Report: %s" % os.path.relpath(os.path.join(OUT, "report.html"), ROOT))
-    sys.exit(1 if (changed or gone) and not update else 0)
+    return 1 if changed or gone else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

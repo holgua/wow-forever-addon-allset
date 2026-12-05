@@ -8,7 +8,7 @@ from harness import *  # noqa: F401,F403
 
 
 w30 = World(talent_party())
-w30.slash(LEAD, ""); w30.run(3.5)
+w30.check(LEAD)
 answers = [m for s_, m, _ in w30.sent if is_answer(m)]
 check(any(fps_of(m).get("unspentTalentPoints") == "2" for m in answers) and any(fps_of(m).get("unspentTalentPoints") == "0" for m in answers),
       "unspent talent points travel in the answer: %r" % answers[:1])
@@ -66,8 +66,8 @@ p31 = talent_party()[:3]
 p31[2]["no_talents"] = True
 w31 = World(p31)
 gb = w31.g("Borin Stonehand")
-w31.clients["Borin Stonehand"].execute("AllSet.ITEMS[2] = nil; AllSet.ITEM_BY_NAME.unspentTalentPoints = nil")
-w31.slash(LEAD, ""); w31.run(3.5)
+w31.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'unspentTalentPoints' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+w31.check(LEAD)
 o = w31.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "Unknown, older AllSet" and w31.look(LEAD, "Borin Stonehand") == "installed",
       "an AllSet without the item: Unknown, older AllSet, not judged")
@@ -85,8 +85,11 @@ check("; [Unknown values]; Cira Moonwhisper = unspentTalentPoints · the game ha
 gc31 = w31.g(LEAD)
 w31.clients[LEAD].execute("""SAVED_TREE = C_Traits.GetTreeCurrencyInfo
     C_Traits.GetTreeCurrencyInfo = function() return { { traitCurrencyID = 3820, quantity = SECRET } } end""")
+_known31 = gc31.PR.OwnRow("unspentTalentPoints").value
 gc31.PR.RefreshOwnRows("unspentTalentPoints")
-check(gc31.PR.OwnRow("unspentTalentPoints").value == "unknown-secret", "a secret talent count: unknown, secret")
+check(gc31.PR.ITEM_BY_NAME.unspentTalentPoints.read() == "unknown-secret", "a secret talent count: read as unknown, secret")
+check_all("a secret talent count after a known one: the known row is kept and held, not announced",
+          kept=gc31.PR.OwnRow("unspentTalentPoints").value == _known31, held=gc31.PR.OwnRowsHeld())
 w31.clients[LEAD].execute("C_Traits.GetTreeCurrencyInfo = SAVED_TREE")
 gc31.PR.RefreshOwnRows("unspentTalentPoints")
 # A player whose rows haven't arrived yet: not in sync, and what is still on its way
@@ -110,7 +113,7 @@ check(gl.PR.DEFAULT_RULES[4].settings.enabled and gl.PR.DEFAULT_RULES[4].setting
       "default rules: durability is on, lowest item at least 30%")
 check(gl.PR.DEFAULT_RULES[1].always and list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"],
       "default rules: 'has AllSet' is always on, the required add-ons list starts with Pawn and Questie")
-wl.slash(LEAD, ""); wl.run(3.5)
+wl.check(LEAD)
 cira, dax = wl.guid("Cira Moonwhisper"), wl.guid("Dax Ironfoot")
 v = gl.PR.Violation(cira, "required-addons")
 check(wl.look(LEAD, "Cira Moonwhisper") == "notready"

@@ -39,7 +39,7 @@ C48 = "Cira Moonwhisper"
 gc48, g48 = w48.g(C48), w48.g(LEAD)
 check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
       "trainer: before a class trainer visit AllSet saw: not seen (x), and nothing unknown in the cache")
-w48.slash(LEAD, ""); w48.run(4)
+w48.check(LEAD)
 check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get("trainer") == "x",
       "trainer: travels inline in the answer")
 C = w48.guid(C48)
@@ -72,6 +72,20 @@ check(visit48.level == 18 and gc48.EPOCH <= visit48.at <= gc48.time() and kept =
 check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
       and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
       "trainer: its filters and headers are put back as the player left them")
+# The read fails half way (review of item reading, 5 Dec 2026): before, the error left every filter on and every header
+# open in the player's trainer window. Now the window goes back as the player left it, no error reaches the player and
+# the visit kept before stays.
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+w48.clients[C48].execute("""SAVED_COST = GetTrainerServiceCost
+GetTrainerServiceCost = function() error("the game broke mid read") end""")
+_at = saved(gc48, "trainer")[C].at
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+w48.clients[C48].execute("GetTrainerServiceCost = SAVED_COST")
+check_all("trainer: a read that fails half way",
+          filters_put_back=(gc48.TRAINER_FILTER.unavailable, gc48.TRAINER_FILTER.available) == (False, True),
+          header_closed_again=gc48.TRAINER.services[1].collapsed is True,
+          visit_before_kept=saved(gc48, "trainer")[C].at == _at)
 # A client whose filter call takes true/false only (Holger's error, 0.104-alpha), the player's own filter state false
 gc48.TRAINER_FILTER_BOOLEAN_ONLY = True
 gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
@@ -111,7 +125,7 @@ w48.sync_roster()
 w48.fire(C48, "PLAYER_LEVEL_UP", 24); w48.run(31)
 check(gc48.PR.OwnRow("trainer").value == "3_18_20",
       "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
-w48.slash(LEAD, ""); w48.run(4)
+w48.check(LEAD)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18, new spells; "
       "Spells to learn = 3; Weapon skills = 0 / 4"

@@ -25,7 +25,7 @@ check(dict(decoded.items()) == {"addons": "k7Qx2m", "unspentTalentPoints": "unkn
 
 # W2. A check: one query, the answers are hellos that carry its id, from the sender's short id
 w3a = World(addon_party()[:3])
-w3a.slash(LEAD, ""); w3a.run(3.5)
+w3a.check(LEAD)
 q3 = [m for _, m, _ in w3a.sent if is_query(m)]
 ans3 = {s_: m for s_, m, _ in w3a.sent if is_answer(m)}
 check(len(q3) == 1 and set(ans3) == {"Borin Stonehand", "Cira Moonwhisper"}
@@ -51,7 +51,7 @@ check(hellos and wire(hellos[-1])[1]["version"] == "1" and fps_of(hellos[-1]) ==
 # W3. A loot: the F message names only the items that changed; the leader keeps everything else it holds
 w3b = World(bag_party())
 w3b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w3b.run(4)
-w3b.slash(LEAD, ""); w3b.run(3.5)
+w3b.check(LEAD)
 w3b.now += 200; w3b.run(0)
 start = len(w3b.sent)
 w3b.g("Borin Stonehand").BAGS[0].free = 1; w3b.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w3b.run(3)
@@ -84,7 +84,7 @@ w3c.clients[DAXW].execute("""
     for _, it in ipairs(PR.ITEMS) do if it.inline then it.read = function() return "unknown-secret" end end end
     PR.RefreshOwnRows()""")
 try:
-    w3c.slash(LEAD, ""); w3c.run(4)
+    w3c.check(LEAD)
     ok3c = True
 except Exception as e:  # the fake client raises on a message over 255 bytes, as the game refuses one
     ok3c = str(e)
@@ -107,9 +107,9 @@ def extra_items(w, names, n, inline):
         w.clients[name].execute("""
             for i = 1, %d do
                 local key = (%r):sub(i, i)
-                local item = { name = "extra" .. key, key = key, inline = %s, what = "made up",
+                local item = { name = "extra" .. key, key = key, inline = %s,
                                read = function() return %s end, decode = function(v) return v end }
-                table.insert(PR.ITEMS, item); PR.ITEM_BY_NAME[item.name] = item
+                table.insert(PR.ITEMS, item); PR.IndexItems()
             end
             PR.RefreshOwnRows()""" % (n, letters, "true" if inline else "false",
                                        '"unknown-secret"' if inline else '"value of " .. key'))
@@ -119,7 +119,7 @@ w3d = World(pet_party(), version="0.104-alpha")
 w3d.clients[DAXW].execute("""
     for _, it in ipairs(PR.ITEMS) do if it.inline then it.read = function() return "unknown-secret" end end end""")
 extra_items(w3d, list(w3d.clients), 8, False)
-w3d.slash(LEAD, ""); w3d.run(4)
+w3d.check(LEAD)
 mine = [m for s_, m, _ in w3d.sent if s_ == DAXW and (is_answer(m) or is_kind(m, "F"))]
 check(len(mine) == 1 and is_answer(mine[0]) and len(mine[0]) <= 255,
       "protocol 3: room for 8 more items: the longest answer is still one message (%r)" % [len(m) for m in mine])

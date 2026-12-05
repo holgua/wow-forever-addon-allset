@@ -199,6 +199,18 @@ def lua_list(t):
     return [] if t is None else list(t.values())
 
 
+TIMERS = {}
+
+
+def timer(name, file="Core.lua"):
+    """A timer's seconds as the add-on sets them (`local WAIT = 3` at the top of Core.lua), so a test waits as long
+    as the add-on does, not a number copied from it"""
+    if file not in TIMERS:
+        TIMERS[file] = {m.group(1): float(m.group(2)) for m in re.finditer(
+            r"^local ([A-Z_]+) *= *([0-9.]+)", open(os.path.join(ADDON_DIR, file), encoding="utf-8").read(), re.M)}
+    return TIMERS[file][name]
+
+
 class World:
     def __init__(self, members, raid=False, version="1", net=None):
         # members: list of dicts name, cls, addon(bool), online(bool), realm, subgroup
@@ -573,6 +585,33 @@ class World:
         """Nothing left on the wire and no client with a message in its send queue"""
         return not self.wire and not self.outbox and all(
             lua.globals().PR.QueueSize() == 0 for lua in self.clients.values())
+
+    def busy(self):
+        """Something still under way: a message on the wire or in a send queue, or a check waiting for answers"""
+        return not self.settled() or any(
+            lua.globals().PR.check and not lua.globals().PR.check.done for lua in self.clients.values())
+
+    def settle(self, quiet=None, limit=120):
+        """Run until the group is quiet: nothing busy and no message sent for `quiet` seconds (default: the longest
+        wait before an answer or an ask goes out, read from the add-on). Returns the seconds it ran; raises when the
+        group is still busy after `limit` seconds (a loop that never ends is a bug, not a slow test)."""
+        quiet = timer("WAIT") if quiet is None else quiet
+        start, last_sent, step = self.now, len(self.sent), 0.25
+        calm = 0.0
+        while calm < quiet - 1e-9:
+            if self.now - start > limit:
+                raise AssertionError("the group is still busy after %g s" % limit)
+            self.run(step)
+            if self.busy() or len(self.sent) != last_sent:
+                calm, last_sent = 0.0, len(self.sent)
+            else:
+                calm += step
+        return self.now - start
+
+    def check(self, name, msg=""):
+        """`/allset` (or `/allset <msg>`) on this player's client, then run until the group is quiet"""
+        self.slash(name, msg)
+        return self.settle()
 
     def slash(self, name, msg):
         g = self.g(name)

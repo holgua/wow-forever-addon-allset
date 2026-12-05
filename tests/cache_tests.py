@@ -209,7 +209,7 @@ check(P.RowStatus(borin, "addons") == "here" and not asks(wc2, n),
       "row status: older -> here after an update that brings the same rows, without asking for them again")
 # Borin doesn't answer a check: what was held from him no longer counts
 client_b = wc2.clients.pop("Borin Stonehand")
-wc2.slash(LEAD, ""); wc2.run(3.5)
+wc2.check(LEAD)
 e = P.CacheEntry(borin, "addons")
 check(P.RowStatus(borin, "addons") == "none" and P.Get(borin, "allset.state") == "no"
       and e.value is None and e.fp is None and e.heard is None and P.Get(borin, "allset.protocol") is None,
@@ -239,7 +239,7 @@ check(e.heard == fps_b["addons"] and e.fp is None and sync(P, borin, "addons").a
       "fingerprints: before any check of your own, a fingerprint is kept and nothing is asked")
 check(t.heard == "0" and t.fp is None and t.value is None,
       "fingerprints: before any check, an inline value is kept as heard, not as a row")
-wc3.slash(LEAD, ""); wc3.run(3.5)
+wc3.check(LEAD)
 check(t.fp == "0" and t.value == 0 and t.source == "network", "fingerprints: an inline value is the row once you check")
 check(len(asks(wc3, n, item="unspentTalentPoints")) == 0, "fingerprints: an inline item is never asked for")
 check(sync(P, borin, "addons").asks == 1 and sync(P, borin, "addons").askedFp == fps_b["addons"] and e.fp == fps_b["addons"], "fingerprints: a new one is asked for once")
@@ -254,7 +254,7 @@ check(ce is not None and ce.heard == fps_b["addons"] and ce.fp == fps_b["addons"
 n = len(wc3.sent)
 for kind in ("F", "H"):
     hear(wc3, LEAD, "Borin Stonehand", kind, guid=borin, version="1", fingerprints=fps_text(fps_b))
-wc3.slash(LEAD, ""); wc3.run(3.5)
+wc3.check(LEAD)
 check(not asks(wc3, n) and sync(P, borin, "addons").asks == 1, "fingerprints: the same fingerprint again asks for nothing, also in a new check")
 # A new fingerprint heard three times before the ask goes out: one ask
 n = len(wc3.sent)
@@ -288,7 +288,7 @@ check(not asks(wc3, n) and sync(P, me, "addons").askedFp is None, "fingerprints:
 P.StoreOwnRows()
 # Asks for several players and items in one batch: one ask per item
 wc3b = World(addon_party()[:3])
-wc3b.slash(LEAD, ""); wc3b.run(3.5)
+wc3b.check(LEAD)
 k = [m for s, m, _ in wc3b.sent if s == LEAD and m.startswith("K;")]
 items = [m.split(";")[3] for m in k]
 check(len(items) == len(set(items)) and all(m.count(",") == 1 for m in k if is_kind(m, "K", "addons")),
@@ -310,7 +310,7 @@ wc4 = World(talent_party()[:3])
 LONGN = ["Some-Really-Long-AddOn-Folder-Name-Number-%02d" % i for i in range(10)]
 wc4.members[2]["addons"] = {nm: "loaded" for nm in LONGN}
 wc4.clients["Cira Moonwhisper"] = wc4._client(2, "1")
-wc4.slash(LEAD, ""); wc4.run(3.5)
+wc4.check(LEAD)
 g, P = wc4.g(LEAD), wc4.g(LEAD).PR
 cira = wc4.guid("Cira Moonwhisper")
 parts = row_messages(wc4, "Cira Moonwhisper", "addons")
@@ -390,7 +390,7 @@ check(not P.WantsRow(cira, "addons", e.fp) and not P.WantsRow(cira, "addons", "Z
 pc5 = addon_party()[:4]
 pc5[1]["addons"] = {nm: "loaded" for nm in LONGN}           # a row in several parts
 wc5 = World(pc5)
-wc5.slash(LEAD, ""); wc5.run(3.5)
+wc5.check(LEAD)
 g, P = wc5.g(LEAD), wc5.g(LEAD).PR
 borin, cira = wc5.guid("Borin Stonehand"), wc5.guid("Cira Moonwhisper")
 parts_b = row_messages(wc5, "Borin Stonehand", "addons")
@@ -573,7 +573,7 @@ check("Hal Insync (Offline)" in rows[4][1] and subs["Unknown values"] == expecte
 wc7 = World(addon_party()[:3])
 g, P = wc7.g(LEAD), wc7.g(LEAD).PR
 me = wc7.guid(LEAD)
-wc7.slash(LEAD, ""); wc7.run(3.5)
+wc7.check(LEAD)
 e = P.CacheEntry(me, "space")
 fp0, v0, entered = e.fp, e.value, e.enteredAt
 check(e.source == "local" and e.fp == e.heard == own_fps(wc7, LEAD)["space"] and P.RowStatus(me, "space") == "here",
@@ -581,7 +581,7 @@ check(e.source == "local" and e.fp == e.heard == own_fps(wc7, LEAD)["space"] and
 check(all(P.CacheEntry(me, i).source == "local" for i in ("addons", "unspentTalentPoints", "equipment")),
       "own rows: every item of your own is in the cache")
 wc7.now += 40
-wc7.slash(LEAD, ""); wc7.run(3.5)
+wc7.check(LEAD)
 check(e.fp == fp0 and wc7.clients[LEAD].eval("function(v) return rawequal(v, PR.CacheEntry(PR.myGUID, 'space').value) end")(v0)
       and e.updatedAt == entered and e.enteredAt == entered,
       "own rows: read again before a check; an unchanged value keeps its fingerprint, isn't decoded again and isn't a write")
@@ -589,7 +589,7 @@ check(e.fp == fp0 and wc7.clients[LEAD].eval("function(v) return rawequal(v, PR.
 g.BAGS[0].free = g.BAGS[0].free - 1
 wc7.now += 40
 n = len(wc7.sent)
-wc7.slash(LEAD, ""); wc7.run(3.5)
+wc7.check(LEAD)
 check(e.fp != fp0 and e.fp == own_fps(wc7, LEAD)["space"] and P.Row(me, "space") is not None
       and P.Row(me, "space") != v0,
       "own rows: a changed value read before a check gets a new fingerprint and the new value")
@@ -599,7 +599,7 @@ fp1 = e.fp
 g.BAGS[0].free = g.BAGS[0].free - 1
 wc7.now += 40
 n = len(wc7.sent)
-wc7.slash("Borin Stonehand", ""); wc7.run(3.5)
+wc7.check("Borin Stonehand")
 mine = [m for s, m, _ in wc7.sent[n:] if s == LEAD and is_answer(m)]
 check(len(mine) == 1 and e.fp != fp1 and fps_of(mine[0]).get("space") == e.fp,
       "own rows: an answer to another player's check is read fresh and carries the new fingerprint")
@@ -616,7 +616,7 @@ P = wc8.g(LEAD).PR
 borin = wc8.guid("Borin Stonehand")
 check(not P.HasRow(borin, "space") and P.Row(borin, "space") is None,
       "hand out: nothing held before the first check, no row")
-wc8.slash(LEAD, ""); wc8.run(3.5)
+wc8.check(LEAD)
 e = P.CacheEntry(borin, "space")
 held_fp, held = e.fp, P.Row(borin, "space")
 check(P.HasRow(borin, "space") and held is not None, "hand out: setup, the row is held")
@@ -690,7 +690,7 @@ P.RowFp(borin, "addons")
 check(P.cacheReads["addons"].n == _before["addons"] + 1, "border: PR.RowFp counts a read of the item")
 check(P.RowFp(borin, "addons") is None and P.RowFp(nobody, "addons") is None,
       "border: PR.RowFp is nil when no row is held")
-wc9.slash(LEAD, ""); wc9.run(3.5)
+wc9.check(LEAD)
 check(P.RowFp(borin, "addons") == P.CacheEntry(borin, "addons").fp and P.RowFp(borin, "addons") is not None,
       "border: PR.RowFp is the fingerprint of the row held")
 P.KeepPlayers(lc9.table_from({wc9.guid(LEAD): True, wc9.guid("Cira Moonwhisper"): True}))
@@ -730,7 +730,7 @@ P.ClearRow("Player-1-99999999", "space")
 check(not P.HasPlayer("Player-1-99999999"), "row writes: clearing a player the cache doesn't hold makes no entry")
 
 # The sync's bookkeeping: on its own record, not on the cache's entry
-wc10.slash(LEAD, ""); wc10.run(3.5)
+wc10.check(LEAD)
 fps_b = own_fps(wc10, "Borin Stonehand")
 n = len(wc10.sent)
 hear(wc10, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(dict(fps_b, addons="ZZZZZZ")))

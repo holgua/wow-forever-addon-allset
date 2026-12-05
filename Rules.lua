@@ -235,3 +235,50 @@ function PR.Violations(guid)
     end
     return out
 end
+
+-- Weapon skills: meaning the panel and the self-test read from a decoded weaponSkills row and GameData.lua's tables
+-- A class's weapons (PR.WEAPON_CLASSES) against a decoded weaponSkills row: how many it knows, how many the class
+-- can use, and the ones it lacks in PR.WEAPON_SKILLS' order. nil for a class AllSet has no list for.
+function PR.WeaponSkillCounts(classFile, row)
+    local list = PR.WEAPON_CLASSES[classFile or ""]
+    if not (list and row and row.known) then return nil end
+    local have, missing = 0, {}
+    for _, w in ipairs(PR.WEAPON_SKILLS) do
+        for _, code in ipairs(list) do
+            if code == w.code then
+                if row.skills[code] then have = have + 1 else missing[#missing + 1] = w end
+            end
+        end
+    end
+    return have, #list, missing
+end
+-- Where to learn the missing weapons (a list from PR.WeaponSkillCounts): the fewest weapon masters of the faction,
+-- the one who teaches the most of them first (ties: PR.WEAPON_MASTERS' order), each { master, skills } in
+-- PR.WEAPON_SKILLS' order; a weapon no master of the faction teaches (Wands) in a last entry without a master.
+-- Without a known faction, one entry without a master.
+function PR.WeaponRoute(missing, faction)
+    local masters = PR.WEAPON_MASTERS[faction or ""] or {}
+    local left = {}
+    for _, w in ipairs(missing) do left[w.code] = w end
+    local route = {}
+    while true do
+        local best, bestN = nil, 0
+        for _, m in ipairs(masters) do
+            local n = 0
+            for _, code in ipairs(m.teaches) do if left[code] then n = n + 1 end end
+            if n > bestN then best, bestN = m, n end
+        end
+        if not best then break end
+        local skills = {}
+        for _, w in ipairs(missing) do
+            for _, code in ipairs(best.teaches) do
+                if code == w.code and left[code] then skills[#skills + 1] = w; left[code] = nil end
+            end
+        end
+        route[#route + 1] = { master = best, skills = skills }
+    end
+    local rest = {}
+    for _, w in ipairs(missing) do if left[w.code] then rest[#rest + 1] = w end end
+    if #rest > 0 then route[#route + 1] = { skills = rest } end
+    return route
+end
