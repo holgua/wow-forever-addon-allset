@@ -611,3 +611,63 @@ check(P.HasRow(borin, "unspentTalentPoints") and P.Row(borin, "unspentTalentPoin
 P.ForgetShared(borin)
 check(not P.HasRow(borin, "space") and P.Row(borin, "space") is None,
       "hand out: a player whose rows are forgotten (no answer to a check) has none")
+
+# ---------------------------------------------------------------------------
+# C9. The border: only Cache.lua touches PR.players, every key is a known one, display code writes nothing, and the
+# interface counts reads where the UI reads and not where the debug panel looks
+# ---------------------------------------------------------------------------
+_root = os.path.dirname(os.path.dirname(os.path.abspath(CACHE_TESTS)))
+_sources = {}
+for _f in sorted(os.listdir(_root)):
+    if _f.endswith(".lua"):
+        with open(os.path.join(_root, _f), encoding="utf-8") as _h:
+            # comments out: a file may explain the cache without touching it
+            _sources[_f] = "\n".join(re.sub(r"--.*$", "", ln) for ln in _h.read().split("\n"))
+
+_touch = sorted(f for f, s in _sources.items() if f != "Cache.lua" and "PR.players" in s)
+check(not _touch, "border: no file but Cache.lua touches PR.players (%s)" % ", ".join(_touch))
+
+wc9 = World(party()[:3])
+g, P = wc9.g(LEAD), wc9.g(LEAD).PR
+_keys = set(k for k in P.KEYS.keys())
+_items = set(it.name for it in P.ITEMS.values())
+_used = set()
+for _f, _s in _sources.items():
+    for _m in re.finditer(r"\b(?:PR\.Get|PR\.Put|PR\.CacheEntry|PR\.Peek|Put)\(\s*[^,()]+,\s*\"([A-Za-z.]+)\"|\bget\(guid,\s*\"([A-Za-z.]+)\"", _s):
+        _used.add((_f, _m.group(1) or _m.group(2)))
+_unknown = sorted("%s in %s" % (k, f) for f, k in _used if k not in _keys and k not in _items)
+check(not _unknown, "border: every key the add-on reads or writes is in PR.KEYS or an item (%s)" % ", ".join(_unknown))
+_unused = sorted(_keys - set(k for _, k in _used))
+check(not _unused, "border: every key in PR.KEYS is used (%s)" % ", ".join(_unused))
+_bad_writer = sorted("%s (PR.KEYS says %s)" % (k, P.KEYS[k]) for k in _keys
+                     if P.KEYS[k] not in _sources or k not in _sources[P.KEYS[k]])
+check(not _bad_writer, "border: the file PR.KEYS names for a key writes it (%s)" % ", ".join(_bad_writer))
+
+_DISPLAY = ("Badges.lua", "Minimap.lua", "CharacterButton.lua", "CharacterTab.lua", "TreePanel.lua", "DetailsPanel.lua",
+            "BagWindow.lua", "TalentWindow.lua", "DebugPanel.lua")
+_writes = sorted(f for f in _DISPLAY if re.search(r"PR\.(Put|StoreOwnRows|RefreshFrequentRows)\(", _sources.get(f, "")))
+check(not _writes, "border: display code writes nothing into the cache (%s)" % ", ".join(_writes))
+
+borin = wc9.guid("Borin Stonehand")
+nobody = "Player-1-99999999"
+check(P.HasPlayer(borin) and not P.HasPlayer(nobody) and not P.HasPlayer(None),
+      "border: PR.HasPlayer, a player in the group and one who isn't")
+lc9 = wc9.clients[LEAD]
+_n = lc9.eval("function() local n = 0; for guid in PR.EachPlayer() do n = n + 1 end; return n end")()
+check(_n == 3, "border: PR.EachPlayer goes over every player the cache holds (%d)" % _n)
+P.Put(borin, "check.at", 5, "local")
+_before = {k: (P.cacheReads[k].n if P.cacheReads[k] else 0) for k in ("check.at", "addons")}
+P.Peek(borin, "check.at")
+_entries = lc9.eval("function(g) local n = 0; for k, e in PR.EachEntry(g) do n = n + 1 end; return n end")(borin)
+check((P.cacheReads["check.at"].n if P.cacheReads["check.at"] else 0) == _before["check.at"] and _entries > 0,
+      "border: PR.Peek and PR.EachEntry look without counting a read")
+P.RowFp(borin, "addons")
+check(P.cacheReads["addons"].n == _before["addons"] + 1, "border: PR.RowFp counts a read of the item")
+check(P.RowFp(borin, "addons") is None and P.RowFp(nobody, "addons") is None,
+      "border: PR.RowFp is nil when no row is held")
+wc9.slash(LEAD, ""); wc9.run(3.5)
+check(P.RowFp(borin, "addons") == P.CacheEntry(borin, "addons").fp and P.RowFp(borin, "addons") is not None,
+      "border: PR.RowFp is the fingerprint of the row held")
+P.KeepPlayers(lc9.table_from({wc9.guid(LEAD): True, wc9.guid("Cira Moonwhisper"): True}))
+check(not P.HasPlayer(borin) and P.HasPlayer(wc9.guid("Cira Moonwhisper")) and P.Get(borin, "check.at") is None,
+      "border: PR.KeepPlayers forgets everyone not in the set, with every entry")

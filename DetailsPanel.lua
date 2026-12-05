@@ -85,37 +85,33 @@ local function IsKey(folder)
     for _, n in ipairs(PR.Required()) do if n:lower() == l then return true end end
     return false
 end
--- The required add-ons in order, AllSet first: { name, group (the row's, or nil when the player doesn't have it) }
+-- The required add-ons in order, AllSet first (PR.RequiredStatus, the rule's check too): each { name, letter, group
+-- (the row's main add-on, or nil when the player doesn't have it as one) }, with out.have and out.n
 local required = {}
-local function RequiredOf(row)
-    for k in pairs(required) do required[k] = nil end
+local function RequiredOf(guid, row)
+    local st = PR.RequiredStatus(guid, required)
     local byFolder = {}
     for _, g in ipairs(row.groups) do byFolder[g.folder:lower()] = g end
-    local seen = { allset = true }
-    required[1] = { name = "AllSet", group = byFolder.allset }
-    for _, n in ipairs(PR.Required()) do
-        local l = n:lower()
-        if not seen[l] then
-            seen[l] = true
-            local g = byFolder[l]
-            if not g and row.byName[l] then          -- held, but not a main add-on of its own: its letter only
-                g = { folder = n, letter = row.byName[l], name = n, title = n }
-            end
-            required[#required + 1] = { name = g and g.name or n, group = g }
+    for i = 1, st.n do
+        local e = st[i]
+        local g = byFolder[e.key]
+        if not g and e.letter ~= "M" then          -- held, but not a main add-on of its own: its letter only
+            g = { folder = e.name, letter = e.letter, name = e.name, title = e.name }
         end
+        e.group = g
+        if g and g.name then e.name = g.name end
     end
-    return required
+    return st
 end
 local addonsRow, addonsStamp, addonsLast = nil, nil, {}
-local function AddOnsCounts(row)
+local function AddOnsCounts(guid, row)
     if row == addonsRow and PR.requiredStamp == addonsStamp then return addonsLast end
-    local have, others = 0, 0
-    local req = RequiredOf(row)
-    for _, r in ipairs(req) do if r.group and not NotLoaded(r.group) then have = have + 1 end end
+    local others = 0
+    local req = RequiredOf(guid, row)
     for _, g in ipairs(row.groups) do if not IsKey(g.folder) then others = others + 1 end end
     addonsRow, addonsStamp = row, PR.requiredStamp        -- only the latest: a row is replaced, never edited
-    addonsLast.have, addonsLast.total, addonsLast.others = have, #req, others
-    addonsLast.text = ("%d / %d"):format(have, #req)
+    addonsLast.have, addonsLast.total, addonsLast.others = req.have, req.n, others
+    addonsLast.text = ("%d / %d"):format(req.have, req.n)
     addonsLast.othersText = others == 0 and "None" or tostring(others)
     return addonsLast
 end
@@ -134,7 +130,7 @@ local function AddOnsGroup(guid)
         Add(rows, "Required", why)
         Add(rows, "Others", why)
     else
-        local c = AddOnsCounts(row)
+        local c = AddOnsCounts(guid, row)
         pool.KeyTip(Bar(rows, "Required", c.text, c.have, c.total, BarColor("required", c.have, c.total)), REQUIRED_TIP)
         pool.KeyTip(Bar(rows, "Others", c.othersText, 1, 1, NEUTRAL), OTHERS_TIP)
     end
@@ -748,7 +744,9 @@ local function AddOnsTooltip(guid, tip)
     if not row then T:AddLine(ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown", GREY, GREY, GREY); return end
     if isRequired then
         local G, O = GREEN_TEXT, ORANGE_TEXT
-        for _, r in ipairs(RequiredOf(row)) do
+        local st = RequiredOf(guid, row)
+        for i = 1, st.n do
+            local r = st[i]
             local g = r.group
             if not g then T:AddDoubleLine(r.name, StateWord("M"), O[1], O[2], O[3], O[1], O[2], O[3])
             elseif NotLoaded(g) then T:AddDoubleLine(r.name, StateWord(g.letter), O[1], O[2], O[3], O[1], O[2], O[3])
@@ -835,9 +833,8 @@ function PR.DetailsTipStamp(tip, guid)
     end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
-    local e = PR.players[guid] and PR.players[guid][tip.item]
     local names = PR.CacheEntry(guid, "game.itemNames")
-    return e and e.fp or PR.RowStatus(guid, tip.item), names and names.updatedAt
+    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), names and names.updatedAt
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
@@ -1423,7 +1420,7 @@ local function ByUnit(a, b)
 end
 local function Tabs(open)
     local n = 0
-    for guid in pairs(PR.players) do
+    for guid in PR.EachPlayer() do
         local unit = PR.Get(guid, "game.unit")
         if unit then
             n = n + 1
@@ -1444,7 +1441,7 @@ end
 -- Everything the details panel shows for one player, or nil if they are not in the group any more
 local model = { groups = {} }
 function PR.DetailsPanelModel(guid)
-    if not (PR.players[guid] and PR.Get(guid, "game.unit")) then return nil end
+    if not (PR.HasPlayer(guid) and PR.Get(guid, "game.unit")) then return nil end
     Reuse()
     local g = model.groups
     model.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
@@ -1507,7 +1504,7 @@ end
 
 -- The minimap button: your own details panel, in a group or not
 function PR.ShowOwnDetailsPanel(anchor, below)
-    local me = PR.ReadOwnPanelRows()
+    local me = PR.RefreshSelf()
     if me then PR.ShowDetailsPanel(me, anchor, below) end
 end
 

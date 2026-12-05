@@ -73,8 +73,7 @@ PR.net = {
 }
 
 local function NameOf(guid)
-    local p = guid and PR.players and PR.players[guid]
-    local e = p and (p["game.displayName"] or p["game.name"])
+    local e = guid and (PR.Peek(guid, "game.displayName") or PR.Peek(guid, "game.name"))
     return e and e.value
 end
 
@@ -480,7 +479,7 @@ function PR.OnAddonMessage(text, _, sender)
     if not l or bytes > l.bytes then Largest(text:byte(1), bytes, guid, item and item.name or nil) end
     if not guid then return end                                -- not in the group (any more)
     -- Any message from another player's AllSet: it is still there (Core.lua watches for one that goes silent)
-    if PR.players[guid] then PR.Put(guid, "allset.heardAt", GetTime(), "network") end
+    if PR.HasPlayer(guid) then PR.Put(guid, "allset.heardAt", GetTime(), "network") end
     if protocol ~= PR.PROTOCOL then
         -- Another protocol: that player has AllSet, an older or a newer one; nothing is asked of them. Their query is
         -- answered: every AllSet from protocol 3 on reads the answer up to its fingerprints.

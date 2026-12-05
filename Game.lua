@@ -96,8 +96,8 @@ end
 local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
 local NONE = {}
 local function Held(guid, item)
-    local e = PR.players[guid] and PR.players[guid][item]       -- the row held, even while a newer one is on its way
-    return e and e.fp and type(e.value) == "table" and e.value or nil
+    local row = PR.Row(guid, item)                              -- the row held, even while a newer one is on its way
+    return type(row) == "table" and row or nil
 end
 function PR.RefreshItemNames(guid)
     for id in pairs(itemIDs) do itemIDs[id] = nil end
@@ -205,7 +205,7 @@ end
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
 function PR.RefreshGameStatus(unit)
     local guid = unit and UnitGUID(unit)
-    if not guid or Secret(guid) or not PR.players[guid] then return end
+    if not guid or Secret(guid) or not PR.HasPlayer(guid) then return end
     PR.Put(guid, "game.status", Status(unit), "local")
 end
 
