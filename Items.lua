@@ -875,8 +875,9 @@ local function FoodKind(itemID)
     return kind
 end
 
--- True when an item in the bags wasn't loaded at the last read: read again when the game has loaded it
-function PR.FoodPending() return foodPending or petFoodPending or upgradesPending end
+-- True when an item in the bags wasn't loaded at the last read, or a row is held while the game hides its values: read
+-- again when the game has loaded it, every few seconds (Core.lua) and after combat
+function PR.FoodPending() return foodPending or petFoodPending or upgradesPending or PR.OwnRowsHeld() end
 
 local function HasMana()
     local max = UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
@@ -1238,30 +1239,16 @@ function PR.SetTrainerFilter(t, on)
     return (pcall(SetTrainerServiceTypeFilter, t, on and true or false))
 end
 
-function PR.ReadClassTrainer()
-    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
-    if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
-    local ranks = Spellbook()
-    if not ranks then return nil end
-    local filters = {}
-    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
-        for _, t in ipairs(TRAINER_FILTERS) do
-            filters[t] = GetTrainerServiceTypeFilter(t) and true or false
-            if not filters[t] then PR.SetTrainerFilter(t, true) end
-        end
-    end
-    local closed = {}
-    for i = 1, GetNumTrainerServices() or 0 do
-        local name, kind, _, expanded = GetTrainerServiceInfo(i)
-        if kind == "header" and not expanded and name then closed[name] = true end
-    end
-    if next(closed) and ExpandTrainerSkillLine then ExpandTrainerSkillLine(0) end
+-- Every spell the open trainer shows that this player hasn't learned, and whether any of its spells is in the
+-- spellbook (a class trainer of this player's class). Run with every filter on and every header open.
+local function ReadServices(ranks)
     local services, taught, ours = {}, {}, false
     for i = 1, GetNumTrainerServices() or 0 do
         local name, kind = GetTrainerServiceInfo(i)
         if type(name) == "string" and kind ~= "header" then
             local reqs = {}
-            for r = 1, GetTrainerServiceNumAbilityReq and GetTrainerServiceNumAbilityReq(i) or 0 do
+            local numReqs = GetTrainerServiceAbilityReq and GetTrainerServiceNumAbilityReq
+            for r = 1, numReqs and numReqs(i) or 0 do
                 local ability, has = GetTrainerServiceAbilityReq(i, r)
                 if type(ability) == "string" and ability ~= "" then
                     local base, req = ability:match("^(.-)%s*%((.-)%)$")
@@ -1295,14 +1282,39 @@ function PR.ReadClassTrainer()
             spells[#spells + 1] = spell
         end
     end
-    if next(closed) and CollapseTrainerSkillLine then
-        for i = GetNumTrainerServices() or 0, 1, -1 do
-            local name, kind = GetTrainerServiceInfo(i)
-            if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
+    return spells, ours
+end
+
+function PR.ReadClassTrainer()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
+    if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
+    local ranks = Spellbook()
+    if not ranks then return nil end
+    local filters = {}
+    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
+        for _, t in ipairs(TRAINER_FILTERS) do
+            filters[t] = GetTrainerServiceTypeFilter(t) and true or false
+            if not filters[t] then PR.SetTrainerFilter(t, true) end
         end
     end
+    local closed = {}
+    for i = 1, GetNumTrainerServices() or 0 do
+        local name, kind, _, expanded = GetTrainerServiceInfo(i)
+        if kind == "header" and not expanded and name then closed[name] = true end
+    end
+    if next(closed) and ExpandTrainerSkillLine then pcall(ExpandTrainerSkillLine, 0) end
+    -- The read runs protected: whatever happens in it, the filters and headers go back as the player had them
+    local ok, spells, ours = pcall(ReadServices, ranks)
+    if next(closed) and CollapseTrainerSkillLine then
+        pcall(function()
+            for i = GetNumTrainerServices() or 0, 1, -1 do
+                local name, kind = GetTrainerServiceInfo(i)
+                if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
+            end
+        end)
+    end
     for t, on in pairs(filters) do if not on then PR.SetTrainerFilter(t, false) end end
-    if not ours then return nil end
+    if not (ok and ours) then return nil end
     local level = UnitLevel("player")
     if type(level) ~= "number" or PR.Secret(level) then return nil end
     return { level = level, spells = spells }
@@ -1606,18 +1618,32 @@ function PR.OwnRow(name)
     return own[name]
 end
 
--- Read rows again (only this one when a name is given); returns true if a fingerprint changed
+-- Read rows again (only this one when a name is given); returns true if a fingerprint changed. A read that comes back
+-- "unknown-secret" (the game hides a value in combat or an encounter) keeps the last row known: hidden for now isn't a
+-- new value, and announcing it would replace a good row on every other client with Unknown. Such a row is held
+-- (PR.OwnRowsHeld) and read again after combat and with the items still loading.
+local held = {}          -- [name] = true: the last read was secret, the row before it is kept
 function PR.RefreshOwnRows(only)
     local changed = false
     for _, item in ipairs(PR.ITEMS) do
         if not only or only == item.name then
-            local before = own[item.name] and own[item.name].fp
+            local before = own[item.name]
             own[item.name] = nil
-            if PR.OwnRow(item.name).fp ~= before then changed = true end
+            local now = PR.OwnRow(item.name)
+            held[item.name] = nil
+            if type(now.value) == "string" and now.value:match("^unknown%-secret") and before
+               and type(before.value) == "string" and not before.value:match("^unknown") then
+                own[item.name], held[item.name] = before, true
+            elseif now.fp ~= (before and before.fp) then
+                changed = true
+            end
         end
     end
     return changed
 end
+
+-- True while a row is held because the game hid its values at the last read
+function PR.OwnRowsHeld() return next(held) ~= nil end
 
 -- Read the frequent rows again (bags, equipment, reagents, food and potions, pet food); returns true if a fingerprint changed
 function PR.RefreshFrequentRows()

@@ -85,8 +85,11 @@ check("; [Unknown values]; Cira Moonwhisper = unspentTalentPoints · the game ha
 gc31 = w31.g(LEAD)
 w31.clients[LEAD].execute("""SAVED_TREE = C_Traits.GetTreeCurrencyInfo
     C_Traits.GetTreeCurrencyInfo = function() return { { traitCurrencyID = 3820, quantity = SECRET } } end""")
+_known31 = gc31.PR.OwnRow("unspentTalentPoints").value
 gc31.PR.RefreshOwnRows("unspentTalentPoints")
-check(gc31.PR.OwnRow("unspentTalentPoints").value == "unknown-secret", "a secret talent count: unknown, secret")
+check(gc31.PR.ITEM_BY_NAME.unspentTalentPoints.read() == "unknown-secret", "a secret talent count: read as unknown, secret")
+check_all("a secret talent count after a known one: the known row is kept and held, not announced",
+          kept=gc31.PR.OwnRow("unspentTalentPoints").value == _known31, held=gc31.PR.OwnRowsHeld())
 w31.clients[LEAD].execute("C_Traits.GetTreeCurrencyInfo = SAVED_TREE")
 gc31.PR.RefreshOwnRows("unspentTalentPoints")
 # A player whose rows haven't arrived yet: not in sync, and what is still on its way
