@@ -24,7 +24,7 @@ w41 = World(food_party())
 for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
     w41.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 w41.run(4)
-w41.slash(LEAD, ""); w41.run(3.5)
+w41.check(LEAD)
 answer = next(m for s_, m, _ in w41.sent if is_answer(m) and s_ == "Borin Stonehand")
 check("food" in fps_of(answer), "food: its fingerprint travels in the answer: " + answer)
 check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,10,-,0,-") and food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14,0,0"),
@@ -197,7 +197,7 @@ check(g_de.PR.OwnRow("food").value == "3,0,12,0,4",
       "Großer Manatrank a mana potion (\"Stellt ... Mana wieder her\"): %r" % g_de.PR.OwnRow("food").value)
 g_de.UnitLevel = _lvl(10)
 w_de.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", True, False); w_de.run(4)
-w_de.slash(LEAD, ""); w_de.run(3.5)
+w_de.check(LEAD)
 check(food_row(w_de, "Cira Moonwhisper").endswith(";0,6,8,2,0"),
       "German client: the row on the wire is the same numbers an English client sends: %r"
       % food_row(w_de, "Cira Moonwhisper"))
@@ -226,7 +226,7 @@ check(g_mp.PR.OwnRow("food").value == "0,0,0,0,2" and g_mp.PR.OwnRow("foodList")
       and not g_mp.PR.FoodPending(),
       "German Geringer Manatrank: counted once its text is there, read again by itself (\"Stellt 280 bis 360 Punkt(e) "
       "Mana wieder her\", 320 of 1000 mana): %r %r" % (g_mp.PR.OwnRow("food").value, g_mp.PR.OwnRow("foodList").value))
-w_mp.slash(LEAD, ""); w_mp.run(3.5)
+w_mp.check(LEAD)
 check(food_row(w_mp, "Cira Moonwhisper").endswith(";0,0,0,0,2"), "German mana potions: the leader hears 2: %r"
       % food_row(w_mp, "Cira Moonwhisper"))
 # An item whose text never comes: read again every 5 s, given up after 60 s, then no more reads
@@ -247,7 +247,7 @@ p42 = party()[:3]
 p42[2]["locale"] = "frFR"
 w42 = World(p42)
 w42.clients["Borin Stonehand"].execute("C_TooltipInfo = nil")
-w42.slash(LEAD, ""); w42.run(3.5)
+w42.check(LEAD)
 w42.g(LEAD).PR.ShowDebugPanel(w42.guid(LEAD))
 cache = w42.cache(LEAD)
 check(re.search(r"\[Unknown values\]; (Borin Stonehand = food · the game has no API for it; "
@@ -262,7 +262,7 @@ fg = next(x for x in open_debug_panel(w42, LEAD, "Cira Moonwhisper")["groups"] i
 check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · network, "), "debug panel: unknown: " + fg)
 w43 = World(party()[:3])
 w43.clients["Borin Stonehand"].execute("AllSet.ITEMS[6] = nil; AllSet.ITEM_BY_NAME.food = nil")
-w43.slash(LEAD, ""); w43.run(3.5)
+w43.check(LEAD)
 check(G(w43.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Good health potions = Unknown, older AllSet", "an AllSet without food: Unknown, older AllSet")
 fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Consumables"))
 check(fg == "Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Good health potions = Unknown, older AllSet", "debug panel: older AllSet: " + fg)
@@ -274,7 +274,7 @@ w44 = World(pet_party())
 for n_ in w44.clients:
     w44.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 w44.run(4)
-w44.slash(LEAD, ""); w44.run(3.5)
+w44.check(LEAD)
 answers = {s_: m for s_, m, _ in w44.sent if is_answer(m)}
 check(fps_of(answers["Dax Ironfoot"]).get("petFood") == "13" and all("petFood" not in fps_of(m) for s_, m in answers.items() if s_ != "Dax Ironfoot"),
       "pet food: inline in a hunter's answer only: %r" % sorted(answers.values()))
@@ -327,13 +327,13 @@ check(len(w44.sent) == start and gd44.PR.OwnRow("petFood").value == "0", "anothe
 p45 = pet_party()
 p45[3]["no_pet_api"] = True
 w45 = World(p45)
-w45.slash(LEAD, ""); w45.run(3.5)
+w45.check(LEAD)
 check(G(w45.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = Unknown, the game didn't say", "no pet API: unknown")
 fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "debug panel: " + fg)
 w46 = World(pet_party())
 w46.clients["Dax Ironfoot"].execute("AllSet.ITEMS[7] = nil; AllSet.ITEM_BY_NAME.petFood = nil")
-w46.slash(LEAD, ""); w46.run(3.5)
+w46.check(LEAD)
 check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == "Consumables: Buff food = 5; Plain food = 0; Drinks = 0; Good health potions = 0; Good mana potions = 0; Pet food = Unknown, older AllSet",
       "an AllSet without pet food: unknown, older AllSet")
 fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
@@ -346,7 +346,7 @@ wpf = World(details_party())
 for n_ in (LEAD, "Borin Stonehand"):
     wpf.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 wpf.run(4)
-wpf.slash(LEAD, ""); wpf.run(3.5)
+wpf.check(LEAD)
 gpf, cpf = wpf.g(LEAD), wpf.clients["Borin Stonehand"]
 
 

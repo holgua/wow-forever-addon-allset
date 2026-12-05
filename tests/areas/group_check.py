@@ -82,7 +82,7 @@ wt = World(party()[:3])
 wt.slash(LEAD, ""); wt.run(0.5)
 check(wt.clients["Borin Stonehand"].eval("PR.check ~= nil and PR.check.shared and not PR.check.done")
       and full_queries(wt) == [LEAD], "takeover: setup, Borin takes part in the leader's check")
-wt.slash("Borin Stonehand", ""); wt.run(4)
+wt.check("Borin Stonehand")
 check(full_queries(wt) == [LEAD, "Borin Stonehand"] and wt.clients["Borin Stonehand"].eval("not PR.check.shared"),
       "takeover: /allset during a check taken part in sends a query of its own: %r" % full_queries(wt))
 check(len(wt.prints("Borin Stonehand")) > 0 and wt.prints("Borin Stonehand")[-1].startswith("|cffffcc00AllSet|r: ")
@@ -162,7 +162,7 @@ del w.clients["Borin Stonehand"]
 w.sync_roster(frames=False)
 w.fire(LEAD, "UNIT_CONNECTION", "party1", False)
 w.run(5 * 60)
-w.slash(LEAD, ""); w.run(3.5)
+w.check(LEAD)
 o = w.open(LEAD, "Borin Stonehand")
 check(V(o, "Player/Location") == "Unknown" and V(o, "AllSet/Version") == "1", "offline panel: what we knew stays: %r" % o["rows"])
 
@@ -189,7 +189,7 @@ w12.g(LEAD).COMBAT = True
 w12.slash(LEAD, "")
 check(len(w12.sent) == 0 and "Not during combat" in w12.prints(LEAD)[-1], "check refused in combat")
 w12.g(LEAD).COMBAT = False
-w12.slash(LEAD, ""); w12.run(3.5)
+w12.check(LEAD)
 w12.g(LEAD).COMBAT = True
 w12.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
 w12.sync_roster(); w12.fire(LEAD, "GROUP_ROSTER_UPDATE"); w12.run(15)
@@ -279,7 +279,7 @@ check(gl.PR.phase == "announced" and gl.PR.Reached("loggedIn"), "phase: announce
 # 13. Raid of 40 with 10 long-named players missing: names over several lines, nothing cut
 raid = [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=(i < 30)) for i in range(40)]
 w13 = World(raid, raid=True)
-w13.slash("Raider 00 Longlastname", ""); w13.run(3.5)
+w13.check("Raider 00 Longlastname")
 r13 = w13.last("Raider 00 Longlastname")
 check(r13["installed"] == 30 and r13["total"] == 40, "raid: 30 of 40")
 check(all(ch == "RAID" for _, m, ch in w13.sent if not is_kind(m, "I")), "raid messages go to RAID")
@@ -291,7 +291,7 @@ check(posted[-1] == "AllSet: Get it on CurseForge: search AllSet, game version W
 
 # 14. Everyone has it
 w14 = World([dict(name="A One", cls="MAGE", addon=True), dict(name="B Two", cls="ROGUE", addon=True)])
-w14.slash("A One", ""); w14.run(3.5)
+w14.check("A One")
 check(w14.prints("A One")[-1].endswith("all 2 have AllSet."), "summary when everyone has it")
 w14.post("A One")
 check(w14.chat[-1][1] == "AllSet: everyone has AllSet.", "post when everyone has it")
@@ -305,7 +305,7 @@ check(len(w15.sent) == 0, "unknown or broken messages are ignored")
 
 # 16. Two players check at the same time
 w16 = World(party()[:4])
-w16.slash(LEAD, ""); w16.slash("Borin Stonehand", ""); w16.run(3.5)
+w16.slash(LEAD, ""); w16.check("Borin Stonehand")
 check(w16.last(LEAD)["installed"] == 3 and w16.last("Borin Stonehand")["installed"] == 3, "parallel checks both complete")
 
 # 17. Solo
@@ -317,7 +317,7 @@ check(w17.prints("Solo Person")[-1].endswith("You're not in a group. To see your
 # 18. Names are never cut short
 w18 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True),
              dict(name="Bartholomew Thunderstrike-Argent Dawn", cls="WARRIOR", addon=True)])
-w18.slash(LEAD, ""); w18.run(3.5)
+w18.check(LEAD)
 o = w18.open(LEAD, "Bartholomew Thunderstrike-Argent Dawn")
 check(o["name"] == "Bartholomew Thunderstrike-Argent Dawn", "long name shown in full")
 
@@ -342,3 +342,23 @@ check(len(w.sent) == sent19 and list(w.g(LEAD).PR.Required().values()) == []
       and w.g(LEAD).PR.RuleEnabled("unspent-talent-points") and w.g(LEAD).PR.RuleEnabled("reagents")
       and w.g(LEAD).PR.RuleSettings("durability").min == 30 and w.g(LEAD).PR.MinimapButton().IsShown(w.g(LEAD).PR.MinimapButton()),
       "the old settings commands change nothing and send nothing")
+
+# The harness's waits: timer() reads the add-on's own seconds; settle() runs until the group is quiet, w.check() is
+# /allset and then settle(); a group that never gets quiet is an error, not a slow test
+check_eq((timer("WAIT"), timer("HEARTBEAT"), timer("ASK_AGAIN", "RowSync.lua")), (3.0, 60.0, 8.0),
+         "harness: timer() reads the add-on's timers, file by file")
+wq = World(party()[:3])
+wq.run(30)
+t0, lines0 = wq.now, len(wq.prints(LEAD))
+took = wq.check(LEAD)
+check_all("harness: w.check() runs the check to its end and then the quiet wait",
+          chat_line=len(wq.prints(LEAD)) > lines0, not_busy=not wq.busy(),
+          waited=timer("WAIT") <= took <= 3 * timer("WAIT") + 1, clock=abs(wq.now - t0 - took) < 1e-9)
+check_eq(wq.settle(), timer("WAIT"), "harness: a quiet group settles after one quiet wait")
+wq.clients[LEAD].execute("PR.check = { done = false }")
+try:
+    wq.settle(limit=20)
+    stuck_err = None
+except AssertionError as e:
+    stuck_err = str(e)
+check_eq(stuck_err, "the group is still busy after 20 s", "harness: a group that never gets quiet stops settle() with an error")
