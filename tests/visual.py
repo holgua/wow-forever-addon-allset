@@ -3,7 +3,7 @@ checked for what a player would see wrong (text over text, slots over each other
 "-0%" or "nil" in a text, the 3D character reloaded while it shows), and written to tests/visual/out/screens.json for
 tests/visual_report.py to draw and compare with the golden pictures.
 
-run_tests.py runs this at its end: run(globals()). It needs nothing but lupa.
+tests/areas/screens.py runs this with the harness's names: run(globals()). It needs nothing but lupa.
 """
 import json
 import os

@@ -641,7 +641,7 @@ check(not P.HasRow(borin, "space") and P.Row(borin, "space") is None,
 # C9. The border: only Cache.lua touches PR.players, every key is a known one, display code writes nothing, and the
 # interface counts reads where the UI reads and not where the debug panel looks
 # ---------------------------------------------------------------------------
-_root = os.path.dirname(os.path.dirname(os.path.abspath(CACHE_TESTS)))
+_root = REPO
 _sources = {}
 for _f in sorted(os.listdir(_root)):
     if _f.endswith(".lua"):
