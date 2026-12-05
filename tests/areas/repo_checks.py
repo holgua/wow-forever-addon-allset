@@ -1,0 +1,115 @@
+"""Checks of the repository: the .toc's Notes and icon, the lint
+
+Run alone: python tests/run_tests.py repo_checks   (the harness: tests/harness.py)
+"""
+from harness import *  # noqa: F401,F403
+
+# ---------------------------------------------------------------------------
+# The description in the game's AddOns list (## Notes in AllSet.toc)
+# ---------------------------------------------------------------------------
+ROOT = REPO
+toc = dict(re.findall(r"^## ([\w-]+): (.*)$", open(os.path.join(ROOT, "AllSet.toc"), encoding="utf-8").read(), re.M))
+notes = toc.get("Notes", "")
+check(notes and len(notes) <= 300 and "..." not in notes and "\u2026" not in notes,
+      "toc: Notes is there, at most 300 characters, nothing cut short (%d)" % len(notes))
+# Rereading the Notes is the "Notes: reread" line of each changelog fragment (release_notes_tests.py) since the
+# release writes the version (Holger, 4 Dec 2026); X-Notes-Checked, a version in every pull request, is gone
+check("X-Notes-Checked" not in toc,
+      "toc: no X-Notes-Checked (a branch from before changelog fragments): end your changes/ file with "
+      "\"Notes: reread\" instead")
+# The Notes name the Condition rule's minimum (the durability rule in code): it must be the one AllSet ships with
+_rules_src = open(os.path.join(ROOT, "Rules.lua"), encoding="utf-8").read()
+_min = re.search(r"settings = \{ enabled = true, min = (\d+) \}", _rules_src).group(1)
+check(("Condition below %s%%" % _min) in notes,
+      "toc: Notes say the durability minimum AllSet ships with (%s%%): %r" % (_min, notes))
+
+# The add-on's own icon (AddOns list and add-on menu) ships in the add-on folder
+check(toc.get("IconTexture") == "Interface\\AddOns\\AllSet\\Media\\AllSet", "toc: icon is AllSet's own texture")
+tga = open(os.path.join(ROOT, "Media", "AllSet.tga"), "rb").read()
+tw, th = tga[12] | tga[13] << 8, tga[14] | tga[15] << 8
+check(tga[2] == 2 and tga[16] == 32 and (tw, th) == (64, 64),
+      "icon is an uncompressed 32-bit 64x64 TGA (%dx%d, %d-bit, type %d)" % (tw, th, tga[16], tga[2]))
+check(len(tga) >= 18 + tga[0] + 64 * 64 * 4, "icon TGA holds all its pixels")
+
+# luacheck (settings in .luacheckrc): the same check as the Tests workflow's lint job, run here when luacheck is on the
+# PATH, so a change is linted before it is pushed. Without it the lint is skipped with a line saying so (CI still runs it).
+def lint_outcome(found, returncode, output):
+    """(passed, line) for the lint check: None when luacheck is not installed, a pass or a fail otherwise."""
+    if not found:
+        return None, "lint: luacheck is not installed here, so the lint check is skipped (the Tests workflow runs it)"
+    if returncode == 0:
+        return True, "lint: luacheck passed"
+    return False, "lint: luacheck found problems:\n" + output.strip()
+
+
+check(lint_outcome(False, 0, "")[0] is None, "lint: without luacheck the check is skipped, not failed")
+check(lint_outcome(True, 0, "")[0] is True, "lint: luacheck exit 0 passes")
+check(lint_outcome(True, 1, "x.lua:1:1: (W111)")[0] is False, "lint: luacheck exit 1 fails")
+check("W111" in lint_outcome(True, 1, "x.lua:1:1: (W111)")[1], "lint: a failure prints luacheck's own lines")
+
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+_luacheck = shutil.which("luacheck")
+if _luacheck:
+    _lint = subprocess.run([_luacheck, ".", "--codes"], cwd=REPO, capture_output=True, text=True)
+    _lint_ok, _lint_line = lint_outcome(True, _lint.returncode, _lint.stdout + _lint.stderr)
+    check(_lint_ok, _lint_line)
+else:
+    print(lint_outcome(False, 0, "")[1])
+
+
+# The runner's own output and the check helpers
+sample = [(True, "a"), (False, "b"), (True, "c"), (True, "")]
+check(report_lines(sample, False) == ["FAIL b", "2 passed, 1 failed"],
+      "output: a quiet run prints only the failed checks and the summary line")
+check(report_lines(sample, True) == ["PASS a", "FAIL b", "PASS c", "2 passed, 1 failed"],
+      "output: -v prints every check in order, then the summary line")
+check(report_lines([(True, "a")], False) == ["1 passed, 0 failed"], "output: a quiet run with no failures prints one line")
+check(report_lines([(False, "b", "expected 1, got 2"), (True, "c", None)], True)
+      == ["FAIL b", "     expected 1, got 2", "PASS c", "1 passed, 1 failed"],
+      "output: a failed check's detail is printed under it, indented; a passed one's never")
+
+# The helpers that say what failed: check_eq prints expected and got (Lua tables as lists and dicts, never an
+# address), check_all names the parts that were false. Each one is run here on its own list, so these trial
+# failures don't count in the run.
+_kept = results[:]
+del results[:]
+_lt = lua51.LuaRuntime().eval("{ 10, 20, { x = 1 } }")
+check_eq(_lt, [10, 20, {"x": 1}], "t1")
+check_eq({"a": 1, "b": 2}, {"a": 1, "b": 3, "c": 4}, "t2")
+check_eq(5, 6, "t3")
+check_all("t4", one=True, two=False, three=1 > 2)
+check_all("t5", one=True)
+_trial = results[:]
+results[:] = _kept
+check(_trial[0] == (True, "t1", None), "check_eq: a Lua table equals the list and dict it holds", _trial[0])
+check(_trial[1] == (False, "t2", "'b': expected 3, got 2; 'c' missing (expected 4)"),
+      "check_eq: two dicts that differ name each key that differs", _trial[1])
+check(_trial[2] == (False, "t3", "expected 6, got 5"), "check_eq: two values that differ print both", _trial[2])
+check(_trial[3] == (False, "t4", "false: two, three") and _trial[4] == (True, "t5", None),
+      "check_all: a failure names the parts that were false, in order", _trial[3:5])
+check("Lua table at" not in repr(lua_plain(lua51.LuaRuntime().eval("{ { { 1 } } }"))),
+      "lua_plain: nested Lua tables print as lists, never as an address")
+
+
+# The runner (tests/run_tests.py): every file in tests/areas/ and every unit test file is run, in a fixed order, and a
+# file stopped by an error is one failed check that names it, after the checks it made before the error
+import tempfile  # noqa: E402
+import run_tests  # noqa: E402
+
+_every = [n for n, _ in run_tests.files()]
+_areas = sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "areas")) if f.endswith(".py"))
+check(sorted(set(_every)) == sorted(_areas + run_tests.UNIT_FILES) and len(_every) == len(set(_every)),
+      "runner: every area file and every unit test file runs, once", _every)
+check([n for n in _every if n in run_tests.ORDER] == [n for n in run_tests.ORDER if n in _every],
+      "runner: the files run in the order ORDER gives", _every)
+_dir = tempfile.mkdtemp(prefix="allset-runner-")
+_broken = os.path.join(_dir, "broken.py")
+with open(_broken, "w") as _f:
+    _f.write('check(True, "before the error")\nraise ValueError("on purpose")\ncheck(True, "never reached")\n')
+_res, _sent, _ = run_tests.run_all([("broken", _broken)], 1)
+check_eq([(r[0], r[1]) for r in _res],
+         [(True, "before the error"), (False, "broken: stopped by an error, its later checks didn't run")],
+         "runner: a file stopped by an error keeps its earlier checks and fails once, by name")
+check(len(_res) == 2 and "ValueError: on purpose" in (_res[1][2] or ""), "runner: the failure's detail is the error",
+      _res[1:])

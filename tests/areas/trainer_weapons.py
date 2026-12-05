@@ -1,0 +1,370 @@
+"""The class trainer, weapon skills and slots a player can't use
+
+Run alone: python tests/run_tests.py trainer_weapons   (the harness: tests/harness.py)
+"""
+from harness import *  # noqa: F401,F403
+
+# 48. The class trainer (Holger, 4 Dec 2026): when each player last visited their class trainer, and the trainer spells
+# they have the level for and haven't learned. Only the game's own data: the trainer window's list, kept at each visit,
+# and the spellbook. The visit level travels inline; the spell list (spells) only on hover.
+MAGE_BOOK = [("Fireball", "Rank 4"), ("Frostbolt", "Rank 3"), ("Arcane Intellect", "Rank 2"), ("Frost Armor", ""),
+             ("Blizzard", "Rank 1", True)]            # Blizzard: a future spell the spellbook shows, not learned
+MAGE_TRAINER = dict(services=[
+    dict(name="Frost", kind="header", collapsed=True),
+    dict(name="Frostbolt", rank="Rank 3", kind="used", level=14, cost=900),
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)],
+         icon=135846),
+    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400, icon=135848),
+    dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
+    dict(name="Fire", kind="header"),
+    dict(name="Fireball", rank="Rank 4", kind="used", level=18, cost=1800),
+    dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)],
+         icon=135812),
+    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),     # no icon given
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)]),
+])
+
+
+def trainer_party():
+    p = party()
+    p[2].update(cls="MAGE", level=18, book=MAGE_BOOK, trainer=MAGE_TRAINER)
+    return p
+
+
+w48 = World(trainer_party())
+for n_ in w48.clients:
+    w48.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w48.run(4)
+C48 = "Cira Moonwhisper"
+gc48, g48 = w48.g(C48), w48.g(LEAD)
+check(gc48.PR.OwnRow("trainer").value == "x" and gc48.PR.OwnRow("spells").value == "x",
+      "trainer: before a class trainer visit AllSet saw: not seen (x), and nothing unknown in the cache")
+w48.slash(LEAD, ""); w48.run(4)
+check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get("trainer") == "x",
+      "trainer: travels inline in the answer")
+C = w48.guid(C48)
+g48.PR.ShowDetailsPanel(C)
+dp = w48.details(LEAD)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; "
+      "Spells to learn = Unknown; Weapon skills = 0 / 4" and "Talents/Last class trainer visit" not in dp["textColors"],
+      "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
+
+# A profession trainer, then a pet trainer: not the class trainer, nothing kept
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[dict(name="Growl", rank="Rank 2", kind="available", level=10, cost=100)]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
+check(saved(gc48, "trainer") is None, "trainer: a profession trainer and a pet trainer are not the class trainer")
+
+# The class trainer, its Frost header closed and the unavailable spells hidden, as the player left them
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+start = len(w48.sent)
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+visit48 = saved(gc48, "trainer")[C]
+kept = [(s_.name, s_.rank, s_.level, s_.cost) for s_ in visit48.spells.values()]
+check(visit48.level == 18 and gc48.EPOCH <= visit48.at <= gc48.time() and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "", 10, 400),
+                                      ("Fireball", "Rank 5", 24, 5000), ("Blizzard", "", 20, 2000),
+                                      ("Frostbolt", "Rank 5", 26, 6000)],
+      "trainer: the visit keeps the level and every spell not learned, the later ones too (closed header and hidden "
+      "ones included); not Ice Barrier, whose first rank is a talent the trainer doesn't teach; the rank from the "
+      "requirement of the rank below, none for a first rank: %r" % kept)
+check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
+      and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
+      "trainer: its filters and headers are put back as the player left them")
+# A client whose filter call takes true/false only (Holger's error, 0.104-alpha), the player's own filter state false
+gc48.TRAINER_FILTER_BOOLEAN_ONLY = True
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+gc48.TRAINER_FILTER.used = False
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(saved(gc48, "trainer")[C].level == 18 and gc48.TRAINER_FILTER.unavailable is False
+      and gc48.TRAINER_FILTER.used is False and gc48.TRAINER_FILTER.available is True,
+      "trainer: a client taking only true/false for a filter: no error, the visit is kept, the player's filters put back")
+gc48.TRAINER_FILTER_BOOLEAN_ONLY = None
+gc48.TRAINER_FILTER.used = True
+gc48.TRAINER_FILTER.unavailable = False
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("trainer").value == "2_18_-",
+      "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
+      % gc48.PR.OwnRow("trainer").value)
+check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova::135848,18:1800:Frostbolt:Rank 4:135846",
+      "trainer: the spells row, by level, with each icon: %s" % gc48.PR.OwnRow("spells").value)
+check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
+      "trainer: the group hears the visit at once (F message)")
+dp = w48.details(LEAD)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Spells to learn = 2; "
+      "Weapon skills = 0 / 4"
+      and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
+      and "Talents/Spells to learn" not in dp["textColors"],
+      "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][1], dp["textColors"]))
+
+# Learns Frost Nova at the trainer: one fewer
+gc48.BOOK[len(MAGE_BOOK) + 1] = w48.clients[C48].table_from(["Frost Nova", "Rank 1"])
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "1_18_-", "trainer: a spell learned counts no more: %s" % gc48.PR.OwnRow("trainer").value)
+
+# Four levels later without a visit: Blizzard (20) and Fireball 5 (24) came in after it: red
+w48.member(C48)["level"] = 24
+w48.sync_roster()
+w48.fire(C48, "PLAYER_LEVEL_UP", 24); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "3_18_20",
+      "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
+w48.slash(LEAD, ""); w48.run(4)
+dp = w48.details(LEAD)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18, new spells; "
+      "Spells to learn = 3; Weapon skills = 0 / 4"
+      and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
+      "trainer: a spell came in after the visit: \"Level 18, new spells\" in red, the words say it, not the colour alone "
+      "(Holger's pick A, 5 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
+check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
+
+# The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost
+start = len(w48.sent)
+t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
+check(list(t.lines.values()) == ["Spells to learn", "Checking..."], "trainer: the tooltip until the list is here: %r"
+      % list(t.lines.values()))
+w48.run(2)
+asked = kinds_sent(w48, start)
+check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "spells"),
+      "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
+lines = tip_now(w48, LEAD)
+colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
+Q = "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t "
+SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
+check(lines == ["Spells to learn", "Level 18", "|T135846:16:16|t Frostbolt (Rank 4)  18" + SILVER, " ",
+                "Level 20, new since the last visit", Q + "Blizzard  20" + SILVER, " ",
+                "Level 24, new since the last visit", "|T135812:16:16|t Fireball (Rank 5)  50" + SILVER, " ",
+                "Training cost  88" + SILVER],
+      "trainer: the tooltip (Holger's pick A, 5 Dec 2026): a header per level, an empty line above each but the first, "
+      "a level that came in after the visit says so, each spell on one line with its icon and its cost in coins, a "
+      "spell the trainer gave no icon for a question mark, then an empty line and the cost in all: %r" % lines)
+check(len(colors) == 11 and colors[1][:3] == (1, 0.82, 0) and colors[4][:3] == (1, 0.3, 0.3)
+      and colors[2][:3] == (1, 1, 1) and colors[5][:3] == (1, 1, 1),
+      "trainer: a level header gold, a level new since the visit red, every spell white: %r" % colors)
+# The debug panel: the facts, with source and age
+d = open_panel(w48, LEAD, C48)
+check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
+                   r"network, [^;]+ ago; Spells to learn = 3 · after the visit from level 20 · network, [^;]+ ago; "
+                   r"Weapon skills = None · network, [^;]+ ago",
+                   d["groups"][2]) is not None, "trainer: debug panel: " + d["groups"][2])
+
+# Paladin auras keep only their newest rank in the spellbook: a lower rank on the kept list counts as learned
+gc48.BOOK[len(MAGE_BOOK) + 2] = w48.clients[C48].table_from(["Fireball", "Rank 6"])
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
+check(gc48.PR.OwnRow("trainer").value == "2_18_20", "trainer: a higher rank learned counts the lower one as learned: %s"
+      % gc48.PR.OwnRow("trainer").value)
+
+# The next visit: green again, the list now from this visit
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)])]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("trainer").value == "1_24_-", "trainer: a new visit: Level 24, nothing after it: %s"
+      % gc48.PR.OwnRow("trainer").value)
+
+# Forever's trainer (Holger's level 22 Paladin, 4 Dec 2026): learned spells aren't listed, and a requirement the player
+# has can come back as not met. Six spells to learn, not four: a rank whose lower rank is in the spellbook counts.
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+    dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", False)]),
+    dict(name="Arcane Intellect", rank="Rank 3", kind="available", level=24, cost=3000,
+         reqs=[("Arcane Intellect (Rank 2)", None)]),
+    dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
+    dict(name="Cone of Cold", rank="Rank 1", kind="available", level=24, cost=3000, reqs=[("", False)])]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("spells").value == "18:1800:Frostbolt:Rank 4:,24:3000:Arcane Intellect:Rank 3:,24:3000:Cone of Cold::",
+      "trainer: a requirement said not met but in the spellbook counts as met, a talent's missing first rank still "
+      "doesn't, a requirement without a name doesn't block: %s" % gc48.PR.OwnRow("spells").value)
+
+# Holger's level 22 Paladin's trainer, as Forever gave it (4 Dec 2026): name and type, no rank; Seal of the Crusader 2
+# and Devotion Aura 3 need the rank below, which the spellbook has ("Rank 1", "Rank 2"). Six spells to learn: read in
+# Classic's order every rank was "available", rank 0, and those two counted as learned.
+n_book = len(MAGE_BOOK) + 2            # the mage book and the two spells learned above
+for i_, sp_ in enumerate([("Seal of the Crusader", "Rank 1"), ("Devotion Aura", "Rank 2"), ("Concentration Aura", ""),
+                          ("Seal of Righteousness", "Rank 1"), ("Seal of Righteousness", "Rank 2"),
+                          ("Seal of Righteousness", "Rank 3")]):
+    gc48.BOOK[n_book + 1 + i_] = w48.clients[C48].table_from(list(sp_))
+gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+    dict(name="Righteous Fury", kind="available", level=16, cost=1000),
+    dict(name="Seal of Fury", kind="available", level=22, cost=2000),
+    dict(name="Seal of the Crusader", rank="Rank 2", kind="available", level=12, cost=1000,
+         reqs=[("Seal of the Crusader (Rank 1)", True)]),
+    dict(name="Devotion Aura", rank="Rank 3", kind="available", level=20, cost=1800, reqs=[("Devotion Aura (Rank 2)", True)]),
+    dict(name="Exorcism", kind="available", level=20, cost=1800),
+    dict(name="Seal of Justice", kind="available", level=22, cost=2000)]))
+w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+check(gc48.PR.OwnRow("trainer").value == "6_24_-", "trainer: Holger's Paladin trainer: 6 spells to learn, not 4: %s"
+      % gc48.PR.OwnRow("trainer").value)
+check(gc48.PR.OwnRow("spells").value == "12:1000:Seal of the Crusader:Rank 2:,16:1000:Righteous Fury::,"
+      "20:1800:Devotion Aura:Rank 3:,20:1800:Exorcism::,22:2000:Seal of Fury::,22:2000:Seal of Justice::",
+      "trainer: Holger's Paladin trainer: each rank from the requirement of the rank below: %s"
+      % gc48.PR.OwnRow("spells").value)
+
+
+# Units: encoding and decoding, ranks, money
+dec = g48.PR.ITEM_BY_NAME.trainer.decode
+check(dec("5_16_18").count == 5 and dec("5_16_18").visit == 16 and dec("5_16_18").new == 18 and dec("2_24_-").new is None
+      and dec("x").known is False and dec("x").seen is False and dec("unknown").known is False
+      and dec("unknown").seen is None, "trainer: the value decodes")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4,24:5000:Fireball:")
+check(sp.known and sp.spells[1].name == "Frostbolt" and sp.spells[1].rank == "Rank 4" and sp.spells[2].rank == ""
+      and sp.spells[2].cost == 5000 and g48.PR.ITEM_BY_NAME.spells.decode("-").known
+      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known and sp.spells[1].icon is None,
+      "trainer: the spell list decodes, a spell without a rank too, a list from before icons too")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball::,26:6000:Frost Nova::135848")
+check([(x.name, x.rank, x.icon) for x in sp.spells.values()] == [("Frostbolt", "Rank 4", 135846), ("Fireball", "", None),
+                                                                 ("Frost Nova", "", 135848)],
+      "trainer: the spell list decodes each icon, a spell without an icon or a rank too")
+check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
+      == (12, 3, 0, 0), "trainer: rank numbers in any language")
+GOLD, COPPER = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t", "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
+check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 12960, 1000000)]
+      == ["0" + COPPER, "5" + COPPER, "1" + SILVER + " 20" + COPPER, "88" + SILVER, "1" + GOLD + " 14" + SILVER,
+          "1" + GOLD + " 29" + SILVER + " 60" + COPPER, "100" + GOLD],
+      "trainer: money as the game counts it, with its coin icons, a coin left out at 0: %r"
+      % [g48.PR.Money(c) for c in (0, 120, 12960)])
+
+# 49. Weapon skills (Holger, 4 Dec 2026, his pick B, never red): which weapon skills each player knows, Shield and Dual
+# Wield too, inline in base 36; the details panel's Talents bar counts the weapons of the class, its tooltip lists the
+# missing ones by weapon master of the player's faction.
+WARRIOR_WEAPONS = [201, 198, 202, 1180, 264, 9116]     # 1H Swords, 1H Maces, 2H Swords, Daggers, Bows, Shield
+
+
+def weapons_party():
+    p = party()
+    p[1].update(level=22, spells=WARRIOR_WEAPONS)
+    p[0].update(spells=[196, 197, 198, 199, 201, 202, 200, 9116])   # every Paladin weapon
+    p[2].update(level=18, spells=[198, 227, 200])                    # Polearms: not on a Druid's list
+    return p
+
+
+w49 = World(weapons_party())
+w49.slash(LEAD, ""); w49.run(10)
+B49 = "Borin Stonehand"
+gb49, g49 = w49.g(B49), w49.g(LEAD)
+P49 = g49.PR
+own49 = gb49.PR.OwnRow("weaponSkills").value
+# bits in PR.WEAPON_SKILLS' order: 1hm 3, 1hs 5, 2hs 6, dag 9, bow 11, shd 16
+check(own49 == gb49.PR.ToBase36(4 + 16 + 32 + 256 + 1024 + 32768),
+      "weapons: one bit per known skill in base 36: %s" % own49)
+check(len(own49) <= 8 and fps_of([m for s_, m, _ in w49.sent if is_answer(m) and s_ == B49][-1]).get("weaponSkills") == own49,
+      "weapons: short enough to travel inline in the answer: %s" % own49)
+dec49 = w49.clients[LEAD].eval("""(function() local r = PR.DecodeRow(PR.ITEM_BY_NAME.weaponSkills, "%s")
+    local t = {} for _, w in ipairs(PR.WEAPON_SKILLS) do if r.skills[w.code] then t[#t + 1] = w.code end end
+    return table.concat(t, ",") end)()""" % own49)
+check(dec49 == "1hm,1hs,2hs,dag,bow,shd", "weapons: decoded on the leader's client as a set of codes: %s" % dec49)
+check(w49.clients[LEAD].eval("""(function() local a = PR.DecodeRow(PR.ITEM_BY_NAME.weaponSkills, "unknown-api")
+    local b = PR.ITEM_BY_NAME.weaponSkills.decode("0") local c = PR.ITEM_BY_NAME.weaponSkills.decode("x!")
+    return not a.known and b.known and next(b.skills) == nil and not c.known end)()"""),
+      "weapons: unknown, none known, and a value that doesn't parse")
+w49.open(LEAD, B49)
+dp49 = w49.details(LEAD)
+check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.50, 0.74, 0.29)),
+      "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
+      % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
+t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10" + SILVER,
+                                     "    Two-Handed Axes  10" + SILVER, "    Two-Handed Maces  10" + SILVER, "    Fist Weapons  10" + SILVER,
+                                     "    Guns  10" + SILVER, "Woo Ping, Stormwind", "    Polearms  1" + GOLD, "    Staves  10" + SILVER,
+                                     "    Crossbows  10" + SILVER, "Bixi Wobblebonk, Ironforge", "    Thrown  10" + SILVER, "Learned",
+                                     "    One-Handed Maces", "    One-Handed Swords", "    Two-Handed Swords",
+                                     "    Daggers", "    Bows", "Training cost  1" + GOLD + " 80" + SILVER],
+      "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
+w49.open(LEAD, LEAD)
+dp49 = w49.details(LEAD)
+check(dp49["rows"]["Talents/Weapon skills"] == "7 / 7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.50, 0.74, 0.29)),
+      "weapons: every weapon of the class learned: a full green bar: %r" % dp49["rows"].get("Talents/Weapon skills"))
+t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and t49[0] == ["Weapon skills", "Learned", "    One-Handed Axes", "    Two-Handed Axes",
+                                     "    One-Handed Maces", "    Two-Handed Maces", "    One-Handed Swords",
+                                     "    Two-Handed Swords", "    Polearms"],
+      "weapons: all learned: the tooltip lists them, no cost: %r" % (t49 and t49[0],))
+w49.open(LEAD, "Cira Moonwhisper")
+dp49 = w49.details(LEAD)
+check(dp49["rows"]["Talents/Weapon skills"] == "2 / 5",
+      "weapons: a skill the class's list doesn't have (Druid Polearms) isn't counted: %r" % dp49["rows"].get("Talents/Weapon skills"))
+t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and "    Polearms  1g" not in t49[0], "weapons: and isn't offered either: %r" % (t49 and t49[0],))
+# unit: the route for the Horde, and a weapon level the player hasn't reached
+route49 = w49.clients[LEAD].eval("""(function() local _, _, missing = PR.WeaponSkillCounts("HUNTER", { known = true,
+    skills = { bow = true, ["1ha"] = true } })
+    local t = {} for _, stop in ipairs(PR.WeaponRoute(missing, "Horde")) do
+        local c = {} for _, w in ipairs(stop.skills) do c[#c + 1] = w.code end
+        t[#t + 1] = (stop.master and stop.master.name or "-") .. ":" .. table.concat(c, ",") end
+    return table.concat(t, ";") end)()""")
+check(route49 == "Sayoc:2ha,sta,dag,fis,thr;Archibald:1hs,2hs,pol,cbw;Ansekhwa:gun",
+      "weapons: a Horde Hunter's route, the master who teaches the most first: %s" % route49)
+route49 = w49.clients[LEAD].eval("""(function() local _, _, missing = PR.WeaponSkillCounts("MAGE", { known = true,
+    skills = {} })
+    local t = {} for _, stop in ipairs(PR.WeaponRoute(missing, nil)) do
+        local c = {} for _, w in ipairs(stop.skills) do c[#c + 1] = w.code end
+        t[#t + 1] = (stop.master and stop.master.name or "-") .. ":" .. table.concat(c, ",") end
+    return table.concat(t, ";") end)()""")
+check(route49 == "-:1hs,sta,dag,wnd", "weapons: without a known faction, one list with no master: %s" % route49)
+check(w49.clients[LEAD].eval('PR.WeaponSkillCounts("DEATHKNIGHT", { known = true, skills = {} })') is None,
+      "weapons: a class AllSet has no list for counts nothing")
+w49b = World([dict(m_, level=18) if m_["name"] == B49 else m_ for m_ in weapons_party()])
+w49b.slash(LEAD, ""); w49b.run(10)
+w49b.open(LEAD, B49)
+w49b.details(LEAD)
+t49 = w49b.hover(LEAD, "Talents/Weapon skills", 0)
+check(t49 is not None and "    Polearms  Level 20" in t49[0],
+      "weapons: below level 20, Polearms says the level it needs: %r" % (t49 and t49[0],))
+w49c = World([dict(m_, spells=[], no_spellbook=True) if m_["name"] == B49 else m_ for m_ in weapons_party()])
+check(w49c.g(B49).PR.OwnRow("weaponSkills").value == "unknown-api", "weapons: without the spellbook API: unknown-api")
+w49c.slash(LEAD, ""); w49c.run(10)
+w49c.open(LEAD, B49)
+check(w49c.details(LEAD)["rows"]["Talents/Weapon skills"] == "Unknown, the game didn't say",
+      "weapons: the game didn't say: %r" % w49c.details(LEAD)["rows"].get("Talents/Weapon skills"))
+# The debug panel: the facts, every known skill by name
+d49 = open_panel(w49, LEAD, B49)
+check(re.search(r"Weapon skills = One-Handed Maces, One-Handed Swords, Two-Handed Swords, Daggers, Bows, Shield · ",
+                d49["groups"][2]) is not None, "weapons: debug panel: " + d49["groups"][2])
+
+# 50. Slots the player can't use (Holger's pick B, 4 Dec 2026): an empty Ranged slot with none of Bows, Crossbows,
+# Guns, Thrown and Wands learned is dimmed in a dashed frame with no level, its tooltip says so and lists what the class
+# could learn ("<Class>: none to learn" without any), and it never counts in Condition. Not without the weaponSkills
+# row, and not with a Pawn upgrade for the slot in the bags.
+cu = w49.clients[LEAD]
+unusable = cu.eval("""function(class, codes, slot, upgrade, noRow)
+    local g = "Player-0-UNUSE"
+    PR.Put(g, "game.classFile", class, "local")
+    local skills = {} for c in (codes or ""):gmatch("[^,]+") do skills[c] = true end
+    PR.__RowOrig = PR.__RowOrig or PR.Row
+    local orig = PR.__RowOrig
+    PR.Row = function(guid, name)
+        if guid == g and name == "weaponSkills" then return not noRow and { known = true, skills = skills } or nil end
+        if guid == g and name == "pawn" then return { known = true, slots = upgrade and { [18] = true } or {} } end
+        return orig(guid, name) end
+    local r = PR.UnusableSlot(g, slot or 18)
+    return r and table.concat(r, ",") end""")
+check([unusable("WARRIOR", "1hs,shd"), unusable("MAGE", "sta"), unusable("PALADIN", "shd"), unusable("HUNTER", "")]
+      == ["Bows,Crossbows,Guns,Thrown", "Wands", "", "Bows,Crossbows,Guns,Thrown"],
+      "unusable: no ranged skill: the ranged weapons the class could learn, none for a Paladin")
+check([unusable("WARRIOR", "gun"), unusable("PRIEST", "wnd"), unusable("WARRIOR", "", 17),
+       unusable("WARRIOR", "", 18, True), unusable("WARRIOR", "", 18, False, True)] == [None] * 5,
+      "unusable: not with a ranged skill, not the off hand, not with a Pawn upgrade, not without the row")
+cu.execute("PR.Row = PR.__RowOrig")
+# In the panel: Borin, a Warrior with no ranged skill; Arin, a Paladin
+w50 = World([dict(m_, spells=[201, 198, 9116]) if m_["name"] == B49 else m_ for m_ in weapons_party()])
+w50.slash(LEAD, ""); w50.run(10)
+w50.open(LEAD, B49)
+dp50 = w50.details(LEAD)
+c50 = dp50["doll"][18]
+check(c50["dashed"] and c50["dimmed"] and c50["text"] == "" and c50["bar"] is None,
+      "unusable: dimmed in a dashed frame, no level, no bar: %r" % c50)
+t50 = w50.hover(LEAD, "Equipment/", -18)
+check(t50 == (["Ranged", "No weapon skill for it", "Bows, Crossbows, Guns, Thrown: not learned"],
+              [(0.6, 0.6, 0.6), (1, 1, 1), (0.6, 0.6, 0.6)]),
+      "unusable: the tooltip names what the Warrior could learn: %r" % (t50,))
+check(not w50.g(LEAD).PR.FillableSlot(w50.guid(B49), 18), "unusable: and it doesn't count in Condition")
+w50.open(LEAD, LEAD)
+w50.details(LEAD)
+t50 = w50.hover(LEAD, "Equipment/", -18)
+check(t50 is not None and t50[0] == ["Ranged", "No weapon skill for it", "Paladin: none to learn"],
+      "unusable: a Paladin has none to learn: %r" % (t50,))
+w50.open(LEAD, "Cira Moonwhisper")
+check(w50.details(LEAD)["doll"][18]["dashed"], "unusable: a Druid's empty Ranged slot too")
+w49.open(LEAD, B49)
+check(not w49.details(LEAD)["doll"][18]["dashed"], "unusable: a Warrior with Bows: an ordinary empty slot")

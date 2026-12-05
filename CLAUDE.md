@@ -67,27 +67,28 @@ There are no libraries. Players are matched by GUID.
 ```
 pip install lupa pillow==13.0.0
 python tests/run_tests.py                 # prints only failed checks and "N passed, M failed"; -v prints every check
+python tests/run_tests.py bags_equipment  # one test file, or several (names from tests/areas/)
 python tests/visual_report.py            # the pictures against tests/visual/golden (--update to take them)
 ```
 
-`tests/mock.lua` is a fake WoW client; `tests/run_tests.py` runs one copy of the add-on per simulated player with a shared fake network and clock, and also runs `tests/cache_tests.py`, `tests/client_check_tests.py`, `tests/tests_changed_tests.py`, `tests/release_notes_tests.py` and the visual tests (`tests/visual.py`, which write `tests/visual/out/screens.json` for `tests/visual_report.py`). The **Tests** workflow runs them, `visual_report.py` and `luacheck .` (settings in `.luacheckrc`; a new game API goes in its `read_globals`) on every push. **`docs/TESTING.md`** has what each covers, the performance budgets with their history and the "Not covered by the tests" list.
+`tests/mock.lua` is a fake WoW client; `tests/harness.py` runs one copy of the add-on per simulated player with a shared fake network and clock (`World`), and holds the check functions and shared helpers. The tests are in `tests/areas/`, one file per area (group check, add-ons, details panel, budgets, network ...; the visual tests are `screens.py`, which runs `tests/visual.py` and writes `tests/visual/out/screens.json` for `tests/visual_report.py`), plus the unit test files `tests/cache_tests.py`, `tests/client_check_tests.py`, `tests/tests_changed_tests.py`, `tests/release_notes_tests.py` and `tests/version_tests.py`. `tests/run_tests.py` runs every file in its own process, several at once; each file builds its own groups and needs nothing from another, and an error stops only its own file. A new test goes into the file of its area. The **Tests** workflow runs them, `visual_report.py` and `luacheck .` (settings in `.luacheckrc`; a new game API goes in its `read_globals`) on every push. **`docs/TESTING.md`** has what each covers, the performance budgets with their history and the "Not covered by the tests" list.
 
-The full run takes about a minute and a half. While fixing a failure, keep its output out of the conversation: read the summary line and the FAIL lines only.
+The full run takes about 45 seconds. While fixing a failure, keep its output out of the conversation: read the summary line and the FAIL lines only.
 
 ### Which tests a change needs (Holger, 3 Dec 2026)
 
 Every change to code (Lua, `AllSet.toc`, `Media/`, `scripts/`) comes in the same pull request with the tests that cover it, of each kind that applies (in full in `docs/TESTING.md`):
 
-- **Unit**: one function or one file against values built by hand (`tests/cache_tests.py`, the script tests, checks in `run_tests.py` that call one `PR.` function). Needed for every new or changed function that computes something.
-- **Integration**: several simulated players in `tests/run_tests.py`. Needed for anything that sends, hears, caches or shows another player's state, and for every bug fixed (a test that fails without the fix).
-- **Visual**: layout checks in `run_tests.py` and `tests/visual.py`, golden images in `tests/visual/golden/`. Needed for every change to a badge, panel, button, tab, tooltip or chat line; a new screen gets a screen in `tests/visual.py` and a step in `/allset selftest`. A change that alters a picture on purpose runs `python tests/visual_report.py --update` and commits `tests/visual/golden/`.
+- **Unit**: one function or one file against values built by hand (`tests/cache_tests.py`, the script tests, checks in `tests/areas/` that call one `PR.` function). Needed for every new or changed function that computes something.
+- **Integration**: several simulated players, in the file of its area in `tests/areas/`. Needed for anything that sends, hears, caches or shows another player's state, and for every bug fixed (a test that fails without the fix).
+- **Visual**: layout checks in `tests/areas/` and `tests/visual.py`, golden images in `tests/visual/golden/`. Needed for every change to a badge, panel, button, tab, tooltip or chat line; a new screen gets a screen in `tests/visual.py` and a step in `/allset selftest`. A change that alters a picture on purpose runs `python tests/visual_report.py --update` and commits `tests/visual/golden/`.
 - **In game only**: what the fake client can't know goes on the "Not covered by the tests" list in `docs/TESTING.md`, in the same pull request.
 
 Existing tests follow the code: a change that alters behaviour updates the tests that describe the old behaviour (never loosens a check only to get it green), and deletes the tests of behaviour AllSet no longer has. The pull request lists each deleted test with a one-line reason ("tested the `durability` row, replaced by `equipment`").
 
 Checked on every pull request: its template (`.github/pull_request_template.md`) asks which tests were added, updated or deleted, and `scripts/tests_changed.py` fails a change to code with no change under `tests/` (run it by hand: `python scripts/tests_changed.py origin/main`). A pure refactor, with no change in behaviour, says so in the pull request and carries the label `no-tests-needed`. Documentation, the changelog and workflows need no test change.
 
-Performance budgets (messages, work per frame, memory) are the "Performance" tests at the end of `run_tests.py`, listed with their history in `docs/TESTING.md`. A change that breaks one needs a reason, not a higher number, and the reason goes into that list.
+Performance budgets (messages, work per frame, memory) are the tests in `tests/areas/budgets.py` and `tests/areas/memory.py`, listed with their history in `docs/TESTING.md`. A change that breaks one needs a reason, not a higher number, and the reason goes into that list.
 
 ## Git and releases
 

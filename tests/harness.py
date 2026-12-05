@@ -1,0 +1,841 @@
+"""The harness every test file runs on: the protocol as the tests know it, the simulated group (World: one copy of the
+add-on per player on tests/mock.lua, a shared fake network and clock), the check functions and the helpers the test
+files share. tests/run_tests.py runs each file in tests/areas/ (and the unit test files) with these names in scope.
+"""
+import heapq
+import importlib.util
+import math
+import os
+import random
+import re
+import sys
+from lupa import lua51
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+# The add-on the simulated players load: the repository, or a folder given on the command line, such as the packaged
+# .release/AllSet the Release workflow tests before it uploads (docs, scripts and the changelog are read from REPO);
+# run_tests.py hands it over in ALLSET_ADDON_DIR
+ADDON_DIR = os.environ.get("ALLSET_ADDON_DIR") or REPO
+MOCK = open(os.path.join(HERE, "mock.lua")).read()
+results = []
+ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
+
+
+def check(cond, name, detail=None):
+    """One check. name says what must hold and stays the same from run to run; detail (printed under a failed check
+    only) says what was found, so values go there, not into the name."""
+    if detail is not None and not isinstance(detail, str):
+        detail = repr(lua_plain(detail))
+    results.append((bool(cond), name, detail))
+
+
+def lua_plain(v, depth=6):
+    """A value as a failure line shows it: a Lua table as a list (keys 1..n) or a dict, nested tables too, so a
+    detail never prints a table's address"""
+    if lua51.lua_type(v) == "table":
+        if depth <= 0:
+            return "{...}"
+        d = {k: lua_plain(x, depth - 1) for k, x in v.items()}
+        if d and all(isinstance(k, int) for k in d) and sorted(d) == list(range(1, len(d) + 1)):
+            return [d[i] for i in range(1, len(d) + 1)]
+        return d
+    if lua51.lua_type(v) is not None:
+        return "<Lua %s>" % lua51.lua_type(v)
+    if isinstance(v, dict):
+        return {k: lua_plain(x, depth - 1) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return type(v)(lua_plain(x, depth - 1) for x in v)
+    return v
+
+
+def differences(got, expected):
+    """What differs between two values, in words: the keys of two dicts that differ, or both values"""
+    if isinstance(got, dict) and isinstance(expected, dict):
+        out = []
+        for k in sorted(set(got) | set(expected), key=repr):
+            if k not in got:
+                out.append("%r missing (expected %r)" % (k, expected[k]))
+            elif k not in expected:
+                out.append("%r not expected (got %r)" % (k, got[k]))
+            elif got[k] != expected[k]:
+                out.append("%r: expected %r, got %r" % (k, expected[k], got[k]))
+        return "; ".join(out)
+    return "expected %r, got %r" % (expected, got)
+
+
+def check_eq(got, expected, name):
+    """got must equal expected; Lua tables are compared as the lists and dicts they hold. A failure prints what was
+    expected and what came."""
+    got, expected = lua_plain(got), lua_plain(expected)
+    check(got == expected, name, None if got == expected else differences(got, expected))
+
+
+def check_all(name, **parts):
+    """Every part must hold; a failure names the parts that didn't: check_all("bags: ...", free=f == 3, total=t == 16)"""
+    false = [k for k, v in parts.items() if not v]
+    check(not false, name, "false: " + ", ".join(false) if false else None)
+
+
+# ---------------------------------------------------------------------------
+# Protocol 3 as the tests know it (docs/PROTOCOL.md, Messages.lua): written here on its own, not taken from the add-on,
+# so a change to the wire format fails these tests until both agree.
+#   Q;3;<sender>;<checkId>;<ids>;<fingerprints>
+#   H;3;<sender>;<checkId>;<version>;<fingerprints>     a hello (checkId empty) or the answer to that query
+#   F;3;<sender>;<fingerprints of the items that changed>
+#   K;3;<sender>;<key>;<ids>
+#   I;3;<sender>;<key>;<fp>;<part>/<parts>;<value>
+# <sender> and the ids are the last 8 characters of a GUID. Fingerprints are key=fp, comma-separated; an inline value
+# travels in place of its fingerprint, unknown values as ? (unknown), ?a (api), ?s (secret), ?l (locale).
+# ---------------------------------------------------------------------------
+PROTOCOL = "3"
+KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "e": "equipment", "r": "reagents", "f": "food",
+        "p": "petFood", "b": "bagList", "c": "bagContents", "l": "foodList", "w": "pawn", "n": "trainer", "x": "spells",
+        "k": "weaponSkills", "g": "talents"}
+KEY_OF = {v: k for k, v in KEYS.items()}
+WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
+               "H": ("protocol", "id", "checkId", "version", "fingerprints"),
+               "F": ("protocol", "id", "fingerprints"),
+               "K": ("protocol", "id", "item", "ids"),
+               "I": ("protocol", "id", "item", "fp", "part", "value")}
+UNKNOWN_WIRE = {"?": "unknown", "?a": "unknown-api", "?s": "unknown-secret", "?l": "unknown-locale"}
+
+
+def wire(m):
+    """A message as protocol 3 defines it: (type, {field: value}), item keys turned into item names, the fingerprints
+    field into {item name: fp or inline value}; (None, {}) for anything else"""
+    kind = m[:1]
+    names = WIRE_FIELDS.get(kind)
+    if not names or m[1:2] != ";":
+        return None, {}
+    parts = m[2:].split(";", len(names) - 1)
+    t = dict(zip(names, parts))
+    if "item" in t:
+        t["item"] = KEYS.get(t["item"], "?" + t["item"])
+    if "fingerprints" in t:
+        fps = {}
+        for x in t["fingerprints"].split(","):
+            if "=" in x:
+                k, v = x.split("=", 1)
+                fps[KEYS.get(k, "?" + k)] = UNKNOWN_WIRE.get(v, v)
+        t["fingerprints"] = fps
+    return kind, t
+
+
+def is_query(m, everyone=None):
+    """A query; everyone=True: to everyone, False: to the players named (asked again)"""
+    k, t = wire(m)
+    return k == "Q" and (everyone is None or (t.get("ids", "") == "") == everyone)
+
+
+def is_answer(m):
+    """An answer: a hello that carries the id of the query it answers"""
+    k, t = wire(m)
+    return k == "H" and t.get("checkId", "") != ""
+
+
+def is_hello(m):
+    """A hello of the heartbeat, a join or a load: no check id"""
+    k, t = wire(m)
+    return k == "H" and t.get("checkId", "") == ""
+
+
+def is_kind(m, kind, item=None):
+    """A message of this type (F, K, I), about this item (its name in Items.lua) for K and I"""
+    k, t = wire(m)
+    return k == kind and (item is None or t.get("item") == item)
+
+
+def fps_of(m):
+    """The fingerprints a Q, H or F message carries: {item name: fingerprint or inline value}"""
+    return wire(m)[1].get("fingerprints", {})
+
+
+def kind_letter(m):
+    """Q, A (an answer), H (a hello), F, K, I"""
+    return "A" if is_answer(m) else m[:1]
+
+
+def trainer_table(lua, t):
+    """A trainer window for the fake client: dict(tradeskill, services=[dict(name, rank, kind, level, cost, reqs)]).
+    rank is what the trainer window shows; Forever's API doesn't give it (AllSet reads it from the requirement)."""
+    services = []
+    for x in t["services"]:
+        x = dict(x)
+        if "reqs" in x:
+            x["reqs"] = lua.table_from([lua.table_from(list(r)) for r in x["reqs"]])
+        services.append(lua.table_from(x))
+    return lua.table_from({"tradeskill": t.get("tradeskill", False), "services": lua.table_from(services)})
+
+
+def key_of(m):
+    """A member's name for whispers and the World's key: "Name", or "Name-Realm" for a player from another realm"""
+    return m["name"] + ("-" + m["realm"] if m.get("realm") else "")
+
+
+DEFAULT_REQUIRED = ["Pawn", "Questie"]      # the required add-ons AllSet ships with (Rules.lua)
+
+
+def saved(g, key):
+    """What the saved file holds for a setting, None when nothing: AllSetDB[part][key] (Settings.lua)"""
+    part = next(d.part for d in g.PR.SETTINGS.values() if d.key == key)
+    t = g.AllSetDB[part]
+    return None if t is None else t[key]
+
+
+def lua_list(t):
+    return [] if t is None else list(t.values())
+
+
+class World:
+    def __init__(self, members, raid=False, version="1", net=None):
+        # members: list of dicts name, cls, addon(bool), online(bool), realm, subgroup
+        # net: a flaky or slow network: dict(loss=0.2 (each message to each receiver), latency=(0.5, 3.0) seconds,
+        # seed=1). Messages with different latencies overtake each other. None: instant, in order, never lost.
+        self.now = 0.0
+        self.raid = raid
+        self.members = members
+        self.outbox = []        # sent this frame, not yet on the wire
+        self.wire = []          # heap of (due, seq, receiver, p, m, ch, sender): on their way to one receiver
+        self._heard = set()     # clients that heard a message in this deliver (run() asks their next timer again)
+        self.seq = 0
+        self.net = net or {}
+        self.rng = random.Random(self.net.get("seed", 1))
+        self.lost = 0
+        self.loading = set()    # clients behind a loading screen: they miss every message
+        self.suspended = {}     # clients whose computer sleeps: their timers stop, messages wait for them
+        self.known = {}         # every client's member, also while they are out of the group
+        self.chat = []          # (sender, msg, channel)
+        self.sent = []          # all addon messages
+        self.clients = {}
+        for i, m in enumerate(members):
+            m.setdefault("online", True)
+            m.setdefault("guid", "Player-1-%08d" % (i + 1))
+        for i, m in enumerate(members):
+            if m["addon"] and m["online"]:
+                self.clients[key_of(m)] = self._client(i, version)
+
+    def _roster(self, lua, members=None):
+        keys = ("level", "role", "map", "near", "unseen", "afk", "dnd", "dead", "ghost", "splitName", "realm", "faction")
+        rows = []
+        for i, m in enumerate(members or self.members):
+            d = {"name": m["name"], "guid": m["guid"], "class": m["cls"], "online": m["online"],
+                 "subgroup": m.get("subgroup", i // 5 + 1)}
+            for k in keys:
+                if k in m:
+                    d[k] = m[k]
+            rows.append(lua.table_from(d))
+        return lua.table_from(rows)
+
+    def _client(self, idx, version, alone=False):
+        lua = lua51.LuaRuntime()
+        g = lua.globals()
+        g.ADDON_DIR = ADDON_DIR
+        g.ROSTER = self._roster(lua)
+        g.ME = idx + 1
+        g.RANDOM_SEED = self.net.get("seed", 1) * 1000 + idx + 1     # each client's own math.random (mock.lua)
+        g.RAID = self.raid
+        if alone:                                   # the game hasn't reported the group yet
+            g.ROSTER = lua.table_from([self._roster(lua)[idx + 1]])
+            g.ME, g.RAID = 1, False
+        g.NOW = self.now
+        g.COMBAT = False
+        g.VERSION_STR = version
+        installed = [dict(folder="AllSet", title="AllSet", state="loaded")]
+        for folder, state in self.members[idx].get("addons", {}).items():
+            # a state, or { state, title, version, category, deps }: what the add-on's TOC says
+            a = dict(folder=folder, title=folder, state=state) if isinstance(state, str) else {"folder": folder, "title": folder, **state}
+            if "deps" in a:
+                a["deps"] = lua.table_from(a["deps"])
+            installed.append(a)
+        g.ADDONS = lua.table_from([lua.table_from(a) for a in installed])
+        g.UNSPENT = self.members[idx].get("unspent", 0)
+        g.TALENTS_MISSING = self.members[idx].get("no_talents", False)
+        if "bags" in self.members[idx]:
+            g.BAGS = lua.table_from({k: lua.table_from(v) for k, v in self.members[idx]["bags"].items()})
+        g.BAGS_MISSING = self.members[idx].get("no_bags", False)
+        if "durability" in self.members[idx]:
+            g.DURABILITY = lua.table_from({k: lua.table_from(v) for k, v in self.members[idx]["durability"].items()})
+        g.DURABILITY_MISSING = self.members[idx].get("no_durability", False)
+        if "equipped" in self.members[idx]:
+            g.EQUIPPED = lua.table_from(self.members[idx]["equipped"])
+        g.ITEM_LEVEL_MISSING = self.members[idx].get("no_item_level", False)
+        g.EQUIPMENT_MISSING = self.members[idx].get("no_equipment", False)
+        if "req" in self.members[idx]:      # the level each item ID requires, as this client's game knows it
+            g.REQ_LEVEL = lua.table_from(self.members[idx]["req"])
+        if "contents" in self.members[idx]:
+            g.CONTENTS = lua.table_from({bag: lua.table_from({slot: lua.table_from(v) for slot, v in slots.items()})
+                                         for bag, slots in self.members[idx]["contents"].items()})
+        g.LOCALE = self.members[idx].get("locale")
+        g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
+        g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
+        g.SIDE_TABS = self.members[idx].get("side_tabs", 6)     # the character window's side tabs, as Forever's: how many
+        g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
+        g.GAME_SLOT_FRAMES = self.members[idx].get("slot_frames", False)    # the character window's slot frames
+        if self.members[idx].get("pet"):
+            g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
+                                    "diet": lua.table_from(self.members[idx]["pet"][1])})
+        g.PET_API_MISSING = self.members[idx].get("no_pet_api", False)
+        m = self.members[idx]
+        g.SPELLS = lua.table_from({s: True for s in m.get("spells", [])})
+        g.ITEMS = lua.table_from(m.get("items", {}))
+        if "ammo" in m:
+            g.AMMO = lua.table_from(m["ammo"]) if m["ammo"] else False
+        g.SPELLBOOK_MISSING = m.get("no_spellbook", False)
+        if "book" in m:                     # the spellbook by name: [(name, rank)] or [(name, rank, future)]
+            g.BOOK = lua.table_from([lua.table_from(list(b)) for b in m["book"]])
+        if "trainer" in m:                  # the trainer window this player opens (TRAINER_SHOW)
+            g.TRAINER = trainer_table(lua, m["trainer"])
+        g.AMMO_SLOT_MISSING = m.get("no_ammo_slot", False)
+        if "talent_tabs" in m:              # the talent trees: [(groupID, name, icon)]
+            g.TALENT_TABS = lua.table_from([lua.table_from({"id": t[0], "name": t[1], "icon": t[2]}) for t in m["talent_tabs"]])
+        if "talent_nodes" in m:             # [(tab, tier, col, max, rank, spell, [index the arrow points to])]
+            g.TALENT_NODES = lua.table_from([lua.table_from({"tab": n[0], "tier": n[1], "col": n[2], "max": n[3],
+                                                             "rank": n[4], "spell": n[5],
+                                                             "to": lua.table_from(list(n[6]) if len(n) > 6 else [])})
+                                             for n in m["talent_nodes"]])
+        g.TALENT_TREES_MISSING = m.get("no_talent_trees", False)
+        if "spell_icons" in m:              # { spellID: False } for an icon the game hasn't loaded yet
+            g.SPELL_ICONS = lua.table_from(m["spell_icons"])
+        name = key_of(self.members[idx])
+        self.known[name] = self.members[idx]
+        g.NET_SEND = lambda p, m, ch, sender, target=None: self.outbox.append((p, m, ch, name, target))
+        g.CHAT_SEND = lambda m, ch: self.chat.append((name, m, ch))
+        # The leader's required add-ons: an empty list, as a leader who cleared it, so the scenarios about other rules
+        # aren't about Pawn and Questie; required=None for the list AllSet ships with (nothing saved yet)
+        req = m.get("required", [])
+        settings = {}
+        if req is not None:                 # saved as changes to the defaults (Settings.lua)
+            settings["requiredRemoved"] = lua.table_from([n for n in DEFAULT_REQUIRED if n not in req])
+            settings["requiredAdded"] = lua.table_from([n for n in req if n not in DEFAULT_REQUIRED])
+        if m.get("character_button"):       # the character sheet button is off by default
+            settings["characterButton"] = True
+        db = {"format": 1, "settings": lua.table_from(settings)}
+        if m.get("saved_window"):           # the window state an earlier session left (a reload): debugTab, debugPos
+            db["window"] = lua.table_from(m["saved_window"])
+        g.AllSetDB = lua.table_from(db)
+        if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
+            lua.execute(open(os.path.join(HERE, "visual.lua")).read())
+        lua.execute(MOCK)
+        if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
+            lua.execute(m["lua"])
+        return lua
+
+    def g(self, name):
+        return self.clients[name].globals()
+
+    def sync_roster(self, frames=True):
+        for name, lua in self.clients.items():
+            idx = next((i for i, m in enumerate(self.members) if key_of(m) == name), None)
+            if idx is None:                       # out of the group: alone
+                lua.globals().RAID = False
+                lua.globals().ROSTER = lua.table_from([self._roster(lua, [self.known[name]])[1]])
+                lua.globals().ME = 1
+                if frames:
+                    lua.globals().SETUP_FRAMES()
+                continue
+            lua.globals().RAID = self.raid
+            lua.globals().ROSTER = self._roster(lua)
+            lua.globals().ME = idx + 1
+            if frames:
+                lua.globals().SETUP_FRAMES()
+
+    def fire(self, name, event, *args):
+        g = self.g(name)
+        g.NOW = self.now
+        g.FIRE(event, *args)
+        self.deliver()
+
+    def guid(self, member):
+        return next(m["guid"] for m in self.members + list(self.known.values()) if key_of(m) == member)
+
+    def look(self, viewer, member):
+        """What the viewer's AllSet holds about the member's state, with the rules on top (PR.Look): None before the
+        first check"""
+        g = self.g(viewer)
+        g.NOW = self.now
+        g.TICK()
+        return g.LOOK_OF(self.guid(member))
+
+    def open(self, viewer, member):
+        """Open the member's details panel, then their debug panel: the debug panel as drawn"""
+        g = self.g(viewer)
+        g.NOW = self.now
+        g.TICK()
+        g.PR.ShowDetailsPanel(self.guid(member))
+        g.PR.ShowDebugPanel(self.guid(member))
+        return self.panel(viewer)
+
+    def panel(self, viewer):
+        """The open panel as drawn: {name, groups (one string per category), rows ("Category/Key" -> value), colors}"""
+        g = self.g(viewer)
+        g.NOW = self.now
+        g.PR.RefreshDebugPanel()
+        d = g.DEBUG_PANEL()
+        if d is None:
+            return None
+        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
+                "colors": dict(d.colors.items()), "bars": dict(d.bars.items()), "textColors": dict(d.textColors.items())}
+
+    def cache(self, viewer):
+        """The debug panel's Cache tab as one line, like the Cache category it replaced: "Cache: " and the Summary's
+        rows, then [Unknown values] and its rows, then the Reads and writes subcategories. Shows the tab and then
+        the Player tab again."""
+        g = self.g(viewer)
+        assert g.DEBUG_TAB("Cache"), "the debug panel has a Cache tab"
+        d = self.panel(viewer)
+        g.DEBUG_TAB("Player")
+        by = {x.split(":")[0]: x.split(": ", 1)[1] if ": " in x else x for x in d["groups"]}
+        return "Cache: %s; [Unknown values]; %s; %s" % (by["Summary"], by["Unknown values"], by["Reads and writes"])
+
+    def tab(self, viewer, name):
+        """The debug panel's tab named, as drawn (like panel()); the tab stays shown"""
+        assert self.g(viewer).DEBUG_TAB(name), "the debug panel has a %s tab" % name
+        return self.panel(viewer)
+
+    def details(self, viewer):
+        """The open details panel as drawn, like panel()"""
+        g = self.g(viewer)
+        g.NOW = self.now
+        g.PR.RefreshDetailsPanel()
+        d = g.DEBUG_PANEL("AllSetDetailsPanel")
+        if d is None:
+            return None
+        bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
+        tails = {k: v.tail for k, v in d.bars.items() if v.tail is not None}     # p.Bar's striped tail
+        icons = {k: v.split("\\")[-1] for k, v in d.icons.items()}
+        tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
+        segs = {k: [(s.r, s.g, s.b) for s in v.values()] for k, v in d.segs.items()}
+        f = g.AllSetDetailsPanel
+        doll = {}
+        if d.doll:
+            for c in d.doll.values():
+                doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "text": c.text, "dimmed": bool(c.dimmed),
+                              "border": tuple(round(x, 2) for x in c.border.values()) if c.border else None,
+                              "frame": [tuple(x.values()) for x in c.frame.values()],
+                              "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
+                              "dashed": bool(c.dashed),
+                              "bar": round(c.bar, 2) if c.bar is not False else None,
+                              "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
+                              "barAt": list(c.barAt.values()) if c.barAt else None,
+                              "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
+                              "fillW": c.fillW}
+        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
+                "bars": bars, "tails": tails, "icons": icons, "textColors": tcolors, "segs": segs,
+                "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
+
+    def hover(self, viewer, row, index):
+        """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""
+        t = self.g(viewer).DEBUG_HOVER(row, index, "AllSetDetailsPanel")
+        if t is None:
+            return None
+        return list(t.lines.values()), [tuple(round(x, 2) for x in c.values()) for c in t.colors.values()]
+
+    def prints(self, name):
+        return list(self.g(name).PRINTS.values())
+
+    def member(self, key):
+        return next(m for m in self.members if key_of(m) == key)
+
+    def _member_index(self):
+        """{member key: index in members}, built once per message instead of once per receiver"""
+        return {key_of(m): i for i, m in enumerate(self.members)}
+
+    def _reaches(self, sender, receiver, ch, target, idx=None):
+        """Whether a message on this channel reaches this receiver, as the game routes it"""
+        if receiver == sender:
+            return ch != "WHISPER"                # the game echoes group messages to their sender
+        if ch == "WHISPER":
+            return receiver == target             # a whisper reaches only its target ("Name" or "Name-Realm")
+        idx = idx if idx is not None else self._member_index()
+        if sender not in idx or receiver not in idx:
+            return False                          # not in the group (any more)
+        if ch == "PARTY" and self.raid:           # in a raid, PARTY reaches only your own subgroup
+            sub = lambda k: self.members[idx[k]].get("subgroup", idx[k] // 5 + 1)
+            return sub(sender) == sub(receiver)
+        return True
+
+    def deliver(self):
+        """Put this frame's messages on the wire and hand over every message that has arrived by now.
+        The wire is a heap ordered by (arrival, sequence): the earliest message goes first, as before, without
+        searching every message in flight each time."""
+        waiting = []                              # due, but its receiver sleeps: back on the wire afterwards
+        while True:
+            while self.outbox:
+                p, m, ch, sender, target = self.outbox.pop(0)
+                self.sent.append((sender, m, ch))
+                ALL_SENT.append((m, ch, self.guid(sender)))
+                idx = self._member_index()
+                for name in list(self.clients):
+                    if not self._reaches(sender, name, ch, target, idx):
+                        continue
+                    if name != sender and self.rng.random() < self.net.get("loss", 0):
+                        self.lost += 1
+                        continue
+                    lat = self.net.get("latency")
+                    due = self.now + (self.rng.uniform(*lat) if lat and name != sender else 0)
+                    self.seq += 1
+                    heapq.heappush(self.wire, (due, self.seq, name, p, m, ch, sender))
+            x = None
+            while self.wire and self.wire[0][0] <= self.now + 1e-9:
+                y = heapq.heappop(self.wire)
+                if y[2] in self.suspended:
+                    waiting.append(y)
+                else:
+                    x = y
+                    break
+            if x is None:
+                break
+            _, _, name, p, m, ch, sender = x
+            lua = self.clients.get(name)
+            if lua is None or name in self.loading:
+                continue                          # left the game, or behind a loading screen: missed
+            lua.globals().NOW = self.now
+            lua.globals().FIRE("CHAT_MSG_ADDON", p, m, ch, sender)
+            self._heard.add(name)
+        for y in waiting:
+            heapq.heappush(self.wire, y)
+
+    def _next_wire(self, end):
+        """When the next message reaches a client that isn't asleep, if before end; None otherwise"""
+        if not self.suspended:
+            t = self.wire[0][0] if self.wire else None
+        else:
+            t = min((x[0] for x in self.wire if x[2] not in self.suspended), default=None)
+        return t if t is not None and t <= end + 1e-9 and t > self.now else None
+
+    def run(self, seconds):
+        """Run every client's timers and the wire for this many seconds. Each client's next timer is kept and asked
+        again only after that client ran a timer or heard a message (nothing else changes its timers meanwhile)."""
+        end = self.now + seconds
+        self._heard = set()
+        self.deliver()
+        nexts = {n: lua.globals().NEXT_DUE() for n, lua in self.clients.items()}
+        while True:
+            dues = [(nexts[n], n) for n in self.clients if n not in self.suspended]
+            dues = [(d, n) for d, n in dues if d is not None and d <= end + 1e-9]
+            wire = self._next_wire(end)
+            if not dues and wire is None:
+                break
+            t = min([d for d, _ in dues] + ([wire] if wire is not None else []))
+            self.now = max(self.now, t)
+            self._heard = set()
+            for d, n in dues:
+                if d <= self.now + 1e-9:
+                    g = self.clients[n].globals()
+                    g.NOW = self.now
+                    g.RUN_DUE()
+                    self._heard.add(n)
+                    break
+            self.deliver()
+            for n in self._heard:
+                if n in self.clients:
+                    nexts[n] = self.clients[n].globals().NEXT_DUE()
+        self.now = end
+        for lua in self.clients.values():
+            lua.globals().NOW = self.now
+
+    def run_only(self, name):
+        """Run this client's timers that are due by now, and nobody else's"""
+        g = self.g(name)
+        g.NOW = self.now
+        g.RUN_DUE()
+        self.deliver()
+
+    def suspend(self, name):
+        """The player's computer sleeps: its timers stop and messages wait for it"""
+        self.suspended[name] = self.now
+
+    def resume(self, name):
+        """It wakes up: every timer that came due while it slept runs at once, then the waiting messages arrive"""
+        self.suspended.pop(name)
+        g = self.g(name)
+        g.NOW = self.now
+        g.RUN_DUE()
+        self.deliver()
+
+    def settled(self):
+        """Nothing left on the wire and no client with a message in its send queue"""
+        return not self.wire and not self.outbox and all(
+            lua.globals().PR.QueueSize() == 0 for lua in self.clients.values())
+
+    def slash(self, name, msg):
+        g = self.g(name)
+        g.NOW = self.now
+        g.SlashCmdList.ALLSET(msg)
+        self.deliver()
+
+    def post(self, name):
+        """A click on [Post to group] in the chat line (there is no /allset post since 4 Dec 2026)"""
+        g = self.g(name)
+        g.NOW = self.now
+        g.PR.Post()
+        self.deliver()
+
+    def set_required(self, name, folders):
+        """The leader's required add-ons, as the config UI to come will set them (no /allset require since 4 Dec 2026)"""
+        lua = self.clients[name]
+        g = lua.globals()
+        g.NOW = self.now
+        g.PR.SetRequired(lua.table_from(list(folders)))
+        self.deliver()
+
+    def rule(self, name, rule, on, min_=None):
+        """A rule switched on or off, or the durability minimum set, as the config UI to come will (no commands since
+        4 Dec 2026)"""
+        g = self.g(name)
+        g.NOW = self.now
+        if min_ is not None:
+            g.PR.SetDurabilityMin(min_)
+        g.PR.SetRuleEnabled(rule, on)
+        self.deliver()
+
+    def require(self, name, *folders):
+        self.set_required(name, list(self.g(name).PR.Required().values()) + list(folders))
+
+    def last(self, name):
+        last = self.g(name).PR.last
+        if last is None:
+            return None
+        return {"installed": last.installed, "total": last.total,
+                "missing": list(last.missing.values()), "offline": list(last.offline.values()),
+                "notready": [x.name for x in last.notready.values()]}
+
+
+
+LINK = "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h"
+
+
+def routine(m):
+    """The heartbeat (a hello every 60 s) and a query asked again of players whose answer didn't arrive"""
+    return is_hello(m) or is_query(m, everyone=False)
+
+
+def news(sent):
+    """Messages sent, without the routine ones: (sender, message, channel)"""
+    return [x for x in sent if not routine(x[1])]
+
+
+def add_client(w, name, version="1", late_roster=False):
+    """late_roster: the game reports the group only after the login (the test fires PLAYER_ENTERING_WORLD, then
+    w.sync_roster() and GROUP_ROSTER_UPDATE)"""
+    idx = next(i for i, m in enumerate(w.members) if key_of(m) == name)
+    w.clients[name] = w._client(idx, version, alone=late_roster)
+    if not late_roster:
+        w.sync_roster()
+
+
+def party():
+    return [dict(name="Arin Lightbringer", cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall"),
+            dict(name="Borin Stonehand", cls="WARRIOR", addon=True, role="DAMAGER", level=20, map="Westfall", near=True),
+            dict(name="Cira Moonwhisper", cls="DRUID", addon=True, role="HEALER", level=19, map="Stormwind City"),
+            dict(name="Dax Ironfoot", cls="HUNTER", addon=False, role="DAMAGER", level=18, map="Westfall", near=True, afk=True),
+            dict(name="Eli Dawnshade", cls="PRIEST", addon=True, online=False, role="HEALER", level=20)]
+
+
+LEAD = "Arin Lightbringer"
+
+
+def V(o, path):
+    """A row's value without its source and age: "Online · local, 0 s ago" -> "Online" """
+    v = o["rows"].get(path)
+    return None if v is None else re.sub(r" · (local|network), [^;]*$", "", v)
+
+
+def G(o, name):
+    """A category as drawn, without sources and ages: "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); ..." """
+    for x in o["groups"]:
+        if x == name or x.startswith(name + ":") or x.startswith(name + " (closed)"):
+            return re.sub(r" · (local|network), [^;]*", "", x)
+    return None
+
+
+def addon_party(shipped=False):
+    p = party()
+    if shipped:                             # the leader's list as AllSet ships it, nothing saved yet
+        p[0]["required"] = None
+    p[0]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
+    p[1]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
+    p[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded"}
+    return p
+
+
+def talent_party():
+    p = addon_party()
+    p[2]["unspent"] = 2
+    return p
+
+
+SOLO = "Solo Person"
+
+
+def click_minimap(w, who):
+    g = w.g(who)
+    g.NOW = w.now
+    mb = g.PR.MinimapButton()
+    mb.sc.OnClick(mb, "LeftButton")
+    return w.details(who)
+
+
+def open_panel(w, viewer, member):       # open the panel directly
+    g = w.g(viewer)
+    g.NOW = w.now
+    g.PR.ShowDebugPanel(w.guid(member))
+    return w.panel(viewer)
+
+
+def bag_party():
+    p = party()
+    p[1]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
+                    2: dict(total=24, free=4, family=4, **{"class": 1, "sub": 1}),
+                    3: dict(total=18, free=18, family=1, **{"class": 11, "sub": 2}),
+                    4: dict(total=12, free=6, family=4, **{"class": 1, "sub": 1}),
+                    5: dict(total=30, free=29, **{"class": 1, "sub": 11})}
+    p[2]["no_bags"] = True
+    return p
+
+
+def pet_party():
+    p = party()[:4]
+    p[3].update(addon=True, level=40, pet=(40, ["Meat", "Fish"]))
+    # Boar meat (item level 7) is too far below a level 40 pet; sausage (25, Meat) and trout (45, Fish) count, bread
+    # isn't in the diet
+    p[3]["contents"] = {0: {1: [769, 20], 2: [3220, 5], 3: [4542, 10]}, 1: {4: [8365, 8]}}
+    return p
+
+
+def details_party():
+    p = party()
+    # Arin, paladin level 21 (mana): two normal bags and a reagent bag, buff and plain food, no drinks; shoulders
+    # with durability, a ring without
+    p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
+                    5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
+    # Healing Potion (level 12, 32% of 985 health), Lesser Mana Potion (14, 32% of 1000 mana) and Minor Mana Potion (5,
+    # 16%) fit level 21
+    p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
+    p[0]["durability"] = {3: [70, 70], 5: [20, 100]}
+    p[0]["equipped"] = {3: 27, 5: 25, 11: 22}
+    # the levels Arin's game says the items require: shoulders 20, chest 12, ring 5 (the others: none)
+    p[0]["req"] = {50003: 20, 50005: 12, 50011: 5}
+    # Borin, warrior level 20 (no mana): no drinks row
+    p[1]["contents"] = {0: {1: [4542, 4]}}
+    return p
+
+
+def tip_now(w, viewer):
+    """The tooltip as it is now, after the panel's next redraw"""
+    w.details(viewer)
+    return list(w.g(viewer).GameTooltip.lines.values())
+
+
+def kinds_sent(w, start, item=None):
+    return [m for _, m, _ in w.sent[start:] if item is None or wire(m)[1].get("item") == item]
+
+
+def play(w, viewer, seconds, step=0.25):
+    """Time passes as in the game: timers, messages, and the open details panel's OnUpdate every frame (step s)"""
+    g, t = w.g(viewer), 0.0
+    while t < seconds - 1e-9:
+        w.run(step)
+        t += step
+        f = g.AllSetDetailsPanel
+        if f.shown and f.sc.OnUpdate:
+            f.sc.OnUpdate(f, step)
+
+
+def refused(w):
+    total = 0
+    for lua in w.clients.values():
+        for v in lua.globals().REFUSED.values():
+            total += v
+    return total
+
+
+LONG = ["Some-Really-Long-AddOn-Folder-Name-Number-%02d" % i for i in range(10)]
+
+
+def big_raid(addons=True):
+    return [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True,
+                 addons={n: "loaded" for n in LONG} if addons else {}) for i in range(40)]
+
+
+RL = "Raider 00 Longlastname"
+
+
+def mismatches(w, viewer):
+    """Rows the viewer should hold and doesn't: (member, item) for every item the owner announced that this viewer knows,
+    held with the owner's own fingerprint right now"""
+    g = w.g(viewer)
+    bad = []
+    for m in w.members:
+        k = key_of(m)
+        if k == viewer or k not in w.clients or not m["online"]:
+            continue
+        owner = w.g(k)
+        for item in g.PR.ITEMS.values():
+            if not owner.PR.ITEM_BY_NAME[item.name] or item.onDemand:     # fetched only on hover (test 47b)
+                continue
+            own = owner.PR.OwnRow(item.name).fp
+            if own is None:
+                continue
+            e = g.PR.CacheEntry(m["guid"], item.name)
+            if g.PR.RowStatus(m["guid"], item.name) != "here" or e.fp != own:
+                bad.append((k, item.name))
+    return bad
+
+
+# Every class, in the order the raids of the tests fill them
+classes = ["WARRIOR", "MAGE", "PRIEST", "ROGUE", "DRUID", "HUNTER", "WARLOCK", "PALADIN", "SHAMAN"]
+
+
+def report_lines(res, verbose):
+    """The lines a run prints: every check with -v, otherwise only the failed ones, each failed one followed by its
+    detail, indented; then the summary line. An entry is (ok, name) or (ok, name, detail)."""
+    lines, passed, failed = [], 0, 0
+    for r in res:
+        ok, n, detail = (tuple(r) + (None,))[:3]
+        if not n:
+            continue
+        passed, failed = passed + bool(ok), failed + (not ok)
+        if verbose or not ok:
+            lines.append(("PASS " if ok else "FAIL ") + n)
+            if not ok and detail:
+                lines.append("     " + str(detail))
+    return lines + ["%d passed, %d failed" % (passed, failed)]
+
+
+open_debug_panel = open_panel
+
+
+# What the network and memory tests share
+def turn_on(w, who, folder):
+    """The player turns an add-on on and it loads (load on demand): their addons row changes without a reload"""
+    for a in w.g(who).ADDONS.values():
+        if a.folder == folder:
+            a.state = "loaded"
+    w.fire(who, "ADDON_LOADED", folder)
+
+
+def looks(w, viewer):
+    """What the viewer's state and chat say about every member"""
+    g = w.g(viewer)
+    g.NOW = w.now
+    return {key_of(m): g.PR.Look(m["guid"]) for m in w.members}
+
+
+
+
+def stuck(w, viewer):
+    """Work left over on the viewer's client: asks waiting, rows half arrived, messages in the queue"""
+    g = w.g(viewer)
+    return g.PR.asksWaiting, g.PR.RowsArriving(), g.PR.QueueSize(False)
+
+
+def roster_update(w):
+    w.sync_roster()
+    for n in list(w.clients):
+        w.fire(n, "GROUP_ROSTER_UPDATE")
+
+
+CIRA, BORIN, DAX, ELI = "Cira Moonwhisper", "Borin Stonehand", "Dax Ironfoot", "Eli Dawnshade"
+TRUTH = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing", ELI: "offline"}
