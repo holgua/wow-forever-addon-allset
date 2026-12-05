@@ -13,7 +13,6 @@ local PR = ns.PR
 local SLOT, GAP, COLS, PAD = 37, 3, 8, 14
 local HEAD_H, TITLE_H = 20, 30
 local WIDTH = 2 * PAD + COLS * SLOT + (COLS - 1) * GAP
-PR.BAG_WINDOW = { slot = SLOT, gap = GAP, cols = COLS, width = WIDTH }
 local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                      none = "Unknown" }
 local NOT_GIVEN = "Unknown, the game didn't say"
@@ -230,7 +229,7 @@ function PR.RefreshBagWindow()
 end
 
 -- A click on a Bags row: its bags, or closed when they already show
-function PR.ToggleBagWindow(guid, kind)
+function PR.ToggleBagWindow(kind)
     if f:IsShown() and f.kind == kind then f:Hide(); return end
     if PR.talentWindow then PR.talentWindow:Hide() end      -- the two windows take turns beside the panel
     f.kind = kind

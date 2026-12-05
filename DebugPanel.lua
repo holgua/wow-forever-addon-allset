@@ -27,15 +27,6 @@ local ROLE = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 local ROW_STATUS = { here = "Here", pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                      none = "None" }
 
--- "less than 1 min", "28 min", "1 h 5 min"
-function PR.Duration(seconds)
-    seconds = math.max(0, math.floor(seconds))
-    if seconds < 60 then return "less than 1 min" end
-    local m = math.floor(seconds / 60)
-    if m < 60 then return m .. " min" end
-    return ("%d h %d min"):format(math.floor(m / 60), m % 60)
-end
-
 
 -- "12 of 80 free (15%)". Rounded, but never 0% while a slot is free or 100% while one is taken.
 function PR.FreeText(free, total)
@@ -274,13 +265,8 @@ local function FoodGroup(guid)
         Row(rows, "Buff food", tostring(row.buff), guid, "food")
         Row(rows, "Plain food", tostring(row.food), guid, "food")
         if row.drinks then Row(rows, "Drinks", tostring(row.drinks), guid, "food") end
-        if not row.potions then                                              -- an AllSet from before potions
-            Row(rows, "Good health potions", ROW_STATUS.older, guid, "food")
-            if row.drinks then Row(rows, "Good mana potions", ROW_STATUS.older, guid, "food") end
-        else
-            Row(rows, "Good health potions", tostring(row.healthPotions), guid, "food")
-            if row.manaPotions then Row(rows, "Good mana potions", tostring(row.manaPotions), guid, "food") end
-        end
+        Row(rows, "Good health potions", tostring(row.healthPotions), guid, "food")
+        if row.manaPotions then Row(rows, "Good mana potions", tostring(row.manaPotions), guid, "food") end
     end
     PetFoodRow(rows, guid)
     return Grp("Consumables", rows)

@@ -41,10 +41,11 @@ check_package() {
   done < <(find "$dir/AllSet" -mindepth 1 -print0)
 }
 
-# Reads the repository's tag list and prints its versions, highest first: 1.10, 1.9, 1.0-beta, 0.12-alpha, 0.9-alpha.
+# Reads the repository's tag list and prints its versions, highest first: 126, 125-beta, 124-alpha, 0.12-alpha, 0.9-alpha
+# (one number since 5 Dec 2026, 0.N-alpha before; a single number is newer than every 0.N).
 # Tags, not GitHub's release list: the list once left out 0.20-alpha for more than 15 minutes after it was published.
 list_versions() {
-  grep -Eo '"ref": *"refs/tags/[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?"' \
+  grep -Eo '"ref": *"refs/tags/[0-9]+(\.[0-9]+)?(-[0-9A-Za-z]+)?"' \
     | sed 's/.*refs\/tags\/\([^"]*\)"/\1/' \
     | awk '{ split($0, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
     | sort -k1,1nr -k2,2nr -u | cut -d' ' -f3- || true
@@ -96,9 +97,11 @@ if [ -n "${ALLSET_PICK_ONLY:-}" ]; then
   exit 0
 fi
 
-# This copy's version. Raise it with every change to how the script works: an older copy then stops and
-# says to download the new one, instead of quietly doing what the old one did. The script never runs the new copy itself.
-SCRIPT_VERSION=3
+# This copy's version. Raise it with every change to how the script works: an older copy then replaces itself with
+# the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
+# so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
+# can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
+SCRIPT_VERSION=4
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh"
 [ -n "$DOWNLOADER" ] || fail "Needs curl or wget to download AllSet. Install one (sudo apt install curl) and run again. Nothing was changed."
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
@@ -111,8 +114,22 @@ else
 fi
 latest_version=$(printf '%s\n' "$latest_script" | sed -n 's/^SCRIPT_VERSION=\([0-9][0-9]*\)$/\1/p' | head -1 || true)
 if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
+  self="${BASH_SOURCE[0]:-}"
+  if [ -z "${ALLSET_UPDATED:-}" ] && [ -n "$self" ] && [ -f "$self" ] && [ -w "$self" ] && [ -w "$(dirname "$self")" ] \
+     && [ "$(printf '%s\n' "$latest_script" | head -1)" = "#!/bin/bash" ] \
+     && printf '%s\n' "$latest_script" | grep -qxF "SCRIPT_URL=\"$SCRIPT_URL\"" \
+     && [ "${#latest_script}" -lt 200000 ]; then
+    new_copy="$(dirname "$self")/.install-allset-new.$$"
+    # Written next to this copy, checked, then moved over it in one step: bash keeps reading the old file it has open.
+    if printf '%s\n' "$latest_script" > "$new_copy" && bash -n "$new_copy" 2>/dev/null && mv -f "$new_copy" "$self"; then
+      echo "Updated this install script to its newest copy (version $latest_version); running that now."
+      ALLSET_UPDATED=1 exec bash "$self" ${1+"$@"}
+    fi
+    rm -f "$new_copy"
+  fi
   echo "Error: This copy of the install script is out of date. Nothing was changed." >&2
   echo "Download the new one and run that instead: $SCRIPT_URL" >&2
+  echo "In the browser, right-click that link and choose Save Link As (or open it and press Ctrl+S), save it to Downloads in place of this copy, then run it as before: bash ~/Downloads/install-allset-linux.sh" >&2
   exit 1
 fi
 shopt -s nullglob

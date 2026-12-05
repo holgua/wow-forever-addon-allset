@@ -2148,16 +2148,6 @@ d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.search(r"; Good health potions = 9 · network, \d+ s ago; Good mana potions = 3 · network, \d+ s ago$", fg) is not None,
       "potions: the debug panel's counts with source and age: %r" % fg)
-# A food row from an AllSet before potions: three counts, the potion rows say older AllSet
-_cc.execute("AllSet.readFood = AllSet.ITEM_BY_NAME.food.read; AllSet.ITEM_BY_NAME.food.read = function() return '0,16,20' end")
-w41.now += 40; w41.run(0)
-w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
-gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
-dc = w41.details(LEAD)
-check(dc["rows"]["Consumables/Drinks"] == "20 left" and dc["rows"]["Consumables/Good health potions"] == "Unknown, older AllSet"
-      and dc["rows"]["Consumables/Good mana potions"] == "Unknown, older AllSet",
-      "potions: a row without potions from an older AllSet: %r" % dc["groups"])
-_cc.execute("AllSet.ITEM_BY_NAME.food.read = AllSet.readFood")
 for slot_ in _potions:
     gc41.CONTENTS[0][slot_] = None
 gc41.PR.RefreshOwnRows("food")
@@ -4538,6 +4528,10 @@ exec(compile(open(CLIENT_CHECK_TESTS).read(), CLIENT_CHECK_TESTS, "exec"))
 RELEASE_NOTES_TESTS = os.path.join(HERE, "release_notes_tests.py")
 exec(compile(open(RELEASE_NOTES_TESTS).read(), RELEASE_NOTES_TESTS, "exec"))
 
+# Version numbers, picked by the release: unit tests for scripts/version.py
+VERSION_TESTS = os.path.join(HERE, "version_tests.py")
+exec(compile(open(VERSION_TESTS).read(), VERSION_TESTS, "exec"))
+
 # The pull request check that code changes come with test changes: unit tests for scripts/tests_changed.py
 TESTS_CHANGED_TESTS = os.path.join(HERE, "tests_changed_tests.py")
 exec(compile(open(TESTS_CHANGED_TESTS).read(), TESTS_CHANGED_TESTS, "exec"))
@@ -4706,16 +4700,15 @@ t_ = wc_.hover(LEAD, "AddOns/Required", 0)
 check(t_ is not None and t_[0][1:] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
                                        "Pawn  Unknown", "Questie  v12.17.1"],
       "addons: the Required tooltip, the version from Questie's title too: %r" % (t_ and t_[0],))
-# a row from AllSet 0.95-alpha or older: grouped by name and cleaned up on the client that shows it
+# The owner's AllSet groups its add-ons and takes versions out of titles: the client that shows the row takes it as
+# sent (QuestieDB without ">N" is a main add-on of its own, a title stays whole)
 old_ = wc_.clients[LEAD].eval(
     """(function() local r = PR.DecodeRow(PR.ITEM_BY_NAME.addons,
-    "AllSet:L,MacroManager:L,MacroManagerData:L,PRR:L:PRR: Professions Recipes Reagents,Questie:L:Questie v12.17.1,"
-    .. "QuestieDB:L:QuestieDB v1.1.9,QuestieTrace:L:QuestieTrace v1.15.0")
+    "AllSet:L,MacroManager:L,MacroManagerData:L>2,Questie:L=v12.17.1,QuestieDB:L:QuestieDB v1.1.9,QuestieTrace:L>4")
     local t = {} for _, g in ipairs(r.groups) do t[#t + 1] = g.name .. "|" .. g.title .. "|" .. (g.version or "-") end
     return table.concat(t, ";") end)()""")
-check(old_ == "AllSet|AllSet|-;MacroManager|MacroManager|-;PRR|PRR: Professions Recipes Reagents|-;"
-              "Questie|Questie|v12.17.1",
-      "addons: an older AllSet's row is grouped by name and its titles' versions go to the tooltip here: %s" % old_)
+check(old_ == "AllSet|AllSet|-;MacroManager|MacroManager|-;Questie|Questie|v12.17.1;QuestieDB|QuestieDB v1.1.9|-",
+      "addons: the row is grouped as its owner sent it, nothing regrouped or cut here: %s" % old_)
 # unit: versions in titles, short names
 P_ = gc_.PR
 splits_ = {"Questie v12.17.1": ("Questie", "v12.17.1"), "QuestieDB v1.1.9": ("QuestieDB", "v1.1.9"),
@@ -5834,8 +5827,9 @@ check(ok3e is True and all(len(m) <= 255 for _, m, _ in w3e.sent),
 check(len(heard) == 30 and w3e.badge(LEAD, DAXW)[0] == "installed",
       "protocol 3: fingerprints that don't fit in one message follow in the next; the leader hears all 30 (%d)" % len(heard))
 
-# W6. Migration: an AllSet of 0.104-alpha (protocol 2) in the group, its messages exactly as it sends them. Its player
-# has AllSet, an older one; nothing is asked of them. Each side's messages to the other are ignored without harm.
+# W6. An AllSet before protocol 3 (0.104-alpha, protocol 2) in the group, its messages exactly as it sent them: its
+# layout has no sender id, so they are ignored without harm (Holger, 5 Dec 2026: no AllSet runs it any more). Its
+# player is No AllSet; nothing is asked of them.
 w3f = World(addon_party()[:3])
 w3f.clients.pop("Cira Moonwhisper")
 cira3 = w3f.guid("Cira Moonwhisper")
@@ -5847,12 +5841,10 @@ qid = wire([m for _, m, _ in w3f.sent if is_query(m)][-1])[1]["checkId"]
 w3f.g(LEAD).FIRE("CHAT_MSG_ADDON", "AllSet", "A;%s;2;0.104-alpha;%s;%s" % (qid, cira3, old_hello.split(";", 4)[4]), "PARTY",
                  "Cira Moonwhisper")
 w3f.run(3.5)
-o = w3f.open(LEAD, "Cira Moonwhisper")
-check(w3f.badge(LEAD, "Cira Moonwhisper")[0] == "installed" and V(o, "AddOns/Loaded add-ons") == "Unknown, older AllSet",
-      "migration: a protocol 2 AllSet has AllSet, its rows Unknown, older AllSet %r" % V(o, "AddOns/Loaded add-ons"))
-check(not any(is_kind(m, "K") and cira3[-8:] in m for _, m, _ in w3f.sent), "migration: nothing is asked of it")
-w3f.require(LEAD, "BugSack")
-check(w3f.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "migration: required add-ons can't be judged: not ready")
+check(w3f.badge(LEAD, "Cira Moonwhisper")[0] == "missing" and w3f.g(LEAD).PR.Get(cira3, "allset.protocol") is None,
+      "before protocol 3: its messages are ignored, its player No AllSet")
+check(not any(is_kind(m, "K") and cira3[-8:] in m for _, m, _ in w3f.sent), "before protocol 3: nothing is asked of it")
+check(w3f.badge(LEAD, "Borin Stonehand")[0] == "installed", "before protocol 3: the others are checked as usual")
 
 # ---------------------------------------------------------------------------
 # The description in the game's AddOns list (## Notes in AllSet.toc)

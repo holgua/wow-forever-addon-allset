@@ -212,14 +212,12 @@ end
 -- What the game shows about a member, from the cache. No formatting: display does that.
 --   zone (name or nil),
 --   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
---   offlineFor (seconds, or nil when unknown), level (or nil), class (localized), role ("TANK" ...)
+--   level (or nil), class (localized), role ("TANK" ...)
 local game = {}             -- reused: the panel asks twice a second and must not make garbage
 function PR.GameState(guid)
     local get = PR.Get
     game.zone = get(guid, "game.zone")
     game.status = get(guid, "game.status")
-    local since = get(guid, "game.offlineSince")
-    game.offlineFor = (game.status == "offline" and since) and (GetTime() - since) or nil
     game.level = get(guid, "game.level")
     game.class = get(guid, "game.class")
     game.role = get(guid, "game.role")
