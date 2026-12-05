@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "0.126-alpha", {
+        { "A tidier Spells to learn tooltip.", "The spells sit under a header per level, one line each with a small icon and the cost on the right, and the Training cost below them; costs show the game's gold, silver and copper coins, in the Weapon skills tooltip too." },
+    } },
     { "0.125-alpha", {
         { "The AllSet tab's tooltip is just \"AllSet\".", "The line \"Click: your details panel\" is gone." },
     } },
