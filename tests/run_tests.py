@@ -4409,15 +4409,18 @@ check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "
       "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
 lines = tip_now(w48, LEAD)
 colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
-Q, IND = "|TInterface\\Icons\\INV_Misc_QuestionMark:24:24|t ", "|TInterface\\Common\\spacer:1:24|t "
-check(lines == ["Spells to learn", "New since the last visit", Q + "Blizzard", IND + "Level 20 · 20s",
-                "|T135812:24:24|t Fireball (Rank 5)", IND + "Level 24 · 50s",
-                "Left at a visit", "|T135846:24:24|t Frostbolt (Rank 4)", IND + "Level 18 · 18s", "Training cost  88s"],
-      "trainer: the tooltip (variant C): each spell's icon and name, under it its level and cost, new since the visit "
-      "first, a spell the trainer gave no icon for a question mark, then the cost in all: %r" % lines)
-check(len(colors) > 7 and colors[2][:3] == (1, 0.3, 0.3) and colors[3][:3] == (0.5, 0.5, 0.5) and colors[7][:3] == (1, 1, 1),
-      "trainer: new ones red, ones left at a visit white, level and cost grey: %r" % colors)
-
+Q = "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t "
+SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
+check(lines == ["Spells to learn", "Level 18", "|T135846:16:16|t Frostbolt (Rank 4)  18" + SILVER, " ",
+                "Level 20, new since the last visit", Q + "Blizzard  20" + SILVER, " ",
+                "Level 24, new since the last visit", "|T135812:16:16|t Fireball (Rank 5)  50" + SILVER, " ",
+                "Training cost  88" + SILVER],
+      "trainer: the tooltip (Holger's pick A, 5 Dec 2026): a header per level, an empty line above each but the first, "
+      "a level that came in after the visit says so, each spell on one line with its icon and its cost in coins, a "
+      "spell the trainer gave no icon for a question mark, then an empty line and the cost in all: %r" % lines)
+check(len(colors) == 11 and colors[1][:3] == (1, 0.82, 0) and colors[4][:3] == (1, 0.3, 0.3)
+      and colors[2][:3] == (1, 1, 1) and colors[5][:3] == (1, 1, 1),
+      "trainer: a level header gold, a level new since the visit red, every spell white: %r" % colors)
 # The debug panel: the facts, with source and age
 d = open_panel(w48, LEAD, C48)
 check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
@@ -4502,8 +4505,12 @@ check([(x.name, x.rank, x.icon) for x in sp.spells.values()] == [("Frostbolt", "
       "trainer: the spell list decodes each icon, a spell without an icon or a rank too")
 check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
       == (12, 3, 0, 0), "trainer: rank numbers in any language")
-check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 1000000)] == ["0c", "5c", "1s 20c", "88s", "1g 14s", "100g"],
-      "trainer: money as the game counts it")
+GOLD, COPPER = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t", "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
+check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 12960, 1000000)]
+      == ["0" + COPPER, "5" + COPPER, "1" + SILVER + " 20" + COPPER, "88" + SILVER, "1" + GOLD + " 14" + SILVER,
+          "1" + GOLD + " 29" + SILVER + " 60" + COPPER, "100" + GOLD],
+      "trainer: money as the game counts it, with its coin icons, a coin left out at 0: %r"
+      % [g48.PR.Money(c) for c in (0, 120, 12960)])
 
 # The cache on its own: unit tests for Cache.lua
 CACHE_TESTS = os.path.join(HERE, "cache_tests.py")
@@ -4762,12 +4769,12 @@ check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talent
       "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
       % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10s",
-                                     "    Two-Handed Axes  10s", "    Two-Handed Maces  10s", "    Fist Weapons  10s",
-                                     "    Guns  10s", "Woo Ping, Stormwind", "    Polearms  1g", "    Staves  10s",
-                                     "    Crossbows  10s", "Bixi Wobblebonk, Ironforge", "    Thrown  10s", "Learned",
+check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10" + SILVER,
+                                     "    Two-Handed Axes  10" + SILVER, "    Two-Handed Maces  10" + SILVER, "    Fist Weapons  10" + SILVER,
+                                     "    Guns  10" + SILVER, "Woo Ping, Stormwind", "    Polearms  1" + GOLD, "    Staves  10" + SILVER,
+                                     "    Crossbows  10" + SILVER, "Bixi Wobblebonk, Ironforge", "    Thrown  10" + SILVER, "Learned",
                                      "    One-Handed Maces", "    One-Handed Swords", "    Two-Handed Swords",
-                                     "    Daggers", "    Bows", "Training cost  1g 80s"],
+                                     "    Daggers", "    Bows", "Training cost  1" + GOLD + " 80" + SILVER],
       "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
 w49.open(LEAD, LEAD)
 dp49 = w49.details(LEAD)
