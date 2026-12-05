@@ -252,9 +252,8 @@ end
 
 -- What it shows changed: another player, the row, or a talent's icon arriving
 local function Stamp(guid)
-    local e = PR.players[guid] and PR.players[guid].talents
     local icons = PR.CacheEntry(guid, "game.spellIcons")
-    return guid, PR.RowStatus(guid, "talents"), e and e.fp, icons and icons.updatedAt, PR.Get(guid, "game.displayName")
+    return guid, PR.RowStatus(guid, "talents"), PR.RowFp(guid, "talents"), icons and icons.updatedAt, PR.Get(guid, "game.displayName")
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed
