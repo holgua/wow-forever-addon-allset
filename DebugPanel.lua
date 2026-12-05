@@ -245,7 +245,8 @@ end
 
 -- Buff food, plain food, drinks, health potions, mana potions and Healthstones as the food row has them, raw (facts,
 -- no limits applied: Holger, 5 Dec 2026, the rules apply them): each required level with its count, "20 (level 45), 4
--- (level 5)", a potion with what it restores, "5 (level 35, restores 500)". Each row with the source and age of the
+-- (level 5)", a potion with what one restores, "5 (level 35, restores 500 health)" (a Rejuvenation Potion's
+-- health, the rules judge it by that). Each row with the source and age of the
 -- food row. No Drinks and no Mana potions row for a player without mana. Pet food last, for a hunter only, from the
 -- petFood row: the pet's level, then each item level with its count.
 local FOOD_KINDS = { { "Buff food", "buff" }, { "Plain food", "food" }, { "Drinks", "drink", true },
@@ -254,7 +255,8 @@ local function FoodEntries(row, kind)
     local order, sum = {}, {}          -- one part per required level and amount, by level (an item that is plain food
     for _, e in ipairs(row.entries) do -- and a drink is its own entry in the row)
         if e[kind] then
-            local text = e.amount and ("level %d, restores %d"):format(e.level, e.amount) or ("level %d"):format(e.level)
+            local text = e.amount and ("level %d, restores %d %s"):format(e.level, e.amount, e.health and "health" or "mana")
+                or ("level %d"):format(e.level)
             if not sum[text] then sum[text] = 0; order[#order + 1] = { text = text, level = e.level, amount = e.amount or 0 } end
             sum[text] = sum[text] + e.count
         end

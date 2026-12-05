@@ -109,8 +109,9 @@ check(d["groups"][3].split("; Pawn upgrades = ")[0] == ("Equipment: Head = Gear 
       and d["groups"][3].split("; Pawn upgrades = ")[1].startswith("No Pawn · network, "),
       "panel: equipment, every slot in order: item, item level, durability, Not equipped for an empty one: "
       + d["groups"][3])
-check(d["groups"][4] == "Consumables: Buff food = 0{N}; Plain food = 0{N}; Drinks = 0{N}; Good health potions = 0{N}; Good mana potions = 0{N}".replace("{N}", N),
-      "panel: food and drink, each count with its source and age: " + d["groups"][4])
+check(d["groups"][4] == ("Consumables: Buff food = None{N}; Plain food = None{N}; Drinks = None{N}; Health potions = None{N}; "
+                         "Mana potions = None{N}; Healthstones = None{N}").replace("{N}", N),
+      "panel: food and drink, each kind's raw numbers (none here) with the row's source and age: " + d["groups"][4])
 check(d["groups"][5] == "Reagents: Reagent = Rebirth seeds; Item IDs = 17034, 17035, 17036, 17037, 17038; "
       "Count = No spell uses it yet" + N + "; List version = 1",
       "panel: the class reagent, before Rebirth is learned: " + d["groups"][5])
@@ -163,7 +164,7 @@ check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ag
 head = lambda c: re.sub(r"Last update = [^;]*; ", "", c.split("; [Most read keys]")[0])
 check(head(w32.cache(LEAD)) == head(cache), "panel: the Cache tab is the same in every player's panel: " + w32.cache(LEAD))
 check(d["groups"][2:8] == ["Talents: Unspent talent points = None; Last class trainer visit = None; Spells to learn = None; Weapon skills = None", "Equipment: Equipped items = None",
-      "Consumables: Buff food = None; Plain food = None; Good health potions = None; Pet food = None",
+      "Consumables: Buff food = None; Plain food = None; Health potions = None; Healthstones = None; Pet food = None",
       "Reagents: Reagent = Ammo; Item IDs = The ammo slot's item; Count = None; List version = None",
       "Bags: Normal bags = None", "AddOns: Loaded add-ons = None"],
       "panel: no talents, equipment, food, reagent, bags or add-on row: %r" % d["groups"][2:8])

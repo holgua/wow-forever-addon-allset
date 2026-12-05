@@ -1102,11 +1102,14 @@ for n_ in (LEAD, "Borin Stonehand"):
     w47b.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 w47b.run(4)
 gb47b = w47b.g("Borin Stonehand")
-check(gb47b.PR.OwnRow("foodList").value == "3220:3:b,4542:14:f,4540:20:f:l,118:5:h:w9,929:2:h:34,5512:1:h:s,1710:1:h:h",
-      "tooltips: the food list: every food, drink and potion with its count, kinds and why it doesn't count, stacks "
-      "added up, no drinks without mana, Healthstones never counted, no bandage: %s" % gb47b.PR.OwnRow("foodList").value)
-check(gb47b.PR.OwnRow("food").value == "3,14,-,2,-", "tooltips: the food row counts what the list says counts: %s"
-      % gb47b.PR.OwnRow("food").value)
+check(gb47b.PR.OwnRow("foodList").value == "3220:3:b:15,4542:14:f:15,4540:20:f:1,118:5:h:1:80,929:2:h:12:320,5512:1:s:1,"
+      "1710:1:h:21:520", "tooltips: the food list: every food, drink, potion and Healthstone with its count, kinds, "
+      "required level and what a potion restores, stacks added up, no drinks without mana, no bandage: %s"
+      % gb47b.PR.OwnRow("foodList").value)
+check(gb47b.PR.OwnRow("food").value == "0_b:15:3,f:1:20,f:15:14,h:1:5:80,h:12:2:320,h:21:1:520,s:1:1"
+      and own_food_counts(w47b.clients["Borin Stonehand"]) == "3,14,-,2,-",
+      "tooltips: the food row has the same numbers by kind and level, sorted, and the rules count what the list's "
+      "tooltips count: %s" % gb47b.PR.OwnRow("food").value)
 check(gb47b.PR.OwnRow("bagList").value == "0:0:2/16,1:?:10/20,5:35000:4/6:1.11",
       "tooltips: the bag list: each bag, its item ID (0 the backpack, ? unknown), free and total slots, a special "
       "bag's type: %s" % gb47b.PR.OwnRow("bagList").value)
@@ -1168,30 +1171,40 @@ check([_g.PR.PotionAmount(x, w) for x, w in (("restores 90 to 150 mana and 112 t
                                                "mana"))]
       == [150, 120, 150, 120],
       "potions: the amount of one resource is the range right before its word (a Rejuvenation Potion names two)")
-_fit = lambda *a: list(_g.PR.PotionFit(*a))
+# PR.FoodFit (Rules.lua) for a health potion: amount, the player's maximum health and level, the potion's required level
+_fit_lua = w47b.clients[LEAD].eval("""function(amount, max, level, required)
+    local why, share = AllSet.FoodFit({ potion = true, health = true, amount = amount, level = required }, level, max, nil)
+    return { why, share }
+end""")
+_fit = lambda *a: (lambda t: [t[1], t[2]])(_fit_lua(*a))
 check(_fit(160, 1030, 22, 3) == [None, 16] and _fit(80, 1030, 22, 1) == ["w", 8] and _fit(100, 1000, 22, 1) == [None, 10]
       and _fit(None, 1030, 22, 3) == ["l", None] and _fit(160, None, 22, 3) == ["l", None]
       and _fit(160, None, 22, 7) == [None, None] and _fit(None, None, 22, 6) == ["l", None],
       "potions: count from 10% of the maximum, the share rounded; with no amount or maximum, 15 levels decide")
 p_pot = party()[:2]
 p_pot[1]["contents"] = {0: {1: [929, 1], 2: [858, 5], 3: [118, 3], 4: [2455, 2]}}
+p_pot[1]["level"] = 22                  # the leader sees him at 22 too: its rules count with its own view (1030 health)
 w_pot = World(p_pot)
 g_pot = w_pot.g("Borin Stonehand")
 g_pot.UnitLevel = w_pot.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
 g_pot.PR.RefreshOwnRows("food")
-check(g_pot.PR.OwnRow("food").value == "0,0,-,6,-" and g_pot.PR.OwnRow("foodList").value == "929:1:h:31,858:5:h:16,118:3:h:w8",
+check(own_food_counts(w_pot.clients["Borin Stonehand"]) == "0,0,-,6,-"
+      and g_pot.PR.OwnRow("foodList").value == "929:1:h:12:320,858:5:h:3:160,118:3:h:1:80",
       "potions: Holger's bags at level 22 (1030 health): the Healing Potion (31%%) and 5 Lesser Healing Potions (16%%) "
       "count, Minor Healing Potions (8%%) don't: %r %r" % (g_pot.PR.OwnRow("food").value, g_pot.PR.OwnRow("foodList").value))
+_raw_pot = g_pot.PR.OwnRow("food").value
 g_pot.HEALTH_SECRET = True
 g_pot.PR.RefreshOwnRows("food")
-check(g_pot.PR.OwnRow("food").value == "0,0,-,6,-", "potions: maximum health secret (combat): the last one known still decides")
+check(g_pot.PR.OwnRow("food").value == _raw_pot, "potions: maximum health secret (combat): the row is raw numbers, "
+      "it doesn't change")
+g_pot.HEALTH_SECRET = None
 w_pot2 = World(p_pot)
 g_pot2 = w_pot2.g("Borin Stonehand")
 g_pot2.UnitLevel = w_pot2.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
 g_pot2.UnitHealthMax = None
 g_pot2.PR.RefreshOwnRows("food")
-check(g_pot2.PR.OwnRow("food").value == "0,0,-,1,-" and g_pot2.PR.OwnRow("foodList").value == "929:1:h,858:5:h:l,118:3:h:l",
-      "potions: a game that never said the maximum: 15 levels decide, as for food: %r" % g_pot2.PR.OwnRow("foodList").value)
+check(g_pot2.PR.OwnRow("food").value == _raw_pot,
+      "potions: a game that never says the player's maximum sends the same row: %r" % g_pot2.PR.OwnRow("food").value)
 w_pot.check(LEAD)
 gl_pot = w_pot.g(LEAD)
 gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)

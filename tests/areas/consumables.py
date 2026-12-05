@@ -33,7 +33,7 @@ check(food_counts(w41, LEAD, "Borin Stonehand") == "3,10,-,0,-" and food_counts(
 check(w41.look(LEAD, "Borin Stonehand") != "notready", "food and drink make nobody not ready")
 o = w41.open(LEAD, "Borin Stonehand")
 check(G(o, "Consumables") == "Consumables: Buff food = 3 (level 15); Plain food = 20 (level 1), 10 (level 15); "
-      "Health potions = 5 (level 1, restores 80); Healthstones = None",
+      "Health potions = 5 (level 1, restores 80 health); Healthstones = None",
       "debug panel: the food row's raw numbers, no drinks for a player without mana: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, "Cira Moonwhisper")
 check(G(o, "Consumables") == "Consumables: Buff food = None; Plain food = 2 (level 1), 16 (level 15); "
@@ -49,7 +49,7 @@ check(G(w41.open(LEAD, "Eli Dawnshade"), "Consumables") == "Consumables: Buff fo
 d = open_debug_panel(w41, LEAD, "Borin Stonehand")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.fullmatch(r"Consumables: Buff food = 3 \(level 15\) · network, \d+ s ago; Plain food = 20 \(level 1\), 10 \(level 15\) "
-                   r"· network, \d+ s ago; Health potions = 5 \(level 1, restores 80\) · network, \d+ s ago; "
+                   r"· network, \d+ s ago; Health potions = 5 \(level 1, restores 80 health\) · network, \d+ s ago; "
                    r"Healthstones = None · network, \d+ s ago", fg) is not None,
       "debug panel: no Drinks row for a player without mana: " + fg)
 d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
@@ -174,9 +174,9 @@ check(dc["rows"]["Consumables/Good health potions"] == "9 left" and dc["rows"]["
       "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
 d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
-check(re.search(r"; Health potions = 5 \(level 3, restores 160\), 1 \(level 5, restores 120\), 3 \(level 12, restores 320\), "
-                r"2 \(level 21, restores 520\) · network, \d+ s ago; Mana potions = 1 \(level 5, restores 120\), 2 \(level 5, "
-                r"restores 160\) · network, \d+ s ago; Healthstones = 1 \(level 1\) · network, \d+ s ago$", fg) is not None,
+check(re.search(r"; Health potions = 5 \(level 3, restores 160 health\), 1 \(level 5, restores 150 health\), 3 \(level 12, restores 320 health\), "
+                r"2 \(level 21, restores 520 health\) · network, \d+ s ago; Mana potions = 1 \(level 5, restores 150 health\), 2 \(level 5, "
+                r"restores 160 mana\) · network, \d+ s ago; Healthstones = 1 \(level 1\) · network, \d+ s ago$", fg) is not None,
       "potions: the debug panel's raw numbers with source and age, the Healthstone too: %r" % fg)
 for slot_ in _potions:
     gc41.CONTENTS[0][slot_] = None
@@ -221,7 +221,7 @@ check(food_counts(w_de, LEAD, "Cira Moonwhisper") == "0,6,8,2,0",
       % food_row(w_de, "Cira Moonwhisper"))
 _o = w_de.open(LEAD, "Cira Moonwhisper")
 check(G(_o, "Consumables") == "Consumables: Buff food = 3 (level 40); Plain food = 6 (level 1); Drinks = 8 (level 5), "
-      "12 (level 45); Health potions = 2 (level 1, restores 100); Mana potions = 4 (level 31, restores 800); "
+      "12 (level 45); Health potions = 2 (level 1, restores 100 health); Mana potions = 4 (level 31, restores 800 mana); "
       "Healthstones = 1 (level 1)", "an English leader sees a German player's raw numbers: %r" % G(_o, "Consumables"))
 # Holger, 4 Dec 2026: a level 30 druid on a German client had 2 Geringer Manatrank (Lesser Mana Potion), Mana potions
 # said 0 and its tooltip None. At login every item that loads reads the bags again, three times within a second, before
@@ -272,8 +272,8 @@ for _loc in ("enUS", "deDE"):
     w_t = World(p_t)
     g_t = w_t.g("Cira Moonwhisper")
     g_t.PR.RefreshOwnRows("food"); g_t.PR.RefreshOwnRows("foodList")
-    check_eq((g_t.PR.OwnRow("food").value, g_t.PR.OwnRow("foodList").value),
-             ("0,3,0,1,3", "90004:3:f,2456:1:hm:17,2455:2:m:16"),
+    check_eq((own_food_counts(w_t.clients["Cira Moonwhisper"]), g_t.PR.OwnRow("foodList").value),
+             ("0,3,0,1,3", "90004:3:f:5,2456:1:hm:5:150,2455:2:m:5:160"),
              "tooltips (%s): the muffin is plain food only; Rejuvenation counts by its health range (150 of 895 health, "
              "17%%), Minor Mana Potions by theirs (160 of 1000 mana)" % _loc)
 # No tooltip API, a client in a language without tooltip words (French), an AllSet without the item
@@ -427,16 +427,17 @@ check(_pf == ((2, 20, YELLOW_), 6, "2 left"), "plain food with buff food: 2 and 
 _pf = plain_food_bar(0, 2)
 check(_pf == ((2, 20, RED_), None, "2 left"), "plain food without buff food: 2 is red, no tail, as before: %r" % (_pf,))
 
-# 41s. A read the game hides (a secret value, in combat or an encounter) keeps this player's last row (review of item
-# reading, 5 Dec 2026): before, the food row went out as unknown-secret and every other client showed Unknown instead
-# of the counts it had. After combat the row is read again and the new counts go out.
+# 41s. The food row is raw numbers and no longer reads the player's level (Holger, 5 Dec 2026: "send the raw
+# numbers"). Before, a level the game hid (a secret value, in combat or an encounter) held the row until after combat.
+# Now a secret level changes nothing: the new row goes out as usual, never as unknown-secret, nothing is held, and
+# the leader counts it with its own view of the player.
 ws = World(food_party())
 for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
     ws.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 ws.run(4)
 ws.slash(LEAD, ""); ws.run(3.5)
-_before = G(ws.open(LEAD, "Borin Stonehand"), "Consumables")
-check(_before == "Consumables: Buff food = 3; Plain food = 10; Good health potions = 0", "secret: the counts before the fight", _before)
+check(food_counts(ws, LEAD, "Borin Stonehand") == "3,10,-,0,-", "secret: the counts before the fight",
+      food_counts(ws, LEAD, "Borin Stonehand"))
 gbs = ws.g("Borin Stonehand")
 ws.clients["Borin Stonehand"].execute("""SAVED_LEVEL = UnitLevel
 UnitLevel = function(u) if u == "player" then return SECRET end return SAVED_LEVEL(u) end""")
@@ -444,14 +445,9 @@ gbs.CONTENTS[0][2][2] = 4
 start = len(ws.sent)
 ws.fire("Borin Stonehand", "PLAYER_REGEN_DISABLED")
 ws.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); ws.run(40)
-_sent = [m for s_, m, _ in ws.sent[start:] if s_ == "Borin Stonehand" and ("secret" in m or "?s" in m
-         or (is_kind(m, "F") and "food" in fps_of(m)))]
-check(_sent == [], "secret: no new food fingerprint or unknown-secret goes out while the game hides the player's level", _sent)
-check(ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld()"), "secret: the food row is held")
-_during = G(ws.open(LEAD, "Borin Stonehand"), "Consumables")
-check(_during == _before, "secret: the leader keeps the counts from before the fight", _during)
+_sent = [m for s_, m, _ in ws.sent[start:] if s_ == "Borin Stonehand" and ("secret" in m or "?s" in m)]
+check(_sent == [] and not ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld()"),
+      "secret: a hidden level neither sends the food row as unknown nor holds it", _sent)
+check(food_counts(ws, LEAD, "Borin Stonehand") == "3,4,-,0,-", "secret: the leader gets the new row during the fight",
+      food_counts(ws, LEAD, "Borin Stonehand"))
 ws.clients["Borin Stonehand"].execute("UnitLevel = SAVED_LEVEL")
-ws.fire("Borin Stonehand", "PLAYER_REGEN_ENABLED"); ws.run(40)
-check(not ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld()"), "secret: read again after combat, nothing held")
-_after = G(ws.open(LEAD, "Borin Stonehand"), "Consumables")
-check(_after == "Consumables: Buff food = 3; Plain food = 4; Good health potions = 0", "secret: after combat the new counts arrive", _after)
