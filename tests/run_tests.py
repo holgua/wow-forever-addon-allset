@@ -2898,7 +2898,7 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Good health potions": (2, 5, YELLOW),
                      "Consumables/Good mana potions": (5, 5, GREEN), "AddOns/Required": (1, 1, GREEN),
                      "AddOns/Others": (1, 1, (0.45, 0.45, 0.45)),
-                     "Talents/Weapon skills": (0, 7, YELLOW)},     # Others: a full grey bar, no target (4 Dec 2026)
+                     "Talents/Weapon skills": (0, 7, GREEN)},     # Others: a full grey bar, no target (4 Dec 2026)
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 pc = lambda n: tuple(g47.PR.PotionColor(n).values())
@@ -4782,8 +4782,8 @@ check(w49.clients[LEAD].eval("""(function() local a = PR.DecodeRow(PR.ITEM_BY_NA
       "weapons: unknown, none known, and a value that doesn't parse")
 w49.open(LEAD, B49)
 dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.90, 0.72, 0.20)),
-      "weapons: a Warrior with 5 of 14 weapons: a yellow bar, never red: %r %r"
+check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.50, 0.74, 0.29)),
+      "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
       % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
 check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10s",
