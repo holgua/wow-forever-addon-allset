@@ -129,20 +129,50 @@ function PR.Required() return PR.RuleSettings("required-addons").required end
 ---------------------------------------------------------------------------
 -- Required add-ons: which add-ons fail for one player
 ---------------------------------------------------------------------------
--- The required add-ons that fail for this player, in list order: { { name, letter }, ... }.
--- An add-on that isn't in the player's row is missing (M). nil while no row is held (the last one held counts while
--- a newer one is on its way).
+-- The one required add-ons check, for the rule and the details panel (they each wrote it before).
+-- PR.RequiredStatus(guid, out) fills `out` (a new table without one; pass the same one again to make no garbage) from
+-- the player's `addons` row: out[1..n] = { name, letter }, AllSet first (out[1].allset), then the leader's list in its
+-- order without repeats; out.n = how many; out.have = how many are loaded (letter "L"); out.row = the row (nil while
+-- none is held: the last one held counts while a newer one is on its way); out.state = the row's status, "older" or
+-- "newer" for an AllSet whose rows can't be read, else nil. An add-on that isn't in the row is missing (letter "M").
+local function AddRequired(out, row, n, name, allset)
+    local l = name:lower()
+    for i = 1, n do if out[i].key == l then return n end end
+    n = n + 1
+    local e = out[n]
+    if not e then e = {}; out[n] = e end
+    e.name, e.key, e.letter, e.allset, e.group = name, l, row.byName[l] or "M", allset, nil
+    return n
+end
+function PR.RequiredStatus(guid, out)
+    out = out or {}
+    local status = PR.RowStatus(guid, "addons")
+    out.state = (status == "older" or status == "newer") and status or nil
+    local row = PR.Row(guid, "addons")
+    out.row, out.have, out.n = row, 0, 0
+    if not row then return out end
+    local n = AddRequired(out, row, 0, "AllSet", true)
+    for _, name in ipairs(PR.Required()) do n = AddRequired(out, row, n, name, nil) end
+    for i = n + 1, #out do out[i] = nil end
+    local have = 0
+    for i = 1, n do if out[i].letter == "L" then have = have + 1 end end
+    out.n, out.have = n, have
+    return out
+end
+
+-- The required add-ons that fail for this player, in list order: { { name, letter }, ... }; AllSet is the has-allset
+-- rule's. nil while no row is held, or with nothing on the list.
+local status_scratch = {}
 function PR.AddOnProblems(guid, required)
     if #required == 0 then return nil end
-    local status = PR.RowStatus(guid, "addons")
-    if status == "older" then return { { name = "Required add-ons", letter = "U" } } end
-    if status == "newer" then return { { name = "Required add-ons", letter = "N" } } end
-    local row = PR.Row(guid, "addons")
-    if not row then return nil end
+    local st = PR.RequiredStatus(guid, status_scratch)
+    if st.state == "older" then return { { name = "Required add-ons", letter = "U" } } end
+    if st.state == "newer" then return { { name = "Required add-ons", letter = "N" } } end
+    if not st.row then return nil end
     local out = {}
-    for _, name in ipairs(required) do
-        local letter = row.byName[name:lower()] or "M"
-        if letter ~= "L" then out[#out + 1] = { name = name, letter = letter } end
+    for i = 1, st.n do
+        local e = st[i]
+        if not e.allset and e.letter ~= "L" then out[#out + 1] = { name = e.name, letter = e.letter } end
     end
     return out
 end

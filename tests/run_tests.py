@@ -1143,6 +1143,18 @@ check(gl.PR.State(cira, "party2") == "installed" and gl.PR.Look(cira, "party2") 
       "state has no judgement: Cira has AllSet; the rule adds 'not ready' on top")
 v = gl.PR.Violation(cira, "required-addons")
 check(v and [(x.name, x.letter) for x in v.problems.values()] == [("BugSack", "O")], "the rule names what fails")
+# One required add-ons check (PR.RequiredStatus) for the rule and the details panel: AllSet first, then the list without
+# repeats, the letter of each, how many are loaded
+st = gl.PR.RequiredStatus(cira)
+sl = [(st[i].name, st[i].letter) for i in range(1, st.n + 1)]
+check(st.n == 2 and sl == [("AllSet", "L"), ("BugSack", "O")] and st.have == 1 and st[1].allset and st.row is not None
+      and st.state is None, "required status: AllSet first, then the list, with the letters and how many are loaded: %r" % (sl,))
+wl.set_required(LEAD, ["BugSack", "bugsack", "allset"]); wl.run(1)
+st = gl.PR.RequiredStatus(cira, st)
+check(st.n == 2 and st[2].name == "BugSack", "required status: a repeat, AllSet again too, counts once: %r" % st.n)
+wl.set_required(LEAD, ["BugSack"])
+st = gl.PR.RequiredStatus("Player-0-NOBODY")
+check(st.n == 0 and st.row is None and st.have == 0, "required status: no row held, nothing counted")
 check(list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"]
       and list(gl.AllSetDB.requiredAddOns.values()) == ["BugSack"],
       "the leader's list is saved as an override; the shipped defaults stay as they are")
