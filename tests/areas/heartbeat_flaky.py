@@ -9,7 +9,7 @@ from harness import *  # noqa: F401,F403
 # ---------------------------------------------------------------------------
 # H1. A lost hello: Borin reloads with a new AllSet and his hello is lost. The next heartbeat brings the new version.
 h1 = World(addon_party()[:3])
-h1.slash(LEAD, ""); h1.run(4)
+h1.check(LEAD)
 add_client(h1, BORIN, version="2")
 h1.loading.add(LEAD); h1.fire(BORIN, "PLAYER_ENTERING_WORLD"); h1.run(4); h1.loading.discard(LEAD)
 check(h1.g(LEAD).PR.Get(h1.guid(BORIN), "allset.version") == "1", "lost hello: the leader missed it")
@@ -20,7 +20,7 @@ check(1 <= len(beats) <= 2, "heartbeat: one hello a minute (%d in 64 s)" % len(b
 
 # H2. A message dropped for good: Cira's F message is lost. Her next heartbeat brings the fingerprint, the leader asks.
 h2 = World(addon_party()[:3])
-h2.require(LEAD, "BugSack"); h2.slash(LEAD, ""); h2.run(4)
+h2.require(LEAD, "BugSack"); h2.check(LEAD)
 h2.loading.add(LEAD); turn_on(h2, CIRA, "BugSack"); h2.run(3); h2.loading.discard(LEAD)
 check(h2.look(LEAD, CIRA) == "notready", "dropped F: the leader didn't hear it")
 h2.run(65)
@@ -29,7 +29,7 @@ check(h2.look(LEAD, CIRA) == "installed" and mismatches(h2, LEAD) == [], "droppe
 # H3. An AllSet that goes silent while its player stays online (an error stopped it): after 2.5 min without a hello, the
 # leader asks again; no answer turns the state to No AllSet with one chat line. Nobody else is asked.
 h3 = World(addon_party()[:4])
-h3.slash(LEAD, ""); h3.run(4)
+h3.check(LEAD)
 del h3.clients[BORIN]
 p_before = len(h3.prints(LEAD))
 h3.run(140)
@@ -50,7 +50,7 @@ check(looks(h3, LEAD)[BORIN] == "installed" and h3.prints(LEAD)[-1].endswith("Bo
       "silent: back after a reload, green again")
 # Restricted content blocks every message, the leader's too: nobody is taken for silent
 h3b = World(addon_party()[:3])
-h3b.slash(LEAD, ""); h3b.run(4)
+h3b.check(LEAD)
 for n in h3b.clients:
     h3b.g(n).LOCKDOWN = True
 h3b.run(400)
