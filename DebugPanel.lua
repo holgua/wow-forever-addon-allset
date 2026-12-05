@@ -12,7 +12,7 @@
 --   Settings the saved file: its format and mode, what was dropped on load, every saved key (Settings.lua)
 --   Changelog what changed in each version, newest first (Changelog.lua)
 -- (Holger, 4 Dec 2026: the Cache and Network tabs only show data AllSet already keeps.)
--- Plain state only: no rule results, no verdict, no colours for pass or fail. Badges and chat lines show those.
+-- Plain state only: no rule results, no verdict, no colours for pass or fail. Chat lines show those.
 -- Every value on the Player tab comes from the cache and carries its source and age: "· local, 41 s ago". A
 -- category whose rows all come from one cache entry carries it once, on its first row.
 -- It only formats; text is never cut short. The categories flow, in order, into as few columns as it takes to fit
