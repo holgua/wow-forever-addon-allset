@@ -682,12 +682,15 @@ local function PotionTooltip(T, guid, tip, list)
 end
 -- Spells to learn: the ones that came in after the last class trainer visit in red, then the ones left at a visit in
 -- white, each with its icon, the level it needs and its cost, then what they cost in all
+-- Money as the game shows it: the number, then the gold, silver or copper coin (the game's own coin textures);
+-- a part that is 0 is left out, 0 copper is "0" and a copper coin
+local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:14:14:2:0|t"
 function PR.Money(copper)
     local g, si, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
     local parts = {}
-    if g > 0 then parts[#parts + 1] = g .. "g" end
-    if si > 0 then parts[#parts + 1] = si .. "s" end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+    if g > 0 then parts[#parts + 1] = g .. COIN:format("Gold") end
+    if si > 0 then parts[#parts + 1] = si .. COIN:format("Silver") end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COIN:format("Copper") end
     return table.concat(parts, " ")
 end
 local function SpellName(s) return s.rank ~= "" and (s.name .. " (" .. s.rank .. ")") or s.name end

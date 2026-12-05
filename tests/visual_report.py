@@ -297,8 +297,14 @@ class Canvas:
                             h = float(t.split(ICON_H)[1]) * S
                             ib = [x, yy + lh / 2 - h / 2 - S, x + h, yy + lh / 2 + h / 2 - S]
                             ic = hashed(t[1:].split(ICON_H)[0])
-                            d.rectangle(ib, fill=ic)
-                            d.polygon([(ib[0], ib[3]), (ib[2], ib[1]), (ib[2], ib[3])], fill=tuple(v // 2 for v in ic))
+                            coin = {"goldicon": (240, 190, 40), "silvericon": (190, 195, 205),
+                                    "coppericon": (200, 120, 70)}.get(t.lower().split("ui-")[-1].split(ICON_H)[0]) \
+                                if "moneyframe" in t.lower() else None
+                            if coin:               # the game's coin: a round disc in its metal
+                                d.ellipse(ib, fill=coin, outline=(90, 70, 30))
+                            else:
+                                d.rectangle(ib, fill=ic)
+                                d.polygon([(ib[0], ib[3]), (ib[2], ib[1]), (ib[2], ib[3])], fill=tuple(v // 2 for v in ic))
                         else:
                             d.text((x, yy), t, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
                         x += tw(f, t, size)
