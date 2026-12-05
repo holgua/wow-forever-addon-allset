@@ -181,17 +181,18 @@ def run(ns):
         add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
             dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
     g.PR.bagWindow.Hide(g.PR.bagWindow)
-    # The talent window (Holger's pick A, 4 Dec 2026): a click on Borin's Talent trees row
+    # The talent window (Holger's pick A, 4 Dec 2026): a click on Borin's Unspent talent points row
     details(w, LEAD, "Borin Stonehand")
     w.run(3)
     details(w, LEAD, "Borin Stonehand")
-    ok(g.DEBUG_CLICK("Talents/Talent trees", 0), "the details panel's Talent trees row takes a click")
+    ok(g.DEBUG_CLICK("Talents/Unspent talent points", 0), "the details panel's Unspent talent points row takes a click")
+    w.run(3)
     g.NOW = w.now
     g.PR.RefreshDetailsPanel()
     tw = g.DEBUG_TALENTS()
     ok(tw.shown and tw.status is False and list(tw.trees.values()) == ["Arms 8", "Fury 3", "Protection 0"],
        "the talent window shows Borin's three trees %r" % list(tw.trees.values()))
-    add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on Talent trees",
+    add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on Unspent talent points",
         dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
     g.PR.talentWindow.Hide(g.PR.talentWindow)
     # Weapon skills (Holger's pick B, 4 Dec 2026): Borin's missing weapons by weapon master, then the learned ones
@@ -211,7 +212,7 @@ def run(ns):
         if not h or not all(_inside(x, h) for x in parts) or not parts or abs(h[0] - r["keyRect"][0]) > 0.5:
             bad.append("%s/%s: %r over %r" % (r["path"], r["key"], h, parts))
     paths = {r["path"] + "/" + r["key"] for r in hovers}
-    ok(not bad and {"Talents/Spells to learn", "Talents/Talent trees", "Equipment/Condition"} <= paths,
+    ok(not bad and {"Talents/Spells to learn", "Talents/Unspent talent points", "Equipment/Condition"} <= paths,
        "every row's tooltip is on the whole row, key, gap and value (%d rows) %s" % (len(hovers), bad[:3]))
     g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
     w.run(2)
