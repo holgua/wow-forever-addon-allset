@@ -41,8 +41,12 @@ for r in range(0, 40, 20):
 wp7.clients[RL].execute("local t = {} for i = 1, 20000 do t[i] = 'warm-' .. i end t = nil")
 for _ in range(6):
     g7.collectgarbage("collect")        # each collection halves a table less than a quarter full, until it isn't
+# The collections can halve it below what a session keeps: 20 more joins grow it back before the first count (5 Dec 2026:
+# with the badges back, a badge on every group frame, the string table sat a step below after them and grew 64 KB in the
+# first 20 joins counted; without the warm-up joins add 0.5 KB, and the 140 joins after that step added 0.3 KB)
+churn(wp7, 20, 40); wp7.clients[RL].execute(CLEAR_CHAT); g7.collectgarbage("collect")
 kb1 = g7.collectgarbage("count")
-for r in range(40, 200, 20):
+for r in range(60, 220, 20):
     churn(wp7, 20, r); wp7.clients[RL].execute(CLEAR_CHAT); g7.collectgarbage("collect")
 kb2 = g7.collectgarbage("count")
 players = len(list(g7.PR.players.keys()))

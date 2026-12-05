@@ -1,0 +1,174 @@
+"""The badges on the group frames: one per member, round, below the role icon; they take no mouse input, and say what
+they mean in the game's own unit tooltip while the pointer is on them
+
+Run alone: python tests/run_tests.py badges   (the harness: tests/harness.py)
+"""
+from harness import *  # noqa: F401,F403
+
+MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
+
+
+def badge(w, viewer, member):
+    g = w.g(viewer)
+    g.NOW = w.now
+    g.TICK()
+    return g.BADGE_OF(w.guid(member))
+
+
+def tip(w, viewer, member, on_badge=True):
+    """The game's tooltip for the member's group frame, the pointer on the badge or beside it: its lines"""
+    g = w.g(viewer)
+    g.NOW = w.now
+    g.TICK()
+    ok = g.HOVER_FRAME(w.guid(member), on_badge)
+    lines = list(g.GameTooltip.lines.values()) if ok else None
+    g.MOUSE_OVER = None
+    return lines
+
+
+def tip_colors(w, viewer):
+    g = w.g(viewer)
+    return [tuple(round(x, 2) for x in c.values()) for c in g.GameTooltip.colors.values()]
+
+
+# 1. A party after a check: a badge on every group frame, one icon per state
+w = World(talent_party())
+w.require(LEAD, "BugSack")
+check(badge(w, LEAD, "Borin Stonehand") is None, "no badge before the first check")
+w.g(LEAD).SlashCmdList.ALLSET("")          # query sent, answers not delivered yet
+check(badge(w, LEAD, "Borin Stonehand") == "checking", "checking: the hourglass while the answer is on its way")
+check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "AllSet: Checking..."], "tooltip: checking")
+w.deliver()
+w.run(5)
+check_all("every state has its badge",
+          you=badge(w, LEAD, LEAD) == "installed",
+          borin=badge(w, LEAD, "Borin Stonehand") == "installed",
+          cira=badge(w, LEAD, "Cira Moonwhisper") == "notready",
+          dax=badge(w, LEAD, "Dax Ironfoot") == "missing",
+          eli=badge(w, LEAD, "Eli Dawnshade") == "offline")
+g = w.g(LEAD)
+check_all("each state its own icon",
+          installed=g.BADGE_ICON(w.guid("Borin Stonehand")) == MEDIA + "AllSet",
+          notready=g.BADGE_ICON(w.guid("Cira Moonwhisper")) == MEDIA + "NotReady",
+          missing=g.BADGE_ICON(w.guid("Dax Ironfoot")) == MEDIA + "NoAllSet",
+          offline=g.BADGE_ICON(w.guid("Eli Dawnshade")) == MEDIA + "Offline")
+check(g.PR.BadgeCount() == 5, "5 badges, one per group frame (%d)" % g.PR.BadgeCount())
+check(badge(w, "Borin Stonehand", "Dax Ironfoot") == "missing",
+      "every player in the group has the badges, not only the one who checked")
+
+# 2. It does nothing: no mouse, no clicks, no scripts; the group frame keeps every click and its hover
+b = g.PR.BadgeFor(w.guid("Borin Stonehand"))
+check_all("the badge takes no mouse input",
+          frame=b.kind == "Frame",
+          mouse_off=not b.IsMouseEnabled(b) and not b.mark.IsMouseEnabled(b.mark),
+          no_scripts=not any(k in b.sc for k in ("OnClick", "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp")))
+
+# 3. Where: right below the role icon, centred on it, as big as it
+uf = b.parent
+check_all("below the role icon, the same size",
+          anchored=b.point == "TOP" and w.clients[LEAD].execute("return function(b) return b.rel == b.parent.roleIcon end")(b)
+          and b.relPoint == "BOTTOM" and b.x == 0 and b.y == -1,
+          size=b.w == 12 and b.h == 12,
+          ring_fits=abs(b.mark.w * 1.55 - 12) < 0.01)
+
+# 4. The tooltip: the game's own, AllSet's lines under it only while the pointer is on the badge
+check(tip(w, LEAD, "Borin Stonehand", on_badge=False) == ["Borin Stonehand"],
+      "pointer on the frame beside the badge: the game's tooltip alone")
+check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "AllSet: Ready"], "tooltip: ready")
+check(tip_colors(w, LEAD)[1] == (0.25, 1, 0.25), "ready is green")
+check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "AllSet: Not installed"], "tooltip: not installed")
+check(tip_colors(w, LEAD)[1] == (1, 0.25, 0.25), "not installed is red")
+check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "AllSet: Offline"],
+      "tooltip: offline since before this client saw them, how long is unknown")
+lines = tip(w, LEAD, "Cira Moonwhisper")
+check(lines == ["Cira Moonwhisper", "AllSet: Not ready", "BugSack: Disabled", "2 unspent talent points"],
+      "tooltip: not ready, one line per reason, in the chat line's words: %r" % lines)
+check(tip_colors(w, LEAD)[1:] == [(1, 0.82, 0), (1, 0.25, 0.25), (1, 0.25, 0.25)],
+      "not ready is yellow, its reasons red")
+# A tooltip of anything else (a nameplate, the target frame) gets nothing
+g.MOUSE_OVER = b.mark.icon
+g.UNIT_TOOLTIP(g.PlayerFrame, "player")
+check(list(g.GameTooltip.lines.values()) == ["Arin Lightbringer"], "another frame's unit tooltip: no AllSet lines")
+g.MOUSE_OVER = None
+
+# The pointer moves onto the badge and off it inside the same frame: the tooltip is built again each time
+g.HOVER_FRAME(w.guid("Borin Stonehand"), False)
+watcher = g.PR.badgeWatcher
+check(watcher.shown, "the watcher runs while a group frame's tooltip is up")
+g.MOUSE_OVER = b.mark.icon
+watcher.sc.OnUpdate(watcher, 0.02)
+check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand", "AllSet: Ready"], "onto the badge: AllSet's line comes")
+watcher.sc.OnUpdate(watcher, 0.02)
+n_refresh = g.GameTooltip.refreshes
+watcher.sc.OnUpdate(watcher, 0.02)
+check(g.GameTooltip.refreshes == n_refresh, "pointer still on the badge: the tooltip isn't built again every frame")
+g.MOUSE_OVER = uf
+watcher.sc.OnUpdate(watcher, 0.02)
+check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand"], "off the badge: AllSet's line goes")
+g.GameTooltip.Hide(g.GameTooltip)
+watcher.sc.OnUpdate(watcher, 0.02)
+check(not watcher.shown, "the tooltip gone: the watcher stops")
+g.MOUSE_OVER = None
+
+# 5. Offline while this client watched: how long
+w.members[1]["online"] = False
+w.sync_roster()
+w.fire(LEAD, "UNIT_CONNECTION")
+w.run(28 * 60 + 5)
+check(badge(w, LEAD, "Borin Stonehand") == "offline", "Borin went offline: grey")
+lines = tip(w, LEAD, "Borin Stonehand")
+check(lines == ["Borin Stonehand", "AllSet: Offline for 28 min"], "tooltip: offline for how long: %r" % lines)
+
+# 6. Combat: the badges stay, nothing of them can be clicked
+w6 = World(party())
+w6.slash(LEAD, ""); w6.run(5)
+g6 = w6.g(LEAD)
+g6.COMBAT = True
+w6.fire(LEAD, "PLAYER_REGEN_DISABLED")
+w6.run(1)
+check(badge(w6, LEAD, "Borin Stonehand") == "installed" and g6.PR.BadgeCount() == 5, "in combat: every badge stays")
+check(tip(w6, LEAD, "Borin Stonehand") == ["Borin Stonehand", "AllSet: Ready"], "in combat: the tooltip too")
+g6.COMBAT = False
+w6.fire(LEAD, "PLAYER_REGEN_ENABLED")
+
+# 7. Nameplates pass through CompactUnitFrame_SetUnit too: they cost no badge pass
+w6.run(1)
+before = g6.COUNT.UpdateBadges or 0
+for i in range(20):
+    plate = g6.CreateFrame("Frame", None, g6.UIParent)
+    g6.CompactUnitFrame_SetUnit(plate, "nameplate%d" % (i + 1))
+w6.run(1)
+check((g6.COUNT.UpdateBadges or 0) == before, "20 nameplates: no badge pass (%d)" % ((g6.COUNT.UpdateBadges or 0) - before))
+# A forbidden frame (the game's own, closed to add-ons) is never touched
+forbidden = g6.CreateFrame("Button", None, g6.UIParent)
+w6.clients[LEAD].execute("return function(f) f.IsForbidden = function() return true end end")(forbidden)
+g6.CompactUnitFrame_SetUnit(forbidden, "party1")
+w6.run(1)
+check(g6.PR.BadgeCount() == 5 and not forbidden.frames, "a forbidden frame gets no badge")
+
+# 8. A secret GUID (restricted content): no badge rather than an error
+w8 = World(party())
+w8.slash(LEAD, ""); w8.run(5)
+w8.g(LEAD).SECRET_UNITS = True
+check(badge(w8, LEAD, "Borin Stonehand") is None and badge(w8, LEAD, LEAD) == "installed",
+      "secret GUIDs: no badge for them, yours stays")
+
+# 9. A raid of 40: a badge on every raid frame
+wr = World(big_raid(), raid=True)
+wr.slash(RL, ""); wr.run(10)
+gr = wr.g(RL)
+gr.TICK()
+check(gr.PR.BadgeCount() == 40, "a badge on every raid frame (%d)" % gr.PR.BadgeCount())
+
+# 10. Alone: no group frames, no badges
+ws = World([dict(name=SOLO, cls="MAGE", addon=True)])
+gs = ws.g(SOLO)
+gs.TICK()
+check(gs.PR.BadgeCount() == 0, "alone: no badge")
+
+# 11. Unit: the tooltip's lines for a player built by hand
+wu = World(party())
+wu.slash(LEAD, ""); wu.run(5)
+gu = wu.g(LEAD)
+lines = [l[1] for l in gu.PR.BadgeTooltipLines(wu.guid(LEAD)).values()]
+check(lines == ["AllSet: Ready"], "BadgeTooltipLines: ready")

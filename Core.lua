@@ -162,7 +162,7 @@ function PR.State(guid)
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
--- What chat lines show: the state, with rule violations on top of it, calculated on
+-- What badges and chat lines show: the state, with rule violations on top of it, calculated on
 -- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
 -- durability, no class reagent).
 function PR.Look(guid)
@@ -200,12 +200,13 @@ function PR.Later(key, delay, fn)
     return true
 end
 
--- The panels are redrawn at most once a frame, however many answers or events arrive in it
+-- Badges and the panels are redrawn at most once a frame, however many answers or events arrive in it
 local function Redraw()
     PR.RefreshDebugPanel()
     if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
 end
 local function Changed()
+    if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
     if PR.RefreshDebugPanel then PR.Later("redraw", 0, Redraw) end
 end
 PR.Changed = Changed
@@ -395,6 +396,7 @@ function PR.StartCheck(auto, only, shared)
     PR.StoreOwnRows()
     PR.ForgetAsks()
     PR.lastAuto = GetTime()
+    PR.ShowBadges()
 
     if not only then lastFullQuery = GetTime() end
     if not shared then PR.SendQuery(id, only and asked) end
@@ -928,6 +930,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
             PR.WatchSilence()
         end
         C_Timer.After(HEARTBEAT, Beat)
+        if PR.ScanFrames then PR.ScanFrames() end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)
         -- Logged in or reloaded in a group: the check comes by itself (a loading screen between zones isn't one)

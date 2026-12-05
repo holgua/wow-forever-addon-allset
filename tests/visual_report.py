@@ -227,6 +227,8 @@ class Canvas:
         elif "classtrial-" in low and "-ring" in low:
             cls = name.split("-")[1].upper()
             self.layer(lambda d: d.ellipse(b, fill=CLASS.get(cls, GREY) + (90,), outline=(200, 160, 70), width=4 * S), a)
+        elif "ui-lfg-icon-portraitroles" in low:     # a group frame's role icon: a dark disc in a gold ring
+            self.layer(lambda d: d.ellipse(b, fill=(60, 30, 30), outline=(200, 160, 70), width=S), a)
         elif "ui-classes-circles" in low:
             self.layer(lambda d: d.ellipse(b, fill=(110, 90, 60), outline=(200, 160, 70), width=2 * S), a)
         elif "bags-greenarrow" in low or "upgradearrow" in low:
