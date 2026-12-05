@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "0.127-alpha", {
+        { "Plain food counts your buff food.", "Buff food heals too, so a player with plenty of it no longer shows red or yellow for little plain food: the Plain food bar takes its colour from plain and buff food together, with the buff food as a striped stretch after the plain food, and its tooltip shows the two together." },
+    } },
     { "0.126-alpha", {
         { "A tidier Spells to learn tooltip.", "The spells sit under a header per level, one line each with a small icon and the cost on the right, and the Training cost below them; costs show the game's gold, silver and copper coins, in the Weapon skills tooltip too." },
     } },
