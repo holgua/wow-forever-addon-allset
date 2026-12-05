@@ -1795,6 +1795,43 @@ check(not w36.open(LEAD, "Borin Stonehand")["rows"]["Equipment/Head"].endswith("
       "stale while revalidate: the debug panel's note goes once the newest row is here")
 gl36.PR.HideDebugPanel()
 gl36.PR.HideDetailsPanel()
+import math  # noqa: E402
+# One wear & tear model (Wear.lua): the paper doll's bars, Condition and its tooltip's "Items in red" and "Empty slots"
+# come from the same PR.SlotWear, for every slot of every player in durability_party (the panel open on each)
+gl36 = w36.g(LEAD)
+for name in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade"):
+    gid = w36.guid(name)
+    gl36.PR.HideDebugPanel(); gl36.PR.ShowDetailsPanel(gid); w36.run(0.6)
+    dd = w36.details(LEAD)
+    t = gl36.PR.SlotWear(gid)
+    if t is None:
+        check(not dd["doll"], "wear agrees: %s has no equipment row, no doll" % name)
+        continue
+    bad = []
+    for slot, c in (dd["doll"] or {}).items():
+        it = t.slots[slot]
+        want = (100 - it.wear) / 100 if it.item and it.wear is not None else 0 if it.fill else None
+        got = c["bar"] / (c["barAt"][4] - 2) if c["bar"] is not None else None
+        if (want is None) != (got is None) or (want is not None and abs(want - got) > 0.02):
+            bad.append((slot, want, got))
+    tip = w36.hover(LEAD, "Equipment/Condition", 0)
+    lines = dict(l.split("  ", 1) for l in tip[0] if "  " in l) if tip else {}
+    reds = sum(1 for s in range(1, 20) if t.slots[s].item and t.slots[s].weight > 0 and t.slots[s].wear is not None
+               and gl36.PR.Grade("wear", t.slots[s].wear) == "bad")
+    want_red = "None" if reds == 0 else "%d of %d" % (reds, t.n)
+    check(not bad and dd["rows"].get("Equipment/Condition") == "%d%%" % (100 - math.ceil(t.total - 1e-9))
+          and lines.get("Items in red") == want_red and t.reds == reds
+          and lines.get("Empty slots") == ("None" if t.empty == 0 else str(t.empty)),
+          "wear agrees: %s's doll bars, Condition, Items in red and Empty slots all from one model: %r %r %r"
+          % (name, bad, dd["rows"].get("Equipment/Condition"), lines))
+# Worked out once per change, not per redraw: the panel open on Borin for 5 s (10 redraws) works nothing out again
+gl36.PR.ShowDetailsPanel(w36.guid("Borin Stonehand")); w36.run(0.6)
+computes36 = gl36.PR.slotWearComputes
+w36.run(5)
+check(gl36.PR.slotWearComputes == computes36,
+      "wear: the open panel redraws twice a second without working wear & tear out again (%r times in 5 s)"
+      % (gl36.PR.slotWearComputes - computes36))
+gl36.PR.HideDetailsPanel()
 # Repaired: green again
 gb36.DURABILITY[1][1] = 60
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(31)
@@ -3667,6 +3704,102 @@ W = sum(SW) - SW[16]                                                            
 check((round(t2, 3), e2) == (50, 0) and (round(t1, 3), e1) == (round((50 * W + 100 * .55) / (W + .55), 3), 1)
       and n1 == n2,
       "fill: Condition counts an empty off hand at 0%% only next to a one-hander: %r %r" % ((t2, e2), (t1, e1)))
+# One wear & tear model (Wear.lua, review PR 2, 5 Dec 2026): PR.SlotWear(guid) works every slot out once from the
+# cache, and the doll, Condition and its tooltip read it. Unit checks on hand-built cache values.
+sw_set = cp.eval("""function(class, level, slots, quals, reqs, locs, pawn, skills)
+    local g = "Player-0-WEAR"
+    PR.Put(g, "game.classFile", class, "local"); PR.Put(g, "game.level", level, "local")
+    PR.Put(g, "game.itemQualities", quals, "local"); PR.Put(g, "game.itemRequiredLevels", reqs, "local")
+    PR.Put(g, "game.itemEquipLocs", locs, "local")
+    local function Held(item, value)
+        local e = PR.Entry(g, item)
+        e.value, e.fp = value, value and tostring(value) or nil
+    end
+    local row = { known = true, slots = {} }
+    for slot, s in pairs(slots or {}) do s.slot = slot; row.slots[slot] = s end
+    Held("equipment", row)
+    Held("pawn", pawn and { known = true, slots = pawn } or nil)
+    Held("weaponSkills", skills and { known = true, skills = skills } or nil)
+    return row end""")
+SWG = "Player-0-WEAR"
+sw = lambda: cp.eval("PR.SlotWear('%s')" % SWG)
+T = lambda d: {k: d[k] for k in d}
+same = cp.eval("function(a, b) return rawequal(a, b) end")
+# Heirloom (quality 7): always new; a ring (no durability): judged by age alone; a shirt that requires no level: no
+# age, counts for nothing
+sw_set("WARRIOR", 30, cp.eval("""{ [5] = { itemID = 5, durability = { 40, 100 } }, [11] = { itemID = 11 },
+                                   [4] = { itemID = 4 } }"""),
+       cp.eval("{ [5] = 7, [11] = 2, [4] = 1 }"), cp.eval("{ [5] = 20, [11] = 25, [4] = 0 }"))
+r = sw()
+chest, ring, shirt = r.slots[5], r.slots[11], r.slots[4]
+lim30 = cp.eval("PR.AgeLimit(30, 2)")
+check(chest.age == 0 and chest.a == 0 and round(chest.w, 3) == 60 and round(chest.wear, 3) == 60 and chest.weight == 1,
+      "wear: an Heirloom is always new; its wear & tear is what its durability lost: %r" % (T(chest),))
+check(ring.age == 5 and ring.w is None and round(ring.wear, 3) == round(cp.eval("PR.AgeWear(5, nil, %r)" % lim30), 3)
+      and ring.limit == lim30 and ring.weight == 0.55,
+      "wear: a ring has no durability: its wear & tear is its age's share: %r" % (T(ring),))
+check(shirt.age is False and shirt.wear is None and shirt.weight == 0,
+      "wear: a shirt that requires no level has no age and counts for nothing: %r" % (T(shirt),))
+fills = sum(r.slots[s].weight for s in range(1, 20) if r.slots[s].fill)
+check(r.n == 2 and r.empty == 15 and round(r.total, 3) == round((60 + ring.wear * 0.55 + 100 * fills) / (1.55 + fills), 3)
+      and r.worstSlot == 5
+      and round(r.worst, 3) == 60 and r.reds == 0,
+      "wear: the total is the weighted average of the counted items, the worst one named: %r" % (T(r),))
+# Two-hander and an empty off hand: not one to fill; a one-hander: one to fill at 0%
+sw_set("WARRIOR", 30, cp.eval("{ [16] = { itemID = 16, durability = { 100, 100 } } }"), cp.eval("{ [16] = 2 }"),
+       cp.eval("{ [16] = 30 }"), cp.eval("{ [16] = 'INVTYPE_2HWEAPON' }"))
+two = sw()
+sw_set("WARRIOR", 30, cp.eval("{ [16] = { itemID = 16, durability = { 100, 100 } } }"), cp.eval("{ [16] = 2 }"),
+       cp.eval("{ [16] = 30 }"), cp.eval("{ [16] = 'INVTYPE_WEAPON' }"))
+one = sw()
+check(not two.slots[17].fill and one.slots[17].fill and one.empty == two.empty + 1,
+      "wear: an empty off hand next to a two-hander isn't one to fill, next to a one-hander it is")
+# Hunter weights: the ranged slot 1, the main hand 0.55
+sw_set("HUNTER", 30, cp.eval("""{ [16] = { itemID = 16, durability = { 50, 100 } },
+                                  [18] = { itemID = 18, durability = { 100, 100 } } }"""),
+       cp.eval("{ [16] = 2, [18] = 2 }"), cp.eval("{ [16] = 30, [18] = 30 }"))
+h = sw()
+check(h.slots[18].weight == 1 and h.slots[16].weight == 0.55 and cp.eval("PR.SlotWeight(18, 'WARRIOR')") == 0.55,
+      "wear: for hunters the ranged slot counts 1 and the main hand 0.55")
+# Relic classes: an empty ranged slot isn't one to fill for a Paladin, Druid or Shaman; one without any ranged skill
+# can't use it
+for cls, fill_ in (("PALADIN", False), ("DRUID", False), ("SHAMAN", False), ("WARRIOR", True)):
+    sw_set(cls, 30, None)
+    check(sw().slots[18].fill is fill_, "wear: an empty ranged slot to fill for a %s: %r" % (cls, fill_))
+sw_set("MAGE", 30, None, None, None, None, None, cp.eval("{ swd = true }"))
+check(not sw().slots[18].fill and list(sw().slots[18].unusable.values()) == ["Wands"],
+      "wear: a Mage without Wands can't use the ranged slot, names what to learn: %r" % (sw().slots[18].unusable,))
+# Worked out once: the same inputs hand out the same table and work nothing out; each input changed once is followed
+sw_set("WARRIOR", 30, cp.eval("{ [5] = { itemID = 5, durability = { 40, 100 } }, [16] = { itemID = 16 } }"),
+       cp.eval("{ [5] = 2, [16] = 2 }"), cp.eval("{ [5] = 20, [16] = 20 }"), cp.eval("{ [16] = 'INVTYPE_WEAPON' }"))
+base = sw()
+n0 = cp.eval("PR.slotWearComputes")
+check(same(sw(), base) and cp.eval("PR.slotWearComputes") == n0, "wear: the same inputs: the same table, nothing worked out")
+def follows(what, change, test):
+    before = sw()
+    n = cp.eval("PR.slotWearComputes")
+    cp.execute(change.replace("G", "'%s'" % SWG))
+    after = sw()
+    check(not same(after, before) and cp.eval("PR.slotWearComputes") == n + 1 and test(before, after),
+          "wear: worked out again when %s changes, and the value follows" % what)
+follows("the equipment row", "local e = PR.Entry(G, 'equipment'); e.value = { known = true, slots = { [5] = "
+        "{ slot = 5, itemID = 5, durability = { 10, 100 } }, [16] = { slot = 16, itemID = 16 } } }; e.fp = 'x2'",
+        lambda b, a: round(a.slots[5].w, 3) == 90)
+follows("the level", "PR.Put(G, 'game.level', 40, 'local')", lambda b, a: a.slots[16].age == 20 and b.slots[16].age == 10)
+follows("the class", "PR.Put(G, 'game.classFile', 'HUNTER', 'local')", lambda b, a: a.slots[16].weight == 0.55)
+follows("the item qualities", "PR.Put(G, 'game.itemQualities', { [5] = 2, [16] = 4 }, 'local')",
+        lambda b, a: a.slots[16].limit > b.slots[16].limit)
+follows("the required levels", "PR.Put(G, 'game.itemRequiredLevels', { [5] = 20, [16] = 38 }, 'local')",
+        lambda b, a: a.slots[16].age == 2)
+follows("the equip locations", "PR.Put(G, 'game.itemEquipLocs', { [16] = 'INVTYPE_2HWEAPON' }, 'local')",
+        lambda b, a: b.slots[17].fill and not a.slots[17].fill)
+follows("the Pawn row", "local e = PR.Entry(G, 'pawn'); e.value = { known = true, slots = { [17] = true } }; e.fp = 'p2'",
+        lambda b, a: a.slots[17].fill)
+follows("the weapon skills", "local e = PR.Entry(G, 'weaponSkills'); e.value = { known = true, skills = { bow = true } }; "
+        "e.fp = 's2'", lambda b, a: a.slots[18].unusable is None)
+follows("the durability minimum", "PR.SetDurabilityMin(40)", lambda b, a: a.red == 60 and b.red == 70)
+cp.execute("PR.SetDurabilityMin(30)")
+cp.execute("PR.players['%s'] = nil" % SWG)
 bg = wp.guid(LEAD)
 check(wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') "
                                           "return r and r.pawn and r.slots[1] and r.slots[11] and not r.slots[3] end)()" % bg),

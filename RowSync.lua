@@ -91,7 +91,7 @@ local function Ask(guid, item, fp)
     PR.asksWaiting = PR.asksWaiting + 1
     -- The player who checks (typed /allset, or leads the group) asks first; everyone else waits a little longer, so
     -- that they hear that ask (or the row itself, which comes to the whole group) and don't send their own (PR.OnAskHeard)
-    local first = PR.typed or (PR.IsLeader and PR.IsLeader())
+    local first = PR.typed or PR.IsLeader()
     if not askQueued then
         askQueued = true
         C_Timer.After(first and ASK_DELAY or (ASK_LATER + math.random() * ASK_SPREAD), FlushAsks)
@@ -235,7 +235,7 @@ end
 -- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
 -- our asks too: rows still missing are asked for again.
 function PR.OnFingerprints(guid, fps, announce, hello, partial)
-    if not PR.HasPlayer(guid) and PR.QueueRosterScan then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
+    if not PR.HasPlayer(guid) then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
     if fps == "older" or fps == "newer" then
         PR.Put(guid, "allset.protocol", fps, "network")
         PR.Changed()
