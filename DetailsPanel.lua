@@ -224,9 +224,11 @@ function PR.SupplyColor(n)
     if n < 10 then return YELLOW end
     return GREEN
 end
-local function Supply(rows, key, n, tip)
-    local color = PR.SupplyColor(n)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), tip)
+-- with (Plain food: the buff food, Holger's pick A, 5 Dec 2026: every buff food heals too, and a player with plenty
+-- of it may live on it alone) counts toward the colour and shows as a striped tail after the fill; the text stays n.
+local function Supply(rows, key, n, tip, with)
+    local color = PR.SupplyColor(n + (with or 0))
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color, with), tip)
 end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
@@ -290,7 +292,7 @@ local function ConsumablesGroup(guid)
         Add(rows, "Good mana potions", why)
     else
         Supply(rows, "Buff food", food.buff, TIP.buff)
-        Supply(rows, "Plain food", food.food, TIP.food)
+        Supply(rows, "Plain food", food.food, TIP.food, food.buff)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
         if not food.potions then                                            -- an AllSet from before potions
             Add(rows, "Good health potions", ROW_STATUS.older)
@@ -615,6 +617,12 @@ local function FoodTooltip(T, guid, tip, list)
         elseif it[tip.kind] then out = true end
     end
     if not any then T:AddLine("None", GREY, GREY, GREY) end
+    if tip.kind == "food" then          -- the colour counts the buff food too (Holger's pick A, 5 Dec 2026)
+        local food = PR.Row(guid, "food")
+        if food and food.known and food.buff > 0 then
+            T:AddDoubleLine("With buff food", tostring(food.food + food.buff), 1, 0.82, 0, 1, 1, 1)
+        end
+    end
     if not out then return end
     T:AddLine("Not counted", 1, 0.82, 0)
     local names = PR.Get(guid, "game.itemNames")
@@ -726,9 +734,8 @@ local function BarValue(guid, tip)
     end
     local food = PR.Row(guid, "food")
     if not (food and food.known) then return nil end
-    local n = ({ buff = food.buff, food = food.food, drink = food.drinks, health = food.healthPotions,
-                 mana = food.manaPotions })[tip.kind]
-    return n
+    if tip.kind == "food" then return food.food + food.buff end     -- the colour counts the buff food too
+    return ({ buff = food.buff, drink = food.drinks, health = food.healthPotions, mana = food.manaPotions })[tip.kind]
 end
 -- The AddOns rows' tooltips. Required: each required add-on, its version in green ("Unknown" in grey without one;
 -- AllSet's from allset.version), or its state in orange, "Disabled", "Missing". Others: each other add-on by its full
