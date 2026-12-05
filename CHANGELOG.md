@@ -1,5 +1,9 @@
 # AllSet
 
+## 0.122-alpha
+
+- **Weapon skills bar always green.** The bar under Talents no longer turns yellow when a player is missing weapons.
+
 ## 0.121-alpha
 
 - **The Condition map, softer.** Hovering Condition shows a map shaded from red to green with lines where the condition is 75%, 50% and 30%; every item is round in a ring of its quality colour on a glow of its condition's colour, the worst ringed in white.
