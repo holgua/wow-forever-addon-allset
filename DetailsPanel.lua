@@ -1099,7 +1099,19 @@ local function ByUnit(a, b)
     if a.order ~= b.order then return a.order < b.order end
     return a.guid < b.guid
 end
+-- What the side tabs show changes only with these keys or a player leaving (review PR 5: 40 players' tabs were read
+-- and sorted on every redraw)
+local TAB_KEYS = { "game.unit", "game.classFile", "game.displayName", "game.name" }
+function PR.DetailsTabsStamp()
+    local n = PR.dropStamp
+    for i = 1, #TAB_KEYS do n = math.max(n, PR.KeyStamp(TAB_KEYS[i])) end
+    return n
+end
+local tabsFor, tabsOpen
 local function Tabs(open)
+    local stamp = PR.DetailsTabsStamp()
+    if stamp == tabsFor and open == tabsOpen then return tabs, stamp end
+    tabsFor, tabsOpen = stamp, open
     local n = 0
     for guid in PR.EachPlayer() do
         local unit = PR.Get(guid, "game.unit")
@@ -1116,7 +1128,7 @@ local function Tabs(open)
     for i = #tabs, n + 1, -1 do tabs[i] = nil end
     if n < 2 then for i = n, 1, -1 do tabs[i] = nil end end
     table.sort(tabs, ByUnit)
-    return tabs
+    return tabs, stamp
 end
 
 -- Everything the details panel shows for one player, or nil if they are not in the group any more
@@ -1137,7 +1149,7 @@ function PR.DetailsPanelModel(guid)
     model.sub2 = state.zone or "Location unknown"
     g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid),
                                          EquipmentGroup(guid), nil
-    model.tabs = Tabs(guid)
+    model.tabs, model.tabsStamp = Tabs(guid)
     return model
 end
 
@@ -1160,11 +1172,21 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, p
                                 return type(tip) == "table" and tip.item == "bagList" and PR.BagWindowShows ~= nil
                                     and PR.BagWindowShows(tip.bagKind or "")
                             end,
+                            update = function(guid) return PR.RefreshMember(guid) end,
+                            stamp = function(guid) return PR.DetailsPanelStamp(guid) end,
                             refresh = function() PR.RefreshDetailsPanel() end })
 PR.detailsPanel = f
 
+-- Redrawn twice a second and on PR.Changed only when this moved (review PR 5, 5 Dec 2026): the shown player's cache
+-- (every key, and rows announced), the side tabs, the settings (the durability minimum, rules on or off) and the
+-- required list. Everything the model shows comes from those; Shift and a row fetched on hover change only a tooltip
+-- (PR.DetailsTipStamp). Four numbers, compared one by one: no string is made.
+function PR.DetailsPanelStamp(guid)
+    return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp
+end
+
 function PR.RefreshDetailsPanel()
-    f.Refresh()
+    f.Tick()
     if PR.RefreshBagWindow then PR.RefreshBagWindow() end
     if PR.RefreshTalentWindow then PR.RefreshTalentWindow() end
 end

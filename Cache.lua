@@ -82,6 +82,20 @@ local function Count(t, key)
     else t[key] = { n = 1, first = GetTime() } end
 end
 
+-- Change stamps (review PR 5, 5 Dec 2026), for a window to know whether what it shows may have changed without
+-- looking at it: every change takes the next number, and the player and the key it was on keep it. A change is a write
+-- (below), a new fingerprint announced for a row (it changes PR.RowStatus), or a player leaving the cache. Numbers are
+-- never handed out twice, so a player who leaves and comes back can't come back to a stamp a window already saw
+-- (PR.cacheWrites is for the debug panel, and tests reset it).
+local changes, playerChanged, keyChanged = 0, {}, {}
+PR.dropStamp = 0
+function PR.PlayerStamp(guid) return playerChanged[guid] or 0 end
+function PR.KeyStamp(key) return keyChanged[key] or 0 end
+local function Changed(guid, key)
+    changes = changes + 1
+    playerChanged[guid], keyChanged[key] = changes, changes
+end
+
 -- Record a write on an entry: who wrote it and when. Called only when the value or its source changed (or the
 -- entry is new): writing what the cache already holds is no write, so it moves no time and counts nothing.
 local function Stamp(guid, key, e, source)
@@ -89,6 +103,7 @@ local function Stamp(guid, key, e, source)
     e.source, e.updatedAt = source, now
     PR.lastWriteAt, PR.lastWriteGUID, PR.lastWriteKey = now, guid, key
     Count(PR.cacheWrites, key)
+    Changed(guid, key)
 end
 
 -- Write a value. Returns true when the value changed. The same value from the same source is no write.
@@ -144,7 +159,11 @@ function PR.EachEntry(guid) return next, PR.players[guid] or NONE, nil end
 -- The roster scan (Core.lua): forget every player not in the set given ([guid] = anything but nil), with every entry
 function PR.KeepPlayers(inGroup)
     for guid in pairs(PR.players) do
-        if inGroup[guid] == nil then PR.players[guid] = nil end
+        if inGroup[guid] == nil then
+            PR.players[guid], playerChanged[guid] = nil, nil
+            changes = changes + 1
+            PR.dropStamp = changes
+        end
     end
 end
 
@@ -165,6 +184,7 @@ end
 -- PR.RowStatus says, not the row held.
 function PR.SetHeard(guid, item, fp)
     local e = PR.Entry(guid, item)
+    if e.heard ~= fp then Changed(guid, item) end
     e.heard, e.heardAt = fp, GetTime()
 end
 

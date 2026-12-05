@@ -223,3 +223,11 @@ function PR.GameState(guid)
     game.role = get(guid, "game.role")
     return game
 end
+
+-- What a panel shows about a member, read from the game into the cache right before it looks (review PR 5, 5 Dec
+-- 2026: called by the details and debug panels' update, no longer by TreePanel.lua itself). false: not in the group.
+function PR.RefreshMember(guid)
+    if not PR.RefreshGameRows(guid) then return false end
+    PR.RefreshItemNames(guid)
+    return true
+end
