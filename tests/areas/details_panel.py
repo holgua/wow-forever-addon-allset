@@ -1268,8 +1268,8 @@ g47b.PR.HideDebugPanel()
 # An AllSet without the lists: Unknown, older AllSet
 w47c = World(tips_party())
 w47c.clients["Borin Stonehand"].execute(
-    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].onDemand then AllSet.ITEM_BY_NAME[AllSet.ITEMS[i].name] = nil; "
-    "table.remove(AllSet.ITEMS, i) end end")
+    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].onDemand then table.remove(AllSet.ITEMS, i) end end; "
+    "AllSet.IndexItems()")
 w47c.slash(LEAD, ""); w47c.run(3.5)
 g47c = w47c.g(LEAD)
 g47c.TICK()
@@ -1392,7 +1392,7 @@ check(not g47d.DEBUG_BAGS().shown, "bag window: closing the details panel closes
 w47e = World(tips_party())
 w47e.clients["Borin Stonehand"].execute(
     "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'bagContents' then "
-    "AllSet.ITEM_BY_NAME.bagContents = nil; table.remove(AllSet.ITEMS, i) end end")
+    "table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w47e.slash(LEAD, ""); w47e.run(3.5)
 g47e = w47e.g(LEAD)
 g47e.TICK()
@@ -1600,7 +1600,7 @@ check(list(d.cells.values())[0].icon.tex == 900000 + 12282, "talent window: draw
 w47k = World(talents_party())
 w47k.clients["Borin Stonehand"].execute(
     "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'talents' then "
-    "AllSet.ITEM_BY_NAME.talents = nil; table.remove(AllSet.ITEMS, i) end end")
+    "table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w47k.slash(LEAD, ""); w47k.run(3.5)
 g47k = w47k.g(LEAD)
 g47k.TICK()

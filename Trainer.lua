@@ -1,0 +1,225 @@
+-- AllSet: the class trainer, read on this client and decoded on every other: each visit saved, and the trainer
+-- and spells rows (spells this player has the level for and hasn't learned). Schema: Items.lua.
+local _, ns = ...
+local PR = ns.PR
+
+-- The class trainer (Holger, 4 Dec 2026): when this player last opened a class trainer of their class, and the trainer
+-- spells they have the level for and haven't learned. Only the game's own data, no spell table shipped with AllSet
+-- (Holger: "no problems with updates then"): at every visit AllSet saves the level and the trainer's list, every spell
+-- it shows (also the ones for later levels) with the level it needs and its cost, in the saved trainer setting by
+-- GUID (Settings.lua). Between visits it compares that list with the level and the spellbook. Not seen at a class trainer yet: unknown.
+-- The trainer itself leaves out quest spells and the other faction's; a spell that needs a spell this player doesn't
+-- have and the trainer doesn't teach (the first rank of a talent this player hasn't taken) is left out here.
+function PR.RankNumber(text) return tonumber(type(text) == "string" and text:match("(%d+)") or "") or 0 end
+
+-- The spellbook: { [name] = highest rank learned (0 for a spell without ranks) }, or nil when the game has no API for
+-- it. A future spell (shown in the spellbook, not learned) isn't in it. Read at most once per frame.
+local bookAt, book
+local function Spellbook()
+    local now = GetTime()
+    if bookAt == now and book then return book end
+    local sb, bank = C_SpellBook, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+    local future = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.FutureSpell
+    if not (sb and sb.GetNumSpellBookSkillLines and sb.GetSpellBookSkillLineInfo and sb.GetSpellBookItemName) then
+        return nil
+    end
+    local ranks = {}
+    for line = 1, sb.GetNumSpellBookSkillLines() or 0 do
+        local info = sb.GetSpellBookSkillLineInfo(line)
+        local first = info and info.itemIndexOffset
+        for slot = (first or 0) + 1, (first or 0) + (info and info.numSpellBookItems or 0) do
+            local kind = sb.GetSpellBookItemType and sb.GetSpellBookItemType(slot, bank)
+            local name, sub = sb.GetSpellBookItemName(slot, bank)
+            if type(name) == "string" and not PR.Secret(name) and (future == nil or kind ~= future) then
+                local rank = PR.RankNumber(sub)
+                if not ranks[name] or rank > ranks[name] then ranks[name] = rank end
+            end
+        end
+    end
+    bookAt, book = now, ranks
+    return ranks
+end
+-- Whether the spellbook has this spell at this rank or a higher one (a Paladin's aura keeps only its newest rank)
+local function Learned(ranks, spell)
+    local have = ranks[spell.name]
+    return have ~= nil and have >= PR.RankNumber(spell.rank)
+end
+
+-- The trainer window that is open, read as this player's class trainer: { level, spells = { { name, rank, level,
+-- cost } } } with every spell it shows that this player hasn't learned, or nil for any other trainer (a profession,
+-- a weapon master, a pet trainer: none of its spells is in the spellbook). Every filter is turned on and every header
+-- opened for the read, then put back as they were.
+local TRAINER_FILTERS = { "available", "unavailable", "used" }
+-- Forever's trainer gives each spell's name and type, not its rank (GetTrainerServiceInfo: name, type, icon, as on
+-- the modern client; Holger's level 22 Paladin, 4 Dec 2026: read in Classic's order, every rank was "available", so
+-- Seal of the Crusader 2 and Devotion Aura 3 counted as learned). The rank comes from the spell's requirement of its
+-- own lower rank: needs "Seal of the Crusader (Rank 1)", so it is Rank 2, in the client's own word. A spell without
+-- one is a first rank or has no ranks: "", which counts as learned once the spell is in the spellbook at all.
+local function SpellRank(name, reqs)
+    for _, q in ipairs(reqs) do
+        local n = PR.RankNumber(q.rank)
+        if q.base == name and n > 0 then return (q.rank:gsub("%d+", tostring(n + 1), 1)) end
+    end
+    return ""
+end
+-- Turns one trainer filter on or off. The game's own argument is 1/0 on older clients and true/false on newer ones, so
+-- the number is tried first, then the boolean; a refusal never reaches the player as an error.
+function PR.SetTrainerFilter(t, on)
+    if not SetTrainerServiceTypeFilter then return false end
+    if pcall(SetTrainerServiceTypeFilter, t, on and 1 or 0) then return true end
+    return (pcall(SetTrainerServiceTypeFilter, t, on and true or false))
+end
+
+function PR.ReadClassTrainer()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
+    if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
+    local ranks = Spellbook()
+    if not ranks then return nil end
+    local filters = {}
+    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
+        for _, t in ipairs(TRAINER_FILTERS) do
+            filters[t] = GetTrainerServiceTypeFilter(t) and true or false
+            if not filters[t] then PR.SetTrainerFilter(t, true) end
+        end
+    end
+    local closed = {}
+    for i = 1, GetNumTrainerServices() or 0 do
+        local name, kind, _, expanded = GetTrainerServiceInfo(i)
+        if kind == "header" and not expanded and name then closed[name] = true end
+    end
+    if next(closed) and ExpandTrainerSkillLine then ExpandTrainerSkillLine(0) end
+    local services, taught, ours = {}, {}, false
+    for i = 1, GetNumTrainerServices() or 0 do
+        local name, kind = GetTrainerServiceInfo(i)
+        if type(name) == "string" and kind ~= "header" then
+            local reqs = {}
+            for r = 1, GetTrainerServiceNumAbilityReq and GetTrainerServiceNumAbilityReq(i) or 0 do
+                local ability, has = GetTrainerServiceAbilityReq(i, r)
+                if type(ability) == "string" and ability ~= "" then
+                    local base, req = ability:match("^(.-)%s*%((.-)%)$")
+                    reqs[#reqs + 1] = { base = base or ability, rank = req or "", has = has }
+                end
+            end
+            local rank = SpellRank(name, reqs)
+            if ranks[name] then ours = true end
+            taught[name .. "|" .. PR.RankNumber(rank)] = true
+            services[#services + 1] = { i, name, rank, kind, reqs }
+        end
+    end
+    local spells = {}
+    for _, s in ipairs(services) do
+        local i, name, rank, kind = s[1], s[2], s[3], s[4]
+        local blocked = false            -- needs a spell this player lacks and this trainer doesn't teach
+        for _, q in ipairs(s[5]) do
+            if not q.has then
+                local base, req = q.base, q.rank
+                -- The game's own trainer window doesn't trust hasReq alone either ("hasReq or used"), and Forever's
+                -- trainer lists no learned spells: a spell in the spellbook, at any rank, isn't one this player lacks
+                -- (Seal of the Crusader 2 and Devotion Aura 3 were left out for a level 22 Paladin, 4 Dec 2026)
+                if not (taught[base .. "|" .. PR.RankNumber(req)] or ranks[base]) then blocked = true end
+            end
+        end
+        local spell = { name = name, rank = rank }
+        if kind ~= "used" and not blocked and not Learned(ranks, spell) then
+            spell.level = GetTrainerServiceLevelReq and tonumber(GetTrainerServiceLevelReq(i)) or 0
+            spell.cost = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i))) or 0
+            spell.icon = GetTrainerServiceIcon and tonumber((GetTrainerServiceIcon(i))) or nil     -- a file ID
+            spells[#spells + 1] = spell
+        end
+    end
+    if next(closed) and CollapseTrainerSkillLine then
+        for i = GetNumTrainerServices() or 0, 1, -1 do
+            local name, kind = GetTrainerServiceInfo(i)
+            if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
+        end
+    end
+    for t, on in pairs(filters) do if not on then PR.SetTrainerFilter(t, false) end end
+    if not ours then return nil end
+    local level = UnitLevel("player")
+    if type(level) ~= "number" or PR.Secret(level) then return nil end
+    return { level = level, spells = spells }
+end
+
+-- The class trainer window opened: keep what it shows for this character. Returns true when it was a class trainer.
+function PR.SaveClassTrainer()
+    local visit = PR.ReadClassTrainer()
+    if not (visit and PR.myGUID and time) then return false end
+    visit.at = time()                      -- a visit not renewed in PR.TRAINER_KEEP_DAYS is dropped (Settings.lua)
+    local all = {}
+    for guid, v in pairs(PR.Setting("trainer") or {}) do all[guid] = v end
+    all[PR.myGUID] = visit
+    return PR.SetSetting("trainer", all)
+end
+
+-- The spells this player has the level for and hasn't learned, from the last visit's list, by level then name; and
+-- the visit. nil, why when it is unknown.
+local function Unlearned()
+    local trainer = PR.Setting("trainer")
+    local visit = trainer and PR.myGUID and trainer[PR.myGUID]
+    if not visit then return nil, "x" end
+    local ranks = Spellbook()
+    if not ranks then return nil, "unknown-api" end
+    local level = UnitLevel("player")
+    if PR.Secret(level) then return nil, "unknown-secret" end
+    local out = {}
+    for _, s in ipairs(visit.spells or {}) do
+        if (s.level or 0) <= (tonumber(level) or 0) and not Learned(ranks, s) then out[#out + 1] = s end
+    end
+    table.sort(out, function(a, b)
+        if a.level ~= b.level then return a.level < b.level end
+        return a.name .. a.rank < b.name .. b.rank
+    end)
+    return out, visit
+end
+
+-- "<available>_<visit level>_<lowest level of a spell that came in after the visit, or ->": "5_16_18", "2_24_-";
+-- "x" before this character's first class trainer visit AllSet saw (not unknown: the game wasn't asked yet)
+local function ReadTrainer()
+    local list, visit = Unlearned()
+    if not list then return visit end
+    local new
+    for _, s in ipairs(list) do
+        if s.level > visit.level and (not new or s.level < new) then new = s.level end
+    end
+    return ("%d_%d_%s"):format(#list, visit.level, new or "-")
+end
+-- { known = false, seen = false } before a visit AllSet saw, { known = false } when the game didn't say, or
+-- { known = true, count, visit, new (nil when no spell came in after the visit) }
+local function DecodeTrainer(value)
+    if value == "x" then return { known = false, seen = false } end
+    local count, visit, new = (value or ""):match("^(%d+)_(%d+)_([%d%-]+)$")
+    if not count then return { known = false } end
+    return { known = true, count = tonumber(count), visit = tonumber(visit), new = tonumber(new) }
+end
+
+-- The spells row: each spell of the trainer row, by level: "<level>:<cost in copper>:<name>:<rank>:<icon file ID>",
+-- comma-separated: "18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball:Rank 5:". The icon is empty when the trainer
+-- gave none (a visit saved before icons were kept). "," ":" and ";" are left out of names. "-" for none, "x" before a
+-- visit AllSet saw.
+local function Clean(text) return (text:gsub("[,:;]", "")) end
+local function ReadTrainerList()
+    local list, visit = Unlearned()
+    if not list then return visit end
+    if #list == 0 then return "-" end
+    local parts = {}
+    for i, s in ipairs(list) do
+        parts[i] = ("%d:%d:%s:%s:%s"):format(s.level, s.cost or 0, Clean(s.name), Clean(s.rank), s.icon or "")
+    end
+    return table.concat(parts, ",")
+end
+-- { known = false } or { known = true, spells = { { level, cost, name, rank, icon (nil when not given) } } }
+local function DecodeTrainerList(value)
+    if value == "x" then return { known = false, seen = false } end
+    if value == "-" then return { known = true, spells = {} } end
+    local spells = {}
+    for level, cost, name, rank, icon in (value or ""):gmatch("(%d+):(%d+):([^:,]+):([^:,]*):?([^:,]*)") do
+        spells[#spells + 1] = { level = tonumber(level), cost = tonumber(cost), name = name, rank = rank,
+                                icon = tonumber(icon) }
+    end
+    if #spells == 0 then return { known = false } end
+    return { known = true, spells = spells }
+end
+
+-- The rows this file reads and decodes (PR.ITEMS, Items.lua)
+PR.ReadTrainer, PR.DecodeTrainer = ReadTrainer, DecodeTrainer
+PR.ReadTrainerList, PR.DecodeTrainerList = ReadTrainerList, DecodeTrainerList
