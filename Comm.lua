@@ -223,7 +223,7 @@ local function Pump()
         item.msg = table.remove(msgs, 1)
         item.rest = msgs
     end
-    if item.ask and PR.StillToAsk then
+    if item.ask then
         -- Someone else asked for these rows meanwhile, or they started arriving: they come to the whole group
         local head = PR.Encode("K", { id = MyId(), item = KeyOf(item.ask), ids = "" })
         local ids = PR.StillToAsk(item.ask, item.msg:sub(#head + 1), item.at)
@@ -530,7 +530,7 @@ function PR.OnAddonMessage(text, _, sender)
         for id in m.ids:gmatch("[^,]+") do
             if id == me then SendRow(guid, item.name); break end
         end
-        if PR.OnAskHeard then PR.OnAskHeard(item.name, m.ids) end   -- the rows come to the group: no need to ask too
+        PR.OnAskHeard(item.name, m.ids)   -- the rows come to the group: no need to ask too
     elseif kind == "I" then
         local fp, value = m.fp, m.value
         local part, total = (m.part or ""):match("^(%d+)/(%d+)$")
@@ -538,7 +538,7 @@ function PR.OnAddonMessage(text, _, sender)
         if not item or not fp or fp == "" or not part or not total or part < 1 or part > total or total > 40
            or not value then return end
         local name = item.name
-        if PR.WantsRow and not PR.WantsRow(guid, name, fp) then return end    -- held already, or not in the group
+        if not PR.WantsRow(guid, name, fp) then return end    -- held already, or not in the group
         local key = guid .. "|" .. name .. "|" .. fp
         local r = incoming[key]
         if not r or r.total ~= total then
@@ -558,6 +558,6 @@ function PR.OnAddonMessage(text, _, sender)
         for i = 1, r.total do size = size + r.sizes[i] end
         local bk = Bucket()
         rowsRecv[bk], rowBytes[bk] = rowsRecv[bk] + 1, rowBytes[bk] + size
-        if PR.OnRow then PR.OnRow(guid, name, fp, whole) end
+        PR.OnRow(guid, name, fp, whole)
     end
 end

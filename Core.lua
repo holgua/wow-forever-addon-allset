@@ -707,7 +707,7 @@ function PR.RosterChanged()
     known = fresh
     PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     PR.ForgetAsksOf(fresh)
-    if PR.ForgetIncoming then PR.ForgetIncoming(fresh) end
+    PR.ForgetIncoming(fresh)
     if recheck then PR.ScheduleAuto() end
     Changed()
 end

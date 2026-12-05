@@ -9,6 +9,11 @@
 -- the check and session state, Core.lua; your own shared rows, Items.lua). Network: another player's AllSet
 -- sent it (Comm.lua). Everything heard over the network lands here. Local rows that aren't shared items are
 -- never sent. The cache records where a value came from and when; it judges nothing (no expiry, no validity).
+-- source is who wrote the entry last: a network row cleared because its owner stopped answering is a local write.
+--
+-- Values are handed out as they are held: a table from PR.Get or PR.Row is the cache's own, read it, never change
+-- it. A write compares by value, so a table is a new value only when it is a new table: writers (Game.lua) build a
+-- new one only when something in it changed.
 --
 -- The keys: PR.KEYS below, and one per item (Items.lua), the group table: one row per player and item;
 -- entry.unknown says why its value is unknown ("api", "secret", "locale", "" for no reason given; nil when known).
@@ -47,7 +52,7 @@ PR.players = {}             -- [guid] = { [key] = entry }: only the current grou
 -- Entries: write and read
 ---------------------------------------------------------------------------
 -- The entry for one player and key, made on first use
-function PR.Entry(guid, key)
+local function Entry(guid, key)
     local p = PR.players[guid]
     if not p then p = {}; PR.players[guid] = p end
     local e = p[key]
@@ -57,9 +62,20 @@ end
 
 -- Reads and writes per key, all players together, since the add-on loaded: PR.cacheReads[key] and
 -- PR.cacheWrites[key] = { n, first } (the time of the first). For the panel's Cache category. A read only counts:
--- the clock is read once per key, not on every read. PR.countReads is false while the panel works out that
+-- the clock is read once per key, not on every read. PR.countReads is false while the panel works out that (PR.Uncounted)
 -- category, so that looking doesn't count.
 PR.cacheReads, PR.cacheWrites, PR.countReads = {}, {}, true
+
+-- Run fn(...) without counting its reads (the debug panel looking at the cache), and switch counting back on even
+-- when fn raises an error, so that one broken look can't turn counting off for the session. Returns fn's results.
+function PR.Uncounted(fn, ...)
+    local was = PR.countReads
+    PR.countReads = false
+    local ok, a, b, c = pcall(fn, ...)
+    PR.countReads = was
+    if not ok then error(a, 0) end
+    return a, b, c
+end
 local function Count(t, key)
     local c = t[key]
     if c then c.n = c.n + 1
@@ -77,7 +93,7 @@ end
 
 -- Write a value. Returns true when the value changed. The same value from the same source is no write.
 function PR.Put(guid, key, value, source)
-    local e = PR.Entry(guid, key)
+    local e = Entry(guid, key)
     local changed = e.value ~= value
     if changed or e.source ~= source or not e.updatedAt then
         e.value = value
@@ -138,7 +154,7 @@ end
 -- Store a row: its fingerprint and its value as sent (raw, decoded here by the item's decode). A row with the
 -- fingerprint the entry holds already is no write. Returns true when the row held changed.
 function PR.PutRow(guid, item, fp, raw, source)
-    local e = PR.Entry(guid, item)
+    local e = Entry(guid, item)
     local changed = e.fp ~= fp
     if changed then e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], raw); e.fp = fp end
     if changed or e.source ~= source or not e.updatedAt then Stamp(guid, item, e, source) end
@@ -148,7 +164,7 @@ end
 -- The fingerprint a player announced for an item (nil: their AllSet doesn't send it). Not a write: it changes what
 -- PR.RowStatus says, not the row held.
 function PR.SetHeard(guid, item, fp)
-    local e = PR.Entry(guid, item)
+    local e = Entry(guid, item)
     e.heard, e.heardAt = fp, GetTime()
 end
 

@@ -273,7 +273,7 @@ local function FoodGroup(guid)
 end
 
 -- The Cache tab: the cache as a whole, the same for every player's panel. Built only while it shows, from the entries
--- themselves (PR.countReads is off meanwhile: looking doesn't count as a read).
+-- themselves (PR.Uncounted: looking doesn't count as a read).
 --   Summary          Values (every entry that holds a written value, how many local and network), Size (the bytes the
 --                    values hold, an estimate), Last update, Oldest value, Players in sync (the others with why)
 --   Group table      one line per player in group order: their answer to the last check, the last message heard from
@@ -544,11 +544,10 @@ end
 -- A Group table cell's tooltip: the entry of that player's item, every line in the same place ("None" for what the
 -- entry doesn't hold)
 local function Fp(fp) return "fingerprint " .. tostring(fp) end
-function PR.DebugCellTooltip(tip)
+local function CellTooltip(tip)
     local guid, name = tip[1], tip[2]
     local e = PR.Peek(guid, name)
     local now = GetTime()
-    PR.countReads = false
     local t = GameTooltip
     t:SetText(("%s · %s"):format(Name(guid), name), 1, 1, 1)
     local function Line(k, v) t:AddDoubleLine(k, v, 1, 0.82, 0, 1, 1, 1) end
@@ -567,18 +566,18 @@ function PR.DebugCellTooltip(tip)
     Line("Arriving", got and ("%d of %d parts · first part %s"):format(got, total, PR.Ago(now - (firstAt or now)))
         or "None")
     Line("Unknown", e.fp and e.unknown and (PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""]) or "None")
-    PR.countReads = true
 end
+function PR.DebugCellTooltip(tip) PR.Uncounted(CellTooltip, tip) end
 
 local function CacheTab(groups, closed)
-    PR.countReads = false
-    local players = Players()
-    groups[1] = SummaryGroup(players)
-    groups[2] = GroupTable(players, closed and closed("Group table"))
-    groups[3] = UnknownGroup(players)
-    groups[4] = ReadsGroup()
-    groups[5] = nil
-    PR.countReads = true
+    PR.Uncounted(function()
+        local players = Players()
+        groups[1] = SummaryGroup(players)
+        groups[2] = GroupTable(players, closed and closed("Group table"))
+        groups[3] = UnknownGroup(players)
+        groups[4] = ReadsGroup()
+        groups[5] = nil
+    end)
 end
 
 -- The Network tab: this client's add-on messages, the same for every player's panel. Built only while it shows. The
@@ -760,14 +759,14 @@ local function MessagesGroup(now)
 end
 
 local function NetworkTab(groups)
-    PR.countReads = false
-    local now = GetTime()
-    groups[1] = NowGroup(now)
-    groups[2] = LastCheckGroup(now)
-    groups[3] = TrafficGroup()
-    groups[4] = MessagesGroup(now)
-    groups[5] = nil
-    PR.countReads = true
+    PR.Uncounted(function()
+        local now = GetTime()
+        groups[1] = NowGroup(now)
+        groups[2] = LastCheckGroup(now)
+        groups[3] = TrafficGroup()
+        groups[4] = MessagesGroup(now)
+        groups[5] = nil
+    end)
 end
 
 -- The Settings tab (Holger, 5 Dec 2026): the saved file as Settings.lua holds it. "Saved file": its format, whether
