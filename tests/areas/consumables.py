@@ -372,3 +372,32 @@ _pf = plain_food_bar(6, 2)
 check(_pf == ((2, 20, YELLOW_), 6, "2 left"), "plain food with buff food: 2 and 6 is yellow: %r" % (_pf,))
 _pf = plain_food_bar(0, 2)
 check(_pf == ((2, 20, RED_), None, "2 left"), "plain food without buff food: 2 is red, no tail, as before: %r" % (_pf,))
+
+# 41s. A read the game hides (a secret value, in combat or an encounter) keeps this player's last row (review of item
+# reading, 5 Dec 2026): before, the food row went out as unknown-secret and every other client showed Unknown instead
+# of the counts it had. After combat the row is read again and the new counts go out.
+ws = World(food_party())
+for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
+    ws.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+ws.run(4)
+ws.slash(LEAD, ""); ws.run(3.5)
+_before = G(ws.open(LEAD, "Borin Stonehand"), "Consumables")
+check(_before == "Consumables: Buff food = 3; Plain food = 10; Good health potions = 0", "secret: the counts before the fight", _before)
+gbs = ws.g("Borin Stonehand")
+ws.clients["Borin Stonehand"].execute("""SAVED_LEVEL = UnitLevel
+UnitLevel = function(u) if u == "player" then return SECRET end return SAVED_LEVEL(u) end""")
+gbs.CONTENTS[0][2][2] = 4
+start = len(ws.sent)
+ws.fire("Borin Stonehand", "PLAYER_REGEN_DISABLED")
+ws.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); ws.run(40)
+_sent = [m for s_, m, _ in ws.sent[start:] if s_ == "Borin Stonehand" and ("secret" in m or "?s" in m
+         or (is_kind(m, "F") and "food" in fps_of(m)))]
+check(_sent == [], "secret: no new food fingerprint or unknown-secret goes out while the game hides the player's level", _sent)
+check(ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld()"), "secret: the food row is held")
+_during = G(ws.open(LEAD, "Borin Stonehand"), "Consumables")
+check(_during == _before, "secret: the leader keeps the counts from before the fight", _during)
+ws.clients["Borin Stonehand"].execute("UnitLevel = SAVED_LEVEL")
+ws.fire("Borin Stonehand", "PLAYER_REGEN_ENABLED"); ws.run(40)
+check(not ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld()"), "secret: read again after combat, nothing held")
+_after = G(ws.open(LEAD, "Borin Stonehand"), "Consumables")
+check(_after == "Consumables: Buff food = 3; Plain food = 4; Good health potions = 0", "secret: after combat the new counts arrive", _after)
