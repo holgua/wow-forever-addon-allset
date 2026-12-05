@@ -649,7 +649,10 @@ ITEM_DB = ITEM_DB or {
     [1710] = { 0, 1, 21, "Use: Restores 455 to 585 health." },                                        -- Greater Healing Potion
     [2455] = { 0, 1, 5, "Use: Restores 140 to 180 mana." },                                           -- Minor Mana Potion
     [3385] = { 0, 1, 14, "Use: Restores 280 to 360 mana." },                                          -- Lesser Mana Potion
-    [2456] = { 0, 1, 5, "Use: Restores 90 to 150 mana and health." },                                 -- Minor Rejuvenation Potion
+    [2456] = { 0, 1, 5, "Use: Restores 90 to 150 mana and 112 to 188 health. (2 Min Cooldown)" },  -- Minor Rejuvenation Potion
+    -- made up: a food whose name and flavour text say "mana" and "healthy"; it restores health only
+    [90004] = { 0, 5, 5, "Use: Restores 21 health over 18 sec. Must remain seated while eating.", name = "Mana Muffin",
+                flavor = "A healthy snack, they say. Smells of mana." },
     [2459] = { 0, 1, 5, "Use: Increases run speed by 50% for 15 sec." },                              -- Swiftness Potion
     [3382] = { 0, 1, 2, "Use: Regenerate 2 health every 5 sec for 1 hour." },                          -- Weak Troll's Blood Potion
     [5512] = { 0, 1, 1, "Use: Instantly restores 100 health." },                -- Minor Healthstone, filed as a potion
@@ -676,6 +679,13 @@ ITEM_DB[2288].de = "Benutzen: Stellt im Verlauf von 21 Sek. insgesamt 436,8 Mana
 ITEM_DB[5512].de = "Benutzen: Stellt sofort 100 Punkt(e) Gesundheit wieder her."  -- made up: a Healthstone filed as a potion
 ITEM_DB[3385].de = "Benutzen: Stellt 280 bis 360 Punkt(e) Mana wieder her. (2 Min. Abklingzeit)"  -- Geringer Manatrank
 ITEM_DB[118].de = "Benutzen: Stellt 88 bis 112 Punkt(e) Gesundheit wieder her. (2 Min. Abklingzeit)"  -- Schwacher Heiltrank
+-- Forever 1.60.1's own German text (foreverchanges.pro, 5 Dec 2026)
+ITEM_DB[2456].de = "Benutzen: Stellt 90 bis 150 Punkt(e) Mana und 112 bis 188 Punkt(e) Gesundheit wieder her. (2 Min. "
+    .. "Abklingzeit)"                                                        -- Schwacher Verjüngungstrank
+ITEM_DB[2455].de = "Benutzen: Stellt 140 bis 180 Punkt(e) Mana wieder her. (2 Min. Abklingzeit)"  -- Schwacher Manatrank
+ITEM_DB[90004].de = "Benutzen: Stellt im Verlauf von 18 Sek. 21 Punkt(e) Gesundheit wieder her. Ihr müsst beim Essen "
+    .. "sitzen bleiben."
+ITEM_DB[90004].deName, ITEM_DB[90004].deFlavor = "Manamuffin", "Gesund, sagt man. Riecht nach Mana."
 for id, l in pairs({ [4540] = 5, [4542] = 25, [3220] = 25 }) do ITEM_DB[id].ilvl = l end
 -- A hunter's pet: Python sets PET = { level, diet = { "Meat", "Fish" } }, or nil (no pet out); PET_API_MISSING: no C_PetInfo
 if not PET_API_MISSING then
@@ -700,11 +710,17 @@ C_TooltipInfo = {
         if it.late then return { lines = { { leftText = RETRIEVING_ITEM_INFO } } } end
         if LOCALE == "deDE" then
             local use = not it.noUse and it.de
-            return { lines = { { leftText = "Gegenstand " .. id }, { leftText = "Benötigt Stufe " .. it[3] },
-                               use and { leftText = use } or nil } }
+            local lines = { { leftText = it.deName or ("Gegenstand " .. id) }, { leftText = "Benötigt Stufe " .. it[3] } }
+            if use then lines[#lines + 1] = { leftText = use } end
+            if it.deFlavor then lines[#lines + 1] = { leftText = '"' .. it.deFlavor .. '"' } end
+            return { lines = lines }
         end
         local use = not it.noUse and it[4]
-        return { lines = { { leftText = it.name or ("Item " .. id) }, { leftText = "Requires Level " .. it[3] }, use and { leftText = use } or nil } }
+        -- the name first, the flavour text in quotes last, as the game's tooltip has them
+        local lines = { { leftText = it.name or ("Item " .. id) }, { leftText = "Requires Level " .. it[3] } }
+        if use then lines[#lines + 1] = { leftText = use } end
+        if it.flavor then lines[#lines + 1] = { leftText = '"' .. it.flavor .. '"' } end
+        return { lines = lines }
     end,
 }
 GetLocale = function() return LOCALE or "enUS" end
