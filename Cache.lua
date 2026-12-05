@@ -12,8 +12,8 @@
 --
 -- The keys:
 --   game.unit, game.name (for whispers), game.displayName, game.class, game.classFile, game.level, game.role,
---   game.zone, game.status, game.offlineSince                              (Game.lua, Core.lua)
---   allset.state ("yes" | "no"), allset.version, allset.protocol (2 | "older")          (Core.lua, here)
+--   game.zone, game.status                                                  (Game.lua)
+--   allset.state ("yes" | "no"), allset.version, allset.protocol (3 | "older" | "newer")          (Core.lua, here)
 --   check.at, check.answer, check.badgeSince, check.watch                                (Core.lua)
 --   <item> (Items.lua): the group table, one row per player and item; entry.unknown says why its value is unknown
 --   ("api", "secret", "locale", "" for no reason given; nil when it is known)
@@ -264,7 +264,8 @@ function PR.ForgetShared(guid)
     if p["allset.protocol"] then PR.Put(guid, "allset.protocol", nil, "local") end
 end
 
--- A player announced their fingerprints (nil: their AllSet is older than protocol 2, "newer": newer than this one).
+-- A player announced their fingerprints ("older" or "newer": their AllSet speaks an older or a newer protocol than
+-- this one, so their fingerprints can't be read).
 -- announce: a hello or F message, sent by the player on their own, not an answer to a check.
 -- partial: an F message, which names only the items that changed (protocol 3): the others stay as they were.
 -- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
@@ -272,8 +273,8 @@ end
 function PR.OnFingerprints(guid, fps, announce, hello, partial)
     if not PR.players[guid] and PR.QueueRosterScan then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
     PR.Player(guid)
-    if not fps or fps == "newer" then
-        PR.Put(guid, "allset.protocol", fps or "older", "network")
+    if fps == "older" or fps == "newer" then
+        PR.Put(guid, "allset.protocol", fps, "network")
         PR.Changed()
         return
     end

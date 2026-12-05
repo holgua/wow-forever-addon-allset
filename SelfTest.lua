@@ -327,7 +327,7 @@ steps[#steps + 1] = function()
         Report(true, "3D character: not shown for you (the class crest instead), not looked at")
     end
     -- the bag window, as a click on your Bags row opens it
-    if PR.ToggleBagWindow and PR.detailsPanel.guid then PR.ToggleBagWindow(PR.detailsPanel.guid, "") end
+    if PR.ToggleBagWindow and PR.detailsPanel.guid then PR.ToggleBagWindow("") end
     return 0.6
 end
 steps[#steps + 1] = function()

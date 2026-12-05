@@ -176,11 +176,11 @@ check(P.RowStatus(borin, "equipment") == "older" and P.Row(borin, "equipment") i
       "items stay here")
 hear(wc2, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fps_text(fps))
 check(P.RowStatus(borin, "equipment") == "here", "row status: older -> here once the item is announced again")
-# An AllSet before protocol 2: every row older
-P.OnFingerprints(borin, None)
+# An AllSet on an older protocol: every row older
+P.OnFingerprints(borin, "older")
 check(all(P.RowStatus(borin, i) == "older" for i in ("addons", "space", "equipment"))
       and P.Row(borin, "addons") is not None,
-      "row status: here -> older for every item when the player's AllSet is older than protocol 2 (the rows held "
+      "row status: here -> older for every item when the player's AllSet speaks an older protocol (the rows held "
       "are still handed out)")
 n = len(wc2.sent)
 hear(wc2, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fps_text(fps))
@@ -512,7 +512,7 @@ def player(name, cls, i):
 at(1200)
 d = player("Dora Offline", "MAGE", 1); P.Put(d, "game.status", "offline", "local")
 x = player("Ezra Noaddon", "MAGE", 2); P.Put(x, "allset.state", "no", "local")
-f = player("Fenn Oldversion", "MAGE", 3); P.Put(f, "allset.state", "yes", "network"); P.OnFingerprints(f, None)
+f = player("Fenn Oldversion", "MAGE", 3); P.Put(f, "allset.state", "yes", "network"); P.OnFingerprints(f, "older")
 wt = player("Gale Waiting", "MAGE", 4); P.Put(wt, "allset.state", "yes", "network")
 P.OnFingerprints(wt, lua_table(wc6, LEAD, {"addons": "aaaaaa"}))
 rows, subs = cache_category(A)
