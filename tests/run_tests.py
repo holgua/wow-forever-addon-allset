@@ -2883,19 +2883,60 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
                      "Talents/Weapon skills": (0, 7, GREEN)},     # Others: a full grey bar, no target (4 Dec 2026)
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
-pc = lambda n: tuple(g47.PR.PotionColor(n).values())
-check([pc(n) for n in (0, 1, 2, 3, 5, 9)] == [RED, YELLOW, YELLOW, GREEN, GREEN, GREEN],
-      "details: potions: red at none, yellow at 1 or 2, green from 3")
+# The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red
+GRADE_RGB = {"good": GREEN, "warn": YELLOW, "bad": RED}
+pc = lambda n: g47.PR.Grade("potions", n)
+check([pc(n) for n in (0, 1, 2, 3, 5, 9)] == ["bad", "warn", "warn", "good", "good", "good"],
+      "grades: potions: bad at none, warn at 1 or 2, good from 3")
 # Plain food counts the buff food toward its colour (Holger's pick A, 5 Dec 2026: every buff food heals too, and a
 # player with plenty of it may live on it alone): a striped tail after the fill, the text still the plain food
 check(dp["tails"] == {"Consumables/Plain food": 51}, "details: Plain food's bar has the buff food as its tail, no other "
       "bar has one: %r" % dp["tails"])
-sc = lambda n: tuple(g47.PR.SupplyColor(n).values())
-check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN],
-      "details: buff food, plain food and drinks: red below 5, yellow below 10, green from 10")
-fc = lambda u, t: tuple(g47.PR.FullnessColor(u, t).values())
-check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED] and fc(0, 0) == GREEN,
-      "details: green up to 60% full, yellow below 80%, red from 80%")
+sc = lambda n: g47.PR.Grade("supply", n)
+check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == ["bad", "bad", "warn", "warn", "good", "good"],
+      "grades: buff food, plain food and drinks: bad below 5, warn below 10, good from 10")
+fc = lambda u, t: g47.PR.Grade("bags", u, t)
+check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == ["good", "good", "warn", "warn", "bad", "bad"]
+      and fc(0, 0) == "good" and fc(3, 5) == "good" and fc(4, 5) == "bad",
+      "grades: bags good up to 60% full, warn below 80%, bad from 80%")
+# The UI works with no rules (the layer rule): without grades every bar is neutral grey, every value white, no scale
+_c47 = w47.clients[LEAD]
+_c47.execute("_G.SAVED_GRADE, _G.SAVED_SCALE = PR.Grade, PR.GradeScale; PR.Grade, PR.GradeScale = nil, nil")
+_dn = w47.details(LEAD)
+_nobars = {k: v[2] for k, v in _dn["bars"].items() if k != "Talents/Weapon skills"}
+check(_nobars and all(c == (0.45, 0.45, 0.45) for c in _nobars.values()) and not _dn["textColors"],
+      "grades: without Grades.lua the panel still draws, every graded bar grey and no text coloured: %r %r"
+      % (_nobars, _dn["textColors"]))
+_tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
+check(_tn is not None and not _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
+      "grades: without Grades.lua a bar's tooltip has no colour scale")
+_c47.execute("GameTooltip:Hide(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE")
+_tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
+check(_tg is not None and _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
+      "grades: with Grades.lua the same tooltip has its colour scale")
+_c47.execute("GameTooltip:Hide()")
+check(w47.details(LEAD)["bars"] == dp["bars"], "grades: with Grades.lua back, the same colours as before")
+check(g47.PR.Grade("required", 3, 3) == "good" and g47.PR.Grade("required", 2, 3) == "bad"
+      and g47.PR.Grade("unspent", 0) == "good" and g47.PR.Grade("unspent", 2) == "bad"
+      and g47.PR.Grade("trainer", True) == "bad" and g47.PR.Grade("trainer", False) == "good"
+      and g47.PR.Grade("spells", 0) == "good" and g47.PR.Grade("spells", 3) is None
+      and g47.PR.Grade("problems", 0) == "good" and g47.PR.Grade("problems", 1) == "bad"
+      and g47.PR.Grade("later") == "warn" and g47.PR.Grade("no such kind", 1) is None,
+      "grades: required add-ons, unspent points, the trainer visit, spells to learn, problem counts, later, unknown kind")
+# The tooltip scales are drawn from the grades' own edges, so a bar and its scale can't disagree
+_gs = lambda k: (g47.PR.GradeScale(k).max, list(g47.PR.GradeScale(k).at.values()), list(g47.PR.GradeScale(k).grades.values()))
+check(_gs("bags") == (100, [0, 60, 80, 100], ["good", "warn", "bad"])
+      and _gs("supply") == (20, [0, 5, 10, 20], ["bad", "warn", "good"])
+      and _gs("potions") == (5, [0, 1, 3, 5], ["bad", "warn", "good"])
+      and _gs("wear") == (100, [0, 50, 70, 100], ["good", "warn", "bad"]),
+      "grades: each scale's edges are the grade's edges: %r" % [_gs(k) for k in ("bags", "supply", "potions", "wear")])
+for _k, _vals in (("bags", [(u, 100) for u in range(0, 101, 5)]), ("supply", [(n,) for n in range(0, 25)]),
+                  ("potions", [(n,) for n in range(0, 8)])):
+    _sc = g47.PR.GradeScale(_k)
+    _at, _gr = list(_sc.at.values()), list(_sc.grades.values())
+    _band = lambda v: _gr[0] if v <= _at[1] - (0 if _k == "bags" else 1) else (_gr[1] if v < _at[2] else _gr[2])
+    _bad = [v for v in _vals if g47.PR.Grade(_k, *v) != _band(v[0])]
+    check(not _bad, "grades: %s: the grade of every value falls in its scale band: %r" % (_k, _bad))
 eq = dp["rows"]
 check(dp["groups"][4] == "Equipment: Condition = 10%;  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: the whole character's wear & tear (three items, 9 empty slots he could fill) and the paper "
@@ -3060,11 +3101,11 @@ check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66
       and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],
       "details: age as wear & tear: 10%% a level up to 5, then to the red limit at 10, then to 100%% at 20: %r"
       % [aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)])
-wc = lambda w: tuple(g47.PR.WearColor(w).values())
-check([wc(w) for w in (0, 50, 50.5, 70, 70.5, 100)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED],
-      "details: wear & tear green up to 50%, yellow up to 70%, red above")
-check([wc(aw(a)) for a in (0, 5, 6, 10, 11, 30)] == [GREEN, GREEN, YELLOW, YELLOW, RED, RED],
-      "details: by age alone: 0 to 5 green, 6 to 10 yellow, from 11 red, as before")
+wc = lambda w: g47.PR.Grade("wear", w)
+check([wc(w) for w in (0, 50, 50.5, 70, 70.5, 100)] == ["good", "good", "warn", "warn", "bad", "bad"],
+      "grades: wear & tear good up to 50%, warn up to 70%, bad above")
+check([wc(aw(a)) for a in (0, 5, 6, 10, 11, 30)] == ["good", "good", "warn", "warn", "bad", "bad"],
+      "grades: by age alone: 0 to 5 good, 6 to 10 warn, from 11 bad, as before")
 wt = lambda age, d: [round(x, 2) if x is not None else None for x in g47.PR.WearAndTear(age, d)]
 check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None) == [88, 88, None]
       and wt(None, w47.clients[LEAD].eval("{29, 100}")) == [71, None, 71] and wt(False, None) == [None, None, None],
@@ -3125,10 +3166,10 @@ check(tip == (["Head", "Available from level 25"], [(0.6, 0.6, 0.6), WHITE]),
       "details: an empty head slot at level 21: Available from level 25, no Condition: %r" % (tip,))
 
 # An item's durability in its tooltip: red below the durability rule's minimum, yellow below 50%, green
-dc = lambda c, m, mn=None: tuple(g47.PR.DurabilityColor(c, m, mn).values())
-check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == [RED, RED, YELLOW, YELLOW, GREEN, GREEN]
-      and dc(39, 100, 40) == RED and dc(40, 100, 40) == YELLOW,
-      "details: durability: red below the rule's minimum (30%, or the leader's), yellow below 50%, green from 50%")
+dc = lambda c, m, mn=None: g47.PR.Grade("durability", c, m, mn)
+check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == ["bad", "bad", "warn", "warn", "good", "good"]
+      and dc(39, 100, 40) == "bad" and dc(40, 100, 40) == "warn",
+      "grades: durability: bad below the rule's minimum (30%, or the leader's), warn below 50%, good from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
 check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", " ", "Condition  20%", "    Durability  20%",
                "    Age  Old", " ", WEAR_TEXT] + SCALE_ROOM,
