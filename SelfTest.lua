@@ -163,29 +163,6 @@ local function Shot() if shots and Screenshot then Screenshot(); shots = shots +
 -- The steps, each run after the one before has had time to draw
 local steps = {}
 steps[#steps + 1] = function()
-    -- Badges: one on every group member's group frame, inside it
-    if not (IsInGroup and IsInGroup()) then
-        Report(true, "Badges: not in a group, not looked at")
-        return 0
-    end
-    local n, bad = 0, {}
-    for guid in pairs(PR.players or {}) do
-        local b = PR.BadgeFor and PR.BadgeFor(guid)
-        local who = PR.Get and PR.Get(guid, "game.name") or guid
-        if not Visible(b) then
-            bad[#bad + 1] = ("%s has none"):format(who)
-        else
-            n = n + 1
-            local rb, ru = Rect(b), Rect(b:GetParent())
-            if not (rb and ru and Inside(rb, ru, 1)) then bad[#bad + 1] = ("%s's sticks out of the frame"):format(who) end
-        end
-    end
-    Report(#bad == 0, #bad == 0 and ("Badges: on %d group frames, each inside its frame"):format(n)
-        or ("Badges: %s"):format(table.concat(bad, "; ")))
-    Shot()
-    return 0.3
-end
-steps[#steps + 1] = function()
     -- The minimap button: on the minimap's edge
     local b = PR.MinimapButton and PR.MinimapButton()
     if PR.Setting("minimapHidden") then
@@ -407,7 +384,7 @@ steps[#steps + 1] = function()
     end
     local myClass = me and PR.Get(me, "game.classFile")
     local done = {}
-    for guid in pairs(PR.players) do
+    for guid in PR.EachPlayer() do
         local class = PR.Get(guid, "game.classFile")
         local row = guid ~= me and PR.Row(guid, "talents")
         if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
@@ -434,7 +411,7 @@ for _, tab in ipairs(PR.DEBUG_TABS) do
         local f = PR.debugPanel
         if tab == PR.DEBUG_TABS[1] then
             debugWas = { shown = f:IsShown(), guid = f.guid, tab = f.topTab }
-            local me = PR.ReadOwnPanelRows()
+            local me = PR.RefreshSelf()
             if not me then
                 Report(false, "Debug panel: the game doesn't know you yet")
                 return 0

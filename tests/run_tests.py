@@ -287,22 +287,20 @@ class World:
     def guid(self, member):
         return next(m["guid"] for m in self.members + list(self.known.values()) if key_of(m) == member)
 
-    def badge(self, viewer, member):
+    def look(self, viewer, member):
+        """What the viewer's AllSet holds about the member's state, with the rules on top (PR.Look): None before the
+        first check"""
         g = self.g(viewer)
         g.NOW = self.now
         g.TICK()
-        state, outline = g.BADGE_OF(self.guid(member))
-        return state, outline
+        return g.LOOK_OF(self.guid(member))
 
-    def open(self, viewer, member, button="LeftButton"):
-        """Click the member's badge (it opens their details panel), then open their debug panel: the debug panel as
-        drawn, or None when there is no badge or a right-click hid them"""
+    def open(self, viewer, member):
+        """Open the member's details panel, then their debug panel: the debug panel as drawn"""
         g = self.g(viewer)
         g.NOW = self.now
         g.TICK()
-        ok = g.CLICK_BADGE(self.guid(member), button)
-        if not ok or button != "LeftButton":
-            return None
+        g.PR.ShowDetailsPanel(self.guid(member))
         g.PR.ShowDebugPanel(self.guid(member))
         return self.panel(viewer)
 
@@ -541,28 +539,17 @@ LEAD = "Arin Lightbringer"
 
 # 1. Party of 5: 3 with AllSet, 1 without, 1 offline
 w = World(party())
-check(w.badge(LEAD, "Borin Stonehand")[0] is None, "no badges before the first check")
+check(w.look(LEAD, "Borin Stonehand") is None, "no state before the first check")
 w.g(LEAD).SlashCmdList.ALLSET("")          # query sent, answers not delivered yet
-check(w.badge(LEAD, "Borin Stonehand")[0] == "checking", "badge shows 'checking' while waiting")
-check(w.badge(LEAD, "Arin Lightbringer")[0] == "installed", "your own badge is green straight away")
-check(w.badge(LEAD, "Eli Dawnshade")[0] == "offline", "offline player's badge is grey straight away")
+check(w.look(LEAD, "Borin Stonehand") == "checking", "checking while waiting")
+check(w.look(LEAD, "Arin Lightbringer") == "installed", "you have AllSet straight away")
+check(w.look(LEAD, "Eli Dawnshade") == "offline", "offline player is offline straight away")
 w.deliver()
 w.run(3.5)
-check(w.badge(LEAD, "Borin Stonehand") == ("installed", False), "Borin: green, no outline")
-check(w.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "Cira: green")
-check(w.badge(LEAD, "Dax Ironfoot") == ("missing", True), "Dax: orange with frame outline")
-check(w.badge(LEAD, "Eli Dawnshade")[0] == "offline", "Eli: grey")
-MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
-check(w.g(LEAD).BADGE_ICON(w.guid("Borin Stonehand")) == MEDIA + "AllSet", "Borin's badge is the AllSet icon")
-check(w.g(LEAD).BADGE_ICON(w.guid("Dax Ironfoot")) == MEDIA + "NoAllSet", "Dax's badge is the No AllSet icon")
-check(w.g(LEAD).BADGE_ICON(w.guid("Eli Dawnshade")) == MEDIA + "Offline", "Eli's badge is the Offline icon")
-mark = w.g(LEAD).PR.BadgeFor(w.guid("Borin Stonehand")).mark
-check(mark.border.tex == "Interface\\Minimap\\MiniMap-TrackingBorder" and mark.icon.mask is not None
-      and mark.icon.mask.tex == "Interface\\CharacterFrame\\TempPortraitAlphaMask" and mark.bg.tex == "Interface\\Minimap\\UI-Minimap-Background",
-      "badges are round like the minimap button: its gold ring and dark disc")
-bb = w.g(LEAD).PR.BadgeFor(w.guid("Borin Stonehand"))
-check((bb.point, bb.relPoint, bb.x, bb.y, bb.w) == ("RIGHT", "RIGHT", -3, 0, 14) and mark.w == 14,
-      "badges sit inside the frame's right edge, centred, 14 px: clear of the name (%r)" % ((bb.point, bb.relPoint, bb.x, bb.y, bb.w),))
+check(w.look(LEAD, "Borin Stonehand") == "installed", "Borin: has AllSet")
+check(w.look(LEAD, "Cira Moonwhisper") == "installed", "Cira: has AllSet")
+check(w.look(LEAD, "Dax Ironfoot") == "missing", "Dax: no AllSet")
+check(w.look(LEAD, "Eli Dawnshade") == "offline", "Eli: offline")
 r = w.last(LEAD)
 check(r["installed"] == 3 and r["total"] == 5, "summary counts 3 of 5")
 line = w.prints(LEAD)[-1]
@@ -573,27 +560,27 @@ a = [m for s, m, ch in w.sent if is_answer(m)]
 check(len(q) == 1 and len(a) == 2, "one query, two answers (%d/%d)" % (len(q), len(a)))
 check(all(ch == "PARTY" for _, m, ch in w.sent if not is_kind(m, "I")), "messages go to PARTY")
 check(all(ch == "PARTY" for _, m, ch in w.sent if is_kind(m, "I")), "rows go to the whole group")
-check(len(w.prints("Borin Stonehand")) == 0 and w.badge("Borin Stonehand", "Dax Ironfoot")[0] == "missing",
-      "members who didn't type /allset take part in the check: the badges, no chat lines")
+check(len(w.prints("Borin Stonehand")) == 0 and w.look("Borin Stonehand", "Dax Ironfoot") == "missing",
+      "members who didn't type /allset take part in the check: their state, no chat lines")
 check(not any(is_query(m) for s_, m, _ in w.sent if s_ != LEAD), "they send no query of their own")
 check(w.g(LEAD).REGISTERED == "AllSet", "prefix registered")
 
-# 1b. Badges come by themselves: a player joins, every AllSet in the group shows them, with one query for all
+# 1b. Checks come by themselves: a player joins, every AllSet in the group knows their state, with one query for all
 def full_queries(w):
     return [s_ for s_, m, _ in w.sent if is_query(m, everyone=True)]
 
 
 wa = World(party()[:3])
-check(wa.badge("Borin Stonehand", "Cira Moonwhisper")[0] is None, "auto: no badges before anything happens in the group")
+check(wa.look("Borin Stonehand", "Cira Moonwhisper") is None, "auto: no state before anything happens in the group")
 wa.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
 wa.sync_roster()
 for n_ in list(wa.clients):
     wa.fire(n_, "GROUP_ROSTER_UPDATE")
 wa.run(5)
-check(all(wa.badge(n_, "Hal Greaves")[0] == "missing" for n_ in wa.clients)
-      and wa.badge("Borin Stonehand", "Cira Moonwhisper")[0] == "installed"
-      and wa.badge("Cira Moonwhisper", LEAD)[0] == "installed",
-      "auto: a join gives every player in the group the badges, nobody typed /allset")
+check(all(wa.look(n_, "Hal Greaves") == "missing" for n_ in wa.clients)
+      and wa.look("Borin Stonehand", "Cira Moonwhisper") == "installed"
+      and wa.look("Cira Moonwhisper", LEAD) == "installed",
+      "auto: a join gives every player in the group the state, nobody typed /allset")
 check(full_queries(wa) == [LEAD], "auto: the leader's query, shared by everyone: %r" % full_queries(wa))
 check(all(len(wa.prints(n_)) == 0 for n_ in wa.clients), "auto: no chat lines for players who didn't type /allset")
 check(all(wa.g(n_).PR.RowStatus(wa.guid("Borin Stonehand"), "addons") == "here" for n_ in wa.clients if n_ != "Borin Stonehand"),
@@ -607,21 +594,21 @@ wb.sync_roster()
 for n_ in list(wb.clients):
     wb.fire(n_, "GROUP_ROSTER_UPDATE")
 wb.run(5)
-check(wb.badge("Borin Stonehand", "Hal Greaves")[0] is None, "auto: without the leader's AllSet, the others wait for it")
+check(wb.look("Borin Stonehand", "Hal Greaves") is None, "auto: without the leader's AllSet, the others wait for it")
 wb.run(15)
-check(wb.badge("Borin Stonehand", "Hal Greaves")[0] == "missing" and wb.badge("Cira Moonwhisper", LEAD)[0] == "missing"
-      and wb.badge("Cira Moonwhisper", "Borin Stonehand")[0] == "installed",
-      "auto: then one of them checks and both have badges")
+check(wb.look("Borin Stonehand", "Hal Greaves") == "missing" and wb.look("Cira Moonwhisper", LEAD) == "missing"
+      and wb.look("Cira Moonwhisper", "Borin Stonehand") == "installed",
+      "auto: then one of them checks and both know the state")
 check(len(full_queries(wb)) == 1, "auto: one query for both: %r" % full_queries(wb))
-# Your own reload or login in a group: your badges come by themselves; a loading screen between zones isn't one
+# Your own reload or login in a group: your check comes by itself; a loading screen between zones isn't one
 wc = World(party()[:3])
 wc.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", False, False); wc.run(10)
-check(wc.badge("Borin Stonehand", "Cira Moonwhisper")[0] is None and full_queries(wc) == [],
+check(wc.look("Borin Stonehand", "Cira Moonwhisper") is None and full_queries(wc) == [],
       "auto: a loading screen between zones checks nothing")
 wc.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", False, True); wc.run(8)
-check(wc.badge("Borin Stonehand", "Cira Moonwhisper")[0] == "installed" and wc.badge("Borin Stonehand", LEAD)[0] == "installed"
-      and wc.badge(LEAD, "Borin Stonehand")[0] == "installed",
-      "auto: after a reload, that player's badges come within a few seconds, and everyone else's too")
+check(wc.look("Borin Stonehand", "Cira Moonwhisper") == "installed" and wc.look("Borin Stonehand", LEAD) == "installed"
+      and wc.look(LEAD, "Borin Stonehand") == "installed",
+      "auto: after a reload, that player knows the group's state within a few seconds, and everyone else theirs too")
 check(full_queries(wc) == ["Borin Stonehand"], "auto: one query, from the player who reloaded: %r" % full_queries(wc))
 # /allset takes over from a check this client only takes part in: its own query, and the chat lines are its own
 wt = World(party()[:3])
@@ -632,10 +619,10 @@ wt.slash("Borin Stonehand", ""); wt.run(4)
 check(full_queries(wt) == [LEAD, "Borin Stonehand"] and wt.clients["Borin Stonehand"].eval("not PR.check.shared"),
       "takeover: /allset during a check taken part in sends a query of its own: %r" % full_queries(wt))
 check(len(wt.prints("Borin Stonehand")) > 0 and wt.prints("Borin Stonehand")[-1].startswith("|cffffcc00AllSet|r: ")
-      and wt.badge("Borin Stonehand", "Cira Moonwhisper")[0] == "installed",
+      and wt.look("Borin Stonehand", "Cira Moonwhisper") == "installed",
       "takeover: ... and Borin gets the chat line: %r" % wt.prints("Borin Stonehand"))
 
-# 2. The panel a badge opens
+# 2. A player's panel
 def V(o, path):
     """A row's value without its source and age: "Online · local, 0 s ago" -> "Online" """
     v = o["rows"].get(path)
@@ -687,20 +674,20 @@ check(w.chat[0][1] == "AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on C
 w.g(LEAD).CLICK_LINK("addon:AllSet:post"); w.deliver()
 check(len(w.chat) == 2, "clicking [Post to group] in your chat posts too")
 
-# 5. No fading: every badge stays (it is the way into the player's details)
+# 5. Nothing fades: every state stays
 w.run(121)
-check(w.badge(LEAD, "Borin Stonehand")[0] == "installed" and w.badge(LEAD, "Eli Dawnshade")[0] == "offline",
-      "green and grey stay after 2 min")
-check(w.badge(LEAD, "Dax Ironfoot")[0] == "missing", "orange stays")
+check(w.look(LEAD, "Borin Stonehand") == "installed" and w.look(LEAD, "Eli Dawnshade") == "offline",
+      "has AllSet and offline stay after 2 min")
+check(w.look(LEAD, "Dax Ironfoot") == "missing", "no AllSet stays")
 w.run(3600)
-check(w.badge(LEAD, "Borin Stonehand")[0] == "installed", "and an hour later")
+check(w.look(LEAD, "Borin Stonehand") == "installed", "and an hour later")
 
 # 6. Dax installs AllSet and logs back in: his hello turns him green, no check needed
 w.members[3]["addon"] = True
 add_client(w, "Dax Ironfoot")
 w.fire("Dax Ironfoot", "PLAYER_ENTERING_WORLD", True, False)
 w.run(4)
-check(w.badge(LEAD, "Dax Ironfoot")[0] == "installed", "hello turns Dax green")
+check(w.look(LEAD, "Dax Ironfoot") == "installed", "hello: Dax has AllSet")
 check(w.prints(LEAD)[-1].endswith("Dax Ironfoot now has AllSet."), "chat: Dax now has AllSet")
 
 # 7. Eli comes online: automatic re-check, one line in chat
@@ -709,7 +696,7 @@ w.members[4]["map"] = "Westfall"
 add_client(w, "Eli Dawnshade")
 w.fire(LEAD, "UNIT_CONNECTION", "party4", True)
 w.run(15)
-check(w.badge(LEAD, "Eli Dawnshade")[0] == "installed", "Eli online: green after the automatic check")
+check(w.look(LEAD, "Eli Dawnshade") == "installed", "Eli online: has AllSet after the automatic check")
 check(w.prints(LEAD)[-1].endswith("Eli Dawnshade has AllSet."), "chat: one line about Eli: " + w.prints(LEAD)[-1])
 
 # 8. Borin goes offline: status shows for how long, verdict says what we knew
@@ -718,41 +705,26 @@ del w.clients["Borin Stonehand"]
 w.sync_roster(frames=False)
 w.fire(LEAD, "UNIT_CONNECTION", "party1", False)
 w.run(5 * 60)
-o = w.open(LEAD, "Borin Stonehand")
-check(o is not None, "Borin's grey badge stays: clicking it opens his panel")
 w.slash(LEAD, ""); w.run(3.5)
 o = w.open(LEAD, "Borin Stonehand")
 check(V(o, "Player/Location") == "Unknown" and V(o, "AllSet/Version") == "1", "offline panel: what we knew stays: %r" % o["rows"])
 
-# 9. Someone without AllSet joins: automatic check, orange badge, one line with the post link
+# 9. Someone without AllSet joins: automatic check, no AllSet, one line with the post link
 w9 = World(party()[:3])
 w9.slash(LEAD, ""); w9.run(3.5)
 w9.members.append(dict(name="Gus Mudfoot", cls="SHAMAN", addon=False, online=True, guid="Player-1-00000098", map="Westfall"))
 w9.sync_roster()
 w9.fire(LEAD, "GROUP_ROSTER_UPDATE")
 w9.run(15)
-check(w9.badge(LEAD, "Gus Mudfoot")[0] == "missing", "joiner without AllSet: orange")
+check(w9.look(LEAD, "Gus Mudfoot") == "missing", "joiner without AllSet: no AllSet")
 check(w9.prints(LEAD)[-1].endswith("Gus Mudfoot doesn't have AllSet. " + LINK), "chat line for the joiner")
 q9 = [m for s, m, ch in w9.sent if is_query(m) and s == LEAD]
 check(len(q9) == 2, "exactly one automatic re-check (%d queries)" % len(q9))
 check(not any(is_query(m) for s, m, ch in w9.sent if s != LEAD), "players who never ran a check don't re-check")
 
-# 10. Right-click hides every badge
-w.open(LEAD, "Dax Ironfoot", "RightButton")
-check(w.badge(LEAD, "Dax Ironfoot")[0] is None and w.g(LEAD).PR.BadgeCount() == 0, "right-click hides all badges")
-w.slash(LEAD, ""); w.run(3.5)
-check(w.g(LEAD).PR.BadgeCount() > 0, "a new check shows them again")
+# 10. /allset hide is no command
 w.slash(LEAD, "hide")
-check(w.g(LEAD).PR.BadgeCount() > 0 and w.prints(LEAD)[-1].endswith('No command "hide". The commands: /allset help'),
-      "/allset hide is gone (right-click does it): one line about it, the badges stay")
-
-# 11. Combat: badges go away during the fight and come back after
-w11 = World(party()[:4])
-w11.slash(LEAD, ""); w11.run(3.5)
-w11.fire(LEAD, "PLAYER_REGEN_DISABLED")
-check(w11.badge(LEAD, "Dax Ironfoot")[0] is None, "no badges in combat")
-w11.fire(LEAD, "PLAYER_REGEN_ENABLED")
-check(w11.badge(LEAD, "Dax Ironfoot")[0] == "missing", "badges back after combat")
+check(w.prints(LEAD)[-1].endswith('No command "hide". The commands: /allset help'), "/allset hide: no command, one line about it")
 
 # 12. Manual check refused in combat; automatic one waits for the end of combat
 w12 = World(party()[:2])
@@ -786,9 +758,9 @@ for n in list(w12b.clients):                     # they leave combat one after t
 w12b.run(40)
 full = [s for s, m, _ in w12b.sent if is_query(m, True)][before:]
 check(full == [LEAD], "after a fight: one query to the whole group, the leader's (%r)" % full)
-check(all(w12b.badge(n, "Hal Greaves")[0] == "missing" for n in w12b.clients),
+check(all(w12b.look(n, "Hal Greaves") == "missing" for n in w12b.clients),
       "after a fight: every AllSet shows the joiner without AllSet: %r"
-      % {n: w12b.badge(n, "Hal Greaves")[0] for n in w12b.clients})
+      % {n: w12b.look(n, "Hal Greaves") for n in w12b.clients})
 
 # 12c. A check of silent players refused in a fight stays theirs: no query to the whole group after it
 w12c = World(party()[:4])
@@ -816,15 +788,15 @@ for n in list(w12d.clients):
     w12d.fire(n, "GROUP_ROSTER_UPDATE")
 w12d.run(60)
 check(len([1 for s, m, _ in w12d.sent if is_query(m, True)]) == before and
-      w12d.badge(LEAD, "Borin Stonehand")[0] == "installed" and w12d.badge(LEAD, "Hal Greaves")[0] == "checking",
+      w12d.look(LEAD, "Borin Stonehand") == "installed" and w12d.look(LEAD, "Hal Greaves") == "checking",
       "lockdown: no automatic check, Borin stays green, the joiner checking: %s, %s"
-      % (w12d.badge(LEAD, "Borin Stonehand")[0], w12d.badge(LEAD, "Hal Greaves")[0]))
+      % (w12d.look(LEAD, "Borin Stonehand"), w12d.look(LEAD, "Hal Greaves")))
 for n in w12d.clients:
     w12d.g(n).LOCKDOWN = False
 w12d.run(200)
 full = [s for s, m, _ in w12d.sent if is_query(m, True)][before:]
-check(full == [LEAD] and w12d.badge(LEAD, "Hal Greaves")[0] == "missing" and
-      w12d.badge(LEAD, "Borin Stonehand")[0] == "installed",
+check(full == [LEAD] and w12d.look(LEAD, "Hal Greaves") == "missing" and
+      w12d.look(LEAD, "Borin Stonehand") == "installed",
       "lockdown over: one automatic check, the joiner orange, Borin green (%r)" % full)
 
 # 13. Raid of 40 with 10 long-named players missing: names over several lines, nothing cut
@@ -835,7 +807,6 @@ w13.slash("Raider 00 Longlastname", ""); w13.run(3.5)
 r13 = w13.last("Raider 00 Longlastname")
 check(r13["installed"] == 30 and r13["total"] == 40, "raid: 30 of 40")
 check(all(ch == "RAID" for _, m, ch in w13.sent if not is_kind(m, "I")), "raid messages go to RAID")
-check(w13.g("Raider 00 Longlastname").PR.BadgeCount() == 40, "a badge on every raid frame")
 w13.post("Raider 00 Longlastname")
 posted = [m for _, m, _ in w13.chat]
 check(len(posted) >= 2 and all(len(m) <= 255 for m in posted), "long post split into lines of at most 255 (%d lines)" % len(posted))
@@ -924,9 +895,9 @@ check(list(w20.g(LEAD).PR.Required().values()) == ["BugSack", "Details"]
       "list is saved, as changes to the defaults")
 
 w20.slash(LEAD, ""); w20.run(3.5)
-check(w20.badge(LEAD, "Borin Stonehand") == ("installed", False), "all required add-ons loaded: green")
-check(w20.badge(LEAD, "Cira Moonwhisper") == ("notready", True), "a required add-on fails: orange with outline")
-check(w20.badge(LEAD, "Dax Ironfoot") == ("missing", True), "no AllSet: still orange")
+check(w20.look(LEAD, "Borin Stonehand") == "installed", "all required add-ons loaded: green")
+check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "a required add-on fails: orange with outline")
+check(w20.look(LEAD, "Dax Ironfoot") == "missing", "no AllSet: still orange")
 r = w20.last(LEAD)
 check(r["notready"] == ["Cira Moonwhisper"] and r["installed"] == 3, "summary: Cira not ready")
 line = w20.prints(LEAD)[-1]
@@ -959,7 +930,7 @@ check(posted == ["AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseF
                  "AllSet: Cira Moonwhisper: turn on BugSack in the AddOns menu, install Details."],
       "post tells each player what to do: %s" % posted)
 w20.run(121)
-check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "not-ready badge stays like orange does")
+check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "not ready stays like no AllSet does")
 
 # 21. Cira turns BugSack on, installs Details and reloads: her hello brings the new row, no re-check
 q_before = len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD])
@@ -967,7 +938,7 @@ w20.members[2]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Detail
 add_client(w20, "Cira Moonwhisper")
 w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
 w20.run(15)
-check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "after her reload Cira is green")
+check(w20.look(LEAD, "Cira Moonwhisper") == "installed", "after her reload Cira is green")
 check(w20.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "chat: " + w20.prints(LEAD)[-1])
 check(len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD]) == q_before,
       "a changed row needs no new check from the leader")
@@ -982,11 +953,11 @@ check(kinds_of(w20.sent[n_before:]) == {"Q": 1, "A": 2}, "rows the leader holds 
 w22 = World(addon_party()[:3])
 w22.clients["Borin Stonehand"].execute("PR.PROTOCOL = 1")
 w22.slash(LEAD, ""); w22.run(3.5)
-check(w22.badge(LEAD, "Borin Stonehand")[0] == "installed", "older AllSet, no rules: has AllSet")
+check(w22.look(LEAD, "Borin Stonehand") == "installed", "older AllSet, no rules: has AllSet")
 o = w22.open(LEAD, "Borin Stonehand")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = Unknown, older AllSet", "older AllSet: " + G(o, "AddOns"))
 w22.require(LEAD, "BugSack")
-check(w22.badge(LEAD, "Borin Stonehand")[0] == "notready", "older AllSet with a required add-on: not ready")
+check(w22.look(LEAD, "Borin Stonehand") == "notready", "older AllSet with a required add-on: not ready")
 w22.post(LEAD)
 check(w22.chat[-2][1] == "AllSet: Borin Stonehand: update AllSet.", "older AllSet post: " + w22.chat[-2][1])
 check(w22.chat[-1][1] == "AllSet: Cira Moonwhisper: turn on BugSack in the AddOns menu.", "Cira post: " + w22.chat[-1][1])
@@ -1037,12 +1008,12 @@ w20.members[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded", "Deta
 add_client(w20, "Cira Moonwhisper")
 w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
 w20.run(15)
-check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "Cira reloaded with BugSack off: not ready again")
+check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "Cira reloaded with BugSack off: not ready again")
 sent_before = len(w20.sent)
 w20.set_required(LEAD, ["Details"])
 w20.run(3.5)
 check(not any(s_ == LEAD for s_, _, _ in w20.sent[sent_before:]), "changing the list sends nothing %r" % w20.sent[sent_before:])
-check(w20.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the badge follows the list at once")
+check(w20.look(LEAD, "Cira Moonwhisper") == "installed", "the state follows the list at once")
 o = w20.open(LEAD, "Cira Moonwhisper")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = 3 of 4; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L); "
       "Details = Loaded (L)" and o["colors"] == {}, "plain state, no colours: " + G(o, "AddOns"))
@@ -1081,7 +1052,7 @@ check(G(o, "AddOns") == "AddOns: Loaded add-ons = 4 of 4; AllSet = Loaded (L); B
 # 29. An add-on loads after login (load on demand): the row changes without a reload
 w29 = World(addon_party()[:3])
 w29.require(LEAD, "BugSack"); w29.slash(LEAD, ""); w29.run(3.5)
-check(w29.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "before: BugSack off")
+check(w29.look(LEAD, "Cira Moonwhisper") == "notready", "before: BugSack off")
 gc = w29.g("Cira Moonwhisper")
 for a in gc.ADDONS.values():
     if a.folder == "BugSack":
@@ -1089,7 +1060,7 @@ for a in gc.ADDONS.values():
 w29.fire("Cira Moonwhisper", "ADDON_LOADED", "BugSack")
 w29.run(5)
 check(any(is_kind(m, "F") for _, m, _ in w29.sent), "the player announces the new fingerprint")
-check(w29.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "the leader asks for the new row and turns Cira green")
+check(w29.look(LEAD, "Cira Moonwhisper") == "installed", "the leader asks for the new row and turns Cira green")
 check(w29.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "one chat line: " + w29.prints(LEAD)[-1])
 
 # 30. Unspent talent points: sent inline with the fingerprints, judged on the checker
@@ -1106,8 +1077,8 @@ check(any(fps_of(m).get("unspentTalentPoints") == "2" for m in answers) and any(
       "unspent talent points travel in the answer: %r" % answers[:1])
 check(not any(is_kind(m, "K", "unspentTalentPoints") for _, m, _ in w30.sent),
       "nobody asks for unspent talent points: the answer carries them")
-check(w30.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "2 unspent talent points: Cira is not ready")
-check(w30.badge(LEAD, "Borin Stonehand")[0] == "installed", "0 unspent talent points: Borin is green")
+check(w30.look(LEAD, "Cira Moonwhisper") == "notready", "2 unspent talent points: Cira is not ready")
+check(w30.look(LEAD, "Borin Stonehand") == "installed", "0 unspent talent points: Borin is green")
 o = w30.open(LEAD, "Cira Moonwhisper")
 check(o["rows"]["Talents/Unspent talent points"].startswith("2 · network, ") and o["colors"] == {},
       "panel: Unspent talent points 2, with source and age, no colour: %r" % o["rows"]["Talents/Unspent talent points"])
@@ -1132,7 +1103,7 @@ gc.UNSPENT = 0; w30.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED")
 sent = [m for _, m, _ in news(w30.sent[start:])]
 check(len(sent) == 1 and is_kind(sent[0], "F") and fps_of(sent[0]).get("unspentTalentPoints") == "0",
       "two points spent in a row: one F message: %r" % sent)
-check(w30.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "Cira spent her points: green")
+check(w30.look(LEAD, "Cira Moonwhisper") == "installed", "Cira spent her points: green")
 check(w30.prints(LEAD)[-1] == "|cffffcc00AllSet|r: Cira Moonwhisper has AllSet.", "one chat line: " + w30.prints(LEAD)[-1])
 
 # A level-up mid-run
@@ -1141,17 +1112,17 @@ start = len(w30.sent)
 gb.UNSPENT = 1; w30.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 21); w30.run(3)
 sent = [m for _, m, _ in news(w30.sent[start:])]
 check(len(sent) == 1 and is_kind(sent[0], "F"), "a level-up sends one message and nobody asks for a row: %r" % sent)
-check(w30.badge(LEAD, "Borin Stonehand")[0] == "notready", "after a level-up: Borin is not ready")
+check(w30.look(LEAD, "Borin Stonehand") == "notready", "after a level-up: Borin is not ready")
 check("Borin Stonehand has AllSet. 1 unspent talent point. " in w30.prints(LEAD)[-1], "chat: " + w30.prints(LEAD)[-1])
 
 # The leader switches the rule off: the number stays, the judgement goes
 w30.rule(LEAD, "unspent-talent-points", False)
-check(w30.badge(LEAD, "Borin Stonehand")[0] == "installed", "rule off: Borin is green")
+check(w30.look(LEAD, "Borin Stonehand") == "installed", "rule off: Borin is green")
 o = w30.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "1", "rule off: the panel still shows 1")
 check(dict(saved(w30.g(LEAD), "rulesOff").items()) == {"unspent-talent-points": True}, "the switch is saved")
 w30.rule(LEAD, "unspent-talent-points", True)
-check(w30.badge(LEAD, "Borin Stonehand")[0] == "notready" and saved(w30.g(LEAD), "rulesOff") is None, "rule on again")
+check(w30.look(LEAD, "Borin Stonehand") == "notready" and saved(w30.g(LEAD), "rulesOff") is None, "rule on again")
 
 # An AllSet that doesn't know the item, and a client without the talent API
 p31 = talent_party()[:3]
@@ -1161,11 +1132,11 @@ gb = w31.g("Borin Stonehand")
 w31.clients["Borin Stonehand"].execute("AllSet.ITEMS[2] = nil; AllSet.ITEM_BY_NAME.unspentTalentPoints = nil")
 w31.slash(LEAD, ""); w31.run(3.5)
 o = w31.open(LEAD, "Borin Stonehand")
-check(V(o, "Talents/Unspent talent points") == "Unknown, older AllSet" and w31.badge(LEAD, "Borin Stonehand")[0] == "installed",
+check(V(o, "Talents/Unspent talent points") == "Unknown, older AllSet" and w31.look(LEAD, "Borin Stonehand") == "installed",
       "an AllSet without the item: Unknown, older AllSet, not judged")
 o = w31.open(LEAD, "Cira Moonwhisper")
 check(V(o, "Talents/Unspent talent points") == "Unknown, the game didn't say"
-      and w31.badge(LEAD, "Cira Moonwhisper")[0] == "installed", "no talent API on the client: Unknown, not judged")
+      and w31.look(LEAD, "Cira Moonwhisper") == "installed", "no talent API on the client: Unknown, not judged")
 check(any(fps_of(m).get("unspentTalentPoints") == "unknown-api" and ",t=?a" in m for _, m, _ in w31.sent),
       "it says unknown on the wire, and why")
 w31.g(LEAD).PR.ShowDebugPanel(w31.guid(LEAD))
@@ -1205,14 +1176,14 @@ check(gl.PR.DEFAULT_RULES[1].always and list(gl.PR.DEFAULT_RULES[2].settings.req
 wl.slash(LEAD, ""); wl.run(3.5)
 cira, dax = wl.guid("Cira Moonwhisper"), wl.guid("Dax Ironfoot")
 v = gl.PR.Violation(cira, "required-addons")
-check(wl.badge(LEAD, "Cira Moonwhisper")[0] == "notready"
+check(wl.look(LEAD, "Cira Moonwhisper") == "notready"
       and v and [(x.name, x.letter) for x in v.problems.values()] == [("Pawn", "M"), ("Questie", "M")],
       "fresh install: without Pawn and Questie a player isn't ready")
 wl.set_required(LEAD, []); wl.run(3.5)
-check(wl.badge(LEAD, "Cira Moonwhisper")[0] == "installed" and len(list(gl.PR.Violations(cira).values())) == 0,
+check(wl.look(LEAD, "Cira Moonwhisper") == "installed" and len(list(gl.PR.Violations(cira).values())) == 0,
       "an empty list: a disabled add-on nobody requires breaks no rule")
 dv = [v.rule for v in gl.PR.Violations(dax).values()]
-check(dv == ["has-allset"], "an empty list: only 'has AllSet' can turn a badge orange (%r)" % dv)
+check(dv == ["has-allset"], "an empty list: only 'has AllSet' can make a player not ready (%r)" % dv)
 wl.require(LEAD, "BugSack"); wl.run(3.5)
 check(gl.PR.State(cira, "party2") == "installed" and gl.PR.Look(cira, "party2") == "notready",
       "state has no judgement: Cira has AllSet; the rule adds 'not ready' on top")
@@ -1274,7 +1245,6 @@ check(V(o, "AllSet/Version") == "1" and o["rows"]["Talents/Unspent talent points
       "alone: your own rows, read locally: %r" % o["groups"])
 w31.run(5)
 check(len(w31.sent) == 0 and len(w31.chat) == 0, "alone: nothing was sent, no add-on message, no chat")
-check(g31.PR.BadgeFor(me31) is None, "alone: no badge on your player frame")
 check(not any(l.endswith(": commands") for l in w31.prints(SOLO)), "/allset debug: no help printed")
 w31.slash(SOLO, "help")
 check(any(l.startswith("/allset debug  ") for l in w31.prints(SOLO)),
@@ -1296,12 +1266,6 @@ g31b.TARGET = "Creature-0-1-2-3-4-5"
 o = slash_debug(w31b, LEAD)
 check(o is not None and o["name"] == LEAD, "/allset debug: a target outside the group: your own debug panel")
 g31b.TARGET = None
-# A badge click opens that player's details panel, not the debug panel
-g31b.PR.HideDebugPanel(); g31b.PR.HideDetailsPanel()
-g31b.TICK()
-check(g31b.CLICK_BADGE(w31b.guid("Borin Stonehand"), "LeftButton") and w31b.panel(LEAD) is None
-      and w31b.details(LEAD)["name"] == "Borin Stonehand",
-      "a badge click opens that player's details panel and not the debug panel")
 
 # Names: the game's own unit frames show "First Last"; UnitName may hand back the last name as a second value
 w31c = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, splitName=True),
@@ -1317,7 +1281,7 @@ def debug_panel(w, viewer):
     return w.panel(viewer)
 
 
-def open_panel(w, viewer, member):       # green and grey badges have faded by now: open the panel directly
+def open_panel(w, viewer, member):       # open the panel directly
     g = w.g(viewer)
     g.NOW = w.now
     g.PR.ShowDebugPanel(w.guid(member))
@@ -1334,7 +1298,7 @@ w32.now += 130                             # the others' heartbeats (which confi
 w32.run_only(LEAD)
 cira = w32.guid("Cira Moonwhisper")
 g32 = w32.g(LEAD)
-check(w32.open(LEAD, "Cira Moonwhisper") is not None, "a click on Cira's orange badge opens her panel")
+check(w32.open(LEAD, "Cira Moonwhisper") is not None, "Cira's panel opens")
 d = open_panel(w32, LEAD, "Cira Moonwhisper")
 check(len(d["groups"]) == 8 and not g32.DEBUG_TOGGLE("Cache"),
       "the Player tab has no Cache or Network category: they are tabs of their own: %r" % d["groups"][7:])
@@ -1408,9 +1372,8 @@ for kind in ("read", "written"):
           and [n for _, n in least] == sorted(n for _, n in least) and least[-1][1] <= most[-1][1]
           and not set(k for k, _ in most) & set(k for k, _ in least),
           "panel: the three keys %s most, most first, and least, least first, none in both: %r %r" % (kind, most, least))
-check(dict(counted(cache, "Most read keys")).get("allset.state", 0) > 0, "panel: the badges read allset.state most")
 check(d["colors"] == {}, "panel: no colours for pass or fail: %r" % d["colors"])
-check(w32.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "the badge still shows the rules: Cira is not ready")
+check(w32.look(LEAD, "Cira Moonwhisper") == "notready", "the rules still apply: Cira is not ready")
 d = open_panel(w32, LEAD, "Dax Ironfoot")
 check(d["groups"][1] == "AllSet: Version = Not installed · local, 2 min 10 s ago; Protocol Version = Unknown",
       "panel: a player without AllSet: not installed, a local conclusion: " + d["groups"][1])
@@ -1431,7 +1394,7 @@ open_panel(w32, LEAD, "Borin Stonehand")
 w32.members[1]["afk"] = True
 w32.sync_roster(frames=False)
 debug_panel(w32, LEAD)
-check(g32.PR.Get(w32.guid("Borin Stonehand"), "game.status") == "afk", "cache: status still read, live, for the badges")
+check(g32.PR.Get(w32.guid("Borin Stonehand"), "game.status") == "afk", "cache: status still read, live")
 open_panel(w32, LEAD, "Cira Moonwhisper")
 check(debug_panel(w32, LEAD)["name"] == "Cira Moonwhisper", "panel: opening another player's panel replaces it")
 # The open panel reads the game twice a second, but only a value that changed is a write
@@ -1494,8 +1457,6 @@ check(saved(g32, "debugCollapsed") is None, "panel: back to how it starts, nothi
 g32.DEBUG_TAB("Player")
 g32.PR.HideDebugPanel()
 check(debug_panel(w32, LEAD) is None, "panel: closes")
-w32.g(LEAD).PR.HideBadges()
-check(w32.open(LEAD, "Cira Moonwhisper") is None and debug_panel(w32, LEAD) is None, "hidden badges: nothing to click")
 
 
 # 33. The cache: every value the UI shows is read from it, with where it came from and when
@@ -1622,7 +1583,7 @@ check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Normal bags = Unkn
 check(w34b.g(LEAD).PR.ITEM_BY_NAME.space.decode("8/30,?:4/6").types[1].name == "Special bag",
       "bag space: a special bag the game doesn't name")
 
-# Looting: bags change all the time. One F message at most every 30 s, no chat line, no badge coming back
+# Looting: bags change all the time. One F message at most every 30 s, no chat line, no check-time change
 gb34, gl34 = w34.g("Borin Stonehand"), w34.g(LEAD)
 w34.run(3)          # let the first fingerprints settle
 w34.now += 200; w34.run(0)
@@ -1686,8 +1647,8 @@ check(len(rows) == 2 and all(len(m) <= 255 for m in rows)
       and any(m.endswith(";1:50001:24:-,5:50005:27:50/100,8:50008:20:0/40,10:50010:20:0/35,16:50016:30:-") for m in rows),
       "equipment: one row in one part per player, slot:item ID:item level:durability, - without durability: %r" % rows)
 check(not any(wire(m)[1].get("item", "").startswith("?") for _, m, _ in w36.sent), "no durability or itemLevels rows")
-check(w36.badge(LEAD, "Borin Stonehand")[0] == "notready", "Chest at 18%: Borin is not ready")
-check(w36.badge(LEAD, "Arin Lightbringer")[0] == "installed", "every item above 30%: green")
+check(w36.look(LEAD, "Borin Stonehand") == "notready", "Chest at 18%: Borin is not ready")
+check(w36.look(LEAD, "Arin Lightbringer") == "installed", "every item above 30%: green")
 o = w36.open(LEAD, "Borin Stonehand")
 check(G(o, "Equipment").split("; Pawn upgrades = ")[0] == "Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 (87%); Neck = Not equipped; "
       "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 (18%); Waist = Not equipped; "
@@ -1724,15 +1685,15 @@ check(w36.g(LEAD).PR.cacheWrites["game.itemNames"].n == writes, "the open panel 
 
 # The leader's minimum: on, off, a percentage (saved only when it isn't 30)
 w36.rule(LEAD, "durability", True, 15)
-check(w36.badge(LEAD, "Borin Stonehand")[0] in ("installed", None) and saved(w36.g(LEAD), "durabilityMin") == 15,
+check(w36.look(LEAD, "Borin Stonehand") in ("installed", None) and saved(w36.g(LEAD), "durabilityMin") == 15,
       "minimum 15%: Chest at 18% passes, saved")
 w36.rule(LEAD, "durability", False)
-check(w36.badge(LEAD, "Cira Moonwhisper")[0] != "notready"
+check(w36.look(LEAD, "Cira Moonwhisper") != "notready"
       and V(open_panel(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)",
       "rule off: broken items are shown, not judged")
 w36.rule(LEAD, "durability", True, 30)
 check(saved(w36.g(LEAD), "durabilityMin") is None and w36.g(LEAD).PR.RuleEnabled("durability")
-      and w36.badge(LEAD, "Borin Stonehand")[0] == "notready", "durability 30: on, the default, nothing saved")
+      and w36.look(LEAD, "Borin Stonehand") == "notready", "durability 30: on, the default, nothing saved")
 
 # A death: durability drops. One F message, the leader asks, the row arrives; no chat line
 gb36, gl36 = w36.g("Borin Stonehand"), w36.g(LEAD)
@@ -1749,7 +1710,7 @@ check(V(o, "Equipment/Head") == "Gear 1 · iLvl 24 · 6 of 60 (10%)"
       "panel: the new durability: " + G(o, "Equipment"))
 check(len(w36.prints(LEAD)) == prints, "a durability change writes no chat line")
 # Stale while revalidate (Holger, 4 Dec 2026): another change while the leader looks at Borin's details panel. Until the
-# new row is here, the panel, the debug panel and the badge keep the row held, never "Checking..."
+# new row is here, the panel, the debug panel and the rules keep the row held, never "Checking..."
 B36 = w36.guid("Borin Stonehand")
 gl36.PR.HideDebugPanel()
 gl36.PR.ShowDetailsPanel(B36)
@@ -1773,8 +1734,8 @@ check(mid36["groups"] == before36["groups"] and mid36["doll"] == before36["doll"
 row36 = gl36.PR.Row(B36, "equipment")
 check(row36 is not None and row36.slots[1].durability[1] == 6,
       "stale while revalidate: PR.Row hands out the row held while a newer one is pending")
-check(w36.badge(LEAD, "Borin Stonehand")[0] == "notready",
-      "stale while revalidate: the badge keeps its verdict from the row held")
+check(w36.look(LEAD, "Borin Stonehand") == "notready",
+      "stale while revalidate: the rules keep their verdict from the row held")
 dbg36 = w36.open(LEAD, "Borin Stonehand")
 head36 = dbg36["rows"].get("Equipment/Head") or ""
 check(head36.startswith("Gear 1 · iLvl 24 · 6 of 60 (10%) · network, ") and head36.endswith(" · newer on its way"),
@@ -1793,7 +1754,7 @@ gl36.PR.HideDetailsPanel()
 # Repaired: green again
 gb36.DURABILITY[1][1] = 60
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(31)
-check(w36.badge(LEAD, "Borin Stonehand")[0] != "notready", "repaired (30 s later at most): Borin is ready again")
+check(w36.look(LEAD, "Borin Stonehand") != "notready", "repaired (30 s later at most): Borin is ready again")
 
 # No durability API, no equipment API, nothing equipped, an AllSet without the item
 p37 = party()[:4]
@@ -1805,7 +1766,7 @@ p37[3]["equipped"] = {}
 w37 = World(p37)
 w37.slash(LEAD, ""); w37.run(3.5)
 d = w37.open(LEAD, "Borin Stonehand")
-check(V(d, "Equipment/Head") == "Gear 1 · iLvl 24 · Durability unknown" and w37.badge(LEAD, "Borin Stonehand")[0] == "installed",
+check(V(d, "Equipment/Head") == "Gear 1 · iLvl 24 · Durability unknown" and w37.look(LEAD, "Borin Stonehand") == "installed",
       "no durability API: the items are there, their durability unknown, not judged: " + d["groups"][3])
 check(w37.open(LEAD, "Cira Moonwhisper")["rows"]["Equipment/Equipped items"].startswith("Unknown, the game didn't say · network, "),
       "no API for equipped items: Unknown, the game didn't say")
@@ -1840,7 +1801,7 @@ w38.clients["Borin Stonehand"].execute("table.remove(AllSet.ITEMS, 4); AllSet.IT
 w38.slash(LEAD, ""); w38.run(3.5)
 check(V(w38.open(LEAD, "Borin Stonehand"), "Equipment/Equipped items") == "Unknown, older AllSet",
       "an AllSet without equipment (0.36 and older): Unknown, older AllSet")
-check(w38.badge(LEAD, "Borin Stonehand")[0] == "installed", "an AllSet without equipment is not judged on durability")
+check(w38.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without equipment is not judged on durability")
 # Rounding: never 0% while something is left, never 100% while something is missing
 pct = w38.g(LEAD).PR.Percent
 check((pct(1, 200), pct(199, 200), pct(0, 35), pct(35, 35)) == (1, 99, 0, 100), "percentages are honest at the edges")
@@ -1890,7 +1851,7 @@ check((V(o, "Equipment/Shoulder"), V(o, "Equipment/Off Hand"), V(o, "Equipment/T
 o = w39b.open(LEAD, "Cira Moonwhisper")
 check(V(o, "Equipment/Head") == "Gear 1 · iLvl unknown · 60 of 60 (100%)",
       "no item level API: iLvl unknown, the rest as it is: " + G(o, "Equipment"))
-check(w39b.badge(LEAD, "Borin Stonehand")[0] == "installed", "item level is shown, never judged")
+check(w39b.look(LEAD, "Borin Stonehand") == "installed", "item level is shown, never judged")
 own = w39b.open(LEAD, LEAD)
 check(re.match(r"Gear 1 · iLvl 24 · 60 of 60 \(100%\) · local, ", own["rows"]["Equipment/Head"])
       and V(own, "Equipment/Main Hand") == "Gear 16 · iLvl 30 · 80 of 105 (76%)",
@@ -1968,8 +1929,8 @@ check((V(o, "Reagents/Reagent"), V(o, "Reagents/Count")) == ("Rebirth seeds", "5
       "panel: only the seeds of the Rebirth ranks learned count (2 Maple, 3 Stranglethorn, not 5 Ashwood): " + G(o, "Reagents"))
 o = w40.open(LEAD, "Borin Stonehand")
 check((V(o, "Reagents/Reagent"), V(o, "Reagents/Count")) == ("Ankh", "0") and o["colors"] == {}, "panel: Ankh 0, no colour")
-check(w40.badge(LEAD, "Borin Stonehand")[0] == "notready" and w40.badge(LEAD, "Dax Ironfoot")[0] == "notready",
-      "badges: no Ankh, no ammo: not ready")
+check(w40.look(LEAD, "Borin Stonehand") == "notready" and w40.look(LEAD, "Dax Ironfoot") == "notready",
+      "rules: no Ankh, no ammo: not ready")
 o = w40.open(LEAD, "Dax Ironfoot")
 check((V(o, "Reagents/Reagent"), V(o, "Reagents/Count")) == ("Ammo", "0"), "panel: an empty ammo slot is Ammo 0")
 o = w40.open(LEAD, LEAD)
@@ -1991,7 +1952,7 @@ d = open_panel(w40, LEAD, LEAD)
 check("Players in sync = 5 of 5;" in w40.cache(LEAD), "panel: Cache: a Warrior sends no reagent row and is in sync: "
       + w40.cache(LEAD))
 
-# Buying Ankhs: one F message, no chat line, no faded badge back; the leader's overlay follows
+# Buying Ankhs: one F message, no chat line; the leader's overlay follows
 gb40 = w40.g("Borin Stonehand")
 w40.run(3)          # let the first fingerprints settle
 w40.now += 200; w40.run(0)
@@ -2040,12 +2001,12 @@ w40c = World(p40c)
 w40c.slash(LEAD, ""); w40c.run(3.5)
 check((V(w40c.open(LEAD, "Dax Ironfoot"), "Reagents/Count"), V(w40c.open(LEAD, "Eli Dawnshade"), "Reagents/Count"))
       == ("Unknown, the game didn't say", "Unknown, the game didn't say")
-      and w40c.badge(LEAD, "Dax Ironfoot")[0] == "installed",
+      and w40c.look(LEAD, "Dax Ironfoot") == "installed",
       "no ammo slot or spell book in the game: Unknown, not judged")
 w40d = World(reagent_party()[:2])
 w40d.clients["Borin Stonehand"].execute("AllSet.ITEMS[5] = nil; AllSet.ITEM_BY_NAME.reagents = nil")
 w40d.slash(LEAD, ""); w40d.run(3.5)
-check(V(w40d.open(LEAD, "Borin Stonehand"), "Reagents/Count") == "Unknown, older AllSet" and w40d.badge(LEAD, "Borin Stonehand")[0] == "installed",
+check(V(w40d.open(LEAD, "Borin Stonehand"), "Reagents/Count") == "Unknown, older AllSet" and w40d.look(LEAD, "Borin Stonehand") == "installed",
       "an AllSet without reagents: Unknown, older AllSet, not judged")
 
 # 41. Consumables: buff food, plain food and drinks that fit each player's level, counted on their own client
@@ -2074,7 +2035,7 @@ check("food" in fps_of(answer), "food: its fingerprint travels in the answer: " 
 check(food_row(w41, "Borin Stonehand").endswith(";1/1;3,10,-,0,-") and food_row(w41, "Cira Moonwhisper").endswith(";1/1;0,16,14,0,0"),
       "food: one row per player, buff food, plain food, drinks; '-' for no mana: %r"
       % [food_row(w41, "Borin Stonehand"), food_row(w41, "Cira Moonwhisper")])
-check(w41.badge(LEAD, "Borin Stonehand")[0] != "notready", "food and drink make nobody not ready")
+check(w41.look(LEAD, "Borin Stonehand") != "notready", "food and drink make nobody not ready")
 o = w41.open(LEAD, "Borin Stonehand")
 check(G(o, "Consumables") == "Consumables: Buff food = 3; Plain food = 10; Good health potions = 0", "overlay: no drinks for a player without mana: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, "Cira Moonwhisper")
@@ -2094,7 +2055,7 @@ check(re.fullmatch(r"Consumables: Buff food = 0 · network, \d+ s ago; Plain foo
                    r"Drinks = 14 · network, \d+ s ago; Good health potions = 0 · network, \d+ s ago; "
                    r"Good mana potions = 0 · network, \d+ s ago", fg) is not None, "debug panel: five counts, each with source and age: " + fg)
 
-# Eating: one F message, the leader asks, the row arrives; no chat line, no badge back
+# Eating: one F message, the leader asks, the row arrives; no chat line
 gb41 = w41.g("Borin Stonehand")
 w41.run(3)          # let the first fingerprints settle
 w41.now += 200; w41.run(0)
@@ -2682,7 +2643,7 @@ check(saved(g45, "debugPos").x == 300 and saved(g45, "debugPos").y == 701, "pane
 g45.PR.HideDebugPanel()
 w45.open(LEAD, "Borin Stonehand")
 check(p45.point == "TOPLEFT" and p45.relPoint == "BOTTOMLEFT" and (p45.x, p45.y) == (300, 701),
-      "panel: opens where it was left, not next to the badge")
+      "panel: opens where it was left, not next to what was clicked")
 
 # 46. The Network category: this client's add-on messages, the same for every player's panel, closed at first
 # ---------------------------------------------------------------------------
@@ -3700,16 +3661,6 @@ check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
       and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
 check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
-# A badge opens only that player's details panel, right of the badge until the panel is dragged
-g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
-g47.PR.SetSetting("detailsPos", None)
-w47.slash(LEAD, ""); w47.run(3.5)
-g47.NOW = w47.now; g47.TICK()
-check(g47.CLICK_BADGE(borin47, "LeftButton") and w47.details(LEAD)["name"] == "Borin Stonehand"
-      and w47.panel(LEAD) is None, "details: a badge click opens that player's details panel only")
-check(dpf.point == "TOPLEFT" and dpf.relPoint == "TOPRIGHT" and dpf.x == 8
-      and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == PR.BadgeFor('%s')" % borin47),
-      "details: opens right of the badge")
 # No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
 # CLASS_ICON_TCOORDS: no class crest between the slots
 wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None)])
@@ -4665,8 +4616,8 @@ pr[2]["addons"] = {"Pawn": "loaded", "Questie": "loaded"}
 wr_ = World(pr)
 wr_.slash(LEAD, ""); wr_.run(10)
 gr_ = wr_.g(LEAD)
-check(wr_.badge(LEAD, "Borin Stonehand")[0] == "notready" and wr_.badge(LEAD, "Cira Moonwhisper")[0] == "installed"
-      and wr_.badge(LEAD, "Arin Lightbringer")[0] == "notready",
+check(wr_.look(LEAD, "Borin Stonehand") == "notready" and wr_.look(LEAD, "Cira Moonwhisper") == "installed"
+      and wr_.look(LEAD, "Arin Lightbringer") == "notready",
       "required by default: Questie disabled or both missing is not ready, both loaded is ready")
 GREEN_BAR, RED_BAR = (0.5, 0.74, 0.29), (0.8, 0.22, 0.18)
 wr_.open(LEAD, "Borin Stonehand")
@@ -5205,7 +5156,7 @@ k_after = len([1 for _, m, _ in wp3.sent[n_before:] if m[0] in "KI"])
 check(q_after == q_before and k_after == 0, "reload storm: 39 hellos, same fingerprints: no check, no asks (%d, %d)"
       % (q_after - q_before, k_after))
 check(refused(wp3) == 0, "reload storm: no message refused by the game's throttle")
-# P3b. Everyone but the leader reloads their UI at once: every reloaded AllSet starts empty and shows badges by itself.
+# P3b. Everyone but the leader reloads their UI at once: every reloaded AllSet starts empty and learns the group's state by itself.
 # The first query heard is shared by all, the rows each of them lacks come to the whole group once, the leader asks nothing.
 n_before = len(wp3.sent)
 for name in list(wp3.clients):
@@ -5247,11 +5198,11 @@ wp5 = World(addon_party()[:3])
 wp5.require(LEAD, "BugSack"); wp5.run(15)
 wp5.g("Cira Moonwhisper").LOCKDOWN = True
 wp5.slash(LEAD, ""); wp5.run(4)
-check(wp5.badge(LEAD, "Cira Moonwhisper")[0] == "missing", "lockdown: no answer within 3 s shows orange")
+check(wp5.look(LEAD, "Cira Moonwhisper") == "missing", "lockdown: no answer within 3 s shows orange")
 wp5.run(10)
 wp5.g("Cira Moonwhisper").LOCKDOWN = False
 wp5.run(10)
-check(wp5.badge(LEAD, "Cira Moonwhisper")[0] == "notready", "lockdown: the late answer and add-on states correct the badge")
+check(wp5.look(LEAD, "Cira Moonwhisper") == "notready", "lockdown: the late answer and add-on states correct the state")
 o = wp5.open(LEAD, "Cira Moonwhisper")
 check(o and G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
       "lockdown: the late row reaches the panel")
@@ -5265,7 +5216,7 @@ check(sent_b == 0, "lockdown: blocked messages are not sent while blocked")
 check(wp5b.g("Borin Stonehand").PR.QueueSize(False) == 0,
       "lockdown: messages blocked for over a minute are dropped, all but the newest hello")
 
-# P6. Event storm: 100 roster updates and 39 answers in one frame cost one roster scan, one badge pass, one redraw
+# P6. Event storm: 100 roster updates and 39 answers in one frame cost one roster scan and one redraw
 wp6 = World(big_raid(addons=False), raid=True)
 wp6.slash(RL, ""); wp6.run(4)
 wp6.open(RL, "Raider 05 Longlastname")
@@ -5274,13 +5225,13 @@ for _ in range(100):
     wp6.g(RL).FIRE("GROUP_ROSTER_UPDATE")
 wp6.run(0)
 c = counts(wp6, RL)
-check(c.get("Roster", 0) <= 3 and c.get("UpdateBadges", 0) <= 1 and c.get("RefreshDebugPanel", 0) <= 1,
+check(c.get("Roster", 0) <= 3 and c.get("RefreshDebugPanel", 0) <= 1,
       "storm: 100 roster updates in one frame: %r" % c)
 reset_counts(wp6, RL)
 wp6.g(RL).SlashCmdList.ALLSET("")
 wp6.deliver(); wp6.run(0)
 c = counts(wp6, RL)
-check(c.get("Roster", 0) <= 4 and c.get("UpdateBadges", 0) <= 2 and c.get("RefreshDebugPanel", 0) <= 2,
+check(c.get("Roster", 0) <= 4 and c.get("RefreshDebugPanel", 0) <= 2,
       "storm: 39 answers in one frame: %r" % c)
 other = "Raider 07 Longlastname"
 reset_counts(wp6, other)
@@ -5318,7 +5269,7 @@ for size in (10, 25):
     full = [s for s, m, _ in wj.sent[n0:] if is_query(m, True)]
     check(full == ["Raider 00 Longlastname"], "join, leader without AllSet, %d players: one query from the first AllSet (%r)"
           % (size, full))
-    check(all(wj.badge(n, "New Joiner")[0] == "missing" for n in wj.clients),
+    check(all(wj.look(n, "New Joiner") == "missing" for n in wj.clients),
           "join, leader without AllSet, %d players: every AllSet shows the joiner orange" % size)
 
 # P7. Memory: 200 players come and go over a long evening; memory and saved variables stay small
@@ -5404,7 +5355,7 @@ def turn_on(w, who, folder):
 
 
 def looks(w, viewer):
-    """What the viewer's badges and chat say about every member"""
+    """What the viewer's state and chat say about every member"""
     g = w.g(viewer)
     g.NOW = w.now
     return {key_of(m): g.PR.Look(m["guid"]) for m in w.members}
@@ -5481,10 +5432,10 @@ for m in c2.members[:3]:
     m["subgroup"] = 1
 roster_update(c2); c2.run(1)
 c2.g(CIRA).LOCKDOWN = False; c2.run(5)
-check(c2.badge(LEAD, CIRA)[0] == "installed", "raid: the F message queued in the party reaches the leader in the raid")
+check(c2.look(LEAD, CIRA) == "installed", "raid: the F message queued in the party reaches the leader in the raid")
 check(all(ch == "RAID" for s_, m, ch in c2.sent if s_ == CIRA and m[0] == "F"), "raid: it went out on RAID")
 o = c2.open(LEAD, CIRA)
-check(o and o["name"] == CIRA and V(o, "Player/Class") == "Druid", "raid: her badge is on her raid frame and opens her panel")
+check(o and o["name"] == CIRA and V(o, "Player/Class") == "Druid", "raid: her panel opens")
 c2.slash(LEAD, ""); c2.run(4)
 check(looks(c2, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "installed", "Fen Ashgrove": "installed"}
       and mismatches(c2, LEAD) == [], "raid: a check reaches every subgroup %r" % looks(c2, LEAD))
@@ -5529,7 +5480,7 @@ c5.require(LEAD, "BugSack")
 c5.fire(BORIN, "GROUP_JOINED"); c5.run(3.1)          # Borin's hello: just sent
 c5.loading.add(BORIN)
 c5.slash(LEAD, ""); c5.run(3.5)
-check(c5.badge(LEAD, BORIN)[0] == "missing", "loading screen: no answer within 3 s")
+check(c5.look(LEAD, BORIN) == "missing", "loading screen: no answer within 3 s")
 c5.loading.discard(BORIN); c5.fire(BORIN, "PLAYER_ENTERING_WORLD"); c5.run(15)
 check(looks(c5, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"} and mismatches(c5, LEAD) == [],
       "loading screen: after it, Borin answers and every row arrives %r" % looks(c5, LEAD))
@@ -5539,7 +5490,7 @@ c5b.require(LEAD, "BugSack"); c5b.slash(LEAD, ""); c5b.run(0.2)
 c5b.loading.add(CIRA); c5b.run(2)
 check(c5b.g(LEAD).PR.RowStatus(c5b.guid(CIRA), "addons") == "pending", "loading screen: the ask went unheard")
 c5b.loading.discard(CIRA); c5b.fire(CIRA, "PLAYER_ENTERING_WORLD"); c5b.run(5)
-check(mismatches(c5b, LEAD) == [] and c5b.badge(LEAD, CIRA)[0] == "notready" and stuck(c5b, LEAD) == (0, 0, 0),
+check(mismatches(c5b, LEAD) == [] and c5b.look(LEAD, CIRA) == "notready" and stuck(c5b, LEAD) == (0, 0, 0),
       "loading screen: her hello brings the ask back, every row arrives %r" % mismatches(c5b, LEAD))
 
 # C6. Combat and encounters. The game hides names and GUIDs: a roster update forgets nobody and names stay. A row asked
@@ -5558,25 +5509,25 @@ o = c6.open(LEAD, CIRA)
 check(o and o["name"] == CIRA and V(o, "Player/Level") == "19" and V(o, "Player/Location") == "Stormwind City",
       "encounter: secret names, levels and maps leave the known ones %r" % (o and o["rows"]))
 turn_on(c6, CIRA, "BugSack"); c6.run(5)
-check(c6.badge(LEAD, CIRA)[0] == "installed", "encounter: Cira's row is whispered to the leader's name from her cache")
+check(c6.look(LEAD, CIRA) == "installed", "encounter: Cira's row is whispered to the leader's name from her cache")
 for n in c6.clients:
     c6.g(n).SECRET_UNITS = False
 c6.g(BORIN).LOCKDOWN = True
 c6.g(BORIN).DURABILITY[5][1] = 10
 c6.fire(BORIN, "UPDATE_INVENTORY_DURABILITY"); c6.run(90)
-check(c6.badge(LEAD, BORIN)[0] == "installed", "boss fight: Borin's F message is blocked")
+check(c6.look(LEAD, BORIN) == "installed", "boss fight: Borin's F message is blocked")
 c6.g(BORIN).LOCKDOWN = False; c6.run(5)
-check(c6.badge(LEAD, BORIN)[0] == "notready", "boss fight: after 90 s blocked, the F message still goes out")
+check(c6.look(LEAD, BORIN) == "notready", "boss fight: after 90 s blocked, the F message still goes out")
 
 # C7. A disconnect and reconnect within seconds: the game never shows them offline, their AllSet restarts. Rows
-# that were asked for meanwhile come with the hello; no chat line, the badge stays.
+# that were asked for meanwhile come with the hello; no chat line, the state stays.
 c7 = World(addon_party()[:3])
 c7.require(LEAD, "BugSack"); c7.slash(LEAD, ""); c7.run(0.2)
 p_before = len(c7.prints(LEAD))
 del c7.clients[BORIN]; c7.run(2)
 add_client(c7, BORIN); c7.fire(BORIN, "PLAYER_ENTERING_WORLD"); c7.run(15)
 check(mismatches(c7, LEAD) == [] and stuck(c7, LEAD) == (0, 0, 0), "reconnect: every row arrives %r" % mismatches(c7, LEAD))
-check(c7.badge(LEAD, BORIN)[0] == "installed", "reconnect: Borin has AllSet")
+check(c7.look(LEAD, BORIN) == "installed", "reconnect: Borin has AllSet")
 
 # C8. Two checks at the same time, and one starting while the other's rows are still arriving
 c8 = World(addon_party())
@@ -5664,14 +5615,14 @@ c11.slash(LEAD, ""); c11.run(4)
 o = c11.open(LEAD, BORIN)
 check(V(o, "AddOns/Loaded add-ons") == "Unknown, newer AllSet" and V(o, "AllSet/Protocol Version") == "Newer than 3",
       "protocols: a newer protocol is Unknown, newer AllSet %r" % o["rows"])
-check(c11.badge(LEAD, BORIN)[0] == "installed", "protocols: without rules, a newer AllSet has AllSet")
+check(c11.look(LEAD, BORIN) == "installed", "protocols: without rules, a newer AllSet has AllSet")
 c11.require(LEAD, "BugSack")
-check(c11.badge(LEAD, BORIN)[0] == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
+check(c11.look(LEAD, BORIN) == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
 c11.slash(LEAD, ""); c11.run(4); c11.post(LEAD)
 check(not any(BORIN in m for _, m, _ in c11.chat), "protocols: nothing is posted for the player with the newer AllSet %r"
       % [m for _, m, _ in c11.chat])
 check(not any(is_kind(m, "K") and wire(m)[1]["item"] == "?z" for _, m, _ in c11.sent) and [x for x in mismatches(c11, LEAD) if x[0] == CIRA] == []
-      and c11.badge(LEAD, CIRA)[0] == "notready", "protocols: an item this AllSet doesn't know is ignored, the rest works")
+      and c11.look(LEAD, CIRA) == "notready", "protocols: an item this AllSet doesn't know is ignored, the rest works")
 
 # C12. Clock jumps: the leader's computer sleeps for 2 minutes right after /allset. Every timer runs at once when it wakes,
 # before the answers that waited for it: they arrive late and correct the result. Nobody is taken for silent.
@@ -5689,7 +5640,7 @@ check(len([1 for _, m, _ in c12.sent if is_query(m)]) == q12 and looks(c12, LEAD
 c12.g(CIRA).LOCKDOWN = True
 turn_on(c12, CIRA, "BugSack"); c12.run(3); c12.suspend(CIRA); c12.run(120)
 c12.g(CIRA).LOCKDOWN = False; c12.resume(CIRA); c12.run(5)
-check(c12.badge(LEAD, CIRA)[0] == "installed", "clock jump: the F message waiting on a sleeping computer still goes out")
+check(c12.look(LEAD, CIRA) == "installed", "clock jump: the F message waiting on a sleeping computer still goes out")
 
 # ---------------------------------------------------------------------------
 # The heartbeat: every AllSet in a group sends a hello every 60 s, changed or not
@@ -5709,12 +5660,12 @@ check(1 <= len(beats) <= 2, "heartbeat: one hello a minute (%d in 64 s)" % len(b
 h2 = World(addon_party()[:3])
 h2.require(LEAD, "BugSack"); h2.slash(LEAD, ""); h2.run(4)
 h2.loading.add(LEAD); turn_on(h2, CIRA, "BugSack"); h2.run(3); h2.loading.discard(LEAD)
-check(h2.badge(LEAD, CIRA)[0] == "notready", "dropped F: the leader didn't hear it")
+check(h2.look(LEAD, CIRA) == "notready", "dropped F: the leader didn't hear it")
 h2.run(65)
-check(h2.badge(LEAD, CIRA)[0] == "installed" and mismatches(h2, LEAD) == [], "dropped F: the heartbeat makes it good")
+check(h2.look(LEAD, CIRA) == "installed" and mismatches(h2, LEAD) == [], "dropped F: the heartbeat makes it good")
 
 # H3. An AllSet that goes silent while its player stays online (an error stopped it): after 2.5 min without a hello, the
-# leader asks again; no answer turns the badge to No AllSet with one chat line. Nobody else is asked.
+# leader asks again; no answer turns the state to No AllSet with one chat line. Nobody else is asked.
 h3 = World(addon_party()[:4])
 h3.slash(LEAD, ""); h3.run(4)
 del h3.clients[BORIN]
@@ -5723,7 +5674,7 @@ h3.run(140)
 check(looks(h3, LEAD)[BORIN] == "installed", "silent: still Has AllSet before 2.5 min")
 n_before = len(h3.sent)
 h3.run(60)
-check(h3.badge(LEAD, BORIN)[0] == "missing", "silent: then asked again, no answer: the No AllSet badge")
+check(h3.look(LEAD, BORIN) == "missing", "silent: then asked again, no answer: No AllSet")
 check(h3.prints(LEAD)[p_before:] == ["|cffffcc00AllSet|r: Borin Stonehand doesn't have AllSet. " + LINK],
       "silent: one chat line %r" % h3.prints(LEAD)[p_before:])
 qs = [m for _, m, _ in h3.sent[n_before:] if is_query(m)]
@@ -5749,7 +5700,7 @@ check(looks(h3b, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "install
 
 # ---------------------------------------------------------------------------
 # A flaky and slow network: messages lost (20% per message and player), late (0.5 to 3 s) and overtaking each other.
-# A group still ends up right: every badge, every row, nothing left in asks, parts or queues.
+# A group still ends up right: every state, every row, nothing left in asks, parts or queues.
 # ---------------------------------------------------------------------------
 FLAKY = dict(loss=0.2, latency=(0.5, 3.0))
 for seed in range(1, 6):
@@ -5781,7 +5732,7 @@ check(sorted(n3.prints(LEAD)[-2:]) == ["|cffffcc00AllSet|r: " + BORIN + " has Al
 n4 = World(addon_party()[:3], net=dict(latency=(0.1, 3.0), seed=11))
 n4.require(LEAD, "BugSack"); n4.slash(LEAD, ""); n4.run(1)
 turn_on(n4, CIRA, "BugSack"); n4.run(80)
-check(n4.badge(LEAD, CIRA)[0] == "installed" and mismatches(n4, LEAD) == [], "messages overtaking each other: the newest row wins")
+check(n4.look(LEAD, CIRA) == "installed" and mismatches(n4, LEAD) == [], "messages overtaking each other: the newest row wins")
 
 # ---------------------------------------------------------------------------
 # Protocol 3 (Holger, 4 Dec 2026, before 1.0): short item keys, the sender's short id, the answer is a hello with the
@@ -5818,7 +5769,7 @@ check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", 
                                             "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
                                             "talents"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
-check(w3a.badge(LEAD, "Borin Stonehand")[0] == "installed" and mismatches(w3a, LEAD) == [],
+check(w3a.look(LEAD, "Borin Stonehand") == "installed" and mismatches(w3a, LEAD) == [],
       "protocol 3: the leader holds every row after the check")
 lat = w3a.g(LEAD).PR.net.answer
 check(lat.n == 2, "protocol 3: the answers are timed as answers, not taken for hellos (%d)" % lat.n)
@@ -5915,7 +5866,7 @@ heard = [n for n in ("extra" + c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123")
          if w3e.g(LEAD).PR.CacheEntry(dax3, n) and w3e.g(LEAD).PR.CacheEntry(dax3, n).heard]
 check(ok3e is True and all(len(m) <= 255 for _, m, _ in w3e.sent),
       "protocol 3: with 30 more items no message is over 255 bytes (%r)" % ok3e)
-check(len(heard) == 30 and w3e.badge(LEAD, DAXW)[0] == "installed",
+check(len(heard) == 30 and w3e.look(LEAD, DAXW) == "installed",
       "protocol 3: fingerprints that don't fit in one message follow in the next; the leader hears all 30 (%d)" % len(heard))
 
 # W6. An AllSet before protocol 3 (0.104-alpha, protocol 2) in the group, its messages exactly as it sent them: its
@@ -5932,10 +5883,10 @@ qid = wire([m for _, m, _ in w3f.sent if is_query(m)][-1])[1]["checkId"]
 w3f.g(LEAD).FIRE("CHAT_MSG_ADDON", "AllSet", "A;%s;2;0.104-alpha;%s;%s" % (qid, cira3, old_hello.split(";", 4)[4]), "PARTY",
                  "Cira Moonwhisper")
 w3f.run(3.5)
-check(w3f.badge(LEAD, "Cira Moonwhisper")[0] == "missing" and w3f.g(LEAD).PR.Get(cira3, "allset.protocol") is None,
+check(w3f.look(LEAD, "Cira Moonwhisper") == "missing" and w3f.g(LEAD).PR.Get(cira3, "allset.protocol") is None,
       "before protocol 3: its messages are ignored, its player No AllSet")
 check(not any(is_kind(m, "K") and cira3[-8:] in m for _, m, _ in w3f.sent), "before protocol 3: nothing is asked of it")
-check(w3f.badge(LEAD, "Borin Stonehand")[0] == "installed", "before protocol 3: the others are checked as usual")
+check(w3f.look(LEAD, "Borin Stonehand") == "installed", "before protocol 3: the others are checked as usual")
 
 # ---------------------------------------------------------------------------
 # The description in the game's AddOns list (## Notes in AllSet.toc)
@@ -6001,26 +5952,6 @@ tw, th = tga[12] | tga[13] << 8, tga[14] | tga[15] << 8
 check(tga[2] == 2 and tga[16] == 32 and (tw, th) == (64, 64),
       "icon is an uncompressed 32-bit 64x64 TGA (%dx%d, %d-bit, type %d)" % (tw, th, tga[16], tga[2]))
 check(len(tga) >= 18 + tga[0] + 64 * 64 * 4, "icon TGA holds all its pixels")
-
-# Every badge state has its own icon, shipped in the add-on folder in the same format as AllSet's icon
-looks = gm.PR.BADGE_LOOK
-states = ["installed", "missing", "notready", "offline", "checking"]
-check(sorted(looks.keys()) == sorted(states), "badges: an icon for every state %s" % sorted(looks.keys()))
-paths = [looks[st] for st in states]
-check(len(set(paths)) == len(states), "badges: every state has a different icon")
-check(looks["installed"] == toc.get("IconTexture"), "badges: has AllSet shows AllSet's own icon")
-for st in states:
-    path = looks[st]
-    check(path.startswith("Interface\\AddOns\\AllSet\\Media\\"), "badges: %s icon is in the add-on's Media folder" % st)
-    f = os.path.join(ROOT, "Media", path.split("\\")[-1] + ".tga")
-    t = open(f, "rb").read() if os.path.exists(f) else b"\0" * 18
-    tw, th = t[12] | t[13] << 8, t[14] | t[15] << 8
-    check(t[2] == 2 and t[16] == 32 and (tw, th) == (64, 64) and len(t) >= 18 + t[0] + 64 * 64 * 4,
-          "badges: %s icon is an uncompressed 32-bit 64x64 TGA (%s)" % (st, os.path.basename(f)))
-mark = gm.PR.MakeMark(gm.UIParent, 24)
-for st in states:
-    gm.PR.PaintMark(mark, st)
-    check(mark.icon.tex == looks[st], "badges: a badge painted %s shows its icon" % st)
 
 # ---------------------------------------------------------------------------
 # The visual tests: every screen drawn in the test client, checked for what a player would see wrong, and written to
