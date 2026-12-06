@@ -75,13 +75,20 @@ local function Screen(name, frame)
     local shot = run.stepShot
     if Screenshot and not shot then
         Screenshot()
+        run.lastShot = GetTime and GetTime() or nil
         run.shots = run.shots + 1
         shot = run.shots
         run.stepShot, run.shotPending = shot, true
     end
     local r = Rect(frame)
     local s = { name = name, shot = shot, at = time and time() or 0 }
-    if r then s.rect = { Round(r[1]), Round(r[2]), Round(r[3]), Round(r[4]) } end
+    if r then
+        -- in the UI's own units, like the header's uiSize: Rect gives them times the effective scale (found 6 Dec 2026:
+        -- at UI scale 0.64 the panel was cut out at 0.64 of its place)
+        local k = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+        if not k or k <= 0 then k = 1 end
+        s.rect = { Round(r[1] / k), Round(r[2] / k), Round(r[3] / k), Round(r[4] / k) }
+    end
     s.pieces = {}
     Walk(frame, function(f)
         local p = Piece(f, f.IsObjectType and f:IsObjectType("StatusBar") and "StatusBar" or "Frame")
@@ -620,6 +627,30 @@ local function Answer(v)
     if Secret(v) then return "secret" end
     return tostring(v)
 end
+-- The /allset chat line, for the CurseForge gallery's "Who isn't ready?" card (Holger, 6 Dec 2026: the self test takes
+-- every screenshot the cards need). A check of the group as /allset does it; the screenshot is taken once its line is
+-- in the chat frame. Only in a group: alone it says so and takes none.
+Step({ name = "Chat line", limit = 10,
+    prepare = function()
+        if not (PR.GroupChannel and PR.GroupChannel()) then run.chatSkip = "you are alone, run it again in a group" return end
+        PR.StartCheck(false)
+    end,
+    ready = function()
+        if run.chatSkip then return true end
+        local c = PR.check
+        return c and c.done and not c.auto and not c.shared and true or false
+    end,
+    timeout = function() Skip("Chat line: no /allset check finished within 10 s (another check was running?)") end,
+    check = function()
+        if run.chatSkip then
+            Skip("Chat line: no screenshot, " .. run.chatSkip)
+            run.chatSkip = nil
+            return
+        end
+        Report(PR.last ~= nil, PR.last and "Chat line: the /allset check is in the chat frame" or "Chat line: no result of the check")
+        if DEFAULT_CHAT_FRAME then Screen("Chat", DEFAULT_CHAT_FRAME) end
+    end })
+
 Step({ name = "Probes", limit = 5,
     prepare = function()
         run.whisper = nil
@@ -712,6 +743,7 @@ watch:SetScript("OnEvent", function(_, event, addon, what)
 end)
 local WATCHED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_REGEN_DISABLED", "SCREENSHOT_SUCCEEDED",
                   "SCREENSHOT_FAILED" }
+local SHOT_GAP = 1.1      -- seconds between two screenshots
 local SHOT_LIMIT = 3      -- seconds a step waits for its screenshot
 
 local function Finish(stopped)
@@ -757,12 +789,12 @@ function PR.SelfTest()
     run.shots = 0
     run.header = Header()
     for _, e in ipairs(WATCHED) do watch:RegisterEvent(e) end
-    local i, waited = 0, 0
+    local i, waited, gating = 0, 0, false
     local Next, AfterShot
     function Next()
         if not run then return end
         local s
-        if waited == 0 then
+        if waited == 0 and not gating then
             i = i + 1
             s = steps[i]
             if not s then return Finish() end
@@ -782,6 +814,13 @@ function PR.SelfTest()
             waited = waited + TICK
             return C_Timer.After(TICK, Next)
         end
+        -- the game names a screenshot by the second and a later one overwrites an earlier one: at least SHOT_GAP
+        -- seconds between two (found 6 Dec 2026: 5 shots became 3 files)
+        if okReady and ready and run.lastShot and GetTime and GetTime() - run.lastShot < SHOT_GAP then
+            gating = true
+            return C_Timer.After(TICK, Next)
+        end
+        gating = false
         waited = 0
         local t0 = Clock()
         local ok, err = true, nil

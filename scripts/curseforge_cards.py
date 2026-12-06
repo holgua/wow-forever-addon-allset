@@ -3,13 +3,13 @@
 
 Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
 screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
-(`/allset selftest`, cut to its screen by scripts/selftest_report.py) or, for "chat", one Holger takes by hand,
-cut with --shot chat=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels).
+(`/allset selftest`, cut to its screen by scripts/selftest_report.py; "Chat", the /allset line, only when the run was in a
+group). --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
 
 Run:  python scripts/curseforge_cards.py --needed AllSet.lua NAMES.txt
           which of the screenshots named in NAMES.txt (one file name per line, as device_list_dir lists the game's
           Screenshots folder) the last run took: stage only those
-      python scripts/curseforge_cards.py [--run <_forever_ folder or AllSet.lua>] [--shot chat=PATH[:L,T,R,B]]
+      python scripts/curseforge_cards.py [--run <_forever_ folder or AllSet.lua>] [--shot NAME=PATH[:L,T,R,B]]
           [--only FILE ...] [--out DIR]
           makes the cards into DIR (default curseforge/, as gallery.json says) and names each one it couldn't make
 Needs pillow, node and Playwright (`require('playwright')` must resolve: in the cloud container it does; elsewhere
@@ -88,9 +88,8 @@ def plan(gallery, crops, manual, only=None):
         shot = manual.get(card["shot"]) or crops.get(card["shot"])
         if shot and os.path.exists(shot):
             todo.append((g, shot))
-        elif card["shot"] == "chat" or card["shot"] in manual:
-            missing.append((g["file"], "take it by hand and pass --shot %s=PATH:LEFT,TOP,RIGHT,BOTTOM: %s" % (
-                card["shot"], card.get("take", ""))))
+        elif card["shot"] in manual:
+            missing.append((g["file"], "the --shot %s file is missing" % card["shot"]))
         else:
             missing.append((g["file"], "no %s screenshot in the run (--run): run /allset selftest in a group, "
                                        "then /reload" % card["shot"]))
@@ -103,7 +102,7 @@ def needed(saved_path, names):
     run = sr.read_saved(saved_path).get("AllSetSelfTest")
     if not isinstance(run, dict):
         return []
-    return sorted(os.path.basename(f) for f in sr.match_shots(run, [n.strip() for n in names if n.strip()]).values())
+    return sorted({os.path.basename(f) for f in sr.match_shots(run, [n.strip() for n in names if n.strip()]).values()})
 
 
 def parse_shot(arg):
