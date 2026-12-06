@@ -294,6 +294,15 @@ def run(ns):
     w.slash(LEAD, "changelog")
     add("changelog", "Changelog window (/allset changelog): every version that changed something for players, newest first",
         dump(w, LEAD, g.AllSetChangelog))
+    # Its scroll bar, the game's (UIPanelScrollFrameTemplate), inside the window and on AllSet's mouse list (until
+    # 157-alpha it hung over the window's right edge, and the game's self test failed on its two buttons)
+    bar = g.AllSetChangelog.scroll.ScrollBar
+    win = g.PR.ScreenRect(g.AllSetChangelog)
+    for part, name in ((bar, "scroll bar"), (bar.ScrollUpButton, "scroll up button"), (bar.ScrollDownButton, "scroll down button")):
+        r = g.PR.ScreenRect(part)
+        ok(r is not None and _inside(_box(r), _box(win)),
+           "changelog window: its %s inside the window %r in %r" % (name, r and _box(r), _box(win)))
+        ok(g.PR.mouseListed[part] is not None, "changelog window: its %s on AllSet's mouse list" % name)
     g.PR.CHANGELOG = real_changelog
     g.AllSetChangelog.Hide(g.AllSetChangelog)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
@@ -616,6 +625,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     c.execute("""
         local f = CreateFrame("Frame", nil, UIParent); f:SetSize(300, 200); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 400, -10)
         local loose = CreateFrame("Frame", nil, f); loose:SetSize(40, 20); loose:SetPoint("TOPLEFT", 0, 0); loose:EnableMouse(true)
+        f.loose = loose
         loose:SetScript("OnEnter", function() end)
         local under = CreateFrame("Frame", nil, f); under:SetSize(40, 20); under:SetPoint("TOPLEFT", 0, -40); under:EnableMouse(true)
         PR.Mouse(under, { enter = function(self) GameTooltip:SetOwner(self); GameTooltip:SetText("Under"); GameTooltip:Show() end,
@@ -637,8 +647,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     """)
     sw = g.PR.MouseSweep(g.BUILT_MOUSE)
     faults = list(sw.faults.values())
-    ok(any("a 40 x 20 frame takes the mouse but isn't on AllSet's list" in t for t in faults),
-       "hovers and clicks: a frame that takes the mouse and isn't on the list is a fault %r" % faults)
+    ok(any("a 40 x 20 Frame (UIParent.?.loose) takes the mouse but isn't on AllSet's list" in t for t in faults),
+       "hovers and clicks: a frame that takes the mouse and isn't on the list is a fault naming its type, place and size %r"
+       % faults)
     ok(any("Under is under Lid" in t for t in faults), "hovers and clicks: a frame covered by another one is a fault %r" % faults)
     ok(any("Mute: no tooltip on hover" in t for t in faults), "hovers and clicks: a hover that shows no tooltip is a fault")
     ok(any("Nan's tooltip: not a number in \"Speed nan\"" in t for t in faults)
@@ -761,6 +772,11 @@ def _plain(t):
 
 def _overlap(a, b, slack=0.5):
     return min(a[2], b[2]) - max(a[0], b[0]) > slack and min(a[3], b[3]) - max(a[1], b[1]) > slack
+
+
+def _box(r):
+    """A Lua rect { left, bottom, right, top } (PR.ScreenRect) as a tuple"""
+    return (r[1], r[2], r[3], r[4])
 
 
 def _inside(a, b, slack=0.5):
