@@ -1,0 +1,64 @@
+-- The rules a screen must meet, in one place: `/allset selftest` applies them in the real game, the visual tests
+-- (tests/visual.py) in the fake client (Holger, 6 Dec 2026: until then the visual tests had their own copy in Python, and
+-- the two had drifted apart). Facts about a text or a bar only: they read nothing from the game and change nothing.
+local _, ns = ...
+local PR = ns.PR
+
+-- A text as the game draws it: without colour codes
+function PR.PlainText(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local Plain = PR.PlainText
+
+-- A minus zero ("-0", "-0.0", "-0,00") not after a letter, digit or dot (a name such as "Item-0" is none)
+local function MinusZero(t)
+    local from = 1
+    while true do
+        local s, e = t:find("%-0[.,]?0*", from)
+        if not s then return false end
+        local before, after = t:sub(s - 1, s - 1), t:sub(e + 1, e + 1)
+        if not before:find("[%w.]") and not after:find("%d") then return true end
+        from = e + 1
+    end
+end
+
+-- What is wrong with a text a player reads, or nil
+function PR.TextFault(t)
+    t = Plain(t)
+    if MinusZero(t) then return "minus zero" end
+    if t:find("%f[%a]nil%f[%A]") then return "nil" end
+    if t:find("%f[%a][Nn]a[Nn]%f[%A]") or t:find("%f[%a]%-?inf%f[%A]") or t:find("#IND") or t:find("#INF") then
+        return "not a number"
+    end
+    if t:find("table: ") or t:find("function: ") then return "a Lua value" end
+    if t:find("%%[-+#0-9.]*[dsfgiqx]") then return "a format code" end
+    if (t:find("%.%.%.") or t:find("\226\128\166")) and t ~= "Checking..." then return "an ellipsis" end
+end
+
+-- How full a bar must be for the text on it, as a share from 0 to 1: "8 / 54 free" (filled by what is used), "2 / 7"
+-- (filled by the first number), "3 left" (by what is left, up to the bar's maximum), "76%". A full bar behind a plain
+-- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label". Anything else is nil:
+-- a bar the rules can't read, which `/allset selftest` and the visual tests count as a fault, so a new kind of bar comes
+-- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
+function PR.BarShare(text, hi, value)
+    local t = Plain(text)
+    local free, total = t:match("^(%d+) / (%d+) free$")
+    if free then return total + 0 > 0 and (total - free) / total or 0 end
+    local have, of = t:match("^(%d+) / (%d+)$")
+    if have then return of + 0 > 0 and math.min(have + 0, of + 0) / of or 0 end
+    local pct = t:match("^(%d+)%%$") or t:match("^(%d+)%% left$")
+    if pct then return pct / 100 end
+    local left = t:match("^(%d+) left$")
+    if left then return hi > 0 and math.min(left + 0, hi) / hi or 0 end
+    if (t:match("^%d+$") or t == "None") and value and hi and value >= hi then return "label" end
+end
+
+-- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar)
+function PR.BarFault(text, lo, hi, value)
+    if not (text and lo and hi and value) or hi <= lo then return nil end
+    local want = PR.BarShare(text, hi, value)
+    if want == "label" then return nil end
+    if want == nil then return ("\"%s\": a bar the self test can't read"):format(Plain(text)) end
+    local share = (value - lo) / (hi - lo)
+    if math.abs(share - want) > 0.015 then
+        return ("\"%s\" on a bar %d%% full"):format(Plain(text), math.floor(share * 100 + 0.5))
+    end
+end

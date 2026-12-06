@@ -248,7 +248,27 @@ function DUMP(root)
             Node(o, { t = "frame", level = fr.level, template = rawget(o, "template") or nil, checked = rawget(o, "checked"),
                       backdrop = rawget(o, "backdrop") and true or nil, bg = rawget(o, "backdropColor"),
                       border = rawget(o, "backdropBorder"), edge = rawget(o, "backdrop") and rawget(o, "backdrop").edgeSize,
-                      modelUnit = rawget(o, "modelUnit") })
+                      modelUnit = rawget(o, "modelUnit"),
+                      bgFile = rawget(o, "backdrop") and rawget(o, "backdrop").bgFile or nil,
+                      edgeFile = rawget(o, "backdrop") and rawget(o, "backdrop").edgeFile or nil })
+            -- an edit box's text (the self test's results window), as many lines as its scroll frame shows
+            local etext = rawget(o, "kind") == "EditBox" and rawget(o, "text")
+            if etext and etext ~= "" then
+                local r, size, w = RECT(o), FONT_OF(o), rawget(o, "w")
+                local clip = p and RECT(p)
+                if r then
+                    local room = clip and (r[4] - clip[2]) or math.huge
+                    local keep, used = {}, 0
+                    for line in (etext .. "\n"):gmatch("(.-)\n") do
+                        local h = TEXT_LINES(line, size, w) * (size + 2)
+                        if used + h > room then break end
+                        keep[#keep + 1], used = line, used + h
+                    end
+                    out[#out + 1] = { t = "text", name = NameOf(o) .. ".text", kind = "FontString",
+                                      text = table.concat(keep, "\n"), size = size, font = rawget(o, "fontObject"),
+                                      justify = "LEFT", valign = "TOP", width = w, rect = { r[1], r[4] - used, r[1] + (w or 0), r[4] } }
+                end
+            end
             if rawget(o, "kind") == "StatusBar" then
                 Node(o, { t = "fill", value = rawget(o, "value"), min = rawget(o, "min"), max = rawget(o, "max"),
                           color = Color(o), tex = rawget(o, "barTexture") })

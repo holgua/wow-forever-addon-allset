@@ -22,6 +22,7 @@ ignore = {
 globals = {
     "AllSet",
     "AllSetDB",
+    "AllSetSelfTest",
     "SLASH_ALLSET1",
     "AllSet_OnAddonCompartmentClick",
     "AllSet_OnAddonCompartmentEnter",
@@ -45,6 +46,7 @@ read_globals = {
     "GetTrainerServiceNumAbilityReq", "GetTrainerServiceAbilityReq", "IsTradeskillTrainer", "GetTrainerServiceTypeFilter",
     "SetTrainerServiceTypeFilter", "GetTrainerServiceIcon", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine",
     "CharacterFrame", "CharacterWristSlot", "PaperDollFrame", "PaperDollItemsFrame", "ToggleCharacter", "Screenshot",
+    "date", "GetBuildInfo", "GetPhysicalScreenSize", "debugprofilestop",
 }
 
 -- Written by scripts/release_notes.py from CHANGELOG.md: one changelog line per Lua line

@@ -83,14 +83,15 @@ local function Make()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
-    b:SetScript("OnClick", function(self) PR.ShowOwnDetailsPanel(self, true) end)
-    b:SetScript("OnEnter", function(self) PR.ShowTooltip(self, "ANCHOR_LEFT", true) end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b:SetScript("OnDragStart", function(self)
-        GameTooltip:Hide()
-        self:SetScript("OnUpdate", FollowCursor)
-    end)
-    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    PR.Mouse(b, { click = function(self) PR.ShowOwnDetailsPanel(self, true) end,
+                  enter = function(self) PR.ShowTooltip(self, "ANCHOR_LEFT", true) end,
+                  leave = function() GameTooltip:Hide() end,
+                  dragStart = function(self)
+                      GameTooltip:Hide()
+                      self:SetScript("OnUpdate", FollowCursor)
+                  end,
+                  dragStop = function(self) self:SetScript("OnUpdate", nil) end,
+                  does = "opens", name = function() return "Minimap button" end })
     return b
 end
 

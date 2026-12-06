@@ -155,7 +155,7 @@ local function DressModern(b, model, art)
     b.selected = Art("OVERLAY", art.SelectedTexture)
     b.selected:Hide()
     b.hover = Art("HIGHLIGHT", art.HighlightTexture)
-    b:SetScript("OnMouseDown", function(self, button)
+    b:SetScript("OnMouseDown", function(self, button)        -- on the list with its click (Make)
         if button == "LeftButton" then self.icon:SetPoint("CENTER", self, "CENTER", ICON_X + 1, -1) end
     end)
     b:SetScript("OnMouseUp", function(self)
@@ -194,17 +194,20 @@ local function Make(window, model)
     b:RegisterForClicks("LeftButtonUp")
     local art = GameArt(model)
     if art then DressModern(b, model, art) else DressClassic(b) end
-    b:SetScript("OnClick", function(self)
-        if OwnPanelOpen() then PR.HideDetailsPanel()
-        else PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end
-        Light(self, OwnPanelOpen())
-    end)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("AllSet")
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    PR.Mouse(b, {
+        click = function(self)
+            if OwnPanelOpen() then PR.HideDetailsPanel()
+            else PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end
+            Light(self, OwnPanelOpen())
+        end,
+        enter = function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("AllSet")
+            GameTooltip:Show()
+        end,
+        leave = function() GameTooltip:Hide() end,
+        does = "toggle", state = function() return OwnPanelOpen() and true or false end,
+        name = function() return "AllSet's side tab" end })
     -- Lit while your own details panel is open, however it was opened or closed: at once when the panel shows or
     -- hides (PR.LightCharacterTab, hooked below); this poll, twice a second, catches the panel switching to another
     -- player, and places the tab again when the game's side tabs changed (a new one after a level-up)

@@ -47,7 +47,10 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `TalentWindow.lua` | The talent window opened from the Unspent talent points row of the details panel: the player's three trees as the game draws them. |
 | `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` with every release: `PR.CHANGELOG` for the debug panel's Changelog tab. Never edit by hand. |
 | `DebugPanel.lua` | `/allset debug`: Player, Cache, Network, Settings and Changelog tabs, facts only. |
-| `SelfTest.lua` | `/allset selftest`: AllSet checks its own screens in the real game. |
+| `SelfTest.lua` | `/allset selftest`: AllSet checks its own screens, hovers and clicks in the real game, as named steps; the run is saved in `AllSetSelfTest`. |
+| `SelfTestWindow.lua` | The self test's results window: the counts, the Fails and Skips, the whole run selected to copy. |
+| `ScreenChecks.lua` | The rules a screen must meet (`PR.TextFault`, `PR.BarFault`), one copy for the self test and the visual tests. |
+| `Mouse.lua` | Every hover and click on one list (`PR.Mouse`), and `PR.MouseSweep`, which checks them in the self test and the tests. |
 
 There are no libraries. Players are matched by GUID.
 

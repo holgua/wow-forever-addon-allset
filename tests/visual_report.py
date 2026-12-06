@@ -128,7 +128,13 @@ class Canvas:
             bg, border = n.get("bg"), n.get("border")
             fill = rgb(bg) + (round(255 * float(bg[3])),) if bg else None
             line = rgb(border) + (round(255 * float(border[3])),) if border else None
-            self.layer(lambda d: d.rectangle(b, fill=fill, outline=line, width=max(1, round((n.get("edge") or 1) * S))), a)
+            # the game's dialog background and gold border, when no colour is set over them
+            if fill is None and "Background-Dark" in (n.get("bgFile") or ""):
+                fill = (12, 10, 8, 235)
+            if line is None and "Gold-Border" in (n.get("edgeFile") or ""):
+                line = (200, 160, 60, 255)
+            edge = 3 if "Gold-Border" in (n.get("edgeFile") or "") else (n.get("edge") or 1)
+            self.layer(lambda d: d.rectangle(b, fill=fill, outline=line, width=max(1, round(edge * S))), a)
 
     def fill(self, n):
         lo, hi, v = n.get("min") or 0, n.get("max"), n.get("value")
@@ -288,7 +294,7 @@ class Canvas:
         lh = round(size * S) + 2 * S
         total = lh * len(lines) - 2 * S
         b = self.box(n["rect"])
-        y = (b[1] + b[3]) / 2 - total / 2
+        y = b[1] if n.get("valign") == "TOP" else (b[1] + b[3]) / 2 - total / 2
         outline = n.get("outline") and "OUTLINE" in str(n.get("outline"))
 
         def draw(d):

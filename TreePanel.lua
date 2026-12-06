@@ -208,10 +208,9 @@ function PR.NewTreePanel(o)
     -- there from then on, for every player.
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self)
+    PR.Mouse(f, { dragStart = function(self)
         self:StartMoving()
-    end)
-    f:SetScript("OnDragStop", function(self)
+    end, dragStop = function(self)
         self:StopMovingOrSizing()
         local left, top = self:GetLeft(), self:GetTop()
         if not (left and top) then return end
@@ -219,7 +218,7 @@ function PR.NewTreePanel(o)
         PR.SetSetting(o.posKey, { x = x, y = y })
         self:ClearAllPoints()
         self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-    end)
+    end, does = "drag", name = function() return "the window" end })
 
     f.stripe = f:CreateTexture(nil, "ARTWORK")
     f.stripe:SetPoint("TOPLEFT", 4, -4); f.stripe:SetPoint("TOPRIGHT", -4, -4); f.stripe:SetHeight(3)
@@ -229,6 +228,7 @@ function PR.NewTreePanel(o)
         f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         f.close:SetPoint("TOPRIGHT", 2, 2)
     end
+    PR.MouseListed(f.close, { does = "closes", name = function() return "the close button" end })
 
     local function Text(parent, font, width, justify)
         local fs = parent:CreateFontString(nil, "OVERLAY", font)
@@ -344,7 +344,13 @@ function PR.NewTreePanel(o)
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         b.label:SetText(name)
         b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
-        b:SetScript("OnClick", TopTabClick)
+        PR.Mouse(b, { click = TopTabClick, does = "select", name = function(self) return self.name .. " tab" end,
+                      state = function(self) return f.topTab == self.name end,
+                      clickable = function(self) return f.topTab ~= self.name end,
+                      remember = function() return f.topTab end,
+                      undo = function(_, was)
+                          for _, t in ipairs(f.topTabs) do if t.name == was then TopTabClick(t) end end
+                      end })
         f.topTabs[i] = b
     end
     if o.topTabs then
@@ -380,6 +386,8 @@ function PR.NewTreePanel(o)
         PR.SetSetting(o.collapsedKey, c)
         f.Refresh()
     end
+    local ToggleSpec = { click = Toggle, does = "toggle", state = function(b) return Collapsed(b.path) end,
+                         name = function(b) return b.label and b.label:GetText() end }
 
     -- A category: a wide bar, gold name, minus or plus on the right; or (o.plates) the character window's header plate,
     -- the name centred, nothing to click (the game's atlas when it has it, a plate drawn like it when it doesn't)
@@ -424,7 +432,7 @@ function PR.NewTreePanel(o)
             b.plus = b:CreateTexture(nil, "OVERLAY")              -- the upright stroke that turns the minus into a plus
             b.plus:SetSize(3, 14); b.plus:SetPoint("CENTER", b.minus, "CENTER", 0, 0)
             b.plus:SetColorTexture(GOLD[1], GOLD[2], GOLD[3])
-            b:SetScript("OnClick", Toggle)
+            PR.Mouse(b, ToggleSpec)
             cats[i] = b
         end
         return cats[i]
@@ -440,7 +448,7 @@ function PR.NewTreePanel(o)
             b.label = Text(b, "GameFontHighlight", INNER - ROW_X)
             b.label:SetPoint("LEFT", b, "LEFT", ROW_X - SUB_X, 0)
             if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD") end
-            b:SetScript("OnClick", Toggle)
+            PR.Mouse(b, ToggleSpec)
             subs[i] = b
         end
         return subs[i]
@@ -478,6 +486,17 @@ function PR.NewTreePanel(o)
         if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end   -- what it says now
     end
     f.RowClick = RowClick
+    -- On AllSet's list of what takes the mouse (Mouse.lua): a row's tooltip, and its click when the model opens
+    -- something with it (o.clickable), undone by a second click (o.selected: the outline it draws)
+    local function HasTip(self) return o.tooltip ~= nil and self.tip ~= nil end
+    local function RowSpec(name)
+        return { enter = TipEnter, leave = TipLeave, up = RowClick, tip = HasTip, does = "toggle",
+                 clickable = function(self)
+                     return o.click ~= nil and self.tip ~= nil and o.clickable ~= nil and o.clickable(self.tip)
+                 end,
+                 state = function(self) return o.selected ~= nil and o.selected(self.tip, f.guid) or false end,
+                 name = function() local a, b = name(); return a and (PR.PlainText(a) .. b) end }
+    end
 
     -- A value shown as a bar, as low as a row of text: the unit frames' health bar fill on a dark track with a thin
     -- dark border, the text centred on it. Made the first time a row needs one.
@@ -522,9 +541,7 @@ function PR.NewTreePanel(o)
             if file then b.text:SetFont(file, size, "OUTLINE") end
             b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
             b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
-            b:SetScript("OnEnter", TipEnter)
-            b:SetScript("OnLeave", TipLeave)
-            b:SetScript("OnMouseUp", RowClick)
+            PR.Mouse(b, RowSpec(function() return l.key:GetText(), " bar" end))
             b.allsetPanel = f
             l.bar = b
         end
@@ -546,8 +563,8 @@ function PR.NewTreePanel(o)
                 b:SetBackdropBorderColor(0, 0, 0, 1)
             end
             b:EnableMouse(true)
-            b:SetScript("OnEnter", TipEnter)
-            b:SetScript("OnLeave", TipLeave)
+            PR.Mouse(b, { enter = TipEnter, leave = TipLeave, tip = HasTip,
+                          name = function() return ("%s, part %d"):format(l.key:GetText() or "", i) end })
             l.segs[i] = b
         end
         return l.segs[i]
@@ -557,9 +574,7 @@ function PR.NewTreePanel(o)
         if not l.keyHover then
             local h = CreateFrame("Frame", nil, f.content)
             h:EnableMouse(true)
-            h:SetScript("OnEnter", TipEnter)
-            h:SetScript("OnLeave", TipLeave)
-            h:SetScript("OnMouseUp", RowClick)
+            PR.Mouse(h, RowSpec(function() return l.key:GetText(), "" end))
             h.allsetPanel = f
             l.keyHover = h
         end
@@ -779,8 +794,8 @@ function PR.NewTreePanel(o)
             c.text:SetPoint("BOTTOMRIGHT", -3, 3)
             c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
             c:EnableMouse(true)
-            c:SetScript("OnEnter", TipEnter)
-            c:SetScript("OnLeave", TipLeave)
+            PR.Mouse(c, { enter = TipEnter, leave = TipLeave, tip = HasTip,
+                          name = function(self) return self.slot and PR.SlotName and PR.SlotName(self.slot) .. " slot" end })
             l.dollCells[i] = c
         end
         return l.dollCells[i]
@@ -1064,8 +1079,8 @@ function PR.NewTreePanel(o)
                     if not h then
                         h = CreateFrame("Frame", nil, gf)
                         h:EnableMouse(true)
-                        h:SetScript("OnEnter", TipEnter)
-                        h:SetScript("OnLeave", TipLeave)
+                        PR.Mouse(h, { enter = TipEnter, leave = TipLeave, tip = HasTip,
+                                      name = function(self) return self.cell and self.cell:GetText() end })
                         h.allsetPanel = f
                         gf.hovers[nh] = h
                     end
@@ -1199,6 +1214,7 @@ function PR.NewTreePanel(o)
                     b:SetMinMaxValues(0, math.max(1, s[4]))
                     b:SetValue(s[3])
                     b:SetStatusBarColor(s[5][1], s[5][2], s[5][3])
+                    b.wantColor = s[5]           -- what /allset selftest compares the drawn colour with
                     b.tip = s[10]
                     b:Show()
                 end
@@ -1215,6 +1231,7 @@ function PR.NewTreePanel(o)
                 b:SetMinMaxValues(0, math.max(1, row[4]))
                 b:SetValue(row[3])
                 b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
+                b.wantColor = row[5]             -- what /allset selftest compares the drawn colour with
                 Tail(b, row[3], math.max(1, row[4]), row[16], row[5])
                 b.text:SetText(row[2])
                 b.tip = row[9]
@@ -1514,9 +1531,15 @@ function PR.NewTreePanel(o)
         b.crest = b:CreateTexture(nil, "ARTWORK")
         b.crest:SetPoint("TOPLEFT", 4, -4); b.crest:SetPoint("BOTTOMRIGHT", -5, 4)
         b.crest:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-        b:SetScript("OnClick", TabClick)
-        b:SetScript("OnEnter", TabEnter)
-        b:SetScript("OnLeave", TipLeave)
+        PR.Mouse(b, { click = TabClick, enter = TabEnter, leave = TipLeave, does = "select",
+                      tip = function(self) return self.name ~= nil end,
+                      name = function(self) return (self.name or "a player") .. "'s side tab" end,
+                      state = function(self) return f.guid == self.guid end,
+                      clickable = function(self) return self.guid ~= nil and self.guid ~= f.guid end,
+                      remember = function() return f.guid end,
+                      undo = function(_, guid)
+                          if guid and guid ~= f.guid then f.guid, f.portraitFor = guid, nil; f.Refresh() end
+                      end })
         f.tabs[i] = b
         return b
     end

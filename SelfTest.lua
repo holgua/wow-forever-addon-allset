@@ -1,25 +1,27 @@
--- /allset selftest: AllSet looks at its own screens in the real game and says in chat what is wrong. It opens
--- your details panel, your bag window and your talent window for a moment, then the debug panel's tabs, asks you to open the character
--- window (it never opens or closes the game's windows itself: that taints them), reads back where the game put each
--- frame, and checks what the test client can't: the game's own frames (group frames, the character sheet, the
--- minimap), its textures, and the 3D character.
+-- /allset selftest: AllSet looks at its own screens in the real game and says what is wrong, in its own results window
+-- (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026). It opens your details panel, your bag window and your talent
+-- window for a moment, then the debug panel's tabs, asks you to open the character window (it never opens or closes the
+-- game's windows itself: that taints them), reads back where the game put each frame, and checks what the test client
+-- can't: the game's own frames (group frames, the character sheet, the minimap), its textures, its fonts, the 3D
+-- character, every hover and click of AllSet's (Mouse.lua), what the game answers to a few questions the tests can only
+-- assume (probes), and whether the game blocked anything AllSet did meanwhile (taint).
+-- Each result is Pass, Fail or Skipped (a step that couldn't look: the character window not opened, not in a group).
+-- The last run is kept in the saved variable AllSetSelfTest, written by the game on the next /reload or logout, with
+-- each screen's place and every piece drawn on it (scripts/selftest_report.py compares them with the fake client's).
 -- "/allset selftest shots" also takes a screenshot of each screen (the game's Screenshots folder).
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local _, ns = ...
 local PR = ns.PR
 
-local results, shots, running
+local run                 -- the run in progress, nil between runs (state lives here, made fresh by every run)
+local STEP_LIMIT = 3      -- seconds a step waits for what it needs, unless it says otherwise
+local TICK = 0.1          -- how often a waiting step looks again
+local WAIT_FOR_WINDOW = 20
 
-local function Report(ok, text) results[#results + 1] = { ok = ok and true or false, text = text } end
+local function Report(ok, text) run.results[#run.results + 1] = { status = ok and "pass" or "fail", text = text } end
+local function Skip(text) run.results[#run.results + 1] = { status = "skip", text = text } end
 
--- Where a frame or region is on screen, in screen pixels: { left, bottom, right, top }, or nil
-local function Rect(o)
-    if not (o and o.GetRect) then return nil end
-    local l, b, w, h = o:GetRect()
-    if not (l and b and w and h) then return nil end
-    local s = o.GetEffectiveScale and o:GetEffectiveScale() or 1
-    return { l * s, b * s, (l + w) * s, (b + h) * s }
-end
+local Rect = PR.ScreenRect
 local function Overlap(a, b, slack)
     return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
 end
@@ -27,7 +29,8 @@ local function Inside(a, b, slack)
     return a[1] >= b[1] - slack and a[2] >= b[2] - slack and a[3] <= b[3] + slack and a[4] <= b[4] + slack
 end
 local function Visible(o) return o and o.IsVisible and o:IsVisible() end
-local function Secret(v) return issecretvalue and issecretvalue(v) end
+local Secret = PR.Secret
+local Plain = PR.PlainText
 
 -- Every shown frame and region below a frame
 local function Walk(frame, onFrame, onRegion)
@@ -44,34 +47,54 @@ local function Walk(frame, onFrame, onRegion)
     end
 end
 
-local function Plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
--- What is wrong with a text a player reads, or nil
-local function TextFault(t)
-    t = Plain(t)
-    if t:find("%-0%f[^%d.,]") or t:find("%-0[.,]0+%f[^%d]") then return "minus zero" end
-    if t:find("%f[%a]nil%f[%A]") then return "nil" end
-    if t:find("%f[%a][Nn]a[Nn]%f[%A]") or t:find("%f[%a]inf%f[%A]") or t:find("#IND") or t:find("#INF") then
-        return "not a number"
-    end
-    if t:find("table: ") or t:find("function: ") then return "a Lua value" end
-    if t:find("%%[-+#0-9.]*[dsfgiqx]") then return "a format code" end
-    if (t:find("%.%.%.") or t:find("\226\128\166")) and t ~= "Checking..." then return "an ellipsis" end
-end
--- How full a bar should be for the number on it, or nil when AllSet has no such bar
-local function Expected(t, hi)
-    t = Plain(t)
-    local free, total = t:match("^(%d+) / (%d+) free$")
-    if free then return total + 0 > 0 and (total - free) / total or 0 end
-    local pct = t:match("^(%d+)%%$")
-    if pct then return pct / 100 end
-    local left = t:match("^(%d+) left$")
-    if left then return hi > 0 and math.min(left + 0, hi) / hi or 0 end
+local function List(t) return table.concat(t, "; ", 1, math.min(#t, 3)) .. (#t > 3 and ("; and %d more"):format(#t - 3) or "") end
+local function Round(x) return math.floor(x + 0.5) end
+
+-- One piece of a screen as it is drawn, for the saved run: kind, place, layer, strata and level, art or colour, text
+local function Piece(o, kind)
+    local r = Rect(o)
+    if not r then return nil end
+    local art = ""
+    if o.GetAtlas and o:GetAtlas() and not Secret(o:GetAtlas()) then art = "atlas:" .. o:GetAtlas()
+    elseif o.GetTexture and kind == "Texture" and o:GetTexture() then art = "tex:" .. tostring(o:GetTexture()) end
+    local text = kind == "FontString" and o:GetText() or ""
+    if Secret(text) then text = "" end
+    local strata = o.GetFrameStrata and o:GetFrameStrata() or ""
+    local level = o.GetFrameLevel and o:GetFrameLevel() or ""
+    local layer = o.GetDrawLayer and o:GetDrawLayer() or ""
+    return ("%s|%d,%d,%d,%d|%s|%s|%s|%s|%s"):format(kind, Round(r[1]), Round(r[2]), Round(r[3]), Round(r[4]),
+        tostring(layer or ""), tostring(strata), tostring(level), art, Plain(text or ""))
 end
 
--- A frame's texts, bars, textures and same-size neighbours, checked; returns how many of each were looked at
-local function CheckFrame(name, frame)
+-- A screenshot of the screen just checked (shots on), and the screen's place, for the saved run
+local function Screen(name, frame)
+    local shot
+    if run.shots and Screenshot then
+        Screenshot()
+        run.shots = run.shots + 1
+        shot = run.shots
+    end
+    local r = Rect(frame)
+    local s = { name = name, shot = shot, at = time and time() or 0 }
+    if r then s.rect = { Round(r[1]), Round(r[2]), Round(r[3]), Round(r[4]) } end
+    s.pieces = {}
+    Walk(frame, function(f)
+        local p = Piece(f, f.IsObjectType and f:IsObjectType("StatusBar") and "StatusBar" or "Frame")
+        if p then s.pieces[#s.pieces + 1] = p end
+    end, function(r2)
+        local kind = r2.IsObjectType and r2:IsObjectType("FontString") and "FontString" or "Texture"
+        local p = Piece(r2, kind)
+        if p then s.pieces[#s.pieces + 1] = p end
+    end)
+    run.screens[#run.screens + 1] = s
+end
+
+-- A frame's texts, bars, textures and same-size neighbours, checked
+local function CheckFrame(name, frame, report)
+    report = report or Report
     local texts, bars, atlases, frames = {}, {}, {}, {}
-    local textFaults, barFaults, atlasFaults, overlaps = {}, {}, {}, {}
+    local textFaults, cut, barFaults, colourFaults, atlasFaults, overlaps = {}, {}, {}, {}, {}, {}
+    local canCut = false
     Walk(frame, function(f)
         if f.IsObjectType and f:IsObjectType("StatusBar") then bars[#bars + 1] = f end
         frames[#frames + 1] = f
@@ -80,8 +103,12 @@ local function CheckFrame(name, frame)
             local t = r:GetText()
             if t and not Secret(t) and t ~= "" then
                 texts[#texts + 1] = r
-                local fault = TextFault(t)
+                local fault = PR.TextFault(t)
                 if fault then textFaults[#textFaults + 1] = ("%s in \"%s\""):format(fault, Plain(t)) end
+                if r.IsTruncated then
+                    canCut = true
+                    if r:IsTruncated() then cut[#cut + 1] = ("\"%s\""):format(Plain(t)) end
+                end
             end
         elseif r.GetAtlas then
             local a = r:GetAtlas()
@@ -97,11 +124,18 @@ local function CheckFrame(name, frame)
         local text = b.text and b.text.GetText and b.text:GetText()
         local lo, hi = b:GetMinMaxValues()
         local v = b:GetValue()
-        if text and lo and hi and v and hi > lo and not Secret(v) then
-            local want = Expected(text, hi)
-            local share = (v - lo) / (hi - lo)
-            if want and math.abs(share - want) > 0.015 then
-                barFaults[#barFaults + 1] = ("\"%s\" on a bar %d%% full"):format(Plain(text), math.floor(share * 100 + 0.5))
+        if text and text ~= "" and not Secret(v) then
+            local fault = PR.BarFault(text, lo, hi, v)
+            if fault then barFaults[#barFaults + 1] = fault end
+        end
+        -- drawn in the colour the panel gave it (its grade, Grades.lua)
+        local want = b.wantColor
+        if want and b.GetStatusBarColor then
+            local r, g, bl = b:GetStatusBarColor()
+            if r and not Secret(r) and (math.abs(r - want[1]) > 0.02 or math.abs(g - want[2]) > 0.02
+               or math.abs(bl - want[3]) > 0.02) then
+                colourFaults[#colourFaults + 1] = ("\"%s\" drawn %.2f %.2f %.2f, its grade %.2f %.2f %.2f"):format(
+                    Plain(text or ""), r, g, bl, want[1], want[2], want[3])
             end
         end
     end
@@ -130,44 +164,75 @@ local function CheckFrame(name, frame)
             end
         end
     end
-    for i = 1, #texts do
-        local ra = Rect(texts[i])
-        for j = i + 1, #texts do
-            local rb = Rect(texts[j])
-            if ra and rb and Overlap(ra, rb, 1) then
-                overlaps[#overlaps + 1] = ("\"%s\" over \"%s\""):format(Plain(texts[i]:GetText()), Plain(texts[j]:GetText()))
+    -- texts: each measured once, then compared only with those starting above its bottom (sorted by top)
+    local tr = {}
+    for _, t in ipairs(texts) do
+        local r = Rect(t)
+        if r then tr[#tr + 1] = { t = t, r = r } end
+    end
+    table.sort(tr, function(x, y) return x.r[4] > y.r[4] end)
+    for i = 1, #tr do
+        local a = tr[i]
+        for j = i + 1, #tr do
+            local b = tr[j]
+            if b.r[4] <= a.r[2] + 1 then break end          -- every later one starts below this one's bottom
+            if Overlap(a.r, b.r, 1) then
+                overlaps[#overlaps + 1] = ("\"%s\" over \"%s\""):format(Plain(a.t:GetText()), Plain(b.t:GetText()))
             end
         end
     end
-    local function List(t) return table.concat(t, "; ", 1, math.min(#t, 3)) .. (#t > 3 and ("; and %d more"):format(#t - 3) or "") end
-    Report(#textFaults == 0, #textFaults == 0 and ("%s: %d texts, none shows minus zero, nil or an ellipsis"):format(name, #texts)
+    report(#textFaults == 0, #textFaults == 0 and ("%s: %d texts, each reads right"):format(name, #texts)
         or ("%s: %s"):format(name, List(textFaults)))
-    if #bars > 0 then
-        Report(#barFaults == 0, #barFaults == 0 and ("%s: %d bars, each as full as its number says"):format(name, #bars)
-            or ("%s: %s"):format(name, List(barFaults)))
+    if canCut then
+        report(#cut == 0, #cut == 0 and ("%s: no text cut short"):format(name)
+            or ("%s: cut short, %s"):format(name, List(cut)))
     end
-    Report(#overlaps == 0, #overlaps == 0 and ("%s: nothing overlaps"):format(name)
+    if #bars > 0 then
+        report(#barFaults == 0, #barFaults == 0 and ("%s: %d bars, each as full as its number says"):format(name, #bars)
+            or ("%s: %s"):format(name, List(barFaults)))
+        report(#colourFaults == 0, #colourFaults == 0 and ("%s: every bar in its grade's colour"):format(name)
+            or ("%s: %s"):format(name, List(colourFaults)))
+    end
+    report(#overlaps == 0, #overlaps == 0 and ("%s: nothing overlaps"):format(name)
         or ("%s: overlapping, %s"):format(name, List(overlaps)))
     if #atlases > 0 and C_Texture and C_Texture.GetAtlasInfo then
-        Report(#atlasFaults == 0, #atlasFaults == 0 and ("%s: %d textures, the game knows each"):format(name, #atlases)
+        report(#atlasFaults == 0, #atlasFaults == 0 and ("%s: %d textures, the game knows each"):format(name, #atlases)
             or ("%s: textures the game doesn't know, %s"):format(name, List(atlasFaults)))
     end
     local r, screen = Rect(frame), Rect(UIParent)
     if r and screen then
-        Report(Inside(r, screen, 1), ("%s: %s the screen"):format(name, Inside(r, screen, 1) and "inside" or "not inside"))
+        report(Inside(r, screen, 1), ("%s: %s the screen"):format(name, Inside(r, screen, 1) and "inside" or "not inside"))
     end
 end
 
-local function Shot() if shots and Screenshot then Screenshot(); shots = shots + 1 end end
+-- The same checks on any frame, for the tests: { { ok = true or false, text = ... } }
+function PR.CheckScreen(name, frame)
+    local out = {}
+    CheckFrame(name, frame, function(ok, text) out[#out + 1] = { ok = ok and true or false, text = text } end)
+    return out
+end
 
--- The steps, each run after the one before has had time to draw
-local steps = {}
-steps[#steps + 1] = function()
-    -- Badges: one on every group member's group frame, inside it, right below its role icon, taking no mouse input
-    if not (IsInGroup and IsInGroup()) then
-        Report(true, "Badges: not in a group, not looked at")
-        return 0
+-- Every hover and click of AllSet's in a window (Mouse.lua)
+local function CheckMouse(name, frame, opts)
+    local res = PR.MouseSweep(frame, opts)
+    if #res.faults == 0 then
+        local function N(n, one, many) return ("%d %s"):format(n, n == 1 and one or many) end
+        Report(true, ("%s: %s, each reached; %s, %s"):format(name,
+            N(res.n, "place that takes the mouse", "places that take the mouse"), N(res.tips, "tooltip", "tooltips"),
+            N(res.clicks, "click", "clicks")))
+    else
+        Report(false, ("%s: %s"):format(name, List(res.faults)))
     end
+end
+
+-- The steps, in order. Each: name; prepare() opens what it needs; ready() is true once it can look (asked again every
+-- 0.1 s up to limit seconds); check() looks. When ready() never comes true, timeout() reports why (a Fail by default).
+local steps = {}
+local function Step(s) steps[#steps + 1] = s end
+
+Step({ name = "Badges", check = function()
+    -- one on every group member's group frame, inside it, right below its role icon, taking no mouse input
+    if not (IsInGroup and IsInGroup()) then return Skip("Badges: not in a group") end
     local n, bad = 0, {}
     for guid in PR.EachPlayer() do
         local b = PR.BadgeFor and PR.BadgeFor(guid)
@@ -186,197 +251,186 @@ steps[#steps + 1] = function()
     end
     Report(#bad == 0, #bad == 0 and ("Badges: on %d group frames, each inside its frame below the role icon, no mouse"):format(n)
         or ("Badges: %s"):format(table.concat(bad, "; ")))
-    Shot()
-    return 0.3
-end
-steps[#steps + 1] = function()
-    -- The minimap button: on the minimap's edge
+end })
+
+Step({ name = "Minimap button", check = function()
     local b = PR.MinimapButton and PR.MinimapButton()
-    if PR.Setting("minimapHidden") then
-        Report(true, "Minimap button: hidden, not looked at")
-    elseif not Visible(b) then
-        Report(false, "Minimap button: not shown")
-    else
-        local rb, rm = Rect(b), Rect(Minimap)
-        if rb and rm then
-            local dx, dy = (rb[1] + rb[3] - rm[1] - rm[3]) / 2, (rb[2] + rb[4] - rm[2] - rm[4]) / 2
-            local d, radius = math.sqrt(dx * dx + dy * dy), (rm[3] - rm[1]) / 2
-            local onEdge = d >= radius - 25 and d <= radius * 1.5 + 25
-            Report(onEdge, onEdge and "Minimap button: on the minimap's edge"
-                or ("Minimap button: %d px from the minimap's centre, its edge is at %d"):format(d, radius))
-        else
-            Report(false, "Minimap button: no place on screen")
-        end
-    end
-    return 0
-end
+    if PR.Setting("minimapHidden") then return Skip("Minimap button: hidden") end
+    if not Visible(b) then return Report(false, "Minimap button: not shown") end
+    local rb, rm = Rect(b), Rect(Minimap)
+    if not (rb and rm) then return Report(false, "Minimap button: no place on screen") end
+    local dx, dy = (rb[1] + rb[3] - rm[1] - rm[3]) / 2, (rb[2] + rb[4] - rm[2] - rm[4]) / 2
+    local d, radius = math.sqrt(dx * dx + dy * dy), (rm[3] - rm[1]) / 2
+    local onEdge = d >= radius - 25 and d <= radius * 1.5 + 25
+    Report(onEdge, onEdge and "Minimap button: on the minimap's edge"
+        or ("Minimap button: %d px from the minimap's centre, its edge is at %d"):format(d, radius))
+    CheckMouse("Minimap button", b)
+end })
+
 -- The character window: the player opens it. AllSet never shows or hides it itself: the game's own code it runs on
 -- show and hide then runs tainted by AllSet and fails on secret values (Holger in game, 4 Dec 2026: ToggleCharacter
--- from here broke the player frame's health text). It waits up to WAIT_FOR_WINDOW seconds for the window.
-local WAIT_FOR_WINDOW, waited, asked = 20, 0, false
-steps[#steps + 1] = function()
-    if not CharacterFrame then
-        Report(true, "Character window: the game has none, not looked at")
-        return 0
-    end
-    if CharacterFrame:IsShown() then return 0.5 end
-    if not asked then
-        asked = true
-        PR.Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
-            :format(WAIT_FOR_WINDOW))
-    end
-    if waited >= WAIT_FOR_WINDOW then
-        Report(true, ("Character window: not opened within %d s, not looked at"):format(WAIT_FOR_WINDOW))
-        return 0
-    end
-    waited = waited + 0.25
-    return 0.25, true
-end
-steps[#steps + 1] = function()
-    if not (CharacterFrame and CharacterFrame:IsShown()) then return 0 end
-    -- AllSet's side tab: shown, below the last of the game's side tabs (Forever's are Frames, not Buttons: until
-    -- 0.79-alpha this check looked for Buttons and said "0 side tabs found"), touching none of them; with none, on the
-    -- window's right edge
-    local tab = PR.CharacterTab and PR.CharacterTab()
-    local tabs = PR.CharacterSideTabs and PR.CharacterSideTabs(CharacterFrame) or {}
-    local last, rt, rw = tabs[#tabs], Rect(tab), Rect(CharacterFrame)
-    if not (Visible(tab) and rt) then
-        Report(false, ("Character window: AllSet's side tab not shown (%d side tabs found)"):format(#tabs))
-    elseif last then
-        local rl = Rect(last)
-        local ok = rl and rt[4] <= rl[2] + 1 and math.abs(rt[1] - rl[1]) <= 2
-        for _, t in ipairs(tabs) do
-            local r = Rect(t)
-            if r and Overlap(r, rt, 1) then ok = false end
+-- from here broke the player frame's health text).
+Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
+    prepare = function()
+        if CharacterFrame and not CharacterFrame:IsShown() then
+            PR.Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
+                :format(WAIT_FOR_WINDOW))
         end
-        Report(ok, ok and ("Character window: AllSet's side tab below the last of %d side tabs"):format(#tabs)
-            or ("Character window: AllSet's side tab not below the last of %d side tabs"):format(#tabs))
-        -- As big as the tab above it (until 0.96-alpha a 32 px classic tab, smaller than Forever's, Holger, 4 Dec 2026)
-        local same = rl and math.abs((rt[3] - rt[1]) - (rl[3] - rl[1])) <= 1 and math.abs((rt[4] - rt[2]) - (rl[4] - rl[2])) <= 1
-        local size = rl and ("%d x %d"):format(math.floor(rl[3] - rl[1] + 0.5), math.floor(rl[4] - rl[2] + 0.5)) or "?"
-        Report(same, same and ("Character window: AllSet's side tab as big as the game's (%s)"):format(size)
-            or ("Character window: AllSet's side tab %d x %d, the game's %s"):format(
-                math.floor(rt[3] - rt[1] + 0.5), math.floor(rt[4] - rt[2] + 0.5), size))
-    else
-        local ok = rw and math.abs(rt[1] - rw[3]) <= 2
-        Report(ok, ok and "Character window: no side tabs found, AllSet's side tab on the window's right edge"
-            or "Character window: no side tabs found, AllSet's side tab not on the window's right edge")
-    end
-    -- Lit while your details panel is open: the lit art adds light or is the game's own selected frame, never a
-    -- texture laid over the icon (until 0.97-alpha a black square with a yellow edge, Holger's screenshot, 4 Dec 2026)
-    if Visible(tab) and rt then
-        local lit = tab.GetCheckedTexture and tab:GetCheckedTexture()
-        local ok = not (type(lit) == "table" and lit.GetBlendMode and lit:GetBlendMode() ~= "ADD"
-            and not (lit.GetAtlas and lit:GetAtlas()))
-        Report(ok, ok and "Character window: AllSet's side tab lit keeps its icon visible"
-            or "Character window: AllSet's side tab lit covers its icon")
-    end
-    local button = _G.AllSetCharacterButton
-    if button then
-        local rb = Rect(button)
-        local ok = Visible(button) and rb and rw and Inside(rb, rw, 1)
-        Report(ok, ok and "Character window: AllSet's button on the character sheet"
-            or "Character window: AllSet's button not shown inside the window")
-    end
-    Shot()
-    return 0.2
-end
-steps[#steps + 1] = function()
-    PR.ShowOwnDetailsPanel()
-    PR.RefreshDetailsPanel()
-    return 0.6
-end
--- The 3D character: it must not be hidden for a moment while the panel redraws (the game reloads it: a black frame)
-local hides, watched = 0, {}
-local function CountHide() if running then hides = hides + 1 end end
+    end,
+    ready = function() return not CharacterFrame or CharacterFrame:IsShown() end,
+    timeout = function() Skip(("Character window: not opened within %d s"):format(WAIT_FOR_WINDOW)) end,
+    check = function()
+        if not CharacterFrame then return Skip("Character window: the game has none") end
+        -- AllSet's side tab: shown, below the last of the game's side tabs (Forever's are Frames, not Buttons: until
+        -- 0.79-alpha this check looked for Buttons and said "0 side tabs found"), touching none of them; with none, on
+        -- the window's right edge
+        local tab = PR.CharacterTab and PR.CharacterTab()
+        local tabs = PR.CharacterSideTabs and PR.CharacterSideTabs(CharacterFrame) or {}
+        local last, rt, rw = tabs[#tabs], Rect(tab), Rect(CharacterFrame)
+        if not (Visible(tab) and rt) then
+            Report(false, ("Character window: AllSet's side tab not shown (%d side tabs found)"):format(#tabs))
+        elseif last then
+            local rl = Rect(last)
+            local ok = rl and rt[4] <= rl[2] + 1 and math.abs(rt[1] - rl[1]) <= 2
+            for _, t in ipairs(tabs) do
+                local r = Rect(t)
+                if r and Overlap(r, rt, 1) then ok = false end
+            end
+            Report(ok, ok and ("Character window: AllSet's side tab below the last of %d side tabs"):format(#tabs)
+                or ("Character window: AllSet's side tab not below the last of %d side tabs"):format(#tabs))
+            -- As big as the tab above it (until 0.96-alpha a 32 px classic tab, smaller than Forever's, Holger, 4 Dec 2026)
+            local same = rl and math.abs((rt[3] - rt[1]) - (rl[3] - rl[1])) <= 1 and math.abs((rt[4] - rt[2]) - (rl[4] - rl[2])) <= 1
+            local size = rl and ("%d x %d"):format(Round(rl[3] - rl[1]), Round(rl[4] - rl[2])) or "?"
+            Report(same, same and ("Character window: AllSet's side tab as big as the game's (%s)"):format(size)
+                or ("Character window: AllSet's side tab %d x %d, the game's %s"):format(
+                    Round(rt[3] - rt[1]), Round(rt[4] - rt[2]), size))
+        else
+            local ok = rw and math.abs(rt[1] - rw[3]) <= 2
+            Report(ok, ok and "Character window: no side tabs found, AllSet's side tab on the window's right edge"
+                or "Character window: no side tabs found, AllSet's side tab not on the window's right edge")
+        end
+        -- Lit while your details panel is open: the lit art adds light or is the game's own selected frame, never a
+        -- texture laid over the icon (until 0.97-alpha a black square with a yellow edge, Holger's screenshot, 4 Dec 2026)
+        if Visible(tab) and rt then
+            local lit = tab.GetCheckedTexture and tab:GetCheckedTexture()
+            local ok = not (type(lit) == "table" and lit.GetBlendMode and lit:GetBlendMode() ~= "ADD"
+                and not (lit.GetAtlas and lit:GetAtlas()))
+            Report(ok, ok and "Character window: AllSet's side tab lit keeps its icon visible"
+                or "Character window: AllSet's side tab lit covers its icon")
+            CheckMouse("Character window, AllSet's side tab", tab)
+        end
+        local button = _G.AllSetCharacterButton
+        if button then
+            local rb = Rect(button)
+            local ok = Visible(button) and rb and rw and Inside(rb, rw, 1)
+            Report(ok, ok and "Character window: AllSet's button on the character sheet"
+                or "Character window: AllSet's button not shown inside the window")
+            if ok then CheckMouse("Character window, AllSet's button", button) end
+        end
+        Screen("Character window", CharacterFrame)
+    end })
+
+Step({ name = "Details panel",
+    prepare = function() PR.ShowOwnDetailsPanel(); PR.RefreshDetailsPanel() end,
+    ready = function() return Visible(PR.detailsPanel) end,
+    timeout = function() Report(false, "Details panel: didn't open") end,
+    check = function()
+        local f = PR.detailsPanel
+        CheckFrame("Details panel", f)
+        -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
+        -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's
+        -- slot atlas (0.75 to 0.90-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
+        if PR.DollFrameSource and PR.GAME_SLOT then
+            local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(PR.GEAR_SLOT_ATLAS) and true
+            local grey, n = {}, 0
+            for slot = 1, 19 do
+                local source = PR.DollFrameSource(slot)
+                if source ~= "retail" then n = n + 1
+                elseif atlas or _G[PR.GAME_SLOT[slot]] then grey[#grey + 1] = PR.SlotName(slot) end
+            end
+            if #grey > 0 then
+                Report(false, ("Equipment slots: %d in the grey retail frame, not the character window's: %s")
+                    :format(#grey, table.concat(grey, ", ")))
+            elseif n > 0 then
+                Report(true, ("Equipment slots: %d in the character window's frame"):format(n))
+            else
+                Skip("Equipment slots: the game has no slot frames of its own")
+            end
+        end
+        -- Weapon skills: every class starts with a weapon, so knowing none means the game doesn't know the proficiency
+        -- spells AllSet reads (Classic's IDs, PR.WEAPON_SKILLS)
+        local me = PR.myGUID
+        local row = me and PR.Row(me, "weaponSkills")
+        local have, total = PR.WeaponSkillCounts(PR.Get(me, "game.classFile"), row)
+        if not (row and row.known) then
+            Report(false, "Weapon skills: the game didn't say which weapons you know")
+        elseif not have then
+            Skip("Weapon skills: AllSet has no weapon list for your class")
+        else
+            Report(have > 0, ("Weapon skills: the game says you know %d of your class's %d weapons"):format(have, total)
+                .. (have > 0 and "" or ", but every class starts with one"))
+        end
+        Screen("Details panel", f)
+        CheckMouse("Details panel", f)
+    end })
+
+-- The 3D character: never hidden for a moment while the panel redraws (the game reloads it: a black frame). The panel
+-- is redrawn 4 times, 0.3 s apart, and every OnHide of the model and its parents counted.
+local REDRAWS = 4
 local function Model(frame)
     local found
     Walk(frame, function(f) if not found and f.IsObjectType and f:IsObjectType("PlayerModel") then found = f end end,
         function() end)
     return found
 end
-steps[#steps + 1] = function()
-    local f = PR.detailsPanel
-    if not Visible(f) then
-        Report(false, "Details panel: didn't open")
-        return 0
-    end
-    CheckFrame("Details panel", f)
-    -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
-    -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's slot
-    -- atlas (0.75 to 0.90-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
-    if PR.DollFrameSource and PR.GAME_SLOT then
-        local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(PR.GEAR_SLOT_ATLAS) and true
-        local grey, n = {}, 0
-        for slot = 1, 19 do
-            local source = PR.DollFrameSource(slot)
-            if source ~= "retail" then n = n + 1
-            elseif atlas or _G[PR.GAME_SLOT[slot]] then grey[#grey + 1] = PR.SlotName(slot) end
+Step({ name = "3D character", limit = REDRAWS * 0.3 + 2,
+    prepare = function()
+        local f = PR.detailsPanel
+        run.model = Model(f)
+        if not run.model then return end
+        run.hides, run.redraws = 0, 0
+        local o = run.model
+        while o and o ~= f do
+            if not run.watched[o] and o.HookScript then
+                -- a hook stays for the session (the game has no way to take one off): it counts only during a run
+                o:HookScript("OnHide", function() if run and run.hides then run.hides = run.hides + 1 end end)
+                run.watched[o] = true
+            end
+            o = o:GetParent()
         end
-        if #grey > 0 then
-            Report(false, ("Equipment slots: %d in the grey retail frame, not the character window's: %s")
-                :format(#grey, table.concat(grey, ", ")))
-        elseif n > 0 then
-            Report(true, ("Equipment slots: %d in the character window's frame"):format(n))
-        else
-            Report(true, "Equipment slots: the game has no slot frames of its own, not looked at")
+        for i = 1, REDRAWS do
+            C_Timer.After(0.3 * i, function()
+                if run and run.redraws and f.Refresh then f.Refresh(); run.redraws = run.redraws + 1 end
+            end)
         end
-    end
-    -- Weapon skills: every class starts with a weapon, so knowing none means the game doesn't know the proficiency
-    -- spells AllSet reads (Classic's IDs, PR.WEAPON_SKILLS)
-    local me = PR.myGUID
-    local row = me and PR.Row(me, "weaponSkills")
-    local have, total = PR.WeaponSkillCounts(PR.Get(me, "game.classFile"), row)
-    if not (row and row.known) then
-        Report(false, "Weapon skills: the game didn't say which weapons you know")
-    elseif not have then
-        Report(true, "Weapon skills: AllSet has no weapon list for your class, not looked at")
-    else
-        Report(have > 0, ("Weapon skills: the game says you know %d of your class's %d weapons"):format(have, total)
-            .. (have > 0 and "" or ", but every class starts with one"))
-    end
-    Shot()
-    local m = Model(f)
-    hides = 0
-    local o = m
-    while o and o ~= f do
-        if not watched[o] and o.HookScript then o:HookScript("OnHide", CountHide); watched[o] = true end
-        o = o:GetParent()
-    end
-    return m and 2 or 0
-end
-steps[#steps + 1] = function()
-    local m = Model(PR.detailsPanel)
-    if m then
-        Report(hides == 0 and Visible(m), hides == 0 and "3D character: on screen through 4 redraws, never hidden"
-            or ("3D character: hidden %d times in 2 s while the panel redrew (it flickers)"):format(hides))
-    else
-        Report(true, "3D character: not shown for you (the class crest instead), not looked at")
-    end
-    -- the bag window, as a click on your Bags row opens it
-    if PR.ToggleBagWindow and PR.detailsPanel.guid then PR.ToggleBagWindow("") end
-    return 0.6
-end
-steps[#steps + 1] = function()
-    local f, panel = PR.bagWindow, PR.detailsPanel
-    if f then
-        if not Visible(f) then
-            Report(false, "Bag window: didn't open")
-        else
-            CheckFrame("Bag window", f)
-            local rb, rp = Rect(f), Rect(panel)
-            local ok = rb and rp and not Overlap(rb, rp, 1)
-            Report(ok, ok and "Bag window: beside the details panel" or "Bag window: over the details panel")
-            Shot()
-        end
-    end
-    -- the talent window, as a click on your Unspent talent points row opens it
-    if PR.ToggleTalentWindow and PR.detailsPanel.guid then PR.ToggleTalentWindow() end
-    return 0.6
-end
+    end,
+    ready = function() return not run.model or run.redraws >= REDRAWS end,
+    check = function()
+        local m = run.model
+        if not m then return Skip("3D character: not shown for you (the class crest instead)") end
+        local ok = run.hides == 0 and Visible(m)
+        Report(ok, ok and ("3D character: on screen through %d redraws, never hidden"):format(run.redraws)
+            or ("3D character: hidden %d times in %d redraws (it flickers)"):format(run.hides, run.redraws))
+        run.hides = nil
+    end })
+
+-- The bag window, as a click on your Bags row opens it
+Step({ name = "Bag window",
+    prepare = function() if PR.ToggleBagWindow and PR.detailsPanel.guid then PR.ToggleBagWindow("") end end,
+    ready = function() return Visible(PR.bagWindow) end,
+    timeout = function() Report(false, "Bag window: didn't open") end,
+    check = function()
+        local f, panel = PR.bagWindow, PR.detailsPanel
+        CheckFrame("Bag window", f)
+        local rb, rp = Rect(f), Rect(panel)
+        local ok = rb and rp and not Overlap(rb, rp, 1)
+        Report(ok, ok and "Bag window: beside the details panel" or "Bag window: over the details panel")
+        Screen("Bag window", f)
+        CheckMouse("Bag window", f)
+    end })
+
 -- Your talent trees as AllSet reads them from the game (the talents row): every tab with talents, no two talents in
--- one place (the tier and column worked out from posX/posY); then the window; then, for each other class in the
--- group whose trees are here, whether this client's game has their talents' icons
+-- one place (the tier and column worked out from posX/posY)
 local function TalentFaults(row)
     if not (row and row.known and #row.trees > 0) then return "not read from the game" end
     local n = 0
@@ -392,109 +446,261 @@ local function TalentFaults(row)
     end
     return nil, n
 end
-steps[#steps + 1] = function()
+Step({ name = "Talent trees", check = function()
     local me = PR.myGUID
     local fault, n = TalentFaults(me and PR.Row(me, "talents"))
     Report(not fault, fault and ("Talent trees: " .. fault)
         or ("Talent trees: %d tabs, %d talents read from the game"):format(#PR.Row(me, "talents").trees, n))
-    local f, panel = PR.talentWindow, PR.detailsPanel
-    if f then
-        if not Visible(f) then
-            Report(false, "Talent window: didn't open")
-        else
-            CheckFrame("Talent window", f)
-            local rt, rp = Rect(f), Rect(panel)
-            local ok = rt and rp and not Overlap(rt, rp, 1)
-            Report(ok, ok and "Talent window: beside the details panel" or "Talent window: over the details panel")
-            Shot()
-        end
-    end
-    local myClass = me and PR.Get(me, "game.classFile")
-    local done = {}
-    for guid in PR.EachPlayer() do
-        local class = PR.Get(guid, "game.classFile")
-        local row = guid ~= me and PR.Row(guid, "talents")
-        if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
-            done[class] = true
-            PR.RefreshSpellIcons(guid)
-            local icons, have, total = PR.Get(guid, "game.spellIcons"), 0, 0
-            for _, tree in ipairs(row.trees) do
-                for _, t in ipairs(tree.talents) do
-                    total = total + 1
-                    if t.spellID and icons and icons[t.spellID] then have = have + 1 end
+end })
+
+-- The talent window, as a click on your Unspent talent points row opens it; then, for each other class in the group
+-- whose trees are here, whether this client's game has their talents' icons
+Step({ name = "Talent window",
+    prepare = function() if PR.ToggleTalentWindow and PR.detailsPanel.guid then PR.ToggleTalentWindow() end end,
+    ready = function() return Visible(PR.talentWindow) end,
+    timeout = function() Report(false, "Talent window: didn't open") end,
+    check = function()
+        local f, panel = PR.talentWindow, PR.detailsPanel
+        CheckFrame("Talent window", f)
+        local rt, rp = Rect(f), Rect(panel)
+        local ok = rt and rp and not Overlap(rt, rp, 1)
+        Report(ok, ok and "Talent window: beside the details panel" or "Talent window: over the details panel")
+        Screen("Talent window", f)
+        CheckMouse("Talent window", f)
+        local me = PR.myGUID
+        local myClass = me and PR.Get(me, "game.classFile")
+        local done, any = {}, false
+        for guid in PR.EachPlayer() do
+            local class = PR.Get(guid, "game.classFile")
+            local row = guid ~= me and PR.Row(guid, "talents")
+            if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
+                done[class], any = true, true
+                PR.RefreshSpellIcons(guid)
+                local icons, have, total = PR.Get(guid, "game.spellIcons"), 0, 0
+                for _, tree in ipairs(row.trees) do
+                    for _, t in ipairs(tree.talents) do
+                        total = total + 1
+                        if t.spellID and icons and icons[t.spellID] then have = have + 1 end
+                    end
                 end
+                Report(have == total, ("Talent icons of another class (%s): %d of %d"):format(class, have, total))
             end
-            Report(have == total, ("Talent icons of another class (%s): %d of %d"):format(class, have, total))
         end
-    end
-    PR.HideDetailsPanel()
-    return 0
-end
+        if not any then Skip("Talent icons of another class: no other class's trees here") end
+        PR.HideDetailsPanel()
+    end })
 
 -- The debug panel (/allset debug): each of its tabs, for yourself; it is left as it was (closed, or open on its tab)
-local debugWas
-for _, tab in ipairs(PR.DEBUG_TABS) do
-    steps[#steps + 1] = function()
-        local f = PR.debugPanel
-        if tab == PR.DEBUG_TABS[1] then
-            debugWas = { shown = f:IsShown(), guid = f.guid, tab = f.topTab }
-            local me = PR.RefreshSelf()
-            if not me then
-                Report(false, "Debug panel: the game doesn't know you yet")
-                return 0
+for i, tab in ipairs(PR.DEBUG_TABS) do
+    Step({ name = ("Debug panel, %s tab"):format(tab),
+        prepare = function()
+            local f = PR.debugPanel
+            if i == 1 then
+                run.debugWas = { shown = f:IsShown(), guid = f.guid, tab = f.topTab }
+                local me = PR.RefreshSelf()
+                if not me then return end
+                if not f:IsShown() or f.guid ~= me then PR.ShowDebugPanel(me) end
             end
-            if not f:IsShown() or f.guid ~= me then PR.ShowDebugPanel(me) end
-        end
-        PR.ShowDebugTab(tab)
-        PR.RefreshDebugPanel()
-        return 0.6
-    end
-    steps[#steps + 1] = function()
-        local f = PR.debugPanel
-        if not Visible(f) then
-            Report(false, ("Debug panel, %s tab: didn't open"):format(tab))
-            return 0
-        end
-        CheckFrame(("Debug panel, %s tab"):format(tab), f)
-        Shot()
-        if tab == PR.DEBUG_TABS[#PR.DEBUG_TABS] and debugWas then
-            if debugWas.tab then PR.ShowDebugTab(debugWas.tab) end
-            if not debugWas.shown then PR.HideDebugPanel()
-            elseif debugWas.guid and debugWas.guid ~= f.guid then PR.ShowDebugPanel(debugWas.guid) end
-            debugWas = nil
-        end
-        return 0
-    end
+            PR.ShowDebugTab(tab)
+            PR.RefreshDebugPanel()
+        end,
+        ready = function() return Visible(PR.debugPanel) and PR.debugPanel.topTab == tab end,
+        timeout = function() Report(false, ("Debug panel, %s tab: didn't open"):format(tab)) end,
+        check = function()
+            local name = ("Debug panel, %s tab"):format(tab)
+            CheckFrame(name, PR.debugPanel)
+            Screen(name, PR.debugPanel)
+            CheckMouse(name, PR.debugPanel)
+        end,
+        after = function()
+            local f, was = PR.debugPanel, run.debugWas
+            if i == #PR.DEBUG_TABS and was then
+                if was.tab then PR.ShowDebugTab(was.tab) end
+                if not was.shown then PR.HideDebugPanel()
+                elseif was.guid and was.guid ~= f.guid then PR.ShowDebugPanel(was.guid) end
+                run.debugWas = nil
+            end
+        end })
 end
 
-local function Finish()
-    running = false
-    local failed = 0
-    PR.Print(("Self-test, %d checks:"):format(#results))
-    for _, r in ipairs(results) do
-        if not r.ok then failed = failed + 1 end
-        PR.Print((r.ok and "|cff40ff40Pass|r " or "|cffff4040Fail|r ") .. r.text)
-    end
-    PR.Print(("%d passed, %d failed."):format(#results - failed, failed)
-        .. (shots and shots > 0 and (" Screenshots: %d, in the game's Screenshots folder."):format(shots) or ""))
-    PR.selfTest = results
+-- Probes: what the game answers to the questions the fake client can only assume (docs/TESTING.md, "Not covered by
+-- the tests"). Each is a fact, recorded with the run and compared with the fake client's answer by
+-- scripts/selftest_report.py; here only an answer the game didn't give at all is a Fail.
+local PROBE_PREFIX = "AllSetProbe"
+local probeListener
+local function Probe(name, value)
+    run.probes[#run.probes + 1] = { name = name, value = value }
+    if value == nil then Report(false, ("Probe, %s: the game gave no answer"):format(name))
+    else Report(true, ("Probe, %s: %s"):format(name, value)) end
 end
+local function Answer(v)
+    if v == nil then return nil end
+    if Secret(v) then return "secret" end
+    return tostring(v)
+end
+Step({ name = "Probes", limit = 5,
+    prepare = function()
+        run.whisper = nil
+        if not (C_ChatInfo and UnitName) then return end
+        if not probeListener then
+            probeListener = CreateFrame("Frame")
+            probeListener:RegisterEvent("CHAT_MSG_ADDON")
+            probeListener:SetScript("OnEvent", function(_, _, prefix, msg, _, sender)
+                if run and prefix == PROBE_PREFIX and msg == run.whisperId then run.whisper = sender end
+            end)
+            C_ChatInfo.RegisterAddonMessagePrefix(PROBE_PREFIX)
+        end
+        run.whisperId = "probe" .. tostring(time and time() or 0)
+        local name, realm = UnitName("player")
+        local to = name and (realm and realm ~= "" and (name .. "-" .. realm) or name)
+        if to and not Secret(to) then C_ChatInfo.SendAddonMessage(PROBE_PREFIX, run.whisperId, "WHISPER", to) end
+    end,
+    ready = function() return run.whisper ~= nil end,
+    timeout = function() Skip("Probe, the sender name of your own whisper: no answer in 5 s") end,
+    check = function()
+        if run.whisper then Probe("the sender name of your own whisper", Answer(run.whisper)) end
+    end,
+    after = function()
+        local version, build, _, interface
+        if GetBuildInfo then version, build, _, interface = GetBuildInfo() end
+        Probe("client", version and ("%s (%s), interface %s"):format(Answer(version), Answer(build), Answer(interface)))
+        local name, realm = UnitName("player")
+        Probe("UnitName(\"player\")", Answer(name) and (Answer(name) .. (realm and (", realm " .. Answer(realm)) or ", no realm")))
+        Probe("GetUnitName(\"player\", true)", Answer(GetUnitName and GetUnitName("player", true)))
+        Probe("your zone's map", Answer(C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")))
+        if IsInGroup and IsInGroup() and UnitExists and UnitExists("party1") then
+            Probe("party1's map", Answer(C_Map.GetBestMapForUnit("party1")) or "none")
+        end
+        local slots = {}
+        for slot = 1, 19 do
+            local cur = GetInventoryItemDurability and GetInventoryItemDurability(slot)
+            if cur ~= nil then slots[#slots + 1] = Secret(cur) and (slot .. " secret") or tostring(slot) end
+        end
+        Probe("slots with durability", #slots > 0 and table.concat(slots, ", ") or "none")
+        local levels = 0
+        for slot = 1, 19 do
+            local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+            if link and C_Item and C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link) then
+                levels = levels + 1
+            end
+        end
+        Probe("equipped items with an item level", tostring(levels))
+        Probe("UnitHealthMax(\"player\")", Answer(UnitHealthMax and UnitHealthMax("player")))
+        Probe("UnitPowerMax(\"player\", mana)", Answer(UnitPowerMax and UnitPowerMax("player", 0)))
+        Probe("locale", Answer(GetLocale and GetLocale()))
+    end })
+
+-- The run's first lines: what it ran on
+local function Header()
+    local h = {}
+    local version, build, _, interface
+    if GetBuildInfo then version, build, _, interface = GetBuildInfo() end
+    h.allset = PR.VERSION or "?"
+    h.client = version and ("%s (%s), interface %s"):format(tostring(version), tostring(build), tostring(interface)) or "?"
+    h.locale = GetLocale and GetLocale() or "?"
+    local scale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+    h.uiScale = ("%.2f"):format(scale)
+    local pw, ph
+    if GetPhysicalScreenSize then pw, ph = GetPhysicalScreenSize() end
+    h.screen = pw and ("%d x %d"):format(pw, ph) or "?"
+    h.uiSize = UIParent and ("%d x %d"):format(Round(UIParent:GetWidth()), Round(UIParent:GetHeight())) or "?"
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    h.group = n == 0 and "alone" or (IsInRaid and IsInRaid() and ("raid of %d"):format(n) or ("party of %d"):format(n))
+    local class = PR.myGUID and PR.Get(PR.myGUID, "game.class")
+    local level = PR.myGUID and PR.Get(PR.myGUID, "game.level")
+    h.character = ("Level %s %s"):format(tostring(level or "?"), tostring(class or "?"))
+    h.date = date and date("%Y-%m-%d %H:%M:%S") or ""
+    h.started = time and time() or 0
+    return h
+end
+
+-- Errors the game raised against AllSet during the run: taint ("AddOn action blocked") and blocked actions
+local watch = CreateFrame("Frame")
+watch:SetScript("OnEvent", function(_, event, addon, what)
+    if not run then return end
+    if event == "PLAYER_REGEN_DISABLED" then return PR.SelfTestStop("a fight started") end
+    run.blocked[#run.blocked + 1] = { event = event, addon = tostring(addon), what = tostring(what) }
+end)
+local WATCHED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_REGEN_DISABLED" }
+
+local function Finish(stopped)
+    if not run then return end
+    for _, e in ipairs(WATCHED) do watch:UnregisterEvent(e) end
+    local mine, others = {}, 0
+    for _, b in ipairs(run.blocked) do
+        if b.addon == "AllSet" then mine[#mine + 1] = ("%s, %s"):format(b.what, b.event)
+        else others = others + 1 end
+    end
+    Report(#mine == 0, #mine == 0 and ("Taint and blocked actions: none of AllSet's during the run%s"):format(
+        others > 0 and (", %d of other add-ons'"):format(others) or "") or ("Taint and blocked actions: %s"):format(List(mine)))
+    if stopped then Report(false, ("Stopped at %s: %s; the results so far"):format(run.stepName or "the start", stopped)) end
+    local counts = { pass = 0, fail = 0, skip = 0 }
+    for _, r in ipairs(run.results) do counts[r.status] = counts[r.status] + 1 end
+    run.counts = counts
+    local saved = { format = 1, header = run.header, results = run.results, counts = counts, times = run.times,
+                    screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0 }
+    AllSetSelfTest = saved
+    PR.selfTest = saved
+    run = nil
+    if PR.ShowSelfTestResults then PR.ShowSelfTestResults(saved) end
+end
+
+-- Stops the run in progress (a fight started), keeping what it found
+function PR.SelfTestStop(why) if run then Finish(why) end end
+
+local function Clock() return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0 end
 
 function PR.SelfTest(arg)
-    if running then return PR.Print("The self-test is still running.") end
+    if run then return PR.Print("The self-test is still running.") end
     if InCombatLockdown and InCombatLockdown() then
         return PR.Print("No self-test in combat: it opens windows. Try again after the fight.")
     end
-    results, running, waited, asked = {}, true, 0, false
-    shots = (arg == "shots") and 0 or nil
-    local i = 0
+    run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (PR.selfTestWatched or {}) }
+    PR.selfTestWatched = run.watched
+    run.shots = (arg == "shots") and 0 or nil
+    run.header = Header()
+    for _, e in ipairs(WATCHED) do watch:RegisterEvent(e) end
+    local i, waited = 0, 0
     local function Next()
-        i = i + 1
-        if not steps[i] then return Finish() end
-        local ok, wait, again = pcall(steps[i])
-        if not ok then Report(false, ("Step %d stopped: %s"):format(i, tostring(wait))); wait, again = 0, false end
-        if again then i = i - 1 end             -- the step waits for something and runs again
-        C_Timer.After(wait or 0, Next)
+        if not run then return end
+        local s
+        if waited == 0 then
+            i = i + 1
+            s = steps[i]
+            if not s then return Finish() end
+            run.stepName = s.name
+            if s.prepare then
+                local ok, err = pcall(s.prepare)
+                if not ok then
+                    Report(false, ("%s: stopped while opening, %s"):format(s.name, tostring(err)))
+                    return C_Timer.After(0, Next)
+                end
+            end
+        else
+            s = steps[i]
+        end
+        local okReady, ready = pcall(s.ready or function() return true end)
+        if okReady and not ready and waited < (s.limit or STEP_LIMIT) then
+            waited = waited + TICK
+            return C_Timer.After(TICK, Next)
+        end
+        waited = 0
+        local t0 = Clock()
+        local ok, err = true, nil
+        if not okReady then ok, err = false, ready
+        elseif not ready then
+            if s.timeout then ok, err = pcall(s.timeout)
+            else Report(false, ("%s: not ready after %d s"):format(s.name, s.limit or STEP_LIMIT)) end
+        else
+            ok, err = pcall(s.check)
+        end
+        if not ok then Report(false, ("%s: stopped, %s"):format(s.name, tostring(err))) end
+        if run and s.after then
+            local okAfter, errAfter = pcall(s.after)
+            if not okAfter then Report(false, ("%s: stopped, %s"):format(s.name, tostring(errAfter))) end
+        end
+        if run then run.times[#run.times + 1] = { step = s.name, ms = Round(Clock() - t0) } end
+        C_Timer.After(0.1, Next)
     end
     Next()
 end

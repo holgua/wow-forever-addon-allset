@@ -42,6 +42,28 @@ def check(cond, name, detail=None):
     results.append((bool(cond), name, detail))
 
 
+def saved_variables_text(values):
+    """Saved variables as the game writes them to WTF/Account/<account>/SavedVariables/<add-on>.lua: `Name = value`,
+    tables with `["key"] = value,` and list entries as `value, -- [n]` (scripts/selftest_report.py reads it)"""
+    def lit(v, ind):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if v is None:
+            return "nil"
+        if isinstance(v, (int, float)):
+            return repr(v)
+        if isinstance(v, str):
+            return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+        pad = "\t" * (ind + 1)
+        if isinstance(v, (list, tuple)):
+            body = "".join("%s%s, -- [%d]\n" % (pad, lit(x, ind + 1), i + 1) for i, x in enumerate(v))
+        else:
+            body = "".join("%s[%s] = %s,\n" % (pad, lit(k, ind + 1) if isinstance(k, str) else k, lit(x, ind + 1))
+                           for k, x in v.items())
+        return "{\n" + body + "\t" * ind + "}"
+    return "".join("%s = %s\n" % (k, lit(v, 0)) for k, v in values.items())
+
+
 def lua_plain(v, depth=6):
     """A value as a failure line shows it: a Lua table as a list (keys 1..n) or a dict, nested tables too, so a
     detail never prints a table's address"""
@@ -470,8 +492,8 @@ class World:
 
     def _reaches(self, sender, receiver, ch, target, idx=None):
         """Whether a message on this channel reaches this receiver, as the game routes it"""
-        if receiver == sender:
-            return ch != "WHISPER"                # the game echoes group messages to their sender
+        if receiver == sender:                    # the game echoes group messages to their sender; a whisper only
+            return ch != "WHISPER" or target == receiver      # when it is to yourself (the self test's probe)
         if ch == "WHISPER":
             return receiver == target             # a whisper reaches only its target ("Name" or "Name-Realm")
         idx = idx if idx is not None else self._member_index()
@@ -490,8 +512,9 @@ class World:
         while True:
             while self.outbox:
                 p, m, ch, sender, target = self.outbox.pop(0)
-                self.sent.append((sender, m, ch))
-                ALL_SENT.append((m, ch, self.guid(sender)))
+                if p == "AllSet":                 # AllSet's own messages; not the self test's probe (AllSetProbe)
+                    self.sent.append((sender, m, ch))
+                    ALL_SENT.append((m, ch, self.guid(sender)))
                 idx = self._member_index()
                 for name in list(self.clients):
                     if not self._reaches(sender, name, ch, target, idx):
