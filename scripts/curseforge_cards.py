@@ -3,7 +3,7 @@
 
 Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
 screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
-(`/allset selftest shots`, cut to its screen by scripts/selftest_report.py) or, for "chat", one Holger takes by hand,
+(`/allset selftest`, cut to its screen by scripts/selftest_report.py) or, for "chat", one Holger takes by hand,
 cut with --shot chat=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels).
 
 Run:  python scripts/curseforge_cards.py --needed AllSet.lua NAMES.txt
@@ -59,14 +59,14 @@ p.lead{margin-top:30px}
 
 
 def screen_crops(where, out_dir):
-    """{screen name: cut screenshot} from the last /allset selftest shots run in a WoW Forever folder"""
+    """{screen name: cut screenshot} from the last /allset selftest run in a WoW Forever folder"""
     import selftest_report as sr
     path = sr.find_saved(where)
     if not path:
-        raise SystemExit("No AllSet.lua under %s: run /allset selftest shots, then /reload" % where)
+        raise SystemExit("No AllSet.lua under %s: run /allset selftest, then /reload" % where)
     run = sr.read_saved(path).get("AllSetSelfTest")
     if not isinstance(run, dict):
-        raise SystemExit("%s holds no self test run: run /allset selftest shots, then /reload" % path)
+        raise SystemExit("%s holds no self test run: run /allset selftest, then /reload" % path)
     shots = sr.shots_folder(path)
     files = [os.path.join(shots, f) for f in os.listdir(shots) if sr.SHOT_NAME.search(f)] if shots else []
     crops = sr.crop_shots(run, sr.match_shots(run, files), out_dir)
@@ -92,7 +92,7 @@ def plan(gallery, crops, manual, only=None):
             missing.append((g["file"], "take it by hand and pass --shot %s=PATH:LEFT,TOP,RIGHT,BOTTOM: %s" % (
                 card["shot"], card.get("take", ""))))
         else:
-            missing.append((g["file"], "no %s screenshot in the run (--run): run /allset selftest shots in a group, "
+            missing.append((g["file"], "no %s screenshot in the run (--run): run /allset selftest in a group, "
                                        "then /reload" % card["shot"]))
     return todo, missing
 
@@ -121,7 +121,7 @@ def parse_shot(arg):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make the CurseForge gallery cards from in-game screenshots")
     ap.add_argument("--needed", nargs=2, metavar=("ALLSET_LUA", "NAMES_TXT"))
-    ap.add_argument("--run", help="the WoW Forever folder (_forever_), or AllSet.lua, of a /allset selftest shots run")
+    ap.add_argument("--run", help="the WoW Forever folder (_forever_), or AllSet.lua, of a /allset selftest run")
     ap.add_argument("--shot", action="append", default=[], help="NAME=PATH[:L,T,R,B], a screenshot taken by hand")
     ap.add_argument("--only", nargs="*", help="only these gallery files (images/03-why.png)")
     ap.add_argument("--out", default=None, help="where the pictures go (default: curseforge/, as gallery.json says)")
