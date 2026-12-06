@@ -36,7 +36,7 @@ SUMMARY_MAX = 256           # the authors console's limit (6 Dec 2026)
 CARD = (1600, 900)          # gallery images
 LOGO = (400, 400)           # CurseForge's avatar size
 RELATION_TYPES = {"optionalDependency", "requiredDependency", "embeddedLibrary", "tool", "incompatible"}
-SHOTS = {"chat", "Character window", "Details panel", "Bag window", "Talent window", "Changelog window"}
+SHOTS = {"Chat", "Character window", "Details panel", "Bag window", "Talent window", "Changelog window"}
 # Changes on the live page that only the console can make, and where (authors.curseforge.com, Projects, AllSet)
 WHERE = {
     "name": "General: Project name", "summary": "General: Summary", "mainCategory": "General: Main category",
@@ -174,8 +174,6 @@ def problems(page, gallery, description, cf=CF, pkgmeta=None):
             if card.get("shot") and card["shot"] not in SHOTS:
                 out.append("gallery.json: %s: shot %r is not a self test screen (%s)" % (
                     name, card["shot"], ", ".join(sorted(SHOTS))))
-            if card.get("shot") == "chat" and not card.get("take"):
-                out.append("gallery.json: %s: a chat shot needs \"take\", what to screenshot by hand" % name)
         path = os.path.join(cf, g.get("file", ""))
         if g.get("file") and os.path.exists(path):
             if png_size(path) != CARD:

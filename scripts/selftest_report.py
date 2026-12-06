@@ -212,22 +212,31 @@ def shot_time(name):
 
 def match_shots(run, files):
     """Each screen with a screenshot (its `shot`) and the file the game wrote for it: the one closest to the time it
-    was taken, within 5 seconds. Returns {screen index: path}."""
+    was taken, within 5 seconds. The screens of one step share a shot and so a file. The game names a file by the
+    second, so shots taken in the same second are one file, the last one's: the earlier ones get none (a wrong picture
+    is worse than none). Returns {screen index: path}."""
     start = local_start(run.get("header", {}))
     t0 = run.get("header", {}).get("started")
     if not start or not t0:
         return {}
     timed = [(shot_time(f), f) for f in files]
     timed = [(t, f) for t, f in timed if t]
-    out, used = {}, set()
+    shots = {}      # shot number -> (time it was taken, [screen indexes])
     for i, s in enumerate(run.get("screens", [])):
         if not s.get("shot") or not s.get("at"):
             continue
         want = start + datetime.timedelta(seconds=s["at"] - t0)
+        shots.setdefault(s["shot"], [want, []])[1].append(i)
+    ordered = sorted(shots.items(), key=lambda kv: (kv[1][0], kv[0]))
+    out, used = {}, set()
+    for n, (want, idx) in ordered:
+        if any(w == want and m > n for m, (w, _) in ordered):
+            continue    # overwritten by a later shot in the same second
         best = min(((abs((t - want).total_seconds()), f) for t, f in timed if f not in used), default=None)
         if best and best[0] <= 5:
-            out[i] = best[1]
             used.add(best[1])
+            for i in idx:
+                out[i] = best[1]
     return out
 
 

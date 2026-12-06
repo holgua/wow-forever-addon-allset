@@ -63,6 +63,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check(sr.match_shots(dict(RUN, header=dict(RUN["header"], date="")), files) == {},
           "selftest report: without the run's date no screenshot is matched")
 
+# Shots taken in the same second are one file, the last one's: the earlier get none; the screens of one step share a file
+RUN2 = dict(RUN, screens=[
+    {"name": "Character window", "shot": 1, "at": 1000004, "rect": [1, 2, 3, 4]},
+    {"name": "Details panel", "shot": 1, "at": 1000004, "rect": [1, 2, 3, 4]},
+    {"name": "Details panel 2", "shot": 2, "at": 1000004, "rect": [1, 2, 3, 4]},
+    {"name": "Bag window", "shot": 3, "at": 1000008, "rect": [1, 2, 3, 4]},
+    {"name": "Talent window", "shot": 4, "at": 1000009, "rect": [1, 2, 3, 4]}])
+f2 = ["/x/WoWScrnShot_120626_201504.jpg", "/x/WoWScrnShot_120626_201508.jpg", "/x/WoWScrnShot_120626_201509.jpg"]
+m2 = sr.match_shots(RUN2, f2)
+check(m2 == {2: f2[0], 3: f2[1], 4: f2[2]},
+      "selftest report: a shot overwritten in its second gets no file, the later one keeps it %r" % m2)
+m3 = sr.match_shots(dict(RUN2, screens=RUN2["screens"][:2] + RUN2["screens"][3:]), f2)
+check(m3 == {0: f2[0], 1: f2[0], 2: f2[1], 3: f2[2]},
+      "selftest report: the screens of one step share its file %r" % m3)
+# At UI scale 0.64 the saved rectangle is in UI units (the panel at 1498, not 959): 1856 x 1166 on 3456 x 2234
+H = {"uiSize": "1856 x 1166"}
+b = sr.ui_to_pixels(H, (3456, 2234))([1498, 100, 1800, 1000])
+check(b[0] == round(1498 * 3456 / 1856) and b[2] == round(1800 * 3456 / 1856) and b[3] == round(2234 - 100 * 2234 / 1166) and b[1] == round(2234 - 1000 * 2234 / 1166),
+      "selftest report: a screen in UI units lands in place on a Retina screenshot %r" % (b,))
+
 # A rectangle in the game's UI (1600 x 900, origin bottom left) on a 3200 x 1800 screenshot: twice the size, top down
 box = sr.ui_to_pixels(RUN["header"], (3200, 1800))
 check(box([100, 200, 500, 800]) == (200, 200, 1000, 1400) and box([-10, -10, 2000, 1000]) == (0, 0, 3200, 1800),

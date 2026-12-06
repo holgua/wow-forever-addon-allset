@@ -1,5 +1,9 @@
 # AllSet
 
+## 170-alpha
+
+- **Self test screenshots no longer overwrite each other.** /allset selftest waits between its screenshots, takes the /allset chat line too when you are in a group, and saves each screen's place in the UI's own units.
+
 ## 169-alpha
 
 - **Room in the grouped tooltips.** Healing and Mana potions, Plain food, Buff food and Drinks keep an empty line after the rule, before "Doesn't count" and above the bar, as the approved picture had.

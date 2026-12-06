@@ -69,11 +69,7 @@ check(any(".pkgmeta" in p for p in cp.problems(_with(defaultRelations=[]), GALLE
 _g = copy.deepcopy(GALLERY)
 _g[2]["card"]["shot"] = "Debug panel"
 check(any("not a self test screen" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
-      "curseforge: a card's screenshot must be a self test screen or \"chat\"")
-_g = copy.deepcopy(GALLERY)
-_g[1]["card"].pop("take")
-check(any("by hand" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
-      "curseforge: a chat screenshot says what to take by hand")
+      "curseforge: a card's screenshot must be a self test screen ")
 _g = copy.deepcopy(GALLERY)
 _g[2].pop("card")
 _g[2]["file"] = "images/99-not-there.png"
@@ -205,11 +201,11 @@ with tempfile.TemporaryDirectory() as _d:
     _todo, _missing = cc.plan(GALLERY, {"Details panel": _shot}, {})
     check([g["file"] for g, _ in _todo] == ["images/03-why.png"]
           and [m[0] for m in _missing] == ["images/02-who.png", "images/04-talents.png", "images/05-bags.png"]
-          and "--shot chat=PATH" in _missing[0][1],
+          and "in a group" in _missing[0][1],
           "curseforge: cards are made for the screens the run holds; the others are named with what to do: %s" % _missing)
-    _todo, _missing = cc.plan(GALLERY, {}, {"chat": _shot}, only=["images/02-who.png"])
+    _todo, _missing = cc.plan(GALLERY, {}, {"Chat": _shot}, only=["images/02-who.png"])
     check([g["file"] for g, _ in _todo] == ["images/02-who.png"] and _missing == [],
-          "curseforge: a chat screenshot taken by hand makes its card; --only leaves the others alone")
+          "curseforge: a screenshot given by hand makes its card; --only leaves the others alone")
 
 # --- After the review (6 Dec 2026) --------------------------------------------------------------------------------
 check(cp.file_version({"displayName": "0.5-alpha-forever"}) == "0.5-alpha"
@@ -281,7 +277,7 @@ with tempfile.TemporaryDirectory() as _d:
         _f.write(saved_variables_text({"AllSetSelfTest": {
             "header": {"date": "2026-12-06 20:15:00", "started": 1000000, "uiSize": "1600 x 900"},
             "screens": [{"name": "Details panel", "shot": 1, "at": 1000004, "rect": [1, 1, 2, 2]},
-                        {"name": "Bag window", "shot": 1, "at": 1000030, "rect": [1, 1, 2, 2]}]}}))
+                        {"name": "Bag window", "shot": 2, "at": 1000030, "rect": [1, 1, 2, 2]}]}}))
     check(cc.needed(_saved, ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120526_101504.jpg", "notes.txt",
                              "WoWScrnShot_120626_201530.jpg", ""])
           == ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"],
