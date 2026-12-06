@@ -471,6 +471,27 @@ o = w40.open(LEAD, "Borin Stonehand")
 check((V(o, "Reagents/Reagent"), V(o, "Reagents/Count")) == ("Ankh", "0") and o["colors"] == {}, "panel: Ankh 0, no colour")
 check(w40.look(LEAD, "Borin Stonehand") == "notready" and w40.look(LEAD, "Dax Ironfoot") == "notready",
       "rules: no Ankh, no ammo: not ready")
+# The details panel says why (6 Dec 2026, Holger: "one person in the group always has the thumbs down, although
+# everything seems to be alright"): the reagents rule made the badge thumbs-down while the panel had no reagent row
+# (only the debug panel, removed that morning, showed the count). Its own row in Consumables, keyed by the reagent.
+RED_T, GREEN_T = (1, 0.3, 0.3), (0.25, 0.9, 0.25)
+check([w40.g(LEAD).PR.Grade("reagent", n) for n in (0, 1, 20)] == ["bad", "good", "good"],
+      "grades: the class reagent: bad at none, good with any")
+reagent_rows = {}
+for who_ in ("Borin Stonehand", "Dax Ironfoot", "Cira Moonwhisper", "Eli Dawnshade", LEAD):
+    w40.open(LEAD, who_)
+    dp40 = w40.details(LEAD)
+    reagent_rows[who_] = {k.split("/", 1)[1]: (v, dp40["textColors"].get(k)) for k, v in dp40["rows"].items()
+                          if k.split("/", 1)[1] in ("Ankh", "Ammo", "Rebirth seeds", "Soul Shard")}
+    if who_ == "Borin Stonehand":
+        check(dp40["groups"][3].endswith("; Ankh = None") and dp40["sub3"].startswith("|cffff4d4d"),
+              "details: a Shaman without an Ankh: the panel's red phrase and its reason, Ankh None: %r %r"
+              % (dp40["groups"][3], dp40["sub3"]))
+check(reagent_rows == {"Borin Stonehand": {"Ankh": ("None", RED_T)}, "Dax Ironfoot": {"Ammo": ("None", RED_T)},
+                       "Cira Moonwhisper": {"Rebirth seeds": ("5 left", GREEN_T)},
+                       "Eli Dawnshade": {"Soul Shard": ("14 left", GREEN_T)}, LEAD: {}},
+      "details: the class reagent in Consumables, None in red, the count left in green, no row for a Warrior: %r"
+      % reagent_rows)
 o = w40.open(LEAD, "Dax Ironfoot")
 check((V(o, "Reagents/Reagent"), V(o, "Reagents/Count")) == ("Ammo", "0"), "panel: an empty ammo slot is Ammo 0")
 o = w40.open(LEAD, LEAD)
@@ -517,6 +538,9 @@ o = w40b.open(LEAD, "Borin Stonehand")
 check(V(o, "Reagents/Count") == "No spell uses it yet" and w40b.g(LEAD).PR.Get(w40b.guid("Borin Stonehand"), "reagents") is not None
       and fps_of([m for s_, m, _ in w40b.sent if is_answer(m) and s_ == "Borin Stonehand"][0]).get("reagents") == "1_-",
       "Reincarnation not learned: \"-\" on the wire, No spell uses it yet")
+w40b.details(LEAD)
+check(w40b.details(LEAD)["rows"].get("Consumables/Ankh") == "No spell uses it yet",
+      "details: before Reincarnation the Ankh row says no spell uses it yet: %r" % w40b.details(LEAD)["rows"])
 w40b.g("Borin Stonehand").SPELLS[20608] = True
 w40b.fire("Borin Stonehand", "SPELLS_CHANGED"); w40b.run(2)
 o = w40b.facts(LEAD)
