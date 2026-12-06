@@ -160,13 +160,13 @@ local function TrainerRow(rows, guid)
         return
     end
     if t.count == 0 then
-        pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, TextColor("spells", 0)), SPELLS_TIP)
+        pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), TextColor("spells", 0)), SPELLS_TIP)
         return
     end
     local key = t.new and ("%d_%s"):format(t.count, t.newCount or "?") or t.count
     countText[key] = countText[key] or (not t.new and tostring(t.count)
         or t.newCount and ("%d, %d new"):format(t.count, t.newCount) or (t.count .. ", new spells"))
-    pool.KeyTip(Look(Add(rows, SPELLS_KEY, countText[key]), nil, t.new and TextColor("trainer", true) or nil), SPELLS_TIP)
+    pool.KeyTip(Look(Add(rows, SPELLS_KEY, countText[key]), t.new and TextColor("trainer", true) or nil), SPELLS_TIP)
 end
 
 -- Weapon skills (Holger's pick B, 4 Dec 2026; always green, Holger 5 Dec 2026: a missing weapon is something to do,
@@ -196,10 +196,10 @@ local function TalentsGroup(guid)
         pool.KeyTip(Add(rows, key, Status(guid, "unspentTalentPoints")), TALENTS_TIP)
     else
         if not n then pool.KeyTip(Add(rows, key, NOT_GIVEN), TALENTS_TIP)
-        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), nil, TextColor("unspent", n)), TALENTS_TIP)
+        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), TextColor("unspent", n)), TALENTS_TIP)
         else
             unspentText[n] = unspentText[n] or (n .. " unspent")       -- made once, not on every redraw
-            pool.KeyTip(Look(Add(rows, key, unspentText[n]), nil, TextColor("unspent", n)), TALENTS_TIP)
+            pool.KeyTip(Look(Add(rows, key, unspentText[n]), TextColor("unspent", n)), TALENTS_TIP)
         end
     end
     TrainerRow(rows, guid)
@@ -1210,8 +1210,8 @@ function PR.DetailsPanelModel(guid)
     return model
 end
 
-local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, plates = true, fit = true,
-                            posKey = "detailsPos", collapsedKey = "detailsCollapsed", keyW = KEY_W, valueW = VALUE_W,
+local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, fit = true,
+                            posKey = "detailsPos", keyW = KEY_W, valueW = VALUE_W,
                             dollW = DOLL_W, crestSize = CREST, figureW = FIGURE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,

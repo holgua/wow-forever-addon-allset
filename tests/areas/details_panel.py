@@ -35,7 +35,6 @@ check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
-check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
@@ -904,13 +903,13 @@ check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
                            "Healing potions = Unknown; Mana potions = Unknown",
                            "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
-check(not dd["icons"] and not dd["textColors"], "details: unknown rows: no icon, no colour: %r" % dd["icons"])
+check(not dd["textColors"], "details: unknown rows: no colour: %r" % dd["textColors"])
 # Unspent talent points: one is already too many
 wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])
 click_minimap(wt, SOLO)
 t = wt.details(SOLO)
 check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
-      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3) and not t["icons"],
+      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3),
       "details: unspent talent points: \"2 unspent\" in red")
 
 # Where it opens: below and left of the minimap button; dragged, it keeps its place
@@ -953,10 +952,8 @@ check(not g47.AllSetDetailsPanel.window and g47.AllSetDetailsPanel.template == "
 # (GameFontNormalSmall), every other row on a faint stripe, none behind the paper doll
 dpf_ = g47.AllSetDetailsPanel
 plates = [d.obj for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "cat"]
-check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and not p.minus.shown and not p.plus.shown
-                                                        and p.kind == "Frame" for p in plates),
-      "details: header plates with the names, no minus or plus, nothing to click")
-check(saved(g47, "detailsCollapsed") is None, "details: nothing closed, nothing saved")
+check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and p.kind == "Frame" for p in plates),
+      "details: header plates with the names, nothing to click")
 rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
