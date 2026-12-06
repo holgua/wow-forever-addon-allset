@@ -1,0 +1,14 @@
+# Dependabot (Holger, 6 Dec 2026): a pull request when an action the workflows pin to a commit SHA has a new version,
+# so the pins don't go stale. AllSet has no other dependencies Dependabot can read (no libraries; pip versions are
+# written in the workflows).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Workflows"
