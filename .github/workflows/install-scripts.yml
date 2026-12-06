@@ -30,7 +30,7 @@ jobs:
     outputs:
       tag: ${{ steps.zip.outputs.tag }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
       - name: Wait for the new version's zip on GitHub Releases
@@ -64,7 +64,7 @@ jobs:
     if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-macos.sh
 
   linux:
@@ -72,7 +72,7 @@ jobs:
     if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-linux.sh
       - name: Finds a Lutris-style Wine prefix by itself
         run: |
@@ -92,6 +92,6 @@ jobs:
     if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - shell: pwsh
         run: ./scripts/install/tests/test-windows.ps1
