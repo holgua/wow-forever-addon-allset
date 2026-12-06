@@ -137,8 +137,9 @@ local function AddOnsGroup(guid)
     return Grp("AddOns", rows)
 end
 
--- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row or the Last class trainer visit row
+-- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row
 -- opens it (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
+-- The Last class trainer visit row takes no click (Holger, 6 Dec 2026).
 local TALENTS_TIP = { item = "talents", title = "Talent trees" }
 PR.TALENTS_TIP = TALENTS_TIP
 
@@ -155,13 +156,13 @@ local function TrainerRows(rows, guid)
     local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
     if not (t and t.known) then
         local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending or "Unknown"
-        pool.KeyTip(Add(rows, VISIT_KEY, why), TALENTS_TIP)
+        Add(rows, VISIT_KEY, why)
         Add(rows, SPELLS_KEY, why)
         return
     end
     local key = t.new and -t.visit or t.visit
     visitText[key] = visitText[key] or ("Level " .. t.visit .. (t.new and ", new spells" or ""))
-    pool.KeyTip(Look(Add(rows, VISIT_KEY, visitText[key]), nil, TextColor("trainer", t.new)), TALENTS_TIP)
+    Look(Add(rows, VISIT_KEY, visitText[key]), nil, TextColor("trainer", t.new))
     if t.count == 0 then
         pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, TextColor("spells", 0)), SPELLS_TIP)
     else

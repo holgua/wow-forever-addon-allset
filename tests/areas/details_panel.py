@@ -1456,7 +1456,7 @@ check(v.known and v.bags[1].free == 0 and v.bags[1].slots[3] is None, "bag windo
 check(not dec("unknown-api").known and not dec(None).known and len(list(dec("garbage").bags.values())) == 0,
       "bag window: an unknown row and one that doesn't parse")
 
-# 47g. The talent window (Holger, 4 Dec 2026, his pick A): a click on the Unspent talent points row or the Last class trainer visit row in the Talents group
+# 47g. The talent window (Holger, 4 Dec 2026, his pick A): a click on the Unspent talent points row (not the Last class trainer visit row, 6 Dec 2026) in the Talents group
 # opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
 # trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the details panel shows
 # that player
@@ -1511,13 +1511,13 @@ check([kind_letter(m) for m in sent] == ["K", "I"] and B[-8:] in sent[0],
       "talent window: opening it asks for the player's trees alone, and they come: %r" % sent)
 g47g.DEBUG_CLICK("Talents/Last class trainer visit", 0)
 w47g.details(LEAD)
-check(not g47g.DEBUG_TALENTS().shown, "talent window: the Last class trainer visit row closes it too")
+check(g47g.DEBUG_TALENTS().shown, "talent window: a click on the Last class trainer visit row does nothing (Holger, 6 Dec 2026): it stays open")
+check(not g47g.DEBUG_ROW_SELECTED("Talents/Last class trainer visit"), "talent window: the Last class trainer visit row has no gold outline")
 t = g47g.DEBUG_HOVER("Talents/Last class trainer visit", 0, "AllSetDetailsPanel", True)
-check(t is not None and list(t.lines.values()) == ["Talent trees", "Click: show the talent trees"],
-      "talent window: the Last class trainer visit row's tooltip says the same: %r" % (t and list(t.lines.values())))
+check(t is None or "Click: close the talent trees" not in list(t.lines.values()),
+      "talent window: the Last class trainer visit row has no click tooltip: %r" % (t and list(t.lines.values())))
 g47g.GameTooltip.Hide(g47g.GameTooltip)
 start = len(w47g.sent)
-check(g47g.DEBUG_CLICK("Talents/Last class trainer visit", 0), "talent window: the Last class trainer visit row takes a click")
 w47g.details(LEAD)
 d = g47g.DEBUG_TALENTS()
 check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
