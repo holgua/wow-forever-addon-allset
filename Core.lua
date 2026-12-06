@@ -101,8 +101,8 @@ function PR.FullName(unit)
 end
 
 -- The name as the game's own unit frames show it (GetUnitName with the realm, as raid frames use it): "Thorlas
--- Verringtan". PR.FullName is the name for whispers, built from UnitName's two values; on Forever the second one may be
--- the last name rather than a realm, which would make it "Thorlas-Verringtan" (to check in game).
+-- Verringtan". PR.FullName is the name for whispers, built from UnitName's two values; on Forever the second one is the
+-- last name, not a realm, so it is "Thorlas-Verringtan", and a whisper to that arrives (the self test's probes, 6 Dec 2026).
 function PR.DisplayName(unit)
     local name = GetUnitName and GetUnitName(unit, true)
     if name and not Secret(name) and name ~= "" then return name end
@@ -634,7 +634,7 @@ end
 local HELP = {
     { "/allset", "check the group now and get the result in chat" },
     { "/allset changelog", "what changed for players in each version" },
-    { "/allset selftest", "AllSet checks its own screens (/allset selftest shots: with screenshots)" },
+    { "/allset selftest", "AllSet checks its own screens and takes a screenshot of each" },
 }
 
 function PR.PrintHelp()
@@ -649,7 +649,7 @@ function PR.Slash(msg)
     elseif cmd == "changelog" then
         PR.ShowChangelog()
     elseif cmd == "selftest" then
-        PR.SelfTest(((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower())
+        PR.SelfTest()
     elseif cmd == "help" then
         PR.PrintHelp()
     else
