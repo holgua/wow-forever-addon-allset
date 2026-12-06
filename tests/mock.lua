@@ -1059,9 +1059,9 @@ for line in io.lines(ADDON_DIR .. "/AllSet.toc") do
 end
 for _, f in ipairs(files) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
 PR = ns.PR
--- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDebugPanel, COUNT.RefreshDetailsPanel, COUNT.DebugPanelModel
+-- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDetailsPanel
 COUNT = {}
-for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDebugPanel", "RefreshDetailsPanel", "DebugPanelModel" }) do
+for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDetailsPanel" }) do
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
 end
@@ -1128,13 +1128,12 @@ function HOVER_FRAME(guid, onBadge)
     end
     return false
 end
-function TICK() PR.UpdateBadges(); PR.RefreshDebugPanel(); PR.RefreshDetailsPanel() end
--- The debug panel (or the panel named: DEBUG_PANEL("AllSetDetailsPanel")) as drawn: { name, groups = { "Player: GUID = Player-1-...; Unit = party2; ...",
--- "Cache: [addons]; Status = Here; ...", "AddOns (closed)", ... }, colors = { ["Rules/required-addons"] = "fail",
--- ["Cache/addons/Status"] = ... }, rows = { ["Player/Status"] = "Online · local, 0 s ago", ... } }, or nil when it's
--- closed. A subcategory is "[name]" before its rows.
+function TICK() PR.UpdateBadges(); PR.RefreshDetailsPanel() end
+-- The details panel (or the panel named: DEBUG_PANEL("AllSetChangelog")) as drawn: { name, groups = { "Player: Location = ...; ...",
+-- "AddOns (closed)", ... }, colors = { ["Talents/Unspent talent points"] = "fail", ... }, rows = { ["Player/Status"] = "Online", ... } },
+-- or nil when it's closed. A subcategory is "[name]" before its rows.
 function DEBUG_PANEL(frameName)
-    local f = _G[frameName or "AllSetDebugPanel"]
+    local f = _G[frameName or "AllSetDetailsPanel"]
     if not f:IsShown() or not rawget(f, "model") then return nil end
     local groups, colors, rows, bars, icons, tcolors, segs, doll = {}, {}, {}, {}, {}, {}, {}, nil
     local cur, parts, path
@@ -1269,7 +1268,7 @@ end
 -- Put the mouse on a row's block (index 1, 2, ...), its key (index 0) or its bar ("bar") in the panel named; returns
 -- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
 function DEBUG_HOVER(rowPath, index, frameName, stay)
-    local f = _G[frameName or "AllSetDebugPanel"]
+    local f = _G[frameName or "AllSetDetailsPanel"]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         local list = d.kind == "row" and rawget(d.obj, "list")
@@ -1284,38 +1283,6 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
             target.sc.OnEnter(target)
             if target.sc.OnLeave and not stay then target.sc.OnLeave(target) end
             return { lines = GameTooltip.lines, colors = GameTooltip.colors }
-        end
-    end
-end
--- Show a tab on top of the debug panel (or the panel named) by its name: "Player", "Cache", "Network"
-function DEBUG_TAB(name, frameName)
-    local f = _G[frameName or "AllSetDebugPanel"]
-    for _, b in ipairs(rawget(f, "topTabs") or {}) do
-        if b.name == name then b.sc.OnClick(b, "LeftButton"); return true end
-    end
-    return false
-end
--- Put the mouse on a cell of a table in the debug panel: the row whose first cell is first, the column named; returns
--- GameTooltip's lines and colours, or nil when that cell has no tooltip. stay: the mouse stays there (no OnLeave)
-function DEBUG_CELL_HOVER(first, column, frameName, stay)
-    local f = _G[frameName or "AllSetDebugPanel"]
-    for _, gf in ipairs(rawget(f, "grids") or {}) do
-        if gf.shown then
-            local col
-            for j, fs in ipairs(gf.heads) do if fs.shown and fs:GetText() == column then col = j end end
-            for _, line in ipairs(gf.rows) do
-                if col and line[1] and line[1].shown and line[1]:GetText() == first then
-                    for _, h in ipairs(gf.hovers) do
-                        if h.shown and h.cell == line[col] then
-                            GameTooltip.lines, GameTooltip.colors = {}, {}
-                            h.sc.OnEnter(h)
-                            if not stay then h.sc.OnLeave(h) end
-                            return { lines = GameTooltip.lines, colors = GameTooltip.colors }
-                        end
-                    end
-                    return nil
-                end
-            end
         end
     end
 end
@@ -1407,9 +1374,9 @@ function DEBUG_TALENTS()
     end
     return out
 end
--- Click a category bar or subcategory in the debug panel (or the panel named) by its path: "AddOns", "Cache/addons"
+-- Click a category bar or subcategory in the details panel (or the panel named) by its path: "AddOns", "Older versions/150-alpha"
 function DEBUG_TOGGLE(path, frameName)
-    local f = _G[frameName or "AllSetDebugPanel"]
+    local f = _G[frameName or "AllSetDetailsPanel"]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind ~= "row" and d.path == path then d.obj.sc.OnClick(d.obj, "LeftButton"); return true end

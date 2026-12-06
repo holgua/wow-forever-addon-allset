@@ -51,31 +51,28 @@ gb34.BAGS[0].free = 1; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.ru
 gb34.BAGS[0].free = 0; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(2)
 sent = [(s_, m) for s_, m, _ in news(w34.sent[start:])]
 check([kind_letter(m) for _, m in sent] == ["F", "K", "I"], "a loot: one F message, the leader asks, Borin whispers the row: %r" % sent)
-o = open_panel(w34, LEAD, "Borin Stonehand")
+o = facts_of(w34, LEAD, "Borin Stonehand")
 check(V(o, "Bags/Normal bags") == "10 of 36 free (28%)", "panel: the new bag space: " + G(o, "Bags"))
 check(gl34.PR.Get(borin, "check.badgeSince") == since and len(w34.prints(LEAD)) == prints,
       "a bag change writes no chat line")
 start = len(w34.sent)
 gb34.BAGS[1].free = 9; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(1.5)
 # Your own panel doesn't wait for the 30 s: it shows the change 1 s later (Holger, 4 Dec 2026: a gear swap right
-# after a loot took up to 30 s to show). The debug panel opened straight away reads only the cache.
-gb34.PR.ShowDebugPanel(borin)
-check(V(w34.panel("Borin Stonehand"), "Bags/Normal bags") == "9 of 36 free (25%)",
-      "another loot 10 s later: Borin's own panel shows it within 2 s: " + G(w34.panel("Borin Stonehand"), "Bags"))
-gb34.PR.HideDebugPanel()
+# after a loot took up to 30 s to show). The facts read only the cache.
+check(V(w34.facts("Borin Stonehand", "Borin Stonehand"), "Bags/Normal bags") == "9 of 36 free (25%)",
+      "another loot 10 s later: Borin's own client holds it within 2 s: " + G(w34.facts("Borin Stonehand"), "Bags"))
 w34.run(8.5)
 check(not any(is_kind(m, "F") for _, m, _ in w34.sent[start:]), "another loot 10 s later: nothing sent yet")
 w34.run(25)
 check(len([m for _, m, _ in w34.sent[start:] if is_kind(m, "F")]) == 1, "30 s after the last one: one F message")
-check(V(w34.panel(LEAD), "Bags/Normal bags") == "9 of 36 free (25%)", "panel: the latest bag space")
+check(V(w34.facts(LEAD), "Bags/Normal bags") == "9 of 36 free (25%)", "panel: the latest bag space")
 # A check reads bags fresh, without waiting for the 30 s
 gb34.BAGS[1].free = 20
 w34.check(LEAD)
-check(V(w34.panel(LEAD), "Bags/Normal bags") == "20 of 36 free (56%)", "a check reads the bags fresh")
+check(V(w34.facts(LEAD), "Bags/Normal bags") == "20 of 36 free (56%)", "a check reads the bags fresh")
 # Percentages: never 0% while a slot is free, never 100% while one is taken
-fmt = w34.g(LEAD).PR.FreeText
-check((fmt(1, 200), fmt(199, 200), fmt(0, 16), fmt(16, 16)) == ("1 of 200 free (1%)", "199 of 200 free (99%)",
-      "0 of 16 free (0%)", "16 of 16 free (100%)"), "percentages are honest at the edges")
+pct = w34.g(LEAD).PR.Percent
+check((pct(1, 200), pct(199, 200), pct(0, 16), pct(16, 16)) == (1, 99, 0, 100), "percentages are honest at the edges")
 # An AllSet without the bags item
 w35 = World(party()[:3])
 w35.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'space' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
@@ -131,7 +128,7 @@ posted = [m for _, m, _ in w36.chat]
 check("AllSet: Borin Stonehand: repair or replace gear (Condition 26% (min. 30%))." in posted
       and "AllSet: Cira Moonwhisper: repair or replace gear (Condition 25% (min. 30%))." in posted,
       "post to group: %r" % posted)
-d = open_panel(w36, LEAD, "Borin Stonehand")
+d = facts_of(w36, LEAD, "Borin Stonehand")
 check(re.match(r"Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 \(87%\) · network, \d+ s ago; Neck = Not equipped; "
                r"Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 \(18%\); ",
                d["groups"][3]) is not None,
@@ -152,7 +149,7 @@ check(w36.look(LEAD, "Borin Stonehand") in ("installed", None) and saved(w36.g(L
       "minimum 15%: Condition 26% passes, saved")
 w36.rule(LEAD, "durability", False)
 check(w36.look(LEAD, "Cira Moonwhisper") != "notready"
-      and V(open_panel(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)",
+      and V(facts_of(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)",
       "rule off: broken items are shown, not judged")
 w36.rule(LEAD, "durability", True, 30)
 check(saved(w36.g(LEAD), "durabilityMin") is None and w36.g(LEAD).PR.RuleEnabled("durability")
@@ -167,15 +164,14 @@ gb36.DURABILITY[5][1] = 100; gb36.DURABILITY[1][1] = 6
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(2)
 sent = [m for _, m, _ in news(w36.sent[start:])]
 check([kind_letter(m) for m in sent] == ["F", "K", "I"], "a death: one F message, the leader asks, Borin whispers the row: %r" % sent)
-o = open_panel(w36, LEAD, "Borin Stonehand")
+o = facts_of(w36, LEAD, "Borin Stonehand")
 check(V(o, "Equipment/Head") == "Gear 1 · iLvl 24 · 6 of 60 (10%)"
       and V(o, "Equipment/Chest") == "Gear 5 · iLvl 27 · 100 of 100 (100%)",
       "panel: the new durability: " + G(o, "Equipment"))
 check(len(w36.prints(LEAD)) == prints, "a durability change writes no chat line")
 # Stale while revalidate (Holger, 4 Dec 2026): another change while the leader looks at Borin's details panel. Until the
-# new row is here, the panel, the debug panel and the rules keep the row held, never "Checking..."
+# new row is here, the panel, the cache and the rules keep the row held, never "Checking..."
 B36 = w36.guid("Borin Stonehand")
-gl36.PR.HideDebugPanel()
 gl36.PR.ShowDetailsPanel(B36)
 before36 = w36.details(LEAD)
 check(before36["doll"] and "Condition" in str(before36["groups"]), "stale while revalidate: setup, the doll is drawn")
@@ -202,8 +198,7 @@ check(w36.look(LEAD, "Borin Stonehand") == "notready",
 dbg36 = w36.open(LEAD, "Borin Stonehand")
 head36 = dbg36["rows"].get("Equipment/Head") or ""
 check(head36.startswith("Gear 1 · iLvl 24 · 6 of 60 (10%) · network, ") and head36.endswith(" · newer on its way"),
-      "stale while revalidate: the debug panel shows the row held and that a newer one is on its way: %r" % head36)
-gl36.PR.HideDebugPanel()
+      "stale while revalidate: the facts show the row held and that a newer one is on its way: %r" % head36)
 gl36.PR.ShowDetailsPanel(B36)
 w36.run(2)
 after36 = w36.details(LEAD)
@@ -211,8 +206,7 @@ check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipm
       and after36["doll"] != before36["doll"],
       "stale while revalidate: the new row replaces the one held once it is here")
 check(not w36.open(LEAD, "Borin Stonehand")["rows"]["Equipment/Head"].endswith("newer on its way"),
-      "stale while revalidate: the debug panel's note goes once the newest row is here")
-gl36.PR.HideDebugPanel()
+      "stale while revalidate: the facts' note goes once the newest row is here")
 gl36.PR.HideDetailsPanel()
 import math  # noqa: E402
 # One wear & tear model (Wear.lua): the paper doll's bars, Condition and its tooltip's "Items in red" and "Empty slots"
@@ -220,7 +214,7 @@ import math  # noqa: E402
 gl36 = w36.g(LEAD)
 for name in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade"):
     gid = w36.guid(name)
-    gl36.PR.HideDebugPanel(); gl36.PR.ShowDetailsPanel(gid); w36.run(0.6)
+    gl36.PR.ShowDetailsPanel(gid); w36.run(0.6)
     dd = w36.details(LEAD)
     t = gl36.PR.SlotWear(gid)
     if t is None:
@@ -274,11 +268,10 @@ d = w37.open(LEAD, "Dax Ironfoot")
 check(re.match(r"Not equipped · network, ", d["rows"]["Equipment/Head"])
       and all(v == "Not equipped" for k, v in d["rows"].items() if k.startswith("Equipment/") and k not in ("Equipment/Head", "Equipment/Pawn upgrades")),
       "nothing equipped: every slot Not equipped: " + d["groups"][3])
-w37.g(LEAD).PR.ShowDebugPanel(w37.guid(LEAD))
-cache = w37.cache(LEAD)
+cache = w37.sync(LEAD)
 check("Borin Stonehand = equipment · durability unknown: Head, Shoulder, Chest, Waist, Legs, Feet, Wrist, Hands, Main Hand" in cache
       and "Cira Moonwhisper = equipment · the game has no API for it" in cache,
-      "panel: Cache: unknown durability per slot, and a row the game has no API for: " + cache)
+      "sync report: unknown durability per slot, and a row the game has no API for: " + cache)
 # A secret durability or item ID (restricted content): "?" on the wire, unknown in the panel, not judged
 gb37 = w37.g("Arin Lightbringer")
 w37.clients["Arin Lightbringer"].execute("""SAVED_DUR, SAVED_ID = GetInventoryItemDurability, GetInventoryItemID
@@ -368,7 +361,7 @@ gb39.EQUIPPED[1] = None; gb39.DURABILITY[1] = None; gb39.EQUIPPED[2] = 25; gb39.
 w39b.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED"); w39b.run(2)
 sent = [m for _, m, _ in news(w39b.sent[start:])]
 check([kind_letter(m) for m in sent] == ["F", "K", "I"], "new gear: one F message, the leader asks, Borin whispers the row: %r" % sent)
-o = open_panel(w39b, LEAD, "Borin Stonehand")
+o = facts_of(w39b, LEAD, "Borin Stonehand")
 check((V(o, "Equipment/Head"), V(o, "Equipment/Neck"), V(o, "Equipment/Main Hand"))
       == ("Not equipped", "Gear 2 · iLvl 25", "Gear 16 · iLvl 33 · 80 of 105 (76%)"),
       "panel: the new gear: " + G(o, "Equipment"))
@@ -381,21 +374,19 @@ gb39.EQUIPPED[4] = False
 w39b.g(LEAD).NAME_LATE = w39b.clients[LEAD].table_from({50004: True})
 w39b.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED"); w39b.run(1.5)
 # A second gear swap 2 s after the first: Borin's own panel shows it 1 s later, not after the 30 s between F messages
-gb39.PR.ShowDebugPanel(w39b.guid("Borin Stonehand"))
-check(V(w39b.panel("Borin Stonehand"), "Equipment/Shirt") == "Gear 4 · iLvl unknown",
-      "a second gear swap: your own panel shows it within 2 s: " + G(w39b.panel("Borin Stonehand"), "Equipment"))
-gb39.PR.HideDebugPanel()
+check(V(w39b.facts("Borin Stonehand", "Borin Stonehand"), "Equipment/Shirt") == "Gear 4 · iLvl unknown",
+      "a second gear swap: your own client holds it within 2 s: " + G(w39b.facts("Borin Stonehand"), "Equipment"))
 w39b.run(29.5)
-o = open_panel(w39b, LEAD, "Borin Stonehand")
+o = facts_of(w39b, LEAD, "Borin Stonehand")
 check(V(o, "Equipment/Shirt") == "Item ID 50004 · iLvl unknown" and V(o, "Equipment/Neck") == "Gear 2 · iLvl 25",
       "an item not loaded yet: its ID, iLvl unknown: " + G(o, "Equipment"))
 check(50004 in list(w39b.g(LEAD).LOAD_REQUESTS.values()), "the checker's game is asked to load the item")
 w39b.g(LEAD).NAME_LATE = w39b.clients[LEAD].table_from({})
-o = open_panel(w39b, LEAD, "Borin Stonehand")
+o = facts_of(w39b, LEAD, "Borin Stonehand")
 check(V(o, "Equipment/Shirt") == "Gear 4 · iLvl unknown", "loaded: the name: " + G(o, "Equipment"))
-cache = w39b.cache(LEAD)
-check("; Borin Stonehand = equipment · item level unknown: Shirt; " in cache,
-      "panel: Cache: an item level not loaded yet is an unknown value: " + cache)
+cache = w39b.sync(LEAD)
+check("; Unknown values/Borin Stonehand = equipment · item level unknown: Shirt; " in cache,
+      "sync report: an item level not loaded yet is an unknown value: " + cache)
 
 # 40. Class reagents: one count per class (Ammo, Soul Shard, Ankh, Rebirth seeds), inline in the answer, judged on
 # the checker. Counted only for the spells a player knows; no row for the other classes.
@@ -458,14 +449,14 @@ w40.post(LEAD)
 posted = [m for _, m, _ in w40.chat]
 check("AllSet: Borin Stonehand: restock Ankh." in posted and "AllSet: Dax Ironfoot: restock Ammo." in posted,
       "post to group: %r" % posted)
-d = open_panel(w40, LEAD, "Cira Moonwhisper")
+d = facts_of(w40, LEAD, "Cira Moonwhisper")
 check(re.fullmatch(r"Reagents: Reagent = Rebirth seeds; Item IDs = 17034, 17035, 17036, 17037, 17038; "
                    r"Count = 5 · network, \d+ s ago; List version = 1", d["groups"][5]) is not None,
       "panel: the reagent row: " + d["groups"][5])
 g40 = w40.g(LEAD)
-d = open_panel(w40, LEAD, LEAD)
-check("Players in sync = 5 of 5;" in w40.cache(LEAD), "panel: Cache: a Warrior sends no reagent row and is in sync: "
-      + w40.cache(LEAD))
+d = facts_of(w40, LEAD, LEAD)
+check("Players in sync = 5 of 5;" in w40.sync(LEAD), "sync report: a Warrior sends no reagent row and is in sync: "
+      + w40.sync(LEAD))
 
 # Buying Ankhs: one F message, no chat line; the leader's overlay follows
 gb40 = w40.g("Borin Stonehand")
@@ -477,7 +468,7 @@ gb40.ITEMS[17030] = 5; w40.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w40.ru
 sent = [m for _, m, _ in w40.sent[start:]]
 check(len(sent) == 1 and is_kind(sent[0], "F") and fps_of(sent[0]).get("reagents") == "1_5",
       "5 Ankhs bought: one F message, nothing asked: %r" % sent)
-o = open_panel(w40, LEAD, "Borin Stonehand")
+o = facts_of(w40, LEAD, "Borin Stonehand")
 check(V(o, "Reagents/Count") == "5" and w40.g(LEAD).PR.Look(w40.guid("Borin Stonehand")) == "installed"
       and len(w40.prints(LEAD)) == prints, "panel: Ankh 5, ready, and no chat line for a reagent change")
 
@@ -494,19 +485,19 @@ check(V(o, "Reagents/Count") == "No spell uses it yet" and w40b.g(LEAD).PR.Get(w
       "Reincarnation not learned: \"-\" on the wire, No spell uses it yet")
 w40b.g("Borin Stonehand").SPELLS[20608] = True
 w40b.fire("Borin Stonehand", "SPELLS_CHANGED"); w40b.run(2)
-o = w40b.panel(LEAD)
+o = w40b.facts(LEAD)
 check(V(o, "Reagents/Count") == "3", "Reincarnation learned: the Ankh count: " + G(o, "Reagents"))
 
 # The rule switched off, a list this AllSet doesn't know, a game that doesn't say
 w40.rule(LEAD, "reagents", False)
-o = open_panel(w40, LEAD, "Dax Ironfoot")
+o = facts_of(w40, LEAD, "Dax Ironfoot")
 check(w40.g(LEAD).PR.Look(w40.guid("Dax Ironfoot")) == "installed" and V(o, "Reagents/Count") == "0",
       "rule off: no ammo makes nobody not ready, the count stays")
 w40.rule(LEAD, "reagents", True)
 gl40 = w40.g(LEAD)
 dax = w40.guid("Dax Ironfoot")
 gl40.PR.OnFingerprints(dax, gl40.PR.DecodeFingerprints("r=2_40"), True)
-o = open_panel(w40, LEAD, "Dax Ironfoot")
+o = facts_of(w40, LEAD, "Dax Ironfoot")
 check((V(o, "Reagents/Count"), gl40.PR.Look(dax)) == ("Unknown, newer AllSet", "installed"),
       "a newer list: Unknown, newer AllSet, not judged: " + G(o, "Reagents"))
 p40c = reagent_party()[:5]

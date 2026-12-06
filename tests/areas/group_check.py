@@ -94,33 +94,25 @@ check(len(wt.prints("Borin Stonehand")) > 0 and wt.prints("Borin Stonehand")[-1]
 
 
 
+def gv(member, key):
+    return w.get(LEAD, member, key)
+check((gv("Borin Stonehand", "game.role"), gv("Borin Stonehand", "game.level"), gv("Borin Stonehand", "game.class"))
+      == ("DAMAGER", 20, "Warrior"), "cache: role, level, class, the game's own words")
+check(gv("Borin Stonehand", "allset.version") == "1", "Borin: has AllSet, its version")
+check(gv("Borin Stonehand", "game.zone") == "Westfall", "Borin: location")
+check(gv("Cira Moonwhisper", "game.zone") == "Stormwind City", "Cira: Stormwind City")
+check(gv("Dax Ironfoot", "allset.state") == "no", "Dax: AllSet not installed")
+check(gv("Eli Dawnshade", "allset.version") is None and gv("Eli Dawnshade", "game.zone") is None,
+      "Eli: offline before any check, version and location unknown")
+check(gv(LEAD, "game.role") == "TANK" and gv(LEAD, "game.zone") == "Westfall", "yourself")
 o = w.open(LEAD, "Borin Stonehand")
-check(o and o["name"] == "Borin Stonehand" and (V(o, "Player/Role"), V(o, "Player/Level"), V(o, "Player/Class"))
-      == ("Damage", "20", "Warrior"), "panel: name, role, level, class (only the game's own word)")
-check(V(o, "AllSet/Version") == "1", "Borin: has AllSet, its version")
-check(V(o, "Player/Location") == "Westfall", "Borin: location")
-check(not any(k in o["rows"] for k in ("AllSet/State", "AllSet/Last check", "AllSet/Answer", "AllSet/Badge shown since",
-                                       "AllSet/Offline since", "AllSet/Waiting for a changed row", "AllSet/Protocol",
-                                       "Player/Name for whispers", "Player/GUID", "Player/Unit", "Player/Within 40 yd",
-                                       "Player/Status")),
-      "panel: none of the rows Holger dropped on 3 Dec 2026")
-o = w.open(LEAD, "Cira Moonwhisper")
-check(V(o, "Player/Location") == "Stormwind City", "Cira: Stormwind City")
-o = w.open(LEAD, "Dax Ironfoot")
-check(V(o, "AllSet/Version") == "Not installed", "Dax: AllSet not installed")
-o = w.open(LEAD, "Eli Dawnshade")
-check(V(o, "AllSet/Version") == "Unknown" and V(o, "Player/Location") == "Unknown",
-      "Eli: offline before any check, duration unknown: %r" % o["rows"])
-o = w.open(LEAD, "Arin Lightbringer")
-check(V(o, "Player/Role") == "Tank" and V(o, "Player/Location") == "Westfall", "your own panel")
-check(not any(k.startswith("Rules") for k in o["rows"]) and "AllSet/Shown as" not in o["rows"],
-      "the panel shows plain state: no rules, no verdict")
+check(o and o["name"] == "Borin Stonehand", "the details panel opens for Borin")
 
 # 3. Live panel: Dax comes back from AFK while it's open
 w.open(LEAD, "Dax Ironfoot")
 w.members[3]["afk"] = False
 w.sync_roster(frames=False)
-w.panel(LEAD)
+w.details(LEAD)
 check(w.g(LEAD).PR.Get(w.guid("Dax Ironfoot"), "game.status") == "online", "the cache updates without a new check, while the panel is open")
 
 # 4. Post to group
@@ -163,8 +155,8 @@ w.sync_roster(frames=False)
 w.fire(LEAD, "UNIT_CONNECTION", "party1", False)
 w.run(5 * 60)
 w.check(LEAD)
-o = w.open(LEAD, "Borin Stonehand")
-check(V(o, "Player/Location") == "Unknown" and V(o, "AllSet/Version") == "1", "offline panel: what we knew stays: %r" % o["rows"])
+check(gv("Borin Stonehand", "game.zone") is None and gv("Borin Stonehand", "allset.version") == "1",
+      "offline: what we knew stays, the location is unknown")
 
 # 9. Someone without AllSet joins: automatic check, no AllSet, one line with the post link
 w9 = World(party()[:3])
@@ -326,11 +318,12 @@ n19 = len(w.prints(LEAD))
 w.slash(LEAD, "help")
 check(w.prints(LEAD)[n19:] == ["|cffffcc00AllSet|r: commands",
                                "/allset  |cffc8c8c8check the group now and get the result in chat|r",
+                               "/allset changelog  |cffc8c8c8what changed for players in each version|r",
                                "/allset selftest  |cffc8c8c8AllSet checks its own screens (/allset selftest shots: "
                                "with screenshots)|r"],
       "help lists the commands, AllSet: on the first line only: %r" % w.prints(LEAD)[n19:])
 sent19 = len(w.sent)
-for gone in ("post", "check", "addons", "require Pawn", "unrequire Pawn", "talentpoints off", "durability 50",
+for gone in ("debug", "post", "check", "addons", "require Pawn", "unrequire Pawn", "talentpoints off", "durability 50",
              "reagents off", "minimap off", "Foo"):
     n19 = len(w.prints(LEAD))
     w.slash(LEAD, gone)

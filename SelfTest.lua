@@ -1,6 +1,6 @@
 -- /allset selftest: AllSet looks at its own screens in the real game and says what is wrong, in its own results window
 -- (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026). It opens your details panel, your bag window and your talent
--- window for a moment, then the debug panel's tabs, asks you to open the character window (it never opens or closes the
+-- window and the changelog window for a moment, asks you to open the character window (it never opens or closes the
 -- game's windows itself: that taints them), reads back where the game put each frame, and checks what the test client
 -- can't: the game's own frames (group frames, the character sheet, the minimap), its textures, its fonts, the 3D
 -- character, every hover and click of AllSet's (Mouse.lua), what the game answers to a few questions the tests can only
@@ -103,7 +103,8 @@ local function CheckFrame(name, frame, report)
             local t = r:GetText()
             if t and not Secret(t) and t ~= "" then
                 texts[#texts + 1] = r
-                local fault = PR.TextFault(t)
+                -- prose (a changelog paragraph) may quote "-0%" or "nil" on purpose: only cut short counts there
+                local fault = not r.prose and PR.TextFault(t)
                 if fault then textFaults[#textFaults + 1] = ("%s in \"%s\""):format(fault, Plain(t)) end
                 if r.IsTruncated then
                     canCut = true
@@ -490,38 +491,24 @@ Step({ name = "Talent window",
         PR.HideDetailsPanel()
     end })
 
--- The debug panel (/allset debug): each of its tabs, for yourself; it is left as it was (closed, or open on its tab)
-for i, tab in ipairs(PR.DEBUG_TABS) do
-    Step({ name = ("Debug panel, %s tab"):format(tab),
-        prepare = function()
-            local f = PR.debugPanel
-            if i == 1 then
-                run.debugWas = { shown = f:IsShown(), guid = f.guid, tab = f.topTab }
-                local me = PR.RefreshSelf()
-                if not me then return end
-                if not f:IsShown() or f.guid ~= me then PR.ShowDebugPanel(me) end
-            end
-            PR.ShowDebugTab(tab)
-            PR.RefreshDebugPanel()
-        end,
-        ready = function() return Visible(PR.debugPanel) and PR.debugPanel.topTab == tab end,
-        timeout = function() Report(false, ("Debug panel, %s tab: didn't open"):format(tab)) end,
-        check = function()
-            local name = ("Debug panel, %s tab"):format(tab)
-            CheckFrame(name, PR.debugPanel)
-            Screen(name, PR.debugPanel)
-            CheckMouse(name, PR.debugPanel)
-        end,
-        after = function()
-            local f, was = PR.debugPanel, run.debugWas
-            if i == #PR.DEBUG_TABS and was then
-                if was.tab then PR.ShowDebugTab(was.tab) end
-                if not was.shown then PR.HideDebugPanel()
-                elseif was.guid and was.guid ~= f.guid then PR.ShowDebugPanel(was.guid) end
-                run.debugWas = nil
-            end
-        end })
-end
+-- The changelog window (/allset changelog): opened for a moment, left as it was
+Step({ name = "Changelog window",
+    prepare = function()
+        local f = PR.changelogWindow
+        run.changelogWas = f:IsShown()
+        if not f:IsShown() then PR.ShowChangelog() end
+    end,
+    ready = function() return Visible(PR.changelogWindow) end,
+    timeout = function() Report(false, "Changelog window: didn't open") end,
+    check = function()
+        CheckFrame("Changelog window", PR.changelogWindow)
+        Screen("Changelog window", PR.changelogWindow)
+        CheckMouse("Changelog window", PR.changelogWindow)
+    end,
+    after = function()
+        if not run.changelogWas then PR.HideChangelog() end
+        run.changelogWas = nil
+    end })
 
 -- Probes: what the game answers to the questions the fake client can only assume (docs/TESTING.md, "Not covered by
 -- the tests"). Each is a fact, recorded with the run and compared with the fake client's answer by
@@ -638,7 +625,8 @@ local function Finish(stopped)
     for _, r in ipairs(run.results) do counts[r.status] = counts[r.status] + 1 end
     run.counts = counts
     local saved = { format = 1, header = run.header, results = run.results, counts = counts, times = run.times,
-                    screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0 }
+                    screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
+                    sync = PR.SyncReport() }
     AllSetSelfTest = saved
     PR.selfTest = saved
     run = nil

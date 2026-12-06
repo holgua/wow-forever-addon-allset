@@ -165,12 +165,12 @@ check(len(colors) == 13 and colors[1][:3] == (1, 1, 1) and colors[3][:3] == (1, 
       and colors[6][:3] == (1, 0.3, 0.3) and colors[4][:3] == (1, 1, 1) and colors[7][:3] == (1, 1, 1),
       "trainer: the visit line white, a level header gold, a level new since the visit red, every spell white: %r"
       % colors)
-# The debug panel: the facts, with source and age
-d = open_panel(w48, LEAD, C48)
+# The facts held (tests/facts.lua), with source and age
+d = facts_of(w48, LEAD, C48)
 check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
                    r"network, [^;]+ ago; Spells to learn = 3 · after the visit from level 20 · network, [^;]+ ago; "
                    r"Weapon skills = None · network, [^;]+ ago",
-                   d["groups"][2]) is not None, "trainer: debug panel: " + d["groups"][2])
+                   d["groups"][2]) is not None, "trainer: facts: " + d["groups"][2])
 
 # Paladin auras keep only their newest rank in the spellbook: a lower rank on the kept list counts as learned
 gc48.BOOK[len(MAGE_BOOK) + 2] = w48.clients[C48].table_from(["Fireball", "Rank 6"])
@@ -341,10 +341,10 @@ w49c.slash(LEAD, ""); w49c.run(10)
 w49c.open(LEAD, B49)
 check(w49c.details(LEAD)["rows"]["Talents/Weapon skills"] == "Unknown, the game didn't say",
       "weapons: the game didn't say: %r" % w49c.details(LEAD)["rows"].get("Talents/Weapon skills"))
-# The debug panel: the facts, every known skill by name
-d49 = open_panel(w49, LEAD, B49)
+# The facts held (tests/facts.lua), every known skill by name
+d49 = facts_of(w49, LEAD, B49)
 check(re.search(r"Weapon skills = One-Handed Maces, One-Handed Swords, Two-Handed Swords, Daggers, Bows, Shield · ",
-                d49["groups"][2]) is not None, "weapons: debug panel: " + d49["groups"][2])
+                d49["groups"][2]) is not None, "weapons: facts: " + d49["groups"][2])
 
 # 50. Slots the player can't use (Holger's pick B, 4 Dec 2026): an empty Ranged slot with none of Bows, Crossbows,
 # Guns, Thrown and Wands learned is dimmed in a dashed frame with no level, its tooltip says so and lists what the class

@@ -63,7 +63,7 @@ check(f3 and len(f3[0]) <= 100, "protocol 3: that F message is short (%d bytes)"
 borin3 = w3b.guid("Borin Stonehand")
 check(all(w3b.g(LEAD).PR.RowStatus(borin3, it) == "here" for it in ("addons", "equipment", "space", "food")),
       "protocol 3: items an F message doesn't name stay as they were, the changed one arrives")
-check(V(open_panel(w3b, LEAD, "Borin Stonehand"), "Bags/Normal bags") == "11 of 36 free (31%)",
+check(V(facts_of(w3b, LEAD, "Borin Stonehand"), "Bags/Normal bags") == "11 of 36 free (31%)",
       "protocol 3: the panel shows the new bag space")
 # The F message lost: the next hello carries every fingerprint and makes it good
 w3b.now += 200; w3b.run(0)
@@ -72,7 +72,7 @@ w3b.net["loss"] = 1.0
 w3b.g("Borin Stonehand").BAGS[0].free = 0; w3b.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w3b.run(3)
 w3b.net["loss"] = 0
 w3b.run(70)
-check(V(open_panel(w3b, LEAD, "Borin Stonehand"), "Bags/Normal bags") == "10 of 36 free (28%)" and mismatches(w3b, LEAD) == [],
+check(V(facts_of(w3b, LEAD, "Borin Stonehand"), "Bags/Normal bags") == "10 of 36 free (28%)" and mismatches(w3b, LEAD) == [],
       "protocol 3: an F message lost: the heartbeat's hello makes it good within a minute")
 
 # W4. The overflow of protocol 2 (a hunter's answer over 255 bytes once short values are secret in an encounter): every
@@ -96,8 +96,8 @@ check(ans3c and fps_of(ans3c[0]).get("reagents") == "unknown-secret" and ",r=?s"
       "protocol 3: secret travels as ?s: %r" % ans3c[:1])
 o = w3c.open(LEAD, DAXW)
 check(V(o, "Talents/Unspent talent points").startswith("Unknown"), "protocol 3: the leader shows the secret value as unknown")
-check(re.search(r"Dax Ironfoot = [^;]*· secret value", w3c.cache(LEAD)) is not None,
-      "protocol 3: and why, in the Cache tab: " + w3c.cache(LEAD))
+check(re.search(r"Dax Ironfoot = [^;]*· secret value", w3c.sync(LEAD)) is not None,
+      "protocol 3: and why, in the sync report: " + w3c.sync(LEAD))
 
 # W5. Room to grow: with 8 more items (the town and door checks to come), a hunter's longest answer still fits in one
 # message; with 30 more, nothing goes over 255 bytes and the leader still hears every fingerprint

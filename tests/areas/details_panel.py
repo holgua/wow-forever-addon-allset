@@ -6,7 +6,7 @@ from harness import *  # noqa: F401,F403
 
 # ---------------------------------------------------------------------------
 # 47. The details panel: what a player needs to know, from the cache, without sources, ages or versions. The minimap
-# button opens it left of the debug panel; each is dragged on its own.
+# button opens it.
 # ---------------------------------------------------------------------------
 
 
@@ -527,8 +527,7 @@ dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
 check(dpw.columns == 2 and dpw.w == 2 * 276 + 16 + 24 and dpw.title.w == dpw.w - 2 * 56,
       "details: 300 px a column, the name centred between the portrait and the close button: %r"
       % ((dpw.columns, dpw.w, dpw.title.w),))
-check(dpw.scroll.template is False and dpw.h > dpw.content.h
-      and w47.clients[LEAD].eval("AllSetDebugPanel == nil or AllSetDebugPanel.scroll.template == 'UIPanelScrollFrameTemplate'"),
+check(dpw.scroll.template is False and dpw.h > dpw.content.h,
       "details: no scroll bar (Holger, 3 Dec 2026), the window as tall as its groups: %r" % ((dpw.h, dpw.content.h),))
 # Side tabs (Holger, 3 Dec 2026): one per member down the right edge, group order, the class crest, the open one lit
 tabs_ = lambda w, n: [t for t in list(w.clients[n].eval("AllSetDetailsPanel.tabs").values()) if t.shown]
@@ -876,13 +875,11 @@ check(not dec("-").pawn and dec("-").known and dec("0").pawn and not list(dec("0
       "pawn: decode no Pawn, none, unknown, slots: %r" % ([(dec(v).known, dec(v).pawn, sorted(dec(v).slots.keys()))
                                                           for v in ("-", "0", "unknown", "sh")],))
 check(all(len(g47.PR.ToBase36(m)) <= 8 for m in (0, 2 ** 19 - 1)), "pawn: every slot set fits an inline value")
-wp.clients[LEAD].execute("PR.ShowDebugCommand()")
-dbp = wp.panel(LEAD)
+dbp = wp.facts(LEAD, LEAD)
 check(re.match(r"Head, Finger 1 · local, ", dbp["rows"].get("Equipment/Pawn upgrades", "")),
-      "pawn: the debug panel lists the slots: %r" % dbp["rows"].get("Equipment/Pawn upgrades"))
-wp.clients["Borin Stonehand"].execute("PR.ShowDebugCommand()")
-check(re.match(r"No Pawn · local, ", wp.panel("Borin Stonehand")["rows"].get("Equipment/Pawn upgrades", "")),
-      "pawn: the debug panel says No Pawn without it")
+      "pawn: your own row holds the slots: %r" % dbp["rows"].get("Equipment/Pawn upgrades"))
+check(re.match(r"No Pawn · local, ", wp.facts("Borin Stonehand", "Borin Stonehand")["rows"].get("Equipment/Pawn upgrades", "")),
+      "pawn: without Pawn, the row says so")
 
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
@@ -916,32 +913,17 @@ check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
       and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3) and not t["icons"],
       "details: unspent talent points: \"2 unspent\" in red")
 
-# Where it opens: below and left of the minimap button, alone; /allset debug opens the debug panel in the middle
-g47.PR.HideDebugPanel()
+# Where it opens: below and left of the minimap button; dragged, it keeps its place
 o = click_minimap(w47, LEAD)
-dpf, dbf = g47.AllSetDetailsPanel, g47.AllSetDebugPanel
+dpf = g47.AllSetDetailsPanel
 check(dpf.point == "TOPRIGHT" and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == AllSetMinimapButton")
-      and dpf.relPoint == "BOTTOMLEFT" and w47.panel(LEAD) is None,
-      "details: opens below and left of the minimap button, without the debug panel")
-w47.slash(LEAD, "debug")
-check(dbf.IsShown(dbf) and dbf.point == "CENTER", "details: /allset debug opens the debug panel in the middle")
-# Each is dragged on its own and keeps its own place
-dbf.left, dbf.top = 900, 700
-dpf.left, dpf.top = 400, 650
-dbf.sc.OnDragStart(dbf)
-check(dpf.point == "TOPRIGHT" and (dpf.left, dpf.top) == (400, 650),
-      "details: dragging the debug panel leaves the details panel where it is")
-dbf.sc.OnDragStop(dbf)
-check(saved(g47, "debugPos").x == 900 and saved(g47, "detailsPos") is None, "details: only the debug panel's place is saved")
+      and dpf.relPoint == "BOTTOMLEFT", "details: opens below and left of the minimap button")
 dpf.left, dpf.top = 120.4, 640.6
 dpf.sc.OnDragStart(dpf); dpf.sc.OnDragStop(dpf)
-check(saved(g47, "detailsPos").x == 120 and saved(g47, "detailsPos").y == 641 and saved(g47, "debugPos").x == 900,
-      "details: its own place is saved apart from the debug panel's")
-g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
+check(saved(g47, "detailsPos").x == 120 and saved(g47, "detailsPos").y == 641, "details: its place is saved")
+g47.PR.HideDetailsPanel()
 click_minimap(w47, LEAD)
-w47.slash(LEAD, "debug")
-check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641) and (dbf.point, dbf.x, dbf.y) == ("TOPLEFT", 900, 700),
-      "details: both open where they were left")
+check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641), "details: opens where it was left")
 # A saved place keeps only the corner, never a width: dragged and opened again, still 300 px (Holger in game, 3 Dec 2026,
 # thought it looked 270; his screenshot measures 300)
 check(dpf.w == 2 * 276 + 16 + 24 and sorted(saved(g47, "detailsPos").keys()) == ["x", "y"],
@@ -957,8 +939,8 @@ check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
                                 "== AllSetDetailsPanel.PortraitContainer.portrait")
       and wf.portrait.portraitUnit == "player"
       and (wf.title.point, wf.title.y) == ("TOP", -5) and wd_["title"] == SOLO
-      and wf.Inset.point == "BOTTOMRIGHT" and not ww.g(SOLO).AllSetDebugPanel.window,
-      "details: in the game's own window, the face in its portrait, the name in its title bar; the debug panel not")
+      and wf.Inset.point == "BOTTOMRIGHT",
+      "details: in the game's own window, the face in its portrait, the name in its title bar")
 check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent == AllSetDetailsPanel.titleLayer")
       and wf.titleLayer.level > wf.GetFrameLevel(wf),
       "details: the name on a layer above the template's title bar art, which covered it in game")
@@ -1067,7 +1049,7 @@ for _ in range(120):
 kb = g47.collectgarbage("count") - k0
 g47.collectgarbage("restart")
 check(kb / 120 < 1, "details: a redraw makes less than 1 KB of garbage (%.2f KB)" % (kb / 120))
-g47.PR.HideDetailsPanel(); g47.PR.HideDebugPanel()
+g47.PR.HideDetailsPanel()
 
 # 47b. The bars' tooltips (Holger, 3 Dec 2026): each bar lists what it counts, item by item, and what doesn't count,
 # then its colour scale. The lists are rows of their own (bagList, foodList), fetched only while the mouse is on a bar:
@@ -1291,12 +1273,10 @@ w47b.run(2)
 check(t[0] == "Good health potions" and t[1] != "Checking..." and not kinds_sent(w47b, start, "foodList"),
       "tooltips: your own list is at hand, nothing asked: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
-# The Cache category: lists never fetched don't make a player out of sync
+# The sync report: lists never fetched don't make a player out of sync
 g47b.PR.HideDetailsPanel()
-open_panel(w47b, LEAD, LEAD)
-cache = w47b.cache(LEAD)
+cache = w47b.sync(LEAD)
 check("Players in sync = 3 of 5" in cache, "tooltips: lists not fetched don't count against sync: " + cache[:200])
-g47b.PR.HideDebugPanel()
 # An AllSet without the lists: Unknown, older AllSet
 w47c = World(tips_party())
 w47c.clients["Borin Stonehand"].execute(

@@ -18,6 +18,7 @@ REPO = os.path.dirname(HERE)
 # run_tests.py hands it over in ALLSET_ADDON_DIR
 ADDON_DIR = os.environ.get("ALLSET_ADDON_DIR") or REPO
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
+FACTS = open(os.path.join(HERE, "facts.lua")).read()     # FACTS(guid): what a client holds about a player
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
 # python tests/run_tests.py --coverage: every client records each add-on function it calls ("@<path>:<line where the
@@ -357,7 +358,7 @@ class World:
         if m.get("character_button"):       # the character sheet button is off by default
             settings["characterButton"] = True
         db = {"format": 1, "settings": lua.table_from(settings)}
-        if m.get("saved_window"):           # the window state an earlier session left (a reload): debugTab, debugPos
+        if m.get("saved_window"):           # the window state an earlier session left (a reload): detailsPos
             db["window"] = lua.table_from(m["saved_window"])
         g.AllSetDB = lua.table_from(db)
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
@@ -366,6 +367,7 @@ class World:
             g.COV_ADD = CALLED.add
             lua.execute(COVERAGE_HOOK)
         lua.execute(MOCK)
+        lua.execute(FACTS)
         if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
             lua.execute(m["lua"])
         return lua
@@ -407,43 +409,51 @@ class World:
         return g.LOOK_OF(self.guid(member))
 
     def open(self, viewer, member):
-        """Open the member's details panel, then their debug panel: the debug panel as drawn"""
+        """Open the member's details panel, then return what the viewer holds about them (facts())"""
         g = self.g(viewer)
         g.NOW = self.now
         g.TICK()
         g.PR.ShowDetailsPanel(self.guid(member))
-        g.PR.ShowDebugPanel(self.guid(member))
-        return self.panel(viewer)
+        return self.facts(viewer, member)
 
-    def panel(self, viewer):
-        """The open panel as drawn: {name, groups (one string per category), rows ("Category/Key" -> value), colors}"""
+    def facts(self, viewer, member=None):
+        """What the viewer's client holds about the member, as text from its cache (tests/facts.lua, the debug panel's
+        Player tab until 6 Dec 2026): {name, groups (one string per category), rows ("Category/Key" -> value with its
+        source and age)}; None when they aren't in the group. Without a member: the one last asked about."""
+        if member is not None:
+            self._facts_of = getattr(self, "_facts_of", {})
+            self._facts_of[viewer] = member
+        member = getattr(self, "_facts_of", {}).get(viewer)
+        if member is None:
+            return None
         g = self.g(viewer)
         g.NOW = self.now
-        g.PR.RefreshDebugPanel()
-        d = g.DEBUG_PANEL()
+        d = g.FACTS(self.guid(member))
         if d is None:
             return None
-        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "colors": dict(d.colors.items()), "bars": dict(d.bars.items()), "textColors": dict(d.textColors.items())}
+        return {"name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()), "colors": {}}
 
-    def cache(self, viewer):
-        """The debug panel's Cache tab as one line, like the Cache category it replaced: "Cache: " and the Summary's
-        rows, then [Unknown values] and its rows, then the Reads and writes subcategories. Shows the tab and then
-        the Player tab again."""
+    def get(self, viewer, member, key):
+        """What the viewer's cache holds about the member (PR.Get), the game's view read fresh first, as a panel does"""
         g = self.g(viewer)
-        assert g.DEBUG_TAB("Cache"), "the debug panel has a Cache tab"
-        d = self.panel(viewer)
-        g.DEBUG_TAB("Player")
-        by = {x.split(":")[0]: x.split(": ", 1)[1] if ": " in x else x for x in d["groups"]}
-        return "Cache: %s; [Unknown values]; %s; %s" % (by["Summary"], by["Unknown values"], by["Reads and writes"])
+        g.NOW = self.now
+        g.PR.RefreshMember(self.guid(member))
+        return g.PR.Get(self.guid(member), key)
 
-    def tab(self, viewer, name):
-        """The debug panel's tab named, as drawn (like panel()); the tab stays shown"""
-        assert self.g(viewer).DEBUG_TAB(name), "the debug panel has a %s tab" % name
-        return self.panel(viewer)
+    def sync(self, viewer):
+        """The viewer's sync report (SyncReport.lua, saved with /allset selftest) as one line: "Summary/Values = ...;
+        Group table/Borin Stonehand/addons = held; ..." """
+        g = self.g(viewer)
+        g.NOW = self.now
+        return "; ".join(g.PR.SyncReport().values())
+
+    def sync_rows(self, viewer):
+        """The sync report as {"Category/Key": value}; a key that comes more than once (Unknown values) keeps its last"""
+        return dict(l.split(" = ", 1) for l in self.sync(viewer).split("; ") if " = " in l)
 
     def details(self, viewer):
-        """The open details panel as drawn, like panel()"""
+        """The open details panel as drawn: {name, groups (one string per category), rows ("Category/Key" -> value),
+        colors, bars, ...}"""
         g = self.g(viewer)
         g.NOW = self.now
         g.PR.RefreshDetailsPanel()
@@ -796,11 +806,9 @@ def click_minimap(w, who):
     return w.details(who)
 
 
-def open_panel(w, viewer, member):       # open the panel directly
-    g = w.g(viewer)
-    g.NOW = w.now
-    g.PR.ShowDebugPanel(w.guid(member))
-    return w.panel(viewer)
+def facts_of(w, viewer, member):
+    """What the viewer's client holds about the member (World.facts), without opening a panel"""
+    return w.facts(viewer, member)
 
 
 def bag_party():
@@ -923,7 +931,6 @@ def report_lines(res, verbose):
     return lines + ["%d passed, %d failed" % (passed, failed)]
 
 
-open_debug_panel = open_panel
 
 
 # What the network and memory tests share

@@ -76,11 +76,10 @@ check(V(o, "Talents/Unspent talent points") == "Unknown, the game didn't say"
       and w31.look(LEAD, "Cira Moonwhisper") == "installed", "no talent API on the client: Unknown, not judged")
 check(any(fps_of(m).get("unspentTalentPoints") == "unknown-api" and ",t=?a" in m for _, m, _ in w31.sent),
       "it says unknown on the wire, and why")
-w31.g(LEAD).PR.ShowDebugPanel(w31.guid(LEAD))
-cache = w31.cache(LEAD)
-check("; [Unknown values]; Cira Moonwhisper = unspentTalentPoints · the game has no API for it; [Most read keys]; "
+cache = w31.sync(LEAD)
+check("; Unknown values/Cira Moonwhisper = unspentTalentPoints · the game has no API for it; Reads and writes/"
       in cache and "Missing: Borin Stonehand (older AllSet)" in cache,
-      "panel: Cache: an unknown value with why; a player whose AllSet lacks an item isn't in sync: " + cache)
+      "sync report: an unknown value with why; a player whose AllSet lacks an item isn't in sync: " + cache)
 # A secret value: the reason travels with it
 gc31 = w31.g(LEAD)
 w31.clients[LEAD].execute("""SAVED_TREE = C_Traits.GetTreeCurrencyInfo
@@ -95,11 +94,10 @@ gc31.PR.RefreshOwnRows("unspentTalentPoints")
 # A player whose rows haven't arrived yet: not in sync, and what is still on its way
 e31 = w31.g(LEAD).PR.CacheEntry(w31.guid("Cira Moonwhisper"), "equipment")
 e31.fp = "xxxxxx"
-cache = w31.cache(LEAD)
+cache = w31.sync(LEAD)
 check("Missing: Borin Stonehand (older AllSet), Cira Moonwhisper (waiting for equipment)" in cache
       or "Missing: Cira Moonwhisper (waiting for equipment), Borin Stonehand (older AllSet)" in cache,
-      "panel: Cache: a row not here yet: waiting for it: " + cache)
-w31.g(LEAD).PR.HideDebugPanel()
+      "sync report: a row not here yet: waiting for it: " + cache)
 
 # ---------------------------------------------------------------------------
 # Layers: state, rules and display are separate

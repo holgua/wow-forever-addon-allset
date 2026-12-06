@@ -41,9 +41,10 @@ CharacterButton.lua
 CharacterTab.lua
 TreePanel.lua
 Changelog.lua
-DebugPanel.lua
+ChangelogWindow.lua
 DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
+SyncReport.lua
 SelfTest.lua
 SelfTestWindow.lua

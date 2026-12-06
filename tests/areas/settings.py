@@ -24,8 +24,7 @@ def setting51(key):
 
 DEFS51 = {d.key: d for d in P51.SETTINGS.values()}
 check(sorted(DEFS51) == sorted(["rulesOff", "durabilityMin", "requiredAdded", "requiredRemoved", "characterButton",
-                                "minimapHidden", "minimapAngle", "debugPos", "detailsPos", "debugCollapsed",
-                                "detailsCollapsed", "debugTab", "trainer"])
+                                "minimapHidden", "minimapAngle", "detailsPos", "changelogPos", "detailsCollapsed", "trainer"])
       and all(d.part in ("settings", "window", "memory") for d in DEFS51.values()),
       "settings: every saved key is defined once, in one of the three parts")
 
@@ -47,9 +46,9 @@ check(P51.SetSetting("rulesOff", c51.eval('{ durability = true, ["no-such-rule"]
 check(not P51.SetSetting("rulesOff", c51.eval('{ ["no-such-rule"] = true }')) and dict(setting51("rulesOff").items()) == {"durability": True}
       and P51.SetSetting("rulesOff", c51.eval("{}")) and setting51("rulesOff") is None,
       "settings: a set of unknown names changes nothing; an empty one removes it")
-check(P51.SetSetting("debugPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
-      and sorted(dict(setting51("debugPos").items()).items()) == [("x", 10), ("y", 20)]
-      and not P51.SetSetting("debugPos", c51.eval("{ x = 'a', y = 1 }")) and not P51.SetSetting("debugPos", c51.eval("{ x = 1e9, y = 1 }")),
+check(P51.SetSetting("detailsPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
+      and sorted(dict(setting51("detailsPos").items()).items()) == [("x", 10), ("y", 20)]
+      and not P51.SetSetting("detailsPos", c51.eval("{ x = 'a', y = 1 }")) and not P51.SetSetting("detailsPos", c51.eval("{ x = 1e9, y = 1 }")),
       "settings: a window place is x and y on the screen, nothing more")
 check(P51.SetSetting("requiredAdded", c51.eval('{ "BugSack", "BugSack", 5, "", "Details" }'))
       and lua_list(setting51("requiredAdded")) == ["BugSack", "Details"], "settings: a list of folder names, no repeats")
@@ -58,14 +57,14 @@ check(P51.SetSetting("detailsCollapsed", c51.eval('{ AddOns = true, Bags = false
       "settings: open and closed categories by path, true or false")
 check(P51.SetSetting("durabilityMin", 30) and saved(g51, "durabilityMin") is None and setting51("durabilityMin") == 30,
       "settings: the default value is never saved")
-for k, v in [("debugTab", "x" * 101), ("debugTab", 5), ("trainer", "x")]:
+for k, v in [("detailsPos", "x" * 101), ("detailsCollapsed", 5), ("trainer", "x")]:
     check(not P51.SetSetting(k, v), "settings: %s refuses %r" % (k, v if len(str(v)) < 20 else str(v)[:20]))
 err = c51.eval('select(2, pcall(PR.Setting, "noSuchKey"))')
 check("no setting noSuchKey" in str(err), "settings: an undefined key is a mistake in AllSet's code, caught by the tests")
 
 # unit: a wrong value of every type for every key: loading never raises an error and every key gets its default
 BAD51 = ['"x"', "5", "-1", "1e300", "true", "false", "{}", "{ {} }", '{ x = "a" }', "{ { name = 5 } }", "0/0"]
-VALID51 = {"int": ["5"], "number": ["5"], "flag": ["true"], "text": ['"x"']}     # not wrong for that kind
+VALID51 = {"int": ["5"], "number": ["5"], "flag": ["true"]}     # not wrong for that kind
 for key, d in DEFS51.items():
     for bad in BAD51:
         if bad in VALID51.get(d.kind, []):
@@ -89,9 +88,10 @@ for raw, how in [("nil", "started empty"), ('"x"', "not a table, started empty")
     check(P51.settingsMode == "normal" and P51.settingsLoad == how and setting51("durabilityMin") == 30
           and lua_list(P51.Required()) == ["Pawn", "Questie"] and g51.AllSetDB.format == 1,
           "settings: %s: %s, the defaults, written as format 1 (%s)" % (raw, how, P51.settingsLoad))
-load51('{ format = 1, settings = { durabilityMin = 50 }, window = { debugTab = "Network" } }')
-check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 50 and setting51("debugTab") == "Network",
-      "settings: the current format loads as saved")
+load51('{ format = 1, settings = { durabilityMin = 50 }, window = { detailsPos = { x = 5, y = 6 }, debugTab = "Network" } }')
+check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 50 and setting51("detailsPos").x == 5
+      and "debugTab" not in dict(g51.AllSetDB.window.items()) and dict(P51.settingsDropped.items()) == {},
+      "settings: the current format loads as saved; a key AllSet no longer has (the debug panel's) is left out quietly")
 
 # unit: a file from a newer AllSet is read, never written
 c51.execute('NEWER51 = { format = 99, settings = { durabilityMin = 50, futureKey = { 1, 2 } }, future = true }')
@@ -152,23 +152,10 @@ check(sorted(dict(t51.items())) == ["Player-1-B"] and len(lua_list(t51["Player-1
 load51("nil")
 P51.SetDurabilityMin(15)
 P51.SetRuleEnabled("reagents", False)
-P51.SetSetting("debugPos", c51.eval("{ x = 300, y = 701 }"))
+P51.SetSetting("detailsPos", c51.eval("{ x = 300, y = 701 }"))
 c51.execute("PR.LoadSettings()")
 check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 15 and not P51.RuleEnabled("reagents")
-      and setting51("debugPos").x == 300, "settings: what was saved comes back after a reload")
-
-# visual: the debug panel's Settings tab
-P51.SetSetting("debugTab", None)
-c51.execute('AllSetDB.settings.durabilityMin = "x"\nPR.LoadSettings()')
-open_panel(w51, LEAD, LEAD)
-d51 = w51.tab(LEAD, "Settings")
-r51 = d51["rows"]
-check(r51.get("Saved file/Format") == "1" and r51.get("Saved file/Mode") == "Normal" and r51.get("Saved file/Loaded") == "As saved"
-      and r51.get("Saved file/Dropped on load") == "durabilityMin: wrong type or out of range"
-      and r51.get("Settings/durabilityMin") == "30 · default" and r51.get("Settings/rulesOff") == "reagents · saved"
-      and r51.get("Window/debugPos") == "x 300, y 701 · saved" and r51.get("Window/debugTab") == "Settings · saved"
-      and r51.get("Memory/trainer") == "None · default",
-      "settings tab: the file's format, mode and load, then every key with its value and where it comes from: %r" % r51)
+      and setting51("detailsPos").x == 300, "settings: what was saved comes back after a reload")
 
 # code check: nothing gets around the checks: only Settings.lua names AllSetDB, every key the code names is defined
 for name in sorted(os.listdir(ADDON_DIR)):
