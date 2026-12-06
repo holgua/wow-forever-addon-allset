@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "160-alpha", {
+        { "Changelog window.", "Its scroll bar sits inside the window instead of over its right edge." },
+    } },
     { "159-alpha", {
         { "", "No change for players." },
     } },

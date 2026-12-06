@@ -105,6 +105,11 @@ function SHARED.GetRect(self) if RECORD then return VISUAL_RECT(self) end end
 function SHARED.GetMinMaxValues(self) return rawget(self, "min"), rawget(self, "max") end
 function SHARED.GetValue(self) return rawget(self, "value") end
 function SHARED.GetParent(self) return rawget(self, "parent") end
+-- A frame's global name (nil for one made without), and its widget type; the names kept beside the frames, not in
+-- them: a new key in a frame changes the order pairs() walks it, and the visual tests name a frame by its first key
+GLOBAL_NAMES = setmetatable({}, { __mode = "k" })
+function SHARED.GetName(self) return GLOBAL_NAMES[self] end
+function SHARED.GetObjectType(self) return self.kind end
 function SHARED.SetClampedToScreen(self, v) if RECORD then self.clamped = v end end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
 function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end
@@ -290,14 +295,35 @@ function CreateFrame(kind, name, parent, template)
         o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
         o.CloseButton = Obj("Button", o); o.CloseButton.mouse = true
     end
+    -- UIPanelScrollFrameTemplate (SharedUIPanelTemplates.xml): the scroll bar, a Slider right of the scroll frame, with an
+    -- 18 x 16 ScrollUpButton above it and ScrollDownButton below it, Buttons that take the mouse and scroll on a click
+    -- (until 6 Dec 2026 the fake client made none, and only the game's self test saw them take the mouse)
+    if template == "UIPanelScrollFrameTemplate" then
+        local bar = Obj("Slider", o)
+        o.ScrollBar, o.frames = bar, { bar }
+        bar.mouse = true
+        bar:SetWidth(16)
+        bar:SetPoint("TOPLEFT", o, "TOPRIGHT", 6, -16)
+        bar:SetPoint("BOTTOMLEFT", o, "BOTTOMRIGHT", 6, 16)
+        bar.frames = {}
+        for i, key in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+            local b = Obj("Button", bar)
+            b.mouse = true
+            b:SetSize(18, 16)
+            b:SetScript("OnClick", NOOP)
+            if i == 1 then b:SetPoint("BOTTOM", bar, "TOP", 0, 0) else b:SetPoint("TOP", bar, "BOTTOM", 0, 0) end
+            bar[key], bar.frames[i] = b, b
+        end
+    end
     if parent then parent.frames = rawget(parent, "frames") or {}; parent.frames[#parent.frames + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
-    if name then _G[name] = o end
+    if name then _G[name] = o; GLOBAL_NAMES[o] = name end
     return o
 end
 SHIFT_DOWN = false
 function IsShiftKeyDown() return SHIFT_DOWN end
 UIParent = Obj("Frame")
+GLOBAL_NAMES[UIParent] = "UIParent"
 UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen
 GameTooltip = Obj("GameTooltip")
 GameTooltip.lines = {}
