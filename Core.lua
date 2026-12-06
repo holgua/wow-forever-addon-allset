@@ -634,7 +634,6 @@ end
 -- No settings here (Holger, 4 Dec 2026): they come back in a config UI. Every player uses the defaults until then.
 local HELP = {
     { "/allset", "check the group now and get the result in chat" },
-    { "/allset debug", "the debug panel for your target in the group, or for you" },
     { "/allset selftest", "AllSet checks its own screens (/allset selftest shots: with screenshots)" },
 }
 
