@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "158-alpha", {
+        { "Potion rows use the game's words.", "In the details panel they are now Healing potions and Mana potions; the tooltip still says which potions count (strong enough for the player's level)." },
+    } },
     { "157-alpha", {
         { "Self test screenshots every time.", "/allset selftest takes a screenshot of each screen on every run, with the window still open; /allset selftest shots is gone." },
     } },
