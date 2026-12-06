@@ -1,6 +1,6 @@
 """Reads the last `/allset selftest` run from the game's saved variables and turns it into a report: the results, what
 the game answered to each probe next to what the fake client answers, each screen drawn from its saved pieces, and the
-screenshots of `/allset selftest shots` cut to each screen (Holger, 6 Dec 2026: runs come to the conversation through
+screenshots every run takes cut to each screen (Holger, 6 Dec 2026: runs come to the conversation through
 his connected computer, not through GitHub).
 
 The game writes the run to WTF/Account/<account>/SavedVariables/AllSet.lua on the next /reload or logout.
@@ -326,8 +326,6 @@ def text(run):
     lines += ["%s %s" % (word.get(r["status"], r["status"]), r["text"]) for r in run.get("results", [])]
     if run.get("times"):
         lines.append("Times: " + ", ".join("%s %d ms" % (t["step"], t["ms"]) for t in run["times"]))
-    if run.get("shots"):
-        lines.append("Screenshots: %d, in the game's Screenshots folder" % run["shots"])
     if run.get("sync"):
         lines += ["Sync:"] + list(run["sync"])
     return "\n".join(lines)

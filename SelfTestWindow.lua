@@ -23,9 +23,6 @@ function PR.SelfTestText(saved)
     local times = {}
     for _, t in ipairs(saved.times or {}) do times[#times + 1] = ("%s %d ms"):format(t.step, t.ms) end
     if #times > 0 then lines[#lines + 1] = "Times: " .. table.concat(times, ", ") end
-    if (saved.shots or 0) > 0 then
-        lines[#lines + 1] = ("Screenshots: %d, in the game's Screenshots folder"):format(saved.shots)
-    end
     if saved.sync and #saved.sync > 0 then         -- the sync report (SyncReport.lua), for a group that didn't sync
         lines[#lines + 1] = "Sync:"
         for _, l in ipairs(saved.sync) do lines[#lines + 1] = l end
