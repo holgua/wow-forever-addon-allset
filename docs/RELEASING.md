@@ -31,7 +31,7 @@ Releases are automatic. Every merge to `main` that changes the add-on (any Lua f
 
 | Phase | Version | Made by | CurseForge file type | Who gets it |
 | --- | --- | --- | --- | --- |
-| Alpha | `125-alpha` | every merge, automatically | Alpha | WowUp, the install scripts, CurseForge app players with Release Type Alpha |
+| Alpha | `125-alpha` | every merge, automatically | Alpha | the install scripts; CurseForge app players with Release Type Alpha, for the alphas Holger uploads |
 | Beta | `140-beta` | Holger, by hand | Beta | also CurseForge app players with Release Type Beta |
 | Stable | `150` | Holger, by hand | Release | every CurseForge app player (the app's default) |
 
@@ -44,7 +44,7 @@ gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/release.y
   -f ref=main -f 'inputs[phase]=beta'
 ```
 
-**CurseForge uploads are paused** (since 2 Dec 2026): `CURSEFORGE: "off"` at the top of `.github/workflows/release.yml`, so releases go to GitHub Releases only (WowUp and the install scripts keep working). Set it to `"on"` in a pull request to upload again; the next release after the merge goes to CurseForge.
+**CurseForge uploads are paused** (since 2 Dec 2026): `CURSEFORGE: "off"` at the top of `.github/workflows/release.yml`, so releases go to GitHub Releases only (the install scripts keep working). Set it to `"on"` in a pull request to upload again; the next release after the merge goes to CurseForge.
 
 **Uploading one version to CurseForge** while uploads are paused: Actions → **Upload to CurseForge** → Run workflow, and type the version (an existing tag such as `125-alpha`). It builds that version's zip with the same packager, runs its tests and uploads it to CurseForge only; the GitHub release and the tags stay as they are, and the file type follows the version (alpha, beta or release). A Claude thread starts it with:
 
@@ -57,7 +57,7 @@ Upload a version only when Holger asks for that version. The workflow is `.githu
 
 **New game clients** (Holger, 3 Dec 2026: fully automatic). The **Game client check** workflow (`.github/workflows/client-check.yml`) runs every day at 06:17 UTC and asks Blizzard's version service which WoW Forever client is live (`https://us.version.battle.net/v2/products/wowf/versions`, no login). A new build of the same version does nothing. A version whose interface number is above the one in `AllSet.toc` (1.61.0 is 16100: the first three parts of the version, two digits each after the first) gets, with nobody asked: `## Interface` set and a fragment `changes/interface-16100.md`, "Works with WoW Forever 1.61.0.", which the release puts under the next version (`scripts/client_check.py`), the tests, a pull request merged at once, the Release workflow on `main` (tag and GitHub release), then **Upload to CurseForge** for that version (skipped while `CURSEFORGE` is "on", because the release uploads it then). The release is in the phase that reaches every player who has AllSet (Holger, 5 Dec 2026): stable once there is a stable version, else beta once there is a beta, else alpha (`scripts/version.py reach`); a stable or beta release is `main` as it is, alpha work merged since the last one included. The version uploaded is the first one with that phase that holds the merge, read from the tags once it is there. Red tests stop it and leave the branch `auto/interface-<number>`. It needs "Allow GitHub Actions to create and approve pull requests" on (Settings → Actions → General) and the `CF_API_KEY` secret. Actions → Game client check → Run workflow runs it now. A new interface number only makes the game load AllSet again; check it in game after the first one.
 
-**Alpha channel.** Every merge is an alpha, uploaded to CurseForge as an alpha file. Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha** (or **Beta** for betas and stable versions only); they then get every new version as a normal update. On GitHub alphas and betas are pre-releases. For the fastest route, testers install from GitHub with WowUp instead; see [TESTERS.md](TESTERS.md).
+**Alpha channel.** Every merge is an alpha on GitHub; it goes to CurseForge only when Holger uploads it (Holger, 6 Dec 2026: he decides what is deployed). Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha** (or **Beta** for betas and stable versions only); they then get each version Holger uploads as a normal update. On GitHub alphas and betas are pre-releases. For every alpha, testers use the install scripts; see [TESTERS.md](TESTERS.md). WowUp is not supported (Holger, 6 Dec 2026).
 
 **If an upload fails** (for example CurseForge was down): Actions → Release → Run workflow on `main`, phase **alpha**. It re-uploads the version the latest commit already has, or tags and releases it if it has none. To re-upload an older version, run it on that version's tag instead.
 
@@ -72,7 +72,7 @@ Pull requests are merged by the Claude threads that made them, one at a time thr
 
 ## Repository protection
 
-Every release is installed on testers' computers automatically (CurseForge alpha, WowUp, install scripts), so whoever can push to `main` or create tags can ship code to them. Keep that to the owner:
+Every release is installed on testers' computers automatically (CurseForge, install scripts), so whoever can push to `main` or create tags can ship code to them. Keep that to the owner:
 
 - Two-factor authentication on the owner's GitHub account.
 - Settings → Rules → Rulesets → New ruleset → New branch ruleset: name it "main", Enforcement status Active, Target branches → Add target → Include default branch. Tick only "Restrict deletions" and "Block force pushes"; leave the bypass list empty. Don't tick "Require a pull request before merging" or "Require status checks to pass": on a personal repository GitHub offers no bypass for the GitHub Actions app, and two workflows write to `main` without a pull request with `GITHUB_TOKEN`: the release workflow pushes its "Release <version>" commit (a plain push on top of `main`, never forced), and the game client check merges its own pull request, whose checks never run (a pull request opened with `GITHUB_TOKEN` starts no workflow). Either rule would stop them. What keeps red code from players instead: the release workflow makes a version only after the tests and luacheck pass on `main`, and uploads only after the tests pass on the packaged zip; pull requests are merged by the threads only on green CI. Don't restrict tag creation: the release workflow creates the version tags.
