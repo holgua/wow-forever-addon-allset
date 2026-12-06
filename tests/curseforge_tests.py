@@ -51,8 +51,8 @@ check(any("256" in p for p in cp.problems(_with(summary="x" * 257), GALLERY, DES
 check(any("ellipsis" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nAnd more...\n"))
       and not any("ellipsis" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nIt says Checking... first.\n")),
       "curseforge: an ellipsis in the description is refused, the progress marker \"Checking...\" isn't")
-check(any("'badge'" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nA badge on every frame.\n")),
-      "curseforge: a word on the notOnPage list (badge, dropped for now) is refused")
+check(any("'WowUp'" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nGet it with WowUp.\n")),
+      "curseforge: a word on the notOnPage list (WowUp, dropped 6 Dec 2026) is refused")
 check(any("British" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nIn colour.\n")),
       "curseforge: British spelling is refused, the page is American English")
 check(any("/allset debug" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\n`/allset debug`\n"))
@@ -110,21 +110,33 @@ LIVE = {"name": "AllSet", "slug": "allset", "summary": PAGE["summary"], "mainCat
         "files": [{"displayName": "0.5-alpha-forever", "status": 8}]}
 _d = cp.diff(PAGE, GALLERY, DESCRIPTION, LIVE)
 _fields = [(c["field"], c.get("note", "")[:40]) for c in _d]
-check([c["field"] for c in _d if c["field"] != "gallery"] == ["sourceUrl", "defaultRelations", "description"],
-      "curseforge: the live page of 6 Dec 2026 differs in Source, Default Relations and the description, not in the "
-      "categories' order: %s" % _fields)
+check([c["field"] for c in _d if c["field"] != "gallery"] == ["sourceUrl", "additionalCategories", "defaultRelations",
+                                                               "description"],
+      "curseforge: the live page of 6 Dec 2026 differs in Source, Raid Frames, Default Relations and the description: %s"
+      % _fields)
+_d_live_order = cp.diff(dict(PAGE, additionalCategories=list(reversed(PAGE["additionalCategories"]))), GALLERY, DESCRIPTION,
+                        dict(LIVE, additionalCategories=PAGE["additionalCategories"]))
+check("additionalCategories" not in [c["field"] for c in _d_live_order],
+      "curseforge: the categories' order doesn't count as a difference")
 _desc = next(c for c in _d if c["field"] == "description")["note"]
-check(_desc == "-/allset debug Everything AllSet knows about your target, or about you",
-      "curseforge: the description's only difference is the removed /allset debug row: %r" % _desc)
+check("-/allset debug Everything AllSet knows about your target, or about you" in _desc.splitlines()
+      and any(l.startswith("+On the game's group frames, a round badge") for l in _desc.splitlines()),
+      "curseforge: the description differs by the removed /allset debug row and the badges coming back: %r" % _desc)
 _gal = [c["note"] for c in _d if c["field"] == "gallery"]
 check(any(n.startswith("title of images/01-hero.png") for n in _gal)
       and sum(n.startswith("upload ") for n in _gal) == 4
       and all("not made yet" in n for n in _gal if n.startswith("upload ")),
       "curseforge: the banner's title is matched by its live id and changed, the four cards not made yet are named: %s" % _gal)
-_same = dict(LIVE, sourceUrl=PAGE["sourceUrl"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
+_same = dict(LIVE, sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
              gallery=[{"id": 2336752, "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
 _same["descriptionHtml"] = LIVE_HTML.replace(
-    "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "")
+    "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
+    "who is offline.</p>\n", "who is offline.</p>\n<p>On the game's group frames, a round badge under each player's role icon shows "
+    "where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that "
+    "player says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
+    "<li>Works with any group frames, the game's own or ElvUI and similar: AllSet talks to you in chat and in its own panel.</li>",
+    "<li>The badges show on the game's own group frames. With ElvUI and similar frames, <code>/allset</code> and the panel "
+    "tell you the same.</li>")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",
@@ -138,7 +150,7 @@ check(any(c["field"] == "description" and "link" in c["note"]
       "curseforge: a changed link in the description counts as a difference, even with the same words")
 _md = cp.diff_markdown(_d)
 check(_md.startswith("- **Source: Source code**: null to \"https://github.com/holgua/wow-forever-addon-allset\"")
-      and "\n    -/allset debug" in _md,
+      and "\n    -/allset debug" in _md and "Raid Frames" in _md,
       "curseforge: the approval card lists each change with where it is set in the console: %s" % _md[:200])
 
 # --- Can a version be deployed ------------------------------------------------------------------------------------
