@@ -6,7 +6,7 @@ The CurseForge page as it should be: [curseforge.com/wow/addons/allset](https://
 | --- | --- | --- |
 | `description.md` | The page's text, Markdown (the console's Description tab, Markdown mode). The one full description of what AllSet does for players; `README.md` points here. American English, the design rules apply, every command named must be one AllSet has | The page's Description |
 | `page.json` | Name, summary (at most 256 characters), categories, license, distribution, comments, Unlisted, project pages, source and issue links, default relations; `notOnPage` lists words the page must not use (features dropped for now) | Title, search results, the CurseForge app, sidebar, Relations |
-| `gallery.json` | Each gallery image: file, title, description, `featured` (shown above the description), `liveId` once uploaded, and for a card made from a screenshot its words and which screenshot | The gallery and the featured image |
+| `gallery.json` | Each gallery image: file, title, description, `featured` (shown above the description), `liveId` once uploaded, and for a card made from a screenshot its words, which screenshot, `madeFrom` (the version the screenshot was taken on; the deploy skill makes a card again when its screen changed since) and `liveFrom` (the version of the copy on the page) | The gallery and the featured image |
 | `images/` | The gallery images, 1600 x 900 PNG. `01-hero.png` is drawn by hand; the others are cards from in-game screenshots (`scripts/curseforge_cards.py`) | Gallery |
 | `logo.png` | The project's avatar, 400 x 400 PNG: the add-on's own icon | Next to the name everywhere |
 | `cards/common.css` | The cards' look | |

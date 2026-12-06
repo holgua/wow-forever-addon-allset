@@ -181,11 +181,65 @@ check(cp.zip_problems(_zip("## Title: AllSet\r\n## Version: 157-beta\r\n"), "157
       "curseforge: the release zip must hold AllSet/AllSet.toc saying the version")
 _p, _n = cp.ready("1.0.0-beta1")
 check(_p and "not a version" in _p[0], "curseforge: a version that isn't one (1.0.0-beta1) is refused")
-_p, _n = cp.ready("99999-beta", live={"files": []}, download=True, fetch=lambda u: _zip("## Version: 99999-beta\n"))
+_p, _n = cp.ready("99999-beta", live={"files": []}, download=True, fetch=lambda u: _zip("## Version: 99999-beta\n"),
+                  gallery=[{"file": "images/no-such.png", "card": {"shot": "Chat"}}])
 check(any("no tag" in p for p in _p) and any("CHANGELOG" in p for p in _p) and "CurseForge file type: beta" in _n
-      and "On CurseForge now: no file" in _n and any("take new ones" in n for n in _n),
+      and "On CurseForge now: no file" in _n
+      and any(n.startswith("Media: images/no-such.png is out of date: not made yet") for n in _n),
       "curseforge: a version with no tag or changelog heading is not ready; the notes say the file type, what is on "
-      "CurseForge and that screenshots are needed when it can't tell: %s %s" % (_p, _n))
+      "CurseForge and which gallery cards are out of date: %s %s" % (_p, _n))
+
+# --- Media up to date (Holger, 6 Dec 2026: "checks if the media is all up-to-date") --------------------------------
+with tempfile.TemporaryDirectory() as _d:
+    os.makedirs(os.path.join(_d, "images"))
+    for _f in ("a.png", "b.png", "c.png", "d.png"):
+        open(os.path.join(_d, "images", _f), "wb").close()
+    _asked = []
+
+    def _changed(since, until, shot):
+        _asked.append((since, until, shot))
+        return {"Details panel": ["tests/visual/golden/party-details-own.png"], "Bag window": [],
+                "Talent window": None}[shot]
+
+    _g = [{"file": "images/hero.png"},
+          {"file": "images/a.png", "madeFrom": "173-alpha", "card": {"shot": "Details panel"}},
+          {"file": "images/b.png", "madeFrom": "173-alpha", "card": {"shot": "Bag window"}},
+          {"file": "images/c.png", "madeFrom": "9999-alpha", "card": {"shot": "Talent window"}},
+          {"file": "images/d.png", "card": {"shot": "Bag window"}},
+          {"file": "images/e.png", "card": {"shot": "Chat"}}]
+    _s = dict(cp.stale_media(_g, "174-alpha", _changed, cf=_d))
+    check(sorted(_s) == ["images/a.png", "images/c.png", "images/d.png", "images/e.png"]
+          and "its screen changed since (1 files, such as tests/visual/golden/party-details-own.png)" in _s["images/a.png"]
+          and "can't tell" in _s["images/c.png"] and "an unknown version" in _s["images/d.png"]
+          and _s["images/e.png"] == "not made yet"
+          and ("173-alpha", "174-alpha", "Bag window") in _asked,
+          "curseforge: a card is out of date when its screen changed since madeFrom, when that version is unknown or "
+          "missing, or when it isn't made; a card whose screen didn't change and the hero are not: %s" % _s)
+    _p, _n = cp.ready("174-alpha", gallery=_g[:1], changed=_changed)
+    check([n for n in _n if n.startswith("Media")] == ["Media: every gallery card shows 174-alpha's UI"],
+          "curseforge: with no card out of date, ready says so: %s" % _n)
+_git = cp.git
+cp.git = lambda *a: "abc" if a[0] == "rev-parse" else (
+    "Core.lua\nMedia/badge.tga\ntests/visual/golden/party-details-own.png\ntests/visual/golden/party-group-frames.png\n")
+_dp, _bw, _ch, _all = (cp.changed_ui("173-alpha", "174-alpha", s) for s in ("Details panel", "Bag window", "Chat", None))
+cp.git = _git
+check(_dp == ["Media/badge.tga", "tests/visual/golden/party-details-own.png"] and _bw == ["Media/badge.tga"]
+      and _ch == ["Core.lua", "Media/badge.tga"] and len(_all) == 4,
+      "curseforge: a screen's changes are only the files that draw it and Media (the group frames are on no card): "
+      "%s %s %s" % (_dp, _bw, _ch))
+_p = cp.problems(PAGE, [dict(g, madeFrom="yesterday") if g.get("card") else g for g in GALLERY], DESCRIPTION,
+                 pkgmeta=PKGMETA)
+check(any("madeFrom must name the version" in p for p in _p) and any("'yesterday' is not a version" in p for p in _p),
+      "curseforge: a made card needs madeFrom, the version its screenshot was taken on: %s" % _p)
+_live = {"gallery": [{"id": 7, "title": "Why isn't someone ready?", "description": "x", "featured": False}]}
+_g3 = [g for g in GALLERY if g["file"] == "images/03-why.png"][0]
+_r = [c.get("note") for c in cp.diff(PAGE, [dict(_g3, liveId=7, liveFrom="169-alpha", madeFrom="173-alpha")], DESCRIPTION,
+                                 _live) if (c.get("note") or "").startswith("replace")]
+_same3 = [c.get("note") for c in cp.diff(PAGE, [dict(_g3, liveId=7, liveFrom="173-alpha", madeFrom="173-alpha")],
+                                     DESCRIPTION, _live) if (c.get("note") or "").startswith("replace")]
+check(_r == ["replace images/03-why.png: the page shows the one made on 169-alpha, the repo's is made on 173-alpha "
+             "(upload the new one, then delete id 7)"] and _same3 == [],
+      "curseforge: a card made again since the page's copy is a replacement in the diff: %s" % _r)
 
 
 def _fail(u):

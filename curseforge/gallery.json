@@ -20,6 +20,8 @@
   {
     "file": "images/03-why.png",
     "liveId": 2344831,
+    "liveFrom": "169-alpha",
+    "madeFrom": "173-alpha",
     "title": "Why isn't someone ready?",
     "description": "Any player's gear, talents, add-ons, food and bags in one panel.",
     "card": {
@@ -32,6 +34,8 @@
   {
     "file": "images/04-talents.png",
     "liveId": 2344835,
+    "liveFrom": "169-alpha",
+    "madeFrom": "173-alpha",
     "title": "Talents and the trainer",
     "description": "Unspent talent points and the trees as the game draws them.",
     "card": {
@@ -44,6 +48,8 @@
   {
     "file": "images/05-bags.png",
     "liveId": 2345675,
+    "liveFrom": "173-alpha",
+    "madeFrom": "173-alpha",
     "title": "What's in their bags",
     "description": "Click a Bags row to see what a player carries.",
     "card": {

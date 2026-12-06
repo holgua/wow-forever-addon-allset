@@ -1,5 +1,5 @@
 """The gallery images of AllSet's CurseForge page (curseforge/gallery.json), made from in-game screenshots
-(Holger, 6 Dec 2026: the deployment skill, .claude/skills/deploy/SKILL.md; new ones only when the UI changed).
+(Holger, 6 Dec 2026: the deployment skill, .claude/skills/deploy/SKILL.md; new ones only for the cards whose screen changed).
 
 Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
 screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
