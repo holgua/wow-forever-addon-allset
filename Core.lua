@@ -168,10 +168,8 @@ end
 function PR.Look(guid)
     local state = PR.State(guid)
     if state == "installed" then
-        -- the last add-on row held counts while a newer one is on its way: checking only with none held
-        if #PR.Required() > 0 and not PR.HasRow(guid, "addons") and PR.RowStatus(guid, "addons") == "pending" then
-            return "checking"
-        end
+        -- a row a rule reads still on its way, none held: checking (PR.RuleRowPending)
+        if PR.RuleRowPending(guid) then return "checking" end
         if PR.NotReady(guid) then return "notready" end
     end
     return state
@@ -237,7 +235,7 @@ function PR.OnSeen(guid, version, checkId, isHello)
         -- the result, and a check whose line said "Not installed" gets a line about this player.
         if check.done and checkId == check.id then
             PR.last = PR.Summary(check.roster)
-            late = before == "no" and not check.auto
+            late = (before == "no" or (check.blocked and before ~= "yes")) and not check.auto
         end
     end
     if checkId and checkId ~= "" and not (check and check.id == checkId) then
@@ -315,7 +313,8 @@ PlayerLine = function(guid, required)
     local allset = PR.Get(guid, "allset.state")
     local v = PR.NotReadyInfo(guid)
     if allset == "yes" and v then
-        PR.Print(name .. " has AllSet. " .. PR.NotReadyText(v) .. ". " .. PR.PostLink())
+        local text = PR.NotReadyText(v)          -- "no Ankh" starts a sentence here: "No Ankh"
+        PR.Print(name .. " has AllSet. " .. text:sub(1, 1):upper() .. text:sub(2) .. ". " .. PR.PostLink())
     elseif allset == "yes" then
         PR.Print(name .. (required and " has AllSet and the required add-ons." or " has AllSet."))
     elseif allset == "no" then
@@ -438,10 +437,16 @@ function PR.FinishCheck(id)
     if not check or check.id ~= id or check.done then return end
     check.done = true
     local now = GetTime()
+    -- The game refused a message for lockdown during the wait (restricted content): the silence says nothing about who
+    -- has AllSet. Nobody becomes No AllSet and no rows are forgotten; those never heard from stay Checking, and an
+    -- answer after the lockdown gets its line (PR.OnSeen). Before 6 Dec 2026 every AllSet showed as Not installed.
+    check.blocked = PR.lockdownAt ~= nil and PR.lockdownAt >= check.at
     local inGroup = {}
     for _, m in ipairs(PR.Roster()) do inGroup[m.guid] = true end
     for guid in pairs(check.pending) do
-        if inGroup[guid] then                             -- players who left during the wait are forgotten
+        if check.blocked then
+            if inGroup[guid] then PR.Put(guid, "check.answer", "noanswer", "local") end
+        elseif inGroup[guid] then                         -- players who left during the wait are forgotten
             if PR.Get(guid, "allset.state") ~= "no" then
                 PR.Put(guid, "allset.state", "no", "local")
                 PR.Put(guid, "check.badgeSince", now, "local")
@@ -453,7 +458,11 @@ function PR.FinishCheck(id)
     PR.last = PR.Summary(check.roster)
     if not check.shared then PR.QueryAgain(id, 1) end
     if not check.auto then
-        PR.Print(PR.SummaryLine(PR.last))
+        PR.Print((check.blocked and "add-on messages are blocked here. Last known: " or "") .. PR.SummaryLine(PR.last))
+        -- a player still Checking gets one line once it is known
+        for _, m in ipairs(check.roster) do
+            if PR.Look(m.guid) == "checking" and PR.IsOnline(m.unit) then PR.Put(m.guid, "check.watch", "checking", "local") end
+        end
     else
         for _, m in ipairs(check.roster) do
             if check.focus[m.guid] and PR.IsOnline(m.unit) then
@@ -501,13 +510,18 @@ end
 
 -- Counts and names for the chat lines
 function PR.Summary(roster)
-    local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {}, required = #PR.Required() }
+    local s = { total = #roster, installed = 0, missing = {}, offline = {}, notready = {}, checking = {},
+                required = #PR.Required() }
     for _, m in ipairs(roster) do
         PR.RefreshItemNames(m.guid)         -- the levels and qualities Condition's age needs (Wear.lua)
         local state = PR.Look(m.guid)
         local name = PR.Get(m.guid, "game.displayName") or m.name or m.unit
-        if state == "installed" or (state == "checking" and PR.Get(m.guid, "allset.state") == "yes") then
+        if state == "installed" then
             s.installed = s.installed + 1
+        elseif state == "checking" then
+            -- has AllSet, a row a rule reads still on its way; or no answer yet (a blocked check, PR.FinishCheck)
+            if PR.Get(m.guid, "allset.state") == "yes" then s.installed = s.installed + 1 end
+            s.checking[#s.checking + 1] = name
         elseif state == "notready" then
             s.installed = s.installed + 1
             local v = PR.NotReadyInfo(m.guid)
@@ -533,18 +547,19 @@ end
 
 -- Only you see this line
 function PR.SummaryLine(s)
-    local andAddOns = (s.required > 0 and #s.notready == 0) and " and the required add-ons" or ""
-    if #s.missing == 0 and #s.offline == 0 and #s.notready == 0 then
+    local andAddOns = (s.required > 0 and #s.notready == 0 and #s.checking == 0) and " and the required add-ons" or ""
+    if #s.missing == 0 and #s.offline == 0 and #s.notready == 0 and #s.checking == 0 then
         return ("all %d have AllSet%s."):format(s.total, andAddOns)
     end
     local parts = {}
-    if #s.missing == 0 and #s.offline == 0 then
+    if #s.missing == 0 and #s.offline == 0 and s.installed == s.total then
         parts[1] = ("all %d have AllSet."):format(s.total)
     else
         parts[1] = ("%d of %d have AllSet%s."):format(s.installed, s.total, andAddOns)
     end
     if #s.missing > 0 then parts[#parts + 1] = "Not installed: " .. table.concat(s.missing, ", ") .. "." end
     if #s.notready > 0 then parts[#parts + 1] = "Not ready: " .. NotReadyText(s.notready) .. "." end
+    if #s.checking > 0 then parts[#parts + 1] = "Checking: " .. table.concat(s.checking, ", ") .. "." end
     if #s.offline > 0 then parts[#parts + 1] = "Offline: " .. table.concat(s.offline, ", ") .. "." end
     if #s.missing > 0 or #s.notready > 0 then parts[#parts + 1] = PR.PostLink() end
     return table.concat(parts, " ")
@@ -594,7 +609,7 @@ end
 -- What everyone in the group sees after "Post to group": one or more lines, each at most 255 characters
 function PR.PostLines(s)
     if #s.missing == 0 and #s.notready == 0 then
-        local what = s.required > 0 and "AllSet and the required add-ons." or "AllSet."
+        local what = (s.required > 0 and #s.checking == 0) and "AllSet and the required add-ons." or "AllSet."
         if #s.offline > 0 then return { CHAT_TAG .. "everyone online has " .. what } end
         return { CHAT_TAG .. "everyone has " .. what }
     end

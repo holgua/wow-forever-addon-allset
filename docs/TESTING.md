@@ -8,7 +8,7 @@
 
 ### The areas (`tests/areas/`)
 
-- **`group_check.py`**: who has AllSet in a party, a raid of 40 and alone; automatic checks (joins, players coming online, installs, one query per join) and `/allset`; the chat lines and `[Post to group]`; offline and AFK; checks in combat and restricted content (`PR.Later`); unknown messages; two checkers at once; names never cut.
+- **`group_check.py`**: who has AllSet in a party, a raid of 40 and alone; automatic checks (joins, players coming online, installs, one query per join) and `/allset`; the chat lines and `[Post to group]`; offline and AFK; checks in combat and restricted content (`PR.Later`); unknown messages; two checkers at once; names never cut; rows that arrive after the 3 s wait (Checking in the line, one line once known), `/allset` in restricted content (nobody Not installed, rows kept).
 - **`addons.py`**: required add-ons and the AddOns rows (Required and Others, each add-on once, modules and libraries left out), long names, changes without a re-check.
 - **`talents.py`**: unspent talent points sent with the fingerprints and judged on the checker; the layers (state, rules and display apart, the panel working with no rules and no game API).
 - **`bags_equipment.py`**: bag space per bag type, every equipment slot with item ID, item level and durability, class reagents, readiness from Condition.
