@@ -6,6 +6,7 @@ import copy
 import importlib.util as _ilu
 import io
 import json
+import re
 import tempfile
 import zipfile
 
@@ -285,3 +286,13 @@ with tempfile.TemporaryDirectory() as _d:
                              "WoWScrnShot_120626_201530.jpg", ""])
           == ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"],
           "curseforge: only the screenshots the run took are staged, by their time")
+
+# read_live.js turns the console's relation type numbers (seen 6 Dec 2026: Pawn and Questie as 2) into the names
+# page.json uses, so the diff compares them instead of stopping
+with open(os.path.join(REPO, "curseforge", "read_live.js"), encoding="utf-8") as _f:
+    _js = _f.read()
+_m = re.search(r"const relationType = \{([^}]*)\}", _js)
+_js_types = dict(re.findall(r"(\d+): \"(\w+)\"", _m.group(1))) if _m else {}
+check(_js_types.get("2") == "optionalDependency" and _js_types.get("3") == "requiredDependency"
+      and set(cp.RELATION_TYPES) <= set(_js_types.values()),
+      "curseforge: read_live.js names every relation type page.json can use, 2 as optionalDependency: %s" % _js_types)
