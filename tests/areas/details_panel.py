@@ -24,7 +24,9 @@ check(o is not None and dp is not None, "details: the minimap button opens your 
 check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.82, 0),
       "details: the name alone in gold: %r" % dp["title"])
 check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
-      and dp["sub2"] == "Westfall", "details: level and class, then the location: %r %r" % (dp["sub1"], dp["sub2"]))
+      and dp["sub2"] == "|cffff4d4dReady-adjacent|r in Westfall",
+      "details: level and class, then the readiness phrase in its grade's colour leading the location (a rule fails "
+      "here: red, below 50): %r %r" % (dp["sub1"], dp["sub2"]))
 check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
@@ -970,7 +972,8 @@ check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate"
 wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None)])
 wu.clients[SOLO].execute("SetPortraitTexture = nil")
 click_minimap(wu, SOLO)
-check(wu.details(SOLO)["sub2"] == "Location unknown", "details: no zone: Location unknown: %r" % wu.details(SOLO)["sub2"])
+check(wu.details(SOLO)["sub2"] == "|cffff9933Ready enough, I suppose|r, location unknown",
+      "details: no zone: the phrase, then location unknown: %r" % wu.details(SOLO)["sub2"])
 pu = wu.g(SOLO).AllSetDetailsPanel.portrait
 check(pu.tex == "Interface\\TargetingFrame\\UI-Classes-Circles"
       and (pu.tcL, pu.tcR, pu.tcT, pu.tcB) == (0, 0.25, 0.5, 0.75),

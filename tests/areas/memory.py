@@ -102,7 +102,9 @@ check(fd6.redraws == n6 and idle_calls == 0 and idle_reads <= 10,
 n6, r6, wc6 = fd6.redraws, reads6(), g6.WIDGET_CALLS
 wp6.members[5]["level"] = 30; wp6.sync_roster(frames=False); play(wp6, RL, 0.5)
 ch_reads, ch_calls = reads6() - r6, g6.WIDGET_CALLS - wc6
-check(fd6.redraws == n6 + 1 and ch_calls <= 300 and ch_reads <= 60,
+# 6 Dec 2026: 360 and 100 (300 and 60 before): the header's readiness phrase is worked out from every row the panel
+# shows and the rules (about 37 reads), and a new phrase can wrap the header's second line, which places the rows again
+check(fd6.redraws == n6 + 1 and ch_calls <= 360 and ch_reads <= 100,
       "performance: a level-up of the player shown in a raid of 40: one redraw, %d widget calls and %d cache reads "
-      "(budget 300 and 60; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
+      "(budget 360 and 100; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
 g6.PR.HideDetailsPanel()

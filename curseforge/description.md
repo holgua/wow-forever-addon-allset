@@ -16,7 +16,7 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 
 Type `/allset` before you head out or pull. One line in your chat, only you see it, sums up the group: who isn't ready and why, who doesn't have AllSet yet and who is offline.
 
-On the game's group frames, a round badge under each player's role icon shows where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that player says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
+On the game's group frames, a round badge under each player's role icon shows where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that player says how ready they are, in one of ten phrases from "Properly ready" down to "Technically present"; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
 
 A player isn't ready when:
 
@@ -27,7 +27,7 @@ A player isn't ready when:
 
 ## Why isn't someone ready?
 
-Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Tabs down its side switch to each player in your group.
+Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header says how ready the player is and where: "Kind of ready in Stormwind City". Tabs down its side switch to each player in your group. Point at the minimap button for your own: "You are properly ready".
 
 - **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.

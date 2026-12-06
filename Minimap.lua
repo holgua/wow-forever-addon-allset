@@ -1,6 +1,7 @@
 -- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a click opens your own
 -- panel (for now), with everything AllSet holds about you. Drag it around the minimap's edge; the position is saved.
--- Hidden only through PR.SetMinimapButton (a config UI to come). Display only: it decides nothing and reads no player state.
+-- Hidden only through PR.SetMinimapButton (a config UI to come). Display only: it decides nothing; its tooltip is
+-- your readiness phrase.
 local _, ns = ...
 local PR = ns.PR
 
@@ -41,14 +42,21 @@ local function FollowCursor()
     Place()
 end
 
+-- The minimap button's tooltip, one line (Holger, 6 Dec 2026): your readiness phrase, "You are kind of ready", the
+-- phrase in its grade's colour (Readiness.lua); "Checking..." while you have none (no grades: "AllSet")
+function PR.MinimapTooltipText()
+    local p = PR.ReadinessPhrase and PR.ReadinessPhrase(PR.myGUID or UnitGUID("player"))
+    if p then return "You are " .. PR.ColorText(p.text:sub(1, 1):lower() .. p.text:sub(2), PR.GRADE_TEXT[p.grade]) end
+    return PR.Grade and "Checking..." or "AllSet"
+end
+
 -- The tooltip, shared with the add-on menu next to the minimap
 function PR.ShowTooltip(owner, anchor, dragLine)
     GameTooltip:SetOwner(owner or UIParent, anchor or "ANCHOR_LEFT")
-    GameTooltip:SetText("AllSet")
     if dragLine then           -- the minimap button
-        GameTooltip:AddLine("Click: your details panel", 1, 1, 1)
-        GameTooltip:AddLine("Drag: move around the minimap", 1, 1, 1)
+        GameTooltip:SetText(PR.MinimapTooltipText(), 1, 1, 1)
     else                       -- the add-on menu
+        GameTooltip:SetText("AllSet")
         GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
     end
     GameTooltip:Show()

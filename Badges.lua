@@ -8,7 +8,7 @@
 -- dropped on 5 Dec 2026 because a clickable one took healers' clicks). What it means is told in the game's own unit
 -- tooltip: while the pointer is on the badge, AllSet adds its lines under the game's (PR.BadgeTooltipLines).
 -- It stays in combat: nothing of it can be clicked, and an insecure frame may be shown, hidden and anchored any time.
--- Display only: the state comes from PR.Look, the reasons from PR.NotReadyInfo.
+-- Display only: the state comes from PR.Look, the phrase from PR.ReadinessPhrase (Readiness.lua).
 local _, ns = ...
 local PR = ns.PR
 
@@ -166,7 +166,7 @@ end
 ---------------------------------------------------------------------------
 -- The tooltip: AllSet's lines under the game's own unit tooltip, while the pointer is on a badge
 ---------------------------------------------------------------------------
-local GREEN, YELLOW, RED, BLUE, GREY = { 0.25, 1, 0.25 }, { 1, 0.82, 0 }, { 1, 0.25, 0.25 }, { 0.4, 0.7, 1 }, { 0.6, 0.6, 0.6 }
+local GREEN, RED, BLUE, GREY = { 0.25, 1, 0.25 }, { 1, 0.25, 0.25 }, { 0.4, 0.7, 1 }, { 0.6, 0.6, 0.6 }
 
 -- "28 min", "1 h 5 min"; under a minute "less than 1 min"
 local function Minutes(seconds)
@@ -176,31 +176,31 @@ local function Minutes(seconds)
     return ("%d h %d min"):format(math.floor(m / 60), m % 60)
 end
 
--- The lines for one player: { { text, colour }, ... }. "Offline for 28 min" only when this client saw them go offline;
--- offline since before that, how long is unknown: "Offline".
+-- The colours a grade's text takes, the details panel's too (green, orange, red: Grades.lua's good, warn, bad)
+PR.GRADE_TEXT = { good = { 0.25, 0.9, 0.25 }, warn = { 1, 0.6, 0.2 }, bad = { 1, 0.3, 0.3 } }
+-- text in a { r, g, b } colour, for a line that mixes colours
+function PR.ColorText(text, c)
+    return ("|cff%02x%02x%02x%s|r"):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
+                                           math.floor(c[3] * 255 + 0.5), text)
+end
+
+-- The line for one player (Holger, 6 Dec 2026): { { text, colour } }, one line, no name (the game's lines above have
+-- it). With AllSet: the readiness phrase in its grade's colour (Readiness.lua), "As ready as it gets"; why a player is
+-- not ready is in the details panel. Without a phrase: "No AllSet", "Checking...", "Offline for 28 min" (only when
+-- this client saw them go offline; offline since before that, how long is unknown: "Offline").
 function PR.BadgeTooltipLines(guid)
     local state = PR.Look(guid)
-    if state == "installed" then return { { "AllSet: Ready", GREEN } } end
-    if state == "missing" then return { { "AllSet: Not installed", RED } } end
-    if state == "checking" then return { { "AllSet: Checking...", BLUE } } end
-    if state == "offline" then
-        local e = PR.CacheEntry(guid, "game.status")
-        if e and e.updatedAt and e.enteredAt and e.updatedAt > e.enteredAt then
-            return { { "AllSet: Offline for " .. Minutes(GetTime() - e.updatedAt), GREY } }
-        end
-        return { { "AllSet: Offline", GREY } }
+    local p = PR.ReadinessPhrase and PR.ReadinessPhrase(guid)
+    if p then return { { p.text, PR.GRADE_TEXT[p.grade] } } end
+    if state == "installed" then return { { "Has AllSet", GREEN } } end         -- without rules
+    if state == "notready" then return { { "Not ready", RED } } end
+    if state == "missing" then return { { "No AllSet", RED } } end
+    if state == "checking" then return { { "Checking...", BLUE } } end
+    local e = PR.CacheEntry(guid, "game.status")
+    if e and e.updatedAt and e.enteredAt and e.updatedAt > e.enteredAt then
+        return { { "Offline for " .. Minutes(GetTime() - e.updatedAt), GREY } }
     end
-    local lines = { { "AllSet: Not ready", YELLOW } }
-    local v = PR.NotReadyInfo(guid)
-    if v then
-        for _, x in ipairs(v.problems or {}) do
-            lines[#lines + 1] = { x.name .. ": " .. PR.AddOnStateInfo(x.letter).label, RED }
-        end
-        if v.points then lines[#lines + 1] = { PR.TalentPointsText(v.points), RED } end
-        if v.durability then lines[#lines + 1] = { PR.DurabilityText(v.durability), RED } end
-        if v.reagent then lines[#lines + 1] = { "No " .. v.reagent, RED } end
-    end
-    return lines
+    return { { "Offline", GREY } }
 end
 
 -- The badge under the pointer on this group frame, or nil

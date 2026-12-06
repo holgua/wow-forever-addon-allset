@@ -13,8 +13,9 @@ mb = g37.PR.MinimapButton()
 check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
 check(saved(g37, "minimapAngle") is None and saved(g37, "minimapHidden") is None, "minimap: nothing saved until the button is moved or hidden")
 mb.sc.OnEnter(mb)
-check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel", "Drag: move around the minimap"],
-      "minimap: tooltip: %r" % list(g37.GameTooltip.lines.values()))
+# One line, your readiness phrase in its grade's colour (Holger, 6 Dec 2026), also before any check
+check(list(g37.GameTooltip.lines.values()) == ["You are |cff40e640properly ready|r"],
+      "minimap: tooltip: your readiness phrase alone: %r" % list(g37.GameTooltip.lines.values()))
 g37.AllSet_OnAddonCompartmentEnter(None, None)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in the group has AllSet"],
       "minimap: the add-on menu's tooltip has no drag line: %r" % list(g37.GameTooltip.lines.values()))

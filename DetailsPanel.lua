@@ -47,8 +47,8 @@ end
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 local NEUTRAL = { 0.45, 0.45, 0.45 }       -- a bar with no target to meet (Others), or no grade: full and grey
-local GREEN_TEXT, RED_TEXT = { 0.25, 0.9, 0.25 }, { 1, 0.3, 0.3 }                            -- coloured text
-local ORANGE_TEXT = { 1, 0.6, 0.2 }
+local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
+local ORANGE_TEXT = PR.GRADE_TEXT.warn
 local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
 
 -- Colours come from grades (Grades.lua, the rules layer): the panel turns "good", "warn" and "bad" into a colour and
@@ -1202,6 +1202,16 @@ local function Tabs(open)
     return tabs, stamp
 end
 
+-- The header's second line: the readiness phrase in its grade's colour leading the location (Holger's option D, 6 Dec
+-- 2026): "Properly ready in Stormwind City", "Ready-adjacent, location unknown"; without a phrase (Checking, no
+-- AllSet, Offline, no grades) the location alone, "Westfall", "Location unknown"
+local function Location(guid, zone)
+    local p = PR.ReadinessPhrase and PR.ReadinessPhrase(guid)
+    if not p then return zone or "Location unknown" end
+    local phrase = PR.ColorText(p.text, PR.GRADE_TEXT[p.grade])
+    return zone and (phrase .. " in " .. zone) or (phrase .. ", location unknown")
+end
+
 -- Everything the details panel shows for one player, or nil if they are not in the group any more
 local model = { groups = {} }
 function PR.DetailsPanelModel(guid)
@@ -1217,7 +1227,7 @@ function PR.DetailsPanelModel(guid)
     model.figureGear = gear and gear.fp
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
-    model.sub2 = state.zone or "Location unknown"
+    model.sub2 = Location(guid, state.zone)
     g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid),
                                          EquipmentGroup(guid), nil
     model.tabs, model.tabsStamp = Tabs(guid)
