@@ -8,7 +8,7 @@
 -- Each result is Pass, Fail or Skipped (a step that couldn't look: the character window not opened, not in a group).
 -- The last run is kept in the saved variable AllSetSelfTest, written by the game on the next /reload or logout, with
 -- each screen's place and every piece drawn on it (scripts/selftest_report.py compares them with the fake client's).
--- "/allset selftest shots" also takes a screenshot of each screen (the game's Screenshots folder).
+-- Every run takes a screenshot of each screen (the game's Screenshots folder), its window kept open until the game took it.
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local _, ns = ...
 local PR = ns.PR
@@ -66,13 +66,18 @@ local function Piece(o, kind)
         tostring(layer or ""), tostring(strata), tostring(level), art, Plain(text or ""))
 end
 
--- A screenshot of the screen just checked (shots on), and the screen's place, for the saved run
+-- A screenshot of the screen just checked (every run, Holger, 6 Dec 2026: "it simply always runs"), and the screen's
+-- place, for the saved run
 local function Screen(name, frame)
-    local shot
-    if run.shots and Screenshot then
+    -- one screenshot per step (a step's screens are all open at once); the step's window stays open until the game
+    -- says the picture is taken (SCREENSHOT_SUCCEEDED, in game 6 Dec 2026: shots taken while the next step closed the
+    -- window caught nothing of AllSet's, and the game dropped those taken within the same second)
+    local shot = run.stepShot
+    if Screenshot and not shot then
         Screenshot()
         run.shots = run.shots + 1
         shot = run.shots
+        run.stepShot, run.shotPending = shot, true
     end
     local r = Rect(frame)
     local s = { name = name, shot = shot, at = time and time() or 0 }
@@ -488,8 +493,8 @@ Step({ name = "Talent window",
             end
         end
         if not any then Skip("Talent icons of another class: no other class's trees here") end
-        PR.HideDetailsPanel()
-    end })
+    end,
+    after = function() PR.HideDetailsPanel() end })
 
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 Step({ name = "Changelog window",
@@ -606,9 +611,16 @@ local watch = CreateFrame("Frame")
 watch:SetScript("OnEvent", function(_, event, addon, what)
     if not run then return end
     if event == "PLAYER_REGEN_DISABLED" then return PR.SelfTestStop("a fight started") end
+    if event == "SCREENSHOT_SUCCEEDED" or event == "SCREENSHOT_FAILED" then
+        if event == "SCREENSHOT_FAILED" then run.shotsFailed = (run.shotsFailed or 0) + 1 end
+        run.shotPending = nil
+        return
+    end
     run.blocked[#run.blocked + 1] = { event = event, addon = tostring(addon), what = tostring(what) }
 end)
-local WATCHED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_REGEN_DISABLED" }
+local WATCHED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_REGEN_DISABLED", "SCREENSHOT_SUCCEEDED",
+                  "SCREENSHOT_FAILED" }
+local SHOT_LIMIT = 3      -- seconds a step waits for its screenshot
 
 local function Finish(stopped)
     if not run then return end
@@ -620,6 +632,11 @@ local function Finish(stopped)
     end
     Report(#mine == 0, #mine == 0 and ("Taint and blocked actions: none of AllSet's during the run%s"):format(
         others > 0 and (", %d of other add-ons'"):format(others) or "") or ("Taint and blocked actions: %s"):format(List(mine)))
+    if (run.shots or 0) > 0 then
+        local failed = run.shotsFailed or 0
+        Report(failed == 0, failed == 0 and ("Screenshots: %d, each taken with its window open"):format(run.shots)
+            or ("Screenshots: %d of %d not taken"):format(failed, run.shots))
+    end
     if stopped then Report(false, ("Stopped at %s: %s; the results so far"):format(run.stepName or "the start", stopped)) end
     local counts = { pass = 0, fail = 0, skip = 0 }
     for _, r in ipairs(run.results) do counts[r.status] = counts[r.status] + 1 end
@@ -638,18 +655,19 @@ function PR.SelfTestStop(why) if run then Finish(why) end end
 
 local function Clock() return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0 end
 
-function PR.SelfTest(arg)
+function PR.SelfTest()
     if run then return PR.Print("The self-test is still running.") end
     if InCombatLockdown and InCombatLockdown() then
         return PR.Print("No self-test in combat: it opens windows. Try again after the fight.")
     end
     run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (PR.selfTestWatched or {}) }
     PR.selfTestWatched = run.watched
-    run.shots = (arg == "shots") and 0 or nil
+    run.shots = 0
     run.header = Header()
     for _, e in ipairs(WATCHED) do watch:RegisterEvent(e) end
     local i, waited = 0, 0
-    local function Next()
+    local Next, AfterShot
+    function Next()
         if not run then return end
         local s
         if waited == 0 then
@@ -683,6 +701,17 @@ function PR.SelfTest(arg)
             ok, err = pcall(s.check)
         end
         if not ok then Report(false, ("%s: stopped, %s"):format(s.name, tostring(err))) end
+        AfterShot(s, t0)
+    end
+    -- the step's screenshot taken (or given up on), then its after() closes what it opened
+    function AfterShot(s, t0, waitedShot)
+        if not run then return end
+        waitedShot = waitedShot or 0
+        if run.shotPending and waitedShot < SHOT_LIMIT then
+            return C_Timer.After(TICK, function() AfterShot(s, t0, waitedShot + TICK) end)
+        end
+        if run.shotPending then run.shotsFailed = (run.shotsFailed or 0) + 1 end
+        run.shotPending, run.stepShot = nil, nil
         if run and s.after then
             local okAfter, errAfter = pcall(s.after)
             if not okAfter then Report(false, ("%s: stopped, %s"):format(s.name, tostring(errAfter))) end
