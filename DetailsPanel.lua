@@ -532,6 +532,7 @@ local function FoodTooltip(T, guid, tip, list)
         local low = tip.kind == "buff" and 0 or level - window
         T:AddLine(low > 1 and ("Each must be level %d to %d"):format(low, level)
                   or ("Each must be level %d or lower"):format(level), DIM, DIM, DIM, true)
+        T:AddLine(" ")
     end
     local counts, out, nCounts, nOut = {}, {}, 0, 0
     for _, it in ipairs(list.items) do
@@ -550,7 +551,8 @@ local function FoodTooltip(T, guid, tip, list)
         T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r" .. (e[2] and " (buff food)" or ""),
                         LevelText(it.level), 1, 1, 1, 1, 1, 1)
     end
-    if #out == 0 then return end
+    if #out == 0 then T:AddLine(" "); return end
+    T:AddLine(" ")
     T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
     for _, e in ipairs(out) do
         local it, why = e[1], e[2]
@@ -558,6 +560,7 @@ local function FoodTooltip(T, guid, tip, list)
         T:AddDoubleLine(name .. " ×" .. it.count, why == "h" and "not yet usable" or (LevelText(it.level) .. ", " .. WHY[why]),
                         GREY, GREY, GREY, GREY, GREY, GREY)
     end
+    T:AddLine(" ")
 end
 -- Healing and Mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why;
 -- grouped as his pick C, 6 Dec 2026): the rule once under the title, "Each must heal at least 10% of full health and
@@ -577,6 +580,7 @@ local function PotionTooltip(T, guid, tip, list)
         local level = PR.Get(guid, "game.level")
         if type(level) == "number" and level > 0 then rule = ("%s and be usable at level %d"):format(rule, level) end
         T:AddLine(rule, DIM, DIM, DIM, true)
+        T:AddLine(" ")
     end
     local items = PR.Get(guid, "game.items")
     local counts, out, nCounts, nOut = {}, {}, 0, 0
@@ -601,7 +605,8 @@ local function PotionTooltip(T, guid, tip, list)
         T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
                         share and ("%s %d%%"):format(w.verb, share) or LevelText(it.level), 1, 1, 1, 1, 1, 1)
     end
-    if #out == 0 then return end
+    if #out == 0 then T:AddLine(" "); return end
+    T:AddLine(" ")
     T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
     for _, e in ipairs(out) do
         local it, share, why = e[1], e[2], e[3]
@@ -611,7 +616,7 @@ local function PotionTooltip(T, guid, tip, list)
         elseif why == "h" then text = "not yet usable"
         else text = LevelText(it.level) .. ", " .. WHY[why] end
         T:AddDoubleLine(name .. " ×" .. it.count, text, GREY, GREY, GREY, GREY, GREY, GREY)
-    end
+    end    T:AddLine(" ")
 end
 -- Money with the game's coin icons, as the trainer shows it (Holger's pick A, 5 Dec 2026; "1g 29s 60c" until then):
 -- "1|Tgold|t 29|Tsilver|t 60|Tcopper|t", a coin left out at 0, "0|Tcopper|t" for nothing

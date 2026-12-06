@@ -1115,26 +1115,39 @@ w47b.run(2)
 asked = kinds_sent(w47b, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "foodList"),
       "tooltips: the mouse on the bar asks for that player's list alone, and it comes: %r" % asked)
+
+# Spacing of the grouped tooltips (Holger, 6 Dec 2026: the gaps of his approved picture were missing in the game): an empty
+# line after the rule, one before "Doesn't count", one above the bar's own two lines; the title and rule stay together.
+# Checked by line kind, not as whole lists, so a changed wording can't hide a lost gap.
+def spacing(t, doesnt, what):
+    i = next((n for n, x in enumerate(t) if x.startswith("Counts: ")), None)
+    check(i is not None and t[i - 1] == " " and t[i - 2] not in ("", " "),
+          "tooltips spacing: %s: an empty line between the rule and Counts, none between the title and the rule: %r" % (what, t))
+    d = next((n for n, x in enumerate(t) if x.startswith("Doesn't count")), None)
+    check((d is not None) == doesnt and (d is None or t[d - 1] == " "), "tooltips spacing: %s: an empty line before Doesn't count: %r" % (what, t))
+    check(t[-3:] == [" ", " ", " "] and t[-4] != " ", "tooltips spacing: %s: an empty line above the bar's two: %r" % (what, t))
 t = tip_now(w47b, LEAD)
-check(t == ["Plain food", "Each must be level 5 to 20", "Counts: 17",
+check(t == ["Plain food", "Each must be level 5 to 20", " ", "Counts: 17",
             "|cffffffffItem 3220|r |cffffffff×3|r (buff food)  level 15", "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
-            "Doesn't count: 20", "Item 4540 ×20  level 1, too low", " ", " "],
+            " ", "Doesn't count: 20", "Item 4540 ×20  level 1, too low", " ", " ", " "],
       "tooltips: once here, the tooltip fills again by itself: the rule, what counts with its count and level (plain food with the "
       "buff food, its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
 check(g47b.PR.barScale.value == 17 and g47b.PR.barScale.shown, "tooltips: the Plain food scale marks plain food and "
       "buff food together, what its colour says (%r)" % g47b.PR.barScale.value)
 check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
       "tooltips: food's scale runs from 0 to 20 or more")
+spacing(t, True, "Plain food")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
 # In plain words (Holger, 4 Dec 2026, after user tests): the rule once under the title with the number for this player
 # (940 health: 94), what one potion heals, then why each other one doesn't count; Healthstones left out: not potions
-check(t == ["Healing potions", "Each must heal at least 10% of full health and be usable at level 20",
-            "Counts: 2", "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", "Doesn't count: 6",
-            "Item 1710 ×1  not yet usable", "Item 118 ×5  heals 9%", " ", " "],
+check(t == ["Healing potions", "Each must heal at least 10% of full health and be usable at level 20", " ",
+            "Counts: 2", "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", " ", "Doesn't count: 6",
+            "Item 1710 ×1  not yet usable", "Item 118 ×5  heals 9%", " ", " ", " "],
       "tooltips: healing potions, from the same list without asking again: the rule with this player's number, "
       "what one potion heals; each group strongest first, one under 10%% says what it heals, one above the player's level is not yet usable, "
       "a Healthstone isn't listed: %r" % t)
+spacing(t, True, "Healing potions")
 check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more left",
       "tooltips: potions' scale runs from 0 to 5 or more left, the bar's words")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
@@ -1194,8 +1207,8 @@ gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
 w_pot.run(2)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[2:7] == ["Counts: 6", "|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
-                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", "Doesn't count: 3", "Item 118 ×3  heals 8%"],
+check(t[3:8] == ["Counts: 6", "|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
+                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", " ", "Doesn't count: 3"],
       "potions: the leader's tooltip says what one of each potion heals: %r" % t)
 gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 # The number in the rule is the leader's view of Borin's maximum health; unknown (secret, or never said): no number
@@ -1224,14 +1237,16 @@ gm.PR.ShowDetailsPanel(w_mana.guid(_cira)); w_mana.run(1)
 tip_lines(w_mana, LEAD, "Consumables/Mana potions"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Mana potions")
 check(t[0] == "Mana potions" and t[1] == "Each must restore at least 10% of full mana and be usable at level 19"
-      and all(" restores " in x for x in t[3:-2]) and "Counts: 6" in t and not any(x.startswith("Doesn't count") for x in t),
+      and all(" restores " in x for x in t[4:-4]) and "Counts: 6" in t and not any(x.startswith("Doesn't count") for x in t),
       "potions: mana potions say restores, of full mana, with the number: %r %r" % (t, gm.PR.Get(w_mana.guid(_cira), "game.manaMax")))
+spacing(t, False, "Mana potions")
 gm.GameTooltip.Hide(gm.GameTooltip)
 tip_lines(w_mana, LEAD, "Consumables/Drinks"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Drinks")
 check(t[0] == "Drinks" and t[1].startswith("Each must be level ") and any(x.startswith("Counts: ") for x in t)
       and any("Item 1205" in x or "Melon" in x for x in t),
       "drinks: the rule, then Counts and Doesn't count as the potions' tooltips have them: %r" % t)
+spacing(t, False, "Drinks")
 gm.GameTooltip.Hide(gm.GameTooltip)
 t = tip_lines(w_mana, LEAD, "Consumables/Healing potions")
 check(t[1].startswith("Each must heal at least 10% of full health") and "Counts: 0" in t and not any(x.startswith("Doesn't count") for x in t) and "Item 5512" not in " ".join(t),
@@ -1239,8 +1254,9 @@ check(t[1].startswith("Each must heal at least 10% of full health") and "Counts:
 gm.GameTooltip.Hide(gm.GameTooltip)
 
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t == ["Buff food", "Each must be level 20 or lower", "Counts: 3",
-            "|cffffffffItem 3220|r |cffffffff×3|r  level 15", " ", " "], "tooltips: buff food: %r" % t)
+check(t == ["Buff food", "Each must be level 20 or lower", " ", "Counts: 3",
+            "|cffffffffItem 3220|r |cffffffff×3|r  level 15", " ", " ", " "], "tooltips: buff food: %r" % t)
+spacing(t, False, "Buff food")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Bags/Bags")
@@ -1264,14 +1280,14 @@ w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
 t = tip_lines(w47b, LEAD, "Consumables/Plain food")
-check(t[4] == "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
+check(t[5] == "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
       "tooltips: while the new list is on its way, the last one held is shown, not Checking...: %r" % t)
 start = len(w47b.sent)
 w47b.run(2)
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"],
       "tooltips: the list held is shown and the new one is still asked for: %r" % kinds_sent(w47b, start))
 t = tip_now(w47b, LEAD)
-check(t[4] == "|cffffffffItem 4542|r |cffffffff×13|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
+check(t[5] == "|cffffffffItem 4542|r |cffffffff×13|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 # Your own panel: your own lists, nothing sent
 start = len(w47b.sent)
@@ -1730,3 +1746,4 @@ check(redraws5() == n5, "redraw on change: Borin's level-up doesn't redraw Cira'
 gr5.PR.HideDetailsPanel()
 n5 = redraws5(); play(wr5, LEAD, 3)
 check(redraws5() == n5, "redraw on change: a closed panel draws nothing")
+
