@@ -508,32 +508,49 @@ local function GameName(items, id)
     local it = items and items[id]
     if it then return it.name end
 end
+-- Food and drink grouped as the potions are (Holger, 6 Dec 2026: "the new ones are better"): the rule once in light grey
+-- ("Each must be level 5 to 20", "Each must be level 20 or lower" for buff food, which is never too low), a green
+-- "Counts: 17", each item that counts, name and count on the left, "level 15" on the right, highest level first; plain
+-- food lists the buff food with it, "(buff food)", as its colour counts it (Holger's pick A, 5 Dec 2026); then a grey
+-- "Doesn't count: 22", each with why: "not yet usable" (a higher level than the player) or "level 1, too low". No rule
+-- line without rules or while the level is unknown.
+local function LevelText(req) return Level(req):lower() end
+local function ByLevel(a, b)
+    if (a[1].level or 0) ~= (b[1].level or 0) then return (a[1].level or 0) > (b[1].level or 0) end
+    return a[1].itemID < b[1].itemID
+end
 local function FoodTooltip(T, guid, tip, list)
     local items = PR.Get(guid, "game.items")
-    local any, out = false, false
-    for _, it in ipairs(list.items) do
-        local why = it[tip.kind] and Fit(guid, it)
-        if it[tip.kind] and not why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(it.level), 1, 1, 1, 1, 1, 1)
-            any = true
-        elseif why then out = true end
+    local level, window = PR.Get(guid, "game.level"), PR.FOOD_LEVEL_WINDOW
+    if type(level) == "number" and level > 0 and window then
+        local low = tip.kind == "buff" and 0 or level - window
+        T:AddLine(low > 1 and ("Each must be level %d to %d"):format(low, level)
+                  or ("Each must be level %d or lower"):format(level), DIM, DIM, DIM, true)
     end
-    if not any then T:AddLine("None", GREY, GREY, GREY) end
-    if tip.kind == "food" then          -- the colour counts the buff food too (Holger's pick A, 5 Dec 2026)
-        local food = FoodCounts(guid)
-        if food and food.known and food.buff > 0 then
-            T:AddDoubleLine("With buff food", tostring(FoodForColor(food)), 1, 0.82, 0, 1, 1, 1)
+    local counts, out, nCounts, nOut = {}, {}, 0, 0
+    for _, it in ipairs(list.items) do
+        local plain = it[tip.kind]
+        local with = tip.kind == "food" and it.buff       -- plain food counts the buff food too
+        if plain or with then
+            local why = Fit(guid, it)
+            if why then out[#out + 1] = { it, why }; nOut = nOut + it.count
+            else counts[#counts + 1] = { it, with and not plain }; nCounts = nCounts + it.count end
         end
     end
-    if not out then return end
-    T:AddLine("Not counted", 1, 0.82, 0)
-    for _, it in ipairs(list.items) do
-        local why = it[tip.kind] and Fit(guid, it)
-        if why then
-            local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
-            T:AddDoubleLine(name .. " ×" .. it.count, Level(it.level) .. ", " .. WHY[why],
-                            GREY, GREY, GREY, GREY, GREY, GREY)
-        end
+    table.sort(counts, ByLevel); table.sort(out, ByLevel)
+    T:AddLine("Counts: " .. nCounts, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+    for _, e in ipairs(counts) do
+        local it = e[1]
+        T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r" .. (e[2] and " (buff food)" or ""),
+                        LevelText(it.level), 1, 1, 1, 1, 1, 1)
+    end
+    if #out == 0 then return end
+    T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
+    for _, e in ipairs(out) do
+        local it, why = e[1], e[2]
+        local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
+        T:AddDoubleLine(name .. " ×" .. it.count, why == "h" and "not yet usable" or (LevelText(it.level) .. ", " .. WHY[why]),
+                        GREY, GREY, GREY, GREY, GREY, GREY)
     end
 end
 -- Healing and Mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why;
@@ -576,7 +593,7 @@ local function PotionTooltip(T, guid, tip, list)
     for _, e in ipairs(counts) do
         local it, share = e[1], e[2]
         T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                        share and ("%s %d%%"):format(w.verb, share) or Level(it.level), 1, 1, 1, 1, 1, 1)
+                        share and ("%s %d%%"):format(w.verb, share) or LevelText(it.level), 1, 1, 1, 1, 1, 1)
     end
     if #out == 0 then return end
     T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
@@ -586,7 +603,7 @@ local function PotionTooltip(T, guid, tip, list)
         local text
         if why == "w" then text = ("%s %d%%"):format(w.verb, share)
         elseif why == "h" then text = "not yet usable"
-        else text = Level(it.level) .. ", " .. WHY[why] end
+        else text = LevelText(it.level) .. ", " .. WHY[why] end
         T:AddDoubleLine(name .. " ×" .. it.count, text, GREY, GREY, GREY, GREY, GREY, GREY)
     end
 end
