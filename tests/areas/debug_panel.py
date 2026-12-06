@@ -33,8 +33,8 @@ w31.run(5)
 check(len(w31.sent) == 0 and len(w31.chat) == 0, "alone: nothing was sent, no add-on message, no chat")
 check(not any(l.endswith(": commands") for l in w31.prints(SOLO)), "/allset debug: no help printed")
 w31.slash(SOLO, "help")
-check(any(l.startswith("/allset debug  ") for l in w31.prints(SOLO)),
-      "help names /allset debug: %r" % w31.prints(SOLO))
+check(not any("/allset debug" in l for l in w31.prints(SOLO)),
+      "help does not list /allset debug: %r" % w31.prints(SOLO))
 w31b = World(party()[:3])
 w31b.slash(LEAD, ""); w31b.run(3.5)
 o = click_minimap(w31b, LEAD)
