@@ -749,6 +749,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wr = World(raid, raid=True)
     lead_r = raid[0]["name"]
     settle(wr, [lead_r])
+    # the rows the rules read arrive (a raid's asks take longer): until then the badges are Checking (PR.RuleRowPending,
+    # 6 Dec 2026), and this picture is about the raid after its check
+    wr.run(30)
+    wr.g(lead_r).NOW = wr.now
+    wr.g(lead_r).TICK()
     add("raid-group-frames", "Group frames: a raid of 40 after a check", unit_frames(wr, lead_r))
     add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", details(wr, lead_r, lead_r, "minimap"))
     gr = wr.g(lead_r)

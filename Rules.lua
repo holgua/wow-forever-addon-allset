@@ -226,6 +226,21 @@ function PR.NotReady(guid)
     return false
 end
 
+-- Whether a rule that is on waits for a row of this player's that the cache doesn't hold yet: none held and one
+-- announced (an answer carries the fingerprints, the row follows). Badges and chat lines show Checking until it is
+-- here, never a pass on a row not seen (6 Dec 2026: a slow answer gave "all 3 have AllSet and the required add-ons"
+-- for a player without Questie). The last row held counts while a newer one is on its way. Makes no garbage.
+function PR.RuleRowPending(guid)
+    for _, rule in ipairs(PR.DEFAULT_RULES) do
+        local item = rule.uses
+        if item and not PR.HasRow(guid, item) and PR.RowStatus(guid, item) == "pending" then
+            local s = PR.RuleSettings(rule.name)
+            if s.enabled ~= false and not (s.required and #s.required == 0) then return true end
+        end
+    end
+    return false
+end
+
 -- Every violation for this player, in rule order (an empty table when the player passes)
 function PR.Violations(guid)
     local out = {}

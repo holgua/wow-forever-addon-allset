@@ -353,3 +353,94 @@ try:
 except AssertionError as e:
     stuck_err = str(e)
 check_eq(stuck_err, "the group is still busy after 20 s", "harness: a group that never gets quiet stops settle() with an error")
+
+
+# 40. /allset never passes a player on rows it hasn't seen (6 Dec 2026, "does /allset do what we promise?"): rows that
+# arrive after the 3 s wait made the line say "all 3 have AllSet and the required add-ons" for a player without Questie,
+# and nothing followed. Now such a player is Checking in the line, and gets one line when the row is here.
+def slow_party():
+    p = party()[:3]
+    for m in p:
+        m["addons"] = {"Pawn": "loaded", "Questie": "loaded"}
+    p[0]["required"] = None                  # Pawn and Questie, as AllSet ships
+    p[1]["addons"] = {"Pawn": "loaded"}      # Borin: no Questie
+    return p
+
+
+w40 = World(slow_party(), net=dict(latency=(0.2, 1.0), seed=1))
+w40.slash(LEAD, "")
+w40.settle()
+lines40 = [l.replace("|cffffcc00AllSet|r: ", "") for l in w40.prints(LEAD)]
+check(lines40[0] == "all 3 have AllSet. Checking: Borin Stonehand.",
+      "slow rows: the line names the player whose add-ons row is on its way as Checking, no claim about the required "
+      "add-ons: %r" % lines40)
+check(lines40[1:] == ["Borin Stonehand has AllSet. Questie: Missing. " + LINK],
+      "slow rows: one line follows once the row is here: %r" % lines40[1:])
+check(w40.look(LEAD, "Borin Stonehand") == "notready" and w40.last(LEAD)["notready"] == ["Borin Stonehand"],
+      "slow rows: then not ready, and [Post to group] uses it")
+g40 = w40.g(LEAD)
+check(g40.PR.RuleRowPending(w40.guid("Borin Stonehand")) is False, "PR.RuleRowPending: false once the row is held")
+sum40 = w40.clients[LEAD].eval("""(function()
+    local s = { total = 3, installed = 3, missing = {}, offline = {}, checking = { "Cira Moonwhisper" }, required = 2,
+                notready = { { name = "Borin Stonehand", problems = { { name = "Questie", letter = "M" } } } } }
+    return PR.SummaryLine(s) end)()""".replace("PR.", "AllSet."))
+check(sum40 == "all 3 have AllSet. Not ready: Borin Stonehand (Questie: Missing). Checking: Cira Moonwhisper. " + LINK,
+      "summary line: Checking after Not ready: " + str(sum40))
+post40 = w40.clients[LEAD].eval("""AllSet.PostLines({ missing = {}, notready = {}, offline = {}, checking = { "X" },
+                                                     required = 2 })[1]""")
+check(post40 == "AllSet: everyone has AllSet.",
+      "post: no claim about the required add-ons while someone is still Checking: " + str(post40))
+
+# 41. Restricted content: the game refuses add-on messages, nobody can answer. /allset says so and keeps the last known
+# state; nobody becomes Not installed and no rows are forgotten (until 6 Dec 2026: every AllSet "Not installed" with a
+# [Post to group] that told them to install it). A player never heard from stays Checking and gets a line afterwards.
+w41 = World(party())
+w41.check(LEAD)
+cira41 = w41.guid("Cira Moonwhisper")
+had41 = w41.g(LEAD).PR.HasRow(cira41, "addons")
+for n in w41.clients:
+    w41.g(n).LOCKDOWN = True
+n41 = len(w41.prints(LEAD))
+w41.slash(LEAD, "")
+w41.run(20)
+l41 = w41.prints(LEAD)[n41:]
+check(l41 == ["|cffffcc00AllSet|r: add-on messages are blocked here. Last known: 3 of 5 have AllSet. Not installed: "
+              "Dax Ironfoot. Offline: Eli Dawnshade. " + LINK],
+      "lockdown: the line says messages are blocked and shows the last known state: %r" % l41)
+check(w41.look(LEAD, "Borin Stonehand") == "installed" and w41.look(LEAD, "Cira Moonwhisper") == "installed"
+      and had41 and w41.g(LEAD).PR.HasRow(cira41, "addons"),
+      "lockdown: nobody with AllSet becomes Not installed, their rows are kept")
+for n in w41.clients:
+    w41.g(n).LOCKDOWN = False
+w41.run(60)
+check(w41.prints(LEAD)[n41 + 1:] == [], "lockdown over: nothing changed, no line: %r" % w41.prints(LEAD)[n41 + 1:])
+# a player who joined during the lockdown: Checking, then their line
+w41b = World(party()[:2])
+w41b.check(LEAD)
+w41b.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=True, online=True, guid="Player-1-00000097"))
+w41b.clients["Hal Greaves"] = w41b._client(2, "1")
+w41b.sync_roster()
+for n in w41b.clients:
+    w41b.g(n).LOCKDOWN = True
+    w41b.fire(n, "GROUP_ROSTER_UPDATE")
+n41b = len(w41b.prints(LEAD))
+w41b.slash(LEAD, "")
+w41b.run(5)
+l41b = w41b.prints(LEAD)[n41b:]
+check(l41b == ["|cffffcc00AllSet|r: add-on messages are blocked here. Last known: 2 of 3 have AllSet. Checking: Hal "
+               "Greaves."] and w41b.look(LEAD, "Hal Greaves") == "checking",
+      "lockdown: a player never heard from is Checking, not Not installed: %r" % l41b)
+for n in w41b.clients:
+    w41b.g(n).LOCKDOWN = False
+w41b.run(60)
+check(w41b.prints(LEAD)[n41b + 1:] == ["|cffffcc00AllSet|r: Hal Greaves has AllSet."],
+      "lockdown over: their answer gets one line: %r" % w41b.prints(LEAD)[n41b + 1:])
+
+# 42. A line that starts with a reagent starts with a capital: "Cira Moonwhisper has AllSet. No Ankh."
+p42 = party()[:3]
+p42[2].update(cls="SHAMAN", spells=[20608], items={17030: 0})
+w42 = World(p42, net=dict(latency=(0.5, 1.5), seed=4))
+w42.slash(LEAD, "")
+w42.settle()
+check("|cffffcc00AllSet|r: Cira Moonwhisper has AllSet. No Ankh. " + LINK in w42.prints(LEAD),
+      "the follow-up line starts its sentence with a capital: %r" % w42.prints(LEAD))

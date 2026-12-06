@@ -136,7 +136,9 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "player says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
     "<li>Works with any group frames, the game's own or ElvUI and similar: AllSet talks to you in chat and in its own panel.</li>",
     "<li>The badges show on the game's own group frames. With ElvUI and similar frames, <code>/allset</code> and the panel "
-    "tell you the same.</li>")
+    "tell you the same.</li>").replace(
+    "<li>an equipped item is close to breaking (below 30% durability)</li>",
+    "<li>their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows</li>")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

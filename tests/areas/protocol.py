@@ -136,8 +136,9 @@ heard = [n for n in ("extra" + c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123")
          if w3e.g(LEAD).PR.CacheEntry(dax3, n) and w3e.g(LEAD).PR.CacheEntry(dax3, n).heard]
 check(ok3e is True and all(len(m) <= 255 for _, m, _ in w3e.sent),
       "protocol 3: with 30 more items no message is over 255 bytes (%r)" % ok3e)
-# Dax has AllSet: "notready" once his rows are in (pet_party's Dax is not ready), "installed" while they are on their way
-check(len(heard) == 30 and w3e.look(LEAD, DAXW) in ("installed", "notready"),
+# Dax has AllSet: "notready" once his rows are in (pet_party's Dax is not ready), "checking" while a row a rule reads is
+# on its way (PR.RuleRowPending, 6 Dec 2026; "installed" before, a pass on rows not seen)
+check(len(heard) == 30 and w3e.look(LEAD, DAXW) in ("checking", "notready"),
       "protocol 3: fingerprints that don't fit in one message follow in the next; the leader hears all 30 (%d)" % len(heard))
 
 # W6. An AllSet before protocol 3 (0.104-alpha, protocol 2) in the group, its messages exactly as it sent them: its
