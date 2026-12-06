@@ -148,7 +148,7 @@ local function Fillable(slot, row, upgrades, class, level, items, skills)
     return true
 end
 function PR.FillableSlot(guid, slot, row, upgrades)
-    row = row or PR.Row(guid, "equipment")
+    row = row or PR.Gear(guid)
     if upgrades == nil then upgrades = Upgrades(guid) end
     return Fillable(slot, row, upgrades, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"),
                     PR.Get(guid, "game.items"), slot == 18 and PR.Row(guid, "weaponSkills") or nil)
@@ -210,7 +210,7 @@ end
 local KEYS = { "class", "level", "items", "upgrades", "skills", "red" }
 local function Inputs(guid, into)
     local up = PR.Row(guid, "pawn")
-    into.row, into.class, into.level = PR.Row(guid, "equipment"), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
+    into.row, into.class, into.level = PR.Gear(guid), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
     into.items, into.upgrades = PR.Get(guid, "game.items"), up and up.known and up.slots or false
     into.skills, into.red = PR.Row(guid, "weaponSkills"), RedLimit()
     return type(into.row) == "table" and into.row.known

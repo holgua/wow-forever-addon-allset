@@ -17,20 +17,21 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 
 | File | What it does |
 | --- | --- |
-| `Comm.lua` | Hidden add-on messages (prefix `AllSet`, protocol 3): what AllSet does with each message type, the send queue within the add-on message allowance, rows in parts, traffic counts for the sync report. |
+| `Comm.lua` | Hidden add-on messages (prefix `AllSet`, protocol 3): what AllSet does with each message type, the rows sent unasked after an F message, the send queue within the add-on message allowance, rows in parts, traffic counts for the sync report. |
 | `Messages.lua` | The one place that defines the messages (`PR.MESSAGES`, `PR.Encode`/`PR.Decode`); a test checks every message sent against it. |
 | `Settings.lua` | The saved file (`AllSetDB`): `PR.SETTINGS` defines every saved key, its check and default; `PR.Setting`/`PR.SetSetting`; a format number, checked on load, never an error, the defaults when in doubt. Nothing else names `AllSetDB`. |
 | `Items.lua` | The one place that defines what players share (`PR.ITEMS`: each item's key, flags, reader and decoder), fingerprints, your own rows. |
 | `GameData.lua` | Static game data AllSet ships with: weapon skills, classes and masters, class reagents, Healthstones, equip locations. |
 | `Talents.lua` | Reads and decodes the unspent talent points and talent trees rows. |
 | `Bags.lua` | Reads and decodes the bag rows: space, each bag, what is in each bag. |
-| `Equipment.lua` | Reads and decodes the equipment row; the slots' names. |
+| `Equipment.lua` | Reads and decodes the equipment and durability rows (durability in 5% steps), `PR.Gear` that joins them; the slots' names. |
 | `Consumables.lua` | Reads and decodes the reagents, food and potions, food list and pet food rows. |
 | `Pawn.lua` | Reads (through Pawn) and decodes the Pawn upgrades row. |
 | `Trainer.lua` | The class trainer: saves each visit, reads and decodes the trainer and spells rows. |
 | `WeaponSkills.lua` | Reads and decodes the weapon skills row. |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`, `PR.PutRow`); stores, decides nothing; the only file that touches `PR.players`; `PR.KEYS`; read and write counts. |
-| `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache. |
+| `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache; rows that follow a change unasked. |
+| `Watch.lua` | The watch lease: while your details panel shows another player, their AllSet sends every change within 2 s (`W` messages, 75 s lease renewed every 30 s). |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
 | `AddOns.lua` | This client's add-on states, the addons row (every add-on, grouped) read and decoded, and `PR.SetRequired` for the required list (no command; a config UI comes later); the chat wording is in `Core.lua`. |
 | `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache; the weapon skill counts and route. |

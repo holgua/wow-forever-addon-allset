@@ -56,11 +56,11 @@ end
 local snapshot, depth = nil, 0
 function PR.WithBagSnapshot(fn)
     depth = depth + 1
-    local ok, result = pcall(fn)
+    local ok, result, second = pcall(fn)
     depth = depth - 1
     if depth == 0 then snapshot = nil end
     if not ok then error(result, 0) end
-    return result
+    return result, second
 end
 function PR.BagSnapshot()
     if depth > 0 and snapshot ~= nil then return snapshot or nil end

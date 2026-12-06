@@ -773,6 +773,7 @@ function PR.RosterChanged()
     PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     PR.ForgetAsksOf(fresh)
     PR.ForgetIncoming(fresh)
+    if PR.ForgetWatchers then PR.ForgetWatchers(fresh) end      -- watchers who left or went offline
     if not others then PR.focus = {} end                -- out of the group: nobody to say anything about
     sawGroup = others
     if arrival and PR.Reached("loaded") then PR.ScheduleAuto(true)
@@ -805,6 +806,16 @@ function PR.WatchSilence()
     if silent then PR.StartCheck(true, silent) end
 end
 
+-- A message from a player whose AllSet a check took for No AllSet (every answer of theirs lost, 6 Dec 2026: a lossy
+-- network in a raid of 40): ask them again, in a check of their own, as for one that went silent
+function PR.HeardFromNoAllSet(guid)
+    if not ((PR.typed or Leader()) and PR.GroupChannel()) then return end
+    if PR.inCombat or (PR.check and not PR.check.done) then return end
+    -- not while the check still asks again for the players who didn't answer (PR.QueryAgain)
+    if PR.check and GetTime() - PR.check.at < WAIT + ASK_AGAIN * (ASK_TIMES + 1) then return end
+    PR.StartCheck(true, { [guid] = true })
+end
+
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
@@ -822,6 +833,14 @@ local function Hello()
     if PR.RefreshOwnRows("talents") then talents = true end
     if PR.RefreshFrequentRows() or talents then PR.StoreOwnRows() end
     PR.SendHello()
+end
+
+-- Whether another AllSet is in the group: then rows go out right after their F message (Comm.lua)
+function PR.OtherAllSet()
+    for guid in PR.EachPlayer() do
+        if guid ~= PR.myGUID and PR.Get(guid, "allset.state") == "yes" then return true end
+    end
+    return false
 end
 
 -- Roster events come in bursts (a raid forming fires dozens in one frame): look at the roster once per frame
@@ -857,17 +876,21 @@ local function RefreshTalents()
     end
 end
 
--- Bags and food change with every loot, durability with every death and gear change: read the frequent rows again 1 s after
--- a change, so that this player's own panel and figure show it at once, and send an F message at most every 30 s
--- (a check reads them fresh anyway): a change within 30 s of the last F message goes out when the 30 s are over, with
--- the rows as they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own
--- panel, because the read waited for the send). Nothing is sent before this player's hello. Reagents change with every
--- shot and cast, a new spell can bring one into use (SPELLS_CHANGED) and new ammo goes into the ammo slot
--- (PLAYER_EQUIPMENT_CHANGED).
+-- Bags and food change with every loot, equipment with every gear change: read the frequent rows again 1 s after a
+-- change, so that this player's own panel and figure show it at once, and send an F message at most every 30 s (a check
+-- reads them fresh anyway): a change within 30 s of the last F message goes out when the 30 s are over, with the rows as
+-- they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own panel, because
+-- the read waited for the send). A quick item's change (durability in 5% steps, a spell learned, a weapon skill:
+-- Items.lua) goes out at most 2 s after the last F message, and so does every change while a group member's details
+-- panel shows this player (the watch, Watch.lua; Holger, 6 Dec 2026: "they want to see changes instantly"). Nothing is
+-- sent before this player's hello. Reagents change with every shot and cast, a new spell can bring one into use
+-- (SPELLS_CHANGED) and new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED); durability changes with
+-- UPDATE_INVENTORY_DURABILITY.
 local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, UPDATE_INVENTORY_DURABILITY = true,
                           PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true }
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
-local FREQUENT_EVERY = 30
+local FREQUENT_EVERY, QUICK_EVERY = 30, 2
+PR.FREQUENT_EVERY, PR.QUICK_EVERY = FREQUENT_EVERY, QUICK_EVERY
 local frequentSentAt = -100
 -- An item the game hasn't fully loaded (PR.FoodPending) is read again every PENDING_EVERY seconds, at most PENDING_TRIES
 -- times in a row, even when no event comes: the "Use:" text of an item can arrive with no ITEM_DATA_LOAD_RESULT of its
@@ -876,17 +899,23 @@ local PENDING_EVERY, PENDING_TRIES = 5, 14
 local pendingTries = 0
 local QueueFrequent
 local function SendFrequent()
+    if not PR.ChangedSinceAnnounced() then return end     -- nothing to say: the limit doesn't start again
     frequentSentAt = GetTime()
     PR.SendFingerprints()
 end
+-- Announce the rows that changed: within QUICK_EVERY of the last F message when quick (a quick item changed, or this
+-- player is watched), else within FREQUENT_EVERY. The F message is built as it leaves, with every row changed by then.
+function PR.SendChangesSoon(quick)
+    if not PR.Reached("announced") then return end
+    local wait = frequentSentAt + (quick and QUICK_EVERY or FREQUENT_EVERY) - GetTime()
+    if wait <= 0 then SendFrequent() else PR.Later(quick and "quickSend" or "frequentSend", wait, SendFrequent) end
+end
 local function FoodStillPending() if PR.FoodPending() then QueueFrequent() end end
 local function RefreshFrequent()
-    if PR.RefreshFrequentRows() then
+    local changed, quick = PR.RefreshFrequentRows()
+    if changed then
         PR.StoreOwnRows()
-        if PR.Reached("announced") and not PR.timers.frequentSend then
-            local wait = frequentSentAt + FREQUENT_EVERY - GetTime()
-            if wait <= 0 then SendFrequent() else PR.Later("frequentSend", wait, SendFrequent) end
-        end
+        PR.SendChangesSoon(quick or (PR.Watched and PR.Watched()))
         Changed()
     end
     if not PR.FoodPending() then

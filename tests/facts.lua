@@ -100,7 +100,7 @@ end
 
 -- Every equipment slot, in slot order, the same keys for every player: the item's name (its item ID while this
 -- client's game hasn't loaded it), its item level and its durability, "Chest = Robe of the Moccasin · iLvl 27 · 55 of
--- 55 (100%)", "Finger 1 = Seal of Wrynn · iLvl 22", "Shirt = Not equipped". The first slot carries the row's source
+-- 55 (100%)" (your own), "Chest = Robe of the Moccasin · iLvl 27 · about 85%" (another player's), "Finger 1 = Seal of Wrynn · iLvl 22", "Shirt = Not equipped". The first slot carries the row's source
 -- and age. When there is no row, one row says why: "Equipped items = Checking...".
 local PET_FOOD_STATUS = { older = "Unknown, older AllSet", newer = "Unknown, newer AllSet", pending = "Checking...", none = "None" }
 -- The slots an item in the bags is a Pawn upgrade for (the pawn row): "Head, Finger 1", "None", or "No Pawn"
@@ -119,7 +119,7 @@ local function UpgradesRow(rows, guid)
     Row(rows, "Pawn upgrades", row.text, guid, "pawn")
 end
 local function EquipmentGroup(guid)
-    local row = PR.Row(guid, "equipment")
+    local row = PR.Gear(guid)
     local key = "Equipped items"
     if not row then return One("Equipment", key, ROW_STATUS[PR.RowStatus(guid, "equipment")]) end
     if not row.known then return One("Equipment", key, "Unknown, the game didn't say" .. Tag(guid, "equipment")) end
@@ -136,7 +136,9 @@ local function EquipmentGroup(guid)
                 local item = name or (s.itemID and ("Item ID " .. s.itemID)) or "Unknown item"
                 local level = s.itemLevel and ("iLvl " .. s.itemLevel) or "iLvl unknown"
                 local d = s.durability
-                if d then
+                if d and d.step then           -- another player's: a 5% step, in the panel's words
+                    value = ("%s · %s · %s"):format(item, level, PR.DurabilityWords(d))
+                elseif d then
                     value = ("%s · %s · %d of %d (%d%%)"):format(item, level, d[1], d[2], PR.Percent(d[1], d[2]))
                 elseif d == false then
                     value = ("%s · %s · Durability unknown"):format(item, level)

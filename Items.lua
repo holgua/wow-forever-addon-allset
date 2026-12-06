@@ -12,11 +12,14 @@
 --   read    function() -> the encoded value, read on this client only
 --   decode  function(value) -> what the rules and the panel use
 --   inline  true: the value is so short that it travels in place of a fingerprint (queries, hellos and
---           F messages carry "key=value"), so it is never asked for. Only letters, digits, "_" and "-",
---           at most 8 characters; an unknown value travels short ("?s", PR.WireValue)
---   frequent true: the value changes all the time (bags with every loot, equipment with every death and
---           gear change). Read again right before every answer and check, announced in an F message at
---           most every 30 s (Core.lua), and a change writes no chat line (Cache.lua)
+--           F messages carry "key=value"), so it is never asked for. Only letters, digits, "_", "-" and "?",
+--           at most 8 characters (durability: 19, one per slot); an unknown value travels short ("?s", PR.WireValue)
+--   frequent true: the value changes all the time (bags with every loot, equipment with every gear change).
+--           Read again right before every answer and check, announced in an F message at most every 30 s, every
+--           2 s while a group member's details panel shows this player (the watch, Watch.lua; Core.lua), and a
+--           change writes no chat line (Cache.lua)
+--   quick   true (with frequent): read like a frequent item, but a change is announced at once, at most every 2 s: it
+--           changes rarely and means something when it does (durability in 5% steps, a spell learned, a weapon skill)
 --   onDemand true: only the details panel's tooltips, the bag window and the talent window use it. Its
 --           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
 --           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
@@ -33,8 +36,11 @@ PR.ITEMS = {
       inline = true, read = PR.ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
     -- Free and total slots of the normal bags, and of each type of special bag
     { name = "space", key = "s", frequent = true, read = PR.ReadBags, decode = PR.DecodeBags },
-    -- Every equipped item: slot, item ID, item level and durability
-    { name = "equipment", key = "e", frequent = true, read = PR.ReadEquipment, decode = PR.DecodeEquipment },
+    -- Every equipped item: slot, item ID and item level (key e, with durability too, until 6 Dec 2026)
+    { name = "equipment", key = "q", frequent = true, read = PR.ReadEquipment, decode = PR.DecodeEquipment },
+    -- Each slot's durability in 5% steps (Holger, 6 Dec 2026): changes at most 20 times between two repairs
+    { name = "durability", key = "u",
+      inline = true, frequent = true, quick = true, read = PR.ReadDurability, decode = PR.DecodeDurability },
     -- How many of the class's one reagent this player carries (no row for other classes)
     { name = "reagents", key = "r",
       inline = true, frequent = true, read = PR.ReadReagents, decode = PR.DecodeReagents },
@@ -57,13 +63,13 @@ PR.ITEMS = {
     { name = "pawn", key = "w", inline = true, frequent = true, read = PR.ReadUpgrades, decode = PR.DecodeUpgrades },
     -- The level of the last class trainer visit, how many trainer spells this player has the level for and hasn't
     -- learned, and the lowest level of one that came in after the visit
-    { name = "trainer", key = "n", inline = true, frequent = true, read = PR.ReadTrainer, decode = PR.DecodeTrainer },
+    { name = "trainer", key = "n", inline = true, frequent = true, quick = true, read = PR.ReadTrainer, decode = PR.DecodeTrainer },
     -- Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank, icon
     { name = "spells", key = "x",
       frequent = true, onDemand = true, read = PR.ReadTrainerList, decode = PR.DecodeTrainerList },
     -- Which weapon skills this player knows, Shield and Dual Wield too
     { name = "weaponSkills", key = "k",
-      inline = true, frequent = true, read = PR.ReadWeaponSkills, decode = PR.DecodeWeaponSkills },
+      inline = true, frequent = true, quick = true, read = PR.ReadWeaponSkills, decode = PR.DecodeWeaponSkills },
     -- The talent trees: each tab's name, icon and points, every talent's place, rank, spell and arrows
     { name = "talents", key = "g", onDemand = true, read = PR.ReadTalents, decode = PR.DecodeTalents },
 }
@@ -154,14 +160,18 @@ end
 -- True while a row is held because the game hid its values at the last read
 function PR.OwnRowsHeld() return next(held) ~= nil end
 
--- Read the frequent rows again (bags, equipment, reagents, food and potions, pet food); returns true if a fingerprint changed
+-- Read the frequent rows again (bags, equipment, durability, reagents, food and potions, pet food ...); returns true if
+-- a fingerprint changed, and true again if one of them is a quick item's (announced at once, Core.lua)
 function PR.RefreshFrequentRows()
     return PR.WithBagSnapshot(function()
-        local changed = false
+        local changed, quick = false, false
         for _, item in ipairs(PR.ITEMS) do
-            if item.frequent and RefreshOwnRows(item.name) then changed = true end
+            if item.frequent and RefreshOwnRows(item.name) then
+                changed = true
+                if item.quick then quick = true end
+            end
         end
-        return changed
+        return changed, quick
     end)
 end
 
