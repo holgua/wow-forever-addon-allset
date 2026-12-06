@@ -44,7 +44,7 @@ function PR.ToBase36(n)
 end
 
 -- Your own rows read fresh and stored, the game's view of you read, nothing sent: what your own details panel, bag
--- window and debug panel show is never older than the moment they draw. nil when the game doesn't know you yet.
+-- window and details panel show is never older than the moment they draw. nil when the game doesn't know you yet.
 function PR.RefreshSelf()
     local me = UnitGUID("player")
     if not me then return nil end
@@ -188,7 +188,7 @@ local function Enter(phase) if not PR.Reached(phase) then PR.phase = phase end e
 
 -- Work that waits: fn runs once, delay seconds from now, however often it is asked for meanwhile under the same key
 -- (a burst of events in one frame, five talent points spent one after the other). Returns true when this call
--- scheduled it, false when it was waiting already. PR.timers: [key] = when it runs, for the debug panel and the tests.
+-- scheduled it, false when it was waiting already. PR.timers: [key] = when it runs, for the tests.
 PR.timers = {}
 function PR.Later(key, delay, fn)
     if PR.timers[key] then return false end
@@ -202,12 +202,11 @@ end
 
 -- Badges and the panels are redrawn at most once a frame, however many answers or events arrive in it
 local function Redraw()
-    PR.RefreshDebugPanel()
     if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
 end
 local function Changed()
     if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
-    if PR.RefreshDebugPanel then PR.Later("redraw", 0, Redraw) end
+    if PR.RefreshDetailsPanel then PR.Later("redraw", 0, Redraw) end
 end
 PR.Changed = Changed
 
@@ -338,7 +337,7 @@ function PR.OnRowArrived(guid)
     local before = PR.Get(guid, "check.watch")
     if before ~= nil and PR.Look(guid) ~= "checking" then
         PR.Put(guid, "check.watch", nil, "local")
-        PR.Put(guid, "check.badgeSince", GetTime(), "local")    -- when this player's look last changed (debug panel)
+        PR.Put(guid, "check.badgeSince", GetTime(), "local")    -- when this player's look last changed
         if PR.BeforeKey(guid) ~= before and PR.Get(guid, "game.status") ~= "offline" then
             PlayerLine(guid, #PR.Required() > 0)
         end
@@ -396,7 +395,7 @@ function PR.StartCheck(auto, only, shared)
         if not only or only[m.guid] then
             PR.Put(m.guid, "check.at", check.at, "local")
             if not PR.CacheEntry(m.guid, "check.watch") then PR.Put(m.guid, "check.watch", nil, "local") end
-            -- check.answer: "you" | "offline" (not asked) | "waiting" | "answered" | "noanswer", for the debug panel
+            -- check.answer: "you" | "offline" (not asked) | "waiting" | "answered" | "noanswer", for the sync report
             if m.guid == myGUID then PR.Put(m.guid, "check.answer", "you", "local")
             elseif PR.IsOnline(m.unit) then
                 check.pending[m.guid] = true; asked[#asked + 1] = m.guid
@@ -646,8 +645,6 @@ function PR.Slash(msg)
     local cmd = ((msg or ""):match("^%s*(%S*)") or ""):lower()
     if cmd == "" then
         PR.StartCheck(false)
-    elseif cmd == "debug" then
-        PR.ShowDebugCommand()
     elseif cmd == "selftest" then
         PR.SelfTest(((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower())
     elseif cmd == "help" then

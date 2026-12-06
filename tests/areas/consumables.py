@@ -34,30 +34,30 @@ check(w41.look(LEAD, "Borin Stonehand") != "notready", "food and drink make nobo
 o = w41.open(LEAD, "Borin Stonehand")
 check(G(o, "Consumables") == "Consumables: Buff food = 3 (level 15); Plain food = 20 (level 1), 10 (level 15); "
       "Health potions = 5 (level 1, restores 80 health); Healthstones = None",
-      "debug panel: the food row's raw numbers, no drinks for a player without mana: %r" % G(o, "Consumables"))
+      "facts: the food row's raw numbers, no drinks for a player without mana: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, "Cira Moonwhisper")
 check(G(o, "Consumables") == "Consumables: Buff food = None; Plain food = 2 (level 1), 16 (level 15); "
       "Drinks = 10 (level 5), 4 (level 15); Health potions = None; Mana potions = None; Healthstones = None",
-      "debug panel: Cira, an item that is plain food and a drink in both, each level once: %r" % G(o, "Consumables"))
+      "facts: Cira, an item that is plain food and a drink in both, each level once: %r" % G(o, "Consumables"))
 o = w41.open(LEAD, LEAD)
 check(G(o, "Consumables") == "Consumables: Buff food = None; Plain food = None; Drinks = None; Health potions = None; "
-      "Mana potions = None; Healthstones = None", "debug panel: yourself, nothing in your bags: %r" % G(o, "Consumables"))
+      "Mana potions = None; Healthstones = None", "facts: yourself, nothing in your bags: %r" % G(o, "Consumables"))
 _g = G(w41.open(LEAD, "Dax Ironfoot"), "Consumables")
 check(_g == "Consumables: Buff food = None; Plain food = None; Health potions = None; Healthstones = None; Pet food = None", "no AllSet, a hunter: None: %r" % _g)
 check(G(w41.open(LEAD, "Eli Dawnshade"), "Consumables") == "Consumables: Buff food = None; Plain food = None; Health potions = None; Healthstones = None",
       "offline, never checked: None")
-d = open_debug_panel(w41, LEAD, "Borin Stonehand")
+d = facts_of(w41, LEAD, "Borin Stonehand")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.fullmatch(r"Consumables: Buff food = 3 \(level 15\) · network, \d+ s ago; Plain food = 20 \(level 1\), 10 \(level 15\) "
                    r"· network, \d+ s ago; Health potions = 5 \(level 1, restores 80 health\) · network, \d+ s ago; "
                    r"Healthstones = None · network, \d+ s ago", fg) is not None,
-      "debug panel: no Drinks row for a player without mana: " + fg)
-d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
+      "facts: no Drinks row for a player without mana: " + fg)
+d = facts_of(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.fullmatch(r"Consumables: Buff food = None · network, \d+ s ago; Plain food = 2 \(level 1\), 16 \(level 15\) · network, "
                    r"\d+ s ago; Drinks = 10 \(level 5\), 4 \(level 15\) · network, \d+ s ago; Health potions = None · "
                    r"network, \d+ s ago; Mana potions = None · network, \d+ s ago; Healthstones = None · network, \d+ s ago",
-                   fg) is not None, "debug panel: six rows, each with source and age: " + fg)
+                   fg) is not None, "facts: six rows, each with source and age: " + fg)
 
 # Eating: one F message, the leader asks, the row arrives; no chat line
 gb41 = w41.g("Borin Stonehand")
@@ -71,7 +71,7 @@ sent = [m for _, m, _ in news(w41.sent[start:])]
 check([kind_letter(m) for m in sent] == ["F", "K", "I"] and is_kind(sent[-1], "I", "food")
       and wire(sent[-1])[1]["part"] == "1/1" and wire(sent[-1])[1]["value"] == "0_b:15:3,f:1:20,f:15:4,h:1:5:80",
       "eating: one F message, the leader asks, Borin whispers the row: %r" % sent)
-open_panel(w41, LEAD, "Borin Stonehand")
+facts_of(w41, LEAD, "Borin Stonehand")
 check(food_counts(w41, LEAD, "Borin Stonehand") == "3,4,-,0,-", "eating: the leader counts the new row")
 check(len(w41.prints(LEAD)) == prints, "eating writes no chat line")
 
@@ -172,12 +172,12 @@ dc = w41.details(LEAD)
 check(dc["rows"]["Consumables/Good health potions"] == "9 left" and dc["rows"]["Consumables/Good mana potions"] == "3 left"
       and dc["bars"]["Consumables/Good health potions"][:2] == (5, 5) and dc["bars"]["Consumables/Good mana potions"][:2] == (3, 5),
       "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
-d = open_debug_panel(w41, LEAD, "Cira Moonwhisper")
+d = facts_of(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.search(r"; Health potions = 5 \(level 3, restores 160 health\), 1 \(level 5, restores 150 health\), 3 \(level 12, restores 320 health\), "
                 r"2 \(level 21, restores 520 health\) · network, \d+ s ago; Mana potions = 1 \(level 5, restores 150 health\), 2 \(level 5, "
                 r"restores 160 mana\) · network, \d+ s ago; Healthstones = 1 \(level 1\) · network, \d+ s ago$", fg) is not None,
-      "potions: the debug panel's raw numbers with source and age, the Healthstone too: %r" % fg)
+      "potions: the raw numbers held with source and age, the Healthstone too: %r" % fg)
 for slot_ in _potions:
     gc41.CONTENTS[0][slot_] = None
 gc41.PR.RefreshOwnRows("food")
@@ -282,26 +282,23 @@ p42[2]["locale"] = "frFR"
 w42 = World(p42)
 w42.clients["Borin Stonehand"].execute("C_TooltipInfo = nil")
 w42.check(LEAD)
-w42.g(LEAD).PR.ShowDebugPanel(w42.guid(LEAD))
-cache = w42.cache(LEAD)
-check(re.search(r"\[Unknown values\]; (Borin Stonehand = food · the game has no API for it; "
-                r"Cira Moonwhisper = food · game not in English or German|Cira Moonwhisper = food · game not in English or German; "
-                r"Borin Stonehand = food · the game has no API for it); \[Most read keys\]", cache) is not None,
-      "panel: Cache: one row per unknown value: the player, the key and why: " + cache)
-w42.g(LEAD).PR.HideDebugPanel()
+cache = w42.sync(LEAD)
+check(re.search(r"; Unknown values/Borin Stonehand = food · the game has no API for it; "
+                r"Unknown values/Cira Moonwhisper = food · game not in English or German; Reads and writes/", cache) is not None,
+      "sync report: one line per unknown value: the player, the key and why: " + cache)
 check(V(w42.open(LEAD, "Borin Stonehand"), "Consumables/Buff food") == "Unknown, the game didn't say"
       and V(w42.open(LEAD, "Cira Moonwhisper"), "Consumables/Buff food") == "Unknown, the game didn't say",
       "no tooltip API, or a client not in English or German: Unknown")
-fg = next(x for x in open_debug_panel(w42, LEAD, "Cira Moonwhisper")["groups"] if x.startswith("Consumables"))
-check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · network, "), "debug panel: unknown: " + fg)
+fg = next(x for x in facts_of(w42, LEAD, "Cira Moonwhisper")["groups"] if x.startswith("Consumables"))
+check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · network, "), "facts: unknown: " + fg)
 w43 = World(party()[:3])
 w43.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'food' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w43.check(LEAD)
 _older = ("Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Health potions = Unknown, "
           "older AllSet; Healthstones = Unknown, older AllSet")
 check(G(w43.open(LEAD, "Borin Stonehand"), "Consumables") == _older, "an AllSet without food: Unknown, older AllSet")
-fg = next(x for x in open_debug_panel(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Consumables"))
-check(fg == _older, "debug panel: older AllSet: " + fg)
+fg = next(x for x in facts_of(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Consumables"))
+check(fg == _older, "facts: older AllSet: " + fg)
 check(w43.details(LEAD)["rows"].get("Consumables/Buff food") == "Unknown, older AllSet",
       "details panel: an AllSet without the food row: Unknown, older AllSet")
 
@@ -329,19 +326,19 @@ o = w44.open(LEAD, "Dax Ironfoot")
 _dax_food = ("Consumables: Buff food = 5 (level 15); Plain food = 10 (level 15); Drinks = None; Health potions = None; "
              "Mana potions = None; Healthstones = None")
 check(G(o, "Consumables") == _dax_food + "; Pet food = Pet level 40: 20 (item level 7), 5 (item level 25), 8 (item level 45)",
-      "debug panel: pet food last in Consumables, raw: %r" % G(o, "Consumables"))
+      "facts: pet food last in Consumables, raw: %r" % G(o, "Consumables"))
 check(G(w44.open(LEAD, "Borin Stonehand"), "Consumables") == "Consumables: Buff food = None; Plain food = None; "
-      "Health potions = None; Healthstones = None", "debug panel: no pet food for other classes")
-d = open_debug_panel(w44, LEAD, "Dax Ironfoot")
+      "Health potions = None; Healthstones = None", "facts: no pet food for other classes")
+d = facts_of(w44, LEAD, "Dax Ironfoot")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
 check(re.search(r"; Pet food = Pet level 40: 20 \(item level 7\), 5 \(item level 25\), 8 \(item level 45\) · network, \d+ s ago$",
                 fg) is not None,
-      "debug panel: Pet food in the Consumables branch: " + fg)
-open_debug_panel(w44, LEAD, "Borin Stonehand")
-d = w44.panel(LEAD)
-check("Players in sync = 4 of 4;" in w44.cache(LEAD)
+      "facts: Pet food in the Consumables branch: " + fg)
+facts_of(w44, LEAD, "Borin Stonehand")
+d = w44.facts(LEAD)
+check("Players in sync = 4 of 4;" in w44.sync(LEAD)
       and "Pet food" not in next(x for x in d["groups"] if x.startswith("Consumables")),
-      "debug panel: not a hunter: no Pet food row, not sent: %r" % w44.cache(LEAD))
+      "facts: not a hunter: no Pet food row, not sent: %r" % w44.sync(LEAD))
 
 # The pet goes away: no pet out. One F message, nothing asked, no chat line
 gd44 = w44.g("Dax Ironfoot")
@@ -354,8 +351,8 @@ w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
 sent = [m for _, m, _ in w44.sent[start:]]
 check([kind_letter(m) for m in sent] == ["F", "K", "I"] and "petFood" in fps_of(sent[0])
       and wire(sent[-1])[1]["value"] == "-", "pet dismissed: one F message, the leader asks, the row says no pet: %r" % sent)
-open_panel(w44, LEAD, "Dax Ironfoot")
-check(G(w44.panel(LEAD), "Consumables") == _dax_food + "; Pet food = No pet out" and len(w44.prints(LEAD)) == prints
+facts_of(w44, LEAD, "Dax Ironfoot")
+check(G(w44.facts(LEAD), "Consumables") == _dax_food + "; Pet food = No pet out" and len(w44.prints(LEAD)) == prints
       and _lead_pet() is None,
       "overlay: no pet out, no chat line")
 # Another pet that eats bread: the game's answer per item is asked again for the new diet
@@ -383,15 +380,15 @@ p45[3]["no_pet_api"] = True
 w45 = World(p45)
 w45.check(LEAD)
 check(G(w45.open(LEAD, "Dax Ironfoot"), "Consumables") == _dax_food + "; Pet food = Unknown, the game didn't say", "no pet API: unknown")
-fg = next(x for x in open_debug_panel(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
-check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "debug panel: " + fg)
+fg = next(x for x in facts_of(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
+check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "facts: " + fg)
 w46 = World(pet_party())
 w46.clients["Dax Ironfoot"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'petFood' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w46.check(LEAD)
 check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == _dax_food + "; Pet food = Unknown, older AllSet",
       "an AllSet without pet food: unknown, older AllSet")
-fg = next(x for x in open_debug_panel(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
-check(fg.endswith("; Pet food = Unknown, older AllSet"), "debug panel: older AllSet: " + fg)
+fg = next(x for x in facts_of(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
+check(fg.endswith("; Pet food = Unknown, older AllSet"), "facts: older AllSet: " + fg)
 
 # Plain food with buff food (Holger, 5 Dec 2026: "if someone has a lot of buff food with them, plain foods are not
 # that important anymore"; his pick A): another player's Plain food bar is coloured by plain and buff food together,

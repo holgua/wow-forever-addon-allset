@@ -177,13 +177,13 @@ for _ in range(100):
     wp6.g(RL).FIRE("GROUP_ROSTER_UPDATE")
 wp6.run(0)
 c = counts(wp6, RL)
-check(c.get("Roster", 0) <= 3 and c.get("RefreshDebugPanel", 0) <= 1,
+check(c.get("Roster", 0) <= 3 and c.get("RefreshDetailsPanel", 0) <= 1,
       "storm: 100 roster updates in one frame: %r" % c)
 reset_counts(wp6, RL)
 wp6.g(RL).SlashCmdList.ALLSET("")
 wp6.deliver(); wp6.run(0)
 c = counts(wp6, RL)
-check(c.get("Roster", 0) <= 4 and c.get("RefreshDebugPanel", 0) <= 2,
+check(c.get("Roster", 0) <= 4 and c.get("RefreshDetailsPanel", 0) <= 2,
       "storm: 39 answers in one frame: %r" % c)
 other = "Raider 07 Longlastname"
 reset_counts(wp6, other)
@@ -202,7 +202,7 @@ for i in range(100):
 wp6.run(0)
 c = counts(wp6, RL)
 afk = [wp6.g(RL).PR.Get(m["guid"], "game.status") for m in wp6.members[1:11]]
-check(c.get("RefreshDebugPanel", 0) == 1 and c.get("RefreshDetailsPanel", 0) == 1 and afk == ["afk"] * 10,
+check(c.get("RefreshDetailsPanel", 0) == 1 and afk == ["afk"] * 10,
       "storm: 200 status flag events in one frame, 10 players AFK: one redraw: %r, %r" % (c, afk))
 
 # P6c. A join when the leader has no AllSet, on a network that takes 0.2 to 0.8 s: one query to the whole group, from

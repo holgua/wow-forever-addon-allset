@@ -429,7 +429,8 @@ check(P.RowStatus(borin, "addons") == "here" and P.Row(borin, "addons").loaded =
       "lifecycle: their hello and the automatic check bring the rows back")
 
 # ---------------------------------------------------------------------------
-# C6. The Cache category's numbers, against a cache built by hand
+# C6. The sync report's numbers (SyncReport.lua; the debug panel's Cache tab until 6 Dec 2026), against a cache built
+# by hand
 # ---------------------------------------------------------------------------
 wc6 = World(party()[:3])
 g, P = wc6.g(LEAD), wc6.g(LEAD).PR
@@ -461,30 +462,30 @@ for _ in range(10):
     P.CacheEntry(C, "game.level")
 
 
+def report():
+    """The sync report's lines (SyncReport.lua) as ("Category/...", value), its reads not counted"""
+    return [tuple(l.split(" = ", 1)) for l in P.SyncReport().values()]
+
+
 def cache_category(guid):
-    """The debug panel's Cache tab as the panel builds it: (the Summary's rows, {"Unknown values" and each Reads and
-    writes subcategory: rows}); the other categories' reads not counted"""
-    P.countReads = False
-    m = P.DebugPanelModel(guid, lambda name: False, "Cache")
-    P.countReads = True
-    groups = {g_.name: g_ for g_ in m.groups.values()}
-    rows = [(r[1], r[2]) for r in groups["Summary"].rows.values()]
-    subs = {s.name: [(r[1], r[2]) for r in s.rows.values()] for s in groups["Reads and writes"].subs.values()}
-    subs["Unknown values"] = [(r[1], r[2]) for r in groups["Unknown values"].rows.values()]
+    """The sync report's Summary rows, and {"Unknown values" and each Reads and writes list: rows} (guid: the viewer,
+    which the report doesn't depend on)"""
+    lines = report()
+    rows = [(k.split("/", 1)[1], v) for k, v in lines if k.startswith("Summary/")]
+    subs = {"Unknown values": [(k.split("/", 1)[1], v) for k, v in lines if k.startswith("Unknown values/")] or [("None", "")]}
+    for kind in ("Most read keys", "Least read keys", "Most written keys", "Least written keys"):
+        pre = "Reads and writes/%s/" % kind
+        subs[kind] = [(k[len(pre):], v) for k, v in lines if k.startswith(pre)]
     return rows, subs
 
 
 def group_table(guid):
-    """The Cache tab's Group table as the panel builds it: {player: {column: (text, grey)}}"""
-    P.countReads = False
-    m = P.DebugPanelModel(guid, lambda name: False, "Cache")
-    P.countReads = True
-    t = next(g_ for g_ in m.groups.values() if g_.name == "Group table")
-    head = list(t.head.values())
+    """The sync report's Group table: {player: {key: value}}"""
     out = {}
-    for r in t.cells.values():
-        cells = list(r.values())
-        out[cells[0][1]] = {h: (c[1], bool(c[3])) for h, c in zip(head, cells)}
+    for k, v in report():
+        if k.startswith("Group table/"):
+            _, name, key = k.split("/", 2)
+            out.setdefault(name, {})[key] = v
     return out
 
 
@@ -501,10 +502,9 @@ check(rows[4] == ("Players in sync", "1 of 3 · Missing: Borin Stonehand (no che
       "cache numbers: who is in sync and why not: %r" % (rows[4],))
 check(subs["Unknown values"] == [("None", "")], "cache numbers: no unknown values: %r" % subs["Unknown values"])
 gt = group_table(A)
-check([(n, gt[n]["Values"][0], gt[n]["Size"][0]) for n in gt] == [("Arin Lightbringer", "2", "23 bytes"),
-      ("Borin Stonehand", "3", "24 bytes"), ("Cira Moonwhisper", "3", "30 bytes")],
-      "cache numbers: the Group table: values and size per player, in group order: %r"
-      % [(n, gt[n]["Values"][0], gt[n]["Size"][0]) for n in gt])
+check([(n, gt[n]["Values"]) for n in gt] == [("Arin Lightbringer", "2 · 23 bytes"),
+      ("Borin Stonehand", "3 · 24 bytes"), ("Cira Moonwhisper", "3 · 30 bytes")],
+      "cache numbers: the Group table: values and size per player, in group order: %r" % [(n, gt[n]["Values"]) for n in gt])
 check(subs["Most read keys"] == [("allset.state", "30 reads · every 1.7 s"), ("game.displayName", "20 reads · every 2.5 s"),
                                  ("game.level", "10 reads · every 5 s")],
       "cache numbers: the three keys read most: %r" % subs["Most read keys"])
@@ -516,7 +516,7 @@ check(subs["Most written keys"] == [("game.displayName", "3 writes · every 33 s
 check(subs["Least written keys"] == [("check.watch", "1 write · once"), ("game.level", "1 write · once")],
       "cache numbers: the keys written least: %r" % subs["Least written keys"])
 rows2, subs2 = cache_category(C)
-check(rows2[:5] == rows[:5] and subs2 == subs, "cache numbers: the same in every player's panel")
+check(rows2[:5] == rows[:5] and subs2 == subs, "cache numbers: the same whoever asks")
 check(P.cacheReads["allset.state"].n == 30, "cache numbers: building them reads nothing that counts")
 
 # Every reason a player isn't in sync, and the unknown values with why
@@ -669,7 +669,7 @@ _bad_writer = sorted("%s (PR.KEYS says %s)" % (k, P.KEYS[k]) for k in _keys
 check(not _bad_writer, "border: the file PR.KEYS names for a key writes it (%s)" % ", ".join(_bad_writer))
 
 _DISPLAY = ("Badges.lua", "Minimap.lua", "CharacterButton.lua", "CharacterTab.lua", "TreePanel.lua", "DetailsPanel.lua",
-            "BagWindow.lua", "TalentWindow.lua", "DebugPanel.lua")
+            "BagWindow.lua", "TalentWindow.lua", "SyncReport.lua")
 _writes = sorted(f for f in _DISPLAY if re.search(r"PR\.(Put|StoreOwnRows|RefreshFrequentRows)\(", _sources.get(f, "")))
 check(not _writes, "border: display code writes nothing into the cache (%s)" % ", ".join(_writes))
 

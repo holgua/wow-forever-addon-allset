@@ -26,6 +26,10 @@ function PR.SelfTestText(saved)
     if (saved.shots or 0) > 0 then
         lines[#lines + 1] = ("Screenshots: %d, in the game's Screenshots folder"):format(saved.shots)
     end
+    if saved.sync and #saved.sync > 0 then         -- the sync report (SyncReport.lua), for a group that didn't sync
+        lines[#lines + 1] = "Sync:"
+        for _, l in ipairs(saved.sync) do lines[#lines + 1] = l end
+    end
     return table.concat(lines, "\n")
 end
 

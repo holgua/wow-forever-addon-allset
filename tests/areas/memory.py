@@ -65,8 +65,8 @@ check(sorted(db.keys()) == ["format", "memory", "settings", "window"]
       "saved variables: the format and the leader's change to the required list, nothing else", lua_plain(db))
 
 # P8. Garbage while an overlay is open in a raid of 40 (it redraws twice a second)
-# The raid of the event storm tests (budgets.py, P6 and P6b), built again here: checked, the debug panel open on
-# Raider 05, ten players AFK
+# The raid of the event storm tests (budgets.py, P6 and P6b), built again here: checked, the details panel open on
+# Raider 05, ten players AFK (the debug panel until it went, 6 Dec 2026)
 wp6 = World(big_raid(addons=False), raid=True)
 wp6.slash(RL, ""); wp6.run(4)
 wp6.open(RL, "Raider 05 Longlastname")
@@ -77,19 +77,10 @@ g6 = wp6.g(RL)
 g6.collectgarbage("collect"); g6.collectgarbage("stop")
 k0 = g6.collectgarbage("count")
 for _ in range(120):
-    g6.PR.RefreshDebugPanel()
+    g6.PR.RefreshDetailsPanel()
 kb = g6.collectgarbage("count") - k0
 g6.collectgarbage("restart")
-check(kb / 120 < 3, "garbage: an overlay redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
-g6.DEBUG_TAB("Network")
-g6.collectgarbage("collect"); g6.collectgarbage("stop")
-k0 = g6.collectgarbage("count")
-for _ in range(120):
-    g6.PR.RefreshDebugPanel()
-kb = g6.collectgarbage("count") - k0
-g6.collectgarbage("restart")
-g6.DEBUG_TAB("Player")
-check(kb / 120 < 3, "garbage: with the Network tab shown, a redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
+check(kb / 120 < 3, "garbage: a details panel redraw in a raid of 40 makes less than 3 KB (%.2f KB)" % (kb / 120))
 
 # P9. The details panel in a raid of 40 (review PR 5): a tick with nothing changed builds and draws nothing; a change to
 # the player shown redraws that panel once. Measured on 5 Dec 2026: before, every tick read the cache 344 times and made

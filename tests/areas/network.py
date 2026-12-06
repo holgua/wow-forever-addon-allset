@@ -148,15 +148,13 @@ try:
     c6b.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6b.run(2)
     for _m in (LEAD, BORIN, CIRA):
         g6b.PR.ShowDetailsPanel(c6b.guid(_m)); g6b.TICK()
-        open_panel(c6b, LEAD, _m)
-        for _t in ("Player", "Cache", "Network", "Changelog"):
-            c6b.tab(LEAD, _t)
+        c6b.details(LEAD); facts_of(c6b, LEAD, _m); c6b.sync(LEAD)
         g6b.TICK()
     c6b.run(5)
 except Exception as e:  # a Lua error in AllSet
     _err6b.append(str(e)[:400])
 check(_err6b == [] and len(list(g6b.PR.players.keys())) == 3,
-      "encounter: names, GUIDs, levels, maps, health and mana all secret: every panel and tab draws %r" % (_err6b,))
+      "encounter: names, GUIDs, levels, maps, health and mana all secret: the panel draws, the sync report works %r" % (_err6b,))
 
 # C7. A disconnect and reconnect within seconds: the game never shows them offline, their AllSet restarts. Rows
 # that were asked for meanwhile come with the hello; no chat line, the state stays.

@@ -326,6 +326,10 @@ def text(run):
     lines += ["%s %s" % (word.get(r["status"], r["status"]), r["text"]) for r in run.get("results", [])]
     if run.get("times"):
         lines.append("Times: " + ", ".join("%s %d ms" % (t["step"], t["ms"]) for t in run["times"]))
+    if run.get("shots"):
+        lines.append("Screenshots: %d, in the game's Screenshots folder" % run["shots"])
+    if run.get("sync"):
+        lines += ["Sync:"] + list(run["sync"])
     return "\n".join(lines)
 
 
@@ -374,6 +378,7 @@ def report_html(run, diff, crops):
         shot = '<img src="%s" style="max-width:48%%;vertical-align:top">' % crops[i] if i in crops else ""
         screens.append("<h3>%s</h3><div>%s %s</div>" % (e(s["name"]), screen_svg(s), shot))
     sdiff = "".join("<li>%s: %s</li>" % (e(n), e(w)) for n, w in diff["screens"])
+    sync = "\n".join(run.get("sync") or []) or "None saved"
     only = "".join("<li>%s</li>" % e(t) for t in diff["only_game"])
     return """<!DOCTYPE html><html><head><meta charset="utf-8"><title>AllSet self test</title>
 <style>body{font:14px system-ui,sans-serif;margin:24px;color:#222}td{padding:2px 8px;vertical-align:top}
@@ -384,9 +389,10 @@ h1{font-size:20px}h2{font-size:16px;margin-top:28px}h3{font-size:14px}pre{backgr
 <h2>Probes the game answered otherwise than the fake client</h2>
 <table><tr><th>Probe</th><th>Game</th><th>Fake client</th></tr>%s</table>
 <h2>Screens against the fake client</h2><ul>%s</ul>
+<h2>Sync and network when the run ended</h2><pre>%s</pre>
 <h2>Screens</h2>%s</body></html>""" % (c.get("pass", 0), c.get("fail", 0), c.get("skip", 0),
                                        e("\n".join(text(run).split("\n")[1:3])), "".join(rows), only or "<li>none</li>",
-                                       probes, sdiff or "<li>none</li>", "".join(screens))
+                                       probes, sdiff or "<li>none</li>", e(sync), "".join(screens))
 
 
 def run_files(run, shots_dir):

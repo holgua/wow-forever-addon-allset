@@ -28,6 +28,8 @@ RUN = {
                             "StatusBar|110,700,490,712||MEDIUM|6||", "Texture|120,300,160,340|ARTWORK|MEDIUM|6|atlas:x|"]},
                 {"name": "Bag window", "at": 1000006, "rect": [520, 200, 800, 600], "pieces": []}],
     "shots": 1,
+    "sync": ["Summary/Players in sync = 2 of 3 · Missing: Borin Stonehand (waiting for addons)",
+             "Group table/Borin Stonehand/addons = asked 2 · held none · announced k3f9aa"],
 }
 
 # The game's file format, read back: strings with quotes, backslashes and new lines, nested lists, an empty table
@@ -43,8 +45,9 @@ check(sr.LuaReader('A = { [1] = "a", [2] = "b" }').file() == {"A": ["a", "b"]},
 
 check(sr.text(RUN).split("\n")[0] == "AllSet self test: 2 passed, 1 failed, 1 skipped"
       and "Fail Bag window: Bag slot 3: no tooltip on hover" in sr.text(RUN).split("\n")
-      and sr.text(RUN).endswith("Times: Details panel 12 ms"),
-      "selftest report: the run as text, as the results window shows it")
+      and "Times: Details panel 12 ms" in sr.text(RUN).split("\n")
+      and sr.text(RUN).endswith("Screenshots: 1, in the game's Screenshots folder\nSync:\n" + "\n".join(RUN["sync"])),
+      "selftest report: the run as text, as the results window shows it, the sync report last")
 check(sr.parse_piece("FontString|110,770,300,790|OVERLAY|MEDIUM|6||Arin | Vale")["text"] == "Arin | Vale"
       and sr.parse_piece("broken") is None,
       "selftest report: a piece's text may hold a bar; a broken piece is left out")
@@ -95,8 +98,9 @@ check(sr.compare(RUN, None) == {"probes": [], "only_game": [], "screens": []},
 
 page = sr.report_html(RUN, d, {0: "shot-1.png"})
 check("<h1>AllSet self test: 2 passed, 1 failed, 1 skipped</h1>" in page and page.count("<svg") == 2
-      and '<img src="shot-1.png"' in page and "Arin Vale" in page and "deDE" in page,
-      "selftest report: the page has the counts, each screen drawn, its screenshot and the differences")
+      and '<img src="shot-1.png"' in page and "Arin Vale" in page and "deDE" in page
+      and "Borin Stonehand (waiting for addons)" in page,
+      "selftest report: the page has the counts, each screen drawn, its screenshot, the differences and the sync report")
 
 # The whole script on a WoW Forever folder, and its zip to upload
 with tempfile.TemporaryDirectory() as tmp:

@@ -31,8 +31,6 @@ PR.TRAINER_KEEP_DAYS = 90
 -- run twice. Before 1.0 there are none: an older file starts on the defaults.
 PR.SETTINGS_STEPS = {}
 
-local PARTS = { "settings", "window", "memory" }
-
 ---------------------------------------------------------------------------
 -- The kinds: each check returns the value to keep, or nil when it fails
 ---------------------------------------------------------------------------
@@ -49,8 +47,6 @@ function CHECK.number(v, def)
 end
 -- true, or nothing
 function CHECK.flag(v) if v == true then return true end end
--- a short text
-function CHECK.text(v) if type(v) == "string" and v ~= "" and #v <= 100 then return v end end
 -- { [name] = true } of names def.known accepts; unknown names dropped
 function CHECK.names(v, def)
     if type(v) ~= "table" then return nil end
@@ -137,11 +133,8 @@ PR.SETTINGS = {
     { key = "characterButton", part = "settings", kind = "flag" },    -- the button on the character sheet
     { key = "minimapHidden", part = "settings", kind = "flag" },      -- the minimap button hidden
     { key = "minimapAngle", part = "window", kind = "number", min = 0, max = 360, default = 225 },
-    { key = "debugPos", part = "window", kind = "point" },
     { key = "detailsPos", part = "window", kind = "point" },
-    { key = "debugCollapsed", part = "window", kind = "paths" },
     { key = "detailsCollapsed", part = "window", kind = "paths" },
-    { key = "debugTab", part = "window", kind = "text" },
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
 }
 local BY_KEY = {}
@@ -265,7 +258,3 @@ function PR.SetSetting(key, value)
     PR.settingsStamp = PR.settingsStamp + 1
     return true
 end
-
--- The file's format number and its parts, for the debug panel
-function PR.SettingsFormat() return file.format end
-function PR.SettingsParts() return PARTS end

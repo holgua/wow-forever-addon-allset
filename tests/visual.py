@@ -281,42 +281,7 @@ def run(ns):
                 tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
 
-    # The debug panel, the minimap button and the character window with AllSet's tab and button
-    g.PR.ShowDebugPanel(w.guid(LEAD))
-    g.PR.RefreshDebugPanel()
-    add("party-debug-own", "Debug panel: your own (/allset debug), the Player tab", dump(w, LEAD, g.AllSetDebugPanel))
-    g.DEBUG_TAB("Cache")
-    g.PR.RefreshDebugPanel()
-    add("party-debug-cache", "Debug panel: the Cache tab (Summary, the Group table, Unknown values, Reads and writes)",
-        dump(w, LEAD, g.AllSetDebugPanel))
-    t = g.DEBUG_CELL_HOVER("Cira Moonwhisper", "Equipment", None, True)
-    ok(t is not None and list(t.lines.values())[0] == "Cira Moonwhisper · equipment",
-       "debug panel: a Group table cell has a tooltip with that player's entry")
-    add("tooltip-group-table-cell", "Tooltip: Cira's equipment cell in the Group table", tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
-    g.DEBUG_TAB("Network")
-    g.PR.RefreshDebugPanel()
-    add("party-debug-network", "Debug panel: the Network tab (Now, Last check, Traffic, Messages)",
-        dump(w, LEAD, g.AllSetDebugPanel))
-    g.DEBUG_TAB("Settings")
-    g.PR.RefreshDebugPanel()
-    add("party-debug-settings", "Debug panel: the Settings tab (the saved file, then each part's keys)",
-        dump(w, LEAD, g.AllSetDebugPanel))
-    # A fixed changelog, so the picture doesn't change with every release (which writes Changelog.lua anew)
-    real_changelog = g.PR.CHANGELOG
-    c.execute("""PR.CHANGELOG = {
-        { "0.12-alpha", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it with that player's bags, every slot in order." },
-                          { "", "Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40." } } },
-        { "0.11-alpha", { { "Potion rows that say what they count.", "Only potions strong enough to matter count." } } },
-        { "0.10-alpha", { { "", "No change for players." } } } }
-        for i = 9, 1, -1 do PR.CHANGELOG[#PR.CHANGELOG + 1] = { "0." .. i .. "-alpha", { { "", "Version " .. i .. "." } } } end""")
-    g.DEBUG_TAB("Changelog")
-    g.PR.RefreshDebugPanel()
-    add("party-debug-changelog", "Debug panel: the Changelog tab (the newest version open, the others closed)",
-        dump(w, LEAD, g.AllSetDebugPanel))
-    g.PR.CHANGELOG = real_changelog
-    g.DEBUG_TAB("Player")
-    g.AllSetDebugPanel.Hide(g.AllSetDebugPanel)
+    # The minimap button and the character window with AllSet's tab and button
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
 
     # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks
@@ -404,8 +369,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset selftest: its results window opens with the whole run selected to copy")
-    ok(g.AllSetSelfTest is not None and g.AllSetSelfTest.counts.fail == 0 and len(list(g.AllSetSelfTest.screens.values())) >= 8,
-       "/allset selftest: the run is kept in AllSetSelfTest, with each screen it looked at")
+    ok(g.AllSetSelfTest is not None and g.AllSetSelfTest.counts.fail == 0 and len(list(g.AllSetSelfTest.screens.values())) >= 3,
+       "/allset selftest: the run is kept in AllSetSelfTest, with each screen it looked at %r"
+       % [x.name for x in g.AllSetSelfTest.screens.values()])
+    sync_ = list(g.AllSetSelfTest.sync.values()) if g.AllSetSelfTest and g.AllSetSelfTest.sync else []
+    ok(sync_ and sync_[0].startswith("Summary/Values = ") and any(l.startswith("Problems/Open asks = ") for l in sync_)
+       and "Sync:" in lines and lines[-len(sync_):] == sync_,
+       "/allset selftest: the run saves the sync report (SyncReport.lua) and its text ends with it, to copy %r" % sync_[:2])
     # The run as the game would save it, read back by scripts/selftest_report.py: the same run, nothing differs from the
     # fake client's own (written to tests/visual/out/selftest.json for that script)
     import importlib.util, tempfile
@@ -475,9 +445,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
            and int(re.search(r"(\d+) tooltips", l).group(1)) >= 20 and int(re.search(r"(\d+) clicks", l).group(1)) >= 4
            for l in mouse),
        "/allset selftest: hovers every place of the details panel that takes the mouse and runs its clicks %r" % mouse)
-    ok(all(l.startswith("Pass ") for l in mouse) and len(mouse) >= 9,
-       "/allset selftest: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents, "
-       "5 debug tabs) %r" % mouse)
+    ok(all(l.startswith("Pass ") for l in mouse) and len(mouse) >= 5,
+       "/allset selftest: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents) %r"
+       % mouse)
     ok(any(l.startswith("Pass Taint and blocked actions: none of AllSet's during the run") for l in lines),
        "/allset selftest: no blocked action during the run")
     ok(any(l.startswith("Pass Probe, the sender name of your own whisper:") for l in lines)
@@ -706,14 +676,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", details(wr, lead_r, lead_r, "minimap"))
     gr = wr.g(lead_r)
     gr.PR.HideDetailsPanel()
-    gr.PR.ShowDebugPanel(wr.guid(lead_r))
-    gr.DEBUG_TAB("Cache")
-    gr.NOW = wr.now
-    gr.PR.RefreshDebugPanel()
-    add("raid-debug-cache", "Debug panel in a raid of 40: the Cache tab, a line per player in the Group table",
-        dump(wr, lead_r, gr.AllSetDebugPanel))
-    gr.DEBUG_TAB("Player")
-    gr.AllSetDebugPanel.Hide(gr.AllSetDebugPanel)
 
     # ------------------------------------------------------------------------------------------------------------
     # Alone, on a client without the game's window template: the panel's own dark frame
@@ -897,12 +859,12 @@ def _checks(screens, ok, PR):
     # The panels' rows stay inside the window
     bad = []
     for s in screens:
-        if "details" not in s["id"] and "debug" not in s["id"]:
+        if "details" not in s["id"]:
             continue
-        root = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] in ("AllSetDetailsPanel", "AllSetDebugPanel")), None)
+        root = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == "AllSetDetailsPanel"), None)
         if not root:
             continue
-        # A panel taller than the screen scrolls (the debug panel's Cache tab in a raid of 40): its scroll frame clips
+        # A panel taller than the screen scrolls: its scroll frame clips
         # what is below it, so only what shows in it counts
         scroll = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == root["name"] + ".scroll"), None)
         for n in s["nodes"]:
