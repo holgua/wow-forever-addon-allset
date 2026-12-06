@@ -326,7 +326,6 @@ n19 = len(w.prints(LEAD))
 w.slash(LEAD, "help")
 check(w.prints(LEAD)[n19:] == ["|cffffcc00AllSet|r: commands",
                                "/allset  |cffc8c8c8check the group now and get the result in chat|r",
-                               "/allset debug  |cffc8c8c8the debug panel for your target in the group, or for you|r",
                                "/allset selftest  |cffc8c8c8AllSet checks its own screens (/allset selftest shots: "
                                "with screenshots)|r"],
       "help lists the commands, AllSet: on the first line only: %r" % w.prints(LEAD)[n19:])
