@@ -181,7 +181,7 @@ local function CheckFrame(name, frame, report)
             end
         end
     end
-    report(#textFaults == 0, #textFaults == 0 and ("%s: %d texts, none shows minus zero, nil or an ellipsis"):format(name, #texts)
+    report(#textFaults == 0, #textFaults == 0 and ("%s: %d texts, each reads right"):format(name, #texts)
         or ("%s: %s"):format(name, List(textFaults)))
     if canCut then
         report(#cut == 0, #cut == 0 and ("%s: no text cut short"):format(name)
@@ -216,8 +216,10 @@ end
 local function CheckMouse(name, frame, opts)
     local res = PR.MouseSweep(frame, opts)
     if #res.faults == 0 then
-        Report(true, ("%s: %d places that take the mouse, each reached; %d tooltips, %d clicks"):format(
-            name, res.n, res.tips, res.clicks))
+        local function N(n, one, many) return ("%d %s"):format(n, n == 1 and one or many) end
+        Report(true, ("%s: %s, each reached; %s, %s"):format(name,
+            N(res.n, "place that takes the mouse", "places that take the mouse"), N(res.tips, "tooltip", "tooltips"),
+            N(res.clicks, "click", "clicks")))
     else
         Report(false, ("%s: %s"):format(name, List(res.faults)))
     end

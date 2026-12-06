@@ -1,0 +1,449 @@
+"""Reads the last `/allset selftest` run from the game's saved variables and turns it into a report: the results, what
+the game answered to each probe next to what the fake client answers, each screen drawn from its saved pieces, and the
+screenshots of `/allset selftest shots` cut to each screen (Holger, 6 Dec 2026: runs come to the conversation through
+his connected computer, not through GitHub).
+
+The game writes the run to WTF/Account/<account>/SavedVariables/AllSet.lua on the next /reload or logout.
+
+Run:  python scripts/selftest_report.py <WoW Forever folder, or AllSet.lua>  [--out DIR] [--fake FILE] [--zip]
+      --out   where the report goes (default: selftest-report/ here)
+      --fake  the fake client's run, written by `python tests/run_tests.py screens` (default:
+              tests/visual/out/selftest.json); left out of the report when it isn't there
+      --zip   only pack AllSet.lua and the run's screenshots into one zip to upload, no report
+Needs pillow for the screenshots (pip install pillow); without it the report has no cut screenshots.
+"""
+import argparse
+import datetime
+import glob
+import html
+import json
+import os
+import re
+import sys
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+SHOT_NAME = re.compile(r"WoWScrnShot_(\d\d)(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)\.(jpg|jpeg|png|tga)$", re.I)
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# The saved variables file: Lua table literals, as the game writes them
+class LuaReader:
+    """Reads the game's SavedVariables format: `Name = value` lines, where a value is a string, number, boolean, nil
+    or a table of `[key] = value,` and `value, -- [n]` entries"""
+
+    def __init__(self, text):
+        self.t, self.i = text, 0
+
+    def ws(self):
+        t = self.t
+        while self.i < len(t):
+            if t[self.i] in " \t\r\n":
+                self.i += 1
+            elif t.startswith("--", self.i):
+                end = t.find("\n", self.i)
+                self.i = len(t) if end < 0 else end + 1
+            else:
+                break
+
+    def name(self):
+        m = re.compile(r"[A-Za-z_][A-Za-z0-9_]*").match(self.t, self.i)
+        if not m:
+            raise ValueError("a name expected at %d" % self.i)
+        self.i = m.end()
+        return m.group(0)
+
+    def string(self):
+        q, out = self.t[self.i], []
+        self.i += 1
+        esc = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "'": "'", "a": "\a", "b": "\b", "f": "\f",
+               "v": "\v", "\n": "\n"}
+        while True:
+            c = self.t[self.i]
+            if c == q:
+                self.i += 1
+                return "".join(out)
+            if c == "\\":
+                n = self.t[self.i + 1]
+                if n.isdigit():
+                    m = re.compile(r"\d{1,3}").match(self.t, self.i + 1)
+                    out.append(chr(int(m.group(0))))
+                    self.i = m.end()
+                    continue
+                out.append(esc.get(n, n))
+                self.i += 2
+                continue
+            out.append(c)
+            self.i += 1
+
+    def value(self):
+        self.ws()
+        t, i = self.t, self.i
+        c = t[i]
+        if c in "\"'":
+            return self.string()
+        if c == "{":
+            return self.table()
+        m = re.compile(r"-?(?:0x[0-9a-fA-F]+|\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|inf|nan)").match(t, i)
+        if m:
+            self.i = m.end()
+            s = m.group(0)
+            if "x" in s:
+                return int(s, 16)
+            if s.lstrip("-") in ("inf", "nan"):
+                return float(s)
+            f = float(s)
+            return int(f) if f == int(f) and "." not in s and "e" not in s.lower() else f
+        word = self.name()
+        if word in ("true", "false"):
+            return word == "true"
+        if word == "nil":
+            return None
+        raise ValueError("an unknown value %r at %d" % (word, i))
+
+    def table(self):
+        self.i += 1
+        arr, d = [], {}
+        while True:
+            self.ws()
+            if self.t[self.i] == "}":
+                self.i += 1
+                break
+            if self.t[self.i] == "[":
+                self.i += 1
+                k = self.value()
+                self.ws()
+                self.i += 1         # ]
+                self.ws()
+                self.i += 1         # =
+                d[k] = self.value()
+            else:
+                save = self.i
+                m = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\s*=").match(self.t, self.i)
+                if m and not self.t.startswith("==", m.end() - 1):
+                    k = self.name()
+                    self.ws()
+                    self.i += 1
+                    d[k] = self.value()
+                else:
+                    self.i = save
+                    arr.append(self.value())
+            self.ws()
+            if self.i < len(self.t) and self.t[self.i] in ",;":
+                self.i += 1
+        # A table with keys 1..n only is a list, as the game writes them ([1] = ... or plain entries)
+        if not d:
+            return arr
+        n = len(arr)
+        if all(isinstance(k, int) for k in d) and sorted(d) == list(range(n + 1, n + 1 + len(d))):
+            return arr + [d[k] for k in sorted(d)]
+        for j, v in enumerate(arr):
+            d[j + 1] = v
+        return d
+
+    def file(self):
+        out = {}
+        while True:
+            self.ws()
+            if self.i >= len(self.t):
+                return out
+            k = self.name()
+            self.ws()
+            self.i += 1             # =
+            out[k] = self.value()
+
+
+def read_saved(path):
+    """The saved variables in one file, by name"""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return LuaReader(f.read()).file()
+
+
+def find_saved(where):
+    """AllSet.lua itself, or the newest one under a WoW Forever folder (WTF/Account/*/SavedVariables)"""
+    if os.path.isfile(where):
+        return where
+    found = glob.glob(os.path.join(where, "WTF", "Account", "*", "SavedVariables", "AllSet.lua"))
+    found += glob.glob(os.path.join(where, "_forever_", "WTF", "Account", "*", "SavedVariables", "AllSet.lua"))
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def shots_folder(saved_path):
+    """The game's Screenshots folder beside WTF"""
+    d = os.path.dirname(saved_path)
+    for _ in range(4):
+        d = os.path.dirname(d)
+        if os.path.isdir(os.path.join(d, "Screenshots")):
+            return os.path.join(d, "Screenshots")
+    return None
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# The run
+def parse_piece(p):
+    """One saved piece: kind|left,bottom,right,top|layer|strata|level|art|text"""
+    parts = p.split("|", 6)
+    if len(parts) < 7:
+        return None
+    try:
+        rect = [int(x) for x in parts[1].split(",")]
+    except ValueError:
+        return None
+    return {"kind": parts[0], "rect": rect, "layer": parts[2], "strata": parts[3], "level": parts[4],
+            "art": parts[5], "text": parts[6]}
+
+
+def local_start(header):
+    """When the run started, in the player's own clock (the screenshots are named by it), or None"""
+    try:
+        return datetime.datetime.strptime(header.get("date", ""), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def shot_time(name):
+    m = SHOT_NAME.search(os.path.basename(name))
+    if not m:
+        return None
+    mo, d, y, hh, mm, ss = (int(x) for x in m.groups()[:6])
+    return datetime.datetime(2000 + y, mo, d, hh, mm, ss)
+
+
+def match_shots(run, files):
+    """Each screen with a screenshot (its `shot`) and the file the game wrote for it: the one closest to the time it
+    was taken, within 5 seconds. Returns {screen index: path}."""
+    start = local_start(run.get("header", {}))
+    t0 = run.get("header", {}).get("started")
+    if not start or not t0:
+        return {}
+    timed = [(shot_time(f), f) for f in files]
+    timed = [(t, f) for t, f in timed if t]
+    out, used = {}, set()
+    for i, s in enumerate(run.get("screens", [])):
+        if not s.get("shot") or not s.get("at"):
+            continue
+        want = start + datetime.timedelta(seconds=s["at"] - t0)
+        best = min(((abs((t - want).total_seconds()), f) for t, f in timed if f not in used), default=None)
+        if best and best[0] <= 5:
+            out[i] = best[1]
+            used.add(best[1])
+    return out
+
+
+def ui_to_pixels(header, size):
+    """How a rectangle in the game's UI (left, bottom, right, top; origin bottom left) becomes a box on a screenshot
+    of `size` pixels: from the UI's size in the header ("1600 x 900")"""
+    m = re.match(r"(\d+) x (\d+)", header.get("uiSize", ""))
+    uw, uh = (int(m.group(1)), int(m.group(2))) if m else (None, None)
+    w, h = size
+
+    def box(r):
+        if not uw or not uh:
+            return None
+        sx, sy = w / uw, h / uh
+        L, B, R, T = r
+        return (max(0, round(L * sx)), max(0, round(h - T * sy)), min(w, round(R * sx)), min(h, round(h - B * sy)))
+    return box
+
+
+def crop_shots(run, matched, out_dir):
+    """Each matched screenshot cut to its screen's rectangle, saved as shot-<n>.png. Returns {screen index: file}"""
+    try:
+        from PIL import Image
+    except ImportError:
+        return {}
+    out = {}
+    for i, path in matched.items():
+        s = run["screens"][i]
+        if not s.get("rect"):
+            continue
+        with Image.open(path) as im:
+            box = ui_to_pixels(run.get("header", {}), im.size)(s["rect"])
+            if not box or box[2] <= box[0] or box[3] <= box[1]:
+                continue
+            name = "shot-%d.png" % (i + 1)
+            im.convert("RGB").crop(box).save(os.path.join(out_dir, name))
+            out[i] = name
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Against the fake client
+def compare(run, fake):
+    """What differs between the game's run and the fake client's: probes answered otherwise, checks that fail only in
+    the game, screens only one of them saw, and per screen the kinds of pieces in different numbers"""
+    diff = {"probes": [], "only_game": [], "screens": []}
+    if not fake:
+        return diff
+    fp = {p["name"]: p.get("value") for p in fake.get("probes", [])}
+    for p in run.get("probes", []):
+        if p["name"] in fp and fp[p["name"]] != p.get("value"):
+            diff["probes"].append((p["name"], p.get("value"), fp[p["name"]]))
+        elif p["name"] not in fp:
+            diff["probes"].append((p["name"], p.get("value"), None))
+    fake_pass = {r["text"] for r in fake.get("results", []) if r["status"] == "pass"}
+    for r in run.get("results", []):
+        if r["status"] == "fail" and any(_same_check(r["text"], t) for t in fake_pass):
+            diff["only_game"].append(r["text"])
+    gs = {s["name"]: s for s in run.get("screens", [])}
+    fs = {s["name"]: s for s in fake.get("screens", [])}
+    for name in sorted(set(gs) | set(fs)):
+        if name not in fs:
+            diff["screens"].append((name, "only in the game"))
+        elif name not in gs:
+            diff["screens"].append((name, "only in the fake client"))
+        else:
+            def kinds(s):
+                c = {}
+                for p in s.get("pieces", []):
+                    q = parse_piece(p)
+                    if q:
+                        c[q["kind"]] = c.get(q["kind"], 0) + 1
+                return c
+            kg, kf = kinds(gs[name]), kinds(fs[name])
+            for k in sorted(set(kg) | set(kf)):
+                if kg.get(k, 0) != kf.get(k, 0):
+                    diff["screens"].append((name, "%s: %d in the game, %d in the fake client" % (k, kg.get(k, 0), kf.get(k, 0))))
+    return diff
+
+
+def _same_check(a, b):
+    """Two result lines of the same check: the same text before the first colon"""
+    return a.split(":", 1)[0] == b.split(":", 1)[0]
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# The report
+def text(run):
+    """The run as the results window shows it"""
+    c, h = run.get("counts", {}), run.get("header", {})
+    lines = ["AllSet self test: %d passed, %d failed, %d skipped" % (c.get("pass", 0), c.get("fail", 0), c.get("skip", 0)),
+             "AllSet %s, client %s, %s, %s" % (h.get("allset"), h.get("client"), h.get("locale"), h.get("character")),
+             "UI scale %s, UI %s, screen %s, %s, %s" % (h.get("uiScale"), h.get("uiSize"), h.get("screen"),
+                                                       h.get("group"), h.get("date"))]
+    word = {"pass": "Pass", "fail": "Fail", "skip": "Skipped"}
+    lines += ["%s %s" % (word.get(r["status"], r["status"]), r["text"]) for r in run.get("results", [])]
+    if run.get("times"):
+        lines.append("Times: " + ", ".join("%s %d ms" % (t["step"], t["ms"]) for t in run["times"]))
+    return "\n".join(lines)
+
+
+def screen_svg(s, scale=1.0):
+    """A screen drawn from its saved pieces: frames as outlines, textures as boxes, texts at their place"""
+    if not s.get("rect"):
+        return ""
+    L, B, R, T = s["rect"]
+    w, h = max(1, R - L), max(1, T - B)
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
+           'style="background:#1d1b18">' % (w * scale, h * scale, w, h)]
+    for p in s.get("pieces", []):
+        q = parse_piece(p)
+        if not q:
+            continue
+        l, b, r, t = q["rect"]
+        x, y, pw, ph = l - L, T - t, r - l, t - b
+        if q["kind"] == "FontString":
+            if q["text"]:
+                out.append('<text x="%d" y="%d" font-size="10" fill="#f0d070" font-family="sans-serif">%s</text>'
+                           % (x, y + ph - 2, html.escape(q["text"].split("\n")[0])))
+        elif q["kind"] == "Texture":
+            out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#5a6a80" fill-opacity="0.15" stroke="none"/>'
+                       % (x, y, pw, ph))
+        else:
+            colour = "#60c060" if q["kind"] == "StatusBar" else "#807060"
+            out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="none" stroke="%s" stroke-width="0.5"/>'
+                       % (x, y, pw, ph, colour))
+    out.append("</svg>")
+    return "".join(out)
+
+
+def report_html(run, diff, crops):
+    c = run.get("counts", {})
+    e = html.escape
+    rows = []
+    word = {"pass": "Pass", "fail": "Fail", "skip": "Skipped"}
+    colour = {"pass": "#2e7d32", "fail": "#c62828", "skip": "#757575"}
+    for r in run.get("results", []):
+        rows.append('<tr><td style="color:%s;font-weight:600">%s</td><td>%s</td></tr>'
+                    % (colour.get(r["status"], "#000"), word.get(r["status"], r["status"]), e(r["text"])))
+    probes = "".join("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (e(n), e(str(g)), e(str(f)) if f is not None else "not asked")
+                     for n, g, f in diff["probes"])
+    screens = []
+    for i, s in enumerate(run.get("screens", [])):
+        shot = '<img src="%s" style="max-width:48%%;vertical-align:top">' % crops[i] if i in crops else ""
+        screens.append("<h3>%s</h3><div>%s %s</div>" % (e(s["name"]), screen_svg(s), shot))
+    sdiff = "".join("<li>%s: %s</li>" % (e(n), e(w)) for n, w in diff["screens"])
+    only = "".join("<li>%s</li>" % e(t) for t in diff["only_game"])
+    return """<!DOCTYPE html><html><head><meta charset="utf-8"><title>AllSet self test</title>
+<style>body{font:14px system-ui,sans-serif;margin:24px;color:#222}td{padding:2px 8px;vertical-align:top}
+h1{font-size:20px}h2{font-size:16px;margin-top:28px}h3{font-size:14px}pre{background:#f4f4f4;padding:8px}</style>
+</head><body><h1>AllSet self test: %d passed, %d failed, %d skipped</h1><pre>%s</pre>
+<h2>Results</h2><table>%s</table>
+<h2>Failing in the game, passing in the fake client</h2><ul>%s</ul>
+<h2>Probes the game answered otherwise than the fake client</h2>
+<table><tr><th>Probe</th><th>Game</th><th>Fake client</th></tr>%s</table>
+<h2>Screens against the fake client</h2><ul>%s</ul>
+<h2>Screens</h2>%s</body></html>""" % (c.get("pass", 0), c.get("fail", 0), c.get("skip", 0),
+                                       e("\n".join(text(run).split("\n")[1:3])), "".join(rows), only or "<li>none</li>",
+                                       probes, sdiff or "<li>none</li>", "".join(screens))
+
+
+def run_files(run, shots_dir):
+    """The screenshots the run took, by time"""
+    if not shots_dir:
+        return []
+    files = [f for f in glob.glob(os.path.join(shots_dir, "*")) if SHOT_NAME.search(f)]
+    return list(match_shots(run, files).values())
+
+
+def pack(saved_path, run, shots_dir, out_dir):
+    """AllSet.lua and the run's screenshots in one zip, to upload"""
+    os.makedirs(out_dir, exist_ok=True)
+    stamp = re.sub(r"[^0-9]", "", run.get("header", {}).get("date", "")) or "run"
+    path = os.path.join(out_dir, "AllSet-selftest-%s.zip" % stamp)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(saved_path, "AllSet.lua")
+        for f in run_files(run, shots_dir):
+            z.write(f, "Screenshots/" + os.path.basename(f))
+    return path
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Report on the last /allset selftest run")
+    ap.add_argument("where", help="the WoW Forever folder (_forever_), or AllSet.lua")
+    ap.add_argument("--out", default="selftest-report")
+    ap.add_argument("--fake", default=os.path.join(REPO, "tests", "visual", "out", "selftest.json"))
+    ap.add_argument("--zip", action="store_true")
+    a = ap.parse_args(argv)
+    path = find_saved(a.where)
+    if not path:
+        print("No AllSet.lua under %s (WTF/Account/<account>/SavedVariables)" % a.where)
+        return 1
+    run = read_saved(path).get("AllSetSelfTest")
+    if not isinstance(run, dict):
+        print("%s holds no self test run: run /allset selftest, then /reload" % path)
+        return 1
+    shots_dir = shots_folder(path)
+    if a.zip:
+        print(pack(path, run, shots_dir, a.out))
+        return 0
+    os.makedirs(a.out, exist_ok=True)
+    fake = None
+    if os.path.exists(a.fake):
+        with open(a.fake) as f:
+            fake = json.load(f)
+    diff = compare(run, fake)
+    files = [f for f in glob.glob(os.path.join(shots_dir, "*")) if SHOT_NAME.search(f)] if shots_dir else []
+    crops = crop_shots(run, match_shots(run, files), a.out)
+    with open(os.path.join(a.out, "report.html"), "w", encoding="utf-8") as f:
+        f.write(report_html(run, diff, crops))
+    with open(os.path.join(a.out, "report.txt"), "w", encoding="utf-8") as f:
+        f.write(text(run) + "\n")
+    print(text(run).split("\n")[0])
+    print("Report: %s" % os.path.join(a.out, "report.html"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -406,6 +406,35 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset selftest: its results window opens with the whole run selected to copy")
     ok(g.AllSetSelfTest is not None and g.AllSetSelfTest.counts.fail == 0 and len(list(g.AllSetSelfTest.screens.values())) >= 8,
        "/allset selftest: the run is kept in AllSetSelfTest, with each screen it looked at")
+    # The run as the game would save it, read back by scripts/selftest_report.py: the same run, nothing differs from the
+    # fake client's own (written to tests/visual/out/selftest.json for that script)
+    import importlib.util, tempfile
+    fake_run = ns["lua_plain"](g.AllSetSelfTest, 12)
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "selftest.json"), "w") as f:
+        json.dump(fake_run, f)
+    spec = importlib.util.spec_from_file_location("selftest_report", os.path.join(os.path.dirname(HERE), "scripts",
+                                                                                   "selftest_report.py"))
+    sr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sr)
+    with tempfile.TemporaryDirectory() as tmp:
+        sv = os.path.join(tmp, "WTF", "Account", "ACC", "SavedVariables")
+        os.makedirs(sv)
+        with open(os.path.join(sv, "AllSet.lua"), "w") as f:
+            f.write(ns["saved_variables_text"]({"AllSetDB": {"format": 1}, "AllSetSelfTest": fake_run}))
+        back = sr.read_saved(sr.find_saved(tmp))["AllSetSelfTest"]
+        ok(sr.text(back) == "\n".join(lines),
+           "selftest_report.py: reads the run from the game's saved variables, the same text as the results window")
+        d = sr.compare(back, fake_run)
+        ok(d == {"probes": [], "only_game": [], "screens": []},
+           "selftest_report.py: the fake run against itself differs in nothing %r" % d)
+        import contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = sr.main([tmp, "--out", os.path.join(tmp, "rep"), "--fake", os.path.join(OUT, "selftest.json")])
+        page = open(os.path.join(tmp, "rep", "report.html")).read() if rc == 0 else ""
+        ok(rc == 0 and "AllSet self test: %d passed, 0 failed" % counts(lines)[0] in page and "<svg" in page
+           and page.count("<h3>") == len(back["screens"]),
+           "selftest_report.py: writes a report with the counts and each screen drawn")
     st = g.AllSetSelfTest
     det = next((s for s in st.screens.values() if s.name == "Details panel"), None)
     ok(det is not None and det.rect is not None and len(list(det.pieces.values())) > 50
@@ -441,8 +470,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset selftest: the 3D character watched through 4 redraws it makes itself %r" % [l for l in lines if "3D" in l])
     ok(any(l.startswith("Pass ") and "Details panel: no text cut short" in l for l in lines),
        "/allset selftest: asks the game whether a text was cut short")
-    mouse = [l for l in lines if "take the mouse" in l]
-    ok(any(l.startswith("Pass Details panel:") and re.search(r"(\d+) places that take the mouse, each reached; (\d+) tooltips, (\d+) clicks", l)
+    mouse = [l for l in lines if re.search("takes? the mouse", l)]
+    ok(any(l.startswith("Pass Details panel:") and re.search(r"(\d+) places? that takes? the mouse, each reached; (\d+) tooltips?, (\d+) clicks?", l)
            and int(re.search(r"(\d+) tooltips", l).group(1)) >= 20 and int(re.search(r"(\d+) clicks", l).group(1)) >= 4
            for l in mouse),
        "/allset selftest: hovers every place of the details panel that takes the mouse and runs its clicks %r" % mouse)
@@ -461,6 +490,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Fail ") and "AllSet's side tab not shown (6 side tabs found)" in l for l in lines)
        and counts(lines)[1] == 1,
        "/allset selftest: a missing side tab is a failure %s" % fails(lines))
+    add("selftest-results", "Self test results window: a run with one Fail, the whole run selected to copy",
+        dump(w, LEAD, g.AllSetSelfTestWindow))
     # The 32 px tab of 0.96-alpha and before, smaller than Forever's (Holger's screenshot, 4 Dec 2026), fails
     c.execute("AllSetCharacterTab:SetSize(32, 32)")
     lines = selftest()

@@ -22,8 +22,9 @@ AREAS = os.path.join(HERE, "areas")
 # The order the results are printed in; files not named here run after them, by name
 ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "consumables", "buttons_tabs",
          "details_panel", "trainer_weapons", "cache_tests", "client_check_tests", "release_notes_tests",
-         "version_tests", "tests_changed_tests", "settings", "budgets", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
-UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests"]
+         "version_tests", "tests_changed_tests", "selftest_report_tests", "settings", "budgets", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
+UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
+              "selftest_report_tests"]
 
 
 def files():

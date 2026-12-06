@@ -348,8 +348,8 @@ function PR.NewTreePanel(o)
                       state = function(self) return f.topTab == self.name end,
                       clickable = function(self) return f.topTab ~= self.name end,
                       remember = function() return f.topTab end,
-                      undo = function(_, name)
-                          for _, t in ipairs(f.topTabs) do if t.name == name then TopTabClick(t) end end
+                      undo = function(_, was)
+                          for _, t in ipairs(f.topTabs) do if t.name == was then TopTabClick(t) end end
                       end })
         f.topTabs[i] = b
     end

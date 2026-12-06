@@ -385,6 +385,8 @@ TIMERS = {}
 GetTime = function() return NOW end
 EPOCH = 1796428800             -- the calendar time (time()) at NOW = 0: 5 Dec 2026
 time = function() return EPOCH + math.floor(NOW) end
+-- the game's date(): the fake clock in UTC, so a run's date is the same on every machine
+date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or time()) end
 C_Timer = { After = function(d, fn) TIMERS[#TIMERS + 1] = { due = NOW + d, fn = fn } end }
 function NEXT_DUE()
     local m

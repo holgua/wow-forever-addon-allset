@@ -42,6 +42,28 @@ def check(cond, name, detail=None):
     results.append((bool(cond), name, detail))
 
 
+def saved_variables_text(values):
+    """Saved variables as the game writes them to WTF/Account/<account>/SavedVariables/<add-on>.lua: `Name = value`,
+    tables with `["key"] = value,` and list entries as `value, -- [n]` (scripts/selftest_report.py reads it)"""
+    def lit(v, ind):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if v is None:
+            return "nil"
+        if isinstance(v, (int, float)):
+            return repr(v)
+        if isinstance(v, str):
+            return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+        pad = "\t" * (ind + 1)
+        if isinstance(v, (list, tuple)):
+            body = "".join("%s%s, -- [%d]\n" % (pad, lit(x, ind + 1), i + 1) for i, x in enumerate(v))
+        else:
+            body = "".join("%s[%s] = %s,\n" % (pad, lit(k, ind + 1) if isinstance(k, str) else k, lit(x, ind + 1))
+                           for k, x in v.items())
+        return "{\n" + body + "\t" * ind + "}"
+    return "".join("%s = %s\n" % (k, lit(v, 0)) for k, v in values.items())
+
+
 def lua_plain(v, depth=6):
     """A value as a failure line shows it: a Lua table as a list (keys 1..n) or a dict, nested tables too, so a
     detail never prints a table's address"""
