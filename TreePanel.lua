@@ -110,6 +110,10 @@ end
 
 local PAD = 12
 local COL_GAP = 16
+-- Room right of the tree for the game's scroll bar (UIPanelScrollFrameTemplate: a 16 wide Slider 6 right of the scroll
+-- frame, its 18 x 16 buttons centred on it, so 23 out). Until 157-alpha there was none, and the changelog window's
+-- scroll bar hung 11 over the window's right edge.
+local SCROLL_BAR_W = 24
 local CAT_H, SUB_H = 24, 20                  -- the smallest heights of a category bar and a subcategory line
 local GOLD = { 1, 0.82, 0 }
 local WINDOW_TOP = 24                        -- the height of the title bar of the game's windows (ButtonFrameTemplate)
@@ -268,6 +272,7 @@ function PR.NewTreePanel(o)
     f.content = CreateFrame("Frame", nil, f.scroll)
     f.content:SetWidth(INNER)
     f.scroll:SetScrollChild(f.content)
+    PR.MouseScrollBar(f.scroll)          -- its scroll bar's buttons, the game's, on AllSet's mouse list
 
     local cats, subs, lines = {}, {}, {}
     f.cats, f.subs, f.lines = cats, subs, lines
@@ -1154,13 +1159,14 @@ function PR.NewTreePanel(o)
         local contentW = f.columns * COL_W + (f.columns - 1) * COL_GAP
         f.content:SetWidth(contentW)
         f.content:SetHeight(tallest)
-        f:SetWidth(contentW + 2 * PAD)
+        local barW = o.fit and 0 or SCROLL_BAR_W
+        f:SetWidth(contentW + 2 * PAD + barW)
         f.title:SetWidth(o.portrait and (contentW + 2 * PAD - 2 * (PORTRAIT - PORTRAIT_OUT + 4)) or (contentW - 24))
         f.height = o.fit and (headH + tallest + BOTTOM) or math.min(headH + tallest + BOTTOM, maxH)
         f:SetHeight(f.height)
         f.scroll:ClearAllPoints()
         f.scroll:SetPoint("TOPLEFT", PAD, -headH)
-        f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
+        f.scroll:SetPoint("BOTTOMRIGHT", -PAD - barW, BOTTOM)
         if window and f.Inset then              -- the template's darker inset holds the tree
             f.Inset:ClearAllPoints()
             f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -headH + 6)

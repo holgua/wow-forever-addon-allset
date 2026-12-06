@@ -68,6 +68,7 @@ local function Make()
     -- the whole run, selected: a multi-line edit box in a scroll frame
     f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     f.scroll:SetSize(WIDTH - 2 * PAD - 24, BOX_H)
+    PR.MouseScrollBar(f.scroll)
     f.box = CreateFrame("EditBox", nil, f.scroll)
     f.box:SetMultiLine(true)
     f.box:SetAutoFocus(false)

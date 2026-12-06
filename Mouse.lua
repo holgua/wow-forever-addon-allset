@@ -31,6 +31,21 @@ end
 -- A frame of the game's that AllSet uses as it is (the close button of the game's window template), on the list too
 function PR.MouseListed(frame, spec) listed[frame] = spec; return frame end
 
+-- The game's scroll bar of a UIPanelScrollFrameTemplate (SharedUIPanelTemplates.xml: a Slider ScrollBar with an 18 x 16
+-- ScrollUpButton and ScrollDownButton) on the list: the game's own buttons, clicked only by the player (the sweep
+-- leaves a scroll alone). Until 157-alpha they weren't, and the self test failed the changelog window on "a 12 x 10
+-- frame" twice (Holger in game, 6 Dec 2026: 18 x 16 at UI scale 0.64)
+local SCROLL_NAMES = { ScrollUpButton = "Scroll up button", ScrollDownButton = "Scroll down button" }
+local NO_TIP = function() return false end
+function PR.MouseScrollBar(scroll)
+    local bar = scroll and scroll.ScrollBar
+    if not bar then return end
+    listed[bar] = { does = "drag", tip = NO_TIP, name = function() return "Scroll bar" end }
+    for key, label in pairs(SCROLL_NAMES) do
+        if bar[key] then listed[bar[key]] = { does = "press", tip = NO_TIP, name = function() return label end } end
+    end
+end
+
 local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7,
                  TOOLTIP = 8 }
 local function Visible(o) return o and o.IsVisible and o:IsVisible() end
@@ -68,11 +83,37 @@ local function Takes(f)
     return f.IsMouseEnabled and f:IsMouseEnabled() and (f:GetScript("OnEnter") or f:GetScript("OnClick")
         or f:GetScript("OnMouseUp") or f:GetScript("OnMouseDown") or f:GetScript("OnDragStart"))
 end
+-- Where a frame sits, from the nearest named frame down, each step by the key its parent keeps it under
+-- ("AllSetChangelog.scroll.ScrollBar.ScrollUpButton"); "?" for a step kept under no key
+local function Path(f)
+    local parts, x = {}, f
+    while x do
+        local n = x.GetName and x:GetName()
+        if n and n ~= "" then table.insert(parts, 1, n); break end
+        local p = x.GetParent and x:GetParent()
+        if not p then break end
+        local key = x.GetParentKey and x:GetParentKey()
+        if not key then
+            for k, v in pairs(p) do
+                if v == x and type(k) == "string" then key = k; break end
+            end
+        end
+        table.insert(parts, 1, key or "?")
+        x = p
+    end
+    return table.concat(parts, ".")
+end
+-- A frame's name: its spec's, or (a frame not on the list) its widget type, where it sits and its size on screen
+-- ("a 12 x 10 Button (AllSetChangelog.scroll.ScrollBar.ScrollUpButton)"; until 157-alpha only "a 12 x 10 frame")
 local function Name(f, spec)
     local n = spec and spec.name and spec.name(f)
     if n and n ~= "" then return PR.PlainText(n) end
     local r = Rect(f)
-    return r and ("a %d x %d frame"):format(r[3] - r[1] + 0.5, r[4] - r[2] + 0.5) or "a frame"
+    local kind = f.GetObjectType and f:GetObjectType() or "frame"
+    local text = r and ("a %d x %d %s"):format(r[3] - r[1] + 0.5, r[4] - r[2] + 0.5, kind)
+                 or ((kind:find("^[AEIOUaeiou]") and "an " or "a ") .. kind)
+    local path = Path(f)
+    return path ~= "" and ("%s (%s)"):format(text, path) or text
 end
 
 -- The game's tooltip lines, plain (GameTooltipTextLeft1..n and their right halves)
