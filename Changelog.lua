@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "177-alpha", {
+        { "Offline players at a glance.", "The details panel of an offline player shows their class medallion in grey and how long they have been offline (\"Offline for 28 min\"), instead of every row saying Unknown. Their portrait and side tab turn grey too." },
+    } },
     { "176-alpha", {
         { "Talent window of a player below level 10.", "It says \"No talents before level 10\" instead of \"Checking...\" for ever; a player whose AllSet doesn't answer shows \"Unknown, no answer\"." },
     } },
