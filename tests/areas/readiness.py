@@ -79,6 +79,63 @@ dt = w.details(LEAD)
 check(dt["sub2"] == "Westfall" and dt["sub3"] == "%s%s|r" % (hexc(pb.grade), pb.text),
       "details: the location, then the phrase on its own line in its colour (Holger's option A): %r %r"
       % (dt["sub2"], dt["sub3"]))
+# The phrase's tooltip (Holger's pick, 6 Dec 2026): on the words, above them; "Readiness", the score in the phrase's
+# colour, then the checks that fail with their points of their share
+hov = g.AllSetDetailsPanel.sub3Hover
+check(hov.shown and hov.anchor == "ANCHOR_TOP" and c.eval("AllSetDetailsPanel.sub3Hover.tip == PR.READINESS_TIP"),
+      "details: the phrase takes the mouse, its tooltip above it")
+
+
+def phrase_tip(guid):
+    g.PR.ShowDetailsPanel(guid)
+    g.NOW = w.now
+    g.PR.RefreshDetailsPanel()
+    c.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+    hov.sc.OnEnter(hov)
+    lines = [str(x) for x in g.GameTooltip.lines.values()]
+    hov.sc.OnLeave(hov)
+    return lines
+
+
+def fails(guid):
+    f = g.PR.ReadinessFails(guid)
+    return None if f is None else [(x.key, x.points, x.of, x.grade) for x in f.values()]
+
+
+# Unit: the checks that fail, in the panel's order, each its points of its share (rounded); greens left out
+fc = fails(C)
+check(fc and all(gr != "good" for _, _, _, gr in fc) and all(0 <= p <= o for _, p, o, _ in fc)
+      and all(p == 0 for _, p, _, gr in fc if gr == "bad"),
+      "fails: Cira: only checks not green, red keeps 0, yellow half: %r" % fc)
+check([k for k, _, _, _ in fc][:2] == ["required", "talents"],
+      "fails: in the panel's order, her two failing rules first: %r" % fc)
+c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'warn' end")
+half = fails(B)
+c.execute("PR.Grade = function() return 'good' end")
+none = fails(B)
+c.execute("PR.Grade = _G.SAVED_GRADE")
+check(half and abs(sum(o for _, _, o, _ in half) - 100) <= len(half) and all(abs(p * 2 - o) <= 1 for _, p, o, _ in half),
+      "fails: every check yellow: the shares make the 100, each keeps half: %r" % half)
+check(none == [], "fails: every check green: an empty list")
+check(fails(D) is None, "fails: no AllSet: none")
+# Cira's tooltip: the score, the heading, a line per failing check with "points / share"
+tc = phrase_tip(C)
+check(tc[:4] == ["Readiness", "Score  %d%%" % score(C), " ", "Checks that fail  Points"]
+      and tc[4:6] == ["Required add-ons  %d / %d" % fc[0][1:3], "Unspent talent points  %d / %d" % fc[1][1:3]]
+      and len(tc) == 4 + len(fc),
+      "tooltip: Cira: Readiness, Score, then the checks that fail: %r" % tc)
+# Borin with every check green: the score alone
+c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'good' end")
+tb = phrase_tip(B)
+c.execute("PR.Grade = _G.SAVED_GRADE")
+check(tb == ["Readiness", "Score  %d%%" % all_good], "tooltip: nothing fails: the score alone: %r" % tb)
+# Dax (no AllSet): no phrase, nothing to hover
+g.PR.ShowDetailsPanel(D)
+g.PR.RefreshDetailsPanel()
+check(not hov.shown, "details: no phrase (no AllSet): nothing takes the mouse there")
+g.PR.ShowDetailsPanel(B)
+g.PR.RefreshDetailsPanel()
+
 # the badge's line: the phrase alone, in the same colour
 lines = [(l[1], tuple(round(x, 2) for x in l[2].values())) for l in g.PR.BadgeTooltipLines(C).values()]
 pc = g.PR.ReadinessPhrase(C)

@@ -269,7 +269,7 @@ function PR.NewTreePanel(o)
     -- Tooltips: the game's GameTooltip, filled by o.tooltip with what the model handed over (self.tip)
     local function TipEnter(self)
         if not (o.tooltip and self.tip ~= nil and GameTooltip) then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, self.anchor or "ANCHOR_RIGHT")
         if o.tipStamp then self.stampA, self.stampB = o.tipStamp(self.tip, f.guid) end
         o.tooltip(self.tip, f.guid)
         GameTooltip:Show()
@@ -358,6 +358,16 @@ function PR.NewTreePanel(o)
         end
         return l.keyHover
     end
+
+    -- The header's third line takes the mouse when the model gives it a tooltip (m.sub3Tip: the readiness phrase's,
+    -- Holger, 6 Dec 2026): an invisible frame over the words alone, its tooltip above them
+    f.sub3Hover = CreateFrame("Frame", nil, f)
+    f.sub3Hover:EnableMouse(true)
+    f.sub3Hover:SetFrameLevel(f:GetFrameLevel() + 21)       -- above the template's title layer
+    f.sub3Hover.anchor = "ANCHOR_TOP"
+    f.sub3Hover.allsetPanel = f
+    f.sub3Hover:Hide()
+    PR.Mouse(f.sub3Hover, RowSpec(function() return f.sub3:GetText(), "" end))
 
     -- The equipment slots as the game's character window places them and draws them (Holger, 3 Dec 2026: the game's
     -- own slot frames), around the class crest: left, right, then the weapons centred below. The sizes are the game's
@@ -1032,6 +1042,17 @@ function PR.NewTreePanel(o)
             f.sub1:SetText(m.sub1 or "")
             f.sub2:SetText(m.sub2 or "")
             f.sub3:SetText(m.sub3 or "")
+            local h = f.sub3Hover
+            h.tip = m.sub3 and m.sub3Tip or nil
+            if h.tip ~= nil then
+                local w = f.sub3:GetStringWidth() or 0
+                h:ClearAllPoints()
+                h:SetPoint("TOP", f.sub3, "TOP", 0, 0)
+                h:SetSize(math.min(w, f.sub3:GetWidth() or w), math.max(H(f.sub3), 1))
+                h:Show()
+            else
+                h:Hide()
+            end
             -- The face only when the player changes (the game draws it), the class icon when there is no unit
             if f.portraitFor ~= f.guid then
                 f.portraitFor = f.guid

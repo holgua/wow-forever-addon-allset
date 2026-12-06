@@ -1,7 +1,8 @@
 -- AllSet: readiness, the rules layer's one word on a whole player (Holger, 6 Dec 2026; proposal and model B:
 -- https://claude.ai/artifact/5WnfQofdTRGPgtKaazr29b). A score from 0 to 100 out of the grades the details panel
--- already colours (Grades.lua), and the phrase that says it. Only the phrase is shown: in the details panel's header,
--- in the badge's lines in the unit tooltip and in the minimap button's tooltip. The number is never on screen.
+-- already colours (Grades.lua), and the phrase that says it. The phrase is shown in the details panel's header, in
+-- the badge's lines in the unit tooltip and in the minimap button's tooltip; the number only in the tooltip of the
+-- panel's phrase, with the checks that fail (PR.ReadinessFails).
 --
 -- The score (model B): every check that applies and is known has a weight; a green check keeps all of it, a yellow one
 -- half, a red one none. The score is the share kept, rounded like PR.Percent (never 100 while anything is lost or
@@ -43,11 +44,13 @@ local LOSS = { good = 0, warn = 0.5, bad = 1 }
 local TALENTS_FROM = 10          -- the first talent point comes at level 10
 
 local kept, total, unknown
-local function Count(weight, grade)
+local record            -- PR.ReadinessFails: each counted check, flat (key, weight, grade), or nil (the score alone)
+local function Count(key, weight, grade)
     local loss = grade and LOSS[grade]
     if not loss then unknown = true; return end
     total = total + weight
     kept = kept + weight * (1 - loss)
+    if record then record[#record + 1] = key; record[#record + 1] = weight; record[#record + 1] = grade end
 end
 
 local status = {}
@@ -55,47 +58,47 @@ local function Checks(guid)
     local G = PR.Grade
     -- Required add-ons: all loaded or not; an AllSet whose rows can't be read is unknown here (its rule says Not ready)
     local st = PR.RequiredStatus(guid, status)
-    if st.row and not st.state then Count(W.required, G("required", st.have, st.n)) else unknown = true end
+    if st.row and not st.state then Count("required", W.required, G("required", st.have, st.n)) else unknown = true end
     -- Unspent talent points, from level 10
     local level = PR.Get(guid, "game.level")
     if not (level and level < TALENTS_FROM) then
         local n = PR.HasRow(guid, "unspentTalentPoints") and PR.Row(guid, "unspentTalentPoints")
-        if n then Count(W.talents, G("unspent", n)) else unknown = true end
+        if n then Count("talents", W.talents, G("unspent", n)) else unknown = true end
     end
     -- Condition, the whole character's (Wear.lua)
     local wear = PR.WearTotals and PR.WearTotals(guid)
-    if wear and wear.total then Count(W.condition, G("wear", wear.total)) else unknown = true end
+    if wear and wear.total then Count("condition", W.condition, G("wear", wear.total)) else unknown = true end
     -- The class reagent, once the class has learned what needs it
     local classFile = PR.Get(guid, "game.classFile")
     if PR.REAGENTS[classFile or ""] then
         local r = PR.Row(guid, "reagents")
-        if r and r.learned then Count(W.reagents, G("reagent", r.count)) end
+        if r and r.learned then Count("reagents", W.reagents, G("reagent", r.count)) end
     end
     -- Bags (the normal bags)
     local space = PR.Row(guid, "space")
-    if space and space.known then Count(W.bags, G("bags", space.total - space.free, space.total)) else unknown = true end
+    if space and space.known then Count("bags", W.bags, G("bags", space.total - space.free, space.total)) else unknown = true end
     -- Food, drinks and potions as the rules count them; Plain food with the buff food, as its bar
     local food = PR.FoodCounts(guid)
     if food and food.known then
-        Count(W.food, G("supply", food.food + food.buff))
-        if food.drinks then Count(W.drinks, G("supply", food.drinks)) end
-        Count(W.healthPotions, G("potions", food.healthPotions))
-        if food.manaPotions then Count(W.manaPotions, G("potions", food.manaPotions)) end
+        Count("food", W.food, G("supply", food.food + food.buff))
+        if food.drinks then Count("drinks", W.drinks, G("supply", food.drinks)) end
+        Count("healthPotions", W.healthPotions, G("potions", food.healthPotions))
+        if food.manaPotions then Count("manaPotions", W.manaPotions, G("potions", food.manaPotions)) end
     else
         unknown = true
     end
     -- Pet food, for a hunter with a pet out: the food's edges
     if classFile == "HUNTER" then
         local n = PR.PetFoodCount(PR.Row(guid, "petFood"))
-        if n then Count(W.petFood, G("supply", n)) end
+        if n then Count("petFood", W.petFood, G("supply", n)) end
     end
     -- Spells to learn: red only when spells came in after the last trainer visit
     local t = PR.Row(guid, "trainer")
-    if t and t.known then Count(W.spells, t.new and "bad" or "good") else unknown = true end
+    if t and t.known then Count("spells", W.spells, t.new and "bad" or "good") else unknown = true end
     -- A Pawn upgrade waiting in the bags (players with Pawn)
     local up = PR.Row(guid, "pawn")
     if up and up.known then
-        if up.pawn then Count(W.pawn, next(up.slots) and "bad" or "good") end
+        if up.pawn then Count("pawn", W.pawn, next(up.slots) and "bad" or "good") end
     else
         unknown = true
     end
@@ -127,4 +130,35 @@ end
 function PR.ReadinessPhrase(guid)
     local score = PR.Readiness(guid)
     return score and PR.ReadinessPhraseFor(score)
+end
+
+-- The checks that fail, for the phrase's tooltip (Holger, 6 Dec 2026: "just show the ones that fail ... with 1 / 13"):
+-- each counted check that isn't green, in the panel's order, as { key, points, of, grade }: of is the check's share of
+-- the 100 (its weight over the weights that count for this player), points what it kept of it (half for a yellow one,
+-- none for a red one), both rounded. The score's hold (49 or 50) is not spread over them. Nil without a score; an
+-- empty list when every counted check is green. Makes tables: only for the tooltip, while the mouse is on it.
+local flat = {}
+function PR.ReadinessFails(guid)
+    if not PR.Readiness(guid) then return nil end
+    for i = #flat, 1, -1 do flat[i] = nil end
+    kept, total, unknown = 0, 0, false
+    record = flat
+    Checks(guid)
+    record = nil
+    local list = {}
+    for i = 1, #flat, 3 do
+        local key, weight, grade = flat[i], flat[i + 1], flat[i + 2]
+        if grade ~= "good" then
+            local of = weight * 100 / total
+            list[#list + 1] = { key = key, points = math.floor(of * (1 - LOSS[grade]) + 0.5), of = math.floor(of + 0.5),
+                                grade = grade }
+        end
+    end
+    return list
+end
+
+-- What the phrase's tooltip shows changes with this (the details panel's tip stamp): what was kept of what counted
+function PR.ReadinessStamp(guid)
+    if not PR.Readiness(guid) then return nil end
+    return kept * 1000 + total
 end
