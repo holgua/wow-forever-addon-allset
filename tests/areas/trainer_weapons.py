@@ -45,9 +45,10 @@ check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; "
-      "Spells to learn = Unknown; Weapon skills = 0 / 4" and "Talents/Last class trainer visit" not in dp["textColors"],
-      "trainer: not seen at a class trainer yet: both rows Unknown, no colour: %r" % dp["groups"][1])
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 4"
+      and "Talents/Spells to learn" not in dp["textColors"],
+      "trainer: not seen at a class trainer yet: one row, Spells to learn, Unknown, no colour (Holger's pick A, 6 Dec "
+      "2026: no Last class trainer visit row): %r" % dp["groups"][1])
 
 # A profession trainer, then a pet trainer: not the class trainer, nothing kept
 gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
@@ -100,44 +101,50 @@ gc48.TRAINER_FILTER.used = True
 gc48.TRAINER_FILTER.unavailable = False
 gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.PR.OwnRow("trainer").value == "2_18_-",
+check(gc48.PR.OwnRow("trainer").value == "2_18_-_0",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
 check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova::135848,18:1800:Frostbolt:Rank 4:135846",
       "trainer: the spells row, by level, with each icon: %s" % gc48.PR.OwnRow("spells").value)
-check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-" for s_, m, _ in w48.sent[start:] if s_ == C48),
+check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-_0" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18; Spells to learn = 2; "
-      "Weapon skills = 0 / 4"
-      and dp["textColors"].get("Talents/Last class trainer visit") == (0.25, 0.9, 0.25)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 2; Weapon skills = 0 / 4"
       and "Talents/Spells to learn" not in dp["textColors"],
-      "trainer: Level 18 in green, 2 available in white (left on purpose): %r %r" % (dp["groups"][1], dp["textColors"]))
+      "trainer: 2 to learn in white (left on purpose), none new: %r %r" % (dp["groups"][1], dp["textColors"]))
 
 # Learns Frost Nova at the trainer: one fewer
 gc48.BOOK[len(MAGE_BOOK) + 1] = w48.clients[C48].table_from(["Frost Nova", "Rank 1"])
 w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
-check(gc48.PR.OwnRow("trainer").value == "1_18_-", "trainer: a spell learned counts no more: %s" % gc48.PR.OwnRow("trainer").value)
+check(gc48.PR.OwnRow("trainer").value == "1_18_-_0", "trainer: a spell learned counts no more: %s" % gc48.PR.OwnRow("trainer").value)
 
 # Four levels later without a visit: Blizzard (20) and Fireball 5 (24) came in after it: red
 w48.member(C48)["level"] = 24
 w48.sync_roster()
 w48.fire(C48, "PLAYER_LEVEL_UP", 24); w48.run(31)
-check(gc48.PR.OwnRow("trainer").value == "3_18_20",
-      "trainer: 3 available, the lowest level after the visit 20: %s" % gc48.PR.OwnRow("trainer").value)
+check(gc48.PR.OwnRow("trainer").value == "3_18_20_2",
+      "trainer: 3 available, the lowest level after the visit 20, 2 came in after it: %s" % gc48.PR.OwnRow("trainer").value)
 w48.check(LEAD)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Level 18, new spells; "
-      "Spells to learn = 3; Weapon skills = 0 / 4"
-      and dp["textColors"].get("Talents/Last class trainer visit") == (1, 0.3, 0.3),
-      "trainer: a spell came in after the visit: \"Level 18, new spells\" in red, the words say it, not the colour alone "
-      "(Holger's pick A, 5 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, 2 new; Weapon skills = 0 / 4"
+      and dp["textColors"].get("Talents/Spells to learn") == (1, 0.3, 0.3),
+      "trainer: spells came in after the visit: \"3, 2 new\" in red, the words say it, not the colour alone "
+      "(Holger's pick A, 6 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
+# An AllSet from before 6 Dec 2026 sends no count of the new spells: the words still say it
+g48.PR.PutRow(C, "trainer", "3_18_20", "3_18_20", "network")
+g48.PR.ShowDetailsPanel(C)
+dp = w48.details(LEAD)
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, new spells; Weapon skills = 0 / 4"
+      and dp["textColors"].get("Talents/Spells to learn") == (1, 0.3, 0.3),
+      "trainer: from an older AllSet without the count: \"3, new spells\" in red: %r" % dp["groups"][1])
+g48.PR.PutRow(C, "trainer", "3_18_20_2", "3_18_20_2", "network")
+g48.PR.ShowDetailsPanel(C)
 
 # The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost
 start = len(w48.sent)
 t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
-check(list(t.lines.values()) == ["Spells to learn", "Checking..."], "trainer: the tooltip until the list is here: %r"
+check(list(t.lines.values()) == ["Spells to learn", "Last class trainer visit  Level 18", " ", "Checking..."], "trainer: the tooltip until the list is here: %r"
       % list(t.lines.values()))
 w48.run(2)
 asked = kinds_sent(w48, start)
@@ -147,16 +154,17 @@ lines = tip_now(w48, LEAD)
 colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
 Q = "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t "
 SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
-check(lines == ["Spells to learn", "Level 18", "|T135846:16:16|t Frostbolt (Rank 4)  18" + SILVER, " ",
+check(lines == ["Spells to learn", "Last class trainer visit  Level 18", " ", "Level 18", "|T135846:16:16|t Frostbolt (Rank 4)  18" + SILVER, " ",
                 "Level 20, new since the last visit", Q + "Blizzard  20" + SILVER, " ",
                 "Level 24, new since the last visit", "|T135812:16:16|t Fireball (Rank 5)  50" + SILVER, " ",
                 "Training cost  88" + SILVER],
-      "trainer: the tooltip (Holger's pick A, 5 Dec 2026): a header per level, an empty line above each but the first, "
+      "trainer: the tooltip (Holger's pick A, 5 Dec 2026; the visit's level first, his pick A, 6 Dec 2026): a header per level, an empty line above each but the first, "
       "a level that came in after the visit says so, each spell on one line with its icon and its cost in coins, a "
       "spell the trainer gave no icon for a question mark, then an empty line and the cost in all: %r" % lines)
-check(len(colors) == 11 and colors[1][:3] == (1, 0.82, 0) and colors[4][:3] == (1, 0.3, 0.3)
-      and colors[2][:3] == (1, 1, 1) and colors[5][:3] == (1, 1, 1),
-      "trainer: a level header gold, a level new since the visit red, every spell white: %r" % colors)
+check(len(colors) == 13 and colors[1][:3] == (1, 1, 1) and colors[3][:3] == (1, 0.82, 0)
+      and colors[6][:3] == (1, 0.3, 0.3) and colors[4][:3] == (1, 1, 1) and colors[7][:3] == (1, 1, 1),
+      "trainer: the visit line white, a level header gold, a level new since the visit red, every spell white: %r"
+      % colors)
 # The debug panel: the facts, with source and age
 d = open_panel(w48, LEAD, C48)
 check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; Last class trainer visit = Level 18 · "
@@ -167,7 +175,7 @@ check(re.fullmatch(r"Talents: Unspent talent points = 0 · network, [^;]+ ago; L
 # Paladin auras keep only their newest rank in the spellbook: a lower rank on the kept list counts as learned
 gc48.BOOK[len(MAGE_BOOK) + 2] = w48.clients[C48].table_from(["Fireball", "Rank 6"])
 w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
-check(gc48.PR.OwnRow("trainer").value == "2_18_20", "trainer: a higher rank learned counts the lower one as learned: %s"
+check(gc48.PR.OwnRow("trainer").value == "2_18_20_1", "trainer: a higher rank learned counts the lower one as learned: %s"
       % gc48.PR.OwnRow("trainer").value)
 
 # The next visit: green again, the list now from this visit
@@ -175,7 +183,7 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
     dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
     dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)])]))
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.PR.OwnRow("trainer").value == "1_24_-", "trainer: a new visit: Level 24, nothing after it: %s"
+check(gc48.PR.OwnRow("trainer").value == "1_24_-_0", "trainer: a new visit: Level 24, nothing after it: %s"
       % gc48.PR.OwnRow("trainer").value)
 
 # Forever's trainer (Holger's level 22 Paladin, 4 Dec 2026): learned spells aren't listed, and a requirement the player
@@ -208,7 +216,7 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
     dict(name="Exorcism", kind="available", level=20, cost=1800),
     dict(name="Seal of Justice", kind="available", level=22, cost=2000)]))
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.PR.OwnRow("trainer").value == "6_24_-", "trainer: Holger's Paladin trainer: 6 spells to learn, not 4: %s"
+check(gc48.PR.OwnRow("trainer").value == "6_24_-_0", "trainer: Holger's Paladin trainer: 6 spells to learn, not 4: %s"
       % gc48.PR.OwnRow("trainer").value)
 check(gc48.PR.OwnRow("spells").value == "12:1000:Seal of the Crusader:Rank 2:,16:1000:Righteous Fury::,"
       "20:1800:Devotion Aura:Rank 3:,20:1800:Exorcism::,22:2000:Seal of Fury::,22:2000:Seal of Justice::",
@@ -218,7 +226,9 @@ check(gc48.PR.OwnRow("spells").value == "12:1000:Seal of the Crusader:Rank 2:,16
 
 # Units: encoding and decoding, ranks, money
 dec = g48.PR.ITEM_BY_NAME.trainer.decode
-check(dec("5_16_18").count == 5 and dec("5_16_18").visit == 16 and dec("5_16_18").new == 18 and dec("2_24_-").new is None
+check(dec("5_16_18_2").count == 5 and dec("5_16_18_2").visit == 16 and dec("5_16_18_2").new == 18
+      and dec("5_16_18_2").newCount == 2 and dec("2_24_-_0").new is None and dec("2_24_-_0").newCount == 0
+      and dec("5_16_18").new == 18 and dec("5_16_18").newCount is None and dec("5_16_18_").known is False
       and dec("x").known is False and dec("x").seen is False and dec("unknown").known is False
       and dec("unknown").seen is None, "trainer: the value decodes")
 sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4,24:5000:Fireball:")

@@ -183,24 +183,32 @@ local function Unlearned()
     return out, visit
 end
 
--- "<available>_<visit level>_<lowest level of a spell that came in after the visit, or ->": "5_16_18", "2_24_-";
--- "x" before this character's first class trainer visit AllSet saw (not unknown: the game wasn't asked yet)
+-- "<available>_<visit level>_<lowest level of a spell that came in after the visit, or ->_<how many came in after it>":
+-- "5_16_18_2", "2_24_-_0"; "x" before this character's first class trainer visit AllSet saw (not unknown: the game
+-- wasn't asked yet). The count since 6 Dec 2026, for "7, 2 new" in the details panel; a value without it still decodes.
 local function ReadTrainer()
     local list, visit = Unlearned()
     if not list then return visit end
-    local new
+    local new, newCount = nil, 0
     for _, s in ipairs(list) do
-        if s.level > visit.level and (not new or s.level < new) then new = s.level end
+        if s.level > visit.level then
+            newCount = newCount + 1
+            if not new or s.level < new then new = s.level end
+        end
     end
-    return ("%d_%d_%s"):format(#list, visit.level, new or "-")
+    return ("%d_%d_%s_%d"):format(#list, visit.level, new or "-", newCount)
 end
 -- { known = false, seen = false } before a visit AllSet saw, { known = false } when the game didn't say, or
--- { known = true, count, visit, new (nil when no spell came in after the visit) }
+-- { known = true, count, visit, new (nil when no spell came in after the visit), newCount (how many did; nil from an
+-- AllSet that didn't send it) }
 local function DecodeTrainer(value)
     if value == "x" then return { known = false, seen = false } end
-    local count, visit, new = (value or ""):match("^(%d+)_(%d+)_([%d%-]+)$")
+    local count, visit, new, rest = (value or ""):match("^(%d+)_(%d+)_([%d%-]+)(.*)$")
     if not count then return { known = false } end
-    return { known = true, count = tonumber(count), visit = tonumber(visit), new = tonumber(new) }
+    local newCount = rest:match("^_(%d+)$")
+    if rest ~= "" and not newCount then return { known = false } end
+    return { known = true, count = tonumber(count), visit = tonumber(visit), new = tonumber(new),
+             newCount = tonumber(newCount) }
 end
 
 -- The spells row: each spell of the trainer row, by level: "<level>:<cost in copper>:<name>:<rank>:<icon file ID>",
