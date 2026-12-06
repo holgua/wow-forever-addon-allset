@@ -169,8 +169,8 @@ check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,16,20,9,3", "potions: in 
 gl41 = w41.g(LEAD)
 gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
-check(dc["rows"]["Consumables/Good health potions"] == "9 left" and dc["rows"]["Consumables/Good mana potions"] == "3 left"
-      and dc["bars"]["Consumables/Good health potions"][:2] == (5, 5) and dc["bars"]["Consumables/Good mana potions"][:2] == (3, 5),
+check(dc["rows"]["Consumables/Healing potions"] == "9 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
+      and dc["bars"]["Consumables/Healing potions"][:2] == (5, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
       "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
 d = facts_of(w41, LEAD, "Cira Moonwhisper")
 fg = next(x for x in d["groups"] if x.startswith("Consumables"))
