@@ -5,6 +5,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "166-alpha", {
+        { "Another player's details panel updates within seconds.", "While your panel shows a player, their talent points, spells, food, bags and gear show within about 3 seconds instead of up to 30. Group traffic while playing is about half of what it was." },
+        { "Durability in 5% steps.", "Another player's items show \"about 85%\", \"less than 5%\" or \"more than 95%\"; your own stay exact." },
+    } },
     { "165-alpha", {
         { "Changelog by stage.", "/allset changelog puts every alpha in the beta it led to and every beta in the stable version; only the newest stage is open, click a stage to open or close it, and each change has its headline on its own line." },
     } },
