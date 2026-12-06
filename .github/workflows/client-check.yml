@@ -1,4 +1,5 @@
 # Re-releases AllSet when a new WoW Forever game client is live (Holger, 3 Dec 2026: fully automatic).
+# Stopped since 6 Dec 2026: it runs only when started by hand (see "on:" below).
 #
 # Once a day it asks Blizzard's version service (product "wowf", no login) which client is live. A new build of the
 # same version (1.60.1.71139 to 1.60.1.71200) changes nothing. A new version whose interface number is above the
@@ -20,8 +21,10 @@
 name: Game client check
 
 on:
-  schedule:
-    - cron: "17 6 * * *"   # every day at 06:17 UTC (off the hour: GitHub delays jobs at :00)
+  # Stopped (Holger, 6 Dec 2026: not yet tested live, and he decides what is deployed): no daily run, only by hand.
+  # To start it again, put back:
+  #   schedule:
+  #     - cron: "17 6 * * *"   # every day at 06:17 UTC (off the hour: GitHub delays jobs at :00)
   workflow_dispatch:
 
 permissions:
