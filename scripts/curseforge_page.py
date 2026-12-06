@@ -36,7 +36,16 @@ SUMMARY_MAX = 256           # the authors console's limit (6 Dec 2026)
 CARD = (1600, 900)          # gallery images
 LOGO = (400, 400)           # CurseForge's avatar size
 RELATION_TYPES = {"optionalDependency", "requiredDependency", "embeddedLibrary", "tool", "incompatible"}
-SHOTS = {"Chat", "Character window", "Details panel", "Bag window", "Talent window", "Changelog window"}
+# Each self test screen a card can show, and the files that draw it: golden pictures of that screen, or for the chat
+# line the file that words it. A change to one since a card's madeFrom makes that card out of date; so does Media.
+SHOTS = {
+    "Chat": ["Core.lua"],
+    "Character window": ["tests/visual/golden/character-window"],
+    "Details panel": ["tests/visual/golden/party-details-"],
+    "Bag window": ["tests/visual/golden/party-bag-window-"],
+    "Talent window": ["tests/visual/golden/party-talent-window"],
+    "Changelog window": ["tests/visual/golden/changelog"],
+}
 # Changes on the live page that only the console can make, and where (authors.curseforge.com, Projects, AllSet)
 WHERE = {
     "name": "General: Project name", "summary": "General: Summary", "mainCategory": "General: Main category",
@@ -55,7 +64,8 @@ NOT_LIVE = {5, 6, 7, 8}
 LEAVE_ALONE = ("name", "unlisted", "allowComments")
 VERSION_IN_FILE = re.compile(r"(?:^|AllSet-)((?:0\.)?\d+(?:-(?:alpha|beta))?)(?:-forever)?(?:\.zip)?$")
 # The files the gallery images are made from: a change here since the last deployment means new screenshots
-UI_PATHS = ["tests/visual/golden", "Media"]
+UI_PATHS = ["tests/visual/golden", "Media", "Core.lua"]
+VERSION = re.compile(r"^(0\.)?\d+(-(alpha|beta))?$")
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -178,8 +188,13 @@ def problems(page, gallery, description, cf=CF, pkgmeta=None):
         if g.get("file") and os.path.exists(path):
             if png_size(path) != CARD:
                 out.append("gallery.json: %s is %s, gallery images are %d x %d PNGs" % (name, png_size(path), *CARD))
+            if card and not VERSION.match(str(g.get("madeFrom", ""))):
+                out.append("gallery.json: %s: madeFrom must name the version its screenshot was taken on" % name)
         elif not card:
             out.append("gallery.json: %s doesn't exist and has no card to make it from" % name)
+        for key in ("madeFrom", "liveFrom"):
+            if key in g and not VERSION.match(str(g[key])):
+                out.append("gallery.json: %s: %s %r is not a version" % (name, key, g[key]))
     if sum(1 for g in gallery if g.get("featured")) > 1:
         out.append("gallery.json: only one image can be featured")
     return out
@@ -323,6 +338,11 @@ def diff(page, gallery, description, live, cf=CF):
                 "" if made else " (not made yet: needs the %s screenshot)" % (g.get("card") or {}).get("shot")))
             continue
         matched.add(lg.get("id"))
+        if g.get("card") and g.get("madeFrom") and g.get("liveFrom") != g.get("madeFrom") \
+                and os.path.exists(os.path.join(cf, g["file"])):
+            add("gallery", g.get("liveFrom"), g.get("madeFrom"), "replace %s: the page shows the one made on %s, the "
+                "repo's is made on %s (upload the new one, then delete id %s)" % (
+                    g["file"], g.get("liveFrom") or "an unknown version", g["madeFrom"], lg.get("id")))
         for k in ("title", "description"):
             if lg.get(k) != g.get(k):
                 add("gallery", lg.get(k), g.get(k), "%s of %s" % (k, g["file"]))
@@ -407,12 +427,39 @@ def git(*args):
     return r.stdout if r.returncode == 0 else None
 
 
-def changed_ui(since, until):
-    """The files under UI_PATHS that changed from one version to the other, or None when either is unknown"""
+def changed_ui(since, until, shot=None):
+    """The files under UI_PATHS that changed from one version to the other, only those that draw shot (SHOTS) and Media
+    when it is given, or None when either version is unknown"""
     if not since or git("rev-parse", "--verify", "-q", since + "^{commit}") is None:
         return None
     out = git("diff", "--name-only", since, until, "--", *UI_PATHS)
-    return None if out is None else [l for l in out.splitlines() if l]
+    if out is None:
+        return None
+    keep = ["Media/"] + SHOTS.get(shot, []) if shot else UI_PATHS
+    return [l for l in out.splitlines() if l and any(l.startswith(k) for k in keep)]
+
+
+def stale_media(gallery, version, changed=None, cf=CF):
+    """[(file, why)] for each gallery card that doesn't show version's UI: not made yet, made on an unknown version, or
+    made on a version whose screen (SHOTS) or Media changed since. The hero, which has no card, is drawn and never
+    stale. changed(since, until, shot) stands for changed_ui in the tests."""
+    changed = changed or changed_ui
+    out = []
+    for g in gallery:
+        if not g.get("card"):
+            continue
+        if not os.path.exists(os.path.join(cf, g["file"])):
+            out.append((g["file"], "not made yet"))
+            continue
+        made = g.get("madeFrom")
+        ui = changed(made, version, g["card"].get("shot")) if made else None
+        if ui is None:
+            out.append((g["file"], "made on %s: can't tell whether its screen changed since" % (
+                made or "an unknown version")))
+        elif ui:
+            out.append((g["file"], "made on %s, and its screen changed since (%d files, such as %s)" % (
+                made, len(ui), ui[0])))
+    return out
 
 
 def zip_problems(data, version):
@@ -429,7 +476,7 @@ def zip_problems(data, version):
     return []
 
 
-def ready(version, live=None, download=False, fetch=None):
+def ready(version, live=None, download=False, fetch=None, gallery=None, changed=None):
     """(problems, notes) for deploying version: problems stop the deployment, notes go on the approval card"""
     problems_, notes = [], []
     if not re.match(r"^(0\.)?\d+(-(alpha|beta))?$", version):
@@ -467,14 +514,11 @@ def ready(version, live=None, download=False, fetch=None):
         if version in live_versions(live):
             notes.append("Already uploaded: %s is on CurseForge, so only the page changes are left (never upload it "
                          "again)" % version)
-        ui = changed_ui(last, version)
-        if ui is None:
-            notes.append("Screenshots: can't tell what changed since %s, so take new ones" % (last or "the start"))
-        elif ui:
-            notes.append("Screenshots: the UI changed since %s (%d files, such as %s), so take new ones" % (
-                last, len(ui), ui[0]))
-        else:
-            notes.append("Screenshots: no UI change since %s, the gallery stays" % last)
+    stale = stale_media(gallery if gallery is not None else load()[1], version, changed)
+    for f, why in stale:
+        notes.append("Media: %s is out of date: %s; make it again from the self test on %s" % (f, why, version))
+    if not stale:
+        notes.append("Media: every gallery card shows %s's UI" % version)
     return problems_, notes
 
 
