@@ -136,15 +136,32 @@ function SHARED.GetChecked(self) return rawget(self, "checked") or false end
 -- before the panel had ever chosen a tab).
 local function Scale() return 1 end
 local function VertexColor(self) return rawget(self, "vr") or 1, rawget(self, "vg") or 1, rawget(self, "vb") or 1 end
-local FRAME_METHODS = { RegisterForDrag = NOOP, SetFrameStrata = NOOP, SetMovable = NOOP, StartMoving = NOOP,
-                        StopMovingOrSizing = NOOP, GetEffectiveScale = Scale }
+-- Strata and frame level as the game keeps them: a frame without its own takes its parent's strata, and a level one
+-- above its parent's (PR.MouseSweep: which frame the pointer reaches, Holger, 6 Dec 2026)
+local function SetFrameStrata(self, s) self.strata = s end
+local function GetFrameStrata(self)
+    local x = self
+    while x do local s = rawget(x, "strata"); if s then return s end; x = rawget(x, "parent") end
+    return "MEDIUM"
+end
+local FRAME_METHODS = { RegisterForDrag = NOOP, SetFrameStrata = SetFrameStrata, GetFrameStrata = GetFrameStrata,
+                        SetMovable = NOOP, StartMoving = NOOP, StopMovingOrSizing = NOOP, GetEffectiveScale = Scale,
+                        GetStatusBarColor = function(self) return rawget(self, "r"), rawget(self, "g"), rawget(self, "b") end }
 local BUTTON_METHODS = { RegisterForClicks = NOOP }
 GAME_METHODS = {
     Frame = FRAME_METHODS,
     Button = setmetatable(BUTTON_METHODS, { __index = FRAME_METHODS }),
     CheckButton = BUTTON_METHODS,
     PlayerModel = setmetatable({ SetPortraitZoom = NOOP }, { __index = FRAME_METHODS }),
-    FontString = { SetJustifyV = NOOP, SetWordWrap = NOOP, GetEffectiveScale = Scale },
+    -- IsTruncated: the game says whether a text was cut short; the fake client measures no text, so never, unless a test
+    -- says so (fs.truncated)
+    FontString = { SetJustifyV = NOOP, SetWordWrap = NOOP, GetEffectiveScale = Scale,
+                   IsTruncated = function(self) return rawget(self, "truncated") or false end },
+    -- the self test's results window: a text to copy (SelfTestWindow.lua)
+    EditBox = setmetatable({ SetMultiLine = NOOP, SetAutoFocus = NOOP, SetMaxLetters = NOOP, SetTextInsets = NOOP,
+                             HighlightText = function(self) self.highlighted = true end,
+                             SetFocus = function(self) self.focused = true end,
+                             ClearFocus = function(self) self.focused = false end }, { __index = FRAME_METHODS }),
     Texture = { GetVertexColor = VertexColor, GetEffectiveScale = Scale },
     MaskTexture = { GetEffectiveScale = Scale },
     Line = { GetVertexColor = VertexColor, GetEffectiveScale = Scale },
@@ -164,6 +181,7 @@ local function Obj(kind, parent)
         self.ev[e] = true
         if not EVENT_LISTED[self] then EVENT_LISTED[self] = true; EVENT_FRAMES[#EVENT_FRAMES + 1] = self end
     end
+    function o:UnregisterEvent(e) self.ev[e] = nil end
     function o:SetScript(k, fn) self.sc[k] = fn end
     function o:HookScript(k, fn) local old = rawget(self.sc, k); self.sc[k] = function(...) if old then old(...) end; fn(...) end end
     function o:GetScript(k) return self.sc[k] end
@@ -186,7 +204,12 @@ local function Obj(kind, parent)
     function o:SetHeight(h) self.h = h end
     function o:GetWidth() return rawget(self, "w") or 0 end
     function o:GetHeight() return rawget(self, "h") or 0 end
-    function o:GetFrameLevel() return rawget(self, "level") or 1 end
+    function o:GetFrameLevel()
+        local own = rawget(self, "level")
+        if own then return own end
+        local p = rawget(self, "parent")
+        return p and p.GetFrameLevel and p:GetFrameLevel() + 1 or 1
+    end
     function o:SetFrameLevel(l) self.level = l end
     function o:SetParent(p) self.parent = p end
     function o:GetFont() return "Fonts\\FRIZQT__.TTF", 10, "" end
@@ -257,6 +280,7 @@ function ButtonFrameTemplate_HideButtonBar(f) f.buttonBarHidden = true end
 function CreateFrame(kind, name, parent, template)
     local o = Obj(kind, parent)
     o.template = template or false
+    if kind == "Button" or kind == "CheckButton" then o.mouse = true end     -- as the game makes them: they take the mouse
     if template == "ButtonFrameTemplate" then
         o.NineSlice, o.Bg, o.Inset = Obj("Frame", o), Obj("Texture", o), Obj("Frame", o)
         -- the border over the whole window, as the game's template sets it (setAllPoints): a child of the window as big as it
@@ -264,7 +288,7 @@ function CreateFrame(kind, name, parent, template)
         o.NineSlice:SetAllPoints(o)
         o.PortraitContainer = Obj("Frame", o)
         o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
-        o.CloseButton = Obj("Button", o)
+        o.CloseButton = Obj("Button", o); o.CloseButton.mouse = true
     end
     if parent then parent.frames = rawget(parent, "frames") or {}; parent.frames[#parent.frames + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
@@ -296,9 +320,23 @@ function GameTooltip:AddDoubleLine(l, rt, lr, lg, lb, r, g, b)
     if RECORD then self.doubles[#self.lines] = { l, rt, lr or 1, lg or 0.82, lb or 0 } end      -- the visual tests
 end
 -- The game's item tooltip: which item it was asked for (the bag window's slots)
-function GameTooltip:SetItemByID(id) self.item = "id:" .. id end
-function GameTooltip:SetSpellByID(id) self.spell = "id:" .. id end
-function GameTooltip:SetHyperlink(link) self.item = link end
+-- The game's tooltip lines as font strings (GameTooltipTextLeft1 and on, a double line's right half in
+-- GameTooltipTextRight1 and on): what PR.MouseSweep reads
+function GameTooltip:NumLines() return #self.lines end
+for i = 1, 60 do
+    _G["GameTooltipTextLeft" .. i] = { GetText = function()
+        local d = rawget(GameTooltip, "doubles"); d = d and d[i]
+        return d and d[1] or GameTooltip.lines[i]
+    end }
+    _G["GameTooltipTextRight" .. i] = { GetText = function()
+        local d = rawget(GameTooltip, "doubles"); d = d and d[i]
+        return d and d[2] or nil
+    end }
+end
+-- The game fills it with the item's or spell's own lines; here its name stands in for them
+function GameTooltip:SetItemByID(id) self.item = "id:" .. id; self.lines = { "Item " .. id }; self.colors = { { 1, 1, 1 } } end
+function GameTooltip:SetSpellByID(id) self.spell = "id:" .. id; self.lines = { "Spell " .. id }; self.colors = { { 1, 1, 1 } } end
+function GameTooltip:SetHyperlink(link) self.item = link; self.lines = { "Item " .. link }; self.colors = { { 1, 1, 1 } } end
 function GameTooltip:SetMinimumWidth(w) if RECORD then self.minWidth = w end end
 -- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
 -- 3 Dec 2026), so it must never be called
@@ -724,6 +762,9 @@ C_TooltipInfo = {
     end,
 }
 GetLocale = function() return LOCALE or "enUS" end
+-- The client's version, build, date and interface number (Forever 1.60.1), and the screen in pixels
+GetBuildInfo = function() return "1.60.1", "71139", "Nov 28 2026", 16001 end
+GetPhysicalScreenSize = function() return 1600, 900 end
 -- Maximum health: HEALTH_MAX (a test sets it), else about what a character has at its level; secret with HEALTH_SECRET
 UnitHealthMax = function(u)
     if HEALTH_SECRET then return SECRET end
@@ -869,7 +910,7 @@ LOCKDOWN = false
 SENT_OK, REFUSED = 0, {}          -- counters for the tests: messages that left, refusals by reason
 local allowance, allowanceAt = {}, {}
 C_ChatInfo = {
-    RegisterAddonMessagePrefix = function(p) REGISTERED = p end,
+    RegisterAddonMessagePrefix = function(p) REGISTERED = REGISTERED or p; REGISTERED_ALL = REGISTERED_ALL or {}; REGISTERED_ALL[p] = true end,
     SendAddonMessage = function(p, m, ch, target)
         assert(#p <= 16, "prefix too long"); assert(#m <= 255, "addon message too long: " .. #m)
         local R = Enum.SendAddonMessageResult

@@ -470,8 +470,8 @@ class World:
 
     def _reaches(self, sender, receiver, ch, target, idx=None):
         """Whether a message on this channel reaches this receiver, as the game routes it"""
-        if receiver == sender:
-            return ch != "WHISPER"                # the game echoes group messages to their sender
+        if receiver == sender:                    # the game echoes group messages to their sender; a whisper only
+            return ch != "WHISPER" or target == receiver      # when it is to yourself (the self test's probe)
         if ch == "WHISPER":
             return receiver == target             # a whisper reaches only its target ("Name" or "Name-Realm")
         idx = idx if idx is not None else self._member_index()
@@ -490,8 +490,9 @@ class World:
         while True:
             while self.outbox:
                 p, m, ch, sender, target = self.outbox.pop(0)
-                self.sent.append((sender, m, ch))
-                ALL_SENT.append((m, ch, self.guid(sender)))
+                if p == "AllSet":                 # AllSet's own messages; not the self test's probe (AllSetProbe)
+                    self.sent.append((sender, m, ch))
+                    ALL_SENT.append((m, ch, self.guid(sender)))
                 idx = self._member_index()
                 for name in list(self.clients):
                     if not self._reaches(sender, name, ch, target, idx):

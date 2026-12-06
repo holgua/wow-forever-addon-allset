@@ -1192,6 +1192,9 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, p
                                     PR.ToggleTalentWindow()      -- the Talent trees row (TalentWindow.lua)
                                 end
                             end,
+                            clickable = function(tip)
+                                return tip == TALENTS_TIP or type(tip) == "table" and tip.item == "bagList"
+                            end,
                             selected = function(tip)
                                 if tip == TALENTS_TIP then return PR.TalentWindowShows ~= nil and PR.TalentWindowShows() end
                                 return type(tip) == "table" and tip.item == "bagList" and PR.BagWindowShows ~= nil

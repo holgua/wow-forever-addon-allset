@@ -73,7 +73,7 @@ f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 f.title:SetPoint("TOP", f, "TOP", 0, -9)
 f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
-f.close:SetScript("OnClick", function() f:Hide() end)
+PR.Mouse(f.close, { click = function() f:Hide() end, does = "closes", name = function() return "Talent window's close button" end })
 f.status = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 f.status:SetPoint("TOP", f, "TOP", 0, -TITLE_H - 14)
 f.trees, f.talents, f.arrows = {}, {}, {}
@@ -130,8 +130,7 @@ local function Talent(i)
     s.rank:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -2, 2)
     s.rank:SetJustifyH("RIGHT")
     s:EnableMouse(true)
-    s:SetScript("OnEnter", TalentEnter)
-    s:SetScript("OnLeave", TalentLeave)
+    PR.Mouse(s, { enter = TalentEnter, leave = TalentLeave, name = function() return ("Talent %d"):format(i) end })
     f.talents[i] = s
     return s
 end

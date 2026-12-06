@@ -3,7 +3,7 @@
 ## Notes: See who in your group is ready for the dungeon: a badge on each group frame (hover it for why) or /allset. Not ready: a required add-on (Pawn, Questie) missing or off, unspent talent points, Condition below 30%, no class reagent. Minimap button: each player's gear, bags, food. Everyone needs AllSet.
 ## Author: AllSet contributors
 ## Version: @project-version@
-## SavedVariables: AllSetDB
+## SavedVariables: AllSetDB, AllSetSelfTest
 ## OptionalDeps: Pawn
 ## IconTexture: Interface\AddOns\AllSet\Media\AllSet
 ## AddonCompartmentFunc: AllSet_OnAddonCompartmentClick
@@ -17,6 +17,8 @@ Comm.lua
 Messages.lua
 Settings.lua
 Core.lua
+ScreenChecks.lua
+Mouse.lua
 AddOns.lua
 GameData.lua
 Talents.lua
@@ -44,3 +46,4 @@ DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
 SelfTest.lua
+SelfTestWindow.lua

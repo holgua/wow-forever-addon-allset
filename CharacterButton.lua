@@ -70,9 +70,9 @@ local function Make(parent)
 
     -- Right of the window's side tabs, level with the first (Forever's column of them, CharacterFrame.ModeTabs, 64 px
     -- wide at the window's top right, 30 below its top; Forever's CharacterFrame.xml, read 4 Dec 2026)
-    b:SetScript("OnClick", function(self) PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end)
-    b:SetScript("OnEnter", Tooltip)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    PR.Mouse(b, { click = function(self) PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end,
+                  enter = Tooltip, leave = function() GameTooltip:Hide() end, does = "opens",
+                  name = function() return "AllSet's button on the character sheet" end })
     return b
 end
 
