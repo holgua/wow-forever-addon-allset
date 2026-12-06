@@ -6,6 +6,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]   # labeled: the no-tests-needed label is read again
 
+permissions:
+  contents: read    # the tests only read the repository
+
 jobs:
   test:
     runs-on: ubuntu-latest
