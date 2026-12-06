@@ -60,6 +60,9 @@ end
 function GRADE.required(have, total) return have == total and "good" or "bad" end
 -- Unspent talent points: one is already too many
 function GRADE.unspent(n) return n == 0 and "good" or "bad" end
+-- The class reagent carried (Ammo, Soul Shard, Ankh, Rebirth seeds), once a spell uses it: none is bad (the reagents
+-- rule's Not ready), any is good
+function GRADE.reagent(n) return n == 0 and "bad" or "good" end
 -- The last class trainer visit: bad when a trainer spell came in after it (forgotten or due, the same to a leader)
 function GRADE.trainer(newSince) return newSince and "bad" or "good" end
 -- Spells to learn: none is good; some is no word (leaving a spell out is the player's choice)

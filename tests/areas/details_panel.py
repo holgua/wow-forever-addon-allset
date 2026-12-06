@@ -906,9 +906,9 @@ check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
                        "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
-                           "Healing potions = Unknown; Mana potions = Unknown",
+                           "Healing potions = Unknown; Mana potions = Unknown; Ammo = Unknown",
                            "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
-      "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
+      "details: a player without AllSet (a Hunter: his Ammo row too): every key says Unknown: %r" % dd["groups"])
 check(not dd["textColors"], "details: unknown rows: no colour: %r" % dd["textColors"])
 # Unspent talent points: one is already too many
 wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])
