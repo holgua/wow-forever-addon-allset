@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "173-alpha", {
+        { "The readiness phrase has its own line.", "The details panel's header shows where the player is, then how ready below it (\"Westfall\", \"As ready as it gets\")." },
+    } },
     { "172-alpha", {
         { "How ready is each player?", "One of ten phrases, from \"Properly ready\" down to \"Technically present\": it leads the location in the details panel's header (\"Kind of ready in Stormwind City\") and is AllSet's one line when you point at a badge. Point at the minimap button for your own: \"You are properly ready\"." },
     } },
