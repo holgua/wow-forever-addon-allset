@@ -282,23 +282,35 @@ def run(ns):
         g.GameTooltip.Hide(g.GameTooltip)
 
     # The minimap button and the character window with AllSet's tab and button
-    # The changelog window (/allset changelog, Holger's pick B, 6 Dec 2026), on a fixed changelog, so the picture
-    # doesn't change with every release (which writes Changelog.lua anew)
+    # The changelog window (/allset changelog; Holger, 6 Dec 2026: stages, only the newest open, the Statistics tab's
+    # headers), on a fixed changelog, so the picture doesn't change with every release (which writes Changelog.lua anew)
     real_changelog = g.PR.CHANGELOG
     c.execute("""PR.CHANGELOG = {
-        { "0.12-alpha", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it with that player's bags, every slot in order." },
-                          { "", "Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40." } } },
-        { "0.11-alpha", { { "Potion rows that say what they count.", "Only potions strong enough to matter count." } } },
-        { "0.10-alpha", { { "", "No change for players." } } } }
-        for i = 9, 1, -1 do PR.CHANGELOG[#PR.CHANGELOG + 1] = { "0." .. i .. "-alpha", { { "", "Version " .. i .. "." } } } end""")
+        { "162-alpha", { { "Food and drink tooltips grouped.", "Plain food, Buff food and Drinks now show the rule, then \\"Counts\\" and \\"Doesn't count\\", highest level first." } } },
+        { "161-alpha", { { "Potion tooltips grouped.", "Healing potions and Mana potions now list \\"Counts\\" and \\"Doesn't count\\", strongest first." } } },
+        { "160-alpha", { { "Changelog window.", "Its scroll bar sits inside the window instead of over its right edge." } } },
+        { "159-alpha", { { "", "No change for players." } } },
+        { "158-alpha", { { "Potion rows use the game's words.", "In the details panel they are now Healing potions and Mana potions." } } },
+        { "157-alpha", { { "Self test screenshots every time.", "/allset selftest takes a screenshot of each screen on every run." } } },
+        { "156-alpha", { { "What changed, in the game.", "/allset changelog opens a window with every version that changed something for players." },
+                         { "", "/allset selftest ends its results with how your AllSet sees the group's sync and messages." } } },
+        { "155-beta", { { "", "The same as 154-alpha, now as a beta." } } },
+        { "154-alpha", { { "Self test in a window.", "Its results in a window you can copy from." } } },
+        { "153-alpha", { { "One row for the class trainer.", "Spells to learn: 7, or 7, 2 new in red." } } },
+        { "145-beta", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it." } } },
+        { "0.1", { { "", "First release, for WoW Forever." } } } }""")
     w.slash(LEAD, "changelog")
-    add("changelog", "Changelog window (/allset changelog): every version that changed something for players, newest first",
+    add("changelog", "Changelog window (/allset changelog): changes by stage, only the newest open, the Statistics tab's headers",
         dump(w, LEAD, g.AllSetChangelog))
-    # Its scroll bar, the game's (UIPanelScrollFrameTemplate), inside the window and on AllSet's mouse list (until
-    # 157-alpha it hung over the window's right edge, and the game's self test failed on its two buttons)
-    bar = g.AllSetChangelog.scroll.ScrollBar
+    # A long stage scrolls: the game's MinimalScrollBar, inside the window and on AllSet's mouse list
+    c.execute("""PR.CHANGELOG = {}
+        for i = 40, 1, -1 do PR.CHANGELOG[#PR.CHANGELOG + 1] = { i .. "-alpha", { { "Change " .. i .. ".", "A change long enough to wrap onto a second line in the window, as many do." } } } end""")
+    w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+    add("changelog-scrolls", "Changelog window: a long stage, with the game's scroll bar", dump(w, LEAD, g.AllSetChangelog))
+    bar = g.AllSetChangelog.ScrollBar
     win = g.PR.ScreenRect(g.AllSetChangelog)
-    for part, name in ((bar, "scroll bar"), (bar.ScrollUpButton, "scroll up button"), (bar.ScrollDownButton, "scroll down button")):
+    for part, name in ((bar, "scroll bar"), (bar.Back, "scroll up button"), (bar.Forward, "scroll down button"),
+                       (bar.Track, "scroll bar track"), (bar.Track.Thumb, "scroll bar thumb")):
         r = g.PR.ScreenRect(part)
         ok(r is not None and _inside(_box(r), _box(win)),
            "changelog window: its %s inside the window %r in %r" % (name, r and _box(r), _box(win)))

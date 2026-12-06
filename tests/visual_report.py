@@ -31,7 +31,7 @@ MARGIN = 8
 GOLD = (255, 209, 0)
 WHITE = (255, 255, 255)
 GREY = (128, 128, 128)
-FONT_COLOR = {"GameFontNormal": GOLD, "GameFontNormalLarge": GOLD, "GameFontNormalSmall": GOLD,
+FONT_COLOR = {"GameFontNormal": GOLD, "GameFontNormalLarge": GOLD, "GameFontNormalSmall": GOLD, "GameFontNormalLeft": GOLD,
               "GameFontNormalHuge": GOLD, "GameFontDisableSmall": GREY}
 CLASS = {"WARRIOR": (199, 156, 110), "PALADIN": (245, 140, 186), "HUNTER": (171, 212, 115), "ROGUE": (255, 245, 105),
          "PRIEST": (255, 255, 255), "SHAMAN": (0, 112, 222), "MAGE": (64, 199, 235), "WARLOCK": (135, 135, 237),
@@ -176,7 +176,12 @@ class Canvas:
         low = name.lower()
         if color is not None and not tex and not atlas:
             ca = color[3] if len(color) > 3 and color[3] is not None else 1
-            self.layer(lambda d: d.rectangle(b, fill=rgb(color) + (round(255 * float(ca)),)), a)
+            fill = rgb(color) + (round(255 * float(ca)),)
+            if n.get("rotation"):                   # turned a quarter: a diamond (the changelog's)
+                cx, cy, r = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) * 0.7
+                self.layer(lambda d: d.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=fill), a)
+            else:
+                self.layer(lambda d: d.rectangle(b, fill=fill), a)
             return
         if n.get("portrait"):
             self.layer(lambda d: d.ellipse(b, fill=(120, 110, 100), outline=(60, 50, 40), width=S), a)
@@ -239,6 +244,25 @@ class Canvas:
                                   fill=WHITE, font=font(14 * S), anchor="mm")), a)
         elif "ui-character-info-title" in low:
             self.layer(lambda d: d.rounded_rectangle(b, 6 * S, fill=(46, 34, 22), outline=(150, 120, 70), width=S), a)
+        elif "common-button-list-collapseexpand" in low:     # the Statistics tab's header bar
+            self.layer(lambda d: d.rounded_rectangle(b, 5 * S, fill=(50, 46, 40), outline=(95, 86, 66), width=S), a)
+        elif "common-button-list-plus" in low or "common-button-list-minus" in low:
+            def sign(d):
+                d.rounded_rectangle(b, 2 * S, fill=(78, 70, 56), outline=(150, 136, 100), width=S)
+                cx, cy, r = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) * 0.28
+                d.line([cx - r, cy, cx + r, cy], fill=(240, 226, 176), width=2 * S)
+                if "plus" in low:
+                    d.line([cx, cy - r, cx, cy + r], fill=(240, 226, 176), width=2 * S)
+            self.layer(sign, a)
+        elif "minimal-scrollbar-track" in low:
+            self.layer(lambda d: d.rounded_rectangle(b, 3 * S, fill=(30, 26, 20)), a)
+        elif "minimal-scrollbar-small-thumb" in low:
+            self.layer(lambda d: d.rounded_rectangle(b, 3 * S, fill=(150, 128, 80)), a)
+        elif "minimal-scrollbar-arrow-top" in low or "minimal-scrollbar-arrow-bottom" in low:
+            up = "top" in low
+            cx = (b[0] + b[2]) / 2
+            self.layer(lambda d: d.polygon([(cx, b[1] if up else b[3]), (b[0] + 3 * S, b[3] if up else b[1]),
+                                            (b[2] - 3 * S, b[3] if up else b[1])], fill=(200, 170, 90)), a)
         elif "ui-character-info-line-bounce" in low:
             self.layer(lambda d: d.rectangle(b, fill=(255, 240, 200, 18)), a)
         elif "classtrial-" in low and "-ring" in low:

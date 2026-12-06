@@ -17,7 +17,7 @@ end
 
 -- The game's font objects and their sizes
 FONT_SIZE = { GameFontNormal = 12, GameFontHighlight = 12, GameFontNormalLarge = 16, GameFontHighlightLarge = 16,
-              GameFontNormalSmall = 10, GameFontHighlightSmall = 10, GameFontDisableSmall = 10,
+              GameFontNormalSmall = 10, GameFontHighlightSmall = 10, GameFontDisableSmall = 10, GameFontNormalLeft = 12,
               NumberFontNormalSmall = 10, GameFontNormalHuge = 20, GameTooltipText = 12 }
 CHAR_W = 0.5            -- an average character's width, in font sizes (Friz Quadrata)
 
@@ -297,6 +297,7 @@ function DUMP(root)
                     Node(c, { t = "tex", layer = rawget(c, "layer"), tex = rawget(c, "tex"), atlas = rawget(c, "atlasName"),
                               color = Color(c), vertex = Vertex(c), masked = rawget(c, "mask") and true or nil,
                               portrait = rawget(c, "portraitUnit"), desaturated = rawget(c, "desaturated"),
+                              rotation = rawget(c, "rotation"),
                               tc = rawget(c, "tcL") and { c.tcL, c.tcR, c.tcT, c.tcB } or nil })
                 else
                     local text = rawget(c, "text")
@@ -304,6 +305,9 @@ function DUMP(root)
                         local _, _, natural = TEXT_SIZE(c)
                         Node(c, { t = "text", text = text, size = FONT_OF(c), color = Color(c),
                                   font = rawget(c, "fontObject"), justify = rawget(c, "justifyH"),
+                                  -- the changelog's paragraphs (prose) are set to the top (SetJustifyV); the other
+                                  -- texts are drawn in the middle of where they sit, as before 6 Dec 2026
+                                  valign = rawget(c, "prose") and "TOP" or nil,
                                   outline = rawget(c, "fontFlags"), natural = natural, width = rawget(c, "w") })
                     end
                 end
@@ -464,9 +468,7 @@ function ROW_HOVERS(frameName)
         local l = d.kind == "row" and d.obj
         local h = l and rawget(l, "keyHover")
         if h and h.shown then
-            local list = rawget(l, "list")
-            out[#out + 1] = { path = d.path, key = (list and list.shown) and "List" or l.key:GetText(), hover = R(h),
-                              keyRect = R((list and list.shown) and list or l.key), value = R(l.value),
+            out[#out + 1] = { path = d.path, key = l.key:GetText(), hover = R(h), keyRect = R(l.key), value = R(l.value),
                               bar = R(rawget(l, "bar")) }
         end
     end
