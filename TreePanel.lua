@@ -172,7 +172,8 @@ function PR.NewTreePanel(o)
 
     local INNER = COL_W
     -- The character window's header: the player's round portrait over the top left corner, the name centred in gold,
-    -- the model's sub1 and sub2 lines below it, in the game's own window (ButtonFrameTemplate) when it has it
+    -- the model's sub1, sub2 and sub3 lines below it (sub3 only when the model has one), in the game's own window
+    -- (ButtonFrameTemplate) when it has it
     f.title = Text(f, "GameFontNormalLarge", INNER - 24)
     local PORTRAIT, PORTRAIT_OUT, BOTTOM = 64, 12, PAD
     do
@@ -214,6 +215,8 @@ function PR.NewTreePanel(o)
         end
         f.sub2 = Text(f, "GameFontDisable", MID_W, "CENTER")
         f.sub2:SetPoint("TOP", f.sub1, "BOTTOM", 0, -2)
+        f.sub3 = Text(f, "GameFontDisable", MID_W, "CENTER")
+        f.sub3:SetPoint("TOP", f.sub2, "BOTTOM", 0, -2)
     end
 
     -- The tree sits below the header, the window as tall as the tree, no scroll bar (Holger, 3 Dec 2026)
@@ -867,10 +870,11 @@ function PR.NewTreePanel(o)
 
         -- As few columns as fit the screen's height, at most as many as fit its width
         local headH
+        local sub3H = f.model and f.model.sub3 and (2 + H(f.sub3)) or 0
         if window then
-            headH = math.max(66, WINDOW_TOP + 6 + H(f.sub1) + 2 + H(f.sub2) + 14)
+            headH = math.max(66, WINDOW_TOP + 6 + H(f.sub1) + 2 + H(f.sub2) + sub3H + 14)
         else
-            headH = math.max(PORTRAIT - PORTRAIT_OUT + 6, PAD + 2 + H(f.title) + 3 + H(f.sub1) + 2 + H(f.sub2) + 10)
+            headH = math.max(PORTRAIT - PORTRAIT_OUT + 6, PAD + 2 + H(f.title) + 3 + H(f.sub1) + 2 + H(f.sub2) + sub3H + 10)
         end
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
         local maxH = screenH > 300 and (screenH - 40) or 800
@@ -1027,6 +1031,7 @@ function PR.NewTreePanel(o)
             f.title:SetTextColor(1, 0.82, 0)
             f.sub1:SetText(m.sub1 or "")
             f.sub2:SetText(m.sub2 or "")
+            f.sub3:SetText(m.sub3 or "")
             -- The face only when the player changes (the game draws it), the class icon when there is no unit
             if f.portraitFor ~= f.guid then
                 f.portraitFor = f.guid
