@@ -98,7 +98,7 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   refresh       what is called twice a second (f.Tick when not given)
 --   update        function(guid) called before every redraw and tick: reads what the game shows into the cache
 --                 (Game.lua); false when the player isn't in the group any more (the window hides)
---   stamp         function(guid) -> up to four values that change whenever anything the model shows does: f.Tick
+--   stamp         function(guid) -> up to five values that change whenever anything the model shows does: f.Tick
 --                 builds and draws only when they moved (without it, on every tick); the model's tabsStamp does the
 --                 same for the side tabs
 --   tooltip       function(tip, guid) that fills GameTooltip for a row or paper doll slot the mouse is on (p.KeyTip,
@@ -835,6 +835,41 @@ function PR.NewTreePanel(o)
         d.col = colX
     end
 
+    -- The model's notice in place of the categories (the details panel's offline player, Holger's pick A1,
+    -- 6 Dec 2026): the class medallion as the paper doll draws it (the Class Trial ring when the game has it, else
+    -- the 64 px circle), greyed, and the notice's text in grey below it
+    local NOTICE_CREST, NOTICE_TOP = 112, 20
+    local function Notice(m)
+        local n = f.notice
+        if not n then
+            n = CreateFrame("Frame", nil, f.content)
+            n:SetWidth(COL_W)
+            n.crest = n:CreateTexture(nil, "ARTWORK")
+            n.crest:SetSize(NOTICE_CREST, NOTICE_CREST)
+            n.crest:SetPoint("TOP", n, "TOP", 0, -NOTICE_TOP)
+            n.text = Text(n, "GameFontHighlightLarge", COL_W - 32, "CENTER")
+            n.text:SetPoint("TOP", n.crest, "BOTTOM", 0, -12)
+            f.notice = n
+        end
+        local class = m.class
+        local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
+        local crest = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
+        if ring and Atlas(ring) then
+            if n.crest.atlas ~= ring then n.crest:SetAtlas(ring); n.crest.atlas = ring end
+            n.crest:Show()
+        else
+            n.crest:SetTexture(CIRCLES); n.crest.atlas = nil
+            if crest then n.crest:SetTexCoord(crest[1], crest[2], crest[3], crest[4]) end
+            n.crest:SetShown(crest ~= nil)
+        end
+        n.crest:SetDesaturated(true)
+        n.text:SetText(m.notice)
+        n.text:SetTextColor(0.5, 0.5, 0.5)
+        n:SetHeight(NOTICE_TOP + NOTICE_CREST + 12 + H(n.text) + 22)
+        n:Show()
+        return n
+    end
+
     local function Draw(m)
         for _, b in ipairs(cats) do b:Hide() end
         for _, l in ipairs(lines) do
@@ -864,6 +899,16 @@ function PR.NewTreePanel(o)
             DrawRows(group.rows, group.name)
             y = y - 4
             blockH[nBlocks] = -y
+        end
+        if m.notice then
+            y = 0
+            nBlocks = nBlocks + 1
+            blockFirst[nBlocks] = f.drawnCount + 1
+            local n = Notice(m)
+            Mark("notice", n, "notice", 0)
+            blockH[nBlocks] = n:GetHeight()
+        elseif f.notice then
+            f.notice:Hide()
         end
         blockFirst[nBlocks + 1] = f.drawnCount + 1
         for i = nLine + 1, #lines do if lines[i].doll then lines[i].doll:Hide() end end
@@ -919,9 +964,9 @@ function PR.NewTreePanel(o)
         end
     end
 
-    -- Side tabs (the model's tabs: guid, class, name, open), one per group member down the right edge, like the
-    -- character window's tabs: the class crest, lit for the open player, the name on hover; clicking one shows that
-    -- player in the same place. As many columns as the window's height needs (two in a raid of 40).
+    -- Side tabs (the model's tabs: guid, class, name, open, offline: its crest greyed), one per group member down the
+    -- right edge, like the character window's tabs: the class crest, lit for the open player, the name on hover;
+    -- clicking one shows that player in the same place. As many columns as the window's height needs (two in a raid of 40).
     local TAB, TAB_GAP, TAB_TOP = 32, 3, 40
     f.tabs = {}
     local function TabClick(b)
@@ -981,6 +1026,10 @@ function PR.NewTreePanel(o)
                 local tc = CLASS_ICON_TCOORDS and t.class and CLASS_ICON_TCOORDS[t.class]
                 if tc then b.crest:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); b.crest:Show() else b.crest:Hide() end
             end
+            if b.offline ~= t.offline then                          -- an offline player's crest in grey
+                b.offline = t.offline
+                b.crest:SetDesaturated(t.offline and true or false)
+            end
             if b.open ~= t.open then
                 b.open = t.open
                 local r, g, bl = 0.43, 0.34, 0.20                      -- the window's bronze; gold for the open one
@@ -1019,7 +1068,7 @@ function PR.NewTreePanel(o)
     -- causes moves it again, and the next tick draws once more rather than never.
     local function Redraw()
         if o.stamp then
-            f.stamp1, f.stamp2, f.stamp3, f.stamp4 = o.stamp(f.guid)
+            f.stamp1, f.stamp2, f.stamp3, f.stamp4, f.stamp5 = o.stamp(f.guid)
             f.stampFor = f.guid
         end
         local m = o.model(f.guid)
@@ -1044,6 +1093,7 @@ function PR.NewTreePanel(o)
                     if tc then f.portrait:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
                 end
             end
+            f.portrait:SetDesaturated(m.offline and true or false)        -- an offline player's face in grey
         end
         Draw(m)
         -- The side tabs only when they, the player shown or the window's height changed (m.tabsStamp; every time
@@ -1065,8 +1115,10 @@ function PR.NewTreePanel(o)
     function f.Tick()
         if not Update() then return end
         if o.stamp and f.stampFor == f.guid then
-            local a, b, c, d = o.stamp(f.guid)
-            if a == f.stamp1 and b == f.stamp2 and c == f.stamp3 and d == f.stamp4 then CheckTip(); return end
+            local a, b, c, d, e = o.stamp(f.guid)
+            if a == f.stamp1 and b == f.stamp2 and c == f.stamp3 and d == f.stamp4 and e == f.stamp5 then
+                CheckTip(); return
+            end
         end
         Redraw()
     end

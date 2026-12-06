@@ -162,6 +162,20 @@ function PR.State(guid)
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
+-- How long an offline player has been offline, in words (the badge tooltip, the details panel): "Offline for 28 min",
+-- "Offline for 1 h 5 min", "Offline for less than 1 min"; just "Offline" when this client didn't see them go offline
+-- (offline since before it joined or loaded), so how long is unknown. Also the whole minutes, for a window's stamp
+-- (false without them). nil for a player who isn't offline.
+function PR.OfflineText(guid)
+    local e = PR.CacheEntry(guid, "game.status")
+    if not (e and e.value == "offline") then return nil end
+    if not (e.updatedAt and e.enteredAt and e.updatedAt > e.enteredAt) then return "Offline", false end
+    local m = math.floor(math.max(0, GetTime() - e.updatedAt) / 60)
+    if m < 1 then return "Offline for less than 1 min", m end
+    if m < 60 then return "Offline for " .. m .. " min", m end
+    return ("Offline for %d h %d min"):format(math.floor(m / 60), m % 60), m
+end
+
 -- What badges and chat lines show: the state, with rule violations on top of it, calculated on
 -- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
 -- durability, no class reagent).
