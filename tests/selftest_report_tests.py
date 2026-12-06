@@ -76,7 +76,10 @@ try:
         check(crops == {0: "shot-1.png"} and size == (800, 1200),
               "selftest report: each screenshot is cut to its screen %r %r" % (crops, size))
 except ImportError:
-    check(False, "selftest report: pillow is installed for the screenshot tests")
+    # the Release workflow tests the packaged zip without pillow: the report then has no cut screenshots, no error
+    with tempfile.TemporaryDirectory() as tmp:
+        check(sr.crop_shots(RUN, {0: os.path.join(tmp, "WoWScrnShot_120626_201504.jpg")}, tmp) == {},
+              "selftest report: without pillow, no screenshots are cut and nothing fails")
 
 # Against the fake client: a probe answered otherwise, a check failing only in the game, a screen with other pieces
 fake = dict(RUN, probes=[{"name": "locale", "value": "deDE"}],
