@@ -238,6 +238,13 @@ def run(ns):
     g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
     add("tooltip-wear-total", "Tooltip: Cira's Condition row", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
+    details(w, LEAD, "Cira Moonwhisper")
+    hov = g.AllSetDetailsPanel.sub3Hover
+    hov.sc.OnEnter(hov)
+    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the score, the checks that fail with "
+        "their points)", tooltip(w, LEAD))
+    hov.sc.OnLeave(hov)
+    g.GameTooltip.Hide(g.GameTooltip)
     # With Shift held: the age share and age limit charts, every rarity Poor to Legendary
     w.clients[LEAD].execute("SHIFT_DOWN = true")
     g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)

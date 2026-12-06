@@ -511,6 +511,36 @@ local function ShowBarScale(kind, value)
     f.Place(26, BAR_SCALE_LINES)
 end
 
+-- The phrase's tooltip, above it (Holger's pick, 6 Dec 2026): "Readiness" in grey, the score in the phrase's colour,
+-- then the checks that fail, each with its points of its share ("6 / 12") in its grade's colour, under a grey
+-- "Checks that fail" and "Points"; no list when none fails
+local READINESS_TIP = { title = "Readiness" }
+PR.READINESS_TIP = READINESS_TIP
+local READINESS_LABEL = { required = "Required add-ons", talents = "Unspent talent points", condition = "Condition",
+                          bags = "Bags", food = "Plain food", drinks = "Drinks", healthPotions = "Healing potions",
+                          manaPotions = "Mana potions", petFood = "Pet food", spells = "Spells to learn",
+                          pawn = "Pawn upgrades" }
+PR.READINESS_LABEL = READINESS_LABEL
+local function ReadinessTooltip(guid)
+    local T = GameTooltip
+    T:SetText(READINESS_TIP.title, 0.6, 0.6, 0.6)
+    local score = PR.Readiness(guid)
+    if not score then return end
+    local c = PR.GRADE_TEXT[PR.ReadinessPhraseFor(score).grade]
+    T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
+    local fails = PR.ReadinessFails(guid)
+    if not (fails and fails[1]) then return end
+    T:AddLine(" ")
+    T:AddDoubleLine("Checks that fail", "Points", 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
+    local def = PR.REAGENTS and PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+    for _, f in ipairs(fails) do
+        local fc = PR.GRADE_TEXT[f.grade]
+        local label = f.key == "reagents" and def and def.label or READINESS_LABEL[f.key] or f.key
+        T:AddDoubleLine(label, f.points .. " / " .. f.of, 1, 1, 1, fc[1], fc[2], fc[3])
+    end
+end
+
+
 local GREY = 0.5
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
 local WHY = { l = "too low", h = "too high", w = "too little" }
@@ -798,6 +828,7 @@ local function BarTooltip(tip, guid)
 end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
 function PR.DetailsTipStamp(tip, guid)
+    if tip == READINESS_TIP then return PR.Readiness(guid), PR.ReadinessStamp and PR.ReadinessStamp(guid) end
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
     if tip == REQUIRED_TIP or tip == OTHERS_TIP then
         local e = PR.CacheEntry(guid, "addons"); return e and e.fp, PR.requiredStamp
@@ -824,6 +855,7 @@ function PR.DetailsTooltip(tip, guid)
         return
     end
     if tip == WEAPON_TIP then WeaponTooltip(guid); return end
+    if tip == READINESS_TIP then ReadinessTooltip(guid); return end
     if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
@@ -1256,6 +1288,7 @@ function PR.DetailsPanelModel(guid)
     else
         model.sub2 = state.zone or "Location unknown"
         model.sub3 = Phrase(guid)
+        model.sub3Tip = READINESS_TIP
         g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid),
                                              ConsumablesGroup(guid), EquipmentGroup(guid), nil
     end

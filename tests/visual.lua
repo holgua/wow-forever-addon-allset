@@ -147,9 +147,17 @@ local function Alpha(o)
     while x do a = a * (rawget(x, "alpha") or 1); x = rawget(x, "parent") end
     return a
 end
--- The name a frame or region goes by: its global name, or its parent's name and the field it is kept in
+-- The name a frame or region goes by: its global name, or its parent's name and the field it is kept in (the first
+-- in sort order when two fields keep it, the game template's CloseButton before AllSet's close: not whichever pairs
+-- meets first, which changed with every field added to the panel)
 local function Field(parent, o)
-    if parent then for k, v in pairs(parent) do if v == o and type(k) == "string" then return k end end end
+    local best
+    if parent then
+        for k, v in pairs(parent) do
+            if v == o and type(k) == "string" and (not best or k < best) then best = k end
+        end
+    end
+    return best
 end
 local names, globals
 local function NameOf(o)
