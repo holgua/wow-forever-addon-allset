@@ -1115,10 +1115,11 @@ asked = kinds_sent(w47b, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "foodList"),
       "tooltips: the mouse on the bar asks for that player's list alone, and it comes: %r" % asked)
 t = tip_now(w47b, LEAD)
-check(t == ["Plain food", "|cffffffffItem 4542|r |cffffffff×14|r  Level 15", "With buff food  17", "Not counted",
-            "Item 4540 ×20  Level 1, too low", " ", " "],
-      "tooltips: once here, the tooltip fills again by itself: what counts, its count and level, plain food with the "
-      "buff food (its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
+check(t == ["Plain food", "Each must be level 5 to 20", "Counts: 17",
+            "|cffffffffItem 3220|r |cffffffff×3|r (buff food)  level 15", "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
+            "Doesn't count: 20", "Item 4540 ×20  level 1, too low", " ", " "],
+      "tooltips: once here, the tooltip fills again by itself: the rule, what counts with its count and level (plain food with the "
+      "buff food, its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
 check(g47b.PR.barScale.value == 17 and g47b.PR.barScale.shown, "tooltips: the Plain food scale marks plain food and "
       "buff food together, what its colour says (%r)" % g47b.PR.barScale.value)
 check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
@@ -1211,7 +1212,7 @@ gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 check(gl_pot.PR.Get(_B, "game.manaMax") is None, "potions: a warrior has no maximum mana")
 # Mana potions: restores, of full mana; only Healthstones not counted: no Not counted heading
 p_mana = party()[:3]
-p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1]}}
+p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1], 4: [1205, 3]}}
 w_mana = World(p_mana)
 _cira = p_mana[2]["name"]
 w_mana.g(_cira).UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
@@ -1225,13 +1226,20 @@ check(t[0] == "Mana potions" and t[1] == "Each must restore at least 10% of full
       and all(" restores " in x for x in t[3:-2]) and "Counts: 6" in t and not any(x.startswith("Doesn't count") for x in t),
       "potions: mana potions say restores, of full mana, with the number: %r %r" % (t, gm.PR.Get(w_mana.guid(_cira), "game.manaMax")))
 gm.GameTooltip.Hide(gm.GameTooltip)
+tip_lines(w_mana, LEAD, "Consumables/Drinks"); w_mana.run(2)
+t = tip_lines(w_mana, LEAD, "Consumables/Drinks")
+check(t[0] == "Drinks" and t[1].startswith("Each must be level ") and any(x.startswith("Counts: ") for x in t)
+      and any("Item 1205" in x or "Melon" in x for x in t),
+      "drinks: the rule, then Counts and Doesn't count as the potions' tooltips have them: %r" % t)
+gm.GameTooltip.Hide(gm.GameTooltip)
 t = tip_lines(w_mana, LEAD, "Consumables/Healing potions")
 check(t[1].startswith("Each must heal at least 10% of full health") and "Counts: 0" in t and not any(x.startswith("Doesn't count") for x in t) and "Item 5512" not in " ".join(t),
       "potions: a Healthstone alone isn't listed, so no Doesn't count heading: %r" % t)
 gm.GameTooltip.Hide(gm.GameTooltip)
 
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t == ["Buff food", "|cffffffffItem 3220|r |cffffffff×3|r  Level 15", " ", " "], "tooltips: buff food: %r" % t)
+check(t == ["Buff food", "Each must be level 20 or lower", "Counts: 3",
+            "|cffffffffItem 3220|r |cffffffff×3|r  level 15", " ", " "], "tooltips: buff food: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Bags/Bags")
@@ -1255,14 +1263,14 @@ w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
 t = tip_lines(w47b, LEAD, "Consumables/Plain food")
-check(t[1] == "|cffffffffItem 4542|r |cffffffff×14|r  Level 15",
+check(t[4] == "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
       "tooltips: while the new list is on its way, the last one held is shown, not Checking...: %r" % t)
 start = len(w47b.sent)
 w47b.run(2)
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"],
       "tooltips: the list held is shown and the new one is still asked for: %r" % kinds_sent(w47b, start))
 t = tip_now(w47b, LEAD)
-check(t[1] == "|cffffffffItem 4542|r |cffffffff×13|r  Level 15", "tooltips: the new list replaces it by itself: %r" % t)
+check(t[4] == "|cffffffffItem 4542|r |cffffffff×13|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 # Your own panel: your own lists, nothing sent
 start = len(w47b.sent)
