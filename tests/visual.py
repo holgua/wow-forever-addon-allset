@@ -399,7 +399,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
 
     g.PR.HideDetailsPanel()
     n_chat = len(g.PRINTS)
+    # The header names your level and class even when the cache holds nothing of you yet (was "Level ? ?")
+    me_row = g.PR.players[g.PR.myGUID]
+    me_row["game.level"] = None
+    me_row["game.class"] = None
     lines = selftest()
+    ok(len(lines) > 1 and re.search(r"Level \d+ \w+", lines[1]) and "?" not in lines[1].split(", UI scale")[0].split("Level")[1],
+       "/allset selftest: its header says your level and class from a cold cache %r" % lines[1:2])
     ok(counts(lines) and counts(lines)[0] > 30 and counts(lines)[1] == 0 and not fails(lines),
        "/allset selftest: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
     ok(len(g.PRINTS) == n_chat, "/allset selftest: nothing in chat while the character window is open %r"
