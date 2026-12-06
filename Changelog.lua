@@ -1,10 +1,13 @@
--- AllSet: the changelog, newest version first, for the debug panel's Changelog tab. Written by
+-- AllSet: the changelog, newest version first, for the changelog window. Written by
 -- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.
 -- PR.CHANGELOG = { { version, { { headline ("" without one), text }, ... } }, ... }
 local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "165-alpha", {
+        { "Changelog by stage.", "/allset changelog puts every alpha in the beta it led to and every beta in the stable version; only the newest stage is open, click a stage to open or close it, and each change has its headline on its own line." },
+    } },
     { "164-alpha", {
         { "", "No change for players." },
     } },

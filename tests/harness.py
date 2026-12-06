@@ -317,6 +317,7 @@ class World:
                                          for bag, slots in self.members[idx]["contents"].items()})
         g.LOCALE = self.members[idx].get("locale")
         g.WINDOW_TEMPLATE = self.members[idx].get("window", False)     # the game has ButtonFrameTemplate
+        g.STATISTICS_TEMPLATE = not self.members[idx].get("no_statistics_template", False)  # StatisticsHeaderTemplate
         g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
         g.SIDE_TABS = self.members[idx].get("side_tabs", 6)     # the character window's side tabs, as Forever's: how many
         g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)

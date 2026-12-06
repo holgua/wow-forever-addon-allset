@@ -1,10 +1,11 @@
--- AllSet: the window the details panel and the changelog window are made of. Each category is a header plate like
--- the character window's stat groups, its name centred, always open, nothing to click; keys on the left in gold,
--- values right-aligned, every other row on a faint stripe. The categories flow, in order, into as few columns as it
--- takes to fit the screen's height, as many as the screen is wide; only a window that still doesn't fit scrolls.
--- Dragged anywhere, it opens there from then on. It only formats: a model says what to show, and text is never cut
--- short. (It also drew collapsible category bars, subcategories, row icons, rows of small bars and comma lists for
--- the debug panel; they went after it, on 6 Dec 2026.)
+-- AllSet: the window the details panel is made of, in the game's own window (ButtonFrameTemplate) with the character
+-- windows' header. Each category is a header plate like the character window's stat groups, its name centred, always
+-- open, nothing to click; keys on the left in gold, values right-aligned, every other row on a faint stripe. The
+-- categories flow, in order, into as few columns as it takes to fit the screen's height, as many as the screen is
+-- wide; the window is as tall as the tree. Dragged anywhere, it opens there from then on. It only formats: a model
+-- says what to show, and text is never cut short. (On 6 Dec 2026 went what only others used: collapsible category
+-- bars, subcategories, row icons, rows of small bars and comma lists, the debug panel's; the class-coloured headline,
+-- paragraphs, a column cap and the scroll bar, the changelog window's, which is the game's tree list now.)
 local _, ns = ...
 local PR = ns.PR
 
@@ -19,7 +20,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[7], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil
-        e[12], e[13], e[16] = nil, nil, nil
+        e[12], e[16] = nil, nil
         return e
     end
     function p.L()
@@ -65,12 +66,6 @@ function PR.ModelPool()
         e[11][#e[11] + 1] = c
         return c
     end
-    -- A row that is one paragraph across the key and value columns, no key, wrapped between words (a changelog line)
-    function p.Para(rows, text)
-        local e = p.Add(rows, "", text)
-        e[13] = true
-        return e
-    end
     -- What the tooltip of a row's key shows (handed to the panel's tooltip function)
     function p.KeyTip(e, tip) e[9] = tip; return e end
     function p.Grp(name, rows)
@@ -89,19 +84,13 @@ end
 
 local PAD = 12
 local COL_GAP = 16
--- Room right of the tree for the game's scroll bar (UIPanelScrollFrameTemplate: a 16 wide Slider 6 right of the scroll
--- frame, its 18 x 16 buttons centred on it, so 23 out). Until 157-alpha there was none, and the changelog window's
--- scroll bar hung 11 over the window's right edge.
-local SCROLL_BAR_W = 24
 local CAT_H = 24                             -- the smallest height of a header plate
 local WINDOW_TOP = 24                        -- the height of the title bar of the game's windows (ButtonFrameTemplate)
 
 -- A new panel. o:
 --   frameName     the global name of the frame ("AllSetDetailsPanel")
---   headline      what follows the model's name in the headline ("" for the changelog)
 --   posKey        the setting (Settings.lua) that keeps where it was dragged to ("detailsPos")
 --   keyW, valueW  the widths of the key and value columns
---   fit           no scroll bar: the window grows to the tree's height (more columns first, as for any panel)
 --   dollW, crestSize  the paper doll's width (300) and its class crest's size (128)
 --   figureW           the width of the player's 3D character between the slots (none without)
 --   model         function(guid) -> { name, class, groups = { { name, rows = { { key, value } } } } } or nil when the
@@ -112,13 +101,8 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   stamp         function(guid) -> up to four values that change whenever anything the model shows does: f.Tick
 --                 builds and draws only when they moved (without it, on every tick); the model's tabsStamp does the
 --                 same for the side tabs
---   portrait      the header of the game's character windows: the player's round portrait over the top left corner,
---                 the name centred in gold, the model's sub1 and sub2 lines below it, a small "AllSet" at the bottom
---                 right, in the game's own window (ButtonFrameTemplate) when it has it; without it, the headline is
---                 the name and o.headline in class colour under a class stripe
---   maxColumns    at most this many columns (the changelog: 1, it scrolls instead)
---   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip;
---                 a bar row's KeyTip is on its bar too)
+--   tooltip       function(tip, guid) that fills GameTooltip for a row or paper doll slot the mouse is on (p.KeyTip,
+--                 p.Cell; a bar row's KeyTip is on its bar too)
 --   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
 --   click         function(tip, guid) for a left click on a row with a tooltip (its key, or its bar on a bar row)
@@ -134,7 +118,7 @@ function PR.NewTreePanel(o)
     -- The details panel is a window of the game's own kind (Holger, 3 Dec 2026: like the Character and Reputation
     -- windows): ButtonFrameTemplate, its frame, dark brown background, title bar, portrait and close button. Without
     -- the template (C_XMLUtil doesn't know it), the panel's own dark frame.
-    local window = o.portrait and C_XMLUtil and C_XMLUtil.GetTemplateInfo
+    local window = C_XMLUtil and C_XMLUtil.GetTemplateInfo
                    and C_XMLUtil.GetTemplateInfo("ButtonFrameTemplate") and true or false
     local f = CreateFrame("Frame", o.frameName, UIParent,
                           window and "ButtonFrameTemplate" or (BackdropTemplateMixin and "BackdropTemplate" or nil))
@@ -168,8 +152,6 @@ function PR.NewTreePanel(o)
         self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
     end, does = "drag", name = function() return "the window" end })
 
-    f.stripe = f:CreateTexture(nil, "ARTWORK")
-    f.stripe:SetPoint("TOPLEFT", 4, -4); f.stripe:SetPoint("TOPRIGHT", -4, -4); f.stripe:SetHeight(3)
     if window and f.CloseButton then
         f.close = f.CloseButton
     else
@@ -189,13 +171,11 @@ function PR.NewTreePanel(o)
     end
 
     local INNER = COL_W
-    -- One headline: the model's name and o.headline, "AllSet Changelog", in the class colour when it has one
+    -- The character window's header: the player's round portrait over the top left corner, the name centred in gold,
+    -- the model's sub1 and sub2 lines below it, in the game's own window (ButtonFrameTemplate) when it has it
     f.title = Text(f, "GameFontNormalLarge", INNER - 24)
-    f.title:SetPoint("TOPLEFT", PAD, -PAD - 4)
-    -- Or the character window's header: portrait, name, then the two lines below it, centred
     local PORTRAIT, PORTRAIT_OUT, BOTTOM = 64, 12, PAD
-    if o.portrait then
-        f.stripe:Hide()
+    do
         local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
         local function Round(layer, size, sub)
             local t = f:CreateTexture(nil, layer, nil, sub)
@@ -215,7 +195,6 @@ function PR.NewTreePanel(o)
             f.ring:SetColorTexture(0.62, 0.52, 0.30)
             f.portrait = Round("ARTWORK", PORTRAIT - 6, 2)
         end
-        f.title:ClearAllPoints()
         f.title:SetJustifyH("CENTER")
         local MID_W = WIDTH - 2 * (PORTRAIT - PORTRAIT_OUT + 4)   -- centred, clear of the portrait on both sides
         f.title:SetWidth(MID_W)
@@ -237,13 +216,11 @@ function PR.NewTreePanel(o)
         f.sub2:SetPoint("TOP", f.sub1, "BOTTOM", 0, -2)
     end
 
-    -- The tree sits below the header, in a scroll frame for a screen too small for it
-    -- (fit: no scroll bar, the window is as tall as the tree; Holger, 3 Dec 2026, the details panel)
-    f.scroll = CreateFrame("ScrollFrame", nil, f, not o.fit and "UIPanelScrollFrameTemplate" or nil)
+    -- The tree sits below the header, the window as tall as the tree, no scroll bar (Holger, 3 Dec 2026)
+    f.scroll = CreateFrame("ScrollFrame", nil, f)
     f.content = CreateFrame("Frame", nil, f.scroll)
     f.content:SetWidth(INNER)
     f.scroll:SetScrollChild(f.content)
-    PR.MouseScrollBar(f.scroll)          -- its scroll bar's buttons, the game's, on AllSet's mouse list
 
     local cats, lines = {}, {}
     f.cats, f.lines = cats, lines
@@ -744,28 +721,10 @@ function PR.NewTreePanel(o)
         d.kind, d.obj, d.path, d.x, d.y = kind, obj, path, x, y
     end
 
-    -- A paragraph row (p.Para): its text across the key and value columns, wrapped between words
-    local LIST_W = KEY_W + 12 + VALUE_W
-    local function ParaRow(l, row, n, path)
-        if not l.list then l.list = Text(f.content, "GameFontHighlightSmall", LIST_W) end
-        l.key:SetText(""); l.key:Hide(); l.value:Hide()       -- a new line's texts show until hidden
-        l.list:SetText(row[2])
-        l.list.prose = true                   -- prose (the changelog's): the value rules don't apply, see SelfTest.lua
-        l.list:Show()
-        if l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
-        if l.doll then l.doll:Hide() end
-        Mark("row", l, path, PLATE_X)
-        local rowH = H(l.list)
-        l.rowH = rowH
-        l.stripe:SetShown(n % 2 == 0); l.stripe:SetHeight(rowH + 8)
-        y = y - rowH - 9
-    end
-
     local function DrawRows(rows, path)
         for n, row in ipairs(rows) do
             nLine = nLine + 1
             local l = Line(nLine)
-            if row[13] then ParaRow(l, row, n, path) else
             l.key:SetText(row[1])
             l.key:Show()
             local c = row[7]
@@ -817,7 +776,6 @@ function PR.NewTreePanel(o)
             if row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
             else y = y - rowH - 8 end                 -- a little more room, for the stripes (8: the details panel with
             -- the class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
-            end
         end
     end
 
@@ -850,7 +808,6 @@ function PR.NewTreePanel(o)
         if d.kind == "row" then
             local l = d.obj
             l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
-            if l.list then l.list:ClearAllPoints(); l.list:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy) end
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
             -- A row's tooltip on the whole row: the key, the gap and the value or bar, as tall as the row (Holger,
@@ -879,7 +836,6 @@ function PR.NewTreePanel(o)
         for _, b in ipairs(cats) do b:Hide() end
         for _, l in ipairs(lines) do
             l.key:Hide(); l.value:Hide(); l.stripe:Hide()
-            if l.list then l.list:Hide() end
             if l.bar then l.bar:Hide() end
             if l.keyHover then l.keyHover:Hide() end
             if l.sel then l.sel:Hide() end
@@ -910,17 +866,17 @@ function PR.NewTreePanel(o)
         for i = nLine + 1, #lines do if lines[i].doll then lines[i].doll:Hide() end end
 
         -- As few columns as fit the screen's height, at most as many as fit its width
-        local headH = PAD + 4 + H(f.title) + 10
+        local headH
         if window then
             headH = math.max(66, WINDOW_TOP + 6 + H(f.sub1) + 2 + H(f.sub2) + 14)
-        elseif o.portrait then
+        else
             headH = math.max(PORTRAIT - PORTRAIT_OUT + 6, PAD + 2 + H(f.title) + 3 + H(f.sub1) + 2 + H(f.sub2) + 10)
         end
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
         local maxH = screenH > 300 and (screenH - 40) or 800
         local room = maxH - headH - BOTTOM
         local maxCols = screenW > 300 and math.floor((screenW - 40 - 2 * PAD + COL_GAP) / (COL_W + COL_GAP)) or 1
-        maxCols = math.max(1, math.min(maxCols, nBlocks, o.maxColumns or maxCols))
+        maxCols = math.max(1, math.min(maxCols, nBlocks))
         local cols = 1
         for k = 1, maxCols do
             cols = k
@@ -945,14 +901,13 @@ function PR.NewTreePanel(o)
         local contentW = f.columns * COL_W + (f.columns - 1) * COL_GAP
         f.content:SetWidth(contentW)
         f.content:SetHeight(tallest)
-        local barW = o.fit and 0 or SCROLL_BAR_W
-        f:SetWidth(contentW + 2 * PAD + barW)
-        f.title:SetWidth(o.portrait and (contentW + 2 * PAD - 2 * (PORTRAIT - PORTRAIT_OUT + 4)) or (contentW - 24))
-        f.height = o.fit and (headH + tallest + BOTTOM) or math.min(headH + tallest + BOTTOM, maxH)
+        f:SetWidth(contentW + 2 * PAD)
+        f.title:SetWidth(contentW + 2 * PAD - 2 * (PORTRAIT - PORTRAIT_OUT + 4))
+        f.height = headH + tallest + BOTTOM
         f:SetHeight(f.height)
         f.scroll:ClearAllPoints()
         f.scroll:SetPoint("TOPLEFT", PAD, -headH)
-        f.scroll:SetPoint("BOTTOMRIGHT", -PAD - barW, BOTTOM)
+        f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
         if window and f.Inset then              -- the template's darker inset holds the tree
             f.Inset:ClearAllPoints()
             f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -headH + 6)
@@ -1067,10 +1022,7 @@ function PR.NewTreePanel(o)
         if not m then f:Hide(); return end
         f.model = m
         f.redraws = (f.redraws or 0) + 1
-        local color = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
-        local r, g, b = 1, 0.82, 0
-        if color then r, g, b = color.r, color.g, color.b end
-        if o.portrait then
+        do
             f.title:SetText(m.name)
             f.title:SetTextColor(1, 0.82, 0)
             f.sub1:SetText(m.sub1 or "")
@@ -1087,10 +1039,6 @@ function PR.NewTreePanel(o)
                     if tc then f.portrait:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
                 end
             end
-        else
-            f.stripe:SetColorTexture(r, g, b)
-            f.title:SetText(m.name .. o.headline)
-            f.title:SetTextColor(r, g, b)
         end
         Draw(m)
         -- The side tabs only when they, the player shown or the window's height changed (m.tabsStamp; every time

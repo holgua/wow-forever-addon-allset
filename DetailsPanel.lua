@@ -1219,7 +1219,7 @@ function PR.DetailsPanelModel(guid)
     return model
 end
 
-local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel", portrait = true, fit = true,
+local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             posKey = "detailsPos", keyW = KEY_W, valueW = VALUE_W,
                             dollW = DOLL_W, crestSize = CREST, figureW = FIGURE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,

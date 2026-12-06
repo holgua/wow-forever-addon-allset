@@ -18,29 +18,122 @@ check(len(g.PR.CHANGELOG) == len(vers) and g.PR.CHANGELOG[1][1] == vers[0][0] an
 
 
 def window():
-    g.NOW = w.now
-    g.PR.changelogWindow.Refresh()
-    d = g.DEBUG_PANEL("AllSetChangelog")
-    return None if d is None else {"title": d.title, "groups": list(d.groups.values())}
+    """The list as the window shows it: [(kind, ...)], or None while the window is closed"""
+    if not g.AllSetChangelog.shown:
+        return None
+    out = []
+    for e in g.DEBUG_LIST(g.AllSetChangelog.ScrollBox).values():
+        if e.kind == "stage":
+            out.append(("stage", e.name, e.count, e.closed, e.icon))
+        else:
+            out.append(("change", e.head, e.text))
+    return out
 
 
+def stages(log):
+    """PR.ChangelogStages of a changelog given as [(version, [(headline, text), ...]), ...], newest first"""
+    t = T([T([v, T([T([h, x]) for h, x in items])]) for v, items in log])
+    return [(s.name, s.range, [(c.head, list(c.texts.values())) for c in s.changes.values()])
+            for s in g.PR.ChangelogStages(t).values()]
+
+
+T = w.clients[LEAD].table_from
+NONE = "No change for players."
+# Unit: the stages. A beta holds the alphas since the beta or stable version before it, a stable version everything
+# since the stable version before it; the alphas after the newest one are a stage of their own
+log = [("7-alpha", [("Seven.", "s")]), ("6-beta", [("", "The same as 5-alpha, now as a beta.")]),
+       ("5-alpha", [("Five.", "f"), ("", "five more")]), ("4-alpha", [("", NONE)]), ("3", [("Three.", "t")]),
+       ("2-beta", [("Two.", "w")]), ("1-alpha", [("One.", "o")])]
+check(stages(log) == [("Since 6-beta", "7-alpha", [("Seven.", ["s"])]),
+                      ("6-beta", None, [("Five.", ["f", "five more"])]),
+                      ("3", None, [("Three.", ["t"]), ("Two.", ["w"]), ("One.", ["o"])])],
+      "changelog: alphas roll up into the next beta, betas into the next stable version, newest first: %r" % stages(log))
+check(stages([("9-alpha", [("Nine.", "n")]), ("8-alpha", [("", NONE)]), ("7-beta", [("Seven.", "s")]),
+              ("6-alpha", [("Six.", "x")]), ("5-beta", [("Five.", "f")])])
+      == [("Since 7-beta", "8 to 9-alpha", [("Nine.", ["n"])]), ("7-beta", None, [("Seven.", ["s"]), ("Six.", ["x"])]),
+          ("5-beta", None, [("Five.", ["f"])])],
+      "changelog: betas after the last stable version stand alone; the alphas since the newest one show their range")
+check(stages([("2-alpha", [("Two.", "w")]), ("1-alpha", [("One.", "o")])]) == [("1 to 2-alpha", None, [("Two.", ["w"]), ("One.", ["o"])])],
+      "changelog: without a beta or stable version, the alphas are one stage named by their range")
+check(stages([("2-beta", [("", "The same as 1, now as a beta.")]), ("1", [("", "First."), ("", "Second.")])])
+      == [("1", None, [("", ["First."]), ("", ["Second."])])],
+      "changelog: a stage with nothing but \"the same as\" is left out; a line without a headline after another "
+      "without one is a change of its own")
+check(stages([]) == [], "changelog: no changelog, no stages")
+check([g.PR.ChangelogPhase(v) for v in ("162-alpha", "0.3-alpha", "155-beta", "150", "0.1")]
+      == ["alpha", "alpha", "beta", "stable", "stable"], "changelog: a version's phase from its name")
+
+# The window on the real changelog: today every version after 0.1 is an alpha
 check(window() is None, "changelog: closed until asked for")
 sent = len(w.sent)
 w.slash(LEAD, "changelog")
 d = window()
-shown = [v for v, items in vers if not (len(items) == 1 and items[0] == ("", "No change for players."))]
-names = [x.split(":")[0] for x in d["groups"]]
-check(d["title"] == "AllSet Changelog" and names == shown,
-      "changelog: every version that changed something for players, newest first, the others left out (%d of %d)"
-      % (len(names), len(vers)))
-head, text = next(items for v, items in vers if v == shown[0])[0]
-check(("|cffffffff%s|r |cffc8c8c8%s|r" % (head, text)) in d["groups"][0] if head else text in d["groups"][0],
-      "changelog: each change a paragraph, its headline in white, the rest in grey: %r" % d["groups"][0][:200])
-check(all("**" not in x and "`" not in x for x in d["groups"]), "changelog: no Markdown marks left")
-check(not any("(closed)" in x for x in d["groups"]), "changelog: nothing to open: every version shows its changes")
-f = g.AllSetChangelog
-check(f.columns == 1 and f.point == "CENTER", "changelog: one column, in the middle until dragged")
+real = stages(vers)
+heads = [x for x in d if x[0] == "stage"]
+check(g.AllSetChangelog.title.text == "AllSet Changelog" and [s[0] for s in real] == ["Since 0.1", "0.1"]
+      and heads[0][1] == "Since 0.1  |cffc8c8c80.2 to %s|r" % vers[0][0] and heads[0][3] is False,
+      "changelog: today, the alphas since 0.1 as one stage, open, its range in grey: %r" % (heads,))
+first = real[0]
+check(heads[0][2] == "%d changes" % len(first[2]) and heads[0][4] == "common-button-list-minus",
+      "changelog: the header says how many changes, the game's minus on the open one: %r" % (heads[0],))
+shown = [x for x in d if x[0] == "change"]
+check(len(shown) > 0 and shown[0][1:] == (first[2][0][0], "\n".join(first[2][0][1])),
+      "changelog: the open stage's changes, newest first, headline and text: %r" % (shown[:1],))
+check(all("**" not in x[1] + x[2] and "`" not in x[1] + x[2] for x in shown), "changelog: no Markdown marks left")
+box = g.AllSetChangelog.ScrollBox
+row = next(e for e in g.DEBUG_LIST(box).values() if e.kind == "change")
+check((row.button.allsetText.r, row.button.allsetText.g) == (0.78, 0.78) and row.button.allsetHead.prose
+      and row.button.allsetText.prose and row.button.diamond.rotation and row.button.diamond.r == 1,
+      "changelog: the text in grey under its headline, a gold diamond before it, both prose for the self test")
 check(len(w.sent) == sent and len(w.chat) == 0, "changelog: nothing sent")
+
+# A hand-made changelog with three stages: click the second open, then the first closed
+g.PR.CHANGELOG = T([T([v, T([T([h, x]) for h, x in items])]) for v, items in log])
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+d = window()
+check([x for x in d if x[0] == "stage"] == [("stage", "Since 6-beta  |cffc8c8c87-alpha|r", "1 change", False, "common-button-list-minus"),
+                                            ("stage", "6-beta", "1 change", True, "common-button-list-plus"),
+                                            ("stage", "3", "3 changes", True, "common-button-list-plus")]
+      and [x for x in d if x[0] == "change"] == [("change", "Seven.", "s")],
+      "changelog: \"Since 6-beta\" with its alphas in grey, 1 change, open; the rest closed: %r" % d)
+second = [e for e in g.DEBUG_LIST(box).values() if e.kind == "stage"][1]
+second.button.sc.OnClick(second.button)
+d = window()
+check(list(g.DEBUG_NODES(box).values()) == ["Since 6-beta", "Seven.", "6-beta", "Five.", "3"] and d[2][3] is False,
+      "changelog: a click on a closed header opens it below the open one: %r" % list(g.DEBUG_NODES(box).values()))
+box.SetScrollPercentage(box, 1)
+check(("change", "Five.", "f\nfive more") in window(), "changelog: what doesn't fit is scrolled to: %r" % window())
+box.ScrollToBegin(box)
+top = [e for e in g.DEBUG_LIST(box).values() if e.kind == "stage"][0]
+top.button.sc.OnClick(top.button)
+check(list(g.DEBUG_NODES(box).values()) == ["Since 6-beta", "6-beta", "Five.", "3"],
+      "changelog: a click on the open header closes it")
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+check([x[1] for x in window()] == ["Since 6-beta  |cffc8c8c87-alpha|r", "Seven.", "6-beta", "3"],
+      "changelog: opened again, only the newest stage is open")
+# A long changelog scrolls: the scroll bar shows, and the list moves
+g.PR.CHANGELOG = T([T(["%d-alpha" % i, T([T(["Change %d." % i, "A change that is long enough to wrap onto a second line in the window."])])])
+                    for i in range(40, 0, -1)])
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+d = window()
+bar = g.AllSetChangelog.ScrollBar
+check(bar.shown and d[1][1] == "Change 40." and len(d) < 41, "changelog: a long stage scrolls, its scroll bar shows")
+box.SetScrollPercentage(box, 1)
+d = window()
+check(d[-1][1] == "Change 1.", "changelog: scrolled to the end, the oldest change shows: %r" % (d[-1],))
+g.PR.CHANGELOG = T([T(["1-alpha", T([T(["One.", "o"])])])])
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+check(not bar.shown, "changelog: a list that fits shows no scroll bar")
+g.PR.CHANGELOG = T([])
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+check(window() == [] and g.AllSetChangelog.none.shown and g.AllSetChangelog.none.text == "None",
+      "changelog: without a changelog, None")
+
+# Where it opens
+f = g.AllSetChangelog
+w.slash(LEAD, "changelog")
+w.slash(LEAD, "changelog")
+check(f.point == "CENTER", "changelog: in the middle until dragged")
 f.left, f.top = 300.4, 700.6
 f.sc.OnDragStart(f); f.sc.OnDragStop(f)
 w.slash(LEAD, "changelog")
@@ -48,14 +141,20 @@ check(window() is None, "changelog: /allset changelog again closes it")
 w.slash(LEAD, "changelog")
 check((f.point, f.x, f.y) == ("TOPLEFT", 300, 701) and saved(g, "changelogPos").x == 300,
       "changelog: opens where it was left, kept in changelogPos")
-# Unit: a version whose only line is "No change for players." is left out; one with more is shown
-T = w.clients[LEAD].table_from
-check(not g.PR.ChangelogShows(T(["1-alpha", T([T(["", "No change for players."])])]))
-      and g.PR.ChangelogShows(T(["2-alpha", T([T(["", "No change for players."]), T(["", "Faster bags."])])]))
-      and g.PR.ChangelogShows(T(["3-alpha", T([T(["Bags.", "No change for players."])])])),
-      "changelog: only a version whose one line is \"No change for players.\" is left out")
-g.PR.CHANGELOG = T([])
-check(window()["groups"] == ["Changelog: Changelog = None"], "changelog: without a changelog, None")
+
+# The game without the Statistics tab's header: AllSet's own bar, the same parts, the same clicks
+w2 = World([dict(m, no_statistics_template=True) for m in party()[:1]])
+g2 = w2.g(LEAD)
+g2.PR.CHANGELOG = w2.clients[LEAD].table_from([w2.clients[LEAD].table_from([v, w2.clients[LEAD].table_from(
+    [w2.clients[LEAD].table_from([h, x]) for h, x in items])]) for v, items in log])
+w2.slash(LEAD, "changelog")
+own = [e for e in g2.DEBUG_LIST(g2.AllSetChangelog.ScrollBox).values() if e.kind == "stage"]
+check(len(own) == 3 and own[0].button.template is False and own[0].icon.endswith("UI-MinusButton-Up")
+      and own[1].icon.endswith("UI-PlusButton-Up"),
+      "changelog: without the game's header template, AllSet's own bar with the plus and minus buttons")
+own[1].button.sc.OnClick(own[1].button)
+check(len(g2.DEBUG_NODES(g2.AllSetChangelog.ScrollBox)) == 5, "changelog: its own bar opens a stage too")
+
 # Unit: the screen rule for a Lua value (ScreenChecks.lua) knows "the group table: a line" (the changelog's words) from
 # what tostring gives for a table or function
 TF = g.PR.TextFault
