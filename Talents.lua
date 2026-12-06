@@ -6,6 +6,7 @@ local PR = ns.PR
 -- Unspent talent points, from the game's talent system: "0", "2", or "unknown" when the game doesn't say.
 -- WoW Forever has C_ClassTalents and C_Traits (checked in game on 2 Dec 2026: quantity is the unspent
 -- points, maxQuantity is level - 9); it has no GetTalentTabInfo and no UnitCharacterPoints.
+PR.TALENT_LEVEL = 10        -- the first talent point comes at level 10 (maxQuantity is level - 9)
 local function ReadUnspentTalentPoints()
     local ct, tr = C_ClassTalents, C_Traits
     local config = ct and ct.GetActiveConfigID and ct.GetActiveConfigID()

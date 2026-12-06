@@ -196,6 +196,18 @@ def run(ns):
        "the talent window shows Borin's three trees %r" % list(tw.trees.values()))
     add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on Unspent talent points",
         dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
+    # A player below the talent level (Holger, 6 Dec 2026): it said "Checking..." for ever, now it says why
+    low = w.guid("Borin Stonehand")
+    g.PR.talentWindow.Hide(g.PR.talentWindow)
+    g.DEBUG_CLICK("Talents/Unspent talent points", 0)
+    w.clients[LEAD].execute("for _, m in ipairs(ROSTER) do if m.name == 'Borin Stonehand' then m.level = 7 end end")
+    g.PR.QueueRosterScan(); w.run(2); g.PR.RefreshDetailsPanel(); g.PR.RefreshTalentWindow()
+    tw = g.DEBUG_TALENTS()
+    ok(tw.shown and tw.status == "No talents before level 10", "the talent window of a level 7 player says why: %r" % [tw.shown, tw.status])
+    add("party-talent-window-low-level", "Talent window: a player below level 10, where it said Checking for ever",
+        dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
+    w.clients[LEAD].execute("for _, m in ipairs(ROSTER) do if m.name == 'Borin Stonehand' then m.level = nil end end")
+    g.PR.QueueRosterScan(); w.run(2)
     g.PR.talentWindow.Hide(g.PR.talentWindow)
     # Weapon skills (Holger's pick B, 4 Dec 2026): Borin's missing weapons by weapon master, then the learned ones
     details(w, LEAD, "Borin Stonehand")

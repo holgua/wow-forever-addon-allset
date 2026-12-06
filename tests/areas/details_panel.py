@@ -1617,6 +1617,36 @@ w47h.details(LEAD); w47h.run(3)
 w47h.details(LEAD)
 check(list(g47h.DEBUG_TALENTS().trees.values()) == ["Arms 0", "Fury 0", "Protection 0"],
       "talent window: it follows the panel: %r" % list(g47h.DEBUG_TALENTS().trees.values()))
+# A player below the talent level (Holger, 6 Dec 2026: the window said "Checking..." for ever): the final state at once,
+# nothing asked for
+p = talents_party()
+p[1]["level"] = 7
+w47l = World(p)
+w47l.check(LEAD)
+g47l = w47l.g(LEAD)
+g47l.TICK()
+start = len(w47l.sent)
+g47l.PR.ShowDetailsPanel(w47l.guid("Borin Stonehand"))
+g47l.DEBUG_CLICK("Talents/Unspent talent points", 0)
+w47l.details(LEAD); w47l.run(30)
+w47l.details(LEAD)
+d = g47l.DEBUG_TALENTS()
+check(d.shown and d.status == "No talents before level 10" and not list(d.trees.values()),
+      "talent window: a player of level 7: No talents before level 10, not Checking: %r" % [d.status])
+check(not kinds_sent(w47l, start, "talents"), "talent window: a player below level 10: the trees are not asked for")
+# An ask given up: the window says so instead of Checking
+w47m = World(talents_party())
+w47m.check(LEAD)
+g47m = w47m.g(LEAD)
+Bm = w47m.guid("Borin Stonehand")
+g47m.TICK()
+g47m.PR.ShowDetailsPanel(Bm)
+g47m.PR.Entry(Bm, "talents").heard = "zzzzzz"
+g47m.PR.SyncRecord = lambda *a: None
+g47m.PR.AskState = lambda *a: "gave up"
+g47m.DEBUG_CLICK("Talents/Unspent talent points", 0)
+w47m.details(LEAD)
+check(g47m.DEBUG_TALENTS().status == "Unknown, no answer", "talent window: an ask given up: Unknown, no answer: %r" % g47m.DEBUG_TALENTS().status)
 # An icon the game hasn't loaded: a question mark, the game asked to load it, then drawn
 w47j = World(talents_party())
 w47j.clients["Arin Lightbringer"].globals().SPELL_ICONS[12282] = False

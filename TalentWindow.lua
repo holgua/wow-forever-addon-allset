@@ -29,6 +29,10 @@ PR.TALENTS_CLOSE_TEXT = "Click: close the talent trees"
 -- What it shows, from the cache: { title, status (a text when there are no trees to show), trees (the row's, as
 -- decoded: name, points, icon, talents), icons (game.spellIcons), cols, tiers }
 ---------------------------------------------------------------------------
+function PR.BelowTalentLevel(guid)
+    local level = PR.Get(guid, "game.level")
+    return type(level) == "number" and level < PR.TALENT_LEVEL
+end
 local model = {}
 local titles = {}
 local NONE = {}
@@ -38,9 +42,20 @@ function PR.TalentWindowModel(guid)
     model.title = titles[name]
     model.status, model.trees, model.icons = nil, NONE, nil
     model.cols, model.tiers = MIN_COLS, MIN_TIERS
+    -- Below the talent level there are no trees to fetch (Holger, 6 Dec 2026: the window said "Checking..." for ever
+    -- for a player of level 7): the final state at once, and nothing is asked for
+    if PR.BelowTalentLevel(guid) then
+        model.status = "No talents before level " .. PR.TALENT_LEVEL
+        return model
+    end
     local status = PR.RowStatus(guid, "talents")
     local row = PR.Row(guid, "talents")            -- the trees held, also while newer ones are on their way
-    if not row then model.status = ROW_STATUS[status] or "Unknown"; return model end
+    if not row then
+        -- an ask given up (no answer after every try) isn't "Checking..." any more
+        if status == "pending" and PR.AskState(guid, "talents") == "gave up" then model.status = "Unknown, no answer" end
+        model.status = model.status or ROW_STATUS[status] or "Unknown"
+        return model
+    end
     if not row.known or #row.trees == 0 then model.status = NOT_GIVEN; return model end
     model.trees, model.icons = row.trees, PR.Get(guid, "game.spellIcons")
     for _, tree in ipairs(row.trees) do
@@ -252,7 +267,8 @@ end
 -- What it shows changed: another player, the row, or a talent's icon arriving
 local function Stamp(guid)
     local icons = PR.CacheEntry(guid, "game.spellIcons")
-    return guid, PR.RowStatus(guid, "talents"), PR.RowFp(guid, "talents"), icons and icons.updatedAt, PR.Get(guid, "game.displayName")
+    return guid, PR.RowStatus(guid, "talents"), PR.RowFp(guid, "talents"), icons and icons.updatedAt, PR.Get(guid, "game.displayName"),
+           PR.BelowTalentLevel(guid), PR.AskState(guid, "talents")
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed
@@ -261,13 +277,14 @@ function PR.RefreshTalentWindow()
     local panel = PR.detailsPanel
     local guid = panel and panel:IsShown() and panel.guid
     if not guid then f:Hide(); return end
-    PR.AskOnDemand(guid, "talents")
+    if not PR.BelowTalentLevel(guid) then PR.AskOnDemand(guid, "talents") end
     PR.RefreshSpellIcons(guid)
     local m = PR.TalentWindowModel(guid)
     local icon = FitIcon(m)
-    local a, b, c, d, e = Stamp(guid)
-    if not (a == f.s1 and b == f.s2 and c == f.s3 and d == f.s4 and e == f.s5 and icon == f.s6) then
-        f.s1, f.s2, f.s3, f.s4, f.s5, f.s6 = a, b, c, d, e, icon
+    local a, b, c, d, e, lowLevel, asked = Stamp(guid)
+    if not (a == f.s1 and b == f.s2 and c == f.s3 and d == f.s4 and e == f.s5 and icon == f.s6 and lowLevel == f.s7
+            and asked == f.s8) then
+        f.s1, f.s2, f.s3, f.s4, f.s5, f.s6, f.s7, f.s8 = a, b, c, d, e, icon, lowLevel, asked
         f.guid = guid
         Draw(m, icon)
     end
