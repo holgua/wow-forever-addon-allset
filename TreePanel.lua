@@ -1,11 +1,10 @@
--- AllSet: the window both panels are made of (the debug panel and the details panel). A collapsible tree in the
--- style of the game's Statistics tab: each category is a wide bar with its name in gold and a minus (open) or plus
--- (closed) on the right; each subcategory has the small plus/minus button on the left. Keys on the left, values
--- right-aligned. Clicking a category or subcategory opens or closes it, and what is closed stays closed (saved,
--- by "Category" or "Category/Subcategory"). The categories flow, in order, into as few columns as it takes to fit the
--- screen's height, as many as the screen is wide; only a panel that still doesn't fit scrolls. Dragged anywhere, it
--- opens there from then on. Built from plain frames, so it doesn't depend on the game's own Statistics code.
--- It only formats: a model says what to show, and text is never cut short.
+-- AllSet: the window the details panel and the changelog window are made of. Each category is a header plate like
+-- the character window's stat groups, its name centred, always open, nothing to click; keys on the left in gold,
+-- values right-aligned, every other row on a faint stripe. The categories flow, in order, into as few columns as it
+-- takes to fit the screen's height, as many as the screen is wide; only a window that still doesn't fit scrolls.
+-- Dragged anywhere, it opens there from then on. It only formats: a model says what to show, and text is never cut
+-- short. (It also drew collapsible category bars, subcategories, row icons, rows of small bars and comma lists for
+-- the debug panel; they went after it, on 6 Dec 2026.)
 local _, ns = ...
 local PR = ns.PR
 
@@ -19,7 +18,7 @@ function PR.ModelPool()
         usedE = usedE + 1
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
-        e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil, nil, nil
+        e[1], e[2], e[3], e[4], e[5], e[7], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil
         e[12], e[13], e[16] = nil, nil, nil
         return e
     end
@@ -28,10 +27,10 @@ function PR.ModelPool()
         local t = lists[usedL]
         if not t then t = {}; lists[usedL] = t end
         for i = #t, 1, -1 do t[i] = nil end
-        t.name, t.rows, t.subs = nil, nil, nil
+        t.name, t.rows = nil, nil
         return t
     end
-    -- A row; returns it, so that p.Look can give it a status icon and a text colour
+    -- A row; returns it, so that p.Look can give its value a text colour
     function p.Add(rows, k, v)
         local e = p.E(k, v)
         rows[#rows + 1] = e
@@ -45,23 +44,10 @@ function PR.ModelPool()
         e[3], e[4], e[5], e[16] = part, total, color, tail
         return e
     end
-    -- A row's status icon (a texture path, shown in the icon column) and its value's text colour ({ r, g, b })
-    function p.Look(e, icon, color)
-        e[6], e[7] = icon, color
+    -- A row's value's text colour ({ r, g, b })
+    function p.Look(e, color)
+        e[7] = color
         return e
-    end
-    -- A row whose value is a row of small bars side by side, one per thing (Durability: one per item), each filled
-    -- part of total in color; p.Seg adds one. tip is handed to the panel's tooltip function when the mouse is on it.
-    function p.Segments(rows, k)
-        local e = p.Add(rows, k, "")
-        e[8] = p.L()
-        return e
-    end
-    function p.Seg(e, part, total, color, tip)
-        local s = p.E(nil, nil)
-        s[3], s[4], s[5], s[10] = part, total, color, tip
-        e[8][#e[8] + 1] = s
-        return s
     end
     -- A row that is the game's character window's equipment slots around the player's class crest (p.Cell adds one slot): the slot
     -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
@@ -79,24 +65,17 @@ function PR.ModelPool()
         e[11][#e[11] + 1] = c
         return c
     end
-    -- A row that is one text across the key and value columns, no key: a list, "AllSet, Bagnon, Questie", wrapped
-    -- only after its ", " (never inside a name, Holger, 4 Dec 2026); tip is what its tooltip shows
-    function p.List(rows, text, tip)
-        local e = p.Add(rows, "", text)
-        e[9], e[13] = tip, true
-        return e
-    end
     -- A row that is one paragraph across the key and value columns, no key, wrapped between words (a changelog line)
     function p.Para(rows, text)
         local e = p.Add(rows, "", text)
-        e[13] = "para"
+        e[13] = true
         return e
     end
     -- What the tooltip of a row's key shows (handed to the panel's tooltip function)
     function p.KeyTip(e, tip) e[9] = tip; return e end
-    function p.Grp(name, rows, subs)
+    function p.Grp(name, rows)
         local g = p.L()
-        g.name, g.rows, g.subs = name, rows, subs
+        g.name, g.rows = name, rows
         return g
     end
     function p.One(name, k, v)          -- a category with a single row
@@ -114,23 +93,19 @@ local COL_GAP = 16
 -- frame, its 18 x 16 buttons centred on it, so 23 out). Until 157-alpha there was none, and the changelog window's
 -- scroll bar hung 11 over the window's right edge.
 local SCROLL_BAR_W = 24
-local CAT_H, SUB_H = 24, 20                  -- the smallest heights of a category bar and a subcategory line
-local GOLD = { 1, 0.82, 0 }
+local CAT_H = 24                             -- the smallest height of a header plate
 local WINDOW_TOP = 24                        -- the height of the title bar of the game's windows (ButtonFrameTemplate)
 
 -- A new panel. o:
---   frameName     the global name of the frame ("AllSetDebugPanel")
---   headline      what follows the player's name in the headline (" (AllSet Debug Panel)")
---   posKey        the setting (Settings.lua) that keeps where it was dragged to ("debugPos")
---   collapsedKey  the setting that keeps what is closed ("debugCollapsed")
---   closedAtFirst categories closed until opened ({ Cache = true })
+--   frameName     the global name of the frame ("AllSetDetailsPanel")
+--   headline      what follows the model's name in the headline ("" for the changelog)
+--   posKey        the setting (Settings.lua) that keeps where it was dragged to ("detailsPos")
 --   keyW, valueW  the widths of the key and value columns
 --   fit           no scroll bar: the window grows to the tree's height (more columns first, as for any panel)
 --   dollW, crestSize  the paper doll's width (300) and its class crest's size (128)
 --   figureW           the width of the player's 3D character between the slots (none without)
---   iconW         the width of a column of status icons between them (none when not given)
---   model         function(guid, closed) -> { name, class, groups = { { name, rows = { { key, value } }, subs } } } or
---                 nil when the player isn't in the group any more; closed(path) says what is closed
+--   model         function(guid) -> { name, class, groups = { { name, rows = { { key, value } } } } } or nil when the
+--                 player isn't in the group any more
 --   refresh       what is called twice a second (f.Tick when not given)
 --   update        function(guid) called before every redraw and tick: reads what the game shows into the cache
 --                 (Game.lua); false when the player isn't in the group any more (the window hides)
@@ -142,23 +117,19 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 right, in the game's own window (ButtonFrameTemplate) when it has it; without it, the headline is
 --                 the name and o.headline in class colour under a class stripe
 --   maxColumns    at most this many columns (the changelog: 1, it scrolls instead)
---   plates        categories as the character window's stat groups (Holger, 3 Dec 2026): a header plate with the name
---                 centred, always open, nothing to click; gold keys, every other row on a faint stripe
 --   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip;
 --                 a bar row's KeyTip is on its bar too)
 --   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
 --   click         function(tip, guid) for a left click on a row with a tooltip (its key, or its bar on a bar row)
 --   selected      function(tip, guid) -> true for the row to show as open (a gold outline): what a click opened
--- Returns the frame, with f.Refresh() (always redraws), f.Tick() (redraws when the stamp moved), f:ShowFor(guid,
--- place) and f:Collapsed(path).
+-- Returns the frame, with f.Refresh() (always redraws), f.Tick() (redraws when the stamp moved) and f:ShowFor(guid,
+-- place).
 function PR.NewTreePanel(o)
-    local ROW_X, SUB_X, KEY_W, VALUE_W = 30, 8, o.keyW, o.valueW
+    local KEY_W, VALUE_W = o.keyW, o.valueW
     local PLATE_X = 10                         -- where the keys start under a header plate
-    local ICON_W, ICON = o.iconW or 0, 14
-    local COL_W = (o.plates and PLATE_X or ROW_X) + KEY_W + 12 + ICON_W + VALUE_W + 8
+    local COL_W = PLATE_X + KEY_W + 12 + VALUE_W + 8
     local WIDTH = COL_W + 2 * PAD
-    local CLOSED_AT_FIRST = o.closedAtFirst or {}
 
     -- The details panel is a window of the game's own kind (Holger, 3 Dec 2026: like the Character and Reputation
     -- windows): ButtonFrameTemplate, its frame, dark brown background, title bar, portrait and close button. Without
@@ -218,7 +189,7 @@ function PR.NewTreePanel(o)
     end
 
     local INNER = COL_W
-    -- One headline: the player and the window, "Thorlas Verringtan (AllSet Debug Panel)", in the player's class colour
+    -- One headline: the model's name and o.headline, "AllSet Changelog", in the class colour when it has one
     f.title = Text(f, "GameFontNormalLarge", INNER - 24)
     f.title:SetPoint("TOPLEFT", PAD, -PAD - 4)
     -- Or the character window's header: portrait, name, then the two lines below it, centred
@@ -274,35 +245,13 @@ function PR.NewTreePanel(o)
     f.scroll:SetScrollChild(f.content)
     PR.MouseScrollBar(f.scroll)          -- its scroll bar's buttons, the game's, on AllSet's mouse list
 
-    local cats, subs, lines = {}, {}, {}
-    f.cats, f.subs, f.lines = cats, subs, lines
-    f.drawn = {}        -- what the last redraw showed, in order: { kind = "cat" | "sub" | "row", obj, path, collapsed }
+    local cats, lines = {}, {}
+    f.cats, f.lines = cats, lines
+    f.drawn = {}        -- what the last redraw showed, in order: { kind = "cat" | "row", obj, path }
     f.drawnCount = 0
 
-    local function Collapsed(path)
-        if o.plates then return false end
-        local c = PR.Setting(o.collapsedKey)
-        local v = c and c[path]
-        if v == nil then return CLOSED_AT_FIRST[path] or false end
-        return v
-    end
-    function f.Collapsed(_, path) return Collapsed(path) end
-
-    local Draw
-    local function Toggle(button)
-        local closed = not Collapsed(button.path)
-        if closed == (CLOSED_AT_FIRST[button.path] or false) then closed = nil end   -- back to how it starts: nothing saved
-        local c = {}
-        for k, v in pairs(PR.Setting(o.collapsedKey) or {}) do c[k] = v end
-        c[button.path] = closed
-        PR.SetSetting(o.collapsedKey, c)
-        f.Refresh()
-    end
-    local ToggleSpec = { click = Toggle, does = "toggle", state = function(b) return Collapsed(b.path) end,
-                         name = function(b) return b.label and b.label:GetText() end }
-
-    -- A category: a wide bar, gold name, minus or plus on the right; or (o.plates) the character window's header plate,
-    -- the name centred, nothing to click (the game's atlas when it has it, a plate drawn like it when it doesn't)
+    -- A category: the character window's header plate, the name centred, nothing to click (the game's atlas when it
+    -- has it, a plate drawn like it when it doesn't)
     local PLATE, STRIPE = "UI-Character-Info-Title", "UI-Character-Info-Line-Bounce"
     local function Atlas(name) return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) and true end
     local function Plate(i)
@@ -320,62 +269,19 @@ function PR.NewTreePanel(o)
             end
             b.label = Text(b, "GameFontHighlight", INNER - 44, "CENTER")
             b.label:SetPoint("CENTER", 0, 0)
-            b.minus = b:CreateTexture(nil, "OVERLAY"); b.minus:Hide()
-            b.plus = b:CreateTexture(nil, "OVERLAY"); b.plus:Hide()
             cats[i] = b
         end
         return cats[i]
-    end
-    local function Cat(i)
-        if o.plates then return Plate(i) end
-        if not cats[i] then
-            local b = CreateFrame("Button", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
-            b:SetWidth(INNER)
-            if b.SetBackdrop then
-                b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-                b:SetBackdropColor(0.20, 0.15, 0.08, 0.95)
-                b:SetBackdropBorderColor(0.55, 0.45, 0.25, 1)
-            end
-            if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD") end
-            b.label = Text(b, "GameFontNormal", INNER - 44)
-            b.label:SetPoint("LEFT", 10, 0)
-            b.minus = b:CreateTexture(nil, "OVERLAY")
-            b.minus:SetSize(14, 3); b.minus:SetPoint("RIGHT", -12, 0); b.minus:SetColorTexture(GOLD[1], GOLD[2], GOLD[3])
-            b.plus = b:CreateTexture(nil, "OVERLAY")              -- the upright stroke that turns the minus into a plus
-            b.plus:SetSize(3, 14); b.plus:SetPoint("CENTER", b.minus, "CENTER", 0, 0)
-            b.plus:SetColorTexture(GOLD[1], GOLD[2], GOLD[3])
-            PR.Mouse(b, ToggleSpec)
-            cats[i] = b
-        end
-        return cats[i]
-    end
-
-    -- A subcategory: the small plus/minus button, then the name
-    local function Sub(i)
-        if not subs[i] then
-            local b = CreateFrame("Button", nil, f.content)
-            b:SetWidth(INNER - SUB_X)
-            b.icon = b:CreateTexture(nil, "ARTWORK")
-            b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 0, 0)
-            b.label = Text(b, "GameFontHighlight", INNER - ROW_X)
-            b.label:SetPoint("LEFT", b, "LEFT", ROW_X - SUB_X, 0)
-            if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD") end
-            PR.Mouse(b, ToggleSpec)
-            subs[i] = b
-        end
-        return subs[i]
     end
 
     local function Line(i)
         if not lines[i] then
-            lines[i] = { key = Text(f.content, o.plates and "GameFontNormalSmall" or "GameFontHighlightSmall", KEY_W),
+            lines[i] = { key = Text(f.content, "GameFontNormalSmall", KEY_W),
                          value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
-            if o.plates then                    -- the faint stripe behind every other row
-                local t = f.content:CreateTexture(nil, "BACKGROUND")
-                if Atlas(STRIPE) then t:SetAtlas(STRIPE); t:SetAlpha(0.3) else t:SetColorTexture(1, 1, 1, 0.05) end
-                t:Hide()
-                lines[i].stripe = t
-            end
+            local t = f.content:CreateTexture(nil, "BACKGROUND")      -- the faint stripe behind every other row
+            if Atlas(STRIPE) then t:SetAtlas(STRIPE); t:SetAlpha(0.3) else t:SetColorTexture(1, 1, 1, 0.05) end
+            t:Hide()
+            lines[i].stripe = t
         end
         return lines[i]
     end
@@ -461,26 +367,6 @@ function PR.NewTreePanel(o)
     end
 
 
-    -- A row's segments: small bars made the first time a row needs that many, each with its own tooltip
-    local SEG_GAP = 2
-    local function Seg(l, i)
-        l.segs = l.segs or {}
-        if not l.segs[i] then
-            local b = CreateFrame("StatusBar", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
-            b:SetHeight(BAR_H)
-            b:SetStatusBarTexture(BarTexture())
-            if b.SetBackdrop then
-                b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-                b:SetBackdropColor(0, 0, 0, 0.6)
-                b:SetBackdropBorderColor(0, 0, 0, 1)
-            end
-            b:EnableMouse(true)
-            PR.Mouse(b, { enter = TipEnter, leave = TipLeave, tip = HasTip,
-                          name = function() return ("%s, part %d"):format(l.key:GetText() or "", i) end })
-            l.segs[i] = b
-        end
-        return l.segs[i]
-    end
     -- An invisible frame over a key, for its tooltip
     local function KeyHover(l)
         if not l.keyHover then
@@ -850,73 +736,38 @@ function PR.NewTreePanel(o)
 
     -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
     -- going down), then the blocks are placed in columns
-    local y, nCat, nSub, nLine
-    local function Mark(kind, obj, path, collapsed, x)
+    local y, nCat, nLine
+    local function Mark(kind, obj, path, x)
         f.drawnCount = f.drawnCount + 1
         local d = f.drawn[f.drawnCount] or {}
         f.drawn[f.drawnCount] = d
-        d.kind, d.obj, d.path, d.collapsed, d.x, d.y = kind, obj, path, collapsed, x, y
+        d.kind, d.obj, d.path, d.x, d.y = kind, obj, path, x, y
     end
 
-    -- A list row (p.List): its text across the key and value columns, broken into lines only after a ", ", so a
-    -- name of several words stays on one line; broken again only when the text changes
-    local LIST_W = KEY_W + 12 + ICON_W + VALUE_W
-    local measure
-    local function Width(s)
-        measure:SetText(s)
-        return measure:GetStringWidth() or 0
-    end
-    local function BreakList(text)
-        if not measure then
-            measure = f.content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            measure:Hide()
-        end
-        local out, line = {}, nil
-        for item in (text .. ", "):gmatch("(.-), ") do
-            if not line then line = item
-            elseif Width(line .. ", " .. item .. ",") <= LIST_W then line = line .. ", " .. item
-            else out[#out + 1] = line .. ","; line = item end
-        end
-        out[#out + 1] = line or ""
-        measure:SetText("")
-        return table.concat(out, "\n")
-    end
-    local function ListRow(l, row, n, path)
+    -- A paragraph row (p.Para): its text across the key and value columns, wrapped between words
+    local LIST_W = KEY_W + 12 + VALUE_W
+    local function ParaRow(l, row, n, path)
         if not l.list then l.list = Text(f.content, "GameFontHighlightSmall", LIST_W) end
         l.key:SetText(""); l.key:Hide(); l.value:Hide()       -- a new line's texts show until hidden
-        if l.listSrc ~= row[2] then
-            l.listSrc, l.listText = row[2], row[13] == "para" and row[2] or BreakList(row[2])
-        end
-        l.list:SetText(l.listText)
-        l.list.prose = row[13] == "para"      -- prose (the changelog's): the value rules don't apply, see SelfTest.lua
+        l.list:SetText(row[2])
+        l.list.prose = true                   -- prose (the changelog's): the value rules don't apply, see SelfTest.lua
         l.list:Show()
-        if row[9] ~= nil then
-            local h = KeyHover(l)
-            h.tip = row[9]
-            h:Show()
-        elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+        if l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
         if l.doll then l.doll:Hide() end
-        Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
+        Mark("row", l, path, PLATE_X)
         local rowH = H(l.list)
-        l.rowH, l.nSegs = rowH, 0
-        if l.stripe then l.stripe:SetShown(n % 2 == 0); l.stripe:SetHeight(rowH + 8) end
-        if o.plates then y = y - rowH - 9 else y = y - rowH - 5 end
+        l.rowH = rowH
+        l.stripe:SetShown(n % 2 == 0); l.stripe:SetHeight(rowH + 8)
+        y = y - rowH - 9
     end
 
     local function DrawRows(rows, path)
         for n, row in ipairs(rows) do
             nLine = nLine + 1
             local l = Line(nLine)
-            if row[13] then ListRow(l, row, n, path) else
+            if row[13] then ParaRow(l, row, n, path) else
             l.key:SetText(row[1])
             l.key:Show()
-            if row[6] then
-                if not l.icon then l.icon = f.content:CreateTexture(nil, "ARTWORK"); l.icon:SetSize(ICON, ICON) end
-                l.icon:SetTexture(row[6])
-                l.icon:Show()
-            elseif l.icon then
-                l.icon:Hide()
-            end
             local c = row[7]
             if c then l.value:SetTextColor(c[1], c[2], c[3]) else l.value:SetTextColor(1, 1, 1) end
             if row[9] ~= nil then            -- placed over the whole row (Place)
@@ -942,26 +793,7 @@ function PR.NewTreePanel(o)
                 l.sel:Show()
             elseif l.sel then l.sel:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
-            local segs = row[8]
-            l.nSegs = segs and #segs or 0
-            if l.nSegs > 0 then
-                local w = (VALUE_W - SEG_GAP * (l.nSegs - 1)) / l.nSegs
-                for i, s in ipairs(segs) do
-                    local b = Seg(l, i)
-                    b:SetWidth(w)
-                    b:SetMinMaxValues(0, math.max(1, s[4]))
-                    b:SetValue(s[3])
-                    b:SetStatusBarColor(s[5][1], s[5][2], s[5][3])
-                    b.wantColor = s[5]           -- what /allset selftest compares the drawn colour with
-                    b.tip = s[10]
-                    b:Show()
-                end
-            end
-            for i = l.nSegs + 1, l.segs and #l.segs or 0 do l.segs[i]:Hide(); l.segs[i].tip = nil end
-            if l.nSegs > 0 then
-                if l.bar then l.bar:Hide() end
-                l.value:SetText(""); l.value:Hide()
-            elseif row[3] then
+            if row[3] then
                 local b = Bar(l)
                 b:SetMinMaxValues(0, math.max(1, row[4]))
                 b:SetValue(row[3])
@@ -977,15 +809,14 @@ function PR.NewTreePanel(o)
                 l.value:SetText(row[2])
                 l.value:Show()
             end
-            Mark("row", l, path, nil, o.plates and PLATE_X or ROW_X)
-            local bar = row[3] or l.nSegs > 0
-            local rowH = math.max(H(l.key), (bar or row[6]) and BAR_H or 0, bar and 0 or H(l.value))
+            Mark("row", l, path, PLATE_X)
+            local bar = row[3]
+            local rowH = math.max(H(l.key), bar and BAR_H or 0, bar and 0 or H(l.value))
             l.rowH = rowH
-            if l.stripe then l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 7) end
+            l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 7)
             if row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
-            elseif o.plates then y = y - rowH - 8     -- a little more room, for the stripes (8: the details panel with the
-            -- class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
-            else y = y - rowH - 5 end
+            else y = y - rowH - 8 end                 -- a little more room, for the stripes (8: the details panel with
+            -- the class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
             end
         end
     end
@@ -1029,95 +860,50 @@ function PR.NewTreePanel(o)
                 local h = l.keyHover
                 h:ClearAllPoints()
                 h:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
-                local segs = l.nSegs and l.nSegs > 0       -- segments keep a tooltip each: the key alone then
-                h:SetSize(segs and KEY_W or COL_W - 8 - d.x, l.rowH or BAR_H)
+                h:SetSize(COL_W - 8 - d.x, l.rowH or BAR_H)
             end
             if l.doll and l.doll:IsShown() then
                 l.doll:ClearAllPoints()
                 l.doll:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + (COL_W - DOLL_W) / 2, yy - 4)
             end
-            local w = l.nSegs and l.nSegs > 0 and (VALUE_W - SEG_GAP * (l.nSegs - 1)) / l.nSegs
-            for i = 1, w and l.nSegs or 0 do
-                local b = l.segs[i]
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + COL_W - 8 - VALUE_W + (i - 1) * (w + SEG_GAP), yy)
-            end
-            if l.stripe then
-                l.stripe:ClearAllPoints()
-                l.stripe:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX, yy + 4)
-                l.stripe:SetWidth(COL_W)
-            end
-            if l.icon then
-                l.icon:ClearAllPoints()
-                l.icon:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + ROW_X + KEY_W + 12 + (ICON_W - ICON) / 2, yy)
-            end
+            l.stripe:ClearAllPoints()
+            l.stripe:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX, yy + 4)
+            l.stripe:SetWidth(COL_W)
         else
             d.obj:ClearAllPoints(); d.obj:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
         end
         d.col = colX
     end
 
-    function Draw(m)
+    local function Draw(m)
         for _, b in ipairs(cats) do b:Hide() end
-        for _, b in ipairs(subs) do b:Hide() end
         for _, l in ipairs(lines) do
-            l.key:Hide(); l.value:Hide()
+            l.key:Hide(); l.value:Hide(); l.stripe:Hide()
             if l.list then l.list:Hide() end
-            if l.stripe then l.stripe:Hide() end
             if l.bar then l.bar:Hide() end
-            if l.icon then l.icon:Hide() end
             if l.keyHover then l.keyHover:Hide() end
             if l.sel then l.sel:Hide() end
             -- not the paper doll: hiding it for a moment makes the game reload the 3D character, a black frame on
             -- every redraw (Holger in game, 3 Dec 2026); a line drawn without one hides it, and so does an unused line
-            if l.segs then for _, b in ipairs(l.segs) do b:Hide() end end
-            l.nSegs = 0
         end
-        nCat, nSub, nLine, nBlocks = 0, 0, 0, 0
+        nCat, nLine, nBlocks = 0, 0, 0
         f.drawnCount = 0
         for _, group in ipairs(m.groups) do
             y = 0
             nBlocks = nBlocks + 1
             blockFirst[nBlocks] = f.drawnCount + 1
             nCat = nCat + 1
-            local c = Cat(nCat)
-            local closed = Collapsed(group.name)
+            local c = Plate(nCat)
             c.path = group.name
             c.label:SetText(group.name)
-            c.plus:SetShown(closed)
             local h = math.max(CAT_H, H(c.label) + 10)
             c:SetHeight(h)
             c:Show()
-            Mark("cat", c, group.name, closed, 0)
+            Mark("cat", c, group.name, 0)
             y = y - h - 6
             c:SetWidth(INNER)
-            if not closed then
-                DrawRows(group.rows, group.name)
-                for i, sub in ipairs(group.subs or {}) do
-                    -- Each subcategory after the first is a block of its own, so that a long category (Cache) can go
-                    -- on in the next column instead of making the panel scroll; the first stays with the category's bar
-                    if i > 1 then
-                        blockH[nBlocks] = -y
-                        y = 0
-                        nBlocks = nBlocks + 1
-                        blockFirst[nBlocks] = f.drawnCount + 1
-                    end
-                    nSub = nSub + 1
-                    local s = Sub(nSub)
-                    local path = group.name .. "/" .. sub.name
-                    local subClosed = Collapsed(path)
-                    s.path = path
-                    s.label:SetText(sub.name)
-                    s.icon:SetTexture(subClosed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-                    local sh = math.max(SUB_H, H(s.label) + 4)
-                    s:SetHeight(sh)
-                    s:Show()
-                    Mark("sub", s, path, subClosed, SUB_X)
-                    y = y - sh - 4
-                    if not subClosed then DrawRows(sub.rows, path) end
-                end
-                y = y - 4
-            end
+            DrawRows(group.rows, group.name)
+            y = y - 4
             blockH[nBlocks] = -y
         end
         blockFirst[nBlocks + 1] = f.drawnCount + 1
@@ -1262,7 +1048,7 @@ function PR.NewTreePanel(o)
     end
 
     -- The panel's update(guid) first (review PR 5, 5 Dec 2026: the window reads nothing from the game itself; the
-    -- details and debug panels read the game rows into the cache there). false: the player isn't in the group any
+    -- details panel reads the game rows into the cache there). false: the player isn't in the group any
     -- more, and the window hides.
     local function Update()
         if not f:IsShown() or not f.guid then return false end
@@ -1277,7 +1063,7 @@ function PR.NewTreePanel(o)
             f.stamp1, f.stamp2, f.stamp3, f.stamp4 = o.stamp(f.guid)
             f.stampFor = f.guid
         end
-        local m = o.model(f.guid, Collapsed)
+        local m = o.model(f.guid)
         if not m then f:Hide(); return end
         f.model = m
         f.redraws = (f.redraws or 0) + 1

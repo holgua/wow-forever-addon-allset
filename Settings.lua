@@ -7,7 +7,7 @@
 --
 --   AllSetDB = { format = 1, settings = { ... }, window = { ... }, memory = { ... } }
 --   settings  the leader's choices: converted by a step when the format changes (from 1.0 on)
---   window    where things are (panel places, what is closed, the minimap button's angle): dropped when the format
+--   window    where things are (the windows' places, the minimap button's angle): dropped when the format
 --             changes
 --   memory    game data AllSet keeps (class trainer visits): dropped when the format changes, a visit after
 --             TRAINER_KEEP_DAYS
@@ -77,18 +77,6 @@ function CHECK.point(v)
         return { x = v.x, y = v.y }
     end
 end
--- { [category path] = true | false }: what was opened or closed against how it starts
-function CHECK.paths(v)
-    if type(v) ~= "table" then return nil end
-    local out
-    for k, x in pairs(v) do
-        if type(k) == "string" and type(x) == "boolean" then
-            out = out or {}
-            out[k] = x
-        end
-    end
-    return out
-end
 -- { [GUID] = visit }: the class trainer visits, each { at, level, spells = { { name, rank, level, cost, icon } } }
 local function Spell(s)
     if type(s) ~= "table" or type(s.name) ~= "string" then return nil end
@@ -135,7 +123,6 @@ PR.SETTINGS = {
     { key = "minimapAngle", part = "window", kind = "number", min = 0, max = 360, default = 225 },
     { key = "detailsPos", part = "window", kind = "point" },
     { key = "changelogPos", part = "window", kind = "point" },
-    { key = "detailsCollapsed", part = "window", kind = "paths" },
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
 }
 local BY_KEY = {}

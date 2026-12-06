@@ -47,7 +47,7 @@ function PR.ChangelogModel()
     return model
 end
 
-local f = PR.NewTreePanel({ frameName = "AllSetChangelog", headline = "", posKey = "changelogPos", plates = true,
+local f = PR.NewTreePanel({ frameName = "AllSetChangelog", headline = "", posKey = "changelogPos",
                             maxColumns = 1, keyW = 170, valueW = 262,
                             model = function() return PR.ChangelogModel() end,
                             stamp = function() return PR.CHANGELOG end })

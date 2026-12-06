@@ -24,7 +24,7 @@ def setting51(key):
 
 DEFS51 = {d.key: d for d in P51.SETTINGS.values()}
 check(sorted(DEFS51) == sorted(["rulesOff", "durabilityMin", "requiredAdded", "requiredRemoved", "characterButton",
-                                "minimapHidden", "minimapAngle", "detailsPos", "changelogPos", "detailsCollapsed", "trainer"])
+                                "minimapHidden", "minimapAngle", "detailsPos", "changelogPos", "trainer"])
       and all(d.part in ("settings", "window", "memory") for d in DEFS51.values()),
       "settings: every saved key is defined once, in one of the three parts")
 
@@ -52,12 +52,9 @@ check(P51.SetSetting("detailsPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
       "settings: a window place is x and y on the screen, nothing more")
 check(P51.SetSetting("requiredAdded", c51.eval('{ "BugSack", "BugSack", 5, "", "Details" }'))
       and lua_list(setting51("requiredAdded")) == ["BugSack", "Details"], "settings: a list of folder names, no repeats")
-check(P51.SetSetting("detailsCollapsed", c51.eval('{ AddOns = true, Bags = false, [5] = true, Talents = "x" }'))
-      and dict(setting51("detailsCollapsed").items()) == {"AddOns": True, "Bags": False},
-      "settings: open and closed categories by path, true or false")
 check(P51.SetSetting("durabilityMin", 30) and saved(g51, "durabilityMin") is None and setting51("durabilityMin") == 30,
       "settings: the default value is never saved")
-for k, v in [("detailsPos", "x" * 101), ("detailsCollapsed", 5), ("trainer", "x")]:
+for k, v in [("detailsPos", "x" * 101), ("trainer", "x")]:
     check(not P51.SetSetting(k, v), "settings: %s refuses %r" % (k, v if len(str(v)) < 20 else str(v)[:20]))
 err = c51.eval('select(2, pcall(PR.Setting, "noSuchKey"))')
 check("no setting noSuchKey" in str(err), "settings: an undefined key is a mistake in AllSet's code, caught by the tests")
@@ -88,10 +85,11 @@ for raw, how in [("nil", "started empty"), ('"x"', "not a table, started empty")
     check(P51.settingsMode == "normal" and P51.settingsLoad == how and setting51("durabilityMin") == 30
           and lua_list(P51.Required()) == ["Pawn", "Questie"] and g51.AllSetDB.format == 1,
           "settings: %s: %s, the defaults, written as format 1 (%s)" % (raw, how, P51.settingsLoad))
-load51('{ format = 1, settings = { durabilityMin = 50 }, window = { detailsPos = { x = 5, y = 6 }, debugTab = "Network" } }')
+load51('{ format = 1, settings = { durabilityMin = 50 }, window = { detailsPos = { x = 5, y = 6 }, debugTab = "Network", detailsCollapsed = { Bags = true } } }')
 check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 50 and setting51("detailsPos").x == 5
-      and "debugTab" not in dict(g51.AllSetDB.window.items()) and dict(P51.settingsDropped.items()) == {},
-      "settings: the current format loads as saved; a key AllSet no longer has (the debug panel's) is left out quietly")
+      and "debugTab" not in dict(g51.AllSetDB.window.items()) and "detailsCollapsed" not in dict(g51.AllSetDB.window.items())
+      and dict(P51.settingsDropped.items()) == {},
+      "settings: the current format loads as saved; keys AllSet no longer has (the debug panel's, the closed categories) are left out quietly")
 
 # unit: a file from a newer AllSet is read, never written
 c51.execute('NEWER51 = { format = 99, settings = { durabilityMin = 50, futureKey = { 1, 2 } }, future = true }')
