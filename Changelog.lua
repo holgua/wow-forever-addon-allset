@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "163-alpha", {
+        { "", "No change for players." },
+    } },
     { "162-alpha", {
         { "Food and drink tooltips grouped.", "Plain food, Buff food and Drinks now show the rule, then \"Counts\" and \"Doesn't count\", highest level first, with \"not yet usable\" for a level that's too high." },
     } },
