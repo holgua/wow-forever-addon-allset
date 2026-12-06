@@ -482,7 +482,7 @@ class World:
                               "fillW": c.fillW}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "tails": tails, "textColors": tcolors,
-                "doll": doll, "sub1": f.sub1.text, "sub2": f.sub2.text, "sub3": f.sub3.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
+                "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text, "sub3": f.sub3.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
 
     def hover(self, viewer, row, index):
         """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""

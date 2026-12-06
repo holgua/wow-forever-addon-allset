@@ -41,7 +41,9 @@ BackdropTemplateMixin = {}
 RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, colorStr = "ffffffff" } end })
 -- Where each class's crest sits in Interface\\TargetingFrame\\UI-Classes-Circles
 CLASS_ICON_TCOORDS = { WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.5, 0, 0.25 }, PALADIN = { 0, 0.25, 0.5, 0.75 },
-                       DRUID = { 0.75, 1, 0, 0.25 } }
+                       DRUID = { 0.75, 1, 0, 0.25 }, ROGUE = { 0.5, 0.75, 0, 0.25 }, HUNTER = { 0, 0.25, 0.25, 0.5 },
+                       SHAMAN = { 0.25, 0.5, 0.25, 0.5 }, PRIEST = { 0.5, 0.75, 0.25, 0.5 },
+                       WARLOCK = { 0.75, 1, 0.25, 0.5 } }
 -- The game draws a unit's face into a texture
 function SetPortraitTexture(tex, unit) tex.portraitUnit = unit end
 
@@ -115,7 +117,7 @@ function SHARED.SetClampedToScreen(self, v) if RECORD then self.clamped = v end 
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
 function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end
 function SHARED.SetFontObject(self, font) if RECORD then self.fontObject = font end end
-function SHARED.SetDesaturated(self, v) if RECORD then self.desaturated = v end end
+function SHARED.SetDesaturated(self, v) self.desaturated = v end
 function SHARED.GetTexCoord(self)
     local l, r, t, b = rawget(self, "tcL") or 0, rawget(self, "tcR") or 1, rawget(self, "tcT") or 0, rawget(self, "tcB") or 1
     return l, t, l, b, r, t, r, b
@@ -1442,6 +1444,7 @@ function DEBUG_PANEL(frameName)
     if not f:IsShown() or not rawget(f, "model") then return nil end
     local groups, colors, rows, bars, tcolors, doll = {}, {}, {}, {}, {}, nil
     local cur, parts, path
+    local notice = false
     local function Flush()
         if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
     end
@@ -1451,6 +1454,14 @@ function DEBUG_PANEL(frameName)
             Flush()
             cur, parts, path = d.obj.label:GetText(), {}, d.path
             assert(d.obj:IsShown(), "header plate drawn")
+        elseif d.kind == "notice" then
+            -- the notice in place of the categories (an offline player): its text, the crest's texture or atlas,
+            -- whether the crest is greyed, the text's colour
+            local n = d.obj
+            assert(n:IsShown(), "notice drawn")
+            notice = { text = n.text:GetText(), crest = rawget(n.crest, "atlasName") or rawget(n.crest, "tex"),
+                       crestShown = n.crest.shown and true or false, desaturated = rawget(n.crest, "desaturated") or false,
+                       color = { n.text.r, n.text.g, n.text.b } }
         else
             local l = d.obj
             assert(rawget(l.key, "nonSpaceWrap") == false and rawget(l.value, "nonSpaceWrap") == false,
@@ -1520,7 +1531,7 @@ function DEBUG_PANEL(frameName)
     end
     Flush()
     return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars,
-             textColors = tcolors, doll = doll }
+             textColors = tcolors, doll = doll, notice = notice }
 end
 -- Put the mouse on a row's key (index 0), its bar ("bar") or a paper doll slot (-n) in the panel named; returns
 -- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)

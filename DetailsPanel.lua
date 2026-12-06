@@ -1223,7 +1223,7 @@ local function ByUnit(a, b)
 end
 -- What the side tabs show changes only with these keys or a player leaving (review PR 5: 40 players' tabs were read
 -- and sorted on every redraw)
-local TAB_KEYS = { "game.unit", "game.classFile", "game.displayName", "game.name" }
+local TAB_KEYS = { "game.unit", "game.classFile", "game.displayName", "game.name", "game.status" }
 function PR.DetailsTabsStamp()
     local n = PR.dropStamp
     for i = 1, #TAB_KEYS do n = math.max(n, PR.KeyStamp(TAB_KEYS[i])) end
@@ -1244,6 +1244,7 @@ local function Tabs(open)
             t.guid, t.order, t.open = guid, UNIT_ORDER[unit] or 99, guid == open
             t.class = PR.Get(guid, "game.classFile")
             t.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
+            t.offline = PR.Get(guid, "game.status") == "offline"          -- its crest greyed
             tabs[n] = t
         end
     end
@@ -1276,11 +1277,21 @@ function PR.DetailsPanelModel(guid)
     model.figureGear = gear and gear.fp
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
-    model.sub2 = state.zone or "Location unknown"
-    model.sub3 = Phrase(guid)
-    model.sub3Tip = READINESS_TIP
-    g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid),
-                                         EquipmentGroup(guid), nil
+    -- Offline (Holger's pick A1, 6 Dec 2026, instead of every row "Unknown"): no categories, no location, the face
+    -- greyed, and one picture in their place, the class medallion greyed over "Offline for 28 min" (PR.OfflineText)
+    local offline = PR.State(guid) == "offline"
+    model.offline = offline
+    model.notice = offline and PR.OfflineText(guid) or nil
+    if offline then
+        model.sub2, model.sub3 = nil, nil
+        g[1] = nil
+    else
+        model.sub2 = state.zone or "Location unknown"
+        model.sub3 = Phrase(guid)
+        model.sub3Tip = READINESS_TIP
+        g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid),
+                                             ConsumablesGroup(guid), EquipmentGroup(guid), nil
+    end
     model.tabs, model.tabsStamp = Tabs(guid)
     return model
 end
@@ -1314,10 +1325,12 @@ PR.detailsPanel = f
 
 -- Redrawn twice a second and on PR.Changed only when this moved (review PR 5, 5 Dec 2026): the shown player's cache
 -- (every key, and rows announced), the side tabs, the settings (the durability minimum, rules on or off) and the
--- required list. Everything the model shows comes from those; Shift and a row fetched on hover change only a tooltip
--- (PR.DetailsTipStamp). Four numbers, compared one by one: no string is made.
+-- required list, and for an offline player the whole minutes they have been offline. Everything the model shows comes
+-- from those; Shift and a row fetched on hover change only a tooltip (PR.DetailsTipStamp). Five numbers, compared one
+-- by one: no string is made.
 function PR.DetailsPanelStamp(guid)
-    return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp
+    local _, minutes = PR.OfflineText(guid)          -- "Offline for 28 min" counts up while nothing else changes
+    return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, minutes or 0
 end
 
 function PR.RefreshDetailsPanel()
