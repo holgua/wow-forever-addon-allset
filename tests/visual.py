@@ -408,8 +408,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset selftest: its header says your level and class from a cold cache %r" % lines[1:2])
     ok(counts(lines) and counts(lines)[0] > 30 and counts(lines)[1] == 0 and not fails(lines),
        "/allset selftest: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
-    ok(len(g.PRINTS) == n_chat, "/allset selftest: nothing in chat while the character window is open %r"
-       % list(g.PRINTS.values())[n_chat:])
+    ok(len(g.PRINTS) == n_chat + 1 and "have AllSet" in list(g.PRINTS.values())[-1],
+       "/allset selftest: in chat only the /allset line its Chat step makes %r" % list(g.PRINTS.values())[n_chat:])
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset selftest: its results window opens with the whole run selected to copy")
@@ -422,8 +422,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     screens_ = list(g.AllSetSelfTest.screens.values())
     steps_shot = sorted({x.shot for x in screens_ if x.shot})
     ok(len(shots) == len(steps_shot) == g.AllSetSelfTest.shots and len(shots) >= 4
-       and all(sh and sh != "CharacterFrame" for sh in shots[1:]),
+       and all(sh and sh != "CharacterFrame" for sh in shots[1:-1]) and screens_[-1].name == "Chat",
        "/allset selftest: a screenshot of each step's screens, taken while its window is open %r %r" % (shots, [(x.name, x.shot) for x in screens_]))
+    ok(screens_[-1].name == "Chat" and screens_[-1].rect,
+       "/allset selftest: the Chat screen, the /allset line for the gallery card, has its place %r" % (screens_[-1].rect,))
+    times_ = list(g.SHOT_TIMES.values())
+    ok(len(times_) >= len(shots) and all(b - a >= 1.1 for a, b in zip(times_, times_[1:])),
+       "/allset selftest: two screenshots at least 1.1 s apart, the game names them by the second %r" % times_)
     ok(any(l == "Pass Screenshots: %d, each taken with its window open" % len(shots) for l in lines),
        "/allset selftest: says how many screenshots it took %r" % [l for l in lines if "Screenshots" in l])
     sync_ = list(g.AllSetSelfTest.sync.values()) if g.AllSetSelfTest and g.AllSetSelfTest.sync else []
@@ -566,7 +571,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     open_character()
     w.run(40)
     out = list(g.PR.SelfTestText(g.PR.selfTest).split("\n"))
-    ok(asked and len(g.PRINTS) == n + 1 and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
+    ok(asked and len(g.PRINTS) == n + 2 and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
        and counts(out)[1] == 0 and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset selftest: asks you to open the character window, waits, then checks it %r" % out[:1])
     # Never opened: after 20 s it goes on without it, the window's checks Skipped, not passed

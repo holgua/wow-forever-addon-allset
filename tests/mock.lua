@@ -31,7 +31,8 @@ do
     math.randomseed = Seed
 end
 PRINTS = {}
-DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end }
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end, IsVisible = function() return true end,
+                       GetRect = function() return 20, 150, 430, 120 end, GetEffectiveScale = function() return 1 end }
 SlashCmdList = {}
 UISpecialFrames = {}
 tinsert = table.insert
@@ -675,10 +676,11 @@ date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or
 -- The game's Screenshot(): the picture is taken at the end of a later frame, then SCREENSHOT_SUCCEEDED. SHOTS keeps,
 -- for each, the names of AllSet's windows shown when it was taken (the self test must keep its window open till then);
 -- SHOT_FAILS: how many of the next ones fail (SCREENSHOT_FAILED)
-SHOTS, SHOT_FAILS = {}, 0
+SHOTS, SHOT_FAILS, SHOT_TIMES = {}, 0, {}      -- SHOT_TIMES: when each Screenshot() was called
 local SHOWN_AT_SHOT = { "AllSetDetailsPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
                         "AllSetDebugPanel", "CharacterFrame" }
 function Screenshot()
+    SHOT_TIMES[#SHOT_TIMES + 1] = NOW
     C_Timer.After(0.2, function()
         local shown = {}
         for _, n in ipairs(SHOWN_AT_SHOT) do
