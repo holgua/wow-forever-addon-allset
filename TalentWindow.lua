@@ -1,5 +1,5 @@
 -- AllSet: the talent window (Holger, 4 Dec 2026, his pick A of three mockups: the game's talent window). Clicking
--- the Unspent talent points or Last class trainer visit row in the details panel's Talents group opens it
+-- the Unspent talent points row in the details panel's Talents group opens it
 -- beside the panel, right of its side tabs: that
 -- player's three talent trees side by side as the game's talent window draws them, each tree's icon, name and points
 -- on top, then every talent in its tier and column, an untaken one dark, a taken one in colour in a gold frame with

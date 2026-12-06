@@ -4,8 +4,8 @@
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
 --   AddOns     Required: a bar "1 / 3", the required add-ons loaded out of all of them, green or red; Others: how many
 --              other add-ons; hovering either lists them with their versions or why not loaded
---   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Last class trainer visit: "Level 16", red
---              when a trainer spell came in after it; Spells to learn: "None" in green or the number, a tooltip lists them;
+--   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Spells to learn: "None" in green, the
+--              number, or "7, 2 new" in red when spells came in after the last class trainer visit; a tooltip lists them;
 --              Weapon skills: a bar "5 / 14", always green, a tooltip with where to learn the rest
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
@@ -139,36 +139,34 @@ end
 
 -- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row
 -- opens it (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
--- The Last class trainer visit row takes no click (Holger, 6 Dec 2026).
 local TALENTS_TIP = { item = "talents", title = "Talent trees" }
 PR.TALENTS_TIP = TALENTS_TIP
 
--- The class trainer (Holger, 4 Dec 2026), two rows under Unspent talent points. Last class trainer visit: "Level 16",
--- green; "Level 16, new spells", red, when a trainer spell came in after it (forgotten or due, the same to a leader;
--- Holger's pick A, 5 Dec 2026: the words say it, not the colour alone; the same "Level 16" in red until then). Available
--- spells: the trainer spells the player has the level for and hasn't learned, "None" in green, else the number in
--- white (leaving a spell out is the player's choice); its tooltip lists them. Both "Unknown" before AllSet saw the
--- player at their class trainer, and for an AllSet without these rows; "Checking..." while the row is on its way.
+-- The class trainer (Holger, 4 Dec 2026; one row since Holger's pick A, 6 Dec 2026: "Last class trainer visit" and
+-- "Spells to learn" until then). Spells to learn: the trainer spells the player has the level for and hasn't learned,
+-- "None" in green, else the number in white (leaving a spell out is the player's choice), "7, 2 new" in red when
+-- spells came in after the last visit (forgotten or due, the same to a leader; the words say it, not the colour alone;
+-- "7, new spells" from an AllSet that doesn't send how many). Its tooltip: the last visit's level, then the spells.
+-- "Unknown" before AllSet saw the player at their class trainer, and for an AllSet without the row; "Checking..."
+-- while the row is on its way.
 local SPELLS_TIP = { item = "spells", title = "Spells to learn" }
-local VISIT_KEY, SPELLS_KEY = "Last class trainer visit", "Spells to learn"
-local visitText, countText = {}, {}       -- made once, not on every redraw
-local function TrainerRows(rows, guid)
+local SPELLS_KEY = "Spells to learn"
+local countText = {}       -- made once, not on every redraw
+local function TrainerRow(rows, guid)
     local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
     if not (t and t.known) then
         local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending or "Unknown"
-        Add(rows, VISIT_KEY, why)
         Add(rows, SPELLS_KEY, why)
         return
     end
-    local key = t.new and -t.visit or t.visit
-    visitText[key] = visitText[key] or ("Level " .. t.visit .. (t.new and ", new spells" or ""))
-    Look(Add(rows, VISIT_KEY, visitText[key]), nil, TextColor("trainer", t.new))
     if t.count == 0 then
         pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), nil, TextColor("spells", 0)), SPELLS_TIP)
-    else
-        countText[t.count] = countText[t.count] or tostring(t.count)
-        pool.KeyTip(Add(rows, SPELLS_KEY, countText[t.count]), SPELLS_TIP)
+        return
     end
+    local key = t.new and ("%d_%s"):format(t.count, t.newCount or "?") or t.count
+    countText[key] = countText[key] or (not t.new and tostring(t.count)
+        or t.newCount and ("%d, %d new"):format(t.count, t.newCount) or (t.count .. ", new spells"))
+    pool.KeyTip(Look(Add(rows, SPELLS_KEY, countText[key]), nil, t.new and TextColor("trainer", true) or nil), SPELLS_TIP)
 end
 
 -- Weapon skills (Holger's pick B, 4 Dec 2026; always green, Holger 5 Dec 2026: a missing weapon is something to do,
@@ -204,7 +202,7 @@ local function TalentsGroup(guid)
             pool.KeyTip(Look(Add(rows, key, unspentText[n]), nil, TextColor("unspent", n)), TALENTS_TIP)
         end
     end
-    TrainerRows(rows, guid)
+    TrainerRow(rows, guid)
     WeaponRow(rows, guid)
     return Grp("Talents", rows)
 end
@@ -607,6 +605,14 @@ local function SpellName(s) return s.rank ~= "" and (s.name .. " (" .. s.rank ..
 -- mark for a list kept before icons were) and name, its cost on the right; then an empty line and the Training cost.
 local SPELL_ICON, NO_ICON = "|T%s:16:16|t ", "Interface\\Icons\\INV_Misc_QuestionMark"
 local NEW_LEVEL = "Level %d, new since the last visit"
+-- The tooltip's first line, above the spells (Holger's pick A, 6 Dec 2026: the visit's level moved here from its row):
+-- "Last class trainer visit", "Level 20" on the right, then an empty line.
+local function VisitLine(T, guid)
+    local t = PR.Row(guid, "trainer")
+    if not (t and t.known) then return end
+    T:AddDoubleLine("Last class trainer visit", "Level " .. t.visit, 1, 1, 1, 1, 1, 1)
+    T:AddLine(" ")
+end
 local function SpellsTooltip(T, guid, list)
     if #list.spells == 0 then T:AddLine("None", GREY, GREY, GREY); return end
     local t = PR.Row(guid, "trainer")
@@ -721,6 +727,7 @@ end
 local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
+    if tip.item == "spells" then VisitLine(T, guid) end
     local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
     if not list then T:AddLine(ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown", GREY, GREY, GREY)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)

@@ -33,8 +33,7 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categor
       "4 Dec 2026): %r" % dp["groups"])
 check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Last class trainer visit = Unknown; "
-      "Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
@@ -901,7 +900,7 @@ dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
 check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
-                       "Talents: Unspent talent points = Unknown; Last class trainer visit = Unknown; Spells to learn = Unknown; "
+                       "Talents: Unspent talent points = Unknown; Spells to learn = Unknown; "
                        "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
@@ -1456,7 +1455,7 @@ check(v.known and v.bags[1].free == 0 and v.bags[1].slots[3] is None, "bag windo
 check(not dec("unknown-api").known and not dec(None).known and len(list(dec("garbage").bags.values())) == 0,
       "bag window: an unknown row and one that doesn't parse")
 
-# 47g. The talent window (Holger, 4 Dec 2026, his pick A): a click on the Unspent talent points row (not the Last class trainer visit row, 6 Dec 2026) in the Talents group
+# 47g. The talent window (Holger, 4 Dec 2026, his pick A): a click on the Unspent talent points row (not the class trainer's row, 6 Dec 2026) in the Talents group
 # opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
 # trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the details panel shows
 # that player
@@ -1493,7 +1492,7 @@ start = len(w47g.sent)
 g47g.PR.ShowDetailsPanel(B)
 d = w47g.details(LEAD)
 check("Talents/Talent trees" not in d["rows"] and list(d["groups"])[1].startswith(
-      "Talents: Unspent talent points = None; Last class trainer visit = "),
+      "Talents: Unspent talent points = None; Spells to learn = "),
       "talent window: no Talent trees row: %r" % d["groups"][1])
 check(not kinds_sent(w47g, start, "talents"), "talent window: showing the details panel asks for nothing")
 t = g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
@@ -1509,13 +1508,13 @@ w47g.details(LEAD)
 sent = kinds_sent(w47g, start, "talents")
 check([kind_letter(m) for m in sent] == ["K", "I"] and B[-8:] in sent[0],
       "talent window: opening it asks for the player's trees alone, and they come: %r" % sent)
-g47g.DEBUG_CLICK("Talents/Last class trainer visit", 0)
+g47g.DEBUG_CLICK("Talents/Spells to learn", 0)
 w47g.details(LEAD)
-check(g47g.DEBUG_TALENTS().shown, "talent window: a click on the Last class trainer visit row does nothing (Holger, 6 Dec 2026): it stays open")
-check(not g47g.DEBUG_ROW_SELECTED("Talents/Last class trainer visit"), "talent window: the Last class trainer visit row has no gold outline")
-t = g47g.DEBUG_HOVER("Talents/Last class trainer visit", 0, "AllSetDetailsPanel", True)
+check(g47g.DEBUG_TALENTS().shown, "talent window: a click on the Spells to learn row does nothing (Holger, 6 Dec 2026): it stays open")
+check(not g47g.DEBUG_ROW_SELECTED("Talents/Spells to learn"), "talent window: the Spells to learn row has no gold outline")
+t = g47g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
 check(t is None or "Click: close the talent trees" not in list(t.lines.values()),
-      "talent window: the Last class trainer visit row has no click tooltip: %r" % (t and list(t.lines.values())))
+      "talent window: the Spells to learn row has no click tooltip: %r" % (t and list(t.lines.values())))
 g47g.GameTooltip.Hide(g47g.GameTooltip)
 start = len(w47g.sent)
 w47g.details(LEAD)
