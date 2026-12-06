@@ -194,7 +194,7 @@ _heard46 = w46.clients[LEAD].execute("""local b, n = CreateFrame("Button", "Fake
 check(_heard46 == 1, "fake client: a named Button hears the events it registered, as in the game")
 
 net = w46.sync(LEAD)
-check(re.search(r"Now/Combat = .*; Now/Last lockdown = .*; Now/Allowance = .*; Now/Waiting to send = .*; Now/Channel = .*; "
+check(re.search(r"Now/Combat = .*; Now/Last lockdown = .*; Now/Allowance = .*; Now/Waiting to send = .*; Now/Channel = .*; Now/Watched by = .*; "
                 r"Last check/Check = .*; Last check/Started by = .*; Last check/Players = .*; Last check/Answers = .*; "
                 r"Last check/Status = .*; Load, last minute/Messages = .*; Load, last minute/Rows = .*; "
                 r"Load, last minute/Traffic = .*; Load, last minute/Average row = .*; Load, last minute/Busiest second = .*; "
@@ -204,9 +204,10 @@ check(re.search(r"Now/Combat = .*; Now/Last lockdown = .*; Now/Allowance = .*; N
       "sync report: Now, Last check, the load, response times, problems and the largest messages, in order: " + net)
 def R46(key):
     return w46.sync_rows(LEAD)[key]
-check([R46("Now/" + k) for k in ("Combat", "Last lockdown", "Channel")] == ["Not in combat", "None", "PARTY"]
+check([R46("Now/" + k) for k in ("Combat", "Last lockdown", "Channel", "Watched by")]
+      == ["Not in combat", "None", "PARTY", "Nobody"]
       and re.match(r"^\d+ of 10 messages \(expected, not measured on Forever\)$", R46("Now/Allowance")),
-      "network: now: not in combat, never refused for lockdown, the allowance AllSet expects, the channel")
+      "network: now: not in combat, never refused for lockdown, the allowance AllSet expects, the channel, no watch lease")
 check(re.match(r"^\d+ · 1\d s ago$", R46("Last check/Check")) and R46("Last check/Started by") == "This client, /allset"
       and R46("Last check/Players") == "5 · 1 offline" and R46("Last check/Status") == "Done"
       and R46("Last check/Answers") == "3 of 4 · no answer: Dax Ironfoot",

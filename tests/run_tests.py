@@ -146,7 +146,7 @@ def check_messages(ALL_SENT):
           "messages: every message sent in these tests matches its definition in Messages.lua",
           "%d messages, these don't: %r" % (len(ALL_SENT), bad[:3]))
     check(types == set(defs.keys()) == set(WIRE_FIELDS), "messages: the tests send every type Messages.lua defines, and those are "
-          "protocol 3's Q, H, F, K and I (no A: an answer is a hello with a check id) %s" % sorted(types))
+          "protocol 3's Q, H, F, K, I and W (no A: an answer is a hello with a check id) %s" % sorted(types))
     check(all(tuple(f.values())[0] == n for t_, d in defs.items()
               for n, f in zip(WIRE_FIELDS[t_], [dict(x.items()) for x in d["fields"].values()]))
           and all(len(list(d["fields"].values())) == len(WIRE_FIELDS[t_]) for t_, d in defs.items()),

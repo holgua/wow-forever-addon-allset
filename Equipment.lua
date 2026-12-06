@@ -1,17 +1,15 @@
--- AllSet: equipment, read on this client and decoded on every other: the equipment row (every equipped item's
--- ID, item level and durability) and the slots' names. Schema: Items.lua.
+-- AllSet: equipment, read on this client and decoded on every other: the equipment row (every equipped item's ID and
+-- item level), the durability row (each slot's durability in 5% steps) and the slots' names. Schema: Items.lua.
 local _, ns = ...
 local PR = ns.PR
 
--- Equipment: every equipped item, "<slot>:<item ID>:<item level>:<durability>", comma-separated, in slot order:
--- "1:16846:24:45/50,11:9533:22:-,16:12345:31:80/80". Durability is "<current>/<max>", "-" for an item without
--- durability (rings, trinkets, a shirt). "?" in place of the item ID, item level or durability when the game didn't
--- give it (an item level the game hasn't loaded yet, a secret value). Empty slots are left out, so "" means nothing is
--- equipped; "unknown" when the game has no API for equipped items (durability is "?" when only the durability API
--- is missing, the item level "?" when only the item level API is). Read for this player's own gear only: the item ID
--- (GetInventoryItemID), the item level the tooltip shows (C_Item.GetDetailedItemLevelInfo on the item's link) and
--- current and maximum durability (GetInventoryItemDurability). Slots 1 (head) to 19 (tabard), the game's INVSLOT
--- numbers.
+-- Equipment (key q since 6 Dec 2026; key e carried each item's durability too, and went out again with every point
+-- lost): every equipped item, "<slot>:<item ID>:<item level>", comma-separated, in slot order: "1:16846:24,11:9533:22".
+-- "?" in place of the item ID or item level when the game didn't give it (an item level the game hasn't loaded yet, a
+-- secret value). Empty slots are left out, so "" means nothing is equipped; "unknown" when the game has no API for
+-- equipped items (the item level "?" when only the item level API is missing). Read for this player's own gear only:
+-- the item ID (GetInventoryItemID) and the item level the tooltip shows (C_Item.GetDetailedItemLevelInfo on the item's
+-- link). Slots 1 (head) to 19 (tabard), the game's INVSLOT numbers.
 local FIRST_SLOT, LAST_SLOT = 1, 19
 -- A number the game gave, not secret
 local function Usable(v) return type(v) == "number" and not PR.Secret(v) end
@@ -28,17 +26,98 @@ local function ReadEquipment()
                 level = "?"
                 if C_Item and C_Item.RequestLoadItemDataByID and Usable(id) then C_Item.RequestLoadItemDataByID(id) end
             end
-            local durability = "?"
-            if GetInventoryItemDurability then
-                local cur, max = GetInventoryItemDurability(slot)
-                if Usable(cur) and Usable(max) and max > 0 then durability = cur .. "/" .. max
-                elseif not (PR.Secret(cur) or PR.Secret(max)) then durability = "-" end
-            end
-            parts[#parts + 1] = ("%d:%s:%s:%s"):format(slot, Usable(id) and tostring(id) or "?", tostring(level),
-                                                      durability)
+            parts[#parts + 1] = ("%d:%s:%s"):format(slot, Usable(id) and tostring(id) or "?", tostring(level))
         end
     end
     return table.concat(parts, ",")
+end
+
+-- Durability in steps (Holger, 6 Dec 2026: "it really doesnt matter much if an item has 100% durability or 99%", 5%
+-- steps shown as "about 85%", the edges "less than 5%" and "more than 95%"): each slot's durability rounded to the
+-- nearest 5%, one character per slot from slot 1 to 19, the trailing "-" left out: the step as one base-36 digit, 0 to
+-- 20 (0%, 5% ... 100%; 0 is above 0 and below 2.5%, 20 is 97.5% and up), "x" for a broken item (0 points), "-" for an
+-- empty slot or an item without durability (a ring, a trinket, a shirt), "?" for a slot whose durability the game
+-- didn't give (a secret value). "-" when no slot has durability; "unknown-api" without GetInventoryItemDurability. At
+-- most 19 characters, so it travels inline (Items.lua): an item crosses at most 21 steps between two repairs, and a
+-- death (10% off everything) is one change.
+local STEP = 5
+local DIGITS = "0123456789abcdefghijk"
+local BROKEN = "x"
+-- The step of cur out of max points, 0 to 100; nil for a broken item (0 points)
+function PR.DurabilityStep(cur, max)
+    if cur <= 0 then return nil end
+    return math.floor(cur * 100 / (max * STEP) + 0.5) * STEP
+end
+-- This player's own durability, exact: { [slot] = { current, max } or false (not given) }; nil without the API. Only
+-- for this player's own panel (Game.lua puts it in the cache): the group gets the steps.
+function PR.ReadOwnDurability()
+    if not GetInventoryItemDurability then return nil end
+    local out = {}
+    for slot = FIRST_SLOT, LAST_SLOT do
+        local cur, max = GetInventoryItemDurability(slot)
+        if Usable(cur) and Usable(max) and max > 0 then out[slot] = { cur, max }
+        elseif PR.Secret(cur) or PR.Secret(max) then out[slot] = false end
+    end
+    return out
+end
+-- The same as text, which the cache compares: "1:45/50,5:90/100,7:?"
+function PR.OwnDurabilityText()
+    local d = PR.ReadOwnDurability()
+    if not d then return nil end
+    local parts = {}
+    for slot = FIRST_SLOT, LAST_SLOT do
+        local v = d[slot]
+        if v then parts[#parts + 1] = slot .. ":" .. v[1] .. "/" .. v[2]
+        elseif v == false then parts[#parts + 1] = slot .. ":?" end
+    end
+    return table.concat(parts, ",")
+end
+local function ReadDurability()
+    local d = PR.ReadOwnDurability()
+    if not d then return "unknown-api" end
+    local chars = {}
+    for slot = FIRST_SLOT, LAST_SLOT do
+        local v = d[slot]
+        if v then
+            local step = PR.DurabilityStep(v[1], v[2])
+            chars[slot] = step and DIGITS:sub(step / STEP + 1, step / STEP + 1) or BROKEN
+        else
+            chars[slot] = v == false and "?" or "-"
+        end
+    end
+    local value = table.concat(chars):gsub("%-+$", "")
+    return value == "" and "-" or value
+end
+-- { known, slots = { [slot] = { percent, 100, about } or false (not given) } }: about says how the percent is meant,
+-- "about" (within 2.5% of it), "less" (above 0, less than 5%: percent 1), "more" (more than 95%: percent 100); nil for a
+-- broken item (0%, exact). step: a 5% step, not points. A slot not in slots has no durability.
+local function DecodeDurability(value)
+    if value == "unknown" or value == nil then return { known = false, slots = {} } end
+    local out = { known = true, slots = {} }
+    for slot = FIRST_SLOT, math.min(LAST_SLOT, #value) do
+        local c = value:sub(slot, slot)
+        local n = DIGITS:find(c, 1, true)
+        if n then
+            local step = (n - 1) * STEP
+            if step == 0 then out.slots[slot] = { 1, 100, about = "less", step = true }
+            elseif step == 100 then out.slots[slot] = { 100, 100, about = "more", step = true }
+            else out.slots[slot] = { step, 100, about = "about", step = true } end
+        elseif c == BROKEN then
+            out.slots[slot] = { 0, 100, step = true }
+        elseif c == "?" then
+            out.slots[slot] = false
+        end
+    end
+    return out
+end
+-- "1:45/50,5:90/100,7:?" -> { [slot] = { current, max } or false }
+local function DecodeExact(text)
+    local out = {}
+    for slot, v in (text or ""):gmatch("(%d+):([%d/?]+)") do
+        local cur, max = v:match("^(%d+)/(%d+)$")
+        out[tonumber(slot)] = cur and { tonumber(cur), tonumber(max) } or false
+    end
+    return out
 end
 
 -- The slots' names: the game's own words (its global strings, in the player's language), these English ones only
@@ -64,36 +143,62 @@ end
 PR.EQUIPMENT_SLOTS = {}
 for slot = FIRST_SLOT, LAST_SLOT do PR.EQUIPMENT_SLOTS[#PR.EQUIPMENT_SLOTS + 1] = slot end
 
--- { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability } }, lowest, broken }. A slot not in slots
--- is empty. itemID and itemLevel are numbers, or false when the game didn't give them; durability is
--- { current, max }, false when the game didn't give it, nil for an item without durability. lowest = the slot with the
--- lowest share of its durability (the first one on a tie), broken = { names of the slots at 0 }, in slot order.
--- Names are looked up here, once per row.
+-- { known, slots = { [slot] = { slot, name, itemID, itemLevel } } }. A slot not in slots is empty. itemID and itemLevel
+-- are numbers, or false when the game didn't give them. Names are looked up here, once per row. Durability is the
+-- durability row's (PR.Gear).
 local function DecodeEquipment(value)
-    if value == "unknown" or value == nil then return { known = false, slots = {}, broken = {} } end
-    local out = { known = true, slots = {}, broken = {} }
+    if value == "unknown" or value == nil then return { known = false, slots = {} } end
+    local out = { known = true, slots = {} }
     for entry in value:gmatch("[^,]+") do
-        local a, id, level, dur = entry:match("^(%d+):([%d?]+):([%d?]+):([%d?/-]+)$")
+        local a, id, level = entry:match("^(%d+):([%d?]+):([%d?]+)$")
         local slot = tonumber(a)
         if slot then
-            local s = { slot = slot, name = PR.SlotName(slot), itemID = tonumber(id) or false,
-                        itemLevel = tonumber(level) or false }
-            local cur, max = dur:match("^(%d+)/(%d+)$")
-            cur, max = tonumber(cur), tonumber(max)
-            if max and max > 0 then
-                s.durability = { cur, max }
-                if cur == 0 then out.broken[#out.broken + 1] = s.name end
-                -- cur / max < lowest's, without division
-                local low = out.lowest and out.lowest.durability
-                if not low or cur * low[2] < low[1] * max then out.lowest = s end
-            elseif dur == "?" then
-                s.durability = false
-            end
-            out.slots[slot] = s
+            out.slots[slot] = { slot = slot, name = PR.SlotName(slot), itemID = tonumber(id) or false,
+                                itemLevel = tonumber(level) or false }
         end
     end
     return out
 end
 
+-- A player's gear as the panel, the wear model and the rules use it: the equipment row with each item's durability
+-- from the durability row (this player's own: exact, from the cache's game.durability), or nil without the equipment
+-- row. { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability } } }: durability is { current, max } for
+-- this player's own, { percent, 100, about, step } for another player's 5% step (DecodeDurability above), false when
+-- the game didn't give it, nil for an item without durability or while the durability row isn't here. Made again only
+-- when one of its rows changed (the cache puts a new table in for a new row).
+local gearOf = setmetatable({}, { __mode = "k" })     -- [equipment row] = { dur, exact, out }
+function PR.Gear(guid)
+    local row = PR.Row(guid, "equipment")
+    if type(row) ~= "table" then return nil end
+    if not row.known then return row end
+    local dur = PR.Row(guid, "durability")
+    local exact = PR.Get(guid, "game.durability")
+    local m = gearOf[row]
+    if m and m.dur == dur and m.exact == exact then return m.out end
+    local values = exact and DecodeExact(exact) or (type(dur) == "table" and dur.slots) or nil
+    local unknown = not exact and type(dur) == "table" and not dur.known      -- the game has no durability API
+    local out = { known = true, slots = {} }
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        local s = row.slots[slot]
+        if s then
+            local d = values and values[slot]
+            if unknown then d = false end
+            out.slots[slot] = { slot = s.slot, name = s.name, itemID = s.itemID, itemLevel = s.itemLevel, durability = d }
+        end
+    end
+    gearOf[row] = { dur = dur, exact = exact, out = out }
+    return out
+end
+
+-- An item's durability in words: "85%" for this player's own, "about 85%", "less than 5%" or "more than 95%" for another
+-- player's 5% step (Holger, 6 Dec 2026: "use 'more than' and 'less than' for the edges"), "0%" for a broken item
+local EDGE = { less = "less than 5%", more = "more than 95%" }
+function PR.DurabilityWords(d)
+    if EDGE[d.about] then return EDGE[d.about] end
+    local pct = PR.Percent(d[1], d[2]) .. "%"
+    return d.about and ("about " .. pct) or pct
+end
+
 -- The rows this file reads and decodes (PR.ITEMS, Items.lua)
 PR.ReadEquipment, PR.DecodeEquipment = ReadEquipment, DecodeEquipment
+PR.ReadDurability, PR.DecodeDurability = ReadDurability, DecodeDurability

@@ -115,8 +115,12 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
 
 # Learns Frost Nova at the trainer: one fewer
 gc48.BOOK[len(MAGE_BOOK) + 1] = w48.clients[C48].table_from(["Frost Nova", "Rank 1"])
-w48.fire(C48, "SPELLS_CHANGED"); w48.run(31)
-check(gc48.PR.OwnRow("trainer").value == "1_18_-_0", "trainer: a spell learned counts no more: %s" % gc48.PR.OwnRow("trainer").value)
+w48.fire(C48, "SPELLS_CHANGED"); w48.run(2.5)
+# a quick item (Holger, 6 Dec 2026): right after the visit's F message, the leader still hears it within 3 s, not 30
+check(gc48.PR.OwnRow("trainer").value == "1_18_-_0"
+      and w48.g(LEAD).PR.RowFp(w48.guid(C48), "trainer") == "1_18_-_0",
+      "trainer: a spell learned counts no more, and the leader knows within 3 s: %s" % gc48.PR.OwnRow("trainer").value)
+w48.run(28.5)
 
 # Four levels later without a visit: Blizzard (20) and Fireball 5 (24) came in after it: red
 w48.member(C48)["level"] = 24

@@ -31,6 +31,7 @@ WeaponSkills.lua
 Items.lua
 Cache.lua
 RowSync.lua
+Watch.lua
 Game.lua
 Rules.lua
 Grades.lua

@@ -197,10 +197,11 @@ local function Unknown(lines, players)
                 lines[#lines + 1] = ("Unknown values/%s = %s · %s"):format(Name(guid), item.name,
                     PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""])
             elseif item.name == "equipment" and e and e.fp and type(e.value) == "table" and e.value.slots then
+                local gear = PR.Gear(guid) or e.value
                 for _, what in ipairs(EQUIPMENT_UNKNOWN) do
                     local slots
                     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-                        local s = e.value.slots[slot]
+                        local s = gear.slots[slot]
                         if s and s[what[1]] == false then slots = Append(slots, PR.SlotName(slot)) end
                     end
                     if slots then
@@ -296,6 +297,9 @@ local function Now(lines, now)
     Add("Waiting to send", waiting == 0 and "None" or ("%d %s · oldest queued %s · %s"):format(waiting,
         waiting == 1 and "message" or "messages", PR.Ago(now - oldest), kinds or ""))
     Add("Channel", PR.GroupChannel() or "Not in a group")
+    local leases, left = PR.WatchLeases()
+    Add("Watched by", leases == 0 and "Nobody" or ("%d %s · lease ends in %d s"):format(leases,
+        leases == 1 and "player" or "players", math.ceil(left)))
 end
 
 local function LastCheck(lines, now)

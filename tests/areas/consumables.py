@@ -59,7 +59,7 @@ check(re.fullmatch(r"Consumables: Buff food = None · network, \d+ s ago; Plain 
                    r"network, \d+ s ago; Mana potions = None · network, \d+ s ago; Healthstones = None · network, \d+ s ago",
                    fg) is not None, "facts: six rows, each with source and age: " + fg)
 
-# Eating: one F message, the leader asks, the row arrives; no chat line
+# Eating: one F message and the row right after it, nobody asks (Holger, 6 Dec 2026); no chat line
 gb41 = w41.g("Borin Stonehand")
 w41.run(3)          # let the first fingerprints settle
 w41.now += 200; w41.run(0)
@@ -68,9 +68,9 @@ start = len(w41.sent)
 gb41.CONTENTS[0][2][2] = 4
 w41.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w41.run(2)
 sent = [m for _, m, _ in news(w41.sent[start:])]
-check([kind_letter(m) for m in sent] == ["F", "K", "I"] and is_kind(sent[-1], "I", "food")
+check([kind_letter(m) for m in sent] == ["F", "I"] and is_kind(sent[-1], "I", "food")
       and wire(sent[-1])[1]["part"] == "1/1" and wire(sent[-1])[1]["value"] == "0_b:15:3,f:1:20,f:15:4,h:1:5:80",
-      "eating: one F message, the leader asks, Borin whispers the row: %r" % sent)
+      "eating: one F message and the row right after it, nobody asks: %r" % sent)
 facts_of(w41, LEAD, "Borin Stonehand")
 check(food_counts(w41, LEAD, "Borin Stonehand") == "3,4,-,0,-", "eating: the leader counts the new row")
 check(len(w41.prints(LEAD)) == prints, "eating writes no chat line")
@@ -340,7 +340,7 @@ check("Players in sync = 4 of 4;" in w44.sync(LEAD)
       and "Pet food" not in next(x for x in d["groups"] if x.startswith("Consumables")),
       "facts: not a hunter: no Pet food row, not sent: %r" % w44.sync(LEAD))
 
-# The pet goes away: no pet out. One F message, nothing asked, no chat line
+# The pet goes away: no pet out. One F message and the row right after it, no chat line
 gd44 = w44.g("Dax Ironfoot")
 w44.run(3)          # let the first fingerprints settle
 w44.now += 200; w44.run(0)
@@ -348,9 +348,9 @@ prints = len(w44.prints(LEAD))
 start = len(w44.sent)
 gd44.PET = None
 w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
-sent = [m for _, m, _ in w44.sent[start:]]
-check([kind_letter(m) for m in sent] == ["F", "K", "I"] and "petFood" in fps_of(sent[0])
-      and wire(sent[-1])[1]["value"] == "-", "pet dismissed: one F message, the leader asks, the row says no pet: %r" % sent)
+sent = [m for _, m, _ in news(w44.sent[start:])]
+check([kind_letter(m) for m in sent] == ["F", "I"] and "petFood" in fps_of(sent[0])
+      and wire(sent[-1])[1]["value"] == "-", "pet dismissed: one F message and the row, the row says no pet: %r" % sent)
 facts_of(w44, LEAD, "Dax Ironfoot")
 check(G(w44.facts(LEAD), "Consumables") == _dax_food + "; Pet food = No pet out" and len(w44.prints(LEAD)) == prints
       and _lead_pet() is None,
@@ -372,7 +372,7 @@ check(gd44.PR.OwnRow("petFood").value == "46_25:10" and _own_pet() == 0,
 start = len(w44.sent)
 w44.now += 40; w44.run(0)
 w44.fire("Dax Ironfoot", "UNIT_PET", "party1"); w44.fire("Dax Ironfoot", "UNIT_LEVEL", "party2"); w44.run(2)
-check(len(w44.sent) == start and gd44.PR.OwnRow("petFood").value == "46_25:10", "another player's pet changes nothing")
+check(not news(w44.sent[start:]) and gd44.PR.OwnRow("petFood").value == "46_25:10", "another player's pet changes nothing")
 
 # No pet API, an AllSet without the item
 p45 = pet_party()

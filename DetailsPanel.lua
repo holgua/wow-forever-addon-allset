@@ -347,7 +347,6 @@ local function ItemName(guid, s)
     local q = QUALITY[it.quality]
     return q and ("|cff" .. q .. name .. "|r") or name
 end
-local function Pct(d) return PR.Percent(d[1], d[2]) end
 
 -- Wear & tear: the model is Wear.lua's (PR.SlotWear: every slot's and the whole character's, worked out once per
 -- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua); without grades the
@@ -388,6 +387,13 @@ local function Left(w)
     return n, leftText[n]
 end
 local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
+-- An item's Condition in words: what is left, "64%"; another player's durability is a 5% step (Holger, 6 Dec 2026, his
+-- pick C), so where durability decides it, its words: "about 10%", "less than 5%"
+local function ConditionWords(item, wear, a, w)
+    local d = item and item.durability
+    if d and d.about and w and (not a or w >= a) then return PR.DurabilityWords(d) end
+    return select(2, Left(wear))
+end
 
 -- The wear strip (review PR 4, 5 Dec 2026: one drawer for both, which had their own copies), drawn on a tooltip overlay
 -- (PR.TooltipOverlay) by an item's tooltip and by Condition's: what is left, worn out on the left in red to new on the
@@ -809,14 +815,14 @@ function PR.DetailsTooltip(tip, guid)
         T:AddLine(" ")
         if wear then
             local c = WearColor(wear)
-            T:AddDoubleLine("Condition", select(2, Left(wear)), 1, 1, 1, c[1], c[2], c[3])
+            T:AddDoubleLine("Condition", ConditionWords(s, wear, a, w), 1, 1, 1, c[1], c[2], c[3])
         else
             T:AddDoubleLine("Condition", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         -- an item without durability (d nil: a ring, an idol) is judged by age alone, so it has no Durability row
         if d then
             local c = BarColor("durability", d[1], d[2])
-            T:AddDoubleLine(CHILD .. "Durability", Pct(d) .. "%", 1, 1, 1, c[1], c[2], c[3])
+            T:AddDoubleLine(CHILD .. "Durability", PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
         elseif d == false then
             T:AddDoubleLine(CHILD .. "Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
@@ -842,8 +848,11 @@ function PR.DetailsTooltip(tip, guid)
         T:AddDoubleLine("Condition", select(2, Left(total)), 1, 1, 1, c[1], c[2], c[3])
         if worst then
             local wc = WearColor(worst, red)
-            T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Row(guid, "equipment").slots[slot]),
-                ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255), select(2, Left(worst))), 1, 1, 1, 1, 1, 1)
+            local ws = (PR.SlotWear(guid) or NO_WEAR).slots
+            ws = ws and ws[slot] or NO_WEAR
+            T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Gear(guid).slots[slot]),
+                ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255),
+                ConditionWords(ws.item, worst, ws.a, ws.w)), 1, 1, 1, 1, 1, 1)
         else
             T:AddDoubleLine("Worst item", "None", 1, 1, 1, 0.6, 0.6, 0.6)
         end
@@ -1130,7 +1139,7 @@ end
 -- didn't add up; 4 Dec 2026: "76% left" before, the "left" dropped). Its label is "Condition" (Holger, 4 Dec 2026:
 -- "Wear & tear" until then, which read backwards with 100% good)
 local function EquipmentGroup(guid)
-    local row = PR.Row(guid, "equipment")
+    local row = PR.Gear(guid)
     -- without the row: Condition says why, where its value would be (reliable location; "Equipped items" until 5 Dec 2026)
     if not row then return One("Equipment", "Condition", Status(guid, "equipment")) end
     if not row.known then return One("Equipment", "Condition", NOT_GIVEN) end
@@ -1247,6 +1256,7 @@ end
 
 function PR.RefreshDetailsPanel()
     f.Tick()
+    if PR.WatchSoon then PR.WatchSoon() end         -- the player it shows may have changed (Watch.lua)
     if PR.RefreshBagWindow then PR.RefreshBagWindow() end
     if PR.RefreshTalentWindow then PR.RefreshTalentWindow() end
 end
@@ -1254,11 +1264,13 @@ function PR.HideDetailsPanel()
     f:Hide()
     if PR.bagWindow then PR.bagWindow:Hide() end
     if PR.talentWindow then PR.talentWindow:Hide() end
+    if PR.WatchSoon then PR.WatchSoon() end
 end
 
 -- Opens where it was last dragged to; until then next to what was clicked: below and left of the
 -- minimap button
 function PR.ShowDetailsPanel(guid, anchor, below)
+    if PR.WatchSoon then PR.WatchSoon(true) end
     f:ShowFor(guid, anchor and function(panel)
         if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
         else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
