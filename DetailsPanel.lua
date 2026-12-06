@@ -1202,14 +1202,12 @@ local function Tabs(open)
     return tabs, stamp
 end
 
--- The header's second line: the readiness phrase in its grade's colour leading the location (Holger's option D, 6 Dec
--- 2026): "Properly ready in Stormwind City", "Ready-adjacent, location unknown"; without a phrase (Checking, no
--- AllSet, Offline, no grades) the location alone, "Westfall", "Location unknown"
-local function Location(guid, zone)
+-- The header's third line, under the location: the readiness phrase in its grade's colour (Holger's option A, 6 Dec
+-- 2026; option D, leading the location, until then: "Ready enough, I suppose in Teldrassil" didn't read), "Properly
+-- ready"; nil without a phrase (Checking, no AllSet, Offline, no grades): no third line
+local function Phrase(guid)
     local p = PR.ReadinessPhrase and PR.ReadinessPhrase(guid)
-    if not p then return zone or "Location unknown" end
-    local phrase = PR.ColorText(p.text, PR.GRADE_TEXT[p.grade])
-    return zone and (phrase .. " in " .. zone) or (phrase .. ", location unknown")
+    return p and PR.ColorText(p.text, PR.GRADE_TEXT[p.grade])
 end
 
 -- Everything the details panel shows for one player, or nil if they are not in the group any more
@@ -1227,7 +1225,8 @@ function PR.DetailsPanelModel(guid)
     model.figureGear = gear and gear.fp
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
-    model.sub2 = Location(guid, state.zone)
+    model.sub2 = state.zone or "Location unknown"
+    model.sub3 = Phrase(guid)
     g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid), ConsumablesGroup(guid),
                                          EquipmentGroup(guid), nil
     model.tabs, model.tabsStamp = Tabs(guid)

@@ -75,9 +75,10 @@ pb = g.PR.ReadinessPhrase(B)
 g.PR.ShowDetailsPanel(B)
 g.NOW = w.now
 g.PR.RefreshDetailsPanel()
-sub2 = w.details(LEAD)["sub2"]
-check(sub2 == "%s%s|r in Westfall" % (hexc(pb.grade), pb.text),
-      "details: the phrase in its colour, then the location: %r" % sub2)
+dt = w.details(LEAD)
+check(dt["sub2"] == "Westfall" and dt["sub3"] == "%s%s|r" % (hexc(pb.grade), pb.text),
+      "details: the location, then the phrase on its own line in its colour (Holger's option A): %r %r"
+      % (dt["sub2"], dt["sub3"]))
 # the badge's line: the phrase alone, in the same colour
 lines = [(l[1], tuple(round(x, 2) for x in l[2].values())) for l in g.PR.BadgeTooltipLines(C).values()]
 pc = g.PR.ReadinessPhrase(C)
@@ -94,7 +95,8 @@ check([l[1] for l in g.PR.BadgeTooltipLines(B).values()] == ["Has AllSet"]
 check(c.eval("PR.MinimapTooltipText()") == "AllSet", "no grades: the minimap button says AllSet")
 g.PR.ShowDetailsPanel(B)
 g.PR.RefreshDetailsPanel()
-check(w.details(LEAD)["sub2"] == "Westfall", "no grades: the header's second line is the location alone")
+check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
+      "no grades: the location alone, no third line")
 g.PR.HideDetailsPanel()
 c.execute("PR.Grade = _G.SAVED_GRADE")
 
