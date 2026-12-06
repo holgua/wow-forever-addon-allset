@@ -137,6 +137,7 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 the name centred in gold, the model's sub1 and sub2 lines below it, a small "AllSet" at the bottom
 --                 right, in the game's own window (ButtonFrameTemplate) when it has it; without it, the headline is
 --                 the name and o.headline in class colour under a class stripe
+--   maxColumns    at most this many columns (the changelog: 1, it scrolls instead)
 --   plates        categories as the character window's stat groups (Holger, 3 Dec 2026): a header plate with the name
 --                 centred, always open, nothing to click; gold keys, every other row on a faint stripe
 --   tooltip       function(tip, guid) that fills GameTooltip for a segment or key the mouse is on (p.Seg, p.KeyTip;
@@ -877,11 +878,12 @@ function PR.NewTreePanel(o)
     end
     local function ListRow(l, row, n, path)
         if not l.list then l.list = Text(f.content, "GameFontHighlightSmall", LIST_W) end
-        l.key:SetText("")
+        l.key:SetText(""); l.key:Hide(); l.value:Hide()       -- a new line's texts show until hidden
         if l.listSrc ~= row[2] then
             l.listSrc, l.listText = row[2], row[13] == "para" and row[2] or BreakList(row[2])
         end
         l.list:SetText(l.listText)
+        l.list.prose = row[13] == "para"      -- prose (the changelog's): the value rules don't apply, see SelfTest.lua
         l.list:Show()
         if row[9] ~= nil then
             local h = KeyHover(l)
@@ -1127,7 +1129,7 @@ function PR.NewTreePanel(o)
         local maxH = screenH > 300 and (screenH - 40) or 800
         local room = maxH - headH - BOTTOM
         local maxCols = screenW > 300 and math.floor((screenW - 40 - 2 * PAD + COL_GAP) / (COL_W + COL_GAP)) or 1
-        maxCols = math.max(1, math.min(maxCols, nBlocks))
+        maxCols = math.max(1, math.min(maxCols, nBlocks, o.maxColumns or maxCols))
         local cols = 1
         for k = 1, maxCols do
             cols = k

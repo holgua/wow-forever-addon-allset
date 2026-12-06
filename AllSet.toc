@@ -41,6 +41,7 @@ CharacterButton.lua
 CharacterTab.lua
 TreePanel.lua
 Changelog.lua
+ChangelogWindow.lua
 DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua

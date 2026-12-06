@@ -633,6 +633,7 @@ end
 -- No settings here (Holger, 4 Dec 2026): they come back in a config UI. Every player uses the defaults until then.
 local HELP = {
     { "/allset", "check the group now and get the result in chat" },
+    { "/allset changelog", "what changed for players in each version" },
     { "/allset selftest", "AllSet checks its own screens (/allset selftest shots: with screenshots)" },
 }
 
@@ -645,6 +646,8 @@ function PR.Slash(msg)
     local cmd = ((msg or ""):match("^%s*(%S*)") or ""):lower()
     if cmd == "" then
         PR.StartCheck(false)
+    elseif cmd == "changelog" then
+        PR.ShowChangelog()
     elseif cmd == "selftest" then
         PR.SelfTest(((msg or ""):match("^%s*%S+%s*(%S*)") or ""):lower())
     elseif cmd == "help" then

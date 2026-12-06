@@ -282,6 +282,20 @@ def run(ns):
         g.GameTooltip.Hide(g.GameTooltip)
 
     # The minimap button and the character window with AllSet's tab and button
+    # The changelog window (/allset changelog, Holger's pick B, 6 Dec 2026), on a fixed changelog, so the picture
+    # doesn't change with every release (which writes Changelog.lua anew)
+    real_changelog = g.PR.CHANGELOG
+    c.execute("""PR.CHANGELOG = {
+        { "0.12-alpha", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it with that player's bags, every slot in order." },
+                          { "", "Every check now carries one more fingerprint, about 0.7 KB more per check in a raid of 40." } } },
+        { "0.11-alpha", { { "Potion rows that say what they count.", "Only potions strong enough to matter count." } } },
+        { "0.10-alpha", { { "", "No change for players." } } } }
+        for i = 9, 1, -1 do PR.CHANGELOG[#PR.CHANGELOG + 1] = { "0." .. i .. "-alpha", { { "", "Version " .. i .. "." } } } end""")
+    w.slash(LEAD, "changelog")
+    add("changelog", "Changelog window (/allset changelog): every version that changed something for players, newest first",
+        dump(w, LEAD, g.AllSetChangelog))
+    g.PR.CHANGELOG = real_changelog
+    g.AllSetChangelog.Hide(g.AllSetChangelog)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
 
     # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks
@@ -369,7 +383,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset selftest: its results window opens with the whole run selected to copy")
-    ok(g.AllSetSelfTest is not None and g.AllSetSelfTest.counts.fail == 0 and len(list(g.AllSetSelfTest.screens.values())) >= 3,
+    ok(g.AllSetSelfTest is not None and g.AllSetSelfTest.counts.fail == 0 and len(list(g.AllSetSelfTest.screens.values())) >= 4,
        "/allset selftest: the run is kept in AllSetSelfTest, with each screen it looked at %r"
        % [x.name for x in g.AllSetSelfTest.screens.values()])
     sync_ = list(g.AllSetSelfTest.sync.values()) if g.AllSetSelfTest and g.AllSetSelfTest.sync else []
@@ -445,8 +459,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
            and int(re.search(r"(\d+) tooltips", l).group(1)) >= 20 and int(re.search(r"(\d+) clicks", l).group(1)) >= 4
            for l in mouse),
        "/allset selftest: hovers every place of the details panel that takes the mouse and runs its clicks %r" % mouse)
-    ok(all(l.startswith("Pass ") for l in mouse) and len(mouse) >= 5,
-       "/allset selftest: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents) %r"
+    ok(all(l.startswith("Pass ") for l in mouse) and len(mouse) >= 6,
+       "/allset selftest: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents, "
+       "changelog) %r"
        % mouse)
     ok(any(l.startswith("Pass Taint and blocked actions: none of AllSet's during the run") for l in lines),
        "/allset selftest: no blocked action during the run")

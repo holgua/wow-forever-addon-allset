@@ -24,7 +24,7 @@ def setting51(key):
 
 DEFS51 = {d.key: d for d in P51.SETTINGS.values()}
 check(sorted(DEFS51) == sorted(["rulesOff", "durabilityMin", "requiredAdded", "requiredRemoved", "characterButton",
-                                "minimapHidden", "minimapAngle", "detailsPos", "detailsCollapsed", "trainer"])
+                                "minimapHidden", "minimapAngle", "detailsPos", "changelogPos", "detailsCollapsed", "trainer"])
       and all(d.part in ("settings", "window", "memory") for d in DEFS51.values()),
       "settings: every saved key is defined once, in one of the three parts")
 

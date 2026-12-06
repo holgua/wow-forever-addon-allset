@@ -28,9 +28,13 @@ function PR.TextFault(t)
     if t:find("%f[%a][Nn]a[Nn]%f[%A]") or t:find("%f[%a]%-?inf%f[%A]") or t:find("#IND") or t:find("#INF") then
         return "not a number"
     end
-    if t:find("table: ") or t:find("function: ") then return "a Lua value" end
+    -- tostring of a table or function: "table: 0x55d3c2a8" (the changelog's "the group table: a line" is words)
+    if t:find("%f[%a]table: [0x]*%x%x%x%x%x%x") or t:find("%f[%a]function: [0x]*%x%x%x%x%x%x") then
+        return "a Lua value"
+    end
     if t:find("%%[-+#0-9.]*[dsfgiqx]") then return "a format code" end
-    if (t:find("%.%.%.") or t:find("\226\128\166")) and t ~= "Checking..." then return "an ellipsis" end
+    local u = t:gsub("Checking%.%.%.", "")         -- the progress marker, also where a text names it (the changelog)
+    if u:find("%.%.%.") or u:find("\226\128\166") then return "an ellipsis" end
 end
 
 -- How full a bar must be for the text on it, as a share from 0 to 1: "8 / 54 free" (filled by what is used), "2 / 7"

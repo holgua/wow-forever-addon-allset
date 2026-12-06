@@ -1,6 +1,6 @@
 -- /allset selftest: AllSet looks at its own screens in the real game and says what is wrong, in its own results window
 -- (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026). It opens your details panel, your bag window and your talent
--- window for a moment, asks you to open the character window (it never opens or closes the
+-- window and the changelog window for a moment, asks you to open the character window (it never opens or closes the
 -- game's windows itself: that taints them), reads back where the game put each frame, and checks what the test client
 -- can't: the game's own frames (group frames, the character sheet, the minimap), its textures, its fonts, the 3D
 -- character, every hover and click of AllSet's (Mouse.lua), what the game answers to a few questions the tests can only
@@ -103,7 +103,8 @@ local function CheckFrame(name, frame, report)
             local t = r:GetText()
             if t and not Secret(t) and t ~= "" then
                 texts[#texts + 1] = r
-                local fault = PR.TextFault(t)
+                -- prose (a changelog paragraph) may quote "-0%" or "nil" on purpose: only cut short counts there
+                local fault = not r.prose and PR.TextFault(t)
                 if fault then textFaults[#textFaults + 1] = ("%s in \"%s\""):format(fault, Plain(t)) end
                 if r.IsTruncated then
                     canCut = true
@@ -488,6 +489,25 @@ Step({ name = "Talent window",
         end
         if not any then Skip("Talent icons of another class: no other class's trees here") end
         PR.HideDetailsPanel()
+    end })
+
+-- The changelog window (/allset changelog): opened for a moment, left as it was
+Step({ name = "Changelog window",
+    prepare = function()
+        local f = PR.changelogWindow
+        run.changelogWas = f:IsShown()
+        if not f:IsShown() then PR.ShowChangelog() end
+    end,
+    ready = function() return Visible(PR.changelogWindow) end,
+    timeout = function() Report(false, "Changelog window: didn't open") end,
+    check = function()
+        CheckFrame("Changelog window", PR.changelogWindow)
+        Screen("Changelog window", PR.changelogWindow)
+        CheckMouse("Changelog window", PR.changelogWindow)
+    end,
+    after = function()
+        if not run.changelogWas then PR.HideChangelog() end
+        run.changelogWas = nil
     end })
 
 -- Probes: what the game answers to the questions the fake client can only assume (docs/TESTING.md, "Not covered by

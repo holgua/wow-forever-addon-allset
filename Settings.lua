@@ -134,6 +134,7 @@ PR.SETTINGS = {
     { key = "minimapHidden", part = "settings", kind = "flag" },      -- the minimap button hidden
     { key = "minimapAngle", part = "window", kind = "number", min = 0, max = 360, default = 225 },
     { key = "detailsPos", part = "window", kind = "point" },
+    { key = "changelogPos", part = "window", kind = "point" },
     { key = "detailsCollapsed", part = "window", kind = "paths" },
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
 }
