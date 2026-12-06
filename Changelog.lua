@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "175-alpha", {
+        { "Why a badge shows Not ready for a missing reagent.", "The details panel's Consumables end with the class reagent: Ammo, Soul Shard, Ankh or Rebirth seeds, \"None\" in red when the player carries none." },
+    } },
     { "174-alpha", {
         { "", "The badge on each group frame now sits centred under the role icon, its ring overlapping the icon's by about a pixel." },
     } },
