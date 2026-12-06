@@ -513,6 +513,17 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Fail ") and "AllSet's side tab not shown (6 side tabs found)" in l for l in lines)
        and counts(lines)[1] == 1,
        "/allset selftest: a missing side tab is a failure %s" % fails(lines))
+    # A stage header whose click does nothing: the self test says so (the stage steps, 6 Dec 2026)
+    c.execute("""
+        local box = AllSetChangelog.ScrollBox
+        KEPT_CLICKS = {}
+        local function Mute(fr) if fr.allsetCount then KEPT_CLICKS[fr] = fr.sc.OnClick; fr.sc.OnClick = function() end end end
+        for _, fr in ipairs(box.active) do Mute(fr) end
+        for _, list in pairs(box.pool) do for _, fr in ipairs(list) do Mute(fr) end end""")
+    lines = selftest()
+    c.execute("for fr, fn in pairs(KEPT_CLICKS) do fr.sc.OnClick = fn end KEPT_CLICKS = nil")
+    ok("Fail Changelog stages: a click on an open stage's header didn't close it" in lines and counts(lines)[1] == 1,
+       "/allset selftest: a stage header that doesn't close its stage is a failure %s" % fails(lines))
     add("selftest-results", "Self test results window: a run with one Fail, the whole run selected to copy",
         dump(w, LEAD, g.AllSetSelfTestWindow))
     # The 32 px tab of 0.96-alpha and before, smaller than Forever's (Holger's screenshot, 4 Dec 2026), fails

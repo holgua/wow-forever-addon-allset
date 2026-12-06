@@ -152,7 +152,12 @@ end
 local FRAME_METHODS = { RegisterForDrag = NOOP, SetFrameStrata = SetFrameStrata, GetFrameStrata = GetFrameStrata,
                         SetMovable = NOOP, StartMoving = NOOP, StopMovingOrSizing = NOOP, GetEffectiveScale = Scale,
                         GetStatusBarColor = function(self) return rawget(self, "r"), rawget(self, "g"), rawget(self, "b") end }
-local BUTTON_METHODS = { RegisterForClicks = NOOP }
+local BUTTON_METHODS = { RegisterForClicks = NOOP,
+    -- as the game's: runs the button's click script, as a left click would
+    Click = function(self, button)
+        local fn = self.sc and self.sc.OnClick
+        if fn then fn(self, button or "LeftButton", false) end
+    end }
 GAME_METHODS = {
     Frame = FRAME_METHODS,
     Button = setmetatable(BUTTON_METHODS, { __index = FRAME_METHODS }),
@@ -454,6 +459,9 @@ function GAME_TEMPLATES.WowScrollBoxList(box)
         self:FullUpdate()
     end
     function box.ScrollToBegin(self) self:SetScrollPercentage(0) end
+    function box.ScrollToEnd(self) self:SetScrollPercentage(1) end
+    function box.HasScrollableExtent(self) return self.total > self:GetHeight() + 0.5 end
+    function box.GetFrames(self) return self.active end
     box:SetScript("OnMouseWheel", function(self, delta)
         self.offset = self.offset - 30 * delta
         self:FullUpdate()
