@@ -1,0 +1,126 @@
+"""The gallery images of AllSet's CurseForge page (curseforge/gallery.json), made from in-game screenshots
+(Holger, 6 Dec 2026: the deployment skill, .claude/skills/deploy/SKILL.md; new ones only when the UI changed).
+
+Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
+screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
+(`/allset selftest shots`, cut to its screen by scripts/selftest_report.py) or, for "chat", one Holger takes by hand.
+
+Run:  python scripts/curseforge_cards.py <_forever_ folder or AllSet.lua> [--shot chat=PATH] [--only FILE ...]
+      [--out DIR]
+It writes each card's page and picture to DIR (default curseforge/images/ in the repo, where gallery.json
+points), and prints which cards it couldn't make and why. Needs pillow and Playwright (node).
+"""
+import argparse
+import html
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+CF = os.path.join(REPO, "curseforge")
+sys.path.insert(0, HERE)
+
+RENDER = r"""
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
+  for (const [page, out] of JSON.parse(process.argv[1])) {
+    await p.goto('file://' + page);
+    await p.waitForLoadState('networkidle');
+    await p.screenshot({ path: out });
+  }
+  await b.close();
+})();
+"""
+
+
+def card_html(card, shot_path, css_path):
+    """The card's page: the words on the left, the screenshot on the right, at 1600 x 900"""
+    e = html.escape
+    return """<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="%s"><style>
+.left{position:absolute;left:90px;top:170px;width:640px}
+h1{font-size:66px;line-height:1.08;margin-top:16px}
+p.lead{margin-top:30px}
+.shot{position:absolute;right:90px;top:50%%;transform:translateY(-50%%);max-width:720px;max-height:760px}
+</style></head><body><div class="frame"></div>
+<div class="left"><div class="kicker">%s</div><h1>%s</h1><p class="lead">%s</p></div>
+<img class="shot" src="%s">
+</body></html>
+""" % (e(css_path), e(card["kicker"]), e(card["headline"]), e(card["lead"]), e(shot_path))
+
+
+def screen_crops(where, out_dir):
+    """{screen name: cut screenshot} from the last /allset selftest shots run in a WoW Forever folder"""
+    import selftest_report as sr
+    path = sr.find_saved(where)
+    if not path:
+        raise SystemExit("No AllSet.lua under %s: run /allset selftest shots, then /reload" % where)
+    run = sr.read_saved(path).get("AllSetSelfTest")
+    if not isinstance(run, dict):
+        raise SystemExit("%s holds no self test run: run /allset selftest shots, then /reload" % path)
+    shots = sr.shots_folder(path)
+    files = [os.path.join(shots, f) for f in os.listdir(shots) if sr.SHOT_NAME.search(f)] if shots else []
+    crops = sr.crop_shots(run, sr.match_shots(run, files), out_dir)
+    names = {}
+    for i, name in crops.items():
+        screen = run["screens"][i].get("name")
+        if screen:
+            names[screen] = os.path.join(out_dir, name)   # the last one of a screen wins
+    return names
+
+
+def plan(gallery, crops, manual, only=None):
+    """[(entry, screenshot path)] for each card that can be made, and [(file, why)] for those that can't"""
+    todo, missing = [], []
+    for g in gallery:
+        card = g.get("card")
+        if not card or (only and g["file"] not in only):
+            continue
+        shot = manual.get(card["shot"]) or crops.get(card["shot"])
+        if shot and os.path.exists(shot):
+            todo.append((g, shot))
+        elif card["shot"] == "chat" or card["shot"] in manual:
+            missing.append((g["file"], "take it by hand and pass --shot %s=PATH: %s" % (card["shot"], card.get("take", ""))))
+        else:
+            missing.append((g["file"], "no %s screenshot in the run: run /allset selftest shots with that screen "
+                                       "open-able (in a group for another player's panel)" % card["shot"]))
+    return todo, missing
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Make the CurseForge gallery cards from in-game screenshots")
+    ap.add_argument("where", help="the WoW Forever folder (_forever_), or AllSet.lua")
+    ap.add_argument("--shot", action="append", default=[], help="NAME=PATH, a screenshot taken by hand (chat)")
+    ap.add_argument("--only", nargs="*", help="only these gallery files (images/03-why.png)")
+    ap.add_argument("--out", default=None, help="where the pictures go (default: curseforge/, as gallery.json says)")
+    a = ap.parse_args(argv)
+    with open(os.path.join(CF, "gallery.json"), encoding="utf-8") as f:
+        gallery = json.load(f)
+    work = tempfile.mkdtemp(prefix="allset-cards-")
+    crops = screen_crops(a.where, work)
+    manual = dict(s.split("=", 1) for s in a.shot)
+    todo, missing = plan(gallery, crops, manual, a.only)
+    css = os.path.join(CF, "cards", "common.css")
+    jobs = []
+    for g, shot in todo:
+        page = os.path.join(work, os.path.basename(g["file"]) + ".html")
+        with open(page, "w", encoding="utf-8") as f:
+            f.write(card_html(g["card"], os.path.abspath(shot), css))
+        out = os.path.join(a.out or CF, g["file"] if not a.out else os.path.basename(g["file"]))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        jobs.append((page, out))
+    if jobs:
+        subprocess.run(["node", "-e", RENDER, json.dumps(jobs)], check=True)
+    for _, out in jobs:
+        print("Made %s" % out)
+    for name, why in missing:
+        print("Not made: %s: %s" % (name, why))
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

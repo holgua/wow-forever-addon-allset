@@ -1,23 +1,17 @@
 # Releasing AllSet
 
-Releases are automatic: every merge to `main` that changes the add-on gets the next version, and GitHub builds the zip and uploads it to CurseForge and GitHub Releases.
+Every merge to `main` that changes the add-on gets the next version (an alpha), built and published to GitHub Releases by itself. A version goes to CurseForge only when Holger names it (Holger, 6 Dec 2026: no automatic deployment of alphas, betas or stable versions), through the deployment skill (`.claude/skills/deploy/SKILL.md`), which also brings the CurseForge page in step with `curseforge/`.
 
 ## One-time setup
 
 1. **GitHub repository.** Public, containing this folder as its root (the `.toc` file at the top level).
-2. **CurseForge project.** On the CurseForge authors site, create a new World of Warcraft project:
-   - Name: AllSet – Group Ready Check (address `allset`)
-   - Summary: "Know who in your WoW Forever group is ready before the first pull: gear, bags, food, potions, talents, add-ons."
-   - Categories: Guild, Chat & Communication
-   - Licence: MIT
-   - Description: paste the text from the "CurseForge listing" tab of the design doc (or `README.md`)
-   CurseForge reviews new projects before they go public.
-3. **Project ID.** Copy the project ID from the project's page and add this line to `AllSet.toc`, then commit:
+2. **CurseForge project.** Done: project 1846214, slug `allset`, created 2 Dec 2026. Its name, summary, categories, license, description, gallery and relations are in `curseforge/` (see `curseforge/README.md`); change them there, the deployment skill brings them onto the page.
+3. **Project ID.** Done (`AllSet.toc` says it). For a new project: copy the project ID from the project's page and add this line to `AllSet.toc`, then commit:
    ```
    ## X-Curse-Project-ID: 123456
    ```
    Without it the packager builds the zip but skips the CurseForge upload.
-4. **API token.** Create a CurseForge API token in your CurseForge author account settings. In the GitHub repository go to Settings → Secrets and variables → Actions → New repository secret, name it `CF_API_KEY`, paste the token.
+4. **API token.** Set (Holger, 6 Dec 2026). To renew: create a CurseForge API token in your CurseForge author account settings. In the GitHub repository go to Settings → Secrets and variables → Actions → New repository secret, name it `CF_API_KEY`, paste the token.
 
 ## Every release
 
@@ -60,6 +54,16 @@ Upload a version only when Holger asks for that version. The workflow is `.githu
 **Alpha channel.** Every merge is an alpha on GitHub; it goes to CurseForge only when Holger uploads it (Holger, 6 Dec 2026: he decides what is deployed). Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha** (or **Beta** for betas and stable versions only); they then get each version Holger uploads as a normal update. On GitHub alphas and betas are pre-releases. For every alpha, testers use the install scripts; see [TESTERS.md](TESTERS.md). WowUp is not supported (Holger, 6 Dec 2026).
 
 **If an upload fails** (for example CurseForge was down): Actions → Release → Run workflow on `main`, phase **alpha**. It re-uploads the version the latest commit already has, or tags and releases it if it has none. To re-upload an older version, run it on that version's tag instead.
+
+## Deploying a version to CurseForge
+
+Only when Holger names the version, from a Claude thread with his computer connected (the Claude app's built-in browser, signed in to CurseForge): the deployment skill, `.claude/skills/deploy/SKILL.md`. In short:
+
+1. `python scripts/curseforge_page.py ready <version> --live <live.json> --download`: the tag, its `CHANGELOG.md` heading, the GitHub zip holding that version, what is on CurseForge now, and whether the UI changed since (then new screenshots: `/allset selftest shots` in game, `python scripts/curseforge_cards.py <_forever_ folder>`).
+2. `python scripts/curseforge_page.py diff <live.json>`: every difference between `curseforge/` and the live page (`curseforge/read_live.js` reads it in the console).
+3. One approval card with the version, its file type and every page change. Nothing goes live before Holger's OK.
+4. The **Upload to CurseForge** workflow for that version (the packager sends the changelog, the game version WoW Forever and `.pkgmeta`'s relations), then the page changes in the console.
+5. Checks after publishing: the file in the console's Files list with its game version, type and relations, its review state until CurseForge approves it, and the public page.
 
 ## Before merging an add-on change
 

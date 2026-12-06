@@ -1,0 +1,196 @@
+# AllSet's CurseForge page in the repo (curseforge/) and the deployment skill's scripts: scripts/curseforge_page.py
+# (the repo copy's rules, the diff against the live page, can a version be deployed) and scripts/curseforge_cards.py
+# (gallery cards from in-game screenshots). Holger, 6 Dec 2026.
+# Run by run_tests.py, which defines check() and REPO.
+import copy
+import importlib.util as _ilu
+import io
+import json
+import tempfile
+import zipfile
+
+
+def _load(name):
+    spec = _ilu.spec_from_file_location(name, os.path.join(REPO, "scripts", name + ".py"))
+    m = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+cp = _load("curseforge_page")
+cc = _load("curseforge_cards")
+
+PAGE, GALLERY, DESCRIPTION = cp.load()
+with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as _f:
+    PKGMETA = cp.pkgmeta_relations(_f.read())
+with open(os.path.join(REPO, "tests", "data", "curseforge_live_description.html"), encoding="utf-8") as _f:
+    LIVE_HTML = _f.read()
+
+# --- The repo copy itself -----------------------------------------------------------------------------------------
+_p = cp.problems(PAGE, GALLERY, DESCRIPTION, pkgmeta=PKGMETA)
+check(_p == [], "curseforge: the repo's page, gallery and description follow the rules: %s" % _p)
+check(PKGMETA == {"pawn": "optionalDependency", "questie": "optionalDependency"},
+      "curseforge: .pkgmeta sends Pawn and Questie as optional dependencies with every file: %s" % PKGMETA)
+with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as _f:
+    _ignore = _f.read()
+check("  - curseforge\n" in _ignore and "  - .claude\n" in _ignore,
+      "curseforge: the zip leaves out curseforge/ and .claude/ (.pkgmeta ignore)")
+check(cp.png_size(os.path.join(REPO, "curseforge", "logo.png")) == (400, 400),
+      "curseforge: the logo is a 400 x 400 PNG")
+
+
+# --- The rules, one at a time -------------------------------------------------------------------------------------
+def _with(**kw):
+    page = copy.deepcopy(PAGE)
+    page.update(kw)
+    return page
+
+
+check(any("256" in p for p in cp.problems(_with(summary="x" * 257), GALLERY, DESCRIPTION)),
+      "curseforge: a summary over 256 characters is refused (the console's limit)")
+check(any("ellipsis" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nAnd more...\n"))
+      and not any("ellipsis" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nIt says Checking... first.\n")),
+      "curseforge: an ellipsis in the description is refused, the progress marker \"Checking...\" isn't")
+check(any("'badge'" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nA badge on every frame.\n")),
+      "curseforge: a word on the notOnPage list (badge, dropped for now) is refused")
+check(any("British" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nIn colour.\n")),
+      "curseforge: British spelling is refused, the page is American English")
+check(any("/allset debug" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\n`/allset debug`\n"))
+      and not any("/allset changelog" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\n`/allset changelog`\n")),
+      "curseforge: a command AllSet doesn't have (/allset debug, removed 6 Dec 2026) is refused, one it has isn't")
+check("/allset changelog" in cp.commands() and "/allset help" in cp.commands() and "/allset debug" not in cp.commands(),
+      "curseforge: the commands are read from Core.lua's PR.Slash: %s" % sorted(cp.commands()))
+check(any("relation" in p for p in cp.problems(_with(defaultRelations=[{"slug": "pawn", "type": "optional"}]),
+                                                GALLERY, DESCRIPTION)),
+      "curseforge: a relation type CurseForge doesn't have is refused")
+check(any(".pkgmeta" in p for p in cp.problems(_with(defaultRelations=[]), GALLERY, DESCRIPTION, pkgmeta=PKGMETA)),
+      "curseforge: page.json's relations must match .pkgmeta's, so files and the console say the same")
+_g = copy.deepcopy(GALLERY)
+_g[2]["card"]["shot"] = "Debug panel"
+check(any("not a self test screen" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
+      "curseforge: a card's screenshot must be a self test screen or \"chat\"")
+_g = copy.deepcopy(GALLERY)
+_g[1]["card"].pop("take")
+check(any("by hand" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
+      "curseforge: a chat screenshot says what to take by hand")
+_g = copy.deepcopy(GALLERY)
+_g[2].pop("card")
+check(any("no card" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
+      "curseforge: a gallery image that doesn't exist and has no card to make it from is refused")
+_g = copy.deepcopy(GALLERY) + [dict(GALLERY[0])]
+check(any("twice" in p for p in cp.problems(PAGE, _g, DESCRIPTION)) and any("featured" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
+      "curseforge: an image listed twice, and two featured images, are refused")
+with tempfile.TemporaryDirectory() as _d:
+    import shutil
+    shutil.copytree(os.path.join(REPO, "curseforge"), os.path.join(_d, "cf"))
+    with open(os.path.join(_d, "cf", "logo.png"), "wb") as _f:
+        _f.write(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x10\x00\x00\x00\x10")
+    check(any("logo.png" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION, cf=os.path.join(_d, "cf"))),
+          "curseforge: a logo that isn't 400 x 400 is refused")
+check(cp.pkgmeta_relations("ignore:\n  - tests\noptional-dependencies:\n  - Pawn\nrequired-dependencies:\n  - ace3\n")
+      == {"pawn": "optionalDependency", "ace3": "requiredDependency"},
+      "curseforge: .pkgmeta's dependency lists are read by kind, slugs in lower case, other lists left out")
+
+# --- The description: Markdown in the repo against the live HTML --------------------------------------------------
+check(cp.md_blocks("## Install\n\n- **By hand:** unzip into `World of Warcraft\\_forever_\\AddOns`.\n\n| A | B |\n| --- | --- |\n"
+                   "| `/allset` | Check |\n\nSee [GitHub](https://x.example)\\!")
+      == ["Install", "By hand: unzip into World of Warcraft\\_forever_\\AddOns.", "A B", "/allset Check", "See GitHub!"],
+      "curseforge: Markdown read as the blocks a reader sees; a backslash inside a code span stays, outside it escapes")
+check(cp.html_blocks("<h2>Install</h2><ul><li><strong>By hand:</strong> unzip into <code>a\\b</code>.</li></ul>"
+                     "<table><tr><th>A</th><th>B</th></tr></table><p>See &amp; <a href=\"https://x.example\">GitHub</a></p>")
+      == ["Install", "By hand: unzip into a\\b.", "A B", "See & GitHub"],
+      "curseforge: HTML read as the same blocks")
+
+LIVE = {"name": "AllSet", "slug": "allset", "summary": PAGE["summary"], "mainCategory": "Guild",
+        "additionalCategories": ["Quests & Leveling", "Chat & Communication", "Bags & Inventory"],
+        "allowComments": False, "unlisted": True, "projectPages": False, "license": "MIT License",
+        "allowDistribution": True, "sourceUrl": None, "descriptionHtml": LIVE_HTML, "defaultRelations": [],
+        "gallery": [{"id": 2336752, "title": "image-attachment_3af5d829.png", "featured": True,
+                     "description": GALLERY[0]["description"], "url": "https://media.forgecdn.net/x.png"}],
+        "files": [{"displayName": "0.5-alpha-forever", "status": 8}]}
+_d = cp.diff(PAGE, GALLERY, DESCRIPTION, LIVE)
+_fields = [(c["field"], c.get("note", "")[:40]) for c in _d]
+check([c["field"] for c in _d if c["field"] != "gallery"] == ["sourceUrl", "defaultRelations", "description"],
+      "curseforge: the live page of 6 Dec 2026 differs in Source, Default Relations and the description, not in the "
+      "categories' order: %s" % _fields)
+_desc = next(c for c in _d if c["field"] == "description")["note"]
+check(_desc == "-/allset debug Everything AllSet knows about your target, or about you",
+      "curseforge: the description's only difference is the removed /allset debug row: %r" % _desc)
+_gal = [c["note"] for c in _d if c["field"] == "gallery"]
+check(any(n.startswith("title of images/01-hero.png") for n in _gal)
+      and sum(n.startswith("upload ") for n in _gal) == 4
+      and all("not made yet" in n for n in _gal if n.startswith("upload ")),
+      "curseforge: the banner's title is matched by its live id and changed, the four cards not made yet are named: %s" % _gal)
+_same = dict(LIVE, sourceUrl=PAGE["sourceUrl"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
+             gallery=[{"id": 2336752, "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
+_same["descriptionHtml"] = LIVE_HTML.replace(
+    "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "")
+_left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
+check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
+check(cp.diff_markdown([]) == "The live page matches the repo.",
+      "curseforge: no changes say so on the approval card")
+_extra = cp.diff(PAGE, [], DESCRIPTION, _same)
+check(any("not in gallery.json" in c.get("note", "") for c in _extra),
+      "curseforge: a live image the repo doesn't list is named, never removed by itself")
+check(any(c["field"] == "description" and "link" in c["note"]
+          for c in cp.diff(PAGE, GALLERY[:1], DESCRIPTION, dict(_same, descriptionHtml=_same["descriptionHtml"].replace(
+              "https://github.com/holgua/wow-forever-addon-allset/issues", "https://example.com")))),
+      "curseforge: a changed link in the description counts as a difference, even with the same words")
+_md = cp.diff_markdown(_d)
+check(_md.startswith("- **Source: Source code**: null to \"https://github.com/holgua/wow-forever-addon-allset\"")
+      and "\n    -/allset debug" in _md,
+      "curseforge: the approval card lists each change with where it is set in the console: %s" % _md[:200])
+
+# --- Can a version be deployed ------------------------------------------------------------------------------------
+check(cp.deployed_version({"files": [{"displayName": "0.5-alpha-forever", "status": 8},
+                                     {"displayName": "157-beta-forever", "status": 4}]}) == "157-beta"
+      and cp.deployed_version({"files": [{"displayName": "0.5-alpha-forever", "status": 8}]}) is None,
+      "curseforge: the version on CurseForge is the newest file not deleted, without -forever")
+
+
+def _zip(toc):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        if toc is not None:
+            z.writestr("AllSet/AllSet.toc", toc)
+    return b.getvalue()
+
+
+check(cp.zip_problems(_zip("## Title: AllSet\r\n## Version: 157-beta\r\n"), "157-beta") == []
+      and cp.zip_problems(_zip("## Version: 156-alpha\n"), "157-beta") != []
+      and cp.zip_problems(_zip(None), "157-beta") != [] and cp.zip_problems(b"<html>", "157-beta") != [],
+      "curseforge: the release zip must hold AllSet/AllSet.toc saying the version")
+_p, _n = cp.ready("1.0.0-beta1")
+check(_p and "not a version" in _p[0], "curseforge: a version that isn't one (1.0.0-beta1) is refused")
+_p, _n = cp.ready("99999-beta", live={"files": []}, download=True, fetch=lambda u: _zip("## Version: 99999-beta\n"))
+check(any("no tag" in p for p in _p) and any("CHANGELOG" in p for p in _p) and "CurseForge file type: beta" in _n
+      and "On CurseForge now: no file" in _n and any("take new ones" in n for n in _n),
+      "curseforge: a version with no tag or changelog heading is not ready; the notes say the file type, what is on "
+      "CurseForge and that screenshots are needed when it can't tell: %s %s" % (_p, _n))
+
+
+def _fail(u):
+    raise OSError("404")
+
+
+_p, _n = cp.ready("99999-beta", download=True, fetch=_fail)
+check(any("doesn't download yet" in p for p in _p), "curseforge: a zip that doesn't download stops the deployment")
+check(cp.changed_ui("no-such-version", "HEAD") is None and cp.changed_ui(None, "HEAD") is None,
+      "curseforge: an unknown last version means \"can't tell\", not \"no change\"")
+
+# --- Gallery cards ------------------------------------------------------------------------------------------------
+_h = cc.card_html({"kicker": "Who", "headline": "Who <isn't> ready?", "lead": "A & B"}, "/tmp/shot.png", "/x/common.css")
+check("Who &lt;isn&#x27;t&gt; ready?" in _h and "A &amp; B" in _h and 'src="/tmp/shot.png"' in _h
+      and 'href="/x/common.css"' in _h,
+      "curseforge: a card's words are escaped and its screenshot and style linked")
+with tempfile.TemporaryDirectory() as _d:
+    _shot = os.path.join(_d, "s.png")
+    open(_shot, "wb").close()
+    _todo, _missing = cc.plan(GALLERY, {"Details panel": _shot}, {})
+    check([g["file"] for g, _ in _todo] == ["images/03-why.png"]
+          and [m[0] for m in _missing] == ["images/02-who.png", "images/04-talents.png", "images/05-bags.png"]
+          and "--shot chat=PATH" in _missing[0][1],
+          "curseforge: cards are made for the screens the run holds; the others are named with what to do: %s" % _missing)
+    _todo, _missing = cc.plan(GALLERY, {}, {"chat": _shot}, only=["images/02-who.png"])
+    check([g["file"] for g, _ in _todo] == ["images/02-who.png"] and _missing == [],
+          "curseforge: a chat screenshot taken by hand makes its card; --only leaves the others alone")

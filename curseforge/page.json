@@ -1,0 +1,20 @@
+{
+  "projectId": 1846214,
+  "name": "AllSet",
+  "slug": "allset",
+  "summary": "The ready check that knows: who in your group isn't ready, and why, without asking anyone.",
+  "mainCategory": "Guild",
+  "additionalCategories": ["Bags & Inventory", "Chat & Communication", "Quests & Leveling"],
+  "license": "MIT License",
+  "allowDistribution": true,
+  "allowComments": false,
+  "unlisted": true,
+  "projectPages": false,
+  "sourceUrl": "https://github.com/holgua/wow-forever-addon-allset",
+  "issuesUrl": "https://github.com/holgua/wow-forever-addon-allset/issues",
+  "defaultRelations": [
+    {"slug": "pawn", "type": "optionalDependency"},
+    {"slug": "questie", "type": "optionalDependency"}
+  ],
+  "notOnPage": ["badge", "selftest", "WowUp"]
+}
