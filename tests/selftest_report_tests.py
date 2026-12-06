@@ -46,7 +46,7 @@ check(sr.LuaReader('A = { [1] = "a", [2] = "b" }').file() == {"A": ["a", "b"]},
 check(sr.text(RUN).split("\n")[0] == "AllSet self test: 2 passed, 1 failed, 1 skipped"
       and "Fail Bag window: Bag slot 3: no tooltip on hover" in sr.text(RUN).split("\n")
       and "Times: Details panel 12 ms" in sr.text(RUN).split("\n")
-      and sr.text(RUN).endswith("Screenshots: 1, in the game's Screenshots folder\nSync:\n" + "\n".join(RUN["sync"])),
+      and sr.text(RUN).endswith("Times: Details panel 12 ms\nSync:\n" + "\n".join(RUN["sync"])),
       "selftest report: the run as text, as the results window shows it, the sync report last")
 check(sr.parse_piece("FontString|110,770,300,790|OVERLAY|MEDIUM|6||Arin | Vale")["text"] == "Arin | Vale"
       and sr.parse_piece("broken") is None,
