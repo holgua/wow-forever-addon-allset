@@ -1,0 +1,54 @@
+[
+  {
+    "file": "images/01-hero.png",
+    "liveId": 2336752,
+    "featured": true,
+    "title": "AllSet",
+    "description": "Know who in your group isn't ready, and why, without asking. For leveling groups, dungeons and raids in WoW Forever."
+  },
+  {
+    "file": "images/02-who.png",
+    "title": "Who isn't ready?",
+    "description": "One line in chat names them, and why.",
+    "card": {
+      "kicker": "Who",
+      "headline": "Who isn't ready?",
+      "lead": "Type /allset and one chat line names everyone who isn't ready, and why.",
+      "shot": "chat",
+      "take": "The /allset chat line in a party of 5 with someone not ready: a screenshot of the chat frame, cut to the line"
+    }
+  },
+  {
+    "file": "images/03-why.png",
+    "title": "Why isn't someone ready?",
+    "description": "Any player's gear, talents, add-ons, food and bags in one panel.",
+    "card": {
+      "kicker": "Why",
+      "headline": "Why isn't someone ready?",
+      "lead": "Open any player's panel for their gear, talents, add-ons, food and bags.",
+      "shot": "Details panel"
+    }
+  },
+  {
+    "file": "images/04-talents.png",
+    "title": "Talents and the trainer",
+    "description": "Unspent talent points and the trees as the game draws them.",
+    "card": {
+      "kicker": "Why: talents",
+      "headline": "Unspent talent points",
+      "lead": "See a player's talent trees as the game draws them, with the points they haven't spent.",
+      "shot": "Talent window"
+    }
+  },
+  {
+    "file": "images/05-bags.png",
+    "title": "What's in their bags",
+    "description": "Click a Bags row to see what a player carries.",
+    "card": {
+      "kicker": "Why: bags",
+      "headline": "What's in their bags",
+      "lead": "Click a Bags row to see every bag and what is in it.",
+      "shot": "Bag window"
+    }
+  }
+]
