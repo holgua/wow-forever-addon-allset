@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "178-alpha", {
+        { "How ready, in numbers.", "Point at the readiness phrase in the details panel's header: a tooltip above it shows the score (\"Score 87%\") and each check that fails with its points, \"Bags 6 / 12\"." },
+    } },
     { "177-alpha", {
         { "Offline players at a glance.", "The details panel of an offline player shows their class medallion in grey and how long they have been offline (\"Offline for 28 min\"), instead of every row saying Unknown. Their portrait and side tab turn grey too." },
     } },
