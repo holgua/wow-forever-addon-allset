@@ -252,15 +252,17 @@ for _path in filter(None, _tracked):
 check(len(_tracked) > 100 and not _privacy, "privacy: no personal data or secrets in %d committed files" % len(_tracked),
       "; ".join("%s:%d %s %r" % f for f in _privacy[:20]))
 
-# Character names in the tests: made up, or the game's own words (spells, labels). A new name goes on this list once
+# Character names in the tests: made up, the game's own words (spells, labels), or a real one its player agreed to. A new name goes on this list once
 # you know it is not a real player's character.
 MADE_UP_NAMES = {
     "Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade", "Fen Ashgrove",
     "Fen Ashwood", "Gus Mudfoot", "Hal Greaves", "Hela Swiftarrow", "Lead Without", "Mana Muffin", "New Joiner",
-    "Solo Person", "Solo Wanderer", "Thorlas Verringtan", "Bare Slots",
+    "Solo Person", "Solo Wanderer", "Bare Slots",
     "Arcane Intellect", "Devotion Aura", "Entangling Roots", "Frost Nova", "Healing Touch", "Heroic Strike",
     "Ice Barrier", "Righteous Fury",
 }
+# Real characters allowed to stay public (Holger, 6 Dec 2026: Thorlas Verringtan is his, from the self test's probes)
+MADE_UP_NAMES |= {"Thorlas Verringtan"}
 _name_re = re.compile(r"""name ?= ?["']([A-Z][a-z]+ [A-Z][a-z']+)["']""")
 _test_names = set()
 for _path in filter(None, _tracked):
