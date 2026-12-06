@@ -4,7 +4,7 @@
   "slug": "allset",
   "summary": "The ready check that knows: who in your group isn't ready, and why, without asking anyone.",
   "mainCategory": "Guild",
-  "additionalCategories": ["Bags & Inventory", "Chat & Communication", "Quests & Leveling"],
+  "additionalCategories": ["Bags & Inventory", "Chat & Communication", "Quests & Leveling", "Raid Frames"],
   "license": "MIT License",
   "allowDistribution": true,
   "allowComments": false,
@@ -16,5 +16,5 @@
     {"slug": "pawn", "type": "optionalDependency"},
     {"slug": "questie", "type": "optionalDependency"}
   ],
-  "notOnPage": ["badge", "selftest", "WowUp"]
+  "notOnPage": ["selftest", "WowUp"]
 }
