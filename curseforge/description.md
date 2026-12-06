@@ -20,7 +20,7 @@ On the game's group frames, a round badge under each player's role icon shows wh
 
 A player isn't ready when:
 
-- an equipped item is close to breaking (below 30% durability)
+- their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows
 - they have unspent talent points
 - Pawn or Questie is missing or turned off
 - a Hunter is out of Ammo, a Warlock out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds
