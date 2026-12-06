@@ -172,7 +172,8 @@ function PR.NewTreePanel(o)
 
     local INNER = COL_W
     -- The character window's header: the player's round portrait over the top left corner, the name centred in gold,
-    -- the model's sub1, sub2 and sub3 lines below it (sub3 only when the model has one), in the game's own window (ButtonFrameTemplate) when it has it
+    -- the model's sub1, sub2 and sub3 lines below it (sub3 only when the model has one), in the game's own window
+    -- (ButtonFrameTemplate) when it has it
     f.title = Text(f, "GameFontNormalLarge", INNER - 24)
     local PORTRAIT, PORTRAIT_OUT, BOTTOM = 64, 12, PAD
     do
