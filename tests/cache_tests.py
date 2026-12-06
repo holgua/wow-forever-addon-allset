@@ -393,9 +393,11 @@ check(P.RowStatus(cira, "addons") == "here" and P.RowsArriving() == 0, "parts: s
 held = e.updatedAt
 arrive(parts[:1])
 check(P.RowsArriving() == 0 and e.updatedAt == held, "parts: a part of a row already held is ignored")
-check(not P.WantsRow(cira, "addons", e.fp) and not P.WantsRow(cira, "addons", "ZZZZZZ")
-      and not P.WantsRow("Player-1-99999999", "addons", "ZZZZZZ"),
-      "parts: not wanted: the row held, another version while the one announced is held, a player not in the group")
+check(not P.WantsRow(cira, "addons", e.fp) and not P.WantsRow("Player-1-99999999", "addons", "ZZZZZZ"),
+      "parts: not wanted: the row held, a player not in the group")
+check(P.WantsRow(cira, "addons", "ZZZZZZ"),
+      "parts: wanted: a version never announced, while the one announced is held (it may be the next one, its F "
+      "message still on its way)")
 
 # ---------------------------------------------------------------------------
 # C5. Players leaving, joining again, and late messages

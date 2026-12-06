@@ -24,6 +24,8 @@ local wanted = {}           -- [item] = { [guid] = true }: rows to ask for in th
 local askQueued = false
 PR.asksWaiting = 0          -- asks in the next batch (the tests)
 local records = {}          -- [guid] = { [item] = record }: see the top of this file
+local early = {}            -- [guid] = { [item] = { fp, value, at } }: a row that arrived before its announcement
+local EARLY_KEEP = 30
 
 local function Record(guid, item)
     local p = records[guid]
@@ -42,6 +44,9 @@ end
 function PR.ForgetAsksOf(inGroup)
     for guid in pairs(records) do
         if inGroup[guid] == nil then records[guid] = nil end
+    end
+    for guid in pairs(early) do
+        if inGroup[guid] == nil then early[guid] = nil end
     end
 end
 
@@ -166,12 +171,16 @@ function PR.StillToAsk(item, ids, queuedAt)
 end
 
 -- Whether a row heard on its way is worth keeping: from a player in the group, on a client that shows something, and
--- not one we hold already, nor another version while we hold the one announced (rows go to the whole group, so most
--- of what passes by is for someone else)
+-- not the one we hold already (rows go to the whole group), nor one announced before (older). Another version may be
+-- the next one, arriving before its announcement (PR.OnRow keeps it a while).
 function PR.WantsRow(guid, item, fp)
     if not PR.HasPlayer(guid) or not PR.hasChecked then return false end
-    local e = PR.Peek(guid, item)
-    return not (e and (e.fp == fp or (e.fp and e.fp == e.heard)))
+    local e, r = PR.Peek(guid, item), PR.SyncRecord(guid, item)
+    if e and e.fp == fp then return false end
+    for _, old in ipairs(r and r.older or {}) do
+        if old == fp then return false end
+    end
+    return true
 end
 
 -- Ask for every row this player announced that we don't hold yet, once per fingerprint (asked again if it doesn't come)
@@ -262,6 +271,14 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             pushed = pushed or {}
             pushed[item.name] = fp
         end
+        -- The fingerprint announced before this one: its rows still passing by are older, not worth keeping
+        local was = PR.Peek(guid, item.name)
+        if fp and was and was.heard and was.heard ~= fp then
+            local r = Record(guid, item.name)
+            r.older = r.older or {}
+            table.insert(r.older, 1, was.heard)
+            r.older[5] = nil
+        end
         -- An F message names only the items that changed (protocol 3): the others stay as they were
         if fp or (PR.Peek(guid, item.name) and not partial) then
             PR.SetHeard(guid, item.name, fp)
@@ -273,6 +290,15 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             -- like every row, only on a client that shows something.
             if fp and item.inline and PR.hasChecked and PR.PutRow(guid, item.name, fp, fp, "network") then
                 arrived = true
+            end
+            -- The row came before the message that announces it (messages overtake each other, or the owner sent it
+            -- to someone's ask just before): it is here
+            local x = fp and early[guid] and early[guid][item.name]
+            if x and x.fp == fp then
+                early[guid][item.name] = nil
+                if GetTime() - x.at < EARLY_KEEP and PR.hasChecked and PR.PutRow(guid, item.name, fp, x.value, "network") then
+                    arrived = true
+                end
             end
         end
     end
@@ -294,7 +320,14 @@ end
 function PR.OnRow(guid, item, fp, value)
     if not (PR.HasPlayer(guid) and PR.hasChecked) then return end     -- not in the group, or we show nothing
     local e = PR.Peek(guid, item)
-    if not e or fp ~= e.heard then return end
+    if not e or fp ~= e.heard then
+        -- Not announced (yet): kept a while, in case its announcement is still on its way (PR.OnFingerprints)
+        if not (e and e.fp == fp) then
+            early[guid] = early[guid] or {}
+            early[guid][item] = { fp = fp, value = value, at = GetTime() }
+        end
+        return
+    end
     local r = PR.SyncRecord(guid, item)
     if r and r.askStartFp == fp and r.askStartAt then              -- a row we asked for is here: how long it took
         PR.NoteRowTime(guid, item, GetTime() - r.askStartAt)

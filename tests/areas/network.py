@@ -438,3 +438,36 @@ gb14.PR.SendHello(); c14.run(3)
 k14 = [m for _, m, _ in c14.sent[start:] if is_kind(m, "K", "space")]
 check(gl14.PR.RowFp(B14, "space") == fp14 and not k14,
       "hello push: a hello announcing a change is followed by the row, nobody asks for it %r" % k14)
+
+# C15. A row that arrives before the message announcing it (messages overtake each other; the owner sent it to an ask
+# just before): kept for 30 s and applied when the announcement comes, nothing asked
+c15 = World(details_party())
+c15.check(LEAD); c15.settle(); c15.run(70)
+gb15, gl15 = c15.g(BORIN), c15.g(LEAD)
+B15 = c15.guid(BORIN)
+gb15.BAGS[0].free = 2; gb15.PR.RefreshFrequentRows()
+row15 = gb15.PR.OwnRow("space")
+for msg in gb15.PR.RowMessages("space", row15).values():
+    gl15.FIRE("CHAT_MSG_ADDON", "AllSet", msg, "PARTY", BORIN)
+check(gl15.PR.RowFp(B15, "space") != row15.fp, "early row: setup, a row not yet announced isn't applied")
+start = len(c15.sent)
+gl15.PR.OnFingerprints(B15, gl15.PR.DecodeFingerprints(gb15.PR.OwnFingerprints()), True, False, True)   # its F message
+c15.run(10)
+check(gl15.PR.RowFp(B15, "space") == row15.fp and not [m for _, m, _ in c15.sent[start:] if is_kind(m, "K", "space")],
+      "early row: applied when its F message comes, nothing asked")
+
+# C16. A check takes a player for No AllSet (every answer of theirs lost), but their messages keep arriving: the
+# leader asks them again, in a check of their own, and does not wait for their next hello
+c16 = World(addon_party()[:3])
+c16.check(LEAD); c16.settle(); c16.run(70)
+c16.loading.add(BORIN)
+c16.slash(LEAD, ""); c16.run(25)                                       # the check and its three asks again
+check(c16.look(LEAD, BORIN) == "missing", "no answer: setup, Borin is taken for No AllSet")
+c16.loading.discard(BORIN)
+start = len(c16.sent)
+gd16 = c16.g(BORIN).DURABILITY[5] or c16.g(BORIN).DURABILITY[1]   # a durability step: announced within 2 s
+gd16[1] = gd16[1] // 2; c16.fire(BORIN, "UPDATE_INVENTORY_DURABILITY"); c16.run(6)
+q16 = [wire(m)[1] for s_, m, _ in c16.sent[start:] if is_query(m)]
+check(c16.look(LEAD, BORIN) != "missing" and q16 and q16[0]["ids"] == c16.guid(BORIN)[-8:],
+      "no answer: his F message arrives, the leader asks him alone again, and he has AllSet %r %r"
+      % (c16.look(LEAD, BORIN), q16))

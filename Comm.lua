@@ -550,6 +550,10 @@ function PR.OnAddonMessage(text, _, sender)
     if not guid then return end                                -- not in the group (any more)
     -- Any message from another player's AllSet: it is still there (Core.lua watches for one that goes silent)
     if PR.HasPlayer(guid) then PR.Put(guid, "allset.heardAt", GetTime(), "network") end
+    -- ... also one a check took for No AllSet (its answers lost): asked again (Core.lua)
+    if kind ~= "H" and kind ~= "Q" and PR.Get(guid, "allset.state") == "no" and PR.HeardFromNoAllSet then
+        PR.HeardFromNoAllSet(guid)
+    end
     if protocol ~= PR.PROTOCOL then
         -- Another protocol: that player has AllSet, an older or a newer one; nothing is asked of them. Their query is
         -- answered: every AllSet from protocol 3 on reads the answer up to its fingerprints.

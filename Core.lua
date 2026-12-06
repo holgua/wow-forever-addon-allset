@@ -806,6 +806,16 @@ function PR.WatchSilence()
     if silent then PR.StartCheck(true, silent) end
 end
 
+-- A message from a player whose AllSet a check took for No AllSet (every answer of theirs lost, 6 Dec 2026: a lossy
+-- network in a raid of 40): ask them again, in a check of their own, as for one that went silent
+function PR.HeardFromNoAllSet(guid)
+    if not ((PR.typed or Leader()) and PR.GroupChannel()) then return end
+    if PR.inCombat or (PR.check and not PR.check.done) then return end
+    -- not while the check still asks again for the players who didn't answer (PR.QueryAgain)
+    if PR.check and GetTime() - PR.check.at < WAIT + ASK_AGAIN * (ASK_TIMES + 1) then return end
+    PR.StartCheck(true, { [guid] = true })
+end
+
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
