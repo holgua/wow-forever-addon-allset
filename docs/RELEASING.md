@@ -59,9 +59,9 @@ Upload a version only when Holger asks for that version. The workflow is `.githu
 
 Only when Holger names the version, from a Claude thread with his computer connected (the Claude app's built-in browser, signed in to CurseForge): the deployment skill, `.claude/skills/deploy/SKILL.md`. In short:
 
-1. `python scripts/curseforge_page.py ready <version> --live <live.json> --download`: the tag, its `CHANGELOG.md` heading, the GitHub zip holding that version, what is on CurseForge now, and whether the UI changed since (then new screenshots: `/allset selftest shots` in game, `python scripts/curseforge_cards.py <_forever_ folder>`).
+1. `python scripts/curseforge_page.py ready <version> --live <live.json> --download`: the tag, its `CHANGELOG.md` heading, the GitHub zip holding that version, what is on CurseForge now, the game version the file should get, whether the tag's `.pkgmeta` sends the relations, and whether the UI changed since (then new screenshots: `/allset selftest shots` in game, `python scripts/curseforge_cards.py --run <_forever_ folder>`).
 2. `python scripts/curseforge_page.py diff <live.json>`: every difference between `curseforge/` and the live page (`curseforge/read_live.js` reads it in the console).
-3. One approval card with the version, its file type and every page change. Nothing goes live before Holger's OK.
+3. One approval card with the version, its file type and every page change; Unlisted, comments and the name are only listed, never changed. Nothing goes live before Holger's OK, and the page is read again before the first change.
 4. The **Upload to CurseForge** workflow for that version (the packager sends the changelog, the game version WoW Forever and `.pkgmeta`'s relations), then the page changes in the console.
 5. Checks after publishing: the file in the console's Files list with its game version, type and relations, its review state until CurseForge approves it, and the public page.
 

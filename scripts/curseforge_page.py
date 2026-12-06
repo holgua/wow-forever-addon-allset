@@ -47,9 +47,13 @@ WHERE = {
     "gallery": "Media",
 }
 BRITISH = ["colour", "levelling", "licence", "recognise", "organise", "favourite", "centre", "armour"]
-# CurseForge file states seen in the console's file list: 8 was every file deleted on 2 Dec 2026 (the Files tab
-# showed none of them)
-DELETED = {8}
+# CurseForge file states that are not on the page: 5 rejected, 6 malware, 7 deleted, 8 archived (every file of
+# 2 Dec 2026 is 8, and the Files tab showed none of them)
+NOT_LIVE = {5, 6, 7, 8}
+# What the console shows but the deployment leaves alone unless Holger says so in the thread: going public, comments
+# and the name. The diff lists a difference here apart from the changes to approve.
+LEAVE_ALONE = ("name", "unlisted", "allowComments")
+VERSION_IN_FILE = re.compile(r"(?:^|AllSet-)((?:0\.)?\d+(?:-(?:alpha|beta))?)(?:-forever)?(?:\.zip)?$")
 # The files the gallery images are made from: a change here since the last deployment means new screenshots
 UI_PATHS = ["tests/visual/golden", "Media"]
 
@@ -185,25 +189,49 @@ def problems(page, gallery, description, cf=CF, pkgmeta=None):
 
 # ------------------------------------------------------------------------------------------------------------------
 # Description: the repo's Markdown against the live HTML, as the words a reader sees
+def _md_inline(t):
+    """One block's Markdown as the words a reader sees"""
+    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
+    t = re.sub(r"<(https?://[^>]+)>", r"\1", t)
+    parts = t.split("`")
+    for i in range(0, len(parts), 2):     # outside code spans only
+        x = parts[i].replace("**", "").replace("__", "")
+        x = re.sub(r"(?<![\w*])[*_]([^*_\s][^*_]*)[*_](?![\w*])", r"\1", x)
+        parts[i] = re.sub(r"\\(.)", r"\1", x)
+    return " ".join("".join(parts).split())
+
+
 def md_blocks(md):
-    """Markdown as the blocks of text a reader sees: one per paragraph, heading, list item and table row"""
-    out = []
+    """Markdown as the blocks of text a reader sees: one per paragraph (its lines joined), heading, list item, quote
+    and table row"""
+    out, para = [], []
+
+    def end():
+        if para:
+            out.append(_md_inline(" ".join(para)))
+            para.clear()
     for line in md.splitlines():
         t = line.strip()
         if not t or t.startswith("!["):
+            end()
             continue
         if re.match(r"^\|?\s*:?-{3,}", t):
+            end()
             continue
         if t.startswith("|"):
-            t = " ".join(c.strip() for c in t.strip("|").split("|"))
-        t = re.sub(r"^#{1,6}\s+", "", t)
-        t = re.sub(r"^(?:[-*+]|\d+\.)\s+", "", t)
-        t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
-        # Backslash escapes count outside code spans only; inside, a backslash is a backslash (a Windows path)
-        parts = t.replace("**", "").split("`")
-        t = "".join(x if i % 2 else re.sub(r"\\(.)", r"\1", x) for i, x in enumerate(parts))
-        out.append(" ".join(t.split()))
-    return out
+            end()
+            out.append(_md_inline(" ".join(c.strip() for c in t.strip("|").split("|"))))
+            continue
+        block = re.match(r"^(#{1,6}\s+|(?:[-*+]|\d+\.)\s+|>\s?)", t)
+        if block:
+            end()
+            para.append(t[block.end():])
+            if block.group(1).startswith("#"):
+                end()
+            continue
+        para.append(t)
+    end()
+    return [b for b in out if b]
 
 
 class _Text(html.parser.HTMLParser):
@@ -268,11 +296,15 @@ def diff(page, gallery, description, live, cf=CF):
     for key in ("name", "summary", "mainCategory", "license", "allowDistribution", "allowComments", "unlisted",
                 "projectPages", "sourceUrl"):
         if key in page and page[key] != live.get(key):
-            add(key, live.get(key), page[key])
+            add(key, live.get(key), page[key], "left alone" if key in LEAVE_ALONE else None)
     if sorted(page.get("additionalCategories", [])) != sorted(live.get("additionalCategories", [])):
         add("additionalCategories", sorted(live.get("additionalCategories", [])),
             sorted(page.get("additionalCategories", [])))
-    if _norm_rel(page.get("defaultRelations")) != _norm_rel(live.get("defaultRelations")):
+    unknown = [r for r in live.get("defaultRelations") or [] if not r.get("slug") or not r.get("type")]
+    if unknown:
+        add("defaultRelations", unknown, None, "the console answered relations read_live.js can't read: stop and "
+            "update read_live.js")
+    elif _norm_rel(page.get("defaultRelations")) != _norm_rel(live.get("defaultRelations")):
         add("defaultRelations", _norm_rel(live.get("defaultRelations")), _norm_rel(page.get("defaultRelations")))
     want, have = md_blocks(description), html_blocks(live.get("descriptionHtml"))
     if want != have or md_links(description) != html_links(live.get("descriptionHtml")):
@@ -306,11 +338,12 @@ def diff(page, gallery, description, live, cf=CF):
 
 
 def diff_markdown(changes):
-    """The changes as a Markdown list for the approval card, one line each (the description's lines under it)"""
-    if not changes:
-        return "The live page matches the repo."
-    lines = []
-    for c in changes:
+    """The changes to approve as a Markdown list, one line each (the description's lines under it), then apart from
+    them the differences left alone (LEAVE_ALONE), which are never part of an approval"""
+    todo = [c for c in changes if c.get("note") != "left alone"]
+    alone = [c for c in changes if c.get("note") == "left alone"]
+    lines = [] if todo else ["The live page matches the repo."]
+    for c in todo:
         if c["field"] == "description":
             lines.append("- **%s**: the text differs:" % c["where"])
             lines += ["    %s" % l for l in c["note"].splitlines()]
@@ -318,21 +351,57 @@ def diff_markdown(changes):
             lines.append("- **%s**: %s%s" % (c["where"], c["note"],
                          "" if c["live"] is None or c["repo"] is None else ": %r to %r" % (c["live"], c["repo"])))
         else:
-            lines.append("- **%s**: %s to %s" % (c["where"], json.dumps(c["live"]), json.dumps(c["repo"])))
+            lines.append("- **%s**: %s to %s%s" % (c["where"], json.dumps(c["live"]), json.dumps(c["repo"]),
+                                                  " (%s)" % c["note"] if c.get("note") else ""))
+    if alone:
+        lines.append("")
+        lines += ["Left alone (only when Holger says): %s is %s here, %s in page.json" % (
+            c["where"], json.dumps(c["live"]), json.dumps(c["repo"])) for c in alone]
     return "\n".join(lines)
 
 
 # ------------------------------------------------------------------------------------------------------------------
 # Can a version be deployed
-def deployed_version(live):
-    """The newest version on CurseForge that isn't deleted, from the live file list ("0.5-alpha-forever" is
-    0.5-alpha), or None"""
-    for f in live.get("files", []):
-        if f.get("status") in DELETED:
-            continue
-        name = f.get("displayName") or ""
-        return re.sub(r"-forever$", "", name) or None
+def file_version(f):
+    """The version of a file in the console's list ("0.5-alpha-forever", "AllSet-157-beta-forever.zip"), or None"""
+    for name in (f.get("displayName"), f.get("fileName")):
+        m = VERSION_IN_FILE.search(name or "")
+        if m:
+            return m.group(1)
     return None
+
+
+def live_versions(live):
+    """Every version on CurseForge that is on the page (not rejected, deleted or archived), newest first"""
+    return [v for v in (file_version(f) for f in live.get("files", []) if f.get("status") not in NOT_LIVE) if v]
+
+
+def deployed_version(live):
+    """The newest version on CurseForge, or None"""
+    v = live_versions(live)
+    return v[0] if v else None
+
+
+def live_check(text):
+    """live.json as read_live.js wrote it ({"payload", "sha256"}): the payload, or raises ValueError when the file
+    isn't what the browser returned (a character lost or changed on the way)"""
+    import hashlib
+    d = json.loads(text)
+    if not isinstance(d, dict) or "payload" not in d or "sha256" not in d:
+        raise ValueError("not what read_live.js returns: no payload and sha256")
+    body = json.dumps(d["payload"], ensure_ascii=False, separators=(",", ":"))
+    if hashlib.sha256(body.encode("utf-8")).hexdigest() != d["sha256"]:
+        raise ValueError("the payload's sha256 doesn't match: read the live page again and save it unchanged")
+    return d["payload"]
+
+
+def game_version(toc_text):
+    """The WoW Forever client an interface number stands for (## Interface: 16001 is 1.60.1), or None"""
+    m = re.search(r"^## Interface:\s*(\d+)", toc_text, re.M)
+    if not m:
+        return None
+    n = int(m.group(1))
+    return "%d.%d.%d" % (n // 10000, n // 100 % 100, n % 100)
 
 
 def git(*args):
@@ -384,11 +453,22 @@ def ready(version, live=None, download=False, fetch=None):
             problems_ += ["%s: %s" % (url, p) for p in zip_problems(data, version)]
         except Exception as e:  # noqa: BLE001 - any failure to download stops the deployment
             problems_.append("%s doesn't download yet (%s): the release run may still be uploading it" % (url, e))
+    rel = git("show", "refs/tags/%s:.pkgmeta" % version)
+    if rel is not None:
+        missing = sorted(set(pkgmeta_relations(open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8").read()))
+                         - set(pkgmeta_relations(rel)))
+        if missing:
+            notes.append("Relations: %s's .pkgmeta doesn't send %s; set them on the file's page after the upload" % (
+                version, ", ".join(missing)))
+    toc = git("show", "refs/tags/%s:AllSet.toc" % version)
+    if toc:
+        notes.append("Game version expected on the file: WoW Forever %s" % game_version(toc))
     if live is not None:
         last = deployed_version(live)
         notes.append("On CurseForge now: %s" % (last or "no file"))
-        if last == version:
-            problems_.append("%s is already on CurseForge" % version)
+        if version in live_versions(live):
+            notes.append("Already uploaded: %s is on CurseForge, so only the page changes are left (never upload it "
+                         "again)" % version)
         ui = changed_ui(last, version)
         if ui is None:
             notes.append("Screenshots: can't tell what changed since %s, so take new ones" % (last or "the start"))
@@ -422,7 +502,11 @@ def main(argv=None):
     live = None
     if getattr(a, "live", None):
         with open(a.live, encoding="utf-8") as f:
-            live = json.load(f)
+            try:
+                live = live_check(f.read())
+            except ValueError as e:
+                print("%s: %s" % (a.live, e))
+                return 2
     if a.cmd == "diff":
         changes = diff(*load(), live)
         print(json.dumps(changes, indent=2) if a.json else diff_markdown(changes))

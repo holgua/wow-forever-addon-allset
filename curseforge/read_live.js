@@ -1,7 +1,9 @@
-// Reads AllSet's live CurseForge settings in the authors console, for `python scripts/curseforge_page.py diff`.
-// Run in the Claude app's built-in browser, signed in, on any page of https://authors.curseforge.com (the
-// console's own read endpoints, with Holger's sign-in; nothing is written). The result is one JSON object: save it
-// as the live file. Read only: the skill never writes through these endpoints, only through the console's forms.
+// Reads AllSet's live CurseForge settings in the authors console, for `python scripts/curseforge_page.py`.
+// Run the whole file as it is (Claude_Browser__javascript_tool) in the Claude app's built-in browser, signed in, on
+// any page of https://authors.curseforge.com: the console's own read endpoints, with Holger's sign-in; nothing is
+// written. Its value is one JSON string, {"payload": {...}, "sha256": "..."}: save it unchanged as live.json. The
+// script checks the sha256, so a character lost or changed on the way is caught. Read only: the skill never writes
+// through these endpoints, only through the console's forms.
 (async () => {
   const P = "1846214";
   const range = (n) => "&range=%5B0%2C" + n + "%5D&sort=%5B%22id%22%2C%22DESC%22%5D";
@@ -24,7 +26,7 @@
   const catName = (list, id) => (list.find((c) => c.value === id) || { name: "id " + id }).name;
   const lic = licenseTypes.find((l) => l.id === license.licenseId);
   const releaseType = { 1: "release", 2: "beta", 3: "alpha" };
-  return {
+  const payload = {
     readAt: new Date().toISOString(),
     name: project.name,
     slug: project.slug,
@@ -42,17 +44,24 @@
     socialLinks: (social.links || []).map((l) => l.url || l.link || JSON.stringify(l)),
     descriptionType: desc.DescriptionType,
     descriptionHtml: desc.Description,
+    // The console's relation fields aren't known yet (none was set on 6 Dec 2026): a slug or type it can't find is
+    // null, and the diff then stops and asks for this script to be updated from "raw"
     defaultRelations: (Array.isArray(relations) ? relations : relations.data || []).map((r) => ({
       slug: r.slug || r.projectSlug || r.relatedProjectSlug || (r.project && r.project.slug) || null,
       name: r.name || r.projectName || (r.project && r.project.name) || null,
-      type: r.relationType || r.type || null,
+      type: (typeof (r.relationType || r.type) === "string" ? r.relationType || r.type : null),
+      raw: r,
     })),
     gallery: (Array.isArray(images) ? images : []).sort((a, b) => a.displayIndex - b.displayIndex).map((i) => ({
       id: i.id, title: i.title, description: i.description, url: i.url, featured: i.isFeatured,
     })),
     files: (Array.isArray(files) ? files : []).map((f) => ({
       id: f.id, fileName: f.fileName, displayName: f.displayName, releaseType: releaseType[f.releaseType] || f.releaseType,
-      status: f.status, date: f.dateCreated, gameVersions: (f.gameVersions || []).map((v) => v.Label),
+      status: f.status, date: f.dateCreated, gameVersions: (f.gameVersions || []).map((v) => v.Label || v.label),
     })),
   };
-})();
+  const body = JSON.stringify(payload);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
+  const sha256 = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return JSON.stringify({ payload, sha256 });
+})()

@@ -194,3 +194,79 @@ with tempfile.TemporaryDirectory() as _d:
     _todo, _missing = cc.plan(GALLERY, {}, {"chat": _shot}, only=["images/02-who.png"])
     check([g["file"] for g, _ in _todo] == ["images/02-who.png"] and _missing == [],
           "curseforge: a chat screenshot taken by hand makes its card; --only leaves the others alone")
+
+# --- After the review (6 Dec 2026) --------------------------------------------------------------------------------
+check(cp.file_version({"displayName": "0.5-alpha-forever"}) == "0.5-alpha"
+      and cp.file_version({"displayName": "", "fileName": "AllSet-157-beta-forever.zip"}) == "157-beta"
+      and cp.file_version({"fileName": "AllSet-160-forever.zip"}) == "160"
+      and cp.file_version({"displayName": "something else"}) is None,
+      "curseforge: a file's version from its display name or file name, with or without AllSet- and -forever")
+_files = {"files": [{"displayName": "160-beta-forever", "status": 5}, {"displayName": "159-beta-forever", "status": 7},
+                    {"displayName": "158-beta-forever", "status": 4}, {"displayName": "150-forever", "status": 4},
+                    {"displayName": "0.5-alpha-forever", "status": 8}]}
+check(cp.live_versions(_files) == ["158-beta", "150"] and cp.deployed_version(_files) == "158-beta",
+      "curseforge: rejected (5), deleted (7) and archived (8) files are not on CurseForge; every other one is")
+_p, _n = cp.ready("150", live=_files)
+check(not any("already" in p for p in _p) and any(n.startswith("Already uploaded: 150") for n in _n),
+      "curseforge: a version already on CurseForge (an older one too) is a note, so a run cut off after the upload "
+      "can still bring the page in step: %s %s" % (_p, _n))
+_alone = cp.diff(dict(PAGE, unlisted=True), GALLERY[:1], DESCRIPTION, dict(_same, unlisted=False, allowComments=True))
+_md = cp.diff_markdown(_alone)
+check([c["note"] for c in _alone] == ["left alone", "left alone"]
+      and _md.startswith("The live page matches the repo.\n\nLeft alone (only when Holger says): General: Allow "
+                         "Comments is true here, false in page.json"),
+      "curseforge: Unlisted and comments that differ are listed apart, never as a change to approve: %r" % _md)
+_unk = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, dict(_same, defaultRelations=[{"slug": None, "type": None, "raw": {"id": 9}}]))
+check(len(_unk) == 1 and "can't read" in _unk[0]["note"],
+      "curseforge: relations read_live.js can't read stop the diff instead of being changed: %s" % _unk)
+check(cp.md_blocks("One line\nand its next line.\n\n> A *quote* with __bold__ and <https://x.example>\n\n- item\n  goes on")
+      == ["One line and its next line.", "A quote with bold and https://x.example", "item goes on"],
+      "curseforge: a paragraph's lines join, quotes, emphasis and autolinks read as their words")
+check(cp.md_blocks("`a_b_c` and *x* and 2*3*4") == ["a_b_c and x and 2*3*4"],
+      "curseforge: emphasis markers inside code or between digits stay")
+check(cp.game_version("## Interface: 16001\n") == "1.60.1" and cp.game_version("## Interface: 16100") == "1.61.0"
+      and cp.game_version("no") is None,
+      "curseforge: the game version a file should get, from ## Interface")
+import hashlib as _hl
+_payload = {"summary": "Ünïcode – ‘quotes’", "n": [1, 1.5, None, True]}
+_body = json.dumps(_payload, ensure_ascii=False, separators=(",", ":"))
+_good = json.dumps({"payload": _payload, "sha256": _hl.sha256(_body.encode("utf-8")).hexdigest()}, indent=2)
+check(cp.live_check(_good) == _payload, "curseforge: live.json whose sha256 matches is read, spaces don't matter")
+for _bad in (_good.replace("quotes", "qoutes"), json.dumps(_payload)):
+    try:
+        cp.live_check(_bad)
+        check(False, "curseforge: a changed or unsigned live.json is refused")
+    except ValueError:
+        check(True, "curseforge: a changed or unsigned live.json is refused")
+with tempfile.TemporaryDirectory() as _d:
+    _live = os.path.join(_d, "live.json")
+    with open(_live, "w") as _f:
+        _f.write(_good.replace("quotes", "qoutes"))
+    _out = io.StringIO()
+    import contextlib as _cl
+    with _cl.redirect_stdout(_out):
+        _rc = cp.main(["diff", _live])
+    check(_rc == 2 and "sha256" in _out.getvalue(), "curseforge: diff refuses a live.json that changed on the way")
+    with _cl.redirect_stdout(io.StringIO()):
+        check(cp.main(["check"]) == 0 and cp.main(["ready", "nope"]) == 1,
+              "curseforge: check exits 0 on the repo, ready 1 on a version that isn't one")
+check(cc.parse_shot("chat=/tmp/a.png") == ("chat", "/tmp/a.png", None)
+      and cc.parse_shot("chat=C:/x.png:10,20,300,80") == ("chat", "C:/x.png", (10, 20, 300, 80)),
+      "curseforge: a hand-taken shot with or without the box to cut")
+for _bad in ("chat", "chat=/a.png:300,20,10,80"):
+    try:
+        cc.parse_shot(_bad)
+        check(False, "curseforge: a --shot without = or with a box the wrong way round is refused: %s" % _bad)
+    except ValueError:
+        check(True, "curseforge: a --shot without = or with a box the wrong way round is refused")
+with tempfile.TemporaryDirectory() as _d:
+    _saved = os.path.join(_d, "AllSet.lua")
+    with open(_saved, "w") as _f:
+        _f.write(saved_variables_text({"AllSetSelfTest": {
+            "header": {"date": "2026-12-06 20:15:00", "started": 1000000, "uiSize": "1600 x 900"},
+            "screens": [{"name": "Details panel", "shot": 1, "at": 1000004, "rect": [1, 1, 2, 2]},
+                        {"name": "Bag window", "shot": 1, "at": 1000030, "rect": [1, 1, 2, 2]}]}}))
+    check(cc.needed(_saved, ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120526_101504.jpg", "notes.txt",
+                             "WoWScrnShot_120626_201530.jpg", ""])
+          == ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"],
+          "curseforge: only the screenshots the run took are staged, by their time")

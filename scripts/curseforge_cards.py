@@ -3,12 +3,17 @@
 
 Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
 screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
-(`/allset selftest shots`, cut to its screen by scripts/selftest_report.py) or, for "chat", one Holger takes by hand.
+(`/allset selftest shots`, cut to its screen by scripts/selftest_report.py) or, for "chat", one Holger takes by hand,
+cut with --shot chat=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels).
 
-Run:  python scripts/curseforge_cards.py <_forever_ folder or AllSet.lua> [--shot chat=PATH] [--only FILE ...]
-      [--out DIR]
-It writes each card's page and picture to DIR (default curseforge/images/ in the repo, where gallery.json
-points), and prints which cards it couldn't make and why. Needs pillow and Playwright (node).
+Run:  python scripts/curseforge_cards.py --needed AllSet.lua NAMES.txt
+          which of the screenshots named in NAMES.txt (one file name per line, as device_list_dir lists the game's
+          Screenshots folder) the last run took: stage only those
+      python scripts/curseforge_cards.py [--run <_forever_ folder or AllSet.lua>] [--shot chat=PATH[:L,T,R,B]]
+          [--only FILE ...] [--out DIR]
+          makes the cards into DIR (default curseforge/, as gallery.json says) and names each one it couldn't make
+Needs pillow, node and Playwright (`require('playwright')` must resolve: in the cloud container it does; elsewhere
+`npm install playwright` in the working folder).
 """
 import argparse
 import html
@@ -84,25 +89,65 @@ def plan(gallery, crops, manual, only=None):
         if shot and os.path.exists(shot):
             todo.append((g, shot))
         elif card["shot"] == "chat" or card["shot"] in manual:
-            missing.append((g["file"], "take it by hand and pass --shot %s=PATH: %s" % (card["shot"], card.get("take", ""))))
+            missing.append((g["file"], "take it by hand and pass --shot %s=PATH:LEFT,TOP,RIGHT,BOTTOM: %s" % (
+                card["shot"], card.get("take", ""))))
         else:
-            missing.append((g["file"], "no %s screenshot in the run: run /allset selftest shots with that screen "
-                                       "open-able (in a group for another player's panel)" % card["shot"]))
+            missing.append((g["file"], "no %s screenshot in the run (--run): run /allset selftest shots in a group, "
+                                       "then /reload" % card["shot"]))
     return todo, missing
+
+
+def needed(saved_path, names):
+    """The screenshot file names the run in saved_path took, out of names (only the base names count)"""
+    import selftest_report as sr
+    run = sr.read_saved(saved_path).get("AllSetSelfTest")
+    if not isinstance(run, dict):
+        return []
+    return sorted(os.path.basename(f) for f in sr.match_shots(run, [n.strip() for n in names if n.strip()]).values())
+
+
+def parse_shot(arg):
+    """"chat=PATH" or "chat=PATH:L,T,R,B" as (name, path, box or None); ValueError for anything else"""
+    if "=" not in arg:
+        raise ValueError("--shot %r: write NAME=PATH, such as chat=/tmp/chat.png" % arg)
+    name, rest = arg.split("=", 1)
+    m = __import__("re").match(r"^(.*?)(?::(\d+),(\d+),(\d+),(\d+))?$", rest)
+    box = tuple(int(x) for x in m.groups()[1:]) if m.group(2) else None
+    if box and (box[2] <= box[0] or box[3] <= box[1]):
+        raise ValueError("--shot %r: the box is LEFT,TOP,RIGHT,BOTTOM with RIGHT > LEFT and BOTTOM > TOP" % arg)
+    return name, m.group(1), box
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make the CurseForge gallery cards from in-game screenshots")
-    ap.add_argument("where", help="the WoW Forever folder (_forever_), or AllSet.lua")
-    ap.add_argument("--shot", action="append", default=[], help="NAME=PATH, a screenshot taken by hand (chat)")
+    ap.add_argument("--needed", nargs=2, metavar=("ALLSET_LUA", "NAMES_TXT"))
+    ap.add_argument("--run", help="the WoW Forever folder (_forever_), or AllSet.lua, of a /allset selftest shots run")
+    ap.add_argument("--shot", action="append", default=[], help="NAME=PATH[:L,T,R,B], a screenshot taken by hand")
     ap.add_argument("--only", nargs="*", help="only these gallery files (images/03-why.png)")
     ap.add_argument("--out", default=None, help="where the pictures go (default: curseforge/, as gallery.json says)")
     a = ap.parse_args(argv)
+    if a.needed:
+        with open(a.needed[1], encoding="utf-8") as f:
+            print("\n".join(needed(a.needed[0], f.read().splitlines())))
+        return 0
     with open(os.path.join(CF, "gallery.json"), encoding="utf-8") as f:
         gallery = json.load(f)
     work = tempfile.mkdtemp(prefix="allset-cards-")
-    crops = screen_crops(a.where, work)
-    manual = dict(s.split("=", 1) for s in a.shot)
+    crops = screen_crops(a.run, work) if a.run else {}
+    manual = {}
+    for arg in a.shot:
+        try:
+            name, path, box = parse_shot(arg)
+        except ValueError as e:
+            print(e)
+            return 2
+        if box:
+            from PIL import Image
+            with Image.open(path) as im:
+                cut = os.path.join(work, "manual-%s.png" % name)
+                im.convert("RGB").crop(box).save(cut)
+            path = cut
+        manual[name] = path
     todo, missing = plan(gallery, crops, manual, a.only)
     css = os.path.join(CF, "cards", "common.css")
     jobs = []
@@ -110,7 +155,7 @@ def main(argv=None):
         page = os.path.join(work, os.path.basename(g["file"]) + ".html")
         with open(page, "w", encoding="utf-8") as f:
             f.write(card_html(g["card"], os.path.abspath(shot), css))
-        out = os.path.join(a.out or CF, g["file"] if not a.out else os.path.basename(g["file"]))
+        out = os.path.join(a.out, os.path.basename(g["file"])) if a.out else os.path.join(CF, g["file"])
         os.makedirs(os.path.dirname(out), exist_ok=True)
         jobs.append((page, out))
     if jobs:

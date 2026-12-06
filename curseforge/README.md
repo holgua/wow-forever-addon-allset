@@ -10,7 +10,7 @@ The CurseForge page as it should be: [curseforge.com/wow/addons/allset](https://
 | `images/` | The gallery images, 1600 x 900 PNG. `01-hero.png` is drawn by hand; the others are cards from in-game screenshots (`scripts/curseforge_cards.py`) | Gallery |
 | `logo.png` | The project's avatar, 400 x 400 PNG: the add-on's own icon | Next to the name everywhere |
 | `cards/common.css` | The cards' look | |
-| `read_live.js` | Reads the live settings in the authors console (read only), for `scripts/curseforge_page.py diff` | |
+| `read_live.js` | Reads the live settings in the authors console (read only) and returns them with their SHA-256, so `scripts/curseforge_page.py` can tell that `live.json` arrived unchanged | |
 
 Relations go to CurseForge two ways and say the same: `.pkgmeta`'s `optional-dependencies` with every uploaded file, `page.json`'s `defaultRelations` in the console for files uploaded by hand. `python scripts/curseforge_page.py check` (run by the tests) checks all of it.
 
