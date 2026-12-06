@@ -138,7 +138,8 @@ local function AddOnsGroup(guid)
 end
 
 -- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row
--- opens it (not the Last class trainer visit row, Holger, 6 Dec 2026) (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
+-- opens it (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
+-- The Last class trainer visit row takes no click (Holger, 6 Dec 2026).
 local TALENTS_TIP = { item = "talents", title = "Talent trees" }
 PR.TALENTS_TIP = TALENTS_TIP
 
