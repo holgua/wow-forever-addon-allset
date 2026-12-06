@@ -1,5 +1,9 @@
 # AllSet
 
+## 176-alpha
+
+- **Talent window of a player below level 10.** It says "No talents before level 10" instead of "Checking..." for ever; a player whose AllSet doesn't answer shows "Unknown, no answer".
+
 ## 175-alpha
 
 - **Why a badge shows Not ready for a missing reagent.** The details panel's Consumables end with the class reagent: Ammo, Soul Shard, Ankh or Rebirth seeds, "None" in red when the player carries none.
