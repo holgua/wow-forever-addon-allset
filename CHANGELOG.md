@@ -1,5 +1,9 @@
 # AllSet
 
+## 153-alpha
+
+- **One row for the class trainer.** In the details panel, Last class trainer visit and Spells to learn are now one row, Spells to learn: *7*, or *7, 2 new* in red when trainer spells came in after the last visit. Hover it for the level of that visit, then the spells.
+
 ## 152-alpha
 
 - **Only Unspent talent points opens the talent trees.** Clicking Last class trainer visit in the details panel does nothing now, and the row no longer gets the gold outline.
