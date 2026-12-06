@@ -75,6 +75,7 @@ check(any("by hand" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
       "curseforge: a chat screenshot says what to take by hand")
 _g = copy.deepcopy(GALLERY)
 _g[2].pop("card")
+_g[2]["file"] = "images/99-not-there.png"
 check(any("no card" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
       "curseforge: a gallery image that doesn't exist and has no card to make it from is refused")
 _g = copy.deepcopy(GALLERY) + [dict(GALLERY[0])]
@@ -125,8 +126,10 @@ check("-/allset debug Everything AllSet knows about your target, or about you" i
 _gal = [c["note"] for c in _d if c["field"] == "gallery"]
 check(any(n.startswith("title of images/01-hero.png") for n in _gal)
       and sum(n.startswith("upload ") for n in _gal) == 4
-      and all("not made yet" in n for n in _gal if n.startswith("upload ")),
-      "curseforge: the banner's title is matched by its live id and changed, the four cards not made yet are named: %s" % _gal)
+      and all(("not made yet" in n) != os.path.exists(os.path.join(REPO, "curseforge", g["file"]))
+              for g in GALLERY[1:] for n in _gal if n.startswith("upload " + g["file"] + ":")),
+      "curseforge: the banner's title is matched by its live id and changed, the four cards are uploaded, those not "
+      "made yet named so: %s" % _gal)
 _same = dict(LIVE, sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
              gallery=[{"id": 2336752, "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
 _same["descriptionHtml"] = LIVE_HTML.replace(
