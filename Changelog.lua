@@ -5,6 +5,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "174-alpha", {
+        { "", "The badge on each group frame now sits centred under the role icon, its ring overlapping the icon's by about a pixel." },
+    } },
     { "173-alpha", {
         { "The readiness phrase has its own line.", "The details panel's header shows where the player is, then how ready below it (\"Westfall\", \"As ready as it gets\")." },
     } },
