@@ -113,6 +113,17 @@ class Canvas:
                 d.line([b[0] + 3 * S, b[1] + 3 * S, b[2] - 3 * S, b[3] - 3 * S], fill=WHITE, width=S)
                 d.line([b[0] + 3 * S, b[3] - 3 * S, b[2] - 3 * S, b[1] + 3 * S], fill=WHITE, width=S)
             self.layer(x, a)
+        elif n["name"].endswith(".ScrollBar"):          # the game's scroll bar (UIPanelScrollFrameTemplate): its track
+            self.layer(lambda d: d.rectangle(b, fill=(20, 18, 16, 230), outline=(70, 60, 45), width=S // 2 or 1), a)
+        elif n["name"].endswith((".ScrollUpButton", ".ScrollDownButton")):     # its buttons: a gold arrow
+            up = n["name"].endswith(".ScrollUpButton")
+
+            def arrow(d):
+                d.rectangle(b, fill=(60, 15, 10), outline=(150, 120, 60), width=S // 2 or 1)
+                cx, cy, r = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2, (b[3] - b[1]) // 4
+                tip, base = (cy - r, cy + r) if up else (cy + r, cy - r)
+                d.polygon([(cx, tip), (cx - r - S, base), (cx + r + S, base)], fill=GOLD)
+            self.layer(arrow, a)
         elif n["name"].endswith(".Inset"):
             self.layer(lambda d: d.rectangle(b, fill=(14, 12, 10, 220), outline=(70, 60, 45), width=S), a)
         elif n.get("kind") == "PlayerModel" and n.get("modelUnit"):
