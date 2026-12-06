@@ -509,10 +509,100 @@ Step({ name = "Changelog window",
         CheckFrame("Changelog window", PR.changelogWindow)
         Screen("Changelog window", PR.changelogWindow)
         CheckMouse("Changelog window", PR.changelogWindow)
+    end })
+
+-- Its stages (6 Dec 2026): the game's header, only the newest open, a click on its header closes and opens it again,
+-- and with every stage open the list scrolls to the last change. Each waits for the list, which the game lays out
+-- again on its next frame. The window is left as it was: the stages as on opening, closed if it was closed.
+local function ChangelogStages()
+    local box = PR.changelogWindow.ScrollBox
+    local dp = box and box:GetDataProvider()
+    return dp and dp:GetRootNode():GetNodes() or {}, box
+end
+local function ChangelogFrame(match)
+    local _, box = ChangelogStages()
+    for _, fr in ipairs(box and box:GetFrames() or {}) do
+        if fr:IsVisible() and match(fr) then return fr end
+    end
+end
+local function HeaderOf(node) return ChangelogFrame(function(fr) return fr.treeNode == node end) end
+local function ChangeOf(node) return ChangelogFrame(function(fr) return fr.allsetNode == node end) end
+local function ShowsOpen(node)
+    local b = HeaderOf(node)
+    local icon = b and b.StateIcon and b.StateIcon.GetAtlas and b.StateIcon:GetAtlas()
+    local first = node:GetNodes()[1]
+    return first and ChangeOf(first) ~= nil and (icon == nil or icon == "common-button-list-minus")
+end
+local function ShowsClosed(node)
+    local b = HeaderOf(node)
+    local icon = b and b.StateIcon and b.StateIcon.GetAtlas and b.StateIcon:GetAtlas()
+    local first = node:GetNodes()[1]
+    return b ~= nil and not (first and ChangeOf(first)) and (icon == nil or icon == "common-button-list-plus")
+end
+
+Step({ name = "Changelog stages",
+    check = function()
+        local f = PR.changelogWindow
+        Report(f.gameHeader, f.gameHeader and "Changelog stages: the game's header (Statistics tab)"
+            or "Changelog stages: the plain header, the game has no StatisticsHeaderTemplate")
+        local stages = ChangelogStages()
+        if #stages == 0 then return Skip("Changelog stages: no changelog") end
+        local closed = 0
+        for i = 2, #stages do if stages[i]:IsCollapsed() then closed = closed + 1 end end
+        local ok = not stages[1]:IsCollapsed() and closed == #stages - 1 and ShowsOpen(stages[1])
+        Report(ok, ok and ("Changelog stages: the newest open, the other %d closed"):format(#stages - 1)
+            or ("Changelog stages: the newest %s, %d of %d others closed"):format(
+                stages[1]:IsCollapsed() and "closed" or "open", closed, #stages - 1))
+        local b = HeaderOf(stages[1])     -- the newest's: at the top; the others may be below the window's edge
+        if not b then run.clStage = nil; return Report(false, "Changelog stages: the newest stage's header isn't shown") end
+        run.clStage = stages[1]
+        b:Click()
+    end })
+Step({ name = "Changelog stage closed",
+    ready = function() return not run.clStage or ShowsClosed(run.clStage) end,
+    timeout = function() Report(false, "Changelog stages: a click on an open stage's header didn't close it") end,
+    check = function()
+        if not run.clStage then return end
+        Report(true, "Changelog stages: a click on an open stage's header closes it")
+        local b = HeaderOf(run.clStage)
+        if b then b:Click() end
+    end })
+Step({ name = "Changelog stage opened",
+    ready = function() return not run.clStage or ShowsOpen(run.clStage) end,
+    timeout = function() Report(false, "Changelog stages: a click on a closed stage's header didn't open it") end,
+    check = function()
+        if run.clStage then Report(true, "Changelog stages: a click on a closed stage's header opens it") end
+        local stages = ChangelogStages()
+        for _, node in ipairs(stages) do node:SetCollapsed(false) end
+        local last = stages[#stages]
+        run.clLast = last and last:GetNodes()[#last:GetNodes()]
+        run.clScrolled = false
+    end })
+Step({ name = "Changelog scrolled",
+    ready = function()
+        if not run.clLast then return true end
+        local _, box = ChangelogStages()
+        if not run.clScrolled and box:HasScrollableExtent() then box:ScrollToEnd(true); run.clScrolled = true end
+        return ChangeOf(run.clLast) ~= nil
+    end,
+    timeout = function() Report(false, "Changelog scrolled: the last change didn't come into view with every stage open") end,
+    check = function()
+        if not run.clLast then return Skip("Changelog scrolled: no changelog") end
+        local f = PR.changelogWindow
+        local rl, rb = Rect(ChangeOf(run.clLast)), Rect(f.ScrollBox)
+        local inView = rl and rb and Inside(rl, rb, 1)
+        local bar = f.ScrollBar:IsVisible() and true or false
+        local ok = inView and bar == (run.clScrolled and true or false)
+        Report(ok, ok and ("Changelog scrolled: every stage open, %s"):format(run.clScrolled
+                and "the scroll bar shown, the last change in view at the end" or "all of it fits, no scroll bar")
+            or ("Changelog scrolled: the last change %s, the scroll bar %s, the list %s"):format(
+                inView and "in view" or "outside the list", bar and "shown" or "hidden",
+                run.clScrolled and "scrolls" or "fits"))
+        CheckFrame("Changelog window, scrolled", f)
     end,
     after = function()
-        if not run.changelogWas then PR.HideChangelog() end
-        run.changelogWas = nil
+        if run.changelogWas then PR.RefreshChangelog() else PR.HideChangelog() end
+        run.changelogWas, run.clStage, run.clLast, run.clScrolled = nil, nil, nil, nil
     end })
 
 -- Probes: what the game answers to the questions the fake client can only assume (docs/TESTING.md, "Not covered by
