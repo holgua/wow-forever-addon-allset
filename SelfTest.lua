@@ -688,6 +688,8 @@ local function Header()
     h.uiSize = UIParent and ("%d x %d"):format(Round(UIParent:GetWidth()), Round(UIParent:GetHeight())) or "?"
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
     h.group = n == 0 and "alone" or (IsInRaid and IsInRaid() and ("raid of %d"):format(n) or ("party of %d"):format(n))
+    -- Alone, and before any panel was opened, the cache doesn't hold you yet: read yourself first (found 6 Dec 2026: "Level ? ?")
+    if PR.RefreshSelf then PR.RefreshSelf() end
     local class = PR.myGUID and PR.Get(PR.myGUID, "game.class")
     local level = PR.myGUID and PR.Get(PR.myGUID, "game.level")
     h.character = ("Level %s %s"):format(tostring(level or "?"), tostring(class or "?"))
