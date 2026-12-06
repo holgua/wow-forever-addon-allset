@@ -43,6 +43,7 @@
   },
   {
     "file": "images/05-bags.png",
+    "liveId": 2345675,
     "title": "What's in their bags",
     "description": "Click a Bags row to see what a player carries.",
     "card": {
