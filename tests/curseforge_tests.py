@@ -133,7 +133,12 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
     "who is offline.</p>\n", "who is offline.</p>\n<p>On the game's group frames, a round badge under each player's role icon shows "
     "where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that "
-    "player says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
+    "player says how ready they are, in one of ten phrases from \"Properly ready\" down to \"Technically present\"; their "
+    "panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
+    "laid out like the character window. Tabs down its side switch to each player in your group.",
+    "laid out like the character window. Its header says how ready the player is and where: \"Kind of ready in Stormwind "
+    "City\". Tabs down its side switch to each player in your group. Point at the minimap button for your own: \"You "
+    "are properly ready\".").replace(
     "<li>Works with any group frames, the game's own or ElvUI and similar: AllSet talks to you in chat and in its own panel.</li>",
     "<li>The badges show on the game's own group frames. With ElvUI and similar frames, <code>/allset</code> and the panel "
     "tell you the same.</li>").replace(

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: See who in your group is ready for the dungeon: a badge on each group frame (hover it for why) or /allset. Not ready: a required add-on (Pawn, Questie) missing or off, unspent talent points, Condition below 30%, no class reagent. Minimap button: each player's gear, bags, food. Everyone needs AllSet.
+## Notes: See who in your group is ready for the dungeon: a badge on each group frame (hover: how ready) or /allset. Not ready: a required add-on (Pawn, Questie) missing or off, unspent talent points, Condition below 30%, no class reagent. Minimap button: each player's gear, bags, food. Everyone needs AllSet.
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB, AllSetSelfTest
@@ -35,6 +35,7 @@ Watch.lua
 Game.lua
 Rules.lua
 Grades.lua
+Readiness.lua
 Wear.lua
 Badges.lua
 Minimap.lua

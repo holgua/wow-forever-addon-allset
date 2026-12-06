@@ -725,7 +725,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     g.PR.HideDetailsPanel()
     before = details(w, LEAD, "Borin Stonehand")
     B = w.guid("Borin Stonehand")
-    fps = dict(x.split("=", 1) for x in w.g("Borin Stonehand").PR.OwnFingerprints().split(",") if x)
+    # his fingerprints by item name, as OnFingerprints takes them (OwnFingerprints has the items' one-letter keys)
+    names = {it.key: it.name for it in w.g("Borin Stonehand").PR.ITEMS.values()}
+    fps = {names.get(k, k): v for k, v in
+           (x.split("=", 1) for x in w.g("Borin Stonehand").PR.OwnFingerprints().split(",") if x)}
     for i, item in enumerate(("equipment", "space", "food", "bagList", "foodList")):
         fps[item] = "newer%d" % i
     g.PR.OnFingerprints(B, c.table_from(fps), True)

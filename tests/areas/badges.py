@@ -37,7 +37,7 @@ w.require(LEAD, "BugSack")
 check(badge(w, LEAD, "Borin Stonehand") is None, "no badge before the first check")
 w.g(LEAD).SlashCmdList.ALLSET("")          # query sent, answers not delivered yet
 check(badge(w, LEAD, "Borin Stonehand") == "checking", "checking: the hourglass while the answer is on its way")
-check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "AllSet: Checking..."], "tooltip: checking")
+check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "Checking..."], "tooltip: checking")
 w.deliver()
 w.run(5)
 check_all("every state has its badge",
@@ -74,17 +74,17 @@ check_all("below the role icon, the same size",
 # 4. The tooltip: the game's own, AllSet's lines under it only while the pointer is on the badge
 check(tip(w, LEAD, "Borin Stonehand", on_badge=False) == ["Borin Stonehand"],
       "pointer on the frame beside the badge: the game's tooltip alone")
-check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "AllSet: Ready"], "tooltip: ready")
-check(tip_colors(w, LEAD)[1] == (0.25, 1, 0.25), "ready is green")
-check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "AllSet: Not installed"], "tooltip: not installed")
+# One line, the readiness phrase in its grade's colour, no name (Holger, 6 Dec 2026): Borin scores 79
+check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "Acceptably ready"], "tooltip: ready, the phrase alone")
+check(tip_colors(w, LEAD)[1] == (1, 0.6, 0.2), "a phrase from 50 to 89 is orange")
+check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "No AllSet"], "tooltip: no AllSet")
 check(tip_colors(w, LEAD)[1] == (1, 0.25, 0.25), "not installed is red")
-check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "AllSet: Offline"],
+check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "Offline"],
       "tooltip: offline since before this client saw them, how long is unknown")
 lines = tip(w, LEAD, "Cira Moonwhisper")
-check(lines == ["Cira Moonwhisper", "AllSet: Not ready", "BugSack: Disabled", "2 unspent talent points"],
-      "tooltip: not ready, one line per reason, in the chat line's words: %r" % lines)
-check(tip_colors(w, LEAD)[1:] == [(1, 0.82, 0), (1, 0.25, 0.25), (1, 0.25, 0.25)],
-      "not ready is yellow, its reasons red")
+check(lines == ["Cira Moonwhisper", "Not ready, but trying"],
+      "tooltip: not ready, one line, the phrase below 50 (the reasons are in the details panel): %r" % lines)
+check(tip_colors(w, LEAD)[1:] == [(1, 0.3, 0.3)], "a phrase below 50 is red")
 # A tooltip of anything else (a nameplate, the target frame) gets nothing
 g.MOUSE_OVER = b.mark.icon
 g.UNIT_TOOLTIP(g.PlayerFrame, "player")
@@ -97,7 +97,7 @@ watcher = g.PR.badgeWatcher
 check(watcher.shown, "the watcher runs while a group frame's tooltip is up")
 g.MOUSE_OVER = b.mark.icon
 watcher.sc.OnUpdate(watcher, 0.02)
-check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand", "AllSet: Ready"], "onto the badge: AllSet's line comes")
+check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand", "Acceptably ready"], "onto the badge: AllSet's line comes")
 watcher.sc.OnUpdate(watcher, 0.02)
 n_refresh = g.GameTooltip.refreshes
 watcher.sc.OnUpdate(watcher, 0.02)
@@ -117,7 +117,7 @@ w.fire(LEAD, "UNIT_CONNECTION")
 w.run(28 * 60 + 5)
 check(badge(w, LEAD, "Borin Stonehand") == "offline", "Borin went offline: grey")
 lines = tip(w, LEAD, "Borin Stonehand")
-check(lines == ["Borin Stonehand", "AllSet: Offline for 28 min"], "tooltip: offline for how long: %r" % lines)
+check(lines == ["Borin Stonehand", "Offline for 28 min"], "tooltip: offline for how long: %r" % lines)
 
 # 6. Combat: the badges stay, nothing of them can be clicked
 w6 = World(party())
@@ -127,7 +127,7 @@ g6.COMBAT = True
 w6.fire(LEAD, "PLAYER_REGEN_DISABLED")
 w6.run(1)
 check(badge(w6, LEAD, "Borin Stonehand") == "installed" and g6.PR.BadgeCount() == 5, "in combat: every badge stays")
-check(tip(w6, LEAD, "Borin Stonehand") == ["Borin Stonehand", "AllSet: Ready"], "in combat: the tooltip too")
+check(tip(w6, LEAD, "Borin Stonehand") == ["Borin Stonehand", "Acceptably ready"], "in combat: the tooltip too")
 g6.COMBAT = False
 w6.fire(LEAD, "PLAYER_REGEN_ENABLED")
 
@@ -171,4 +171,4 @@ wu = World(party())
 wu.slash(LEAD, ""); wu.run(5)
 gu = wu.g(LEAD)
 lines = [l[1] for l in gu.PR.BadgeTooltipLines(wu.guid(LEAD)).values()]
-check(lines == ["AllSet: Ready"], "BadgeTooltipLines: ready")
+check(lines == ["Ready enough, I suppose"], "BadgeTooltipLines: your own phrase, no name: %r" % lines)
