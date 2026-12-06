@@ -35,7 +35,7 @@ check(not any(m.startswith("A;") for _, m, _ in w3a.sent), "protocol 3: no A mes
 check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       and w3a.guid("Borin Stonehand") not in ans3["Borin Stonehand"],
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
-check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "food", "bagList",
+check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "durability", "food", "bagList",
                                             "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
                                             "talents"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
@@ -136,7 +136,8 @@ heard = [n for n in ("extra" + c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123")
          if w3e.g(LEAD).PR.CacheEntry(dax3, n) and w3e.g(LEAD).PR.CacheEntry(dax3, n).heard]
 check(ok3e is True and all(len(m) <= 255 for _, m, _ in w3e.sent),
       "protocol 3: with 30 more items no message is over 255 bytes (%r)" % ok3e)
-check(len(heard) == 30 and w3e.look(LEAD, DAXW) == "installed",
+# Dax has AllSet: "notready" once his rows are in (pet_party's Dax is not ready), "installed" while they are on their way
+check(len(heard) == 30 and w3e.look(LEAD, DAXW) in ("installed", "notready"),
       "protocol 3: fingerprints that don't fit in one message follow in the next; the leader hears all 30 (%d)" % len(heard))
 
 # W6. An AllSet before protocol 3 (0.104-alpha, protocol 2) in the group, its messages exactly as it sent them: its

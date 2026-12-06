@@ -44,7 +44,7 @@ PR.MESSAGES = {
                  { "fingerprints", FINGERPRINTS .. "; every item, the ones that don't fit in an F message right after" } } },
     { type = "F", name = "Fingerprints", from = "every AllSet", to = "group",
       when = "some of its rows changed without a reload (an add-on loaded on demand, a loot, a death): at most every 30 s "
-          .. "for frequent items",
+          .. "for frequent items, every 2 s for quick ones and while a W message names this player",
       fields = { { "protocol", "3" }, SENDER,
                  { "fingerprints", "only the items that changed since the last hello or F message, as in the hello" } } },
     { type = "K", name = "Ask", from = "a client that shows something", to = "group",
@@ -53,8 +53,19 @@ PR.MESSAGES = {
       fields = { { "protocol", "3" }, SENDER,
                  { "item", "the row's key in Items.lua" },
                  { "ids", "the players who should send it: the last 8 characters of each GUID, comma-separated" } } },
+    { type = "W", name = "Watch", from = "a client whose details panel shows another player", to = "group",
+      when = "the panel opens on a player, switches to another or closes, the windows it shows change, every 30 s while "
+          .. "it stays open, and when the player shown says hello (their AllSet restarted); not while this player is AFK "
+          .. "or 10 minutes after the mouse was last on the panel. The player shown sends changes quickly while watched: "
+          .. "for 75 s after the last W naming them (Watch.lua)",
+      fields = { { "protocol", "3" }, SENDER,
+                 { "ids", "the player the panel shows: the last 8 characters of their GUID; empty when it shows nobody "
+                   .. "else any more" },
+                 { "items", "the keys of the onDemand rows its windows show (g: the talent window, c: the bag window), "
+                   .. "run together, like gc; may be empty" } } },
     { type = "I", name = "Row", from = "the row's owner", to = "group",
-      when = "its id is in an ask; at most once every 5 s per item and fingerprint",
+      when = "its id is in an ask, or right after its F message without one (the rows that changed); at most once every "
+          .. "5 s per item and fingerprint",
       fields = { { "protocol", "3" }, SENDER,
                  { "item", "the row's key in Items.lua" },
                  { "fp", "the fingerprint of the whole value" },

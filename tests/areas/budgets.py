@@ -57,7 +57,10 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 4840, "budget: a later check is at most 4.84 KB (4.8 KB until 5 Dec 2026: the "
+check(sum(len(m) for _, m, _ in msgs) <= 5600, "budget: a later check is at most 5.6 KB (4.84 KB until 6 Dec 2026: "
+      "the inline durability value, one 5%% step per slot, about 18 bytes in every answer, 0.75 KB for 40 (Holger, 6 Dec "
+      "2026): in exchange the equipment row no longer goes out again with every durability point lost, a third of the "
+      "traffic while playing; 4.8 KB until 5 Dec 2026: the "
       "hunters' petFood fingerprint, 6 characters where an inline count of 1 to 2 was, 20 bytes for the 4 hunters of a raid "
       "of 40; 4.6 KB until the inline weaponSkills value and the talents fingerprint, 4 Dec 2026, in every answer, the talents row only while a details panel shows the player; protocol 3, 4 Dec 2026: down from 8.0 KB, short keys and sender ids; the bagList and foodList fingerprints, 3 Dec 2026; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint) (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
@@ -65,8 +68,10 @@ check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 start = len(wp1.sent)
 wp1.run(60)
 beats = [m for _, m, _ in wp1.sent[start:] if is_hello(m)]
-check(len(beats) == 40 and sum(len(m) for m in beats) <= 4640,
-      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 4.64 KB (protocol 3, 4 Dec 2026; 4.6 KB until "
+check(len(beats) == 40 and sum(len(m) for m in beats) <= 5400,
+      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 5.4 KB (4.64 KB until 6 Dec 2026: the inline "
+      "durability value in every hello, about 18 bytes, 0.74 KB for 40, so that a durability point lost no longer sends "
+      "the equipment row; protocol 3, 4 Dec 2026; 4.6 KB until "
       "5 Dec 2026, the hunters' petFood fingerprint in place of an inline count, 20 bytes) (%d, %d bytes)"
       % (len(beats), sum(len(m) for m in beats)))
 

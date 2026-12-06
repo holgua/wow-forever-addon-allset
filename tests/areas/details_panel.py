@@ -773,9 +773,10 @@ sw_set = cp.eval("""function(class, level, slots, quals, reqs, locs, pawn, skill
         local e = PR.Entry(g, item)
         e.value, e.fp = value, value and tostring(value) or nil
     end
-    local row = { known = true, slots = {} }
-    for slot, s in pairs(slots or {}) do s.slot = slot; row.slots[slot] = s end
+    local row, dur = { known = true, slots = {} }, { known = true, slots = {} }
+    for slot, s in pairs(slots or {}) do s.slot = slot; row.slots[slot] = s; dur.slots[slot] = s.durability end
     Held("equipment", row)
+    Held("durability", dur)               -- durability is a row of its own (Holger, 6 Dec 2026)
     Held("pawn", pawn and { known = true, slots = pawn } or nil)
     Held("weaponSkills", skills and { known = true, skills = skills } or nil)
     return row end""")
@@ -839,9 +840,12 @@ def follows(what, change, test):
     after = sw()
     check(not same(after, before) and cp.eval("PR.slotWearComputes") == n + 1 and test(before, after),
           "wear: worked out again when %s changes, and the value follows" % what)
-follows("the equipment row", "local e = PR.Entry(G, 'equipment'); e.value = { known = true, slots = { [5] = "
-        "{ slot = 5, itemID = 5, durability = { 10, 100 } }, [16] = { slot = 16, itemID = 16 } } }; e.fp = 'x2'",
+follows("the durability row", "local e = PR.Entry(G, 'durability'); e.value = { known = true, slots = { [5] = "
+        "{ 10, 100 } } }; e.fp = 'x2'",
         lambda b, a: round(a.slots[5].w, 3) == 90)
+follows("the equipment row", "local e = PR.Entry(G, 'equipment'); e.value = { known = true, slots = { [5] = "
+        "{ slot = 5, itemID = 5, itemLevel = 30 }, [16] = { slot = 16, itemID = 16 } } }; e.fp = 'x3'",
+        lambda b, a: a.slots[5].item.itemLevel == 30 and round(a.slots[5].w, 3) == 90)
 follows("the level", "PR.Put(G, 'game.level', 40, 'local')", lambda b, a: a.slots[16].age == 20 and b.slots[16].age == 10)
 follows("the class", "PR.Put(G, 'game.classFile', 'HUNTER', 'local')", lambda b, a: a.slots[16].weight == 0.55)
 follows("an item's quality", "PR.Put(G, 'game.items', { [5] = { quality = 2, requiredLevel = 20 }, [16] = { quality = 4, "
@@ -1539,8 +1543,8 @@ d = g47g.DEBUG_TALENTS()
 check(list(d.talents.values())[1] == "73,-74 16462 1/5 taken 1" and list(d.trees.values())[0] == "Arms 6"
       
       and any(is_kind(m, "F") and "talents" in fps_of(m) for _, m, _ in w47g.sent[start:])
-      and [kind_letter(m) for m in kinds_sent(w47g, start, "talents")] == ["K", "I"],
-      "talent window: a point spent is announced, fetched and drawn: %r" % [list(d.trees.values()),
+      and [kind_letter(m) for m in kinds_sent(w47g, start, "talents")] == ["I"],
+      "talent window: a point spent is announced, the row follows without an ask (the window shows it: Watch.lua), drawn: %r" % [list(d.trees.values()),
                                                                           kinds_sent(w47g, start, "talents")])
 check(list(d.arrows.values())[0].endswith("gold"), "talent window: the arrow from a taken talent is gold")
 # The bag window and the talent window take turns beside the panel

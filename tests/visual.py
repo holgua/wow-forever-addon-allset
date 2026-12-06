@@ -249,7 +249,10 @@ def run(ns):
         lines = hover_cell(i)
         g.GameTooltip.Hide(g.GameTooltip)
         n_slots += 1
-        wear = next((int(m.group(1)) for l in lines for m in [re.match(r"Condition  (\d+)%$", l)] if m), None)
+        # another player's durability is a 5% step: "about 85%", "less than 5%" (1%), "more than 95%" (100%)
+        edges = {"less than 5": 1, "more than 95": 100}
+        wear = next((edges.get(m.group(1)) or int(m.group(1)) for l in lines
+                     for m in [re.match(r"Condition  (?:about )?(\d+|less than 5|more than 95)%$", l)] if m), None)
         track_w = (g.RAW(cell, "h") or 0) - 2           # the bar runs up the slot's side, as tall as the slot
         fill = (g.RAW(cell.fill, "h") or 0) if cell.fill.shown else 0
         slot = lines[0] if lines else "slot %d" % i

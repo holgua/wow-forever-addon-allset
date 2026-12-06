@@ -197,6 +197,26 @@ local function Outcome(result)
     return "drop"
 end
 
+-- Rows sent without an ask (Holger, 6 Dec 2026): every AllSet in a group keeps every other player's rows (it checks
+-- the group by itself), so an ask only made the row wait. A hello or F message is followed by the rows whose
+-- fingerprint changed since this client last sent it: not the inline ones (their value is in it), not an onDemand row
+-- unless a group member's window shows it (the watch, Watch.lua). Only while another AllSet is in the group. A client
+-- that hears a fingerprint change from one it heard before asks for none of them (RowSync.lua), only for one that
+-- doesn't come within ASK_AGAIN seconds.
+local PushRow
+local function PushList(list)
+    if not (PR.OtherAllSet and PR.OtherAllSet()) then return nil end
+    local out
+    for _, x in ipairs(list) do
+        local def = PR.ITEM_BY_NAME[x[1]]
+        if def and not def.inline and (not def.onDemand or (PR.WatchedItems and PR.WatchedItems()[x[1]])) then
+            out = out or {}
+            out[#out + 1] = x[1]
+        end
+    end
+    return out
+end
+
 local function Pump()
     while queue[1] and not queue[1].announce and GetTime() - queue[1].at > MAX_AGE do
         table.remove(queue, 1)
@@ -219,6 +239,17 @@ local function Pump()
             C_Timer.After(0, Pump)
             return
         end
+        -- The rows that changed since their fingerprint was last sent follow the message (an F message holds only
+        -- those; a hello may carry some): read before WithFingerprints marks them sent. A message built before but
+        -- not sent (refused, then rebuilt as a hello) keeps its rows.
+        local push = PushList(item.announce == "F" and list or OwnList(true))
+        for _, name in ipairs(item.push or {}) do
+            push = push or {}
+            local have = false
+            for _, n in ipairs(push) do have = have or n == name end
+            if not have then push[#push + 1] = name end
+        end
+        item.push = push
         local msgs = WithFingerprints(item.announce, { id = MyId(), checkId = "", version = PR.VERSION }, list)
         item.msg = table.remove(msgs, 1)
         item.rest = msgs
@@ -260,6 +291,7 @@ local function Pump()
         for i = #(item.rest or {}), 1, -1 do     -- fingerprints that didn't fit: right after it
             table.insert(queue, 1, { msg = item.rest[i], channel = PR.GROUP, at = item.at })
         end
+        for _, name in ipairs(item.push or {}) do PushRow(name) end   -- the rows that changed: after the fingerprints
         local kind = item.msg:byte(1)
         local l = PR.net.largest[kind]
         if not l or bytes > l.bytes then
@@ -355,6 +387,21 @@ function PR.SendHello() Announce("H") end
 
 function PR.SendFingerprints() Announce("F") end
 
+-- Whether a row changed since its fingerprint was last sent (an F message would carry something)
+function PR.ChangedSinceAnnounced() return #OwnList(true) > 0 end
+
+-- A W message (Watch.lua): ids the player this client's details panel shows, or ""; keys its windows' onDemand rows.
+-- One still waiting in the queue (messages blocked, or the allowance spent) is replaced: only the newest says anything.
+function PR.SendWatch(ids, keys)
+    for i = #queue, 1, -1 do
+        if queue[i].watch then table.remove(queue, i) end
+    end
+    if not PR.GroupChannel() then return end
+    queue[#queue + 1] = { msg = PR.Encode("W", { id = MyId(), ids = ids, items = keys }), channel = PR.GROUP,
+                          at = GetTime(), watch = true }
+    if not sending then sending = true; Pump() end
+end
+
 -- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each. An ask for the same row
 -- that is still waiting in the queue takes in as many of them as fit.
 function PR.SendAsk(item, guids, channel)
@@ -398,20 +445,33 @@ function PR.RowMessages(item, row)
 end
 
 local lastRowSent = {}     -- ["<item>|<fp>"] = time: a row goes to the group at most once every 5 s
-local function SendRow(askerGUID, item)
-    if not PR.UnitForGUID(askerGUID) or not PR.ITEM_BY_NAME[item] then return end
+-- An onDemand row goes out at most every ON_DEMAND_EVERY seconds, asked for or not (bag contents are 3 to 5 parts, and
+-- the bag window, watched, would ask for every loot): one asked for sooner goes out when the time is over, as it is then
+local ON_DEMAND_EVERY = 6
+local onDemandAt = {}
+local SendRow
+SendRow = function(askerGUID, item)
+    local def = PR.ITEM_BY_NAME[item]
+    if (askerGUID and not PR.UnitForGUID(askerGUID)) or not def then return end
+    if def.onDemand and onDemandAt[item] and GetTime() - onDemandAt[item] < ON_DEMAND_EVERY then
+        PR.Later("row." .. item, onDemandAt[item] + ON_DEMAND_EVERY - GetTime(), function() SendRow(nil, item) end)
+        return
+    end
     local row = PR.OwnRow(item)
     if not row.fp then return end                            -- no such row (reagents for a Warrior)
     -- To the whole group, not whispered to the asker: everyone who lacks it takes it from the same messages
     local key = item .. "|" .. row.fp
     if lastRowSent[key] and GetTime() - lastRowSent[key] < 5 then return end
     lastRowSent[key] = GetTime()
+    if def.onDemand then onDemandAt[item] = GetTime() end
     local msgs, bytes = PR.RowMessages(item, row), 0
     for _, msg in ipairs(msgs) do bytes = bytes + #msg end
     for i, msg in ipairs(msgs) do
         Enqueue(msg, PR.GROUP, nil, nil, i == #msgs and bytes or nil)   -- the row counts as sent when its last part leaves
     end
 end
+
+PushRow = function(item) SendRow(nil, item) end
 
 -- ["<guid>|<item>|<fp>"] = { parts = { [i] = text }, total, at, firstAt }: one per fingerprint, so that parts of an older and a
 -- newer value arriving mixed up (the row changed while it was on its way) both complete instead of undoing each other.
@@ -522,6 +582,9 @@ function PR.OnAddonMessage(text, _, sender)
     elseif kind == "H" then
         PR.OnSeen(guid, m.version, nil, true)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, true)
+        if PR.OnWatchedHello then PR.OnWatchedHello(guid) end       -- it may have forgotten who watches it
+    elseif kind == "W" then
+        if PR.OnWatch then PR.OnWatch(guid, m.ids or "", m.items) end
     elseif kind == "F" then                                    -- only the items that changed
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, false, true)
     elseif kind == "K" then

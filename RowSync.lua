@@ -71,15 +71,23 @@ local function FlushAsks()
     PR.asksWaiting = 0
 end
 
-local againQueued = false
+local againAt = nil         -- when AskAgain runs next: one timer, moved earlier when a sooner one is due
 local AskAgain
+local function AgainIn(wait)
+    local at = GetTime() + wait
+    if againAt and againAt <= at + 0.01 then return end
+    againAt = at
+    C_Timer.After(wait, function()
+        if againAt == at then againAt = nil; AskAgain() end
+    end)
+end
 
 -- A row counts as asked for this fingerprint: by us (asks counted) or by someone else (covered)
 local function MarkAsked(r, fp)
     if r.askedFp ~= fp then r.tries = 0 end
     if r.askStartFp ~= fp then r.askStartFp, r.askStartAt = fp, GetTime() end    -- the Row response time starts
     r.askedFp, r.askedAt = fp, GetTime()
-    if not againQueued then againQueued = true; C_Timer.After(ASK_AGAIN, AskAgain) end
+    AgainIn(ASK_AGAIN)
 end
 
 local function Ask(guid, item, fp)
@@ -100,19 +108,19 @@ end
 
 -- Rows asked for that haven't arrived: ask again, ASK_AGAIN seconds after the last ask, at most ASK_TRIES times
 AskAgain = function()
-    againQueued = false
     if not PR.hasChecked then return end
-    local now, waiting = GetTime(), false
+    local now, soonest = GetTime(), nil
     for guid, p in pairs(records) do
         for item, r in pairs(p) do
             local e = PR.Peek(guid, item)
             if e and r.askedFp and r.askedFp == e.heard and e.fp ~= e.heard and (r.tries or 0) < ASK_TRIES then
                 if now - (r.askedAt or 0) >= ASK_AGAIN - 0.01 then Ask(guid, item, r.askedFp) end
-                waiting = true
+                local due = (r.askedAt or now) + ASK_AGAIN - now        -- look again when the first one is due
+                soonest = math.max(0.1, math.min(soonest or due, due))
             end
         end
     end
-    if waiting and not againQueued then againQueued = true; C_Timer.After(ASK_AGAIN, AskAgain) end
+    if soonest then AgainIn(soonest) end
 end
 
 -- Another player asked for a row, or its parts are arriving: it comes to the whole group, so a row we lack and were
@@ -243,14 +251,24 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
     end
     if announce and AnnouncesChange(guid, fps) then PR.WatchForChange(guid) end
     PR.Put(guid, "allset.protocol", PR.PROTOCOL, "network")
-    local arrived = false
+    local arrived, pushed = false, nil
     for _, item in ipairs(PR.ITEMS) do
         local fp = fps[item.name]
+        -- A hello or F message that changes a fingerprint we heard before is followed by that row, unasked (Comm.lua;
+        -- an onDemand one only if our watch asked for it): no ask for it, only if it doesn't come (ASK_AGAIN)
+        local before = announce and fp and not item.inline and PR.Peek(guid, item.name)
+        if before and before.heard and before.heard ~= fp
+           and (not item.onDemand or (PR.WatchingRow and PR.WatchingRow(guid, item.name))) then
+            pushed = pushed or {}
+            pushed[item.name] = fp
+        end
         -- An F message names only the items that changed (protocol 3): the others stay as they were
         if fp or (PR.Peek(guid, item.name) and not partial) then
             PR.SetHeard(guid, item.name, fp)
+            -- A hello: the player may have missed our ask (a loading screen), ask again; not for a row on its way
+            -- (pushed after an F message, or asked for by someone else, in the last ASK_AGAIN seconds)
             local r = hello and PR.SyncRecord(guid, item.name)
-            if r then r.askedFp = nil end
+            if r and not (r.coveredAt and GetTime() - r.coveredAt < ASK_AGAIN) then r.askedFp = nil end
             -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept,
             -- like every row, only on a client that shows something.
             if fp and item.inline and PR.hasChecked and PR.PutRow(guid, item.name, fp, fp, "network") then
@@ -258,6 +276,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             end
         end
     end
+    for name, fp in pairs(pushed or {}) do Covered(guid, name, fp) end
     PR.AskMissing(guid)
     if arrived then PR.OnRowArrived(guid) end
     PR.Changed()

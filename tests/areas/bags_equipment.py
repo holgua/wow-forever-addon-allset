@@ -50,7 +50,8 @@ start = len(w34.sent)
 gb34.BAGS[0].free = 1; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(0.5)
 gb34.BAGS[0].free = 0; w34.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w34.run(2)
 sent = [(s_, m) for s_, m, _ in news(w34.sent[start:])]
-check([kind_letter(m) for _, m in sent] == ["F", "K", "I"], "a loot: one F message, the leader asks, Borin whispers the row: %r" % sent)
+check([kind_letter(m) for _, m in sent] == ["F", "I"],
+      "a loot: one F message and the row right after it, nobody asks (Holger, 6 Dec 2026): %r" % sent)
 o = facts_of(w34, LEAD, "Borin Stonehand")
 check(V(o, "Bags/Normal bags") == "10 of 36 free (28%)", "panel: the new bag space: " + G(o, "Bags"))
 check(gl34.PR.Get(borin, "check.badgeSince") == since and len(w34.prints(LEAD)) == prints,
@@ -79,8 +80,8 @@ w35.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSe
 w35.check(LEAD)
 check(V(w35.open(LEAD, "Borin Stonehand"), "Bags/Normal bags") == "Unknown, older AllSet", "an AllSet without bags: Unknown, older AllSet")
 
-# 36. Equipment: every equipped item with its item ID, item level and durability, one row per player; durability
-# judged on the checker (lowest item at least 30% by default)
+# 36. Equipment: every equipped item with its item ID and item level, one row per player, and each slot's durability in
+# 5% steps inline (Holger, 6 Dec 2026); Condition judged on the checker (at least 30% by default)
 def durability_party():
     p = party()
     p[1]["durability"] = {1: [52, 60], 5: [18, 100], 10: [35, 35], 16: [80, 105]}
@@ -94,25 +95,35 @@ w36.check(LEAD)
 borin, cira = w36.guid("Borin Stonehand"), w36.guid("Cira Moonwhisper")
 answer = next(m for s_, m, _ in w36.sent if is_answer(m) and s_ == "Borin Stonehand")
 check("equipment" in fps_of(answer) and not any(k.startswith("?") for k in fps_of(answer)),
-      "equipment: one fingerprint in the answer, none for durability or item levels: " + answer)
+      "equipment: one fingerprint in the answer, none for item levels: " + answer)
+# Borin: head 52/60 (87%, step 85: h), chest 18% (20: 4), hands 35/35 (100: k), main hand 80/105 (76%, 75: f); Cira:
+# chest 50% (a), feet and hands broken (x), head and main hand without durability (-, the trailing ones left out)
+cira_answer = next(m for s_, m, _ in w36.sent if is_answer(m) and s_ == "Cira Moonwhisper")
+check(fps_of(answer).get("durability") == "h---4----k-----f" and fps_of(cira_answer).get("durability") == "----a--x-x",
+      "durability: inline in the answer, one 5%% step per slot: %r %r" % (fps_of(answer).get("durability"),
+                                                                           fps_of(cira_answer).get("durability")))
 rows = [m for s_, m, _ in w36.sent if is_kind(m, "I", "equipment") and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows)
-      and any(m.endswith(";1:50001:24:52/60,5:50005:27:18/100,10:50010:20:35/35,16:50016:30:80/105") for m in rows)
-      and any(m.endswith(";1:50001:24:-,5:50005:27:50/100,8:50008:20:0/40,10:50010:20:0/35,16:50016:30:-") for m in rows),
-      "equipment: one row in one part per player, slot:item ID:item level:durability, - without durability: %r" % rows)
+      and any(m.endswith(";1:50001:24,5:50005:27,10:50010:20,16:50016:30") for m in rows)
+      and any(m.endswith(";1:50001:24,5:50005:27,8:50008:20,10:50010:20,16:50016:30") for m in rows),
+      "equipment: one row in one part per player, slot:item ID:item level, no durability: %r" % rows)
 check(not any(wire(m)[1].get("item", "").startswith("?") for _, m, _ in w36.sent), "no durability or itemLevels rows")
 check(w36.look(LEAD, "Borin Stonehand") == "notready", "Condition 26% (chest at 18%, empty slots): Borin is not ready")
 check(w36.look(LEAD, "Arin Lightbringer") == "installed", "every item above 30%: green")
 o = w36.open(LEAD, "Borin Stonehand")
-check(G(o, "Equipment").split("; Pawn upgrades = ")[0] == "Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 (87%); Neck = Not equipped; "
-      "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 (18%); Waist = Not equipped; "
-      "Legs = Not equipped; Feet = Not equipped; Wrist = Not equipped; Hands = Gear 10 · iLvl 20 · 35 of 35 (100%); "
+check(G(o, "Equipment").split("; Pawn upgrades = ")[0] == "Equipment: Head = Gear 1 · iLvl 24 · about 85%; Neck = Not equipped; "
+      "Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · about 20%; Waist = Not equipped; "
+      "Legs = Not equipped; Feet = Not equipped; Wrist = Not equipped; Hands = Gear 10 · iLvl 20 · more than 95%; "
       "Finger 1 = Not equipped; Finger 2 = Not equipped; Trinket 1 = Not equipped; Trinket 2 = Not equipped; "
-      "Back = Not equipped; Main Hand = Gear 16 · iLvl 30 · 80 of 105 (76%); Off Hand = Not equipped; "
+      "Back = Not equipped; Main Hand = Gear 16 · iLvl 30 · about 75%; Off Hand = Not equipped; "
       "Ranged = Not equipped; Tabard = Not equipped" and o["colors"] == {},
-      "panel: every slot, the item's name, item level and durability, plain numbers, no colour: " + G(o, "Equipment"))
+      "panel: every slot, the item's name, item level and another player's durability in 5% steps, no colour: "
+      + G(o, "Equipment"))
+own36 = w36.open("Borin Stonehand", "Borin Stonehand")
+check(V(own36, "Equipment/Head") == "Gear 1 · iLvl 24 · 52 of 60 (87%)" and V(own36, "Equipment/Hands") == "Gear 10 · iLvl 20 · 35 of 35 (100%)",
+      "panel: your own durability stays exact: " + G(own36, "Equipment"))
 o = w36.open(LEAD, "Cira Moonwhisper")
-check(V(o, "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)" and V(o, "Equipment/Head") == "Gear 1 · iLvl 24",
+check(V(o, "Equipment/Feet") == "Gear 8 · iLvl 20 · 0%" and V(o, "Equipment/Head") == "Gear 1 · iLvl 24",
       "panel: a broken item at 0; an item without durability shows no durability: " + G(o, "Equipment"))
 o = w36.open(LEAD, "Dax Ironfoot")
 check(G(o, "Equipment") == "Equipment: Equipped items = None", "no AllSet: one row says why there is nothing to list")
@@ -129,8 +140,8 @@ check("AllSet: Borin Stonehand: repair or replace gear (Condition 26% (min. 30%)
       and "AllSet: Cira Moonwhisper: repair or replace gear (Condition 25% (min. 30%))." in posted,
       "post to group: %r" % posted)
 d = facts_of(w36, LEAD, "Borin Stonehand")
-check(re.match(r"Equipment: Head = Gear 1 · iLvl 24 · 52 of 60 \(87%\) · network, \d+ s ago; Neck = Not equipped; "
-               r"Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · 18 of 100 \(18%\); ",
+check(re.match(r"Equipment: Head = Gear 1 · iLvl 24 · about 85% · network, \d+ s ago; Neck = Not equipped; "
+               r"Shoulder = Not equipped; Shirt = Not equipped; Chest = Gear 5 · iLvl 27 · about 20%; ",
                d["groups"][3]) is not None,
       "panel: the first slot carries the row's source and age, once: " + d["groups"][3])
 items = w36.g(LEAD).PR.Get(borin, "game.items")
@@ -149,13 +160,13 @@ check(w36.look(LEAD, "Borin Stonehand") in ("installed", None) and saved(w36.g(L
       "minimum 15%: Condition 26% passes, saved")
 w36.rule(LEAD, "durability", False)
 check(w36.look(LEAD, "Cira Moonwhisper") != "notready"
-      and V(facts_of(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0 of 40 (0%)",
+      and V(facts_of(w36, LEAD, "Cira Moonwhisper"), "Equipment/Feet") == "Gear 8 · iLvl 20 · 0%",
       "rule off: broken items are shown, not judged")
 w36.rule(LEAD, "durability", True, 30)
 check(saved(w36.g(LEAD), "durabilityMin") is None and w36.g(LEAD).PR.RuleEnabled("durability")
       and w36.look(LEAD, "Borin Stonehand") == "notready", "durability 30: on, the default, nothing saved")
 
-# A death: durability drops. One F message, the leader asks, the row arrives; no chat line
+# A death: durability drops. One F message with the new steps, nothing to ask for, at once (a quick item); no chat line
 gb36, gl36 = w36.g("Borin Stonehand"), w36.g(LEAD)
 w36.now += 200; w36.run(0)
 prints = len(w36.prints(LEAD))
@@ -163,12 +174,20 @@ start = len(w36.sent)
 gb36.DURABILITY[5][1] = 100; gb36.DURABILITY[1][1] = 6
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(2)
 sent = [m for _, m, _ in news(w36.sent[start:])]
-check([kind_letter(m) for m in sent] == ["F", "K", "I"], "a death: one F message, the leader asks, Borin whispers the row: %r" % sent)
+check([kind_letter(m) for m in sent] == ["F"] and fps_of(sent[0]) == {"durability": "2---k----k-----f"},
+      "a death: one F message with the durability steps only, nothing asked or sent after it: %r" % sent)
 o = facts_of(w36, LEAD, "Borin Stonehand")
-check(V(o, "Equipment/Head") == "Gear 1 · iLvl 24 · 6 of 60 (10%)"
-      and V(o, "Equipment/Chest") == "Gear 5 · iLvl 27 · 100 of 100 (100%)",
+check(V(o, "Equipment/Head") == "Gear 1 · iLvl 24 · about 10%"
+      and V(o, "Equipment/Chest") == "Gear 5 · iLvl 27 · more than 95%",
       "panel: the new durability: " + G(o, "Equipment"))
 check(len(w36.prints(LEAD)) == prints, "a durability change writes no chat line")
+# A point lost within its 5% step (head 6 of 60 to 5 of 60: 10% to 8%, both "about 10%"): nothing to send
+start = len(w36.sent)
+w36.now += 40; w36.run(0)
+gb36.DURABILITY[1][1] = 5
+w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(3)
+check(not [m for s_, m, _ in news(w36.sent[start:]) if s_ == "Borin Stonehand"],
+      "a durability point lost within its 5%% step sends nothing")
 # Stale while revalidate (Holger, 4 Dec 2026): another change while the leader looks at Borin's details panel. Until the
 # new row is here, the panel, the cache and the rules keep the row held, never "Checking..."
 B36 = w36.guid("Borin Stonehand")
@@ -176,8 +195,8 @@ gl36.PR.ShowDetailsPanel(B36)
 before36 = w36.details(LEAD)
 check(before36["doll"] and "Condition" in str(before36["groups"]), "stale while revalidate: setup, the doll is drawn")
 w36.now += 40; w36.run(0)                       # frequent rows are announced at most every 30 s
-gb36.DURABILITY[1][1] = 30
-w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+gb36.EQUIPPED[1] = 26                            # a new helmet: the equipment row changes (durability is inline)
+w36.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED")
 for _ in range(40):                              # read again 1 s later, then the F message; stop once it is heard
     w36.run(0.05)
     if gl36.PR.RowStatus(B36, "equipment") == "pending":
@@ -191,19 +210,19 @@ check(mid36["groups"] == before36["groups"] and mid36["doll"] == before36["doll"
       "stale while revalidate: the details panel keeps the paper doll and bars held while the new row arrives: %r"
       % mid36["groups"])
 row36 = gl36.PR.Row(B36, "equipment")
-check(row36 is not None and row36.slots[1].durability[1] == 6,
+check(row36 is not None and row36.slots[1].itemLevel == 24,
       "stale while revalidate: PR.Row hands out the row held while a newer one is pending")
 check(w36.look(LEAD, "Borin Stonehand") == "notready",
       "stale while revalidate: the rules keep their verdict from the row held")
 dbg36 = w36.open(LEAD, "Borin Stonehand")
 head36 = dbg36["rows"].get("Equipment/Head") or ""
-check(head36.startswith("Gear 1 · iLvl 24 · 6 of 60 (10%) · network, ") and head36.endswith(" · newer on its way"),
+check(head36.startswith("Gear 1 · iLvl 24 · about 10% · network, ") and head36.endswith(" · newer on its way"),
       "stale while revalidate: the facts show the row held and that a newer one is on its way: %r" % head36)
 gl36.PR.ShowDetailsPanel(B36)
 w36.run(2)
 after36 = w36.details(LEAD)
-check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipment").slots[1].durability[1] == 30
-      and after36["doll"] != before36["doll"],
+check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipment").slots[1].itemLevel == 26
+      and V(facts_of(w36, LEAD, "Borin Stonehand"), "Equipment/Head") == "Gear 1 · iLvl 26 · about 10%",
       "stale while revalidate: the new row replaces the one held once it is here")
 check(not w36.open(LEAD, "Borin Stonehand")["rows"]["Equipment/Head"].endswith("newer on its way"),
       "stale while revalidate: the facts' note goes once the newest row is here")
@@ -277,19 +296,34 @@ gb37 = w37.g("Arin Lightbringer")
 w37.clients["Arin Lightbringer"].execute("""SAVED_DUR, SAVED_ID = GetInventoryItemDurability, GetInventoryItemID
     GetInventoryItemDurability = function() return SECRET, SECRET end
     GetInventoryItemID = function(_, slot) if slot == 5 then return SECRET end return SAVED_ID(_, slot) end""")
-gb37.PR.RefreshOwnRows("equipment")
-check(gb37.PR.OwnRow("equipment").value == "1:50001:24:?,3:50003:20:?,5:?:27:?,6:50006:20:?,7:50007:20:?,8:50008:20:?,"
-      "9:50009:20:?,10:50010:20:?,16:50016:30:?",
-      "secret durability and item ID: ? on the wire: " + gb37.PR.OwnRow("equipment").value)
+gb37.PR.RefreshOwnRows("equipment"); gb37.PR.RefreshOwnRows("durability")
+check(gb37.PR.OwnRow("equipment").value == "1:50001:24,3:50003:20,5:?:27,6:50006:20,7:50007:20,8:50008:20,"
+      "9:50009:20,10:50010:20,16:50016:30" and gb37.PR.OwnRow("durability").value == "?" * 19,
+      "secret durability and item ID: ? on the wire: %s %s" % (gb37.PR.OwnRow("equipment").value,
+                                                              gb37.PR.OwnRow("durability").value))
 dec = gb37.PR.ITEM_BY_NAME.equipment.decode(gb37.PR.OwnRow("equipment").value)
-check(dec.known and dec.slots[5].itemID is False and dec.slots[1].durability is False and dec.lowest is None
-      and len(dec.broken) == 0, "decoded: unknown item ID and durability are false, nothing to judge")
+dur = gb37.PR.ITEM_BY_NAME.durability.decode(gb37.PR.OwnRow("durability").value)
+check(dec.known and dec.slots[5].itemID is False and dur.known and dur.slots[1] is False,
+      "decoded: unknown item ID and durability are false, nothing to judge")
 w37.clients["Arin Lightbringer"].execute("GetInventoryItemDurability, GetInventoryItemID = SAVED_DUR, SAVED_ID")
-gb37.PR.RefreshOwnRows("equipment")
-dec = gb37.PR.ITEM_BY_NAME.equipment.decode("2:123:5:-,5:9:20:10/40,6:9:20:0/40,7:9:20:4/40,8:9:?:0/30,x,9:1:2")
-check(dec.slots[2].durability is None and dec.lowest.slot == 6 and list(dec.broken.values()) == ["Waist", "Feet"]
-      and dec.slots[8].itemLevel is False and dec.slots[9] is None,
-      "decoded: no durability, the lowest item first on a tie, broken items in slot order, a bad entry skipped")
+gb37.PR.RefreshOwnRows("equipment"); gb37.PR.RefreshOwnRows("durability")
+dec = gb37.PR.ITEM_BY_NAME.equipment.decode("2:123:5,5:9:20,8:9:?,x,9:1")
+check(dec.slots[2].itemID == 123 and dec.slots[8].itemLevel is False and dec.slots[9] is None,
+      "decoded: item ID and item level, an unknown one false, a bad entry skipped")
+# The durability steps (Holger, 6 Dec 2026): the nearest 5%, 0% only for a broken item, "less than 5%" below 2.5%,
+# "more than 95%" from 97.5%
+step = gb37.PR.DurabilityStep
+check([step(0, 40), step(1, 100), step(2, 100), step(3, 100), step(27, 100), step(28, 100), step(52, 60), step(97, 100),
+       step(98, 100), step(35, 35)] == [None, 0, 0, 5, 25, 30, 85, 95, 100, 100],
+      "durability step: the nearest 5%%, none for a broken item")
+dd = gb37.PR.ITEM_BY_NAME.durability.decode("x0a-k?h")
+words = gb37.PR.DurabilityWords
+check(words(dd.slots[1]) == "0%" and words(dd.slots[2]) == "less than 5%" and words(dd.slots[3]) == "about 50%"
+      and dd.slots[4] is None and words(dd.slots[5]) == "more than 95%" and dd.slots[6] is False
+      and words(dd.slots[7]) == "about 85%" and dd.slots[8] is None and dd.known,
+      "durability decoded: broken 0%%, the edges in words, - none, ? unknown, slot by slot")
+check(not gb37.PR.ITEM_BY_NAME.durability.decode("unknown").known and words(w37.clients["Arin Lightbringer"].eval("{45, 50}")) == "90%",
+      "durability: unknown, and your own exact value without about")
 w38 = World(party()[:3])
 w38.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'equipment' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w38.check(LEAD)
@@ -336,7 +370,7 @@ w39b = World(p39b)
 w39b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w39b.run(4)
 w39b.check(LEAD)
 rows = [m for s_, m, _ in w39b.sent if is_kind(m, "I", "equipment")]
-check(any(m.endswith(";1:50001:24:60/60,3:50003:22:-,5:50005:27:90/100,16:50016:31:80/105,17:50017:19:-,19:50019:1:-")
+check(any(m.endswith(";1:50001:24,3:50003:22,5:50005:27,16:50016:31,17:50017:19,19:50019:1")
           for m in rows) and all(len(m) <= 255 for m in rows),
       "equipment: one row in one part, every equipped slot only: %r" % rows)
 o = w39b.open(LEAD, "Borin Stonehand")
@@ -344,14 +378,14 @@ check((V(o, "Equipment/Shoulder"), V(o, "Equipment/Off Hand"), V(o, "Equipment/T
       == ("Gear 3 · iLvl 22", "Gear 17 · iLvl 19", "Gear 19 · iLvl 1", "Not equipped"),
       "panel: item and item level, Not equipped for an empty slot: " + G(o, "Equipment"))
 o = w39b.open(LEAD, "Cira Moonwhisper")
-check(V(o, "Equipment/Head") == "Gear 1 · iLvl unknown · 60 of 60 (100%)",
+check(V(o, "Equipment/Head") == "Gear 1 · iLvl unknown · more than 95%",
       "no item level API: iLvl unknown, the rest as it is: " + G(o, "Equipment"))
 check(w39b.look(LEAD, "Borin Stonehand") == "installed", "item level is shown, never judged")
 own = w39b.open(LEAD, LEAD)
 check(re.match(r"Gear 1 · iLvl 24 · 60 of 60 \(100%\) · local, ", own["rows"]["Equipment/Head"])
       and V(own, "Equipment/Main Hand") == "Gear 16 · iLvl 30 · 80 of 105 (76%)",
       "panel: your own equipment is local: %r" % own["rows"]["Equipment/Head"])
-# A gear change: one F message, the leader asks, the row arrives; no chat line
+# A gear change: one F message and the row right after it; no chat line
 gb39 = w39b.g("Borin Stonehand")
 w39b.run(3)         # let the first fingerprints settle
 w39b.now += 200; w39b.run(0)
@@ -360,10 +394,10 @@ start = len(w39b.sent)
 gb39.EQUIPPED[1] = None; gb39.DURABILITY[1] = None; gb39.EQUIPPED[2] = 25; gb39.EQUIPPED[16] = 33
 w39b.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED"); w39b.run(2)
 sent = [m for _, m, _ in news(w39b.sent[start:])]
-check([kind_letter(m) for m in sent] == ["F", "K", "I"], "new gear: one F message, the leader asks, Borin whispers the row: %r" % sent)
+check([kind_letter(m) for m in sent] == ["F", "I"], "new gear: one F message and the row right after it, nobody asks: %r" % sent)
 o = facts_of(w39b, LEAD, "Borin Stonehand")
 check((V(o, "Equipment/Head"), V(o, "Equipment/Neck"), V(o, "Equipment/Main Hand"))
-      == ("Not equipped", "Gear 2 · iLvl 25", "Gear 16 · iLvl 33 · 80 of 105 (76%)"),
+      == ("Not equipped", "Gear 2 · iLvl 25", "Gear 16 · iLvl 33 · about 75%"),
       "panel: the new gear: " + G(o, "Equipment"))
 check(50001 not in dict(w39b.g(LEAD).PR.Get(w39b.guid("Borin Stonehand"), "game.items").items()),
       "cache: the name of an item taken off is forgotten")

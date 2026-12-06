@@ -177,8 +177,11 @@ check(P.RowStatus(borin, "addons") == "pending" and P.Row(borin, "addons") is no
       "row status: here -> pending when a new fingerprint is announced; the old row is kept and still handed out "
       "until the new one is here")
 wc2.run(1)
+check(P.RowStatus(borin, "addons") == "pending" and not asks(wc2, n),
+      "row status: a row an F message announces isn't asked for: it follows the F (here only the F was heard)")
+wc2.run(9)
 check(P.RowStatus(borin, "addons") == "here" and P.Row(borin, "addons").loaded == 3 and len(asks(wc2, n)) == 1,
-      "row status: pending -> here again with one ask")
+      "row status: one that doesn't follow is asked for once, 8 s later; pending -> here")
 # A late copy of the older row turns up after the new one: it isn't applied
 for m_ in old_addons_msgs:
     hear_raw(wc2, LEAD, "Borin Stonehand", m_)
@@ -256,28 +259,38 @@ for kind in ("F", "H"):
     hear(wc3, LEAD, "Borin Stonehand", kind, guid=borin, version="1", fingerprints=fps_text(fps_b))
 wc3.check(LEAD)
 check(not asks(wc3, n) and sync(P, borin, "addons").asks == 1, "fingerprints: the same fingerprint again asks for nothing, also in a new check")
-# A new fingerprint heard three times before the ask goes out: one ask
+# A new fingerprint in an F message, heard three times: not asked for, the row follows the F (Comm.lua pushes it);
+# one that doesn't follow is asked for once, ASK_AGAIN (8 s) later
 n = len(wc3.sent)
 new = dict(fps_b, addons="ZZZZZZ")                    # a row Borin can't send: his AllSet doesn't have it
 for _ in range(3):
     hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
-check(P.asksWaiting == 1, "fingerprints: a new fingerprint heard three times waits as one ask")
-wc3.run(1)
-check(len(asks(wc3, n)) == 1 and sync(P, borin, "addons").asks == 2 and sync(P, borin, "addons").askedFp == "ZZZZZZ", "fingerprints: ... and goes out as one ask")
+check(P.asksWaiting == 0 and sync(P, borin, "addons").askedFp == "ZZZZZZ" and sync(P, borin, "addons").asks == 1,
+      "fingerprints: a new fingerprint in an F message, heard three times, isn't asked for: its row follows the F")
+wc3.run(9)
+check(len(asks(wc3, n)) == 1 and sync(P, borin, "addons").asks == 2 and sync(P, borin, "addons").askedFp == "ZZZZZZ",
+      "fingerprints: ... one that doesn't follow goes out as one ask, 8 s later")
 check(P.RowStatus(borin, "addons") == "pending" and e.fp == fps_b["addons"],
       "fingerprints: the row Borin sends back isn't the one announced: still pending, the row held stays")
-# No answer to an ask (lost on the way): asked again every 8 s, at most 6 times per fingerprint
+# No answer to an ask (Borin's computer sleeps): asked again every 8 s, at most 6 times per fingerprint
+wc3.suspend("Borin Stonehand")
 wc3.run(30)
 check(len(asks(wc3, n)) == 4, "fingerprints: an ask with no answer is asked again every 8 s (%d)" % len(asks(wc3, n)))
 hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
 wc3.run(40)
 check(len(asks(wc3, n)) == 6 and sync(P, borin, "addons").asks == 7,
-      "fingerprints: ... at most 6 times (%d, %d)" % (len(asks(wc3, n)), sync(P, borin, "addons").asks))
+      "fingerprints: ... at most 6 times, an F heard again changes nothing (%d, %d)"
+      % (len(asks(wc3, n)), sync(P, borin, "addons").asks))
+wc3.resume("Borin Stonehand")
+wc3.run(1)
+hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
 n = len(wc3.sent)
 wc3.slash(LEAD, "")
 hear(wc3, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(new))
-wc3.run(3.5)
-check(len(asks(wc3, n)) == 1 and sync(P, borin, "addons").asks == 8, "fingerprints: a new check asks again for a row that never came")
+wc3.run(9)
+check(len(asks(wc3, n, item="addons")) == 1 and sync(P, borin, "addons").asks == 8,
+      "fingerprints: a new check asks again for a row that never came (%d, %d)"
+      % (len(asks(wc3, n, item="addons")), sync(P, borin, "addons").asks))
 # Your own rows are never asked for
 n = len(wc3.sent)
 me_e = P.CacheEntry(me, "addons")
@@ -733,8 +746,9 @@ check(not P.HasPlayer("Player-1-99999999"), "row writes: clearing a player the c
 wc10.check(LEAD)
 fps_b = own_fps(wc10, "Borin Stonehand")
 n = len(wc10.sent)
-hear(wc10, LEAD, "Borin Stonehand", "F", guid=borin, fingerprints=fps_text(dict(fps_b, addons="ZZZZZZ")))
-wc10.run(1)
+wc10.suspend("Borin Stonehand")                       # no answer, no heartbeat: the row never comes
+hear(wc10, LEAD, "Borin Stonehand", "H", guid=borin, version="1", fingerprints=fps_text(dict(fps_b, addons="ZZZZZZ")))
+wc10.run(9)                                           # a changed fingerprint: the row would follow; asked 8 s later
 e = P.CacheEntry(borin, "addons")
 r = sync(P, borin, "addons")
 check(r.askedFp == "ZZZZZZ" and r.tries == 1 and e.askedFp is None and e.tries is None and e.asks is None,
@@ -749,6 +763,7 @@ P.OnAddonMessage(P.Encode("I", wc10.clients[LEAD].table_from(
     {"id": borin[-8:], "item": KEY_OF["addons"], "fp": "YYYYYY", "part": "1/2", "value": "x"})), "PARTY", "Borin Stonehand")
 check(arriving(P, borin, "addons") is None and arriving(P, borin, "addons", "YYYYYY") == (1, 2),
       "row sync: parts are counted per version: the announced row isn't arriving, the other one is")
+wc10.resume("Borin Stonehand")
 # A player who leaves is forgotten by the sync too: back in the group, their rows are asked for again
 check(P.SyncRecord(borin, "addons") is not None, "row sync: setup, Borin's record")
 P.ForgetAsksOf(wc10.clients[LEAD].table_from({wc10.guid(LEAD): True, cira: True}))

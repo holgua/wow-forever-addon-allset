@@ -120,11 +120,12 @@ def check_all(name, **parts):
 #   F;3;<sender>;<fingerprints of the items that changed>
 #   K;3;<sender>;<key>;<ids>
 #   I;3;<sender>;<key>;<fp>;<part>/<parts>;<value>
+#   W;3;<sender>;<the watched player's id or empty>;<keys of the onDemand rows its windows show>
 # <sender> and the ids are the last 8 characters of a GUID. Fingerprints are key=fp, comma-separated; an inline value
 # travels in place of its fingerprint, unknown values as ? (unknown), ?a (api), ?s (secret), ?l (locale).
 # ---------------------------------------------------------------------------
 PROTOCOL = "3"
-KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "e": "equipment", "r": "reagents", "o": "food",
+KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "w": "pawn", "n": "trainer", "x": "spells",
         "k": "weaponSkills", "g": "talents"}
 KEY_OF = {v: k for k, v in KEYS.items()}
@@ -132,7 +133,8 @@ WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
                "F": ("protocol", "id", "fingerprints"),
                "K": ("protocol", "id", "item", "ids"),
-               "I": ("protocol", "id", "item", "fp", "part", "value")}
+               "I": ("protocol", "id", "item", "fp", "part", "value"),
+               "W": ("protocol", "id", "ids", "items")}
 UNKNOWN_WIRE = {"?": "unknown", "?a": "unknown-api", "?s": "unknown-secret", "?l": "unknown-locale"}
 
 
@@ -694,8 +696,9 @@ LINK = "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h"
 
 
 def routine(m):
-    """The heartbeat (a hello every 60 s) and a query asked again of players whose answer didn't arrive"""
-    return is_hello(m) or is_query(m, everyone=False)
+    """The heartbeat (a hello every 60 s), a query asked again of players whose answer didn't arrive, and a watch (W:
+    an open details panel says whom it shows, every 30 s)"""
+    return is_hello(m) or is_query(m, everyone=False) or m.startswith("W;")
 
 
 def news(sent):
