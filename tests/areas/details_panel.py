@@ -1127,11 +1127,11 @@ g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
 # In plain words (Holger, 4 Dec 2026, after user tests): the rule once under the title with the number for this player
 # (940 health: 94), what one potion heals, then why each other one doesn't count; Healthstones left out: not potions
-check(t == ["Healing potions", "Each heals at least 10% of full health (94)",
-            "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", "Not counted",
-            "Item 118 ×5  heals only 9%", "Item 1710 ×1  needs level 21", " ", " "],
+check(t == ["Healing potions", "Each must heal at least 10% of full health and be usable at level 20",
+            "Counts: 2", "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", "Doesn't count: 6",
+            "Item 1710 ×1  not yet usable", "Item 118 ×5  heals 9%", " ", " "],
       "tooltips: healing potions, from the same list without asking again: the rule with this player's number, "
-      "what one potion heals; one under 10%% heals only that much, one above the player's level needs that level, "
+      "what one potion heals; each group strongest first, one under 10%% says what it heals, one above the player's level is not yet usable, "
       "a Healthstone isn't listed: %r" % t)
 check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more left",
       "tooltips: potions' scale runs from 0 to 5 or more left, the bar's words")
@@ -1192,8 +1192,8 @@ gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
 w_pot.run(2)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[2:6] == ["|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
-                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", "Not counted", "Item 118 ×3  heals only 8%"],
+check(t[2:7] == ["Counts: 6", "|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
+                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", "Doesn't count: 3", "Item 118 ×3  heals 8%"],
       "potions: the leader's tooltip says what one of each potion heals: %r" % t)
 gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 # The number in the rule is the leader's view of Borin's maximum health; unknown (secret, or never said): no number
@@ -1201,12 +1201,12 @@ _B = w_pot.guid("Borin Stonehand")
 gl_pot.PR.Put(_B, "game.healthMax", 1030, "local")
 gl_pot.UnitHealthMax = None
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[1] == "Each heals at least 10% of full health (103)", "potions: the rule's number is 10%% of full health, "
-      "kept while the game doesn't say it again: %r" % t[1])
+check(t[1] == "Each must heal at least 10% of full health and be usable at level 22", "potions: the rule has no total, "
+      "only the player's level: %r" % t[1])
 gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 gl_pot.PR.Put(_B, "game.healthMax", None, "local")
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[1] == "Each heals at least 10% of full health", "potions: no maximum known, no number: %r" % t[1])
+check(t[1] == "Each must heal at least 10% of full health and be usable at level 22", "potions: no maximum known, the same rule: %r" % t[1])
 gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 check(gl_pot.PR.Get(_B, "game.manaMax") is None, "potions: a warrior has no maximum mana")
 # Mana potions: restores, of full mana; only Healthstones not counted: no Not counted heading
@@ -1221,13 +1221,13 @@ gm = w_mana.g(LEAD)
 gm.PR.ShowDetailsPanel(w_mana.guid(_cira)); w_mana.run(1)
 tip_lines(w_mana, LEAD, "Consumables/Mana potions"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Mana potions")
-check(t[0] == "Mana potions" and t[1] == "Each restores at least 10% of full mana (100)"
-      and all(" restores " in x for x in t[2:-2]) and "Not counted" not in t,
+check(t[0] == "Mana potions" and t[1] == "Each must restore at least 10% of full mana and be usable at level 19"
+      and all(" restores " in x for x in t[3:-2]) and "Counts: 6" in t and not any(x.startswith("Doesn't count") for x in t),
       "potions: mana potions say restores, of full mana, with the number: %r %r" % (t, gm.PR.Get(w_mana.guid(_cira), "game.manaMax")))
 gm.GameTooltip.Hide(gm.GameTooltip)
 t = tip_lines(w_mana, LEAD, "Consumables/Healing potions")
-check(t[1].startswith("Each heals at least 10% of full health") and "Not counted" not in t and "Item 5512" not in " ".join(t),
-      "potions: a Healthstone alone isn't listed, so no Not counted heading: %r" % t)
+check(t[1].startswith("Each must heal at least 10% of full health") and "Counts: 0" in t and not any(x.startswith("Doesn't count") for x in t) and "Item 5512" not in " ".join(t),
+      "potions: a Healthstone alone isn't listed, so no Doesn't count heading: %r" % t)
 gm.GameTooltip.Hide(gm.GameTooltip)
 
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
