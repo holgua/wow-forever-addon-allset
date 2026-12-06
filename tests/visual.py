@@ -386,6 +386,16 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(g.AllSetSelfTest is not None and g.AllSetSelfTest.counts.fail == 0 and len(list(g.AllSetSelfTest.screens.values())) >= 4,
        "/allset selftest: the run is kept in AllSetSelfTest, with each screen it looked at %r"
        % [x.name for x in g.AllSetSelfTest.screens.values()])
+    # Screenshots (Holger, 6 Dec 2026: every run takes them, no "shots" argument): one per step with a screen, each
+    # taken while that step's window is still open (in game only 3 of 5 landed and 2 showed no AllSet window)
+    shots = list(g.SHOTS.values())
+    screens_ = list(g.AllSetSelfTest.screens.values())
+    steps_shot = sorted({x.shot for x in screens_ if x.shot})
+    ok(len(shots) == len(steps_shot) == g.AllSetSelfTest.shots and len(shots) >= 4
+       and all(sh and sh != "CharacterFrame" for sh in shots[1:]),
+       "/allset selftest: a screenshot of each step's screens, taken while its window is open %r %r" % (shots, [(x.name, x.shot) for x in screens_]))
+    ok(any(l == "Pass Screenshots: %d, each taken with its window open" % len(shots) for l in lines),
+       "/allset selftest: says how many screenshots it took %r" % [l for l in lines if "Screenshots" in l])
     sync_ = list(g.AllSetSelfTest.sync.values()) if g.AllSetSelfTest and g.AllSetSelfTest.sync else []
     ok(sync_ and sync_[0].startswith("Summary/Values = ") and any(l.startswith("Problems/Open asks = ") for l in sync_)
        and "Sync:" in lines and lines[-len(sync_):] == sync_,
@@ -468,6 +478,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass Probe, the sender name of your own whisper:") for l in lines)
        and any(l.startswith("Pass Probe, slots with durability:") for l in lines),
        "/allset selftest: probes the game %r" % [l for l in lines if "Probe" in l])
+    c.execute("SHOT_FAILS = 1")
+    out = selftest()
+    ok(any(l.startswith("Fail Screenshots: 1 of ") and l.endswith(" not taken") for l in out),
+       "/allset selftest: a screenshot the game didn't take is a Fail %r" % [l for l in out if "Screenshots" in l])
     tab = g.PR.CharacterTab()
     tab.Hide(tab)
     lines = selftest()

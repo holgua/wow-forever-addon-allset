@@ -387,6 +387,24 @@ EPOCH = 1796428800             -- the calendar time (time()) at NOW = 0: 5 Dec 2
 time = function() return EPOCH + math.floor(NOW) end
 -- the game's date(): the fake clock in UTC, so a run's date is the same on every machine
 date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or time()) end
+-- The game's Screenshot(): the picture is taken at the end of a later frame, then SCREENSHOT_SUCCEEDED. SHOTS keeps,
+-- for each, the names of AllSet's windows shown when it was taken (the self test must keep its window open till then);
+-- SHOT_FAILS: how many of the next ones fail (SCREENSHOT_FAILED)
+SHOTS, SHOT_FAILS = {}, 0
+local SHOWN_AT_SHOT = { "AllSetDetailsPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
+                        "AllSetDebugPanel", "CharacterFrame" }
+function Screenshot()
+    C_Timer.After(0.2, function()
+        local shown = {}
+        for _, n in ipairs(SHOWN_AT_SHOT) do
+            local f = rawget(_G, n)
+            if f and f.IsVisible and f:IsVisible() then shown[#shown + 1] = n end
+        end
+        SHOTS[#SHOTS + 1] = table.concat(shown, ",")
+        if SHOT_FAILS > 0 then SHOT_FAILS = SHOT_FAILS - 1; FIRE("SCREENSHOT_FAILED")
+        else FIRE("SCREENSHOT_SUCCEEDED") end
+    end)
+end
 C_Timer = { After = function(d, fn) TIMERS[#TIMERS + 1] = { due = NOW + d, fn = fn } end }
 function NEXT_DUE()
     local m
