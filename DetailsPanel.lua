@@ -508,78 +508,103 @@ local function GameName(items, id)
     local it = items and items[id]
     if it then return it.name end
 end
+-- Food and drink grouped as the potions are (Holger, 6 Dec 2026: "the new ones are better"): the rule once in light grey
+-- ("Each must be level 5 to 20", "Each must be level 20 or lower" for buff food, which is never too low), a green
+-- "Counts: 17", each item that counts, name and count on the left, "level 15" on the right, highest level first; plain
+-- food lists the buff food with it, "(buff food)", as its colour counts it (Holger's pick A, 5 Dec 2026); then a grey
+-- "Doesn't count: 22", each with why: "not yet usable" (a higher level than the player) or "level 1, too low". No rule
+-- line without rules or while the level is unknown.
+local function LevelText(req) return Level(req):lower() end
+local function ByLevel(a, b)
+    if (a[1].level or 0) ~= (b[1].level or 0) then return (a[1].level or 0) > (b[1].level or 0) end
+    return a[1].itemID < b[1].itemID
+end
 local function FoodTooltip(T, guid, tip, list)
     local items = PR.Get(guid, "game.items")
-    local any, out = false, false
-    for _, it in ipairs(list.items) do
-        local why = it[tip.kind] and Fit(guid, it)
-        if it[tip.kind] and not why then
-            T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r", Level(it.level), 1, 1, 1, 1, 1, 1)
-            any = true
-        elseif why then out = true end
+    local level, window = PR.Get(guid, "game.level"), PR.FOOD_LEVEL_WINDOW
+    if type(level) == "number" and level > 0 and window then
+        local low = tip.kind == "buff" and 0 or level - window
+        T:AddLine(low > 1 and ("Each must be level %d to %d"):format(low, level)
+                  or ("Each must be level %d or lower"):format(level), DIM, DIM, DIM, true)
     end
-    if not any then T:AddLine("None", GREY, GREY, GREY) end
-    if tip.kind == "food" then          -- the colour counts the buff food too (Holger's pick A, 5 Dec 2026)
-        local food = FoodCounts(guid)
-        if food and food.known and food.buff > 0 then
-            T:AddDoubleLine("With buff food", tostring(FoodForColor(food)), 1, 0.82, 0, 1, 1, 1)
+    local counts, out, nCounts, nOut = {}, {}, 0, 0
+    for _, it in ipairs(list.items) do
+        local plain = it[tip.kind]
+        local with = tip.kind == "food" and it.buff       -- plain food counts the buff food too
+        if plain or with then
+            local why = Fit(guid, it)
+            if why then out[#out + 1] = { it, why }; nOut = nOut + it.count
+            else counts[#counts + 1] = { it, with and not plain }; nCounts = nCounts + it.count end
         end
     end
-    if not out then return end
-    T:AddLine("Not counted", 1, 0.82, 0)
-    for _, it in ipairs(list.items) do
-        local why = it[tip.kind] and Fit(guid, it)
-        if why then
-            local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
-            T:AddDoubleLine(name .. " ×" .. it.count, Level(it.level) .. ", " .. WHY[why],
-                            GREY, GREY, GREY, GREY, GREY, GREY)
-        end
+    table.sort(counts, ByLevel); table.sort(out, ByLevel)
+    T:AddLine("Counts: " .. nCounts, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+    for _, e in ipairs(counts) do
+        local it = e[1]
+        T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r" .. (e[2] and " (buff food)" or ""),
+                        LevelText(it.level), 1, 1, 1, 1, 1, 1)
+    end
+    if #out == 0 then return end
+    T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
+    for _, e in ipairs(out) do
+        local it, why = e[1], e[2]
+        local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
+        T:AddDoubleLine(name .. " ×" .. it.count, why == "h" and "not yet usable" or (LevelText(it.level) .. ", " .. WHY[why]),
+                        GREY, GREY, GREY, GREY, GREY, GREY)
     end
 end
--- Healing and Mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why):
--- the rule once, in plain words, under the title, "Each heals at least 10% of full health (94)" (the number from this
--- client's view of the player's maximum, game.healthMax and game.manaMax, left out when unknown); then each potion that
--- counts with what one of them restores, "heals 34%"; then "Not counted", each with why: "heals only 9%", "needs level
--- 21" (the rules' word and share, PR.FoodItemFit, Rules.lua). Healthstones aren't potions and are left out. A potion
--- judged by level (this client doesn't know the maximum) shows its level, as food does. No rule line without rules.
+-- Healing and Mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why;
+-- grouped as his pick C, 6 Dec 2026): the rule once under the title, "Each must heal at least 10% of full health and
+-- be usable at level 20" (no health or mana total; the level only when known; no rule line without rules); then a green
+-- "Counts: 7" with each potion that counts, name and count on the left, "heals 34%" on the right; then a grey "Doesn't
+-- count: 4" with each other potion, "heals 8%" (under the minimum) or "not yet usable" (a higher level than the player).
+-- A potion judged by level (this client doesn't know the maximum) shows its level, as food does. Healthstones aren't
+-- potions and are left out (PR.FoodItemFit, Rules.lua).
 local POTION_WORDS = {
-    health = { rule = "Each heals at least %d%% of full health", verb = "heals", max = "game.healthMax" },
-    mana = { rule = "Each restores at least %d%% of full mana", verb = "restores", max = "game.manaMax" },
+    health = { rule = "Each must heal at least %d%% of full health", verb = "heals" },
+    mana = { rule = "Each must restore at least %d%% of full mana", verb = "restores" },
 }
 local function PotionTooltip(T, guid, tip, list)
     local w, min = POTION_WORDS[tip.kind], PR.POTION_MIN_SHARE
     if min then
         local rule = w.rule:format(min)
-        local max = PR.Get(guid, w.max)
-        if type(max) == "number" and max > 0 then rule = ("%s (%d)"):format(rule, math.ceil(max * min / 100)) end
+        local level = PR.Get(guid, "game.level")
+        if type(level) == "number" and level > 0 then rule = ("%s and be usable at level %d"):format(rule, level) end
         T:AddLine(rule, DIM, DIM, DIM, true)
     end
     local items = PR.Get(guid, "game.items")
-    local any, out = false, false
+    local counts, out, nCounts, nOut = {}, {}, 0, 0
     for _, it in ipairs(list.items) do
         if it[tip.kind] then
             local why, share = Fit(guid, it)
-            if not why then
-                T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                                share and ("%s %d%%"):format(w.verb, share) or Level(it.level), 1, 1, 1, 1, 1, 1)
-                any = true
-            else out = true end
+            if not why then counts[#counts + 1] = { it, share }; nCounts = nCounts + it.count
+            elseif why ~= "s" then out[#out + 1] = { it, share, why }; nOut = nOut + it.count end
         end
     end
-    if not any then T:AddLine("None", GREY, GREY, GREY) end
-    if not out then return end
-    T:AddLine("Not counted", 1, 0.82, 0)
-    for _, it in ipairs(list.items) do
-        local why, share
-        if it[tip.kind] then why, share = Fit(guid, it) end
-        if why then
-            local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
-            local text
-            if why == "w" then text = ("%s only %d%%"):format(w.verb, share)
-            elseif why == "h" then text = "needs level " .. it.level
-            else text = Level(it.level) .. ", " .. WHY[why] end
-            T:AddDoubleLine(name .. " ×" .. it.count, text, GREY, GREY, GREY, GREY, GREY, GREY)
-        end
+    -- strongest first within a group: the bigger amount, then the higher level (Holger, 6 Dec 2026)
+    local function Strongest(a, b)
+        local x, y = a[1], b[1]
+        if (x.amount or 0) ~= (y.amount or 0) then return (x.amount or 0) > (y.amount or 0) end
+        if (x.level or 0) ~= (y.level or 0) then return (x.level or 0) > (y.level or 0) end
+        return x.itemID < y.itemID
+    end
+    table.sort(counts, Strongest); table.sort(out, Strongest)
+    T:AddLine("Counts: " .. nCounts, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+    for _, e in ipairs(counts) do
+        local it, share = e[1], e[2]
+        T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
+                        share and ("%s %d%%"):format(w.verb, share) or LevelText(it.level), 1, 1, 1, 1, 1, 1)
+    end
+    if #out == 0 then return end
+    T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
+    for _, e in ipairs(out) do
+        local it, share, why = e[1], e[2], e[3]
+        local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
+        local text
+        if why == "w" then text = ("%s %d%%"):format(w.verb, share)
+        elseif why == "h" then text = "not yet usable"
+        else text = LevelText(it.level) .. ", " .. WHY[why] end
+        T:AddDoubleLine(name .. " ×" .. it.count, text, GREY, GREY, GREY, GREY, GREY, GREY)
     end
 end
 -- Money with the game's coin icons, as the trainer shows it (Holger's pick A, 5 Dec 2026; "1g 29s 60c" until then):

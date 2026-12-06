@@ -16,6 +16,8 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 
 Type `/allset` before you head out or pull. One line in your chat, only you see it, sums up the group: who isn't ready and why, who doesn't have AllSet yet and who is offline.
 
+On the game's group frames, a round badge under each player's role icon shows where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that player says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
+
 A player isn't ready when:
 
 - an equipped item is close to breaking (below 30% durability)
@@ -55,7 +57,7 @@ Someone still missing it? `/allset` names them in chat, and **[Post to group]** 
 
 ## Good to know
 
-- Works with any group frames, the game's own or ElvUI and similar: AllSet talks to you in chat and in its own panel.
+- The badges show on the game's own group frames. With ElvUI and similar frames, `/allset` and the panel tell you the same.
 - Food, drinks and potions are recognized on English and German game clients.
 - The checks are fixed for now. Settings come in a later version.
 - This is an early version, and updates come often.
