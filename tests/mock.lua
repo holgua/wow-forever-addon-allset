@@ -105,6 +105,11 @@ function SHARED.GetRect(self) if RECORD then return VISUAL_RECT(self) end end
 function SHARED.GetMinMaxValues(self) return rawget(self, "min"), rawget(self, "max") end
 function SHARED.GetValue(self) return rawget(self, "value") end
 function SHARED.GetParent(self) return rawget(self, "parent") end
+-- A frame's global name (nil for one made without), and its widget type; the names kept beside the frames, not in
+-- them: a new key in a frame changes the order pairs() walks it, and the visual tests name a frame by its first key
+GLOBAL_NAMES = setmetatable({}, { __mode = "k" })
+function SHARED.GetName(self) return GLOBAL_NAMES[self] end
+function SHARED.GetObjectType(self) return self.kind end
 function SHARED.SetClampedToScreen(self, v) if RECORD then self.clamped = v end end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
 function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end
@@ -290,14 +295,35 @@ function CreateFrame(kind, name, parent, template)
         o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
         o.CloseButton = Obj("Button", o); o.CloseButton.mouse = true
     end
+    -- UIPanelScrollFrameTemplate (SharedUIPanelTemplates.xml): the scroll bar, a Slider right of the scroll frame, with an
+    -- 18 x 16 ScrollUpButton above it and ScrollDownButton below it, Buttons that take the mouse and scroll on a click
+    -- (until 6 Dec 2026 the fake client made none, and only the game's self test saw them take the mouse)
+    if template == "UIPanelScrollFrameTemplate" then
+        local bar = Obj("Slider", o)
+        o.ScrollBar, o.frames = bar, { bar }
+        bar.mouse = true
+        bar:SetWidth(16)
+        bar:SetPoint("TOPLEFT", o, "TOPRIGHT", 6, -16)
+        bar:SetPoint("BOTTOMLEFT", o, "BOTTOMRIGHT", 6, 16)
+        bar.frames = {}
+        for i, key in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+            local b = Obj("Button", bar)
+            b.mouse = true
+            b:SetSize(18, 16)
+            b:SetScript("OnClick", NOOP)
+            if i == 1 then b:SetPoint("BOTTOM", bar, "TOP", 0, 0) else b:SetPoint("TOP", bar, "BOTTOM", 0, 0) end
+            bar[key], bar.frames[i] = b, b
+        end
+    end
     if parent then parent.frames = rawget(parent, "frames") or {}; parent.frames[#parent.frames + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
-    if name then _G[name] = o end
+    if name then _G[name] = o; GLOBAL_NAMES[o] = name end
     return o
 end
 SHIFT_DOWN = false
 function IsShiftKeyDown() return SHIFT_DOWN end
 UIParent = Obj("Frame")
+GLOBAL_NAMES[UIParent] = "UIParent"
 UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen
 GameTooltip = Obj("GameTooltip")
 GameTooltip.lines = {}
@@ -1153,7 +1179,7 @@ function TICK() PR.UpdateBadges(); PR.RefreshDetailsPanel() end
 function DEBUG_PANEL(frameName)
     local f = _G[frameName or "AllSetDetailsPanel"]
     if not f:IsShown() or not rawget(f, "model") then return nil end
-    local groups, colors, rows, bars, icons, tcolors, segs, doll = {}, {}, {}, {}, {}, {}, {}, nil
+    local groups, colors, rows, bars, tcolors, doll = {}, {}, {}, {}, {}, nil
     local cur, parts, path
     local function Flush()
         if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
@@ -1162,37 +1188,15 @@ function DEBUG_PANEL(frameName)
         local d = f.drawn[i]
         if d.kind == "cat" then
             Flush()
-            cur, parts, path = d.obj.label:GetText() .. (d.collapsed and " (closed)" or ""), {}, d.path
-            assert(d.obj:IsShown() and d.obj.plus.shown == d.collapsed, "category bar drawn with its plus or minus")
-        elseif d.kind == "grid" then
-            -- a table: its column names, then each row's cells joined by " | "; rows["Group table/<first cell>/<column>"]
-            local gf = d.obj
-            assert(gf.shown, "a table drawn")
-            local head = {}
-            for j, fs in ipairs(gf.heads) do if fs.shown then head[j] = fs:GetText() end end
-            parts[#parts + 1] = table.concat(head, " | ")
-            for _, line in ipairs(gf.rows) do
-                if line[1] and line[1].shown then
-                    local cells = {}
-                    for j = 1, #head do
-                        cells[j] = line[j]:GetText()
-                        rows[d.path .. "/" .. cells[1] .. "/" .. head[j]] = cells[j]
-                        if line[j].r == 0.5 then tcolors[d.path .. "/" .. cells[1] .. "/" .. head[j]] = "dim" end
-                    end
-                    parts[#parts + 1] = table.concat(cells, " | ")
-                end
-            end
-        elseif d.kind == "sub" then
-            parts[#parts + 1] = "[" .. d.obj.label:GetText() .. (d.collapsed and " (closed)" or "") .. "]"
-            path = d.path
-            assert(d.obj:IsShown() and d.obj.icon.tex:find(d.collapsed and "Plus" or "Minus"), "subcategory button")
+            cur, parts, path = d.obj.label:GetText(), {}, d.path
+            assert(d.obj:IsShown(), "header plate drawn")
         else
             local l = d.obj
             assert(rawget(l.key, "nonSpaceWrap") == false and rawget(l.value, "nonSpaceWrap") == false,
                 "keys and values wrap between words, never inside one")
             local bar = rawget(l, "bar")
             local text = l.value:GetText()
-            local list = rawget(l, "list")               -- a list row (p.List): its text, under the key "List"
+            local list = rawget(l, "list")               -- a paragraph row (p.Para): its text, under the key "List"
             local key = l.key:GetText()
             if list and list.shown then
                 assert(not l.key.shown and not l.value.shown, "a list row shows no key or value")
@@ -1203,17 +1207,6 @@ function DEBUG_PANEL(frameName)
                 text = bar.text:GetText()
                 bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
                                                   tail = rawget(bar, "tailPart") }
-            end
-            if (rawget(l, "nSegs") or 0) > 0 then
-                assert(not l.value.shown and not (bar and bar.shown), "a row of blocks shows no text or bar beside it")
-                local list = {}
-                for j = 1, l.nSegs do
-                    local b = l.segs[j]
-                    assert(b.shown and b.w and b.w > 0, "every block drawn with a width")
-                    list[j] = { r = b.r, g = b.g, b = b.b, value = b.value, max = b.max, w = b.w, x = b.x }
-                end
-                segs[d.path .. "/" .. key] = list
-                text = l.nSegs .. " blocks"
             end
             local dl = rawget(l, "doll")
             if dl and dl.shown then
@@ -1258,16 +1251,6 @@ function DEBUG_PANEL(frameName)
                 end
                 text = "doll"
             end
-            local gr = rawget(l, "graph")
-            if gr and gr.shown then
-                local up, down = {}, {}
-                for j, t in ipairs(gr.up) do up[j] = t.shown and t.h or 0 end
-                for j, t in ipairs(gr.down) do down[j] = t.shown and t.h or 0 end
-                bars[d.path .. "/graph"] = { up = up, down = down }
-                text = "graph · " .. gr.caption:GetText()
-            end
-            local icon = rawget(l, "icon")
-            if icon and icon.shown then icons[d.path .. "/" .. key] = icon.tex end
             local v = l.value
             if v.shown and v.r and not (v.r == 1 and v.g == 1 and v.b == 1) then
                 tcolors[d.path .. "/" .. key] = { v.r, v.g, v.b }
@@ -1280,10 +1263,10 @@ function DEBUG_PANEL(frameName)
         end
     end
     Flush()
-    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars, icons = icons,
-             textColors = tcolors, segs = segs, doll = doll }
+    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars,
+             textColors = tcolors, doll = doll }
 end
--- Put the mouse on a row's block (index 1, 2, ...), its key (index 0) or its bar ("bar") in the panel named; returns
+-- Put the mouse on a row's key (index 0), its bar ("bar") or a paper doll slot (-n) in the panel named; returns
 -- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
 function DEBUG_HOVER(rowPath, index, frameName, stay)
     local f = _G[frameName or "AllSetDetailsPanel"]
@@ -1294,7 +1277,6 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
         if d.kind == "row" and d.path .. "/" .. key == rowPath then
             local l = d.obj
             local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
-                           or (type(index) == "number" and index > 0 and rawget(l, "segs") and l.segs[index])
                            or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
             if not (target and target.shown and target.sc.OnEnter) then return nil end
             GameTooltip.lines, GameTooltip.colors = {}, {}

@@ -1,4 +1,4 @@
-"""Checks of the repository: the .toc's Notes and icon, the lint
+"""Checks of the repository: the .toc's Notes and icon, the lint, personal data and secrets in committed files
 
 Run alone: python tests/run_tests.py repo_checks   (the harness: tests/harness.py)
 """
@@ -188,3 +188,85 @@ except ImportError:
     visual_report = None
 if visual_report is not None:
     _visual_report_checks(visual_report)
+
+
+# ---------------------------------------------------------------------------
+# Personal data and secrets in committed files (Holger, 6 Dec 2026; the repository is public)
+# ---------------------------------------------------------------------------
+# Every file git tracks is read as text (binary files are skipped). A finding is an email address, a local user folder
+# (C:\Users\<name>, /Users/<name>, /home/<name>), a token or private key, or a saved variables file (WTF folder,
+# SavedVariables); a character name in the tests must be on the list below of made-up names and the game's own words.
+# Placeholders such as <name>, %USERNAME% and $USER, and GitHub's noreply addresses, are not findings.
+_PRIVACY_PATTERNS = [
+    ("email address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
+    ("local user folder", re.compile(r"(?:[A-Za-z]:\\+Users\\+|/Users/|/home/)([A-Za-z0-9._-]+)")),
+    ("token or key", re.compile("|".join([
+        "gh" + r"[pousr]_[A-Za-z0-9]{30,}", "github" + r"_pat_[A-Za-z0-9_]{30,}", "AK" + r"IA[0-9A-Z]{16}",
+        "xox" + r"[abprs]-[A-Za-z0-9-]{10,}", "sk-" + r"ant-[A-Za-z0-9_-]{20,}", r"\$2a\$10\$[./A-Za-z0-9]{53}",
+        "-----BEGIN " + r"[A-Z ]*PRIVATE KEY-----"]))),
+]
+_PRIVACY_OK_EMAIL = re.compile(r"@users\.noreply\.github\.com$|^noreply@anthropic\.com$")
+_PRIVACY_OK_USER = {"user", "runner", "you", "name", "username", "me"}   # placeholders, the CI runner, this sandbox
+
+
+def privacy_findings(path, text):
+    """[(path, line number, kind, match)] for personal data and secrets in one file's text."""
+    found = []
+    parts = path.replace("\\", "/").split("/")
+    if "WTF" in parts or "SavedVariables" in parts:
+        found.append((path, 0, "saved variables file", path))
+    for n, line in enumerate(text.splitlines(), 1):
+        for kind, pattern in _PRIVACY_PATTERNS:
+            for m in pattern.finditer(line):
+                if kind == "email address" and _PRIVACY_OK_EMAIL.search(m.group(0)):
+                    continue
+                if kind == "local user folder" and m.group(1).lower() in _PRIVACY_OK_USER:
+                    continue
+                found.append((path, n, kind, m.group(0)))
+    return found
+
+
+check_eq(privacy_findings("a.lua", "-- mail me: someone" + "@example.org"), [("a.lua", 1, "email address", "someone" + "@example.org")],
+         "privacy: an email address is a finding")
+check_eq(privacy_findings("a.md", "575172+holgua@users.noreply.github.com")
+         + privacy_findings("b.md", "noreply@anthropic.com"), [],
+         "privacy: GitHub's noreply addresses are not")
+check_eq([f[2:] for f in privacy_findings("a.sh", "C:\\" + "Users\\Hanna\\x\n/home/user/x\n/Users/<you>/x\n/home/runner/x")],
+         [("local user folder", "C:\\" + "Users\\Hanna")], "privacy: a user's own folder is a finding, placeholders are not")
+check_eq([f[2] for f in privacy_findings("x.txt", "key " + "gh" + "p_" + "a" * 36)], ["token or key"],
+         "privacy: a GitHub token is a finding")
+check_eq([f[2] for f in privacy_findings("WTF/Account/X/SavedVariables/AllSet.lua", "AllSetDB = {}")],
+         ["saved variables file"], "privacy: a saved variables file is a finding")
+check_eq(privacy_findings("a.lua", "local x = 1 -- Holger, 6 Dec 2026"), [], "privacy: ordinary code is not")
+
+_tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True).stdout.decode("utf-8").split("\0")
+_privacy = []
+for _path in filter(None, _tracked):
+    try:
+        _text = open(os.path.join(REPO, _path), "rb").read()
+    except OSError:     # a file deleted in the working tree
+        continue
+    if b"\0" in _text:  # binary: pictures, textures
+        continue
+    _privacy += privacy_findings(_path, _text.decode("utf-8", "replace"))
+check(len(_tracked) > 100 and not _privacy, "privacy: no personal data or secrets in %d committed files" % len(_tracked),
+      "; ".join("%s:%d %s %r" % f for f in _privacy[:20]))
+
+# Character names in the tests: made up, the game's own words (spells, labels), or a real one its player agreed to. A new name goes on this list once
+# you know it is not a real player's character.
+MADE_UP_NAMES = {
+    "Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade", "Fen Ashgrove",
+    "Fen Ashwood", "Gus Mudfoot", "Hal Greaves", "Hela Swiftarrow", "Lead Without", "Mana Muffin", "New Joiner",
+    "Solo Person", "Solo Wanderer", "Bare Slots",
+    "Arcane Intellect", "Devotion Aura", "Entangling Roots", "Frost Nova", "Healing Touch", "Heroic Strike",
+    "Ice Barrier", "Righteous Fury",
+}
+# Real characters allowed to stay public (Holger, 6 Dec 2026: Thorlas Verringtan is his, from the self test's probes)
+MADE_UP_NAMES |= {"Thorlas Verringtan"}
+_name_re = re.compile(r"""name ?= ?["']([A-Z][a-z]+ [A-Z][a-z']+)["']""")
+_test_names = set()
+for _path in filter(None, _tracked):
+    if _path.startswith("tests/") and _path.endswith((".py", ".lua")):
+        _test_names |= set(_name_re.findall(open(os.path.join(REPO, _path), encoding="utf-8").read()))
+check(_test_names and _test_names <= MADE_UP_NAMES, "privacy: every character name in the tests is a made-up one",
+      "not on MADE_UP_NAMES in tests/areas/repo_checks.py: %s" % sorted(_test_names - MADE_UP_NAMES))

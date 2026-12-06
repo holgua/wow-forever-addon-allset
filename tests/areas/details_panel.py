@@ -35,7 +35,6 @@ check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
-check(dp["icons"] == {}, "details: no status icons, the colours say it (Holger, 3 Dec 2026): %r" % dp["icons"])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
@@ -908,13 +907,13 @@ check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
                            "Healing potions = Unknown; Mana potions = Unknown",
                            "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
       "details: a player without AllSet: every key says Unknown: %r" % dd["groups"])
-check(not dd["icons"] and not dd["textColors"], "details: unknown rows: no icon, no colour: %r" % dd["icons"])
+check(not dd["textColors"], "details: unknown rows: no colour: %r" % dd["textColors"])
 # Unspent talent points: one is already too many
 wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])
 click_minimap(wt, SOLO)
 t = wt.details(SOLO)
 check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
-      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3) and not t["icons"],
+      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3),
       "details: unspent talent points: \"2 unspent\" in red")
 
 # Where it opens: below and left of the minimap button; dragged, it keeps its place
@@ -957,10 +956,8 @@ check(not g47.AllSetDetailsPanel.window and g47.AllSetDetailsPanel.template == "
 # (GameFontNormalSmall), every other row on a faint stripe, none behind the paper doll
 dpf_ = g47.AllSetDetailsPanel
 plates = [d.obj for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "cat"]
-check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and not p.minus.shown and not p.plus.shown
-                                                        and p.kind == "Frame" for p in plates),
-      "details: header plates with the names, no minus or plus, nothing to click")
-check(saved(g47, "detailsCollapsed") is None, "details: nothing closed, nothing saved")
+check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and p.kind == "Frame" for p in plates),
+      "details: header plates with the names, nothing to click")
 rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
@@ -1119,10 +1116,11 @@ asked = kinds_sent(w47b, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "foodList"),
       "tooltips: the mouse on the bar asks for that player's list alone, and it comes: %r" % asked)
 t = tip_now(w47b, LEAD)
-check(t == ["Plain food", "|cffffffffItem 4542|r |cffffffff×14|r  Level 15", "With buff food  17", "Not counted",
-            "Item 4540 ×20  Level 1, too low", " ", " "],
-      "tooltips: once here, the tooltip fills again by itself: what counts, its count and level, plain food with the "
-      "buff food (its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
+check(t == ["Plain food", "Each must be level 5 to 20", "Counts: 17",
+            "|cffffffffItem 3220|r |cffffffff×3|r (buff food)  level 15", "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
+            "Doesn't count: 20", "Item 4540 ×20  level 1, too low", " ", " "],
+      "tooltips: once here, the tooltip fills again by itself: the rule, what counts with its count and level (plain food with the "
+      "buff food, its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
 check(g47b.PR.barScale.value == 17 and g47b.PR.barScale.shown, "tooltips: the Plain food scale marks plain food and "
       "buff food together, what its colour says (%r)" % g47b.PR.barScale.value)
 check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
@@ -1131,11 +1129,11 @@ g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
 # In plain words (Holger, 4 Dec 2026, after user tests): the rule once under the title with the number for this player
 # (940 health: 94), what one potion heals, then why each other one doesn't count; Healthstones left out: not potions
-check(t == ["Healing potions", "Each heals at least 10% of full health (94)",
-            "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", "Not counted",
-            "Item 118 ×5  heals only 9%", "Item 1710 ×1  needs level 21", " ", " "],
+check(t == ["Healing potions", "Each must heal at least 10% of full health and be usable at level 20",
+            "Counts: 2", "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", "Doesn't count: 6",
+            "Item 1710 ×1  not yet usable", "Item 118 ×5  heals 9%", " ", " "],
       "tooltips: healing potions, from the same list without asking again: the rule with this player's number, "
-      "what one potion heals; one under 10%% heals only that much, one above the player's level needs that level, "
+      "what one potion heals; each group strongest first, one under 10%% says what it heals, one above the player's level is not yet usable, "
       "a Healthstone isn't listed: %r" % t)
 check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more left",
       "tooltips: potions' scale runs from 0 to 5 or more left, the bar's words")
@@ -1196,8 +1194,8 @@ gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
 w_pot.run(2)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[2:6] == ["|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
-                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", "Not counted", "Item 118 ×3  heals only 8%"],
+check(t[2:7] == ["Counts: 6", "|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
+                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", "Doesn't count: 3", "Item 118 ×3  heals 8%"],
       "potions: the leader's tooltip says what one of each potion heals: %r" % t)
 gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 # The number in the rule is the leader's view of Borin's maximum health; unknown (secret, or never said): no number
@@ -1205,17 +1203,17 @@ _B = w_pot.guid("Borin Stonehand")
 gl_pot.PR.Put(_B, "game.healthMax", 1030, "local")
 gl_pot.UnitHealthMax = None
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[1] == "Each heals at least 10% of full health (103)", "potions: the rule's number is 10%% of full health, "
-      "kept while the game doesn't say it again: %r" % t[1])
+check(t[1] == "Each must heal at least 10% of full health and be usable at level 22", "potions: the rule has no total, "
+      "only the player's level: %r" % t[1])
 gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 gl_pot.PR.Put(_B, "game.healthMax", None, "local")
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[1] == "Each heals at least 10% of full health", "potions: no maximum known, no number: %r" % t[1])
+check(t[1] == "Each must heal at least 10% of full health and be usable at level 22", "potions: no maximum known, the same rule: %r" % t[1])
 gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 check(gl_pot.PR.Get(_B, "game.manaMax") is None, "potions: a warrior has no maximum mana")
 # Mana potions: restores, of full mana; only Healthstones not counted: no Not counted heading
 p_mana = party()[:3]
-p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1]}}
+p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1], 4: [1205, 3]}}
 w_mana = World(p_mana)
 _cira = p_mana[2]["name"]
 w_mana.g(_cira).UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
@@ -1225,17 +1223,24 @@ gm = w_mana.g(LEAD)
 gm.PR.ShowDetailsPanel(w_mana.guid(_cira)); w_mana.run(1)
 tip_lines(w_mana, LEAD, "Consumables/Mana potions"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Mana potions")
-check(t[0] == "Mana potions" and t[1] == "Each restores at least 10% of full mana (100)"
-      and all(" restores " in x for x in t[2:-2]) and "Not counted" not in t,
+check(t[0] == "Mana potions" and t[1] == "Each must restore at least 10% of full mana and be usable at level 19"
+      and all(" restores " in x for x in t[3:-2]) and "Counts: 6" in t and not any(x.startswith("Doesn't count") for x in t),
       "potions: mana potions say restores, of full mana, with the number: %r %r" % (t, gm.PR.Get(w_mana.guid(_cira), "game.manaMax")))
 gm.GameTooltip.Hide(gm.GameTooltip)
+tip_lines(w_mana, LEAD, "Consumables/Drinks"); w_mana.run(2)
+t = tip_lines(w_mana, LEAD, "Consumables/Drinks")
+check(t[0] == "Drinks" and t[1].startswith("Each must be level ") and any(x.startswith("Counts: ") for x in t)
+      and any("Item 1205" in x or "Melon" in x for x in t),
+      "drinks: the rule, then Counts and Doesn't count as the potions' tooltips have them: %r" % t)
+gm.GameTooltip.Hide(gm.GameTooltip)
 t = tip_lines(w_mana, LEAD, "Consumables/Healing potions")
-check(t[1].startswith("Each heals at least 10% of full health") and "Not counted" not in t and "Item 5512" not in " ".join(t),
-      "potions: a Healthstone alone isn't listed, so no Not counted heading: %r" % t)
+check(t[1].startswith("Each must heal at least 10% of full health") and "Counts: 0" in t and not any(x.startswith("Doesn't count") for x in t) and "Item 5512" not in " ".join(t),
+      "potions: a Healthstone alone isn't listed, so no Doesn't count heading: %r" % t)
 gm.GameTooltip.Hide(gm.GameTooltip)
 
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t == ["Buff food", "|cffffffffItem 3220|r |cffffffff×3|r  Level 15", " ", " "], "tooltips: buff food: %r" % t)
+check(t == ["Buff food", "Each must be level 20 or lower", "Counts: 3",
+            "|cffffffffItem 3220|r |cffffffff×3|r  level 15", " ", " "], "tooltips: buff food: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Bags/Bags")
@@ -1259,14 +1264,14 @@ w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
 t = tip_lines(w47b, LEAD, "Consumables/Plain food")
-check(t[1] == "|cffffffffItem 4542|r |cffffffff×14|r  Level 15",
+check(t[4] == "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
       "tooltips: while the new list is on its way, the last one held is shown, not Checking...: %r" % t)
 start = len(w47b.sent)
 w47b.run(2)
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"],
       "tooltips: the list held is shown and the new one is still asked for: %r" % kinds_sent(w47b, start))
 t = tip_now(w47b, LEAD)
-check(t[1] == "|cffffffffItem 4542|r |cffffffff×13|r  Level 15", "tooltips: the new list replaces it by itself: %r" % t)
+check(t[4] == "|cffffffffItem 4542|r |cffffffff×13|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 # Your own panel: your own lists, nothing sent
 start = len(w47b.sent)

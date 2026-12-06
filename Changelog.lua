@@ -5,6 +5,24 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "164-alpha", {
+        { "", "No change for players." },
+    } },
+    { "163-alpha", {
+        { "", "No change for players." },
+    } },
+    { "162-alpha", {
+        { "Food and drink tooltips grouped.", "Plain food, Buff food and Drinks now show the rule, then \"Counts\" and \"Doesn't count\", highest level first, with \"not yet usable\" for a level that's too high." },
+    } },
+    { "161-alpha", {
+        { "Potion tooltips grouped.", "Healing potions and Mana potions now list \"Counts\" and \"Doesn't count\", strongest first, with \"heals 34%\" per potion and \"not yet usable\" for a level that's too high." },
+    } },
+    { "160-alpha", {
+        { "Changelog window.", "Its scroll bar sits inside the window instead of over its right edge." },
+    } },
+    { "159-alpha", {
+        { "", "No change for players." },
+    } },
     { "158-alpha", {
         { "Potion rows use the game's words.", "In the details panel they are now Healing potions and Mana potions; the tooltip still says which potions count (strong enough for the player's level)." },
     } },

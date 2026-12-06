@@ -1,0 +1,67 @@
+**Made for WoW Forever.**
+
+**Know who in your group isn't ready, and why, without asking.**
+
+Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed: AllSet finds it for every player in your party or raid, and keeps it current. It works the same for a leveling group, a dungeon run or a raid.
+
+## At a glance
+
+- **Who:** type `/allset` and one chat line names everyone who isn't ready.
+- **Why:** open any player's panel for their gear, bags, food, potions, talents and add-ons.
+- **Without asking:** "Everyone repaired? Anyone need drinks?" Each player's AllSet already shares the answer with the group.
+- **A checklist for every player:** your own panel shows what to sort out before you head out. New and returning players see what they forgot.
+- **No setup:** everyone in the group installs it, and that's it.
+
+## Who isn't ready?
+
+Type `/allset` before you head out or pull. One line in your chat, only you see it, sums up the group: who isn't ready and why, who doesn't have AllSet yet and who is offline.
+
+On the game's group frames, a round badge under each player's role icon shows where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that player says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
+
+A player isn't ready when:
+
+- an equipped item is close to breaking (below 30% durability)
+- they have unspent talent points
+- Pawn or Questie is missing or turned off
+- a Hunter is out of Ammo, a Warlock out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds
+
+## Why isn't someone ready?
+
+Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Tabs down its side switch to each player in your group.
+
+- **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.
+- **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.
+- **AddOns:** whether Pawn and Questie are running, and what else they use.
+- **Consumables:** food and drinks for their level, and potions strong enough to matter.
+- **Bags:** free slots in each kind of bag. Click to see what's inside.
+
+## Asked to install AllSet by your group leader?
+
+Install it and you're done; there's nothing to set up. AllSet answers your group's questions in the background, so your leader doesn't have to ask you. Open your own panel from the minimap button or the AllSet tab on your character window to see what to fix before you head out.
+
+**What it shares:** only what the panel shows, only with your own group, as hidden add-on messages. AllSet never posts in chat unless you click **[Post to group]**.
+
+## Install
+
+- **CurseForge app:** pick your WoW Forever installation, search for **AllSet**, install.
+- **By hand:** close the game and unzip into `World of Warcraft\_forever_\Interface\AddOns`.
+
+Someone still missing it? `/allset` names them in chat, and **[Post to group]** tells them where to get it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/allset` | Check the group now and sum it up in chat |
+| `/allset help` | All commands |
+
+## Good to know
+
+- The badges show on the game's own group frames. With ElvUI and similar frames, `/allset` and the panel tell you the same.
+- Food, drinks and potions are recognized on English and German game clients.
+- The checks are fixed for now. Settings come in a later version.
+- This is an early version, and updates come often.
+
+## Feedback and bug reports
+
+Found a bug or have an idea? Open an issue on [GitHub](https://github.com/holgua/wow-forever-addon-allset/issues). The source code is there too.
