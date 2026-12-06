@@ -1043,7 +1043,39 @@ set_member("unseen", "false")
 check(dp.character.shown and not dp.figure.shown and dp.character.setUnits == 2,
       "details: back in sight, the character is drawn again: %r" % dp.character.setUnits)
 set_member("online", "false")
-check(not dp.character.shown and dp.figure.shown, "details: offline, the crest")
+check(not dp.shown, "details: offline, no paper doll and no character in 3D")
+# Offline (Holger's pick A1, 6 Dec 2026): no categories and no location, one picture in their place, the class
+# medallion greyed over how long they have been offline, the face and their side tab's crest greyed; the minutes count
+# up with nothing else changing; back online, the categories return
+d = wp.details(LEAD)
+n = d["notice"]
+check(d["groups"] == [] and not d["rows"] and not d["doll"],
+      "details: offline, no categories in place of the rows: %r" % (d["groups"],))
+check(n is not None and n["text"] == "Offline for less than 1 min" and n["crestShown"] and n["desaturated"]
+      and "ui-classes-circles" in str(n["crest"]).lower() and tuple(n["color"].values()) == (0.5, 0.5, 0.5),
+      "details: offline, the class medallion greyed over the time offline: %r" % (n,))
+check(d["sub1"].startswith("Level ") and d["sub2"] == "" and d["sub3"] == "",
+      "details: offline, the level and class stay, no location: %r" % ((d["sub1"], d["sub2"]),))
+pf = gp.AllSetDetailsPanel
+check(pf.portrait.desaturated is True, "details: offline, the face greyed")
+tabs_lua = ("local r = {} for _, b in ipairs(AllSetDetailsPanel.tabs) do if b.shown then r[#r + 1] = "
+            "{ guid = b.guid, grey = b.crest.desaturated and true or false } end end return r")
+tabs = {t.guid: t.grey for t in wp.clients[LEAD].eval("(function() " + tabs_lua + " end)()").values()}
+check(tabs.get(borin) is True and all(v == (gp.PR.State(k) == "offline") for k, v in tabs.items()),
+      "details: offline, their side tab's crest greyed, and only the offline players': %r" % (tabs,))
+wp.run(125)
+d = wp.details(LEAD)
+check(d["notice"] and d["notice"]["text"] == "Offline for 2 min",
+      "details: offline, the minutes count up: %r" % (d["notice"],))
+check(gp.PR.BadgeTooltipLines(borin)[1][1] == "Offline for 2 min",
+      "details: the badge tooltip says the same as the panel")
+set_member("online", "true")
+d = wp.details(LEAD)
+tabs = {t.guid: t.grey for t in wp.clients[LEAD].eval("(function() " + tabs_lua + " end)()").values()}
+check(d["notice"] is None and len(d["groups"]) == 5 and d["sub2"] and pf.portrait.desaturated is False
+      and tabs.get(borin) is False and dp.shown,
+      "details: back online, the categories, the location and the colours return: %r"
+      % ((d["notice"], d["sub2"], pf.portrait.desaturated, tabs.get(borin)),))
 # Garbage: a redraw makes almost none (it redraws twice a second)
 click_minimap(w47, LEAD)
 g47.collectgarbage("collect"); g47.collectgarbage("stop")

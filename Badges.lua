@@ -170,14 +170,6 @@ end
 ---------------------------------------------------------------------------
 local GREEN, RED, BLUE, GREY = { 0.25, 1, 0.25 }, { 1, 0.25, 0.25 }, { 0.4, 0.7, 1 }, { 0.6, 0.6, 0.6 }
 
--- "28 min", "1 h 5 min"; under a minute "less than 1 min"
-local function Minutes(seconds)
-    local m = math.floor(seconds / 60)
-    if m < 1 then return "less than 1 min" end
-    if m < 60 then return m .. " min" end
-    return ("%d h %d min"):format(math.floor(m / 60), m % 60)
-end
-
 -- The colours a grade's text takes, the details panel's too (green, orange, red: Grades.lua's good, warn, bad)
 PR.GRADE_TEXT = { good = { 0.25, 0.9, 0.25 }, warn = { 1, 0.6, 0.2 }, bad = { 1, 0.3, 0.3 } }
 -- text in a { r, g, b } colour, for a line that mixes colours
@@ -198,11 +190,7 @@ function PR.BadgeTooltipLines(guid)
     if state == "notready" then return { { "Not ready", RED } } end
     if state == "missing" then return { { "No AllSet", RED } } end
     if state == "checking" then return { { "Checking...", BLUE } } end
-    local e = PR.CacheEntry(guid, "game.status")
-    if e and e.updatedAt and e.enteredAt and e.updatedAt > e.enteredAt then
-        return { { "Offline for " .. Minutes(GetTime() - e.updatedAt), GREY } }
-    end
-    return { { "Offline", GREY } }
+    return { { PR.OfflineText(guid) or "Offline", GREY } }          -- "Offline for 28 min" (Core.lua)
 end
 
 -- The badge under the pointer on this group frame, or nil

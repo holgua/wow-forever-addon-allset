@@ -183,8 +183,10 @@ class Canvas:
             else:
                 self.layer(lambda d: d.rectangle(b, fill=fill), a)
             return
+        grey = n.get("desaturated")                 # SetDesaturated: drawn in grey
         if n.get("portrait"):
-            self.layer(lambda d: d.ellipse(b, fill=(120, 110, 100), outline=(60, 50, 40), width=S), a)
+            self.layer(lambda d: d.ellipse(b, fill=(70, 70, 70) if grey else (120, 110, 100), outline=(60, 50, 40),
+                                           width=S), a)
             return
         if "interface\\addons\\allset\\media" in low:
             im = tga(name)
@@ -267,11 +269,13 @@ class Canvas:
             self.layer(lambda d: d.rectangle(b, fill=(255, 240, 200, 18)), a)
         elif "classtrial-" in low and "-ring" in low:
             cls = name.split("-")[1].upper()
-            self.layer(lambda d: d.ellipse(b, fill=CLASS.get(cls, GREY) + (90,), outline=(200, 160, 70), width=4 * S), a)
+            fill = (100, 100, 100) if grey else CLASS.get(cls, GREY)
+            self.layer(lambda d: d.ellipse(b, fill=fill + (90,), outline=(200, 160, 70), width=4 * S), a)
         elif "ui-lfg-icon-portraitroles" in low:     # a group frame's role icon: a dark disc in a gold ring
             self.layer(lambda d: d.ellipse(b, fill=(60, 30, 30), outline=(200, 160, 70), width=S), a)
         elif "ui-classes-circles" in low:
-            self.layer(lambda d: d.ellipse(b, fill=(110, 90, 60), outline=(200, 160, 70), width=2 * S), a)
+            self.layer(lambda d: d.ellipse(b, fill=(85, 85, 85) if grey else (110, 90, 60), outline=(200, 160, 70),
+                                           width=2 * S), a)
         elif "bags-greenarrow" in low or "upgradearrow" in low:
             self.layer(lambda d: d.polygon([((b[0] + b[2]) / 2, b[1]), (b[2], (b[1] + b[3]) / 2), (b[0], (b[1] + b[3]) / 2)],
                                            fill=(30, 230, 30)), a)
