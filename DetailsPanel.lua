@@ -9,8 +9,8 @@
 --              Weapon skills: a bar "5 / 14", always green, a tooltip with where to learn the rest
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
---   Consumables  Buff food, Plain food, Drinks, Good health potions and Good mana potions each a bar "3 left" (Drinks
---              and Good mana potions only with mana), filled by what is left: green, yellow, red.
+--   Consumables  Buff food, Plain food, Drinks, Healing potions and Mana potions each a bar "3 left" (Drinks
+--              and Mana potions only with mana), filled by what is left: green, yellow, red.
 --   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
@@ -265,8 +265,8 @@ local TIP = {
     buff = { item = "foodList", title = "Buff food", kind = "buff", scale = "supply" },
     food = { item = "foodList", title = "Plain food", kind = "food", scale = "supply" },
     drink = { item = "foodList", title = "Drinks", kind = "drink", scale = "supply" },
-    health = { item = "foodList", title = "Good health potions", kind = "health", scale = "potions" },
-    mana = { item = "foodList", title = "Good mana potions", kind = "mana", scale = "potions" },
+    health = { item = "foodList", title = "Healing potions", kind = "health", scale = "potions" },
+    mana = { item = "foodList", title = "Mana potions", kind = "mana", scale = "potions" },
 }
 local specialTip = {}       -- [bag type] = the tooltip of that type's bar
 local function SpecialTip(t)
@@ -291,8 +291,8 @@ local function BagsGroup(guid)
     return Grp("Bags", rows)
 end
 
--- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Good health potions and
--- Good mana potions, all from the food row as the rules count it (PR.FoodCounts). No Drinks and no Good mana potions
+-- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Healing potions and
+-- Mana potions, all from the food row as the rules count it (PR.FoodCounts). No Drinks and no Mana potions
 -- without mana. "Good" (Holger, 4 Dec 2026,
 -- after user tests: players didn't see that only potions strong enough count; "Useful health potions" didn't fit the
 -- 110 px key column): a potion that restores at least PR.POTION_MIN_SHARE percent, the count left on the bar.
@@ -304,14 +304,14 @@ local function ConsumablesGroup(guid)
         Add(rows, "Buff food", why)
         Add(rows, "Plain food", why)
         Add(rows, "Drinks", why)
-        Add(rows, "Good health potions", why)
-        Add(rows, "Good mana potions", why)
+        Add(rows, "Healing potions", why)
+        Add(rows, "Mana potions", why)
     else
         Supply(rows, "Buff food", food.buff, TIP.buff)
         Supply(rows, "Plain food", food.food, TIP.food, food.buff)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
-        Potions(rows, "Good health potions", food.healthPotions, TIP.health)
-        if food.manaPotions then Potions(rows, "Good mana potions", food.manaPotions, TIP.mana) end
+        Potions(rows, "Healing potions", food.healthPotions, TIP.health)
+        if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana) end
     end
     return Grp("Consumables", rows)
 end
@@ -536,7 +536,7 @@ local function FoodTooltip(T, guid, tip, list)
         end
     end
 end
--- Good health and mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why):
+-- Healing and Mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why):
 -- the rule once, in plain words, under the title, "Each heals at least 10% of full health (94)" (the number from this
 -- client's view of the player's maximum, game.healthMax and game.manaMax, left out when unknown); then each potion that
 -- counts with what one of them restores, "heals 34%"; then "Not counted", each with why: "heals only 9%", "needs level
