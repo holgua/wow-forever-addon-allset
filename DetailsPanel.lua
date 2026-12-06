@@ -10,7 +10,8 @@
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
 --   Consumables  Buff food, Plain food, Drinks, Healing potions and Mana potions each a bar "3 left" (Drinks
---              and Mana potions only with mana), filled by what is left: green, yellow, red.
+--              and Mana potions only with mana), filled by what is left: green, yellow, red; the class reagent
+--              (Ammo, Soul Shard, Ankh, Rebirth seeds) for a class that has one: "12 left" in green, "None" in red.
 --   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
 -- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
@@ -291,6 +292,23 @@ local function BagsGroup(guid)
     return Grp("Bags", rows)
 end
 
+-- The class reagent (6 Dec 2026: the reagents rule made a player Not ready, and the badge thumbs-down, while nothing in
+-- the panel said why), only for a class that has one (PR.REAGENTS: Hunter, Warlock, Shaman, Druid), keyed by its name:
+-- "12 left" in green, "None" in red (the "reagent" grade), "No spell uses it yet" before the class learned a spell
+-- that needs it (a Shaman below Reincarnation), else the row's status or "Unknown, the game didn't say".
+local NO_SPELL = "No spell uses it yet"
+local function ReagentRow(rows, guid)
+    local def = PR.REAGENTS and PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+    if not def then return end
+    local key, r = def.label, PR.Row(guid, "reagents")
+    if not PR.HasRow(guid, "reagents") then Add(rows, key, Status(guid, "reagents"))
+    elseif not (type(r) == "table" and r.known) then Add(rows, key, NOT_GIVEN)
+    elseif r.newer then Add(rows, key, ROW_STATUS.newer)
+    elseif not r.learned then Add(rows, key, NO_SPELL)
+    elseif r.count == 0 then Look(Add(rows, key, "None"), TextColor("reagent", 0))
+    else Look(Add(rows, key, Text("left", "%d left", r.count)), TextColor("reagent", r.count)) end
+end
+
 -- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Healing potions and
 -- Mana potions, all from the food row as the rules count it (PR.FoodCounts). No Drinks and no Mana potions
 -- without mana. "Good" (Holger, 4 Dec 2026,
@@ -313,6 +331,7 @@ local function ConsumablesGroup(guid)
         Potions(rows, "Healing potions", food.healthPotions, TIP.health)
         if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana) end
     end
+    ReagentRow(rows, guid)
     return Grp("Consumables", rows)
 end
 

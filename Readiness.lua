@@ -69,7 +69,7 @@ local function Checks(guid)
     local classFile = PR.Get(guid, "game.classFile")
     if PR.REAGENTS[classFile or ""] then
         local r = PR.Row(guid, "reagents")
-        if r and r.learned then Count(W.reagents, r.count == 0 and "bad" or "good") end
+        if r and r.learned then Count(W.reagents, G("reagent", r.count)) end
     end
     -- Bags (the normal bags)
     local space = PR.Row(guid, "space")
