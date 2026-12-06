@@ -1,5 +1,9 @@
 # AllSet
 
+## 152-alpha
+
+- **Only Unspent talent points opens the talent trees.** Clicking Last class trainer visit in the details panel does nothing now, and the row no longer gets the gold outline.
+
 ## 151-alpha
 
 - `/allset debug` is no longer listed in `/allset help`; it still works.
