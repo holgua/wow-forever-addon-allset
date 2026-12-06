@@ -25,7 +25,9 @@ PR.BADGE_LOOK = LOOK
 -- The ring's outer edge is 1.55 times the icon (the minimap button's geometry: icon 20, ring about 31)
 local RING = 1.55
 local ROLE_SIZE = 12        -- the role icon's size when the frame has none to measure
-local GAP = 1               -- between the role icon and the badge
+local LIFT = 5              -- the badge sits this far up into the role icon's ring: the rings overlap by about 1 px
+                            -- (Holger, 6 Dec 2026, variant B of the alignment mockups)
+local NUDGE = -1            -- and this far left: the game's ring art sits off the frame's centre, so the rings' centres line up
 
 local tracked = {}          -- [unit frame] = true
 local badges = {}           -- [unit frame] = badge
@@ -81,9 +83,9 @@ local function MakeBadge(uf)
     b:SetSize(size, size)
     b:EnableMouse(false)
     if uf.roleIcon then
-        b:SetPoint("TOP", uf.roleIcon, "BOTTOM", 0, -GAP)
+        b:SetPoint("TOP", uf.roleIcon, "BOTTOM", NUDGE, LIFT)
     else       -- where the game puts the role icon: the frame's top left corner, 3 px in
-        b:SetPoint("TOPLEFT", uf, "TOPLEFT", 3, -(3 + size + GAP))
+        b:SetPoint("TOPLEFT", uf, "TOPLEFT", 3 + NUDGE, -(3 + size - LIFT))
     end
     b:SetFrameLevel((uf:GetFrameLevel() or 1) + 10)
     b.mark = PR.MakeMark(b, size / RING)

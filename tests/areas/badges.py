@@ -67,7 +67,7 @@ check_all("the badge takes no mouse input",
 uf = b.parent
 check_all("below the role icon, the same size",
           anchored=b.point == "TOP" and w.clients[LEAD].execute("return function(b) return b.rel == b.parent.roleIcon end")(b)
-          and b.relPoint == "BOTTOM" and b.x == 0 and b.y == -1,
+          and b.relPoint == "BOTTOM" and b.x == -1 and b.y == 5,
           size=b.w == 12 and b.h == 12,
           ring_fits=abs(b.mark.w * 1.55 - 12) < 0.01)
 

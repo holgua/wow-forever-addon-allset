@@ -941,7 +941,7 @@ def _checks(screens, ok, PR):
                 if role:
                     L, B, R, T = n["rect"]
                     rL, rB, rR, rT = role["rect"]
-                    if not (T <= rB + 0.01 and abs((L + R) / 2 - (rL + rR) / 2) < 0.5 and (R - L) <= (rR - rL) + 0.01):
+                    if not (T <= rB + 5.01 and abs((L + R) / 2 - (rL + rR) / 2 + 1) < 0.5 and (R - L) <= (rR - rL) + 0.01):
                         bad.append("%s: the badge on %s isn't right below its role icon" % (s["id"], top))
     ok(n_badges > 0 and not bad, "every badge sits inside its group frame, right below the role icon (%d badges) %s"
        % (n_badges, bad[:5]))

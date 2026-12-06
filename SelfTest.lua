@@ -258,7 +258,7 @@ Step({ name = "Badges", check = function()
             if not (rb and ru and Inside(rb, ru, 1)) then bad[#bad + 1] = ("%s's sticks out of the frame"):format(who) end
             local role = b:GetParent().roleIcon
             local rr = role and Rect(role)
-            if rr and rb and rb[4] > rr[2] + 0.5 then bad[#bad + 1] = ("%s's covers the role icon"):format(who) end
+            if rr and rb and rb[4] > rr[2] + 5.5 then bad[#bad + 1] = ("%s's covers the role icon"):format(who) end
             if b:IsMouseEnabled() or b.mark:IsMouseEnabled() then bad[#bad + 1] = ("%s's takes the mouse"):format(who) end
         end
     end
