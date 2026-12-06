@@ -46,6 +46,26 @@ function PR.MouseScrollBar(scroll)
     end
 end
 
+-- The game's ScrollBox list (WowScrollBoxList, its wheel) and its MinimalScrollBar (MinimalScrollBar.xml, Forever 1.60.1:
+-- an 8 wide bar, the Back and Forward steppers 17 x 11 at its ends, the Track between them with its Thumb) on the list:
+-- the game's own, used only by the player (the sweep leaves a scroll alone). The changelog window, 6 Dec 2026.
+local BAR_NAMES = { Back = "Scroll up button", Forward = "Scroll down button" }
+function PR.MouseScrollBox(box, bar)
+    if box then listed[box] = { does = "press", tip = NO_TIP, name = function() return "the list" end } end
+    if not bar then return end
+    listed[bar] = { does = "drag", tip = NO_TIP, name = function() return "Scroll bar" end }
+    for key, label in pairs(BAR_NAMES) do
+        if bar[key] then listed[bar[key]] = { does = "press", tip = NO_TIP, name = function() return label end } end
+    end
+    local track = bar.Track
+    if track then
+        listed[track] = { does = "press", tip = NO_TIP, name = function() return "Scroll bar track" end }
+        if track.Thumb then
+            listed[track.Thumb] = { does = "drag", tip = NO_TIP, name = function() return "Scroll bar thumb" end }
+        end
+    end
+end
+
 local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7,
                  TOOLTIP = 8 }
 local function Visible(o) return o and o.IsVisible and o:IsVisible() end

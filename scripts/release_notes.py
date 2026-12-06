@@ -13,7 +13,7 @@ and deletes the fragments, so two pull requests never touch the same line.
                                                       it is the same as that one
   python scripts/release_notes.py lua                 writes Changelog.lua from CHANGELOG.md
 
-Changelog.lua is the changelog for the debug panel's Changelog tab in the game (PR.CHANGELOG). The release writes it
+Changelog.lua is the changelog for the changelog window in the game (PR.CHANGELOG, /allset changelog). The release writes it
 with CHANGELOG.md, so the zip of every version carries the notes up to that version.
 """
 import os
@@ -127,8 +127,8 @@ def quote(s):
 
 
 def lua(changelog):
-    """Changelog.lua for the debug panel's Changelog tab"""
-    lines = ["-- AllSet: the changelog, newest version first, for the debug panel's Changelog tab. Written by",
+    """Changelog.lua for the changelog window"""
+    lines = ["-- AllSet: the changelog, newest version first, for the changelog window. Written by",
              "-- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.",
              "-- PR.CHANGELOG = { { version, { { headline (\"\" without one), text }, ... } }, ... }",
              "local _, ns = ...", "local PR = ns.PR", "", "PR.CHANGELOG = {"]

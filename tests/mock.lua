@@ -167,7 +167,8 @@ GAME_METHODS = {
                              HighlightText = function(self) self.highlighted = true end,
                              SetFocus = function(self) self.focused = true end,
                              ClearFocus = function(self) self.focused = false end }, { __index = FRAME_METHODS }),
-    Texture = { GetVertexColor = VertexColor, GetEffectiveScale = Scale },
+    Texture = { GetVertexColor = VertexColor, GetEffectiveScale = Scale,
+                SetRotation = function(self, r) self.rotation = r end },
     MaskTexture = { GetEffectiveScale = Scale },
     Line = { GetVertexColor = VertexColor, GetEffectiveScale = Scale },
 }
@@ -279,7 +280,11 @@ end
 EVENT_FRAMES, EVENT_LISTED = {}, {}
 -- WINDOW_TEMPLATE = true: the game knows ButtonFrameTemplate (C_XMLUtil.GetTemplateInfo), and a frame made from it has
 -- its parts: NineSlice, Bg, the portrait in PortraitContainer, CloseButton, Inset
-function C_XMLUtil_GetTemplateInfo(t) return WINDOW_TEMPLATE and t == "ButtonFrameTemplate" and {} or nil end
+-- STATISTICS_TEMPLATE = false: the game has no StatisticsHeaderTemplate (Forever has it, from Blizzard_Statistics)
+function C_XMLUtil_GetTemplateInfo(t)
+    if t == "StatisticsHeaderTemplate" then return STATISTICS_TEMPLATE ~= false and { height = 26 } or nil end
+    return WINDOW_TEMPLATE and t == "ButtonFrameTemplate" and {} or nil
+end
 C_XMLUtil = { GetTemplateInfo = function(t) return C_XMLUtil_GetTemplateInfo(t) end }
 function ButtonFrameTemplate_HideButtonBar(f) f.buttonBarHidden = true end
 function CreateFrame(kind, name, parent, template)
@@ -315,10 +320,256 @@ function CreateFrame(kind, name, parent, template)
             bar[key], bar.frames[i] = b, b
         end
     end
+    if template and GAME_TEMPLATES[template] then GAME_TEMPLATES[template](o) end
     if parent then parent.frames = rawget(parent, "frames") or {}; parent.frames[#parent.frames + 1] = o end
     if kind ~= "Frame" or name then o.shown = true end
     if name then _G[name] = o; GLOBAL_NAMES[o] = name end
     return o
+end
+-- The game's ScrollBox tree list (Blizzard_SharedXML, Forever 1.60.1) as far as AllSet uses it (the changelog window,
+-- 6 Dec 2026): CreateTreeDataProvider and its nodes (Insert, GetData, GetDepth, SetCollapsed, ToggleCollapsed,
+-- IsCollapsed), CreateScrollBoxListTreeListView (padding, spacing, an element factory and an extent calculator),
+-- ScrollUtil.InitScrollBoxListWithScrollBar, and the templates WowScrollBoxList, MinimalScrollBar and
+-- StatisticsHeaderTemplate (Blizzard_Statistics/Camelot). A change to the data lays the list out again at once (the
+-- game does it on its next frame). The list makes a frame only for an element wholly in view (the game makes one for
+-- every element in view and clips the last; the pictures don't clip). Frames are pooled by template or frame type and
+-- handed out last in, first out, as the game's pools do.
+TreeDataProviderConstants = { RetainChildCollapse = false, DoInvalidation = false, SkipInvalidation = true,
+                              ExcludeCollapsed = true, IncludeCollapsed = false }
+ScrollBoxConstants = { RetainScrollPosition = true, DiscardScrollPosition = false }
+local TreeNode = {}
+TreeNode.__index = TreeNode
+local function NewNode(provider, parent, data)
+    return setmetatable({ provider = provider, parent = parent, data = data, nodes = {}, collapsed = false }, TreeNode)
+end
+function TreeNode:GetData() return self.data end
+function TreeNode:GetNodes() return self.nodes end
+function TreeNode:GetParent() return self.parent end
+function TreeNode:GetDepth() local d, p = 0, self.parent; while p do d = d + 1; p = p.parent end; return d end
+function TreeNode:Insert(data)
+    local n = NewNode(self.provider, self, data)
+    self.nodes[#self.nodes + 1] = n
+    self.provider:Invalidate()
+    return n
+end
+function TreeNode:IsCollapsed() return self.collapsed end
+function TreeNode:SetCollapsed(c, _, skip)
+    self.collapsed = c and true or false
+    if not skip then self.provider:Invalidate() end
+end
+function TreeNode:ToggleCollapsed(_, skip) self:SetCollapsed(not self.collapsed, nil, skip); return self.collapsed end
+function CreateTreeDataProvider()
+    local p = {}
+    p.root = NewNode(p, nil, {})
+    function p:Insert(data) return self.root:Insert(data) end
+    function p:GetRootNode() return self.root end
+    function p:Invalidate() if self.box then self.box:FullUpdate() end end
+    -- the nodes the list shows, in order: a closed node, but not what is in it
+    function p:Visible()
+        local out = {}
+        local function Walk(n)
+            for _, c in ipairs(n.nodes) do
+                out[#out + 1] = c
+                if not c.collapsed then Walk(c) end
+            end
+        end
+        Walk(self.root)
+        return out
+    end
+    return p
+end
+function CreateScrollBoxListTreeListView(indent, top, bottom, left, right, spacing)
+    local v = { indent = indent, top = top or 0, bottom = bottom or 0, left = left or 0, right = right or 0,
+                spacing = spacing or 0 }
+    function v.SetElementFactory(self, fn) self.factory = fn end
+    function v.SetElementExtentCalculator(self, fn) self.extent = fn end
+    return v
+end
+ScrollUtil = { InitScrollBoxListWithScrollBar = function(box, bar, view)
+    box.view, box.scrollBar, bar.scrollBox = view, bar, box
+end }
+POOL_KEY = setmetatable({}, { __mode = "k" })     -- beside the frames, not in them (see GLOBAL_NAMES)
+GAME_TEMPLATES = {}
+function GAME_TEMPLATES.WowScrollBoxList(box)
+    box.ScrollTarget = Obj("Frame", box)
+    box.frames = { box.ScrollTarget }
+    box.ScrollTarget:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+    box.offset, box.pool, box.active, box.total = 0, {}, {}, 0
+    function box.SetDataProvider(self, dp, retain)
+        if self.dp then self.dp.box = nil end
+        self.dp, dp.box = dp, self
+        if not retain then self.offset = 0 end
+        self:FullUpdate()
+    end
+    function box.GetDataProvider(self) return self.dp end
+    function box.FullUpdate(self)
+        for _, fr in ipairs(self.active) do
+            fr:Hide()
+            local k = POOL_KEY[fr]
+            self.pool[k] = self.pool[k] or {}
+            table.insert(self.pool[k], fr)
+        end
+        self.active = {}
+        local view, dp = self.view, self.dp
+        if not (view and dp) then return end
+        local nodes, ext = dp:Visible(), {}
+        local H, W = self:GetHeight(), self:GetWidth()
+        local total = view.top
+        for i, n in ipairs(nodes) do
+            ext[i] = view.extent(i, n)
+            total = total + ext[i] + (i > 1 and view.spacing or 0)
+        end
+        total = total + view.bottom
+        self.total = total
+        self.offset = math.max(0, math.min(self.offset, total - H))
+        self.ScrollTarget:SetSize(W, H)
+        local y = view.top
+        for i, n in ipairs(nodes) do
+            if i > 1 then y = y + view.spacing end
+            local top = y - self.offset
+            if top >= 0 and top + ext[i] <= H then
+                local template, init
+                view.factory(function(t, fn) template, init = t, fn end, n)
+                local pool = self.pool[template]
+                local fr = pool and table.remove(pool)
+                if not fr then
+                    if GAME_TEMPLATES[template] then fr = CreateFrame("Button", nil, self.ScrollTarget, template)
+                    else fr = CreateFrame(template, nil, self.ScrollTarget) end
+                    POOL_KEY[fr] = template
+                end
+                fr:ClearAllPoints()
+                fr:SetPoint("TOPLEFT", self.ScrollTarget, "TOPLEFT", view.left, -top)
+                fr:SetSize(W - view.left - view.right, ext[i])
+                fr:Show()
+                self.active[#self.active + 1] = fr
+                init(fr, n)
+            end
+            y = y + ext[i]
+        end
+        if self.scrollBar then self.scrollBar:Update(H, total, self.offset) end
+    end
+    -- scrolled by the wheel or the scroll bar; 0 the top, 1 the bottom
+    function box.SetScrollPercentage(self, p)
+        self.offset = math.max(0, (self.total - self:GetHeight()) * p)
+        self:FullUpdate()
+    end
+    function box.ScrollToBegin(self) self:SetScrollPercentage(0) end
+    box:SetScript("OnMouseWheel", function(self, delta)
+        self.offset = self.offset - 30 * delta
+        self:FullUpdate()
+    end)
+end
+function GAME_TEMPLATES.MinimalScrollBar(bar)
+    bar:SetWidth(8)
+    local function Stepper(atlas, point, dir)
+        local b = Obj("EventButton", bar)
+        b.mouse = true
+        b:SetSize(17, 11)
+        b:SetPoint(point, bar, point, 0, 0)
+        b.Texture = b:CreateTexture(nil, "BACKGROUND")
+        b.Texture:SetAtlas(atlas)
+        b.Texture:SetAllPoints(b)
+        b:SetScript("OnMouseDown", function()
+            local box = bar.scrollBox
+            if box then box.offset = box.offset + 30 * dir; box:FullUpdate() end
+        end)
+        return b
+    end
+    bar.Back = Stepper("minimal-scrollbar-arrow-top", "TOP", -1)
+    bar.Forward = Stepper("minimal-scrollbar-arrow-bottom", "BOTTOM", 1)
+    local track = Obj("Frame", bar)
+    track.mouse = true
+    track:SetWidth(8)
+    track:SetPoint("TOP", bar, "TOP", 0, -19)
+    track:SetPoint("BOTTOM", bar, "BOTTOM", 0, 19)
+    track:SetScript("OnMouseDown", NOOP)
+    track.Middle = track:CreateTexture(nil, "ARTWORK")
+    track.Middle:SetAtlas("!minimal-scrollbar-track-middle")
+    track.Middle:SetAllPoints(track)
+    local thumb = Obj("EventButton", track)
+    thumb.mouse = true
+    thumb:SetWidth(8)
+    thumb:SetScript("OnMouseDown", NOOP)
+    thumb.Middle = thumb:CreateTexture(nil, "ARTWORK")
+    thumb.Middle:SetAtlas("minimal-scrollbar-small-thumb-middle")
+    thumb.Middle:SetAllPoints(thumb)
+    track.Thumb = thumb
+    track.frames = { thumb }
+    bar.Track = track
+    bar.frames = { bar.Back, bar.Forward, track }
+    function bar.SetHideIfUnscrollable(self, v) self.hideIfUnscrollable = v end
+    -- where the thumb sits and how long it is: as much of the track as the list shows, at least 23
+    function bar.Update(self, H, total, offset)
+        local scrolls = total > H + 0.5
+        if rawget(self, "hideIfUnscrollable") then self:SetShown(scrolls) end
+        local trackH = H - 6 - 38
+        local h = scrolls and math.max(23, trackH * H / total) or trackH
+        local y = scrolls and (trackH - h) * offset / (total - H) or 0
+        thumb:SetHeight(h)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP", track, "TOP", 0, -y)
+    end
+end
+-- Blizzard_Statistics/Camelot/StatisticsFrame.xml: StatisticsHeaderTemplate with StatisticsHeaderMixin
+function GAME_TEMPLATES.StatisticsHeaderTemplate(b)
+    b.mouse = true
+    b:SetHeight(26)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAtlas("common-button-list-collapseExpand")
+    bg:SetAllPoints(b)
+    b.StateIcon = b:CreateTexture(nil, "BORDER")
+    b.StateIcon:SetPoint("RIGHT", b, "RIGHT", -8, -1)
+    b.Name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLeft")
+    b.Name:SetHeight(15)
+    b.Name:SetJustifyH("LEFT")
+    b.Name:SetPoint("LEFT", b, "LEFT", 10, 0)
+    function b.Initialize(self, node)
+        self.treeNode = node
+        self.elementData = node:GetData()
+        self.Name:SetText(self.elementData.name)
+        self:RefreshStateIcon()
+    end
+    function b.RefreshStateIcon(self)
+        self.StateIcon:SetAtlas(self.treeNode:IsCollapsed() and "common-button-list-plus" or "common-button-list-minus")
+        self.StateIcon:SetSize(14, 14)
+    end
+    b:SetScript("OnClick", function(self)
+        self.treeNode:ToggleCollapsed(TreeDataProviderConstants.RetainChildCollapse, TreeDataProviderConstants.DoInvalidation)
+        self:RefreshStateIcon()
+    end)
+    -- the game's: a tooltip only for a name cut short
+    b:SetScript("OnEnter", function(self)
+        if not self.Name:IsTruncated() then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.Name:GetText())
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) if GameTooltip:GetOwner() == self then GameTooltip:Hide() end end)
+end
+-- The changelog window's list as the game shows it: { { kind = "stage", name, count, closed } or { kind = "change",
+-- head, text } }, top to bottom
+function DEBUG_LIST(box)
+    local out = {}
+    local sorted = {}
+    for _, fr in ipairs(box.active) do sorted[#sorted + 1] = fr end
+    table.sort(sorted, function(a, b) return a.y > b.y end)
+    for _, fr in ipairs(sorted) do
+        if rawget(fr, "allsetCount") then
+            out[#out + 1] = { kind = "stage", name = fr.Name:GetText(), count = fr.allsetCount:GetText(),
+                              closed = fr.treeNode:IsCollapsed(), icon = fr.StateIcon.atlasName or fr.StateIcon.tex,
+                              button = fr }
+        else
+            out[#out + 1] = { kind = "change", head = fr.allsetHead.shown and fr.allsetHead:GetText() or "",
+                              text = fr.allsetText:GetText(), h = fr.h, button = fr }
+        end
+    end
+    return out
+end
+-- What the list holds as open, scrolled into view or not: each stage's name, each change's headline
+function DEBUG_NODES(box)
+    local out = {}
+    for _, n in ipairs(box.dp:Visible()) do out[#out + 1] = n.data.stage and n.data.name or n.data.head end
+    return out
 end
 SHIFT_DOWN = false
 function IsShiftKeyDown() return SHIFT_DOWN end
@@ -1173,7 +1424,7 @@ function HOVER_FRAME(guid, onBadge)
     return false
 end
 function TICK() PR.UpdateBadges(); PR.RefreshDetailsPanel() end
--- The details panel (or the panel named: DEBUG_PANEL("AllSetChangelog")) as drawn: { name, groups = { "Player: Location = ...; ...",
+-- The details panel as drawn: { name, groups = { "Player: Location = ...; ...",
 -- "AddOns (closed)", ... }, colors = { ["Talents/Unspent talent points"] = "fail", ... }, rows = { ["Player/Status"] = "Online", ... } },
 -- or nil when it's closed. A subcategory is "[name]" before its rows.
 function DEBUG_PANEL(frameName)
@@ -1196,12 +1447,7 @@ function DEBUG_PANEL(frameName)
                 "keys and values wrap between words, never inside one")
             local bar = rawget(l, "bar")
             local text = l.value:GetText()
-            local list = rawget(l, "list")               -- a paragraph row (p.Para): its text, under the key "List"
             local key = l.key:GetText()
-            if list and list.shown then
-                assert(not l.key.shown and not l.value.shown, "a list row shows no key or value")
-                text, key = list:GetText(), "List"
-            end
             if bar and bar.shown then
                 assert(not l.value.shown, "a bar's row shows no text value beside it")
                 text = bar.text:GetText()
@@ -1272,9 +1518,7 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
     local f = _G[frameName or "AllSetDetailsPanel"]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
-        local list = d.kind == "row" and rawget(d.obj, "list")
-        local key = d.kind == "row" and ((list and list.shown) and "List" or d.obj.key:GetText())
-        if d.kind == "row" and d.path .. "/" .. key == rowPath then
+        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
             local l = d.obj
             local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
                            or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot

@@ -41,12 +41,12 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Minimap.lua` | The minimap button: opens your own details panel. |
 | `CharacterButton.lua` | The button on the character sheet that opens your own details panel. |
 | `CharacterTab.lua` | AllSet's side tab on the character window, below Forever's own. |
-| `TreePanel.lua` | The window both panels are built from (`PR.NewTreePanel`, `PR.ModelPool`): tree, columns, bars, lists, paper doll, side tabs, tooltips. |
+| `TreePanel.lua` | The window the details panel is built from (`PR.NewTreePanel`, `PR.ModelPool`): categories, columns, bars, paper doll, side tabs, tooltips. |
 | `DetailsPanel.lua` | The details panel: header, AddOns, Talents, Bags, Consumables, Equipment with the paper doll, wear & tear, their tooltips. |
 | `BagWindow.lua` | The bag window opened from a Bags row of the details panel. |
 | `TalentWindow.lua` | The talent window opened from the Unspent talent points row of the details panel: the player's three trees as the game draws them. |
 | `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` with every release: `PR.CHANGELOG` for the changelog window. Never edit by hand. |
-| `ChangelogWindow.lua` | `/allset changelog`: every version that changed something for players, newest first, one page. |
+| `ChangelogWindow.lua` | `/allset changelog`: the changes for players by stage (alphas rolled into their beta, betas into their stable version), newest open, on the game's tree list with the statistics tab's headers. |
 | `SyncReport.lua` | The sync report `/allset selftest` saves with its run: each player's rows as this client holds them, the cache's numbers, the network counts; text, no window. |
 | `SelfTest.lua` | `/allset selftest`: AllSet checks its own screens, hovers and clicks in the real game, as named steps; the run is saved in `AllSetSelfTest`. |
 | `SelfTestWindow.lua` | The self test's results window: the counts, the Fails and Skips, the whole run selected to copy. |
