@@ -26,6 +26,8 @@
   const catName = (list, id) => (list.find((c) => c.value === id) || { name: "id " + id }).name;
   const lic = licenseTypes.find((l) => l.id === license.licenseId);
   const releaseType = { 1: "release", 2: "beta", 3: "alpha" };
+  const relationType = { 1: "embeddedLibrary", 2: "optionalDependency", 3: "requiredDependency", 4: "tool",
+    5: "incompatible", 6: "include" };
   const payload = {
     readAt: new Date().toISOString(),
     name: project.name,
@@ -44,12 +46,14 @@
     socialLinks: (social.links || []).map((l) => l.url || l.link || JSON.stringify(l)),
     descriptionType: desc.DescriptionType,
     descriptionHtml: desc.Description,
-    // The console's relation fields aren't known yet (none was set on 6 Dec 2026): a slug or type it can't find is
-    // null, and the diff then stops and asks for this script to be updated from "raw"
+    // The console answers each relation as {projectSlug, projectName, type: 1-6} (seen 6 Dec 2026), the types in its
+    // dropdown's order; a slug or type it can't find is null, and the diff then stops and asks for this script to be
+    // updated from "raw"
     defaultRelations: (Array.isArray(relations) ? relations : relations.data || []).map((r) => ({
       slug: r.slug || r.projectSlug || r.relatedProjectSlug || (r.project && r.project.slug) || null,
       name: r.name || r.projectName || (r.project && r.project.name) || null,
-      type: (typeof (r.relationType || r.type) === "string" ? r.relationType || r.type : null),
+      type: typeof (r.relationType || r.type) === "string" ? r.relationType || r.type
+        : relationType[r.relationType || r.type] || null,
       raw: r,
     })),
     gallery: (Array.isArray(images) ? images : []).sort((a, b) => a.displayIndex - b.displayIndex).map((i) => ({
