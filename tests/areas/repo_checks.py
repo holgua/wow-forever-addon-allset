@@ -98,6 +98,14 @@ import tempfile  # noqa: E402
 import run_tests  # noqa: E402
 
 _every = [n for n, _ in run_tests.files()]
+check(all(n in _every for n in run_tests.SLOW), "runner: every SLOW file exists")
+_dof = run_tests.docs_only_files
+check(_dof(["docs/TESTING.md", "changes/1-x.md", "curseforge/description.md"]) == ["repo_checks", "curseforge_tests", "changelog"],
+      "runner: a change of docs only runs repo_checks, curseforge_tests and changelog")
+check(_dof(["scripts/version.py", "docs/RELEASING.md"]) == ["repo_checks", "curseforge_tests", "changelog", "version_tests"],
+      "runner: a change to a script adds that script's unit tests")
+check(all(_dof([f]) is None for f in ["Core.lua", "AllSet.toc", "Media/a.tga", "tests/harness.py"]) and _dof([]) is None
+      and _dof(None) is None, "runner: Lua, .toc, Media, tests, no change or no git run the usual files")
 _areas = sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "areas")) if f.endswith(".py"))
 check(sorted(set(_every)) == sorted(_areas + run_tests.UNIT_FILES) and len(_every) == len(set(_every)),
       "runner: every area file and every unit test file runs, once", _every)
