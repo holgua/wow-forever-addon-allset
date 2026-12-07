@@ -9,9 +9,10 @@
 #   2. the tests; red stops here and leaves the branch for a look
 #   3. a pull request, merged at once
 #   4. the Release workflow on main (a merge with GITHUB_TOKEN starts no workflow by itself): CHANGELOG.md, tag,
-#      GitHub release. In the phase that reaches every player who has AllSet (Holger, 5 Dec 2026): stable once there
-#      is a stable version, else beta once there is a beta, else alpha (scripts/version.py reach). A stable or beta
-#      release is main as it is, alpha work merged since the last one included.
+#      GitHub release, as the next alpha. Then, in the phase that reaches every player who has AllSet (Holger, 5 Dec
+#      2026): stable once there is a stable version, else beta once there is a beta, else alpha (scripts/version.py
+#      reach), that alpha promoted under its number (Holger, 7 Dec 2026: 198-alpha becomes 198-beta or 198), alpha
+#      work merged since the last one included. Unlike a promotion by hand, nobody played it first.
 #   5. the Upload to CurseForge workflow for that version, unless release.yml uploads to CurseForge itself. The
 #      version is the first one with that phase that holds the merge, read from the tags once it is there (until
 #      5 Dec 2026 it was guessed before merging, and a merge released in between made it wait for the wrong one)
@@ -104,9 +105,30 @@ jobs:
                  --jq .number)
           merged=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash --jq .sha)
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
-          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase="$PHASE"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase=alpha
           echo "merged=$merged" >> "$GITHUB_OUTPUT"
-          echo "Merged #$pr as $merged; the Release workflow makes the next $PHASE version."
+          echo "Merged #$pr as $merged; the Release workflow makes the next alpha."
+
+      - name: Promote it
+        if: steps.change.outputs.branch != '' && steps.change.outputs.phase != 'alpha'
+        env:
+          PHASE: ${{ steps.change.outputs.phase }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+        run: |
+          # The Release workflow runs the tests before it tags: wait, up to 30 minutes, for the alpha that holds the
+          # merge, then promote it under its number (the Release workflow refuses if a newer version is out)
+          for i in $(seq 1 90); do
+            git fetch -q --tags --force origin
+            alpha=$(git tag --contains "$MERGED" | python3 scripts/version.py first alpha)
+            if [ -n "$alpha" ]; then
+              gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase="$PHASE" -f version="$alpha"
+              echo "Promoting $alpha to $PHASE."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::No alpha holds $MERGED after 30 minutes, so nothing was promoted. Run Release with phase $PHASE and that alpha once it is tagged."
+          exit 1
 
       - name: Upload to CurseForge
         if: steps.change.outputs.branch != ''

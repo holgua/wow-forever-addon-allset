@@ -36,6 +36,8 @@ check(rn.release(LOG, [], "0.94-alpha").startswith("# AllSet\n\n## 0.94-alpha\n\
 check(rn.release(LOG, [], "94-beta", "0.93-alpha").startswith("# AllSet\n\n## 94-beta\n\n- The same as 0.93-alpha, now as a beta.\n\n## 0.93-alpha")
       and "- The same as 94-beta, now as a stable version.\n" in rn.release(LOG, [], "95", "94-beta"),
       "release notes: a beta or stable version promoted with no fragment says which version it is the same as")
+check(rn.release(LOG, [], "0.93-beta", "0.93-alpha").startswith("# AllSet\n\n## 0.93-beta\n\n- The same as 0.93-alpha, now as a beta.\n\n## 0.93-alpha"),
+      "release notes: a version promoted under the same number (198-alpha to 198-beta) gets a heading of its own on top")
 check(rn.release(LOG, [("1-a.md", GOOD)], "94-beta", "0.93-alpha").startswith("# AllSet\n\n## 94-beta\n\n- **Bag window.**"),
       "release notes: a promoted version with fragments lists them, not the \"same as\" line")
 check(rn.release(LOG, [("1-a.md", "- New.\n\nNotes: reread\n")], "0.93-alpha")
