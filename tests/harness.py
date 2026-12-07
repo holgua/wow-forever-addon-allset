@@ -124,10 +124,16 @@ def check_all(name, **parts):
 # <sender> and the ids are the last 8 characters of a GUID. Fingerprints are key=fp, comma-separated; an inline value
 # travels in place of its fingerprint, unknown values as ? (unknown), ?a (api), ?s (secret), ?l (locale).
 # ---------------------------------------------------------------------------
+# Quest titles as an English client's game knows them (the quest log tests)
+QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red Leather Bandanas", 12: "The People's Militia",
+            102: "Patrolling Westfall", 151: "Poor Old Blanchy", 103: "Keeper of the Flame", 22: "Goretusk Liver Pie",
+            38: "Westfall Stew", 9: "The Killing Fields", 135: "The Defias Brotherhood", 147: "The Collector",
+            36: "Westfall Stew", 116: "Dry Times", 214: "Red Leather Bandanas"}
+
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "w": "pawn", "n": "trainer", "x": "spells",
-        "k": "weaponSkills", "g": "talents"}
+        "k": "weaponSkills", "g": "talents", "j": "quests", "z": "questList"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
@@ -345,6 +351,15 @@ class World:
                                                              "to": lua.table_from(list(n[6]) if len(n) > 6 else [])})
                                              for n in m["talent_nodes"]])
         g.TALENT_TREES_MISSING = m.get("no_talent_trees", False)
+        # The quest log: [(id, level, ready)], a header as a string; the titles this client's game knows (QUEST_DB by
+        # default: English), the ones it can load, the most the log holds
+        g.QUESTS = lua.table_from([lua.table_from({"header": q}) if isinstance(q, str)
+                                   else lua.table_from({"id": q[0], "level": q[1], "ready": bool(q[2])})
+                                   for q in m.get("quests", [])])
+        g.QUEST_TITLES = lua.table_from(m.get("quest_titles", QUEST_DB))
+        g.QUEST_LOADABLE = lua.table_from(m.get("quest_loadable", {}))
+        g.QUEST_MAX = m.get("quest_max", 35)
+        g.QUESTLOG_MISSING = m.get("no_questlog", False)
         if "spell_icons" in m:              # { spellID: False } for an icon the game hasn't loaded yet
             g.SPELL_ICONS = lua.table_from(m["spell_icons"])
         name = key_of(self.members[idx])

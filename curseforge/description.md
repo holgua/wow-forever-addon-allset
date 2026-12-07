@@ -34,6 +34,7 @@ Click the AllSet button on the minimap, or the AllSet tab on your character wind
 - **AddOns:** whether Pawn and Questie are running, and what else they use.
 - **Consumables:** food and drinks for their level, and potions strong enough to matter.
 - **Bags:** free slots in each kind of bag. Click to see what's inside.
+- **Quests:** how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your language, and the last quests they turned in: at the quest giver you see who still has to hand one in.
 
 ## Asked to install AllSet by your group leader?
 

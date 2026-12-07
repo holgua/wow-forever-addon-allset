@@ -38,12 +38,15 @@ function PR.TextFault(t)
 end
 
 -- How full a bar must be for the text on it, as a share from 0 to 1: "8 / 54 free" (filled by what is used), "2 / 7"
--- (filled by the first number), "3 left" (by what is left, up to the bar's maximum), "76%". A full bar behind a plain
+-- (filled by the first number), "3 ready, 12 / 35" (the quests ready to turn in of the most the log holds; the rest of
+-- the log is the bar's tail), "3 left" (by what is left, up to the bar's maximum), "76%". A full bar behind a plain
 -- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label". Anything else is nil:
 -- a bar the rules can't read, which `/allset selftest` and the visual tests count as a fault, so a new kind of bar comes
 -- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
 function PR.BarShare(text, hi, value)
     local t = Plain(text)
+    local ready, _, most = t:match("^(%d+) ready, (%d+) / (%d+)$")     -- the Quest log: filled by the ready ones
+    if ready then return most + 0 > 0 and math.min(ready + 0, most + 0) / most or 0 end
     local free, total = t:match("^(%d+) / (%d+) free$")
     if free then return total + 0 > 0 and (total - free) / total or 0 end
     local have, of = t:match("^(%d+) / (%d+)$")

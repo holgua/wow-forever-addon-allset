@@ -20,7 +20,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[7], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil
-        e[12], e[16] = nil, nil
+        e[12], e[16], e[17] = nil, nil, nil
         return e
     end
     function p.L()
@@ -39,10 +39,11 @@ function PR.ModelPool()
     end
     -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it; tail (optional) a
     -- striped stretch in the same colour right after the fill, something else that counts toward the colour (Plain
-    -- food: the buff food, Holger's pick A, 5 Dec 2026)
-    function p.Bar(rows, k, text, part, total, color, tail)
+    -- food: the buff food, Holger's pick A, 5 Dec 2026); tailColor (optional) makes the tail solid in that colour instead
+    -- (the Quest log: the quests not yet ready to turn in, gun metal, Holger, 7 Dec 2026)
+    function p.Bar(rows, k, text, part, total, color, tail, tailColor)
         local e = p.Add(rows, k, text)
-        e[3], e[4], e[5], e[16] = part, total, color, tail
+        e[3], e[4], e[5], e[16], e[17] = part, total, color, tail, tailColor
         return e
     end
     -- A row's value's text colour ({ r, g, b })
@@ -308,11 +309,22 @@ function PR.NewTreePanel(o)
         return "Interface\\TargetingFrame\\UI-StatusBar"
     end
     local STRIPES, STRIPES_W = "Interface\\AddOns\\AllSet\\Media\\Stripes", 256   -- scripts/stripes_texture.py
-    local function Tail(b, part, total, tail, color)
+    local function Tail(b, part, total, tail, color, solid)
         local from = math.min(part, total)
         local n = tail and math.min(tail, total - from) or 0
         b.tailPart = n > 0 and tail or nil
         if n <= 0 then b.tail:Hide(); return end
+        if solid then              -- the bar's own fill texture in the tail's colour, as long as it is
+            b.tail:SetTexture(BarTexture())
+            b.tail:ClearAllPoints()
+            b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
+            b.tail:SetSize(VALUE_W * n / total, BAR_H)
+            b.tail:SetTexCoord(0, 1, 0, 1)
+            b.tail:SetVertexColor(solid[1], solid[2], solid[3])
+            b.tail:Show()
+            return
+        end
+        b.tail:SetTexture(STRIPES)
         local w = math.min(VALUE_W * n / total, STRIPES_W)
         b.tail:ClearAllPoints()
         b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
@@ -771,7 +783,7 @@ function PR.NewTreePanel(o)
                 b:SetValue(row[3])
                 b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
                 b.wantColor = row[5]             -- what /allset selftest compares the drawn colour with
-                Tail(b, row[3], math.max(1, row[4]), row[16], row[5])
+                Tail(b, row[3], math.max(1, row[4]), row[16], row[5], row[17])
                 b.text:SetText(row[2])
                 b.tip = row[9]
                 b:Show()

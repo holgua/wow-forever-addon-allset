@@ -47,7 +47,9 @@ end
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
-local NEUTRAL = { 0.45, 0.45, 0.45 }       -- a bar with no target to meet (Others), or no grade: full and grey
+-- A bar with no target to meet (Others), or no grade, and the Quest log's quests not yet ready to turn in: gun metal,
+-- the middle of #2c353b to #46525a (Holger's pick G2, 7 Dec 2026; a plain 45% grey before)
+local NEUTRAL = { 0.224, 0.263, 0.290 }
 local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
 local ORANGE_TEXT = PR.GRADE_TEXT.warn
 local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
@@ -268,6 +270,7 @@ local TIP = {
     drink = { item = "foodList", title = "Drinks", kind = "drink", scale = "supply" },
     health = { item = "foodList", title = "Healing potions", kind = "health", scale = "potions" },
     mana = { item = "foodList", title = "Mana potions", kind = "mana", scale = "potions" },
+    quests = { item = "questList", title = "Quest log" },
 }
 local specialTip = {}       -- [bag type] = the tooltip of that type's bar
 local function SpecialTip(t)
@@ -333,6 +336,28 @@ local function ConsumablesGroup(guid)
     end
     ReagentRow(rows, guid)
     return Grp("Consumables", rows)
+end
+
+-- Quests (Holger's pick C1, 7 Dec 2026), after Consumables: one Quest log bar out of the most the log holds, the quests
+-- ready to turn in filled green, the rest of the log after them in gun metal, "3 ready, 12 / 35"; its tooltip names
+-- them (QuestTooltip).
+local questText = {}        -- [ready, in log, most] = "3 ready, 12 / 35": made once
+local function QuestText(q)
+    local k = (q.ready * 256 + q.log) * 256 + q.max
+    local t = questText[k]
+    if not t then t = ("%d ready, %d / %d"):format(q.ready, q.log, q.max); questText[k] = t end
+    return t
+end
+local function QuestsGroup(guid)
+    local rows = L()
+    local q = PR.Row(guid, "quests")
+    if not PR.HasRow(guid, "quests") then pool.KeyTip(Add(rows, "Quest log", Status(guid, "quests")), TIP.quests)
+    elseif not (type(q) == "table" and q.known) then Add(rows, "Quest log", NOT_GIVEN)
+    else
+        pool.KeyTip(Bar(rows, "Quest log", QuestText(q), q.ready, q.max, BarColor("questsReady"), q.log - q.ready, NEUTRAL),
+                    TIP.quests)
+    end
+    return Grp("Quests", rows)
 end
 
 -- An empty slot below the level it opens at (PR.SLOT_FIRST_LEVEL, Wear.lua) says when it can first be filled; the others
@@ -809,6 +834,46 @@ local function WeaponTooltip(guid)
     end
     if #missing > 0 then T:AddDoubleLine("Training cost", PR.Money(cost), 1, 1, 1, 1, 1, 1) end
 end
+-- The Quest log bar's tooltip (Holger, 7 Dec 2026): Recently turned in (the last PR.RECENT_TURN_INS, the latest first,
+-- each with how long ago), Ready to turn in, Open (each by quest level, lowest first, then by title), an empty line
+-- between them; "None" under an empty group. Each quest "[18] The Defias Brotherhood" in its difficulty colour for this
+-- player's level, the title in this client's language (Game.lua), "Quest 176" while the game loads it.
+local QUEST_COLOR = { trivial = { 0.5, 0.5, 0.5 }, standard = { 0.25, 0.75, 0.25 }, difficult = { 1, 1, 0 },
+                      verydifficult = { 1, 0.5, 0.25 }, impossible = { 1, 0.1, 0.1 } }
+local function QuestAgo(at)
+    local m = math.floor(math.max(0, PR.QuestServerTime() - at) / 60)
+    if m < 1 then return "less than 1 min ago" end
+    if m < 60 then return m .. " min ago" end
+    return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
+end
+local function QuestsByLevel(a, b)
+    if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+    return a.title < b.title
+end
+local function QuestTooltip(T, guid, list)
+    local titles = PR.Get(guid, "game.questTitles")
+    local level = PR.Get(guid, "game.level")
+    local function Line(q, right)
+        local c = QUEST_COLOR[PR.QuestDifficulty(q.level, level) or ""] or WHITE_TEXT
+        local text = (q.level and ("[" .. q.level .. "] ") or "") .. q.title
+        if right then T:AddDoubleLine(text, right, c[1], c[2], c[3], 1, 1, 1) else T:AddLine(text, c[1], c[2], c[3]) end
+    end
+    local function Group(head, color, quests, sorted)
+        T:AddLine(" ")
+        T:AddLine(head, color[1], color[2], color[3])
+        if #quests == 0 then T:AddLine("None", GREY, GREY, GREY); return end
+        local out = {}
+        for i, q in ipairs(quests) do
+            out[i] = { id = q.id, level = q.level, at = q.at, title = titles and titles[q.id] or ("Quest " .. q.id) }
+        end
+        if sorted then table.sort(out, QuestsByLevel) end
+        for _, q in ipairs(out) do Line(q, q.at and QuestAgo(q.at)) end
+    end
+    Group("Recently turned in", GOLD_TEXT, list.turnedIn, false)
+    Group("Ready to turn in", GREEN_TEXT, list.ready, true)
+    Group("Open", { GREY, GREY, GREY }, list.open, true)
+end
+
 local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
@@ -818,6 +883,7 @@ local function BarTooltip(tip, guid)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return
+    elseif tip.item == "questList" then QuestTooltip(T, guid, list)
     elseif POTION_WORDS[tip.kind] then PotionTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
@@ -838,6 +904,12 @@ function PR.DetailsTipStamp(tip, guid)
     end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
+    if tip.item == "questList" then         -- the titles as they load, and the minutes of "4 min ago"
+        PR.RefreshQuestTitles(guid)
+        local titles = PR.CacheEntry(guid, "game.questTitles")
+        return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item),
+               (titles and titles.updatedAt or 0) * 100000 + math.floor(PR.QuestServerTime() / 60)
+    end
     local items = PR.CacheEntry(guid, "game.items")
     return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), items and items.updatedAt
 end
@@ -1289,8 +1361,8 @@ function PR.DetailsPanelModel(guid)
         model.sub2 = state.zone or "Location unknown"
         model.sub3 = Phrase(guid)
         model.sub3Tip = READINESS_TIP
-        g[1], g[2], g[3], g[4], g[5], g[6] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid),
-                                             ConsumablesGroup(guid), EquipmentGroup(guid), nil
+        g[1], g[2], g[3], g[4], g[5], g[6], g[7] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid),
+                                                   ConsumablesGroup(guid), QuestsGroup(guid), EquipmentGroup(guid), nil
     end
     model.tabs, model.tabsStamp = Tabs(guid)
     return model

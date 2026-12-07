@@ -5,7 +5,7 @@
 -- Every other client keeps the fingerprints it hears and asks for a row only when it shows something
 -- (Cache.lua). If something isn't in this table, AllSet doesn't send it. Each item's reader and decoder live in the
 -- file of its area, side by side, since they share one format: AddOns.lua, Talents.lua, Bags.lua, Equipment.lua,
--- Consumables.lua, Pawn.lua, Trainer.lua, WeaponSkills.lua; all load before this file.
+-- Consumables.lua, Pawn.lua, Trainer.lua, WeaponSkills.lua, Quests.lua; all load before this file.
 --   name    the row's name in the cache, the rules and the panels
 --   key     the row's name on the wire, one letter (protocol 3): never reused for another item, a new format of an item
 --           gets a new key
@@ -72,6 +72,11 @@ PR.ITEMS = {
       inline = true, frequent = true, quick = true, read = PR.ReadWeaponSkills, decode = PR.DecodeWeaponSkills },
     -- The talent trees: each tab's name, icon and points, every talent's place, rank, spell and arrows
     { name = "talents", key = "g", onDemand = true, read = PR.ReadTalents, decode = PR.DecodeTalents },
+    -- The quest log: how many quests are ready to turn in, how many it holds, and the most it can hold
+    { name = "quests", key = "j", inline = true, frequent = true, quick = true, read = PR.ReadQuests, decode = PR.DecodeQuests },
+    -- Each quest in the log (ID, level, ready to turn in or not) and the last quests turned in (ID, level, when)
+    { name = "questList", key = "z",
+      frequent = true, quick = true, onDemand = true, read = PR.ReadQuestList, decode = PR.DecodeQuestList },
 }
 
 -- The items by name and by key (as messages name them). A test that adds or removes an item in PR.ITEMS calls
