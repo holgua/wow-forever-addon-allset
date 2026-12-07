@@ -24,12 +24,14 @@ check("tests/janitor_tests.py" not in _all and "scripts/janitor.py" not in _all,
 check(all(f in dict(_areas)["network"] for f in ("Comm.lua", "RowSync.lua", "Watch.lua")),
       "janitor: an add-on area is a layer, read from the file's -- Layer: line")
 
-# The rotation: the three runs of a night take three different areas, and every area comes round
+# The rotation: one run a night (Holger, 7 Dec 2026), the areas in order, every area once within as many nights as
+# there are areas; an extra run by hand (run 2) takes the next area
 _night = _dt.date(2026, 12, 8)
-_names = [jan.area_for(_night, r)[0] for r in (1, 2, 3)]
-check(len(set(_names)) == 3, "janitor: the three runs of a night take three different areas: %s" % _names)
-_seen = {jan.area_for(jan.EPOCH + _dt.timedelta(days=d), r)[0] for d in range(len(_areas)) for r in (1, 2, 3)}
-check(_seen == {n for n, _ in _areas}, "janitor: every area comes round within as many nights as there are areas")
+_order = [jan.area_for(jan.EPOCH + _dt.timedelta(days=d), 1)[0] for d in range(len(_areas))]
+check(jan.RUNS_PER_NIGHT == 1 and _order == [n for n, _ in _areas],
+      "janitor: one run a night takes the areas in order, each once within as many nights as there are areas: %s" % _order)
+check(jan.area_for(_night, 2) == jan.area_for(_night + _dt.timedelta(days=1), 1),
+      "janitor: an extra run by hand (run 2) takes the area of the next night")
 check(jan.area_for(_night, 1) == jan.area_for(_night, 1), "janitor: a night's area is the same when asked again")
 
 # Lines of code: comments and blank lines don't count (they are never cut to win lines), characters without spaces

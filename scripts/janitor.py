@@ -1,7 +1,7 @@
 """The code janitor's measurements (.claude/skills/code-janitor/SKILL.md): what tonight's area is, what a run may touch,
 and the proof that a cleanup changed nothing for players and made the code base measurably better.
 
-    python scripts/janitor.py area --night YYYY-MM-DD --run 1|2|3      tonight's area and its files
+    python scripts/janitor.py area --night YYYY-MM-DD [--run 2]         tonight's area and its files
     python scripts/janitor.py snapshot <out.json> [--coverage] [--canaries] [--repeat 2]
                                                                         every test file run (twice: and proven
                                                                         steady), everything measured
@@ -79,7 +79,7 @@ CANARIES = [("chat line", "Chat.lua", '"Not installed: "', '"Not installed:  "')
             ("food tries", "Consumables.lua", "local FOOD_TRIES = 3", "local FOOD_TRIES = 1")]
 
 EPOCH = datetime.date(2026, 12, 7)
-RUNS_PER_NIGHT = 3
+RUNS_PER_NIGHT = 1          # Holger, 7 Dec 2026: one Opus run a night (three before)
 
 
 class Broken(Exception):
@@ -148,8 +148,8 @@ def areas():
 
 
 def area_for(night, run):
-    """The area of run 1, 2 or 3 of a night: the rotation goes on by RUNS_PER_NIGHT areas each night, so every area
-    comes round every few nights without a log to remember where it stopped"""
+    """The area of a night's run (1, or 2 for an extra run started by hand): the rotation goes on by RUNS_PER_NIGHT
+    areas each night, one, so every area comes round in order without a log to remember where it stopped"""
     all_ = areas()
     i = ((night - EPOCH).days * RUNS_PER_NIGHT + (run - 1)) % len(all_)
     return all_[i]
