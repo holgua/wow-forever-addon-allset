@@ -17,7 +17,8 @@ PR.mouseListed = listed
 -- has an OnEnter); does: what a click does, for the sweep: "toggle" (clicked twice, state(frame) must change and come
 -- back), "select" (clicked, state(frame) must be true, then undo(frame, remember(frame)) puts back what was selected), or a word
 -- for a click the sweep leaves alone ("opens", "closes", "drag", "press"); clickable(frame): false when this frame's
--- click does nothing now (a row without anything to open)
+-- click does nothing now (a row without anything to open); agree(frame): what its tooltip is compared with (PR.TooltipAgreeFaults'
+-- ctx), or nil
 function PR.Mouse(frame, spec)
     if spec.enter then frame:SetScript("OnEnter", spec.enter) end
     if spec.leave then frame:SetScript("OnLeave", spec.leave) end
@@ -152,12 +153,16 @@ local function TooltipTexts()
 end
 
 -- Checks every frame below root that takes the mouse. Returns a table: n (frames on the list that were looked at), tips
--- (tooltips shown), clicks (clicks run), outOfView (scrolled out of their window), and faults (one text each).
+-- (tooltips shown), clicks (clicks run), outOfView (scrolled out of their window), and faults (one text each); drawn
+-- (tooltips whose place the game gave) and drawFaults, agreed (tooltips compared with their window, spec.agree) and
+-- agreeFaults (TooltipChecks.lua).
 -- opts.noClicks: hover only (a window the sweep must not change).
 function PR.MouseSweep(root, opts)
     opts = opts or {}
-    local res = { n = 0, tips = 0, clicks = 0, outOfView = 0, faults = {} }
+    local res = { n = 0, tips = 0, clicks = 0, outOfView = 0, faults = {}, drawn = 0, drawFaults = {}, agreed = 0,
+                  agreeFaults = {} }
     local function Fault(text) res.faults[#res.faults + 1] = text end
+    local agreedIds = {}
     local all = Frames(root, {})
     -- the frames that would take a pointer: shown, mouse enabled, with a place on screen
     local takers = {}
@@ -216,6 +221,18 @@ function PR.MouseSweep(root, opts)
                                 local bad = PR.TextFault(t)
                                 if bad then Fault(("%s's tooltip: %s in \"%s\""):format(name, bad, PR.PlainText(t))) end
                             end
+                            -- how it is drawn, and whether it says what its window shows (TooltipChecks.lua)
+                            local drawn = PR.TooltipDrawFaults(f, name)
+                            if drawn then
+                                res.drawn = res.drawn + 1
+                                for _, t in ipairs(drawn) do res.drawFaults[#res.drawFaults + 1] = t end
+                            end
+                            local ctx = spec.agree and spec.agree(f)
+                            -- a row's key and bar show one tooltip: compared once
+                            if ctx and ctx.id ~= nil then
+                                if agreedIds[ctx.id] then ctx = nil else agreedIds[ctx.id] = true end
+                            end
+                            if ctx then res.agreed = res.agreed + PR.TooltipAgreeFaults(ctx, name, res.agreeFaults) end
                         end
                     end
                     if leave then pcall(leave, f) end
