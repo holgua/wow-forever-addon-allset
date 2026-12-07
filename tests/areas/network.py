@@ -122,7 +122,7 @@ check(c6.look(LEAD, CIRA) == "installed", "encounter: Cira's row is whispered to
 for n in c6.clients:
     c6.g(n).SECRET_UNITS = False
 c6.g(BORIN).LOCKDOWN = True
-for _slot in (1, 3, 5, 7, 16):      # head, shoulders, chest, legs and main hand broken: Condition red
+for _slot in (1, 3, 5, 7, 8, 16):   # head, shoulders, chest, legs, feet and main hand broken: Condition red
     c6.g(BORIN).DURABILITY[_slot][1] = 0
 c6.fire(BORIN, "UPDATE_INVENTORY_DURABILITY"); c6.run(90)
 check(c6.look(LEAD, BORIN) == "installed", "boss fight: Borin's F message is blocked")

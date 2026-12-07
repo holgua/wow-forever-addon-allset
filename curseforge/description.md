@@ -20,10 +20,10 @@ On the game's group frames, a round badge under each player's role icon shows wh
 
 A player isn't ready when:
 
-- their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows
+- their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows (empty slots count from level 10)
 - they have unspent talent points
 - Pawn or Questie is missing or turned off
-- a Hunter is out of Ammo, a Warlock out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds
+- a Hunter is out of Ammo, a Warlock from level 18 out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds
 
 ## Why isn't someone ready?
 
@@ -32,7 +32,7 @@ Click the AllSet button on the minimap, or the AllSet tab on your character wind
 - **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.
 - **AddOns:** whether Pawn and Questie are running, and what else they use.
-- **Consumables:** food and drinks for their level, and potions strong enough to matter.
+- **Consumables:** food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.
 - **Bags:** free slots in each kind of bag. Click to see what's inside.
 - **Quests:** how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your language, and the last quests they turned in: at the quest giver you see who still has to hand one in.
 

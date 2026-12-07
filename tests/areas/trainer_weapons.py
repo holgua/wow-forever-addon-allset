@@ -370,9 +370,17 @@ unusable = cu.eval("""function(class, codes, slot, upgrade, noRow)
 check([unusable("WARRIOR", "1hs,shd"), unusable("MAGE", "sta"), unusable("PALADIN", "shd"), unusable("HUNTER", "")]
       == ["Bows,Crossbows,Guns,Thrown", "Wands", "", "Bows,Crossbows,Guns,Thrown"],
       "unusable: no ranged skill: the ranged weapons the class could learn, none for a Paladin")
-check([unusable("WARRIOR", "gun"), unusable("PRIEST", "wnd"), unusable("WARRIOR", "", 17),
+check([unusable("WARRIOR", "gun"), unusable("PRIEST", "wnd"), unusable("WARRIOR", "shd", 17),
        unusable("WARRIOR", "", 18, True), unusable("WARRIOR", "", 18, False, True)] == [None] * 5,
-      "unusable: not with a ranged skill, not the off hand, not with a Pawn upgrade, not without the row")
+      "unusable: not with a ranged skill, not the off hand with Shield, not with a Pawn upgrade, not without the row")
+# The off hand (Holger, 7 Dec 2026): a Rogue, Hunter, Warrior, Paladin or Shaman fills it only with a shield or a second
+# weapon, so without Shield or Dual Wield it is unusable (a Rogue learns Dual Wield at 10, a Hunter at 20); the other
+# classes hold off-hand items without a skill
+check([unusable("ROGUE", "dag", 17), unusable("HUNTER", "bow", 17), unusable("WARRIOR", "", 17),
+       unusable("PALADIN", "", 17), unusable("SHAMAN", "", 17), unusable("ROGUE", "dw", 17), unusable("HUNTER", "dw", 17),
+       unusable("WARRIOR", "dw", 17), unusable("PRIEST", "", 17), unusable("MAGE", "", 17), unusable("DRUID", "", 17)]
+      == ["Dual Wield", "Dual Wield", "Shield,Dual Wield", "Shield", "Shield", None, None, None, None, None, None],
+      "unusable: the off hand without Shield or Dual Wield for the classes that need one, never for the others")
 cu.execute("PR.Row = PR.__RowOrig")
 # In the panel: Borin, a Warrior with no ranged skill; Arin, a Paladin
 w50 = World([dict(m_, spells=[201, 198, 9116]) if m_["name"] == B49 else m_ for m_ in weapons_party()])

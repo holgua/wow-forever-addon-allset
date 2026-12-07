@@ -189,13 +189,17 @@ local function WeaponRow(rows, guid)
     pool.KeyTip(Bar(rows, WEAPON_KEY, weaponText[key], have, total, GREEN), WEAPON_TIP)
 end
 
--- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
+-- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many; below
+-- level 10 "None before level 10" in white
+local BELOW_TALENTS = "None before level " .. (PR.TALENT_LEVEL or 10)
 local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
     local key = "Unspent talent points"
     local n = PR.Row(guid, "unspentTalentPoints")
-    if not PR.HasRow(guid, "unspentTalentPoints") then
+    if PR.BelowTalentLevel and PR.BelowTalentLevel(guid) then     -- as the talent window says (Holger, 7 Dec 2026)
+        pool.KeyTip(Add(rows, key, BELOW_TALENTS), TALENTS_TIP)
+    elseif not PR.HasRow(guid, "unspentTalentPoints") then
         pool.KeyTip(Add(rows, key, Status(guid, "unspentTalentPoints")), TALENTS_TIP)
     else
         if not n then pool.KeyTip(Add(rows, key, NOT_GIVEN), TALENTS_TIP)
@@ -255,10 +259,11 @@ end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
--- every 2 minutes.
+-- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
 local POTIONS_FULL = PR.GradeFull and PR.GradeFull("potions") or 5
-local function Potions(rows, key, n, tip)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, BarColor("potions", n)), tip)
+local function Potions(rows, key, n, tip, low)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL,
+                    low and NEUTRAL or BarColor("potions", n)), tip)
 end
 
 -- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
@@ -300,9 +305,9 @@ end
 -- "12 left" in green, "None" in red (the "reagent" grade), "No spell uses it yet" before the class learned a spell
 -- that needs it (a Shaman below Reincarnation), else the row's status or "Unknown, the game didn't say".
 local NO_SPELL = "No spell uses it yet"
-local function ReagentRow(rows, guid)
-    local def = PR.REAGENTS and PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-    if not def then return end
+local function ReagentRow(rows, guid, classFile)
+    local def = PR.REAGENTS and PR.REAGENTS[classFile or ""]
+    if not def or PR.ReagentBelowLevel(guid, def) then return end      -- Soul Shards: no row before level 18
     local key, r = def.label, PR.Row(guid, "reagents")
     if not PR.HasRow(guid, "reagents") then Add(rows, key, Status(guid, "reagents"))
     elseif not (type(r) == "table" and r.known) then Add(rows, key, NOT_GIVEN)
@@ -331,10 +336,22 @@ local function ConsumablesGroup(guid)
         Supply(rows, "Buff food", food.buff, TIP.buff)
         Supply(rows, "Plain food", food.food, TIP.food, food.buff)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
-        Potions(rows, "Healing potions", food.healthPotions, TIP.health)
-        if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana) end
+        local lv = PR.Get(guid, "game.level")
+        local low = type(lv) == "number" and PR.POTIONS_FROM and lv < PR.POTIONS_FROM
+        Potions(rows, "Healing potions", food.healthPotions, TIP.health, low)
+        if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana, low) end
     end
-    ReagentRow(rows, guid)
+    -- Pet food (Holger, 7 Dec 2026: it counted in the readiness phrase while no row showed it), for hunters: what the pet
+    -- still likes (PR.PetFoodCount), on the food's bar; "No pet out" without a pet
+    local classFile = PR.Get(guid, "game.classFile")
+    if classFile == "HUNTER" then
+        local pf = PR.Row(guid, "petFood")
+        if not PR.HasRow(guid, "petFood") then Add(rows, "Pet food", Status(guid, "petFood"))
+        elseif not (pf and pf.known) then Add(rows, "Pet food", NOT_GIVEN)
+        elseif not pf.pet then Add(rows, "Pet food", "No pet out")
+        else Supply(rows, "Pet food", PR.PetFoodCount(pf)) end
+    end
+    ReagentRow(rows, guid, classFile)
     return Grp("Consumables", rows)
 end
 
@@ -366,7 +383,12 @@ local FIRST_LEVEL = PR.SLOT_FIRST_LEVEL
 local availableText = {}        -- [slot] = "Available from level 15": made once
 local function Empty(slot, level)
     local first = FIRST_LEVEL[slot]
-    if not (first and level and level < first) then return "Not equipped" end
+    if not (first and level and level < first) then
+        if level and PR.EMPTY_SLOTS_FROM and level < PR.EMPTY_SLOTS_FROM then
+            return ("Not equipped, counts from level %d"):format(PR.EMPTY_SLOTS_FROM)
+        end
+        return "Not equipped"
+    end
     availableText[slot] = availableText[slot] or ("Available from level %d"):format(first)
     return availableText[slot]
 end

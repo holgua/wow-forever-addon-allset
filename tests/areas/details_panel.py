@@ -384,9 +384,10 @@ check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on row
 # shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
 eqb = dp["bars"].get("Equipment/Condition")
-# and 9 empty slots he could fill at level 21, each an item at 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1;
-# hands, waist, feet 0.75; back, wrist, finger 2, off hand 0.55 (not shirt, tabard, ranged: a paladin's relic; not
-# head, neck and trinkets: open from 25 and 30): (62% * 2.3 + 100% * 6.45) / 8.75 = 90% wear & tear, 10% left, red
+# and 8 empty slots he could fill at level 21, each an item at 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1;
+# hands, waist, feet 0.75; back, wrist, finger 2 0.55 (not the off hand: a paladin without Shield, 7 Dec 2026; not
+# shirt, tabard, ranged: a paladin's relic; not head, neck and trinkets: open from 25 and 30):
+# (62% * 2.3 + 100% * 5.9) / 8.2 = 89.4% wear & tear, 10% left, red
 check(eqb is not None and eqb[0] == 10 and eqb[1] == 100 and eqb[2] == RED
       and dp["rows"]["Equipment/Condition"] == "10%"
       and list(dp["rows"]).index("Equipment/Condition") < list(dp["rows"]).index("Equipment/"),
@@ -401,7 +402,7 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
       "can't be filled): %r" % (locs and dict(locs.items()),))
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
 SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
-           "Empty slots  9"]
+           "Empty slots  8"]
 check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
       and tip[1][:6] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
@@ -411,7 +412,7 @@ check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " f
 # empty lines at the tooltip's bottom, what is left from red on the left to green on the right; each counted item's
 # icon in a frame of its quality colour above it at its age and below it at its durability: shoulders (age 1, 70 / 70),
 # chest (age 9, 20 / 100) above and below, the ring (age 16, no durability) only above, in a white frame as the worst
-# item; the 9 empty slots are only the "Empty slots" line
+# item; the 8 empty slots are only the "Empty slots" line
 bf = g47.PR.wearBar
 bkids = [k for k in bf.children.values() if k.shown]
 btexs = [k for k in bkids if k.kind == "Texture"]
@@ -716,9 +717,14 @@ fill = cp.eval("""function(class, level, slot, mainLoc, upgrade)
     PR.Put(g, "game.items", mainLoc and { [50016] = { equipLoc = mainLoc } } or nil, "local")
     local row = { known = true, slots = { [16] = mainLoc and { itemID = 50016 } or nil } }
     return PR.FillableSlot(g, slot, row, upgrade and { [slot] = true } or false) end""")
-check([fill("WARRIOR", 14, 11), fill("WARRIOR", 15, 11), fill("WARRIOR", 2, 15), fill("WARRIOR", 3, 15),
-       fill("WARRIOR", 1, 5), fill("WARRIOR", 1, 10)] == [False, True, False, True, True, True],
-      "fill: a slot counts from the level it opens at: Finger 15, Back 3, chest and hands from 1")
+check([fill("WARRIOR", 14, 11), fill("WARRIOR", 15, 11), fill("WARRIOR", 2, 15), fill("WARRIOR", 10, 15),
+       fill("WARRIOR", 10, 5), fill("WARRIOR", 10, 10)] == [False, True, False, True, True, True],
+      "fill: a slot counts from the level it opens at: Finger 15; Back, chest and hands from 10")
+# No empty slot counts before level 10 (Holger, 7 Dec 2026: a level 6 Priest in starting gear was Not ready at
+# Condition 17%), not even the ones with items from level 1 or 3; a Pawn upgrade in the bags still makes it count
+check([fill("WARRIOR", 1, 5), fill("WARRIOR", 9, 10), fill("WARRIOR", 9, 15), fill("WARRIOR", 9, 5, None, True)]
+      == [False, False, False, True],
+      "fill: no empty slot counts below level 10, but one with a Pawn upgrade in the bags does")
 # Holger's level 22 Paladin (4 Dec 2026): red bars on Head, Neck and both trinkets he had nothing to put in. Head and
 # Neck count from 25, trinkets from 30; a Pawn upgrade for one in the bags makes it count before that
 check([fill("PALADIN", 22, s) for s in (1, 2, 13, 14)] == [False] * 4
@@ -909,10 +915,10 @@ check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
                        "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
-                           "Healing potions = Unknown; Mana potions = Unknown; Ammo = Unknown",
+                           "Healing potions = Unknown; Mana potions = Unknown; Pet food = Unknown; Ammo = Unknown",
                            "Quests: Quest log = Unknown",
                            "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
-      "details: a player without AllSet (a Hunter: his Ammo row too): every key says Unknown: %r" % dd["groups"])
+      "details: a player without AllSet (a Hunter: his Pet food and Ammo rows too): every key says Unknown: %r" % dd["groups"])
 check(not dd["textColors"], "details: unknown rows: no colour: %r" % dd["textColors"])
 # Unspent talent points: one is already too many
 wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])

@@ -143,7 +143,11 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<li>The badges show on the game's own group frames. With ElvUI and similar frames, <code>/allset</code> and the panel "
     "tell you the same.</li>").replace(
     "<li>an equipped item is close to breaking (below 30% durability)</li>",
-    "<li>their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows</li>").replace(
+    "<li>their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows "
+    "(empty slots count from level 10)</li>").replace(
+    "a Warlock out of Soul Shards,", "a Warlock from level 18 out of Soul Shards,").replace(
+    "food and drinks for their level, and potions strong enough to matter.",
+    "food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.").replace(
     "<li><strong>Bags:</strong> free slots in each kind of bag. Click to see what's inside.</li>\n",
     "<li><strong>Bags:</strong> free slots in each kind of bag. Click to see what's inside.</li>\n<li><strong>Quests:</strong> "
     "how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your "
