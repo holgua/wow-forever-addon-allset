@@ -392,6 +392,12 @@ function PR.NewTreePanel(o)
                 b:SetBackdropColor(0, 0, 0, 0.6)
                 b:SetBackdropBorderColor(0, 0, 0, 1)
             end
+            -- an empty bar (0 left): the whole track in a dark shade of its colour, as the paper doll's empty slots, so
+            -- a red 0 shows red (Holger's screenshot, 7 Dec 2026: Plain food "0 left" red in the hover, black on the panel)
+            b.empty = b:CreateTexture(nil, "BORDER")
+            b.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+            b.empty:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+            b.empty:Hide()
             b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: diagonal stripes, tinted, cut to its width
             b.tail:SetTexture(STRIPES)
             b.tail:Hide()
@@ -856,6 +862,8 @@ function PR.NewTreePanel(o)
                 b:SetMinMaxValues(0, math.max(1, row[4]))
                 b:SetValue(row[3])
                 b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
+                b.empty:SetShown(row[3] <= 0 and not (row[16] and row[16] > 0))
+                b.empty:SetColorTexture(row[5][1] * 0.45, row[5][2] * 0.45, row[5][3] * 0.45)
                 b.wantColor = row[5]             -- what /allset selftest compares the drawn colour with
                 Tail(b, row[3], math.max(1, row[4]), row[16], row[5], row[17])
                 b.text:SetText(row[2])

@@ -495,6 +495,8 @@ class World:
             return None
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
         tails = {k: v.tail for k, v in d.bars.items() if v.tail is not None}     # p.Bar's striped tail
+        # an empty bar's dark shade (0 left), its colour: the bar's colour at 0.45
+        empties = {k: tuple(v.empty.values()) for k, v in d.bars.items() if v.empty}
         tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
         f = g.AllSetDetailsPanel
         doll = {}
@@ -511,7 +513,7 @@ class World:
                               "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
                               "fillW": c.fillW}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars, "tails": tails, "textColors": tcolors,
+                "bars": bars, "tails": tails, "empties": empties, "textColors": tcolors,
                 "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text, "sub3": f.sub3.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
 
     def hover(self, viewer, row, index):

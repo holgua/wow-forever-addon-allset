@@ -321,19 +321,30 @@ def red_or_not(who):
     guid = wr.guid(who)
     gr.PR.ShowDetailsPanel(guid); gr.NOW = wr.now; gr.PR.RefreshDetailsPanel()
     d = wr.details(LEAD)
-    reds = [k for k, v in d["bars"].items() if tuple(round(x, 2) for x in v[2]) == RED_BAR]
+    # a bar shows red only when it has a red fill, or is empty and its dark shade is red's (Holger's screenshot, 7 Dec
+    # 2026: Plain food "0 left" red in the hover, an empty black bar on the panel)
+    dark_red = tuple(round(v * 0.45, 2) for v in RED_BAR)
+    reds = [k for k, v in d["bars"].items() if tuple(round(x, 2) for x in v[2]) == RED_BAR and v[0] > 0]
+    reds += [k for k, v in d["empties"].items() if tuple(round(x, 2) for x in v) == dark_red]
     reds += [k for k, v in d["textColors"].items() if v and tuple(round(x, 2) for x in v) == RED_TEXT]
     reds += ["doll %d" % s for s, x in d["doll"].items()
              if tuple(round(v, 2) for v in (x.get("barColor") or ())) == RED_BAR]
     # an empty slot to fill: no fill, the whole bar in a dark shade of red (0.45 of it, TreePanel.lua)
-    dark_red = tuple(round(v * 0.45, 2) for v in RED_BAR)
     reds += ["doll %d empty" % s for s, x in d["doll"].items()
              if x.get("dark") and tuple(round(v, 2) for v in x["dark"][0]) == dark_red]
     phrase_red = "|cffff4d4d" in (d["sub3"] or "")
     notready = gr.PR.NotReady(guid)
     look = gr.PR.Look(guid) if who != LEAD else ("notready" if notready else "installed")
     violations = [v.rule for v in gr.PR.Violations(guid).values() if v.rule != "has-allset"]
-    ok = bool(reds) == notready == phrase_red == bool(violations) and (look == "notready") == notready
+    # a red phrase always names its reasons (Holger's screenshot, 7 Dec 2026: "Ready-adjacent" in red with no reason
+    # in the hover): the hover's "Not ready because of" with a line for each, exactly when the player is Not ready
+    hv_ = gr.AllSetDetailsPanel.sub3Hover
+    cr.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+    hv_.sc.OnEnter(hv_)
+    tip_ = [str(x) for x in gr.GameTooltip.lines.values()]
+    hv_.sc.OnLeave(hv_); gr.GameTooltip.Hide(gr.GameTooltip)
+    named = tip_[4:tip_.index(" ", 4)] if "Not ready because of" in tip_ and " " in tip_[4:] else []
+    ok = bool(reds) == notready == phrase_red == bool(violations) == bool(named) and (look == "notready") == notready
     if ok and who != LEAD:
         gr.TICK()
         ok = (gr.BADGE_OF(guid) == "notready") == notready
@@ -344,6 +355,12 @@ for who in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper"):
     ok, reds, notready, violations = red_or_not(who)
     check(ok, "red means not ready: %s: red values %r, Not ready %r, reasons %r" % (who, reds, notready, violations))
 B_ = wr.guid("Borin Stonehand")
+gr.PR.ShowDetailsPanel(B_)
+_db = wr.details(LEAD)
+check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in v) == tuple(round(x * 0.45, 2) for x in RED_BAR))
+      == ["Consumables/Buff food", "Consumables/Healing potions"]
+      and _db["bars"]["Consumables/Buff food"][0] == 0,
+      "red means not ready: an empty red bar (0 left) is drawn in a dark shade of red, not black: %r" % _db["empties"])
 # The chat words for the new reasons: the value and the limit it breaks
 line = gr.PR.NotReadyText(gr.PR.NotReadyInfo(B_))
 check(line == "Buff food 0 (min. 5), Plain food 4 (min. 5), Healing potions 0 (min. 1), Finger 1 empty, Finger 2 empty, "
