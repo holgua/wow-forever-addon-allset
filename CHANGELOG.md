@@ -1,5 +1,9 @@
 # AllSet
 
+## 207-alpha
+
+- No change for players.
+
 ## 206-alpha
 
 - **The changelog window counts right.** No stage is named after 204-beta, which never came out.

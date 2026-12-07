@@ -80,18 +80,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run tests
-        run: |
-          pip install lupa==2.8
-          python tests/run_tests.py
-
-      - name: Lint (luacheck, as the Tests workflow)
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q lua-check
-          luacheck . --codes
-
-      - name: Tag the next version
-        id: tag
+      # The version and its release notes come first, so the tests below check CHANGELOG.md and Changelog.lua exactly as
+      # the tag will hold them (7 Dec 2026: 204-beta was tagged first and its release run's tests failed on its own
+      # changelog, so it was tagged but never shipped). Nothing is committed, tagged or pushed until they pass.
+      - name: Pick the next version and write its release notes
+        id: notes
         env:
           PUSHED: ${{ github.sha }}
           PHASE: ${{ inputs.phase }}
@@ -121,12 +114,12 @@ jobs:
             if [ -n "$existing" ]; then
               if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
                 echo "::notice::main is already version $existing, which contains this push."
-                echo "version=" >> "$GITHUB_OUTPUT"
+                echo "skip=yes" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
               existing=$(git tag --points-at HEAD | python scripts/version.py newest)
               echo "main is already version $existing: uploading it again."
-              echo "version=$existing" >> "$GITHUB_OUTPUT"
+              echo "existing=$existing" >> "$GITHUB_OUTPUT"
               exit 0
             elif [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
               # GitHub can deliver a push late: #36's arrived 17 minutes after #37's. A commit a released version
@@ -134,7 +127,7 @@ jobs:
               newer=$(git tag --contains "$PUSHED" | versions | head -1)
               if [ -n "$newer" ]; then
                 echo "::notice::Version $newer already contains this commit, so it gets no version of its own."
-                echo "version=" >> "$GITHUB_OUTPUT"
+                echo "skip=yes" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
             fi
@@ -142,6 +135,31 @@ jobs:
           fi
           python scripts/release_notes.py check
           python scripts/release_notes.py release "$next" $promoted
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Run tests
+        run: |
+          pip install lupa==2.8
+          python tests/run_tests.py
+
+      - name: Lint (luacheck, as the Tests workflow)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q lua-check
+          luacheck . --codes
+
+      - name: Tag the next version
+        id: tag
+        env:
+          PHASE: ${{ inputs.phase }}
+          PLAYED: ${{ inputs.version }}
+          NEXT: ${{ steps.notes.outputs.next }}
+          EXISTING: ${{ steps.notes.outputs.existing }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$EXISTING" ]; then echo "version=$EXISTING" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$NEXT" ]; then echo "version=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          next="$NEXT"
+          phase="${PHASE:-alpha}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A CHANGELOG.md changes Changelog.lua
