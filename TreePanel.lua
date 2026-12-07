@@ -38,10 +38,9 @@ function PR.ModelPool()
         rows[#rows + 1] = e
         return e
     end
-    -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it; tail (optional) a
-    -- striped stretch in the same colour right after the fill, something else that counts toward the colour (Plain
-    -- food: the buff food, Holger's pick A, 5 Dec 2026); tailColor (optional) makes the tail solid in that colour instead
-    -- (the Quest log: the quests not yet ready to turn in, light gun metal, Holger, 7 Dec 2026)
+    -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it; tail (optional, with
+    -- tailColor) a solid stretch in that colour right after the fill (the Quest log: the quests not yet ready to turn
+    -- in, light gun metal, Holger, 7 Dec 2026)
     function p.Bar(rows, k, text, part, total, color, tail, tailColor)
         local e = p.Add(rows, k, text)
         e[3], e[4], e[5], e[16], e[17] = part, total, color, tail, tailColor
@@ -298,7 +297,7 @@ function PR.NewTreePanel(o)
         local d = { key = PR.PlainText(key) }
         if l.bar and l.bar:IsShown() then
             d.text = l.bar.text:GetText() or ""
-            d.tail = l.bar.tailPart                -- a striped tail: what else the colour counts (Plain food's buff food)
+            d.tail = l.bar.tailPart                -- a solid tail: the Quest log's open quests
             local r, g, b = l.bar:GetStatusBarColor()
             d.color = { r, g, b }
         else
@@ -354,32 +353,22 @@ function PR.NewTreePanel(o)
         if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(MODERN_BAR) then return MODERN_BAR end
         return "Interface\\TargetingFrame\\UI-StatusBar"
     end
-    local STRIPES, STRIPES_W = "Interface\\AddOns\\AllSet\\Media\\Stripes", 256   -- scripts/stripes_texture.py
-    local function Tail(b, part, total, tail, color, solid)
+    local function Tail(b, part, total, tail, solid)
         local from = math.min(part, total)
         local n = tail and math.min(tail, total - from) or 0
         b.tailPart = n > 0 and tail or nil
         if n <= 0 then b.tail:Hide(); return end
-        if solid then              -- the bar's own fill texture in the tail's colour, as long as it is
-            -- the modern fill is an atlas: SetTexture with its name draws nothing (the Quest log's open quests were
-            -- invisible in game, Holger's screenshot, 7 Dec 2026)
-            local tex = BarTexture()
-            if tex == MODERN_BAR then b.tail:SetAtlas(tex) else b.tail:SetTexture(tex) end
-            b.tail:ClearAllPoints()
-            b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
-            b.tail:SetSize(VALUE_W * n / total, BAR_H)
-            b.tail:SetTexCoord(0, 1, 0, 1)
-            b.tail:SetVertexColor(solid[1], solid[2], solid[3])
-            b.tail:Show()
-            return
-        end
-        b.tail:SetTexture(STRIPES)
-        local w = math.min(VALUE_W * n / total, STRIPES_W)
+        if not solid then b.tail:Hide(); return end
+        -- the bar's own fill texture in the tail's colour, as long as it is; the modern fill is an atlas: SetTexture
+        -- with its name draws nothing (the Quest log's open quests were invisible in game, Holger's screenshot,
+        -- 7 Dec 2026)
+        local tex = BarTexture()
+        if tex == MODERN_BAR then b.tail:SetAtlas(tex) else b.tail:SetTexture(tex) end
         b.tail:ClearAllPoints()
         b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
-        b.tail:SetSize(w, BAR_H)
-        b.tail:SetTexCoord(0, w / STRIPES_W, 0, 1)          -- cut, not squeezed: the stripes keep their slant
-        b.tail:SetVertexColor(color[1], color[2], color[3])
+        b.tail:SetSize(VALUE_W * n / total, BAR_H)
+        b.tail:SetTexCoord(0, 1, 0, 1)
+        b.tail:SetVertexColor(solid[1], solid[2], solid[3])
         b.tail:Show()
     end
     local function Bar(l)
@@ -398,8 +387,7 @@ function PR.NewTreePanel(o)
             b.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
             b.empty:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
             b.empty:Hide()
-            b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: diagonal stripes, tinted, cut to its width
-            b.tail:SetTexture(STRIPES)
+            b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: the fill texture in the tail's colour
             b.tail:Hide()
             b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             local file, size = b.text:GetFont()       -- outlined: readable over the fill's bright edge (found in game)
@@ -865,7 +853,7 @@ function PR.NewTreePanel(o)
                 b.empty:SetShown(row[3] <= 0 and not (row[16] and row[16] > 0))
                 b.empty:SetColorTexture(row[5][1] * 0.45, row[5][2] * 0.45, row[5][3] * 0.45)
                 b.wantColor = row[5]             -- what /allset selftest compares the drawn colour with
-                Tail(b, row[3], math.max(1, row[4]), row[16], row[5], row[17])
+                Tail(b, row[3], math.max(1, row[4]), row[16], row[17])
                 b.text:SetText(row[2])
                 b.tip = row[9]
                 b:Show()
