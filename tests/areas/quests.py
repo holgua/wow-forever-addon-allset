@@ -9,7 +9,7 @@ from harness import *  # noqa: F401,F403
 # player's AllSet sends quest IDs and levels only (the same in every language); the leader's game names them.
 C = "Cira Moonwhisper"
 GREEN = (0.50, 0.74, 0.29)
-NEUTRAL = (0.224, 0.263, 0.29)      # gun metal, Holger's pick G2
+NEUTRAL = (0.541, 0.6, 0.643)      # light gun metal #8a99a4, Holger's pick A
 
 
 def quest_party():
@@ -83,7 +83,34 @@ tail = w.clients[LEAD].eval("""(function()
 end)()""")
 check(tail is not None and tail.shown and (round(tail.r, 3), round(tail.g, 3), round(tail.b, 3)) == NEUTRAL
       and "stripes" not in str(tail.texture).lower(),
-      "quests: the open quests a solid gun metal tail, not stripes: %r" % (dict(tail.items()) if tail else None,))
+      "quests: the open quests a solid light gun metal tail, not stripes: %r" % (dict(tail.items()) if tail else None,))
+
+# Bug fix (Holger's screenshot, 7 Dec 2026): where the game knows the modern bar fill, an atlas, the tail must be set with
+# SetAtlas; SetTexture with an atlas name draws nothing, and the open quests were invisible in game
+wa = World(quest_party())
+for n_ in wa.clients:
+    wa.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wa.run(4)
+wa.check(LEAD)
+wa.clients[LEAD].execute("C_Texture = { GetAtlasInfo = function(a) if a == "
+                         "'UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status' then return { width = 1 } end end }")
+wa.g(LEAD).PR.ShowDetailsPanel(wa.guid(C))
+wa.run(1)
+atail = wa.clients[LEAD].eval("""(function()
+    local f = AllSetDetailsPanel
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" and d.obj.bar and d.obj.bar.shown and d.obj.key:GetText() == "Quest log" then
+            local t = d.obj.bar.tail
+            return { shown = t.shown, atlas = t.atlasName, texture = t.tex, r = t.vr }
+        end
+    end
+end)()""")
+wa.clients[LEAD].execute("C_Texture = nil")
+check(atail is not None and atail.shown and atail.atlas == "UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status"
+      and atail.texture is None and round(atail.r, 3) == NEUTRAL[0],
+      "quests: with the modern bar fill the open quests' tail is set as an atlas (SetTexture would draw nothing): %r"
+      % (dict(atail.items()) if atail else None,))
 
 
 def tip(world, viewer):
