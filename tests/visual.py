@@ -1019,9 +1019,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(g.PR.RowStatus(B, "equipment") == "pending" and pending == before
        and not any("Checking..." in (n.get("text") or "") for n in pending),
        "a newer row on its way: the details panel shows the rows held, exactly as before")
-    add("party-details-borin-newer-on-its-way",
-        "Details panel: Borin while his new equipment, bags and food are on their way (the rows held, unchanged)",
-        pending)
+    # (no picture of its own: it is the same as party-details-borin, which the check above proves)
     g.PR.HideDetailsPanel()
 
     # ------------------------------------------------------------------------------------------------------------

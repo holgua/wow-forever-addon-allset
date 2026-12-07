@@ -7,21 +7,15 @@ Run alone: python tests/run_tests.py sync_report   (the harness: tests/harness.p
 """
 from harness import *  # noqa: F401,F403
 
-# /allset debug is gone: alone and in a group it is an unknown command, nothing opens, nothing is sent
+# Alone: /allset debug (gone) sends nothing; the minimap button opens your own panel
 w31 = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest",
                   addons={"BugSack": "disabled"}, unspent=2)])
 g31 = w31.g(SOLO)
-w31.slash(SOLO, "debug")
-check(len(w31.prints(SOLO)) == 1 and w31.prints(SOLO)[0].endswith('AllSet|r: No command "debug". The commands: /allset help')
-      and w31.details(SOLO) is None
-      and g31.AllSetDebugPanel is None and g31.PR.ShowDebugPanel is None,
-      "/allset debug: no such command any more, no debug panel: %r" % w31.prints(SOLO)[-1:])
+w31.slash(SOLO, "debug")      # an unknown command since 6 Dec 2026 (its line: group_check.py, #19)
 w31.run(5)
 check(len(w31.sent) == 0 and len(w31.chat) == 0, "alone: nothing was sent, no add-on message, no chat")
 o = click_minimap(w31, SOLO)
 check(o is not None and o["name"] == SOLO, "alone: the minimap button opens your own details panel")
-w31.slash(SOLO, "help")
-check(not any("debug" in l for l in w31.prints(SOLO)[1:]), "help lists no debug command: %r" % w31.prints(SOLO))
 
 # Names: the game's own unit frames show "First Last"; UnitName may hand back the last name as a second value
 w31c = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, splitName=True),

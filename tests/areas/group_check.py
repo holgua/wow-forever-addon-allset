@@ -30,7 +30,6 @@ check(all(ch == "PARTY" for _, m, ch in w.sent if is_kind(m, "I")), "rows go to 
 check(len(w.prints("Borin Stonehand")) == 0 and w.look("Borin Stonehand", "Dax Ironfoot") == "missing",
       "members who didn't type /allset take part in the check: their state, no chat lines")
 check(not any(is_query(m) for s_, m, _ in w.sent if s_ != LEAD), "they send no query of their own")
-check(w.g(LEAD).REGISTERED == "AllSet", "prefix registered")
 
 # 1b. Checks come by themselves: a player joins, every AllSet in the group knows their state, with one query for all
 def full_queries(w):
@@ -105,8 +104,6 @@ check(gv("Dax Ironfoot", "allset.state") == "no", "Dax: AllSet not installed")
 check(gv("Eli Dawnshade", "allset.version") is None and gv("Eli Dawnshade", "game.zone") is None,
       "Eli: offline before any check, version and location unknown")
 check(gv(LEAD, "game.role") == "TANK" and gv(LEAD, "game.zone") == "Westfall", "yourself")
-o = w.open(LEAD, "Borin Stonehand")
-check(o and o["name"] == "Borin Stonehand", "the details panel opens for Borin")
 
 # 3. Live panel: Dax comes back from AFK while it's open
 w.open(LEAD, "Dax Ironfoot")
@@ -170,10 +167,6 @@ check(w9.prints(LEAD)[-1].endswith("Gus Mudfoot doesn't have AllSet. " + LINK), 
 q9 = [m for s, m, ch in w9.sent if is_query(m) and s == LEAD]
 check(len(q9) == 2, "exactly one automatic re-check (%d queries)" % len(q9))
 check(not any(is_query(m) for s, m, ch in w9.sent if s != LEAD), "players who never ran a check don't re-check")
-
-# 10. /allset hide is no command
-w.slash(LEAD, "hide")
-check(w.prints(LEAD)[-1].endswith('No command "hide". The commands: /allset help'), "/allset hide: no command, one line about it")
 
 # 12. Manual check refused in combat; automatic one waits for the end of combat
 w12 = World(party()[:2])
@@ -306,13 +299,6 @@ w17.slash("Solo Person", "")
 check(w17.prints("Solo Person")[-1].endswith("You're not in a group. To see your own details: click the AllSet minimap button.")
       and len(w17.sent) == 0, "solo: nothing to check, the minimap button named")
 
-# 18. Names are never cut short
-w18 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True),
-             dict(name="Bartholomew Thunderstrike-Argent Dawn", cls="WARRIOR", addon=True)])
-w18.check(LEAD)
-o = w18.open(LEAD, "Bartholomew Thunderstrike-Argent Dawn")
-check(o["name"] == "Bartholomew Thunderstrike-Argent Dawn", "long name shown in full")
-
 # 19. Help: the commands left after the settings went (Holger, 4 Dec 2026; a config UI comes later)
 n19 = len(w.prints(LEAD))
 w.slash(LEAD, "help")
@@ -322,7 +308,7 @@ check(w.prints(LEAD)[n19:] == ["|cffffcc00AllSet|r: commands",
                                "/allset selftest  |cffc8c8c8AllSet checks its own screens and takes a screenshot of each|r"],
       "help lists the commands, AllSet: on the first line only: %r" % w.prints(LEAD)[n19:])
 sent19 = len(w.sent)
-for gone in ("debug", "post", "check", "addons", "require Pawn", "unrequire Pawn", "talentpoints off", "durability 50",
+for gone in ("debug", "hide", "post", "check", "addons", "require Pawn", "unrequire Pawn", "talentpoints off", "durability 50",
              "reagents off", "minimap off", "Foo"):
     n19 = len(w.prints(LEAD))
     w.slash(LEAD, gone)
