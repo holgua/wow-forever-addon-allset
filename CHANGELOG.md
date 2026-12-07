@@ -1,5 +1,9 @@
 # AllSet
 
+## 183-alpha
+
+- **Self test checks tooltips.** `/allset selftest` checks that every tooltip is drawn right (inside the screen, nothing cut short or overlapping) and says what the details panel shows, on your own panel and every other player's.
+
 ## 182-alpha
 
 - **The readiness hover shows the panel's own rows.** Every row that isn't green, with its value in its colour ("Buff food 0 left"), above the window instead of over its header. Buff food counts from level 10. The panel's colours, the readiness score, the badge and the chat now come from one set of checks, so they always agree.
