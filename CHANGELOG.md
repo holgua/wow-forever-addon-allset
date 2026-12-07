@@ -1,5 +1,9 @@
 # AllSet
 
+## 205-alpha
+
+- The words for a row that isn't here yet ("Checking...", "Unknown, older AllSet") now come from one place for the details panel, bag window and talent window, so they can't drift apart.
+
 ## 204-beta
 
 - The same as 204-alpha, now as a beta.
