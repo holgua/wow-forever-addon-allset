@@ -51,6 +51,15 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
       and "Talents/Spells to learn" not in dp["textColors"],
       "trainer: not seen at a class trainer yet: one row, Spells to learn, says so, no colour (Holger's pick A, 6 Dec "
       "2026: no Last class trainer visit row; 7 Dec 2026: the words instead of Unknown): %r" % dp["groups"][1])
+# No visit seen counts as no word, not unknown (Holger, 7 Dec 2026): it doesn't hold the score below 100
+cg48 = w48.clients[LEAD].eval("PR.CheckGrade(%r, 'spells')" % C)
+w48.clients[LEAD].execute("_G.SAVED_CG = PR.CheckGrade; PR.CheckGrade = function(g, id) "
+                          "if id == 'spells' then return _G.SAVED_CG(g, id) end return 'good' end; "
+                          "_G.SAVED_LK = PR.Look; PR.Look = function() return 'installed' end")
+born48 = w48.clients[LEAD].eval("PR.Readiness(%r)" % C)
+w48.clients[LEAD].execute("PR.CheckGrade, PR.Look = _G.SAVED_CG, _G.SAVED_LK")
+check(cg48 == "none" and born48 == 100,
+      "trainer: no visit seen: no word, and with every other check green the score is 100 (%r, %r)" % (cg48, born48))
 
 # A profession trainer, then a pet trainer: not the class trainer, nothing kept
 gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))

@@ -84,9 +84,11 @@ PR.CHECKS = {
         return G("unspent", n)
     end },
     -- Spells to learn: red when spells came in after the last class trainer visit, green with none to learn; spells
-    -- the player left out are their choice: no word
+    -- the player left out are their choice: no word. No visit seen yet (seen false): no word either (Holger, 7 Dec
+    -- 2026: as unknown it held the score below 100, so a player AllSet never saw at a trainer could never be Born ready)
     { id = "spells", key = "Spells to learn", weight = 5, judge = function(guid)
         local t = PR.Row(guid, "trainer")
+        if t and t.seen == false then return NONE end
         if not (t and t.known) then return nil end
         if t.new then return G("trainer", true) end
         return G("spells", t.count) or NONE
