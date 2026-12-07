@@ -264,10 +264,13 @@ for who in (B, C, w.guid(LEAD)):
         if ch.id == "pawn" or grade in (None, False):
             continue
         seen_ids.add(ch.id)
-        if ch.id == "items":        # no row: the paper doll's bars, red ones exactly while the check is red
-            reds = [sl for sl, x in d["doll"].items() if tuple(round(v, 2) for v in (x.get("barColor") or ())) == BAR_RGB["bad"]]
-            if bool(reds) != (grade == "bad"):
-                bad_rows.append((who, ch.id, grade, reds))
+        if ch.id == "items":        # no row: the paper doll's bars, red ones exactly while the check is red, and with
+            # none red, yellow ones exactly while it is orange (Holger, 7 Dec 2026: yellow bars are not green)
+            colours = [tuple(round(v, 2) for v in (x.get("barColor") or ())) for x in d["doll"].values()]
+            reds, yellows = colours.count(BAR_RGB["bad"]), colours.count(BAR_RGB["warn"])
+            empties = c.eval("PR.WearTotals(%r) and PR.WearTotals(%r).empty or 0" % (who, who))
+            if bool(reds) != (grade == "bad") or (not reds and not empties and bool(yellows) != (grade == "warn")):
+                bad_rows.append((who, ch.id, grade, reds, yellows))
             continue
         path = by_key.get(key)
         if not path:
@@ -424,3 +427,34 @@ cr.execute("_G.SAVED_PAWN = PR.Check('pawn').judge; PR.Check('pawn').judge = fun
            "PR.ForgetCheckGrades()")
 check(cr.eval("PR.CheckGrade(%r, 'pawn')" % B_) == "warn", "red means not ready: a check without a rule is never red")
 cr.execute("PR.Check('pawn').judge = _G.SAVED_PAWN; PR.ForgetCheckGrades()")
+
+# 12. Yellow item bars (Holger, 7 Dec 2026: "look at the equipment! its by far not green! how could it be 100%"):
+# an item whose bar is yellow makes the Equipment check orange, and the hover names it
+wy = World(talent_party())
+gy = wy.g(LEAD)
+gy.SlashCmdList.ALLSET("")
+wy.deliver()
+wy.run(5)
+cy, gby, By = wy.clients[LEAD], wy.g("Borin Stonehand"), wy.guid("Borin Stonehand")
+check([cy.eval("PR.Grade('problems', %d, %d)" % a) for a in ((0, 0), (0, 2), (1, 0), (1, 3))]
+      == ["good", "warn", "bad", "bad"], "items: no problem good, yellow items orange, red items or empty slots red")
+for v_ in gby.DURABILITY.values():
+    if v_:
+        v_[1] = v_[2]
+wy.now += 200
+wy.run(0)
+wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+wy.run(5)
+check(cy.eval("PR.WearTotals(%r).warns" % By) == 0, "items: every item repaired: none yellow")
+gby.DURABILITY[5][1] = int(gby.DURABILITY[5][2] * 0.4)
+wy.now += 200
+wy.run(0)
+wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+wy.run(5)
+warn_slots = [(e.slot, e.condition) for e in cy.eval("PR.ProblemSlots(%r, 'warn')" % By).values() if e.condition]
+red_slots = [e.slot for e in cy.eval("PR.ProblemSlots(%r)" % By).values() if e.condition]
+tipv = cy.eval("PR.ReadinessTipValue(%r, { key = 'items', grade = 'warn' })" % By)
+check(cy.eval("PR.WearTotals(%r).warns" % By) == 1 and warn_slots == [(5, 40)] and red_slots == []
+      and "Chest 40%" in tipv,
+      "items: a chest at 40%% durability is yellow: counted, named orange in the hover, not red: %r %r %r"
+      % (warn_slots, red_slots, tipv))

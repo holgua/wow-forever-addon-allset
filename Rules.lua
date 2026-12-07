@@ -137,13 +137,16 @@ PR.DEFAULT_RULES = {
 }
 
 -- The paper doll's problem slots, in the slots' order: { { slot, condition } }, a condition of nil for an empty slot
--- the player could fill; what the items rule names, and what the readiness hover lists while the rule is off too
-function PR.ProblemSlots(guid)
+-- the player could fill; what the items rule names, and what the readiness hover lists while the rule is off too.
+-- grade "warn" (the items check orange): the yellow items too, so the hover names what makes it orange
+function PR.ProblemSlots(guid, grade)
     local sw, red = PR.SlotWear(guid), PR.WearRedLimit()
+    local yellow = grade == "warn"
     local slots = {}
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local w = sw and sw.slots[slot]
-        if w and w.item and w.wear and w.weight > 0 and w.wear > red then
+        local g = w and w.item and w.wear and w.weight > 0 and PR.Grade("wear", w.wear, red)
+        if g == "bad" or (yellow and g == "warn") then
             local left = 100 - math.ceil(w.wear - 1e-9)
             slots[#slots + 1] = { slot = slot, condition = left > 0 and left or 0 }
         elseif w and not w.item and w.fill then
