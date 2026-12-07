@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: equipment, read on this client and decoded on every other: the equipment row (every equipped item's ID and
 -- item level), the durability row (each slot's durability in 5% steps) and the slots' names. Schema: Items.lua.
 local _, ns = ...
@@ -188,15 +189,6 @@ function PR.Gear(guid)
     end
     gearOf[row] = { dur = dur, exact = exact, out = out }
     return out
-end
-
--- An item's durability in words: "85%" for this player's own, "about 85%", "less than 5%" or "more than 95%" for another
--- player's 5% step (Holger, 6 Dec 2026: "use 'more than' and 'less than' for the edges"), "0%" for a broken item
-local EDGE = { less = "less than 5%", more = "more than 95%" }
-function PR.DurabilityWords(d)
-    if EDGE[d.about] then return EDGE[d.about] end
-    local pct = PR.Percent(d[1], d[2]) .. "%"
-    return d.about and ("about " .. pct) or pct
 end
 
 -- The rows this file reads and decodes (PR.ITEMS, Items.lua)

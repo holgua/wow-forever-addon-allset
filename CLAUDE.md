@@ -17,6 +17,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 
 | File | What it does |
 | --- | --- |
+| `Util.lua` | Loaded first: `PR` itself, the helpers (`PR.Secret`, `PR.Later`, `PR.Percent` ...), the session's facts (`PR.myGUID`, `PR.typed`, `PR.hasChecked`, with setters) and the calls up the layers (`PR.Call`, `PR.Handle`). |
 | `Comm.lua` | Hidden add-on messages (prefix `AllSet`, protocol 3): what AllSet does with each message type, the rows sent unasked after an F message, the send queue within the add-on message allowance, rows in parts, traffic counts for the sync report. |
 | `Messages.lua` | The one place that defines the messages (`PR.MESSAGES`, `PR.Encode`/`PR.Decode`); a test checks every message sent against it. |
 | `Settings.lua` | The saved file (`AllSetDB`): `PR.SETTINGS` defines every saved key, its check and default; `PR.Setting`/`PR.SetSetting`; a format number, checked on load, never an error, the defaults when in doubt. Nothing else names `AllSetDB`. |
@@ -35,13 +36,15 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache; rows that follow a change unasked. |
 | `Watch.lua` | The watch lease: while your details panel shows another player, their AllSet sends every change within 2 s (`W` messages, 75 s lease renewed every 30 s). |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
-| `AddOns.lua` | This client's add-on states, the addons row (every add-on, grouped) read and decoded, and `PR.SetRequired` for the required list (no command; a config UI comes later); the chat wording is in `Core.lua`. |
-| `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache; the weapon skill counts and route. |
+| `AddOns.lua` | This client's add-on states, the addons row (every add-on, grouped) read and decoded; the chat wording is in `Core.lua`. |
+| `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; `PR.SetRequired` for the required list (no command; a config UI comes later); `PR.State` and `PR.Look` (the badge's state); reads only the cache; the weapon skill counts and route. |
 | `Grades.lua` | Grades (`PR.Grade`: good, warn, bad) for every value the panel colours, and the tooltips' colour scales from the same edges; the panel only turns a grade into a colour. |
 | `Checks.lua` | The checks (`PR.CHECKS`, `PR.CheckGrade`): the one place that judges a player, one entry per graded row of the details panel (key, weight, rule, grade); the panel's colours, the readiness score and its tooltip, the rules and so the badge and chat all read it. |
 | `Readiness.lua` | Readiness (`PR.Readiness`): a 0 to 100 score from the panel's grades, held below 50 while a rule fails; `PR.READINESS_PHRASES`, the one place that names the ten phrases that show it (panel header, badge tooltip, minimap tooltip). |
 | `Wear.lua` | Wear & tear, one model (`PR.SlotWear`): every slot's and the whole character's Condition from the cache, worked out once per change; the doll, Condition and its tooltips read it. |
-| `Core.lua` | Roster, `PR.State`, `PR.Look`, checks (manual and automatic), heartbeat, chat lines, slash commands. |
+| `Roster.lua` | The group as the game shows it: roster, online, names, leader, who sent a message, a player's unit. |
+| `Core.lua` | The wiring: checks (manual and automatic), heartbeat, events, slash commands; what follows from a lower layer's `PR.Call` (`PR.Handle`). |
+| `Chat.lua` | The chat lines' words: the summary, the [Post to group] lines, one player's line, what a player breaks, `PR.OfflineText`, the commands' help. |
 | `Badges.lua` | The badges on the group frames: round, below the role icon, no mouse input; AllSet's line in the game's unit tooltip while the pointer is on one, the readiness phrase (`PR.BadgeTooltipLines`). |
 | `Minimap.lua` | The minimap button: opens your own details panel; its tooltip is your readiness phrase. |
 | `CharacterButton.lua` | The button on the character sheet that opens your own details panel. |
@@ -62,6 +65,8 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 There are no libraries. Players are matched by GUID.
 
 **Layers** (decided 2 Dec 2026). Retrieving state (each player's own client, and what the game shows about anyone), state (`PR.players`, `PR.State`, `PR.GameState`), rules (`Grades.lua`, `Checks.lua`, the one judge since 7 Dec 2026, `Rules.lua` and `Readiness.lua`, optional, on top of the state) and display (panel, chat) stay apart. The UI works with no rules and shows plain state; rules only add meaning on top. Display code formats and decides nothing; rules read no game API and send nothing. Design note: https://claude.ai/artifact/7RCiZZNhNfzp9t2qAyhZE9
+
+**The layer guard** (architecture review, 7 Dec 2026: https://claude.ai/artifact/TLaD16rDnpt1gWxUvkY2BU). Every Lua file starts with `-- Layer: <layer>`: shared (helpers and data), cache, game (readers and their decoders), network, rules, presentation, wiring (`Core.lua`: the events), tools (self test and its report). A file uses another file's `PR.` names only downward, as `tests/areas/layers.py` defines them (`ALLOWED`, `DATA`, `DOORS`); the test fails on any other link. Its `KNOWN` list holds the links still against the layers; it is empty since 7 Dec 2026 and adding to it needs Holger's OK in the pull request. No threshold is copied as a fallback (`PR.X or 70`): read it from its one home. A lower layer that needs something done above it says so with `PR.Call("Name", ...)`; only `Core.lua` registers what follows, with `PR.Handle`. A new file gets its layer line.
 
 **Everything through the cache** (decided 2 Dec 2026). Every value the panel, chat lines and rules use is read from the cache (`PR.Get`, `PR.Row`, `PR.State`, `PR.GameState`), for every player, yourself included. Writers put values in: local (Game.lua, Core.lua, your own rows) or network (Comm.lua, another player's AllSet). Local rows that aren't shared items are never sent; this changed nothing on the wire. Rule verdicts and the look are calculated on the fly, never stored. Each entry records its source, when it entered and when it was last updated; nothing is judged valid or expired for now. A test removes the game API and checks that the panel, rules and summary still work. Plan: https://claude.ai/artifact/L9WSUixEmS4k3jrnhjnxpk
 

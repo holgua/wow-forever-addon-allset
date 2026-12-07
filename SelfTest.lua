@@ -1,3 +1,4 @@
+-- Layer: tools
 -- /allset selftest: AllSet looks at its own screens in the real game and says what is wrong, in its own results window
 -- (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026). It opens your details panel, your bag window and your talent
 -- window and the changelog window for a moment, asks you to open the character window (it never opens or closes the

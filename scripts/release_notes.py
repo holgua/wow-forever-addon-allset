@@ -128,7 +128,8 @@ def quote(s):
 
 def lua(changelog):
     """Changelog.lua for the changelog window"""
-    lines = ["-- AllSet: the changelog, newest version first, for the changelog window. Written by",
+    lines = ["-- Layer: presentation",
+             "-- AllSet: the changelog, newest version first, for the changelog window. Written by",
              "-- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.",
              "-- PR.CHANGELOG = { { version, { { headline (\"\" without one), text }, ... } }, ... }",
              "local _, ns = ...", "local PR = ns.PR", "", "PR.CHANGELOG = {"]

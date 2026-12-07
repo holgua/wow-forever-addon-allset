@@ -1,3 +1,4 @@
+-- Layer: network
 -- AllSet: the one place that defines the hidden add-on messages (prefix "AllSet", protocol 3).
 --
 -- Every message AllSet sends is built by PR.Encode and every message it hears is read by PR.Decode,
@@ -17,6 +18,8 @@
 -- From 1.0 on, every change to this table needs the user's OK.
 local _, ns = ...
 local PR = ns.PR
+
+PR.PROTOCOL = 3            -- moved here from Comm.lua with the formats it numbers (review F9)
 
 PR.MSG_MAX = 255
 

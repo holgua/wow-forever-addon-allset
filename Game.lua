@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: what the game shows about any group member, written into the cache as local rows (Cache.lua).
 -- The only file that reads a member's class, level, role, zone and status from the game, and the names and facts of
 -- the items in their rows.
@@ -82,7 +83,7 @@ function PR.RefreshGameRows(guid, unit)
     Put(guid, "game.manaMax", mana == KEEP and KEEP or (type(mana) == "number" and mana > 0 and mana or nil))
     -- this player's own durability, exact (the group gets it in 5% steps: the durability row, Equipment.lua); text, so
     -- that an unchanged one is no change
-    if unit == "player" then Put(guid, "game.durability", PR.OwnDurabilityText and PR.OwnDurabilityText() or nil) end
+    if unit == "player" then Put(guid, "game.durability", PR.OwnDurabilityText() or nil) end
     return true
 end
 
@@ -234,21 +235,6 @@ function PR.RefreshGameStatus(unit)
     local guid = unit and UnitGUID(unit)
     if not guid or Secret(guid) or not PR.HasPlayer(guid) then return false end
     return PR.Put(guid, "game.status", Status(unit), "local")    -- true when it changed
-end
-
--- What the game shows about a member, from the cache. No formatting: display does that.
---   zone (name or nil),
---   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
---   level (or nil), class (localized), role ("TANK" ...)
-local game = {}             -- reused: the panel asks twice a second and must not make garbage
-function PR.GameState(guid)
-    local get = PR.Get
-    game.zone = get(guid, "game.zone")
-    game.status = get(guid, "game.status")
-    game.level = get(guid, "game.level")
-    game.class = get(guid, "game.class")
-    game.role = get(guid, "game.role")
-    return game
 end
 
 -- What a panel shows about a member, read from the game into the cache right before it looks (review PR 5, 5 Dec

@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: grades, the rules layer's word on one value: "good", "warn" or "bad" (nil: no word). The details panel turns a
 -- grade into a colour and decides nothing itself (the layer rule, CLAUDE.md, decided 2 Dec 2026); without this file it
 -- draws every bar and value neutral, as plain state. Each kind's edges are defined once here, and the tooltips' colour
@@ -110,3 +111,22 @@ function PR.GradeScale(kind)
 end
 -- Where a bar of this kind is full: SUPPLY_FULL food, POTIONS_FULL potions
 function PR.GradeFull(kind) return scales[kind] and scales[kind].max end
+
+-- How hard a quest is for a player, as the game colours it: "trivial" (grey: no experience), "standard" (green),
+-- "difficult" (yellow, within 2 levels), "verydifficult" (orange, 3 or 4 above), "impossible" (red, 5 or more above).
+-- The grey level is the game's (Classic's): 5 below up to level 5, then 5 + level / 10 below up to 39, 1 + level / 5
+-- below up to 59, 9 below from 60. nil when a level is unknown.
+function PR.QuestDifficulty(questLevel, playerLevel)
+    if not (questLevel and playerLevel) then return nil end
+    local diff = questLevel - playerLevel
+    if diff >= 5 then return "impossible" end
+    if diff >= 3 then return "verydifficult" end
+    if diff >= -2 then return "difficult" end
+    local grey
+    if playerLevel <= 5 then grey = 0
+    elseif playerLevel < 40 then grey = playerLevel - 5 - math.floor(playerLevel / 10)
+    elseif playerLevel < 60 then grey = playerLevel - 1 - math.floor(playerLevel / 5)
+    else grey = playerLevel - 9 end
+    if questLevel <= grey then return "trivial" end
+    return "standard"
+end

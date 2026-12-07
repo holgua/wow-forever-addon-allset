@@ -1,0 +1,258 @@
+"""The layers (architecture review, 7 Dec 2026): every file's layer line, the links between layers, the game API by
+layer, one owner each. Static: it reads the files, it runs nothing, so it sees every code path.
+
+Run alone: python tests/run_tests.py layers   (the harness: tests/harness.py)
+
+The layer table lives in the code: every Lua file in AllSet.toc starts with one line, `-- Layer: <layer>`. A file may
+use a `PR.` name another file defines only along ALLOWED below (or a name in DATA or DOORS). A link against the layers
+fails, unless it is on KNOWN with its finding number from the review; a KNOWN entry that no longer occurs fails too
+(fixed: take it off), so the list only shrinks. A new KNOWN entry needs Holger's OK in the pull request.
+"""
+import os
+import re
+
+from harness import *  # noqa: F401,F403
+
+# Bottom to top. shared: helpers and data everyone may use (Util, Settings, GameData); cache: the values; game: what
+# this client reads from the game (each area's reader, and its decoder beside it); network: the group table on the
+# wire; rules: what a value means; presentation: windows, badges, chat lines; wiring: Core.lua, the events that set
+# everything going; tools: the self test and its report, which may look at everything.
+LAYERS = ("shared", "cache", "game", "network", "rules", "presentation", "wiring", "tools")
+ALLOWED = {
+    "shared": {"shared"},
+    "cache": {"cache", "shared"},
+    "game": {"game", "cache", "shared"},
+    "network": {"network", "cache", "shared"},
+    "rules": {"rules", "cache", "shared"},
+    "presentation": {"presentation", "rules", "cache", "shared"},
+    "wiring": set(LAYERS),
+    "tools": set(LAYERS),
+}
+# The names of a game file that read only the cache or static data (decoded rows, their views, slot and state
+# tables): usable from the layers that show or judge values, and from the network layer
+DATA = {
+    "Equipment.lua": {"Gear", "EQUIPMENT_SLOTS", "SlotName"},
+    "AddOns.lua": {"ADDON_STATES", "AddOnStateInfo"},
+    "Talents.lua": {"TALENT_LEVEL"},
+    "Quests.lua": {"QuestServerTime"},
+    "Bags.lua": {"BagTypeName"},          # the game's own name for a bag type, static
+}
+DATA_FROM = {"network", "rules", "presentation"}
+# Items.lua, the group table's schema, binds each item to its reader and decoder in the file of its area
+SCHEMA = ("Items.lua", re.compile(r"^(Read|Decode)\w+$|^WithBagSnapshot$"))
+# Doors: a name of one layer that a higher or lower layer calls on purpose (file, name): from layers. The windows say
+# what they show (the watch, and an onDemand row to fetch) and have the game's view of a player read into the cache
+# right before they look; they never look at the network's or the game's state themselves.
+DOORS = {
+    ("Watch.lua", "Showing"): {"presentation"},
+    ("RowSync.lua", "AskOnDemand"): {"presentation"},
+    ("Game.lua", "RefreshMember"): {"presentation"},
+    ("Game.lua", "RefreshQuestTitles"): {"presentation"},
+    ("Game.lua", "RefreshSpellIcons"): {"presentation"},
+    # a reader with a timer of its own (Performance.lua) says its rows may have changed; the network layer reads,
+    # stores and announces them
+    ("RowSync.lua", "OwnRowsChanged"): {"game"},
+    # who sent a message, and the unit of a player: the network layer asks the roster (review F2, 7 Dec 2026)
+    ("Roster.lua", "SenderGUID"): {"network"},
+    ("Roster.lua", "UnitForGUID"): {"network"},
+    ("Roster.lua", "IsLeader"): {"network"},
+}
+# Calls up the layers go through the wiring (review F2): a lower layer says what happened with PR.Call("Name", ...),
+# and only Core.lua registers what it does about it, with PR.Handle("Name", fn). Every name called is handled once.
+HANDLERS = "wiring"
+# Links against the layers still in the code: (file, name) -> finding number in the review
+# https://claude.ai/artifact/TLaD16rDnpt1gWxUvkY2BU
+KNOWN = {
+}
+
+# The game names cache, rules and the saved file may use: the clock only
+NO_GAME = {"cache", "rules"}
+NO_GAME_FILES = {"Messages.lua", "Settings.lua", "GameData.lua"}
+CLOCK = {"GetTime", "time", "date"}
+
+
+def code_of(text):
+    """The file's Lua without comments and string contents (a `PR.` in a comment or a text is no link)"""
+    text = re.sub(r"--\[(=*)\[.*?\]\1\]", "", text, flags=re.S)
+    out = []
+    for line in text.split("\n"):
+        line = re.sub(r'"(?:[^"\\]|\\.)*"', '""', line)
+        line = re.sub(r"'(?:[^'\\]|\\.)*'", "''", line)
+        out.append(line.split("--")[0])
+    return out
+
+
+TOC = [l.strip() for l in open(os.path.join(REPO, "AllSet.toc"), encoding="utf-8")
+       if l.strip().endswith(".lua") and not l.startswith("#")]
+SRC = {f: open(os.path.join(REPO, f), encoding="utf-8").read() for f in TOC}
+CODE = {f: code_of(s) for f, s in SRC.items()}
+
+# 1. Every file names its layer, on its first line
+layer = {}
+for f in TOC:
+    m = re.match(r"-- Layer: (\w+)\n", SRC[f])
+    layer[f] = m and m.group(1)
+check_eq(sorted(f for f in TOC if layer[f] not in LAYERS), [],
+         "layers: every file in AllSet.toc starts with \"-- Layer: <layer>\" naming one of %s" % ", ".join(LAYERS))
+
+# The allowed links run one way only: no two layers may use each other
+two_way = sorted((a, b) for a in LAYERS for b in ALLOWED[a] if a < b and a in ALLOWED[b]
+                 and "wiring" not in (a, b) and "tools" not in (a, b))
+check_eq(two_way, [], "layers: the allowed links run one way, bottom to top (no two layers use each other)")
+
+# Who defines each PR. name: `function PR.X(`, `PR.X = ` and `PR.X, PR.Y = `, in load order (the first one owns it)
+DEF_LINE = re.compile(r"^\s*(?:local\s+)?function\s+PR\.(\w+)\s*\(|^\s*((?:PR\.\w+\s*,\s*)*PR\.\w+)\s*=(?!=)")
+owner, assigned = {}, {}
+for f in TOC:
+    for i, line in enumerate(CODE[f], 1):
+        m = DEF_LINE.match(line)
+        if not m:
+            continue
+        for n in ([m.group(1)] if m.group(1) else re.findall(r"PR\.(\w+)", m.group(2))):
+            owner.setdefault(n, f)
+            assigned.setdefault(n, set()).add(f)
+
+# 2. Every name used from another file follows the allowed links
+found, against = set(), []
+for f in TOC:
+    if layer[f] not in LAYERS:
+        continue
+    for i, line in enumerate(CODE[f], 1):
+        for n in re.findall(r"\bPR\.(\w+)", line):
+            o = owner.get(n)
+            if not o or o == f or layer.get(o) not in LAYERS:
+                continue
+            frm, to = layer[f], layer[o]
+            if to in ALLOWED[frm]:
+                continue
+            if frm in DATA_FROM and n in DATA.get(o, ()):
+                continue
+            if f == SCHEMA[0] and to == "game" and SCHEMA[1].match(n):
+                continue
+            if frm in DOORS.get((o, n), ()):
+                continue
+            if (f, n) in KNOWN:
+                found.add((f, n))
+                continue
+            against.append("%s:%d PR.%s: %s may not use %s (%s)" % (f, i, n, frm, to, o))
+check_eq(sorted(set(against)), [], "layers: every PR. name a file uses from another file follows the allowed links")
+check_eq(sorted("%s PR.%s (%s)" % (f, n, KNOWN[(f, n)]) for f, n in KNOWN if (f, n) not in found), [],
+         "layers: every known exception still occurs (fixed: take it off KNOWN)")
+check_eq(sorted("%s %s" % (f, sorted(names)) for f, names in DATA.items()
+                if layer.get(f) != "game" or any(owner.get(n) != f for n in names)), [],
+         "layers: every DATA name is defined in its game file")
+
+# 3. Cache, rules, Messages, Settings and GameData use no game API but the clock
+luacheckrc = open(os.path.join(REPO, ".luacheckrc"), encoding="utf-8").read()
+game_part = luacheckrc[luacheckrc.index("-- The game's API that AllSet reads"):]
+game_part = game_part[:game_part.index("\n}\n")]
+GAME = set(re.findall(r'"([A-Za-z_]\w*)"', game_part)) | set(re.findall(r"\b([A-Za-z_]\w*)\s*=\s*\{", game_part))
+GAME -= {"read_globals"} | CLOCK
+check(len(GAME) > 50, "layers: the game names are read from .luacheckrc", len(GAME))
+api = []
+for f in TOC:
+    if layer[f] in NO_GAME or f in NO_GAME_FILES:
+        for i, line in enumerate(CODE[f], 1):
+            for n in re.findall(r"(?<![\w.:])([A-Za-z_]\w*)", line):
+                if n in GAME:
+                    api.append("%s:%d %s" % (f, i, n))
+check_eq(api, [], "layers: cache, rules, Messages, Settings and GameData use no game API but the clock")
+
+
+# 4. One owner each
+def users(pattern, files=TOC):
+    return sorted({f for f in files if any(re.search(pattern, line) for line in CODE[f])})
+
+
+shipped = [f for f in TOC if layer[f] != "tools"]
+check_eq(users(r"\bPR\.players\b"), ["Cache.lua"], "layers: only Cache.lua touches PR.players")
+check_eq(users(r"\bAllSetDB\b"), ["Settings.lua"], "layers: only Settings.lua reads or writes AllSetDB")
+check_eq(users(r"SendAddonMessage", shipped), ["Comm.lua"], "layers: only Comm.lua sends add-on messages")
+check_eq([f for f in users(r"\bPR\.(Encode|Decode|EncodeFingerprints|DecodeFingerprints)\(", shipped)
+          if layer[f] != "network"], [], "layers: only network files encode and decode messages")
+# The cache's whole entries (source, times, fingerprints) only for the row sync and the sync report; everyone else
+# reads values, statuses and times through PR.Get, PR.Row, PR.RowStatus, PR.RowFp and PR.UpdatedAt (review F8)
+check_eq([f for f in users(r"\bPR\.(CacheEntry|Peek)\(") if layer[f] not in ("cache", "network", "tools")], [],
+         "layers: only the network layer and the tools read the cache's whole entries (PR.CacheEntry, PR.Peek)")
+check_eq(sorted("PR.%s: %s" % (n, sorted(fs)) for n, fs in assigned.items() if len(fs) > 1), [],
+         "layers: every PR. name is assigned in one file")
+
+# 6. What says whether something counts or how good it is lives in the rules layer (review F3: the talent and reagent
+# levels a check counts from, the quests' colour bands, and the look that makes a badge Not ready)
+RULE_NAMES = ("BelowTalentLevel", "ReagentBelowLevel", "QuestDifficulty", "State", "Look")
+check_eq(sorted("PR.%s in %s" % (n, owner.get(n)) for n in RULE_NAMES if layer.get(owner.get(n)) != "rules"), [],
+         "layers: every rule is defined in the rules layer")
+
+# 5. No shipped file uses a name of the tools layer (Core.lua's /allset selftest starts the self test)
+check_eq(sorted({"%s PR.%s" % (f, n) for f in shipped if layer[f] != "wiring" for line in CODE[f] for n in re.findall(r"\bPR\.(\w+)", line)
+                 if layer.get(owner.get(n)) == "tools" and (f, n) not in KNOWN}), [],
+         "layers: no shipped file uses a name of the self test or its report")
+
+# 7. Calls up the layers: every PR.Call name is handled once, by the wiring; every handler is called
+def string_calls(fn):
+    out = {}
+    for f in TOC:
+        for line in SRC[f].split("\n"):
+            for n in re.findall(r"\bPR\.%s\(\s*\"(\w+)\"" % fn, line.split("--")[0]):
+                out.setdefault(n, set()).add(f)
+    return out
+
+
+calls, handles = string_calls("Call"), string_calls("Handle")
+check(len(calls) >= 10, "layers: the calls up the layers are found", sorted(calls))
+check_eq(sorted(n for n in calls if n not in handles), [], "layers: every PR.Call name has a handler (PR.Handle)")
+check_eq(sorted(n for n in handles if n not in calls), [], "layers: every handler is called (PR.Call)")
+check_eq(sorted("%s in %s" % (n, sorted(fs)) for n, fs in handles.items() if {layer[f] for f in fs} != {HANDLERS}), [],
+         "layers: only the wiring (Core.lua) registers handlers")
+check_eq(sorted(n for n, fs in handles.items()
+                if sum(len(re.findall(r'\bPR\.Handle\(\s*"%s"' % n, SRC[f])) for f in fs) != 1), [],
+         "layers: every handler is registered once")
+
+# 8. No threshold copied as a fallback (review F10): a number after `PR.X or` or `PR.X and PR.X() or` for a name some
+# file defines is a second copy of a value that has one home, and it would drift
+fallback = re.compile(r"\bPR\.(\w+)(?:\s+and\s+PR\.\1\([^()]*\))?\s+or\s+-?\d")
+check_eq(sorted("%s:%d PR.%s" % (f, i, m.group(1)) for f in shipped for i, line in enumerate(CODE[f], 1)
+                for m in fallback.finditer(line)
+                if m.group(1) in owner and not re.search(r"\bPR\.%s\s*=(?!=)" % m.group(1), line)), [],
+         "layers: no number copied as a fallback for a name AllSet defines")
+
+# 9. Placement (review F9): the protocol number with the message formats, the game's view of a player read from the
+# cache in the cache, the plain text of a colour-coded line among the helpers
+check_eq([(n, owner.get(n)) for n, f in (("PROTOCOL", "Messages.lua"), ("Split", "Util.lua"), ("GameState", "Cache.lua"),
+                                         ("PlainText", "Util.lua"), ("DurabilityWords", "DetailsPanel.lua"))
+          if owner.get(n) != f], [],
+         "layers: PR.PROTOCOL in Messages.lua, PR.Split and PR.PlainText in Util.lua, PR.GameState in Cache.lua, PR.DurabilityWords (display words, F10) in DetailsPanel.lua")
+check_eq(sorted(KNOWN), [], "layers: no link against the layers is left (KNOWN is empty)")
+
+# 10. No dead names (Holger, 7 Dec 2026: "at the end, look for dead code"): every PR. name a file defines is used, by
+# another line of the add-on or by a test (a test's hook counts: it is how the tests see inside)
+TESTS = os.path.join(REPO, "tests")
+test_text = "\n".join(open(os.path.join(d, n), encoding="utf-8", errors="replace").read()
+                      for d, _, ns_ in os.walk(TESTS) for n in ns_ if n.endswith((".py", ".lua")) and "visual/out" not in d)
+all_code = "\n".join("\n".join(CODE[f]) for f in TOC)
+raw_code = "\n".join(SRC[f] for f in TOC)
+dead = []
+for n, f in sorted(owner.items()):
+    uses = len(re.findall(r"\bPR\.%s\b" % n, all_code)) - len(re.findall(
+        r"^\s*(?:local\s+)?function\s+PR\.%s\b|\bPR\.%s\s*(?:,\s*PR\.\w+\s*)*=(?!=)|(?:PR\.\w+\s*,\s*)+PR\.%s\s*=(?!=)"
+        % (n, n, n), all_code, flags=re.M))
+    if uses <= 0 and not re.search(r"\b%s\b" % n, test_text) and '"%s"' % n not in raw_code:
+        dead.append("%s PR.%s" % (f, n))
+check_eq(dead, [], "layers: every PR. name is used by the add-on or a test (no dead names)")
+
+# 11. No guard on a name that is always there (dead code, 7 Dec 2026): every file loads before the first event, so
+# `PR.X and PR.X()` or `if PR.X then` on a function or table a file defines at its top level (a capital first letter;
+# a frame made later or a flag starts small) never takes its other branch. The rules
+# are the exception: the UI works without them (CLAUDE.md, Layers), and the tests take them out. The self test too: in
+# the game a file that failed to load is reported, not a reason to stop.
+top = {}
+for f in TOC:
+    for line in CODE[f]:
+        m = re.match(r"(?:local\s+)?function\s+PR\.(\w+)\s*\(|((?:PR\.\w+\s*,\s*)*PR\.\w+)\s*=(?!=)", line)
+        if m:
+            for n in ([m.group(1)] if m.group(1) else re.findall(r"PR\.(\w+)", m.group(2))):
+                top.setdefault(n, f)
+guards = sorted("%s:%d PR.%s" % (f, i, n) for f in shipped if layer[f] != "tools" for i, line in enumerate(CODE[f], 1)
+                for m in re.finditer(r"\bPR\.(\w+) and PR\.\1\b|\bif PR\.(\w+) then\b", line)
+                for n in [m.group(1) or m.group(2)] if n in top and n[0].isupper() and layer[top[n]] != "rules")
+check_eq(guards, [], "layers: no guard on a name that is always there (only the rules may be missing)")

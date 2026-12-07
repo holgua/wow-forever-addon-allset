@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: weapon skills, read on this client and decoded on every other: the weaponSkills row. The skills,
 -- classes and weapon masters are in GameData.lua. Schema: Items.lua.
 local _, ns = ...

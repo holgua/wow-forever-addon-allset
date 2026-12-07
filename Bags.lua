@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: bags, read on this client and decoded on every other: the space row (free and total slots), bagList
 -- (each bag) and bagContents (every slot, for BagWindow.lua). Schema: Items.lua.
 local _, ns = ...

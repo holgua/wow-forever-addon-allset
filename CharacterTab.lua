@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: a tab of its own on the character window, below the game's side tabs (Holger, 3 Dec 2026; it showed there
 -- in 0.78-alpha, was removed in 0.79-alpha on a self-test that couldn't find Forever's tabs, and is back, Holger,
 -- 4 Dec 2026: "BRING IT BACK"). It looks like the tab above it (Holger, 4 Dec 2026: until 0.96-alpha a 32 px classic

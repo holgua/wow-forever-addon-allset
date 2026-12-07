@@ -1,3 +1,4 @@
+-- Layer: network
 -- AllSet: the row sync. Decides which rows of the group table (Items.lua) this client asks for and which it keeps,
 -- and puts them into the cache (Cache.lua: PR.PutRow, PR.SetHeard, PR.ClearRow). The cache stores; this file decides.
 --
@@ -99,6 +100,7 @@ local function Ask(guid, item, fp)
     local r = Record(guid, item)
     MarkAsked(r, fp)
     r.asks, r.tries = (r.asks or 0) + 1, (r.tries or 0) + 1
+    if r.tries >= ASK_TRIES then PR.SetAskGaveUp(guid, item, fp) end      -- the windows say so (PR.AskGaveUp)
     wanted[item] = wanted[item] or {}
     wanted[item][guid] = true
     PR.asksWaiting = PR.asksWaiting + 1
@@ -214,13 +216,35 @@ end
 ---------------------------------------------------------------------------
 -- Rows in
 ---------------------------------------------------------------------------
+-- A reader with a timer of its own (Performance.lua, every 15 s) says its rows may have changed: read them again, and
+-- when one changed store it, announce it within 2 s while a group member watches this player (else it waits for the
+-- next hello) and redraw. ...: the rows' names.
+function PR.OwnRowsChanged(...)
+    local changed = false
+    for i = 1, select("#", ...) do
+        if PR.RefreshOwnRows((select(i, ...))) then changed = true end
+    end
+    if not changed then return end
+    PR.StoreOwnRows()
+    if PR.Watched() then PR.Call("SendChangesSoon", true) end
+    PR.Call("Changed")
+end
+
+-- Hand a row to the cache, decoded (the cache knows no item): decoded only when its fingerprint is new to the cache
+local function PutRow(guid, def, fp, raw, source)
+    local value, unknown
+    local e = PR.Peek(guid, def.name)
+    if not (e and e.fp == fp) then value, unknown = PR.DecodeRow(def, raw) end
+    return PR.PutRow(guid, def.name, fp, value, unknown, source)
+end
+
 -- This client's own rows go straight into the table: local writes, the same path as everyone else's
 function PR.StoreOwnRows()
     local me = PR.myGUID
     if not me then return end
     for _, item in ipairs(PR.ITEMS) do
         local own = PR.OwnRow(item.name)
-        PR.PutRow(me, item.name, own.fp, own.value, "local")
+        PutRow(me, item, own.fp, own.value, "local")
         PR.SetHeard(me, item.name, own.fp)
     end
     PR.Put(me, "allset.protocol", PR.PROTOCOL, "local")
@@ -253,13 +277,13 @@ end
 -- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
 -- our asks too: rows still missing are asked for again.
 function PR.OnFingerprints(guid, fps, announce, hello, partial)
-    if not PR.HasPlayer(guid) then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
+    if not PR.HasPlayer(guid) then PR.Call("QueueRosterScan") end   -- joined or left: see PR.OnSeen
     if fps == "older" or fps == "newer" then
         PR.Put(guid, "allset.protocol", fps, "network")
-        PR.Changed()
+        PR.Call("Changed")
         return
     end
-    if announce and AnnouncesChange(guid, fps) then PR.WatchForChange(guid) end
+    if announce and AnnouncesChange(guid, fps) then PR.Call("WatchForChange", guid) end
     PR.Put(guid, "allset.protocol", PR.PROTOCOL, "network")
     local arrived, pushed = false, nil
     for _, item in ipairs(PR.ITEMS) do
@@ -268,7 +292,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
         -- an onDemand one only if our watch asked for it): no ask for it, only if it doesn't come (ASK_AGAIN)
         local before = announce and fp and not item.inline and PR.Peek(guid, item.name)
         if before and before.heard and before.heard ~= fp
-           and (not item.onDemand or (PR.WatchingRow and PR.WatchingRow(guid, item.name))) then
+           and (not item.onDemand or PR.WatchingRow(guid, item.name)) then
             pushed = pushed or {}
             pushed[item.name] = fp
         end
@@ -291,7 +315,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             -- like every row, only on a client that shows something. A heartbeat item's new value (framerate,
             -- network) judges nothing, so it isn't the row a chat line waits for (PR.OnRowArrived): with a reload's
             -- hello it would take that line's turn before the add-ons row came.
-            if fp and item.inline and PR.hasChecked and PR.PutRow(guid, item.name, fp, fp, "network")
+            if fp and item.inline and PR.hasChecked and PutRow(guid, item, fp, fp, "network")
                and not item.beat then
                 arrived = true
             end
@@ -300,7 +324,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             local x = fp and early[guid] and early[guid][item.name]
             if x and x.fp == fp then
                 early[guid][item.name] = nil
-                if GetTime() - x.at < EARLY_KEEP and PR.hasChecked and PR.PutRow(guid, item.name, fp, x.value, "network") then
+                if GetTime() - x.at < EARLY_KEEP and PR.hasChecked and PutRow(guid, item, fp, x.value, "network") then
                     arrived = true
                 end
             end
@@ -308,8 +332,8 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
     end
     for name, fp in pairs(pushed or {}) do Covered(guid, name, fp) end
     PR.AskMissing(guid)
-    if arrived then PR.OnRowArrived(guid) end
-    PR.Changed()
+    if arrived then PR.Call("OnRowArrived", guid) end
+    PR.Call("Changed")
 end
 
 -- Part of a row arrived: the newest one on its way needs no ask of ours
@@ -337,7 +361,7 @@ function PR.OnRow(guid, item, fp, value)
         PR.NoteRowTime(guid, item, GetTime() - r.askStartAt)
         r.askStartFp, r.askStartAt = nil, nil
     end
-    PR.PutRow(guid, item, fp, value, "network")
-    PR.OnRowArrived(guid)
-    PR.Changed()
+    PutRow(guid, PR.ITEM_BY_NAME[item], fp, value, "network")
+    PR.Call("OnRowArrived", guid)
+    PR.Call("Changed")
 end

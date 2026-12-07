@@ -1,3 +1,4 @@
+-- Layer: cache
 -- AllSet: the cache. Every value the panels, chat lines and rules use is read from here,
 -- for every player in the group, yourself included. Nothing else holds a value the UI shows.
 --
@@ -125,7 +126,15 @@ function PR.Get(guid, key)
     if e then return e.value end
 end
 
--- The whole entry (source, times, fingerprints), for the debug panel; nil when there is none
+-- When an entry was last written and when it entered the cache (nil when there is none): what a window compares to know
+-- whether what it shows changed
+function PR.UpdatedAt(guid, key)
+    if PR.countReads then Count(PR.cacheReads, key) end
+    local e = PR.players[guid] and PR.players[guid][key]
+    if e then return e.updatedAt, e.enteredAt end
+end
+
+-- The whole entry (source, times, fingerprints), for the sync report and the tests; nil when there is none
 function PR.CacheEntry(guid, key)
     if PR.countReads then Count(PR.cacheReads, key) end
     local p = PR.players[guid]
@@ -170,12 +179,13 @@ end
 ---------------------------------------------------------------------------
 -- The group table: writes (RowSync.lua decides when; the cache only stores)
 ---------------------------------------------------------------------------
--- Store a row: its fingerprint and its value as sent (raw, decoded here by the item's decode). A row with the
--- fingerprint the entry holds already is no write. Returns true when the row held changed.
-function PR.PutRow(guid, item, fp, raw, source)
+-- Store a row: its fingerprint, its value as decoded (the row sync decodes it, PR.DecodeRow: the cache knows no item)
+-- and why it is unknown ("" when the reason isn't given, nil when it isn't unknown). A row with the fingerprint the
+-- entry holds already is no write. Returns true when the row held changed.
+function PR.PutRow(guid, item, fp, value, unknown, source)
     local e = PR.Entry(guid, item)
     local changed = e.fp ~= fp
-    if changed then e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], raw); e.fp = fp end
+    if changed then e.value, e.unknown, e.fp = value, unknown, fp end
     if changed or e.source ~= source or not e.updatedAt then Stamp(guid, item, e, source) end
     return changed
 end
@@ -186,6 +196,19 @@ function PR.SetHeard(guid, item, fp)
     local e = PR.Entry(guid, item)
     if e.heard ~= fp then Changed(guid, item) end
     e.heard, e.heardAt = fp, GetTime()
+end
+
+-- The row sync gave up asking for the row with this fingerprint (no answer after its last try, RowSync.lua): what a
+-- window shows instead of Checking. Not a write of the row.
+function PR.SetAskGaveUp(guid, item, fp)
+    local e = PR.Entry(guid, item)
+    if e.gaveUp ~= fp then e.gaveUp = fp; Changed(guid, item) end
+end
+
+-- Whether the row announced is still awaited and the row sync gave up asking for it
+function PR.AskGaveUp(guid, item)
+    local e = PR.players[guid] and PR.players[guid][item]
+    return (e and e.heard and e.gaveUp == e.heard and e.fp ~= e.heard) and true or false
 end
 
 -- Forget a row and what was announced for it (the player's AllSet stopped answering): a local write
@@ -241,4 +264,20 @@ function PR.Row(guid, item)
     local e = PR.players[guid] and PR.players[guid][item]
     if not (e and e.fp) then return nil end
     return e.value
+end
+
+-- What the game shows about a member, from the cache. No formatting: display does that.
+-- (Moved here from Game.lua, review F9: it reads only the cache.)
+--   zone (name or nil),
+--   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
+--   level (or nil), class (localized), role ("TANK" ...)
+local game = {}             -- reused: the panel asks twice a second and must not make garbage
+function PR.GameState(guid)
+    local get = PR.Get
+    game.zone = get(guid, "game.zone")
+    game.status = get(guid, "game.status")
+    game.level = get(guid, "game.level")
+    game.class = get(guid, "game.class")
+    game.role = get(guid, "game.role")
+    return game
 end

@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: the quest log and the quests turned in, read on this client and decoded on every other: the quests and
 -- questList rows (Holger, 7 Dec 2026: a leader at a quest giver sees who has turned in and who still has a quest to
 -- turn in). Only quest IDs and levels travel, the same in every language: each client names a quest in its own
@@ -5,7 +6,6 @@
 local _, ns = ...
 local PR = ns.PR
 
-PR.RECENT_TURN_INS = 5          -- the quests turned in that a player's AllSet keeps and sends, the latest first
 
 -- The game's clock, the same on every client (the realm's): when a quest was turned in, and how long ago, read on
 -- another client. The calendar time when the game has no server time.
@@ -120,25 +120,6 @@ local function DecodeQuestList(value)
         end
     end
     return out
-end
-
--- How hard a quest is for a player, as the game colours it: "trivial" (grey: no experience), "standard" (green),
--- "difficult" (yellow, within 2 levels), "verydifficult" (orange, 3 or 4 above), "impossible" (red, 5 or more above).
--- The grey level is the game's (Classic's): 5 below up to level 5, then 5 + level / 10 below up to 39, 1 + level / 5
--- below up to 59, 9 below from 60. nil when a level is unknown.
-function PR.QuestDifficulty(questLevel, playerLevel)
-    if not (questLevel and playerLevel) then return nil end
-    local diff = questLevel - playerLevel
-    if diff >= 5 then return "impossible" end
-    if diff >= 3 then return "verydifficult" end
-    if diff >= -2 then return "difficult" end
-    local grey
-    if playerLevel <= 5 then grey = 0
-    elseif playerLevel < 40 then grey = playerLevel - 5 - math.floor(playerLevel / 10)
-    elseif playerLevel < 60 then grey = playerLevel - 1 - math.floor(playerLevel / 5)
-    else grey = playerLevel - 9 end
-    if questLevel <= grey then return "trivial" end
-    return "standard"
 end
 
 -- The rows this file reads and decodes (PR.ITEMS, Items.lua)

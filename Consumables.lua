@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: consumables, read on this client and decoded on every other: the reagents row (the class reagent),
 -- food and foodList (food, drinks and potions from the tooltips) and petFood (a hunter's pet). Schema: Items.lua.
 local _, ns = ...
@@ -42,15 +43,6 @@ local function ReadReagents()
         end
     end
     return learned and (prefix .. total) or (prefix .. "-")
-end
-
--- Whether this player is below the level their class reagent counts from (PR.REAGENTS' from: Soul Shards from 18,
--- Holger, 7 Dec 2026): the rule, readiness and the details panel's row leave it out until then. False with the level
--- unknown. def: the class's entry in PR.REAGENTS (the caller has it; the level is read only for a reagent with a from).
-function PR.ReagentBelowLevel(guid, def)
-    if not (def and def.from) then return false end
-    local level = PR.Get(guid, "game.level")
-    return type(level) == "number" and not PR.Secret(level) and level < def.from
 end
 
 -- { known = false } (the game didn't say), { known, newer = true } (a list this AllSet doesn't know),
@@ -194,9 +186,9 @@ local function FoodKind(itemID)
     return kind
 end
 
--- True when an item in the bags wasn't loaded at the last read, or a row is held while the game hides its values: read
--- again when the game has loaded it, every few seconds (Core.lua) and after combat
-function PR.FoodPending() return foodPending or petFoodPending or PR.UpgradesPending() or PR.OwnRowsHeld() end
+-- True when an item in the bags wasn't loaded at the last read: read again when the game has loaded it, every few
+-- seconds (Core.lua, which also reads again a row held while the game hides its values, PR.OwnRowsHeld)
+function PR.FoodPending() return foodPending or petFoodPending or PR.UpgradesPending() end
 
 local function HasMana()
     local max = UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)

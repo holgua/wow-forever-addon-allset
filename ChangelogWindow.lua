@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the changelog window, /allset changelog (Holger, 6 Dec 2026: changes rolled up by stage, only the newest
 -- open, easier to read, on the game's own tree list; layout A of three, the Statistics tab's headers of three game
 -- lists; mockups in the project files, ui-mockup/changelog-stages/). From PR.CHANGELOG (Changelog.lua, written from

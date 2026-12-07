@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: a small button at the bottom left of the game's character sheet (the paper doll), across from Pawn's at the
 -- bottom right (Holger, 3 Dec 2026). A click opens your own details panel next to the character window, like the
 -- minimap button. Display only: it decides nothing and reads no player state.

@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the bag window (Holger, 4 Dec 2026). A click on a row in the details panel's Bags group opens it beside the
 -- panel, right of its side tabs: that player's bags of that row's type, the normal bags for "Bags", the bags of one
 -- special type for its row ("Reagent Bag"), each bag with its name in its quality colour, "2 / 16 free" and its slots
@@ -158,7 +159,7 @@ local function Draw(m)
         h.icon:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 2)
         h.icon:SetTexture(b.icon)
         h.name:SetText(b.name)
-        local c = b.quality and PR.QUALITY_RGB and PR.QUALITY_RGB[b.quality]
+        local c = b.quality and PR.QUALITY_RGB[b.quality]
         if c then h.name:SetTextColor(c[1], c[2], c[3]) else h.name:SetTextColor(1, 1, 1) end
         h.free:ClearAllPoints()
         h.free:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y - 10)
@@ -179,7 +180,7 @@ local function Draw(m)
                 s.icon:SetTexture(known and known.icon or UNKNOWN_ICON)
                 s.icon:Show()
                 local q = known and known.quality
-                local qc = q and q >= 1 and PR.QUALITY_RGB and PR.QUALITY_RGB[q]
+                local qc = q and q >= 1 and PR.QUALITY_RGB[q]
                 if qc then s.quality:SetVertexColor(qc[1], qc[2], qc[3]); s.quality:Show() else s.quality:Hide() end
                 local n = it.count or 1
                 if n > 1 then
@@ -217,9 +218,8 @@ end
 
 -- What it shows changed: another player, another type, the row, or an item's name, quality or icon arriving
 local function Stamp(guid, kind)
-    local items = PR.CacheEntry(guid, "game.items")
     local name = PR.Get(guid, "game.displayName")
-    return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), items and items.updatedAt, name
+    return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), PR.UpdatedAt(guid, "game.items"), name
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed; asks for the row meanwhile
@@ -228,7 +228,7 @@ function PR.RefreshBagWindow()
     local panel = PR.detailsPanel
     local guid = panel and panel:IsShown() and panel.guid
     if not guid then f:Hide(); return end
-    if guid == PR.myGUID then PR.RefreshSelf() end
+    if guid == PR.myGUID then PR.Call("RefreshSelf") end
     PR.AskOnDemand(guid, "bagContents")
     Place()
     local a, b, c, d, e, g = Stamp(guid, f.kind)

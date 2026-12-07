@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: the class trainer, read on this client and decoded on every other: each visit saved, and the trainer
 -- and spells rows (spells this player has the level for and hasn't learned). Schema: Items.lua.
 local _, ns = ...

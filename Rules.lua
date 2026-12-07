@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: the rules, and the one place that defines the rules AllSet ships with.
 --
 -- AllSet works in layers. Retrieving: each player's AllSet reads its own client and reports it
@@ -108,7 +109,15 @@ function PR.RuleSettings(name)
     return rule.settings
 end
 
--- A rule's default setting (Settings.lua reads the durability minimum's from here)
+-- The settings that belong to the rules get their meaning from here (Settings.lua names no file above it): which rule
+-- names rulesOff accepts, and the durability minimum's default
+PR.SettingFrom("rulesOff", { known = function(name)
+    local r = BY_NAME[name]
+    return r ~= nil and r.settings ~= nil and r.settings.enabled ~= nil
+end })
+PR.SettingFrom("durabilityMin", { default = function() return PR.RuleDefault("durability", "min") end })
+
+-- A rule's default setting
 function PR.RuleDefault(name, setting)
     local rule = BY_NAME[name]
     return rule and rule.settings and rule.settings[setting]
@@ -128,13 +137,25 @@ function PR.SaveRequired(names)
     PR.SetSetting("requiredRemoved", removed)
 end
 
+-- The list changed: the rule judges the rows this client already holds again; nothing is sent
+PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns rows know to count again
+
+-- Replace the required list (folder names); for the config UI to come, and the tests. Only saves and says so: what
+-- follows from a changed rule is Core.lua's (PR.RulesChanged). Moved here from AddOns.lua (7 Dec 2026, layers review
+-- F6: the leader's list is the rules', not the add-on reader's).
+function PR.SetRequired(names)
+    PR.SaveRequired(names)
+    PR.requiredStamp = PR.requiredStamp + 1
+    PR.Call("RulesChanged")
+end
+
 -- Switch a rule that has an "enabled" setting on or off for this leader (saved)
 function PR.SetRuleEnabled(name, on)
     local off = {}
     for k in pairs(PR.Setting("rulesOff") or {}) do off[k] = true end
     off[name] = (not on) or nil
     PR.SetSetting("rulesOff", off)
-    PR.RulesChanged()
+    PR.Call("RulesChanged")
 end
 
 function PR.RuleEnabled(name) return PR.RuleSettings(name).enabled end
@@ -142,15 +163,7 @@ function PR.RuleEnabled(name) return PR.RuleSettings(name).enabled end
 -- Set the lowest durability the durability rule allows, 1 to 100 % (saved only when it isn't the default)
 function PR.SetDurabilityMin(percent)
     PR.SetSetting("durabilityMin", percent)
-    PR.RulesChanged()
-end
-
--- "18%": a share of a whole, rounded, but never 0% while something is left or 100% while something is missing
-function PR.Percent(part, total)
-    if total <= 0 then return 0 end
-    local pct = math.floor(part * 100 / total + 0.5)
-    if part > 0 and pct == 0 then pct = 1 elseif part < total and pct == 100 then pct = 99 end
-    return pct
+    PR.Call("RulesChanged")
 end
 
 -- The required add-ons list (folder names), as the leader set it
@@ -387,4 +400,31 @@ function PR.WeaponRoute(missing, faction)
     for _, w in ipairs(missing) do if left[w.code] then rest[#rest + 1] = w end end
     if #rest > 0 then route[#route + 1] = { skills = rest } end
     return route
+end
+
+---------------------------------------------------------------------------
+-- State of one player, from the cache: what was reported, with no judgement (moved from Core.lua, review F2).
+-- "installed" (has AllSet) | "missing" (no AllSet) | "offline" | "checking" (no answer yet). A check's answer
+-- (check.answer, Core.lua) is "waiting" while the running check still waits for this player.
+---------------------------------------------------------------------------
+function PR.State(guid)
+    if PR.Get(guid, "game.status") == "offline" then return "offline" end
+    local allset = PR.Get(guid, "allset.state")
+    if allset == "yes" then return "installed" end
+    if PR.Get(guid, "check.answer") == "waiting" then return "checking" end
+    if allset == "no" then return "missing" end
+    return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
+end
+
+-- What badges and chat lines show: the state, with rule violations on top of it, calculated on
+-- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
+-- durability, no class reagent).
+function PR.Look(guid)
+    local state = PR.State(guid)
+    if state == "installed" then
+        -- a row a rule reads still on its way, none held: checking (PR.RuleRowPending)
+        if PR.RuleRowPending(guid) then return "checking" end
+        if PR.NotReady(guid) then return "notready" end
+    end
+    return state
 end

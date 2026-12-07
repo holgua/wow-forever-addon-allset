@@ -1,7 +1,10 @@
+-- Layer: shared
 -- AllSet: static game data AllSet ships with, Classic's where WoW Forever's isn't checked yet: weapon skills,
 -- weapon masters, class reagents, Healthstones, equip locations. Read by the readers, the rules and the panels.
 local _, ns = ...
 local PR = ns.PR
+
+PR.RECENT_TURN_INS = 5          -- the quests turned in that a player's AllSet keeps and sends, the latest first
 
 -- Weapon skills, Shield and Dual Wield too, in the weaponSkills row's bit order (WeaponSkills.lua): a later AllSet
 -- that adds one takes a new key. code (on the panel's side), name, proficiency spell (Classic's IDs, to check in

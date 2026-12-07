@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: framerate and network, measured on this client (Holger, 7 Dec 2026: the System category's Framerate and
 -- Network rows). A player's AllSet samples its own
 -- framerate every second (GetFramerate) and its world latency every 30 s (GetNetStats: the game itself measures it
@@ -26,7 +27,6 @@ local WINDOW = 900                       -- seconds kept: 15 minutes
 local SAMPLE_EVERY, NET_EVERY, STATS_EVERY = 1, 30, 15
 local IDLE = 10                          -- seconds without input before a capped framerate counts as background
 local AFTER_LOADING = 5                  -- seconds after a loading screen whose samples don't count
-PR.PERF_WINDOW, PR.PERF_STATS_EVERY, PR.PERF_IDLE = WINDOW, STATS_EVERY, IDLE
 
 -- A ring of (time, value): the last cap samples
 local function Ring(cap) return { cap = cap, n = 0, t = {}, v = {} } end
@@ -108,7 +108,6 @@ local function BackgroundCap()
     if CVar("useMaxFPSBk") == "0" then return nil end
     return tonumber(CVar("maxFPSBk") or "")
 end
-PR.PerfBackgroundCap = BackgroundCap
 
 local loading, loadedAt = false, -100
 local lastActive, cursorX, cursorY = -100, nil, nil
@@ -156,21 +155,13 @@ local function Sample()
 end
 
 -- Every STATS_EVERY seconds: Min, Avg and Max again; a change goes into this client's own rows (its own panel shows it)
--- and, while a group member's panel shows this player, out within 2 s (Core.lua); otherwise with the next hello
+-- and, while a group member's panel shows this player, out within 2 s (PR.OwnRowsChanged); otherwise with the next hello
 local function Update()
     local now = GetTime()
     value.framerate = Encode(Stats(fps, now))
     value.network = Encode(Stats(net, now))
-    if not PR.RefreshOwnRows then return end
-    local a = PR.RefreshOwnRows("framerate")
-    local b = PR.RefreshOwnRows("network")
-    if a or b then
-        PR.StoreOwnRows()
-        if PR.Watched and PR.Watched() and PR.SendChangesSoon then PR.SendChangesSoon(true) end
-        if PR.Changed then PR.Changed() end
-    end
+    PR.OwnRowsChanged("framerate", "network")    -- RowSync.lua
 end
-PR.PerfUpdate = Update
 
 local sinceStats = 0
 local function Tick()

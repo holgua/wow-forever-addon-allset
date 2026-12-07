@@ -1,3 +1,4 @@
+-- Layer: tools
 -- The self test's results window (Holger, 6 Dec 2026: "self test output should not be in the chat, but in a separate
 -- short-lived window from which i can copy/paste the output directly"; variant B of the mockups): the counts, the Fails
 -- and Skips on their own, then the whole run as one selected text to copy (Ctrl+C). Opened when a run ends, made empty
@@ -90,7 +91,6 @@ local function Make()
         f.box:ClearFocus()
     end)
     f:Hide()
-    PR.selfTestWindow = f
 end
 
 local function Item(i)

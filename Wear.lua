@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: wear & tear, one model for every item and the whole character (review PR 2, 5 Dec 2026). Derived state:
 -- reads only the cache (PR.Row, PR.Get), no game API, and decides no colour. The details panel's doll, its Condition
 -- bar and tooltip, the item tooltips, the Shift charts and the Condition strip all read PR.SlotWear, so they agree by
@@ -24,15 +25,15 @@ local offHandNames = {}         -- [classFile] = the names of those skills: made
 -- of what its durability has lost (100% minus durability) and its age, scaled so that the limits fall together: a
 -- quarter of the item's age limit is 50% (durability 50%, where yellow starts), half of it is where red starts (100%
 -- minus the durability rule's minimum, 70% unless the leader set another), the limit itself is 100%.
--- Where age's share bends: the wear grade's edges (Grades.lua); without grades the ones AllSet ships with, so the
--- numbers stay the same.
-local WEAR_YELLOW = PR.WEAR_WARN or 50
-local function RedLimit() return PR.WearRedLimit and PR.WearRedLimit() or 70 end
+-- Where age's share bends: the wear grade's edges (Grades.lua), read, never copied
+-- (review F10).
+local WEAR_YELLOW = PR.WEAR_WARN
+local function RedLimit() return PR.WearRedLimit() end
 
 -- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
 -- 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic 1.5, Legendary and Artifact 1.75 (Holger, 4 Dec 2026; an Heirloom is
--- always new, see PR.ItemAge).
+-- always new, see ItemAge).
 PR.RARITY_LIFE = { [0] = 0.75, 0.9, 1, 1.25, 1.5, 1.75 }
 function PR.AgeLimit(level, quality)
     local n = 20
@@ -74,9 +75,6 @@ local function ItemAge(s, level, items)
     end
     if not (req and level) then return nil end
     return math.max(0, level - req), req
-end
-function PR.ItemAge(guid, s)
-    return ItemAge(s, PR.Get(guid, "game.level"), PR.Get(guid, "game.items"))
 end
 
 -- What each slot counts for in the whole character's wear & tear (Holger, 3 Dec 2026, his pick C): as much as the game
@@ -180,7 +178,7 @@ end
 
 -- Every slot's wear & tear and the whole character's, worked out once from these inputs. Returns nil for a row that
 -- isn't here or isn't known, else
---   slots[slot] for an equipped item: { item = the row's entry, weight, quality, age (PR.ItemAge), req, limit (its age
+--   slots[slot] for an equipped item: { item = the row's entry, weight, quality, age (ItemAge), req, limit (its age
 --     limit), wear, a (age's share), w (durability's share) }; for an empty slot: { weight, fill (counts as an item at
 --     0%), unusable (PR.UnusableSlot's list, or nil) }
 --   total: the weighted average of the counted items' wear & tear and of the empty slots to fill (at 100), nil when

@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: readiness, the rules layer's one word on a whole player (Holger, 6 Dec 2026; proposal and model B:
 -- https://claude.ai/artifact/5WnfQofdTRGPgtKaazr29b). A score from 0 to 100 out of the grades the details panel
 -- already colours (Grades.lua), and the phrase that says it. The phrase is shown in the details panel's header, in
@@ -31,7 +32,7 @@ PR.READINESS_PHRASES = {
 }
 
 -- The checks and their weights are Checks.lua's (PR.CHECKS, the one place that judges, Holger, 7 Dec 2026): a check
--- that doesn't apply to a player (false) or has no word (PR.CHECK_NONE) leaves the total; one not known yet (nil) too,
+-- that doesn't apply to a player (false) or has no word ("none", Checks.lua) leaves the total; one not known yet (nil) too,
 -- and keeps the score below 100. A weight of 0 (Framerate, Network) counts nothing.
 local LOSS = { good = 0, warn = 0.5, bad = 1 }
 

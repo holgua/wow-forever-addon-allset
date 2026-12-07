@@ -444,3 +444,31 @@ w42.slash(LEAD, "")
 w42.settle()
 check("|cffffcc00AllSet|r: Cira Moonwhisper has AllSet. No Ankh. " + LINK in w42.prints(LEAD),
       "the follow-up line starts its sentence with a capital: %r" % w42.prints(LEAD))
+
+# 43. Unit (review F2, 7 Dec 2026): calls up the layers go through the wiring, the state reads only the cache
+w43 = World(party()[:2])
+P43 = w43.g(LEAD).PR
+c43 = w43.clients[LEAD]
+check(c43.eval('PR.Call("NoSuchHandler", 1)') is None, "PR.Call: a name nobody handles does nothing and returns nil")
+c43.execute('PR.Handle("TestEcho", function(a, b) return a + b, "two" end)')
+check(list(c43.eval('{PR.Call("TestEcho", 2, 3)}').values()) == [5, "two"],
+      "PR.Call: the handler gets the arguments and its results come back")
+check(c43.eval('(pcall(PR.Handle, "TestEcho", function() end))') is False,
+      "PR.Handle: a name has one handler, a second one is an error")
+# PR.State from the cache alone: the check's answer for this player, no look at the check itself
+x43 = "Player-0-TESTSTATE"
+put = lambda k, v: P43.Put(x43, k, v, "local")
+check(P43.State(x43) == "checking", "State: never heard of: checking")
+put("allset.state", "no"); put("check.answer", "waiting")
+check(P43.State(x43) == "checking", "State: no AllSet so far, the check still waits for an answer: checking")
+put("check.answer", "noanswer")
+check(P43.State(x43) == "missing", "State: no answer when the check finished: missing")
+put("allset.state", "yes")
+check(P43.State(x43) == "installed", "State: has AllSet: installed, whatever the check waits for")
+put("game.status", "offline")
+check(P43.State(x43) == "offline", "State: offline before anything else")
+# The session's facts have one writer each (Util.lua's setters): who you are, whether you typed /allset, checked
+check(P43.myGUID == w43.guid(LEAD) and P43.typed is False and P43.hasChecked in (None, False),
+      "session: you are known after loading; no /allset and no check yet")
+w43.slash(LEAD, "")
+check(P43.typed is True and P43.hasChecked is True, "session: /allset sets typed and hasChecked")

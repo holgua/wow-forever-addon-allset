@@ -1,11 +1,10 @@
+-- Layer: shared
 -- The rules a screen must meet, in one place: `/allset selftest` applies them in the real game, the visual tests
 -- (tests/visual.py) in the fake client (Holger, 6 Dec 2026: until then the visual tests had their own copy in Python, and
 -- the two had drifted apart). Facts about a text or a bar only: they read nothing from the game and change nothing.
 local _, ns = ...
 local PR = ns.PR
 
--- A text as the game draws it: without colour codes
-function PR.PlainText(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local Plain = PR.PlainText
 
 -- A minus zero ("-0", "-0.0", "-0,00") not after a letter, digit or dot (a name such as "Item-0" is none)

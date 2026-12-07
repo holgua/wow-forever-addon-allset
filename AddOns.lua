@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: add-ons. This client's state per add-on, the addons row (every add-on, grouped, read here and decoded on
 -- every other client; schema: Items.lua), and setting the required list (a setting of the required-addons rule,
 -- Rules.lua; no command, a config UI will). What a chat line tells a player to do is Core.lua's.
@@ -169,7 +170,6 @@ local function AddOnGroups()
     ToMainAddOn(list)
     return list
 end
-PR.AddOnGroups = AddOnGroups
 
 local function ReadAddOns()
     local getMeta, getInfo = API("GetAddOnMetadata"), API("GetAddOnInfo")
@@ -235,17 +235,3 @@ local function DecodeAddOns(value)
     return { list = list, byName = byName, loaded = loaded, groups = groups }
 end
 PR.ReadAddOns, PR.DecodeAddOns = ReadAddOns, DecodeAddOns
-
----------------------------------------------------------------------------
--- The list
----------------------------------------------------------------------------
--- The list changed: the rule judges the rows this client already holds again; nothing is sent
-PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns rows know to count again
-
--- Replace the required list (folder names); for the config UI to come, and the tests. Only saves and says so: what
--- follows from a changed rule is Core.lua's (PR.RulesChanged).
-function PR.SetRequired(names)
-    PR.SaveRequired(names)
-    PR.requiredStamp = PR.requiredStamp + 1
-    PR.RulesChanged()
-end

@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- Everything of AllSet's that takes the mouse, on one list (Holger, 6 Dec 2026: hovers and clicks kept breaking and he
 -- checked them by hand after every release). Every hover, click and drag handler is set through PR.Mouse, which keeps
 -- what it should do; PR.MouseSweep then checks a window against that list, the same way in the fake client (the visual

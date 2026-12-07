@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- The tooltip checks (Holger, 7 Dec 2026: "the selftest doesnt test hover content"): PR.MouseSweep (Mouse.lua) hovers
 -- every place that takes the mouse; once a tooltip shows, these check how it is drawn and whether it says what the
 -- window beside it shows. One copy for `/allset selftest` in the game and for the visual tests in the fake client.

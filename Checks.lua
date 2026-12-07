@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: the checks, the one place that judges a player (Holger's architecture decision, 7 Dec 2026: "only one single
 -- source of truth on how we rate and grade and check, because we can't show different results in different areas of
 -- the UI"; diagram: /mnt/project-files/readiness-hover-review/architecture.png). One entry per graded row of the details
@@ -15,10 +16,25 @@ local _, ns = ...
 local PR = ns.PR
 
 local NONE = "none"
-PR.CHECK_NONE = NONE
 -- Potions and buff food are graded from level 10 (Holger, 7 Dec 2026): below it almost no player carries any, and
 -- "0 left" in red pulled every new player's phrase down. The details panel draws their bars grey below it.
 PR.POTIONS_FROM = 10
+
+-- Whether this player is below the level the first talent point comes at (PR.TALENT_LEVEL): the talent window and
+-- the Unspent talent points row say so instead of asking for the trees. False with the level unknown.
+function PR.BelowTalentLevel(guid)
+    local level = PR.Get(guid, "game.level")
+    return type(level) == "number" and level < PR.TALENT_LEVEL
+end
+
+-- Whether this player is below the level their class reagent counts from (PR.REAGENTS' from: Soul Shards from 18,
+-- Holger, 7 Dec 2026): the rule, readiness and the details panel's row leave it out until then. False with the level
+-- unknown. def: the class's entry in PR.REAGENTS (the caller has it; the level is read only for a reagent with a from).
+function PR.ReagentBelowLevel(guid, def)
+    if not (def and def.from) then return false end
+    local level = PR.Get(guid, "game.level")
+    return type(level) == "number" and not PR.Secret(level) and level < def.from
+end
 
 local function G(kind, ...) return PR.Grade(kind, ...) end
 -- What several checks read, read once per player and pass (Grades, below): the level, and the food, drinks and
@@ -56,7 +72,7 @@ PR.CHECKS = {
     -- Talents: unspent points from level 10 (the first point comes then)
     { id = "talents", key = "Unspent talent points", weight = 10, rule = "unspent-talent-points", judge = function(guid)
         local level = Level()
-        if level and level < (PR.TALENT_LEVEL or 10) then return false end
+        if level and level < PR.TALENT_LEVEL then return false end
         local n = PR.HasRow(guid, "unspentTalentPoints") and PR.Row(guid, "unspentTalentPoints")
         if type(n) ~= "number" then return nil end
         return G("unspent", n)

@@ -137,13 +137,13 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
       "(Holger's pick A, 6 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
 # An AllSet from before 6 Dec 2026 sends no count of the new spells: the words still say it
-g48.PR.PutRow(C, "trainer", "3_18_20", "3_18_20", "network")
+g48.PR.PutRow(C, "trainer", "3_18_20", g48.PR.DecodeTrainer("3_18_20"), None, "network")
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, new spells; Weapon skills = 0 / 4"
       and dp["textColors"].get("Talents/Spells to learn") == (1, 0.3, 0.3),
       "trainer: from an older AllSet without the count: \"3, new spells\" in red: %r" % dp["groups"][1])
-g48.PR.PutRow(C, "trainer", "3_18_20_2", "3_18_20_2", "network")
+g48.PR.PutRow(C, "trainer", "3_18_20_2", g48.PR.DecodeTrainer("3_18_20_2"), None, "network")
 g48.PR.ShowDetailsPanel(C)
 
 # The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost

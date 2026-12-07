@@ -1,3 +1,4 @@
+-- Layer: network
 -- AllSet: the one place that defines what players send (the schema), and this client's own rows.
 --
 -- Each item is one row about a player in the group table: its value and a fingerprint of that value.

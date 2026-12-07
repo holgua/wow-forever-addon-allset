@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the window the details panel is made of, in the game's own window (ButtonFrameTemplate) with the character
 -- windows' header. Each category is a header plate like the character window's stat groups, its name centred, always
 -- open, nothing to click; keys on the left in gold, values right-aligned, every other row on a faint stripe. The
@@ -473,7 +474,6 @@ function PR.NewTreePanel(o)
     for i, slot in ipairs(DOLL_BOTTOM) do
         CELL_AT[slot], CELL_SIDE[slot] = { bottomX + (i - 1) * (CELL + WEAPON_GAP), WEAPONS_Y }, "bottom"
     end
-    PR.DOLL_CELL_AT = CELL_AT
     -- Each slot's frame is the one the game's own character window draws around that slot (Holger, 3 Dec 2026: Forever's
     -- are bronze with gold studs, not the grey stone of the retail texture AllSet drew before, found in game): its
     -- background textures are read from the game's slot button (file or atlas, part, colour, size, place) the first
@@ -607,7 +607,6 @@ function PR.NewTreePanel(o)
         if a then return a, "atlas" end
         return SLOT_FRAME[slot] or SLOT_FRAME[side], "retail"
     end
-    PR.DollFrameParts = FrameParts
     function PR.DollFrameSource(slot)
         local _, source = FrameParts(slot, CELL_SIDE[slot])
         return source
@@ -666,7 +665,7 @@ function PR.NewTreePanel(o)
             c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
             c:EnableMouse(true)
             PR.Mouse(c, { enter = TipEnter, leave = TipLeave, tip = HasTip, agree = Agree,
-                          name = function(self) return self.slot and PR.SlotName and PR.SlotName(self.slot) .. " slot" end })
+                          name = function(self) return self.slot and PR.SlotName(self.slot) .. " slot" end })
             l.dollCells[i] = c
         end
         return l.dollCells[i]
@@ -1328,7 +1327,6 @@ function PR.TooltipOverlay(w)
         for i = 1, iused do icons[i]:Hide() end
         used, tused, rused, iused = 0, 0, 0, 0
     end
-    f.counts = function() return used, tused, rused, iused end
     function f.Place(height, n)
         f:SetSize(w, height)
         for _ = 1, n or math.ceil(height / 12) do GameTooltip:AddLine(" ") end

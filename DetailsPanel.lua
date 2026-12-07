@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the details panel, what a player needs to know about one player, without the debug panel's sources, ages,
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
@@ -136,7 +137,6 @@ local PERF = {
     framerate = { key = "Framerate", unit = "%d fps", tip = { perf = "framerate", title = "Framerate" } },
     network = { key = "Network", unit = "%d ms", tip = { perf = "network", title = "Network" } },
 }
-PR.PERF_TIPS = { framerate = PERF.framerate.tip, network = PERF.network.tip }
 local Text
 function PERF.Row(rows, guid, name)
     local p = PERF[name]
@@ -163,7 +163,6 @@ end
 -- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row
 -- opens it (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
 local TALENTS_TIP = { item = "talents", title = "Talent trees" }
-PR.TALENTS_TIP = TALENTS_TIP
 
 -- The class trainer (Holger, 4 Dec 2026; one row since Holger's pick A, 6 Dec 2026: "Last class trainer visit" and
 -- "Spells to learn" until then). Spells to learn: the trainer spells the player has the level for and hasn't learned,
@@ -213,7 +212,7 @@ end
 
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many; below
 -- level 10 "None before level 10" in white
-local BELOW_TALENTS = "None before level " .. (PR.TALENT_LEVEL or 10)
+local BELOW_TALENTS = "None before level " .. PR.TALENT_LEVEL
 local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
@@ -255,7 +254,7 @@ end
 
 -- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
 -- SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow below 10, green from 10 (the "supply" grade).
-local SUPPLY_FULL = PR.GradeFull and PR.GradeFull("supply") or 20
+local SUPPLY_FULL = PR.GradeFull("supply")
 -- with (Plain food: the buff food, Holger's pick A, 5 Dec 2026: every buff food heals too, and a player with plenty
 -- of it may live on it alone) counts toward the colour and shows as a striped tail after the fill; the text stays n.
 -- What Plain food's colour and scale count: the plain food and the buff food together
@@ -280,7 +279,7 @@ end
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
 -- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
-local POTIONS_FULL = PR.GradeFull and PR.GradeFull("potions") or 5
+local POTIONS_FULL = PR.GradeFull("potions")
 local function Potions(rows, key, n, tip, color)
     pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, color), tip)
 end
@@ -327,7 +326,7 @@ end
 -- that needs it (a Shaman below Reincarnation), else the row's status or "Unknown, the game didn't say".
 local NO_SPELL = "No spell uses it yet"
 local function ReagentRow(rows, guid, classFile)
-    local def = PR.REAGENTS and PR.REAGENTS[classFile or ""]
+    local def = PR.REAGENTS[classFile or ""]
     if not def or PR.ReagentBelowLevel(guid, def) then return end      -- Soul Shards: no row before level 18
     local key, r = def.label, PR.Row(guid, "reagents")
     if not PR.HasRow(guid, "reagents") then Add(rows, key, Status(guid, "reagents"))
@@ -414,9 +413,18 @@ local function Empty(slot, level)
     return availableText[slot]
 end
 
+-- An item's durability in words: "85%" for this player's own, "about 85%", "less than 5%" or "more than 95%" for another
+-- player's 5% step (Holger, 6 Dec 2026: "use 'more than' and 'less than' for the edges"), "0%" for a broken item
+-- (moved here from Equipment.lua, review F10: display words live with the display)
+function PR.DurabilityWords(d)
+    if d.about == "less" then return "less than 5%" elseif d.about == "more" then return "more than 95%" end
+    local pct = PR.Percent(d[1], d[2]) .. "%"
+    return d.about and ("about " .. pct) or pct
+end
+
 -- An item's durability in its tooltip: red below the durability rule's minimum (30% unless the leader set another),
 -- yellow below 50%, green (the "durability" grade).
-local function DurabilityMin() return PR.DurabilityMin and PR.DurabilityMin() or 30 end
+local function DurabilityMin() return PR.DurabilityMin() end
 local Levels
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
@@ -425,7 +433,7 @@ local QUALITY_RGB = {}
 for q, hex in pairs(QUALITY) do
     QUALITY_RGB[q] = { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
 end
-PR.QUALITY, PR.QUALITY_RGB = QUALITY, QUALITY_RGB          -- the bag window's too
+PR.QUALITY_RGB = QUALITY_RGB          -- the bag window's too
 local function ItemName(guid, s)
     local items = PR.Get(guid, "game.items")
     local it = s.itemID and items and items[s.itemID]
@@ -436,10 +444,10 @@ local function ItemName(guid, s)
 end
 
 -- Wear & tear: the model is Wear.lua's (PR.SlotWear: every slot's and the whole character's, worked out once per
--- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua); without grades the
--- ones AllSet ships with, so the scales stay the same.
-local WEAR_YELLOW = PR.WEAR_WARN or 50
-local function RedLimit() return PR.WearRedLimit and PR.WearRedLimit() or 70 end
+-- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua), read, never
+-- copied (review F10): without colours (no PR.Grade) the strip keeps its shape and is gun metal.
+local WEAR_YELLOW = PR.WEAR_WARN
+local function RedLimit() return PR.WearRedLimit() end
 local NO_WEAR = {}               -- a slot the model has nothing on (no equipment row)
 local function SlotWear(guid, slot)
     local t = PR.SlotWear(guid)
@@ -491,7 +499,6 @@ end
 -- the left. Without grades the strip is grey and the words are the font's grey.
 local STRIP_H, STRIP_X, STRIP_W = 6, 62, 230
 local function SX(w) return STRIP_X + (100 - math.min(100, w)) * STRIP_W / 100 end   -- w: wear & tear; 0 on the right
-PR.WearStripX = SX
 local BAND_GRADES = { "good", "warn", "bad" }      -- the wear scale's bands, low wear first
 local TICK_POINT = { "TOPRIGHT", "TOP", "TOP", "TOPLEFT" }
 -- top: the strip's top; o: where its words go: wordsY and wordsPoint (the age words), ticksY (durability's ticks' top;
@@ -956,7 +963,7 @@ local function BarTooltip(tip, guid)
     elseif POTION_WORDS[tip.kind] then PotionTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
-        local open = PR.BagWindowShows and PR.BagWindowShows(tip.bagKind or "")
+        local open = PR.BagWindowShows(tip.bagKind or "")
         T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, 0.25, 0.9, 0.25)
     end
     if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
@@ -966,22 +973,20 @@ function PR.DetailsTipStamp(tip, guid)
     if tip == READINESS_TIP then return PR.Readiness(guid), PR.ReadinessStamp and PR.ReadinessStamp(guid) end
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
     if tip == REQUIRED_TIP then
-        local e = PR.CacheEntry(guid, "addons"); return e and e.fp, PR.requiredStamp
+        return PR.RowFp(guid, "addons"), PR.requiredStamp
     end
     if type(tip) == "table" and tip.perf then return PR.RowFp(guid, tip.perf), nil end
     if tip == WEAPON_TIP then
-        local e = PR.CacheEntry(guid, "weaponSkills"); return e and e.fp, PR.Get(guid, "game.level")
+        return PR.RowFp(guid, "weaponSkills"), PR.Get(guid, "game.level")
     end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
     if tip.item == "questList" then         -- the titles as they load, and the minutes of "4 min ago"
         PR.RefreshQuestTitles(guid)
-        local titles = PR.CacheEntry(guid, "game.questTitles")
         return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item),
-               (titles and titles.updatedAt or 0) * 100000 + math.floor(PR.QuestServerTime() / 60)
+               (PR.UpdatedAt(guid, "game.questTitles") or 0) * 100000 + math.floor(PR.QuestServerTime() / 60)
     end
-    local items = PR.CacheEntry(guid, "game.items")
-    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), items and items.updatedAt
+    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), PR.UpdatedAt(guid, "game.items")
 end
 
 -- What the tooltip checks compare a tooltip with its row by (TooltipChecks.lua): readiness, addons, perf, bags, counts
@@ -1005,7 +1010,7 @@ function PR.DetailsTooltip(tip, guid)
     if type(tip) == "table" and tip.perf then PERF.Tooltip(guid, tip); return end
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
         T:SetText(tip.title, 1, 1, 1)
-        local open = PR.TalentWindowShows and PR.TalentWindowShows()
+        local open = PR.TalentWindowShows()
         T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, 0.25, 0.9, 0.25)
         return
     end
@@ -1277,7 +1282,6 @@ end
 -- line. Laid over empty lines like the charts.
 local CBAR_W, CBAR_ICON, CBAR_STEP = 300, 16, 18
 local WHITE, STEM = { 1, 1, 1 }, { 1, 1, 1, 0.55 }
-PR.CBAR_ICON = CBAR_ICON
 local CX = SX
 -- Rows for icons along the strip: each in the first row where it touches none already there (sorted by x)
 local function Stack(list)
@@ -1428,8 +1432,7 @@ function PR.DetailsPanelModel(guid)
     model.unit = PR.Get(guid, "game.unit")
     -- the character in 3D between the slots while the game draws it, redrawn when their equipment changes
     model.figureUnit = PR.Get(guid, "game.visible") and model.unit or nil
-    local gear = PR.CacheEntry(guid, "equipment")
-    model.figureGear = gear and gear.fp
+    model.figureGear = PR.RowFp(guid, "equipment")
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
     -- Offline (Holger's pick A1, 6 Dec 2026, instead of every row "Unknown"): no categories, no location, the face
@@ -1489,32 +1492,45 @@ function PR.DetailsPanelStamp(guid)
     return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, minutes or 0
 end
 
+-- Tell the watch what the windows show (Watch.lua, PR.Showing): the player, the talent and bag windows' rows, and
+-- whether the mouse is on the panel; now: opened or switched by the mouse or a command
+f.showingItems = {}       -- (on the frame: the file's main chunk is at Lua's 200 locals)
+function f.ReportShowing(now)
+    if not PR.Showing then return end
+    local open, items = f:IsShown(), f.showingItems
+    items.talents = open and PR.TalentWindowShows ~= nil and PR.TalentWindowShows() or nil
+    items.bagContents = open and PR.bagWindow ~= nil and PR.bagWindow:IsShown() or nil
+    PR.Showing(open and f.guid or nil, items, open and f:IsMouseOver() or false, now)
+end
+
 function PR.RefreshDetailsPanel()
     f.Tick()
-    if PR.WatchSoon then PR.WatchSoon() end         -- the player it shows may have changed (Watch.lua)
-    if PR.RefreshBagWindow then PR.RefreshBagWindow() end
-    if PR.RefreshTalentWindow then PR.RefreshTalentWindow() end
+    f.ReportShowing()                                 -- the player it shows may have changed
+    PR.RefreshBagWindow()
+    PR.RefreshTalentWindow()
 end
 function PR.HideDetailsPanel()
     f:Hide()
     if PR.bagWindow then PR.bagWindow:Hide() end
     if PR.talentWindow then PR.talentWindow:Hide() end
-    if PR.WatchSoon then PR.WatchSoon() end
+    f.ReportShowing()
 end
 
 -- Opens where it was last dragged to; until then next to what was clicked: below and left of the
 -- minimap button
 function PR.ShowDetailsPanel(guid, anchor, below)
-    if PR.WatchSoon then PR.WatchSoon(true) end
     f:ShowFor(guid, anchor and function(panel)
         if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
         else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
     end)
+    f.ReportShowing(true)
 end
+-- Closed any way (Esc too, which calls no function of ours): the watch hears it at once
+f:HookScript("OnHide", function() f.ReportShowing() end)
 
 -- The minimap button: your own details panel, in a group or not
 function PR.ShowOwnDetailsPanel(anchor, below)
-    local me = PR.RefreshSelf()
+    local me = PR.Call("RefreshSelf")
     if me then PR.ShowDetailsPanel(me, anchor, below) end
 end
 
