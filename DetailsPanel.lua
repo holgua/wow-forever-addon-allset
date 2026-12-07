@@ -601,9 +601,9 @@ PR.READINESS_TIP = READINESS_TIP
 -- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
 -- without one); for Pawn upgrades the slots with an arrow
 function PR.ReadinessTipValue(guid, f)
-    if f.key == "items" then            -- the paper doll's red slots, as the rule names them: "Wrists 12%, Legs empty"
-        local names = {}
-        for _, e in ipairs(PR.ProblemSlots and PR.ProblemSlots(guid) or {}) do
+    if f.key == "items" then            -- the paper doll's red slots, as the rule names them: "Wrists 12%, Legs empty";
+        local names = {}                -- with none red, the yellow ones: "Chest 42%, Feet 38%"
+        for _, e in ipairs(PR.ProblemSlots and PR.ProblemSlots(guid, f.grade) or {}) do
             names[#names + 1] = PR.SlotName(e.slot) .. (e.condition and (" " .. e.condition .. "%") or " empty")
         end
         return table.concat(names, ", ")

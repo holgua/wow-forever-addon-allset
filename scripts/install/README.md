@@ -23,7 +23,7 @@ What they handle:
 
 - **WoW not found, or found in more than one place:** stops and says how to set `WOW_DIR`.
 - **No `AddOns` folder yet:** creates it.
-- **AllSet already installed:** says "already up to date" if it's the newest version, otherwise replaces it and says from which version to which. `ALLSET_FORCE=1` reinstalls anyway.
+- **AllSet already installed:** says "already up to date" if it's the newest version or the same one under another label (198-alpha when 198-beta is out: a beta or stable version is a tested alpha under its own number), otherwise replaces it and says from which version to which. `ALLSET_FORCE=1` reinstalls anyway.
 - **Folder not writable:** checks before downloading and says so; on Windows, right-click the script and choose **Run as administrator**.
 - **Which version:** the highest version number among the repository's tags (127 before 126-beta, any single number before 0.124-alpha, 0.20-alpha before 0.9-alpha). Tags, not GitHub's release list, which once left out 0.20-alpha for more than 15 minutes after it was published. A version tagged a moment ago whose download isn't there yet is skipped for the one before it.
 - **No internet, GitHub limiting requests, or a damaged download:** says which and changes nothing.

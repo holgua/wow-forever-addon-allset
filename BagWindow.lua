@@ -117,6 +117,7 @@ local function SlotEnter(self)
     if self.suffix then GameTooltip:SetHyperlink(("item:%d:0:0:0:0:0:%d"):format(self.itemID, self.suffix))
     else GameTooltip:SetItemByID(self.itemID) end
     GameTooltip:Show()
+    PR.FitTooltip()
 end
 local function SlotLeave() if GameTooltip then GameTooltip:Hide() end end
 local function Slot(i)

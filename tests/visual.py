@@ -270,6 +270,25 @@ def run(ns):
         return out[1] .. "," .. (out[2] > 0 and "fault" or "none")
     end)()""")
     ok(faults == "0,fault", "tooltip check: a frame wider than the tooltip with its text inside is fine, text past it isn't %r" % faults)
+    # A game tooltip narrower than its text (Holger's run on 194-alpha: text 774 to 921 in a box 767 to 918) is widened
+    fit = w.clients[LEAD].eval("""(function()
+        GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT"); GameTooltip:SetText("Title"); GameTooltip:AddLine("A line", 1, 1, 1, true)
+        GameTooltip:Show()
+        local width = GameTooltip:GetWidth()
+        PR.FitTooltip()
+        local same = rawget(GameTooltip, "minWidth") == nil
+        local fs = _G.GameTooltipTextLeft2
+        local real = fs.GetRect
+        local l, b, wd, h = fs:GetRect()
+        local tl, _, tw = GameTooltip:GetRect()
+        fs.GetRect = function() return l, b, tl + tw - l + 3, h end      -- 3 px past the box's right edge
+        PR.FitTooltip()
+        fs.GetRect = real
+        local min = rawget(GameTooltip, "minWidth")
+        GameTooltip:Hide()
+        return tostring(same) .. "," .. tostring(min and min >= width + 3)
+    end)()""")
+    ok(fit == "true,true", "a tooltip holding its text is left alone, one narrower than its text is made wider %r" % fit)
     # A player below the talent level (Holger, 6 Dec 2026): it said "Checking..." for ever, now it says why
     low = w.guid("Borin Stonehand")
     g.PR.talentWindow.Hide(g.PR.talentWindow)

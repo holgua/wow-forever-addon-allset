@@ -39,13 +39,16 @@ function Test-Package($dir) {
 }
 
 # The repository's version tags, highest first: 126, 125-beta, 124-alpha, 0.12-alpha, 0.9-alpha
-# (one number since 5 Dec 2026, 0.N-alpha before; a single number is newer than every 0.N).
+# (one number since 5 Dec 2026, 0.N-alpha before; a single number is newer than every 0.N). One number is one add-on
+# (Holger, 7 Dec 2026: a tested alpha is promoted under its number), ordered 198, 198-beta, 198-alpha.
 # Tags, not GitHub's release list: the list once left out 0.20-alpha for more than 15 minutes after it was published.
 $versionTag = '^refs/tags/((\d+)(?:\.(\d+))?(-[0-9A-Za-z]+)?)$'
 function Get-Versions($refs) {
   @($refs | ForEach-Object { $_ } | Where-Object { $_.ref -cmatch $versionTag } | ForEach-Object {
-      [pscustomobject]@{ Version = $_.ref -creplace $versionTag, '$1'; Major = [int]($_.ref -creplace $versionTag, '$2'); Minor = [int]($_.ref -creplace $versionTag, '$3') } } |
-    Sort-Object -Descending -Property Major, Minor | ForEach-Object { $_.Version })
+      $label = $_.ref -creplace $versionTag, '$4'
+      [pscustomobject]@{ Version = $_.ref -creplace $versionTag, '$1'; Major = [int]($_.ref -creplace $versionTag, '$2'); Minor = [int]($_.ref -creplace $versionTag, '$3')
+        Rank = $(if ($label -ceq '-alpha') { 0 } elseif ($label) { 1 } else { 2 }) } } |
+    Sort-Object -Descending -Property Major, Minor, Rank | ForEach-Object { $_.Version })
 }
 
 function Read-TocVersion($toc) {
@@ -65,7 +68,7 @@ try {
   # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
   # so only for a whole copy of this script (the same batch part, byte for byte, and its own address) and only once a
   # run; where it can't, it stops, changes nothing and says how to download the new one.
-  $scriptVersion = 3
+  $scriptVersion = 4
   $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
   $latestScript = ''
   if ($env:ALLSET_LATEST_SCRIPT_FILE) { $latestScript = Get-Content -LiteralPath $env:ALLSET_LATEST_SCRIPT_FILE -Raw }   # the tests use a saved copy
@@ -188,7 +191,8 @@ try {
     # then the one before it is the newest.
     $newVersion = $null
     foreach ($v in $versions) {
-      if ($oldVersion -eq $v -and -not $env:ALLSET_FORCE) { $upToDate = $true; $newVersion = $v; break }
+      # 198-beta and 198 are 198-alpha promoted, the same add-on: nothing to install
+      if ($oldVersion -and ($oldVersion -split '-')[0] -eq ($v -split '-')[0] -and -not $env:ALLSET_FORCE) { $upToDate = $true; $newVersion = $oldVersion; break }
       $url = "https://github.com/$repo/releases/download/$v/AllSet-$v-forever.zip"
       if ($url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $url" }
       try {

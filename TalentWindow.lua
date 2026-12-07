@@ -129,6 +129,7 @@ local function FillTalentTip(self, anchor)
     rankText[key] = rankText[key] or ("Rank %d/%d"):format(self.ranks, self.maxRanks)
     GameTooltip:AddLine(rankText[key], 1, 1, 1)
     GameTooltip:Show()
+    PR.FitTooltip()
 end
 local function PlaceTalentTip(self)
     FillTalentTip(self, "ANCHOR_RIGHT")

@@ -1,5 +1,13 @@
 # AllSet
 
+## 196-alpha
+
+- **Yellow item bars count.** Worn items with a yellow bar now lower the readiness score, and its tooltip names them under "Improve these".
+
+## 195-alpha
+
+- **Spell and item tooltips hold their text.** The tooltips of talents and bag slots are widened when the game's box came out narrower than its lines, so no letter sticks out.
+
 ## 194-alpha
 
 - **Born ready without a trainer visit seen.** A player AllSet hasn't seen at their class trainer yet can now reach Born ready.

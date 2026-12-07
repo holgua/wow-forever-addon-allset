@@ -148,12 +148,13 @@ PR.CHECKS = {
         return wear and wear.total and G("wear", wear.total) or nil
     end },
     -- The paper doll's items (Holger, 7 Dec 2026): an item whose own Condition is red, or an empty slot the player could
-    -- fill (a dark red bar), is red even while the whole character's Condition passes. No row of its own; weight 5, since
+    -- fill (a dark red bar), is red even while the whole character's Condition passes; an item whose bar is yellow makes
+    -- it orange (Holger, 7 Dec 2026: "look at the equipment! its by far not green"). No row of its own; weight 5, since
     -- Condition counts the same items' wear
     { id = "items", key = "Equipment", weight = 5, judge = function(guid)
         local wear = PR.WearTotals and PR.WearTotals(guid)
         if not wear then return nil end
-        return G("problems", wear.reds + wear.empty)
+        return G("problems", wear.reds + wear.empty, wear.warns)
     end },
     -- A Pawn upgrade waiting in the bags (players with Pawn): the arrows on the paper doll; no row of its own
     { id = "pawn", key = "Pawn upgrades", weight = 5, judge = function(guid)
