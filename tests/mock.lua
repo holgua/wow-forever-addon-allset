@@ -1470,9 +1470,10 @@ for _, f in ipairs(files) do
     chunk("AllSet", ns)
 end
 PR = ns.PR
--- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDetailsPanel
+-- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDetailsPanel, COUNT.PaintMark
+-- (one badge worked out and painted again)
 COUNT = {}
-for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDetailsPanel" }) do
+for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDetailsPanel", "PaintMark" }) do
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
 end
