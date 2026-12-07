@@ -6,6 +6,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "198-alpha", {
+        { "A character fingerprint in the self test.", "/allset selftest also saves everything AllSet knows about each player in the group (level, class, gear, durability, bags, food, add-ons, talents, quests), so a pasted run lets a bug be rebuilt for that exact player." },
+    } },
     { "197-alpha", {
         { "Betas and stable versions keep their number.", "A beta or stable version is an alpha that was played and found good, under the same number: 198-alpha, then 198-beta, then 198, the same add-on. The install scripts know one number is one add-on and install nothing new for it." },
     } },
