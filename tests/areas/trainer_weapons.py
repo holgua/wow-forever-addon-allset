@@ -86,6 +86,30 @@ check(visit48.level == 18 and gc48.EPOCH <= visit48.at <= gc48.time() and kept =
 check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available is True
       and gc48.TRAINER.services[1].collapsed is True and not gc48.TRAINER.services[6].collapsed,
       "trainer: its filters and headers are put back as the player left them")
+# Forever's list right after a filter changes (Holger's level 8 Druid, 7 Dec 2026): the new spells are there, their
+# requirements not yet (the fake client gives none in that frame), so read at once every higher rank lost its rank and
+# Ice Barrier's talent went unnoticed. AllSet turns the filters on, reads PR.TRAINER_READ_DELAY later, then puts them back.
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
+gc48.TRAINER_FILTER.unavailable = False
+_at = saved(gc48, "trainer")[C].at
+w48.now += 5
+w48.fire(C48, "TRAINER_SHOW"); w48.run(0.2)
+waiting48 = (gc48.TRAINER_FILTER.unavailable, saved(gc48, "trainer")[C].at == _at)
+w48.run(0.6)
+check(waiting48 == (True, True) and gc48.TRAINER_FILTER.unavailable is False and saved(gc48, "trainer")[C].at > _at
+      and [s_.rank for s_ in saved(gc48, "trainer")[C].spells.values()] == ["Rank 4", "", "Rank 5", "", "Rank 5"],
+      "trainer: a filter turned on: the list read %s s later, each rank from its requirement, the filter shown for that "
+      "long and then put back: %r" % (gc48.PR.TRAINER_READ_DELAY, waiting48))
+# The window closed before that: no visit, the filters back as the player had them
+_at = saved(gc48, "trainer")[C].at
+gc48.TRAINER_FILTER.unavailable = False
+w48.now += 5
+w48.fire(C48, "TRAINER_SHOW"); w48.run(0.2)
+gc48.TRAINER = None
+w48.run(1)
+check(saved(gc48, "trainer")[C].at == _at and gc48.TRAINER_FILTER.unavailable is False,
+      "trainer: the window closed before the read: the visit before stays, the filter is put back")
+gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 # The read fails half way (review of item reading, 5 Dec 2026): before, the error left every filter on and every header
 # open in the player's trainer window. Now the window goes back as the player left it, no error reaches the player and
 # the visit kept before stays.
