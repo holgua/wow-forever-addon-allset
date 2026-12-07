@@ -62,6 +62,12 @@ check(rn.entries(LOG2) == [("0.3-alpha", [("Bag window.", "Click a Bags row: /al
                            ("0.1", [("", "First release.")])],
       "release notes: the changelog's versions newest first, each line an entry, its bold headline apart, no Markdown: %r"
       % rn.entries(LOG2))
+LOG3 = ("# AllSet\n\n## 202-alpha\n\n- **Bag window.** Click a Bags row.\n- **Code janitor.** Rules: 40 fewer lines.\n"
+        "- **Code janitor, tried and dropped.** Merging Grades into Checks.\n\n## 201-alpha\n\n- **Code janitor.** Tests: 3 s quicker.\n")
+check(rn.entries(LOG3) == [("202-alpha", [("Bag window.", "Click a Bags row."), ("", "No change for players.")]),
+                           ("201-alpha", [("", "No change for players.")])],
+      "release notes: the code janitor's lines stay in CHANGELOG.md but are one \"No change for players.\" in the game's "
+      "changelog window, which leaves that out: %r" % rn.entries(LOG3))
 check(rn.plain("**A** *b* `c` 2 * 3 * 4") == "A b c 2 * 3 * 4", "release notes: Markdown marks out, a lone * kept")
 from lupa import lua51 as _lua51
 _rt = _lua51.LuaRuntime()
