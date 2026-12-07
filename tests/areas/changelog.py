@@ -60,6 +60,17 @@ check(stages([("2-beta", [("", "The same as 1, now as a beta.")]), ("1", [("", "
       "changelog: a stage with nothing but \"the same as\" is left out; a line without a headline after another "
       "without one is a change of its own")
 check(stages([]) == [], "changelog: no changelog, no stages")
+# Promoted versions keep their number (Holger, 7 Dec 2026): 198-alpha, 198-beta and 198 are the same code
+check(stages([("199-alpha", [("Nine.", "n")]), ("198", [("", "The same as 198-beta, now as a stable version.")]),
+              ("198-beta", [("", "The same as 198-alpha, now as a beta.")]), ("198-alpha", [("Eight.", "e")]),
+              ("197-alpha", [("Seven.", "s")]), ("196", [("", "Six.")])])
+      == [("Since 198", "199-alpha", [("Nine.", ["n"])]), ("198", None, [("Eight.", ["e"]), ("Seven.", ["s"])]),
+          ("196", None, [("", ["Six."])])],
+      "changelog: a beta and stable version promoted under their alpha's number hold that alpha and the ones before")
+check(stages([("198-beta", [("", "The same as 198-alpha, now as a beta.")]), ("198-alpha", [("Eight.", "e")]),
+              ("197-alpha", [("Seven.", "s")])])
+      == [("198-beta", None, [("Eight.", ["e"]), ("Seven.", ["s"])])],
+      "changelog: 198-beta promoted from 198-alpha holds 198-alpha's changes")
 check([g.PR.ChangelogPhase(v) for v in ("162-alpha", "0.3-alpha", "155-beta", "150", "0.1")]
       == ["alpha", "alpha", "beta", "stable", "stable"], "changelog: a version's phase from its name")
 

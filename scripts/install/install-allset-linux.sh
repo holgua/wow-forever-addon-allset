@@ -42,13 +42,14 @@ check_package() {
 }
 
 # Reads the repository's tag list and prints its versions, highest first: 126, 125-beta, 124-alpha, 0.12-alpha, 0.9-alpha
-# (one number since 5 Dec 2026, 0.N-alpha before; a single number is newer than every 0.N).
+# (one number since 5 Dec 2026, 0.N-alpha before; a single number is newer than every 0.N). One number is one add-on
+# (Holger, 7 Dec 2026: a tested alpha is promoted under its number), ordered 198, 198-beta, 198-alpha.
 # Tags, not GitHub's release list: the list once left out 0.20-alpha for more than 15 minutes after it was published.
 list_versions() {
   grep -Eo '"ref": *"refs/tags/[0-9]+(\.[0-9]+)?(-[0-9A-Za-z]+)?"' \
     | sed 's/.*refs\/tags\/\([^"]*\)"/\1/' \
-    | awk '{ split($0, n, /[.-]/); printf "%d %d %s\n", n[1], n[2], $0 }' \
-    | sort -k1,1nr -k2,2nr -u | cut -d' ' -f3- || true
+    | awk '{ split($0, n, /[.-]/); r = ($0 ~ /-alpha$/) ? 0 : ($0 ~ /-/) ? 1 : 2; printf "%d %d %d %s\n", n[1], n[2], r, $0 }' \
+    | sort -k1,1nr -k2,2nr -k3,3nr -u | cut -d' ' -f4- || true
 }
 
 # Downloads use curl when it's there, otherwise wget (Linux Mint and Ubuntu have wget but not always curl).
@@ -101,7 +102,7 @@ fi
 # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
 # so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
 # can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
-SCRIPT_VERSION=4
+SCRIPT_VERSION=5
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh"
 [ -n "$DOWNLOADER" ] || fail "Needs curl or wget to download AllSet. Install one (sudo apt install curl) and run again. Nothing was changed."
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
@@ -248,8 +249,9 @@ trap cleanup EXIT
 # then the one before it is the newest.
 new_version=""
 for v in $versions; do
-  if [ "$old_version" = "$v" ] && [ -z "${ALLSET_FORCE:-}" ]; then
-    echo "AllSet $v is already installed and up to date."
+  # 198-beta and 198 are 198-alpha promoted, the same add-on: nothing to install
+  if [ -n "$old_version" ] && [ "${old_version%%-*}" = "${v%%-*}" ] && [ -z "${ALLSET_FORCE:-}" ]; then
+    echo "AllSet $old_version is already installed and up to date."
     exit 0
   fi
   url="https://github.com/$REPO/releases/download/$v/AllSet-$v-forever.zip"

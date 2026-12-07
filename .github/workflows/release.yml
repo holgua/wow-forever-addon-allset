@@ -7,7 +7,7 @@
 #
 # 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job on main as
 #    it is now: tests, then the next version, always an alpha. The changelog fragments in changes/ go into
-#    CHANGELOG.md under that version and are deleted, and Changelog.lua (the debug panel's Changelog tab) is
+#    CHANGELOG.md under that version and are deleted, and Changelog.lua (the changelog window, /allset changelog) is
 #    written from it (scripts/release_notes.py, Holger, 4 Dec 2026: pull requests no longer write the version, so
 #    two of them never collide), committed to main as "Release <version>" and tagged. Nothing is released when a
 #    version already contains the pushed commit (its push arrived after a later one's). When main moved on while
@@ -16,11 +16,14 @@
 #    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
 #    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
 #
-# A beta or a stable version is made by hand, from main as it is now (never from an older version, or alpha
-# testers would be "updated" to older code): Actions → Release → Run workflow on main, phase "beta" or "stable".
-# It gets the next number; when main is already a version, its changelog says it is the same as that one.
+# A beta or a stable version is a version Holger played, promoted (Holger, 7 Dec 2026): Actions → Release → Run
+# workflow on main, phase "beta" or "stable", and the version played (198-alpha, or 198-beta for a stable version).
+# It keeps the number and changes only the label: 198-alpha becomes 198-beta, then 198, the same code three times.
+# It is refused when a newer version is out (play that one: nobody is ever "updated" to older code) and when main's
+# add-on files differ from the version played (an alpha still on its way). Its changelog says it is the same as the
+# version played.
 #
-# Manual fallback (Actions → Release → Run workflow, phase "alpha"):
+# Manual fallback (Actions → Release → Run workflow, phase "alpha", no version):
 #   on main: releases main (makes the next version first if it has none yet, otherwise re-uploads that version);
 #   on a tag such as 125-alpha: re-uploads that version.
 name: Release
@@ -38,10 +41,14 @@ on:
   workflow_dispatch:
     inputs:
       phase:
-        description: "alpha (the default, as for every merge), beta or stable: makes main the next version with that label"
+        description: "alpha (the default, as for every merge: main's next version), beta or stable (promotes the version below)"
         type: choice
         options: [alpha, beta, stable]
         default: alpha
+      version:
+        description: "For beta or stable: the version you played, such as 198-alpha (or 198-beta for a stable version)"
+        type: string
+        default: ""
 
 env:
   CURSEFORGE: "off"  # "on" uploads every release to CurseForge too; "off" makes GitHub releases only (paused 2 Dec 2026)
@@ -88,37 +95,51 @@ jobs:
         env:
           PUSHED: ${{ github.sha }}
           PHASE: ${{ inputs.phase }}
+          PLAYED: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git fetch --tags --force origin
           versions() { python scripts/version.py filter; }
           phase="${PHASE:-alpha}"   # a merge is always an alpha
-          existing=$(git tag --points-at HEAD | versions | head -1)
           promoted=""
-          if [ -n "$existing" ]; then
-            if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
-              echo "::notice::main is already version $existing, which contains this push."
-              echo "version=" >> "$GITHUB_OUTPUT"
-              exit 0
+          if [ "$phase" != "alpha" ]; then
+            # Promoting the version Holger played (Holger, 7 Dec 2026): the same number, the new label. Only the newest
+            # version, and only while main's add-on files are exactly that version's (Changelog.lua aside, which the
+            # release writes): a merge whose alpha is still on its way can't slip into it.
+            if ! next=$(git tag -l | python scripts/version.py promote "$PLAYED" "$phase" 2>&1); then
+              echo "::error::$next"
+              exit 1
             fi
-            if [ "$(python scripts/version.py label "$existing")" = "$phase" ]; then
+            changed=$(python scripts/version.py changed "$PLAYED")
+            if [ -n "$changed" ]; then
+              echo "::error::main has add-on changes since $PLAYED ($(echo $changed)): their alpha is on its way. Play that one and promote it."
+              exit 1
+            fi
+            promoted="$PLAYED"
+          else
+            existing=$(git tag --points-at HEAD | versions | head -1)
+            if [ -n "$existing" ]; then
+              if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+                echo "::notice::main is already version $existing, which contains this push."
+                echo "version=" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              existing=$(git tag --points-at HEAD | python scripts/version.py newest)
               echo "main is already version $existing: uploading it again."
               echo "version=$existing" >> "$GITHUB_OUTPUT"
               exit 0
+            elif [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+              # GitHub can deliver a push late: #36's arrived 17 minutes after #37's. A commit a released version
+              # already contains gets none of its own.
+              newer=$(git tag --contains "$PUSHED" | versions | head -1)
+              if [ -n "$newer" ]; then
+                echo "::notice::Version $newer already contains this commit, so it gets no version of its own."
+                echo "version=" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
             fi
-            # main as it is now, already an alpha (or beta), promoted: the same code under the next number.
-            promoted="$existing"
-          elif [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
-            # GitHub can deliver a push late: #36's arrived 17 minutes after #37's. A commit a released version
-            # already contains gets none of its own.
-            newer=$(git tag --contains "$PUSHED" | versions | head -1)
-            if [ -n "$newer" ]; then
-              echo "::notice::Version $newer already contains this commit, so it gets no version of its own."
-              echo "version=" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
+            next=$(git tag -l | python scripts/version.py next alpha)
           fi
-          next=$(git tag -l | python scripts/version.py next "$phase")
           python scripts/release_notes.py check
           python scripts/release_notes.py release "$next" $promoted
           git config user.name "github-actions[bot]"
@@ -139,7 +160,7 @@ jobs:
             # Another merge landed while this run tested main. It may change only docs, which starts no release:
             # a new run tests main as it is now and releases everything in it.
             echo "::notice::main moved on while this run tested it; a new run releases main as it is now."
-            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase="$phase"
+            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase="$phase" -f version="$PLAYED"
             echo "version=" >> "$GITHUB_OUTPUT"
             exit 0
           fi

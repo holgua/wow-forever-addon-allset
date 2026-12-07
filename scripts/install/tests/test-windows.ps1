@@ -38,7 +38,8 @@ $hdr = @{ 'User-Agent' = 'AllSet-test' }; if ($env:GITHUB_TOKEN) { $hdr['Authori
 # (a merge to main during this run once failed the test with "got 0.57-alpha, newest 0.58-alpha").
 $newest = Invoke-RestMethod -Uri 'https://api.github.com/repos/holgua/wow-forever-addon-allset/git/matching-refs/tags' -Headers $hdr |
   ForEach-Object { $_ } | ForEach-Object { $_.ref -replace '^refs/tags/', '' } | Where-Object { $_ -match '^\d+(\.\d+)?(-[a-z]+)?$' } |
-  Sort-Object { [int]($_ -replace '^(\d+).*$', '$1') }, { if ($_ -match '^\d+\.(\d+)') { [int]$Matches[1] } else { 0 } } -Descending |
+  Sort-Object { [int]($_ -replace '^(\d+).*$', '$1') }, { if ($_ -match '^\d+\.(\d+)') { [int]$Matches[1] } else { 0 } },
+    { if ($_ -like '*-alpha') { 0 } elseif ($_ -like '*-*') { 1 } else { 2 } } -Descending |
   Select-Object -First 3 |
   Where-Object {
     try { Invoke-WebRequest -Method Head -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-test' } `
@@ -50,6 +51,11 @@ if ($newest -and "$installed" -eq $newest) { Pass "installs the highest version 
 
 Run
 if ($code -eq 0 -and $out -match 'already installed and up to date') { Pass 'same version: nothing to do' } else { Fail 'same version' }
+# The same number with another label is the same add-on (a promoted version): nothing to do either
+$twin = if ("$installed" -like '*-alpha') { (("$installed" -split '-')[0]) + '-beta' } else { (("$installed" -split '-')[0]) + '-alpha' }
+(Get-Content -LiteralPath $toc) -replace '^## Version: .*', "## Version: $twin" | Set-Content -LiteralPath $toc
+Run
+if ($code -eq 0 -and $out -match "AllSet $twin is already installed and up to date") { Pass "same number, other label ($twin): nothing to do" } else { Fail "same number, other label ($twin)" }
 
 (Get-Content -LiteralPath $toc) -replace '^## Version: .*', '## Version: 0.1' | Set-Content -LiteralPath $toc
 New-Item -ItemType File -Force -Path (Join-Path $addons 'AllSet\Old.lua') | Out-Null
@@ -103,6 +109,11 @@ $got = Pick (Tags '0.124-alpha' '0.99-alpha' '125-alpha' '126-beta' '127' '9-alp
 if ($got -eq '127') { Pass 'picks 127 over 126-beta and 0.124-alpha' } else { Fail "picks 127 (got $got)" }
 $got = Pick (Tags '0.124-alpha' '0.125-alpha' '125-alpha')
 if ($got -eq '125-alpha') { Pass 'picks 125-alpha over 0.125-alpha' } else { Fail "picks 125-alpha (got $got)" }
+# A promoted version keeps its number (Holger, 7 Dec 2026): 198 is newer than 198-beta, which is newer than 198-alpha.
+$got = Pick (Tags '197-alpha' '198-alpha' '198-beta')
+if ($got -eq '198-beta') { Pass 'picks 198-beta over 198-alpha' } else { Fail "picks 198-beta (got $got)" }
+$got = Pick (Tags '198-beta' '198' '198-alpha' '197')
+if ($got -eq '198') { Pass 'picks 198 over 198-beta and 198-alpha' } else { Fail "picks 198 (got $got)" }
 
 # A version tagged a moment ago whose download isn't there yet: installs the one before it.
 $real = "$installed"

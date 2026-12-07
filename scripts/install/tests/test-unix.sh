@@ -37,10 +37,12 @@ has_zip() {
   if command -v curl >/dev/null 2>&1; then curl -fsIL -o /dev/null "$url"; else wget -q --spider "$url"; fi
 }
 newest=""
-# 0.N-alpha until 5 Dec 2026, then one number (128-alpha, 140-beta, 150), each above every 0.N.
+# 0.N-alpha until 5 Dec 2026, then one number (128-alpha, 140-beta, 150), each above every 0.N; 198 above 198-beta above
+# 198-alpha (a promoted version keeps its number, 7 Dec 2026).
 for tag in $(grep -Eo '"refs/tags/[0-9]+(\.[0-9]+)?(-[a-z]+)?"' "$work/tags.json" | tr -d '"' | sed 's|refs/tags/||' \
-  | awk '{ n = split($0, p, /[.-]/); minor = ($0 ~ /^[0-9]+\./) ? p[2] : 0; printf "%d %d %s\n", p[1], minor, $0 }' \
-  | sort -k1,1nr -k2,2nr | head -3 | cut -d' ' -f3); do
+  | awk '{ n = split($0, p, /[.-]/); minor = ($0 ~ /^[0-9]+\./) ? p[2] : 0; r = ($0 ~ /-alpha$/) ? 0 : ($0 ~ /-/) ? 1 : 2
+           printf "%d %d %d %s\n", p[1], minor, r, $0 }' \
+  | sort -k1,1nr -k2,2nr -k3,3nr | head -3 | cut -d' ' -f4); do
   if has_zip "$tag"; then newest="$tag"; break; fi
 done
 installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
@@ -49,6 +51,11 @@ installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r'
 
 run && out_has "already installed and up to date" \
   && pass "same version: nothing to do" || fail "same version"
+# The same number with another label is the same add-on (a promoted version): nothing to do either
+case "$installed" in *-alpha) twin="${installed%%-*}-beta" ;; *) twin="${installed%%-*}-alpha" ;; esac
+sed -i.bak "s/^## Version: .*/## Version: $twin/" "$addons/AllSet/AllSet.toc" && rm -f "$addons/AllSet/AllSet.toc.bak"
+run && out_has "AllSet $twin is already installed and up to date" \
+  && pass "same number, other label ($twin): nothing to do" || fail "same number, other label ($twin)"
 
 sed -i.bak 's/^## Version: .*/## Version: 0.1/' "$addons/AllSet/AllSet.toc" && rm -f "$addons/AllSet/AllSet.toc.bak"
 touch "$addons/AllSet/Old.lua"
@@ -107,6 +114,11 @@ list=$(tags 0.124-alpha 0.99-alpha 125-alpha 126-beta 127 9-alpha nightly)
 [ "$(pick "$list")" = "127" ] && pass "picks 127 over 126-beta and 0.124-alpha" || fail "picks 127 (got $(pick "$list"))"
 list=$(tags 0.124-alpha 0.125-alpha 125-alpha)
 [ "$(pick "$list")" = "125-alpha" ] && pass "picks 125-alpha over 0.125-alpha" || fail "picks 125-alpha (got $(pick "$list"))"
+# A promoted version keeps its number (Holger, 7 Dec 2026): 198 is newer than 198-beta, which is newer than 198-alpha.
+list=$(tags 197-alpha 198-alpha 198-beta)
+[ "$(pick "$list")" = "198-beta" ] && pass "picks 198-beta over 198-alpha" || fail "picks 198-beta (got $(pick "$list"))"
+list=$(tags 198-beta 198 198-alpha 197)
+[ "$(pick "$list")" = "198" ] && pass "picks 198 over 198-beta and 198-alpha" || fail "picks 198 (got $(pick "$list"))"
 
 # A version tagged a moment ago whose download isn't there yet: installs the one before it.
 real=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
