@@ -1,5 +1,9 @@
 # AllSet
 
+## 204-beta
+
+- The same as 204-alpha, now as a beta.
+
 ## 204-alpha
 
 - **Spells to learn keeps every rank.** With Unavailable off in the class trainer window, AllSet missed ranks or saved them without a rank. It now shows the hidden spells for half a second while it reads them.
