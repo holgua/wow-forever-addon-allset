@@ -1,13 +1,13 @@
 ---
 name: code-janitor
-description: The nightly code janitor - unattended, one area of AllSet's add-on or tests per run, cleans it up by the architecture rules in CLAUDE.md, proves with scripts/janitor.py that nothing changed for players and that the code got measurably smaller, quicker or cleaner, then opens a pull request and merges it. Use when a scheduled task or Holger says to run the code janitor (run 1, 2 or 3 of a night).
+description: The nightly code janitor - unattended, one area of AllSet's add-on or tests per run, cleans it up by the architecture rules in CLAUDE.md, proves with scripts/janitor.py that nothing changed for players and that the code got measurably smaller, quicker or cleaner, then opens a pull request and merges it. Use when a scheduled task or Holger says to run the code janitor (once a night).
 ---
 
 # The code janitor
 
-Unattended, up to three runs a night (Holger, 7 Dec 2026): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**: fewer lines of code, a quicker test suite, fewer luacheck warnings, fewer functions no test calls. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges like every pull request. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing.
+Unattended, one run a night (Holger, 7 Dec 2026; three were planned the same day): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**: fewer lines of code, a quicker test suite, fewer luacheck warnings, fewer functions no test calls. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges like every pull request. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing.
 
-Decided with Holger on 7 Dec 2026: it merges by itself (through the coordinator's merge queue when there is one), up to 3 Opus runs a night, its log goes into the changelog. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
+Decided with Holger on 7 Dec 2026: it merges by itself (through the coordinator's merge queue when there is one), one Opus run a night, its log goes into the changelog. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
 
 ## Two kinds of run
 
@@ -35,7 +35,7 @@ The area decides the kind, and a run never mixes them:
 
 ## What you need
 
-- The night's date and the run number (1, 2 or 3) from the task's prompt. No date given: `date +%F` (the date the run started); no number: 1.
+- The night's date from the task's prompt; no date given: `date +%F` (the date the run started). The run number is 1, or 2 for an extra run Holger starts by hand on the same night.
 - The repository at `origin/main` with its whole history (step 1 reads it), on the branch your session names (or `claude/janitor-<date>-run<n>`): `git fetch --unshallow origin main 2>/dev/null || git fetch origin main`, then `git checkout -B <branch> origin/main`. `git status --porcelain` prints nothing.
 - `pip install lupa pillow==13.0.0` and luacheck (`sudo apt-get install -y -q lua-check`, as the Tests workflow does). Without them `snapshot` stops with "Can't measure"; install them or stop.
 
@@ -45,7 +45,7 @@ The area decides the kind, and a run never mixes them:
 python scripts/janitor.py area --night <date> --run <n>
 ```
 
-prints the area (one layer of the add-on, the details panel, the other screens, or half of the tests) and its files. The rotation moves on by date, three areas a night, so every area comes round every few nights and the three runs of a night never share one.
+prints the area (one layer of the add-on, the details panel, the other screens, or half of the tests) and its files. The rotation moves on by date, one area a night, so every area comes round in order (10 areas: every 10 nights); an extra run 2 takes the next night's area.
 
 Take out every file an open pull request changes (but `docs/CODEMAP.md` and `docs/TESTING.md`):
 
@@ -161,7 +161,7 @@ Under 80 words, for Holger skimming the morning after: the area, the result (mer
 
 ## Scheduling (not set up yet)
 
-Holger decides when the schedule starts. When he does: three scheduled tasks a night on Opus, two hours apart so each run's merge is through before the next starts (for example 00:30, 02:30 and 04:30 his time), each with the prompt "Run the code janitor skill: night of <date the night began>, run <n>." in the AllSet project with this repository.
+Holger decides when the schedule starts. When he does: one scheduled task a night on Opus (for example 01:00 his time), with the prompt "Run the code janitor skill: night of <date the night began>, run 1." in the AllSet project with this repository.
 
 ## Changing this skill
 
