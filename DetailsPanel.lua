@@ -125,18 +125,19 @@ end
 -- Framerate and Network (Holger's pick A, 7 Dec 2026): the Avg of the last 15 minutes as text, "41 fps", "85 ms", in
 -- its grade's colour; the tooltip Min, Avg and Max (the 5th, 50th and 95th percentile, Performance.lua) under
 -- "Framerate, last 15 min" (the minutes sampled, fewer right after a login). "Not measured yet" before the first
--- sample; the row's status, as every row, while there is no row.
+-- sample; the row's status, as every row, while there is no row. One table, PERF.Row and PERF.Tooltip in it: the file
+-- is at Lua's 200 locals.
 local PERF = {
     framerate = { key = "Framerate", unit = "%d fps", tip = { perf = "framerate", title = "Framerate" } },
     network = { key = "Network", unit = "%d ms", tip = { perf = "network", title = "Network" } },
 }
 PR.PERF_TIPS = { framerate = PERF.framerate.tip, network = PERF.network.tip }
 local Text
-local function PerfRow(rows, guid, name)
+function PERF.Row(rows, guid, name)
     local p = PERF[name]
-    if not PR.HasRow(guid, name) then Add(rows, p.key, Status(guid, name)); return end
     local r = PR.Row(guid, name)
-    if not (r and r.known) then Add(rows, p.key, NOT_GIVEN); return end
+    if not r then Add(rows, p.key, Status(guid, name)); return end
+    if not r.known then Add(rows, p.key, NOT_GIVEN); return end
     if r.none then Add(rows, p.key, "Not measured yet"); return end
     pool.KeyTip(Look(Add(rows, p.key, Text(name, p.unit, r.avg)), TextColor(name, r.avg)), p.tip)
 end
@@ -149,8 +150,8 @@ local function SystemGroup(guid)
         local c = AddOnsCounts(guid, row)
         pool.KeyTip(Bar(rows, "AddOns", c.text, c.have, c.total, BarColor("required", c.have, c.total)), REQUIRED_TIP)
     end
-    PerfRow(rows, guid, "framerate")
-    PerfRow(rows, guid, "network")
+    PERF.Row(rows, guid, "framerate")
+    PERF.Row(rows, guid, "network")
     return Grp("System", rows)
 end
 
@@ -203,13 +204,17 @@ local function WeaponRow(rows, guid)
     pool.KeyTip(Bar(rows, WEAPON_KEY, weaponText[key], have, total, GREEN), WEAPON_TIP)
 end
 
--- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many
+-- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many; below
+-- level 10 "None before level 10" in white
+local BELOW_TALENTS = "None before level " .. (PR.TALENT_LEVEL or 10)
 local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
     local key = "Unspent talent points"
     local n = PR.Row(guid, "unspentTalentPoints")
-    if not PR.HasRow(guid, "unspentTalentPoints") then
+    if PR.BelowTalentLevel and PR.BelowTalentLevel(guid) then     -- as the talent window says (Holger, 7 Dec 2026)
+        pool.KeyTip(Add(rows, key, BELOW_TALENTS), TALENTS_TIP)
+    elseif not PR.HasRow(guid, "unspentTalentPoints") then
         pool.KeyTip(Add(rows, key, Status(guid, "unspentTalentPoints")), TALENTS_TIP)
     else
         if not n then pool.KeyTip(Add(rows, key, NOT_GIVEN), TALENTS_TIP)
@@ -269,10 +274,11 @@ end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
--- every 2 minutes.
+-- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
 local POTIONS_FULL = PR.GradeFull and PR.GradeFull("potions") or 5
-local function Potions(rows, key, n, tip)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, BarColor("potions", n)), tip)
+local function Potions(rows, key, n, tip, low)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL,
+                    low and NEUTRAL or BarColor("potions", n)), tip)
 end
 
 -- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
@@ -314,9 +320,9 @@ end
 -- "12 left" in green, "None" in red (the "reagent" grade), "No spell uses it yet" before the class learned a spell
 -- that needs it (a Shaman below Reincarnation), else the row's status or "Unknown, the game didn't say".
 local NO_SPELL = "No spell uses it yet"
-local function ReagentRow(rows, guid)
-    local def = PR.REAGENTS and PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-    if not def then return end
+local function ReagentRow(rows, guid, classFile)
+    local def = PR.REAGENTS and PR.REAGENTS[classFile or ""]
+    if not def or PR.ReagentBelowLevel(guid, def) then return end      -- Soul Shards: no row before level 18
     local key, r = def.label, PR.Row(guid, "reagents")
     if not PR.HasRow(guid, "reagents") then Add(rows, key, Status(guid, "reagents"))
     elseif not (type(r) == "table" and r.known) then Add(rows, key, NOT_GIVEN)
@@ -345,10 +351,22 @@ local function ConsumablesGroup(guid)
         Supply(rows, "Buff food", food.buff, TIP.buff)
         Supply(rows, "Plain food", food.food, TIP.food, food.buff)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
-        Potions(rows, "Healing potions", food.healthPotions, TIP.health)
-        if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana) end
+        local lv = PR.Get(guid, "game.level")
+        local low = type(lv) == "number" and PR.POTIONS_FROM and lv < PR.POTIONS_FROM
+        Potions(rows, "Healing potions", food.healthPotions, TIP.health, low)
+        if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana, low) end
     end
-    ReagentRow(rows, guid)
+    -- Pet food (Holger, 7 Dec 2026: it counted in the readiness phrase while no row showed it), for hunters: what the pet
+    -- still likes (PR.PetFoodCount), on the food's bar; "No pet out" without a pet
+    local classFile = PR.Get(guid, "game.classFile")
+    if classFile == "HUNTER" then
+        local pf = PR.Row(guid, "petFood")
+        if not PR.HasRow(guid, "petFood") then Add(rows, "Pet food", Status(guid, "petFood"))
+        elseif not (pf and pf.known) then Add(rows, "Pet food", NOT_GIVEN)
+        elseif not pf.pet then Add(rows, "Pet food", "No pet out")
+        else Supply(rows, "Pet food", PR.PetFoodCount(pf)) end
+    end
+    ReagentRow(rows, guid, classFile)
     return Grp("Consumables", rows)
 end
 
@@ -380,7 +398,12 @@ local FIRST_LEVEL = PR.SLOT_FIRST_LEVEL
 local availableText = {}        -- [slot] = "Available from level 15": made once
 local function Empty(slot, level)
     local first = FIRST_LEVEL[slot]
-    if not (first and level and level < first) then return "Not equipped" end
+    if not (first and level and level < first) then
+        if level and PR.EMPTY_SLOTS_FROM and level < PR.EMPTY_SLOTS_FROM then
+            return ("Not equipped, counts from level %d"):format(PR.EMPTY_SLOTS_FROM)
+        end
+        return "Not equipped"
+    end
     availableText[slot] = availableText[slot] or ("Available from level %d"):format(first)
     return availableText[slot]
 end
@@ -812,8 +835,7 @@ end
 -- weapons known, indented in grey, then what the missing ones cost in all.
 -- Framerate and Network: "Framerate, last 15 min" (the minutes the samples span), then Min, Avg and Max, each in its
 -- grade's colour
-local PERF_UNIT = { framerate = "fps", network = "ms" }
-local function PerfTooltip(guid, tip)
+function PERF.Tooltip(guid, tip)
     local T = GameTooltip
     local r = PR.Row(guid, tip.perf)
     if not (r and r.known and not r.none) then
@@ -825,7 +847,7 @@ local function PerfTooltip(guid, tip)
     T:SetText(("%s, last %d min"):format(tip.title, r.minutes or 15), 1, 1, 1)
     for _, x in ipairs({ { "Min", r.min }, { "Avg", r.avg }, { "Max", r.max } }) do
         local c = TextColor(tip.perf, x[2]) or WHITE_TEXT
-        T:AddDoubleLine(x[1], ("%d %s"):format(x[2], PERF_UNIT[tip.perf]), 1, 1, 1, c[1], c[2], c[3])
+        T:AddDoubleLine(x[1], PERF[tip.perf].unit:format(x[2]), 1, 1, 1, c[1], c[2], c[3])
     end
 end
 local function WeaponTooltip(guid)
@@ -951,7 +973,7 @@ end
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
     if tip == REQUIRED_TIP then AddOnsTooltip(guid); return end
-    if type(tip) == "table" and tip.perf then PerfTooltip(guid, tip); return end
+    if type(tip) == "table" and tip.perf then PERF.Tooltip(guid, tip); return end
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
         T:SetText(tip.title, 1, 1, 1)
         local open = PR.TalentWindowShows and PR.TalentWindowShows()

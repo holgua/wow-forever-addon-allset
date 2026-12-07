@@ -72,6 +72,8 @@ PR.INVTYPE_SLOTS = {
 -- Soulstone, summons). Shaman: Ankh (Reincarnation). Druid: the seeds for Rebirth. Spell and item IDs are WoW
 -- Forever's (checked against ReReagent's table, built from the Forever client data, Interface 16001).
 --   label    what the panel and chat call it
+--   from     the level it counts from (no row, rule or readiness before it): a Warlock's Soul Shards from 18, Create
+--            Soulstone (Holger, 7 Dec 2026: at 10 Minor Healthstone and the Voidwalker made every new Warlock Not ready)
 --   ammo     true: count the ammo slot's item, in the bags (INVSLOT_AMMO: to check in game, the modern client has none)
 --   counts   { { item, spells } }: the item is counted (bags only) when this player knows one of its spells; every
 --            counted item adds to the one number (Rebirth: each rank's own seed, only for the ranks learned)
@@ -81,7 +83,7 @@ PR.SHARD_SPELLS = { 6366, 17951, 17952, 17953, 6201, 6202, 5699, 11729, 11730, 6
                     11726, 691, 713, 712, 697 }
 PR.REAGENTS = {
     HUNTER = { label = "Ammo", ammo = true },
-    WARLOCK = { label = "Soul Shard", counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
+    WARLOCK = { label = "Soul Shard", from = 18, counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
     SHAMAN = { label = "Ankh", counts = { { item = 17030, spells = { 20608, 21169 } } } },
     DRUID = { label = "Rebirth seeds", counts = {
         { item = 17034, spells = { 20484 } },     -- Maple Seed, Rebirth rank 1 (level 20)
