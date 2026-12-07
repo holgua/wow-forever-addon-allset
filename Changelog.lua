@@ -5,6 +5,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "180-alpha", {
+        { "Low-level players aren't Not ready for what their level can't have yet.", "Empty slots count in Condition from level 10, the off hand only once a Rogue, Hunter, Warrior, Paladin or Shaman has Dual Wield or Shield, and a Warlock's Soul Shards from level 18 (no row before). Below level 10 potions have no colour and the talents row says \"None before level 10\"." },
+        { "Hunters get a Pet food row", "in Consumables: what the pet still eats, or \"No pet out\"." },
+    } },
     { "179-alpha", {
         { "The yellow \"Not ready\" badge is now a level fist pointing right on a yellow swirl", ", the in-between of the green thumbs-up and the red thumbs-down." },
         { "Quests in the details panel.", "A Quest log bar shows how many quests a player has, out of the most the log holds, with the ones ready to turn in in green: \"3 ready, 12 / 35\". Point at it for the quests they recently turned in, the ones ready to turn in and the open ones, each with its level in its difficulty colour and its title in your own language." },
