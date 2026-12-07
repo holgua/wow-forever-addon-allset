@@ -56,7 +56,7 @@ function PR.OnWatch(guid, ids, keys)
     end
     watchers[guid] = { till = GetTime() + LEASE, items = items }
     -- a change that was waiting for the 30 s goes out now
-    if not before and PR.SendChangesSoon then PR.SendChangesSoon(true) end
+    if not before then PR.Call("SendChangesSoon", true) end
 end
 
 -- The roster scan (Core.lua): online[guid] is true for a member online. Leases of anyone else end now.

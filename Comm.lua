@@ -2,32 +2,11 @@
 -- AllSet: hidden add-on messages between group members: the send queue, and what AllSet does with each
 -- message it hears. The message formats are defined in one place, Messages.lua (PR.MESSAGES); every
 -- message here is built with PR.Encode and read with PR.Decode. Unknown types are ignored.
-local ADDON, ns = ...
-local PR = {}
-ns.PR = PR
-_G.AllSet = PR
+local _, ns = ...
+local PR = ns.PR
 
 PR.PREFIX = "AllSet"
 PR.PROTOCOL = 3
-
-local function ReadVersion()
-    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-    local v = get and get(ADDON, "Version")
-    if not v or v == "" or v:find("@", 1, true) then return "dev" end  -- unpackaged checkout
-    return v
-end
-PR.VERSION = ReadVersion()
-
-function PR.Split(s, sep)
-    local t, start = {}, 1
-    while true do
-        local i = s:find(sep, start, true)
-        if not i then t[#t + 1] = s:sub(start); break end
-        t[#t + 1] = s:sub(start, i - 1)
-        start = i + 1
-    end
-    return t
-end
 
 -- Which channel reaches the whole group
 PR.GROUP = "GROUP"          -- for PR.Send: the group channel at the moment the message leaves (a party may become a raid)
@@ -211,8 +190,15 @@ end
 -- that hears a fingerprint change from one it heard before asks for none of them (RowSync.lua), only for one that
 -- doesn't come within ASK_AGAIN seconds.
 local PushRow
+-- Whether another AllSet is in the group (moved from Core.lua, review F2)
+local function OtherAllSet()
+    for guid in PR.EachPlayer() do
+        if guid ~= PR.myGUID and PR.Get(guid, "allset.state") == "yes" then return true end
+    end
+    return false
+end
 local function PushList(list)
-    if not (PR.OtherAllSet and PR.OtherAllSet()) then return nil end
+    if not OtherAllSet() then return nil end
     local out
     for _, x in ipairs(list) do
         local def = PR.ITEM_BY_NAME[x[1]]
@@ -558,15 +544,15 @@ function PR.OnAddonMessage(text, _, sender)
     -- Any message from another player's AllSet: it is still there (Core.lua watches for one that goes silent)
     if PR.HasPlayer(guid) then PR.Put(guid, "allset.heardAt", GetTime(), "network") end
     -- ... also one a check took for No AllSet (its answers lost): asked again (Core.lua)
-    if kind ~= "H" and kind ~= "Q" and PR.Get(guid, "allset.state") == "no" and PR.HeardFromNoAllSet then
-        PR.HeardFromNoAllSet(guid)
+    if kind ~= "H" and kind ~= "Q" and PR.Get(guid, "allset.state") == "no" then
+        PR.Call("HeardFromNoAllSet", guid)
     end
     if protocol ~= PR.PROTOCOL then
         -- Another protocol: that player has AllSet, an older or a newer one; nothing is asked of them. Their query is
         -- answered: every AllSet from protocol 3 on reads the answer up to its fingerprints.
         if kind == "Q" and m.checkId and m.checkId ~= "" and ForMe(m.ids) then SendAnswer(m.checkId) end
         if kind == "Q" or kind == "H" then
-            PR.OnSeen(guid, nil)
+            PR.Call("OnSeen", guid, nil)
             PR.OnFingerprints(guid, protocol > PR.PROTOCOL and "newer" or "older")
         end
         return
@@ -579,19 +565,19 @@ function PR.OnAddonMessage(text, _, sender)
             if PR.RefreshFrequentRows() then PR.StoreOwnRows() end       -- space, food, equipment: as they are now
             SendAnswer(m.checkId)
         end
-        PR.OnSeen(guid, nil)                                     -- whoever asks has AllSet too
+        PR.Call("OnSeen", guid, nil)                                     -- whoever asks has AllSet too
         if not m.ids or m.ids == "" then
-            PR.OnQueryHeard(m.checkId, guid)
+            PR.Call("OnQueryHeard", m.checkId, guid)
             PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints))
         end
     elseif kind == "H" and m.checkId and m.checkId ~= "" then  -- the answer to a query
         local asked = querySentAt[m.checkId]
         if asked then Note(PR.net.answer, GetTime() - asked, guid) end
-        local late = PR.OnSeen(guid, m.version, m.checkId)
+        local late = PR.Call("OnSeen", guid, m.version, m.checkId)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints))
-        if late and PR.OnLateAnswer then PR.OnLateAnswer(guid) end
+        if late then PR.Call("OnLateAnswer", guid) end
     elseif kind == "H" then
-        PR.OnSeen(guid, m.version, nil, true)
+        PR.Call("OnSeen", guid, m.version, nil, true)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, true)
         if PR.OnWatchedHello then PR.OnWatchedHello(guid) end       -- it may have forgotten who watches it
     elseif kind == "W" then

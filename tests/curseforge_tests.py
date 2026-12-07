@@ -231,11 +231,11 @@ with tempfile.TemporaryDirectory() as _d:
           "curseforge: with no card out of date, ready says so: %s" % _n)
 _git = cp.git
 cp.git = lambda *a: "abc" if a[0] == "rev-parse" else (
-    "Core.lua\nMedia/badge.tga\ntests/visual/golden/party-details-own.png\ntests/visual/golden/party-group-frames.png\n")
+    "Chat.lua\nMedia/badge.tga\ntests/visual/golden/party-details-own.png\ntests/visual/golden/party-group-frames.png\n")
 _dp, _bw, _ch, _all = (cp.changed_ui("173-alpha", "174-alpha", s) for s in ("Details panel", "Bag window", "Chat", None))
 cp.git = _git
 check(_dp == ["Media/badge.tga", "tests/visual/golden/party-details-own.png"] and _bw == ["Media/badge.tga"]
-      and _ch == ["Core.lua", "Media/badge.tga"] and len(_all) == 4,
+      and _ch == ["Chat.lua", "Media/badge.tga"] and len(_all) == 4,
       "curseforge: a screen's changes are only the files that draw it and Media (the group frames are on no card): "
       "%s %s %s" % (_dp, _bw, _ch))
 _p = cp.problems(PAGE, [dict(g, madeFrom="yesterday") if g.get("card") else g for g in GALLERY], DESCRIPTION,

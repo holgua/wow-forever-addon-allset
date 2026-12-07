@@ -228,7 +228,7 @@ function PR.RefreshBagWindow()
     local panel = PR.detailsPanel
     local guid = panel and panel:IsShown() and panel.guid
     if not guid then f:Hide(); return end
-    if guid == PR.myGUID then PR.RefreshSelf() end
+    if guid == PR.myGUID then PR.Call("RefreshSelf") end
     PR.AskOnDemand(guid, "bagContents")
     Place()
     local a, b, c, d, e, g = Stamp(guid, f.kind)

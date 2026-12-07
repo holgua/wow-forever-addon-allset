@@ -226,8 +226,8 @@ function PR.OwnRowsChanged(...)
     end
     if not changed then return end
     PR.StoreOwnRows()
-    if PR.Watched() then PR.SendChangesSoon(true) end
-    PR.Changed()
+    if PR.Watched() then PR.Call("SendChangesSoon", true) end
+    PR.Call("Changed")
 end
 
 -- Hand a row to the cache, decoded (the cache knows no item): decoded only when its fingerprint is new to the cache
@@ -277,13 +277,13 @@ end
 -- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
 -- our asks too: rows still missing are asked for again.
 function PR.OnFingerprints(guid, fps, announce, hello, partial)
-    if not PR.HasPlayer(guid) then PR.QueueRosterScan() end   -- joined or left: see PR.OnSeen
+    if not PR.HasPlayer(guid) then PR.Call("QueueRosterScan") end   -- joined or left: see PR.OnSeen
     if fps == "older" or fps == "newer" then
         PR.Put(guid, "allset.protocol", fps, "network")
-        PR.Changed()
+        PR.Call("Changed")
         return
     end
-    if announce and AnnouncesChange(guid, fps) then PR.WatchForChange(guid) end
+    if announce and AnnouncesChange(guid, fps) then PR.Call("WatchForChange", guid) end
     PR.Put(guid, "allset.protocol", PR.PROTOCOL, "network")
     local arrived, pushed = false, nil
     for _, item in ipairs(PR.ITEMS) do
@@ -332,8 +332,8 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
     end
     for name, fp in pairs(pushed or {}) do Covered(guid, name, fp) end
     PR.AskMissing(guid)
-    if arrived then PR.OnRowArrived(guid) end
-    PR.Changed()
+    if arrived then PR.Call("OnRowArrived", guid) end
+    PR.Call("Changed")
 end
 
 -- Part of a row arrived: the newest one on its way needs no ask of ours
@@ -362,6 +362,6 @@ function PR.OnRow(guid, item, fp, value)
         r.askStartFp, r.askStartAt = nil, nil
     end
     PutRow(guid, PR.ITEM_BY_NAME[item], fp, value, "network")
-    PR.OnRowArrived(guid)
-    PR.Changed()
+    PR.Call("OnRowArrived", guid)
+    PR.Call("Changed")
 end

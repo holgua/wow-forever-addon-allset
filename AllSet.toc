@@ -13,9 +13,11 @@
 ## X-Website: https://www.curseforge.com/wow/addons/allset
 ## X-Curse-Project-ID: 1846214
 
+Util.lua
 Comm.lua
 Messages.lua
 Settings.lua
+Roster.lua
 Core.lua
 ScreenChecks.lua
 Mouse.lua
@@ -40,6 +42,7 @@ Grades.lua
 Checks.lua
 Readiness.lua
 Wear.lua
+Chat.lua
 Badges.lua
 Minimap.lua
 CharacterButton.lua

@@ -52,70 +52,22 @@ DOORS = {
     # a reader with a timer of its own (Performance.lua) says its rows may have changed; the network layer reads,
     # stores and announces them
     ("RowSync.lua", "OwnRowsChanged"): {"game"},
+    # who sent a message, and the unit of a player: the network layer asks the roster (review F2, 7 Dec 2026)
+    ("Roster.lua", "SenderGUID"): {"network"},
+    ("Roster.lua", "UnitForGUID"): {"network"},
+    ("Roster.lua", "IsLeader"): {"network"},
 }
+# Calls up the layers go through the wiring (review F2): a lower layer says what happened with PR.Call("Name", ...),
+# and only Core.lua registers what it does about it, with PR.Handle("Name", fn). Every name called is handled once.
+HANDLERS = "wiring"
 # Links against the layers still in the code: (file, name) -> finding number in the review
 # https://claude.ai/artifact/TLaD16rDnpt1gWxUvkY2BU
 KNOWN = {
-    ("Badges.lua", "Look"): "F3",
-    ("Badges.lua", "OfflineText"): "F2",
-    ("Badges.lua", "Secret"): "F2",
-    ("BagWindow.lua", "RefreshSelf"): "F2",
-    ("BagWindow.lua", "myGUID"): "F2",
-    ("Bags.lua", "Secret"): "F2",
     ("ChangelogWindow.lua", "PlainText"): "F9",
-    ("Checks.lua", "Secret"): "F2",
-    ("Checks.lua", "myGUID"): "F2",
-    ("Comm.lua", "HeardFromNoAllSet"): "F2",
-    ("Comm.lua", "Later"): "F2",
-    ("Comm.lua", "OnLateAnswer"): "F2",
-    ("Comm.lua", "OnQueryHeard"): "F2",
-    ("Comm.lua", "OnSeen"): "F2",
-    ("Comm.lua", "OtherAllSet"): "F2",
-    ("Comm.lua", "SenderGUID"): "F2",
-    ("Comm.lua", "UnitForGUID"): "F2",
-    ("Consumables.lua", "Secret"): "F2",
     ("DetailsPanel.lua", "GameState"): "F9",
-    ("DetailsPanel.lua", "OfflineText"): "F2",
-    ("DetailsPanel.lua", "RefreshSelf"): "F2",
-    ("DetailsPanel.lua", "State"): "F2",
-    ("Equipment.lua", "Percent"): "F6",
-    ("Equipment.lua", "Secret"): "F2",
-    ("Game.lua", "DisplayName"): "F2",
-    ("Game.lua", "FullName"): "F2",
-    ("Game.lua", "IsOnline"): "F2",
-    ("Game.lua", "Secret"): "F2",
-    ("Game.lua", "UnitForGUID"): "F2",
-    ("Minimap.lua", "myGUID"): "F2",
     ("Mouse.lua", "PlainText"): "F9",
-    ("Mouse.lua", "Secret"): "F2",
     ("Mouse.lua", "TextFault"): "F9",
-    ("Pawn.lua", "ToBase36"): "F2",
-    ("Performance.lua", "Secret"): "F2",
-    ("Performance.lua", "ToBase36"): "F2",
-    ("Quests.lua", "Secret"): "F2",
-    ("Quests.lua", "myGUID"): "F2",
-    ("Readiness.lua", "Look"): "F3",
-    ("Readiness.lua", "myGUID"): "F2",
-    ("RowSync.lua", "Changed"): "F2",
-    ("RowSync.lua", "IsLeader"): "F2",
-    ("RowSync.lua", "OnRowArrived"): "F2",
-    ("RowSync.lua", "QueueRosterScan"): "F2",
-    ("RowSync.lua", "SendChangesSoon"): "F2",
-    ("RowSync.lua", "WatchForChange"): "F2",
-    ("RowSync.lua", "hasChecked"): "F2",
-    ("RowSync.lua", "myGUID"): "F2",
-    ("RowSync.lua", "typed"): "F2",
-    ("Rules.lua", "RulesChanged"): "F2",
-    ("Rules.lua", "Secret"): "F2",
-    ("Talents.lua", "Secret"): "F2",
-    ("Talents.lua", "ToBase36"): "F2",
-    ("Trainer.lua", "Secret"): "F2",
-    ("Trainer.lua", "myGUID"): "F2",
     ("TreePanel.lua", "PlainText"): "F9",
-    ("Watch.lua", "Later"): "F2",
-    ("Watch.lua", "SendChangesSoon"): "F2",
-    ("Watch.lua", "myGUID"): "F2",
-    ("WeaponSkills.lua", "ToBase36"): "F2",
 }
 
 # The game names cache, rules and the saved file may use: the clock only
@@ -232,7 +184,7 @@ check_eq(sorted("PR.%s: %s" % (n, sorted(fs)) for n, fs in assigned.items() if l
 
 # 6. What says whether something counts or how good it is lives in the rules layer (review F3: the talent and reagent
 # levels a check counts from, the quests' colour bands, and the look that makes a badge Not ready)
-RULE_NAMES = ("BelowTalentLevel", "ReagentBelowLevel", "QuestDifficulty")
+RULE_NAMES = ("BelowTalentLevel", "ReagentBelowLevel", "QuestDifficulty", "State", "Look")
 check_eq(sorted("PR.%s in %s" % (n, owner.get(n)) for n in RULE_NAMES if layer.get(owner.get(n)) != "rules"), [],
          "layers: every rule is defined in the rules layer")
 
@@ -240,3 +192,23 @@ check_eq(sorted("PR.%s in %s" % (n, owner.get(n)) for n in RULE_NAMES if layer.g
 check_eq(sorted({"%s PR.%s" % (f, n) for f in shipped if layer[f] != "wiring" for line in CODE[f] for n in re.findall(r"\bPR\.(\w+)", line)
                  if layer.get(owner.get(n)) == "tools" and (f, n) not in KNOWN}), [],
          "layers: no shipped file uses a name of the self test or its report")
+
+# 7. Calls up the layers: every PR.Call name is handled once, by the wiring; every handler is called
+def string_calls(fn):
+    out = {}
+    for f in TOC:
+        for line in SRC[f].split("\n"):
+            for n in re.findall(r"\bPR\.%s\(\s*\"(\w+)\"" % fn, line.split("--")[0]):
+                out.setdefault(n, set()).add(f)
+    return out
+
+
+calls, handles = string_calls("Call"), string_calls("Handle")
+check(len(calls) >= 10, "layers: the calls up the layers are found", sorted(calls))
+check_eq(sorted(n for n in calls if n not in handles), [], "layers: every PR.Call name has a handler (PR.Handle)")
+check_eq(sorted(n for n in handles if n not in calls), [], "layers: every handler is called (PR.Call)")
+check_eq(sorted("%s in %s" % (n, sorted(fs)) for n, fs in handles.items() if {layer[f] for f in fs} != {HANDLERS}), [],
+         "layers: only the wiring (Core.lua) registers handlers")
+check_eq(sorted(n for n, fs in handles.items()
+                if sum(len(re.findall(r'\bPR\.Handle\(\s*"%s"' % n, SRC[f])) for f in fs) != 1), [],
+         "layers: every handler is registered once")

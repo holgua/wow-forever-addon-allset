@@ -1511,7 +1511,7 @@ f:HookScript("OnHide", function() f.ReportShowing() end)
 
 -- The minimap button: your own details panel, in a group or not
 function PR.ShowOwnDetailsPanel(anchor, below)
-    local me = PR.RefreshSelf()
+    local me = PR.Call("RefreshSelf")
     if me then PR.ShowDetailsPanel(me, anchor, below) end
 end
 
