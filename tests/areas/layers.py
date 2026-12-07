@@ -35,12 +35,21 @@ DATA = {
     "AddOns.lua": {"ADDON_STATES", "AddOnStateInfo"},
     "Talents.lua": {"TALENT_LEVEL"},
     "Quests.lua": {"QuestServerTime"},
+    "Bags.lua": {"BagTypeName"},          # the game's own name for a bag type, static
 }
 DATA_FROM = {"network", "rules", "presentation"}
 # Items.lua, the group table's schema, binds each item to its reader and decoder in the file of its area
 SCHEMA = ("Items.lua", re.compile(r"^(Read|Decode)\w+$|^WithBagSnapshot$"))
-# Doors: a name of one layer that a higher or lower layer calls on purpose (file, name): from layers
-DOORS = {}
+# Doors: a name of one layer that a higher or lower layer calls on purpose (file, name): from layers. The windows say
+# what they show (the watch, and an onDemand row to fetch) and have the game's view of a player read into the cache
+# right before they look; they never look at the network's or the game's state themselves.
+DOORS = {
+    ("Watch.lua", "Showing"): {"presentation"},
+    ("RowSync.lua", "AskOnDemand"): {"presentation"},
+    ("Game.lua", "RefreshMember"): {"presentation"},
+    ("Game.lua", "RefreshQuestTitles"): {"presentation"},
+    ("Game.lua", "RefreshSpellIcons"): {"presentation"},
+}
 # Links against the layers still in the code: (file, name) -> finding number in the review
 # https://claude.ai/artifact/TLaD16rDnpt1gWxUvkY2BU
 KNOWN = {
@@ -49,9 +58,7 @@ KNOWN = {
     ("Badges.lua", "Look"): "F3",
     ("Badges.lua", "OfflineText"): "F2",
     ("Badges.lua", "Secret"): "F2",
-    ("BagWindow.lua", "AskOnDemand"): "F7",
-    ("BagWindow.lua", "BagTypeName"): "F7",
-    ("BagWindow.lua", "RefreshSelf"): "F7",
+    ("BagWindow.lua", "RefreshSelf"): "F2",
     ("BagWindow.lua", "myGUID"): "F2",
     ("Bags.lua", "Secret"): "F2",
     ("Cache.lua", "DecodeRow"): "F4",
@@ -70,16 +77,12 @@ KNOWN = {
     ("Comm.lua", "UnitForGUID"): "F2",
     ("Consumables.lua", "OwnRowsHeld"): "F6",
     ("Consumables.lua", "Secret"): "F2",
-    ("DetailsPanel.lua", "AskOnDemand"): "F7",
     ("DetailsPanel.lua", "GameState"): "F9",
     ("DetailsPanel.lua", "OfflineText"): "F2",
     ("DetailsPanel.lua", "QuestDifficulty"): "F3",
     ("DetailsPanel.lua", "ReagentBelowLevel"): "F3",
-    ("DetailsPanel.lua", "RefreshMember"): "F7",
-    ("DetailsPanel.lua", "RefreshQuestTitles"): "F7",
-    ("DetailsPanel.lua", "RefreshSelf"): "F7",
+    ("DetailsPanel.lua", "RefreshSelf"): "F2",
     ("DetailsPanel.lua", "State"): "F2",
-    ("DetailsPanel.lua", "WatchSoon"): "F7",
     ("DetailsPanel.lua", "requiredStamp"): "F6",
     ("Equipment.lua", "Percent"): "F6",
     ("Equipment.lua", "Secret"): "F2",
@@ -117,9 +120,6 @@ KNOWN = {
     ("Settings.lua", "DEFAULT_RULES"): "F5",
     ("Settings.lua", "RECENT_TURN_INS"): "F5",
     ("Settings.lua", "RuleDefault"): "F5",
-    ("TalentWindow.lua", "AskOnDemand"): "F7",
-    ("TalentWindow.lua", "AskState"): "F7",
-    ("TalentWindow.lua", "RefreshSpellIcons"): "F7",
     ("Talents.lua", "Secret"): "F2",
     ("Talents.lua", "ToBase36"): "F2",
     ("Trainer.lua", "Secret"): "F2",
@@ -127,9 +127,6 @@ KNOWN = {
     ("TreePanel.lua", "PlainText"): "F9",
     ("Watch.lua", "Later"): "F2",
     ("Watch.lua", "SendChangesSoon"): "F2",
-    ("Watch.lua", "TalentWindowShows"): "F1",
-    ("Watch.lua", "bagWindow"): "F1",
-    ("Watch.lua", "detailsPanel"): "F1",
     ("Watch.lua", "myGUID"): "F2",
     ("WeaponSkills.lua", "ToBase36"): "F2",
 }

@@ -1685,9 +1685,8 @@ g47m = w47m.g(LEAD)
 Bm = w47m.guid("Borin Stonehand")
 g47m.TICK()
 g47m.PR.ShowDetailsPanel(Bm)
-g47m.PR.Entry(Bm, "talents").heard = "zzzzzz"
-g47m.PR.SyncRecord = lambda *a: None
-g47m.PR.AskState = lambda *a: "gave up"
+g47m.PR.SetHeard(Bm, "talents", "zzzzzz")
+g47m.PR.SetAskGaveUp(Bm, "talents", "zzzzzz")         # what the row sync writes after its last try
 g47m.DEBUG_CLICK("Talents/Unspent talent points", 0)
 w47m.details(LEAD)
 check(g47m.DEBUG_TALENTS().status == "Unknown, no answer", "talent window: an ask given up: Unknown, no answer: %r" % g47m.DEBUG_TALENTS().status)

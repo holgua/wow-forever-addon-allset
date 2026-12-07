@@ -53,7 +53,7 @@ function PR.TalentWindowModel(guid)
     local row = PR.Row(guid, "talents")            -- the trees held, also while newer ones are on their way
     if not row then
         -- an ask given up (no answer after every try) isn't "Checking..." any more
-        if status == "pending" and PR.AskState(guid, "talents") == "gave up" then model.status = "Unknown, no answer" end
+        if status == "pending" and PR.AskGaveUp(guid, "talents") then model.status = "Unknown, no answer" end
         model.status = model.status or ROW_STATUS[status] or "Unknown"
         return model
     end
@@ -269,7 +269,7 @@ end
 local function Stamp(guid)
     local icons = PR.CacheEntry(guid, "game.spellIcons")
     return guid, PR.RowStatus(guid, "talents"), PR.RowFp(guid, "talents"), icons and icons.updatedAt, PR.Get(guid, "game.displayName"),
-           PR.BelowTalentLevel(guid), PR.AskState(guid, "talents")
+           PR.BelowTalentLevel(guid), PR.AskGaveUp(guid, "talents")
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed

@@ -100,6 +100,7 @@ local function Ask(guid, item, fp)
     local r = Record(guid, item)
     MarkAsked(r, fp)
     r.asks, r.tries = (r.asks or 0) + 1, (r.tries or 0) + 1
+    if r.tries >= ASK_TRIES then PR.SetAskGaveUp(guid, item, fp) end      -- the windows say so (PR.AskGaveUp)
     wanted[item] = wanted[item] or {}
     wanted[item][guid] = true
     PR.asksWaiting = PR.asksWaiting + 1

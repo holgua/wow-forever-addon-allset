@@ -189,6 +189,19 @@ function PR.SetHeard(guid, item, fp)
     e.heard, e.heardAt = fp, GetTime()
 end
 
+-- The row sync gave up asking for the row with this fingerprint (no answer after its last try, RowSync.lua): what a
+-- window shows instead of Checking. Not a write of the row.
+function PR.SetAskGaveUp(guid, item, fp)
+    local e = PR.Entry(guid, item)
+    if e.gaveUp ~= fp then e.gaveUp = fp; Changed(guid, item) end
+end
+
+-- Whether the row announced is still awaited and the row sync gave up asking for it
+function PR.AskGaveUp(guid, item)
+    local e = PR.players[guid] and PR.players[guid][item]
+    return (e and e.heard and e.gaveUp == e.heard and e.fp ~= e.heard) and true or false
+end
+
 -- Forget a row and what was announced for it (the player's AllSet stopped answering): a local write
 function PR.ClearRow(guid, item)
     local e = PR.players[guid] and PR.players[guid][item]

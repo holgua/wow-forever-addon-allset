@@ -756,9 +756,12 @@ r = sync(P, borin, "addons")
 check(r.askedFp == "ZZZZZZ" and r.tries == 1 and e.askedFp is None and e.tries is None and e.asks is None,
       "row sync: what was asked is on the sync's record, not on the cache's entry")
 check(tuple(P.AskState(borin, "addons")) == ("asked", 1), "row sync: PR.AskState, asked once")
+check(P.AskGaveUp(borin, "addons") is False, "row sync: asked once, the cache doesn't say given up (PR.AskGaveUp)")
 wc10.run(50)
 _as = P.AskState(borin, "addons")
 check(_as is not None and tuple(_as) == ("gave up", 6), "row sync: PR.AskState, given up after 6 tries (%r, %r)" % (_as, sync(P, borin, "addons").tries))
+check(P.AskGaveUp(borin, "addons") is True,
+      "row sync: given up after 6 tries, the cache says so for the windows (PR.AskGaveUp, no window asks the sync)")
 check(P.AskState(cira, "addons") is None, "row sync: PR.AskState is nil for a row that is here")
 # Parts of an older version arriving don't show as the announced row arriving
 P.OnAddonMessage(P.Encode("I", wc10.clients[LEAD].table_from(

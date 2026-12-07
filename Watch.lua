@@ -81,19 +81,17 @@ end
 local sent = { guid = nil, items = "", at = -1000 }     -- the last W sent
 local mouseAt = -1000                                     -- when the mouse was last on the panel
 
+-- What the windows say they show (PR.Showing): the player, and the keys of the onDemand rows their windows show
+local shown = { guid = nil, keys = "" }
+
 -- The player to say this client watches, and the keys of the onDemand rows its windows show; nil when nobody
 local function Target()
-    local panel = PR.detailsPanel
-    local guid = panel and panel:IsShown() and panel.guid
+    local guid = shown.guid
     if not guid or guid == PR.myGUID or not PR.HasPlayer(guid) then return nil end
-    if panel.IsMouseOver and panel:IsMouseOver() then mouseAt = GetTime() end
     if GetTime() - mouseAt >= IDLE then return nil end
     if UnitIsAFK and UnitIsAFK("player") then return nil end
     if PR.Get(guid, "allset.state") ~= "yes" then return nil end      -- no AllSet: nobody to tell
-    local keys = ""
-    if PR.TalentWindowShows and PR.TalentWindowShows() then keys = keys .. PR.ITEM_BY_NAME.talents.key end
-    if PR.bagWindow and PR.bagWindow:IsShown() then keys = keys .. PR.ITEM_BY_NAME.bagContents.key end
-    return guid, keys
+    return guid, shown.keys
 end
 
 local looping = false
@@ -119,11 +117,22 @@ Loop = function()
     Check()
 end
 
--- Look again soon (the panel opened, closed, switched player or redrew): SETTLE seconds later, so that clicking
--- through the side tabs sends one W, not one per tab
-function PR.WatchSoon(now)
-    if now then mouseAt = GetTime() end              -- opened or switched by the mouse or a command
-    if (PR.detailsPanel and PR.detailsPanel:IsShown()) or sent.guid then PR.Later("watch", SETTLE, Check) end
+-- The windows say what they show (the details panel twice a second while it is open, and when it opens, switches
+-- player or closes): guid, the player it shows (nil: closed); items, { [item name] = true } for the onDemand rows the
+-- talent and bag windows show (nil: none); mouse, true while the mouse is on the panel; now, true when the panel was
+-- opened or switched by the mouse or a command. It is looked at SETTLE seconds later, so that clicking through the
+-- side tabs sends one W, not one per tab. The watch never looks at a window itself.
+function PR.Showing(guid, items, mouse, now)
+    if mouse or now then mouseAt = GetTime() end
+    local keys = ""
+    if items then
+        for _, item in ipairs(PR.ITEMS) do
+            if items[item.name] then keys = keys .. item.key end
+        end
+    end
+    local changed = guid ~= shown.guid or keys ~= shown.keys
+    shown.guid, shown.keys = guid, keys
+    if guid or sent.guid or changed then PR.Later("watch", SETTLE, Check) end
 end
 
 -- Whether this client's last W asked this player for this onDemand row (it then comes after the player's F unasked)
@@ -136,6 +145,6 @@ end
 function PR.OnWatchedHello(guid)
     if guid and guid == sent.guid then
         sent.at = -1000
-        PR.WatchSoon()
+        PR.Later("watch", SETTLE, Check)
     end
 end

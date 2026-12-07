@@ -1476,9 +1476,20 @@ function PR.DetailsPanelStamp(guid)
     return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, minutes or 0
 end
 
+-- Tell the watch what the windows show (Watch.lua, PR.Showing): the player, the talent and bag windows' rows, and
+-- whether the mouse is on the panel; now: opened or switched by the mouse or a command
+f.showingItems = {}       -- (on the frame: the file's main chunk is at Lua's 200 locals)
+function f.ReportShowing(now)
+    if not PR.Showing then return end
+    local open, items = f:IsShown(), f.showingItems
+    items.talents = open and PR.TalentWindowShows ~= nil and PR.TalentWindowShows() or nil
+    items.bagContents = open and PR.bagWindow ~= nil and PR.bagWindow:IsShown() or nil
+    PR.Showing(open and f.guid or nil, items, open and f:IsMouseOver() or false, now)
+end
+
 function PR.RefreshDetailsPanel()
     f.Tick()
-    if PR.WatchSoon then PR.WatchSoon() end         -- the player it shows may have changed (Watch.lua)
+    f.ReportShowing()                                 -- the player it shows may have changed
     if PR.RefreshBagWindow then PR.RefreshBagWindow() end
     if PR.RefreshTalentWindow then PR.RefreshTalentWindow() end
 end
@@ -1486,18 +1497,20 @@ function PR.HideDetailsPanel()
     f:Hide()
     if PR.bagWindow then PR.bagWindow:Hide() end
     if PR.talentWindow then PR.talentWindow:Hide() end
-    if PR.WatchSoon then PR.WatchSoon() end
+    f.ReportShowing()
 end
 
 -- Opens where it was last dragged to; until then next to what was clicked: below and left of the
 -- minimap button
 function PR.ShowDetailsPanel(guid, anchor, below)
-    if PR.WatchSoon then PR.WatchSoon(true) end
     f:ShowFor(guid, anchor and function(panel)
         if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
         else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
     end)
+    f.ReportShowing(true)
 end
+-- Closed any way (Esc too, which calls no function of ours): the watch hears it at once
+f:HookScript("OnHide", function() f.ReportShowing() end)
 
 -- The minimap button: your own details panel, in a group or not
 function PR.ShowOwnDetailsPanel(anchor, below)
