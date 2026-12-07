@@ -1,0 +1,112 @@
+AllSet self test: 67 passed, 0 failed, 4 skipped
+AllSet 201-alpha, client 1.60.1 (71139), interface 16001, enUS, Level 8 Druid
+Pass Weapon skills: the game says you know 2 of your class's 5 weapons
+Pass Readiness phrase, you: "Properly ready" on the panel header, the badge tooltip, the minimap tooltip
+Sync:
+Summary/Values = 39 · 39 local, 0 network
+Summary/Size = 13.2 KB
+Summary/Last update = 0 s ago · network, Elan Fernsap
+Summary/Oldest value = 14 s ago · addons, Elan Fernsap
+Summary/Players in sync = 1 of 1
+Group table/Elan Fernsap/Check = none
+Group table/Elan Fernsap/Last heard = none
+Group table/Elan Fernsap/addons = held
+Group table/Elan Fernsap/unspentTalentPoints = held
+Group table/Elan Fernsap/space = held
+Group table/Elan Fernsap/equipment = held
+Group table/Elan Fernsap/durability = held
+Group table/Elan Fernsap/reagents = held
+Group table/Elan Fernsap/food = held
+Group table/Elan Fernsap/petFood = no row
+Group table/Elan Fernsap/bagList = held
+Group table/Elan Fernsap/bagContents = held
+Group table/Elan Fernsap/foodList = held
+Group table/Elan Fernsap/pawn = held
+Group table/Elan Fernsap/trainer = held
+Group table/Elan Fernsap/spells = held
+Group table/Elan Fernsap/weaponSkills = held
+Group table/Elan Fernsap/talents = held
+Group table/Elan Fernsap/quests = held
+Group table/Elan Fernsap/questList = held
+Group table/Elan Fernsap/framerate = held
+Group table/Elan Fernsap/network = held
+Group table/Elan Fernsap/Values = 39 · 13.2 KB
+Unknown values = None
+Reads and writes/Most read keys/game.level = 267 reads · more than 10 a second
+Reads and writes/Most read keys/game.items = 223 reads · more than 10 a second
+Reads and writes/Most read keys/game.classFile = 198 reads · more than 10 a second
+Reads and writes/Least read keys/game.name = 0 reads
+Reads and writes/Least read keys/petFood = 1 read · once
+Reads and writes/Least read keys/allset.version = 2 reads · every 3.1 s
+Reads and writes/Most written keys/framerate = 2 writes · every 7.2 s
+Reads and writes/Most written keys/network = 2 writes · every 7.2 s
+Reads and writes/Most written keys/addons = 1 write · once
+Reads and writes/Least written keys/allset.protocol = 1 write · once
+Reads and writes/Least written keys/allset.state = 1 write · once
+Reads and writes/Least written keys/allset.version = 1 write · once
+Now/Combat = Not in combat
+Now/Last lockdown = None
+Now/Allowance = 10 of 10 messages (expected, not measured on Forever)
+Now/Waiting to send = None
+Now/Channel = Not in a group
+Now/Watched by = Nobody
+Last check/Check = None
+Last check/Started by = None
+Last check/Players = None
+Last check/Answers = None
+Last check/Status = None
+Load, last minute/Messages = 0/s sent · 0/s received
+Load, last minute/Rows = 0/s sent · 0/s received
+Load, last minute/Traffic = 0 KB/s sent · 0 KB/s received
+Load, last minute/Average row = None
+Load, last minute/Busiest second = 0 sent · 0 received
+Response time/Answer = None
+Response time/Row = None
+Problems/Throttled = None
+Problems/Dropped = None
+Problems/Open asks = None
+Problems/Rows arriving = None
+Problems/Rows given up = None
+Largest messages = None
+Character fingerprint:
+Character/Elan Fernsap = {guid="Player-1-00000A02",you=true}
+Character/Elan Fernsap/addons = {fp="l290jR",heard="l290jR",source="local",value={byName={allset="L",auctionator="L",details="L",details_compare2="L",details_datastorage="L",details_encounterdetails="L",details_raidcheck="L",details_streamer="L",details_tinythreat="L",details_vanguard="L",foreverbuffed="O",forevermail="L",macromanager="L",macromanagerdata="L",pawn="L",prr="L",questie="L",questiedb="L",questietrace="L"},groups={{folder="AllSet",letter="L",name="AllSet",sortKey="allset",title="AllSet"},{folder="Auctionator",letter="L",name="Auctionator",sortKey="auctionator",title="Auctionator",version="358"},{folder="Details",letter="L",name="Details",sortKey="details",title="Details! Damage Meter",version="#Details.20261124.15450.172"},{folder="ForeverBuffed",letter="O",name="Forever Buffed",sortKey="foreverbuffed",title="Forever Buffed",version="v0.0.9"},{folder="ForeverMail",letter="L",name="ForeverMail",sortKey="forevermail",title="ForeverMail",version="1.0.91"},{folder="MacroManager",letter="L",name="MacroManager",sortKey="macromanager",title="MacroManager",version="v0.3.3"},{folder="Pawn",letter="L",name="Pawn",sortKey="pawn",title="Pawn",version="2.14.12"},{folder="PRR",letter="L",name="PRR",sortKey="prr",title="PRR: Professions Recipes Reagents",version="1.9.0"},{folder="Questie",letter="L",name="Questie",sortKey="questie",title="Questie",version="12.18.0"}},list={{folder="AllSet",letter="L"},{folder="Auctionator",letter="L",version="358"},{folder="Details",letter="L",title="Details! Damage Meter",version="#Details.20261124.15450.172"},{folder="Details_Compare2",letter="L",parent=3},{folder="Details_EncounterDetails",letter="L",parent=3},{folder="Details_RaidCheck",letter="L",parent=3},{folder="Details_DataStorage",letter="L",parent=3},{folder="Details_Streamer",letter="L",parent=3},{folder="Details_TinyThreat",letter="L",parent=3},{folder="Details_Vanguard",letter="L",parent=3},{folder="ForeverBuffed",letter="O",title="Forever Buffed",version="v0.0.9"},{folder="ForeverMail",letter="L",version="1.0.91"},{folder="MacroManager",letter="L",version="v0.3.3"},{folder="MacroManagerData",letter="L",parent=13},{folder="Pawn",letter="L",version="2.14.12"},{folder="PRR",letter="L",title="PRR: Professions Recipes Reagents",version="1.9.0"},{folder="Questie",letter="L",version="12.18.0"},{folder="QuestieDB",letter="L",parent=17},{folder="QuestieTrace",letter="L",parent=17}},loaded=18}}
+Character/Elan Fernsap/allset.protocol = {source="local",value=3}
+Character/Elan Fernsap/allset.state = {source="local",value="yes"}
+Character/Elan Fernsap/allset.version = {source="local",value="201-alpha"}
+Character/Elan Fernsap/bagContents = {fp="W64JKo",heard="W64JKo",source="local",value={bags={{bag=0,free=11,itemID=0,label="Backpack",slots={{count=1,itemID=6948},{count=1,itemID=286732},{count=1,itemID=1191},{count=5,itemID=1434},{count=5,itemID=1177},{count=15,itemID=5525},{count=19,itemID=787},{count=6,itemID=159},{count=1,itemID=1257}},total=20},{bag=1,free=8,itemID=5762,label="Bag 1",slots={},total=8},{bag=2,free=8,itemID=5762,label="Bag 2",slots={},total=8},{bag=3,free=8,itemID=5762,label="Bag 3",slots={},total=8},{bag=4,free=8,itemID=5762,label="Bag 4",slots={},total=8},{bag=5,free=1,itemID=253664,kind="1.11",label="Reagent bag",slots={{count=1,itemID=774},{count=5,itemID=769},{count=2,itemID=2770},{count=3,itemID=2835},{count=4,itemID=2996}},total=6}},known=true}}
+Character/Elan Fernsap/bagList = {fp="2RXRt4",heard="2RXRt4",source="local",value={bags={{bag=0,free=11,itemID=0,label="Backpack",total=20},{bag=1,free=8,itemID=5762,label="Bag 1",total=8},{bag=2,free=8,itemID=5762,label="Bag 2",total=8},{bag=3,free=8,itemID=5762,label="Bag 3",total=8},{bag=4,free=8,itemID=5762,label="Bag 4",total=8},{bag=5,free=1,itemID=253664,kind="1.11",label="Reagent bag",total=6}},known=true}}
+Character/Elan Fernsap/durability = {fp="----kjkjkk-----k",heard="----kjkjkk-----k",source="local",value={known=true,slots={[5]={100,100,about="more",step=true},[6]={95,100,about="about",step=true},[7]={100,100,about="more",step=true},[8]={95,100,about="about",step=true},[9]={100,100,about="more",step=true},[10]={100,100,about="more",step=true},[16]={100,100,about="more",step=true}}}}
+Character/Elan Fernsap/equipment = {fp="HcEGdU",heard="HcEGdU",source="local",value={known=true,slots={[5]={itemID=2961,itemLevel=11,name="Chest",slot=5},[6]={itemID=6058,itemLevel=5,name="Waist",slot=6},[7]={itemID=1423,itemLevel=7,name="Legs",slot=7},[8]={itemID=1367,itemLevel=3,name="Feet",slot=8},[9]={itemID=3365,itemLevel=5,name="Wrist",slot=9},[10]={itemID=1359,itemLevel=8,name="Hands",slot=10},[15]={itemID=2652,itemLevel=5,name="Back",slot=15},[16]={itemID=3661,itemLevel=2,name="Main Hand",slot=16}}}}
+Character/Elan Fernsap/food = {fp="EugxZN",heard="EugxZN",source="local",value={all={buff=34,drinks=6,food=0,healthPotions=0,known=true,manaPotions=0},entries={{buff=true,count=34,drink=false,food=false,health=false,level=1,mana=false,potion=false,stone=false},{buff=false,count=6,drink=true,food=false,health=false,level=1,mana=false,potion=false,stone=false}},known=true,mana=true}}
+Character/Elan Fernsap/foodList = {fp="Ut1Z1i",heard="Ut1Z1i",source="local",value={items={{buff=true,count=15,drink=false,food=false,health=false,itemID=5525,level=1,mana=false,potion=false,stone=false},{buff=true,count=19,drink=false,food=false,health=false,itemID=787,level=1,mana=false,potion=false,stone=false},{buff=false,count=6,drink=true,food=false,health=false,itemID=159,level=1,mana=false,potion=false,stone=false}},known=true}}
+Character/Elan Fernsap/framerate = {fp="1m_1o_1o_1",heard="1m_1o_1o_1",source="local",value={avg=60,known=true,max=60,min=58,minutes=1}}
+Character/Elan Fernsap/game.class = {source="local",value="Druid"}
+Character/Elan Fernsap/game.classFile = {source="local",value="DRUID"}
+Character/Elan Fernsap/game.displayName = {source="local",value="Elan Fernsap"}
+Character/Elan Fernsap/game.durability = {source="local",value="5:55/55,6:15/16,7:35/35,8:19/20,9:14/14,10:18/18,16:25/25"}
+Character/Elan Fernsap/game.faction = {source="local",value="Alliance"}
+Character/Elan Fernsap/game.healthMax = {source="local",value=478}
+Character/Elan Fernsap/game.items = {source="local",value={[159]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=132794,name="Refreshing Spring Water",quality=1,requiredLevel=1},[769]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=133970,name="Chunk of Boar Meat",quality=1,requiredLevel=0},[774]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134106,name="Malachite",quality=2,requiredLevel=0},[787]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=133910,name="Slitherskin Mackerel",quality=1,requiredLevel=1},[1177]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134743,name="Oil of Olaf",quality=1,requiredLevel=0},[1191]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=133581,name="Bag of Marbles",quality=1,requiredLevel=0},[1257]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134776,name="Invisibility Liquor",quality=1,requiredLevel=0},[1359]={equipLoc="INVTYPE_HAND",icon=132939,name="Lion-stamped Gloves",quality=1,requiredLevel=0},[1367]={equipLoc="INVTYPE_FEET",icon=132540,name="Ragged Leather Boots",quality=0,requiredLevel=1},[1423]={equipLoc="INVTYPE_LEGS",icon=134586,name="Worn Leather Pants",quality=0,requiredLevel=2},[1434]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=133752,name="Glowing Wax Stick",quality=1,requiredLevel=0},[2652]={equipLoc="INVTYPE_CLOAK",icon=133754,name="Flimsy Chain Cloak",quality=0,requiredLevel=1},[2770]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134566,name="Copper Ore",quality=1,requiredLevel=0},[2835]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=135232,name="Rough Stone",quality=1,requiredLevel=0},[2961]={equipLoc="INVTYPE_CHEST",icon=135013,name="Burnt Leather Vest",quality=2,requiredLevel=6},[2996]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=132890,name="Bolt of Linen Cloth",quality=1,requiredLevel=0},[3365]={equipLoc="INVTYPE_WRIST",icon=132609,name="Frayed Bracers",quality=0,requiredLevel=1},[3661]={equipLoc="INVTYPE_2HWEAPON",icon=135158,name="Handcrafted Staff",quality=1,requiredLevel=1},[5525]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134432,name="Boiled Clams",quality=1,requiredLevel=1},[5762]={equipLoc="INVTYPE_BAG",icon=133623,name="Red Linen Bag",quality=1,requiredLevel=0},[6058]={equipLoc="INVTYPE_WAIST",icon=132492,name="Blackened Leather Belt",quality=1,requiredLevel=0},[6948]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134414,name="Hearthstone",quality=1,requiredLevel=0},[253664]={equipLoc="INVTYPE_BAG",icon=348520,name="Linen Reagent Bag",quality=1,requiredLevel=0},[286732]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=237282,name="Shiny Silver Coin",quality=1,requiredLevel=0}}}
+Character/Elan Fernsap/game.level = {source="local",value=8}
+Character/Elan Fernsap/game.manaMax = {source="local",value=260}
+Character/Elan Fernsap/game.name = {source="local",value="Elan-Fernsap"}
+Character/Elan Fernsap/game.questTitles = {source="local",value={[35]="Further Concerns",[76]="The Jasperlode Mine",[88]="Princess Must Die!",[114]="The Escape",[97921]="Camping 101: Herbalism",[99128]="Slimy Menace"}}
+Character/Elan Fernsap/game.role = {source="local",value="NONE"}
+Character/Elan Fernsap/game.spellIcons = {source="local",value={[5570]=136045,[16814]=136006,[16819]=136065,[16821]=136096,[16833]=136116,[16845]=136087,[16850]=135753,[16880]=136062,[16909]=136075,[16918]=136100,[16929]=134355,[16934]=132190,[16940]=132114,[16942]=134297,[16947]=132089,[16958]=132152,[16966]=136231,[16972]=132185,[16998]=132141,[17002]=136095,[17003]=135879,[17007]=136112,[17056]=135881,[17063]=136042,[17069]=136041,[17074]=136085,[17104]=136074,[17106]=135863,[17111]=136081,[17116]=136076,[17118]=132150,[17123]=136107,[17245]=134196,[18562]=134914,[24858]=136036,[24968]=135900,[407995]=132278,[408120]=236153,[408248]=236151,[408258]=132123,[417051]=132091,[1223081]=135730,[1223082]=135138,[1223083]=136061,[1223242]=132138,[1223246]=236164,[1238122]=132183,[1309631]=136037,[1322605]=538514,[1328613]=1033484,[1328617]=132131,[1328621]=134206}}
+Character/Elan Fernsap/game.status = {source="local",value="online"}
+Character/Elan Fernsap/game.unit = {source="local",value="player"}
+Character/Elan Fernsap/game.visible = {source="local",value=true}
+Character/Elan Fernsap/game.zone = {source="local",value="Elwynn Forest"}
+Character/Elan Fernsap/network = {fp="15_15_15_1",heard="15_15_15_1",source="local",value={avg=41,known=true,max=41,min=41,minutes=1}}
+Character/Elan Fernsap/pawn = {fp="0",heard="0",source="local",value={known=true,pawn=true,slots={}}}
+Character/Elan Fernsap/petFood = {source="local"}
+Character/Elan Fernsap/questList = {fp="8Wa5Ty",heard="8Wa5Ty",source="local",value={known=true,open={{id=99128,level=7},{id=88,level=9},{id=76,level=10},{id=97921,level=6}},ready={{id=114,level=7},{id=35,level=10}},turnedIn={}}}
+Character/Elan Fernsap/quests = {fp="2-6-40",heard="2-6-40",source="local",value={known=true,log=6,max=40,ready=2}}
+Character/Elan Fernsap/reagents = {fp="1_-",heard="1_-",source="local",value={known=true,learned=false}}
+Character/Elan Fernsap/space = {fp="_ZCw30",heard="_ZCw30",source="local",value={free=43,known=true,total=52,types={{free=1,kind="1.11",name="Reagent Bag",total=6}}}}
+Character/Elan Fernsap/spells = {fp="INhj00",heard="INhj00",source="local",value={known=true,spells={}}}
+Character/Elan Fernsap/talents = {fp="sNH_rY",heard="sNH_rY",source="local",value={known=true,trees={{icon=136096,name="Balance",points=0,talents={{arrows={},col=1,max=5,rank=0,spellID=16814,tier=0},{arrows={},col=2,max=5,rank=0,spellID=1223081,tier=0},{arrows={},col=0,max=3,rank=0,spellID=16845,tier=1},{arrows={{col=1,tier=3}},col=1,max=2,rank=0,spellID=16821,tier=1},{arrows={{col=2,tier=2}},col=2,max=2,rank=0,spellID=1223082,tier=1},{arrows={},col=3,max=2,rank=0,spellID=16819,tier=1},{arrows={},col=0,max=3,rank=0,spellID=16918,tier=2},{arrows={},col=2,max=1,rank=0,spellID=1223083,tier=2},{arrows={},col=0,max=1,rank=0,spellID=5570,tier=3},{arrows={},col=1,max=5,rank=0,spellID=16909,tier=3},{arrows={},col=2,max=2,rank=0,spellID=16850,tier=3},{arrows={},col=0,max=2,rank=0,spellID=17245,tier=4},{arrows={},col=1,max=1,rank=0,spellID=16880,tier=4},{arrows={},col=2,max=3,rank=0,spellID=408248,tier=4},{arrows={},col=1,max=5,rank=0,spellID=408258,tier=5},{arrows={},col=1,max=1,rank=0,spellID=24858,tier=6}}},{icon=132276,name="Feral Combat",points=0,talents={{arrows={},col=1,max=5,rank=0,spellID=16934,tier=0},{arrows={},col=2,max=5,rank=0,spellID=17056,tier=0},{arrows={},col=0,max=2,rank=0,spellID=17002,tier=1},{arrows={},col=1,max=3,rank=0,spellID=16947,tier=1},{arrows={},col=2,max=2,rank=0,spellID=16940,tier=1},{arrows={},col=3,max=3,rank=0,spellID=16929,tier=1},{arrows={},col=0,max=3,rank=0,spellID=16966,tier=2},{arrows={{col=1,tier=3}},col=1,max=2,rank=0,spellID=16998,tier=2},{arrows={},col=2,max=1,rank=0,spellID=1238122,tier=2},{arrows={{col=3,tier=3}},col=3,max=2,rank=0,spellID=16942,tier=2},{arrows={{col=0,tier=5}},col=0,max=3,rank=0,spellID=16972,tier=3},{arrows={},col=1,max=1,rank=0,spellID=1328617,tier=3},{arrows={{col=2,tier=6}},col=2,max=1,rank=0,spellID=1328613,tier=3},{arrows={},col=3,max=2,rank=0,spellID=16958,tier=3},{arrows={{col=1,tier=6}},col=1,max=1,rank=0,spellID=17007,tier=4},{arrows={},col=3,max=2,rank=0,spellID=1223242,tier=4},{arrows={},col=0,max=5,rank=0,spellID=1223246,tier=5},{arrows={},col=3,max=5,rank=0,spellID=417051,tier=5},{arrows={},col=1,max=1,rank=0,spellID=407995,tier=6},{arrows={},col=2,max=1,rank=0,spellID=1322605,tier=6}}},{icon=136041,name="Restoration",points=0,talents={{arrows={},col=1,max=5,rank=0,spellID=17063,tier=0},{arrows={},col=2,max=5,rank=0,spellID=17003,tier=0},{arrows={{col=0,tier=4}},col=0,max=5,rank=0,spellID=17069,tier=1},{arrows={},col=1,max=3,rank=0,spellID=17106,tier=1},{arrows={},col=2,max=3,rank=0,spellID=16833,tier=1},{arrows={},col=1,max=3,rank=0,spellID=17118,tier=2},{arrows={},col=2,max=5,rank=0,spellID=17104,tier=2},{arrows={},col=3,max=1,rank=0,spellID=1328621,tier=2},{arrows={},col=1,max=5,rank=0,spellID=24968,tier=3},{arrows={{col=2,tier=5}},col=2,max=3,rank=0,spellID=17111,tier=3},{arrows={},col=3,max=1,rank=0,spellID=18562,tier=3},{arrows={},col=0,max=1,rank=0,spellID=17116,tier=4},{arrows={{col=1,tier=6}},col=1,max=3,rank=0,spellID=1309631,tier=4},{arrows={},col=3,max=2,rank=0,spellID=17123,tier=4},{arrows={},col=2,max=5,rank=0,spellID=17074,tier=5},{arrows={},col=1,max=1,rank=0,spellID=408120,tier=6}}}}}}
+Character/Elan Fernsap/trainer = {fp="0_6_-_0",heard="0_6_-_0",source="local",value={count=0,known=true,newCount=0,visit=6}}
+Character/Elan Fernsap/unspentTalentPoints = {fp="0",heard="0",source="local",value=0}
+Character/Elan Fernsap/weaponSkills = {fp="ao",heard="ao",source="local",value={known=true,skills={dag=true,sta=true}}}

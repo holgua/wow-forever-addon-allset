@@ -653,7 +653,7 @@ check(not P.HasRow(borin, "space") and P.Row(borin, "space") is None,
       "hand out: a player whose rows are forgotten (no answer to a check) has none")
 
 # ---------------------------------------------------------------------------
-# C9. The border: only Cache.lua touches PR.players, every key is a known one, display code writes nothing, and the
+# C9. The border: every key is a known one, display code writes nothing, and the
 # interface counts reads where the UI reads and not where the debug panel looks
 # ---------------------------------------------------------------------------
 _root = REPO
@@ -664,8 +664,7 @@ for _f in sorted(os.listdir(_root)):
             # comments out: a file may explain the cache without touching it
             _sources[_f] = "\n".join(re.sub(r"--.*$", "", ln) for ln in _h.read().split("\n"))
 
-_touch = sorted(f for f, s in _sources.items() if f != "Cache.lua" and "PR.players" in s)
-check(not _touch, "border: no file but Cache.lua touches PR.players (%s)" % ", ".join(_touch))
+# (only Cache.lua touches PR.players: tests/areas/layers.py)
 
 wc9 = World(party()[:3])
 g, P = wc9.g(LEAD), wc9.g(LEAD).PR

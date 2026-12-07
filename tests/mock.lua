@@ -1044,7 +1044,12 @@ end
 GetTrainerServiceLevelReq = function(i) local s = TrainerList()[i]; return s and s.level or 0 end
 GetTrainerServiceCost = function(i) local s = TrainerList()[i]; return s and s.cost or 0, 0 end
 GetTrainerServiceIcon = function(i) local s = TrainerList()[i]; return s and s.icon end
-GetTrainerServiceNumAbilityReq = function(i) local s = TrainerList()[i]; return s and s.reqs and #s.reqs or 0 end
+-- As Forever's trainer does (Holger's level 8 Druid, 7 Dec 2026): in the frame a filter or header changed, the list
+-- already has the new spells, but their requirements are not there yet (none); TRAINER_LIST_AT is when it changed
+GetTrainerServiceNumAbilityReq = function(i)
+    if TRAINER_LIST_AT and GetTime() == TRAINER_LIST_AT then return 0 end
+    local s = TrainerList()[i]; return s and s.reqs and #s.reqs or 0
+end
 GetTrainerServiceAbilityReq = function(i, r) local s = TrainerList()[i]; local q = s and s.reqs and s.reqs[r]
     if q then return q[1], q[2] end end
 IsTradeskillTrainer = function() return TRAINER and TRAINER.tradeskill or false end
@@ -1055,8 +1060,10 @@ SetTrainerServiceTypeFilter = function(t, on)
         error("Missing on/off parameter in SetTrainerServiceTypeFilter", 2)
     end
     TRAINER_FILTER[t] = on == 1 or on == true
+    TRAINER_LIST_AT = GetTime()
 end
 ExpandTrainerSkillLine = function(i)
+    TRAINER_LIST_AT = GetTime()
     for _, s in ipairs(TRAINER and TRAINER.services or {}) do if s.kind == "header" then s.collapsed = false end end
 end
 CollapseTrainerSkillLine = function(i) local s = TrainerList()[i]; if s and s.kind == "header" then s.collapsed = true end end

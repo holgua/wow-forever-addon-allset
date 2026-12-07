@@ -40,10 +40,34 @@ local function Spellbook()
     bookAt, book = now, ranks
     return ranks
 end
--- Whether the spellbook has this spell at this rank or a higher one (a Paladin's aura keeps only its newest rank)
-local function Learned(ranks, spell)
+-- Whether the spellbook has this spell at this rank or a higher one (a Paladin's aura keeps only its newest rank). A
+-- higher rank the trainer gave no rank for (MarkHigher, below) is never learned by the spellbook's word: only the next
+-- visit, whose list leaves it out once learned, says so. higher: it is one.
+local function Learned(ranks, spell, higher)
+    if higher then return false end
     local have = ranks[spell.name]
     return have ~= nil and have >= PR.RankNumber(spell.rank)
+end
+-- Forever's trainer gives some spells' higher ranks without a requirement of the rank below, so without a rank (Holger's
+-- level 22 Paladin's saved visit, 7 Dec 2026: Exorcism at 20, 36 and 44, Seal of Fury at 10, 26, 34, 42 and 50, Turn
+-- Undead at 24, 38 and 52, each ""). The spellbook names them alike, so once the first rank was learned every later one
+-- counted as learned too, and never came in as new. Such a spell is a higher rank when the same list has the name
+-- without a rank at a lower level, or, read at the trainer, when the spellbook already has it (Forever's trainer lists no
+-- learned spells, and the game's own "used" ones are left out before). list: { { name, rank, level } }; marks[spell] =
+-- true for each higher rank.
+local function MarkHigher(list, ranks, marks)
+    local lowest = {}
+    for _, s in ipairs(list) do
+        if s.rank == "" then
+            if not lowest[s.name] or (s.level or 0) < lowest[s.name] then lowest[s.name] = s.level or 0 end
+        end
+    end
+    for _, s in ipairs(list) do
+        if s.rank == "" and ((s.level or 0) > lowest[s.name] or (ranks and ranks[s.name] ~= nil)) then
+            marks[s] = true
+        end
+    end
+    return marks
 end
 
 -- The trainer window that is open, read as this player's class trainer: { level, spells = { { name, rank, level,
@@ -90,9 +114,11 @@ local function ReadServices(ranks)
             local rank = SpellRank(name, reqs)
             if ranks[name] then ours = true end
             taught[name .. "|" .. PR.RankNumber(rank)] = true
-            services[#services + 1] = { i, name, rank, kind, reqs }
+            local level = GetTrainerServiceLevelReq and tonumber(GetTrainerServiceLevelReq(i)) or 0
+            services[#services + 1] = { i, name, rank, kind, reqs, name = name, rank = rank, level = level }
         end
     end
+    local higher = MarkHigher(services, ranks, {})
     local spells = {}
     for _, s in ipairs(services) do
         local i, name, rank, kind = s[1], s[2], s[3], s[4]
@@ -106,9 +132,9 @@ local function ReadServices(ranks)
                 if not (taught[base .. "|" .. PR.RankNumber(req)] or ranks[base]) then blocked = true end
             end
         end
-        local spell = { name = name, rank = rank }
-        if kind ~= "used" and not blocked and not Learned(ranks, spell) then
-            spell.level = GetTrainerServiceLevelReq and tonumber(GetTrainerServiceLevelReq(i)) or 0
+        local spell = { name = name, rank = rank, higher = higher[s] }
+        if kind ~= "used" and not blocked and not Learned(ranks, spell, spell.higher) then
+            spell.level = s.level
             spell.cost = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i))) or 0
             spell.icon = GetTrainerServiceIcon and tonumber((GetTrainerServiceIcon(i))) or nil     -- a file ID
             spells[#spells + 1] = spell
@@ -117,50 +143,80 @@ local function ReadServices(ranks)
     return spells, ours
 end
 
-function PR.ReadClassTrainer()
-    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
-    if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
-    local ranks = Spellbook()
-    if not ranks then return nil end
-    local filters = {}
+-- How long after turning a filter on or opening a header AllSet waits before it reads the list (Holger's level 8 Druid,
+-- 7 Dec 2026): read in the same frame, Forever's list already had the spells the filter adds, but most of their
+-- requirements were missing or another spell's, so their ranks came back empty and some were left out as blocked (119
+-- spells, most higher ranks without a rank; 132, each with its rank, with "Unavailable" ticked by the player). The
+-- filters show for that long, then go back.
+PR.TRAINER_READ_DELAY = 0.5
+
+-- Turns every filter on and opens every header, as the player had them before in the returned state
+local function OpenList()
+    local state = { filters = {}, closed = {}, changed = false }
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
         for _, t in ipairs(TRAINER_FILTERS) do
-            filters[t] = GetTrainerServiceTypeFilter(t) and true or false
-            if not filters[t] then PR.SetTrainerFilter(t, true) end
+            state.filters[t] = GetTrainerServiceTypeFilter(t) and true or false
+            if not state.filters[t] then
+                PR.SetTrainerFilter(t, true)
+                state.changed = true
+            end
         end
     end
-    local closed = {}
     for i = 1, GetNumTrainerServices() or 0 do
         local name, kind, _, expanded = GetTrainerServiceInfo(i)
-        if kind == "header" and not expanded and name then closed[name] = true end
+        if kind == "header" and not expanded and name then state.closed[name] = true end
     end
-    if next(closed) and ExpandTrainerSkillLine then pcall(ExpandTrainerSkillLine, 0) end
-    -- The read runs protected: whatever happens in it, the filters and headers go back as the player had them
-    local ok, spells, ours = pcall(ReadServices, ranks)
-    if next(closed) and CollapseTrainerSkillLine then
+    if next(state.closed) and ExpandTrainerSkillLine then
+        pcall(ExpandTrainerSkillLine, 0)
+        state.changed = true
+    end
+    return state
+end
+-- Puts the filters and headers back as the player had them
+local function CloseList(state)
+    if next(state.closed) and CollapseTrainerSkillLine then
         pcall(function()
             for i = GetNumTrainerServices() or 0, 1, -1 do
                 local name, kind = GetTrainerServiceInfo(i)
-                if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
+                if kind == "header" and state.closed[name] then CollapseTrainerSkillLine(i) end
             end
         end)
     end
-    for t, on in pairs(filters) do if not on then PR.SetTrainerFilter(t, false) end end
-    if not (ok and ours) then return nil end
-    local level = UnitLevel("player")
-    if type(level) ~= "number" or PR.Secret(level) then return nil end
-    return { level = level, spells = spells }
+    for t, on in pairs(state.filters) do if not on then PR.SetTrainerFilter(t, false) end end
 end
 
--- The class trainer window opened: keep what it shows for this character. Returns true when it was a class trainer.
-function PR.SaveClassTrainer()
-    local visit = PR.ReadClassTrainer()
-    if not (visit and PR.myGUID and time) then return false end
-    visit.at = time()                      -- a visit not renewed in PR.TRAINER_KEEP_DAYS is dropped (Settings.lua)
-    local all = {}
-    for guid, v in pairs(PR.Setting("trainer") or {}) do all[guid] = v end
-    all[PR.myGUID] = visit
-    return PR.SetSetting("trainer", all)
+-- Reads the open trainer as this player's class trainer (see ReadServices) and calls done(visit) with { level, spells },
+-- or done(nil) for any other trainer or a read that failed. Right away when every filter is on and every header open,
+-- else PR.TRAINER_READ_DELAY later (above); the read runs protected and the filters and headers always go back.
+function PR.ReadClassTrainer(done)
+    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return done(nil) end
+    if IsTradeskillTrainer and IsTradeskillTrainer() then return done(nil) end
+    if not Spellbook() then return done(nil) end
+    local state = OpenList()
+    local function Read()
+        local ranks = Spellbook()
+        local ok, spells, ours = false, nil, false
+        if ranks then ok, spells, ours = pcall(ReadServices, ranks) end
+        CloseList(state)
+        local level = UnitLevel("player")
+        if not (ok and ours) or type(level) ~= "number" or PR.Secret(level) then return done(nil) end
+        return done({ level = level, spells = spells })
+    end
+    if not state.changed then return Read() end
+    if not PR.Later("trainerRead", PR.TRAINER_READ_DELAY, Read) then CloseList(state); return done(nil) end
+end
+
+-- The class trainer window opened: keep what it shows for this character. Calls done(true) when it was a class trainer
+-- and the visit was saved, done(false) otherwise.
+function PR.SaveClassTrainer(done)
+    PR.ReadClassTrainer(function(visit)
+        if not (visit and PR.myGUID and time) then return done(false) end
+        visit.at = time()                  -- a visit not renewed in PR.TRAINER_KEEP_DAYS is dropped (Settings.lua)
+        local all = {}
+        for guid, v in pairs(PR.Setting("trainer") or {}) do all[guid] = v end
+        all[PR.myGUID] = visit
+        return done(PR.SetSetting("trainer", all))
+    end)
 end
 
 -- The spells this player has the level for and hasn't learned, from the last visit's list, by level then name; and
@@ -174,8 +230,16 @@ local function Unlearned()
     local level = UnitLevel("player")
     if PR.Secret(level) then return nil, "unknown-secret" end
     local out = {}
+    -- A higher rank without a rank counts as not learned only above the visit's level: one at or below it may have been
+    -- bought at that visit, after AllSet read the list, and the spellbook can't tell (it errs toward learned there; a
+    -- new rank since the visit is never missed). A visit saved before 202-alpha has no marks: worked out from the list.
+    local higher = MarkHigher(visit.spells or {}, nil, {})
     for _, s in ipairs(visit.spells or {}) do
-        if (s.level or 0) <= (tonumber(level) or 0) and not Learned(ranks, s) then out[#out + 1] = s end
+        local above = (s.level or 0) > (visit.level or 0)
+        if (s.level or 0) <= (tonumber(level) or 0) and not Learned(ranks, s, above and (s.higher or higher[s]))
+        then
+            out[#out + 1] = s
+        end
     end
     table.sort(out, function(a, b)
         if a.level ~= b.level then return a.level < b.level end

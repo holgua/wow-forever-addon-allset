@@ -72,9 +72,17 @@ SEEDS = {
     "weaponSkills": ["2u9r", "0"],
     "talents": ["5:135920:Holy=015013cj,1035o6>21,2110abc/0:1:Prot=", "unknown-api"],
 }
-for who in (LEAD, "Borin Stonehand", "Fen Ashwood"):
-    lua_ = wd.clients[who]
-    lua_.globals().SEEDS_ARG = lua_.table_from({k: lua_.table_from(v) for k, v in SEEDS.items()})
-    tried, failures = lua_.execute(FUZZ)
-    check(tried > 10000, "decoders: thousands of rows tried on each client", "%d tried" % tried)
-    check(failures == "", "decoders: no row from the network makes a decoder error, each hands back its shape", failures)
+# Run once, on the leader's client: the other clients' own rows (a warlock's, a bag party's) join the seeds. The
+# decoders are the same code on every client, so running the same random rows on three clients tried nothing new.
+for who in ("Borin Stonehand", "Fen Ashwood"):
+    pr_ = wd.g(who).PR
+    for i in range(1, len(pr_.ITEMS) + 1):
+        name = pr_.ITEMS[i].name
+        own = pr_.OwnRow(name)
+        if own and isinstance(own.value, str):
+            SEEDS.setdefault(name, []).append(own.value)
+lua_ = wd.clients[LEAD]
+lua_.globals().SEEDS_ARG = lua_.table_from({k: lua_.table_from(v) for k, v in SEEDS.items()})
+tried, failures = lua_.execute(FUZZ)
+check(tried > 10000, "decoders: thousands of rows tried", "%d tried" % tried)
+check(failures == "", "decoders: no row from the network makes a decoder error, each hands back its shape", failures)

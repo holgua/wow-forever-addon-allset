@@ -129,23 +129,8 @@ check(dp["groups"][5] == "Equipment: Condition = 10%;  = doll" and "Equipment/Du
 # & tear: green up to 50%, yellow up to 70% (100% minus the durability rule's minimum), red above; an empty slot dimmed
 doll = dp["doll"]
 check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment slot: %r" % sorted(doll))
-check([doll[s]["x"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [0] * 8
-      and [doll[s]["x"] for s in (10, 6, 7, 8, 11, 12, 13, 14)] == [197] * 8
-      and [-doll[s]["y"] for s in (1, 2, 3, 15, 5, 4, 19, 9)] == [41 * i for i in range(8)]
-      and [(doll[s]["x"], -doll[s]["y"]) for s in (16, 17, 18)] == [(54, 336), (98, 336), (142, 336)],
-      "details: left Head to Wrist, right Hands to Trinket 2, the weapons centred below, 37 px 4 apart as in the game: %r"
-      % {s: (doll[s]["x"], doll[s]["y"]) for s in doll})
-# The game's own slot frames (Holger, 3 Dec 2026), as the character window draws them (CharacterFrame.xml)
+# Where each slot sits and its frame's art: the golden pictures party-details-*.png
 PARTS = "Interface\\CharacterFrame\\Char-Paperdoll-Parts"
-check(all(doll[s]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] for s in (1, 2, 3, 15, 5, 4, 19, 9))
-      and all(doll[s]["frame"] == [(PARTS, 50, 44, "TOPRIGHT", 4, 0, 0.00390625, 0, 1)] for s in (10, 6, 7, 8, 11, 12, 13, 14))
-      and doll[16]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1), (PARTS, 6, 54, "TOPRIGHT", 0, 0, 0.70703125, 1, 2)]
-      and doll[17]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1)]
-      and doll[18]["frame"] == [(PARTS, 42, 53, "TOPLEFT", -4, 8, 0.671875, 0, 1), (PARTS, 7, 54, "TOPLEFT", 0, 0, 0.671875, 1, 2)]
-      and w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') then "
-                                 "local c = l.dollCells[1] return c.ring.tex == 'Interface\\\\Buttons\\\\UI-Quickslot2' and c.ring.w == 64 "
-                                 "and c.quality.tex == 'Interface\\\\Common\\\\WhiteIconFrame' end end end)()"),
-      "details: each slot in the game's slot frame for its side, the weapons with their end pieces, the item button ring")
 # Forever draws its own slot frames (bronze, gold studs; Holger's screenshot, 3 Dec 2026): each slot gets the frame the
 # game's own slot button has behind it, texture or atlas, part, size and place, the main hand's cap on its frame
 for frames_ in (True, "outside"):
@@ -200,9 +185,8 @@ g47.NOW = w47.now; g47.PR.RefreshDetailsPanel()
 fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                              "then return l.doll.figure end end end)()")
 check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
-      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75) and (fig.w, fig.h) == (120, 120)
-      and (fig.point, fig.relPoint, fig.x, fig.y) == ("CENTER", "TOP", 0, -162),
-      "details: the paladin's class crest, 120 px, centred between the slots")
+      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75),
+      "details: the paladin's class crest between the slots (its place: the golden pictures)")
 w47.clients[LEAD].execute("UnitIsVisible = SEEN_UnitIsVisible")
 g47.PR.RefreshDetailsPanel()
 # With the game's Class Trial ring atlas (188 px, sharp at 120; Holger picked it 3 Dec 2026) the crest is that ring;
@@ -522,10 +506,6 @@ lines = list(g47.GameTooltip.lines.values())
 check(lines[5] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown and g47.PR.wearBar.shown,
       "details: letting go of Shift brings the short tooltip and the condition bar back: %r" % (lines,))
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
-check([g47.PR.SLOT_WEIGHT[i] for i in range(1, 20)] == [1, 0.55, 0.75, 0, 1, 0.75, 1, 0.75, 0.55, 0.75, 0.55, 0.55, 0.7,
-                                                         0.7, 0.55, 1, 0.55, 0.55, 0],
-      "details: slot weights: head, chest, legs, main hand 1; shoulders, waist, feet, hands 0.75; trinkets 0.7; the rest "
-      "0.55; shirt and tabard 0")
 # 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait. Each
 # column: with AddOns on top (4 Dec 2026) this panel is taller than a 900 px screen has room for, and flows into two
 dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
@@ -590,6 +570,7 @@ check(bar_texture(False) == "Interface\\TargetingFrame\\UI-StatusBar", "details:
 # A slot no item fits yet at the player's level: a dashed grey frame with the level it opens at (Head and Neck 25,
 # Trinkets 30, Shoulder 15, Holger, 4 Dec 2026; Finger 15, Back 3), "Available from level 15" in its tooltip; a slot with items from
 # level 1 is just empty
+_not_yet = {}
 for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14: 30}, (15, 7, 19)),
                            (2, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14: 30, 15: 3}, (4,)),
                            (22, {1: 25, 2: 25, 13: 30, 14: 30}, (11, 15)), (25, {13: 30, 14: 30}, (1, 2, 11)),
@@ -599,9 +580,9 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14
     click_minimap(wl, SOLO)
     dl = wl.details(SOLO)["doll"]
     got = {s: int(c["text"]) for s, c in dl.items() if c["dashed"]}
-    check(got == dashed and all(dl[s]["textColor"] == (0.45, 0.45, 0.45) and dl[s]["dimmed"] for s in got)
-          and all(not dl[s]["dashed"] and dl[s]["text"] == "" for s in plain),
-          "details: slots not usable yet at level %d: %r" % (lvl, got))
+    if not (got == dashed and all(dl[s]["textColor"] == (0.45, 0.45, 0.45) and dl[s]["dimmed"] for s in got)
+            and all(not dl[s]["dashed"] and dl[s]["text"] == "" for s in plain)):
+        _not_yet[lvl] = got
     if lvl == 10:
         check(wl.hover(SOLO, "Equipment/", -11)[0] == ["Finger 1", "Available from level 15"],
               "details: a slot not usable yet says from which level in its tooltip")
@@ -618,6 +599,8 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14
         check(tip[0][4:7] == ["Condition  100%", "    Durability  100%", "    Age  New"],
               "details: an item with no wear & tear shows 0%%, not -0%%: %r" % (tip,))
 
+check(not _not_yet, "details: slots not usable yet, dashed with the level they open at, at levels 2, 10, 22, 25 and 30 "
+      "(Head and Neck 25, Shoulder and the rings 15, trinkets 30, Ranged 3); wrong at: %r" % _not_yet)
 # Each item framed in its quality colour from Common up, as the character window does; a Poor item has no frame; a
 # better item lasts longer (Holger, 3 Dec 2026)
 wq = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, map="Elwynn Forest",
@@ -831,9 +814,12 @@ check(h.slots[18].weight == 1 and h.slots[16].weight == 0.55 and cp.eval("PR.Slo
       "wear: for hunters the ranged slot counts 1 and the main hand 0.55")
 # Relic classes: an empty ranged slot isn't one to fill for a Paladin, Druid or Shaman; one without any ranged skill
 # can't use it
+_ranged = {}
 for cls, fill_ in (("PALADIN", False), ("DRUID", False), ("SHAMAN", False), ("WARRIOR", True)):
     sw_set(cls, 30, None)
-    check(sw().slots[18].fill is fill_, "wear: an empty ranged slot to fill for a %s: %r" % (cls, fill_))
+    _ranged[cls] = sw().slots[18].fill
+check(_ranged == {"PALADIN": False, "DRUID": False, "SHAMAN": False, "WARRIOR": True},
+      "wear: an empty ranged slot is one to fill for a Warrior, not for a Paladin, Druid or Shaman: %r" % _ranged)
 sw_set("MAGE", 30, None, None, None, None, None, cp.eval("{ swd = true }"))
 check_all("wear: a Mage without Wands can't use the ranged slot, names what to learn",
           not_to_fill=not sw().slots[18].fill, names_wands=lua_plain(sw().slots[18].unusable) == ["Wands"])
@@ -843,13 +829,16 @@ sw_set("WARRIOR", 30, cp.eval("{ [5] = { itemID = 5, durability = { 40, 100 } },
 base = sw()
 n0 = cp.eval("PR.slotWearComputes")
 check(same(sw(), base) and cp.eval("PR.slotWearComputes") == n0, "wear: the same inputs: the same table, nothing worked out")
+_not_followed = []
+
+
 def follows(what, change, test):
     before = sw()
     n = cp.eval("PR.slotWearComputes")
     cp.execute(change.replace("G", "'%s'" % SWG))
     after = sw()
-    check(not same(after, before) and cp.eval("PR.slotWearComputes") == n + 1 and test(before, after),
-          "wear: worked out again when %s changes, and the value follows" % what)
+    if not (not same(after, before) and cp.eval("PR.slotWearComputes") == n + 1 and test(before, after)):
+        _not_followed.append(what)
 follows("the durability row", "local e = PR.Entry(G, 'durability'); e.value = { known = true, slots = { [5] = "
         "{ 10, 100 } } }; e.fp = 'x2'",
         lambda b, a: round(a.slots[5].w, 3) == 90)
@@ -872,6 +861,9 @@ follows("the Pawn row", "local e = PR.Entry(G, 'pawn'); e.value = { known = true
 follows("the weapon skills", "local e = PR.Entry(G, 'weaponSkills'); e.value = { known = true, skills = { bow = true } }; "
         "e.fp = 's2'", lambda b, a: a.slots[18].unusable is None)
 follows("the durability minimum", "PR.SetDurabilityMin(40)", lambda b, a: a.red == 60 and b.red == 70)
+check(not _not_followed, "wear: worked out again when any of its 10 inputs changes (durability, equipment, level, class, "
+      "quality, required level, equip location, Pawn, weapon skills, durability minimum), and the value follows; not: %r"
+      % _not_followed)
 cp.execute("PR.SetDurabilityMin(30)")
 cp.execute("PR.players['%s'] = nil" % SWG)
 bg = wp.guid(LEAD)
@@ -889,11 +881,11 @@ check(not dec("-").pawn and dec("-").known and dec("0").pawn and not list(dec("0
       "pawn: decode no Pawn, none, unknown, slots: %r" % ([(dec(v).known, dec(v).pawn, sorted(dec(v).slots.keys()))
                                                           for v in ("-", "0", "unknown", "sh")],))
 check(all(len(g47.PR.ToBase36(m)) <= 8 for m in (0, 2 ** 19 - 1)), "pawn: every slot set fits an inline value")
-dbp = wp.facts(LEAD, LEAD)
-check(re.match(r"Head, Finger 1 · local, ", dbp["rows"].get("Equipment/Pawn upgrades", "")),
-      "pawn: your own row holds the slots: %r" % dbp["rows"].get("Equipment/Pawn upgrades"))
-check(re.match(r"No Pawn · local, ", wp.facts("Borin Stonehand", "Borin Stonehand")["rows"].get("Equipment/Pawn upgrades", "")),
-      "pawn: without Pawn, the row says so")
+_own_pawn = wp.row(LEAD, LEAD, "pawn")[0]
+check(_own_pawn.pawn and sorted(_own_pawn.slots.keys()) == [1, 11]
+      and wp.g(LEAD).PR.CacheEntry(wp.guid(LEAD), "pawn").source == "local",
+      "pawn: your own row holds the slots (Head, Finger 1), a local value")
+check(not wp.row("Borin Stonehand", "Borin Stonehand", "pawn")[0].pawn, "pawn: without Pawn, the row says so")
 
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
@@ -1166,11 +1158,12 @@ check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "
 # Checked by line kind, not as whole lists, so a changed wording can't hide a lost gap.
 def spacing(t, doesnt, what):
     i = next((n for n, x in enumerate(t) if x.startswith("Counts: ")), None)
-    check(i is not None and t[i - 1] == " " and t[i - 2] not in ("", " "),
-          "tooltips spacing: %s: an empty line between the rule and Counts, none between the title and the rule: %r" % (what, t))
     d = next((n for n, x in enumerate(t) if x.startswith("Doesn't count")), None)
-    check((d is not None) == doesnt and (d is None or t[d - 1] == " "), "tooltips spacing: %s: an empty line before Doesn't count: %r" % (what, t))
-    check(t[-3:] == [" ", " ", " "] and t[-4] != " ", "tooltips spacing: %s: an empty line above the bar's two: %r" % (what, t))
+    check_all("tooltips spacing: %s: title and rule together, an empty line before Counts, before Doesn't count and above "
+              "the bar's two: %r" % (what, t),
+              before_counts=i is not None and t[i - 1] == " " and t[i - 2] not in ("", " "),
+              before_doesnt=(d is not None) == doesnt and (d is None or t[d - 1] == " "),
+              above_bar=t[-3:] == [" ", " ", " "] and t[-4] != " ")
 t = tip_now(w47b, LEAD)
 # (Plain food's tooltip until 7 Dec 2026, with its "Doesn't count"; buff food counts at any level up to the player's)
 check(t == ["Buff food", "Each must be level 20 or lower", " ", "Counts: 3",

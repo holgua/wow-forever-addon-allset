@@ -6,6 +6,15 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "204-alpha", {
+        { "Spells to learn keeps every rank.", "With Unavailable off in the class trainer window, AllSet missed ranks or saved them without a rank. It now shows the hidden spells for half a second while it reads them." },
+    } },
+    { "203-alpha", {
+        { "Spells to learn sees every new rank.", "A higher rank the class trainer lists without a rank (Exorcism, Seal of Fury, Turn Undead) now shows as new once you reach its level, also when you already know the spell." },
+    } },
+    { "202-alpha", {
+        { "", "No change for players." },
+    } },
     { "201-alpha", {
         { "", "No change for players." },
     } },

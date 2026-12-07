@@ -22,7 +22,7 @@ check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in th
 sent37 = len(w37.sent)
 mb.sc.OnClick(mb, "LeftButton")
 w37.deliver(); w37.run(4)
-check(w37.details(LEAD)["name"] == LEAD and w37.facts(LEAD) is None and len(w37.sent) == sent37
+check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37
       and w37.last(LEAD) is None, "minimap: a click opens your own details panel only and checks nothing")
 g37.AllSet_OnAddonCompartmentClick()
 w37.deliver(); w37.run(4)
@@ -76,7 +76,7 @@ g37.NOW = w37.now
 cb.sc.OnClick(cb, "LeftButton")
 w37.deliver(); w37.run(4)
 dp37 = g37.AllSetDetailsPanel
-check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37 and w37.facts(LEAD) is None,
+check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37,
       "character sheet: a click opens your own details panel only and checks nothing")
 check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs")
       and dp37.relPoint == "TOPRIGHT", "character sheet: the details panel opens right of the character window's side tabs")
