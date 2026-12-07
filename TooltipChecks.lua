@@ -82,6 +82,29 @@ local function TextRect(fs, r)
     return { r[1], r[2], r[1] + w, r[4] }
 end
 
+-- Makes the game's tooltip as wide as its text (Holger's run on 194-alpha, 7 Dec 2026: on a spell or item tooltip the
+-- game's own box came out 3 to 8 px narrower than its wrapped lines, text 774 to 921 in a box 767 to 918, the same size
+-- again on every try). Measures the lines once the tooltip is shown; a line past the right edge widens the box by that
+-- and the room the line keeps on the left, and the tooltip is shown again. A tooltip that already holds its text is left.
+function PR.FitTooltip()
+    local T = GameTooltip and PR.ScreenRect(GameTooltip)
+    if not (T and GameTooltip.SetMinimumWidth) then return end
+    local over, pad = 0, 0
+    for _, ln in ipairs(PR.TooltipLines()) do
+        local fs = ln.lfs
+        local r = fs and Shown(fs) and ln.left ~= "" and PR.ScreenRect(fs)
+        if r then
+            r = TextRect(fs, r)
+            if r[3] - T[3] > over then over, pad = r[3] - T[3], math.max(0, r[1] - T[1]) end
+        end
+    end
+    if over <= 0 then return end
+    local scale = GameTooltip.GetEffectiveScale and GameTooltip:GetEffectiveScale() or 1
+    if scale <= 0 then return end
+    GameTooltip:SetMinimumWidth(GameTooltip:GetWidth() + (over + pad) / scale)
+    GameTooltip:Show()
+end
+
 -- How the tooltip shown now is drawn: nil when the game gives no place for it (nothing to measure), else a list of
 -- faults (empty when it is drawn right). owner: the frame hovered; name: what a player calls it.
 function PR.TooltipDrawFaults(owner, name)
