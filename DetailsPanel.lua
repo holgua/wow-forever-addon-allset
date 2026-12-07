@@ -49,9 +49,10 @@ end
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
--- A bar with no grade, and the Quest log's quests not yet ready to turn in: gun metal,
--- the middle of #2c353b to #46525a (Holger's pick G2, 7 Dec 2026; a plain 45% grey before)
-local NEUTRAL = { 0.224, 0.263, 0.290 }
+-- A bar with no grade, and the Quest log's quests not yet ready to turn in: light gun metal #8a99a4 (Holger's pick A,
+-- 7 Dec 2026: the gun metal #39434a, his pick G2 the same morning, was almost invisible in game under the fill's dark
+-- left end; a plain 45% grey before)
+local NEUTRAL = { 0.541, 0.600, 0.643 }
 local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
 local ORANGE_TEXT = PR.GRADE_TEXT.warn
 local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
@@ -376,7 +377,7 @@ local function ConsumablesGroup(guid)
 end
 
 -- Quests (Holger's pick C1, 7 Dec 2026), after Consumables: one Quest log bar out of the most the log holds, the quests
--- ready to turn in filled green, the rest of the log after them in gun metal, "3 ready, 12 / 35"; its tooltip names
+-- ready to turn in filled green, the rest of the log after them in light gun metal, "3 ready, 12 / 35"; its tooltip names
 -- them (QuestTooltip).
 local questText = {}        -- [ready, in log, most] = "3 ready, 12 / 35": made once
 local function QuestText(q)
@@ -445,7 +446,7 @@ end
 
 -- Wear & tear: the model is Wear.lua's (PR.SlotWear: every slot's and the whole character's, worked out once per
 -- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua), read, never
--- copied (review F10): without colours (no PR.Grade) the strip keeps its shape and is gun metal.
+-- copied (review F10): without colours (no PR.Grade) the strip keeps its shape and is light gun metal.
 local WEAR_YELLOW = PR.WEAR_WARN
 local function RedLimit() return PR.WearRedLimit() end
 local NO_WEAR = {}               -- a slot the model has nothing on (no equipment row)
