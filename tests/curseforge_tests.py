@@ -143,7 +143,11 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<li>The badges show on the game's own group frames. With ElvUI and similar frames, <code>/allset</code> and the panel "
     "tell you the same.</li>").replace(
     "<li>an equipped item is close to breaking (below 30% durability)</li>",
-    "<li>their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows</li>")
+    "<li>their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows</li>").replace(
+    "<li><strong>Bags:</strong> free slots in each kind of bag. Click to see what's inside.</li>\n",
+    "<li><strong>Bags:</strong> free slots in each kind of bag. Click to see what's inside.</li>\n<li><strong>Quests:</strong> "
+    "how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your "
+    "language, and the last quests they turned in: at the quest giver you see who still has to hand one in.</li>\n")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

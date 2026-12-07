@@ -18,7 +18,7 @@ for value, wire_value in (("unknown", "?"), ("unknown-api", "?a"), ("unknown-sec
     check(gw.PR.WireValue(value) == wire_value and gw.PR.FromWire(wire_value) == value,
           "protocol 3: an inline value %r travels as %r and reads back the same" % (value, wire_value))
 check(gw.PR.FromWire("?q") == "unknown", "protocol 3: an unknown reason this AllSet doesn't know reads as plain unknown")
-decoded = gw.PR.DecodeFingerprints("a=k7Qx2m,t=?s,z=abcdef,r=1_14")
+decoded = gw.PR.DecodeFingerprints("a=k7Qx2m,t=?s,Z=abcdef,r=1_14")
 check(dict(decoded.items()) == {"addons": "k7Qx2m", "unspentTalentPoints": "unknown-secret", "reagents": "1_14"},
       "protocol 3: fingerprints read by key into item names; a key this AllSet doesn't know is left out %r"
       % dict(decoded.items()))
@@ -37,7 +37,7 @@ check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
 check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "durability", "food", "bagList",
                                             "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
-                                            "talents"},
+                                            "talents", "quests", "questList"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.look(LEAD, "Borin Stonehand") == "installed" and mismatches(w3a, LEAD) == [],
       "protocol 3: the leader holds every row after the check")
