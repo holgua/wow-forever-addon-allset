@@ -1574,7 +1574,9 @@ function DEBUG_PANEL(frameName)
                 assert(not l.value.shown, "a bar's row shows no text value beside it")
                 text = bar.text:GetText()
                 bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
-                                                  tail = rawget(bar, "tailPart") }
+                                                  tail = rawget(bar, "tailPart"),
+                                                  empty = bar.empty and bar.empty.shown
+                                                      and { bar.empty.r, bar.empty.g, bar.empty.b } or false }
             end
             local dl = rawget(l, "doll")
             if dl and dl.shown then
