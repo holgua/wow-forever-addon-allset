@@ -81,7 +81,7 @@ PR.SHARD_SPELLS = { 6366, 17951, 17952, 17953, 6201, 6202, 5699, 11729, 11730, 6
                     11726, 691, 713, 712, 697 }
 PR.REAGENTS = {
     HUNTER = { label = "Ammo", ammo = true },
-    WARLOCK = { label = "Soul Shard", counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
+    WARLOCK = { label = "Soul Shard", from = 18, counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
     SHAMAN = { label = "Ankh", counts = { { item = 17030, spells = { 20608, 21169 } } } },
     DRUID = { label = "Rebirth seeds", counts = {
         { item = 17034, spells = { 20484 } },     -- Maple Seed, Rebirth rank 1 (level 20)

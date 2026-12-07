@@ -12,6 +12,10 @@ local PR = ns.PR
 -- below that level says when it can first be filled. The other slots have items from level 1.
 PR.SLOT_FIRST_LEVEL = { [1] = 25, [2] = 25, [3] = 15, [11] = 15, [12] = 15, [13] = 30, [14] = 30, [15] = 3 }
 local FIRST_LEVEL = PR.SLOT_FIRST_LEVEL
+-- PROTOTYPE (low-level mockups): no empty slot counts before this level
+PR.EMPTY_SLOTS_FROM = 10
+-- PROTOTYPE: the off hand of a class that fills it with a shield or a second weapon only: the skills that make it usable
+local OFF_HAND_SKILLS = { ROGUE = { "dw" }, HUNTER = { "dw" }, WARRIOR = { "shd", "dw" }, PALADIN = { "shd" }, SHAMAN = { "shd" } }
 
 -- Wear & tear (Holger, 3 Dec 2026): one share, 0 to 100%, for how much an item wants repairing or replacing; the worse
 -- of what its durability has lost (100% minus durability) and its age, scaled so that the limits fall together: a
@@ -97,6 +101,17 @@ end
 local RANGED_SKILLS = { "bow", "cbw", "gun", "thr", "wnd" }
 local rangedOfClass = {}        -- [classFile] = the names of the ranged weapons it can learn: made once per class
 local function Unusable(slot, skills, upgrades, class)
+    if slot == 17 then
+        local need = OFF_HAND_SKILLS[class or ""]
+        if not (need and skills and skills.known and skills.skills) then return nil end
+        if upgrades and upgrades[slot] then return nil end
+        local can = {}
+        for _, code in ipairs(need) do
+            if skills.skills[code] then return nil end
+            can[#can + 1] = PR.WEAPON_SKILL_BY_CODE[code].name
+        end
+        return can
+    end
     if slot ~= 18 then return nil end
     if not (skills and skills.known and skills.skills) then return nil end
     for _, code in ipairs(RANGED_SKILLS) do
@@ -117,7 +132,7 @@ local function Unusable(slot, skills, upgrades, class)
     return can
 end
 function PR.UnusableSlot(guid, slot, upgrades)
-    if slot ~= 18 then return nil end
+    if slot ~= 18 and slot ~= 17 then return nil end
     if upgrades == nil then upgrades = Upgrades(guid) end
     return Unusable(slot, PR.Row(guid, "weaponSkills"), upgrades, PR.Get(guid, "game.classFile"))
 end
@@ -135,7 +150,9 @@ local function Fillable(slot, row, upgrades, class, level, items, skills)
     if upgrades and upgrades[slot] then return true end
     local first = FIRST_LEVEL[slot]
     if first and not (level and level >= first) then return false end
+    if not (level and level >= PR.EMPTY_SLOTS_FROM) then return false end
     if slot == 17 then
+        if Unusable(slot, skills, upgrades, class) then return false end
         local main = row.slots[16]
         if main then
             local it = main.itemID and items and items[main.itemID]
@@ -151,7 +168,7 @@ function PR.FillableSlot(guid, slot, row, upgrades)
     row = row or PR.Gear(guid)
     if upgrades == nil then upgrades = Upgrades(guid) end
     return Fillable(slot, row, upgrades, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"),
-                    PR.Get(guid, "game.items"), slot == 18 and PR.Row(guid, "weaponSkills") or nil)
+                    PR.Get(guid, "game.items"), (slot == 18 or slot == 17) and PR.Row(guid, "weaponSkills") or nil)
 end
 
 -- Every slot's wear & tear and the whole character's, worked out once from these inputs. Returns nil for a row that
