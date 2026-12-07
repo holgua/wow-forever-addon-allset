@@ -27,7 +27,7 @@ A player isn't ready when:
 
 ## Why isn't someone ready?
 
-Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header says where the player is and, below it, how ready: "Kind of ready". Point at that phrase for the score and every row that isn't green, as the panel shows it: "Buff food 0 left". Tabs down its side switch to each player in your group. Point at the minimap button for your own: "You are properly ready".
+Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header says where the player is and, below it, how ready: "Kind of ready". Point at that phrase for the score, the rows to improve, as the panel shows them ("Buff food 0 left"), and a line on what Readiness means. Tabs down its side switch to each player in your group. Point at the minimap button for your own: "You are properly ready".
 
 - **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.

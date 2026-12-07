@@ -407,7 +407,8 @@ function VISUAL_SETUP()
     end
 end
 
--- The tooltip as the game would lay it out: 10 px in from its edges, the first line in a larger font, a double line's
+-- The tooltip as the game would lay it out: 10 px in from its edges, the first line in a larger font, a line set in
+-- GameTooltipTextSmall smaller, a double line's
 -- right side against the right edge, at least as wide as SetMinimumWidth; its frames (the scales) anchored to it.
 -- Returns the lines as nodes, after placing GameTooltip at the top left of the screen (or its top left at atL, atT).
 local TIP_PAD, TIP_GAP = 10, 2
@@ -416,7 +417,7 @@ function VISUAL_TOOLTIP(atL, atT)
     local width = rawget(GameTooltip, "minWidth") or 0
     local sizes = {}
     for i, t in ipairs(lines) do
-        local size = i == 1 and 14 or 12
+        local size = i == 1 and 14 or (GameTooltip.fonts[i] == GameTooltipTextSmall and 10 or 12)
         sizes[i] = size
         local d = GameTooltip.doubles[i]
         if not GameTooltip.wraps[i] then
