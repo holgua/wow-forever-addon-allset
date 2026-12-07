@@ -19,6 +19,8 @@
 local _, ns = ...
 local PR = ns.PR
 
+PR.PROTOCOL = 3            -- moved here from Comm.lua with the formats it numbers (review F9)
+
 PR.MSG_MAX = 255
 
 local SENDER = { "id", "the sender: the last 8 characters of its GUID (PR.ShortId)" }

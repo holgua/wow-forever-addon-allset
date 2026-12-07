@@ -213,7 +213,7 @@ end
 
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many; below
 -- level 10 "None before level 10" in white
-local BELOW_TALENTS = "None before level " .. (PR.TALENT_LEVEL or 10)
+local BELOW_TALENTS = "None before level " .. PR.TALENT_LEVEL
 local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
@@ -255,7 +255,7 @@ end
 
 -- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
 -- SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow below 10, green from 10 (the "supply" grade).
-local SUPPLY_FULL = PR.GradeFull and PR.GradeFull("supply") or 20
+local SUPPLY_FULL = PR.GradeFull("supply")
 -- with (Plain food: the buff food, Holger's pick A, 5 Dec 2026: every buff food heals too, and a player with plenty
 -- of it may live on it alone) counts toward the colour and shows as a striped tail after the fill; the text stays n.
 -- What Plain food's colour and scale count: the plain food and the buff food together
@@ -280,7 +280,7 @@ end
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
 -- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
-local POTIONS_FULL = PR.GradeFull and PR.GradeFull("potions") or 5
+local POTIONS_FULL = PR.GradeFull("potions")
 local function Potions(rows, key, n, tip, color)
     pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, color), tip)
 end
@@ -414,9 +414,18 @@ local function Empty(slot, level)
     return availableText[slot]
 end
 
+-- An item's durability in words: "85%" for this player's own, "about 85%", "less than 5%" or "more than 95%" for another
+-- player's 5% step (Holger, 6 Dec 2026: "use 'more than' and 'less than' for the edges"), "0%" for a broken item
+-- (moved here from Equipment.lua, review F10: display words live with the display)
+function PR.DurabilityWords(d)
+    if d.about == "less" then return "less than 5%" elseif d.about == "more" then return "more than 95%" end
+    local pct = PR.Percent(d[1], d[2]) .. "%"
+    return d.about and ("about " .. pct) or pct
+end
+
 -- An item's durability in its tooltip: red below the durability rule's minimum (30% unless the leader set another),
 -- yellow below 50%, green (the "durability" grade).
-local function DurabilityMin() return PR.DurabilityMin and PR.DurabilityMin() or 30 end
+local function DurabilityMin() return PR.DurabilityMin() end
 local Levels
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
@@ -436,10 +445,10 @@ local function ItemName(guid, s)
 end
 
 -- Wear & tear: the model is Wear.lua's (PR.SlotWear: every slot's and the whole character's, worked out once per
--- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua); without grades the
--- ones AllSet ships with, so the scales stay the same.
-local WEAR_YELLOW = PR.WEAR_WARN or 50
-local function RedLimit() return PR.WearRedLimit and PR.WearRedLimit() or 70 end
+-- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua), read, never
+-- copied (review F10): without colours (no PR.Grade) the strip keeps its shape and is gun metal.
+local WEAR_YELLOW = PR.WEAR_WARN
+local function RedLimit() return PR.WearRedLimit() end
 local NO_WEAR = {}               -- a slot the model has nothing on (no equipment row)
 local function SlotWear(guid, slot)
     local t = PR.SlotWear(guid)

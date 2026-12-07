@@ -27,6 +27,9 @@ function PR.Split(s, sep)
     return t
 end
 
+-- A text as the game draws it: without colour codes (moved here from ScreenChecks.lua, review F9)
+function PR.PlainText(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
 
 -- Forever (like Midnight) can hand add-ons "secret" values in restricted content; treat them as unknown.

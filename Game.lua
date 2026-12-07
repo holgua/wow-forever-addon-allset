@@ -237,21 +237,6 @@ function PR.RefreshGameStatus(unit)
     return PR.Put(guid, "game.status", Status(unit), "local")    -- true when it changed
 end
 
--- What the game shows about a member, from the cache. No formatting: display does that.
---   zone (name or nil),
---   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
---   level (or nil), class (localized), role ("TANK" ...)
-local game = {}             -- reused: the panel asks twice a second and must not make garbage
-function PR.GameState(guid)
-    local get = PR.Get
-    game.zone = get(guid, "game.zone")
-    game.status = get(guid, "game.status")
-    game.level = get(guid, "game.level")
-    game.class = get(guid, "game.class")
-    game.role = get(guid, "game.role")
-    return game
-end
-
 -- What a panel shows about a member, read from the game into the cache right before it looks (review PR 5, 5 Dec
 -- 2026: called by the details and debug panels' update, no longer by TreePanel.lua itself). false: not in the group.
 function PR.RefreshMember(guid)

@@ -25,10 +25,10 @@ local offHandNames = {}         -- [classFile] = the names of those skills: made
 -- of what its durability has lost (100% minus durability) and its age, scaled so that the limits fall together: a
 -- quarter of the item's age limit is 50% (durability 50%, where yellow starts), half of it is where red starts (100%
 -- minus the durability rule's minimum, 70% unless the leader set another), the limit itself is 100%.
--- Where age's share bends: the wear grade's edges (Grades.lua); without grades the ones AllSet ships with, so the
--- numbers stay the same.
-local WEAR_YELLOW = PR.WEAR_WARN or 50
-local function RedLimit() return PR.WearRedLimit and PR.WearRedLimit() or 70 end
+-- Where age's share bends: the wear grade's edges (Grades.lua), read, never copied
+-- (review F10).
+local WEAR_YELLOW = PR.WEAR_WARN
+local function RedLimit() return PR.WearRedLimit() end
 
 -- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor

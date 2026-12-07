@@ -73,7 +73,7 @@ PR.CHECKS = {
     -- Talents: unspent points from level 10 (the first point comes then)
     { id = "talents", key = "Unspent talent points", weight = 10, rule = "unspent-talent-points", judge = function(guid)
         local level = Level()
-        if level and level < (PR.TALENT_LEVEL or 10) then return false end
+        if level and level < PR.TALENT_LEVEL then return false end
         local n = PR.HasRow(guid, "unspentTalentPoints") and PR.Row(guid, "unspentTalentPoints")
         if type(n) ~= "number" then return nil end
         return G("unspent", n)

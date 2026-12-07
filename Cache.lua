@@ -265,3 +265,19 @@ function PR.Row(guid, item)
     if not (e and e.fp) then return nil end
     return e.value
 end
+
+-- What the game shows about a member, from the cache. No formatting: display does that.
+-- (Moved here from Game.lua, review F9: it reads only the cache.)
+--   zone (name or nil),
+--   status ("offline" | "ghost" | "dead" | "afk" | "dnd" | "online"),
+--   level (or nil), class (localized), role ("TANK" ...)
+local game = {}             -- reused: the panel asks twice a second and must not make garbage
+function PR.GameState(guid)
+    local get = PR.Get
+    game.zone = get(guid, "game.zone")
+    game.status = get(guid, "game.status")
+    game.level = get(guid, "game.level")
+    game.class = get(guid, "game.class")
+    game.role = get(guid, "game.role")
+    return game
+end

@@ -6,7 +6,6 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.PREFIX = "AllSet"
-PR.PROTOCOL = 3
 
 -- Which channel reaches the whole group
 PR.GROUP = "GROUP"          -- for PR.Send: the group channel at the moment the message leaves (a party may become a raid)

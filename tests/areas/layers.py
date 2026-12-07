@@ -31,7 +31,7 @@ ALLOWED = {
 # The names of a game file that read only the cache or static data (decoded rows, their views, slot and state
 # tables): usable from the layers that show or judge values, and from the network layer
 DATA = {
-    "Equipment.lua": {"Gear", "EQUIPMENT_SLOTS", "SlotName", "DurabilityWords"},
+    "Equipment.lua": {"Gear", "EQUIPMENT_SLOTS", "SlotName"},
     "AddOns.lua": {"ADDON_STATES", "AddOnStateInfo"},
     "Talents.lua": {"TALENT_LEVEL"},
     "Quests.lua": {"QuestServerTime"},
@@ -63,11 +63,6 @@ HANDLERS = "wiring"
 # Links against the layers still in the code: (file, name) -> finding number in the review
 # https://claude.ai/artifact/TLaD16rDnpt1gWxUvkY2BU
 KNOWN = {
-    ("ChangelogWindow.lua", "PlainText"): "F9",
-    ("DetailsPanel.lua", "GameState"): "F9",
-    ("Mouse.lua", "PlainText"): "F9",
-    ("Mouse.lua", "TextFault"): "F9",
-    ("TreePanel.lua", "PlainText"): "F9",
 }
 
 # The game names cache, rules and the saved file may use: the clock only
@@ -212,3 +207,19 @@ check_eq(sorted("%s in %s" % (n, sorted(fs)) for n, fs in handles.items() if {la
 check_eq(sorted(n for n, fs in handles.items()
                 if sum(len(re.findall(r'\bPR\.Handle\(\s*"%s"' % n, SRC[f])) for f in fs) != 1), [],
          "layers: every handler is registered once")
+
+# 8. No threshold copied as a fallback (review F10): a number after `PR.X or` or `PR.X and PR.X() or` for a name some
+# file defines is a second copy of a value that has one home, and it would drift
+fallback = re.compile(r"\bPR\.(\w+)(?:\s+and\s+PR\.\1\([^()]*\))?\s+or\s+-?\d")
+check_eq(sorted("%s:%d PR.%s" % (f, i, m.group(1)) for f in shipped for i, line in enumerate(CODE[f], 1)
+                for m in fallback.finditer(line)
+                if m.group(1) in owner and not re.search(r"\bPR\.%s\s*=(?!=)" % m.group(1), line)), [],
+         "layers: no number copied as a fallback for a name AllSet defines")
+
+# 9. Placement (review F9): the protocol number with the message formats, the game's view of a player read from the
+# cache in the cache, the plain text of a colour-coded line among the helpers
+check_eq([(n, owner.get(n)) for n, f in (("PROTOCOL", "Messages.lua"), ("Split", "Util.lua"), ("GameState", "Cache.lua"),
+                                         ("PlainText", "Util.lua"), ("DurabilityWords", "DetailsPanel.lua"))
+          if owner.get(n) != f], [],
+         "layers: PR.PROTOCOL in Messages.lua, PR.Split and PR.PlainText in Util.lua, PR.GameState in Cache.lua, PR.DurabilityWords (display words, F10) in DetailsPanel.lua")
+check_eq(sorted(KNOWN), [], "layers: no link against the layers is left (KNOWN is empty)")
