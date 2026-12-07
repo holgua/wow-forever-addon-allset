@@ -587,11 +587,18 @@ local function ShowBarScale(kind, value)
     f.Place(26, BAR_SCALE_LINES)
 end
 
--- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026): "Readiness" in grey, the
--- score in the phrase's colour, then every counted check that isn't green as the panel shows it: its row's key and
--- value, in its grade's colour ("Buff food  0 left"). Pawn upgrades have no row: the slots the arrows are on.
--- Above or beside the window, never over its header (TreePanel.lua).
-local READINESS_TIP = { title = "Readiness" }
+-- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026; this layout, his pick A
+-- with description 2, 7 Dec 2026): the phrase in its colour as the title, the score in the same colour, then under
+-- the gold heading "Improve these" every counted check that isn't green as the panel shows it: its value in its
+-- grade's colour ("Buff food  0 left"), its key as the panel's row says it, or longer where the hover has no category
+-- to say it (Required AddOns, Equipment Condition). Pawn upgrades have no row: the slots the arrows are on. Last, in
+-- small grey type, what Readiness is. Above or beside the window, never over its header (TreePanel.lua).
+local READINESS_TIP = {
+    heading = "Improve these",
+    labels = { required = "Required AddOns", condition = "Equipment Condition" },
+    about = { text = "How set this player is for a dungeon run: 100% when every row in their details panel is green. "
+        .. "Each orange or red row above takes some away, the important ones more.", w = 240 },
+}
 PR.READINESS_TIP = READINESS_TIP
 -- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
 -- without one); for Pawn upgrades the slots with an arrow
@@ -612,20 +619,45 @@ function PR.ReadinessTipValue(guid, f)
     end
     return nil
 end
+-- The explanation's line in the game's small tooltip font, the tooltip at least about.w wide so it wraps into a few
+-- lines, not a column; both go back when the tooltip is cleared or hidden, as the game reuses its lines for every
+-- tooltip (about.line: the line it made small; about.widened: it set the minimum width)
+function READINESS_TIP.about.Restore()
+    local ABOUT = READINESS_TIP.about
+    if ABOUT.line and GameTooltipText then ABOUT.line:SetFontObject(GameTooltipText) end
+    if ABOUT.widened and GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(0) end
+    ABOUT.line, ABOUT.widened = nil, nil
+end
+if GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnHide", READINESS_TIP.about.Restore)
+    GameTooltip:HookScript("OnTooltipCleared", READINESS_TIP.about.Restore)
+end
 local function ReadinessTooltip(guid)
-    local T = GameTooltip
-    T:SetText(READINESS_TIP.title, 0.6, 0.6, 0.6)
+    local T, ABOUT = GameTooltip, READINESS_TIP.about
     local score = PR.Readiness(guid)
-    if not score then return end
-    local c = PR.GRADE_TEXT[PR.ReadinessPhraseFor(score).grade]
+    if not score then T:SetText("Readiness", 0.6, 0.6, 0.6); return end
+    local phrase = PR.ReadinessPhraseFor(score)
+    local c = PR.GRADE_TEXT[phrase.grade]
+    T:SetText(phrase.text, c[1], c[2], c[3])
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
     local fails = PR.ReadinessFails(guid)
-    if not (fails and fails[1]) then return end
-    T:AddLine(" ")
-    for _, f in ipairs(fails) do
-        local fc = PR.GRADE_TEXT[f.grade]
-        T:AddDoubleLine(PR.CheckKey(guid, f.check), PR.ReadinessTipValue(guid, f) or "", 1, 1, 1, fc[1], fc[2], fc[3])
+    if fails and fails[1] then
+        T:AddLine(" ")
+        T:AddLine(READINESS_TIP.heading, 1, 0.82, 0)
+        for _, f in ipairs(fails) do
+            local fc = PR.GRADE_TEXT[f.grade]
+            T:AddDoubleLine(READINESS_TIP.labels[f.key] or PR.CheckKey(guid, f.check), PR.ReadinessTipValue(guid, f) or "",
+                            1, 1, 1, fc[1], fc[2], fc[3])
+        end
     end
+    T:AddLine(" ")
+    T:AddLine(ABOUT.text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+    local line = _G["GameTooltipTextLeft" .. T:NumLines()]
+    if line and line.SetFontObject and GameTooltipTextSmall then
+        line:SetFontObject(GameTooltipTextSmall)
+        ABOUT.line = line
+    end
+    if T.SetMinimumWidth then T:SetMinimumWidth(ABOUT.w); ABOUT.widened = true end
 end
 
 local GREY = 0.5

@@ -145,25 +145,46 @@ check(fails(D) is None, "fails: no AllSet: none")
 tc = phrase_tip(C)
 # Holger's pick A (7 Dec 2026): each failing check as the panel's row shows it, its key and value, in its grade's colour
 dc = w.details(LEAD)
-check(tc[:3] == ["Readiness", "Score  %d%%" % score(C), " "]
-      and tc[3:5] == ["AddOns  %s" % dc["rows"]["System/AddOns"],
+# Holger's pick A with description 2 (7 Dec 2026): the phrase as the title, the score, "Improve these" over the rows,
+# the hover's longer labels where it has no category (Required AddOns, Equipment Condition), what Readiness is last
+TIP = g.PR.READINESS_TIP
+ABOUT = TIP.about.text
+phr = g.PR.ReadinessPhraseFor(score(C)).text
+check(tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Improve these"]
+      and tc[4:6] == ["Required AddOns  %s" % dc["rows"]["System/AddOns"],
                       "Unspent talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
-      and len(tc) == 3 + len(fc),
-      "tooltip: Cira: Readiness, Score, then the checks that fail as the panel's rows: %r" % tc)
-# Every line is a panel row with the same key and value, and every counted row the panel colours yellow or red is a line
+      and tc[-2:] == [" ", ABOUT] and len(tc) == 6 + len(fc),
+      "tooltip: Cira: the phrase, Score, the heading, the checks that fail as the panel's rows, what it is: %r" % tc)
+check(ABOUT.startswith("How set this player is for a dungeon run: 100% when every row in their details panel is green."),
+      "tooltip: the explanation is Holger's pick, description 2: %r" % ABOUT)
+fails_lines = tc[4:-2]
+# Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
+# panel colours yellow or red is a line
+LABEL_KEY = {"Required AddOns": "AddOns", "Equipment Condition": "Condition"}
 rows_c = {k.split("/", 1)[1]: v for k, v in dc["rows"].items()}
-check(all(rows_c.get(l.split("  ")[0]) == l.split("  ", 1)[1] for l in tc[3:]),
-      "tooltip: each line is the panel's row, key and value: %r" % tc[3:])
+check(all(rows_c.get(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0])) == l.split("  ", 1)[1] for l in fails_lines),
+      "tooltip: each line is the panel's row, key and value: %r" % fails_lines)
+# The explanation in the game's small font; the line gets its own font back once the tooltip is cleared or hidden
+c.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+hov.sc.OnEnter(hov)
+n_about = c.eval("GameTooltip:NumLines()")
+small = c.eval("GameTooltipTextLeft%d:GetFontObject() == GameTooltipTextSmall" % n_about)
+hov.sc.OnLeave(hov)
+c.execute("if GameTooltip.sc.OnHide then GameTooltip.sc.OnHide(GameTooltip) end")
+back = c.eval("GameTooltipTextLeft%d:GetFontObject() == GameTooltipText" % n_about)
+check(small and back, "tooltip: the explanation in the small font, the line back to the normal one after: %r %r"
+      % (small, back))
 counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0}
 red_rows = [x.key for x in g.PR.CHECKS.values() if x.id in counted and x.key
             and c.eval("PR.CheckGrade(%r, %r)" % (C, x.id)) in ("warn", "bad")]
-check(sorted(red_rows) == sorted(l.split("  ")[0] for l in tc[3:]),
-      "tooltip: lists exactly the counted checks that aren't green: %r %r" % (red_rows, tc[3:]))
+check(sorted(red_rows) == sorted(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0]) for l in fails_lines),
+      "tooltip: lists exactly the counted checks that aren't green: %r %r" % (red_rows, fails_lines))
 # Borin with every check green: the score alone
 c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'good' end")
 tb = phrase_tip(B)
 c.execute("PR.Grade = _G.SAVED_GRADE")
-check(tb == ["Readiness", "Score  %d%%" % all_good], "tooltip: nothing fails: the score alone: %r" % tb)
+check(tb == [g.PR.ReadinessPhraseFor(all_good).text, "Score  %d%%" % all_good, " ", ABOUT],
+      "tooltip: nothing fails: the phrase, the score and what it is, no heading: %r" % tb)
 # Dax (no AllSet): no phrase, nothing to hover
 g.PR.ShowDetailsPanel(D)
 g.PR.RefreshDetailsPanel()

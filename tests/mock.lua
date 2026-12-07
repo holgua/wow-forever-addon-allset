@@ -593,6 +593,10 @@ GameTooltip.lines = {}
 GameTooltip.colors = {}
 GameTooltip.doubles = {}
 GameTooltip.wraps = {}
+GameTooltip.fonts = {}
+-- The game's tooltip fonts: a line's own, and the small one an explanation may be set in
+GameTooltipText = { name = "GameTooltipText" }
+GameTooltipTextSmall = { name = "GameTooltipTextSmall" }
 -- lines: the text of each line (a double line as "left  right"); colors: { r, g, b } of each (of the right side)
 local function ClearDoubles(self) local d = rawget(self, "doubles"); for k in pairs(d) do d[k] = nil end end
 function GameTooltip:SetText(t, r, g, b)
@@ -635,6 +639,9 @@ for i = 1, 60 do
         end,
         IsShown = function() return GameTooltip.lines[i] ~= nil end,
         IsTruncated = function() return rawget(GameTooltip, "cutLine") == i end,     -- a test says so
+        -- its font: the game keeps it on the line until it is set again, whatever the tooltip shows next
+        SetFontObject = function(_, font) GameTooltip.fonts[i] = font ~= GameTooltipText and font or nil end,
+        GetFontObject = function() return GameTooltip.fonts[i] or GameTooltipText end,
         GetRect = function() return TipLineRect(i .. "left") end }
     _G["GameTooltipTextRight" .. i] = {
         GetText = function()
