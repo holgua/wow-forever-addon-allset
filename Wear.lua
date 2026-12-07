@@ -183,12 +183,12 @@ end
 --     0%), unusable (PR.UnusableSlot's list, or nil) }
 --   total: the weighted average of the counted items' wear & tear and of the empty slots to fill (at 100), nil when
 --     none counts; worstSlot, worst: the item with the most; reds: how many items are red (the wear grade's "bad");
---     n: how many items count; empty: how many empty slots count.
+--     warns: how many are yellow (the wear grade's "warn"); n: how many items count; empty: how many empty slots count.
 -- detail: with slots (the details panel's one player); without, only the totals (the rule, for every player: the
 -- slots' tables are about 14 KB a player)
 local function Compute(row, class, level, items, upgrades, skills, red, detail)
     if not (row and row.known) then return nil end
-    local out = { slots = detail and {} or nil, reds = 0, n = 0, empty = 0, red = red }
+    local out = { slots = detail and {} or nil, reds = 0, warns = 0, n = 0, empty = 0, red = red }
     local sum, weights = 0, 0
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
@@ -205,7 +205,8 @@ local function Compute(row, class, level, items, upgrades, skills, red, detail)
             end
             if wear and k > 0 then
                 sum, weights, out.n = sum + wear * k, weights + k, out.n + 1
-                if PR.Grade and PR.Grade("wear", wear, red) == "bad" then out.reds = out.reds + 1 end
+                local grade = PR.Grade and PR.Grade("wear", wear, red)
+                if grade == "bad" then out.reds = out.reds + 1 elseif grade == "warn" then out.warns = out.warns + 1 end
                 if not out.worst or wear > out.worst then out.worstSlot, out.worst = slot, wear end
             end
         else

@@ -190,7 +190,7 @@ def run(ns):
     details(w, LEAD, "Borin Stonehand")
     rows = dict(g.DEBUG_PANEL("AllSetDetailsPanel").rows.items())
     for row, sid in (("Bags/Bags", "bags"), ("Bags/Reagent Bag", "reagent-bag"), ("Consumables/Buff food", "buff-food"),
-                     ("Consumables/Plain food", "plain-food"), ("Consumables/Healing potions", "health-potions")):
+                     ("Consumables/Healing potions", "health-potions")):
         if row not in rows:
             ok(False, "the details panel has a %s row to hover" % row)
             continue
@@ -270,6 +270,25 @@ def run(ns):
         return out[1] .. "," .. (out[2] > 0 and "fault" or "none")
     end)()""")
     ok(faults == "0,fault", "tooltip check: a frame wider than the tooltip with its text inside is fine, text past it isn't %r" % faults)
+    # A game tooltip narrower than its text (Holger's run on 194-alpha: text 774 to 921 in a box 767 to 918) is widened
+    fit = w.clients[LEAD].eval("""(function()
+        GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT"); GameTooltip:SetText("Title"); GameTooltip:AddLine("A line", 1, 1, 1, true)
+        GameTooltip:Show()
+        local width = GameTooltip:GetWidth()
+        PR.FitTooltip()
+        local same = rawget(GameTooltip, "minWidth") == nil
+        local fs = _G.GameTooltipTextLeft2
+        local real = fs.GetRect
+        local l, b, wd, h = fs:GetRect()
+        local tl, _, tw = GameTooltip:GetRect()
+        fs.GetRect = function() return l, b, tl + tw - l + 3, h end      -- 3 px past the box's right edge
+        PR.FitTooltip()
+        fs.GetRect = real
+        local min = rawget(GameTooltip, "minWidth")
+        GameTooltip:Hide()
+        return tostring(same) .. "," .. tostring(min and min >= width + 3)
+    end)()""")
+    ok(fit == "true,true", "a tooltip holding its text is left alone, one narrower than its text is made wider %r" % fit)
     # A player below the talent level (Holger, 6 Dec 2026): it said "Checking..." for ever, now it says why
     low = w.guid("Borin Stonehand")
     g.PR.talentWindow.Hide(g.PR.talentWindow)
@@ -315,7 +334,7 @@ def run(ns):
     details(w, LEAD, "Cira Moonwhisper")
     hov = g.AllSetDetailsPanel.sub3Hover
     hov.sc.OnEnter(hov)
-    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the phrase, the score, \"Not ready because of\" over the red "
+    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the phrase, the score, \"Fix these\" over the red "
         "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
     hov.sc.OnLeave(hov)
     g.GameTooltip.Hide(g.GameTooltip)
@@ -584,8 +603,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
        "/allset selftest: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     # every bar read: the AddOns Required "0 / 4", the Weapon skills "2 / 7" and the Others count were passed unread
-    # until 6 Dec 2026; the Quest log "0 ready, 0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026)
-    ok(any(l.startswith("Pass ") and "Details panel: 11 bars, each as full as its number says" in l for l in lines)
+    # until 6 Dec 2026; the Quest log "0 ready, 0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
+    # Plain food went (7 Dec 2026)
+    ok(any(l.startswith("Pass ") and "Details panel: 10 bars, each as full as its number says" in l for l in lines)
        and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
        "/allset selftest: every bar of the details panel read and in its colour %r" % [l for l in lines if "bar" in l])
     ok(any(l.startswith("Pass ") and "3D character: on screen through 4 redraws, never hidden" in l for l in lines),
@@ -872,17 +892,18 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local phrase = { key = "", text = "Almost set", color = T.warn }
         AGREE_OUT = {
             readiness_ok = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Not ready because of"),
+                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "1 / 3", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "), L("Improve these"),
-                L("Healing potions", "2 left", W, T.warn), L("Pawn upgrades", "Chest, Legs", W, T.warn), L(" "),
+                L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn),
+                L("Pawn upgrades", "Chest, Legs", W, T.warn), L(" "),
                 L("How set this player is for a dungeon run") } }),
             readiness_mixed = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Not ready because of"),
+                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "1 / 3", W, T.bad), L("Healing potions", "2 left", W, T.warn), L(" "),
-                L("Improve these"), L("Buff food", "0 left", W, T.bad) } }),
+                L("Improve these"), L("Buff food", "0 left", W, T.bad), L("Network", "220 ms", W, T.warn) } }),
             readiness_weightless = AGREE({ kind = "readiness", row = phrase, rows = {
                     { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Framerate", text = "9 fps", color = T.bad } },
-                lines = { L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Not ready because of"),
+                lines = { L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "1 / 3", W, T.bad) } }),
             readiness_nohead = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
                 L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Required AddOns", "1 / 3", W, T.bad),
@@ -909,12 +930,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
     ok(A["readiness_ok"] == [],
        "tooltips agree: a readiness tooltip that lists every yellow and red row with its value and colour is no fault; "
-       "Network yellow but weight 0 and Pawn upgrades without a row are left alone %r" % A["readiness_ok"])
+       "Pawn upgrades without a row are left alone %r" % A["readiness_ok"])
     ok('Built tooltip: the failing rows have no heading' in A["readiness_nohead"],
        "tooltips agree: failing rows without the heading over them are a fault (Holger, 7 Dec 2026) %r"
        % A["readiness_nohead"])
     r = A["readiness_mixed"]
-    ok('Built tooltip: "Healing potions" is yellow under "Not ready because of"' in r
+    ok('Built tooltip: "Healing potions" is yellow under "Fix these"' in r
        and 'Built tooltip: "Buff food" is red under "Improve these"' in r,
        "tooltips agree: an orange row among the reasons or a red row under \"Improve these\" is a fault (Holger's "
        "pick B, 7 Dec 2026) %r" % r)

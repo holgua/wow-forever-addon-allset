@@ -6,6 +6,19 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "196-alpha", {
+        { "Yellow item bars count.", "Worn items with a yellow bar now lower the readiness score, and its tooltip names them under \"Improve these\"." },
+    } },
+    { "195-alpha", {
+        { "Spell and item tooltips hold their text.", "The tooltips of talents and bag slots are widened when the game's box came out narrower than its lines, so no letter sticks out." },
+    } },
+    { "194-alpha", {
+        { "Born ready without a trainer visit seen.", "A player AllSet hasn't seen at their class trainer yet can now reach Born ready." },
+    } },
+    { "193-alpha", {
+        { "Only buff food counts.", "The Plain food row is gone: readiness is about being able to get buffed by food." },
+        { "A fairer readiness score.", "Every red or orange row lowers it, the important ones more, so players spread over the whole scale; the phrase is red while anything is red, orange while anything is orange, and \"Born ready\" when every row is green. The tooltip's red rows are under \"Fix these\"." },
+    } },
     { "192-alpha", {
         { "The readiness hover names every reason.", "Point at a player's readiness phrase: \"Not ready because of\" lists every red row, Framerate, Network and the paper doll's empty or worn-out slots too, then \"Improve these\" the orange ones." },
         { "An empty bar shows its colour.", "A bar at 0, such as Plain food \"0 left\", is now filled with a dark shade of red when it makes a player not ready, instead of staying black." },

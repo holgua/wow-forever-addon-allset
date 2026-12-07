@@ -68,8 +68,9 @@ function GRADE.reagent(n) return n == 0 and "bad" or "good" end
 function GRADE.trainer(newSince) return newSince and "bad" or "good" end
 -- Spells to learn: none is good; some is no word (leaving a spell out is the player's choice)
 function GRADE.spells(n) return n == 0 and "good" or nil end
--- A count of problems (items in red, empty slots that count): none is good, any is bad
-function GRADE.problems(n) return n > 0 and "bad" or "good" end
+-- A count of problems (items in red, empty slots that count): any is bad; else a count of items in yellow: any is
+-- warn (Holger, 7 Dec 2026: a paper doll with yellow bars is not green); none is good
+function GRADE.problems(n, warns) return n > 0 and "bad" or (warns or 0) > 0 and "warn" or "good" end
 -- Quests ready to turn in (the green part of the Quest log bar): done, good; the rest of the log has no word
 function GRADE.questsReady() return "good" end
 -- Framerate, the frames per second (Holger, 7 Dec 2026): bad below 15, warn below 30, good from 30

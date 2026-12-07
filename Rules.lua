@@ -93,8 +93,6 @@ PR.DEFAULT_RULES = {
                    minFree = math.floor(space.total * (100 - PR.GradeEdge("bags")) / 100) + 1 }
       end },
     Supply("buff-food", "buffFood", "Buff food", "supply", function(guid) return Food(guid).buff end),
-    Supply("plain-food", "food", "Plain food", "supply", function(guid)
-        local f = Food(guid); return (f.food or 0) + (f.buff or 0) end),
     Supply("drinks", "drinks", "Drinks", "supply", function(guid) return Food(guid).drinks end),
     Supply("healing-potions", "healthPotions", "Healing potions", "potions",
            function(guid) return Food(guid).healthPotions end),
@@ -134,20 +132,29 @@ PR.DEFAULT_RULES = {
     { name = "items", grade = "items", uses = "equipment", settings = { enabled = true },
       check = function(guid, settings)
           if not (On(settings) and Red(guid, "items")) then return nil end
-          local sw, red = PR.SlotWear(guid), PR.WearRedLimit()
-          local slots = {}
-          for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-              local w = sw and sw.slots[slot]
-              if w and w.item and w.wear and w.weight > 0 and w.wear > red then
-                  local left = 100 - math.ceil(w.wear - 1e-9)
-                  slots[#slots + 1] = { slot = slot, condition = left > 0 and left or 0 }
-              elseif w and not w.item and w.fill then
-                  slots[#slots + 1] = { slot = slot }
-              end
-          end
-          return { rule = "items", slots = slots, min = PR.DurabilityMin() }
+          return { rule = "items", slots = PR.ProblemSlots(guid), min = PR.DurabilityMin() }
       end },
 }
+
+-- The paper doll's problem slots, in the slots' order: { { slot, condition } }, a condition of nil for an empty slot
+-- the player could fill; what the items rule names, and what the readiness hover lists while the rule is off too.
+-- grade "warn" (the items check orange): the yellow items too, so the hover names what makes it orange
+function PR.ProblemSlots(guid, grade)
+    local sw, red = PR.SlotWear(guid), PR.WearRedLimit()
+    local yellow = grade == "warn"
+    local slots = {}
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        local w = sw and sw.slots[slot]
+        local g = w and w.item and w.wear and w.weight > 0 and PR.Grade("wear", w.wear, red)
+        if g == "bad" or (yellow and g == "warn") then
+            local left = 100 - math.ceil(w.wear - 1e-9)
+            slots[#slots + 1] = { slot = slot, condition = left > 0 and left or 0 }
+        elseif w and not w.item and w.fill then
+            slots[#slots + 1] = { slot = slot }
+        end
+    end
+    return slots
+end
 
 local BY_NAME = {}
 for _, r in ipairs(PR.DEFAULT_RULES) do BY_NAME[r.name] = r end

@@ -133,7 +133,7 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
     "who is offline.</p>\n", "who is offline.</p>\n<p>On the game's group frames, a round badge under each player's role icon shows "
     "where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that "
-    "player says how ready they are, in one of ten phrases from \"Properly ready\" down to \"Technically present\"; their "
+    "player says how ready they are, in one of eleven phrases from \"Born ready\" down to \"Technically present\"; their "
     "panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
     "laid out like the character window. Tabs down its side switch to each player in your group.",
     "laid out like the character window. Its header says where the player is and, below it, how ready: \"Kind of "
@@ -150,7 +150,7 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<li>they have unspent talent points</li>",
     "<li>they have unspent talent points, or new spells to learn at the class trainer</li>").replace(
     "a Druid no Rebirth seeds</li>\n</ul>",
-    "a Druid no Rebirth seeds</li>\n<li>they carry fewer than 5 plain food, drinks or buff food, or no healing or mana "
+    "a Druid no Rebirth seeds</li>\n<li>they carry fewer than 5 buff food or drinks, or no healing or mana "
     "potion (buff food and potions from level 10), or a Hunter's pet has fewer than 5 food</li>\n<li>their bags are 80% "
     "full</li>\n<li>their framerate is below 15 fps or their latency above 400 ms</li>\n</ul>").replace(
     "a Warlock out of Soul Shards,", "a Warlock from level 18 out of Soul Shards,").replace(
@@ -362,6 +362,29 @@ with tempfile.TemporaryDirectory() as _d:
                              "WoWScrnShot_120626_201530.jpg", ""])
           == ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"],
           "curseforge: only the screenshots the run took are staged, by their time")
+
+# The self test the deployment asks for: run on the version's code (Holger, 7 Dec 2026). The number decides, so a run on
+# 193-alpha counts for 193-beta and 193, promoted from it; another number, or no run, doesn't
+with tempfile.TemporaryDirectory() as _d:
+    _saved = os.path.join(_d, "AllSet.lua")
+    with open(_saved, "w") as _f:
+        _f.write(saved_variables_text({"AllSetSelfTest": {
+            "header": {"allset": "193-alpha", "date": "2026-12-07 15:10:00"}, "screens": []}}))
+    _ok = [cc.played(_saved, v)[0] for v in ("193-alpha", "193-beta", "193", "194-alpha", "192-beta", "0.193-alpha")]
+    check(_ok == [True, True, True, False, False, False],
+          "curseforge: a self test on 193-alpha counts for 193-alpha, 193-beta and 193, not another number: %s" % _ok)
+    check("not on 194-alpha's code" in cc.played(_saved, "194-alpha")[1]
+          and "193-alpha" in cc.played(_saved, "194-alpha")[1],
+          "curseforge: a self test on another version says which version it ran on: %s" % cc.played(_saved, "194-alpha")[1])
+    import contextlib
+    with contextlib.redirect_stdout(io.StringIO()):
+        _codes = (cc.main(["--played", _saved, "193-beta"]), cc.main(["--played", _saved, "194-alpha"]))
+    check(_codes == (0, 1),
+          "curseforge: --played exits 0 for the version's code, 1 otherwise")
+    with open(_saved, "w") as _f:
+        _f.write(saved_variables_text({"Other": {}}))
+    check(cc.played(_saved, "193-alpha")[0] is False and "no self test run" in cc.played(_saved, "193-alpha")[1],
+          "curseforge: no self test run in the saved variables is refused")
 
 # read_live.js turns the console's relation type numbers (seen 6 Dec 2026: Pawn and Questie as 2) into the names
 # page.json uses, so the diff compares them instead of stopping

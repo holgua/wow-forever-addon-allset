@@ -7,11 +7,13 @@
 -- (Rules.lua) and through them the badge and the chat lines.
 --
 -- Each check: id; key, the panel row's key (the class reagent's is its name, Ammo, Soul Shard ...); weight, its share
--- of the readiness score (0: graded in the panel, not counted: Framerate, Network and the paper doll's items, Holger,
--- 7 Dec 2026); rule, the rule a red grade breaks (Not ready on the badge), taken from Rules.lua's list (PR.DEFAULT_RULES'
--- grade), the one map between checks and rules; judge(guid), the grade: "good", "warn", "bad", NONE (graded, but
--- no word: the panel shows it white and the score leaves it out), false (doesn't apply to this player: no row in the
--- panel, or no grade below the level it counts from) or nil (not known yet).
+-- of the readiness score (Holger, 7 Dec 2026: everything that can go red counts in the score; three tiers: 15 for
+-- what stops a run, Required AddOns and Condition; 10 for what costs the group every pull, talents, drinks, healing
+-- potions, the class reagent and buff food; 5 for the rest); rule, the rule a red grade breaks (Not ready on the
+-- badge), taken from Rules.lua's list (PR.DEFAULT_RULES' grade), the one map between checks and rules; judge(guid),
+-- the grade: "good", "warn", "bad", NONE (graded, but no word: the panel shows it white and the score leaves it out),
+-- false (doesn't apply to this player: no row in the panel, or no grade below the level it counts from) or nil (not
+-- known yet).
 -- Red means not ready (Holger, 7 Dec 2026: "combine red and not ready at the rules layer, so that they don't drift apart
 -- again"): a "bad" grade stays red only while a rule that is on belongs to the check; without one (Pawn upgrades), or
 -- with the leader's rule switched off, it is "warn". So every red value is a reason the player is not ready.
@@ -63,12 +65,12 @@ PR.CHECKS = {
         if not st.row then return nil end
         return G("required", st.have, st.n)
     end },
-    { id = "framerate", key = "Framerate", weight = 0, judge = function(guid)
+    { id = "framerate", key = "Framerate", weight = 5, judge = function(guid)
         local r = PR.Row(guid, "framerate")
         if not (r and r.known) or r.none then return nil end
         return G("framerate", r.avg)
     end },
-    { id = "network", key = "Network", weight = 0, judge = function(guid)
+    { id = "network", key = "Network", weight = 5, judge = function(guid)
         local r = PR.Row(guid, "network")
         if not (r and r.known) or r.none then return nil end
         return G("network", r.avg)
@@ -82,31 +84,28 @@ PR.CHECKS = {
         return G("unspent", n)
     end },
     -- Spells to learn: red when spells came in after the last class trainer visit, green with none to learn; spells
-    -- the player left out are their choice: no word
+    -- the player left out are their choice: no word. No visit seen yet (seen false): no word either (Holger, 7 Dec
+    -- 2026: as unknown it held the score below 100, so a player AllSet never saw at a trainer could never be Born ready)
     { id = "spells", key = "Spells to learn", weight = 5, judge = function(guid)
         local t = PR.Row(guid, "trainer")
+        if t and t.seen == false then return NONE end
         if not (t and t.known) then return nil end
         if t.new then return G("trainer", true) end
         return G("spells", t.count) or NONE
     end },
     -- Bags: the normal bags. Special bags are plain numbers (Holger, 7 Dec 2026): they hold one kind of item, a full
     -- quiver or soul bag is no problem, and what they hold has its own row (Ammo, Soul Shard)
-    { id = "bags", key = "Bags", weight = 10, judge = function(guid)
+    { id = "bags", key = "Bags", weight = 5, judge = function(guid)
         local space = PR.Row(guid, "space")
         if not (space and space.known) then return nil end
         return G("bags", math.max(0, space.total - space.free), space.total)
     end },
     -- Consumables, as the rules count them
-    { id = "buffFood", key = "Buff food", weight = 5, judge = function(guid)
+    { id = "buffFood", key = "Buff food", weight = 10, judge = function(guid)
         local food = Food()
         if not food then return nil end
         if Low() then return false end
         return G("supply", food.buff)
-    end },
-    -- Plain food with the buff food (Holger's pick A, 5 Dec 2026: every buff food heals too)
-    { id = "food", key = "Plain food", weight = 10, judge = function(guid)
-        local food = Food()
-        return food and G("supply", food.food + food.buff)
     end },
     { id = "drinks", key = "Drinks", weight = 10, judge = function(guid)
         local food = Food()
@@ -114,7 +113,7 @@ PR.CHECKS = {
         if not food.drinks then return false end              -- no mana
         return G("supply", food.drinks)
     end },
-    { id = "healthPotions", key = "Healing potions", weight = 5, judge = function(guid)
+    { id = "healthPotions", key = "Healing potions", weight = 10, judge = function(guid)
         local food = Food()
         if not food then return nil end
         if Low() then return false end
@@ -135,7 +134,7 @@ PR.CHECKS = {
         return G("supply", PR.PetFoodCount(row))
     end },
     -- The class reagent, once the class has learned what needs it and reached the level it counts from
-    { id = "reagents", weight = 5, judge = function(guid)
+    { id = "reagents", weight = 10, judge = function(guid)
         local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
         if not def or PR.ReagentBelowLevel(guid, def) then return false end
         local r = PR.Row(guid, "reagents")
@@ -144,17 +143,18 @@ PR.CHECKS = {
         return G("reagent", r.count)
     end },
     -- Equipment: the whole character's Condition (Wear.lua), red below the durability rule's minimum
-    { id = "condition", key = "Condition", weight = 20, judge = function(guid)
+    { id = "condition", key = "Condition", weight = 15, judge = function(guid)
         local wear = PR.WearTotals and PR.WearTotals(guid)
         return wear and wear.total and G("wear", wear.total) or nil
     end },
     -- The paper doll's items (Holger, 7 Dec 2026): an item whose own Condition is red, or an empty slot the player could
-    -- fill (a dark red bar), is red even while the whole character's Condition passes. No row of its own and no weight:
-    -- Condition counts the same items in the score
-    { id = "items", key = "Equipment", weight = 0, judge = function(guid)
+    -- fill (a dark red bar), is red even while the whole character's Condition passes; an item whose bar is yellow makes
+    -- it orange (Holger, 7 Dec 2026: "look at the equipment! its by far not green"). No row of its own; weight 5, since
+    -- Condition counts the same items' wear
+    { id = "items", key = "Equipment", weight = 5, judge = function(guid)
         local wear = PR.WearTotals and PR.WearTotals(guid)
         if not wear then return nil end
-        return G("problems", wear.reds + wear.empty)
+        return G("problems", wear.reds + wear.empty, wear.warns)
     end },
     -- A Pawn upgrade waiting in the bags (players with Pawn): the arrows on the paper doll; no row of its own
     { id = "pawn", key = "Pawn upgrades", weight = 5, judge = function(guid)

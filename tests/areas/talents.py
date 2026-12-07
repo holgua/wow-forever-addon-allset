@@ -109,7 +109,7 @@ gl = wl.g(LEAD)
 rules = [r.name for r in gl.PR.DEFAULT_RULES.values()]
 # every check that can be red has its rule, in the checks' order (red means not ready, 7 Dec 2026)
 check(rules == ["has-allset", "required-addons", "framerate", "network", "unspent-talent-points", "spells-to-learn", "bags",
-                "buff-food", "plain-food", "drinks", "healing-potions", "mana-potions", "pet-food", "reagents",
+                "buff-food", "drinks", "healing-potions", "mana-potions", "pet-food", "reagents",
                 "durability", "items"], "default rules, in one table: %r" % rules)
 _rule = {r.name: r for r in gl.PR.DEFAULT_RULES.values()}
 check(_rule["unspent-talent-points"].settings.enabled, "default rules: unspent talent points are on")

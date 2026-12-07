@@ -10,20 +10,20 @@ from harness import *  # noqa: F401,F403
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# 1. Unit: the ten phrases, best first, each band 10 wide, one table
+# 1. Unit: the eleven phrases, best first, "Born ready" only at 100, then each band 10 wide, one table; no colour of
+# their own (the colour comes from the checks, Holger, 7 Dec 2026)
 w = World(talent_party())
 w.require(LEAD, "BugSack")
 c = w.clients[LEAD]
 g = w.g(LEAD)
 phrases = [(p.min, p.text, p.grade) for p in g.PR.READINESS_PHRASES.values()]
-check([m for m, _, _ in phrases] == [90, 80, 70, 60, 50, 40, 30, 20, 10, 0] and len({t for _, t, _ in phrases}) == 10,
-      "phrases: ten, best first, one per 10 points: %r" % phrases)
-check([gr for _, _, gr in phrases] == ["good"] + ["warn"] * 4 + ["bad"] * 5,
-      "phrases: green from 90, orange from 50, red below 50 (Not ready)")
+check([m for m, _, _ in phrases] == [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0] and len({t for _, t, _ in phrases}) == 11,
+      "phrases: eleven, best first, 100 alone, then one per 10 points: %r" % phrases)
+check(all(gr is None for _, _, gr in phrases), "phrases: no grade of their own")
 pf = lambda n: c.eval("PR.ReadinessPhraseFor(%d).text" % n)
-check([pf(n) for n in (100, 90, 89, 50, 49, 40, 39, 9, 0)]
-      == ["Properly ready", "Properly ready", "As ready as it gets", "Kind of ready", "Ready-adjacent", "Ready-adjacent",
-          "Not ready, but trying", "Technically present", "Technically present"],
+check([pf(n) for n in (100, 99, 90, 89, 50, 49, 40, 39, 9, 0)]
+      == ["Born ready", "Properly ready", "Properly ready", "As ready as it gets", "Kind of ready", "Ready-adjacent",
+          "Ready-adjacent", "Not ready, but trying", "Technically present", "Technically present"],
       "phrases: each score finds its band")
 # One place names them (Holger, 6 Dec 2026: "we will swap out one or the other phrase"): no other Lua file has one
 texts = [t for _, t, _ in phrases]
@@ -45,33 +45,48 @@ check(score(w.guid(LEAD)) is not None, "readiness: yourself: a score before any 
 w.deliver()
 w.run(5)
 
-# 3. Model B: held on the badge's line. Borin has AllSet and passes every rule: 50 or more; Cira breaks two rules
-# (BugSack disabled, 2 unspent talent points): 49 or less; Dax (no AllSet) and Eli (offline): none
+# 3. The least-worst score (Holger, 7 Dec 2026): every check that isn't green multiplies the score down, red by
+# 1 - weight/35, orange by 1 - weight/140; no hold. Borin has AllSet and passes every rule; Cira breaks two rules
+# (BugSack disabled, 2 unspent talent points); Dax (no AllSet) and Eli (offline): none
 check(g.PR.Look(B) == "installed" and 50 <= score(B) <= 99, "readiness: ready: 50 to 99 (%r)" % score(B))
-check(g.PR.Look(C) == "notready" and 0 <= score(C) <= 49, "readiness: not ready: below 50 (%r)" % score(C))
+check(g.PR.Look(C) == "notready" and 0 <= score(C) <= 99, "readiness: not ready: a score (%r)" % score(C))
 check(score(D) is None and score(E) is None, "readiness: no AllSet, offline: no score")
-# The hold, with the grades made all one word: every check red but no rule failing is still 50 (the badge says Ready);
-# every check green is 99, not 100, while a row is unknown (Borin was never seen at his class trainer)
-# (every check red breaks the rules too, since they read the same checks: the rules are stubbed to pass for this one)
-c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'bad' end; "
-          "_G.SAVED_NR0 = PR.NotReady; PR.NotReady = function() return false end; "
-          "_G.SAVED_LOOK0 = PR.Look; PR.Look = function() return 'installed' end")
-all_bad = score(B)
-c.execute("PR.NotReady, PR.Look = _G.SAVED_NR0, _G.SAVED_LOOK0")
-c.execute("PR.Grade = function() return 'good' end")
-all_good = score(B)
-c.execute("PR.Grade = _G.SAVED_GRADE")
-check(all_bad == 50, "readiness: everything red but no rule failing: held at 50 (%r)" % all_bad)
-check(all_good == 99 and c.eval("PR.Row(%r, 'trainer') == nil or not PR.Row(%r, 'trainer').known" % (B, B)),
-      "readiness: everything green with the trainer row unknown: 99, never 100 (%r)" % all_good)
-# A rule failing holds a high share at 49: Cira's rules stubbed to pass would score higher
-c.execute("_G.SAVED_NR = PR.NotReady; PR.NotReady = function() return false end; "
-          "_G.SAVED_LOOK = PR.Look; PR.Look = function(g) local l = _G.SAVED_LOOK(g); "
-          "if l == 'notready' then return 'installed' end return l end")
-free = score(C)
-c.execute("PR.NotReady, PR.Look = _G.SAVED_NR, _G.SAVED_LOOK")
-check(free >= 50 and score(C) <= 49, "readiness: the same player with the rules passing: 50 or more (%r, %r)"
-      % (free, score(C)))
+# Unit, against the weights in Checks.lua: the product over the checks that aren't green, rounded
+weights = {k: v.weight for k, v in ((x.id, x) for x in g.PR.CHECKS.values())}
+def expected(grades):
+    s_ = 1.0
+    for k, gr in grades.items():
+        s_ *= 1 - weights[k] / (35.0 if gr == "bad" else 140.0)
+    return int(s_ * 100 + 0.5)
+def score_with(grades, unknown=()):
+    c.execute("_G.SAVED_CG = PR.CheckGrade; _G.GRADES = {%s}; _G.UNK = {%s}; "
+              "PR.CheckGrade = function(g, id) if _G.UNK[id] then return nil end "
+              "return _G.GRADES[id] or 'good' end; "
+              "_G.SAVED_LOOK0 = PR.Look; PR.Look = function() return 'installed' end"
+              % (", ".join("%s = %r" % (k, v) for k, v in grades.items()), ", ".join("%s = true" % k for k in unknown)))
+    n, p = score(B), c.eval("PR.ReadinessPhrase(%r).grade" % B)
+    c.execute("PR.CheckGrade, PR.Look = _G.SAVED_CG, _G.SAVED_LOOK0")
+    return n, p
+check(score_with({}) == (100, "good") and pf(100) == "Born ready", "score: every check green: 100, Born ready, green")
+check(score_with({}, ("trainer" if "trainer" in weights else "spells",))[0] == 99,
+      "score: every check green but one unknown: 99, never 100")
+for grades in ({"required": "bad"}, {"talents": "bad"}, {"bags": "bad"}, {"condition": "warn"},
+               {"required": "bad", "condition": "bad", "talents": "warn"}, {"framerate": "warn", "pawn": "warn"}):
+    want = expected(grades)
+    got, colour = score_with(grades)
+    check(got == want, "score: %r: %r (want %r)" % (grades, got, want))
+    check(colour == ("bad" if "bad" in grades.values() else "warn"), "score: %r: the colour from the worst check: %r"
+          % (grades, colour))
+check(score_with({"required": "bad"})[0] == 57 and score_with({"condition": "warn"})[0] == 89
+      and score_with({"bags": "bad"})[0] == 86, "score: weight 15 red keeps 57, weight 15 orange 89, weight 5 red 86")
+# Every check red is far down the scale, never 0
+allbad = score_with({k: "bad" for k in weights})[0]
+check(1 <= allbad <= 5, "score: every check red: near 0, not 0 (%r)" % allbad)
+# The badge's Not ready makes the phrase red even when no counted check is: the colour follows the badge
+c.execute("_G.SAVED_LOOK1 = PR.Look; PR.Look = function() return 'notready' end")
+nr = c.eval("PR.ReadinessPhrase(%r).grade" % B)
+c.execute("PR.Look = _G.SAVED_LOOK1")
+check(nr == "bad", "colour: Not ready on the badge: red (%r)" % nr)
 
 # 4. Where it shows: the details panel's header leads with the phrase in its grade's colour
 hexc = lambda grade: c.eval("PR.ColorText('', PR.GRADE_TEXT.%s)" % grade)[:10]
@@ -122,23 +137,20 @@ def phrase_tip(guid):
 
 def fails(guid):
     f = g.PR.ReadinessFails(guid)
-    return None if f is None else [(x.key, x.points, x.of, x.grade) for x in f.values()]
+    return None if f is None else [(x.key, x.grade) for x in f.values()]
 
 
-# Unit: the checks that fail, in the panel's order, each its points of its share (rounded); greens left out
+# Unit: the checks that aren't green, in the panel's order, each with its grade; greens left out
 fc = fails(C)
-check(fc and all(gr != "good" for _, _, _, gr in fc) and all(0 <= p <= o for _, p, o, _ in fc)
-      and all(p == 0 for _, p, _, gr in fc if gr == "bad"),
-      "fails: Cira: only checks not green, red keeps 0, yellow half: %r" % fc)
-check([k for k, _, _, _ in fc][:2] == ["required", "talents"],
+check(fc and all(gr in ("warn", "bad") for _, gr in fc), "fails: Cira: only checks not green: %r" % fc)
+check([k for k, _ in fc][:2] == ["required", "talents"],
       "fails: in the panel's order, her two failing rules first: %r" % fc)
 c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'warn' end")
 half = fails(B)
 c.execute("PR.Grade = function() return 'good' end")
 none = fails(B)
 c.execute("PR.Grade = _G.SAVED_GRADE")
-check(half and abs(sum(o for _, _, o, _ in half) - 100) <= len(half) and all(abs(p * 2 - o) <= 1 for _, p, o, _ in half),
-      "fails: every check yellow: the shares make the 100, each keeps half: %r" % half)
+check(half and all(gr == "warn" for _, gr in half), "fails: every check orange: each listed orange: %r" % half)
 check(none == [], "fails: every check green: an empty list")
 check(fails(D) is None, "fails: no AllSet: none")
 # Cira's tooltip: the score, the heading, a line per failing check with "points / share"
@@ -150,18 +162,25 @@ dc = w.details(LEAD)
 TIP = g.PR.READINESS_TIP
 ABOUT = TIP.about.text
 phr = g.PR.ReadinessPhraseFor(score(C)).text
-# Holger's pick B (7 Dec 2026): the reasons, red, under "Not ready because of", then the orange rows under "Improve these"
-n_red = len([1 for _, _, _, gr in fc if gr == "bad"])
-check(tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Not ready because of"]
+# Holger's pick B (7 Dec 2026): the reasons, red, under "Fix these" (Holger, 7 Dec 2026; "Not ready because of" before),
+# then the orange rows under "Improve these"; a long value (the paper doll's slots) goes on over the next lines
+n_red = len([1 for _, gr in fc if gr == "bad"])
+n_more = len([l for l in tc if l.startswith("   ")])
+check(TIP.reasons == "Fix these" and tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Fix these"]
       and tc[4:6] == ["Required AddOns  %s" % dc["rows"]["System/AddOns"],
                       "Unspent talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
       and n_red == 2 and tc[6:8] == [" ", "Improve these"]
-      and tc[-2:] == [" ", ABOUT] and len(tc) == 8 + len(fc),
+      and tc[-2:] == [" ", ABOUT] and len(tc) == 8 + len(fc) + n_more,
       "tooltip: Cira: the phrase, Score, her two reasons, then the rows to improve, as the panel's rows, what it is: %r" % tc)
-check(ABOUT.startswith("How set this player is for a dungeon run: 100% when every row in their details panel is green. "
+check(ABOUT.startswith("How ready this player is for a dungeon run: 100% when every row in their details panel is green. "
                        "A red row makes them not ready."),
       "tooltip: the explanation says a red row makes the player not ready: %r" % ABOUT)
 fails_lines = tc[4:6] + tc[8:-2]
+equipment_line = [l for l in fails_lines if l.startswith("Equipment  ")]
+# the paper doll's slots have no row of their own: the Equipment line names them, its value going on over the next line
+fails_lines = [l for l in fails_lines if not l.startswith(("Equipment  ", "   "))]
+check(equipment_line and "Finger 1 empty" in equipment_line[0],
+      "tooltip: the paper doll's empty slots under Equipment: %r" % equipment_line)
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
 # panel colours yellow or red is a line
 LABEL_KEY = {"Required AddOns": "AddOns", "Equipment Condition": "Condition"}
@@ -178,7 +197,7 @@ c.execute("if GameTooltip.sc.OnHide then GameTooltip.sc.OnHide(GameTooltip) end"
 back = c.eval("GameTooltipTextLeft%d:GetFontObject() == GameTooltipText" % n_about)
 check(small and back, "tooltip: the explanation in the small font, the line back to the normal one after: %r %r"
       % (small, back))
-counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0}
+counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0 and x.id != "items"}
 red_rows = [x.key for x in g.PR.CHECKS.values() if x.id in counted and x.key
             and c.eval("PR.CheckGrade(%r, %r)" % (C, x.id)) in ("warn", "bad")]
 check(sorted(red_rows) == sorted(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0]) for l in fails_lines),
@@ -186,6 +205,7 @@ check(sorted(red_rows) == sorted(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0
 # Borin with every check green: the score alone
 c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'good' end")
 tb = phrase_tip(B)
+all_good = score(B)
 c.execute("PR.Grade = _G.SAVED_GRADE")
 check(tb == [g.PR.ReadinessPhraseFor(all_good).text, "Score  %d%%" % all_good, " ", ABOUT],
       "tooltip: nothing fails: the phrase, the score and what it is, no heading: %r" % tb)
@@ -244,10 +264,13 @@ for who in (B, C, w.guid(LEAD)):
         if ch.id == "pawn" or grade in (None, False):
             continue
         seen_ids.add(ch.id)
-        if ch.id == "items":        # no row: the paper doll's bars, red ones exactly while the check is red
-            reds = [sl for sl, x in d["doll"].items() if tuple(round(v, 2) for v in (x.get("barColor") or ())) == BAR_RGB["bad"]]
-            if bool(reds) != (grade == "bad"):
-                bad_rows.append((who, ch.id, grade, reds))
+        if ch.id == "items":        # no row: the paper doll's bars, red ones exactly while the check is red, and with
+            # none red, yellow ones exactly while it is orange (Holger, 7 Dec 2026: yellow bars are not green)
+            colours = [tuple(round(v, 2) for v in (x.get("barColor") or ())) for x in d["doll"].values()]
+            reds, yellows = colours.count(BAR_RGB["bad"]), colours.count(BAR_RGB["warn"])
+            empties = c.eval("PR.WearTotals(%r) and PR.WearTotals(%r).empty or 0" % (who, who))
+            if bool(reds) != (grade == "bad") or (not reds and not empties and bool(yellows) != (grade == "warn")):
+                bad_rows.append((who, ch.id, grade, reds, yellows))
             continue
         path = by_key.get(key)
         if not path:
@@ -271,21 +294,25 @@ red_rule_checks = sorted(ch.rule for ch in g.PR.CHECKS.values()
 check(viol == red_rule_checks == ["required-addons", "unspent-talent-points"],
       "checks: Cira's broken rules are her red checks that have a rule: %r %r" % (viol, red_rule_checks))
 # Framerate and Network are graded in the panel but count nothing (Holger, 7 Dec 2026): weight 0, never in the tooltip
-# The paper doll's items (7 Dec 2026) count nothing either: Condition counts the same items
-check({ch.id: ch.weight for ch in g.PR.CHECKS.values() if ch.weight == 0} == {"framerate": 0, "network": 0, "items": 0},
-      "checks: only Framerate, Network and the paper doll's items have no weight")
+# Since 7 Dec 2026 (Holger: "everything that can go red, needs to also go into the score (properly weighted of course)")
+# every check has a weight, in three tiers: 15 stops a run, 10 costs every pull, 5 the rest
+check({ch.id: ch.weight for ch in g.PR.CHECKS.values()} == {
+          "required": 15, "condition": 15, "talents": 10, "drinks": 10, "healthPotions": 10, "reagents": 10,
+          "buffFood": 10, "framerate": 5, "network": 5, "spells": 5, "bags": 5, "manaPotions": 5, "petFood": 5,
+          "items": 5, "pawn": 5},
+      "checks: every check has its weight, none 0: %r" % {ch.id: ch.weight for ch in g.PR.CHECKS.values()})
 
 # 8. Below level 10 (Holger's screenshot, 7 Dec 2026: a level 6 Rogue): Buff food and the potions have no grade, grey
-# in the panel and not in the tooltip; Plain food still counts
+# in the panel and not in the tooltip (no Plain food since 7 Dec 2026: no food is graded below level 10)
 c.execute("_G.SAVED_GET = PR.Get; PR.Get = function(g, k) if g == %r and k == 'game.level' then return 6 end "
           "return _G.SAVED_GET(g, k) end; PR.ForgetCheckGrades()" % C)
-low = {i: c.eval("PR.CheckGrade(%r, %r)" % (C, i)) for i in ("buffFood", "food", "healthPotions", "manaPotions", "talents")}
+low = {i: c.eval("PR.CheckGrade(%r, %r)" % (C, i)) for i in ("buffFood", "healthPotions", "manaPotions", "talents")}
 tl = phrase_tip(C)
 dl = w.details(LEAD)
 c.execute("PR.Get = _G.SAVED_GET; PR.ForgetCheckGrades()")
 check(low["buffFood"] is False and low["healthPotions"] is False and low["manaPotions"] is False
-      and low["talents"] is False and low["food"] in ("good", "warn", "bad"),
-      "level 6: no grade for buff food, potions and talents; plain food graded: %r" % low)
+      and low["talents"] is False,
+      "level 6: no grade for buff food, potions and talents: %r" % low)
 check(dl["bars"]["Consumables/Buff food"][2] == NEUTRAL_RGB and dl["bars"]["Consumables/Healing potions"][2] == NEUTRAL_RGB,
       "level 6: Buff food and Healing potions grey in the panel: %r" % {k: v for k, v in dl["bars"].items()
                                                                        if k.startswith("Consumables/")})
@@ -343,7 +370,7 @@ def red_or_not(who):
     hv_.sc.OnEnter(hv_)
     tip_ = [str(x) for x in gr.GameTooltip.lines.values()]
     hv_.sc.OnLeave(hv_); gr.GameTooltip.Hide(gr.GameTooltip)
-    named = tip_[4:tip_.index(" ", 4)] if "Not ready because of" in tip_ and " " in tip_[4:] else []
+    named = tip_[4:tip_.index(" ", 4)] if "Fix these" in tip_ and " " in tip_[4:] else []
     ok = bool(reds) == notready == phrase_red == bool(violations) == bool(named) and (look == "notready") == notready
     if ok and who != LEAD:
         gr.TICK()
@@ -363,11 +390,11 @@ check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in 
       "red means not ready: an empty red bar (0 left) is drawn in a dark shade of red, not black: %r" % _db["empties"])
 # The chat words for the new reasons: the value and the limit it breaks
 line = gr.PR.NotReadyText(gr.PR.NotReadyInfo(B_))
-check(line == "Buff food 0 (min. 5), Plain food 4 (min. 5), Healing potions 0 (min. 1), Finger 1 empty, Finger 2 empty, "
+check(line == "Buff food 0 (min. 5), Healing potions 0 (min. 1), Finger 1 empty, Finger 2 empty, "
       "Back empty", "red means not ready: the chat line names each red value with its limit: %r" % line)
 wr.post(LEAD)
 posted = [m for _, m, _ in wr.chat if "Borin" in m]
-check(posted == ["AllSet: Borin Stonehand: restock Buff food (0, min. 5), restock Plain food (4, min. 5), restock Healing "
+check(posted == ["AllSet: Borin Stonehand: restock Buff food (0, min. 5), restock Healing "
                  "potions (0, min. 1), fill Finger 1, Finger 2, Back."],
       "red means not ready: [Post to group] tells him what to do: %r" % posted)
 # The hover names every reason too (Holger's pick B, 7 Dec 2026), those that count nothing in the score as well: the
@@ -379,8 +406,8 @@ hv.sc.OnEnter(hv)
 btip = [str(x) for x in gr.GameTooltip.lines.values()]
 hv.sc.OnLeave(hv)
 gr.GameTooltip.Hide(gr.GameTooltip)
-at = btip.index("Not ready because of") if "Not ready because of" in btip else -1
-check(at == 3 and btip[at + 1:at + 5] == ["Buff food  0 left", "Plain food  4 left", "Healing potions  0 left",
+at = btip.index("Fix these") if "Fix these" in btip else -1
+check(at == 3 and btip[at + 1:at + 4] == ["Buff food  0 left", "Healing potions  0 left",
                                           "Equipment  Finger 1 empty, Finger 2 empty, Back empty"],
       "red means not ready: the hover names Borin's reasons, the empty slots as Equipment: %r" % btip)
 # One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red
@@ -400,3 +427,34 @@ cr.execute("_G.SAVED_PAWN = PR.Check('pawn').judge; PR.Check('pawn').judge = fun
            "PR.ForgetCheckGrades()")
 check(cr.eval("PR.CheckGrade(%r, 'pawn')" % B_) == "warn", "red means not ready: a check without a rule is never red")
 cr.execute("PR.Check('pawn').judge = _G.SAVED_PAWN; PR.ForgetCheckGrades()")
+
+# 12. Yellow item bars (Holger, 7 Dec 2026: "look at the equipment! its by far not green! how could it be 100%"):
+# an item whose bar is yellow makes the Equipment check orange, and the hover names it
+wy = World(talent_party())
+gy = wy.g(LEAD)
+gy.SlashCmdList.ALLSET("")
+wy.deliver()
+wy.run(5)
+cy, gby, By = wy.clients[LEAD], wy.g("Borin Stonehand"), wy.guid("Borin Stonehand")
+check([cy.eval("PR.Grade('problems', %d, %d)" % a) for a in ((0, 0), (0, 2), (1, 0), (1, 3))]
+      == ["good", "warn", "bad", "bad"], "items: no problem good, yellow items orange, red items or empty slots red")
+for v_ in gby.DURABILITY.values():
+    if v_:
+        v_[1] = v_[2]
+wy.now += 200
+wy.run(0)
+wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+wy.run(5)
+check(cy.eval("PR.WearTotals(%r).warns" % By) == 0, "items: every item repaired: none yellow")
+gby.DURABILITY[5][1] = int(gby.DURABILITY[5][2] * 0.4)
+wy.now += 200
+wy.run(0)
+wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+wy.run(5)
+warn_slots = [(e.slot, e.condition) for e in cy.eval("PR.ProblemSlots(%r, 'warn')" % By).values() if e.condition]
+red_slots = [e.slot for e in cy.eval("PR.ProblemSlots(%r)" % By).values() if e.condition]
+tipv = cy.eval("PR.ReadinessTipValue(%r, { key = 'items', grade = 'warn' })" % By)
+check(cy.eval("PR.WearTotals(%r).warns" % By) == 1 and warn_slots == [(5, 40)] and red_slots == []
+      and "Chest 40%" in tipv,
+      "items: a chest at 40%% durability is yellow: counted, named orange in the hover, not red: %r %r %r"
+      % (warn_slots, red_slots, tipv))
