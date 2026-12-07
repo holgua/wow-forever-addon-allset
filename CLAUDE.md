@@ -30,6 +30,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Trainer.lua` | The class trainer: saves each visit, reads and decodes the trainer and spells rows. |
 | `WeaponSkills.lua` | Reads and decodes the weapon skills row. |
 | `Quests.lua` | Reads and decodes the quests row (ready, in log, most) and the quest list row (each quest's ID and level, the last 5 turned in); keeps the turn-ins; quest difficulty. |
+| `Performance.lua` | Samples this client's framerate and network latency (skipping loading screens, AFK, secret values and a capped background), the `framerate` and `network` rows: Min, Avg, Max (5th, 50th, 95th percentile) over the last 15 min. |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`, `PR.PutRow`); stores, decides nothing; the only file that touches `PR.players`; `PR.KEYS`; read and write counts. |
 | `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache; rows that follow a change unasked. |
 | `Watch.lua` | The watch lease: while your details panel shows another player, their AllSet sends every change within 2 s (`W` messages, 75 s lease renewed every 30 s). |
@@ -45,7 +46,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `CharacterButton.lua` | The button on the character sheet that opens your own details panel. |
 | `CharacterTab.lua` | AllSet's side tab on the character window, below Forever's own. |
 | `TreePanel.lua` | The window the details panel is built from (`PR.NewTreePanel`, `PR.ModelPool`): categories, columns, bars, paper doll, side tabs, tooltips. |
-| `DetailsPanel.lua` | The details panel: header, AddOns, Talents, Bags, Consumables, Equipment with the paper doll, wear & tear, their tooltips. |
+| `DetailsPanel.lua` | The details panel: header, System (AddOns, Framerate, Network), Talents, Bags, Consumables, Equipment with the paper doll, wear & tear, their tooltips. |
 | `BagWindow.lua` | The bag window opened from a Bags row of the details panel. |
 | `TalentWindow.lua` | The talent window opened from the Unspent talent points row of the details panel: the player's three trees as the game draws them. |
 | `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` with every release: `PR.CHANGELOG` for the changelog window. Never edit by hand. |
@@ -70,7 +71,7 @@ There are no libraries. Players are matched by GUID.
 - **No redundancy.** Every piece of information appears once per chat line and once per panel category.
 - **Precision.** Every value is precise and every label says exactly what it is: "Location: Westfall (within 40 yd)", "Status: Offline for 28 min", "Drink 4 (min. 10)".
 - **Helpful and actionable.** Show information only if it changes what the leader does. Not shown: versions, update/query/inspect times, portrait, race, guild, spec. Agreed exceptions: an item's tooltip shows its item level (Holger, 3 Dec 2026); the changelog window (`/allset changelog`) is by version (Holger, 6 Dec 2026).
-- **Reliable location.** A key that appears for one player appears for every player, in the same place (Location and Status in the Player category for everyone; a row's status such as Checking or None where its value would be). Agreed exceptions: Drinks and Mana potions only with mana, Pet food only for hunters, the reagent rows only for classes with a reagent, the AddOns category is two rows, Required and Others, every add-on in their tooltips (Holger, 4 Dec 2026).
+- **Reliable location.** A key that appears for one player appears for every player, in the same place (Location and Status in the Player category for everyone; a row's status such as Checking or None where its value would be). Agreed exceptions: Drinks and Mana potions only with mana, Pet food only for hunters, the reagent rows only for classes with a reagent, the System category is three rows, AddOns, Framerate and Network, every add-on in the AddOns tooltip (Holger, 4 and 7 Dec 2026).
 - **There is no debug panel** (removed 6 Dec 2026, Holger: "i dont need the UI for cache and network"). Versions, times and fingerprints go into the sync report `/allset selftest` saves (`SyncReport.lua`), text for the developer, never on screen; facts only, no rule results.
 - **For an experienced leader.** No fixing advice, no explanations of add-on behaviour in the panel. Agreed exception: how Condition is worked out, the grey line in an item's tooltip and the charts on Shift (Holger, 3 and 4 Dec 2026).
 - **No window, no bar.** Badges and chat lines carry everything. There is no "Check again" button: the panel must always show the latest state.

@@ -251,29 +251,32 @@ check(row_.byName["dbm-statusbartimers"] == "L" and row_.byName["ace3"] == "L" a
 o_ = wa_.open(LEAD, "Borin Stonehand")
 wa_.run(3)          # let the first fingerprints settle
 da_ = wa_.details(LEAD)
-# AddOns as two rows (Holger's pick C, 4 Dec 2026): Required, a bar of the required add-ons loaded out of all of them
-# (AllSet and the leader's list), and Others, a count of the other main add-ons, loaded or not
-check(da_["rows"]["AddOns/Others"] == "7",
-      "addons: Others counts each other main add-on once (modules and libraries not, not loaded ones too): %r"
-      % da_["rows"]["AddOns/Others"])
-t_ = wa_.hover(LEAD, "AddOns/Others", 0)
-check(t_ is not None and t_[0] == ["Others", "Bagnon  10.2.4", "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21",
-                                   "Questie  9.5.1", "WeakAuras  Unknown", "Auctionator  Disabled", "Leatrix Plus  Out of date"],
-      "addons: hovering Others: each other add-on by its full title with its version, loaded ones first, the others "
-      "with their state, Unknown without a version: %r" % (t_ and t_[0],))
-check(t_[1][1] == (1, 1, 1) and t_[1][2] == (0.5, 0.5, 0.5) and t_[1][6] == (0.5, 0.5, 0.5),
-      "addons: the Others tooltip's versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
+# The System category's AddOns row (Holger, 7 Dec 2026; Required and Others, two rows, from 4 Dec 2026): a bar of the
+# required add-ons loaded out of all of them (AllSet and the leader's list); its tooltip lists them, then every other
+# main add-on under "Other AddOns"
+OTHERS_AT = 3       # the tooltip's lines: the title, AllSet, an empty line, "Other AddOns" (none required here)
+check(da_["rows"]["System/AddOns"] == "1 / 1" and "AddOns/Others" not in da_["rows"] and "System/Others" not in da_["rows"],
+      "addons: one AddOns row, no Others row: %r" % da_["rows"].get("System/AddOns"))
+t_ = wa_.hover(LEAD, "System/AddOns", 0)
+check(t_ is not None and t_[0][:OTHERS_AT + 1] == ["Required AddOns", "AllSet  1", " ", "Other AddOns"]
+      and t_[0][OTHERS_AT + 1:] == ["Bagnon  10.2.4", "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21",
+                                    "Questie  9.5.1", "WeakAuras  Unknown", "Auctionator  Disabled", "Leatrix Plus  Out of date"],
+      "addons: hovering AddOns: the required ones, then under Other AddOns each other main add-on once (modules and "
+      "libraries not) by its full title with its version, loaded ones first, the others with their state, Unknown "
+      "without a version: %r" % (t_ and t_[0],))
+check(t_[1][OTHERS_AT] == (1, 0.82, 0) and t_[1][OTHERS_AT + 1] == (1, 1, 1) and t_[1][OTHERS_AT + 2] == (0.5, 0.5, 0.5)
+      and t_[1][-1] == (0.5, 0.5, 0.5),
+      "addons: Other AddOns in gold, the versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
 start = len(wa_.sent)
-wa_.hover(LEAD, "AddOns/Required", 0); wa_.hover(LEAD, "AddOns/Others", 0); wa_.run(3)
+wa_.hover(LEAD, "System/AddOns", 0); wa_.run(3)
 check(not [m for m in kinds_sent(wa_, start) if is_kind(m, "K")],
-      "addons: hovering the rows asks for nothing: the versions are already here %r" % kinds_sent(wa_, start))
+      "addons: hovering the row asks for nothing: the versions are already here %r" % kinds_sent(wa_, start))
 # a player without AllSet
 wa_.open(LEAD, "Dax Ironfoot")
 d_ = wa_.details(LEAD)
-check(d_["rows"]["AddOns/Required"] == "Unknown" and d_["rows"]["AddOns/Others"] == "Unknown"
-      and "AddOns/Required" not in d_["bars"] and wa_.hover(LEAD, "AddOns/Required", 0) is None
-      and wa_.hover(LEAD, "AddOns/Others", 0) is None,
-      "addons: a player without AllSet: both keys in their place, Unknown, no bar, no tooltip")
+check(d_["rows"]["System/AddOns"] == "Unknown" and "System/AddOns" not in d_["bars"]
+      and wa_.hover(LEAD, "System/AddOns", 0) is None,
+      "addons: a player without AllSet: the key in its place, Unknown, no bar, no tooltip")
 # Required add-ons (Holger's pick C, 4 Dec 2026): AllSet ships with Pawn and Questie required. The bar is green when
 # every one is loaded, red otherwise; its tooltip lists them, AllSet first, versions in green, the state in orange
 pr = party()
@@ -290,36 +293,32 @@ check(wr_.look(LEAD, "Borin Stonehand") == "notready" and wr_.look(LEAD, "Cira M
 GREEN_BAR, RED_BAR = (0.5, 0.74, 0.29), (0.8, 0.22, 0.18)
 wr_.open(LEAD, "Borin Stonehand")
 d_ = wr_.details(LEAD)
-check(d_["rows"]["AddOns/Required"] == "2 / 3" and d_["bars"]["AddOns/Required"] == (2, 3, RED_BAR)
-      and d_["rows"]["AddOns/Others"] == "1",
-      "required: 2 of 3 loaded, a red bar two thirds full; Bagnon the one other: %r %r"
-      % (d_["rows"].get("AddOns/Required"), d_["bars"].get("AddOns/Required")))
-t_ = wr_.hover(LEAD, "AddOns/Required", 0)
-check(t_ is not None and t_[0] == ["Required", "AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
-                                   "Pawn  2.9.6", "Questie  Disabled"]
+check(d_["rows"]["System/AddOns"] == "2 / 3" and d_["bars"]["System/AddOns"] == (2, 3, RED_BAR),
+      "required: 2 of 3 loaded, a red bar two thirds full: %r %r"
+      % (d_["rows"].get("System/AddOns"), d_["bars"].get("System/AddOns")))
+t_ = wr_.hover(LEAD, "System/AddOns", 0)
+check(t_ is not None and t_[0] == ["Required AddOns", "AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
+                                   "Pawn  2.9.6", "Questie  Disabled", " ", "Other AddOns", "Bagnon  Unknown"]
       and t_[1][1] == (0.25, 0.9, 0.25) and t_[1][2] == (0.25, 0.9, 0.25) and t_[1][3] == (1, 0.6, 0.2),
-      "required in the tooltip: AllSet first, versions green, the state orange: %r" % (t_ and (t_[0], t_[1]),))
-t_ = wr_.hover(LEAD, "AddOns/Others", 0)
-check(t_ is not None and t_[0] == ["Others", "Bagnon  Unknown"], "Others: only the add-ons not required: %r" % (t_ and t_[0],))
+      "required in the tooltip: AllSet first, versions green, the state orange; then Bagnon, the one other, alone: %r"
+      % (t_ and (t_[0], t_[1]),))
 wr_.open(LEAD, "Arin Lightbringer")
 d_ = wr_.details(LEAD)
-check(d_["rows"]["AddOns/Required"] == "1 / 3" and d_["bars"]["AddOns/Required"] == (1, 3, RED_BAR)
-      and d_["rows"]["AddOns/Others"] == "None",
-      "required and missing: 1 / 3, no others: %r" % (d_["rows"],))
-t_ = wr_.hover(LEAD, "AddOns/Required", 0)
-check(t_ is not None and t_[0][2:] == ["Pawn  Missing", "Questie  Missing"] and t_[1][-1] == (1, 0.6, 0.2),
-      "required and missing in the tooltip, orange: %r" % (t_ and (t_[0], t_[1]),))
-t_ = wr_.hover(LEAD, "AddOns/Others", 0)
-check(t_ is not None and t_[0] == ["Others", "None"], "Others with none: None: %r" % (t_ and t_[0],))
+check(d_["rows"]["System/AddOns"] == "1 / 3" and d_["bars"]["System/AddOns"] == (1, 3, RED_BAR),
+      "required and missing: 1 / 3: %r" % (d_["rows"],))
+t_ = wr_.hover(LEAD, "System/AddOns", 0)
+check(t_ is not None and t_[0][2:4] == ["Pawn  Missing", "Questie  Missing"] and t_[1][3] == (1, 0.6, 0.2)
+      and t_[0][-2:] == ["Other AddOns", "None"],
+      "required and missing in the tooltip, orange; no others: None: %r" % (t_ and (t_[0], t_[1]),))
 wr_.set_required(LEAD, ["Questie"]); wr_.run(1)
 d_ = wr_.details(LEAD)
-check(d_["rows"]["AddOns/Required"] == "1 / 2" and d_["rows"]["AddOns/Others"] == "None",
-      "the bar follows the leader's list at once: %r" % (d_["rows"],))
+check(d_["rows"]["System/AddOns"] == "1 / 2", "the bar follows the leader's list at once: %r" % (d_["rows"],))
 wr_.open(LEAD, "Cira Moonwhisper")
 d_ = wr_.details(LEAD)
-check(d_["rows"]["AddOns/Required"] == "2 / 2" and d_["bars"]["AddOns/Required"] == (2, 2, GREEN_BAR)
-      and d_["rows"]["AddOns/Others"] == "1",
-      "all required loaded: a full green bar; an add-on no longer required counts as another: %r" % (d_["rows"],))
+t_ = wr_.hover(LEAD, "System/AddOns", 0)
+check(d_["rows"]["System/AddOns"] == "2 / 2" and d_["bars"]["System/AddOns"] == (2, 2, GREEN_BAR)
+      and t_ is not None and t_[0][-1] == "Pawn  Unknown",
+      "all required loaded: a full green bar; an add-on no longer required is listed with the others: %r" % (t_ and t_[0],))
 check(lua_list(saved(gr_, "requiredRemoved")) == ["Pawn"] and saved(gr_, "requiredAdded") is None,
       "the leader's change is saved as a change to the defaults: Pawn taken out")
 w_fresh = World([dict(party()[0], required=None)])
@@ -364,18 +363,15 @@ check(own_ == "AllSet:L,Auctionator:L=11.0.4,Details:L:Details! Damage Meter,For
       "addons: a folder named after another add-on and then a capital letter is part of it (QuestieDB, "
       "MacroManagerData; not Pawnshop), a version in the title goes to the version, not the title: %s" % own_)
 wc_.open(LEAD, "Borin Stonehand")
-check(wc_.details(LEAD)["rows"]["AddOns/Others"] == "7",
-      "addons: the screenshot's add-ons, each once, Pawn and Questie required, not among the others: %r"
-      % wc_.details(LEAD)["rows"]["AddOns/Others"])
-t_ = wc_.hover(LEAD, "AddOns/Others", 0)
-check(t_ is not None and t_[0][1:] == ["Auctionator  11.0.4", "Details! Damage Meter  Unknown", "Forever Buffed  Unknown",
-                                       "ForeverMail  Unknown", "MacroManager  1.3.2", "Pawnshop  Unknown",
-                                       "PRR: Professions Recipes Reagents  Unknown"],
-      "addons: the Others tooltip has each one's full title and its version: %r" % (t_ and t_[0],))
-t_ = wc_.hover(LEAD, "AddOns/Required", 0)
-check(t_ is not None and t_[0][1:] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
-                                       "Pawn  Unknown", "Questie  v12.17.1"],
-      "addons: the Required tooltip, the version from Questie's title too: %r" % (t_ and t_[0],))
+t_ = wc_.hover(LEAD, "System/AddOns", 0)
+check(t_ is not None and t_[0][1:4] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
+                                        "Pawn  Unknown", "Questie  v12.17.1"],
+      "addons: the AddOns tooltip's required ones, the version from Questie's title too: %r" % (t_ and t_[0],))
+check(t_ is not None and t_[0][4:] == [" ", "Other AddOns", "Auctionator  11.0.4", "Details! Damage Meter  Unknown",
+                                       "Forever Buffed  Unknown", "ForeverMail  Unknown", "MacroManager  1.3.2",
+                                       "Pawnshop  Unknown", "PRR: Professions Recipes Reagents  Unknown"],
+      "addons: the screenshot's add-ons under Other AddOns, each once by its full title with its version, Pawn and "
+      "Questie required, not among the others: %r" % (t_ and t_[0],))
 # The owner's AllSet groups its add-ons and takes versions out of titles: the client that shows the row takes it as
 # sent (QuestieDB without ">N" is a main add-on of its own, a title stays whole)
 old_ = wc_.clients[LEAD].eval(

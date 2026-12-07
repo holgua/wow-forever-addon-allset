@@ -234,12 +234,13 @@ function PR.ForgetShared(guid)
 end
 
 -- Whether a hello or F message announces a row the player changed (a reload, an add-on turned on) that isn't a
--- frequent item (bags change with every loot, durability with every death). Writes nothing.
+-- frequent item (bags change with every loot, durability with every death) or a heartbeat item (framerate and network
+-- change with every update). Writes nothing.
 local function AnnouncesChange(guid, fps)
     if not PR.hasChecked or type(fps) ~= "table" then return false end
     for name, fp in pairs(fps) do
         local e, item = PR.Peek(guid, name), PR.ITEM_BY_NAME[name]
-        if e and e.fp and e.fp ~= fp and not (item and item.frequent) then return true end
+        if e and e.fp and e.fp ~= fp and not (item and (item.frequent or item.beat)) then return true end
     end
     return false
 end
@@ -287,8 +288,11 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             local r = hello and PR.SyncRecord(guid, item.name)
             if r and not (r.coveredAt and GetTime() - r.coveredAt < ASK_AGAIN) then r.askedFp = nil end
             -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept,
-            -- like every row, only on a client that shows something.
-            if fp and item.inline and PR.hasChecked and PR.PutRow(guid, item.name, fp, fp, "network") then
+            -- like every row, only on a client that shows something. A heartbeat item's new value (framerate,
+            -- network) judges nothing, so it isn't the row a chat line waits for (PR.OnRowArrived): with a reload's
+            -- hello it would take that line's turn before the add-ons row came.
+            if fp and item.inline and PR.hasChecked and PR.PutRow(guid, item.name, fp, fp, "network")
+               and not item.beat then
                 arrived = true
             end
             -- The row came before the message that announces it (messages overtake each other, or the owner sent it

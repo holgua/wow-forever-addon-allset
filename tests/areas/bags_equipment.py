@@ -205,8 +205,8 @@ for _ in range(40):                              # read again 1 s later, then th
 e36 = gl36.PR.CacheEntry(B36, "equipment")
 check(gl36.PR.RowStatus(B36, "equipment") == "pending" and e36.heard != e36.fp,
       "stale while revalidate: setup, the new fingerprint is heard and the row isn't here yet")
-mid36 = w36.details(LEAD)
-check(mid36["groups"] == before36["groups"] and mid36["doll"] == before36["doll"] and mid36["bars"] == before36["bars"]
+mid36 = w36.details(LEAD)        # (System aside: Borin's framerate and network came in meanwhile, as they should)
+check(mid36["groups"][1:] == before36["groups"][1:] and mid36["doll"] == before36["doll"] and mid36["bars"] == before36["bars"]
       and "Checking..." not in str(mid36["rows"]),
       "stale while revalidate: the details panel keeps the paper doll and bars held while the new row arrives: %r"
       % mid36["groups"])
@@ -684,7 +684,7 @@ d41, c41 = consumables41("Hana Swiftwind")
 check(c41.get("Pet food") == "10 left" and "Consumables/Pet food" in d41["bars"],
       "details: a Hunter's Pet food row, a bar of what the pet still likes (both meats): %r" % c41)
 d41, c41 = consumables41("Pip Ashwick")
-NEUTRAL41 = d41["bars"]["AddOns/Others"][2]      # no grade: the colour of the Others bar
+NEUTRAL41 = (0.224, 0.263, 0.29)      # no grade: gun metal (the Others bar's colour, read from it until 7 Dec 2026)
 check(d41["rows"].get("Talents/Unspent talent points") == "None before level 10",
       "details: below level 10 the talents row says there are none yet: %r" % d41["rows"].get("Talents/Unspent talent points"))
 check(d41["bars"]["Consumables/Healing potions"][2] == NEUTRAL41 and d41["bars"]["Consumables/Mana potions"][2] == NEUTRAL41,

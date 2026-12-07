@@ -790,6 +790,26 @@ UnitIsConnected = function(u) return Field(u, "online") end
 UnitLevel = function(u) if Hidden(u) then return SECRET end return Field(u, "level") or 20 end
 UnitGroupRolesAssigned = function(u) return Field(u, "role") or "NONE" end
 UnitIsAFK = function(u) return Field(u, "afk") end
+-- Framerate and world latency (Performance.lua): FPS and LATENCY a number, or a list taken in turn, one per call, "secret"
+-- for a secret value; FPS_MISSING and NET_MISSING: the game has no such function. CVARS: the game's options AllSet reads
+-- (the background framerate cap, on at 30 as the game's default). MOVING: the player's character runs.
+FPS, LATENCY = FPS or 60, LATENCY or 80
+local perfTurn = {}
+local function PerfValue(name, v)
+    if type(v) == "table" then
+        perfTurn[name] = (perfTurn[name] or 0) % #v + 1
+        v = v[perfTurn[name]]
+    end
+    if v == "secret" then return SECRET end
+    return v
+end
+if not FPS_MISSING then GetFramerate = function() return PerfValue("fps", FPS) end end
+if not NET_MISSING then GetNetStats = function() return 0.5, 0.2, 40, PerfValue("ms", LATENCY) end end
+CVARS = CVARS or { useMaxFPSBk = "1", maxFPSBk = "30" }
+C_CVar = { GetCVar = function(name) return CVARS[name] end }
+GetCVar = C_CVar.GetCVar
+GetUnitSpeed = function(u) if u == "player" and MOVING then return 7, 7, 4.5, 4.7 end return 0, 7, 4.5, 4.7 end
+UnitAffectingCombat = function(u) return u == "player" and COMBAT == true end
 UnitIsDND = function(u) return Field(u, "dnd") end
 UnitIsDead = function(u) return Field(u, "dead") end
 UnitIsGhost = function(u) return Field(u, "ghost") end

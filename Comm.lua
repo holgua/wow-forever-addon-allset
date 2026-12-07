@@ -151,11 +151,17 @@ local function NameOfKey(key) local item = key and PR.ITEM_BY_KEY[key]; return i
 -- Fingerprints (protocol 3): queries and hellos carry every item, F messages only those changed since they were last
 -- sent; what doesn't fit in one message follows in F messages, so no message is over 255 bytes.
 local announced = {}       -- [item name] = the fingerprint or inline value last sent in a Q, H or F message
+-- changedOnly (an F message): the items whose fingerprint changed since they were last sent; a heartbeat item's
+-- (framerate, network) only while a group member's details panel shows this player, else it waits for the next hello
 local function OwnList(changedOnly)
     local list = {}
+    local watched
     for _, item in ipairs(PR.ITEMS) do
         local fp = PR.OwnRow(item.name).fp
-        if fp and (not changedOnly or announced[item.name] ~= fp) then list[#list + 1] = { item.name, fp } end
+        if fp and (not changedOnly or announced[item.name] ~= fp) then
+            if changedOnly and item.beat and watched == nil then watched = PR.Watched and PR.Watched() or false end
+            if not (changedOnly and item.beat and not watched) then list[#list + 1] = { item.name, fp } end
+        end
     end
     return list
 end

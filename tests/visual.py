@@ -109,6 +109,14 @@ def run(ns):
     p[0]["quests"] = [(135, 18, False), (153, 18, True), (103, 19, False), (151, 15, False), (9, 14, False),
                       (147, 21, False), (116, 16, False), (176, 24, False), (38, 13, False), (36, 12, False),
                       (22, 12, False)]
+    # Framerate and network (Holger, 7 Dec 2026): Borin's framerate drops in a fight and his latency spikes once, Cira's
+    # machine is slow and far away; yours is the fake client's steady 60 fps and 80 ms. One value per read: a framerate
+    # each second, a latency each 30 s.
+    p[1]["fps"] = [60, 58, 61, 57, 41, 12, 9, 22, 48, 60, 59, 44]
+    p[1]["latency"] = [62, 85, 90, 85, 310]
+    p[1]["cvars"] = {"useMaxFPSBk": "0"}       # no background cap: his dips count though the fake player sits still
+    p[2]["fps"] = [24, 26, 22, 28, 25, 19]
+    p[2]["latency"] = [180, 220, 250]
     w = World(p)
     for who, done in (("Cira Moonwhisper", "{ id = 65, level = 17, at = GetServerTime() - 75 }, "
                                            "{ id = 12, level = 16, at = GetServerTime() - 260 }"),
@@ -127,6 +135,7 @@ def run(ns):
             { name = "Entangling Roots", rank = "Rank 2", level = 18, cost = 2000 },
             { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } })""")
     settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])
+    w.run(150)          # framerate and latency samples over 2.5 min, and the hellos that bring them
     g = w.g(LEAD)
     c = w.clients[LEAD]
 
@@ -191,14 +200,16 @@ def run(ns):
         add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Borin Stonehand")
-    # AddOns (Holger's pick C, 4 Dec 2026): the Required bar and the Others count, each with a tooltip
-    for row, part, sid, what in (("AddOns/Required", "bar", "addons-required", "Required bar, each required add-on"),
-                                 ("AddOns/Others", 0, "addons-others", "Others row, each other add-on's version")):
+    # System (Holger, 7 Dec 2026): the AddOns bar, its tooltip the required add-ons and every other one; Framerate and
+    # Network, their tooltips Min, Avg and Max
+    for row, part, sid, what in (("System/AddOns", "bar", "addons", "AddOns bar, the required add-ons and the others"),
+                                 ("System/Framerate", 0, "framerate", "Framerate, Min, Avg and Max"),
+                                 ("System/Network", 0, "network", "Network, Min, Avg and Max")):
         details(w, LEAD, "Borin Stonehand")
         if g.DEBUG_HOVER(row, part, "AllSetDetailsPanel", True) is None:
             ok(False, "the details panel's %s row has a tooltip" % row)
         else:
-            add("tooltip-" + sid, "Tooltip: Borin's AddOns %s" % what, tooltip(w, LEAD))
+            add("tooltip-" + sid, "Tooltip: Borin's %s" % what, tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
     # The bag window (Holger, 4 Dec 2026): a click on Borin's Bags row, then on his Reagent Bag row
     details(w, LEAD, "Borin Stonehand")
@@ -539,8 +550,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
        "/allset selftest: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     # every bar read: the AddOns Required "0 / 4", the Weapon skills "2 / 7" and the Others count were passed unread
-    # until 6 Dec 2026; the Quest log "0 ready, 0 / 35" since 7 Dec 2026
-    ok(any(l.startswith("Pass ") and "Details panel: 12 bars, each as full as its number says" in l for l in lines)
+    # until 6 Dec 2026; the Quest log "0 ready, 0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026)
+    ok(any(l.startswith("Pass ") and "Details panel: 11 bars, each as full as its number says" in l for l in lines)
        and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
        "/allset selftest: every bar of the details panel read and in its colour %r" % [l for l in lines if "bar" in l])
     ok(any(l.startswith("Pass ") and "3D character: on screen through 4 redraws, never hidden" in l for l in lines),
@@ -561,6 +572,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass Probe, the sender name of your own whisper:") for l in lines)
        and any(l.startswith("Pass Probe, slots with durability:") for l in lines),
        "/allset selftest: probes the game %r" % [l for l in lines if "Probe" in l])
+    ok(any(l.startswith("Pass Framerate and network:") for l in lines),
+       "/allset selftest: reads the framerate and network %r" % [l for l in lines if "Framerate" in l])
     c.execute("SHOT_FAILS = 1")
     out = selftest()
     ok(any(l.startswith("Fail Screenshots: 1 of ") and l.endswith(" not taken") for l in out),

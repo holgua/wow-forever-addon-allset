@@ -33,7 +33,7 @@ PR.READINESS_PHRASES = {
 -- Each check's weight. A check that doesn't apply to a player (no mana, not a hunter, no reagent class, below level
 -- 10 for talents) or isn't known leaves the total. Not counted, so nothing counts twice and nothing counts a leader
 -- would not act on: Buff food (Plain food counts it), empty slots (Condition counts them), Weapon skills (never red),
--- Others (no target), special bags.
+-- special bags, Framerate and Network (nothing a player sets up for the run).
 PR.READINESS_WEIGHTS = {
     required = 15, talents = 10, condition = 20, reagents = 5,
     bags = 10, food = 10, drinks = 10, healthPotions = 5, manaPotions = 5, petFood = 5,

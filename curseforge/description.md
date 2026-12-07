@@ -31,7 +31,7 @@ Click the AllSet button on the minimap, or the AllSet tab on your character wind
 
 - **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.
-- **AddOns:** whether Pawn and Questie are running, and what else they use.
+- **System:** whether Pawn and Questie are running and what else they use, and their framerate and network latency over the last 15 minutes: lowest, typical and highest.
 - **Consumables:** food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.
 - **Bags:** free slots in each kind of bag. Click to see what's inside.
 - **Quests:** how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your language, and the last quests they turned in: at the quest giver you see who still has to hand one in.

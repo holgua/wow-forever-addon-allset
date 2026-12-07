@@ -41,6 +41,7 @@ read_globals = {
     "GetNumGroupMembers", "GetNumSubgroupMembers", "GetTime", "InCombatLockdown", "IsInGroup", "IsInRaid",
     "LE_PARTY_CATEGORY_INSTANCE", "RAID_CLASS_COLORS", "SendChatMessage", "UIParent", "UISpecialFrames",
     "UnitClass", "UnitFactionGroup", "UnitExists", "UnitGUID", "UnitGroupRolesAssigned", "UnitIsAFK",
+    "GetFramerate", "GetNetStats", "C_CVar", "GetCVar", "GetUnitSpeed", "UnitAffectingCombat", "UnitCastingInfo", "UnitChannelInfo",
     "UnitIsConnected", "UnitIsDND", "UnitIsDead", "UnitIsGhost", "UnitIsVisible", "UnitIsUnit", "UnitLevel", "UnitName",
     "hooksecurefunc", "issecretvalue", "tinsert", "GetCursorPosition", "GetMinimapShape", "Minimap",
     "GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceLevelReq", "GetTrainerServiceCost",
