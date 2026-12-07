@@ -297,3 +297,13 @@ for _path in filter(None, _tracked):
         _test_names |= set(_name_re.findall(open(os.path.join(REPO, _path), encoding="utf-8").read()))
 check(_test_names and _test_names <= MADE_UP_NAMES, "privacy: every character name in the tests is a made-up one",
       "not on MADE_UP_NAMES in tests/areas/repo_checks.py: %s" % sorted(_test_names - MADE_UP_NAMES))
+
+# The Release workflow tests the changelog the tag will hold (7 Dec 2026: 204-beta was tagged, then its release run's
+# tests failed on its own changelog, so it was tagged but never shipped): its version job writes the release notes,
+# then runs the tests, then commits, tags and pushes
+_rel = open(os.path.join(REPO, ".github", "workflows", "release.yml"), encoding="utf-8").read()
+_ver = _rel[_rel.index("\n  version:"):_rel.index("\n  release:")]
+_at = [_ver.find(s) for s in ('release_notes.py release "$next"', "python tests/run_tests.py", 'git tag "$next"',
+                              "git push --atomic")]
+check(-1 not in _at and _at == sorted(_at),
+      "release workflow: the release notes are written before the tests, and nothing is tagged or pushed before them: %r" % _at)
