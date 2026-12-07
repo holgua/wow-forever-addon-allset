@@ -170,8 +170,10 @@ local agree = {}
 -- potions red on the panel, missing from the hover): the phrase as its title, the score in the phrase's colour; under
 -- it, after an empty line and the heading (PR.READINESS_TIP.heading), every row the panel draws yellow or red, by its
 -- key (or the hover's longer label for it, PR.READINESS_TIP.labels), with its value as the panel shows it and in its
--- colour, and nothing else. Not listed: rows whose check counts for nothing (weight 0 in PR.CHECKS: Framerate and Network). Listed
--- without a row: Pawn upgrades (its value the slots' names, Checks.lua).
+-- colour, and nothing else. Since Holger's pick B (7 Dec 2026) in two blocks: every red row under the reasons heading
+-- (PR.READINESS_TIP.reasons), weight or not, and the orange ones under the heading; an orange row whose check counts
+-- for nothing (weight 0 in PR.CHECKS: Framerate and Network) is not listed. Listed without a row: Pawn upgrades and the
+-- paper doll's items ("Equipment", the slots' names, Checks.lua).
 local function Weightless(key)
     for _, c in ipairs(PR.CHECKS or {}) do if c.key == key and c.weight == 0 then return true end end
     return false
@@ -194,17 +196,33 @@ function agree.readiness(ctx, Fault)
     end
     local listed = {}
     local from = at + 1
-    if lines[from] and not lines[from].left:find("%S") and lines[from + 1] and lines[from + 1].right then
-        Fault("the failing rows have no heading")
-    elseif lines[from] and not lines[from].left:find("%S") and lines[from + 1] and lines[from + 1].left == tip.heading then
-        for _, ln in ipairs(Block(lines, from + 1)) do
-            listed[keyOf[ln.left] or ln.left] = { grade = GradeOf(ln.rc), value = ln.right or "", text = ln.left }
+    -- the blocks after the score: an empty line, a heading, the rows (Holger's pick B, 7 Dec 2026: the reasons, red,
+    -- under tip.reasons, then the orange rows under tip.heading)
+    while lines[from] and not lines[from].left:find("%S") and lines[from + 1] do
+        local head = lines[from + 1].left
+        if lines[from + 1].right then Fault("the failing rows have no heading"); break end
+        if head ~= tip.reasons and head ~= tip.heading then break end
+        local block, last = Block(lines, from + 1), nil
+        for _, ln in ipairs(block) do
+            local g = GradeOf(ln.rc)
+            if not ln.left:find("%S") and last then          -- a long value goes on over the next lines (Equipment)
+                last.value = last.value .. ", " .. (ln.right or "")
+                if g ~= last.grade then Fault(("\"%s\" goes on in another colour"):format(last.text)) end
+            else
+            if (head == tip.reasons) ~= (g == "bad") then
+                Fault(("\"%s\" is %s under \"%s\""):format(ln.left, Word(g), head))
+            end
+            last = { grade = g, value = ln.right or "", text = ln.left }
+            listed[keyOf[ln.left] or ln.left] = last
+            end
         end
+        from = from + 2 + #block
     end
     for _, row in ipairs(ctx.rows or {}) do
         local g = GradeOf(row.color)
         local l = listed[row.key]
-        if (g == "warn" or g == "bad") and not l and not Weightless(row.key) then
+        -- every red row is a reason, weight or not; an orange one only when it counts in the score
+        if (g == "bad" or (g == "warn" and not Weightless(row.key))) and not l then
             Fault(("%s is %s on the panel (%s) but not in it"):format(row.key, Word(g), row.text))
         elseif l then
             l.row = true
@@ -214,6 +232,10 @@ function agree.readiness(ctx, Fault)
                 Fault(("%s is \"%s\" on the panel, \"%s\" in it"):format(row.key, row.text, l.value))
             end
         end
+    end
+    local items = PR.Check and PR.Check("items")
+    for key, l in pairs(listed) do
+        if not l.row and items and key == items.key then l.row = true end    -- the paper doll's slots: no row
     end
     local pawn = PR.Check and PR.Check("pawn")
     for key, l in pairs(listed) do

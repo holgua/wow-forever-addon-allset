@@ -593,16 +593,28 @@ end
 -- grade's colour ("Buff food  0 left"), its key as the panel's row says it, or longer where the hover has no category
 -- to say it (Required AddOns, Equipment Condition). Pawn upgrades have no row: the slots the arrows are on. Last, in
 -- small grey type, what Readiness is. Above or beside the window, never over its header (TreePanel.lua).
+-- Two groups since red came to mean not ready (Holger's pick B, 7 Dec 2026): first, under "Not ready because of" in red,
+-- every red check, those that count nothing in the score too (Framerate, Network, the paper doll's items as
+-- "Equipment": "Wrists 12%, Legs empty"); then, under "Improve these", the orange ones.
 local READINESS_TIP = {
+    reasons = "Not ready because of",
     heading = "Improve these",
-    labels = { required = "Required AddOns", condition = "Equipment Condition" },
+    labels = { required = "Required AddOns", condition = "Equipment Condition", items = "Equipment" },
     about = { text = "How set this player is for a dungeon run: 100% when every row in their details panel is green. "
-        .. "Each orange or red row above takes some away, the important ones more.", w = 240 },
+        .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more; "
+        .. "Framerate, Network and Equipment don't count in it.", w = 240 },
 }
 PR.READINESS_TIP = READINESS_TIP
 -- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
 -- without one); for Pawn upgrades the slots with an arrow
 function PR.ReadinessTipValue(guid, f)
+    if f.key == "items" then            -- the paper doll's red slots, as the rule names them: "Wrists 12%, Legs empty"
+        local v, names = PR.Violation(guid, "items"), {}
+        for _, e in ipairs(v and v.slots or {}) do
+            names[#names + 1] = PR.SlotName(e.slot) .. (e.condition and (" " .. e.condition .. "%") or " empty")
+        end
+        return table.concat(names, ", ")
+    end
     if f.key == "pawn" then
         local up, names = PR.Row(guid, "pawn"), {}
         for slot = 1, 19 do
@@ -632,6 +644,9 @@ if GameTooltip and GameTooltip.HookScript then
     GameTooltip:HookScript("OnHide", READINESS_TIP.about.Restore)
     GameTooltip:HookScript("OnTooltipCleared", READINESS_TIP.about.Restore)
 end
+READINESS_TIP.groups = { { key = "reasons", red = true }, { key = "heading", red = false } }
+READINESS_TIP.gold = { 1, 0.82, 0 }
+READINESS_TIP.perLine = 3
 local function ReadinessTooltip(guid)
     local T, ABOUT = GameTooltip, READINESS_TIP.about
     local score = PR.Readiness(guid)
@@ -641,13 +656,30 @@ local function ReadinessTooltip(guid)
     T:SetText(phrase.text, c[1], c[2], c[3])
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
     local fails = PR.ReadinessFails(guid)
-    if fails and fails[1] then
-        T:AddLine(" ")
-        T:AddLine(READINESS_TIP.heading, 1, 0.82, 0)
-        for _, f in ipairs(fails) do
-            local fc = PR.GRADE_TEXT[f.grade]
-            T:AddDoubleLine(READINESS_TIP.labels[f.key] or PR.CheckKey(guid, f.check), PR.ReadinessTipValue(guid, f) or "",
-                            1, 1, 1, fc[1], fc[2], fc[3])
+    -- the reasons (red) first, then what only lowers the score (orange)
+    for _, group in ipairs(READINESS_TIP.groups) do
+        local headed = false
+        for _, f in ipairs(fails or {}) do
+            if (f.grade == "bad") == group.red then
+                if not headed then
+                    T:AddLine(" ")
+                    local hc = group.red and PR.GRADE_TEXT.bad or READINESS_TIP.gold
+                    T:AddLine(READINESS_TIP[group.key], hc[1], hc[2], hc[3])
+                    headed = true
+                end
+                local fc = PR.GRADE_TEXT[f.grade]
+                local label = READINESS_TIP.labels[f.key] or PR.CheckKey(guid, f.check)
+                -- a long value (the paper doll's slots) goes on over the next lines, three names to a line
+                local parts, n = {}, 0
+                for part in ((PR.ReadinessTipValue(guid, f) or "") .. ", "):gmatch("(.-), ") do
+                    n = n + 1
+                    local at = math.ceil(n / READINESS_TIP.perLine)
+                    parts[at] = parts[at] and (parts[at] .. ", " .. part) or part
+                end
+                for i, text in ipairs(parts[1] and parts or { "" }) do
+                    T:AddDoubleLine(i == 1 and label or " ", text, 1, 1, 1, fc[1], fc[2], fc[3])
+                end
+            end
         end
     end
     T:AddLine(" ")
