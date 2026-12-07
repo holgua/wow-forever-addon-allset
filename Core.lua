@@ -942,7 +942,9 @@ function PR.SendChangesSoon(quick)
     local wait = frequentSentAt + (quick and QUICK_EVERY or FREQUENT_EVERY) - GetTime()
     if wait <= 0 then SendFrequent() else PR.Later(quick and "quickSend" or "frequentSend", wait, SendFrequent) end
 end
-local function FoodStillPending() if PR.FoodPending() then QueueFrequent() end end
+-- An item in the bags not loaded yet, or a row held while the game hides its values
+local function Pending() return PR.FoodPending() or PR.OwnRowsHeld() end
+local function FoodStillPending() if Pending() then QueueFrequent() end end
 local function RefreshFrequent()
     local changed, quick = PR.RefreshFrequentRows()
     if changed then
@@ -950,7 +952,7 @@ local function RefreshFrequent()
         PR.SendChangesSoon(quick or (PR.Watched and PR.Watched()))
         Changed()
     end
-    if not PR.FoodPending() then
+    if not Pending() then
         pendingTries = 0
     elseif pendingTries < PENDING_TRIES and PR.Later("foodPending", PENDING_EVERY, FoodStillPending) then
         pendingTries = pendingTries + 1
@@ -998,7 +1000,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif PET_EVENTS[event] then
         if a1 == PET_EVENTS[event] and select(2, UnitClass("player")) == "HUNTER" then QueueFrequent() end
     elseif event == "ITEM_DATA_LOAD_RESULT" then
-        if PR.FoodPending() then QueueFrequent() end
+        if Pending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then
         if event == "PLAYER_LEVEL_UP" then QueueFrequent() end   -- which food and drink fit the level
         if PR.Reached("loggedIn") then PR.Later("talentRows", 1, RefreshTalents) end

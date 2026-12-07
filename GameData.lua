@@ -4,6 +4,8 @@
 local _, ns = ...
 local PR = ns.PR
 
+PR.RECENT_TURN_INS = 5          -- the quests turned in that a player's AllSet keeps and sends, the latest first
+
 -- Weapon skills, Shield and Dual Wield too, in the weaponSkills row's bit order (WeaponSkills.lua): a later AllSet
 -- that adds one takes a new key. code (on the panel's side), name, proficiency spell (Classic's IDs, to check in
 -- game), cost in copper at a weapon master: 10s each, Polearms 1g from level 20; Wands come with the class (Mage,

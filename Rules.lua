@@ -109,7 +109,15 @@ function PR.RuleSettings(name)
     return rule.settings
 end
 
--- A rule's default setting (Settings.lua reads the durability minimum's from here)
+-- The settings that belong to the rules get their meaning from here (Settings.lua names no file above it): which rule
+-- names rulesOff accepts, and the durability minimum's default
+PR.SettingFrom("rulesOff", { known = function(name)
+    local r = BY_NAME[name]
+    return r ~= nil and r.settings ~= nil and r.settings.enabled ~= nil
+end })
+PR.SettingFrom("durabilityMin", { default = function() return PR.RuleDefault("durability", "min") end })
+
+-- A rule's default setting
 function PR.RuleDefault(name, setting)
     local rule = BY_NAME[name]
     return rule and rule.settings and rule.settings[setting]
@@ -127,6 +135,18 @@ function PR.SaveRequired(names)
     for _, n in ipairs(names) do if not isDefault[n] then added[#added + 1] = n end end
     PR.SetSetting("requiredAdded", added)
     PR.SetSetting("requiredRemoved", removed)
+end
+
+-- The list changed: the rule judges the rows this client already holds again; nothing is sent
+PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns rows know to count again
+
+-- Replace the required list (folder names); for the config UI to come, and the tests. Only saves and says so: what
+-- follows from a changed rule is Core.lua's (PR.RulesChanged). Moved here from AddOns.lua (7 Dec 2026, layers review
+-- F6: the leader's list is the rules', not the add-on reader's).
+function PR.SetRequired(names)
+    PR.SaveRequired(names)
+    PR.requiredStamp = PR.requiredStamp + 1
+    PR.RulesChanged()
 end
 
 -- Switch a rule that has an "enabled" setting on or off for this leader (saved)

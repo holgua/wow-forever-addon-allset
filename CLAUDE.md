@@ -35,8 +35,8 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache; rows that follow a change unasked. |
 | `Watch.lua` | The watch lease: while your details panel shows another player, their AllSet sends every change within 2 s (`W` messages, 75 s lease renewed every 30 s). |
 | `Game.lua` | The only file that reads what the game shows about a member (name, class, level, zone, status, health and mana maxima, item names and icons) into the cache. |
-| `AddOns.lua` | This client's add-on states, the addons row (every add-on, grouped) read and decoded, and `PR.SetRequired` for the required list (no command; a config UI comes later); the chat wording is in `Core.lua`. |
-| `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; reads only the cache; the weapon skill counts and route. |
+| `AddOns.lua` | This client's add-on states, the addons row (every add-on, grouped) read and decoded; the chat wording is in `Core.lua`. |
+| `Rules.lua` | The rules (`PR.DEFAULT_RULES`: has AllSet, required add-ons, unspent talent points, durability, reagents) and `PR.Violations`; `PR.SetRequired` for the required list (no command; a config UI comes later); reads only the cache; the weapon skill counts and route. |
 | `Grades.lua` | Grades (`PR.Grade`: good, warn, bad) for every value the panel colours, and the tooltips' colour scales from the same edges; the panel only turns a grade into a colour. |
 | `Checks.lua` | The checks (`PR.CHECKS`, `PR.CheckGrade`): the one place that judges a player, one entry per graded row of the details panel (key, weight, rule, grade); the panel's colours, the readiness score and its tooltip, the rules and so the badge and chat all read it. |
 | `Readiness.lua` | Readiness (`PR.Readiness`): a 0 to 100 score from the panel's grades, held below 50 while a rule fails; `PR.READINESS_PHRASES`, the one place that names the ten phrases that show it (panel header, badge tooltip, minimap tooltip). |

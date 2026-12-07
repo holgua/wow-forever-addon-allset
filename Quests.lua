@@ -6,7 +6,6 @@
 local _, ns = ...
 local PR = ns.PR
 
-PR.RECENT_TURN_INS = 5          -- the quests turned in that a player's AllSet keeps and sends, the latest first
 
 -- The game's clock, the same on every client (the realm's): when a quest was turned in, and how long ago, read on
 -- another client. The calendar time when the game has no server time.

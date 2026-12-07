@@ -216,6 +216,20 @@ end
 ---------------------------------------------------------------------------
 -- Rows in
 ---------------------------------------------------------------------------
+-- A reader with a timer of its own (Performance.lua, every 15 s) says its rows may have changed: read them again, and
+-- when one changed store it, announce it within 2 s while a group member watches this player (else it waits for the
+-- next hello) and redraw. ...: the rows' names.
+function PR.OwnRowsChanged(...)
+    local changed = false
+    for i = 1, select("#", ...) do
+        if PR.RefreshOwnRows((select(i, ...))) then changed = true end
+    end
+    if not changed then return end
+    PR.StoreOwnRows()
+    if PR.Watched() then PR.SendChangesSoon(true) end
+    PR.Changed()
+end
+
 -- Hand a row to the cache, decoded (the cache knows no item): decoded only when its fingerprint is new to the cache
 local function PutRow(guid, def, fp, raw, source)
     local value, unknown

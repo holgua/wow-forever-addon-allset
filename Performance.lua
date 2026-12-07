@@ -157,19 +157,12 @@ local function Sample()
 end
 
 -- Every STATS_EVERY seconds: Min, Avg and Max again; a change goes into this client's own rows (its own panel shows it)
--- and, while a group member's panel shows this player, out within 2 s (Core.lua); otherwise with the next hello
+-- and, while a group member's panel shows this player, out within 2 s (PR.OwnRowsChanged); otherwise with the next hello
 local function Update()
     local now = GetTime()
     value.framerate = Encode(Stats(fps, now))
     value.network = Encode(Stats(net, now))
-    if not PR.RefreshOwnRows then return end
-    local a = PR.RefreshOwnRows("framerate")
-    local b = PR.RefreshOwnRows("network")
-    if a or b then
-        PR.StoreOwnRows()
-        if PR.Watched and PR.Watched() and PR.SendChangesSoon then PR.SendChangesSoon(true) end
-        if PR.Changed then PR.Changed() end
-    end
+    if PR.OwnRowsChanged then PR.OwnRowsChanged("framerate", "network") end    -- RowSync.lua
 end
 PR.PerfUpdate = Update
 

@@ -236,17 +236,3 @@ local function DecodeAddOns(value)
     return { list = list, byName = byName, loaded = loaded, groups = groups }
 end
 PR.ReadAddOns, PR.DecodeAddOns = ReadAddOns, DecodeAddOns
-
----------------------------------------------------------------------------
--- The list
----------------------------------------------------------------------------
--- The list changed: the rule judges the rows this client already holds again; nothing is sent
-PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns rows know to count again
-
--- Replace the required list (folder names); for the config UI to come, and the tests. Only saves and says so: what
--- follows from a changed rule is Core.lua's (PR.RulesChanged).
-function PR.SetRequired(names)
-    PR.SaveRequired(names)
-    PR.requiredStamp = PR.requiredStamp + 1
-    PR.RulesChanged()
-end

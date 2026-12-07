@@ -102,7 +102,7 @@ function CHECK.visits(v, def)
 end
 
 -- { [GUID] = { { id, level, at } } }: the quests each character turned in, the latest first, at most
--- PR.RECENT_TURN_INS (Quests.lua); a quest without a whole ID or time dropped
+-- PR.RECENT_TURN_INS (GameData.lua); a quest without a whole ID or time dropped
 function CHECK.turnins(v)
     if type(v) ~= "table" then return nil end
     local out
@@ -110,7 +110,7 @@ function CHECK.turnins(v)
         if type(guid) == "string" and type(list) == "table" then
             local keep = {}
             for _, q in ipairs(list) do
-                if #keep >= (PR.RECENT_TURN_INS or 5) then break end
+                if #keep >= PR.RECENT_TURN_INS then break end
                 if type(q) == "table" and Finite(q.id) and q.id > 0 and q.id == math.floor(q.id) and Finite(q.at) then
                     keep[#keep + 1] = { id = q.id, at = q.at, level = Finite(q.level) and q.level or nil }
                 end
@@ -126,20 +126,15 @@ end
 
 ---------------------------------------------------------------------------
 -- What AllSet saves. key: its name in its part of the file; default: a value or a function (read when asked, so it
--- can come from the file that owns it); nil means none.
+-- can come from the file that owns it); nil means none. The file that owns a setting's meaning hands over its default
+-- and what a names setting knows (PR.SettingFrom: the rules, Rules.lua); this file names no file above it.
 ---------------------------------------------------------------------------
-local function KnownRule(name)
-    for _, r in ipairs(PR.DEFAULT_RULES or {}) do
-        if r.name == name and r.settings and r.settings.enabled ~= nil then return true end
-    end
-    return false
-end
 local function Now() return time and time() or nil end
 
 PR.SETTINGS = {
-    { key = "rulesOff", part = "settings", kind = "names", known = KnownRule },   -- rules switched off
-    { key = "durabilityMin", part = "settings", kind = "int", min = 1, max = 100,  -- the durability rule's minimum, %
-      default = function() return PR.RuleDefault and PR.RuleDefault("durability", "min") end },
+    { key = "rulesOff", part = "settings", kind = "names" },          -- rules switched off (known: Rules.lua)
+    { key = "durabilityMin", part = "settings", kind = "int", min = 1, max = 100 },  -- the durability rule's minimum, %
+                                                                                      -- (its default: Rules.lua)
     { key = "requiredAdded", part = "settings", kind = "list" },      -- required add-ons added to the defaults
     { key = "requiredRemoved", part = "settings", kind = "list" },    -- default required add-ons taken out
     { key = "characterButton", part = "settings", kind = "flag" },    -- the button on the character sheet
@@ -152,6 +147,13 @@ PR.SETTINGS = {
 }
 local BY_KEY = {}
 for _, def in ipairs(PR.SETTINGS) do BY_KEY[def.key] = def end
+
+-- The file that owns a setting's meaning hands over what this file can't know: default (a value or a function) and
+-- known (a names setting: which names it accepts). Called at load, before the saved file is read.
+function PR.SettingFrom(key, fields)
+    local def = BY_KEY[key]
+    for k, v in pairs(fields) do def[k] = v end
+end
 
 local function Default(def)
     if type(def.default) == "function" then return def.default() end
