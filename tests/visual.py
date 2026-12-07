@@ -797,13 +797,21 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 GameTooltip.Show = show
             end
         end)
+        -- its box 6 px past the top, its text inside (the game, 7 Dec 2026): no fault
+        Place("Border", 400, -500, 40, function()
+            local show = GameTooltip.Show
+            GameTooltip.Show = function(self)
+                show(self); self.points = nil; RECORD_POINT(self, "TOPLEFT", UIParent, "TOPLEFT", 400, 6)
+                GameTooltip.Show = show
+            end
+        end)
         f.cutReset = function() GameTooltip.cutLine = nil end
         BUILT_TIPS = f
     """)
     sw = g.PR.MouseSweep(g.BUILT_TIPS)
     g.GameTooltip.cutLine = None
     drawn = list(sw.drawFaults.values())
-    ok(sw.drawn == 6, "tooltips drawn: each tooltip the sweep shows is measured (%d of 6)" % sw.drawn)
+    ok(sw.drawn == 7, "tooltips drawn: each tooltip the sweep shows is measured (%d of 7)" % sw.drawn)
     ok(any(t == "Edge tooltip: covers what it describes" for t in drawn),
        "tooltips drawn: a tooltip over the place it describes is a fault %r" % drawn)
     ok(any(t == 'Cut tooltip: cut short, "Cut short here"' for t in drawn), "tooltips drawn: a line cut short is a fault %r" % drawn)
@@ -811,9 +819,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips drawn: a line's two halves running into each other is a fault %r" % drawn)
     ok(any(t.startswith("Scale tooltip: its scale over \"Under the scale\"") for t in drawn),
        "tooltips drawn: AllSet's scale over a line of text is a fault %r" % drawn)
-    ok(any(t.startswith("Off tooltip: outside the screen, 50 px left") for t in drawn),
-       "tooltips drawn: a tooltip leaving the screen is a fault, naming by how much %r" % drawn)
+    ok(any(t.startswith('Off tooltip: "Off" outside the screen, 40 px left') for t in drawn),
+       "tooltips drawn: a tooltip text leaving the screen is a fault, naming by how much %r" % drawn)
     ok(not any(t.startswith("Fine ") for t in drawn), "tooltips drawn: a tooltip drawn right is no fault %r" % drawn)
+    ok(not any(t.startswith("Border ") for t in drawn),
+       "tooltips drawn: a tooltip whose border is past the screen's edge but its text inside is no fault (the game "
+       "keeps a clamped tooltip's box 6 px past the top, 7 Dec 2026) %r" % drawn)
 
     # Tooltips agree (TooltipChecks.lua): each kind against a panel built by hand, as PR.TooltipAgreeFaults gets it
     c.execute("""
