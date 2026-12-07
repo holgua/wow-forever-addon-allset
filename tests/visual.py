@@ -281,8 +281,8 @@ def run(ns):
     details(w, LEAD, "Cira Moonwhisper")
     hov = g.AllSetDetailsPanel.sub3Hover
     hov.sc.OnEnter(hov)
-    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the score, the checks that fail with "
-        "their points)", tooltip(w, LEAD))
+    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the score, then each check that fails "
+        "as the panel's row shows it)", tooltip(w, LEAD))
     hov.sc.OnLeave(hov)
     g.GameTooltip.Hide(g.GameTooltip)
     # With Shift held: the age share and age limit charts, every rarity Poor to Legendary

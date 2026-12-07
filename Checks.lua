@@ -1,0 +1,191 @@
+-- AllSet: the checks, the one place that judges a player (Holger's architecture decision, 7 Dec 2026: "only one single
+-- source of truth on how we rate and grade and check, because we can't show different results in different areas of
+-- the UI"; diagram: /mnt/project-files/readiness-hover-review/architecture.png). One entry per graded row of the details
+-- panel, in the panel's order. Everything that says how good something is reads these and judges nothing itself: the
+-- details panel's colours, the readiness score and its tooltip (Readiness.lua), the rules that make the badge Not ready
+-- (Rules.lua) and through them the badge and the chat lines.
+--
+-- Each check: id; key, the panel row's key (the class reagent's is its name, Ammo, Soul Shard ...); weight, its share
+-- of the readiness score (0: graded in the panel, not counted: Framerate and Network, Holger, 7 Dec 2026); rule, the
+-- rule a red grade breaks (Not ready on the badge); judge(guid), the grade: "good", "warn", "bad", NONE (graded, but
+-- no word: the panel shows it white and the score leaves it out), false (doesn't apply to this player: no row in the
+-- panel, or no grade below the level it counts from) or nil (not known yet).
+-- Reads only the cache and the grades (Grades.lua's edges); no game API, nothing sent, nothing stored, no garbage.
+local _, ns = ...
+local PR = ns.PR
+
+local NONE = "none"
+PR.CHECK_NONE = NONE
+-- Potions and buff food are graded from level 10 (Holger, 7 Dec 2026): below it almost no player carries any, and
+-- "0 left" in red pulled every new player's phrase down. The details panel draws their bars grey below it.
+PR.POTIONS_FROM = 10
+
+local function G(kind, ...) return PR.Grade(kind, ...) end
+-- What several checks read, read once per player and pass (Grades, below): the level, and the food, drinks and
+-- potions as the rules count them (PR.FoodCounts; nil while unknown)
+local ctx = {}
+local function Level() return ctx.level end
+local function Food() return ctx.food end
+local function Low() return ctx.level ~= nil and ctx.level < PR.POTIONS_FROM end
+local function Read(guid)
+    local level = PR.Get(guid, "game.level")
+    ctx.level = type(level) == "number" and not PR.Secret(level) and level or nil
+    local food = PR.FoodCounts(guid)
+    ctx.food = food and food.known and food or nil
+end
+
+local status = {}
+PR.CHECKS = {
+    -- System: the required add-ons (AllSet and the leader's list) all loaded; an AllSet whose rows can't be read fails
+    { id = "required", key = "AddOns", weight = 15, rule = "required-addons", judge = function(guid)
+        local st = PR.RequiredStatus(guid, status)
+        if st.state then return "bad" end
+        if not st.row then return nil end
+        return G("required", st.have, st.n)
+    end },
+    { id = "framerate", key = "Framerate", weight = 0, judge = function(guid)
+        local r = PR.Row(guid, "framerate")
+        if not (r and r.known) or r.none then return nil end
+        return G("framerate", r.avg)
+    end },
+    { id = "network", key = "Network", weight = 0, judge = function(guid)
+        local r = PR.Row(guid, "network")
+        if not (r and r.known) or r.none then return nil end
+        return G("network", r.avg)
+    end },
+    -- Talents: unspent points from level 10 (the first point comes then)
+    { id = "talents", key = "Unspent talent points", weight = 10, rule = "unspent-talent-points", judge = function(guid)
+        local level = Level()
+        if level and level < (PR.TALENT_LEVEL or 10) then return false end
+        local n = PR.HasRow(guid, "unspentTalentPoints") and PR.Row(guid, "unspentTalentPoints")
+        if type(n) ~= "number" then return nil end
+        return G("unspent", n)
+    end },
+    -- Spells to learn: red when spells came in after the last class trainer visit, green with none to learn; spells
+    -- the player left out are their choice: no word
+    { id = "spells", key = "Spells to learn", weight = 5, judge = function(guid)
+        local t = PR.Row(guid, "trainer")
+        if not (t and t.known) then return nil end
+        if t.new then return G("trainer", true) end
+        return G("spells", t.count) or NONE
+    end },
+    -- Bags: the normal bags. Special bags are plain numbers (Holger, 7 Dec 2026): they hold one kind of item, a full
+    -- quiver or soul bag is no problem, and what they hold has its own row (Ammo, Soul Shard)
+    { id = "bags", key = "Bags", weight = 10, judge = function(guid)
+        local space = PR.Row(guid, "space")
+        if not (space and space.known) then return nil end
+        return G("bags", math.max(0, space.total - space.free), space.total)
+    end },
+    -- Consumables, as the rules count them
+    { id = "buffFood", key = "Buff food", weight = 5, judge = function(guid)
+        local food = Food()
+        if not food then return nil end
+        if Low() then return false end
+        return G("supply", food.buff)
+    end },
+    -- Plain food with the buff food (Holger's pick A, 5 Dec 2026: every buff food heals too)
+    { id = "food", key = "Plain food", weight = 10, judge = function(guid)
+        local food = Food()
+        return food and G("supply", food.food + food.buff)
+    end },
+    { id = "drinks", key = "Drinks", weight = 10, judge = function(guid)
+        local food = Food()
+        if not food then return nil end
+        if not food.drinks then return false end              -- no mana
+        return G("supply", food.drinks)
+    end },
+    { id = "healthPotions", key = "Healing potions", weight = 5, judge = function(guid)
+        local food = Food()
+        if not food then return nil end
+        if Low() then return false end
+        return G("potions", food.healthPotions)
+    end },
+    { id = "manaPotions", key = "Mana potions", weight = 5, judge = function(guid)
+        local food = Food()
+        if not food then return nil end
+        if not food.manaPotions or Low() then return false end
+        return G("potions", food.manaPotions)
+    end },
+    -- Pet food, for a hunter with a pet out: the food's edges
+    { id = "petFood", key = "Pet food", weight = 5, judge = function(guid)
+        if PR.Get(guid, "game.classFile") ~= "HUNTER" then return false end
+        local row = PR.Row(guid, "petFood")
+        if not (row and row.known) then return nil end
+        if not row.pet then return false end
+        return G("supply", PR.PetFoodCount(row))
+    end },
+    -- The class reagent, once the class has learned what needs it and reached the level it counts from
+    { id = "reagents", weight = 5, rule = "reagents", judge = function(guid)
+        local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+        if not def or PR.ReagentBelowLevel(guid, def) then return false end
+        local r = PR.Row(guid, "reagents")
+        if not (type(r) == "table" and r.known) or r.newer then return nil end
+        if not r.learned then return false end
+        return G("reagent", r.count)
+    end },
+    -- Equipment: the whole character's Condition (Wear.lua), red below the durability rule's minimum
+    { id = "condition", key = "Condition", weight = 20, rule = "durability", judge = function(guid)
+        local wear = PR.WearTotals and PR.WearTotals(guid)
+        return wear and wear.total and G("wear", wear.total) or nil
+    end },
+    -- A Pawn upgrade waiting in the bags (players with Pawn): the arrows on the paper doll; no row of its own
+    { id = "pawn", key = "Pawn upgrades", weight = 5, judge = function(guid)
+        local up = PR.Row(guid, "pawn")
+        if not (up and up.known) then return nil end
+        if not up.pawn then return false end
+        return next(up.slots) and "bad" or "good"
+    end },
+}
+local BY_ID = {}
+for _, c in ipairs(PR.CHECKS) do BY_ID[c.id] = c end
+
+-- Every check's grade for a player, worked out once per change (Holger's diagram: "worked out once per cache change"):
+-- kept until the player's cache stamp, the settings (the durability minimum, the required list) or the grades move.
+-- [guid] = { stamp, settings, grade, drop, [id] = grade, or UNKNOWN for nil }
+local UNKNOWN = {}
+local memo = {}
+local dropSeen
+local function Grades(guid)
+    if dropSeen ~= PR.dropStamp then        -- a player left the cache: forget theirs (a raid's churn keeps nothing)
+        dropSeen = PR.dropStamp
+        for g in pairs(memo) do if not PR.HasPlayer(g) then memo[g] = nil end end
+    end
+    local m = memo[guid]
+    local stamp = PR.PlayerStamp(guid)
+    if m and m.stamp == stamp and m.settings == PR.settingsStamp and m.grade == PR.Grade and m.drop == PR.dropStamp
+       and m.me == PR.myGUID then
+        return m
+    end
+    if not m then m = {}; memo[guid] = m end
+    m.stamp, m.settings, m.grade, m.drop, m.me = stamp, PR.settingsStamp, PR.Grade, PR.dropStamp, PR.myGUID
+    Read(guid)
+    for _, c in ipairs(PR.CHECKS) do
+        local g = c.judge(guid)
+        if g == nil then g = UNKNOWN end
+        m[c.id] = g
+    end
+    return m
+end
+
+-- A check's grade for this player (see the top), or nil without grades (the layer rule: the UI shows plain state)
+function PR.CheckGrade(guid, id)
+    if not (PR.Grade and guid and BY_ID[id]) then return nil end
+    local g = Grades(guid)[id]
+    if g == UNKNOWN then return nil end
+    return g
+end
+
+-- Forget the worked-out grades (tests that change the cache by hand, without a write)
+function PR.ForgetCheckGrades() for k in pairs(memo) do memo[k] = nil end end
+
+-- The key a check shows under for this player: its panel row's (the class reagent's name for the reagent)
+function PR.CheckKey(guid, c)
+    if c.id == "reagents" then
+        local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+        return def and def.label or "Reagent"
+    end
+    return c.key
+end
+
+-- The check by its id
+function PR.Check(id) return BY_ID[id] end

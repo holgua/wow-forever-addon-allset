@@ -45,10 +45,11 @@ check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 4"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
+      "Weapon skills = 0 / 4"
       and "Talents/Spells to learn" not in dp["textColors"],
-      "trainer: not seen at a class trainer yet: one row, Spells to learn, Unknown, no colour (Holger's pick A, 6 Dec "
-      "2026: no Last class trainer visit row): %r" % dp["groups"][1])
+      "trainer: not seen at a class trainer yet: one row, Spells to learn, says so, no colour (Holger's pick A, 6 Dec "
+      "2026: no Last class trainer visit row; 7 Dec 2026: the words instead of Unknown): %r" % dp["groups"][1])
 
 # A profession trainer, then a pet trainer: not the class trainer, nothing kept
 gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
