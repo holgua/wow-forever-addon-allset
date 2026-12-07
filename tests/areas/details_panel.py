@@ -36,7 +36,8 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categori
 check(dp["groups"][0] == "System: AddOns = 1 / 1; Framerate = Not measured yet; Network = Not measured yet",
       "details: AllSet alone, nothing else required: AddOns 1 / 1; framerate and network before their first 15 s: %r"
       % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No class trainer visit seen yet; "
+      "Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])

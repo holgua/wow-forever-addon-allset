@@ -82,8 +82,27 @@ check(dt["sub2"] == "Westfall" and dt["sub3"] == "%s%s|r" % (hexc(pb.grade), pb.
 # The phrase's tooltip (Holger's pick, 6 Dec 2026): on the words, above them; "Readiness", the score in the phrase's
 # colour, then the checks that fail with their points of their share
 hov = g.AllSetDetailsPanel.sub3Hover
-check(hov.shown and hov.anchor == "ANCHOR_TOP" and c.eval("AllSetDetailsPanel.sub3Hover.tip == PR.READINESS_TIP"),
-      "details: the phrase takes the mouse, its tooltip above it")
+check(hov.shown and c.eval("AllSetDetailsPanel.sub3Hover.tip == PR.READINESS_TIP"),
+      "details: the phrase takes the mouse")
+
+
+# Where its tooltip goes (Holger's screenshot, 7 Dec 2026: above the phrase it covered the header, which showed through
+# the game's see-through tooltip): above the whole window when the screen has room, else beside it, never over it
+def place(top, left, tip_h=120, tip_w=220):
+    c.execute("AllSetDetailsPanel.GetRect = function() return %d, %d - 600, 340, 600 end; "
+              "GameTooltip.h, GameTooltip.w = %d, %d" % (left, top, tip_h, tip_w))
+    hov.sc.OnEnter(hov)
+    pts = c.eval("(rawget(GameTooltip, 'point') or '') .. ' ' .. (rawget(GameTooltip, 'relPoint') or '')")
+    hov.sc.OnLeave(hov)
+    return hov.placed, pts
+
+
+check(place(600, 600) == ("above", "BOTTOM TOP"), "readiness tooltip: room above: above the window %r" % (place(600, 600),))
+check(place(850, 400) == ("right", "TOPLEFT TOPRIGHT"),
+      "readiness tooltip: no room above: right of the window and its tabs %r" % (place(850, 400),))
+check(place(850, 1250) == ("left", "TOPRIGHT TOPLEFT"),
+      "readiness tooltip: no room above or right: left of the window %r" % (place(850, 1250),))
+c.execute("AllSetDetailsPanel.GetRect = nil; GameTooltip.h, GameTooltip.w = nil, nil")
 
 
 def phrase_tip(guid):

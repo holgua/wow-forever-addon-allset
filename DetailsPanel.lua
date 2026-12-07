@@ -165,15 +165,17 @@ PR.TALENTS_TIP = TALENTS_TIP
 -- "None" in green, else the number in white (leaving a spell out is the player's choice), "7, 2 new" in red when
 -- spells came in after the last visit (forgotten or due, the same to a leader; the words say it, not the colour alone;
 -- "7, new spells" from an AllSet that doesn't send how many). Its tooltip: the last visit's level, then the spells.
--- "Unknown" before AllSet saw the player at their class trainer, and for an AllSet without the row; "Checking..."
--- while the row is on its way.
+-- "No class trainer visit seen yet" before AllSet saw the player at their class trainer (Holger's screenshot, 7 Dec
+-- 2026: "Unknown" said nothing), "Unknown" for an AllSet without the row; "Checking..." while the row is on its way.
+local NO_VISIT = "No class trainer visit seen yet"
 local SPELLS_TIP = { item = "spells", title = "Spells to learn" }
 local SPELLS_KEY = "Spells to learn"
 local countText = {}       -- made once, not on every redraw
 local function TrainerRow(rows, guid)
     local t = PR.Row(guid, "trainer")          -- the row held, also while a newer one is on its way
     if not (t and t.known) then
-        local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending or "Unknown"
+        local why = not t and PR.RowStatus(guid, "trainer") == "pending" and ROW_STATUS.pending
+            or t and t.seen == false and NO_VISIT or "Unknown"
         Add(rows, SPELLS_KEY, why)
         return
     end

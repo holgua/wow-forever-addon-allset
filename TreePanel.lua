@@ -270,10 +270,11 @@ function PR.NewTreePanel(o)
     -- Tooltips: the game's GameTooltip, filled by o.tooltip with what the model handed over (self.tip)
     local function TipEnter(self)
         if not (o.tooltip and self.tip ~= nil and GameTooltip) then return end
-        GameTooltip:SetOwner(self, self.anchor or "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, self.place and "ANCHOR_NONE" or self.anchor or "ANCHOR_RIGHT")
         if o.tipStamp then self.stampA, self.stampB = o.tipStamp(self.tip, f.guid) end
         o.tooltip(self.tip, f.guid)
         GameTooltip:Show()
+        if self.place then self.place(GameTooltip) end      -- placed once it is filled: its size decides where
     end
     f.TipEnter = TipEnter
     local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
@@ -372,11 +373,35 @@ function PR.NewTreePanel(o)
     end
 
     -- The header's third line takes the mouse when the model gives it a tooltip (m.sub3Tip: the readiness phrase's,
-    -- Holger, 6 Dec 2026): an invisible frame over the words alone, its tooltip above them
+    -- Holger, 6 Dec 2026): an invisible frame over the words alone. Its tooltip goes above the whole window, clear of the
+    -- portrait; beside it (the bag window's side) when the screen has no room above. Never over the header: the game's
+    -- tooltip is see-through, and the name, level and location showed through it (Holger's screenshot, 7 Dec 2026).
     f.sub3Hover = CreateFrame("Frame", nil, f)
     f.sub3Hover:EnableMouse(true)
     f.sub3Hover:SetFrameLevel(f:GetFrameLevel() + 21)       -- above the template's title layer
-    f.sub3Hover.anchor = "ANCHOR_TOP"
+    local PORTRAIT_OVER = 8                                  -- the portrait's ring above the window's top edge
+    function f.sub3Hover.place(T)
+        T:ClearAllPoints()
+        local left, bottom, width, height = f:GetRect()
+        local screenH = UIParent:GetHeight()
+        local h = T:GetHeight() or 0
+        if not (bottom and height and screenH) or screenH - (bottom + height) >= h + PORTRAIT_OVER then
+            T:SetPoint("BOTTOM", f, "TOP", 0, PORTRAIT_OVER)
+            f.sub3Hover.placed = "above"
+            return
+        end
+        local screenW, tipW = UIParent:GetWidth(), T:GetWidth() or 0
+        if left and width and screenW then
+            local right, before = screenW - (left + width + (f.tabsW or 0) + 4), left - 4
+            if right < tipW and before > right then
+                T:SetPoint("TOPRIGHT", f, "TOPLEFT", -4, 0)
+                f.sub3Hover.placed = "left"
+                return
+            end
+        end
+        T:SetPoint("TOPLEFT", f, "TOPRIGHT", (f.tabsW or 0) + 4, 0)
+        f.sub3Hover.placed = "right"
+    end
     f.sub3Hover.allsetPanel = f
     f.sub3Hover:Hide()
     PR.Mouse(f.sub3Hover, RowSpec(function() return f.sub3:GetText(), "" end))
