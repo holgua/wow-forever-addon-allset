@@ -77,15 +77,15 @@ check(tip(w, LEAD, "Borin Stonehand", on_badge=False) == ["Borin Stonehand"],
 # One line, the readiness phrase in its grade's colour, no name (Holger, 6 Dec 2026): Borin scores 87 (the scenarios
 # switch the rules red values gained on 7 Dec 2026 off, so his empty food bars are orange, harness.NEW_RULES)
 check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "As ready as it gets"], "tooltip: ready, the phrase alone")
-check(tip_colors(w, LEAD)[1] == (1, 0.6, 0.2), "a phrase from 50 to 89 is orange")
+check(tip_colors(w, LEAD)[1] == (1, 0.6, 0.2), "a phrase with an orange check and no red one is orange")
 check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "No AllSet"], "tooltip: no AllSet")
 check(tip_colors(w, LEAD)[1] == (1, 0.25, 0.25), "not installed is red")
 check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "Offline"],
       "tooltip: offline since before this client saw them, how long is unknown")
 lines = tip(w, LEAD, "Cira Moonwhisper")
-check(lines == ["Cira Moonwhisper", "Ready-adjacent"],
-      "tooltip: not ready, one line, the phrase below 50 (the reasons are in the details panel): %r" % lines)
-check(tip_colors(w, LEAD)[1:] == [(1, 0.3, 0.3)], "a phrase below 50 is red")
+check(lines == ["Cira Moonwhisper", "Not ready, but trying"],
+      "tooltip: not ready, one line, the phrase (the reasons are in the details panel): %r" % lines)
+check(tip_colors(w, LEAD)[1:] == [(1, 0.3, 0.3)], "a phrase of a player who isn't ready is red")
 # A tooltip of anything else (a nameplate, the target frame) gets nothing
 g.MOUSE_OVER = b.mark.icon
 g.UNIT_TOOLTIP(g.PlayerFrame, "player")

@@ -594,7 +594,7 @@ local READINESS_TIP = {
     reasons = "Fix these",
     heading = "Improve these",
     labels = { required = "Required AddOns", condition = "Equipment Condition", items = "Equipment" },
-    about = { text = "How set this player is for a dungeon run: 100% when every row in their details panel is green. "
+    about = { text = "How ready this player is for a dungeon run: 100% when every row in their details panel is green. "
         .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more.", w = 240 },
 }
 PR.READINESS_TIP = READINESS_TIP
@@ -644,7 +644,7 @@ local function ReadinessTooltip(guid)
     local T, ABOUT = GameTooltip, READINESS_TIP.about
     local score = PR.Readiness(guid)
     if not score then T:SetText("Readiness", 0.6, 0.6, 0.6); return end
-    local phrase = PR.ReadinessPhraseFor(score)
+    local phrase = PR.ReadinessPhrase(guid)
     local c = PR.GRADE_TEXT[phrase.grade]
     T:SetText(phrase.text, c[1], c[2], c[3])
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
