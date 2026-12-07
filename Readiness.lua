@@ -73,10 +73,10 @@ end
 -- The score, 0 to 100, or nil (see the top of the file)
 function PR.Readiness(guid) return Run(guid) end
 
--- The phrase for a score: its entry in PR.READINESS_PHRASES ({ min, text, grade })
-function PR.ReadinessPhraseFor(score)
+-- The phrase for a score: its entry in PR.READINESS_PHRASES ({ min, text })
+function PR.ReadinessPhraseFor(n)
     local list = PR.READINESS_PHRASES
-    for _, p in ipairs(list) do if score >= p.min then return p end end
+    for _, p in ipairs(list) do if n >= p.min then return p end end
     return list[#list]
 end
 
