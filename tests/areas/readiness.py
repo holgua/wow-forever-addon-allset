@@ -150,14 +150,18 @@ dc = w.details(LEAD)
 TIP = g.PR.READINESS_TIP
 ABOUT = TIP.about.text
 phr = g.PR.ReadinessPhraseFor(score(C)).text
-check(tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Improve these"]
+# Holger's pick B (7 Dec 2026): the reasons, red, under "Not ready because of", then the orange rows under "Improve these"
+n_red = len([1 for _, _, _, gr in fc if gr == "bad"])
+check(tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Not ready because of"]
       and tc[4:6] == ["Required AddOns  %s" % dc["rows"]["System/AddOns"],
                       "Unspent talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
-      and tc[-2:] == [" ", ABOUT] and len(tc) == 6 + len(fc),
-      "tooltip: Cira: the phrase, Score, the heading, the checks that fail as the panel's rows, what it is: %r" % tc)
-check(ABOUT.startswith("How set this player is for a dungeon run: 100% when every row in their details panel is green."),
-      "tooltip: the explanation is Holger's pick, description 2: %r" % ABOUT)
-fails_lines = tc[4:-2]
+      and n_red == 2 and tc[6:8] == [" ", "Improve these"]
+      and tc[-2:] == [" ", ABOUT] and len(tc) == 8 + len(fc),
+      "tooltip: Cira: the phrase, Score, her two reasons, then the rows to improve, as the panel's rows, what it is: %r" % tc)
+check(ABOUT.startswith("How set this player is for a dungeon run: 100% when every row in their details panel is green. "
+                       "A red row makes them not ready."),
+      "tooltip: the explanation says a red row makes the player not ready: %r" % ABOUT)
+fails_lines = tc[4:6] + tc[8:-2]
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
 # panel colours yellow or red is a line
 LABEL_KEY = {"Required AddOns": "AddOns", "Equipment Condition": "Condition"}
@@ -349,6 +353,19 @@ posted = [m for _, m, _ in wr.chat if "Borin" in m]
 check(posted == ["AllSet: Borin Stonehand: restock Buff food (0, min. 5), restock Plain food (4, min. 5), restock Healing "
                  "potions (0, min. 1), fill Finger 1, Finger 2, Back."],
       "red means not ready: [Post to group] tells him what to do: %r" % posted)
+# The hover names every reason too (Holger's pick B, 7 Dec 2026), those that count nothing in the score as well: the
+# paper doll's empty slots as "Equipment", under "Not ready because of" with the others
+hv = gr.AllSetDetailsPanel.sub3Hover
+gr.PR.ShowDetailsPanel(B_); gr.NOW = wr.now; gr.PR.RefreshDetailsPanel()
+cr.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+hv.sc.OnEnter(hv)
+btip = [str(x) for x in gr.GameTooltip.lines.values()]
+hv.sc.OnLeave(hv)
+gr.GameTooltip.Hide(gr.GameTooltip)
+at = btip.index("Not ready because of") if "Not ready because of" in btip else -1
+check(at == 3 and btip[at + 1:at + 5] == ["Buff food  0 left", "Plain food  4 left", "Healing potions  0 left",
+                                          "Equipment  Finger 1 empty, Finger 2 empty, Back empty"],
+      "red means not ready: the hover names Borin's reasons, the empty slots as Equipment: %r" % btip)
 # One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red
 steps = []
 for rule in [v.rule for v in gr.PR.Violations(B_).values() if v.rule != "has-allset"]:
