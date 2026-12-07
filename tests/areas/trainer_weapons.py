@@ -45,7 +45,7 @@ check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get
 C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No class trainer visit seen yet; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
       "Weapon skills = 0 / 4"
       and "Talents/Spells to learn" not in dp["textColors"],
       "trainer: not seen at a class trainer yet: one row, Spells to learn, says so, no colour (Holger's pick A, 6 Dec "

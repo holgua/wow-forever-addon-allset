@@ -62,6 +62,10 @@ local TEXT_COLOR = { good = GREEN_TEXT, warn = ORANGE_TEXT, bad = RED_TEXT }
 local function Grade(kind, ...) return PR.Grade and PR.Grade(kind, ...) end
 local function BarColor(kind, ...) return BAR_COLOR[Grade(kind, ...)] or NEUTRAL end
 local function TextColor(kind, ...) return TEXT_COLOR[Grade(kind, ...)] end       -- nil: white
+-- A graded row's colour is its check's (Checks.lua, the one place that judges, Holger, 7 Dec 2026), the same grade the
+-- readiness score, its tooltip and the badge read: a bar's fill, or a text's colour (nil: white)
+local function CheckBar(guid, id) return BAR_COLOR[PR.CheckGrade and PR.CheckGrade(guid, id)] or NEUTRAL end
+local function CheckText(guid, id) return TEXT_COLOR[PR.CheckGrade and PR.CheckGrade(guid, id)] end
 -- A colour scale's edges and band colours (PR.GradeScale), or nil without grades
 local function Scale(kind)
     local sc = PR.GradeScale and PR.GradeScale(kind)
@@ -139,7 +143,7 @@ function PERF.Row(rows, guid, name)
     if not r then Add(rows, p.key, Status(guid, name)); return end
     if not r.known then Add(rows, p.key, NOT_GIVEN); return end
     if r.none then Add(rows, p.key, "Not measured yet"); return end
-    pool.KeyTip(Look(Add(rows, p.key, Text(name, p.unit, r.avg)), TextColor(name, r.avg)), p.tip)
+    pool.KeyTip(Look(Add(rows, p.key, Text(name, p.unit, r.avg)), CheckText(guid, name)), p.tip)
 end
 local function SystemGroup(guid)
     local rows = L()
@@ -148,7 +152,7 @@ local function SystemGroup(guid)
         Add(rows, "AddOns", Status(guid, "addons"))
     else
         local c = AddOnsCounts(guid, row)
-        pool.KeyTip(Bar(rows, "AddOns", c.text, c.have, c.total, BarColor("required", c.have, c.total)), REQUIRED_TIP)
+        pool.KeyTip(Bar(rows, "AddOns", c.text, c.have, c.total, CheckBar(guid, "required")), REQUIRED_TIP)
     end
     PERF.Row(rows, guid, "framerate")
     PERF.Row(rows, guid, "network")
@@ -165,9 +169,9 @@ PR.TALENTS_TIP = TALENTS_TIP
 -- "None" in green, else the number in white (leaving a spell out is the player's choice), "7, 2 new" in red when
 -- spells came in after the last visit (forgotten or due, the same to a leader; the words say it, not the colour alone;
 -- "7, new spells" from an AllSet that doesn't send how many). Its tooltip: the last visit's level, then the spells.
--- "No class trainer visit seen yet" before AllSet saw the player at their class trainer (Holger's screenshot, 7 Dec
+-- "No trainer visit seen" before AllSet saw the player at their class trainer (Holger's screenshot, 7 Dec
 -- 2026: "Unknown" said nothing), "Unknown" for an AllSet without the row; "Checking..." while the row is on its way.
-local NO_VISIT = "No class trainer visit seen yet"
+local NO_VISIT = "No trainer visit seen"
 local SPELLS_TIP = { item = "spells", title = "Spells to learn" }
 local SPELLS_KEY = "Spells to learn"
 local countText = {}       -- made once, not on every redraw
@@ -180,13 +184,13 @@ local function TrainerRow(rows, guid)
         return
     end
     if t.count == 0 then
-        pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), TextColor("spells", 0)), SPELLS_TIP)
+        pool.KeyTip(Look(Add(rows, SPELLS_KEY, "None"), CheckText(guid, "spells")), SPELLS_TIP)
         return
     end
     local key = t.new and ("%d_%s"):format(t.count, t.newCount or "?") or t.count
     countText[key] = countText[key] or (not t.new and tostring(t.count)
         or t.newCount and ("%d, %d new"):format(t.count, t.newCount) or (t.count .. ", new spells"))
-    pool.KeyTip(Look(Add(rows, SPELLS_KEY, countText[key]), t.new and TextColor("trainer", true) or nil), SPELLS_TIP)
+    pool.KeyTip(Look(Add(rows, SPELLS_KEY, countText[key]), CheckText(guid, "spells")), SPELLS_TIP)
 end
 
 -- Weapon skills (Holger's pick B, 4 Dec 2026; always green, Holger 5 Dec 2026: a missing weapon is something to do,
@@ -220,10 +224,10 @@ local function TalentsGroup(guid)
         pool.KeyTip(Add(rows, key, Status(guid, "unspentTalentPoints")), TALENTS_TIP)
     else
         if not n then pool.KeyTip(Add(rows, key, NOT_GIVEN), TALENTS_TIP)
-        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), TextColor("unspent", n)), TALENTS_TIP)
+        elseif n == 0 then pool.KeyTip(Look(Add(rows, key, "None"), CheckText(guid, "talents")), TALENTS_TIP)
         else
             unspentText[n] = unspentText[n] or (n .. " unspent")       -- made once, not on every redraw
-            pool.KeyTip(Look(Add(rows, key, unspentText[n]), TextColor("unspent", n)), TALENTS_TIP)
+            pool.KeyTip(Look(Add(rows, key, unspentText[n]), CheckText(guid, "talents")), TALENTS_TIP)
         end
     end
     TrainerRow(rows, guid)
@@ -243,9 +247,8 @@ function Text(kind, fmt, a, b)
     if not v then v = fmt:format(a, b); t[k] = v end
     return v
 end
-local function Fullness(rows, key, free, total, tip)
+local function Fullness(rows, key, free, total, tip, color)
     local used = math.max(0, total - free)
-    local color = BarColor("bags", used, total)
     pool.KeyTip(Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color), tip)  -- filled by what is used
 end
 
@@ -269,8 +272,7 @@ local function Fit(guid, it)
     if PR.FoodItemFit then return PR.FoodItemFit(guid, it) end
     return nil, nil
 end
-local function Supply(rows, key, n, tip, with)
-    local color = BarColor("supply", n + (with or 0))
+local function Supply(rows, key, n, tip, color, with)
     pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color, with), tip)
 end
 
@@ -278,9 +280,8 @@ end
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
 -- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
 local POTIONS_FULL = PR.GradeFull and PR.GradeFull("potions") or 5
-local function Potions(rows, key, n, tip, low)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL,
-                    low and NEUTRAL or BarColor("potions", n)), tip)
+local function Potions(rows, key, n, tip, color)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, color), tip)
 end
 
 -- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
@@ -298,7 +299,7 @@ local specialTip = {}       -- [bag type] = the tooltip of that type's bar
 local function SpecialTip(t)
     local tip = specialTip[t.kind]
     if not tip or tip.title ~= t.name then
-        tip = { item = "bagList", title = t.name, bagKind = t.kind, scale = "bags" }
+        tip = { item = "bagList", title = t.name, bagKind = t.kind }        -- no grade, no colour scale
         specialTip[t.kind] = tip
     end
     return tip
@@ -311,8 +312,10 @@ local function BagsGroup(guid)
     if not space then Add(rows, "Bags", Status(guid, "space"))
     elseif not space.known then Add(rows, "Bags", NOT_GIVEN)
     else
-        Fullness(rows, "Bags", space.free, space.total, TIP.bags)
-        for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total, SpecialTip(t)) end
+        Fullness(rows, "Bags", space.free, space.total, TIP.bags, CheckBar(guid, "bags"))
+        -- special bags: their plain numbers, no grade (Holger, 7 Dec 2026: a full quiver or soul bag is no problem, and
+        -- what they hold has its own row)
+        for _, t in ipairs(space.types) do Fullness(rows, t.name, t.free, t.total, SpecialTip(t), NEUTRAL) end
     end
     return Grp("Bags", rows)
 end
@@ -330,8 +333,8 @@ local function ReagentRow(rows, guid, classFile)
     elseif not (type(r) == "table" and r.known) then Add(rows, key, NOT_GIVEN)
     elseif r.newer then Add(rows, key, ROW_STATUS.newer)
     elseif not r.learned then Add(rows, key, NO_SPELL)
-    elseif r.count == 0 then Look(Add(rows, key, "None"), TextColor("reagent", 0))
-    else Look(Add(rows, key, Text("left", "%d left", r.count)), TextColor("reagent", r.count)) end
+    elseif r.count == 0 then Look(Add(rows, key, "None"), CheckText(guid, "reagents"))
+    else Look(Add(rows, key, Text("left", "%d left", r.count)), CheckText(guid, "reagents")) end
 end
 
 -- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Healing potions and
@@ -350,13 +353,13 @@ local function ConsumablesGroup(guid)
         Add(rows, "Healing potions", why)
         Add(rows, "Mana potions", why)
     else
-        Supply(rows, "Buff food", food.buff, TIP.buff)
-        Supply(rows, "Plain food", food.food, TIP.food, food.buff)
-        if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink) end    -- no Drinks without mana
-        local lv = PR.Get(guid, "game.level")
-        local low = type(lv) == "number" and PR.POTIONS_FROM and lv < PR.POTIONS_FROM
-        Potions(rows, "Healing potions", food.healthPotions, TIP.health, low)
-        if food.manaPotions then Potions(rows, "Mana potions", food.manaPotions, TIP.mana, low) end
+        Supply(rows, "Buff food", food.buff, TIP.buff, CheckBar(guid, "buffFood"))      -- grey below level 10
+        Supply(rows, "Plain food", food.food, TIP.food, CheckBar(guid, "food"), food.buff)
+        if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink, CheckBar(guid, "drinks")) end  -- with mana
+        Potions(rows, "Healing potions", food.healthPotions, TIP.health, CheckBar(guid, "healthPotions"))
+        if food.manaPotions then
+            Potions(rows, "Mana potions", food.manaPotions, TIP.mana, CheckBar(guid, "manaPotions"))
+        end
     end
     -- Pet food (Holger, 7 Dec 2026: it counted in the readiness phrase while no row showed it), for hunters: what the pet
     -- still likes (PR.PetFoodCount), on the food's bar; "No pet out" without a pet
@@ -366,7 +369,7 @@ local function ConsumablesGroup(guid)
         if not PR.HasRow(guid, "petFood") then Add(rows, "Pet food", Status(guid, "petFood"))
         elseif not (pf and pf.known) then Add(rows, "Pet food", NOT_GIVEN)
         elseif not pf.pet then Add(rows, "Pet food", "No pet out")
-        else Supply(rows, "Pet food", PR.PetFoodCount(pf)) end
+        else Supply(rows, "Pet food", PR.PetFoodCount(pf), nil, CheckBar(guid, "petFood")) end
     end
     ReagentRow(rows, guid, classFile)
     return Grp("Consumables", rows)
@@ -575,16 +578,31 @@ local function ShowBarScale(kind, value)
     f.Place(26, BAR_SCALE_LINES)
 end
 
--- The phrase's tooltip, above it (Holger's pick, 6 Dec 2026): "Readiness" in grey, the score in the phrase's colour,
--- then the checks that fail, each with its points of its share ("6 / 12") in its grade's colour, under a grey
--- "Checks that fail" and "Points"; no list when none fails
+-- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026): "Readiness" in grey, the
+-- score in the phrase's colour, then every counted check that isn't green as the panel shows it: its row's key and
+-- value, in its grade's colour ("Buff food  0 left"). Pawn upgrades have no row: the slots the arrows are on.
+-- Above or beside the window, never over its header (TreePanel.lua).
 local READINESS_TIP = { title = "Readiness" }
 PR.READINESS_TIP = READINESS_TIP
-local READINESS_LABEL = { required = "Required add-ons", talents = "Unspent talent points", condition = "Condition",
-                          bags = "Bags", food = "Plain food", drinks = "Drinks", healthPotions = "Healing potions",
-                          manaPotions = "Mana potions", petFood = "Pet food", spells = "Spells to learn",
-                          pawn = "Pawn upgrades" }
-PR.READINESS_LABEL = READINESS_LABEL
+-- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
+-- without one); for Pawn upgrades the slots with an arrow
+function PR.ReadinessTipValue(guid, f)
+    if f.key == "pawn" then
+        local up, names = PR.Row(guid, "pawn"), {}
+        for slot = 1, 19 do
+            if up and up.slots and up.slots[slot] then names[#names + 1] = PR.SlotName(slot) end
+        end
+        return table.concat(names, ", ")
+    end
+    local key = PR.CheckKey(guid, f.check)
+    local m = PR.detailsPanel and PR.detailsPanel.model
+    for _, grp in ipairs(m and m.groups or {}) do
+        for _, e in ipairs(grp.rows or {}) do
+            if e[1] == key then return e[2] end
+        end
+    end
+    return nil
+end
 local function ReadinessTooltip(guid)
     local T = GameTooltip
     T:SetText(READINESS_TIP.title, 0.6, 0.6, 0.6)
@@ -595,15 +613,11 @@ local function ReadinessTooltip(guid)
     local fails = PR.ReadinessFails(guid)
     if not (fails and fails[1]) then return end
     T:AddLine(" ")
-    T:AddDoubleLine("Checks that fail", "Points", 0.6, 0.6, 0.6, 0.6, 0.6, 0.6)
-    local def = PR.REAGENTS and PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
     for _, f in ipairs(fails) do
         local fc = PR.GRADE_TEXT[f.grade]
-        local label = f.key == "reagents" and def and def.label or READINESS_LABEL[f.key] or f.key
-        T:AddDoubleLine(label, f.points .. " / " .. f.of, 1, 1, 1, fc[1], fc[2], fc[3])
+        T:AddDoubleLine(PR.CheckKey(guid, f.check), PR.ReadinessTipValue(guid, f) or "", 1, 1, 1, fc[1], fc[2], fc[3])
     end
 end
-
 
 local GREY = 0.5
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
@@ -1332,7 +1346,7 @@ local function EquipmentGroup(guid)
     local total = sw and sw.total
     if total then
         local left, text = Left(total)
-        pool.KeyTip(Bar(rows, "Condition", text, left, 100, WearColor(total, RedLimit())), WEAR_TIP)
+        pool.KeyTip(Bar(rows, "Condition", text, left, 100, CheckBar(guid, "condition")), WEAR_TIP)
     else
         Add(rows, "Condition", "Unknown")
     end

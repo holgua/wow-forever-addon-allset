@@ -36,7 +36,7 @@ check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categori
 check(dp["groups"][0] == "System: AddOns = 1 / 1; Framerate = Not measured yet; Network = Not measured yet",
       "details: AllSet alone, nothing else required: AddOns 1 / 1; framerate and network before their first 15 s: %r"
       % dp["groups"][0])
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No class trainer visit seen yet; "
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
       "Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
@@ -49,7 +49,7 @@ GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 NEUTRAL = (0.224, 0.263, 0.29)      # gun metal (Holger's pick G2, 7 Dec 2026; 45% grey before)
 check(dp["groups"][4] == "Quests: Quest log = 0 ready, 0 / 35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
-check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
+check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
@@ -1315,7 +1315,8 @@ check(abs(g47b.PR.barScale.value - 24 * 100 / 36) < 0.01 and g47b.PR.barScale.ti
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"], "tooltips: the bag list asked for once")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Bags/Reagent Bag")
-check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", "Click: what is in them", " ", " "], "tooltips: a special bag lists its bags only: %r" % t)
+check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", "Click: what is in them"],
+      "tooltips: a special bag lists its bags only, no colour scale (it has no grade, Holger, 7 Dec 2026): %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 
 # A change while nobody looks costs one F message, no row; the next look asks for the new one
