@@ -1,9 +1,13 @@
 # Checks the Windows install script against a mock WoW Forever folder.
 # Usage (PowerShell): ./scripts/install/tests/test-windows.ps1
-# Run by the "Install scripts" workflow; needs network access to GitHub.
+# Run by the "Install scripts" workflow; needs network access to GitHub. On Windows it runs the .cmd as a tester
+# double-clicks it. On Linux and macOS (pwsh, 7 Dec 2026: most of the checks run on a Linux machine after every
+# release, real Windows only when the scripts change) it runs the script's PowerShell part, which is all of its logic,
+# and skips what only Windows has: cmd.exe starting the script, file permissions with icacls and drive letters.
 $ErrorActionPreference = 'Continue'
 $env:ALLSET_NO_PAUSE = '1'
 $failures = 0
+$onWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
 function Pass($name) { Write-Host "PASS $name" }
 function Fail($name) { Write-Host "FAIL $name"; $script:failures++ }
 
@@ -17,7 +21,12 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\install-allset-windows.cmd')
 
 function Run {
   Push-Location $elsewhere
-  $script:out = (& $installer 2>&1 | Out-String)
+  if ($onWindows) { $script:out = (& $installer 2>&1 | Out-String) }
+  else {
+    # What the batch part does on Windows: run the whole file as PowerShell (its first lines are a comment there).
+    $env:ALLSET_SELF = $installer
+    $script:out = (& pwsh -NoProfile -Command 'iex ((Get-Content -LiteralPath $env:ALLSET_SELF) -join [Environment]::NewLine)' 2>&1 | Out-String)
+  }
   $script:code = $LASTEXITCODE
   Pop-Location
   Write-Host $script:out
@@ -70,13 +79,19 @@ Remove-Item Env:ALLSET_RELEASES_URL
 if ($code -ne 0 -and $out -match "Couldn't reach GitHub" -and (Test-Path -LiteralPath $toc)) { Pass 'offline: clear error, install kept' } else { Fail 'offline' }
 
 # Deny the current user write access to AddOns.
-$me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-icacls $addons /deny "${me}:(OI)(CI)(W,D,DC)" | Out-Null
-$env:ALLSET_FORCE = '1'
-Run
-Remove-Item Env:ALLSET_FORCE
-icacls $addons /remove:d $me | Out-Null
-if ($code -ne 0 -and $out -match 'No permission to write' -and (Test-Path -LiteralPath $toc)) { Pass 'not writable: clear error, install kept' } else { Fail 'not writable' }
+if ($onWindows -or (& id -u) -ne '0') {
+  if ($onWindows) {
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    icacls $addons /deny "${me}:(OI)(CI)(W,D,DC)" | Out-Null
+  } else { & chmod a-w $addons }
+  $env:ALLSET_FORCE = '1'
+  Run
+  Remove-Item Env:ALLSET_FORCE
+  if ($onWindows) { icacls $addons /remove:d $me | Out-Null } else { & chmod u+w $addons }
+  if ($code -ne 0 -and $out -match 'No permission to write' -and (Test-Path -LiteralPath $toc)) { Pass 'not writable: clear error, install kept' } else { Fail 'not writable' }
+} else {
+  Write-Host 'SKIP not writable (running as root)'
+}
 
 $env:WOW_DIR = Join-Path $work 'nothing'
 Run
@@ -132,12 +147,17 @@ if ($code -ne 0 -and $out -match "Couldn't find an AllSet download" -and (Test-P
 $original = Join-Path $PSScriptRoot '..\install-allset-windows.cmd'
 $newer = Join-Path $work 'newer.cmd'
 [IO.File]::WriteAllText($newer, ([IO.File]::ReadAllText($original) -replace '(?m)^(\s*)\$scriptVersion = \d+', '$1$scriptVersion = 999'))
-$env:ALLSET_LATEST_SCRIPT_FILE = $newer; $env:ALLSET_FORCE = '1'
-Run
-$replaced = [IO.File]::ReadAllText($installer) -match '(?m)^\s*\$scriptVersion = 999'
-$leftovers = @(Get-ChildItem -LiteralPath $scripts -Force | Where-Object { $_.Name -ne 'install.cmd' }).Count
-if ($code -eq 0 -and $out -match 'Updated this install script to its newest copy \(version 999\)' -and $replaced -and $leftovers -eq 0 -and ([regex]::Matches($out, 'Updated this install script')).Count -eq 1) { Pass 'outdated script: replaces itself with the newest copy and runs it, once' } else { Fail 'outdated script: replaces itself' }
-Copy-Item -LiteralPath $original -Destination $installer -Force
+$env:ALLSET_FORCE = '1'
+if ($onWindows) {   # the new copy is started with cmd.exe
+  $env:ALLSET_LATEST_SCRIPT_FILE = $newer
+  Run
+  $replaced = [IO.File]::ReadAllText($installer) -match '(?m)^\s*\$scriptVersion = 999'
+  $leftovers = @(Get-ChildItem -LiteralPath $scripts -Force | Where-Object { $_.Name -ne 'install.cmd' }).Count
+  if ($code -eq 0 -and $out -match 'Updated this install script to its newest copy \(version 999\)' -and $replaced -and $leftovers -eq 0 -and ([regex]::Matches($out, 'Updated this install script')).Count -eq 1) { Pass 'outdated script: replaces itself with the newest copy and runs it, once' } else { Fail 'outdated script: replaces itself' }
+  Copy-Item -LiteralPath $original -Destination $installer -Force
+} else {
+  Write-Host 'SKIP outdated script replacing itself (needs cmd.exe)'
+}
 $stub = Join-Path $work 'stub.cmd'
 Set-Content -LiteralPath $stub -Value '  $scriptVersion = 999'
 $env:ALLSET_LATEST_SCRIPT_FILE = $stub
@@ -151,6 +171,7 @@ Remove-Item Env:ALLSET_LATEST_SCRIPT_FILE
 if ($code -eq 0 -and $out -notmatch 'out of date') { Pass 'current script: carries on' } else { Fail 'current script' }
 
 # Finds WoW in the usual folders on a local drive without WOW_DIR, and asks which one when there are two.
+if (-not $onWindows) { Write-Host 'SKIP finding WoW on a local drive (no drive letters)' } else {
 $games = Join-Path $env:SystemDrive '\Games\World of Warcraft'
 $root = Join-Path $env:SystemDrive '\World of Warcraft'
 if (-not (Test-Path -LiteralPath (Split-Path -Parent $games)) -and -not (Test-Path -LiteralPath $root)) {
@@ -166,6 +187,7 @@ if (-not (Test-Path -LiteralPath (Split-Path -Parent $games)) -and -not (Test-Pa
 } else {
   Write-Host 'SKIP finding WoW on a local drive (this machine already has those folders)'
 }
+}
 
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
 $pkg = Join-Path $work 'pkg'
@@ -179,7 +201,7 @@ New-Pkg; Check
 if ($code -eq 0 -and $out -match 'Package OK') { Pass 'package check: real release passes' } else { Fail 'package check: real release' }
 New-Pkg; New-Item -ItemType Directory -Path (Join-Path $pkg 'AllSet\Media') -Force | Out-Null; New-Item -ItemType File -Path (Join-Path $pkg 'AllSet\Media\AllSet.tga') -Force | Out-Null; Check
 if ($code -eq 0 -and $out -match 'Package OK') { Pass 'package check: Media\AllSet.tga accepted' } else { Fail 'package check: Media\AllSet.tga' }
-New-Pkg; New-Item -ItemType SymbolicLink -Path (Join-Path $pkg 'AllSet\Evil.lua') -Target $env:WINDIR | Out-Null; Check
+New-Pkg; New-Item -ItemType SymbolicLink -Path (Join-Path $pkg 'AllSet\Evil.lua') -Target $(if ($onWindows) { $env:WINDIR } else { '/etc' }) | Out-Null; Check
 if ($code -ne 0 -and $out -match 'contains a link') { Pass 'package check: link refused' } else { Fail 'package check: link' }
 New-Pkg; New-Item -ItemType File -Path (Join-Path $pkg 'AllSet\run.exe') | Out-Null; Check
 if ($code -ne 0 -and $out -match 'never ships') { Pass 'package check: unexpected file type refused' } else { Fail 'package check: unexpected file type' }
