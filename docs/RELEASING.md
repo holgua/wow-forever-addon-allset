@@ -72,6 +72,8 @@ Pull requests are merged by the Claude threads that made them, one at a time thr
 - [ ] Tested in game with at least 2 players, one without the add-on, no Lua errors (BugSack)
 - [ ] Before a beta or stable version: it installs from the CurseForge app with WoW Forever selected, and `/allset selftest` passes
 
+**A job that got no machine** (Holger, 7 Dec 2026): GitHub sometimes has no free macOS runner, and the job is cancelled after about 15 minutes in the queue, before any step, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (4 and 7 Dec 2026, about 3 in 100 Install scripts runs). The **Retry when no runner** workflow (`retry-no-runner.yml`) then reruns that run's failed jobs once, for Install scripts and Tests. A job that ran and failed is never retried, and a second miss stays red: rerun it from the run's page.
+
 **If a version is bad:** revert its pull request (GitHub's Revert button on the merged pull request, then merge the revert like any other); the next version is the fix, and every alpha player gets it as an update. On CurseForge, also set the bad file to Archived (the file's page, Edit), so nobody installs it by hand meanwhile. Tags and GitHub releases stay: versions only go up.
 
 ## Repository protection
