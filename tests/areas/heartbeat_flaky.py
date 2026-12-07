@@ -65,7 +65,7 @@ check(looks(h3b, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "install
 # A group still ends up right: every state, every row, nothing left in asks, parts or queues.
 # ---------------------------------------------------------------------------
 FLAKY = dict(loss=0.2, latency=(0.5, 3.0))
-for seed in range(1, 6):
+for seed in range(1, 26):    # 25 seeds: the parties are cheap (about 0.1 s each), the raid of 40 below is the cost
     n1 = World(addon_party(), net=dict(FLAKY, seed=seed))
     n1.require(LEAD, "BugSack"); n1.slash(LEAD, ""); n1.run(90)
     check(looks(n1, LEAD) == TRUTH and mismatches(n1, LEAD) == [] and stuck(n1, LEAD) == (0, 0, 0),
@@ -93,7 +93,7 @@ def flaky_log():
 
 
 _fl1 = flaky_log()
-_other = World(big_raid(), raid=True); _other.slash(RL, ""); _other.run(20)
+_other = World(addon_party(), net=dict(FLAKY, seed=3)); _other.slash(LEAD, ""); _other.run(20)   # a party proves it as well as a raid
 check(flaky_log() == _fl1, "order: a scenario sends the same messages whatever ran before it (%d messages)" % len(_fl1))
 
 n3 = World(addon_party()[:3], net=dict(latency=(2.5, 3.0), seed=3))

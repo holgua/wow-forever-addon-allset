@@ -28,6 +28,8 @@ ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "c
 # measured 7 Dec 2026). A run with no file names skips them on Claude's and a developer's machine unless the change
 # touches what they measure (SLOW_TRIGGERS); with --all, on GitHub (CI is set) and for --coverage they always run.
 SLOW = ["budgets", "memory", "heartbeat_flaky"]
+# Started first, the longest files first, so no long file starts last and holds up the run (results still print in ORDER)
+FIRST = SLOW + ["screens", "badges", "addons", "group_check", "details_panel"]
 # A change to one of these files (against main, or not committed yet) makes a run with no file names run SLOW too
 SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
@@ -99,8 +101,10 @@ def run_all(chosen, jobs):
             d = json.load(f)
         return [tuple(r) for r in d["results"]], [tuple(m) for m in d["sent"]], p.stdout, d.get("called", [])
 
+    run_order = sorted(chosen, key=lambda c: FIRST.index(c[0]) if c[0] in FIRST else len(FIRST))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        done = list(pool.map(one, chosen))
+        futures = {c[0]: pool.submit(one, c) for c in run_order}
+        done = [futures[c[0]].result() for c in chosen]
     results, sent, printed, called = [], [], [], set()
     for r, s, out, c in done:
         results += r
