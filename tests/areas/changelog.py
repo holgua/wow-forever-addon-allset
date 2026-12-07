@@ -164,3 +164,8 @@ check(TF("Cache shows the group table: a line per player") is None and TF("a fun
       "screen rules: a table or function printed is a Lua value, the words \"table: \" in a sentence aren't")
 check(TF('Shows "Checking..." for a second') is None and TF("Checking...") is None and TF("Long name cut...") == "an ellipsis",
       "screen rules: \"Checking...\" is the progress marker, also inside a sentence; any other ... is an ellipsis")
+check(TF('[25] What Comes Around...', {"What Comes Around...": True}) is None
+      and TF('[22] ... and that note you found', {"... and that note you found": True}) is None
+      and TF("[25] What Comes Around... and more...", {"What Comes Around...": True}) == "an ellipsis"
+      and TF("[25] What Comes Around...") == "an ellipsis",
+      "screen rules: a name the game gave keeps its ellipsis, AllSet's own words don't")

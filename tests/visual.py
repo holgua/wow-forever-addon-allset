@@ -236,6 +236,21 @@ def run(ns):
        "the talent window shows Borin's three trees %r" % list(tw.trees.values()))
     add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on Unspent talent points",
         dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
+    # A talent's tooltip stands left of it where it would not fit right of it (Holger's run, 7 Dec 2026: 6 px past the edge)
+    tip = w.clients[LEAD].eval("""(function()
+        local f = AllSetTalentWindow
+        local t = f.talents[1]
+        t.spellID = 100
+        local out = {}
+        for _, where in ipairs({ 200, UIParent:GetWidth() - 30 }) do
+            t:ClearAllPoints(); t:SetPoint("TOPLEFT", UIParent, "TOPLEFT", where, -200)
+            local enter = t:GetScript("OnEnter"); enter(t)
+            out[#out + 1] = rawget(GameTooltip, "anchor")
+            GameTooltip:Hide()
+        end
+        return table.concat(out, ",")
+    end)()""")
+    ok(tip == "ANCHOR_RIGHT,ANCHOR_LEFT", "a talent's tooltip: right of it with room, left of it at the screen's edge %r" % tip)
     # A player below the talent level (Holger, 6 Dec 2026): it said "Checking..." for ever, now it says why
     low = w.guid("Borin Stonehand")
     g.PR.talentWindow.Hide(g.PR.talentWindow)
