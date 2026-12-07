@@ -55,5 +55,6 @@ DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
 SyncReport.lua
+CharacterFingerprint.lua
 SelfTest.lua
 SelfTestWindow.lua

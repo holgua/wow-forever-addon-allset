@@ -56,6 +56,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` with every release: `PR.CHANGELOG` for the changelog window. Never edit by hand. |
 | `ChangelogWindow.lua` | `/allset changelog`: the changes for players by stage (alphas rolled into their beta, betas into their stable version), newest open, on the game's tree list with the statistics tab's headers. |
 | `SyncReport.lua` | The sync report `/allset selftest` saves with its run: each player's rows as this client holds them, the cache's numbers, the network counts; text, no window. |
+| `CharacterFingerprint.lua` | The character fingerprint `/allset selftest` saves: every value the cache holds about each player, whole, one Lua literal per line, so the tests can rebuild a pasted player (`load_character` in `tests/harness.py`). |
 | `SelfTest.lua` | `/allset selftest`: AllSet checks its own screens, hovers and clicks in the real game, as named steps; the run is saved in `AllSetSelfTest`. |
 | `SelfTestWindow.lua` | The self test's results window: the counts, the Fails and Skips, the whole run selected to copy. |
 | `ScreenChecks.lua` | The rules a screen must meet (`PR.TextFault`, `PR.BarFault`), one copy for the self test and the visual tests. |

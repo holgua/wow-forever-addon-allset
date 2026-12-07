@@ -337,6 +337,8 @@ def text(run):
         lines.append("Times: " + ", ".join("%s %d ms" % (t["step"], t["ms"]) for t in run["times"]))
     if run.get("sync"):
         lines += ["Sync:"] + list(run["sync"])
+    if run.get("character"):
+        lines += ["Character fingerprint:"] + list(run["character"])
     return "\n".join(lines)
 
 

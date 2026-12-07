@@ -878,7 +878,7 @@ local function Finish(stopped)
     run.counts = counts
     local saved = { format = 1, header = run.header, results = run.results, counts = counts, times = run.times,
                     screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
-                    sync = PR.SyncReport() }
+                    sync = PR.SyncReport(), character = PR.CharacterFingerprint() }
     AllSetSelfTest = saved
     PR.selfTest = saved
     run = nil
