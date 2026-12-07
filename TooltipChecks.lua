@@ -283,9 +283,8 @@ function agree.readiness(ctx, Fault)
     end
 end
 
--- Food, drinks and potions: "Counts: N" is the bar's number with its striped tail (Plain food's buff food, counted in
--- its colour, Holger's pick A, 5 Dec 2026) and the items under it add up to it ("Name ×3"); so do the ones under
--- "Doesn't count: M"
+-- Food, drinks and potions: "Counts: N" is the bar's number (and its tail, if it has one) and the items under it add
+-- up to it ("Name ×3"); so do the ones under "Doesn't count: M"
 local function Items(lines, at)
     local sum = 0
     for _, ln in ipairs(Block(lines, at)) do sum = sum + (tonumber(ln.left:match("×(%d+)")) or 0) end

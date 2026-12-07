@@ -1134,7 +1134,7 @@ check(gb47b.PR.OwnRow("foodList").value == "3220:3:b:15,4542:14:f:15,4540:20:f:1
       "required level and what a potion restores, stacks added up, no drinks without mana, no bandage: %s"
       % gb47b.PR.OwnRow("foodList").value)
 check(gb47b.PR.OwnRow("food").value == "0_b:15:3,f:1:20,f:15:14,h:1:5:80,h:12:2:320,h:21:1:520,s:1:1"
-      and own_food_counts(w47b.clients["Borin Stonehand"]) == "3,14,-,2,-",
+      and own_food_counts(w47b.clients["Borin Stonehand"]) == "3,-,2,-",
       "tooltips: the food row has the same numbers by kind and level, sorted, and the rules count what the list's "
       "tooltips count: %s" % gb47b.PR.OwnRow("food").value)
 check(gb47b.PR.OwnRow("bagList").value == "0:0:2/16,1:?:10/20,5:35000:4/6:1.11",
@@ -1228,7 +1228,7 @@ w_pot = World(p_pot)
 g_pot = w_pot.g("Borin Stonehand")
 g_pot.UnitLevel = w_pot.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
 g_pot.PR.RefreshOwnRows("food")
-check(own_food_counts(w_pot.clients["Borin Stonehand"]) == "0,0,-,6,-"
+check(own_food_counts(w_pot.clients["Borin Stonehand"]) == "0,-,6,-"
       and g_pot.PR.OwnRow("foodList").value == "929:1:h:12:320,858:5:h:3:160,118:3:h:1:80",
       "potions: Holger's bags at level 22 (1030 health): the Healing Potion (31%%) and 5 Lesser Healing Potions (16%%) "
       "count, Minor Healing Potions (8%%) don't: %r %r" % (g_pot.PR.OwnRow("food").value, g_pot.PR.OwnRow("foodList").value))

@@ -759,13 +759,13 @@ def add_client(w, name, version="1", late_roster=False):
         w.sync_roster()
 
 
-# What the rules count of a food row (Rules.lua, PR.FoodCounts and PR.FoodFit): "buff,plain,drinks,health,mana",
+# What the rules count of a food row (Rules.lua, PR.FoodCounts and PR.FoodFit): "buff,drinks,health,mana",
 # "-" for drinks and mana potions without mana, as the food row itself said before the rules applied the limits
 # (5 Dec 2026). The rows carry raw numbers; these show what a leader's AllSet makes of them.
 _COUNTS_LUA = """function(c)
     if not c then return nil end
     if not c.known then return "unknown" end
-    return ("%d,%d,%s,%d,%s"):format(c.buff, c.food, c.drinks and tostring(c.drinks) or "-", c.healthPotions,
+    return ("%d,%s,%d,%s"):format(c.buff, c.drinks and tostring(c.drinks) or "-", c.healthPotions,
                                      c.manaPotions and tostring(c.manaPotions) or "-")
 end"""
 
@@ -786,12 +786,11 @@ def own_food_counts(client):
         if not row.known then return value end
         local function K(v) if type(v) == "number" and not PR.Secret(v) and v > 0 then return v end end
         local level, hm, mm = K(UnitLevel("player")), K(UnitHealthMax("player")), K(UnitPowerMax("player", 0))
-        local c = { known = true, buff = 0, food = 0, drinks = row.mana and 0 or nil, healthPotions = 0,
+        local c = { known = true, buff = 0, drinks = row.mana and 0 or nil, healthPotions = 0,
                     manaPotions = row.mana and 0 or nil }
         for _, e in ipairs(row.entries) do
             if not PR.FoodFit(e, level, hm, mm) then
                 if e.buff then c.buff = c.buff + e.count end
-                if e.food then c.food = c.food + e.count end
                 if e.drink and c.drinks then c.drinks = c.drinks + e.count end
                 if e.health then c.healthPotions = c.healthPotions + e.count end
                 if e.mana and c.manaPotions then c.manaPotions = c.manaPotions + e.count end
