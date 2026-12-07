@@ -37,7 +37,7 @@ PR.READINESS_PHRASES = {
 local LOSS = { good = 0, warn = 0.5, bad = 1 }
 
 local kept, total, unknown
-local weightless        -- the red checks of weight 0 (Framerate, Network, the paper doll's items), one bit each
+local weightless        -- the red checks of weight 0, one bit each (none since 7 Dec 2026: everything red counts)
 local record            -- PR.ReadinessFails: each counted check, flat (check, weight, grade), or nil (the score alone)
 local function Checks(guid)
     weightless = 0

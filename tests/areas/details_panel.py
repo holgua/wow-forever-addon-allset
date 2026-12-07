@@ -42,32 +42,31 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
-check(dp["groups"][3] == "Consumables: Buff food = 51 left; Plain food = 10 left; Drinks = 0 left; "
+# No Plain food since 7 Dec 2026 (Holger: "we will, from now on, only count buff foods")
+check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
       "Healing potions = 2 left; Mana potions = 13 left",
-      "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][3])
+      "details: Consumables: buff food, drinks, health and mana potions left, no plain food: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 NEUTRAL = (0.541, 0.6, 0.643)      # light gun metal #8a99a4 (Holger's pick A, 7 Dec 2026; gun metal, then 45% grey before)
 check(dp["groups"][4] == "Quests: Quest log = 0 ready, 0 / 35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),
-                     "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
+                     "Consumables/Buff food": (20, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
                      "Quests/Quest log": (0, 35, GREEN), "Talents/Weapon skills": (0, 7, GREEN)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
-      "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
+      "still the free ones; buff food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 # The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red
 GRADE_RGB = {"good": GREEN, "warn": YELLOW, "bad": RED}
 pc = lambda n: g47.PR.Grade("potions", n)
 check([pc(n) for n in (0, 1, 2, 3, 5, 9)] == ["bad", "warn", "warn", "good", "good", "good"],
       "grades: potions: bad at none, warn at 1 or 2, good from 3")
-# Plain food counts the buff food toward its colour (Holger's pick A, 5 Dec 2026: every buff food heals too, and a
-# player with plenty of it may live on it alone): a striped tail after the fill, the text still the plain food
-check(dp["tails"] == {"Consumables/Plain food": 51}, "details: Plain food's bar has the buff food as its tail, no other "
-      "bar has one: %r" % dp["tails"])
+# No bar of the Consumables has a striped tail (Plain food's, the buff food it counted, went with it on 7 Dec 2026)
+check(dp["tails"] == {}, "details: no Consumables bar has a striped tail: %r" % dp["tails"])
 sc = lambda n: g47.PR.Grade("supply", n)
 check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == ["bad", "bad", "warn", "warn", "good", "good"],
-      "grades: buff food, plain food and drinks: bad below 5, warn below 10, good from 10")
+      "grades: buff food and drinks: bad below 5, warn below 10, good from 10")
 fc = lambda u, t: g47.PR.Grade("bags", u, t)
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == ["good", "good", "warn", "warn", "bad", "bad"]
       and fc(0, 0) == "good" and fc(3, 5) == "good" and fc(4, 5) == "bad",
@@ -903,7 +902,7 @@ borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
 check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
-      and db["rows"]["Consumables/Plain food"] == "4 left" and db["bars"]["Consumables/Plain food"] == (4, 20, RED)
+      and "Consumables/Plain food" not in db["rows"]
       and db["rows"]["Consumables/Healing potions"] == "0 left" and db["bars"]["Consumables/Healing potions"] == (0, 5, RED)
       and "Consumables/Drinks" not in db["rows"] and "Consumables/Mana potions" not in db["rows"],
       "details: no Drinks and no Mana potions row for a player without mana: %r" % db["groups"][2])
@@ -915,7 +914,7 @@ check(dd["groups"] == ["System: AddOns = Unknown; Framerate = Unknown; Network =
                        "Talents: Unspent talent points = Unknown; Spells to learn = Unknown; "
                        "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
-                           "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
+                           "Consumables: Buff food = Unknown; Drinks = Unknown; "
                            "Healing potions = Unknown; Mana potions = Unknown; Pet food = Unknown; Ammo = Unknown",
                            "Quests: Quest log = Unknown",
                            "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
@@ -974,7 +973,7 @@ check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and p.k
 rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
-      and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True, False]
+      and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True]
       and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
 check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
@@ -1155,8 +1154,8 @@ w47b.details(LEAD)
 w47b.run(3)         # let the first fingerprints settle
 # Cache: a player is in sync without the lists
 start = len(w47b.sent)
-t = tip_lines(w47b, LEAD, "Consumables/Plain food")
-check(t == ["Plain food", "Checking...", " ", " "], "tooltips: until the list is here: Checking... and the scale: %r" % t)
+t = tip_lines(w47b, LEAD, "Consumables/Buff food")
+check(t == ["Buff food", "Checking...", " ", " "], "tooltips: until the list is here: Checking... and the scale: %r" % t)
 w47b.run(2)
 asked = kinds_sent(w47b, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "foodList"),
@@ -1173,16 +1172,15 @@ def spacing(t, doesnt, what):
     check((d is not None) == doesnt and (d is None or t[d - 1] == " "), "tooltips spacing: %s: an empty line before Doesn't count: %r" % (what, t))
     check(t[-3:] == [" ", " ", " "] and t[-4] != " ", "tooltips spacing: %s: an empty line above the bar's two: %r" % (what, t))
 t = tip_now(w47b, LEAD)
-check(t == ["Plain food", "Each must be level 5 to 20", " ", "Counts: 17",
-            "|cffffffffItem 3220|r |cffffffff×3|r (buff food)  level 15", "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
-            " ", "Doesn't count: 20", "Item 4540 ×20  level 1, too low", " ", " ", " "],
-      "tooltips: once here, the tooltip fills again by itself: the rule, what counts with its count and level (plain food with the "
-      "buff food, its colour, Holger's pick A, 5 Dec 2026), then what doesn't and why: %r" % t)
-check(g47b.PR.barScale.value == 17 and g47b.PR.barScale.shown, "tooltips: the Plain food scale marks plain food and "
-      "buff food together, what its colour says (%r)" % g47b.PR.barScale.value)
+# (Plain food's tooltip until 7 Dec 2026, with its "Doesn't count"; buff food counts at any level up to the player's)
+check(t == ["Buff food", "Each must be level 20 or lower", " ", "Counts: 3",
+            "|cffffffffItem 3220|r |cffffffff×3|r  level 15", " ", " ", " "],
+      "tooltips: once here, the tooltip fills again by itself: the rule, what counts with its count and level: %r" % t)
+check(g47b.PR.barScale.value == 3 and g47b.PR.barScale.shown, "tooltips: the Buff food scale marks the buff food "
+      "(%r)" % g47b.PR.barScale.value)
 check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
       "tooltips: food's scale runs from 0 to 20 or more")
-spacing(t, True, "Plain food")
+spacing(t, False, "Buff food")
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
 # In plain words (Holger, 4 Dec 2026, after user tests): the rule once under the title with the number for this player
@@ -1320,21 +1318,21 @@ check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", "Click: what is in them"
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 
 # A change while nobody looks costs one F message, no row; the next look asks for the new one
-gb47b.CONTENTS[0][2][2] = 9
+gb47b.CONTENTS[0][1][2] = 2
 w47b.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
 start = len(w47b.sent)
 w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
-t = tip_lines(w47b, LEAD, "Consumables/Plain food")
-check(t[5] == "|cffffffffItem 4542|r |cffffffff×14|r  level 15",
+t = tip_lines(w47b, LEAD, "Consumables/Buff food")
+check(t[4] == "|cffffffffItem 3220|r |cffffffff×3|r  level 15",
       "tooltips: while the new list is on its way, the last one held is shown, not Checking...: %r" % t)
 start = len(w47b.sent)
 w47b.run(2)
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"],
       "tooltips: the list held is shown and the new one is still asked for: %r" % kinds_sent(w47b, start))
 t = tip_now(w47b, LEAD)
-check(t[5] == "|cffffffffItem 4542|r |cffffffff×13|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
+check(t[4] == "|cffffffffItem 3220|r |cffffffff×2|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 # Your own panel: your own lists, nothing sent
 start = len(w47b.sent)
@@ -1359,8 +1357,8 @@ g47c = w47c.g(LEAD)
 g47c.TICK()
 g47c.PR.ShowDetailsPanel(w47c.guid("Borin Stonehand"))
 w47c.details(LEAD)
-t = tip_lines(w47c, LEAD, "Consumables/Plain food")
-check(t == ["Plain food", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
+t = tip_lines(w47c, LEAD, "Consumables/Buff food")
+check(t == ["Buff food", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
 g47c.GameTooltip.Hide(g47c.GameTooltip)
 
 # 47d. The bag window (Holger, 4 Dec 2026): a click on a Bags row shows that player's bags of that type, with what is

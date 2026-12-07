@@ -172,7 +172,7 @@ wu = World(party())
 wu.slash(LEAD, ""); wu.run(5)
 gu = wu.g(LEAD)
 lines = [l[1] for l in gu.PR.BadgeTooltipLines(wu.guid(LEAD)).values()]
-check(lines == ["As ready as it gets"], "BadgeTooltipLines: your own phrase, no name: %r" % lines)
+check(lines == ["Acceptably ready"], "BadgeTooltipLines: your own phrase, no name (the weights of 7 Dec 2026): %r" % lines)
 
 # 12. Unit: the Not ready icon (Media/NotReady.tga, Holger, 7 Dec 2026) is the neutral fist on a swirl, red since red
 # came to mean not ready the same day (yellow before): a near-black navy corner like the green and red icons, a red

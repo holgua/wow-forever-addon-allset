@@ -11,7 +11,7 @@
 --              Weapon skills: a bar "5 / 14", always green, a tooltip with where to learn the rest
 --   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
 --              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
---   Consumables  Buff food, Plain food, Drinks, Healing potions and Mana potions each a bar "3 left" (Drinks
+--   Consumables  Buff food, Drinks, Healing potions and Mana potions each a bar "3 left" (Drinks
 --              and Mana potions only with mana), filled by what is left: green, yellow, red; the class reagent
 --              (Ammo, Soul Shard, Ankh, Rebirth seeds) for a class that has one: "12 left" in green, "None" in red.
 --   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
@@ -253,13 +253,10 @@ local function Fullness(rows, key, free, total, tip, color)
     pool.KeyTip(Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color), tip)  -- filled by what is used
 end
 
--- Buff food, plain food and drinks (plain food like buff food, Holger, 3 Dec 2026): filled by what is left up to
--- SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow below 10, green from 10 (the "supply" grade).
+-- Buff food and drinks: filled by what is left up to SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow
+-- below 10, green from 10 (the "supply" grade). No Plain food row since 7 Dec 2026 (Holger: "we will, from now on,
+-- only count buff foods. nothing else. readiness is about being able to get buffed by food").
 local SUPPLY_FULL = PR.GradeFull("supply")
--- with (Plain food: the buff food, Holger's pick A, 5 Dec 2026: every buff food heals too, and a player with plenty
--- of it may live on it alone) counts toward the colour and shows as a striped tail after the fill; the text stays n.
--- What Plain food's colour and scale count: the plain food and the buff food together
-local function FoodForColor(food) return food.food + food.buff end
 -- What the Consumables bars count: the rules' counts (PR.FoodCounts, Rules.lua: the limits on level and potion
 -- strength), or without rules every item the food row lists. nil while no food row is held.
 local function FoodCounts(guid)
@@ -273,8 +270,8 @@ local function Fit(guid, it)
     if PR.FoodItemFit then return PR.FoodItemFit(guid, it) end
     return nil, nil
 end
-local function Supply(rows, key, n, tip, color, with)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color, with), tip)
+local function Supply(rows, key, n, tip, color)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), tip)
 end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
@@ -290,7 +287,6 @@ end
 local TIP = {
     bags = { item = "bagList", title = "Bags", scale = "bags" },
     buff = { item = "foodList", title = "Buff food", kind = "buff", scale = "supply" },
-    food = { item = "foodList", title = "Plain food", kind = "food", scale = "supply" },
     drink = { item = "foodList", title = "Drinks", kind = "drink", scale = "supply" },
     health = { item = "foodList", title = "Healing potions", kind = "health", scale = "potions" },
     mana = { item = "foodList", title = "Mana potions", kind = "mana", scale = "potions" },
@@ -338,7 +334,7 @@ local function ReagentRow(rows, guid, classFile)
     else Look(Add(rows, key, Text("left", "%d left", r.count)), CheckText(guid, "reagents")) end
 end
 
--- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Plain food, Drinks, Healing potions and
+-- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Drinks, Healing potions and
 -- Mana potions, all from the food row as the rules count it (PR.FoodCounts). No Drinks and no Mana potions
 -- without mana. "Good" (Holger, 4 Dec 2026,
 -- after user tests: players didn't see that only potions strong enough count; "Useful health potions" didn't fit the
@@ -349,13 +345,11 @@ local function ConsumablesGroup(guid)
     if not food or not food.known then
         local why = food and NOT_GIVEN or Status(guid, "food")
         Add(rows, "Buff food", why)
-        Add(rows, "Plain food", why)
         Add(rows, "Drinks", why)
         Add(rows, "Healing potions", why)
         Add(rows, "Mana potions", why)
     else
         Supply(rows, "Buff food", food.buff, TIP.buff, CheckBar(guid, "buffFood"))      -- grey below level 10
-        Supply(rows, "Plain food", food.food, TIP.food, CheckBar(guid, "food"), food.buff)
         if food.drinks then Supply(rows, "Drinks", food.drinks, TIP.drink, CheckBar(guid, "drinks")) end  -- with mana
         Potions(rows, "Healing potions", food.healthPotions, TIP.health, CheckBar(guid, "healthPotions"))
         if food.manaPotions then
@@ -593,24 +587,23 @@ end
 -- grade's colour ("Buff food  0 left"), its key as the panel's row says it, or longer where the hover has no category
 -- to say it (Required AddOns, Equipment Condition). Pawn upgrades have no row: the slots the arrows are on. Last, in
 -- small grey type, what Readiness is. Above or beside the window, never over its header (TreePanel.lua).
--- Two groups since red came to mean not ready (Holger's pick B, 7 Dec 2026): first, under "Not ready because of" in red,
--- every red check, those that count nothing in the score too (Framerate, Network, the paper doll's items as
--- "Equipment": "Wrists 12%, Legs empty"); then, under "Improve these", the orange ones.
+-- Two groups since red came to mean not ready (Holger's pick B, 7 Dec 2026): first, under "Fix these" in red (Holger,
+-- 7 Dec 2026; "Not ready because of" before), every red check (the paper doll's items as "Equipment": "Wrists 12%,
+-- Legs empty"); then, under "Improve these", the orange ones.
 local READINESS_TIP = {
-    reasons = "Not ready because of",
+    reasons = "Fix these",
     heading = "Improve these",
     labels = { required = "Required AddOns", condition = "Equipment Condition", items = "Equipment" },
     about = { text = "How set this player is for a dungeon run: 100% when every row in their details panel is green. "
-        .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more; "
-        .. "Framerate, Network and Equipment don't count in it.", w = 240 },
+        .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more.", w = 240 },
 }
 PR.READINESS_TIP = READINESS_TIP
 -- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
 -- without one); for Pawn upgrades the slots with an arrow
 function PR.ReadinessTipValue(guid, f)
     if f.key == "items" then            -- the paper doll's red slots, as the rule names them: "Wrists 12%, Legs empty"
-        local v, names = PR.Violation(guid, "items"), {}
-        for _, e in ipairs(v and v.slots or {}) do
+        local names = {}
+        for _, e in ipairs(PR.ProblemSlots and PR.ProblemSlots(guid) or {}) do
             names[#names + 1] = PR.SlotName(e.slot) .. (e.condition and (" " .. e.condition .. "%") or " empty")
         end
         return table.concat(names, ", ")
@@ -736,19 +729,17 @@ local function FoodTooltip(T, guid, tip, list)
     end
     local counts, out, nCounts, nOut = {}, {}, 0, 0
     for _, it in ipairs(list.items) do
-        local plain = it[tip.kind]
-        local with = tip.kind == "food" and it.buff       -- plain food counts the buff food too
-        if plain or with then
+        if it[tip.kind] then
             local why = Fit(guid, it)
             if why then out[#out + 1] = { it, why }; nOut = nOut + it.count
-            else counts[#counts + 1] = { it, with and not plain }; nCounts = nCounts + it.count end
+            else counts[#counts + 1] = { it }; nCounts = nCounts + it.count end
         end
     end
     table.sort(counts, ByLevel); table.sort(out, ByLevel)
     T:AddLine("Counts: " .. nCounts, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
     for _, e in ipairs(counts) do
         local it = e[1]
-        T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r" .. (e[2] and " (buff food)" or ""),
+        T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
                         LevelText(it.level), 1, 1, 1, 1, 1, 1)
     end
     if #out == 0 then T:AddLine(" "); return end
@@ -883,7 +874,6 @@ local function BarValue(guid, tip)
     end
     local food = FoodCounts(guid)
     if not (food and food.known) then return nil end
-    if tip.kind == "food" then return FoodForColor(food) end     -- the colour counts the buff food too
     return ({ buff = food.buff, drink = food.drinks, health = food.healthPotions, mana = food.manaPotions })[tip.kind]
 end
 -- The AddOns row's tooltip (Holger, 7 Dec 2026: the Others row's add-ons moved into it). "Required AddOns": each

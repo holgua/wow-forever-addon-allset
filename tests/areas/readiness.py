@@ -150,18 +150,25 @@ dc = w.details(LEAD)
 TIP = g.PR.READINESS_TIP
 ABOUT = TIP.about.text
 phr = g.PR.ReadinessPhraseFor(score(C)).text
-# Holger's pick B (7 Dec 2026): the reasons, red, under "Not ready because of", then the orange rows under "Improve these"
+# Holger's pick B (7 Dec 2026): the reasons, red, under "Fix these" (Holger, 7 Dec 2026; "Not ready because of" before),
+# then the orange rows under "Improve these"; a long value (the paper doll's slots) goes on over the next lines
 n_red = len([1 for _, _, _, gr in fc if gr == "bad"])
-check(tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Not ready because of"]
+n_more = len([l for l in tc if l.startswith("   ")])
+check(TIP.reasons == "Fix these" and tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Fix these"]
       and tc[4:6] == ["Required AddOns  %s" % dc["rows"]["System/AddOns"],
                       "Unspent talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
       and n_red == 2 and tc[6:8] == [" ", "Improve these"]
-      and tc[-2:] == [" ", ABOUT] and len(tc) == 8 + len(fc),
+      and tc[-2:] == [" ", ABOUT] and len(tc) == 8 + len(fc) + n_more,
       "tooltip: Cira: the phrase, Score, her two reasons, then the rows to improve, as the panel's rows, what it is: %r" % tc)
 check(ABOUT.startswith("How set this player is for a dungeon run: 100% when every row in their details panel is green. "
                        "A red row makes them not ready."),
       "tooltip: the explanation says a red row makes the player not ready: %r" % ABOUT)
 fails_lines = tc[4:6] + tc[8:-2]
+equipment_line = [l for l in fails_lines if l.startswith("Equipment  ")]
+# the paper doll's slots have no row of their own: the Equipment line names them, its value going on over the next line
+fails_lines = [l for l in fails_lines if not l.startswith(("Equipment  ", "   "))]
+check(equipment_line and "Finger 1 empty" in equipment_line[0],
+      "tooltip: the paper doll's empty slots under Equipment: %r" % equipment_line)
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
 # panel colours yellow or red is a line
 LABEL_KEY = {"Required AddOns": "AddOns", "Equipment Condition": "Condition"}
@@ -178,7 +185,7 @@ c.execute("if GameTooltip.sc.OnHide then GameTooltip.sc.OnHide(GameTooltip) end"
 back = c.eval("GameTooltipTextLeft%d:GetFontObject() == GameTooltipText" % n_about)
 check(small and back, "tooltip: the explanation in the small font, the line back to the normal one after: %r %r"
       % (small, back))
-counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0}
+counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0 and x.id != "items"}
 red_rows = [x.key for x in g.PR.CHECKS.values() if x.id in counted and x.key
             and c.eval("PR.CheckGrade(%r, %r)" % (C, x.id)) in ("warn", "bad")]
 check(sorted(red_rows) == sorted(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0]) for l in fails_lines),
@@ -271,21 +278,25 @@ red_rule_checks = sorted(ch.rule for ch in g.PR.CHECKS.values()
 check(viol == red_rule_checks == ["required-addons", "unspent-talent-points"],
       "checks: Cira's broken rules are her red checks that have a rule: %r %r" % (viol, red_rule_checks))
 # Framerate and Network are graded in the panel but count nothing (Holger, 7 Dec 2026): weight 0, never in the tooltip
-# The paper doll's items (7 Dec 2026) count nothing either: Condition counts the same items
-check({ch.id: ch.weight for ch in g.PR.CHECKS.values() if ch.weight == 0} == {"framerate": 0, "network": 0, "items": 0},
-      "checks: only Framerate, Network and the paper doll's items have no weight")
+# Since 7 Dec 2026 (Holger: "everything that can go red, needs to also go into the score (properly weighted of course)")
+# every check has a weight, in three tiers: 15 stops a run, 10 costs every pull, 5 the rest
+check({ch.id: ch.weight for ch in g.PR.CHECKS.values()} == {
+          "required": 15, "condition": 15, "talents": 10, "drinks": 10, "healthPotions": 10, "reagents": 10,
+          "buffFood": 10, "framerate": 5, "network": 5, "spells": 5, "bags": 5, "manaPotions": 5, "petFood": 5,
+          "items": 5, "pawn": 5},
+      "checks: every check has its weight, none 0: %r" % {ch.id: ch.weight for ch in g.PR.CHECKS.values()})
 
 # 8. Below level 10 (Holger's screenshot, 7 Dec 2026: a level 6 Rogue): Buff food and the potions have no grade, grey
-# in the panel and not in the tooltip; Plain food still counts
+# in the panel and not in the tooltip (no Plain food since 7 Dec 2026: no food is graded below level 10)
 c.execute("_G.SAVED_GET = PR.Get; PR.Get = function(g, k) if g == %r and k == 'game.level' then return 6 end "
           "return _G.SAVED_GET(g, k) end; PR.ForgetCheckGrades()" % C)
-low = {i: c.eval("PR.CheckGrade(%r, %r)" % (C, i)) for i in ("buffFood", "food", "healthPotions", "manaPotions", "talents")}
+low = {i: c.eval("PR.CheckGrade(%r, %r)" % (C, i)) for i in ("buffFood", "healthPotions", "manaPotions", "talents")}
 tl = phrase_tip(C)
 dl = w.details(LEAD)
 c.execute("PR.Get = _G.SAVED_GET; PR.ForgetCheckGrades()")
 check(low["buffFood"] is False and low["healthPotions"] is False and low["manaPotions"] is False
-      and low["talents"] is False and low["food"] in ("good", "warn", "bad"),
-      "level 6: no grade for buff food, potions and talents; plain food graded: %r" % low)
+      and low["talents"] is False,
+      "level 6: no grade for buff food, potions and talents: %r" % low)
 check(dl["bars"]["Consumables/Buff food"][2] == NEUTRAL_RGB and dl["bars"]["Consumables/Healing potions"][2] == NEUTRAL_RGB,
       "level 6: Buff food and Healing potions grey in the panel: %r" % {k: v for k, v in dl["bars"].items()
                                                                        if k.startswith("Consumables/")})
@@ -343,7 +354,7 @@ def red_or_not(who):
     hv_.sc.OnEnter(hv_)
     tip_ = [str(x) for x in gr.GameTooltip.lines.values()]
     hv_.sc.OnLeave(hv_); gr.GameTooltip.Hide(gr.GameTooltip)
-    named = tip_[4:tip_.index(" ", 4)] if "Not ready because of" in tip_ and " " in tip_[4:] else []
+    named = tip_[4:tip_.index(" ", 4)] if "Fix these" in tip_ and " " in tip_[4:] else []
     ok = bool(reds) == notready == phrase_red == bool(violations) == bool(named) and (look == "notready") == notready
     if ok and who != LEAD:
         gr.TICK()
@@ -363,11 +374,11 @@ check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in 
       "red means not ready: an empty red bar (0 left) is drawn in a dark shade of red, not black: %r" % _db["empties"])
 # The chat words for the new reasons: the value and the limit it breaks
 line = gr.PR.NotReadyText(gr.PR.NotReadyInfo(B_))
-check(line == "Buff food 0 (min. 5), Plain food 4 (min. 5), Healing potions 0 (min. 1), Finger 1 empty, Finger 2 empty, "
+check(line == "Buff food 0 (min. 5), Healing potions 0 (min. 1), Finger 1 empty, Finger 2 empty, "
       "Back empty", "red means not ready: the chat line names each red value with its limit: %r" % line)
 wr.post(LEAD)
 posted = [m for _, m, _ in wr.chat if "Borin" in m]
-check(posted == ["AllSet: Borin Stonehand: restock Buff food (0, min. 5), restock Plain food (4, min. 5), restock Healing "
+check(posted == ["AllSet: Borin Stonehand: restock Buff food (0, min. 5), restock Healing "
                  "potions (0, min. 1), fill Finger 1, Finger 2, Back."],
       "red means not ready: [Post to group] tells him what to do: %r" % posted)
 # The hover names every reason too (Holger's pick B, 7 Dec 2026), those that count nothing in the score as well: the
@@ -379,8 +390,8 @@ hv.sc.OnEnter(hv)
 btip = [str(x) for x in gr.GameTooltip.lines.values()]
 hv.sc.OnLeave(hv)
 gr.GameTooltip.Hide(gr.GameTooltip)
-at = btip.index("Not ready because of") if "Not ready because of" in btip else -1
-check(at == 3 and btip[at + 1:at + 5] == ["Buff food  0 left", "Plain food  4 left", "Healing potions  0 left",
+at = btip.index("Fix these") if "Fix these" in btip else -1
+check(at == 3 and btip[at + 1:at + 4] == ["Buff food  0 left", "Healing potions  0 left",
                                           "Equipment  Finger 1 empty, Finger 2 empty, Back empty"],
       "red means not ready: the hover names Borin's reasons, the empty slots as Equipment: %r" % btip)
 # One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red

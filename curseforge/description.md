@@ -24,7 +24,7 @@ A player isn't ready when anything on their panel is red, and anything red makes
 - they have unspent talent points, or new spells to learn at the class trainer
 - Pawn or Questie is missing or turned off
 - a Hunter is out of Ammo, a Warlock from level 18 out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds
-- they carry fewer than 5 plain food, drinks or buff food, or no healing or mana potion (buff food and potions from level 10), or a Hunter's pet has fewer than 5 food
+- they carry fewer than 5 buff food or drinks, or no healing or mana potion (buff food and potions from level 10), or a Hunter's pet has fewer than 5 food
 - their bags are 80% full
 - their framerate is below 15 fps or their latency above 400 ms
 
