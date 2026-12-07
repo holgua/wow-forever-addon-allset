@@ -74,16 +74,19 @@ check(stages([("198-beta", [("", "The same as 198-alpha, now as a beta.")]), ("1
 check([g.PR.ChangelogPhase(v) for v in ("162-alpha", "0.3-alpha", "155-beta", "150", "0.1")]
       == ["alpha", "alpha", "beta", "stable", "stable"], "changelog: a version's phase from its name")
 
-# The window on the real changelog: today every version after 0.1 is an alpha
+# The window on the real changelog, whatever phase its newest version has: an alpha is a "Since ..." stage with its range
+# in grey, a beta or stable version (promoted under its alpha's number) holds the alphas before it
 check(window() is None, "changelog: closed until asked for")
 sent = len(w.sent)
 w.slash(LEAD, "changelog")
 d = window()
 real = stages(vers)
 heads = [x for x in d if x[0] == "stage"]
-check(g.AllSetChangelog.title.text == "AllSet Changelog" and [s[0] for s in real] == ["Since 0.1", "0.1"]
-      and heads[0][1] == "Since 0.1  |cffc8c8c80.2 to %s|r" % vers[0][0] and heads[0][3] is False,
-      "changelog: today, the alphas since 0.1 as one stage, open, its range in grey: %r" % (heads,))
+check(g.AllSetChangelog.title.text == "AllSet Changelog" and len(real) >= 1
+      and heads[0][1].startswith(real[0][0]) and heads[0][3] is False
+      and (real[0][1] is None or heads[0][1] == "%s  |cffc8c8c8%s|r" % (real[0][0], real[0][1]))
+      and (real[0][1] is not None or "|cffc8c8c8" not in heads[0][1]),
+      "changelog: today, the newest stage open, its range in grey when it is the alphas after a beta or stable: %r" % (heads,))
 first = real[0]
 check(heads[0][2] == "%d changes" % len(first[2]) and heads[0][4] == "common-button-list-minus",
       "changelog: the header says how many changes, the game's minus on the open one: %r" % (heads[0],))
@@ -97,6 +100,22 @@ check((row.button.allsetText.r, row.button.allsetText.g) == (0.78, 0.78) and row
       and row.button.allsetText.prose and row.button.diamond.rotation and row.button.diamond.r == 1,
       "changelog: the text in grey under its headline, a gold diamond before it, both prose for the self test")
 check(len(w.sent) == sent and len(w.chat) == 0, "changelog: nothing sent")
+
+# The real changelog as it is when its newest version is promoted: a beta, then a stable version, under the alpha's number
+alphas = list(vers)
+while alphas and not alphas[0][0].endswith("-alpha"):    # a changelog already promoted: start from its newest alpha
+    alphas.pop(0)
+newest = alphas[0][0].split("-")[0]
+for promoted, phase in ((newest + "-beta", "a beta"), (newest, "a stable version")):
+    top = [(promoted, [("", "The same as %s, now as %s." % (alphas[0][0], phase))])]
+    st = stages(top + alphas)
+    g.PR.CHANGELOG = T([T([v, T([T([h, x]) for h, x in items])]) for v, items in top + alphas])
+    w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+    hs = [x for x in window() if x[0] == "stage"]
+    check(st[0][0] == promoted and st[0][1] is None and hs[0][1] == promoted and hs[0][3] is False
+          and hs[0][2] == "%d change%s" % (len(st[0][2]), "" if len(st[0][2]) == 1 else "s")
+          and len(st[0][2]) > 0,
+          "changelog: with %s as the newest version its stage holds the alphas before it, open, no range: %r" % (promoted, hs))
 
 # A hand-made changelog with three stages: click the second open, then the first closed
 g.PR.CHANGELOG = T([T([v, T([T([h, x]) for h, x in items])]) for v, items in log])
