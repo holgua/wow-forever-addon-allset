@@ -23,11 +23,11 @@ AREAS = os.path.join(HERE, "areas")
 # The order the results are printed in; files not named here run after them, by name
 ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "consumables", "buttons_tabs",
          "details_panel", "trainer_weapons", "cache_tests", "client_check_tests", "release_notes_tests",
-         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "settings", "budgets", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
+         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "settings", "budgets_check", "budgets_reload", "budgets_events", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
 # The slow files: 75 of about 2,000 checks, but 51 of a run's 60 s (simulated raids of 40 over minutes of game time;
 # measured 7 Dec 2026). A run with no file names skips them on Claude's and a developer's machine unless the change
 # touches what they measure (SLOW_TRIGGERS); with --all, on GitHub (CI is set) and for --coverage they always run.
-SLOW = ["budgets", "memory", "heartbeat_flaky"]
+SLOW = ["budgets_check", "budgets_reload", "budgets_events", "memory", "heartbeat_flaky"]
 # A change to one of these files (against main, or not committed yet) makes a run with no file names run SLOW too
 SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
@@ -66,6 +66,26 @@ def run_slow(all_flag, coverage, ci, changed):
         return True, "git can't tell what changed"
     hit = [f for f in changed if f in SLOW_TRIGGERS]
     return (True, "this change touches " + ", ".join(hit)) if hit else (False, "")
+
+
+DOCS_ONLY = ["repo_checks", "curseforge_tests", "changelog"]
+SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "version_tests",
+                "curseforge_cards.py": "curseforge_tests", "curseforge_page.py": "curseforge_tests",
+                "client_check.py": "client_check_tests", "tests_changed.py": "tests_changed_tests",
+                "selftest_report.py": "selftest_report_tests"}
+
+
+def docs_only_files(changed):
+    """The files a change with no Lua, .toc, Media or tests file needs (docs, changelog fragments, curseforge/,
+    workflows, scripts): repo_checks, curseforge_tests, changelog and the unit tests of the scripts it touches;
+    None when the change has any of those or git can't tell (then every file the run would choose)"""
+    if not changed:
+        return None
+    for f in changed:
+        if f.endswith((".lua", ".toc")) or f.startswith(("Media/", "tests/", ".pkgmeta")):
+            return None
+    return DOCS_ONLY + sorted({SCRIPT_TESTS[os.path.basename(f)] for f in changed
+                               if f.startswith("scripts/") and os.path.basename(f) in SCRIPT_TESTS} - set(DOCS_ONLY))
 
 
 def run_one(name, path, out):
@@ -213,7 +233,12 @@ def main():
         sys.exit(2)
     chosen = [(n, p) for n, p in every if not names or n in names]
     quick = False
-    if not names:
+    docs = None
+    if not names and not (all_flag or coverage or os.environ.get("CI")):
+        docs = docs_only_files(changed_files())
+        if docs:
+            chosen = [(n, p) for n, p in chosen if n in docs]
+    if not names and not docs:
         slow, why = run_slow(all_flag, coverage, bool(os.environ.get("CI")), changed_files())
         quick = not slow
         if quick:
@@ -226,9 +251,11 @@ def main():
         return
     for line in dict.fromkeys(printed):       # a line every file prints (luacheck not installed) once
         print(line)
-    if not names:                             # every message of a whole run, against Messages.lua
+    if not names and not docs:                # every message of a whole run, against Messages.lua
         check_messages(sent)
         results += harness.results
+    if docs:
+        print("Docs-only run: only %s (no Lua, .toc, Media or tests file changed; --all runs everything)" % ", ".join(docs))
     if quick:
         print("Quick run: %s skipped (--all runs them; GitHub always does)" % ", ".join(SLOW))
     print("\n".join(harness.report_lines(results, verbose)))

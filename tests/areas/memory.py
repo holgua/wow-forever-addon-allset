@@ -67,7 +67,7 @@ check(sorted(db.keys()) == ["format", "memory", "settings", "window"]
       "saved variables: the format and the leader's change to the required list, nothing else", lua_plain(db))
 
 # P8. Garbage while an overlay is open in a raid of 40 (it redraws twice a second)
-# The raid of the event storm tests (budgets.py, P6 and P6b), built again here: checked, the details panel open on
+# The raid of the event storm tests (budgets_events.py, P6 and P6b), built again here: checked, the details panel open on
 # Raider 05, ten players AFK (the debug panel until it went, 6 Dec 2026)
 wp6 = World(big_raid(addons=False), raid=True)
 wp6.slash(RL, ""); wp6.run(4)
