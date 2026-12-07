@@ -25,16 +25,24 @@ function PR.OfflineText(guid)
     return ("Offline for %d h %d min"):format(math.floor(m / 60), m % 60), m
 end
 
--- What one player breaks, for chat: { problems = add-on problems or nil, points = unspent talent points or nil,
--- durability = the durability violation or nil,
--- reagent = the reagent they carry none of or nil }, or nil when they break nothing
+-- What one player breaks, for chat: { list = every violation in the checks' order (Rules.lua; since 7 Dec 2026 every
+-- red value on the details panel is one), problems = add-on problems or nil, points = unspent talent points or nil,
+-- durability = the durability violation or nil, reagent = the reagent they carry none of or nil }, or nil when they
+-- break nothing
 function PR.NotReadyInfo(guid)
-    local a = PR.Violation(guid, "required-addons")
-    local t = PR.Violation(guid, "unspent-talent-points")
-    local d = PR.Violation(guid, "durability")
-    local r = PR.Violation(guid, "reagents")
-    if not (a or t or d or r) then return nil end
-    return { problems = a and a.problems, points = t and t.points, durability = d, reagent = r and r.label }
+    local list = {}
+    for _, v in ipairs(PR.Violations(guid)) do
+        if v.rule ~= "has-allset" then list[#list + 1] = v end
+    end
+    if #list == 0 then return nil end
+    local info = { list = list }
+    for _, v in ipairs(list) do
+        if v.rule == "required-addons" then info.problems = v.problems
+        elseif v.rule == "unspent-talent-points" then info.points = v.points
+        elseif v.rule == "durability" then info.durability = v
+        elseif v.rule == "reagents" then info.reagent = v.label end
+    end
+    return info
 end
 
 -- "Condition 25% (min. 30%)": the whole character's, as the details panel shows it (Holger, 5 Dec 2026; "Chest at 18%
@@ -66,13 +74,53 @@ local function ProblemText(probs)
     return table.concat(parts, ", ")
 end
 
+-- The paper doll's red slots: "Wrists 12%, Shoulders 20% (min. 30%), Legs empty"; the names alone for what to do
+local function SlotsText(v, names)
+    local parts, worn = {}, 0
+    for _, e in ipairs(v.slots) do
+        if e.condition then
+            worn = worn + 1
+            parts[#parts + 1] = names and PR.SlotName(e.slot) or ("%s %d%%"):format(PR.SlotName(e.slot), e.condition)
+        end
+    end
+    if worn > 0 and not names then parts[#parts] = parts[#parts] .. (" (min. %d%%)"):format(v.min) end
+    return parts
+end
+local function EmptySlots(v)
+    local out = {}
+    for _, e in ipairs(v.slots) do if not e.condition then out[#out + 1] = PR.SlotName(e.slot) end end
+    return out
+end
+-- "2 new spells", "1 new spell", "new spells" (an older AllSet sends no count)
+local function NewSpellsText(n)
+    if not n then return "new spells" end
+    return n .. (n == 1 and " new spell" or " new spells")
+end
+
+-- One violation in words for the summary line, the details as the panel shows them with the limit they break
+-- (Holger, 7 Dec 2026: every red value is a reason): "Bags 3 / 36 free (min. 8 free)", "Buff food 0 (min. 5)"
+local TEXT = {
+    ["required-addons"] = function(v) return ProblemText(v.problems) end,
+    ["unspent-talent-points"] = function(v) return PR.TalentPointsText(v.points) end,
+    durability = function(v) return PR.DurabilityText(v) end,
+    reagents = function(v) return "no " .. v.label end,
+    framerate = function(v) return ("Framerate %d fps (min. %d)"):format(v.value, v.min) end,
+    network = function(v) return ("Network %d ms (max. %d)"):format(v.value, v.max) end,
+    ["spells-to-learn"] = function(v) return NewSpellsText(v.new) end,
+    bags = function(v) return ("Bags %d / %d free (min. %d free)"):format(v.free, v.total, v.minFree) end,
+    items = function(v)
+        local parts = SlotsText(v)
+        for _, n in ipairs(EmptySlots(v)) do parts[#parts + 1] = n .. " empty" end
+        return table.concat(parts, ", ")
+    end,
+}
+local function SupplyText(v) return ("%s %d (min. %d)"):format(v.label, v.count or 0, v.min) end
+local function ViolationText(v) return (TEXT[v.rule] or SupplyText)(v) end
+
 -- "BugSack: Disabled, 2 unspent talent points, no Ankh"
 function PR.NotReadyText(info)
     local parts = {}
-    if info.problems then parts[#parts + 1] = ProblemText(info.problems) end
-    if info.points then parts[#parts + 1] = PR.TalentPointsText(info.points) end
-    if info.durability then parts[#parts + 1] = PR.DurabilityText(info.durability) end
-    if info.reagent then parts[#parts + 1] = "no " .. info.reagent end
+    for _, v in ipairs(info.list) do parts[#parts + 1] = ViolationText(v) end
     return table.concat(parts, ", ")
 end
 
@@ -138,12 +186,12 @@ local function Wrap(head, pieces, next_)
     return lines
 end
 
--- What each player who isn't set up has to do, in the words the requirements use
-local function NotReadyLines(s)
-    local lines = {}
-    for _, x in ipairs(s.notready) do
-        local todo = {}
-        for _, prob in ipairs(x.problems or {}) do
+-- What a player does about one violation, added to todo (Holger, 7 Dec 2026: every red value is a reason); Framerate
+-- and Network have nothing to do on the spot, so their lines say the value
+local function Todo(todo, v)
+    local r = v.rule
+    if r == "required-addons" then
+        for _, prob in ipairs(v.problems) do
             -- N: their AllSet is newer than the leader's, nothing for them to do
             if prob.letter == "U" then
                 todo[#todo + 1] = "update AllSet"
@@ -151,9 +199,26 @@ local function NotReadyLines(s)
                 todo[#todo + 1] = (ADDON_TELL[prob.letter] or TELL_UNKNOWN):format(prob.name)
             end
         end
-        if x.points then todo[#todo + 1] = "spend " .. PR.TalentPointsText(x.points) end
-        if x.durability then todo[#todo + 1] = "repair or replace gear (" .. PR.DurabilityText(x.durability) .. ")" end
-        if x.reagent then todo[#todo + 1] = "restock " .. x.reagent end
+    elseif r == "unspent-talent-points" then todo[#todo + 1] = "spend " .. PR.TalentPointsText(v.points)
+    elseif r == "durability" then todo[#todo + 1] = "repair or replace gear (" .. PR.DurabilityText(v) .. ")"
+    elseif r == "reagents" then todo[#todo + 1] = "restock " .. v.label
+    elseif r == "spells-to-learn" then todo[#todo + 1] = "learn the " .. NewSpellsText(v.new) .. " at the class trainer"
+    elseif r == "bags" then
+        todo[#todo + 1] = ("make room in the bags (%d / %d free, min. %d)"):format(v.free, v.total, v.minFree)
+    elseif r == "items" then
+        local worn, empty = SlotsText(v, true), EmptySlots(v)
+        if #worn > 0 then todo[#todo + 1] = "repair or replace " .. table.concat(worn, ", ") end
+        if #empty > 0 then todo[#todo + 1] = "fill " .. table.concat(empty, ", ") end
+    elseif r == "framerate" or r == "network" then todo[#todo + 1] = ViolationText(v)
+    else todo[#todo + 1] = ("restock %s (%d, min. %d)"):format(v.label, v.count or 0, v.min) end
+end
+
+-- What each player who isn't set up has to do, in the words the requirements use
+local function NotReadyLines(s)
+    local lines = {}
+    for _, x in ipairs(s.notready) do
+        local todo = {}
+        for _, v in ipairs(x.list) do Todo(todo, v) end
         local head = CHAT_TAG .. x.name .. ": "
         if #todo > 0 then
             for _, l in ipairs(Wrap(head, todo, head)) do lines[#lines + 1] = l end

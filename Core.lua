@@ -304,7 +304,7 @@ function PR.Summary(roster)
         elseif state == "notready" then
             s.installed = s.installed + 1
             local v = PR.NotReadyInfo(m.guid)
-            s.notready[#s.notready + 1] = { name = name, problems = v.problems, points = v.points,
+            s.notready[#s.notready + 1] = { name = name, list = v.list, problems = v.problems, points = v.points,
                                                  durability = v.durability, reagent = v.reagent }
         elseif state == "offline" then s.offline[#s.offline + 1] = name
         elseif state == "missing" then s.missing[#s.missing + 1] = name end

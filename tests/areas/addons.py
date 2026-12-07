@@ -82,7 +82,8 @@ check(kinds_of(w20.sent[n_before:]) == {"Q": 1, "A": 2}, "rows the leader holds 
 w22 = World(addon_party()[:3])
 w22.clients["Borin Stonehand"].execute("PR.PROTOCOL = 1")
 w22.check(LEAD)
-check(w22.look(LEAD, "Borin Stonehand") == "installed", "older AllSet, no rules: has AllSet")
+# red means not ready (7 Dec 2026): his AddOns are red ("Unknown, older AllSet"), so he is not ready, list or not
+check(w22.look(LEAD, "Borin Stonehand") == "notready", "older AllSet, no required list: AddOns red, so not ready")
 o = w22.open(LEAD, "Borin Stonehand")
 check(G(o, "AddOns") == "AddOns: Loaded add-ons = Unknown, older AllSet", "older AllSet: " + G(o, "AddOns"))
 w22.require(LEAD, "BugSack")

@@ -49,9 +49,10 @@ end
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
--- A bar with no grade, and the Quest log's quests not yet ready to turn in: gun metal,
--- the middle of #2c353b to #46525a (Holger's pick G2, 7 Dec 2026; a plain 45% grey before)
-local NEUTRAL = { 0.224, 0.263, 0.290 }
+-- A bar with no grade, and the Quest log's quests not yet ready to turn in: light gun metal #8a99a4 (Holger's pick A,
+-- 7 Dec 2026: the gun metal #39434a, his pick G2 the same morning, was almost invisible in game under the fill's dark
+-- left end; a plain 45% grey before)
+local NEUTRAL = { 0.541, 0.600, 0.643 }
 local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
 local ORANGE_TEXT = PR.GRADE_TEXT.warn
 local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
@@ -376,7 +377,7 @@ local function ConsumablesGroup(guid)
 end
 
 -- Quests (Holger's pick C1, 7 Dec 2026), after Consumables: one Quest log bar out of the most the log holds, the quests
--- ready to turn in filled green, the rest of the log after them in gun metal, "3 ready, 12 / 35"; its tooltip names
+-- ready to turn in filled green, the rest of the log after them in light gun metal, "3 ready, 12 / 35"; its tooltip names
 -- them (QuestTooltip).
 local questText = {}        -- [ready, in log, most] = "3 ready, 12 / 35": made once
 local function QuestText(q)
@@ -445,7 +446,7 @@ end
 
 -- Wear & tear: the model is Wear.lua's (PR.SlotWear: every slot's and the whole character's, worked out once per
 -- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua), read, never
--- copied (review F10): without colours (no PR.Grade) the strip keeps its shape and is gun metal.
+-- copied (review F10): without colours (no PR.Grade) the strip keeps its shape and is light gun metal.
 local WEAR_YELLOW = PR.WEAR_WARN
 local function RedLimit() return PR.WearRedLimit() end
 local NO_WEAR = {}               -- a slot the model has nothing on (no equipment row)
@@ -586,15 +587,34 @@ local function ShowBarScale(kind, value)
     f.Place(26, BAR_SCALE_LINES)
 end
 
--- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026): "Readiness" in grey, the
--- score in the phrase's colour, then every counted check that isn't green as the panel shows it: its row's key and
--- value, in its grade's colour ("Buff food  0 left"). Pawn upgrades have no row: the slots the arrows are on.
--- Above or beside the window, never over its header (TreePanel.lua).
-local READINESS_TIP = { title = "Readiness" }
+-- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026; this layout, his pick A
+-- with description 2, 7 Dec 2026): the phrase in its colour as the title, the score in the same colour, then under
+-- the gold heading "Improve these" every counted check that isn't green as the panel shows it: its value in its
+-- grade's colour ("Buff food  0 left"), its key as the panel's row says it, or longer where the hover has no category
+-- to say it (Required AddOns, Equipment Condition). Pawn upgrades have no row: the slots the arrows are on. Last, in
+-- small grey type, what Readiness is. Above or beside the window, never over its header (TreePanel.lua).
+-- Two groups since red came to mean not ready (Holger's pick B, 7 Dec 2026): first, under "Not ready because of" in red,
+-- every red check, those that count nothing in the score too (Framerate, Network, the paper doll's items as
+-- "Equipment": "Wrists 12%, Legs empty"); then, under "Improve these", the orange ones.
+local READINESS_TIP = {
+    reasons = "Not ready because of",
+    heading = "Improve these",
+    labels = { required = "Required AddOns", condition = "Equipment Condition", items = "Equipment" },
+    about = { text = "How set this player is for a dungeon run: 100% when every row in their details panel is green. "
+        .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more; "
+        .. "Framerate, Network and Equipment don't count in it.", w = 240 },
+}
 PR.READINESS_TIP = READINESS_TIP
 -- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
 -- without one); for Pawn upgrades the slots with an arrow
 function PR.ReadinessTipValue(guid, f)
+    if f.key == "items" then            -- the paper doll's red slots, as the rule names them: "Wrists 12%, Legs empty"
+        local v, names = PR.Violation(guid, "items"), {}
+        for _, e in ipairs(v and v.slots or {}) do
+            names[#names + 1] = PR.SlotName(e.slot) .. (e.condition and (" " .. e.condition .. "%") or " empty")
+        end
+        return table.concat(names, ", ")
+    end
     if f.key == "pawn" then
         local up, names = PR.Row(guid, "pawn"), {}
         for slot = 1, 19 do
@@ -611,20 +631,65 @@ function PR.ReadinessTipValue(guid, f)
     end
     return nil
 end
+-- The explanation's line in the game's small tooltip font, the tooltip at least about.w wide so it wraps into a few
+-- lines, not a column; both go back when the tooltip is cleared or hidden, as the game reuses its lines for every
+-- tooltip (about.line: the line it made small; about.widened: it set the minimum width)
+function READINESS_TIP.about.Restore()
+    local ABOUT = READINESS_TIP.about
+    if ABOUT.line and GameTooltipText then ABOUT.line:SetFontObject(GameTooltipText) end
+    if ABOUT.widened and GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(0) end
+    ABOUT.line, ABOUT.widened = nil, nil
+end
+if GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnHide", READINESS_TIP.about.Restore)
+    GameTooltip:HookScript("OnTooltipCleared", READINESS_TIP.about.Restore)
+end
+READINESS_TIP.groups = { { key = "reasons", red = true }, { key = "heading", red = false } }
+READINESS_TIP.gold = { 1, 0.82, 0 }
+READINESS_TIP.perLine = 3
 local function ReadinessTooltip(guid)
-    local T = GameTooltip
-    T:SetText(READINESS_TIP.title, 0.6, 0.6, 0.6)
+    local T, ABOUT = GameTooltip, READINESS_TIP.about
     local score = PR.Readiness(guid)
-    if not score then return end
-    local c = PR.GRADE_TEXT[PR.ReadinessPhraseFor(score).grade]
+    if not score then T:SetText("Readiness", 0.6, 0.6, 0.6); return end
+    local phrase = PR.ReadinessPhraseFor(score)
+    local c = PR.GRADE_TEXT[phrase.grade]
+    T:SetText(phrase.text, c[1], c[2], c[3])
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
     local fails = PR.ReadinessFails(guid)
-    if not (fails and fails[1]) then return end
-    T:AddLine(" ")
-    for _, f in ipairs(fails) do
-        local fc = PR.GRADE_TEXT[f.grade]
-        T:AddDoubleLine(PR.CheckKey(guid, f.check), PR.ReadinessTipValue(guid, f) or "", 1, 1, 1, fc[1], fc[2], fc[3])
+    -- the reasons (red) first, then what only lowers the score (orange)
+    for _, group in ipairs(READINESS_TIP.groups) do
+        local headed = false
+        for _, f in ipairs(fails or {}) do
+            if (f.grade == "bad") == group.red then
+                if not headed then
+                    T:AddLine(" ")
+                    local hc = group.red and PR.GRADE_TEXT.bad or READINESS_TIP.gold
+                    T:AddLine(READINESS_TIP[group.key], hc[1], hc[2], hc[3])
+                    headed = true
+                end
+                local fc = PR.GRADE_TEXT[f.grade]
+                local label = READINESS_TIP.labels[f.key] or PR.CheckKey(guid, f.check)
+                -- a long value (the paper doll's slots) goes on over the next lines, three names to a line
+                local parts, n = {}, 0
+                for part in ((PR.ReadinessTipValue(guid, f) or "") .. ", "):gmatch("(.-), ") do
+                    n = n + 1
+                    local at = math.ceil(n / READINESS_TIP.perLine)
+                    parts[at] = parts[at] and (parts[at] .. ", " .. part) or part
+                end
+                for i, text in ipairs(parts[1] and parts or { "" }) do
+                    T:AddDoubleLine(i == 1 and label or " ", text, 1, 1, 1, fc[1], fc[2], fc[3])
+                end
+            end
+        end
     end
+    T:AddLine(" ")
+    T:AddLine(ABOUT.text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+    local line = _G["GameTooltipTextLeft" .. T:NumLines()]
+    if line and line.SetFontObject and GameTooltipTextSmall then
+        line:SetFontObject(GameTooltipTextSmall)
+        ABOUT.line = line
+    end
+    if T.SetMinimumWidth then T:SetMinimumWidth(ABOUT.w); ABOUT.widened = true end
 end
 
 local GREY = 0.5
@@ -1127,6 +1192,13 @@ local function DollRow(rows, guid, row)
     local upgrades = up and up.known and up.slots
     local red = RedLimit()
     local sw = PR.SlotWear(guid)
+    -- red only while the items check is red (Checks.lua: red means not ready; its rule switched off, orange)
+    local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
+    local function SlotColor(w, weight)
+        local c = WearColor(w, red)
+        if c == RED and not (itemsRed and weight > 0) then return YELLOW end
+        return c
+    end
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         local ws = sw and sw.slots[slot] or NO_WEAR
@@ -1136,7 +1208,7 @@ local function DollRow(rows, guid, row)
             local icon = it and it.icon or UNKNOWN_ICON
             local q = it and it.quality
             pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
-                      wear and (100 - wear) / 100, wear and WearColor(wear, red), upgrades and upgrades[slot])
+                      wear and (100 - wear) / 100, wear and SlotColor(wear, ws.weight or 0), upgrades and upgrades[slot])
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
@@ -1148,7 +1220,7 @@ local function DollRow(rows, guid, row)
             -- with no level in the corner
             local off = later or ws.unusable ~= nil
             pool.Cell(e, slot, EMPTY_ICON[slot], off and LATER or nil, later and Number(first) or nil,
-                      later and LATER or nil, off, off, slot, fill and 0 or nil, fill and WearColor(100, red) or nil,
+                      later and LATER or nil, off, off, slot, fill and 0 or nil, fill and SlotColor(100, 1) or nil,
                       upgrades and upgrades[slot])
         end
     end

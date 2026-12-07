@@ -57,9 +57,11 @@ w30.rule(LEAD, "unspent-talent-points", False)
 check(w30.look(LEAD, "Borin Stonehand") == "installed", "rule off: Borin is green")
 o = w30.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "1", "rule off: the panel still shows 1")
-check(dict(saved(w30.g(LEAD), "rulesOff").items()) == {"unspent-talent-points": True}, "the switch is saved")
+check(dict(saved(w30.g(LEAD), "rulesOff").items()) == {"unspent-talent-points": True, **{n: True for n in NEW_RULES}},
+      "the switch is saved")
 w30.rule(LEAD, "unspent-talent-points", True)
-check(w30.look(LEAD, "Borin Stonehand") == "notready" and saved(w30.g(LEAD), "rulesOff") is None, "rule on again")
+check(w30.look(LEAD, "Borin Stonehand") == "notready"
+      and dict(saved(w30.g(LEAD), "rulesOff").items()) == {n: True for n in NEW_RULES}, "rule on again")
 
 # An AllSet that doesn't know the item, and a client without the talent API
 p31 = talent_party()[:3]
@@ -105,10 +107,15 @@ check("Missing: Borin Stonehand (older AllSet), Cira Moonwhisper (waiting for eq
 wl = World(addon_party(shipped=True))
 gl = wl.g(LEAD)
 rules = [r.name for r in gl.PR.DEFAULT_RULES.values()]
-check(rules == ["has-allset", "required-addons", "unspent-talent-points", "durability", "reagents"], "default rules, in one table: %r" % rules)
-check(gl.PR.DEFAULT_RULES[3].settings.enabled, "default rules: unspent talent points are on")
-check(gl.PR.DEFAULT_RULES[4].settings.enabled and gl.PR.DEFAULT_RULES[4].settings.min == 30,
+# every check that can be red has its rule, in the checks' order (red means not ready, 7 Dec 2026)
+check(rules == ["has-allset", "required-addons", "framerate", "network", "unspent-talent-points", "spells-to-learn", "bags",
+                "buff-food", "plain-food", "drinks", "healing-potions", "mana-potions", "pet-food", "reagents",
+                "durability", "items"], "default rules, in one table: %r" % rules)
+_rule = {r.name: r for r in gl.PR.DEFAULT_RULES.values()}
+check(_rule["unspent-talent-points"].settings.enabled, "default rules: unspent talent points are on")
+check(_rule["durability"].settings.enabled and _rule["durability"].settings.min == 30,
       "default rules: durability is on, lowest item at least 30%")
+check(all(_rule[n].settings.enabled for n in NEW_RULES), "default rules: every rule a red value gained is on")
 check(gl.PR.DEFAULT_RULES[1].always and list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"],
       "default rules: 'has AllSet' is always on, the required add-ons list starts with Pawn and Questie")
 wl.check(LEAD)

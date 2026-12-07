@@ -46,7 +46,7 @@ check(dp["groups"][3] == "Consumables: Buff food = 51 left; Plain food = 10 left
       "Healing potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-NEUTRAL = (0.224, 0.263, 0.29)      # gun metal (Holger's pick G2, 7 Dec 2026; 45% grey before)
+NEUTRAL = (0.541, 0.6, 0.643)      # light gun metal #8a99a4 (Holger's pick A, 7 Dec 2026; gun metal, then 45% grey before)
 check(dp["groups"][4] == "Quests: Quest log = 0 ready, 0 / 35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),
@@ -980,10 +980,10 @@ check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
 check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
 # No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
 # CLASS_ICON_TCOORDS: no class crest between the slots
-wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None)])
+wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None, new_rules=True)])
 wu.clients[SOLO].execute("SetPortraitTexture = nil")
 click_minimap(wu, SOLO)
-check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff9933Ready enough, I suppose|r",
+check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff4d4dReady-adjacent|r",     # red: no food, so not ready
       "details: no zone: Location unknown, the phrase below it: %r %r" % (wu.details(SOLO)["sub2"], wu.details(SOLO)["sub3"]))
 pu = wu.g(SOLO).AllSetDetailsPanel.portrait
 check(pu.tex == "Interface\\TargetingFrame\\UI-Classes-Circles"

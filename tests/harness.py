@@ -382,6 +382,12 @@ class World:
         if req is not None:                 # saved as changes to the defaults (Settings.lua)
             settings["requiredRemoved"] = lua.table_from([n for n in DEFAULT_REQUIRED if n not in req])
             settings["requiredAdded"] = lua.table_from([n for n in req if n not in DEFAULT_REQUIRED])
+        # The rules red values gained on 7 Dec 2026 (red means not ready, Rules.lua): switched off, as a leader who
+        # turned them off, so the scenarios about syncing, checks and the first four rules aren't about food, bags and
+        # the paper doll of players the fixtures give none; new_rules=True (and every visual test, record) for AllSet's
+        # defaults. Switched off, their red values are orange (Checks.lua)
+        if not m.get("new_rules", m.get("record", False)):
+            settings["rulesOff"] = lua.table_from({n: True for n in NEW_RULES})
         if m.get("character_button"):       # the character sheet button is off by default
             settings["characterButton"] = True
         db = {"format": 1, "settings": lua.table_from(settings)}
@@ -780,6 +786,11 @@ def own_food_counts(client):
     end""")(client.eval(_COUNTS_LUA))
 
 
+# The rules that came with "red means not ready" (7 Dec 2026, Rules.lua): off in the scenarios unless asked for
+NEW_RULES = ["framerate", "network", "spells-to-learn", "bags", "buff-food", "plain-food", "drinks", "healing-potions",
+             "mana-potions", "pet-food", "items"]
+
+
 def party():
     return [dict(name="Arin Lightbringer", cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall"),
             dict(name="Borin Stonehand", cls="WARRIOR", addon=True, role="DAMAGER", level=20, map="Westfall", near=True),
@@ -859,6 +870,7 @@ def pet_party():
 
 def details_party():
     p = party()
+    p[0]["new_rules"] = True                # the panel's colours as AllSet's own rules make them (red means not ready)
     # Arin, paladin level 21 (mana): two normal bags and a reagent bag, buff and plain food, no drinks; shoulders
     # with durability, a ring without
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),

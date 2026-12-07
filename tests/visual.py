@@ -296,8 +296,8 @@ def run(ns):
     details(w, LEAD, "Cira Moonwhisper")
     hov = g.AllSetDetailsPanel.sub3Hover
     hov.sc.OnEnter(hov)
-    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the score, then each check that fails "
-        "as the panel's row shows it)", tooltip(w, LEAD))
+    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the phrase, the score, \"Not ready because of\" over the red "
+        "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
     hov.sc.OnLeave(hov)
     g.GameTooltip.Hide(g.GameTooltip)
     # With Shift held: the age share and age limit charts, every rarity Poor to Legendary
@@ -853,11 +853,23 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local phrase = { key = "", text = "Almost set", color = T.warn }
         AGREE_OUT = {
             readiness_ok = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Readiness"), L("Score", "69%", W, T.warn), L(" "), L("AddOns", "1 / 3", W, T.bad),
-                L("Buff food", "0 left", W, T.bad), L("Healing potions", "2 left", W, T.warn),
-                L("Pawn upgrades", "Chest, Legs", W, T.bad) } }),
+                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Not ready because of"),
+                L("Required AddOns", "1 / 3", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "), L("Improve these"),
+                L("Healing potions", "2 left", W, T.warn), L("Pawn upgrades", "Chest, Legs", W, T.warn), L(" "),
+                L("How set this player is for a dungeon run") } }),
+            readiness_mixed = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
+                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Not ready because of"),
+                L("Required AddOns", "1 / 3", W, T.bad), L("Healing potions", "2 left", W, T.warn), L(" "),
+                L("Improve these"), L("Buff food", "0 left", W, T.bad) } }),
+            readiness_weightless = AGREE({ kind = "readiness", row = phrase, rows = {
+                    { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Framerate", text = "9 fps", color = T.bad } },
+                lines = { L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Not ready because of"),
+                L("Required AddOns", "1 / 3", W, T.bad) } }),
+            readiness_nohead = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
+                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Required AddOns", "1 / 3", W, T.bad),
+                L("Buff food", "0 left", W, T.bad), L("Healing potions", "2 left", W, T.warn) } }),
             readiness_bad = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Readiness"), L("Score", "80%", W, T.bad), L(" "), L("AddOns", "2 / 3", W, T.bad),
+                L("Readiness"), L("Score", "80%", W, T.bad), L(" "), L("Improve these"), L("AddOns", "2 / 3", W, T.bad),
                 L("Healing potions", "2 left", W, T.bad), L("Drinks", "0 left", W, T.bad) } }),
             counts = AGREE({ kind = "counts", row = { key = "Plain food", text = "14 left", color = G.good }, lines = {
                 L("Plain food"), L(" "), L("Counts: 17"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
@@ -879,7 +891,21 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["readiness_ok"] == [],
        "tooltips agree: a readiness tooltip that lists every yellow and red row with its value and colour is no fault; "
        "Network yellow but weight 0 and Pawn upgrades without a row are left alone %r" % A["readiness_ok"])
+    ok('Built tooltip: the failing rows have no heading' in A["readiness_nohead"],
+       "tooltips agree: failing rows without the heading over them are a fault (Holger, 7 Dec 2026) %r"
+       % A["readiness_nohead"])
+    r = A["readiness_mixed"]
+    ok('Built tooltip: "Healing potions" is yellow under "Not ready because of"' in r
+       and 'Built tooltip: "Buff food" is red under "Improve these"' in r,
+       "tooltips agree: an orange row among the reasons or a red row under \"Improve these\" is a fault (Holger's "
+       "pick B, 7 Dec 2026) %r" % r)
+    r = A["readiness_weightless"]
+    ok('Built tooltip: Framerate is red on the panel (9 fps) but not in it' in r,
+       "tooltips agree: a red row that counts nothing in the score (Framerate) must still be named as a reason "
+       "(Holger's pick B, 7 Dec 2026) %r" % r)
     r = A["readiness_bad"]
+    ok('Built tooltip: its title is "Readiness", the phrase "Almost set"' in r,
+       "tooltips agree: a title that isn't the phrase is a fault (Holger, 7 Dec 2026: the full sentence on top) %r" % r)
     ok('Built tooltip: Buff food is red on the panel (0 left) but not in it' in r,
        "tooltips agree: a red row missing from the readiness tooltip is a fault (Buff food, 7 Dec 2026) %r" % r)
     ok('Built tooltip: Healing potions is yellow on the panel (2 left), red in it' in r,

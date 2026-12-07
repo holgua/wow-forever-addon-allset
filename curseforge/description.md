@@ -18,16 +18,19 @@ Type `/allset` before you head out or pull. One line in your chat, only you see 
 
 On the game's group frames, a round badge under each player's role icon shows where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that player says how ready they are, in one of ten phrases from "Properly ready" down to "Technically present"; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
 
-A player isn't ready when:
+A player isn't ready when anything on their panel is red, and anything red makes them not ready:
 
-- their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows (empty slots count from level 10)
-- they have unspent talent points
+- their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows (empty slots count from level 10), or a single item is worn into the red, or a slot they could fill is empty
+- they have unspent talent points, or new spells to learn at the class trainer
 - Pawn or Questie is missing or turned off
 - a Hunter is out of Ammo, a Warlock from level 18 out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds
+- they carry fewer than 5 plain food, drinks or buff food, or no healing or mana potion (buff food and potions from level 10), or a Hunter's pet has fewer than 5 food
+- their bags are 80% full
+- their framerate is below 15 fps or their latency above 400 ms
 
 ## Why isn't someone ready?
 
-Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header says where the player is and, below it, how ready: "Kind of ready". Point at that phrase for the score and every row that isn't green, as the panel shows it: "Buff food 0 left". Tabs down its side switch to each player in your group. Point at the minimap button for your own: "You are properly ready".
+Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header says where the player is and, below it, how ready: "Kind of ready". Point at that phrase for the score, what makes them not ready, then the rows to improve, each as the panel shows it ("Buff food 0 left"), and a line on what Readiness means. Tabs down its side switch to each player in your group. Point at the minimap button for your own: "You are properly ready".
 
 - **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.

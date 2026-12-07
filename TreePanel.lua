@@ -41,7 +41,7 @@ function PR.ModelPool()
     -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it; tail (optional) a
     -- striped stretch in the same colour right after the fill, something else that counts toward the colour (Plain
     -- food: the buff food, Holger's pick A, 5 Dec 2026); tailColor (optional) makes the tail solid in that colour instead
-    -- (the Quest log: the quests not yet ready to turn in, gun metal, Holger, 7 Dec 2026)
+    -- (the Quest log: the quests not yet ready to turn in, light gun metal, Holger, 7 Dec 2026)
     function p.Bar(rows, k, text, part, total, color, tail, tailColor)
         local e = p.Add(rows, k, text)
         e[3], e[4], e[5], e[16], e[17] = part, total, color, tail, tailColor
@@ -361,7 +361,10 @@ function PR.NewTreePanel(o)
         b.tailPart = n > 0 and tail or nil
         if n <= 0 then b.tail:Hide(); return end
         if solid then              -- the bar's own fill texture in the tail's colour, as long as it is
-            b.tail:SetTexture(BarTexture())
+            -- the modern fill is an atlas: SetTexture with its name draws nothing (the Quest log's open quests were
+            -- invisible in game, Holger's screenshot, 7 Dec 2026)
+            local tex = BarTexture()
+            if tex == MODERN_BAR then b.tail:SetAtlas(tex) else b.tail:SetTexture(tex) end
             b.tail:ClearAllPoints()
             b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
             b.tail:SetSize(VALUE_W * n / total, BAR_H)
