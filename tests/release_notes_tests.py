@@ -46,6 +46,24 @@ check(rn.release(LOG, [("1-a.md", "- New.\n\nNotes: reread\n")], "0.93-alpha")
 check(rn.release("# AllSet\n", [("1-a.md", GOOD)], "0.1-alpha") == "# AllSet\n\n## 0.1-alpha\n\n- **Bag window.** Click a Bags row.\n",
       "release notes: the first version in an empty CHANGELOG.md")
 
+# A promotion that never shipped (204-beta, 7 Dec 2026: tagged, then its release run failed) is taken out again
+_PROMO = "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204-beta\n\n- The same as 204-alpha, now as a beta.\n\n## 204-alpha\n\n- Four.\n"
+check(rn.unship(_PROMO, "204-beta") == "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204-alpha\n\n- Four.\n",
+      "release notes: unship takes a promoted version that never shipped out of the changelog, the rest kept")
+check(rn.unship(rn.release(LOG, [], "94", "0.93-alpha"), "94") == LOG,
+      "release notes: unship takes out a stable version promoted on top, leaving the changelog as before it")
+for _v, _why in (("204-alpha", "an alpha"), ("203-beta", "a version not in the changelog")):
+    try:
+        rn.unship(_PROMO, _v)
+        check(False, "release notes: unship refuses %s" % _why)
+    except ValueError:
+        check(True, "release notes: unship refuses %s" % _why)
+try:
+    rn.unship(rn.release(LOG, [("1-a.md", GOOD)], "94-beta", "0.93-alpha"), "94-beta")
+    check(False, "release notes: unship refuses a beta with changes of its own")
+except ValueError:
+    check(True, "release notes: unship refuses a beta with changes of its own")
+
 # The fragments waiting in changes/ now follow the format (the release refuses to run otherwise)
 _dir = os.path.join(REPO, "changes")
 _names = rn.order(os.listdir(_dir)) if os.path.isdir(_dir) else []

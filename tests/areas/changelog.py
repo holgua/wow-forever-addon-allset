@@ -38,6 +38,11 @@ def stages(log):
 
 
 T = w.clients[LEAD].table_from
+
+
+def changes(n):
+    """A stage header's count: 1 change, 6 changes"""
+    return "%d change%s" % (n, "" if n == 1 else "s")
 NONE = "No change for players."
 # Unit: the stages. A beta holds the alphas since the beta or stable version before it, a stable version everything
 # since the stable version before it; the alphas after the newest one are a stage of their own
@@ -71,6 +76,39 @@ check(stages([("198-beta", [("", "The same as 198-alpha, now as a beta.")]), ("1
               ("197-alpha", [("Seven.", "s")])])
       == [("198-beta", None, [("Eight.", ["e"]), ("Seven.", ["s"])])],
       "changelog: 198-beta promoted from 198-alpha holds 198-alpha's changes")
+# Every phase sequence (7 Dec 2026, after 204-beta): alpha after alpha, beta, stable; beta after alpha and after a
+# beta; stable after beta and straight from an alpha; a beta whose release failed and that release_notes.py unship took
+# out again: its alphas belong to the next stage, no stage is named after it
+A = lambda n, *heads: ("%d-alpha" % n, [(h, h.lower()) for h in heads] or [("", NONE)])
+SAME = lambda v, was: (v, [("", "The same as %s, now as %s." % (was, "a beta" if v.endswith("-beta") else "a stable version"))])
+for name, log2, want in (
+    ("alphas after a stable version", [A(12, "C."), A(11, "B."), SAME("10", "10-beta"), SAME("10-beta", "10-alpha"), A(10, "A.")],
+     [("Since 10", "11 to 12-alpha", ["C.", "B."]), ("10", None, ["A."])]),
+    ("one alpha after a beta", [A(11, "B."), SAME("10-beta", "10-alpha"), A(10, "A.")],
+     [("Since 10-beta", "11-alpha", ["B."]), ("10-beta", None, ["A."])]),
+    ("a beta after a beta", [SAME("12-beta", "12-alpha"), A(12, "C."), A(11, "B."), SAME("10-beta", "10-alpha"), A(10, "A.")],
+     [("12-beta", None, ["C.", "B."]), ("10-beta", None, ["A."])]),
+    ("a stable version after two betas", [SAME("12", "12-beta"), SAME("12-beta", "12-alpha"), A(12, "C."), A(11, "B."),
+                                          SAME("10-beta", "10-alpha"), A(10, "A."), ("9", [("Old.", "o")])],
+     [("12", None, ["C.", "B.", "A."]), ("9", None, ["Old."])]),
+    ("a stable version straight from an alpha", [SAME("11", "11-alpha"), A(11, "B."), A(10, "A.")],
+     [("11", None, ["B.", "A."])]),
+    ("alphas only, the newest without a change for players", [A(11), A(10, "A.")], [("10 to 11-alpha", None, ["A."])]),
+):
+    got = [(n, r, [c[0] for c in cs]) for n, r, cs in stages(log2)]
+    check(got == want, "changelog: %s: %r" % (name, got))
+# 204-beta as it happened: promoted, its build failed, 205-alpha merged; then taken out of CHANGELOG.md
+md = "# AllSet\n\n## 205-alpha\n\n- **Five.** f\n\n## 204-beta\n\n- The same as 204-alpha, now as a beta.\n\n" \
+     "## 204-alpha\n\n- **Four.** f\n\n## 0.1\n\n- **First.** f\n"
+check([s[:2] for s in stages(rn.entries(md))] == [("Since 204-beta", "205-alpha"), ("204-beta", None), ("0.1", None)],
+      "changelog: a beta still in CHANGELOG.md names the stage after it, whether it shipped or not")
+fixed = rn.entries(rn.unship(md, "204-beta"))
+check([(n, r, [c[0] for c in cs]) for n, r, cs in stages(fixed)]
+      == [("Since 0.1", "204 to 205-alpha", ["Five.", "Four."]), ("0.1", None, ["First."])],
+      "changelog: with the beta that never shipped taken out, its alphas join the next ones, no stage is named after it")
+check([(n, r, [c[0] for c in cs]) for n, r, cs in stages([SAME("206-beta", "206-alpha"), A(206)] + fixed)]
+      == [("206-beta", None, ["Five.", "Four."]), ("0.1", None, ["First."])],
+      "changelog: the next beta then holds every alpha since the stable version before it")
 check([g.PR.ChangelogPhase(v) for v in ("162-alpha", "0.3-alpha", "155-beta", "150", "0.1")]
       == ["alpha", "alpha", "beta", "stable", "stable"], "changelog: a version's phase from its name")
 
@@ -88,7 +126,7 @@ check(g.AllSetChangelog.title.text == "AllSet Changelog" and len(real) >= 1
       and (real[0][1] is not None or "|cffc8c8c8" not in heads[0][1]),
       "changelog: today, the newest stage open, its range in grey when it is the alphas after a beta or stable: %r" % (heads,))
 first = real[0]
-check(heads[0][2] == "%d changes" % len(first[2]) and heads[0][4] == "common-button-list-minus",
+check(heads[0][2] == changes(len(first[2])) and heads[0][4] == "common-button-list-minus",
       "changelog: the header says how many changes, the game's minus on the open one: %r" % (heads[0],))
 shown = [x for x in d if x[0] == "change"]
 check(len(shown) > 0 and shown[0][1:] == (first[2][0][0], "\n".join(first[2][0][1])),
@@ -113,7 +151,7 @@ for promoted, phase in ((newest + "-beta", "a beta"), (newest, "a stable version
     w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
     hs = [x for x in window() if x[0] == "stage"]
     check(st[0][0] == promoted and st[0][1] is None and hs[0][1] == promoted and hs[0][3] is False
-          and hs[0][2] == "%d change%s" % (len(st[0][2]), "" if len(st[0][2]) == 1 else "s")
+          and hs[0][2] == changes(len(st[0][2]))
           and len(st[0][2]) > 0,
           "changelog: with %s as the newest version its stage holds the alphas before it, open, no range: %r" % (promoted, hs))
 
