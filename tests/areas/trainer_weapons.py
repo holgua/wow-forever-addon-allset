@@ -28,6 +28,7 @@ MAGE_TRAINER = dict(services=[
 def trainer_party():
     p = party()
     p[2].update(cls="MAGE", level=18, book=MAGE_BOOK, trainer=MAGE_TRAINER)
+    p[0]["new_rules"] = True                # new spells are red, so not ready (red means not ready, 7 Dec 2026)
     return p
 
 

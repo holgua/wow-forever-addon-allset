@@ -74,15 +74,16 @@ check_all("below the role icon, the same size",
 # 4. The tooltip: the game's own, AllSet's lines under it only while the pointer is on the badge
 check(tip(w, LEAD, "Borin Stonehand", on_badge=False) == ["Borin Stonehand"],
       "pointer on the frame beside the badge: the game's tooltip alone")
-# One line, the readiness phrase in its grade's colour, no name (Holger, 6 Dec 2026): Borin scores 79
-check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "Acceptably ready"], "tooltip: ready, the phrase alone")
+# One line, the readiness phrase in its grade's colour, no name (Holger, 6 Dec 2026): Borin scores 87 (the scenarios
+# switch the rules red values gained on 7 Dec 2026 off, so his empty food bars are orange, harness.NEW_RULES)
+check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "As ready as it gets"], "tooltip: ready, the phrase alone")
 check(tip_colors(w, LEAD)[1] == (1, 0.6, 0.2), "a phrase from 50 to 89 is orange")
 check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "No AllSet"], "tooltip: no AllSet")
 check(tip_colors(w, LEAD)[1] == (1, 0.25, 0.25), "not installed is red")
 check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "Offline"],
       "tooltip: offline since before this client saw them, how long is unknown")
 lines = tip(w, LEAD, "Cira Moonwhisper")
-check(lines == ["Cira Moonwhisper", "Not ready, but trying"],
+check(lines == ["Cira Moonwhisper", "Ready-adjacent"],
       "tooltip: not ready, one line, the phrase below 50 (the reasons are in the details panel): %r" % lines)
 check(tip_colors(w, LEAD)[1:] == [(1, 0.3, 0.3)], "a phrase below 50 is red")
 # A tooltip of anything else (a nameplate, the target frame) gets nothing
@@ -97,7 +98,7 @@ watcher = g.PR.badgeWatcher
 check(watcher.shown, "the watcher runs while a group frame's tooltip is up")
 g.MOUSE_OVER = b.mark.icon
 watcher.sc.OnUpdate(watcher, 0.02)
-check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand", "Acceptably ready"], "onto the badge: AllSet's line comes")
+check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand", "As ready as it gets"], "onto the badge: AllSet's line comes")
 watcher.sc.OnUpdate(watcher, 0.02)
 n_refresh = g.GameTooltip.refreshes
 watcher.sc.OnUpdate(watcher, 0.02)
@@ -127,7 +128,7 @@ g6.COMBAT = True
 w6.fire(LEAD, "PLAYER_REGEN_DISABLED")
 w6.run(1)
 check(badge(w6, LEAD, "Borin Stonehand") == "installed" and g6.PR.BadgeCount() == 5, "in combat: every badge stays")
-check(tip(w6, LEAD, "Borin Stonehand") == ["Borin Stonehand", "Acceptably ready"], "in combat: the tooltip too")
+check(tip(w6, LEAD, "Borin Stonehand") == ["Borin Stonehand", "As ready as it gets"], "in combat: the tooltip too")
 g6.COMBAT = False
 w6.fire(LEAD, "PLAYER_REGEN_ENABLED")
 
@@ -171,11 +172,11 @@ wu = World(party())
 wu.slash(LEAD, ""); wu.run(5)
 gu = wu.g(LEAD)
 lines = [l[1] for l in gu.PR.BadgeTooltipLines(wu.guid(LEAD)).values()]
-check(lines == ["Ready enough, I suppose"], "BadgeTooltipLines: your own phrase, no name: %r" % lines)
+check(lines == ["As ready as it gets"], "BadgeTooltipLines: your own phrase, no name: %r" % lines)
 
-# 12. Unit: the Not ready icon (Media/NotReady.tga, Holger, 7 Dec 2026) is the neutral fist on the yellow swirl: a
-# near-black navy corner like the green and red icons, a bright amber-yellow centre (not the green or red states'
-# colours), and it differs from both neighbours
+# 12. Unit: the Not ready icon (Media/NotReady.tga, Holger, 7 Dec 2026) is the neutral fist on a swirl, red since red
+# came to mean not ready the same day (yellow before): a near-black navy corner like the green and red icons, a red
+# glow in the middle, and it differs from both neighbours (the fist, not No AllSet's thumbs-down)
 import os
 # Pillow reads the icon files. The Release workflow's test step installs only lupa, so without Pillow these icon checks
 # are skipped with a line saying so (CI's Tests workflow installs Pillow and runs them)
@@ -193,7 +194,9 @@ else:
     _corner = _ni.getpixel((1, 1))
     check(max(_corner) < 40, "NotReady icon: dark navy at the edge, like the green and red ones %r" % (_corner,))
     _mid = _ni.crop((12, 12, 52, 52))
-    _r, _g, _b = max(_mid.getdata(), key=lambda p: p[0] + p[1])     # the brightest pixel in the middle: amber, red high, blue low
-    check(_r > 180 and _r > _b + 80 and _g > _b, "NotReady icon: amber-yellow glow in the middle %r" % ((_r, _g, _b),))
+    _red = sum(1 for p in _mid.getdata() if p[0] > 150 and p[0] > 2 * p[1] and p[0] > 2 * p[2])
+    _amber = sum(1 for p in _mid.getdata() if p[0] > 150 and p[1] > 120 and p[2] < 100)
+    check(_red > 200 and _amber < 20, "NotReady icon: a red glow in the middle, no amber left (%d red, %d amber)"
+          % (_red, _amber))
     check(_icons["NotReady"].tobytes() != _icons["NoAllSet"].tobytes() and _icons["NotReady"].tobytes() != _icons["AllSet"].tobytes(),
           "NotReady icon differs from the green and red ones")

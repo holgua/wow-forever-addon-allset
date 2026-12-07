@@ -980,10 +980,10 @@ check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
 check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
 # No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
 # CLASS_ICON_TCOORDS: no class crest between the slots
-wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None)])
+wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None, new_rules=True)])
 wu.clients[SOLO].execute("SetPortraitTexture = nil")
 click_minimap(wu, SOLO)
-check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff9933Ready enough, I suppose|r",
+check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff4d4dReady-adjacent|r",     # red: no food, so not ready
       "details: no zone: Location unknown, the phrase below it: %r %r" % (wu.details(SOLO)["sub2"], wu.details(SOLO)["sub3"]))
 pu = wu.g(SOLO).AllSetDetailsPanel.portrait
 check(pu.tex == "Interface\\TargetingFrame\\UI-Classes-Circles"

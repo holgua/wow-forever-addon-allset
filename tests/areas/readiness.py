@@ -219,6 +219,11 @@ for who in (B, C, w.guid(LEAD)):
         if ch.id == "pawn" or grade in (None, False):
             continue
         seen_ids.add(ch.id)
+        if ch.id == "items":        # no row: the paper doll's bars, red ones exactly while the check is red
+            reds = [sl for sl, x in d["doll"].items() if tuple(round(v, 2) for v in (x.get("barColor") or ())) == BAR_RGB["bad"]]
+            if bool(reds) != (grade == "bad"):
+                bad_rows.append((who, ch.id, grade, reds))
+            continue
         path = by_key.get(key)
         if not path:
             bad_rows.append((who, ch.id, "no row %r" % key))
@@ -241,8 +246,9 @@ red_rule_checks = sorted(ch.rule for ch in g.PR.CHECKS.values()
 check(viol == red_rule_checks == ["required-addons", "unspent-talent-points"],
       "checks: Cira's broken rules are her red checks that have a rule: %r %r" % (viol, red_rule_checks))
 # Framerate and Network are graded in the panel but count nothing (Holger, 7 Dec 2026): weight 0, never in the tooltip
-check({ch.id: ch.weight for ch in g.PR.CHECKS.values() if ch.weight == 0} == {"framerate": 0, "network": 0},
-      "checks: only Framerate and Network have no weight")
+# The paper doll's items (7 Dec 2026) count nothing either: Condition counts the same items
+check({ch.id: ch.weight for ch in g.PR.CHECKS.values() if ch.weight == 0} == {"framerate": 0, "network": 0, "items": 0},
+      "checks: only Framerate, Network and the paper doll's items have no weight")
 
 # 8. Below level 10 (Holger's screenshot, 7 Dec 2026: a level 6 Rogue): Buff food and the potions have no grade, grey
 # in the panel and not in the tooltip; Plain food still counts
@@ -269,3 +275,73 @@ pv = c.eval("PR.ReadinessTipValue(%r, { key = 'pawn', check = PR.Check('pawn') }
 c.execute("PR.Row = _G.SAVED_ROW")
 check(pv == "%s, %s" % (c.eval("PR.SlotName(7)"), c.eval("PR.SlotName(16)")),
       "pawn: the tooltip's value is the slots with an upgrade: %r" % pv)
+
+# 10. Red means not ready, and not ready means red (Holger, 7 Dec 2026: "red means not ready, and not ready has to mean
+# red"; "combine red and not ready at the rules layer, so that they don't drift apart again"). With AllSet's own rules,
+# for every player the details panel shows: a value drawn red anywhere on the panel (a bar, a text, a paper doll bar,
+# the phrase) exactly when the player is Not ready, and then the badge is the red Not ready one. The fixtures carry
+# little, so everyone starts with red values; the leader then switches Borin's reasons off one by one until he has none
+RED_BAR, RED_TEXT = BAR_RGB["bad"], TEXT_RGB["bad"]
+_pr = details_party()                                # Arin (you, AllSet's own rules), Borin, Cira
+_pr[2]["unspent"] = 2
+wr = World(_pr)
+for n_ in wr.clients:
+    wr.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wr.run(4); wr.check(LEAD); wr.run(5)
+gr, cr = wr.g(LEAD), wr.clients[LEAD]
+
+
+def red_or_not(who):
+    """Whether the panel draws a red value for this player, whether they are Not ready, and the check's verdict"""
+    guid = wr.guid(who)
+    gr.PR.ShowDetailsPanel(guid); gr.NOW = wr.now; gr.PR.RefreshDetailsPanel()
+    d = wr.details(LEAD)
+    reds = [k for k, v in d["bars"].items() if tuple(round(x, 2) for x in v[2]) == RED_BAR]
+    reds += [k for k, v in d["textColors"].items() if v and tuple(round(x, 2) for x in v) == RED_TEXT]
+    reds += ["doll %d" % s for s, x in d["doll"].items()
+             if tuple(round(v, 2) for v in (x.get("barColor") or ())) == RED_BAR]
+    # an empty slot to fill: no fill, the whole bar in a dark shade of red (0.45 of it, TreePanel.lua)
+    dark_red = tuple(round(v * 0.45, 2) for v in RED_BAR)
+    reds += ["doll %d empty" % s for s, x in d["doll"].items()
+             if x.get("dark") and tuple(round(v, 2) for v in x["dark"][0]) == dark_red]
+    phrase_red = "|cffff4d4d" in (d["sub3"] or "")
+    notready = gr.PR.NotReady(guid)
+    look = gr.PR.Look(guid) if who != LEAD else ("notready" if notready else "installed")
+    violations = [v.rule for v in gr.PR.Violations(guid).values() if v.rule != "has-allset"]
+    ok = bool(reds) == notready == phrase_red == bool(violations) and (look == "notready") == notready
+    if ok and who != LEAD:
+        gr.TICK()
+        ok = (gr.BADGE_OF(guid) == "notready") == notready
+    return ok, reds, notready, violations
+
+
+for who in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper"):
+    ok, reds, notready, violations = red_or_not(who)
+    check(ok, "red means not ready: %s: red values %r, Not ready %r, reasons %r" % (who, reds, notready, violations))
+B_ = wr.guid("Borin Stonehand")
+# The chat words for the new reasons: the value and the limit it breaks
+line = gr.PR.NotReadyText(gr.PR.NotReadyInfo(B_))
+check(line == "Buff food 0 (min. 5), Plain food 4 (min. 5), Healing potions 0 (min. 1), Finger 1 empty, Finger 2 empty, "
+      "Back empty", "red means not ready: the chat line names each red value with its limit: %r" % line)
+wr.post(LEAD)
+posted = [m for _, m, _ in wr.chat if "Borin" in m]
+check(posted == ["AllSet: Borin Stonehand: restock Buff food (0, min. 5), restock Plain food (4, min. 5), restock Healing "
+                 "potions (0, min. 1), fill Finger 1, Finger 2, Back."],
+      "red means not ready: [Post to group] tells him what to do: %r" % posted)
+# One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red
+steps = []
+for rule in [v.rule for v in gr.PR.Violations(B_).values() if v.rule != "has-allset"]:
+    gr.PR.SetRuleEnabled(rule, False)
+    ok, reds, notready, violations = red_or_not("Borin Stonehand")
+    steps.append((rule, ok, len(reds), notready))
+check(all(ok for _, ok, _, _ in steps) and steps and steps[-1][2:] == (0, False),
+      "red means not ready: Borin's reasons switched off one by one, red and Not ready go together: %r" % steps)
+# Every check that can turn red has its rule (Rules.lua's list is the one map), and a judge made to say "bad" for
+# Pawn upgrades, which have no rule, is orange
+rules_of = {r.grade: r.name for r in gr.PR.DEFAULT_RULES.values() if r.grade}
+check(set(rules_of) == {ch.id for ch in gr.PR.CHECKS.values()} - {"pawn"},
+      "red means not ready: every check but Pawn upgrades has a rule: %r" % rules_of)
+cr.execute("_G.SAVED_PAWN = PR.Check('pawn').judge; PR.Check('pawn').judge = function() return 'bad' end; "
+           "PR.ForgetCheckGrades()")
+check(cr.eval("PR.CheckGrade(%r, 'pawn')" % B_) == "warn", "red means not ready: a check without a rule is never red")
+cr.execute("PR.Check('pawn').judge = _G.SAVED_PAWN; PR.ForgetCheckGrades()")

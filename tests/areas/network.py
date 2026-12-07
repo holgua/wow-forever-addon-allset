@@ -270,7 +270,8 @@ c11.check(LEAD)
 o = c11.open(LEAD, BORIN)
 check(V(o, "AddOns/Loaded add-ons") == "Unknown, newer AllSet" and V(o, "AllSet/Protocol Version") == "Newer than 3",
       "protocols: a newer protocol is Unknown, newer AllSet %r" % o["rows"])
-check(c11.look(LEAD, BORIN) == "installed", "protocols: without rules, a newer AllSet has AllSet")
+# red means not ready (7 Dec 2026): AddOns "Unknown, newer AllSet" are red, so not ready, list or not
+check(c11.look(LEAD, BORIN) == "notready", "protocols: a newer AllSet's AddOns are red, so not ready")
 c11.require(LEAD, "BugSack")
 check(c11.look(LEAD, BORIN) == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
 c11.check(LEAD); c11.post(LEAD)

@@ -7,10 +7,14 @@
 -- (Rules.lua) and through them the badge and the chat lines.
 --
 -- Each check: id; key, the panel row's key (the class reagent's is its name, Ammo, Soul Shard ...); weight, its share
--- of the readiness score (0: graded in the panel, not counted: Framerate and Network, Holger, 7 Dec 2026); rule, the
--- rule a red grade breaks (Not ready on the badge); judge(guid), the grade: "good", "warn", "bad", NONE (graded, but
+-- of the readiness score (0: graded in the panel, not counted: Framerate, Network and the paper doll's items, Holger,
+-- 7 Dec 2026); rule, the rule a red grade breaks (Not ready on the badge), taken from Rules.lua's list (PR.DEFAULT_RULES'
+-- grade), the one map between checks and rules; judge(guid), the grade: "good", "warn", "bad", NONE (graded, but
 -- no word: the panel shows it white and the score leaves it out), false (doesn't apply to this player: no row in the
 -- panel, or no grade below the level it counts from) or nil (not known yet).
+-- Red means not ready (Holger, 7 Dec 2026: "combine red and not ready at the rules layer, so that they don't drift apart
+-- again"): a "bad" grade stays red only while a rule that is on belongs to the check; without one (Pawn upgrades), or
+-- with the leader's rule switched off, it is "warn". So every red value is a reason the player is not ready.
 -- Reads only the cache and the grades (Grades.lua's edges); no game API, nothing sent, nothing stored, no garbage.
 local _, ns = ...
 local PR = ns.PR
@@ -53,7 +57,7 @@ end
 local status = {}
 PR.CHECKS = {
     -- System: the required add-ons (AllSet and the leader's list) all loaded; an AllSet whose rows can't be read fails
-    { id = "required", key = "AddOns", weight = 15, rule = "required-addons", judge = function(guid)
+    { id = "required", key = "AddOns", weight = 15, judge = function(guid)
         local st = PR.RequiredStatus(guid, status)
         if st.state then return "bad" end
         if not st.row then return nil end
@@ -70,7 +74,7 @@ PR.CHECKS = {
         return G("network", r.avg)
     end },
     -- Talents: unspent points from level 10 (the first point comes then)
-    { id = "talents", key = "Unspent talent points", weight = 10, rule = "unspent-talent-points", judge = function(guid)
+    { id = "talents", key = "Unspent talent points", weight = 10, judge = function(guid)
         local level = Level()
         if level and level < PR.TALENT_LEVEL then return false end
         local n = PR.HasRow(guid, "unspentTalentPoints") and PR.Row(guid, "unspentTalentPoints")
@@ -131,7 +135,7 @@ PR.CHECKS = {
         return G("supply", PR.PetFoodCount(row))
     end },
     -- The class reagent, once the class has learned what needs it and reached the level it counts from
-    { id = "reagents", weight = 5, rule = "reagents", judge = function(guid)
+    { id = "reagents", weight = 5, judge = function(guid)
         local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
         if not def or PR.ReagentBelowLevel(guid, def) then return false end
         local r = PR.Row(guid, "reagents")
@@ -140,9 +144,17 @@ PR.CHECKS = {
         return G("reagent", r.count)
     end },
     -- Equipment: the whole character's Condition (Wear.lua), red below the durability rule's minimum
-    { id = "condition", key = "Condition", weight = 20, rule = "durability", judge = function(guid)
+    { id = "condition", key = "Condition", weight = 20, judge = function(guid)
         local wear = PR.WearTotals and PR.WearTotals(guid)
         return wear and wear.total and G("wear", wear.total) or nil
+    end },
+    -- The paper doll's items (Holger, 7 Dec 2026): an item whose own Condition is red, or an empty slot the player could
+    -- fill (a dark red bar), is red even while the whole character's Condition passes. No row of its own and no weight:
+    -- Condition counts the same items in the score
+    { id = "items", key = "Equipment", weight = 0, judge = function(guid)
+        local wear = PR.WearTotals and PR.WearTotals(guid)
+        if not wear then return nil end
+        return G("problems", wear.reds + wear.empty)
     end },
     -- A Pawn upgrade waiting in the bags (players with Pawn): the arrows on the paper doll; no row of its own
     { id = "pawn", key = "Pawn upgrades", weight = 5, judge = function(guid)
@@ -154,6 +166,15 @@ PR.CHECKS = {
 }
 local BY_ID = {}
 for _, c in ipairs(PR.CHECKS) do BY_ID[c.id] = c end
+for _, r in ipairs(PR.DEFAULT_RULES) do
+    if r.grade then BY_ID[r.grade].rule = r.name end
+end
+-- Whether a red grade stays red: a rule that is on belongs to the check (see the top)
+local function RuleOn(c)
+    if not c.rule then return false end
+    local s = PR.RuleSettings(c.rule)
+    return s ~= nil and s.enabled ~= false
+end
 
 -- Every check's grade for a player, worked out once per change (Holger's diagram: "worked out once per cache change"):
 -- kept until the player's cache stamp, the settings (the durability minimum, the required list) or the grades move.
@@ -177,6 +198,7 @@ local function Grades(guid)
     Read(guid)
     for _, c in ipairs(PR.CHECKS) do
         local g = c.judge(guid)
+        if g == "bad" and not RuleOn(c) then g = "warn" end
         if g == nil then g = UNKNOWN end
         m[c.id] = g
     end

@@ -10,23 +10,42 @@
 local _, ns = ...
 local PR = ns.PR
 
--- The rules AllSet ships with, in the order their violations are shown.
---   name      what the rule is called in code and tests
+-- The rules AllSet ships with.
+--   name      what the rule is called in code, tests and the saved settings (rulesOff)
+--   grade     the check it belongs to (Checks.lua, PR.CHECKS' id); its violations show in the checks' order
 --   always    on for everyone, can't be switched off
---   uses      the reported data the rule reads
+--   uses      the reported row the rule reads
 --   settings  the defaults; a leader's own changes are saved (Settings.lua) and override them
 --   check     function(guid, settings) -> a violation table, or nil when the player passes. It reads the
 --             player's values in the cache only (PR.Get, PR.Row, PR.RowStatus)
--- A rule breaks when its check (Checks.lua, the one place that judges, Holger, 7 Dec 2026) is red: the rule only says
--- what that means (Not ready) and what the chat lines name. Without grades no check has a word, and no rule breaks.
+--
+-- Red means not ready, and not ready means red (Holger, 7 Dec 2026: "take the current panel colors as the truth",
+-- then "combine red and not ready at the rules layer, so that they don't drift apart again"; mockups:
+-- /mnt/project-files/not-ready/). A rule breaks exactly when its check (Checks.lua, the one place that judges) is red,
+-- and a check can only be red while a rule that is on belongs to it: Checks.lua takes this list as the one map between
+-- them and turns a red grade with no rule, or with its rule switched off, orange. So every red value on the details
+-- panel is a reason the player is not ready, and every reason is red there. Before, four rules broke and every other
+-- red value only lowered the score. A rule here only says what the red value means for the chat lines (the
+-- violation's numbers); without grades no check is red, and no rule breaks.
 local function Red(guid, id) return PR.CheckGrade and PR.CheckGrade(guid, id) == "bad" end
+local function On(s) return s.enabled ~= false end
+
+-- A count below the red edge of its kind (Grades.lua): food, drinks and pet food below 5, potions at none
+local function Supply(name, grade, label, kind, count)
+    return { name = name, grade = grade, uses = "food", settings = { enabled = true },
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, grade)) then return nil end
+          return { rule = name, label = label, count = count(guid), min = PR.GradeEdge(kind) }
+      end }
+end
+local function Food(guid) return PR.FoodCounts(guid) or {} end
 
 PR.DEFAULT_RULES = {
     { name = "has-allset", always = true,
       check = function(guid)
           if PR.Get(guid, "allset.state") == "no" then return { rule = "has-allset" } end
       end },
-    { name = "required-addons", uses = "addons",
+    { name = "required-addons", grade = "required", uses = "addons",
       -- Pawn and Questie until a leader changes the list (Holger's pick C, 4 Dec 2026: the add-ons a new or returning
       -- player needs most; they fill the Required bar in the details panel's AddOns group, and a player without them is not ready)
       settings = { required = { "Pawn", "Questie" } },
@@ -34,23 +53,74 @@ PR.DEFAULT_RULES = {
           if not Red(guid, "required") then return nil end
           local problems = PR.AddOnProblems(guid, settings.required)
           if problems and #problems > 0 then return { rule = "required-addons", problems = problems } end
+          -- red with nothing on the list to name: an AllSet whose rows can't be read (older or newer than this one)
+          local newer = PR.RowStatus(guid, "addons") == "newer"
+          return { rule = "required-addons", problems = { { name = "Required add-ons", letter = newer and "N" or "U" } } }
       end },
-    { name = "unspent-talent-points", uses = "unspentTalentPoints",
+    -- Framerate and Network (Holger, 7 Dec 2026: red is not ready, these too): the average over the last 15 minutes
+    { name = "framerate", grade = "framerate", uses = "framerate", settings = { enabled = true },
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, "framerate")) then return nil end
+          local r = PR.Row(guid, "framerate")
+          return { rule = "framerate", value = r.avg, min = PR.GradeEdge("framerate") }
+      end },
+    { name = "network", grade = "network", uses = "network", settings = { enabled = true },
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, "network")) then return nil end
+          local r = PR.Row(guid, "network")
+          return { rule = "network", value = r.avg, max = PR.GradeEdge("network") }
+      end },
+    { name = "unspent-talent-points", grade = "talents", uses = "unspentTalentPoints",
       settings = { enabled = true },     -- on: any unspent talent point makes a player not ready
       check = function(guid, settings)
-          if not settings.enabled or not Red(guid, "talents") then return nil end
+          if not (On(settings) and Red(guid, "talents")) then return nil end
           local points = PR.Row(guid, "unspentTalentPoints")
           if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
+      end },
+    -- Spells that came in after the last class trainer visit
+    { name = "spells-to-learn", grade = "spells", uses = "trainer", settings = { enabled = true },
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, "spells")) then return nil end
+          local t = PR.Row(guid, "trainer")
+          return { rule = "spells-to-learn", new = t.newCount }
+      end },
+    -- The normal bags at 80% used or more: the fewest free slots that pass
+    { name = "bags", grade = "bags", uses = "space", settings = { enabled = true },
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, "bags")) then return nil end
+          local space = PR.Row(guid, "space")
+          return { rule = "bags", free = space.free, total = space.total,
+                   minFree = math.floor(space.total * (100 - PR.GradeEdge("bags")) / 100) + 1 }
+      end },
+    Supply("buff-food", "buffFood", "Buff food", "supply", function(guid) return Food(guid).buff end),
+    Supply("plain-food", "food", "Plain food", "supply", function(guid)
+        local f = Food(guid); return (f.food or 0) + (f.buff or 0) end),
+    Supply("drinks", "drinks", "Drinks", "supply", function(guid) return Food(guid).drinks end),
+    Supply("healing-potions", "healthPotions", "Healing potions", "potions",
+           function(guid) return Food(guid).healthPotions end),
+    Supply("mana-potions", "manaPotions", "Mana potions", "potions", function(guid) return Food(guid).manaPotions end),
+    { name = "pet-food", grade = "petFood", uses = "petFood", settings = { enabled = true },
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, "petFood")) then return nil end
+          return { rule = "pet-food", label = "Pet food", count = PR.PetFoodCount(PR.Row(guid, "petFood")),
+                   min = PR.GradeEdge("supply") }
+      end },
+    { name = "reagents", grade = "reagents", uses = "reagents",
+      settings = { enabled = true },     -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, "reagents")) then return nil end
+          local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+          return { rule = "reagents", label = def.label }
       end },
     -- Condition (Holger, 5 Dec 2026, his answer to the details panel review: "Condition over Durability"; the lowest
     -- item's durability until then): a player is not ready when the whole character's Condition is red, the same
     -- Condition the details panel shows (PR.WearTotals, Wear.lua: wear & tear from durability, age and the empty slots to
     -- fill). Red is wear & tear above the red limit, 100% minus min (30% unless the leader set another), so Condition
     -- below min. Still called "durability" in code and in the saved settings (durabilityMin, rulesOff).
-    { name = "durability", uses = "equipment",
+    { name = "durability", grade = "condition", uses = "equipment",
       settings = { enabled = true, min = 30 },   -- on: Condition below 30% makes a player not ready
       check = function(guid, settings)
-          if not settings.enabled or not Red(guid, "condition") then return nil end
+          if not (On(settings) and Red(guid, "condition")) then return nil end
           local t = PR.WearTotals and PR.WearTotals(guid)
           local total = t and t.total
           if total then
@@ -58,12 +128,24 @@ PR.DEFAULT_RULES = {
               return { rule = "durability", condition = left > 0 and left or 0, min = settings.min }
           end
       end },
-    { name = "reagents", uses = "reagents",
-      settings = { enabled = true },     -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
+    -- The paper doll (Holger, 7 Dec 2026): an item whose own Condition is red, or an empty slot the player could fill
+    -- (its bar is dark red), even while the whole character's Condition passes. slots: { { slot, condition } }, a
+    -- condition of nil for an empty slot; min the durability minimum
+    { name = "items", grade = "items", uses = "equipment", settings = { enabled = true },
       check = function(guid, settings)
-          if not settings.enabled or not Red(guid, "reagents") then return nil end
-          local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-          return { rule = "reagents", label = def.label }
+          if not (On(settings) and Red(guid, "items")) then return nil end
+          local sw, red = PR.SlotWear(guid), PR.WearRedLimit()
+          local slots = {}
+          for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+              local w = sw and sw.slots[slot]
+              if w and w.item and w.wear and w.weight > 0 and w.wear > red then
+                  local left = 100 - math.ceil(w.wear - 1e-9)
+                  slots[#slots + 1] = { slot = slot, condition = left > 0 and left or 0 }
+              elseif w and not w.item and w.fill then
+                  slots[#slots + 1] = { slot = slot }
+              end
+          end
+          return { rule = "items", slots = slots, min = PR.DurabilityMin() }
       end },
 }
 
@@ -235,10 +317,11 @@ function PR.Violation(guid, name)
     return rule.check(guid, PR.RuleSettings(name))
 end
 
--- Whether this player breaks any rule other than has-allset (makes no garbage: a raid check asks for 40 players)
+-- Whether this player breaks any rule other than has-allset: whether any of their checks is red (Checks.lua makes a
+-- check red only while a rule that is on belongs to it). Makes no garbage: a raid check asks for 40 players
 function PR.NotReady(guid)
     for _, rule in ipairs(PR.DEFAULT_RULES) do
-        if not rule.always and rule.check(guid, PR.RuleSettings(rule.name)) then return true end
+        if rule.grade and Red(guid, rule.grade) then return true end
     end
     return false
 end
@@ -321,7 +404,12 @@ end
 -- (the panel asks on every redraw); never stored in the cache.
 local foodCounts = {}         -- [guid] = { row, level, healthMax, manaMax, out }
 local FOOD_UNKNOWN = { known = false }
+local foodDropSeen
 function PR.FoodCounts(guid)
+    if foodDropSeen ~= PR.dropStamp then     -- a player left the cache: forget theirs (a raid's churn keeps nothing)
+        foodDropSeen = PR.dropStamp
+        for g in pairs(foodCounts) do if not PR.HasPlayer(g) then foodCounts[g] = nil end end
+    end
     local row = PR.Row(guid, "food")
     if type(row) ~= "table" then return nil end
     if not row.known then return FOOD_UNKNOWN end
