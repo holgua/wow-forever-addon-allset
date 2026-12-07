@@ -29,6 +29,7 @@ Pawn.lua
 Trainer.lua
 WeaponSkills.lua
 Quests.lua
+Performance.lua
 Items.lua
 Cache.lua
 RowSync.lua

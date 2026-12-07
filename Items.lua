@@ -5,7 +5,7 @@
 -- Every other client keeps the fingerprints it hears and asks for a row only when it shows something
 -- (Cache.lua). If something isn't in this table, AllSet doesn't send it. Each item's reader and decoder live in the
 -- file of its area, side by side, since they share one format: AddOns.lua, Talents.lua, Bags.lua, Equipment.lua,
--- Consumables.lua, Pawn.lua, Trainer.lua, WeaponSkills.lua, Quests.lua; all load before this file.
+-- Consumables.lua, Pawn.lua, Trainer.lua, WeaponSkills.lua, Quests.lua, Performance.lua; all load before this file.
 --   name    the row's name in the cache, the rules and the panels
 --   key     the row's name on the wire, one letter (protocol 3): never reused for another item, a new format of an item
 --           gets a new key
@@ -20,6 +20,10 @@
 --           change writes no chat line (Cache.lua)
 --   quick   true (with frequent): read like a frequent item, but a change is announced at once, at most every 2 s: it
 --           changes rarely and means something when it does (durability in 5% steps, a spell learned, a weapon skill)
+--   beat    true (with inline): the value is worked out on a timer of its own (framerate and network every 15 s,
+--           Performance.lua) and changes at almost every update. It travels in every hello and answer; a change is
+--           announced in an F message only while a group member's details panel shows this player (the watch), never
+--           otherwise: it waits for the next hello (Holger, 7 Dec 2026). A change writes no chat line.
 --   onDemand true: only the details panel's tooltips, the bag window and the talent window use it. Its
 --           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
 --           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
@@ -77,6 +81,10 @@ PR.ITEMS = {
     -- Each quest in the log (ID, level, ready to turn in or not) and the last quests turned in (ID, level, when)
     { name = "questList", key = "z",
       frequent = true, quick = true, onDemand = true, read = PR.ReadQuestList, decode = PR.DecodeQuestList },
+    -- Framerate over the last 15 minutes: Min, Avg and Max (the 5th, 50th and 95th percentile) and the minutes sampled
+    { name = "framerate", key = "v", inline = true, beat = true, read = PR.ReadFramerate, decode = PR.DecodeFramerate },
+    -- World latency over the last 15 minutes, the same way
+    { name = "network", key = "y", inline = true, beat = true, read = PR.ReadNetwork, decode = PR.DecodeNetwork },
 }
 
 -- The items by name and by key (as messages name them). A test that adds or removes an item in PR.ITEMS calls

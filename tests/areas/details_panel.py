@@ -30,11 +30,12 @@ check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colo
 check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
-DETAILS = ["AddOns", "Talents", "Bags", "Consumables", "Quests", "Equipment"]
-check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categories in order, AddOns on top (Holger, "
-      "4 Dec 2026), Quests after Consumables (Holger, 7 Dec 2026): %r" % dp["groups"])
-check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
-      "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
+DETAILS = ["System", "Talents", "Bags", "Consumables", "Quests", "Equipment"]
+check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categories in order, System (AddOns until 7 Dec "
+      "2026) on top (Holger, 4 Dec 2026), Quests after Consumables (Holger, 7 Dec 2026): %r" % dp["groups"])
+check(dp["groups"][0] == "System: AddOns = 1 / 1; Framerate = Not measured yet; Network = Not measured yet",
+      "details: AllSet alone, nothing else required: AddOns 1 / 1; framerate and network before their first 15 s: %r"
+      % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
@@ -50,9 +51,8 @@ check(dp["groups"][4] == "Quests: Quest log = 0 ready, 0 / 35",
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
-                     "Consumables/Mana potions": (5, 5, GREEN), "AddOns/Required": (1, 1, GREEN),
-                     "AddOns/Others": (1, 1, NEUTRAL), "Quests/Quest log": (0, 35, GREEN),
-                     "Talents/Weapon skills": (0, 7, GREEN)},     # Others: a full grey bar, no target (4 Dec 2026)
+                     "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
+                     "Quests/Quest log": (0, 35, GREEN), "Talents/Weapon skills": (0, 7, GREEN)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 # The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red
@@ -389,7 +389,7 @@ eqb = dp["bars"].get("Equipment/Condition")
 # head, neck and trinkets: open from 25 and 30): (62% * 2.3 + 100% * 6.45) / 8.75 = 90% wear & tear, 10% left, red
 check(eqb is not None and eqb[0] == 10 and eqb[1] == 100 and eqb[2] == RED
       and dp["rows"]["Equipment/Condition"] == "10%"
-      and list(dp["rows"]).index("Equipment/Condition") < list(dp["rows"]).index("Equipment/"),
+      and next(x for x in dp["groups"] if x.startswith("Equipment")).startswith("Equipment: Condition = 10%;"),
       "details: Condition for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Condition")))
 locs = w47.clients[LEAD].eval("""(function() local t = {}
@@ -904,7 +904,7 @@ check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "det
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)
-check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
+check(dd["groups"] == ["System: AddOns = Unknown; Framerate = Unknown; Network = Unknown",
                        "Talents: Unspent talent points = Unknown; Spells to learn = Unknown; "
                        "Weapon skills = Unknown",
                            "Bags: Bags = Unknown",
@@ -1732,7 +1732,10 @@ check(not dec(None).known and not dec("unknown-api").known and len(list(dec("gar
 # The details panel redraws when what it shows changed, within one tick, and not otherwise (review PR 5, 5 Dec 2026:
 # it rebuilt and drew everything twice a second). Every input of its stamp is walked once.
 # ---------------------------------------------------------------------------
-wr5 = World(details_party())
+pr5 = details_party()
+for m_ in pr5:          # framerate and network stay unknown: their values change every 15 s (tests/areas/performance.py)
+    m_["no_fps"] = m_["no_net"] = True
+wr5 = World(pr5)
 wr5.slash(LEAD, ""); wr5.run(20)
 gr5, cr5 = wr5.g(LEAD), wr5.clients[LEAD]
 fr5 = gr5.AllSetDetailsPanel
@@ -1775,12 +1778,12 @@ check(redraws5() > n5 and after5 != before5 and after5 == "%d%%" % (100 - math.c
       "redraw on change: a new equipment row shows its Condition: %r then %r" % (before5, after5))
 n5, wc5 = redraws5(), gr5.WIDGET_CALLS; play(wr5, LEAD, 5)
 check(redraws5() == n5 and gr5.WIDGET_CALLS == wc5, "redraw on change: and then rests (%d)" % (redraws5() - n5))
-# The required list: the Required bar counts one more
-req5 = wr5.details(LEAD)["bars"]["AddOns/Required"][1]
+# The required list: the AddOns bar counts one more
+req5 = wr5.details(LEAD)["bars"]["System/AddOns"][1]
 wr5.require(LEAD, "DBM-Core")
 n5 = redraws5(); play(wr5, LEAD, 0.6)
-check(redraws5() > n5 and wr5.details(LEAD)["bars"]["AddOns/Required"][1] == req5 + 1,
-      "redraw on change: a required add-on added shows on the Required bar at once")
+check(redraws5() > n5 and wr5.details(LEAD)["bars"]["System/AddOns"][1] == req5 + 1,
+      "redraw on change: a required add-on added shows on the AddOns bar at once")
 # A setting: the durability minimum moves the red limit the doll's bars are coloured by
 n5 = redraws5()
 wr5.rule(LEAD, "durability", True, min_=20); play(wr5, LEAD, 0.6)

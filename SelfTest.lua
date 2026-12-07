@@ -266,6 +266,23 @@ Step({ name = "Badges", check = function()
         or ("Badges: %s"):format(table.concat(bad, "; ")))
 end })
 
+-- Framerate and network (Holger, 7 Dec 2026): what this client reads, so a run tells whether the game gives them (the
+-- names, a secret value in combat), the background cap, and how many samples counted or were skipped
+Step({ name = "Framerate and network", check = function()
+    local r = PR.PerfReport and PR.PerfReport()
+    if not r then return Skip("Framerate and network: not measured") end
+    if not (r.hasFps and r.hasMs) then
+        return Report(false, ("Framerate and network: the game has no %s"):format(
+            not r.hasFps and (not r.hasMs and "GetFramerate and no GetNetStats" or "GetFramerate") or "GetNetStats"))
+    end
+    local function N(v, unit) return v and ("%d %s"):format(math.floor(v + 0.5), unit) or "none yet" end
+    local sk = r.skipped
+    Report(not (r.secretFps or r.secretMs), ("Framerate and network: %s and %s read last%s; background cap %s; "
+        .. "%d samples in the last 15 min, skipped %d loading, %d AFK, %d secret, %d background"):format(
+        N(r.fps, "fps"), N(r.ms, "ms"), (r.secretFps or r.secretMs) and ", the last read secret" or "",
+        r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
+end })
+
 Step({ name = "Minimap button", check = function()
     local b = PR.MinimapButton and PR.MinimapButton()
     if PR.Setting("minimapHidden") then return Skip("Minimap button: hidden") end

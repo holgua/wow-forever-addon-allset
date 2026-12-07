@@ -71,6 +71,20 @@ function GRADE.spells(n) return n == 0 and "good" or nil end
 function GRADE.problems(n) return n > 0 and "bad" or "good" end
 -- Quests ready to turn in (the green part of the Quest log bar): done, good; the rest of the log has no word
 function GRADE.questsReady() return "good" end
+-- Framerate, the frames per second (Holger, 7 Dec 2026): bad below 15, warn below 30, good from 30
+local FPS_BAD, FPS_WARN = 15, 30
+function GRADE.framerate(n)
+    if n < FPS_BAD then return "bad" end
+    if n < FPS_WARN then return "warn" end
+    return "good"
+end
+-- Network, the world latency in ms: good below 150, warn up to 400, bad above
+local MS_WARN, MS_BAD = 150, 400
+function GRADE.network(ms)
+    if ms > MS_BAD then return "bad" end
+    if ms >= MS_WARN then return "warn" end
+    return "good"
+end
 -- Something not yet within reach (a weapon skill below its level, an empty slot the player could fill): warn
 function GRADE.later() return "warn" end
 

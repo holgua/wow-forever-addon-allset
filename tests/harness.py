@@ -133,7 +133,8 @@ QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red L
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "w": "pawn", "n": "trainer", "x": "spells",
-        "k": "weaponSkills", "g": "talents", "j": "quests", "z": "questList"}
+        "k": "weaponSkills", "g": "talents", "j": "quests", "z": "questList", "v": "framerate",
+        "y": "network"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
@@ -360,6 +361,14 @@ class World:
         g.QUEST_LOADABLE = lua.table_from(m.get("quest_loadable", {}))
         g.QUEST_MAX = m.get("quest_max", 35)
         g.QUESTLOG_MISSING = m.get("no_questlog", False)
+        # Framerate and world latency (Performance.lua): a number, or a list taken in turn, one value per read
+        for key, glob in (("fps", "FPS"), ("latency", "LATENCY")):
+            if key in m:
+                g[glob] = lua.table_from(m[key]) if isinstance(m[key], list) else m[key]
+        if "cvars" in m:                    # the game's options as this client has them (the background cap)
+            g.CVARS = lua.table_from(m["cvars"])
+        g.FPS_MISSING = m.get("no_fps", False)
+        g.NET_MISSING = m.get("no_net", False)
         if "spell_icons" in m:              # { spellID: False } for an icon the game hasn't loaded yet
             g.SPELL_ICONS = lua.table_from(m["spell_icons"])
         name = key_of(self.members[idx])
@@ -908,7 +917,8 @@ RL = "Raider 00 Longlastname"
 
 def mismatches(w, viewer):
     """Rows the viewer should hold and doesn't: (member, item) for every item the owner announced that this viewer knows,
-    held with the owner's own fingerprint right now"""
+    held with the owner's own fingerprint right now (a heartbeat item, framerate and network: held, its value may be up to a
+    hello behind the owner's, Items.lua)"""
     g = w.g(viewer)
     bad = []
     for m in w.members:
@@ -923,7 +933,7 @@ def mismatches(w, viewer):
             if own is None:
                 continue
             e = g.PR.CacheEntry(m["guid"], item.name)
-            if g.PR.RowStatus(m["guid"], item.name) != "here" or e.fp != own:
+            if g.PR.RowStatus(m["guid"], item.name) != "here" or (e.fp != own and not item.beat):
                 bad.append((k, item.name))
     return bad
 

@@ -348,7 +348,7 @@ prints = len(w44.prints(LEAD))
 start = len(w44.sent)
 gd44.PET = None
 w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
-sent = [m for _, m, _ in news(w44.sent[start:])]
+sent = [m for s_, m, _ in news(w44.sent[start:]) if s_ == "Dax Ironfoot"]     # Borin, watched, may send his framerate
 check([kind_letter(m) for m in sent] == ["F", "I"] and "petFood" in fps_of(sent[0])
       and wire(sent[-1])[1]["value"] == "-", "pet dismissed: one F message and the row, the row says no pet: %r" % sent)
 facts_of(w44, LEAD, "Dax Ironfoot")
@@ -407,7 +407,8 @@ def plain_food_bar(buff, plain):
     if buff:
         bag[1] = cpf.table_from([3220, buff])
     wpf.g("Borin Stonehand").CONTENTS[0] = cpf.table_from(bag)
-    wpf.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); wpf.run(3)
+    # 5 s: the watched Borin's framerate and network may have gone out 2 s before, and the next F waits those 2 s
+    wpf.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); wpf.run(5)
     gpf.TICK()
     gpf.PR.ShowDetailsPanel(wpf.guid("Borin Stonehand"))
     d = wpf.details(LEAD)

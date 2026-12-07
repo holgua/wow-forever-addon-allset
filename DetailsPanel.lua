@@ -2,8 +2,9 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
---   AddOns     Required: a bar "1 / 3", the required add-ons loaded out of all of them, green or red; Others: how many
---              other add-ons; hovering either lists them with their versions or why not loaded
+--   System     AddOns: a bar "1 / 3", the required add-ons loaded out of all of them, green or red; hovering lists them,
+--              then every other add-on, with their versions or why not loaded. Framerate "41 fps" and Network
+--              "85 ms": the Avg of the last 15 minutes, green, orange or red; hovering shows Min, Avg and Max
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Spells to learn: "None" in green, the
 --              number, or "7, 2 new" in red when spells came in after the last class trainer visit; a tooltip lists them;
 --              Weapon skills: a bar "5 / 14", always green, a tooltip with where to learn the rest
@@ -47,7 +48,7 @@ end
 -- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
 -- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
--- A bar with no target to meet (Others), or no grade, and the Quest log's quests not yet ready to turn in: gun metal,
+-- A bar with no grade, and the Quest log's quests not yet ready to turn in: gun metal,
 -- the middle of #2c353b to #46525a (Holger's pick G2, 7 Dec 2026; a plain 45% grey before)
 local NEUTRAL = { 0.224, 0.263, 0.290 }
 local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
@@ -70,15 +71,14 @@ local function Scale(kind)
     return sc
 end
 
--- AddOns, two rows (Holger's pick C, 4 Dec 2026; one comma list of every add-on until then). Required: a bar of the
+-- System (Holger, 7 Dec 2026; the AddOns category with two rows, Required and Others, until then). AddOns: a bar of the
 -- required add-ons the player has loaded out of all of them, "1 / 3", green when all are, red otherwise (one is
 -- enough for Not ready); the required ones are AllSet and the add-ons this client requires (PR.Required: Pawn and
--- Questie until the leader changes the list). Others: how many other main add-ons the row holds, loaded or not, on a full
--- grey bar (Holger, 4 Dec 2026: the same look as Required, no target to meet).
--- Hovering Required lists each required one, AllSet first, then the list's order, with its version in green, or
--- in orange its state, "Disabled", "Missing"; hovering Others lists the others with their full title and version,
--- the ones not loaded in grey with their state. Made again only when the row or the required list changes.
-local REQUIRED_TIP, OTHERS_TIP = "addons.required", "addons.others"
+-- Questie until the leader changes the list). Hovering it lists each required one, AllSet first, then the list's
+-- order, with its version in green, or in orange its state, "Disabled", "Missing"; then, under "Other AddOns", every
+-- other main add-on with its full title and version, the ones not loaded in grey with their state. Made again only
+-- when the row or the required list changes.
+local REQUIRED_TIP = "addons.required"
 local function NotLoaded(g) return g.letter ~= "L" end
 local function StateWord(letter) return PR.AddOnStateInfo(letter).label end
 -- Is this add-on (a folder name) a required one: AllSet, or on the required list
@@ -109,13 +109,10 @@ end
 local addonsRow, addonsStamp, addonsLast = nil, nil, {}
 local function AddOnsCounts(guid, row)
     if row == addonsRow and PR.requiredStamp == addonsStamp then return addonsLast end
-    local others = 0
     local req = RequiredOf(guid, row)
-    for _, g in ipairs(row.groups) do if not IsKey(g.folder) then others = others + 1 end end
     addonsRow, addonsStamp = row, PR.requiredStamp        -- only the latest: a row is replaced, never edited
-    addonsLast.have, addonsLast.total, addonsLast.others = req.have, req.n, others
+    addonsLast.have, addonsLast.total = req.have, req.n
     addonsLast.text = ("%d / %d"):format(req.have, req.n)
-    addonsLast.othersText = others == 0 and "None" or tostring(others)
     return addonsLast
 end
 -- The other add-ons in the tooltip's order: loaded first, then the others
@@ -125,19 +122,36 @@ function PR.AddOnsInOrder(row)
     for _, g in ipairs(row.groups) do if NotLoaded(g) and not IsKey(g.folder) then out[#out + 1] = g end end
     return out
 end
-local function AddOnsGroup(guid)
+-- Framerate and Network (Holger's pick A, 7 Dec 2026): the Avg of the last 15 minutes as text, "41 fps", "85 ms", in
+-- its grade's colour; the tooltip Min, Avg and Max (the 5th, 50th and 95th percentile, Performance.lua) under
+-- "Framerate, last 15 min" (the minutes sampled, fewer right after a login). "Not measured yet" before the first
+-- sample; the row's status, as every row, while there is no row.
+local PERF = {
+    framerate = { key = "Framerate", unit = "%d fps", tip = { perf = "framerate", title = "Framerate" } },
+    network = { key = "Network", unit = "%d ms", tip = { perf = "network", title = "Network" } },
+}
+PR.PERF_TIPS = { framerate = PERF.framerate.tip, network = PERF.network.tip }
+local Text
+local function PerfRow(rows, guid, name)
+    local p = PERF[name]
+    if not PR.HasRow(guid, name) then Add(rows, p.key, Status(guid, name)); return end
+    local r = PR.Row(guid, name)
+    if not (r and r.known) then Add(rows, p.key, NOT_GIVEN); return end
+    if r.none then Add(rows, p.key, "Not measured yet"); return end
+    pool.KeyTip(Look(Add(rows, p.key, Text(name, p.unit, r.avg)), TextColor(name, r.avg)), p.tip)
+end
+local function SystemGroup(guid)
     local rows = L()
     local row = PR.Row(guid, "addons")         -- the row held, also while a newer one is on its way
     if not row then
-        local why = Status(guid, "addons")
-        Add(rows, "Required", why)
-        Add(rows, "Others", why)
+        Add(rows, "AddOns", Status(guid, "addons"))
     else
         local c = AddOnsCounts(guid, row)
-        pool.KeyTip(Bar(rows, "Required", c.text, c.have, c.total, BarColor("required", c.have, c.total)), REQUIRED_TIP)
-        pool.KeyTip(Bar(rows, "Others", c.othersText, 1, 1, NEUTRAL), OTHERS_TIP)
+        pool.KeyTip(Bar(rows, "AddOns", c.text, c.have, c.total, BarColor("required", c.have, c.total)), REQUIRED_TIP)
     end
-    return Grp("AddOns", rows)
+    PerfRow(rows, guid, "framerate")
+    PerfRow(rows, guid, "network")
+    return Grp("System", rows)
 end
 
 -- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row
@@ -214,7 +228,7 @@ end
 -- short bag bar as an empty bag). Bags: filled by used slots, the text the free ones, "8 / 54 free"; green up to 60%
 -- full, yellow below 80%, red from 80% (the "bags" grade).
 local texts = {}            -- [kind][number(s)] = text: made once, not on every redraw
-local function Text(kind, fmt, a, b)
+function Text(kind, fmt, a, b)
     local t = texts[kind]
     if not t then t = {}; texts[kind] = t end
     local k = a * 65536 + (b or 0)
@@ -760,32 +774,30 @@ local function BarValue(guid, tip)
     if tip.kind == "food" then return FoodForColor(food) end     -- the colour counts the buff food too
     return ({ buff = food.buff, drink = food.drinks, health = food.healthPotions, mana = food.manaPotions })[tip.kind]
 end
--- The AddOns rows' tooltips. Required: each required add-on, its version in green ("Unknown" in grey without one;
--- AllSet's from allset.version), or its state in orange, "Disabled", "Missing". Others: each other add-on by its full
--- title with its version, as its TOC writes it (or its title, "Questie v12.17.1"); the ones not loaded in grey with
--- their state.
-local function AddOnsTooltip(guid, tip)
+-- The AddOns row's tooltip (Holger, 7 Dec 2026: the Others row's add-ons moved into it). "Required AddOns": each
+-- required add-on, its version in green ("Unknown" in grey without one; AllSet's from allset.version), or its state in
+-- orange, "Disabled", "Missing". Then "Other AddOns" in gold: each other add-on by its full title with its version, as
+-- its TOC writes it (or its title, "Questie v12.17.1"); the ones not loaded in grey with their state; "None" without.
+local function AddOnsTooltip(guid)
     local T = GameTooltip
-    local isRequired = tip == REQUIRED_TIP
-    T:SetText(isRequired and "Required" or "Others", 1, 1, 1)
+    T:SetText("Required AddOns", 1, 1, 1)
     local row = PR.Row(guid, "addons")
     if not row then T:AddLine(ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown", GREY, GREY, GREY); return end
-    if isRequired then
-        local G, O = GREEN_TEXT, ORANGE_TEXT
-        local st = RequiredOf(guid, row)
-        for i = 1, st.n do
-            local r = st[i]
-            local g = r.group
-            if not g then T:AddDoubleLine(r.name, StateWord("M"), O[1], O[2], O[3], O[1], O[2], O[3])
-            elseif NotLoaded(g) then T:AddDoubleLine(r.name, StateWord(g.letter), O[1], O[2], O[3], O[1], O[2], O[3])
-            else
-                local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
-                if v then T:AddDoubleLine(r.name, v, G[1], G[2], G[3], G[1], G[2], G[3])
-                else T:AddDoubleLine(r.name, "Unknown", G[1], G[2], G[3], GREY, GREY, GREY) end
-            end
+    local G, O = GREEN_TEXT, ORANGE_TEXT
+    local st = RequiredOf(guid, row)
+    for i = 1, st.n do
+        local r = st[i]
+        local g = r.group
+        if not g then T:AddDoubleLine(r.name, StateWord("M"), O[1], O[2], O[3], O[1], O[2], O[3])
+        elseif NotLoaded(g) then T:AddDoubleLine(r.name, StateWord(g.letter), O[1], O[2], O[3], O[1], O[2], O[3])
+        else
+            local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
+            if v then T:AddDoubleLine(r.name, v, G[1], G[2], G[3], G[1], G[2], G[3])
+            else T:AddDoubleLine(r.name, "Unknown", G[1], G[2], G[3], GREY, GREY, GREY) end
         end
-        return
     end
+    T:AddLine(" ")
+    T:AddLine("Other AddOns", GOLD_TEXT[1], GOLD_TEXT[2], GOLD_TEXT[3])
     local any = false
     for _, g in ipairs(PR.AddOnsInOrder(row)) do
         any = true
@@ -798,6 +810,24 @@ end
 -- Weapon skills: each weapon master of the player's faction (PR.WeaponRoute) in gold with the weapons to learn there,
 -- indented, and their cost ("Level 20" in orange for one the player hasn't the level for yet), then "Learned" and the
 -- weapons known, indented in grey, then what the missing ones cost in all.
+-- Framerate and Network: "Framerate, last 15 min" (the minutes the samples span), then Min, Avg and Max, each in its
+-- grade's colour
+local PERF_UNIT = { framerate = "fps", network = "ms" }
+local function PerfTooltip(guid, tip)
+    local T = GameTooltip
+    local r = PR.Row(guid, tip.perf)
+    if not (r and r.known and not r.none) then
+        T:SetText(tip.title, 1, 1, 1)
+        T:AddLine(r and (r.known and "Not measured yet" or NOT_GIVEN) or (ROW_STATUS[PR.RowStatus(guid, tip.perf)] or "Unknown"),
+                  GREY, GREY, GREY)
+        return
+    end
+    T:SetText(("%s, last %d min"):format(tip.title, r.minutes or 15), 1, 1, 1)
+    for _, x in ipairs({ { "Min", r.min }, { "Avg", r.avg }, { "Max", r.max } }) do
+        local c = TextColor(tip.perf, x[2]) or WHITE_TEXT
+        T:AddDoubleLine(x[1], ("%d %s"):format(x[2], PERF_UNIT[tip.perf]), 1, 1, 1, c[1], c[2], c[3])
+    end
+end
 local function WeaponTooltip(guid)
     local T = GameTooltip
     T:SetText(WEAPON_KEY, 1, 1, 1)
@@ -896,9 +926,10 @@ end
 function PR.DetailsTipStamp(tip, guid)
     if tip == READINESS_TIP then return PR.Readiness(guid), PR.ReadinessStamp and PR.ReadinessStamp(guid) end
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
-    if tip == REQUIRED_TIP or tip == OTHERS_TIP then
+    if tip == REQUIRED_TIP then
         local e = PR.CacheEntry(guid, "addons"); return e and e.fp, PR.requiredStamp
     end
+    if type(tip) == "table" and tip.perf then return PR.RowFp(guid, tip.perf), nil end
     if tip == WEAPON_TIP then
         local e = PR.CacheEntry(guid, "weaponSkills"); return e and e.fp, PR.Get(guid, "game.level")
     end
@@ -919,7 +950,8 @@ end
 -- condition is in grey, then the scale.
 function PR.DetailsTooltip(tip, guid)
     local T = GameTooltip
-    if tip == REQUIRED_TIP or tip == OTHERS_TIP then AddOnsTooltip(guid, tip); return end
+    if tip == REQUIRED_TIP then AddOnsTooltip(guid); return end
+    if type(tip) == "table" and tip.perf then PerfTooltip(guid, tip); return end
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
         T:SetText(tip.title, 1, 1, 1)
         local open = PR.TalentWindowShows and PR.TalentWindowShows()
@@ -1361,7 +1393,7 @@ function PR.DetailsPanelModel(guid)
         model.sub2 = state.zone or "Location unknown"
         model.sub3 = Phrase(guid)
         model.sub3Tip = READINESS_TIP
-        g[1], g[2], g[3], g[4], g[5], g[6], g[7] = AddOnsGroup(guid), TalentsGroup(guid), BagsGroup(guid),
+        g[1], g[2], g[3], g[4], g[5], g[6], g[7] = SystemGroup(guid), TalentsGroup(guid), BagsGroup(guid),
                                                    ConsumablesGroup(guid), QuestsGroup(guid), EquipmentGroup(guid), nil
     end
     model.tabs, model.tabsStamp = Tabs(guid)

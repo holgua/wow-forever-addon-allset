@@ -45,7 +45,7 @@ check(per_sender[RL] <= 16 and max(v for k, v in per_sender.items() if k != RL) 
       "budget: first check: the checker sends at most 16 messages (15 until the petFood ask, 5 Dec 2026), everyone "
       "else at most 9 (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 38600, "budget: first check in a raid of 40 is at most 38.6 KB (raised from 34.5 KB on 5 Dec 2026, no change to the protocol: the fake client's players now wear six more armour items, about 100 bytes more per equipment row, 4.1 KB for 40, because readiness follows Condition and a player in three items was always not ready; raised from 34.4 KB on 4 Dec 2026 for the talents fingerprint in every answer, its row only while a details panel shows the player; raised from 34.0 KB the same day for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 38900, "budget: first check in a raid of 40 is at most 38.9 KB (38.6 KB until 7 Dec 2026: the inline framerate and network values in every answer and query, v=- and y=- before the first 15 s of samples, 0.15 KB for 40 (Holger, 7 Dec 2026: Framerate and Network in the System category); raised from 34.5 KB on 5 Dec 2026, no change to the protocol: the fake client's players now wear six more armour items, about 100 bytes more per equipment row, 4.1 KB for 40, because readiness follows Condition and a player in three items was always not ready; raised from 34.4 KB on 4 Dec 2026 for the talents fingerprint in every answer, its row only while a details panel shows the player; raised from 34.0 KB the same day for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -57,7 +57,10 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 6400, "budget: a later check is at most 6.4 KB (5.6 KB until 7 Dec 2026: the "
+check(sum(len(m) for _, m, _ in msgs) <= 7400, "budget: a later check is at most 7.4 KB (6.4 KB until 7 Dec 2026: the "
+      "inline framerate and network values in every answer, Min, Avg, Max and the minutes each, about 25 bytes, 1 KB "
+      "for 40 (Holger, 7 Dec 2026: Framerate and Network in the System category; they go out with the hellos and "
+      "answers only, never in an F message of their own unless a details panel shows the player); 5.6 KB until 7 Dec 2026: the "
       "inline quests value, up to 8 characters, and the questList fingerprint in every answer, about 20 bytes, 0.8 KB for "
       "40 (Holger, 7 Dec 2026: who has turned in and who has a quest ready to turn in); the questList row only while a "
       "details panel's Quest log tooltip shows the player; 4.84 KB until 6 Dec 2026: "
@@ -71,8 +74,11 @@ check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 start = len(wp1.sent)
 wp1.run(60)
 beats = [m for _, m, _ in wp1.sent[start:] if is_hello(m)]
-check(len(beats) == 40 and sum(len(m) for m in beats) <= 6200,
-      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 6.2 KB (5.4 KB until 7 Dec 2026: the inline "
+check(len(beats) == 40 and sum(len(m) for m in beats) <= 7200,
+      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 7.2 KB (6.2 KB until 7 Dec 2026: the inline "
+      "framerate and network values in every hello, about 25 bytes, 1 KB for 40; in exchange a new value never sends a "
+      "message of its own while nobody watches, where an F message every 30 s from every player would be about 80 "
+      "messages and 2.8 KB a minute; 5.4 KB until 7 Dec 2026: the inline "
       "quests value and the questList fingerprint in every hello, about 20 bytes, 0.8 KB for 40; 4.64 KB until 6 Dec 2026: the inline "
       "durability value in every hello, about 18 bytes, 0.74 KB for 40, so that a durability point lost no longer sends "
       "the equipment row; protocol 3, 4 Dec 2026; 4.6 KB until "
