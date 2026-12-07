@@ -286,7 +286,7 @@ MADE_UP_NAMES = {
     "Fen Ashwood", "Gus Mudfoot", "Hal Greaves", "Hela Swiftarrow", "Lead Without", "Mana Muffin", "New Joiner",
     "Solo Person", "Solo Wanderer", "Bare Slots", "Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind",
     "Arcane Intellect", "Devotion Aura", "Entangling Roots", "Frost Nova", "Healing Touch", "Heroic Strike",
-    "Ice Barrier", "Righteous Fury",
+    "Ice Barrier", "Righteous Fury", "Turn Undead",
 }
 # Real characters allowed to stay public (Holger, 6 Dec 2026: Thorlas Verringtan is his, from the self test's probes)
 MADE_UP_NAMES |= {"Thorlas Verringtan"}
