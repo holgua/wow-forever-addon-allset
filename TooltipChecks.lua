@@ -2,7 +2,7 @@
 -- every place that takes the mouse; once a tooltip shows, these check how it is drawn and whether it says what the
 -- window beside it shows. One copy for `/allset selftest` in the game and for the visual tests in the fake client.
 --
--- Drawn (every tooltip): inside the screen, no line cut short, a line's two halves apart, no text over another text,
+-- Drawn (every tooltip): its texts and drawings inside the screen, no line cut short, a line's two halves apart, no text over another text,
 -- AllSet's drawings in it (the scales, PR.TooltipOverlay) inside it and over no text, and clear of what it describes.
 -- Agrees (the details panel's rows): the tooltip against what the panel draws, the row hovered and the other rows, and
 -- its own sums; never against the code that builds it. Reads what is drawn only: no cache, no rules.
@@ -78,8 +78,16 @@ function PR.TooltipDrawFaults(owner, name)
     if not T then return nil end
     local faults = {}
     local function Fault(text) faults[#faults + 1] = ("%s tooltip: %s"):format(name, text) end
+    -- What a player reads must be on the screen; the tooltip's border may not be (in game, 7 Dec 2026, Holger's run at
+    -- UI scale 0.64: the game keeps a tooltip clamped at the top with its box 6 px past the edge, its text inside)
     local screen = Rect(UIParent)
-    if screen and not Inside(T, screen, 1) then Fault("outside the screen, " .. Sides(T, screen)) end
+    local off
+    local function OnScreen(r, what)
+        if screen and not off and not Inside(r, screen, 1) then
+            off = true
+            Fault(("%s outside the screen, %s"):format(what, Sides(r, screen)))
+        end
+    end
     local texts = {}
     for _, ln in ipairs(PR.TooltipLines()) do
         local halves = {}
@@ -89,6 +97,7 @@ function PR.TooltipDrawFaults(owner, name)
                 local r = Rect(fs)
                 if fs.IsTruncated and fs:IsTruncated() then Fault(("cut short, \"%s\""):format(text)) end
                 if r then
+                    OnScreen(r, ("\"%s\""):format(text))
                     if not Inside(r, T, 1) then Fault(("\"%s\" sticks out of it"):format(text)) end
                     halves[#halves + 1] = { r = r, text = text }
                     texts[#texts + 1] = halves[#halves]
@@ -110,6 +119,7 @@ function PR.TooltipDrawFaults(owner, name)
         local r = Rect(d)
         if r and r[3] - r[1] > 0 and r[4] - r[2] > 0 then
             local what = d.GetText and d:GetText() and ("its scale's \"" .. Plain(d:GetText()) .. "\"") or "its scale"
+            OnScreen(r, what)
             if not Inside(r, T, 1) then Fault(what .. " sticks out of it") end
             for _, t in ipairs(texts) do
                 if Overlap(r, t.r, 1) then Fault(("%s over \"%s\""):format(what, t.text)); break end
