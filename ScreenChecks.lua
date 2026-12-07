@@ -19,8 +19,10 @@ local function MinusZero(t)
     end
 end
 
--- What is wrong with a text a player reads, or nil
-function PR.TextFault(t)
+-- What is wrong with a text a player reads, or nil. names: the names the game gave (a quest's title: "What Comes
+-- Around..."), which AllSet shows as they are; the ellipsis rule is for AllSet's own words (CLAUDE.md), so they are left
+-- out of that one rule (Holger's run, 7 Dec 2026). A set { [name] = true }.
+function PR.TextFault(t, names)
     t = Plain(t)
     if MinusZero(t) then return "minus zero" end
     if t:find("%f[%a]nil%f[%A]") then return "nil" end
@@ -33,6 +35,14 @@ function PR.TextFault(t)
     end
     if t:find("%%[-+#0-9.]*[dsfgiqx]") then return "a format code" end
     local u = t:gsub("Checking%.%.%.", "")         -- the progress marker, also where a text names it (the changelog)
+    if names then
+        for name in pairs(names) do
+            if name:find("%.%.%.") or name:find("\226\128\166") then
+                local from, to = u:find(name, 1, true)
+                while from do u = u:sub(1, from - 1) .. u:sub(to + 1); from, to = u:find(name, from, true) end
+            end
+        end
+    end
     if u:find("%.%.%.") or u:find("\226\128\166") then return "an ellipsis" end
 end
 
