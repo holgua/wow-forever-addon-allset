@@ -45,15 +45,6 @@ local function ReadReagents()
     return learned and (prefix .. total) or (prefix .. "-")
 end
 
--- Whether this player is below the level their class reagent counts from (PR.REAGENTS' from: Soul Shards from 18,
--- Holger, 7 Dec 2026): the rule, readiness and the details panel's row leave it out until then. False with the level
--- unknown. def: the class's entry in PR.REAGENTS (the caller has it; the level is read only for a reagent with a from).
-function PR.ReagentBelowLevel(guid, def)
-    if not (def and def.from) then return false end
-    local level = PR.Get(guid, "game.level")
-    return type(level) == "number" and not PR.Secret(level) and level < def.from
-end
-
 -- { known = false } (the game didn't say), { known, newer = true } (a list this AllSet doesn't know),
 -- { known, learned = false } (no spell that uses it), { known, learned, count }
 local function DecodeReagents(value)

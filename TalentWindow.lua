@@ -30,10 +30,6 @@ PR.TALENTS_CLOSE_TEXT = "Click: close the talent trees"
 -- What it shows, from the cache: { title, status (a text when there are no trees to show), trees (the row's, as
 -- decoded: name, points, icon, talents), icons (game.spellIcons), cols, tiers }
 ---------------------------------------------------------------------------
-function PR.BelowTalentLevel(guid)
-    local level = PR.Get(guid, "game.level")
-    return type(level) == "number" and level < PR.TALENT_LEVEL
-end
 local model = {}
 local titles = {}
 local NONE = {}

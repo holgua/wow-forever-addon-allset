@@ -62,7 +62,6 @@ KNOWN = {
     ("BagWindow.lua", "myGUID"): "F2",
     ("Bags.lua", "Secret"): "F2",
     ("ChangelogWindow.lua", "PlainText"): "F9",
-    ("Checks.lua", "ReagentBelowLevel"): "F3",
     ("Checks.lua", "Secret"): "F2",
     ("Checks.lua", "myGUID"): "F2",
     ("Comm.lua", "HeardFromNoAllSet"): "F2",
@@ -77,8 +76,6 @@ KNOWN = {
     ("Consumables.lua", "Secret"): "F2",
     ("DetailsPanel.lua", "GameState"): "F9",
     ("DetailsPanel.lua", "OfflineText"): "F2",
-    ("DetailsPanel.lua", "QuestDifficulty"): "F3",
-    ("DetailsPanel.lua", "ReagentBelowLevel"): "F3",
     ("DetailsPanel.lua", "RefreshSelf"): "F2",
     ("DetailsPanel.lua", "State"): "F2",
     ("DetailsPanel.lua", "requiredStamp"): "F6",
@@ -240,6 +237,12 @@ check_eq([f for f in users(r"\bPR\.(CacheEntry|Peek)\(") if layer[f] not in ("ca
          "layers: only the network layer and the tools read the cache's whole entries (PR.CacheEntry, PR.Peek)")
 check_eq(sorted("PR.%s: %s" % (n, sorted(fs)) for n, fs in assigned.items() if len(fs) > 1), [],
          "layers: every PR. name is assigned in one file")
+
+# 6. What says whether something counts or how good it is lives in the rules layer (review F3: the talent and reagent
+# levels a check counts from, the quests' colour bands, and the look that makes a badge Not ready)
+RULE_NAMES = ("BelowTalentLevel", "ReagentBelowLevel", "QuestDifficulty")
+check_eq(sorted("PR.%s in %s" % (n, owner.get(n)) for n in RULE_NAMES if layer.get(owner.get(n)) != "rules"), [],
+         "layers: every rule is defined in the rules layer")
 
 # 5. No shipped file uses a name of the tools layer (Core.lua's /allset selftest starts the self test)
 check_eq(sorted({"%s PR.%s" % (f, n) for f in shipped if layer[f] != "wiring" for line in CODE[f] for n in re.findall(r"\bPR\.(\w+)", line)
