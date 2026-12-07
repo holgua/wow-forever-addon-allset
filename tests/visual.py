@@ -251,6 +251,25 @@ def run(ns):
         return table.concat(out, ",")
     end)()""")
     ok(tip == "ANCHOR_RIGHT,ANCHOR_LEFT", "a talent's tooltip: right of it with room, left of it at the screen's edge %r" % tip)
+    # The tooltip check measures the text, not its font string's frame (Holger's run on 189-alpha, 7 Dec 2026: the game
+    # gives a wrapped line the widest room, so the frame stands past the tooltip with every letter inside it)
+    faults = w.clients[LEAD].eval("""(function()
+        GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT"); GameTooltip:SetText("Title"); GameTooltip:AddLine("A line", 1, 1, 1, true)
+        GameTooltip:Show()
+        local fs = _G.GameTooltipTextLeft2
+        local l, b, wd, h = fs:GetRect()
+        local real = fs.GetRect
+        fs.GetRect = function() return l, b, wd + 300, h end
+        local out = {}
+        fs.GetStringWidth = function() return wd - 2 end
+        out[1] = #PR.TooltipDrawFaults(nil, "Probe")
+        fs.GetStringWidth = function() return wd + 100 end
+        out[2] = #PR.TooltipDrawFaults(nil, "Probe")
+        fs.GetRect, fs.GetStringWidth = real, nil
+        GameTooltip:Hide()
+        return out[1] .. "," .. (out[2] > 0 and "fault" or "none")
+    end)()""")
+    ok(faults == "0,fault", "tooltip check: a frame wider than the tooltip with its text inside is fine, text past it isn't %r" % faults)
     # A player below the talent level (Holger, 6 Dec 2026): it said "Checking..." for ever, now it says why
     low = w.guid("Borin Stonehand")
     g.PR.talentWindow.Hide(g.PR.talentWindow)

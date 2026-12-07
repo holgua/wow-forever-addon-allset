@@ -71,6 +71,17 @@ local function Drawings(out)
     return out
 end
 
+-- Where a line's text is drawn: its font string's rect cut to the text's own width. The game gives a wrapped line's font
+-- string the widest room it may have, and sizes the tooltip to the text, so the font string can stand wider than the
+-- tooltip with every letter inside it (Holger's run on 189-alpha, 7 Dec 2026: the long description lines of spell and
+-- item tooltips "stuck out" by the frame, the text didn't). The text is what a player sees, so it is what is checked.
+local function TextRect(fs, r)
+    local w = fs.GetStringWidth and fs:GetStringWidth()
+    if not w or PR.Secret(w) or w <= 0 or w >= r[3] - r[1] then return r end
+    if fs.GetJustifyH and fs:GetJustifyH() == "RIGHT" then return { r[3] - w, r[2], r[3], r[4] } end
+    return { r[1], r[2], r[1] + w, r[4] }
+end
+
 -- How the tooltip shown now is drawn: nil when the game gives no place for it (nothing to measure), else a list of
 -- faults (empty when it is drawn right). owner: the frame hovered; name: what a player calls it.
 function PR.TooltipDrawFaults(owner, name)
@@ -95,11 +106,15 @@ function PR.TooltipDrawFaults(owner, name)
         for _, h in ipairs({ { ln.lfs, ln.left }, { ln.rfs, ln.right } }) do
             local fs, text = h[1], h[2]
             if fs and text and text:find("%S") and Shown(fs) then
-                local r = Rect(fs)
+                local frame = Rect(fs)
+                local r = frame and TextRect(fs, frame)
                 if fs.IsTruncated and fs:IsTruncated() then Fault(("cut short, \"%s\""):format(text)) end
                 if r then
                     OnScreen(r, ("\"%s\""):format(text))
-                    if not Inside(r, T, 1) then Fault(("\"%s\" sticks out of it"):format(text)) end
+                    if not Inside(r, T, 1) then
+                        Fault(("\"%s\" sticks out of it (text %d to %d, tooltip %d to %d, frame %d to %d)")
+                              :format(text, r[1], r[3], T[1], T[3], frame[1], frame[3]))
+                    end
                     halves[#halves + 1] = { r = r, text = text }
                     texts[#texts + 1] = halves[#halves]
                 end
