@@ -6,7 +6,9 @@ screenshot on the right, in the page's style (curseforge/cards/common.css). Its 
 (`/allset selftest`, cut to its screen by scripts/selftest_report.py; "Chat", the /allset line, only when the run was in a
 group). --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
 
-Run:  python scripts/curseforge_cards.py --needed AllSet.lua NAMES.txt
+Run:  python scripts/curseforge_cards.py --played AllSet.lua VERSION
+          whether the last self test ran on VERSION's code (193-alpha's run counts for 193-beta and 193): exit 0 or 1
+      python scripts/curseforge_cards.py --needed AllSet.lua NAMES.txt
           which of the screenshots named in NAMES.txt (one file name per line, as device_list_dir lists the game's
           Screenshots folder) the last run took: stage only those
       python scripts/curseforge_cards.py [--run <_forever_ folder or AllSet.lua>] [--shot NAME=PATH[:L,T,R,B]]
@@ -105,6 +107,24 @@ def needed(saved_path, names):
     return sorted({os.path.basename(f) for f in sr.match_shots(run, [n.strip() for n in names if n.strip()]).values()})
 
 
+def played(saved_path, version):
+    """(ok, message): was the last /allset selftest run in saved_path run on version's code? The number decides:
+    a run on 193-alpha counts for 193-beta and 193, the same code promoted (Holger, 7 Dec 2026)."""
+    import re
+    import selftest_report as sr
+    run = sr.read_saved(saved_path).get("AllSetSelfTest")
+    if not isinstance(run, dict):
+        return False, "%s holds no self test run: run /allset selftest, then /reload" % saved_path
+    h = run.get("header", {})
+    ran = str(h.get("allset", "?"))
+    number = lambda v: (re.match(r"^((?:0\.)?\d+)(?:-(?:alpha|beta))?$", v) or [None, None])[1]
+    when = h.get("date", "an unknown time")
+    if number(ran) is None or number(ran) != number(version):
+        return False, "The last self test ran on %s (%s), not on %s's code: install %s, /allset selftest, then /reload" % (
+            ran, when, version, version)
+    return True, "The last self test ran on %s (%s): %s's code" % (ran, when, version)
+
+
 def parse_shot(arg):
     """"chat=PATH" or "chat=PATH:L,T,R,B" as (name, path, box or None); ValueError for anything else"""
     if "=" not in arg:
@@ -120,11 +140,17 @@ def parse_shot(arg):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make the CurseForge gallery cards from in-game screenshots")
     ap.add_argument("--needed", nargs=2, metavar=("ALLSET_LUA", "NAMES_TXT"))
+    ap.add_argument("--played", nargs=2, metavar=("ALLSET_LUA", "VERSION"),
+                    help="exit 0 when the last self test ran on VERSION's code (its number), else 1")
     ap.add_argument("--run", help="the WoW Forever folder (_forever_), or AllSet.lua, of a /allset selftest run")
     ap.add_argument("--shot", action="append", default=[], help="NAME=PATH[:L,T,R,B], a screenshot taken by hand")
     ap.add_argument("--only", nargs="*", help="only these gallery files (images/03-why.png)")
     ap.add_argument("--out", default=None, help="where the pictures go (default: curseforge/, as gallery.json says)")
     a = ap.parse_args(argv)
+    if a.played:
+        ok, message = played(*a.played)
+        print(message)
+        return 0 if ok else 1
     if a.needed:
         with open(a.needed[1], encoding="utf-8") as f:
             print("\n".join(needed(a.needed[0], f.read().splitlines())))
