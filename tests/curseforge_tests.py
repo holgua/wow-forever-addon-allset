@@ -353,3 +353,16 @@ _js_types = dict(re.findall(r"(\d+): \"(\w+)\"", _m.group(1))) if _m else {}
 check(_js_types.get("2") == "optionalDependency" and _js_types.get("3") == "requiredDependency"
       and set(cp.RELATION_TYPES) <= set(_js_types.values()),
       "curseforge: read_live.js names every relation type page.json can use, 2 as optionalDependency: %s" % _js_types)
+
+# --- Gallery order (Holger, 7 Dec 2026: "gallery order is your responsibility") ------------------------------------
+_ga = [{"file": "images/a.png", "liveId": 1, "title": "A", "description": "a"},
+       {"file": "images/b.png", "liveId": 2, "title": "B", "description": "b"},
+       {"file": "images/c.png", "liveId": 3, "title": "C", "description": "c"}]
+_lv = lambda ids: {"gallery": [{"id": i, "title": "ABC"[i - 1], "description": "abc"[i - 1], "featured": False}
+                               for i in ids]}
+_o = [c for c in cp.diff(PAGE, _ga, DESCRIPTION, _lv([1, 3, 2])) if (c.get("note") or "").startswith("order")]
+_ok = [c for c in cp.diff(PAGE, _ga, DESCRIPTION, _lv([1, 2, 3])) if (c.get("note") or "").startswith("order")]
+check(len(_o) == 1 and _o[0]["live"] == ["images/a.png", "images/c.png", "images/b.png"]
+      and _o[0]["repo"] == ["images/a.png", "images/b.png", "images/c.png"] and "Reorder gallery" in _o[0]["note"]
+      and _ok == [],
+      "curseforge: a gallery in another order than gallery.json's is a change in the diff, with where to fix it: %s" % _o)

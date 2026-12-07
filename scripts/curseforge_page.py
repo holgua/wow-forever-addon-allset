@@ -328,7 +328,7 @@ def diff(page, gallery, description, live, cf=CF):
         add("description", None, None, "\n".join(lines))
     live_gallery = live.get("gallery", [])
     by_id = {g.get("id"): g for g in live_gallery}
-    matched = set()
+    matched, order = set(), []
     for g in gallery:
         lg = by_id.get(g.get("liveId")) or next((x for x in live_gallery if x.get("title") == g.get("title")), None)
         if not lg:
@@ -338,6 +338,7 @@ def diff(page, gallery, description, live, cf=CF):
                 "" if made else " (not made yet: needs the %s screenshot)" % (g.get("card") or {}).get("shot")))
             continue
         matched.add(lg.get("id"))
+        order.append((lg.get("id"), g["file"]))
         if g.get("card") and g.get("madeFrom") and g.get("liveFrom") != g.get("madeFrom") \
                 and os.path.exists(os.path.join(cf, g["file"])):
             add("gallery", g.get("liveFrom"), g.get("madeFrom"), "replace %s: the page shows the one made on %s, the "
@@ -352,6 +353,13 @@ def diff(page, gallery, description, live, cf=CF):
         if lg.get("id") not in matched:
             add("gallery", lg.get("title"), None, "on the page but not in gallery.json: %s (%s)" % (
                 lg.get("title"), lg.get("url")))
+    # read_live.js lists the gallery in the page's order (displayIndex); a new upload goes last
+    live_order = [lg.get("id") for lg in live_gallery if lg.get("id") in matched]
+    if live_order != [i for i, _ in order]:
+        files = dict(order)
+        add("gallery", [files[i] for i in live_order], [f for _, f in order], "order: on the page %s; in gallery.json "
+            "%s (Media, Reorder gallery; the page takes a minute to show it)" % (
+                ", ".join(files[i] for i in live_order), ", ".join(f for _, f in order)))
     return out
 
 
