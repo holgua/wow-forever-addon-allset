@@ -850,6 +850,66 @@ def facts_of(w, viewer, member):
     return w.facts(viewer, member)
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# Character fingerprints (CharacterFingerprint.lua): the lines /allset selftest saves, pasted from a real group, rebuild a player
+CHARACTER_LINE = re.compile(r"^Character/(.+?)(?:/([A-Za-z][\w.]*))? = (\{.*\})$")
+
+
+def parse_character(text):
+    """The players in a pasted self test's (or PR.CharacterFingerprint's) lines: {name: {"guid", "you", "entries": {key: literal}}},
+    in their order. Every other line of the run is skipped, so the whole results window's text can be pasted."""
+    players, ev = {}, lua51.LuaRuntime().eval
+    for line in text.splitlines():
+        m = CHARACTER_LINE.match(line.strip())
+        if not m:
+            continue
+        name, key, literal = m.groups()
+        if key is None:
+            head = ev(literal)
+            players[name] = {"guid": head.guid, "you": bool(head.you), "entries": {}}
+        elif name in players:
+            players[name]["entries"][key] = literal
+    return players
+
+
+def character_values(text, name):
+    """One player's values as Python ({"game.level": 19, "bags": {...}}): rows and tables as plain dicts and lists"""
+    lua = lua51.LuaRuntime()
+    return {k: lua_plain(lua.eval(lit)["value"], 12) for k, lit in parse_character(text)[name]["entries"].items()}
+
+
+STATUS_FLAG = {"afk": "afk", "dnd": "dnd", "dead": "dead", "ghost": "ghost"}
+
+
+def character_member(text, name, **more):
+    """A World member as the game showed the player in the fingerprint (name, GUID, class, level, role, zone, status),
+    with no AllSet client of their own: load_character gives the viewer what their AllSet sent. more: other fields."""
+    p = parse_character(text)[name]
+    v = character_values(text, name)
+    m = dict(name=name, guid=p["guid"], cls=v.get("game.classFile") or "WARRIOR", addon=False,
+             online=v.get("game.status") != "offline")
+    for key, field in (("game.level", "level"), ("game.role", "role"), ("game.zone", "map"), ("game.faction", "faction")):
+        if v.get(key) is not None:
+            m[field] = v[key]
+    if v.get("game.status") in STATUS_FLAG:
+        m[STATUS_FLAG[v["game.status"]]] = True
+    m.update(more)
+    return m
+
+
+def load_character(w, viewer, text, name):
+    """Put one player's fingerprint into the viewer's cache (tests/facts.lua LOAD_CHARACTER): their AllSet's rows as
+    heard from the network, what the game showed of them, their AllSet's state. The player must be in w's group, with
+    the fingerprint's GUID (character_member)."""
+    p = parse_character(text)[name]
+    g = w.g(viewer)
+    g.NOW = w.now
+    for key, literal in p["entries"].items():
+        if key.startswith("check."):            # the viewer's own check of them, not the player's state
+            continue
+        g.LOAD_CHARACTER(p["guid"], key, literal, "network")
+
+
 def bag_party():
     p = party()
     p[1]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
