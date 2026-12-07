@@ -14,9 +14,8 @@ local PR = ns.PR
 local SLOT, GAP, COLS, PAD = 37, 3, 8, 14
 local HEAD_H, TITLE_H = 20, 30
 local WIDTH = 2 * PAD + COLS * SLOT + (COLS - 1) * GAP
-local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
-                     none = "Unknown" }
-local NOT_GIVEN = "Unknown, the game didn't say"
+local ROW_STATUS = PR.ROW_STATUS   -- why a row isn't here (Util.lua)
+local NOT_GIVEN = PR.NOT_GIVEN
 local BACKPACK_ICON = "Interface\\Buttons\\Button-Backpack-Up"
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"

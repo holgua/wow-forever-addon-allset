@@ -28,6 +28,10 @@ function PR.Split(s, sep)
 end
 
 -- A text as the game draws it: without colour codes (moved here from ScreenChecks.lua, review F9)
+-- Why a row isn't here, in the words every window shows (one copy; the panel, bag window and talent window each had one)
+PR.ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
+                  none = "Unknown" }        -- none: no fingerprint heard (no AllSet, or no check yet)
+PR.NOT_GIVEN = "Unknown, the game didn't say"
 function PR.PlainText(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
