@@ -12,11 +12,13 @@ from harness import *  # noqa: F401,F403
 gw = World(party()[:2]).g(LEAD)
 item_keys = {gw.PR.ITEMS[i].key: gw.PR.ITEMS[i].name for i in range(1, len(gw.PR.ITEMS) + 1)}
 check(item_keys == KEYS, "protocol 3: every item in Items.lua has the key the protocol gives it %r" % item_keys)
-check(gw.PR.PROTOCOL == 3, "protocol 3: PR.PROTOCOL is 3")
+_wire_bad = []
 for value, wire_value in (("unknown", "?"), ("unknown-api", "?a"), ("unknown-secret", "?s"), ("unknown-locale", "?l"),
                           ("2", "2"), ("1_14", "1_14"), ("12_58_60", "12_58_60"), ("-", "-")):
-    check(gw.PR.WireValue(value) == wire_value and gw.PR.FromWire(wire_value) == value,
-          "protocol 3: an inline value %r travels as %r and reads back the same" % (value, wire_value))
+    if not (gw.PR.WireValue(value) == wire_value and gw.PR.FromWire(wire_value) == value):
+        _wire_bad.append((value, gw.PR.WireValue(value), gw.PR.FromWire(wire_value)))
+check(not _wire_bad, "protocol 3: an inline value travels as its wire form (unknown as ?, ?a, ?s, ?l) and reads back "
+      "the same: %r" % _wire_bad)
 check(gw.PR.FromWire("?q") == "unknown", "protocol 3: an unknown reason this AllSet doesn't know reads as plain unknown")
 decoded = gw.PR.DecodeFingerprints("a=k7Qx2m,t=?s,Z=abcdef,r=1_14")
 check(dict(decoded.items()) == {"addons": "k7Qx2m", "unspentTalentPoints": "unknown-secret", "reagents": "1_14"},

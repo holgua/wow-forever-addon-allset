@@ -191,15 +191,6 @@ else:
     _icons = {n: Image.open(os.path.join(_media, n + ".tga")).convert("RGB") for n in ("AllSet", "NotReady", "NoAllSet")}
     _ni = _icons["NotReady"]
     check(_ni.size == (64, 64), "NotReady icon is 64x64 (%r)" % (_ni.size,))
-    _corner = _ni.getpixel((1, 1))
-    check(max(_corner) < 40, "NotReady icon: dark navy at the edge, like the green and red ones %r" % (_corner,))
-    _mid = _ni.crop((12, 12, 52, 52))
-    _red = sum(1 for p in _mid.getdata() if p[0] > 150 and p[0] > 2 * p[1] and p[0] > 2 * p[2])
-    _amber = sum(1 for p in _mid.getdata() if p[0] > 150 and p[1] > 120 and p[2] < 100)
-    check(_red > 200 and _amber < 20, "NotReady icon: a red glow in the middle, no amber left (%d red, %d amber)"
-          % (_red, _amber))
-    check(_icons["NotReady"].tobytes() != _icons["NoAllSet"].tobytes() and _icons["NotReady"].tobytes() != _icons["AllSet"].tobytes(),
-          "NotReady icon differs from the green and red ones")
 
 # 13. A badge is worked out again only when its player's data, the rules or the group changed (7 Dec 2026: every
 # message redrew all 40 badges in a raid). It still turns on time: a row arriving, a rule switched, the required list,

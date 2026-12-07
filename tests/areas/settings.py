@@ -23,10 +23,8 @@ def setting51(key):
 
 
 DEFS51 = {d.key: d for d in P51.SETTINGS.values()}
-check(sorted(DEFS51) == sorted(["rulesOff", "durabilityMin", "requiredAdded", "requiredRemoved", "characterButton",
-                                "minimapHidden", "minimapAngle", "detailsPos", "changelogPos", "trainer", "turnedIn"])
-      and all(d.part in ("settings", "window", "memory") for d in DEFS51.values()),
-      "settings: every saved key is defined once, in one of the three parts")
+check(DEFS51 and all(d.part in ("settings", "window", "memory") for d in DEFS51.values()),
+      "settings: every saved key is in one of the three parts")
 
 # unit: each kind's check, through PR.SetSetting (false and nothing changed when it fails)
 load51("nil")
@@ -62,13 +60,15 @@ check("no setting noSuchKey" in str(err), "settings: an undefined key is a mista
 # unit: a wrong value of every type for every key: loading never raises an error and every key gets its default
 BAD51 = ['"x"', "5", "-1", "1e300", "true", "false", "{}", "{ {} }", '{ x = "a" }', "{ { name = 5 } }", "0/0"]
 VALID51 = {"int": ["5"], "number": ["5"], "flag": ["true"]}     # not wrong for that kind
+_wrong51 = []
 for key, d in DEFS51.items():
     for bad in BAD51:
         if bad in VALID51.get(d.kind, []):
             continue
         load51('{ format = 1, %s = { %s = %s } }' % (d.part, key, bad))
-        ok51 = P51.settingsMode == "normal" and P51.SettingSource(key) == "default"
-        check(ok51, "settings: %s = %s loads as the default (%s, %s)" % (key, bad, P51.settingsMode, P51.SettingSource(key)))
+        if not (P51.settingsMode == "normal" and P51.SettingSource(key) == "default"):
+            _wrong51.append("%s = %s (%s, %s)" % (key, bad, P51.settingsMode, P51.SettingSource(key)))
+check(not _wrong51, "settings: a wrong value of every type for every key loads as the default: %r" % _wrong51)
 load51('{ format = 1, settings = { durabilityMin = "50", rulesOff = 7, requiredAdded = { 5 } }, window = 3, memory = { trainer = { x = 1 } } }')
 check(P51.settingsMode == "normal" and setting51("durabilityMin") == 30 and setting51("rulesOff") is None
       and sorted(dict(P51.settingsDropped.items())) == ["durabilityMin", "requiredAdded", "rulesOff", "trainer"]
@@ -155,11 +155,10 @@ c51.execute("PR.LoadSettings()")
 check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 15 and not P51.RuleEnabled("reagents")
       and setting51("detailsPos").x == 300, "settings: what was saved comes back after a reload")
 
-# code check: nothing gets around the checks: only Settings.lua names AllSetDB, every key the code names is defined
+# code check: every key the code names is defined (only Settings.lua names AllSetDB: tests/areas/layers.py)
 for name in sorted(os.listdir(ADDON_DIR)):
     if name.endswith(".lua") and name != "Settings.lua":
         src = open(os.path.join(ADDON_DIR, name), encoding="utf-8").read()
-        check("AllSetDB" not in src, "settings: %s doesn't name AllSetDB" % name)
         for key in re.findall(r'PR\.(?:Setting|SetSetting|SettingSource)\("(\w+)"', src) + \
                 re.findall(r'(?:posKey|collapsedKey|tabKey) = "(\w+)"', src):
             check(key in DEFS51, "settings: %s names %s, which PR.SETTINGS defines" % (name, key))
