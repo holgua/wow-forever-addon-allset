@@ -17,9 +17,8 @@ local ICON, GAP_X, GAP_Y, PAD, TREE_PAD, TREE_GAP = 37, 12, 12, 14, 10, 8
 local MIN_ICON = 24         -- the smallest the talents get where the screen has no room beside the panel
 local HEAD_H, TITLE_H = 34, 30
 local MIN_COLS, MIN_TIERS = 4, 7
-local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
-                     none = "Unknown" }
-local NOT_GIVEN = "Unknown, the game didn't say"
+local ROW_STATUS = PR.ROW_STATUS   -- why a row isn't here (Util.lua)
+local NOT_GIVEN = PR.NOT_GIVEN
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local FRAME = "Interface\\Common\\WhiteIconFrame"
 local GOLD, GREY = { 1, 0.82, 0 }, { 0.35, 0.35, 0.35 }

@@ -23,10 +23,8 @@ local PR = ns.PR
 
 -- 300 px wide (Holger, 3 Dec 2026; 270 before): keys 110, values 136, the paper doll 234 wide around a 120 px crest
 local KEY_W, VALUE_W, DOLL_W, CREST, FIGURE_W = 110, 136, 234, 120, 170
--- When a row isn't here: why, the same words as the debug panel
-local ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
-                     none = "Unknown" }        -- no fingerprint heard: no AllSet, or no check yet
-local NOT_GIVEN = "Unknown, the game didn't say"
+local ROW_STATUS = PR.ROW_STATUS   -- why a row isn't here (Util.lua)
+local NOT_GIVEN = PR.NOT_GIVEN
 
 local pool = PR.ModelPool()
 local L, Add, Bar, Look, Grp, One, Reuse = pool.L, pool.Add, pool.Bar, pool.Look, pool.Grp, pool.One, pool.Reuse
