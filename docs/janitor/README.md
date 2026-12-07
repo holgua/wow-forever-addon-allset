@@ -8,7 +8,6 @@ A run's file, in this shape:
 # 2026-12-08, run 2: rules
 
 Result: kept, more left            (or: kept, nothing more seen; nothing kept)
-Pull request: #301
 Started from: <commit of origin/main>
 
 ## Kept
@@ -21,4 +20,4 @@ Started from: <commit of origin/main>
 - Splitting DetailsPanel.lua's tooltips into a file of their own: about 900 lines across two areas.
 ```
 
-Before cleaning an area, a run reads every "Tried and dropped" and "Too big for one night" here (`grep -h -A30 "## Tried and dropped" docs/janitor/*.md`): a dropped idea stays dropped while its reason holds; a too-big idea waits for Holger.
+Before cleaning an area, a run reads every "Tried and dropped" and "Too big for one night" here (`grep -h -A30 -e "## Tried and dropped" -e "## Too big" docs/janitor/2*.md`): a dropped idea stays dropped while its reason holds; a too-big idea waits for Holger.

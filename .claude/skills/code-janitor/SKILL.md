@@ -14,7 +14,7 @@ Decided with Holger on 7 Dec 2026: it merges by itself (through the coordinator'
 The area decides the kind, and a run never mixes them:
 
 - **An add-on run** (an area of `.lua` files) changes the add-on. Every recording `compare` makes must stay exactly the same: the tests are the fixed yardstick. Under `tests/` it may change only what names something the run renamed or removed (a `PR.` name, a file name), never a scenario, a wait or a check.
-- **A test run** (a tests or scripts area) changes no add-on file (`compare` checks the add-on's hash). Its tests may record other things than before (a merged scenario sends other messages), but no check may go without the check that still tests the same thing, no test file may go, and no add-on function may lose the last test that calls it.
+- **A test run** (a tests area) changes no add-on file (`compare` checks the add-on's hash). Its tests may record other things than before (a merged scenario sends other messages), but no check may go or change (its name, numbers included) without the check that still tests the same thing, no test file may go, no add-on function may lose the last test that calls it, and the tests must still catch every planted fault they caught before (`CANARIES` in `scripts/janitor.py`: six small faults across the layers, each run against the whole suite on a copy of the add-on).
 
 ## Rules that never bend
 
@@ -23,9 +23,9 @@ The area decides the kind, and a run never mixes them:
 - **Something gets better by a margin** (the stop rule, `BETTER` in `scripts/janitor.py`): at least 20 add-on lines of code fewer, or 30 test lines fewer, or 5% less Lua work in the tests (the tests' speed: CPU time on a cloud machine moves by 9 to 14% between identical runs, so it is only shown, and judged only when it is 25% off), or a luacheck warning or an uncalled function gone. Lines of code leave out comments and blank lines, and fewer lines count only when the code's characters fall too, so joining lines into longer ones wins nothing. **Comments are never cut to win lines**; a comment that a change makes untrue is changed to say what is true. Below every margin, the run keeps nothing.
 - **Elegant, not just short.** Shorter code that is harder to read is not a cleanup: no clever one-liners, no packing several statements on a line, no renaming to shorter names, no removing a local whose name explains a value. When `/code-review` (step 3) says a change reads worse, drop it.
 - **At most 400 changed lines** per run (added plus removed; `docs/CODEMAP.md`, `docs/TESTING.md`, the run's log and fragment not counted; `scripts/janitor.py scope` counts). A bigger idea goes into the run's log under "Too big for one night" for Holger, never in pieces that leave the code half moved.
-- **Off limits** (`OFF_LIMITS` in `scripts/janitor.py`; `scope` fails on any of them): `.github/`, `.luacheckrc`, `.pkgmeta`, `AllSet.toc`, `Media/`, `curseforge/`, `CHANGELOG.md`, `Changelog.lua`, `tests/visual/` (golden pictures) and `tests/data/`, the recorders the proof stands on (`tests/harness.py`, `tests/mock.lua`, `tests/facts.lua`, `tests/visual.py`, `tests/visual.lua`, `tests/visual_report.py`, `tests/run_tests.py`), `scripts/install/`, `CLAUDE.md`, `README.md`, `LICENSE`, `SECURITY.md`, `.claude/` and the janitor's own script and test; in `changes/` everything but the run's own fragment, in `docs/janitor/` everything but the run's own log. Also off limits, without a file to name:
+- **Off limits** (`OFF_LIMITS` in `scripts/janitor.py`; `scope` fails on any of them): `.github/`, `.luacheckrc`, `.pkgmeta`, `AllSet.toc`, `Media/`, `curseforge/`, `CHANGELOG.md`, `Changelog.lua`, `tests/visual/` (golden pictures) and `tests/data/`, the recorders the proof stands on (`tests/harness.py`, `tests/mock.lua`, `tests/facts.lua`, `tests/visual.py`, `tests/visual.lua`, `tests/visual_report.py`, `tests/run_tests.py`), the layer guard (`tests/areas/layers.py`), `scripts/` (they run releases and CI, and nothing here measures them), `CLAUDE.md`, `README.md`, `LICENSE`, `SECURITY.md`, `.claude/` and the janitor's own script and test; in `changes/` everything but the run's own fragment, in `docs/janitor/` everything but the run's own log. Also off limits, without a file to name:
   - the wire protocol and the saved file's format (`Messages.lua`'s fields, `Items.lua`'s keys and flags, `PR.SETTINGS`' keys and format number): the code around them may be tidied, their bytes may not change;
-  - every number a check compares against (budgets, thresholds, timeouts, seeds), every check's strictness, and `KNOWN`, `ALLOWED`, `DATA` and `DOORS` in `tests/areas/layers.py`;
+  - every number a check compares against (budgets, thresholds, timeouts, seeds) and every check's strictness;
   - new code files, new libraries and new dependencies (a file may be emptied into another of its layer and deleted, never added);
   - every file an open pull request changes, but `docs/CODEMAP.md` and `docs/TESTING.md`, where a run changes only its own files' rows and lines (step 1);
   - a decision with a name and a date (`Holger, 7 Dec 2026` in `CLAUDE.md`, `docs/CODEMAP.md` or a comment): the code that carries it out stays; it may be written shorter, never dropped.
@@ -36,7 +36,7 @@ The area decides the kind, and a run never mixes them:
 ## What you need
 
 - The night's date and the run number (1, 2 or 3) from the task's prompt. No date given: `date +%F` (the date the run started); no number: 1.
-- The repository at `origin/main`, on the branch your session names (or `claude/janitor-<date>-run<n>`): `git fetch origin main && git checkout -B <branch> origin/main`. `git status --porcelain` prints nothing.
+- The repository at `origin/main` with its whole history (step 1 reads it), on the branch your session names (or `claude/janitor-<date>-run<n>`): `git fetch --unshallow origin main 2>/dev/null || git fetch origin main`, then `git checkout -B <branch> origin/main`. `git status --porcelain` prints nothing.
 - `pip install lupa pillow==13.0.0` and luacheck (`sudo apt-get install -y -q lua-check`, as the Tests workflow does). Without them `snapshot` stops with "Can't measure"; install them or stop.
 
 ## 1. Tonight's area
@@ -45,7 +45,7 @@ The area decides the kind, and a run never mixes them:
 python scripts/janitor.py area --night <date> --run <n>
 ```
 
-prints the area (one layer of the add-on, the details panel, the other screens, half of the tests, or the scripts and their tests) and its files. The rotation moves on by date, three areas a night, so every area comes round every few nights and the three runs of a night never share one.
+prints the area (one layer of the add-on, the details panel, the other screens, or half of the tests) and its files. The rotation moves on by date, three areas a night, so every area comes round every few nights and the three runs of a night never share one.
 
 Take out every file an open pull request changes (but `docs/CODEMAP.md` and `docs/TESTING.md`):
 
@@ -56,15 +56,15 @@ gh api 'repos/holgua/wow-forever-addon-allset/pulls/<n>/files?per_page=100' --jq
 
 No file left: stop ("<area>: every file is in an open pull request").
 
-Then find the newest run log in `docs/janitor/` for this area (`grep -l "run .: <area>$" docs/janitor/*.md | sort | tail -1`). When its Result is "kept, nothing more seen" and no commit but the janitor's own and the releases has touched the area since (`git log --format=%s <its "Started from">..origin/main -- <the area's files> | grep -v -e '^Code janitor' -e '^Release '` prints nothing), the area is clean: stop ("<area>: clean since <date>, nothing to do").
+Then find the newest run log for this area (`grep -l "run .: <area>$" docs/janitor/2*.md | sort | tail -1`). When its Result is "kept, nothing more seen", and `git log --format=%s <its "Started from">..origin/main -- <the area's files>` succeeds and prints nothing but the janitor's own commits and releases (lines starting `Code janitor` or `Release `), the area is clean: stop ("<area>: clean since <date>, nothing to do"). A `git log` that fails (a commit it doesn't know) means not clean: go on.
 
 ## 2. The baseline
 
 ```
-mkdir -p /tmp/janitor && python scripts/janitor.py snapshot /tmp/janitor/before.json --coverage --repeat 2
+mkdir -p /tmp/janitor && python scripts/janitor.py snapshot /tmp/janitor/before.json --coverage --repeat 2 [--canaries]
 ```
 
-It runs every test file twice, the slow ones included, records everything players would notice (step 4) and every number the stop rule uses, stops with "Can't measure" when the two runs recorded anything differently (the proof would be noise), then lists the add-on functions no test calls (about 7 minutes in all). It must end with `N passed, 0 failed` and `golden pictures match`. Anything else means `main` is red: stop, and say which file fails; a janitor never cleans on top of a failure. This snapshot is the run's first whole test run, twice over (`CLAUDE.md` allows two per pull request).
+It runs every test file twice, the slow ones included, records everything players would notice (step 4) and every number the stop rule uses, stops with "Can't measure" when the two runs recorded anything differently (the proof would be noise), then lists the add-on functions no test calls (about 9 minutes in all), and for a test run (`--canaries`) which planted faults the tests catch (3 minutes more; all six on 7 Dec 2026). It must end with `N passed, 0 failed` and `golden pictures match`. Anything else means `main` is red: stop, and say which file fails; a janitor never cleans on top of a failure. The janitor's whole test runs are its proof, so it runs the whole suite more often than `CLAUDE.md`'s "at most twice per pull request" (an agreed exception: no one waits for a night run).
 
 ## 3. Read, then clean
 
@@ -87,17 +87,17 @@ Then bring the docs in step: the `docs/CODEMAP.md` row of every file whose rules
 ## 4. The proof
 
 ```
-python scripts/janitor.py snapshot /tmp/janitor/after.json --coverage
+python scripts/janitor.py snapshot /tmp/janitor/after.json --coverage [--canaries]
 python scripts/janitor.py compare /tmp/janitor/before.json /tmp/janitor/after.json [--replaced /tmp/janitor/replaced.json]
 python scripts/janitor.py scope
 ```
 
 `compare` compares, per test file: every add-on message with its time, sender, channel and target; every chat line (group chat and the chat frame); every simulated player's saved variables at the end; the work counters, Lua memory and Lua work; the checks; then the screens (`tests/visual/out/screens.json`: every frame, text and texture of every visual test screen), the golden pictures, luacheck, the uncalled functions, the lines and the CPU time (shown, judged only when far off). Its first line is the verdict and its exit code says it:
 
-- **0, Keep**: on to step 5. This snapshot is the run's second whole test run; its `N passed, 0 failed` line goes into the pull request.
-- **1, Discard**: something changed for players or got worse. Find the idea that did it: revert the newest idea, take `snapshot /tmp/janitor/after.json` again **without** `--coverage` (a minute) and `compare` (it judges coverage only when both have it), until it no longer says Discard; then the last idea reverted is the one, the ideas after it come back (`git revert` the revert). Note it for "Tried and dropped" with what `compare` said, and take the proof again with `--coverage`. No idea left: step 6.
+- **0, Keep**: on to step 5. The snapshot's `N passed, 0 failed` line goes into the pull request.
+- **1, Discard**: something changed for players or got worse. Find the idea that did it: revert the newest idea, take `snapshot /tmp/janitor/after.json` again **without** `--coverage` and `--canaries` (a minute) and `compare` (without them it judges neither coverage nor planted faults, and a test run's answer is 3 rather than 0), until it no longer says Discard; then the last idea reverted is the one, the ideas after it come back (`git revert` the revert). Note it for "Tried and dropped" with what `compare` said, and take the proof again in full. No idea left: step 6.
 - **2, Stop**: nothing changed for players, but nothing got better by the stop rule's margins. Go to step 6.
-- **3**: a measurement can't be trusted (it names what); take it again once, then stop.
+- **3**: a measurement can't be trusted (it names what), or a test run's snapshots lack `--coverage --canaries`; take them again once, then stop.
 
 `scope` must say "within the cap". A `compare` line "For the pull request" names what the pull request must explain: each deleted check with the check that still tests it, a new test file.
 
@@ -107,9 +107,9 @@ Beyond the numbers, the feature knowledge: read the whole diff once more against
 
 Squash the run's local commits into one (`git reset --soft origin/main` and commit again), then write the log and the fragment into that commit:
 
-**The run's log** `docs/janitor/<date>-run<n>.md`, in the shape `docs/janitor/README.md` shows: the area, the result ("kept, more left" when the cap stopped you or you saw more to do; "kept, nothing more seen" otherwise), the pull request, the `origin/main` commit you started from, what was kept, every idea tried and dropped with why, anything too big for one night.
+**The run's log** `docs/janitor/<date>-run<n>.md`, in the shape `docs/janitor/README.md` shows: the area, the result ("kept, more left" when the cap stopped you or you saw more to do; "kept, nothing more seen" otherwise), the `origin/main` commit you started from (the pull request links the log, not the other way round), what was kept, every idea tried and dropped with why, anything too big for one night.
 
-**The changelog fragment** `changes/code-janitor-<area slug>-<date>-run<n>.md` (no pull request number needed), one or two lines, each headed `**Code janitor...**` so the game's changelog window shows them only as "No change for players." (`JANITOR` in `scripts/release_notes.py`):
+**The changelog fragment** `changes/code-janitor-<date>-run<n>-<area slug>.md` (no pull request number needed; by this name the lines sort by night and run in `CHANGELOG.md`), one or two lines, each headed `**Code janitor...**` so the game's changelog window shows them only as "No change for players." (`JANITOR` in `scripts/release_notes.py`):
 
 ```
 - **Code janitor: rules.** No change for players. Add-on 11,574 to 11,530 lines of code (-44), tests' Lua work 3,777 to 3,702 million instructions, 2,174 checks; Grades.lua's two colour tables made one, PR.GradeEdge removed (nothing called it).
@@ -118,18 +118,17 @@ Squash the run's local commits into one (`git reset --soft origin/main` and comm
 Notes: reread
 ```
 
-The numbers are `compare`'s table, the words say what was cleaned in the code's own names; `Notes: reread` is true because nothing changed for players (reread `## Notes` in `AllSet.toc` anyway). No ellipsis, as everywhere.
+The numbers are `compare`'s table, the words say what was cleaned in the code's own names; `Notes: reread` is true because nothing changed for players (reread `## Notes` in `AllSet.toc` anyway). No ellipsis, as everywhere. A fragment goes into `CHANGELOG.md` with the next release: right away for an add-on run (its merge makes one), with the next add-on change for a test run.
 
-Then, with no whole test run (the proof was it): `python tests/run_tests.py repo_checks release_notes_tests changelog`, `python scripts/release_notes.py check`, `python scripts/tests_changed.py origin/main`, `python scripts/janitor.py scope`.
+Then, with no whole test run (the proof was it): `python tests/run_tests.py repo_checks release_notes_tests changelog`, `python scripts/release_notes.py check`, `LABELS=<the labels below, comma-separated> python scripts/tests_changed.py origin/main`, `python scripts/janitor.py scope`.
 
-An add-on run's change has no change under `tests/` or only renamed references: it is a pure refactor, proven by `compare`, and gets the label `no-tests-needed`; every janitor pull request gets the label `janitor`. Commit with a message that says what changed in the code and that nothing changed for players ("Code janitor, rules: one colour table in Grades.lua, an unused function removed; no change for players"), push, and open the pull request on `main` with the template's headings:
+Labels: every janitor pull request gets `janitor`; an add-on run's change, with no change under `tests/` or only renamed references, is a pure refactor proven by `compare` and also gets `no-tests-needed` (without it the Tests workflow's `tests-changed` job fails). Commit with a message that says what changed in the code and that nothing changed for players ("Code janitor, rules: one colour table in Grades.lua, an unused function removed; no change for players"), push, and open the pull request on `main` with the template's headings:
 
-- **What changes for the player**: "Nothing." and the area.
-- **The proof**: `compare`'s verdict and table, and for an add-on run "Messages, chat lines, saved variables, screens and golden pictures identical in every test file; no work counter, memory, coverage or luacheck worse", for a test run "No add-on file changed; no check lost without the check that still tests it; no add-on function lost its last test".
-- **What was cleaned**, idea by idea, and **Tried and dropped**, each with why.
-- **Tests**: the `N passed, 0 failed` line of the after-snapshot; every deleted check with the check that still covers it; "Pure refactor, no change in behaviour" when labelled.
+- **What changes for the player**: "Nothing: a code janitor run on <area>." Then `compare`'s verdict and table; for an add-on run "Messages (with their times and targets), chat lines, saved variables, screens and golden pictures identical in every test file; no work counter, Lua work, memory, coverage or luacheck worse"; for a test run "No add-on file changed; no check lost or changed without the check that still tests it; no add-on function lost its last test; every planted fault still caught". Then what was cleaned, idea by idea, and what was tried and dropped, each with why.
+- **Tests**: tick "Pure refactor" for an add-on run; for a test run, under Deleted, every deleted check with the check that still covers it; the summary line is the after-snapshot's `N passed, 0 failed`.
+- **Release**: the fragment, its name and "Notes: reread".
 
-Add the labels (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor'`), and follow your session's own rules for the pull request's attribution, assignee and reviewer.
+Open it with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -f body=...`, add the labels at once (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor' -f 'labels[]=no-tests-needed'`; the workflow runs `tests-changed` again on the label), and follow your session's own rules for the pull request's attribution, assignee and reviewer.
 
 ## 6. Nothing kept
 
@@ -143,11 +142,11 @@ Wait for the **Tests** workflow on the pull request's head commit, looking every
 gh api 'repos/holgua/wow-forever-addon-allset/commits/<sha>/check-runs?per_page=100' --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'
 ```
 
-Red: read the failed job's log. A failure the run didn't cause (a runner lost, a network error): re-run the failed jobs once. A failure in this run's change: CI ran something the proof didn't, so the proof missed it. Close the pull request with a comment saying what failed, open the pull request of step 6 with the idea under "Tried and dropped", and stop.
+A check that ran more than once (`tests-changed` runs again when a label is added) counts by its newest run. Red: read the failed job's log. A failure the run didn't cause (a runner lost, a network error): re-run the failed jobs once. A failure in this run's change: CI ran something the proof didn't, so the proof missed it. Close the pull request with a comment saying what failed, open the pull request of step 6 with the idea under "Tried and dropped", and stop.
 
-Green: the merge queue. In a project thread (you have `message_coordinator`), ask the coordinator for the go and keep the turn running until it comes, looking at CI meanwhile. With no coordinator (a scheduled task): wait until no **Release** workflow run is in progress (`gh api 'repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/runs?status=in_progress' --jq .total_count` is 0), so one merge's release is out before the next. No go within 60 minutes: leave the pull request open with the label `janitor`, say so in the final message, and stop; a later run or Holger merges it.
+Green: the merge queue. In a project thread (you have `message_coordinator`), ask the coordinator for the go and keep the turn running until it comes, looking at CI meanwhile. With no coordinator (a scheduled task): wait until no **Release** workflow run is queued or in progress (`gh api 'repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/runs?status=<queued, then in_progress>' --jq .total_count` is 0 for both), so one merge's release is out before the next. No go within 60 minutes: leave the pull request open with the label `janitor`, say so in the final message, and stop; a later run or Holger merges it.
 
-Then merge `main` in (`git fetch origin main && git merge --no-edit origin/main`). New commits that are only releases (`Release <version>`: `CHANGELOG.md`, `Changelog.lua`, `changes/`) change nothing the proof measured: push and go on. Other new commits: `python tests/run_tests.py` (it picks what the change needs), push, and wait for CI on the new head; when they touched the area's files, the proof is out of date: take `before.json` again from `origin/main` and the proof of step 4 again (at most once; a second time, leave the pull request open as above). Then squash-merge exactly the commit CI passed:
+Then merge `main` in (`git fetch origin main && git merge --no-edit origin/main`). A conflict: `git merge --abort`, leave the pull request open with a comment naming the files, and stop. New commits that are only releases (`Release <version>`: `CHANGELOG.md`, `Changelog.lua`, `changes/`) change nothing the proof measured: push and go on. Other new commits: `python tests/run_tests.py` (it picks what the change needs), push, and wait for CI on the new head; when they touched the area's files, the proof is out of date: take `before.json` again from `origin/main` (`git worktree add /tmp/janitor/main origin/main && cd /tmp/janitor/main && python scripts/janitor.py snapshot /tmp/janitor/before.json --coverage [--canaries]`, then back in the repository) and the proof of step 4 again (at most once; a second time, leave the pull request open as above). Then squash-merge exactly the commit CI passed:
 
 ```
 gh api -X PUT repos/holgua/wow-forever-addon-allset/pulls/<n>/merge -f merge_method=squash -f sha=<head sha> \

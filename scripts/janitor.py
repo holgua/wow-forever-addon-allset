@@ -2,7 +2,7 @@
 and the proof that a cleanup changed nothing for players and made the code base measurably better.
 
     python scripts/janitor.py area --night YYYY-MM-DD --run 1|2|3      tonight's area and its files
-    python scripts/janitor.py snapshot <out.json> [--coverage] [--repeat 2]
+    python scripts/janitor.py snapshot <out.json> [--coverage] [--canaries] [--repeat 2]
                                                                         every test file run (twice: and proven
                                                                         steady), everything measured
     python scripts/janitor.py compare <before.json> <after.json> [--replaced <file>]
@@ -46,16 +46,16 @@ TESTS = os.path.join(REPO, "tests")
 # What a run may change, in lines added plus removed (FREE files, the run's log and its fragment not counted)
 MAX_CHANGED_LINES = 400
 # Never touched by a run: what players install besides the Lua, what releases and checks it, what the tests compare
-# against, the recorders the proof stands on (the harness, the fake client, the screens and the runner), the
-# changelog, and the janitor itself
+# against, the recorders the proof stands on (the harness, the fake client, the screens and the runner), the layer
+# guard's lists, the scripts that run releases and CI (nothing here measures them), the changelog, and the janitor
 OFF_LIMITS = [".github/", ".luacheckrc", ".pkgmeta", "AllSet.toc", "Media/", "curseforge/", "CHANGELOG.md",
               "Changelog.lua", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua", "tests/facts.lua",
               "tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/run_tests.py",
-              "scripts/install/", "LICENSE", "SECURITY.md", ".claude/", "scripts/janitor.py", "tests/janitor_tests.py",
+              "tests/areas/layers.py", "scripts/", "LICENSE", "SECURITY.md", ".claude/", "scripts/janitor.py", "tests/janitor_tests.py",
               "CLAUDE.md", "README.md"]
 FREE = ["docs/CODEMAP.md", "docs/TESTING.md"]          # brought in step with the change, not counted
 LOG_DIR = "docs/janitor/"                              # one log file per run, never edited by a later run
-FRAGMENT = re.compile(r"^changes/code-janitor-[a-z0-9-]+\.md$")
+FRAGMENT = re.compile(r"^changes/code-janitor-\d{4}-\d\d-\d\d-run\d-[a-z0-9-]+\.md$")
 
 # The stop rule: kept only when one of these improves by at least this much, and nothing gets worse. Fewer lines
 # count only when the code's characters fall too (at least half as much, relatively), so joining lines doesn't win.
@@ -66,6 +66,17 @@ BETTER = {"addon_lines": 20, "test_lines": 30, "work_pct": 5.0, "luacheck": 1, "
 # What counts as worse: any more Lua work in a file beyond a rounding's worth (a helper call more is fine), memory
 # beyond the collector's timing, CPU time only far beyond the machine's noise
 NOISE = {"work_pct": 0.5, "memory_pct": 0.5, "cpu_pct": 25.0}
+
+# Planted faults (a test run's yardstick): one small change each in the add-on, in a copy of it. A test run must leave
+# the tests catching every one the baseline caught, so tests can't be loosened without compare noticing. A fault whose
+# text is no longer in its file is left out of both snapshots (the note says so; give it a new text here)
+CANARIES = [("chat line", "Chat.lua", '"Not installed: "', '"Not installed:  "'),
+            ("message separator", "Messages.lua", 'return table.concat(out, ";")', 'return table.concat(out, ",")'),
+            ("check weight", "Checks.lua", 'key = "AddOns", weight = 15,', 'key = "AddOns", weight = 14,'),
+            ("durability step", "Equipment.lua", "local STEP = 5", "local STEP = 10"),
+            ("readiness phrase", "Readiness.lua", '{ min = 100, text = "Born ready" }',
+             '{ min = 100, text = "Born Ready" }'),
+            ("food tries", "Consumables.lua", "local FOOD_TRIES = 3", "local FOOD_TRIES = 1")]
 
 EPOCH = datetime.date(2026, 12, 7)
 RUNS_PER_NIGHT = 3
@@ -114,7 +125,7 @@ def off_limits(path):
 
 def areas():
     """The rotation: [(name, [files])]. The add-on by layer (presentation in two), the tests a run may change in two
-    halves, the scripts and their tests. Worked out from the files, so a new file joins its area by itself."""
+    halves. Worked out from the files, so a new file joins its area by itself."""
     by = {}
     for f in toc_files():
         if off_limits(f):                              # Changelog.lua: written by the release
@@ -123,11 +134,7 @@ def areas():
     panels = [f for f in by.get("presentation", []) if f in ("TreePanel.lua", "DetailsPanel.lua")]
     small = [f for f in by.get("presentation", []) if f not in panels]
     tests = [f for f in test_files() if not off_limits(f)]
-    scripts = sorted("scripts/" + n for n in os.listdir(os.path.join(REPO, "scripts"))
-                     if n.endswith(".py") and not off_limits("scripts/" + n))
-    script_tests = [f for f in tests if f.endswith("_tests.py") and f != "tests/cache_tests.py"]
-    rest = [f for f in tests if f not in script_tests]
-    half = (len(rest) + 1) // 2
+    half = (len(tests) + 1) // 2
     out = [("shared and cache", by.get("shared", []) + by.get("cache", [])),
            ("game readers", by.get("game", [])),
            ("network", by.get("network", [])),
@@ -135,9 +142,8 @@ def areas():
            ("details panel", panels),
            ("other screens", small),
            ("wiring and self test", by.get("wiring", []) + by.get("tools", [])),
-           ("tests A", rest[:half]),
-           ("tests B", rest[half:]),
-           ("scripts and their tests", scripts + script_tests)]
+           ("tests A", tests[:half]),
+           ("tests B", tests[half:])]
     return [(n, fs) for n, fs in out if fs]
 
 
@@ -253,16 +259,26 @@ def run_one(name, path, out):
     prints recorded, then what it left behind"""
     sys.path.insert(0, TESTS)
     import harness
-    worlds, printed, wire = [], [], []
-    init, client, deliver = harness.World.__init__, harness.World._client, harness.World.deliver
+    worlds, printed, wire, every = [], [], [], []
+    init, client = harness.World.__init__, harness.World._client
 
     def keep(self, *a, **k):
         worlds.append(self)
         init(self, *a, **k)
 
-    def listen(self, *a, **k):
-        """A client whose chat frame lines are also kept here (the tests empty the frame's own log)"""
-        lua = client(self, *a, **k)
+    def listen(self, idx, *a, **k):
+        """A client kept here for the end (also one the test removes or replaces), whose every add-on message is
+        recorded as it is sent (when, from whom, on which channel, to whom) and whose chat frame lines are kept (the
+        tests empty the frame's own log)"""
+        lua = client(self, idx, *a, **k)
+        g = lua.globals()
+        every.append((harness.key_of(self.members[idx]), lua))
+        sent = g.NET_SEND
+
+        def send(p, m, ch, sender, target=None, world=self):
+            wire.append([round(world.now, 3), p, str(m), ch, sender, target])
+            return sent(p, m, ch, sender, target)
+        g.NET_SEND = send
         lua.globals().JANITOR_PRINTED = lambda m: printed.append(str(m))
         lua.execute("local f = DEFAULT_CHAT_FRAME.AddMessage; "
                     "DEFAULT_CHAT_FRAME.AddMessage = function(s, m, ...) JANITOR_PRINTED(m); return f(s, m, ...) end")
@@ -271,12 +287,7 @@ def run_one(name, path, out):
                         "debug.sethook(function() n = n + 1 end, '', 1000)")
         return lua
 
-    def send(self, *a, **k):
-        """Every message as it goes on the wire: when, from whom, on which channel, to whom"""
-        for p, m, ch, sender, target in self.outbox:
-            wire.append([round(self.now, 3), p, str(m), ch, sender, target])
-        return deliver(self, *a, **k)
-    harness.World.__init__, harness.World._client, harness.World.deliver = keep, listen, send
+    harness.World.__init__, harness.World._client = keep, listen
     try:
         runpy.run_path(path, init_globals=dict(vars(harness)), run_name="__main__")
     except Exception:
@@ -284,8 +295,8 @@ def run_one(name, path, out):
     saved, counts, memory, chat, work, clients = [], {}, 0.0, [], 0, 0
     for w in worlds:
         chat += [list(c) for c in w.chat]
-        for who in sorted(w.clients):
-            lua = w.clients[who]
+    for who, lua in every:
+        if True:
             g = lua.globals()
             clients += 1
             work += int(g.JANITOR_WORK()) if g.JANITOR_WORK is not None else 0
@@ -309,7 +320,7 @@ def run_files():
     return run_tests.files()
 
 
-def snapshot(coverage=False, repeat=1):
+def snapshot(coverage=False, repeat=1, planted=False):
     """Every test file repeat times, in parallel, each in its own process (every run must record the same: --repeat 2
     on the baseline proves the snapshot is steady; each file's least CPU time kept), then the pictures, luacheck and
     the lines"""
@@ -352,6 +363,10 @@ def snapshot(coverage=False, repeat=1):
                     if off:
                         raise Broken("%s records other %s from run to run of the same code" % (name, key))
                 first["cpu"] = min(first["cpu"], d["cpu"])
+                # checks whose names print what they measured (a memory size): their names may differ later too
+                names = {c[1] for c in d.get("checks", [])}
+                first["unstable"] = sorted(set(first.get("unstable", [])) | {
+                    check_key(c[1]) for c in first.get("checks", []) if c[1] not in names})
     wall = (time.monotonic() - start) / repeat
     screens = os.path.join(TESTS, "visual", "out", "screens.json")
     if not os.path.exists(screens):
@@ -369,7 +384,33 @@ def snapshot(coverage=False, repeat=1):
     snap.update(lines())
     if coverage:
         snap["uncovered"] = uncovered()
+    if planted:
+        snap["canaries"] = canaries()
     return snap
+
+
+def canaries():
+    """The planted faults the whole test suite catches: [name], each run on a copy of the add-on with that one fault
+    (tests/run_tests.py <folder> --all, about 40 s each)"""
+    import shutil
+    caught = []
+    for name, path, old, new in CANARIES:
+        with open(os.path.join(REPO, path), encoding="utf-8") as f:
+            text = f.read()
+        if text.count(old) != 1:
+            continue
+        tmp = tempfile.mkdtemp(prefix="allset-canary-")
+        for f in ["AllSet.toc"] + toc_files():
+            shutil.copy(os.path.join(REPO, f), tmp)
+        shutil.copytree(os.path.join(REPO, "Media"), os.path.join(tmp, "Media"))
+        with open(os.path.join(tmp, path), "w", encoding="utf-8") as f:
+            f.write(text.replace(old, new))
+        p = subprocess.run([sys.executable, os.path.join(TESTS, "run_tests.py"), tmp, "--all"], cwd=REPO,
+                           capture_output=True, text=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+        if p.returncode != 0:
+            caught.append(name)
+    return caught
 
 
 def uncovered():
@@ -397,7 +438,7 @@ def compare(before, after, replaced=None):
     if not bf or not af:
         return 3, ["A snapshot has no test files: take both with `python scripts/janitor.py snapshot`."]
     addon_run = before.get("addon") != after.get("addon")
-    after_names = {check_key(c[1]) for d in af.values() for c in d.get("checks", []) if c[0]}
+    after_names = {c[1] for d in af.values() for c in d.get("checks", []) if c[0]}
     for name in sorted(set(bf) | set(af)):
         b, a = bf.get(name), af.get(name)
         if a is None:
@@ -427,16 +468,20 @@ def compare(before, after, replaced=None):
                                                                                 a.get("lua_work", 0)))
         if addon_run and a["memory_kb"] > b["memory_kb"] * (1 + NOISE["memory_pct"] / 100) + 1:
             worse.append("%s: Lua memory went up, %.0f KB to %.0f KB" % (name, b["memory_kb"], a["memory_kb"]))
-        gone = collections.Counter(check_key(c[1]) for c in b["checks"]) - \
-            collections.Counter(check_key(c[1]) for c in a["checks"])
-        for key in sorted(gone):
-            original = next(c[1] for c in b["checks"] if check_key(c[1]) == key)
+        # by their exact names: a number changed in a name is a check changed (a budget raised), unless the
+        # baseline's two runs showed the name prints a measurement (unstable)
+        gone = collections.Counter(c[1] for c in b["checks"]) - collections.Counter(c[1] for c in a["checks"])
+        unstable = set(b.get("unstable", []))
+        later = collections.Counter(check_key(c[1]) for c in a["checks"])
+        for original in sorted(gone):
+            if check_key(original) in unstable and later[check_key(original)]:
+                continue
             cover = replaced.get(original)
-            if cover is not None and check_key(cover) in after_names:
+            if cover is not None and cover in after_names:
                 notes.append("%s: \"%s\" deleted, \"%s\" still tests it" % (name, original, cover))
             else:
-                worse.append("%s: the check \"%s\" is gone, with no check named that still tests the same "
-                             "(--replaced)" % (name, original))
+                worse.append("%s: the check \"%s\" is gone or changed, with no check named that still tests the "
+                             "same (--replaced)" % (name, original))
     if before.get("screens") != after.get("screens"):
         (same if addon_run else notes).append("the screens (tests/visual/out/screens.json) differ")
     if not after.get("golden_pictures_match"):
@@ -450,8 +495,12 @@ def compare(before, after, replaced=None):
         lost = collections.Counter(after["uncovered"]) - collections.Counter(before["uncovered"])
         if lost:
             worse.append("no test calls %s any more" % ", ".join(sorted(lost)))
-    elif not addon_run:
-        worse.append("a test run needs both snapshots with --coverage")
+    if not addon_run:
+        caught_b, caught_a = before.get("canaries"), after.get("canaries")
+        if caught_b is not None and caught_a is not None:
+            missed = sorted(set(caught_b) - set(caught_a))
+            if missed:
+                worse.append("the tests no longer catch these planted faults: %s" % ", ".join(missed))
     checks_b = sum(len(d.get("checks", [])) for d in bf.values())
     checks_a = sum(len(d.get("checks", [])) for d in af.values())
 
@@ -496,9 +545,13 @@ def compare(before, after, replaced=None):
         out += ["For the pull request:"] + ["- " + s for s in notes]
     out += ["Better: %s" % (", ".join(better) if better else "nothing by the stop rule's margins")] + [""] + table
     code = 1 if same or worse else 0 if better else 2
+    if code == 0 and not addon_run and not (has_cov and "canaries" in before and "canaries" in after):
+        code = 3
+        out.append("A test run is kept only with both snapshots taken with --coverage --canaries.")
     out.insert(0, ["Keep: nothing changed for players, nothing got worse, and %s got better." % " and ".join(better),
                    "Discard: this run changed something for players or made something worse.",
-                   "Stop: nothing changed for players, but nothing got better by the stop rule's margins."][code])
+                   "Stop: nothing changed for players, but nothing got better by the stop rule's margins.",
+                   "Can't judge yet: take both snapshots with --coverage --canaries."][code])
     return code, out
 
 
@@ -508,7 +561,7 @@ def scope(base="origin/main"):
     if fork is None:
         raise Broken("git can't find where this branch left %s (git fetch origin main)" % base)
     fork = fork.strip()
-    names = (git("diff", "--name-only", fork) or "").split() + \
+    names = (git("diff", "--no-renames", "--name-only", fork) or "").split() + \
         (git("ls-files", "--others", "--exclude-standard") or "").split()
     problems, counted, fragments = [], 0, []
     for path in sorted(set(names)):
@@ -516,7 +569,7 @@ def scope(base="origin/main"):
             if FRAGMENT.match(path) and git("cat-file", "-e", "%s:%s" % (fork, path)) is None:
                 fragments.append(path)
             else:
-                problems.append("%s: a run adds only its own fragment, changes/code-janitor-<area>-<date>-run<n>.md"
+                problems.append("%s: a run adds only its own fragment, changes/code-janitor-<date>-run<n>-<area>.md"
                                 % path)
             continue
         if off_limits(path):
@@ -525,7 +578,7 @@ def scope(base="origin/main"):
             if path.startswith(LOG_DIR) and git("cat-file", "-e", "%s:%s" % (fork, path)) is not None:
                 problems.append("%s: an earlier run's log; a run writes only its own" % path)
             continue
-        stat = git("diff", "--numstat", fork, "--", path) or ""
+        stat = git("diff", "--no-renames", "--numstat", fork, "--", path) or ""
         if stat.strip():
             add, rem = stat.split()[:2]
             counted += (int(add) if add.isdigit() else 0) + (int(rem) if rem.isdigit() else 0)
@@ -552,7 +605,7 @@ def main(argv):
             return 0
         if argv[:1] == ["snapshot"] and len(argv) >= 2:
             repeat = int(argv[argv.index("--repeat") + 1]) if "--repeat" in argv else 1
-            snap = snapshot(coverage="--coverage" in argv, repeat=repeat)
+            snap = snapshot(coverage="--coverage" in argv, repeat=repeat, planted="--canaries" in argv)
             with open(argv[1], "w") as f:
                 json.dump(snap, f, indent=1, sort_keys=True)
             checks = [c for d in snap["files"].values() for c in d.get("checks", [])]

@@ -54,26 +54,34 @@ check(all(jan.off_limits(p) for p in (".github/workflows/test.yml", "tests/visua
 check(not jan.off_limits("Rules.lua") and not jan.off_limits("tests/areas/badges.py"),
       "janitor: the add-on and the test files may change")
 check(not any(jan.off_limits(f) for _, fs in _areas for f in fs), "janitor: no area holds a file that is off limits")
-check(jan.FRAGMENT.match("changes/code-janitor-rules-2026-12-08-run2.md") and not jan.FRAGMENT.match("changes/301-bags.md"),
-      "janitor: a run's fragment is changes/code-janitor-<area>-<date>-run<n>.md, no pull request number needed")
-check(jan.FRAGMENT.match("changes/code-janitor-rules-2026-12-08-run2.md") and
-      jan.FRAGMENT.match("changes/code-janitor-rules-2026-12-08-run2.md").group(0)[len("changes/"):] and
-      not __import__("re").match(r".*[A-Z_]", "code-janitor-rules-2026-12-08-run2.md"),
-      "janitor: the fragment's name is lower case with dashes, as scripts/release_notes.py wants")
+check(jan.FRAGMENT.match("changes/code-janitor-2026-12-08-run2-other-screens.md")
+      and not jan.FRAGMENT.match("changes/301-bags.md") and not jan.FRAGMENT.match("changes/code-janitor-rules.md"),
+      "janitor: a run's fragment is changes/code-janitor-<date>-run<n>-<area>.md, no pull request number needed")
+_rn_spec = _ilu.spec_from_file_location("release_notes_j", os.path.join(REPO, "scripts", "release_notes.py"))
+_rn = _ilu.module_from_spec(_rn_spec); _rn_spec.loader.exec_module(_rn)
+_frag = "- **Code janitor: rules.** No change for players.\n\nNotes: reread\n"
+check(_rn.problems("code-janitor-2026-12-08-run1-rules.md", _frag) == []
+      and _rn.order(["code-janitor-2026-12-09-run1-network.md", "code-janitor-2026-12-08-run3-tests-a.md",
+                     "code-janitor-2026-12-08-run1-rules.md"])[0] == "code-janitor-2026-12-08-run1-rules.md",
+      "janitor: the fragment passes scripts/release_notes.py check and sorts by night and run in CHANGELOG.md")
+check(jan.off_limits("tests/areas/layers.py") and jan.off_limits("scripts/version.py"),
+      "janitor: the layer guard's lists and the scripts that run releases and CI are off limits")
 
 
 # The verdict
 def _snap(lines=11000, tests=13000, cpu=100.0, work=50000, wire="w", chat="c", saved="s", counts=None, memory=500.0,
           checks=None, screens="p", golden=True, luacheck=0, uncovered=None, addon="A", chars=None, tchars=None,
-          files=None):
+          files=None, canaries=None, unstable=None):
     d = {"files": files or {"a": {"checks": checks or [[True, "one"], [True, "two (3 KB)"]], "wire": wire,
                                   "chat": chat, "saved": saved, "counts": counts or {"Roster": 4}, "memory_kb": memory,
-                                  "cpu": cpu, "lua_work": work}},
+                                  "cpu": cpu, "lua_work": work, "unstable": unstable or []}},
          "addon": addon, "addon_lines": lines, "addon_chars": chars if chars is not None else lines * 30,
          "test_lines": tests, "test_chars": tchars if tchars is not None else tests * 30, "cpu": cpu, "lua_work": work,
          "screens": screens, "golden_pictures_match": golden, "golden_report": [], "luacheck": luacheck}
     if uncovered is not None:
         d["uncovered"] = uncovered
+    if canaries is not None:
+        d["canaries"] = canaries
     return d
 
 
@@ -106,8 +114,12 @@ for _what, _after in (("a failing check", _snap(lines=10900, checks=[[True, "one
                       ("a check gone", _snap(lines=10900, checks=[[True, "one"]]))):
     _after["addon"] = "B"
     check(jan.compare(_b, _after)[0] == 1, "janitor: %s is discarded, however many lines it saves" % _what)
-check(jan.compare(_b, _snap(lines=10900, checks=[[True, "one"], [True, "two (4 KB)"]], addon="B"))[0] == 0,
-      "janitor: a check whose name prints another number is the same check")
+check(jan.compare(_snap(unstable=[jan.check_key("two (3 KB)")]),
+                  _snap(lines=10900, checks=[[True, "one"], [True, "two (4 KB)"]], addon="B"))[0] == 0,
+      "janitor: a check whose name printed other numbers in the baseline's two runs is the same check with another number")
+check(jan.compare(_snap(uncovered=[], canaries=["a"]), _snap(tests=12950, uncovered=[], canaries=["a"],
+                                                              checks=[[True, "one"], [True, "two (9 KB)"]]))[0] == 1,
+      "janitor: a check whose number changed when its name never moved (a budget raised) is a check changed")
 check(jan.compare(_snap(uncovered=["Rules.lua: A"]), _snap(lines=10900, uncovered=["Rules.lua: A", "Chat.lua: B"],
                                                             addon="B"))[0] == 1,
       "janitor: a function no test calls any more is discarded")
@@ -115,17 +127,27 @@ check(jan.compare(_snap(uncovered=["Rules.lua: A"]), _snap(uncovered=[], addon="
       "janitor: a dead function removed (one fewer no test calls) is kept")
 
 # A test run: no add-on file changed, so its tests may record other things, but no check goes unexplained
-_t = _snap(tests=12950, wire="x", chat="y", saved="z", screens="q", uncovered=[])
-check(jan.compare(_snap(uncovered=[]), _t)[0] == 0, "janitor: a test run may change what its own tests record")
-check(jan.compare(_snap(), _snap(tests=12950))[0] == 1, "janitor: a test run needs both snapshots with coverage")
-_gone = _snap(tests=12950, uncovered=[], checks=[[True, "one"]])
-check(jan.compare(_snap(uncovered=[]), _gone)[0] == 1, "janitor: a test run that deletes a check without naming its "
+_full = dict(uncovered=[], canaries=["chat line", "check weight"])
+_t = _snap(tests=12950, wire="x", chat="y", saved="z", screens="q", **_full)
+check(jan.compare(_snap(**_full), _t)[0] == 0, "janitor: a test run may change what its own tests record")
+check(jan.compare(_snap(), _snap(tests=12950))[0] == 3 and jan.compare(_snap(uncovered=[]), _snap(tests=12950, uncovered=[]))[0] == 3,
+      "janitor: a test run is kept only with both snapshots taken with coverage and the planted faults")
+check(jan.compare(_snap(), _snap(tests=12950, wire="x"))[0] == 3,
+      "janitor: without them, a test run's own recordings changing is still no Discard (so finding a bad idea works)")
+check(jan.compare(_snap(**_full), _snap(tests=12950, uncovered=[], canaries=["chat line"]))[0] == 1,
+      "janitor: a test run after which the tests no longer catch a planted fault is discarded (a check loosened)")
+_gone = _snap(tests=12950, checks=[[True, "one"]], **_full)
+check(jan.compare(_snap(**_full), _gone)[0] == 1, "janitor: a test run that deletes a check without naming its "
       "replacement is discarded")
-_code, _out = jan.compare(_snap(uncovered=[]), _gone, {"two (3 KB)": "one"})
+_code, _out = jan.compare(_snap(**_full), _gone, {"two (3 KB)": "one"})
 check(_code == 0 and any("still tests it" in l for l in _out),
       "janitor: a deleted check named with the check that still tests it is kept and listed for the pull request")
-check(jan.compare(_snap(uncovered=[]), _gone, {"two (3 KB)": "nothing like it"})[0] == 1,
+check(jan.compare(_snap(**_full), _gone, {"two (3 KB)": "nothing like it"})[0] == 1,
       "janitor: the check named as the replacement must exist")
+_apply = [n for n, f, old, _ in jan.CANARIES if open(os.path.join(REPO, f), encoding="utf-8").read().count(old) == 1]
+check(all(old != new for _, _, old, new in jan.CANARIES) and len(_apply) * 2 >= len(jan.CANARIES),
+      "janitor: at least half the planted faults still find their text in their file (a fault whose text changed is "
+      "left out; give it a new text in CANARIES): %s" % _apply)
 _code, _out = jan.compare(_b, _snap(lines=10950, addon="B"))
 check(_code == 0 and "| Add-on lines of code | 11000 | 10950 | -50 |" in _out,
       "janitor: the report has the before and after table for the pull request: %r" % _out)
