@@ -289,8 +289,52 @@ function PR.NewTreePanel(o)
     -- On AllSet's list of what takes the mouse (Mouse.lua): a row's tooltip, and its click when the model opens
     -- something with it (o.clickable), undone by a second click (o.selected: the outline it draws)
     local function HasTip(self) return o.tooltip ~= nil and self.tip ~= nil end
+    -- What the tooltip checks compare a row's tooltip with (TooltipChecks.lua): the row as drawn (key, text, colour),
+    -- every row of the panel, a slot's bar; nil for a tooltip they don't read (o.tipKind)
+    local function DrawnRow(l)
+        local key = l.key:GetText()
+        if not (l.key:IsShown() and key and key ~= "") then return nil end
+        local d = { key = PR.PlainText(key) }
+        if l.bar and l.bar:IsShown() then
+            d.text = l.bar.text:GetText() or ""
+            d.tail = l.bar.tailPart                -- a striped tail: what else the colour counts (Plain food's buff food)
+            local r, g, b = l.bar:GetStatusBarColor()
+            d.color = { r, g, b }
+        else
+            d.text = l.value:GetText() or ""
+            d.color = PR.TextColor(d.text, l.value:GetTextColor())
+        end
+        d.text = PR.PlainText(d.text)
+        return d
+    end
+    function f.DrawnRows()
+        local out = {}
+        for i = 1, f.drawnCount or 0 do
+            local d = f.drawn[i]
+            local row = d.kind == "row" and DrawnRow(d.obj)
+            if row then out[#out + 1] = row end
+        end
+        return out
+    end
+    local function Agree(self)
+        local kind = o.tipKind and self.tip ~= nil and o.tipKind(self.tip)
+        if not kind then return nil end
+        local ctx = { kind = kind, rows = f.DrawnRows(), id = self.tip }
+        if self == f.sub3Hover then
+            local text = f.sub3:GetText() or ""
+            ctx.row = { key = "", text = PR.PlainText(text), color = PR.TextColor(text, f.sub3:GetTextColor()) }
+            ctx.name = "Readiness"
+        elseif self.line then
+            ctx.row = DrawnRow(self.line)
+        elseif self.barFill ~= nil then        -- a paper doll slot: its bar, as drawn
+            local track = math.max(1, (self.track:GetHeight() or 0) - 2)
+            ctx.fill = self.fill:IsShown() and (self.fill:GetHeight() or 0) / track or 0
+            ctx.fillColor = self.barColor
+        end
+        return ctx
+    end
     local function RowSpec(name)
-        return { enter = TipEnter, leave = TipLeave, up = RowClick, tip = HasTip, does = "toggle",
+        return { enter = TipEnter, leave = TipLeave, up = RowClick, tip = HasTip, does = "toggle", agree = Agree,
                  clickable = function(self)
                      return o.click ~= nil and self.tip ~= nil and o.clickable ~= nil and o.clickable(self.tip)
                  end,
@@ -354,6 +398,7 @@ function PR.NewTreePanel(o)
             b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
             PR.Mouse(b, RowSpec(function() return l.key:GetText(), " bar" end))
             b.allsetPanel = f
+            b.line = l
             l.bar = b
         end
         return l.bar
@@ -367,6 +412,7 @@ function PR.NewTreePanel(o)
             h:EnableMouse(true)
             PR.Mouse(h, RowSpec(function() return l.key:GetText(), "" end))
             h.allsetPanel = f
+            h.line = l
             l.keyHover = h
         end
         return l.keyHover
@@ -619,7 +665,7 @@ function PR.NewTreePanel(o)
             c.text:SetPoint("BOTTOMRIGHT", -3, 3)
             c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
             c:EnableMouse(true)
-            PR.Mouse(c, { enter = TipEnter, leave = TipLeave, tip = HasTip,
+            PR.Mouse(c, { enter = TipEnter, leave = TipLeave, tip = HasTip, agree = Agree,
                           name = function(self) return self.slot and PR.SlotName and PR.SlotName(self.slot) .. " slot" end })
             l.dollCells[i] = c
         end
@@ -753,6 +799,7 @@ function PR.NewTreePanel(o)
             if fill == 0 and fc then c.dark:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45) end
             c.arrow:SetShown(cell[12] and true or false)
             c.tip = cell[10]
+            c.barFill, c.barColor = fill, fc          -- what the tooltip checks compare its Condition with
             c:Show()
         end
         for i = #cells + 1, #l.dollCells do l.dollCells[i]:Hide(); l.dollCells[i].tip = nil end
@@ -1220,6 +1267,7 @@ local WHITE_RGB = { 1, 1, 1 }
 function PR.TooltipOverlay(w)
     local f = CreateFrame("Frame", nil, GameTooltip)
     f:SetSize(w, 20)
+    f.allsetOverlay = true             -- AllSet's drawing in the tooltip: the tooltip checks find it
     local lines, used = {}, 0
     function f.Line(x1, y1, x2, y2, c, thick)
         used = used + 1

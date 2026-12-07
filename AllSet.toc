@@ -19,6 +19,7 @@ Settings.lua
 Core.lua
 ScreenChecks.lua
 Mouse.lua
+TooltipChecks.lua
 AddOns.lua
 GameData.lua
 Talents.lua

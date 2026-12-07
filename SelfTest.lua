@@ -225,16 +225,35 @@ function PR.CheckScreen(name, frame)
     return out
 end
 
--- Every hover and click of AllSet's in a window (Mouse.lua)
+-- Every hover and click of AllSet's in a window (Mouse.lua); a tooltip that disagrees with its window is a Fail line of
+-- its own, up to AGREE_LINES of them
+local AGREE_LINES = 10
+local function N(n, one, many) return ("%d %s"):format(n, n == 1 and one or many) end
 local function CheckMouse(name, frame, opts)
     local res = PR.MouseSweep(frame, opts)
     if #res.faults == 0 then
-        local function N(n, one, many) return ("%d %s"):format(n, n == 1 and one or many) end
         Report(true, ("%s: %s, each reached; %s, %s"):format(name,
             N(res.n, "place that takes the mouse", "places that take the mouse"), N(res.tips, "tooltip", "tooltips"),
             N(res.clicks, "click", "clicks")))
     else
         Report(false, ("%s: %s"):format(name, List(res.faults)))
+    end
+    -- its tooltips as drawn, where the game gives their place, and what they say against the window (TooltipChecks.lua)
+    if res.drawn > 0 then
+        Report(#res.drawFaults == 0, #res.drawFaults == 0 and ("%s: %s drawn right, inside the screen, no text cut short "
+            .. "or over another, clear of what each describes"):format(name, N(res.drawn, "tooltip", "tooltips"))
+            or ("%s: %s"):format(name, List(res.drawFaults)))
+    end
+    if res.agreed > 0 then
+        if #res.agreeFaults == 0 then
+            Report(true, ("%s: %s say what the window shows"):format(name, N(res.agreed, "tooltip", "tooltips")))
+        end
+        for i, t in ipairs(res.agreeFaults) do
+            if i <= AGREE_LINES then Report(false, ("%s, %s"):format(name, t)) end
+        end
+        if #res.agreeFaults > AGREE_LINES then
+            Report(false, ("%s: and %d more tooltips that disagree"):format(name, #res.agreeFaults - AGREE_LINES))
+        end
     end
 end
 
@@ -275,11 +294,11 @@ Step({ name = "Framerate and network", check = function()
         return Report(false, ("Framerate and network: the game has no %s"):format(
             not r.hasFps and (not r.hasMs and "GetFramerate and no GetNetStats" or "GetFramerate") or "GetNetStats"))
     end
-    local function N(v, unit) return v and ("%d %s"):format(math.floor(v + 0.5), unit) or "none yet" end
+    local function Measured(v, unit) return v and ("%d %s"):format(math.floor(v + 0.5), unit) or "none yet" end
     local sk = r.skipped
     Report(not (r.secretFps or r.secretMs), ("Framerate and network: %s and %s read last%s; background cap %s; "
         .. "%d samples in the last 15 min, skipped %d loading, %d AFK, %d secret, %d background"):format(
-        N(r.fps, "fps"), N(r.ms, "ms"), (r.secretFps or r.secretMs) and ", the last read secret" or "",
+        Measured(r.fps, "fps"), Measured(r.ms, "ms"), (r.secretFps or r.secretMs) and ", the last read secret" or "",
         r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
 end })
 
@@ -360,6 +379,28 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
         Screen("Character window", CharacterFrame)
     end })
 
+-- The readiness phrase where it shows (Holger, 7 Dec 2026): the details panel's header for this player, the same words
+-- in their badge's tooltip and, for yourself, the minimap button's ("You are ready to go")
+local function Phrases(guid, who)
+    local f = PR.detailsPanel
+    local header = f and f.sub3 and f.sub3:IsShown() and Plain(f.sub3:GetText() or "") or ""
+    if header == "" then return end
+    local places, bad = { "the panel header" }, {}
+    local badge = PR.BadgeTooltipLines and PR.BadgeTooltipLines(guid)
+    badge = badge and badge[1] and Plain(badge[1][1] or "")
+    if badge then
+        places[#places + 1] = "the badge tooltip"
+        if badge ~= header then bad[#bad + 1] = ("the badge tooltip \"%s\""):format(badge) end
+    end
+    if guid == PR.myGUID and PR.MinimapTooltipText then
+        local mm = Plain(PR.MinimapTooltipText())
+        places[#places + 1] = "the minimap tooltip"
+        if not mm:lower():find(header:lower(), 1, true) then bad[#bad + 1] = ("the minimap tooltip \"%s\""):format(mm) end
+    end
+    Report(#bad == 0, #bad == 0 and ("Readiness phrase, %s: \"%s\" on %s"):format(who, header, table.concat(places, ", "))
+        or ("Readiness phrase, %s: \"%s\" on the panel header, %s"):format(who, header, table.concat(bad, ", ")))
+end
+
 Step({ name = "Details panel",
     prepare = function() PR.ShowOwnDetailsPanel(); PR.RefreshDetailsPanel() end,
     ready = function() return Visible(PR.detailsPanel) end,
@@ -402,6 +443,7 @@ Step({ name = "Details panel",
         end
         Screen("Details panel", f)
         CheckMouse("Details panel", f)
+        Phrases(PR.myGUID, "you")
     end })
 
 -- The 3D character: never hidden for a moment while the panel redraws (the game reloads it: a black frame). The panel
@@ -518,6 +560,57 @@ Step({ name = "Talent window",
         end
         if not any then Skip("Talent icons of another class: no other class's trees here") end
     end,
+    after = function() PR.HideDetailsPanel() end })
+
+-- Every other player's details panel (Holger, 7 Dec 2026): its tooltips drawn right and saying what the panel shows
+-- (TooltipChecks.lua), hovered only, and the readiness phrase where it shows. The lists a tooltip fetches on hover
+-- (food, bags) are asked for first, up to ON_HOVER_LIMIT seconds, so the tooltips list them; then the check runs with
+-- what came.
+local ON_HOVER, ON_HOVER_LIMIT = { "foodList", "bagList" }, 5
+local function Others()
+    local out = {}
+    if not (IsInGroup and IsInGroup()) then return out end
+    for guid in PR.EachPlayer() do
+        if guid ~= PR.myGUID and PR.BadgeFor and PR.BadgeFor(guid) then out[#out + 1] = guid end
+    end
+    table.sort(out, function(a, b) return (PR.Get(a, "game.name") or a) < (PR.Get(b, "game.name") or b) end)
+    return out
+end
+local function WithAllSet(guid)
+    local look = PR.Look(guid)
+    return look == "installed" or look == "notready"
+end
+local function OthersCheck()
+    local others = Others()
+    if #others == 0 then return Skip("Other players' panels: not in a group") end
+    for _, guid in ipairs(others) do
+        local who = PR.Get(guid, "game.name") or guid
+        PR.ShowDetailsPanel(guid)
+        PR.RefreshDetailsPanel()
+        if Visible(PR.detailsPanel) then
+            CheckMouse(who .. "'s panel", PR.detailsPanel, { noClicks = true })
+            Phrases(guid, who)
+        else
+            Report(false, ("%s's panel: didn't open"):format(who))
+        end
+    end
+end
+Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
+    prepare = function()
+        for _, guid in ipairs(Others()) do
+            if WithAllSet(guid) then for _, item in ipairs(ON_HOVER) do PR.AskOnDemand(guid, item) end end
+        end
+    end,
+    ready = function()
+        for _, guid in ipairs(Others()) do
+            if WithAllSet(guid) then
+                for _, item in ipairs(ON_HOVER) do if not PR.Row(guid, item) then return false end end
+            end
+        end
+        return true
+    end,
+    timeout = OthersCheck,
+    check = OthersCheck,
     after = function() PR.HideDetailsPanel() end })
 
 -- The changelog window (/allset changelog): opened for a moment, left as it was

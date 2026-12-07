@@ -756,6 +756,128 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any("Dead: its click changed nothing" in t for t in faults), "hovers and clicks: a click that changes nothing is a fault")
     ok(any("Tiny is 2 x 2, too small to point at" in t for t in faults), "hovers and clicks: a 2 x 2 place is a fault")
 
+    # Tooltips drawn (TooltipChecks.lua, Holger, 7 Dec 2026): every tooltip the sweep shows is measured where the game
+    # puts it; each way to fail, on a tooltip built to fail it
+    c.execute("""
+        local f = CreateFrame("Frame", nil, UIParent); f:SetSize(300, 200); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 400, -300)
+        local function Place(name, x, y, w, enter)
+            local b = CreateFrame("Frame", nil, f); b:SetSize(w or 40, 20); b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+            b:EnableMouse(true)
+            PR.Mouse(b, { enter = function(self)
+                              GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(name); enter(); GameTooltip:Show()
+                          end,
+                          leave = function() GameTooltip:Hide() end, name = function() return name end })
+        end
+        -- at the screen's right edge: the tooltip, kept on the screen, lands on what it describes
+        Place("Edge", 1540, -5, 60, function() GameTooltip:AddLine("A line long enough to need the room") end)
+        Place("Fine", 400, -300, 40, function() GameTooltip:AddDoubleLine("Score", "74%") end)
+        local cut = 0
+        Place("Cut", 400, -340, 40, function()
+            GameTooltip:AddLine("Cut short here")
+            local show = GameTooltip.Show
+            GameTooltip.Show = function(self) show(self); self.cutLine = 2; GameTooltip.Show = show end
+        end)
+        Place("Halves", 400, -380, 40, function()
+            GameTooltip:AddDoubleLine("Left half", "Right half")
+            local show = GameTooltip.Show
+            GameTooltip.Show = function(self)
+                show(self); local r = self.lineRects; r["2right"] = { r["2left"][1] + 5, r["2left"][2], r["2left"][3] + 5, r["2left"][4] }
+                GameTooltip.Show = show
+            end
+        end)
+        local scale = PR.TooltipOverlay(100)
+        Place("Scale", 400, -420, 40, function()
+            scale.Reset(); scale.Rect(0, 0, 80, 10, { 1, 0, 0 }); scale.Place(20, 2)
+            GameTooltip:AddLine("Under the scale")
+        end)
+        Place("Off", 400, -460, 40, function()
+            local show = GameTooltip.Show
+            GameTooltip.Show = function(self)
+                show(self); self.points = nil; RECORD_POINT(self, "TOPLEFT", UIParent, "TOPLEFT", -50, -460)
+                GameTooltip.Show = show
+            end
+        end)
+        f.cutReset = function() GameTooltip.cutLine = nil end
+        BUILT_TIPS = f
+    """)
+    sw = g.PR.MouseSweep(g.BUILT_TIPS)
+    g.GameTooltip.cutLine = None
+    drawn = list(sw.drawFaults.values())
+    ok(sw.drawn == 6, "tooltips drawn: each tooltip the sweep shows is measured (%d of 6)" % sw.drawn)
+    ok(any(t == "Edge tooltip: covers what it describes" for t in drawn),
+       "tooltips drawn: a tooltip over the place it describes is a fault %r" % drawn)
+    ok(any(t == 'Cut tooltip: cut short, "Cut short here"' for t in drawn), "tooltips drawn: a line cut short is a fault %r" % drawn)
+    ok(any(t == 'Halves tooltip: "Left half" runs into "Right half"' for t in drawn),
+       "tooltips drawn: a line's two halves running into each other is a fault %r" % drawn)
+    ok(any(t.startswith("Scale tooltip: its scale over \"Under the scale\"") for t in drawn),
+       "tooltips drawn: AllSet's scale over a line of text is a fault %r" % drawn)
+    ok(any(t.startswith("Off tooltip: outside the screen, 50 px left") for t in drawn),
+       "tooltips drawn: a tooltip leaving the screen is a fault, naming by how much %r" % drawn)
+    ok(not any(t.startswith("Fine ") for t in drawn), "tooltips drawn: a tooltip drawn right is no fault %r" % drawn)
+
+    # Tooltips agree (TooltipChecks.lua): each kind against a panel built by hand, as PR.TooltipAgreeFaults gets it
+    c.execute("""
+        local G, B, T = PR.GRADE_BAR, PR.GRADE_TEXT, PR.GRADE_TEXT
+        local function L(left, right, lc, rc) return { left = left, right = right, lc = lc, rc = rc } end
+        local W = { 1, 1, 1 }
+        function AGREE(ctx) local out = {}; PR.TooltipAgreeFaults(ctx, "Built", out); return out end
+        local rows = { { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Buff food", text = "0 left", color = G.bad },
+                       { key = "Bags", text = "12 / 36 free", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
+                       { key = "Healing potions", text = "2 left", color = G.warn } }
+        local phrase = { key = "", text = "Almost set", color = T.warn }
+        AGREE_OUT = {
+            readiness_ok = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
+                L("Readiness"), L("Score", "69%", W, T.warn), L(" "), L("AddOns", "1 / 3", W, T.bad),
+                L("Buff food", "0 left", W, T.bad), L("Healing potions", "2 left", W, T.warn),
+                L("Pawn upgrades", "Chest, Legs", W, T.bad) } }),
+            readiness_bad = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
+                L("Readiness"), L("Score", "80%", W, T.bad), L(" "), L("AddOns", "2 / 3", W, T.bad),
+                L("Healing potions", "2 left", W, T.bad), L("Drinks", "0 left", W, T.bad) } }),
+            counts = AGREE({ kind = "counts", row = { key = "Plain food", text = "14 left", color = G.good }, lines = {
+                L("Plain food"), L(" "), L("Counts: 17"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
+                L(" "), L("Doesn't count: 20"), L("Apple ×20", "level 1, too low") } }),
+            bags = AGREE({ kind = "bags", row = { key = "Bags", text = "12 / 36 free" }, lines = {
+                L("Bags"), L("Backpack", "2 / 16 free"), L("Bag 1", "3 / 20 free") } }),
+            addons = AGREE({ kind = "addons", row = { key = "AddOns", text = "2 / 3" }, lines = {
+                L("Required AddOns"), L("AllSet", "1", T.good, T.good), L("Pawn", "Missing", T.warn, T.warn),
+                L("Questie", "Disabled", T.warn, T.warn), L(" "), L("Other AddOns") } }),
+            perf = AGREE({ kind = "perf", row = { key = "Network", text = "85 ms", color = T.good }, lines = {
+                L("Network, last 4 min"), L("Min", "90 ms", W, T.good), L("Avg", "80 ms", W, T.warn),
+                L("Max", "310 ms", W, T.warn) } }),
+            slot = AGREE({ kind = "slot", fill = 0.5, fillColor = G.bad, lines = {
+                L("Chest"), L("Gear 5"), L(" "), L("Condition", "about 15%", W, T.bad) } }),
+            none = AGREE({ kind = "talents", lines = {} }),
+        }
+    """)
+    A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
+    ok(A["readiness_ok"] == [],
+       "tooltips agree: a readiness tooltip that lists every yellow and red row with its value and colour is no fault; "
+       "Network yellow but weight 0 and Pawn upgrades without a row are left alone %r" % A["readiness_ok"])
+    r = A["readiness_bad"]
+    ok('Built tooltip: Buff food is red on the panel (0 left) but not in it' in r,
+       "tooltips agree: a red row missing from the readiness tooltip is a fault (Buff food, 7 Dec 2026) %r" % r)
+    ok('Built tooltip: Healing potions is yellow on the panel (2 left), red in it' in r,
+       "tooltips agree: a check in another colour than its row is a fault %r" % r)
+    ok('Built tooltip: AddOns is "1 / 3" on the panel, "2 / 3" in it' in r,
+       "tooltips agree: a check with another value than its row is a fault %r" % r)
+    ok('Built tooltip: "Drinks" is in it but not a row on the panel' in r,
+       "tooltips agree: a failing check with no such row on the panel is a fault %r" % r)
+    ok('Built tooltip: the score is red, the phrase "Almost set" yellow' in r,
+       "tooltips agree: a score in another colour than the phrase is a fault %r" % r)
+    ok(A["counts"] == ['Built tooltip: "Counts: 17", the items under it add up to 15',
+                       'Built tooltip: "Counts: 17", the row says 14 left'],
+       "tooltips agree: food and potions: Counts is the row's number and the items under it add up to it %r" % A["counts"])
+    ok(A["bags"] == ["Built tooltip: the bags add up to 5 / 36 free, the row says 12 / 36 free"],
+       "tooltips agree: the bags add up to the Bags row %r" % A["bags"])
+    ok(A["addons"] == ["Built tooltip: 1 of 3 required add-ons green in it, the row says 2 / 3"],
+       "tooltips agree: the AddOns row counts the green required add-ons of its tooltip %r" % A["addons"])
+    ok(A["perf"] == ["Built tooltip: Min 90, Avg 80, Max 310", "Built tooltip: Avg 80, the row says 85 ms",
+                     "Built tooltip: Avg is yellow, the row green"],
+       "tooltips agree: Framerate and Network: Min, Avg, Max in order, the row's number and colour Avg's %r" % A["perf"])
+    ok(A["slot"] == ["Built tooltip: its bar is 50% full, the tooltip says Condition about 15%"],
+       "tooltips agree: a slot's bar as full as the Condition its tooltip says %r" % A["slot"])
+    ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
+
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)
     details(w, LEAD, LEAD, "minimap")

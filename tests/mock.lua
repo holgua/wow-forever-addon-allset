@@ -169,6 +169,7 @@ GAME_METHODS = {
     -- IsTruncated: the game says whether a text was cut short; the fake client measures no text, so never, unless a test
     -- says so (fs.truncated)
     FontString = { SetJustifyV = NOOP, SetWordWrap = NOOP, GetEffectiveScale = Scale,
+                   GetTextColor = function(self) return rawget(self, "r") or 1, rawget(self, "g") or 1, rawget(self, "b") or 1 end,
                    IsTruncated = function(self) return rawget(self, "truncated") or false end },
     -- the self test's results window: a text to copy (SelfTestWindow.lua)
     EditBox = setmetatable({ SetMultiLine = NOOP, SetAutoFocus = NOOP, SetMaxLetters = NOOP, SetTextInsets = NOOP,
@@ -593,9 +594,11 @@ GameTooltip.colors = {}
 GameTooltip.doubles = {}
 GameTooltip.wraps = {}
 -- lines: the text of each line (a double line as "left  right"); colors: { r, g, b } of each (of the right side)
+local function ClearDoubles(self) local d = rawget(self, "doubles"); for k in pairs(d) do d[k] = nil end end
 function GameTooltip:SetText(t, r, g, b)
     self.lines = { t }; self.colors = { { r or 1, g or 0.82, b or 0 } }
-    if RECORD then self.doubles, self.wraps = {}, {} end
+    ClearDoubles(self)
+    if RECORD then self.wraps = {} end
 end
 function GameTooltip:AddLine(t, r, g, b, wrap)
     self.lines[#self.lines + 1] = t
@@ -605,21 +608,45 @@ end
 function GameTooltip:AddDoubleLine(l, rt, lr, lg, lb, r, g, b)
     self.lines[#self.lines + 1] = l .. "  " .. rt
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
-    if RECORD then self.doubles[#self.lines] = { l, rt, lr or 1, lg or 0.82, lb or 0 } end      -- the visual tests
+    self.doubles[#self.lines] = { l, rt, lr or 1, lg or 0.82, lb or 0 }      -- its two halves, as the game draws them
 end
 -- The game's item tooltip: which item it was asked for (the bag window's slots)
 -- The game's tooltip lines as font strings (GameTooltipTextLeft1 and on, a double line's right half in
 -- GameTooltipTextRight1 and on): what PR.MouseSweep reads
 function GameTooltip:NumLines() return #self.lines end
+-- Their colours (a double line's left half its own), and in the visual tests their place on screen, where the tooltip
+-- was laid out beside its owner when shown (VISUAL_TOOLTIP_SHOW, tests/visual.lua): what the tooltip checks read
+local function TipLineRect(key)
+    local r = RECORD and rawget(GameTooltip, "lineRects")
+    r = r and r[key]
+    if r and VISUAL_TIP_LINE then return VISUAL_TIP_LINE(r) end
+end
 for i = 1, 60 do
-    _G["GameTooltipTextLeft" .. i] = { GetText = function()
-        local d = rawget(GameTooltip, "doubles"); d = d and d[i]
-        return d and d[1] or GameTooltip.lines[i]
-    end }
-    _G["GameTooltipTextRight" .. i] = { GetText = function()
-        local d = rawget(GameTooltip, "doubles"); d = d and d[i]
-        return d and d[2] or nil
-    end }
+    _G["GameTooltipTextLeft" .. i] = {
+        GetText = function()
+            local d = rawget(GameTooltip, "doubles"); d = d and d[i]
+            return d and d[1] or GameTooltip.lines[i]
+        end,
+        GetTextColor = function()
+            local d = GameTooltip.doubles[i]
+            if d then return d[3], d[4], d[5] end
+            local c = GameTooltip.colors[i]
+            if c then return c[1], c[2], c[3] end
+        end,
+        IsShown = function() return GameTooltip.lines[i] ~= nil end,
+        IsTruncated = function() return rawget(GameTooltip, "cutLine") == i end,     -- a test says so
+        GetRect = function() return TipLineRect(i .. "left") end }
+    _G["GameTooltipTextRight" .. i] = {
+        GetText = function()
+            local d = rawget(GameTooltip, "doubles"); d = d and d[i]
+            return d and d[2] or nil
+        end,
+        GetTextColor = function()
+            local c = GameTooltip.colors[i]
+            if c then return c[1], c[2], c[3] end
+        end,
+        IsShown = function() return GameTooltip.doubles[i] ~= nil end,
+        GetRect = function() return TipLineRect(i .. "right") end }
 end
 -- The game fills it with the item's or spell's own lines; here its name stands in for them
 function GameTooltip:SetItemByID(id) self.item = "id:" .. id; self.lines = { "Item " .. id }; self.colors = { { 1, 1, 1 } } end
@@ -629,14 +656,22 @@ function GameTooltip:SetMinimumWidth(w) if RECORD then self.minWidth = w end end
 -- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
 -- 3 Dec 2026), so it must never be called
 function GameTooltip_InsertFrame() error("GameTooltip_InsertFrame called: arithmetic on a secret number value") end
-function GameTooltip:SetOwner(o)
+function GameTooltip:SetOwner(o, anchor)
     self.owner = o; self.lines = {}; self.colors = {}
+    ClearDoubles(self)
     if RECORD then      -- the visual tests: a new owner clears the tooltip, as the game does
-        self.doubles, self.wraps, self.minWidth = {}, {}, nil
+        self.anchor, self.lineRects, self.cutLine = anchor, nil, nil
+        self.wraps, self.minWidth = {}, nil
         if self.sc.OnTooltipCleared then self.sc.OnTooltipCleared(self) end
     end
 end
 function GameTooltip:GetOwner() return rawget(self, "owner") end
+-- The visual tests: shown, it is laid out beside its owner, as the game does (VISUAL_TOOLTIP_SHOW)
+local TipShow = GameTooltip.Show
+function GameTooltip:Show()
+    TipShow(self)
+    if RECORD and VISUAL_TOOLTIP_SHOW then VISUAL_TOOLTIP_SHOW() end
+end
 -- The game's unit tooltip (TooltipDataProcessor, Midnight): a group frame's OnEnter builds it (UNIT_TOOLTIP), and
 -- every post call registered for units runs after the game's own lines; RefreshData builds it again for the same owner
 TOOLTIP_POST_CALLS = {}
