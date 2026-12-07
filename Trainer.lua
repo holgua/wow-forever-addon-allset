@@ -143,50 +143,80 @@ local function ReadServices(ranks)
     return spells, ours
 end
 
-function PR.ReadClassTrainer()
-    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
-    if IsTradeskillTrainer and IsTradeskillTrainer() then return nil end
-    local ranks = Spellbook()
-    if not ranks then return nil end
-    local filters = {}
+-- How long after turning a filter on or opening a header AllSet waits before it reads the list (Holger's level 8 Druid,
+-- 7 Dec 2026): read in the same frame, Forever's list already had the spells the filter adds, but most of their
+-- requirements were missing or another spell's, so their ranks came back empty and some were left out as blocked (119
+-- spells, most higher ranks without a rank; 132, each with its rank, with "Unavailable" ticked by the player). The
+-- filters show for that long, then go back.
+PR.TRAINER_READ_DELAY = 0.5
+
+-- Turns every filter on and opens every header, as the player had them before in the returned state
+local function OpenList()
+    local state = { filters = {}, closed = {}, changed = false }
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
         for _, t in ipairs(TRAINER_FILTERS) do
-            filters[t] = GetTrainerServiceTypeFilter(t) and true or false
-            if not filters[t] then PR.SetTrainerFilter(t, true) end
+            state.filters[t] = GetTrainerServiceTypeFilter(t) and true or false
+            if not state.filters[t] then
+                PR.SetTrainerFilter(t, true)
+                state.changed = true
+            end
         end
     end
-    local closed = {}
     for i = 1, GetNumTrainerServices() or 0 do
         local name, kind, _, expanded = GetTrainerServiceInfo(i)
-        if kind == "header" and not expanded and name then closed[name] = true end
+        if kind == "header" and not expanded and name then state.closed[name] = true end
     end
-    if next(closed) and ExpandTrainerSkillLine then pcall(ExpandTrainerSkillLine, 0) end
-    -- The read runs protected: whatever happens in it, the filters and headers go back as the player had them
-    local ok, spells, ours = pcall(ReadServices, ranks)
-    if next(closed) and CollapseTrainerSkillLine then
+    if next(state.closed) and ExpandTrainerSkillLine then
+        pcall(ExpandTrainerSkillLine, 0)
+        state.changed = true
+    end
+    return state
+end
+-- Puts the filters and headers back as the player had them
+local function CloseList(state)
+    if next(state.closed) and CollapseTrainerSkillLine then
         pcall(function()
             for i = GetNumTrainerServices() or 0, 1, -1 do
                 local name, kind = GetTrainerServiceInfo(i)
-                if kind == "header" and closed[name] then CollapseTrainerSkillLine(i) end
+                if kind == "header" and state.closed[name] then CollapseTrainerSkillLine(i) end
             end
         end)
     end
-    for t, on in pairs(filters) do if not on then PR.SetTrainerFilter(t, false) end end
-    if not (ok and ours) then return nil end
-    local level = UnitLevel("player")
-    if type(level) ~= "number" or PR.Secret(level) then return nil end
-    return { level = level, spells = spells }
+    for t, on in pairs(state.filters) do if not on then PR.SetTrainerFilter(t, false) end end
 end
 
--- The class trainer window opened: keep what it shows for this character. Returns true when it was a class trainer.
-function PR.SaveClassTrainer()
-    local visit = PR.ReadClassTrainer()
-    if not (visit and PR.myGUID and time) then return false end
-    visit.at = time()                      -- a visit not renewed in PR.TRAINER_KEEP_DAYS is dropped (Settings.lua)
-    local all = {}
-    for guid, v in pairs(PR.Setting("trainer") or {}) do all[guid] = v end
-    all[PR.myGUID] = visit
-    return PR.SetSetting("trainer", all)
+-- Reads the open trainer as this player's class trainer (see ReadServices) and calls done(visit) with { level, spells },
+-- or done(nil) for any other trainer or a read that failed. Right away when every filter is on and every header open,
+-- else PR.TRAINER_READ_DELAY later (above); the read runs protected and the filters and headers always go back.
+function PR.ReadClassTrainer(done)
+    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return done(nil) end
+    if IsTradeskillTrainer and IsTradeskillTrainer() then return done(nil) end
+    if not Spellbook() then return done(nil) end
+    local state = OpenList()
+    local function Read()
+        local ranks = Spellbook()
+        local ok, spells, ours = false, nil, false
+        if ranks then ok, spells, ours = pcall(ReadServices, ranks) end
+        CloseList(state)
+        local level = UnitLevel("player")
+        if not (ok and ours) or type(level) ~= "number" or PR.Secret(level) then return done(nil) end
+        return done({ level = level, spells = spells })
+    end
+    if not state.changed then return Read() end
+    if not PR.Later("trainerRead", PR.TRAINER_READ_DELAY, Read) then CloseList(state); return done(nil) end
+end
+
+-- The class trainer window opened: keep what it shows for this character. Calls done(true) when it was a class trainer
+-- and the visit was saved, done(false) otherwise.
+function PR.SaveClassTrainer(done)
+    PR.ReadClassTrainer(function(visit)
+        if not (visit and PR.myGUID and time) then return done(false) end
+        visit.at = time()                  -- a visit not renewed in PR.TRAINER_KEEP_DAYS is dropped (Settings.lua)
+        local all = {}
+        for guid, v in pairs(PR.Setting("trainer") or {}) do all[guid] = v end
+        all[PR.myGUID] = visit
+        return done(PR.SetSetting("trainer", all))
+    end)
 end
 
 -- The spells this player has the level for and hasn't learned, from the last visit's list, by level then name; and
