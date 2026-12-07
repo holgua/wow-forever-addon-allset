@@ -167,9 +167,10 @@ end
 
 local agree = {}
 -- The readiness phrase's tooltip (Holger, 7 Dec 2026, the case that started these checks: Buff food and Healing
--- potions red on the panel, missing from the hover): the score in the phrase's colour; under it, after an empty line,
--- every row the panel draws yellow or red, by its key, with its value as the panel shows it and in its colour, and
--- nothing else. Not listed: rows whose check counts for nothing (weight 0 in PR.CHECKS: Framerate and Network). Listed
+-- potions red on the panel, missing from the hover): the phrase as its title, the score in the phrase's colour; under
+-- it, after an empty line and the heading (PR.READINESS_TIP.heading), every row the panel draws yellow or red, by its
+-- key (or the hover's longer label for it, PR.READINESS_TIP.labels), with its value as the panel shows it and in its
+-- colour, and nothing else. Not listed: rows whose check counts for nothing (weight 0 in PR.CHECKS: Framerate and Network). Listed
 -- without a row: Pawn upgrades (its value the slots' names, Checks.lua).
 local function Weightless(key)
     for _, c in ipairs(PR.CHECKS or {}) do if c.key == key and c.weight == 0 then return true end end
@@ -179,14 +180,25 @@ function agree.readiness(ctx, Fault)
     local lines = ctx.lines
     local at, s = Find(lines, "Score")
     if not (s and s.right and Num(s.right)) then return Fault("no score") end
+    if ctx.row and lines[1] and lines[1].left ~= ctx.row.text then
+        Fault(("its title is \"%s\", the phrase \"%s\""):format(lines[1].left, ctx.row.text))
+    end
     if ctx.row and GradeOf(s.rc) ~= GradeOf(ctx.row.color) then
         Fault(("the score is %s, the phrase \"%s\" %s"):format(Word(GradeOf(s.rc)), ctx.row.text, Word(GradeOf(ctx.row.color))))
     end
+    local tip = PR.READINESS_TIP or {}
+    local keyOf = {}            -- a hover label back to its panel row's key
+    for id, label in pairs(tip.labels or {}) do
+        local c = PR.Check and PR.Check(id)
+        if c and c.key then keyOf[label] = c.key end
+    end
     local listed = {}
     local from = at + 1
-    if lines[from] and not lines[from].left:find("%S") then
-        for _, ln in ipairs(Block(lines, from)) do
-            listed[ln.left] = { grade = GradeOf(ln.rc), value = ln.right or "", text = ln.left }
+    if lines[from] and not lines[from].left:find("%S") and lines[from + 1] and lines[from + 1].right then
+        Fault("the failing rows have no heading")
+    elseif lines[from] and not lines[from].left:find("%S") and lines[from + 1] and lines[from + 1].left == tip.heading then
+        for _, ln in ipairs(Block(lines, from + 1)) do
+            listed[keyOf[ln.left] or ln.left] = { grade = GradeOf(ln.rc), value = ln.right or "", text = ln.left }
         end
     end
     for _, row in ipairs(ctx.rows or {}) do
