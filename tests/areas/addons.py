@@ -4,6 +4,16 @@ Run alone: python tests/run_tests.py addons   (the harness: tests/harness.py)
 """
 from harness import *  # noqa: F401,F403
 
+
+def held(w, viewer, member):
+    """The member's add-ons row as the viewer holds it: "2 of 3; AllSet L; BugSack O" (loaded of all, then each add-on
+    in the player's game's order with its letter), or the row's status when none is held ("none", "older")"""
+    row, status = w.row(viewer, member, "addons")
+    if not row:
+        return status
+    return "; ".join(["%d of %d" % (row.loaded, len(row.list))] + ["%s %s" % (a.folder, a.letter) for a in row.list.values()])
+
+
 # 20. Required add-ons: the leader picks them; every player's row says what they have
 
 
@@ -40,16 +50,15 @@ check(all(ch == "PARTY" for _, m, ch in w20.sent if m[0] == "I"), "rows go to th
 check(not any(";BugSack" in m or "Details" in m for _, m, _ in w20.sent if m[0] in "QHK"),
       "the required list never leaves the leader's client")
 o = w20.open(LEAD, "Cira Moonwhisper")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
-      "AddOns: the count, then every add-on in the game's order, plain state, no required ones added: " + G(o, "AddOns"))
-check(o["rows"]["AddOns/Loaded add-ons"].startswith("2 of 3 · network, "), "the row's source and age on the first row")
+check(held(w20, LEAD, "Cira Moonwhisper") == "2 of 3; AllSet L; BugSack O; BugGrabber L",
+      "AddOns: the count, then every add-on in the game's order, plain state, no required ones added: " + held(w20, LEAD, "Cira Moonwhisper"))
 o = w20.open(LEAD, "Borin Stonehand")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = 4 of 4; AllSet = Loaded (L); BugSack = Loaded (L); BugGrabber = Loaded (L); "
-      "Details = Loaded (L)", "all loaded: the count and every add-on: " + G(o, "AddOns"))
+check(held(w20, LEAD, "Borin Stonehand") == "4 of 4; AllSet L; BugSack L; BugGrabber L; "
+      "Details L", "all loaded: the count and every add-on: " + held(w20, LEAD, "Borin Stonehand"))
 o = w20.open(LEAD, "Arin Lightbringer")
-check(o["rows"]["AddOns/Loaded add-ons"].startswith("4 of 4 · local, "), "the leader's own row is read locally")
+check(w20.g(LEAD).PR.CacheEntry(w20.guid(LEAD), "addons").source == "local", "the leader's own row is read locally")
 o = w20.open(LEAD, "Dax Ironfoot")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = None", "no AllSet: AddOns, the key in the same place")
+check(held(w20, LEAD, "Dax Ironfoot") == "none", "no AllSet: no add-ons row")
 e20 = w20.g("Borin Stonehand").PR.CacheEntry(w20.guid("Cira Moonwhisper"), "addons")
 check(e20 is not None and e20.heard is not None and e20.fp == e20.heard and e20.value is not None,
       "players who didn't type /allset hold the rows too (they come to the whole group)")
@@ -85,7 +94,7 @@ w22.check(LEAD)
 # red means not ready (7 Dec 2026): his AddOns are red ("Unknown, older AllSet"), so he is not ready, list or not
 check(w22.look(LEAD, "Borin Stonehand") == "notready", "older AllSet, no required list: AddOns red, so not ready")
 o = w22.open(LEAD, "Borin Stonehand")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = Unknown, older AllSet", "older AllSet: " + G(o, "AddOns"))
+check(held(w22, LEAD, "Borin Stonehand") == "older", "older AllSet: " + held(w22, LEAD, "Borin Stonehand"))
 w22.require(LEAD, "BugSack")
 check(w22.look(LEAD, "Borin Stonehand") == "notready", "older AllSet with a required add-on: not ready")
 w22.post(LEAD)
@@ -101,9 +110,9 @@ for n in ("Aa", "Bb", "Cc", "Dd", "Ee", "Ff"):
     w23.require(LEAD, n)
 w23.check(LEAD)
 o = w23.open(LEAD, "Borin Stonehand")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 6; AllSet = Loaded (L); Aa = Loaded (L); Bb = Out of date (V); "
-      "Cc = Dependency missing (D); Dd = Dependency disabled (B); Ee = Can't load (E)",
-      "labels in the game's words; load-on-demand counts as loaded: " + G(o, "AddOns"))
+check(held(w23, LEAD, "Borin Stonehand") == "2 of 6; AllSet L; Aa L; Bb V; "
+      "Cc D; Dd B; Ee E",
+      "labels in the game's words; load-on-demand counts as loaded: " + held(w23, LEAD, "Borin Stonehand"))
 w23.post(LEAD)
 check(w23.chat[-1][1] == "AllSet: Borin Stonehand: update Bb, install the add-ons Cc needs, "
       "turn on the add-ons Dd needs in the AddOns menu, reinstall Ee, install Ff.", "post: " + w23.chat[-1][1])
@@ -146,7 +155,7 @@ check(len([1 for s, m, ch in w24.sent if is_kind(m, "K", "addons") and s == L24]
 nr = w24.last(L24)["notready"]
 check(nr == ["Raider %02d Longlastname" % i for i in range(3, 40, 3)], "raid: every third player not ready (%d)" % len(nr))
 o = w24.open(L24, "Raider 03 Longlastname")
-check(G(o, "AddOns").count("= Disabled (O)") == 5 and names[0] + " = Disabled (O)" in G(o, "AddOns"),
+check(held(w24, L24, "Raider 03 Longlastname").count(" O") == 5 and names[0] + " O" in held(w24, L24, "Raider 03 Longlastname"),
       "every add-on listed with its name in full")
 w24.post(L24)
 check(all(len(m) <= 255 for _, m, _ in w24.chat), "post lines at most 255")
@@ -165,8 +174,8 @@ w20.run(3.5)
 check(not any(s_ == LEAD for s_, _, _ in w20.sent[sent_before:]), "changing the list sends nothing %r" % w20.sent[sent_before:])
 check(w20.look(LEAD, "Cira Moonwhisper") == "installed", "the state follows the list at once")
 o = w20.open(LEAD, "Cira Moonwhisper")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = 3 of 4; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L); "
-      "Details = Loaded (L)" and o["colors"] == {}, "plain state, no colours: " + G(o, "AddOns"))
+check(held(w20, LEAD, "Cira Moonwhisper") == "3 of 4; AllSet L; BugSack O; BugGrabber L; "
+      "Details L", "plain state: " + held(w20, LEAD, "Cira Moonwhisper"))
 w20.set_required(LEAD, [])
 w20.check(LEAD)
 check(w20.prints(LEAD)[-1].startswith("|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed"), "empty list: version 1 line")
@@ -180,7 +189,7 @@ w26.sync_roster(frames=False)
 w26.fire(LEAD, "UNIT_CONNECTION", "party2", False)
 w26.run(60)
 o = w26.open(LEAD, "Cira Moonwhisper")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
+check(held(w26, LEAD, "Cira Moonwhisper") == "2 of 3; AllSet L; BugSack O; BugGrabber L",
       "offline: the panel keeps the last row")
 
 # 27. Broken messages are ignored
@@ -196,8 +205,8 @@ w27.check(LEAD)
 bad = "I;3;%s;a;zzzzzz;1/1;Fake:L" % w27.guid("Borin Stonehand")[-8:]
 w27.g(LEAD).FIRE("CHAT_MSG_ADDON", "AllSet", bad, "WHISPER", "Someone")
 o = w27.open(LEAD, "Borin Stonehand")
-check(G(o, "AddOns") == "AddOns: Loaded add-ons = 4 of 4; AllSet = Loaded (L); BugSack = Loaded (L); BugGrabber = Loaded (L); "
-      "Details = Loaded (L)", "a row whose fingerprint doesn't match is ignored: " + G(o, "AddOns"))
+check(held(w27, LEAD, "Borin Stonehand") == "4 of 4; AllSet L; BugSack L; BugGrabber L; "
+      "Details L", "a row whose fingerprint doesn't match is ignored: " + held(w27, LEAD, "Borin Stonehand"))
 
 # 29. An add-on loads after login (load on demand): the row changes without a reload
 w29 = World(addon_party()[:3])

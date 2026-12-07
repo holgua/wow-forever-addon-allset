@@ -301,19 +301,18 @@ local function DecodeFoodList(value)
 end
 
 -- { known, mana (the player has mana), entries = { entry, ... } (Entry), all = every item of each kind, no limits
--- applied (what the panel shows without rules): { known, buff, food, drinks (nil without mana), healthPotions,
+-- applied (what the panel shows without rules): { known, buff, drinks (nil without mana), healthPotions,
 -- manaPotions (nil without mana) } }
 local function DecodeFood(value)
     local mana, list = (value or ""):match("^([01])_(.*)$")
     if not mana then return { known = false } end
     local out = { known = true, mana = mana == "1", entries = {} }
-    local all = { known = true, buff = 0, food = 0, drinks = out.mana and 0 or nil, healthPotions = 0,
+    local all = { known = true, buff = 0, drinks = out.mana and 0 or nil, healthPotions = 0,
                   manaPotions = out.mana and 0 or nil }
     for kinds, level, count, amount in list:gmatch("(%a+):(%d+):(%d+):?(%d*)") do
         local e = Entry(kinds, level, count, amount)
         out.entries[#out.entries + 1] = e
         if e.buff then all.buff = all.buff + e.count end
-        if e.food then all.food = all.food + e.count end
         if e.drink and all.drinks then all.drinks = all.drinks + e.count end
         if e.health then all.healthPotions = all.healthPotions + e.count end
         if e.mana and all.manaPotions then all.manaPotions = all.manaPotions + e.count end

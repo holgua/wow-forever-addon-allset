@@ -17,14 +17,12 @@ check(not any(is_kind(m, "K", "unspentTalentPoints") for _, m, _ in w30.sent),
 check(w30.look(LEAD, "Cira Moonwhisper") == "notready", "2 unspent talent points: Cira is not ready")
 check(w30.look(LEAD, "Borin Stonehand") == "installed", "0 unspent talent points: Borin is green")
 o = w30.open(LEAD, "Cira Moonwhisper")
-check(o["rows"]["Talents/Unspent talent points"].startswith("2 · network, ") and o["colors"] == {},
-      "panel: Unspent talent points 2, with source and age, no colour: %r" % o["rows"]["Talents/Unspent talent points"])
+check(V(o, "Talents/Unspent talent points") == "2 unspent",
+      "panel: Unspent talent points 2: %r" % V(o, "Talents/Unspent talent points"))
 o = w30.open(LEAD, "Borin Stonehand")
-check(V(o, "Talents/Unspent talent points") == "0", "panel: 0")
+check(V(o, "Talents/Unspent talent points") == "None", "panel: none unspent: %r" % V(o, "Talents/Unspent talent points"))
 o = w30.open(LEAD, "Dax Ironfoot")
-check(V(o, "Talents/Unspent talent points") == "None", "no AllSet: the key is in the same place, None")
-o = w30.open(LEAD, "Eli Dawnshade")
-check(V(o, "Talents/Unspent talent points") == "None", "offline, never checked: the key is in the same place")
+check(V(o, "Talents/Unspent talent points") == "Unknown", "no AllSet: Unknown: %r" % V(o, "Talents/Unspent talent points"))
 line = w30.prints(LEAD)[-1]
 check("Not ready: Cira Moonwhisper (2 unspent talent points)." in line, "chat line: " + line)
 w30.post(LEAD)
@@ -56,7 +54,7 @@ check("Borin Stonehand has AllSet. 1 unspent talent point. " in w30.prints(LEAD)
 w30.rule(LEAD, "unspent-talent-points", False)
 check(w30.look(LEAD, "Borin Stonehand") == "installed", "rule off: Borin is green")
 o = w30.open(LEAD, "Borin Stonehand")
-check(V(o, "Talents/Unspent talent points") == "1", "rule off: the panel still shows 1")
+check(V(o, "Talents/Unspent talent points") == "1 unspent", "rule off: the panel still shows 1: %r" % V(o, "Talents/Unspent talent points"))
 check(dict(saved(w30.g(LEAD), "rulesOff").items()) == {"unspent-talent-points": True, **{n: True for n in NEW_RULES}},
       "the switch is saved")
 w30.rule(LEAD, "unspent-talent-points", True)

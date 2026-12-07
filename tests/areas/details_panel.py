@@ -881,11 +881,11 @@ check(not dec("-").pawn and dec("-").known and dec("0").pawn and not list(dec("0
       "pawn: decode no Pawn, none, unknown, slots: %r" % ([(dec(v).known, dec(v).pawn, sorted(dec(v).slots.keys()))
                                                           for v in ("-", "0", "unknown", "sh")],))
 check(all(len(g47.PR.ToBase36(m)) <= 8 for m in (0, 2 ** 19 - 1)), "pawn: every slot set fits an inline value")
-dbp = wp.facts(LEAD, LEAD)
-check(re.match(r"Head, Finger 1 · local, ", dbp["rows"].get("Equipment/Pawn upgrades", "")),
-      "pawn: your own row holds the slots: %r" % dbp["rows"].get("Equipment/Pawn upgrades"))
-check(re.match(r"No Pawn · local, ", wp.facts("Borin Stonehand", "Borin Stonehand")["rows"].get("Equipment/Pawn upgrades", "")),
-      "pawn: without Pawn, the row says so")
+_own_pawn = wp.row(LEAD, LEAD, "pawn")[0]
+check(_own_pawn.pawn and sorted(_own_pawn.slots.keys()) == [1, 11]
+      and wp.g(LEAD).PR.CacheEntry(wp.guid(LEAD), "pawn").source == "local",
+      "pawn: your own row holds the slots (Head, Finger 1), a local value")
+check(not wp.row("Borin Stonehand", "Borin Stonehand", "pawn")[0].pawn, "pawn: without Pawn, the row says so")
 
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
