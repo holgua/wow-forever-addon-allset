@@ -138,7 +138,7 @@ local function OwnList(changedOnly)
     for _, item in ipairs(PR.ITEMS) do
         local fp = PR.OwnRow(item.name).fp
         if fp and (not changedOnly or announced[item.name] ~= fp) then
-            if changedOnly and item.beat and watched == nil then watched = PR.Watched and PR.Watched() or false end
+            if changedOnly and item.beat and watched == nil then watched = PR.Watched() or false end
             if not (changedOnly and item.beat and not watched) then list[#list + 1] = { item.name, fp } end
         end
     end
@@ -201,7 +201,7 @@ local function PushList(list)
     local out
     for _, x in ipairs(list) do
         local def = PR.ITEM_BY_NAME[x[1]]
-        if def and not def.inline and (not def.onDemand or (PR.WatchedItems and PR.WatchedItems()[x[1]])) then
+        if def and not def.inline and (not def.onDemand or PR.WatchedItems()[x[1]]) then
             out = out or {}
             out[#out + 1] = x[1]
         end
@@ -532,7 +532,7 @@ function PR.OnAddonMessage(text, _, sender)
     -- Every message starts with its type, the protocol and the sender's id (protocol 3 on): anything else is ignored on
     -- purpose (a type this AllSet doesn't know, a broken message, one of an AllSet before protocol 3)
     if not protocol or not m.id or #m.id ~= 8 then return end
-    local guid = PR.SenderGUID and PR.SenderGUID(m.id, sender)
+    local guid = PR.SenderGUID(m.id, sender)
     if guid == MyGUID() then return end                        -- our own, echoed back
     local b, bytes = Bucket(), #text
     recvN[b], recvB[b] = recvN[b] + 1, recvB[b] + bytes
@@ -578,9 +578,9 @@ function PR.OnAddonMessage(text, _, sender)
     elseif kind == "H" then
         PR.Call("OnSeen", guid, m.version, nil, true)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, true)
-        if PR.OnWatchedHello then PR.OnWatchedHello(guid) end       -- it may have forgotten who watches it
+        PR.OnWatchedHello(guid)       -- it may have forgotten who watches it
     elseif kind == "W" then
-        if PR.OnWatch then PR.OnWatch(guid, m.ids or "", m.items) end
+        PR.OnWatch(guid, m.ids or "", m.items)
     elseif kind == "F" then                                    -- only the items that changed
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, false, true)
     elseif kind == "K" then

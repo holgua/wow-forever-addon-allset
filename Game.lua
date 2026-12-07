@@ -83,7 +83,7 @@ function PR.RefreshGameRows(guid, unit)
     Put(guid, "game.manaMax", mana == KEEP and KEEP or (type(mana) == "number" and mana > 0 and mana or nil))
     -- this player's own durability, exact (the group gets it in 5% steps: the durability row, Equipment.lua); text, so
     -- that an unchanged one is no change
-    if unit == "player" then Put(guid, "game.durability", PR.OwnDurabilityText and PR.OwnDurabilityText() or nil) end
+    if unit == "player" then Put(guid, "game.durability", PR.OwnDurabilityText() or nil) end
     return true
 end
 

@@ -292,7 +292,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
         -- an onDemand one only if our watch asked for it): no ask for it, only if it doesn't come (ASK_AGAIN)
         local before = announce and fp and not item.inline and PR.Peek(guid, item.name)
         if before and before.heard and before.heard ~= fp
-           and (not item.onDemand or (PR.WatchingRow and PR.WatchingRow(guid, item.name))) then
+           and (not item.onDemand or PR.WatchingRow(guid, item.name)) then
             pushed = pushed or {}
             pushed[item.name] = fp
         end

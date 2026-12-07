@@ -170,7 +170,6 @@ local function AddOnGroups()
     ToMainAddOn(list)
     return list
 end
-PR.AddOnGroups = AddOnGroups
 
 local function ReadAddOns()
     local getMeta, getInfo = API("GetAddOnMetadata"), API("GetAddOnInfo")

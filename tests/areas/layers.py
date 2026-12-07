@@ -223,3 +223,36 @@ check_eq([(n, owner.get(n)) for n, f in (("PROTOCOL", "Messages.lua"), ("Split",
           if owner.get(n) != f], [],
          "layers: PR.PROTOCOL in Messages.lua, PR.Split and PR.PlainText in Util.lua, PR.GameState in Cache.lua, PR.DurabilityWords (display words, F10) in DetailsPanel.lua")
 check_eq(sorted(KNOWN), [], "layers: no link against the layers is left (KNOWN is empty)")
+
+# 10. No dead names (Holger, 7 Dec 2026: "at the end, look for dead code"): every PR. name a file defines is used, by
+# another line of the add-on or by a test (a test's hook counts: it is how the tests see inside)
+TESTS = os.path.join(REPO, "tests")
+test_text = "\n".join(open(os.path.join(d, n), encoding="utf-8", errors="replace").read()
+                      for d, _, ns_ in os.walk(TESTS) for n in ns_ if n.endswith((".py", ".lua")) and "visual/out" not in d)
+all_code = "\n".join("\n".join(CODE[f]) for f in TOC)
+raw_code = "\n".join(SRC[f] for f in TOC)
+dead = []
+for n, f in sorted(owner.items()):
+    uses = len(re.findall(r"\bPR\.%s\b" % n, all_code)) - len(re.findall(
+        r"^\s*(?:local\s+)?function\s+PR\.%s\b|\bPR\.%s\s*(?:,\s*PR\.\w+\s*)*=(?!=)|(?:PR\.\w+\s*,\s*)+PR\.%s\s*=(?!=)"
+        % (n, n, n), all_code, flags=re.M))
+    if uses <= 0 and not re.search(r"\b%s\b" % n, test_text) and '"%s"' % n not in raw_code:
+        dead.append("%s PR.%s" % (f, n))
+check_eq(dead, [], "layers: every PR. name is used by the add-on or a test (no dead names)")
+
+# 11. No guard on a name that is always there (dead code, 7 Dec 2026): every file loads before the first event, so
+# `PR.X and PR.X()` or `if PR.X then` on a function or table a file defines at its top level (a capital first letter;
+# a frame made later or a flag starts small) never takes its other branch. The rules
+# are the exception: the UI works without them (CLAUDE.md, Layers), and the tests take them out. The self test too: in
+# the game a file that failed to load is reported, not a reason to stop.
+top = {}
+for f in TOC:
+    for line in CODE[f]:
+        m = re.match(r"(?:local\s+)?function\s+PR\.(\w+)\s*\(|((?:PR\.\w+\s*,\s*)*PR\.\w+)\s*=(?!=)", line)
+        if m:
+            for n in ([m.group(1)] if m.group(1) else re.findall(r"PR\.(\w+)", m.group(2))):
+                top.setdefault(n, f)
+guards = sorted("%s:%d PR.%s" % (f, i, n) for f in shipped if layer[f] != "tools" for i, line in enumerate(CODE[f], 1)
+                for m in re.finditer(r"\bPR\.(\w+) and PR\.\1\b|\bif PR\.(\w+) then\b", line)
+                for n in [m.group(1) or m.group(2)] if n in top and n[0].isupper() and layer[top[n]] != "rules")
+check_eq(guards, [], "layers: no guard on a name that is always there (only the rules may be missing)")

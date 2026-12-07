@@ -32,7 +32,7 @@ PR.READINESS_PHRASES = {
 }
 
 -- The checks and their weights are Checks.lua's (PR.CHECKS, the one place that judges, Holger, 7 Dec 2026): a check
--- that doesn't apply to a player (false) or has no word (PR.CHECK_NONE) leaves the total; one not known yet (nil) too,
+-- that doesn't apply to a player (false) or has no word ("none", Checks.lua) leaves the total; one not known yet (nil) too,
 -- and keeps the score below 100. A weight of 0 (Framerate, Network) counts nothing.
 local LOSS = { good = 0, warn = 0.5, bad = 1 }
 

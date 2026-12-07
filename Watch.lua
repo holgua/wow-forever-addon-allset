@@ -14,7 +14,6 @@ local _, ns = ...
 local PR = ns.PR
 
 local LEASE, RENEW, IDLE, TICK, SETTLE = 75, 30, 600, 2, 0.5
-PR.WATCH_LEASE, PR.WATCH_RENEW, PR.WATCH_IDLE = LEASE, RENEW, IDLE
 
 ---------------------------------------------------------------------------
 -- The watched player's side: who watches this player, until when

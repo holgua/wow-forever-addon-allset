@@ -46,11 +46,11 @@ local function Enter(phase) if not PR.Reached(phase) then PR.phase = phase end e
 
 -- Badges and the panels are redrawn at most once a frame, however many answers or events arrive in it
 local function Redraw()
-    if PR.RefreshDetailsPanel then PR.RefreshDetailsPanel() end
+    PR.RefreshDetailsPanel()
 end
 local function Changed()
-    if PR.QueueBadgeUpdate then PR.QueueBadgeUpdate() end
-    if PR.RefreshDetailsPanel then PR.Later("redraw", 0, Redraw) end
+    PR.QueueBadgeUpdate()
+    PR.Later("redraw", 0, Redraw)
 end
 PR.Changed = Changed
 
@@ -460,7 +460,7 @@ function PR.RosterChanged()
     PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     PR.ForgetAsksOf(fresh)
     PR.ForgetIncoming(fresh)
-    if PR.ForgetWatchers then PR.ForgetWatchers(fresh) end      -- watchers who left or went offline
+    PR.ForgetWatchers(fresh)      -- watchers who left or went offline
     if not others then PR.focus = {} end                -- out of the group: nobody to say anything about
     sawGroup = others
     if arrival and PR.Reached("loaded") then PR.ScheduleAuto(true)
@@ -571,7 +571,6 @@ local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true
                           QUEST_ACCEPTED = true, QUEST_REMOVED = true }
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 local FREQUENT_EVERY, QUICK_EVERY = 30, 2
-PR.FREQUENT_EVERY, PR.QUICK_EVERY = FREQUENT_EVERY, QUICK_EVERY
 local frequentSentAt = -100
 -- An item the game hasn't fully loaded (PR.FoodPending) is read again every PENDING_EVERY seconds, at most PENDING_TRIES
 -- times in a row, even when no event comes: the "Use:" text of an item can arrive with no ITEM_DATA_LOAD_RESULT of its
@@ -598,7 +597,7 @@ local function RefreshFrequent()
     local changed, quick = PR.RefreshFrequentRows()
     if changed then
         PR.StoreOwnRows()
-        PR.SendChangesSoon(quick or (PR.Watched and PR.Watched()))
+        PR.SendChangesSoon(quick or PR.Watched())
         Changed()
     end
     if not Pending() then
@@ -676,7 +675,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
             PR.WatchSilence()
         end
         C_Timer.After(HEARTBEAT, Beat)
-        if PR.ScanFrames then PR.ScanFrames() end
+        PR.ScanFrames()
     elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_JOINED" then
         C_Timer.After(3, Hello)
         -- Logged in or reloaded in a group: the check comes by itself (a loading screen between zones isn't one)

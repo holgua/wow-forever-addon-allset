@@ -21,7 +21,6 @@ local LOOK = {
     offline   = MEDIA .. "Offline",
     checking  = MEDIA .. "Checking",
 }
-PR.BADGE_LOOK = LOOK
 
 -- The ring's outer edge is 1.55 times the icon (the minimap button's geometry: icon 20, ring about 31)
 local RING = 1.55

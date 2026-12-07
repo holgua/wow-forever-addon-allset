@@ -91,7 +91,6 @@ local function Make()
         f.box:ClearFocus()
     end)
     f:Hide()
-    PR.selfTestWindow = f
 end
 
 local function Item(i)

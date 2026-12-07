@@ -16,7 +16,6 @@ local _, ns = ...
 local PR = ns.PR
 
 local NONE = "none"
-PR.CHECK_NONE = NONE
 -- Potions and buff food are graded from level 10 (Holger, 7 Dec 2026): below it almost no player carries any, and
 -- "0 left" in red pulled every new player's phrase down. The details panel draws their bars grey below it.
 PR.POTIONS_FROM = 10

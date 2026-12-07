@@ -136,7 +136,6 @@ local PERF = {
     framerate = { key = "Framerate", unit = "%d fps", tip = { perf = "framerate", title = "Framerate" } },
     network = { key = "Network", unit = "%d ms", tip = { perf = "network", title = "Network" } },
 }
-PR.PERF_TIPS = { framerate = PERF.framerate.tip, network = PERF.network.tip }
 local Text
 function PERF.Row(rows, guid, name)
     local p = PERF[name]
@@ -163,7 +162,6 @@ end
 -- The talent window (Holger, 5 Dec 2026): a click on the Unspent talent points row
 -- opens it (TalentWindow.lua), the player's three trees; their tooltip says so. The window asks for the trees itself.
 local TALENTS_TIP = { item = "talents", title = "Talent trees" }
-PR.TALENTS_TIP = TALENTS_TIP
 
 -- The class trainer (Holger, 4 Dec 2026; one row since Holger's pick A, 6 Dec 2026: "Last class trainer visit" and
 -- "Spells to learn" until then). Spells to learn: the trainer spells the player has the level for and hasn't learned,
@@ -327,7 +325,7 @@ end
 -- that needs it (a Shaman below Reincarnation), else the row's status or "Unknown, the game didn't say".
 local NO_SPELL = "No spell uses it yet"
 local function ReagentRow(rows, guid, classFile)
-    local def = PR.REAGENTS and PR.REAGENTS[classFile or ""]
+    local def = PR.REAGENTS[classFile or ""]
     if not def or PR.ReagentBelowLevel(guid, def) then return end      -- Soul Shards: no row before level 18
     local key, r = def.label, PR.Row(guid, "reagents")
     if not PR.HasRow(guid, "reagents") then Add(rows, key, Status(guid, "reagents"))
@@ -434,7 +432,7 @@ local QUALITY_RGB = {}
 for q, hex in pairs(QUALITY) do
     QUALITY_RGB[q] = { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
 end
-PR.QUALITY, PR.QUALITY_RGB = QUALITY, QUALITY_RGB          -- the bag window's too
+PR.QUALITY_RGB = QUALITY_RGB          -- the bag window's too
 local function ItemName(guid, s)
     local items = PR.Get(guid, "game.items")
     local it = s.itemID and items and items[s.itemID]
@@ -500,7 +498,6 @@ end
 -- the left. Without grades the strip is grey and the words are the font's grey.
 local STRIP_H, STRIP_X, STRIP_W = 6, 62, 230
 local function SX(w) return STRIP_X + (100 - math.min(100, w)) * STRIP_W / 100 end   -- w: wear & tear; 0 on the right
-PR.WearStripX = SX
 local BAND_GRADES = { "good", "warn", "bad" }      -- the wear scale's bands, low wear first
 local TICK_POINT = { "TOPRIGHT", "TOP", "TOP", "TOPLEFT" }
 -- top: the strip's top; o: where its words go: wordsY and wordsPoint (the age words), ticksY (durability's ticks' top;
@@ -965,7 +962,7 @@ local function BarTooltip(tip, guid)
     elseif POTION_WORDS[tip.kind] then PotionTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
-        local open = PR.BagWindowShows and PR.BagWindowShows(tip.bagKind or "")
+        local open = PR.BagWindowShows(tip.bagKind or "")
         T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, 0.25, 0.9, 0.25)
     end
     if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
@@ -1000,7 +997,7 @@ function PR.DetailsTooltip(tip, guid)
     if type(tip) == "table" and tip.perf then PERF.Tooltip(guid, tip); return end
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
         T:SetText(tip.title, 1, 1, 1)
-        local open = PR.TalentWindowShows and PR.TalentWindowShows()
+        local open = PR.TalentWindowShows()
         T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, 0.25, 0.9, 0.25)
         return
     end
@@ -1272,7 +1269,6 @@ end
 -- line. Laid over empty lines like the charts.
 local CBAR_W, CBAR_ICON, CBAR_STEP = 300, 16, 18
 local WHITE, STEM = { 1, 1, 1 }, { 1, 1, 1, 0.55 }
-PR.CBAR_ICON = CBAR_ICON
 local CX = SX
 -- Rows for icons along the strip: each in the first row where it touches none already there (sorted by x)
 local function Stack(list)
@@ -1496,8 +1492,8 @@ end
 function PR.RefreshDetailsPanel()
     f.Tick()
     f.ReportShowing()                                 -- the player it shows may have changed
-    if PR.RefreshBagWindow then PR.RefreshBagWindow() end
-    if PR.RefreshTalentWindow then PR.RefreshTalentWindow() end
+    PR.RefreshBagWindow()
+    PR.RefreshTalentWindow()
 end
 function PR.HideDetailsPanel()
     f:Hide()

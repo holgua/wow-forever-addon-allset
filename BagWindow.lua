@@ -159,7 +159,7 @@ local function Draw(m)
         h.icon:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 2)
         h.icon:SetTexture(b.icon)
         h.name:SetText(b.name)
-        local c = b.quality and PR.QUALITY_RGB and PR.QUALITY_RGB[b.quality]
+        local c = b.quality and PR.QUALITY_RGB[b.quality]
         if c then h.name:SetTextColor(c[1], c[2], c[3]) else h.name:SetTextColor(1, 1, 1) end
         h.free:ClearAllPoints()
         h.free:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, y - 10)
@@ -180,7 +180,7 @@ local function Draw(m)
                 s.icon:SetTexture(known and known.icon or UNKNOWN_ICON)
                 s.icon:Show()
                 local q = known and known.quality
-                local qc = q and q >= 1 and PR.QUALITY_RGB and PR.QUALITY_RGB[q]
+                local qc = q and q >= 1 and PR.QUALITY_RGB[q]
                 if qc then s.quality:SetVertexColor(qc[1], qc[2], qc[3]); s.quality:Show() else s.quality:Hide() end
                 local n = it.count or 1
                 if n > 1 then
