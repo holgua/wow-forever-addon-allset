@@ -335,3 +335,89 @@ def garbage46(fn):
     return kb
 kb46 = garbage46(g46.PR.OnAddonMessage) - garbage46(g46.PR.Decode)
 check(kb46 < 1, "network: counting 500 messages makes no garbage (%.2f KB)" % kb46)
+
+# The character fingerprint (CharacterFingerprint.lua; Holger, 7 Dec 2026: "add all kinds of character fingerprint data
+# to the selftest output"): every value the cache holds about each player, whole, so a run pasted from a real group
+# rebuilds those players here (character_member, load_character in tests/harness.py)
+# PR.Literal: any value as one line of Lua that reads back to the same value
+w60 = World([dict(name=SOLO, cls="MAGE", addon=True)])
+P60, lua60 = w60.g(SOLO).PR, w60.clients[SOLO]
+back60 = lua60.eval("""function(v)
+    local s = AllSet.Literal(v)
+    local chunk = loadstring("return " .. s); setfenv(chunk, {})
+    return s, chunk()
+end""")
+deep60 = lua60.eval("""function(a, b)
+    local function same(x, y)
+        if type(x) ~= type(y) then return false end
+        if type(x) ~= "table" then return x == y or (x ~= x and y ~= y) end
+        for k, v in pairs(x) do if not same(v, y[k]) then return false end end
+        for k in pairs(y) do if x[k] == nil then return false end end
+        return true
+    end
+    return same(a, b)
+end""")
+v60 = lua60.eval("""{ 19, "a \\"quoted\\"\\nline\\0with\\1control\\\\", 0.1, 1/3, -2.5e-300, 2^60, 1/0, -1/0, true, false,
+    nil, 7, slots = { [3] = { 100, 100, about = "more" }, [16] = { 75, 100 } }, ["game.level"] = 21, [0.5] = "half",
+    [true] = 1, empty = {} }""")
+s60, r60 = back60(v60)
+check("\n" not in s60 and "\r" not in s60 and deep60(v60, r60),
+      "character fingerprint: PR.Literal writes a value on one line that reads back the same (quotes, line breaks, "
+      "control characters, exact numbers, endless ones, holes, odd keys): " + s60[:120])
+check(back60(lua60.eval('{ b = 1, a = 2, [2] = "x", [10] = "y" }'))[0] == '{[2]="x",[10]="y",a=2,b=1}',
+      "character fingerprint: keys sorted, numbers before names, so the same value is always the same line")
+cyc60 = lua60.eval("(function() local t = { n = 1 }; t.self = t; t.fn = print; return t end)()")
+check(back60(cyc60)[0] == "{fn=nil,n=1,self=nil}" and back60(0 / 1)[0] == "0" and back60(lua60.eval("0/0"))[0] == "0/0",
+      "character fingerprint: a function or a cycle is nil, never an error; NaN reads back: %r" % back60(cyc60)[0])
+
+# The lines: one per player (GUID, whether it is you), then one per key the cache holds, sorted; read without counting
+w61 = World(details_party())
+w61.slash(LEAD, ""); w61.run(3.5)
+V61 = "Borin Stonehand"
+w61.open(V61, LEAD); w61.run(3)
+g61 = w61.g(V61)
+reads61 = {k: g61.PR.cacheReads[k].n for k in g61.PR.cacheReads}
+lines61 = list(g61.PR.CharacterFingerprint().values())
+check({k: g61.PR.cacheReads[k].n for k in g61.PR.cacheReads} == reads61,
+      "character fingerprint: working it out reads nothing that counts")
+check(all(CHARACTER_LINE.match(l) for l in lines61) and lines61[0] == 'Character/%s = {guid="%s",you=true}' % (V61, w61.guid(V61)),
+      "character fingerprint: every line is Character/<name>[/<key>] = {...}, yourself first: %r" % lines61[:1])
+text61 = "AllSet self test: 40 passed, 0 failed, 0 skipped\nSync:\nSummary/Values = 1\nCharacter fingerprint:\n" + "\n".join(lines61)
+p61 = parse_character(text61)
+check(list(p61) == [V61, LEAD, "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade"]
+      and p61[LEAD]["guid"] == w61.guid(LEAD) and not p61[LEAD]["you"] and p61[V61]["you"],
+      "character fingerprint: every player the cache holds, in the sync report's order, read back from the whole pasted run")
+keys61 = list(p61[LEAD]["entries"])
+check(keys61 == sorted(keys61) and {"game.level", "game.classFile", "game.items", "allset.state", "equipment",
+                                    "durability", "space", "food", "addons"} <= set(keys61),
+      "character fingerprint: the game's facts and every row held, keys sorted: %r" % keys61)
+a61 = character_values(text61, LEAD)
+check(a61["game.level"] == 21 and a61["game.classFile"] == "PALADIN" and a61["equipment"]["slots"][5]["itemID"] == 50005
+      and a61["durability"]["slots"][5][1] == 20 and a61["food"]["all"]["buff"] == 51 and a61["space"]["total"] == 36,
+      "character fingerprint: the values whole, as decoded: level, class, equipment, durability, food, bags")
+check(re.search(r'^Character/Arin Lightbringer/talents = \{heard="[^"]+"\}$', text61, re.M)
+      and re.search(r'^Character/Arin Lightbringer/equipment = \{fp="([^"]+)",heard="\1",source="network",value=\{', text61, re.M),
+      "character fingerprint: a row not fetched has only the fingerprint announced; a row held its own, source and value")
+
+# Rebuilt: Arin as Borin's client held him, loaded into a new group's client with no Arin client at all, draws the same
+# details panel and the same badge
+w61b = World([character_member(text61, LEAD, new_rules=True), dict(name=V61, cls="WARRIOR", addon=True, role="DAMAGER",
+                                                                   level=20, map="Westfall", near=True)])
+w61b.run(5)
+load_character(w61b, V61, text61, LEAD)
+w61b.open(V61, LEAD)
+d61, e61 = w61.details(V61), w61b.details(V61)
+check_eq({k: e61[k] for k in d61}, d61, "character fingerprint: another player rebuilt draws the same details panel")
+check(w61b.g(V61).PR.Look(w61.guid(LEAD)) == g61.PR.Look(w61.guid(LEAD)) == "notready",
+      "character fingerprint: and has the same badge (not ready)")
+# Yourself: Borin's own fingerprint, loaded into Arin's client in a new group, draws what Borin's own panel drew
+w61.open(V61, V61)
+own61 = w61.details(V61)
+text61 = "\n".join(g61.PR.CharacterFingerprint().values())
+w61c = World([dict(name=LEAD, cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall"),
+              character_member(text61, V61)])
+w61c.run(5)
+load_character(w61c, LEAD, text61, V61)
+w61c.open(LEAD, V61)
+re61 = w61c.details(LEAD)
+check_eq({k: re61[k] for k in own61}, own61, "character fingerprint: yourself rebuilt draws your own details panel")

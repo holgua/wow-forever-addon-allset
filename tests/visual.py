@@ -526,8 +526,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset selftest: says how many screenshots it took %r" % [l for l in lines if "Screenshots" in l])
     sync_ = list(g.AllSetSelfTest.sync.values()) if g.AllSetSelfTest and g.AllSetSelfTest.sync else []
     ok(sync_ and sync_[0].startswith("Summary/Values = ") and any(l.startswith("Problems/Open asks = ") for l in sync_)
-       and "Sync:" in lines and lines[-len(sync_):] == sync_,
-       "/allset selftest: the run saves the sync report (SyncReport.lua) and its text ends with it, to copy %r" % sync_[:2])
+       and "Sync:" in lines and lines[lines.index("Sync:") + 1:lines.index("Sync:") + 1 + len(sync_)] == sync_,
+       "/allset selftest: the run saves the sync report (SyncReport.lua) and its text carries it, to copy %r" % sync_[:2])
+    char_ = list(g.AllSetSelfTest.character.values()) if g.AllSetSelfTest and g.AllSetSelfTest.character else []
+    ok(char_ and char_[0].startswith("Character/") and any("/game.level = " in l for l in char_)
+       and any("/equipment = {fp=" in l for l in char_)
+       and lines[-len(char_) - 1] == "Character fingerprint:" and lines[-len(char_):] == char_,
+       "/allset selftest: the run saves the character fingerprint (CharacterFingerprint.lua) and its text ends with it %r"
+       % char_[:1])
     # The run as the game would save it, read back by scripts/selftest_report.py: the same run, nothing differs from the
     # fake client's own (written to tests/visual/out/selftest.json for that script)
     import importlib.util, tempfile

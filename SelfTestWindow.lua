@@ -28,6 +28,10 @@ function PR.SelfTestText(saved)
         lines[#lines + 1] = "Sync:"
         for _, l in ipairs(saved.sync) do lines[#lines + 1] = l end
     end
+    if saved.character and #saved.character > 0 then   -- every player's values (CharacterFingerprint.lua), for the tests
+        lines[#lines + 1] = "Character fingerprint:"
+        for _, l in ipairs(saved.character) do lines[#lines + 1] = l end
+    end
     return table.concat(lines, "\n")
 end
 
