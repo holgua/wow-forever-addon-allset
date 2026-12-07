@@ -1,5 +1,10 @@
 # AllSet
 
+## 182-alpha
+
+- **The readiness hover shows the panel's own rows.** Every row that isn't green, with its value in its colour ("Buff food 0 left"), above the window instead of over its header. Buff food counts from level 10. The panel's colours, the readiness score, the badge and the chat now come from one set of checks, so they always agree.
+- **Special bags show plain numbers.** A full Quiver, Soul Bag or profession bag is no longer red. Spells to learn says "No trainer visit seen" instead of "Unknown".
+
 ## 181-alpha
 
 - **System, Framerate and Network.** The details panel's AddOns category is now System: the AddOns bar lists the other add-ons in its tooltip, and new Framerate and Network rows show each player's typical framerate and latency, with Min, Avg and Max over the last 15 minutes on hover.
