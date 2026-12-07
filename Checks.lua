@@ -10,8 +10,8 @@
 -- of the readiness score (Holger, 7 Dec 2026: everything that can go red counts in the score; three tiers: 15 for what
 -- stops a run, Required AddOns and Condition; 10 for what costs the group every pull, talents, drinks, healing potions,
 -- the class reagent and buff food; 5 for the rest); rule, the rule a red grade breaks (Not ready on the badge), taken
--- from Rules.lua's list (PR.DEFAULT_RULES' grade), the one map between checks and rules; judge(guid), the grade: "good", "warn", "bad", NONE (graded, but
--- no word: the panel shows it white and the score leaves it out), false (doesn't apply to this player: no row in the
+-- from Rules.lua's list (PR.DEFAULT_RULES' grade), the one map between checks and rules; judge(guid), the grade:
+-- "good", "warn", "bad", NONE (graded, but no word: the panel shows it white and the score leaves it out), false (doesn't apply to this player: no row in the
 -- panel, or no grade below the level it counts from) or nil (not known yet).
 -- Red means not ready (Holger, 7 Dec 2026: "combine red and not ready at the rules layer, so that they don't drift apart
 -- again"): a "bad" grade stays red only while a rule that is on belongs to the check; without one (Pawn upgrades), or
