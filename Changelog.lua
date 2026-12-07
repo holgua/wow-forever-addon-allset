@@ -6,6 +6,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "192-alpha", {
+        { "The readiness hover names every reason.", "Point at a player's readiness phrase: \"Not ready because of\" lists every red row, Framerate, Network and the paper doll's empty or worn-out slots too, then \"Improve these\" the orange ones." },
+        { "An empty bar shows its colour.", "A bar at 0, such as Plain food \"0 left\", is now filled with a dark shade of red when it makes a player not ready, instead of staying black." },
+    } },
     { "191-alpha", {
         { "Talent tooltips stay on the screen.", "A talent near the screen's right edge shows its tooltip to the left of it, and the tooltip is laid out again once the spell's text has loaded." },
         { "Self test measures tooltip text, not its frame.", "/allset selftest no longer reports long spell and item tooltip lines as sticking out when only the empty room around the text did." },
