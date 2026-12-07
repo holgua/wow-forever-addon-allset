@@ -1,5 +1,11 @@
 # AllSet
 
+## 179-alpha
+
+- **The yellow "Not ready" badge is now a level fist pointing right on a yellow swirl**, the in-between of the green thumbs-up and the red thumbs-down.
+- **Quests in the details panel.** A Quest log bar shows how many quests a player has, out of the most the log holds, with the ones ready to turn in in green: "3 ready, 12 / 35". Point at it for the quests they recently turned in, the ones ready to turn in and the open ones, each with its level in its difficulty colour and its title in your own language.
+- **Others and bars without a target are gun metal**, a darker grey.
+
 ## 178-alpha
 
 - **How ready, in numbers.** Point at the readiness phrase in the details panel's header: a tooltip above it shows the score ("Score 87%") and each check that fails with its points, "Bags 6 / 12".

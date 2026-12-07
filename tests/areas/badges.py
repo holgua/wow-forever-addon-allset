@@ -177,15 +177,23 @@ check(lines == ["Ready enough, I suppose"], "BadgeTooltipLines: your own phrase,
 # near-black navy corner like the green and red icons, a bright amber-yellow centre (not the green or red states'
 # colours), and it differs from both neighbours
 import os
-from PIL import Image
-_media = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Media")
-_icons = {n: Image.open(os.path.join(_media, n + ".tga")).convert("RGB") for n in ("AllSet", "NotReady", "NoAllSet")}
-_ni = _icons["NotReady"]
-check(_ni.size == (64, 64), "NotReady icon is 64x64 (%r)" % (_ni.size,))
-_corner = _ni.getpixel((1, 1))
-check(max(_corner) < 40, "NotReady icon: dark navy at the edge, like the green and red ones %r" % (_corner,))
-_mid = _ni.crop((12, 12, 52, 52))
-_r, _g, _b = max(_mid.getdata(), key=lambda p: p[0] + p[1])     # the brightest pixel in the middle: amber, red high, blue low
-check(_r > 180 and _r > _b + 80 and _g > _b, "NotReady icon: amber-yellow glow in the middle %r" % ((_r, _g, _b),))
-check(_icons["NotReady"].tobytes() != _icons["NoAllSet"].tobytes() and _icons["NotReady"].tobytes() != _icons["AllSet"].tobytes(),
-      "NotReady icon differs from the green and red ones")
+# Pillow reads the icon files. The Release workflow's test step installs only lupa, so without Pillow these icon checks
+# are skipped with a line saying so (CI's Tests workflow installs Pillow and runs them)
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+if Image is None:
+    print("badges: Pillow is not installed, so the icon pictures are not checked here")
+else:
+    _media = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Media")
+    _icons = {n: Image.open(os.path.join(_media, n + ".tga")).convert("RGB") for n in ("AllSet", "NotReady", "NoAllSet")}
+    _ni = _icons["NotReady"]
+    check(_ni.size == (64, 64), "NotReady icon is 64x64 (%r)" % (_ni.size,))
+    _corner = _ni.getpixel((1, 1))
+    check(max(_corner) < 40, "NotReady icon: dark navy at the edge, like the green and red ones %r" % (_corner,))
+    _mid = _ni.crop((12, 12, 52, 52))
+    _r, _g, _b = max(_mid.getdata(), key=lambda p: p[0] + p[1])     # the brightest pixel in the middle: amber, red high, blue low
+    check(_r > 180 and _r > _b + 80 and _g > _b, "NotReady icon: amber-yellow glow in the middle %r" % ((_r, _g, _b),))
+    check(_icons["NotReady"].tobytes() != _icons["NoAllSet"].tobytes() and _icons["NotReady"].tobytes() != _icons["AllSet"].tobytes(),
+          "NotReady icon differs from the green and red ones")
