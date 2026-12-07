@@ -18,6 +18,17 @@ REPO = os.path.dirname(HERE)
 # run_tests.py hands it over in ALLSET_ADDON_DIR
 ADDON_DIR = os.environ.get("ALLSET_ADDON_DIR") or REPO
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
+_BYTECODE = {}
+def bytecode():
+    """Every add-on file compiled once per process (string.dump): each client loads the bytecode instead of parsing"""
+    if not _BYTECODE:
+        dumper = lua51.LuaRuntime(encoding=None)
+        dump = dumper.eval('function(f) return string.dump(assert(loadfile(f))) end')
+        for line in open(os.path.join(ADDON_DIR, "AllSet.toc"), encoding="utf-8"):
+            f = line.strip()
+            if f.endswith(".lua") and not f.startswith("#"):
+                _BYTECODE[f] = dump(os.path.join(ADDON_DIR, f).encode())
+    return _BYTECODE
 FACTS = open(os.path.join(HERE, "facts.lua")).read()     # FACTS(guid): what a client holds about a player
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
@@ -399,6 +410,8 @@ class World:
         if COVERAGE:
             g.COV_ADD = CALLED.add
             lua.execute(COVERAGE_HOOK)
+        if not COVERAGE:                    # --coverage parses the source, so its line numbers stay exact
+            g.BYTECODE = lua.table_from(bytecode())
         lua.execute(MOCK)
         lua.execute(FACTS)
         if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)

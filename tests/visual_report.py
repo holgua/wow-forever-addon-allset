@@ -83,7 +83,9 @@ class Canvas:
         fn(ImageDraw.Draw(lay))
         if alpha < 1:
             lay.putalpha(lay.getchannel("A").point(lambda a: round(a * alpha)))
-        self.img.alpha_composite(lay)
+        bb = lay.getbbox(alpha_only=True)
+        if bb:
+            self.img.alpha_composite(lay.crop(bb), dest=bb[:2])
 
     def paste(self, im, r, alpha=1.0, round_mask=False):
         b = self.box(r)
@@ -99,7 +101,9 @@ class Canvas:
             im.putalpha(im.getchannel("A").point(lambda a: round(a * alpha)))
         lay = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
         lay.paste(im, (b[0], b[1]))
-        self.img.alpha_composite(lay)
+        bb = lay.getbbox(alpha_only=True)
+        if bb:
+            self.img.alpha_composite(lay.crop(bb), dest=bb[:2])
 
     # --- the node types
     def frame(self, n):

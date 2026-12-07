@@ -1,8 +1,10 @@
 name: Tests
 
+# A pull request runs once per push: the push trigger is only for main (a branch with a pull request would
+# otherwise run every test twice).
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]   # labeled: the no-tests-needed label is read again
 

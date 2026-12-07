@@ -1465,7 +1465,10 @@ local files = {}
 for line in io.lines(ADDON_DIR .. "/AllSet.toc") do
     if line:match("%.lua%s*$") then files[#files + 1] = line:match("^%s*(.-)%s*$") end
 end
-for _, f in ipairs(files) do assert(loadfile(ADDON_DIR .. "/" .. f))("AllSet", ns) end
+for _, f in ipairs(files) do
+    local chunk = BYTECODE and BYTECODE[f] and assert(loadstring(BYTECODE[f])) or assert(loadfile(ADDON_DIR .. "/" .. f))
+    chunk("AllSet", ns)
+end
 PR = ns.PR
 -- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDetailsPanel, COUNT.PaintMark
 -- (one badge worked out and painted again)
