@@ -232,11 +232,18 @@ test_text = "\n".join(open(os.path.join(d, n), encoding="utf-8", errors="replace
 all_code = "\n".join("\n".join(CODE[f]) for f in TOC)
 raw_code = "\n".join(SRC[f] for f in TOC)
 dead = []
+import collections
+_uses = collections.Counter(re.findall(r"\bPR\.(\w+)\b", all_code))
+_defs = collections.Counter()
+for m in re.finditer(r"^\s*(?:local\s+)?function\s+PR\.(\w+)\b", all_code, flags=re.M):
+    _defs[m.group(1)] += 1
+for m in re.finditer(r"((?:\bPR\.\w+\s*,\s*)*\bPR\.\w+)\s*=(?!=)", all_code):
+    for n in re.findall(r"PR\.(\w+)", m.group(1)):
+        _defs[n] += 1
+_test_words = set(re.findall(r"\w+", test_text))
 for n, f in sorted(owner.items()):
-    uses = len(re.findall(r"\bPR\.%s\b" % n, all_code)) - len(re.findall(
-        r"^\s*(?:local\s+)?function\s+PR\.%s\b|\bPR\.%s\s*(?:,\s*PR\.\w+\s*)*=(?!=)|(?:PR\.\w+\s*,\s*)+PR\.%s\s*=(?!=)"
-        % (n, n, n), all_code, flags=re.M))
-    if uses <= 0 and not re.search(r"\b%s\b" % n, test_text) and '"%s"' % n not in raw_code:
+    uses = _uses[n] - _defs[n]
+    if uses <= 0 and n not in _test_words and '"%s"' % n not in raw_code:
         dead.append("%s PR.%s" % (f, n))
 check_eq(dead, [], "layers: every PR. name is used by the add-on or a test (no dead names)")
 
