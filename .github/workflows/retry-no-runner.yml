@@ -1,8 +1,10 @@
 # Reruns a run once when one of its jobs never got a machine (Holger, 7 Dec 2026). GitHub sometimes has no free
 # macOS arm64 runner: the job waits in the queue for about 15 minutes and is cancelled before any step ran, with the
 # annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (4 and 7 Dec 2026).
-# That says nothing about our code, so the run's failed jobs are started again, once. A job that ran and failed is
-# never retried: only a run whose every failed job carries that annotation is, and only its first attempt.
+# That says nothing about our code, so the run's failed jobs are started again. A run gets up to three attempts: the
+# first, then two reruns (a second retry, 7 Dec 2026, since one retry alone left the run red when GitHub's Mac capacity
+# stayed short for the whole queue). A job that ran and failed is never retried: only a run whose every failed job
+# carries that annotation is, and only while its attempt is below three.
 name: Retry when no runner
 
 on:
@@ -16,15 +18,16 @@ permissions:
 
 jobs:
   retry:
-    if: github.event.workflow_run.run_attempt == 1 && contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    if: github.event.workflow_run.run_attempt < 3 && contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     steps:
-      - name: Rerun once when a job got no runner
+      - name: Rerun when a job got no runner
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
-          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/1/jobs?per_page=100" \
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .id')
           if [ -z "$jobs" ]; then echo "No failed job in run $RUN."; exit 0; fi
           for job in $jobs; do
@@ -33,5 +36,5 @@ jobs:
               echo "Job $job failed by itself: run $RUN is not retried."; exit 0
             fi
           done
-          echo "::warning::No runner for run $RUN ($(echo $jobs | wc -w) job(s)): its failed jobs start again, once."
+          echo "::warning::No runner for run $RUN, attempt $ATTEMPT ($(echo $jobs | wc -w) job(s)): its failed jobs start again."
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/rerun-failed-jobs"
