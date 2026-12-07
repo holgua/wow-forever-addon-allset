@@ -103,6 +103,25 @@ check(sorted(set(_every)) == sorted(_areas + run_tests.UNIT_FILES) and len(_ever
       "runner: every area file and every unit test file runs, once", _every)
 check([n for n in _every if n in run_tests.ORDER] == [n for n in run_tests.ORDER if n in _every],
       "runner: the files run in the order ORDER gives", _every)
+# Quick and slow runs (7 Dec 2026): a run with no file names skips SLOW on a developer's machine, unless --all,
+# --coverage, CI or a change to what they measure asks for them
+check(set(run_tests.SLOW) <= set(_every), "runner: every slow file is a test file", run_tests.SLOW)
+check(all(os.path.exists(os.path.join(REPO, f)) for f in run_tests.SLOW_TRIGGERS),
+      "runner: every file that makes a run slow exists",
+      [f for f in run_tests.SLOW_TRIGGERS if not os.path.exists(os.path.join(REPO, f))])
+check_eq([run_tests.run_slow(False, False, False, [])[0],
+          run_tests.run_slow(False, False, False, ["DetailsPanel.lua", "CLAUDE.md", "tests/areas/badges.py"])[0]],
+         [False, False], "runner: a change to the panel, docs or other tests runs quick, without the slow files")
+check_eq([run_tests.run_slow(False, False, False, ["Checks.lua", "Comm.lua"]),
+          run_tests.run_slow(False, False, False, ["tests/areas/memory.py"])[0],
+          run_tests.run_slow(False, False, False, None)],
+         [(True, "this change touches Comm.lua"), True, (True, "git can't tell what changed")],
+         "runner: a change to the network, the cache or the slow tests themselves, or no git, runs the slow files")
+check_eq([run_tests.run_slow(True, False, False, [])[1], run_tests.run_slow(False, True, False, [])[1],
+          run_tests.run_slow(False, False, True, [])[1]], ["--all", "--coverage", "CI"],
+         "runner: --all, --coverage and GitHub (CI) always run the slow files")
+_chg = run_tests.changed_files()
+check(_chg is None or isinstance(_chg, list), "runner: the files a change touches come from git, or None", _chg)
 _dir = tempfile.mkdtemp(prefix="allset-runner-")
 _broken = os.path.join(_dir, "broken.py")
 with open(_broken, "w") as _f:

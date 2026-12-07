@@ -92,7 +92,8 @@ There are no libraries. Players are matched by GUID.
 
 ```
 pip install lupa pillow==13.0.0
-python tests/run_tests.py                 # prints only failed checks and "N passed, M failed"; -v prints every check
+python tests/run_tests.py                 # quick run; prints only failed checks and "N passed, M failed"; -v prints every check
+python tests/run_tests.py --all           # every file, the slow performance files included (GitHub always runs these)
 python tests/run_tests.py bags_equipment  # one test file, or several (names from tests/areas/)
 python tests/run_tests.py --coverage      # every add-on function no test calls (about 5 minutes)
 python tests/visual_report.py            # the pictures against tests/visual/golden (--update [screen ...] to take them)
@@ -100,7 +101,15 @@ python tests/visual_report.py            # the pictures against tests/visual/gol
 
 `tests/mock.lua` is a fake WoW client; `tests/harness.py` runs one copy of the add-on per simulated player with a shared fake network and clock (`World`), and holds the check functions and shared helpers. The tests are in `tests/areas/`, one file per area (group check, add-ons, details panel, budgets, network ...; the visual tests are `screens.py`, which runs `tests/visual.py` and writes `tests/visual/out/screens.json` for `tests/visual_report.py`), plus the unit test files `tests/cache_tests.py`, `tests/client_check_tests.py`, `tests/tests_changed_tests.py`, `tests/release_notes_tests.py`, `tests/version_tests.py` and `tests/curseforge_tests.py`. `tests/run_tests.py` runs every file in its own process, several at once; each file builds its own groups and needs nothing from another, and an error stops only its own file. A new test goes into the file of its area. The **Tests** workflow runs them, `visual_report.py` and `luacheck .` (settings in `.luacheckrc`; a new game API goes in its `read_globals`) on every push. **`docs/TESTING.md`** has what each covers, the performance budgets with their history and the "Not covered by the tests" list.
 
-The full run takes about 45 seconds. While fixing a failure, keep its output out of the conversation: read the summary line and the FAIL lines only.
+**Quick and slow runs** (Holger, 7 Dec 2026). `budgets`, `memory` and `heartbeat_flaky` (`SLOW` in `tests/run_tests.py`) hold 75 of about 2,000 checks but 51 of a full run's 60 seconds. A run with no file names skips them (about 20 seconds) and says so above the summary line, unless the change touches what they measure (`SLOW_TRIGGERS`: Comm, RowSync, Cache, Watch, Roster, Core, Messages, Items, Util, Settings, the .toc, the harness, the mock and those test files): then it runs everything, as `--all`, `--coverage` and every GitHub workflow (`CI` is set there) always do. While fixing a failure, keep its output out of the conversation: read the summary line and the FAIL lines only.
+
+**How often to run them** (Holger, 7 Dec 2026; in PRs 240 and 245, 12 full runs were 38% of the building time):
+- The whole suite at most twice per pull request: once when the code change is done, once right before opening the pull request (and again only after merging main in brings new code).
+- In between, run only the files that failed, or the area files of what you changed (`python tests/run_tests.py details_panel badges`).
+- After a green run, a change to docs, the changelog fragment, CODEMAP or `curseforge/` only needs `python tests/run_tests.py repo_checks curseforge_tests`.
+- A failure in a slow file: run that file alone while fixing it; it takes 30 to 50 seconds.
+
+**One build per thread** (Holger, 7 Dec 2026). Once a thread has merged a pull request, new building work starts in a new thread with a short brief (what was decided, the files, the mockups), not in the same long conversation: a thread with 250,000 tokens of history took up to 12 seconds to start each reply, a fresh one about 1. Follow-up questions and small fixes to the merged change stay in the thread. A thread asks the coordinator for the new thread (`message_coordinator`) and tells Holger in one line.
 
 ### Which tests a change needs (Holger, 3 Dec 2026)
 
