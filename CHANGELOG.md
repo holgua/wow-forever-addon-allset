@@ -1,5 +1,9 @@
 # AllSet
 
+## 194-alpha
+
+- **Born ready without a trainer visit seen.** A player AllSet hasn't seen at their class trainer yet can now reach Born ready.
+
 ## 193-alpha
 
 - **Only buff food counts.** The Plain food row is gone: readiness is about being able to get buffed by food.
