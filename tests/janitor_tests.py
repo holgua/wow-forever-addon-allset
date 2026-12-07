@@ -156,3 +156,7 @@ check(_code == 0 and "| Add-on lines of code | 11000 | 10950 | -50 |" in _out,
 check(jan.compare({"files": {}}, _b)[0] == 3, "janitor: a snapshot without test files can't be compared")
 check(jan.steady("table at 0x1a2b3c, /tmp/tmpab_1/x.jpg, {0: '/tmp/a+b/W.jpg'}") == "table at 0x?, /tmp/?, {0: '/tmp/?'}",
       "janitor: table addresses and temporary paths, which change from run to run, are taken out before comparing")
+_scr = '{"commit": "%s", "screens": [{"id": "party", "text": "table: 0x1a2b3c"}], "checks": []}'
+check(jan.screens_digest(_scr % "aaa Release 1") == jan.screens_digest(_scr % "bbb Code janitor")
+      and jan.screens_digest(_scr % "a") != jan.screens_digest(_scr.replace("party", "raid") % "a"),
+      "janitor: the screens' hash leaves out the commit line, not a screen")

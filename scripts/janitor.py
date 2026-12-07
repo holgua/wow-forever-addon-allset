@@ -226,6 +226,14 @@ def steady(text):
     return text
 
 
+def screens_digest(text):
+    """The screens' hash: every frame, text and texture, without the commit line tests/visual.py heads them with (it
+    named the run's own commit, so every add-on run was told the screens differ: the first run, 7 Dec 2026)"""
+    data = json.loads(text)
+    data.pop("commit", None)
+    return hashlib.sha256(steady(json.dumps(data, sort_keys=True)).encode()).hexdigest()[:16]
+
+
 def check_key(name):
     """A check's name as compare matches it: its numbers left out, since some names print what they measured"""
     return re.sub(r"-?\d+(\.\d+)?", "#", steady(name))
@@ -372,7 +380,7 @@ def snapshot(coverage=False, repeat=1, planted=False):
     if not os.path.exists(screens):
         raise Broken("tests/visual/out/screens.json wasn't written (the screens test file didn't run)")
     with open(screens, encoding="utf-8") as f:
-        pictures = hashlib.sha256(steady(f.read()).encode()).hexdigest()[:16]
+        pictures = screens_digest(f.read())
     vr = subprocess.run([sys.executable, os.path.join(TESTS, "visual_report.py")], cwd=REPO, capture_output=True,
                         text=True)
     snap = {"commit": (git("rev-parse", "HEAD") or "").strip(), "addon": addon_digest(), "files": files,
