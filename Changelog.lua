@@ -6,6 +6,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "189-alpha", {
+        { "Red means not ready.", "Anything red in a player's details panel now makes them not ready, and only red does: low food, drinks or potions, full bags, new spells to learn, a worn item or an empty slot, a low framerate or high latency, as well as the four reasons before. The Not ready badge is red, and /allset and [Post to group] name each red value with its limit: \"Buff food 0 (min. 5)\"." },
+    } },
     { "188-alpha", {
         { "The readiness hover reads better.", "It shows the phrase on top, the score, the rows to improve under \"Improve these\", and at the bottom a line on what Readiness means." },
     } },
