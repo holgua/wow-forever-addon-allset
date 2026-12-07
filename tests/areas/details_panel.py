@@ -46,7 +46,7 @@ check(dp["groups"][3] == "Consumables: Buff food = 51 left; Plain food = 10 left
       "Healing potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-NEUTRAL = (0.224, 0.263, 0.29)      # gun metal (Holger's pick G2, 7 Dec 2026; 45% grey before)
+NEUTRAL = (0.541, 0.6, 0.643)      # light gun metal #8a99a4 (Holger's pick A, 7 Dec 2026; gun metal, then 45% grey before)
 check(dp["groups"][4] == "Quests: Quest log = 0 ready, 0 / 35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),

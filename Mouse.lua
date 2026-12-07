@@ -152,6 +152,20 @@ local function TooltipTexts()
     return out
 end
 
+-- The names the game gave that the cache holds (quest titles), AllSet's texts show them as they are
+local function GameNames()
+    local names = {}
+    for guid in PR.EachPlayer() do
+        local titles = PR.Get(guid, "game.questTitles")
+        if type(titles) == "table" then
+            for _, title in pairs(titles) do
+                if type(title) == "string" and not PR.Secret(title) then names[title] = true end
+            end
+        end
+    end
+    return names
+end
+
 -- Checks every frame below root that takes the mouse. Returns a table: n (frames on the list that were looked at), tips
 -- (tooltips shown), clicks (clicks run), outOfView (scrolled out of their window), and faults (one text each); drawn
 -- (tooltips whose place the game gave) and drawFaults, agreed (tooltips compared with their window, spec.agree) and
@@ -217,8 +231,9 @@ function PR.MouseSweep(root, opts)
                             res.tips = res.tips + 1
                             local texts = TooltipTexts()
                             if #texts == 0 then Fault(("%s: an empty tooltip"):format(name)) end
+                            local names = GameNames()
                             for _, t in ipairs(texts) do
-                                local bad = PR.TextFault(t)
+                                local bad = PR.TextFault(t, names)
                                 if bad then Fault(("%s's tooltip: %s in \"%s\""):format(name, bad, PR.PlainText(t))) end
                             end
                             -- how it is drawn, and whether it says what its window shows (TooltipChecks.lua)

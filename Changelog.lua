@@ -6,6 +6,12 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "187-alpha", {
+        { "Grey bars you can see.", "The details panel's grey bars (special bags, quests not yet ready to turn in) are a lighter gun metal, and the Quest log bar now shows the open quests after the ready ones." },
+    } },
+    { "186-alpha", {
+        { "Talent tooltips stay on the screen.", "A talent near the screen's right edge shows its tooltip to the left of it, and the tooltip is laid out again once the spell's text has loaded." },
+    } },
     { "185-alpha", {
         { "", "No change for players." },
     } },

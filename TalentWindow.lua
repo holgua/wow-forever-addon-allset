@@ -115,17 +115,33 @@ local function Tree(i)
     return t
 end
 
--- The game's spell tooltip for a talent, then this player's rank in it
+-- The game's spell tooltip for a talent, then this player's rank in it. It stands right of the talent, or left of it when
+-- its width would not fit the screen there (Holger's run, 7 Dec 2026: the game's own clamp left a tooltip 6 px past the
+-- right edge and its text sticking out of the box); laid out again one frame later, when the spell's text has come in
+-- (the game fills a spell's numbers in as its data loads, "by 0%" before) and the width has changed.
 local rankText = {}
-local function TalentEnter(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+local TIP_MARGIN = 16             -- screen room kept beside the tooltip
+local function FillTalentTip(self, anchor)
+    GameTooltip:SetOwner(self, anchor)
     if self.spellID then GameTooltip:SetSpellByID(self.spellID)
     else GameTooltip:SetText("Unknown talent", 1, 1, 1) end
     local key = self.ranks * 100 + self.maxRanks
     rankText[key] = rankText[key] or ("Rank %d/%d"):format(self.ranks, self.maxRanks)
     GameTooltip:AddLine(rankText[key], 1, 1, 1)
     GameTooltip:Show()
+end
+local function PlaceTalentTip(self)
+    FillTalentTip(self, "ANCHOR_RIGHT")
+    local left, _, w = self:GetRect()
+    local screen, width = UIParent:GetRight() or UIParent:GetWidth(), GameTooltip:GetWidth()
+    if left and w and screen and width and left + w + width + TIP_MARGIN > screen then FillTalentTip(self, "ANCHOR_LEFT") end
+end
+local function TalentEnter(self)
+    if not GameTooltip then return end
+    PlaceTalentTip(self)
+    C_Timer.After(0, function()
+        if GameTooltip:IsShown() and GameTooltip:GetOwner() == self then PlaceTalentTip(self) end
+    end)
 end
 local function TalentLeave() if GameTooltip then GameTooltip:Hide() end end
 local function Talent(i)

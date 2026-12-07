@@ -224,7 +224,7 @@ check(c.eval("PR.MinimapTooltipText()") == "You are %s%s|r" % (hexc(me.grade), m
 # the paper doll's arrows), and the panel colours that row with the check's grade, the one the score, the phrase's
 # tooltip and the rules read. Walked for every player with a panel: Borin, Cira and yourself.
 BAR_RGB = {"good": (0.50, 0.74, 0.29), "warn": (0.90, 0.72, 0.20), "bad": (0.80, 0.22, 0.18)}
-NEUTRAL_RGB = (0.224, 0.263, 0.29)
+NEUTRAL_RGB = (0.541, 0.6, 0.643)
 TEXT_RGB = {k: tuple(round(x, 2) for x in v.values()) for k, v in g.PR.GRADE_TEXT.items()}
 bad_rows = []
 seen_ids = set()
