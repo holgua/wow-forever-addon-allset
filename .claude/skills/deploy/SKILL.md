@@ -110,6 +110,16 @@ gh api 'repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/runs
 
 Take the run created after the dispatch and look again every minute or two until it ends. **Refused or red:** read the failed step's `::error::` line (`gh api repos/holgua/wow-forever-addon-allset/actions/runs/<id>/jobs`, then the job's log), quote it to Holger in one line, tell the coordinator the queue is free, and stop. Never dispatch again with another version, never re-tag, never edit `release.yml`. Green: the run tagged the target and started a second Release run on the tag, which builds and uploads the zip to GitHub Releases. Then `ready <target> --live /tmp/deploy/live.json --download`, every 2 minutes for up to 15 minutes, until it has no problems (its `## <target>` heading says "The same as <played>"); then tell the coordinator the queue is free. Still failing after 15 minutes: tell Holger what `ready` says and stop. The target is on GitHub now and stays (versions only go up); a later run deploys it without promoting again.
 
+Then the install scripts on real macOS and Windows (Holger, 7 Dec 2026: after every release they run on Linux machines only, the real ones before each beta or stable version). Start the **Install scripts** workflow on `main` and go on with step 8 while it runs:
+
+```
+gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/install-scripts.yml/dispatches -f ref=main
+gh api 'repos/holgua/wow-forever-addon-allset/actions/workflows/install-scripts.yml/runs?event=workflow_dispatch&per_page=3' \
+  --jq '.workflow_runs[] | [.id, .created_at, .status, .conclusion] | @tsv'
+```
+
+Look at the run created after the dispatch every few minutes, for up to 45 minutes (a Mac can wait long for a free machine; **Retry when no runner** reruns a job that got none). Green: say so in the final reply. Red: quote its `FAIL` lines (the failed job's log) to Holger in one line; it doesn't stop the deployment, since CurseForge players don't use the install scripts, and the fix is the next alpha.
+
 ## 8. Upload the file
 
 Note the time, then:

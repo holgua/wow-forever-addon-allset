@@ -1,7 +1,14 @@
-# Runs the install scripts in scripts/install on real macOS, Linux and Windows machines against a
-# mock WoW Forever folder (scripts/install/tests): fresh install, already up to date, replacing an
-# older version, no internet, AddOns folder not writable, WoW not found, and run from a folder with
-# spaces and an apostrophe in its name.
+# Runs the install scripts in scripts/install against a mock WoW Forever folder (scripts/install/tests): fresh
+# install, already up to date, replacing an older version, no internet, AddOns folder not writable, WoW not found,
+# and run from a folder with spaces and an apostrophe in its name.
+#
+# Linux first (Holger, 7 Dec 2026: "Do on linux whatever we can. Run on mac and win only the minimum"). Every run
+# checks all three scripts on Linux machines: the Linux script, the macOS script with bash, and the Windows script's
+# PowerShell part with pwsh. That is all of each script's logic and takes about a minute. Real macOS and Windows
+# machines run only when the scripts or this workflow change, and when started by hand (before every beta or stable
+# version, see docs/RELEASING.md): only they check the macOS paths (/Applications, /Volumes), the BSD tools (curl,
+# unzip, mktemp, pgrep), macOS's bash 3.2, cmd.exe starting the script, icacls and drive letters. Until 7 Dec 2026
+# the macOS and Windows jobs ran after every release too: about 13 minutes each on a Mac, often waiting for a free one.
 name: Install scripts
 
 on:
@@ -59,9 +66,26 @@ jobs:
           done
           echo "::error::AllSet-$tag-forever.zip didn't appear within 15 minutes."; exit 1
 
-  macos:
+  macos-script-on-linux:
     needs: release
     if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/install/tests/test-unix.sh scripts/install/install-allset-macos.sh
+
+  windows-script-on-linux:
+    needs: release
+    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: pwsh
+        run: ./scripts/install/tests/test-windows.ps1
+
+  # Real macOS and Windows: only on a change to the scripts or this workflow, and by hand.
+  macos:
+    if: github.event_name != 'workflow_run'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,8 +112,7 @@ jobs:
           grep 'more than one place' err.txt
 
   windows:
-    needs: release
-    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
+    if: github.event_name != 'workflow_run'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
