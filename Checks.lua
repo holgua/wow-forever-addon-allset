@@ -22,6 +22,9 @@ local _, ns = ...
 local PR = ns.PR
 
 local NONE = "none"
+-- A check that doesn't count yet at this player's level (Holger, 7 Dec 2026: a level 6 with nothing graded showed Born
+-- ready): no grade (false, the panel draws the row grey), but the score stays below 100 (PR.CheckWaits)
+local NOT_YET = {}
 -- Potions and buff food are graded from level 10 (Holger, 7 Dec 2026): below it almost no player carries any, and
 -- "0 left" in red pulled every new player's phrase down. The details panel draws their bars grey below it.
 PR.POTIONS_FROM = 10
@@ -78,17 +81,16 @@ PR.CHECKS = {
     -- Talents: unspent points from level 10 (the first point comes then)
     { id = "talents", key = "Unspent talent points", weight = 10, judge = function(guid)
         local level = Level()
-        if level and level < PR.TALENT_LEVEL then return false end
+        if level and level < PR.TALENT_LEVEL then return NOT_YET end
         local n = PR.HasRow(guid, "unspentTalentPoints") and PR.Row(guid, "unspentTalentPoints")
         if type(n) ~= "number" then return nil end
         return G("unspent", n)
     end },
     -- Spells to learn: red when spells came in after the last class trainer visit, green with none to learn; spells
-    -- the player left out are their choice: no word. No visit seen yet (seen false): no word either (Holger, 7 Dec
-    -- 2026: as unknown it held the score below 100, so a player AllSet never saw at a trainer could never be Born ready)
+    -- the player left out are their choice: no word. No visit seen yet: unknown, so the score stays below 100 (Holger's
+    -- pick, 7 Dec 2026: Born ready needs every row to count)
     { id = "spells", key = "Spells to learn", weight = 5, judge = function(guid)
         local t = PR.Row(guid, "trainer")
-        if t and t.seen == false then return NONE end
         if not (t and t.known) then return nil end
         if t.new then return G("trainer", true) end
         return G("spells", t.count) or NONE
@@ -104,7 +106,7 @@ PR.CHECKS = {
     { id = "buffFood", key = "Buff food", weight = 10, judge = function(guid)
         local food = Food()
         if not food then return nil end
-        if Low() then return false end
+        if Low() then return NOT_YET end
         return G("supply", food.buff)
     end },
     { id = "drinks", key = "Drinks", weight = 10, judge = function(guid)
@@ -116,13 +118,14 @@ PR.CHECKS = {
     { id = "healthPotions", key = "Healing potions", weight = 10, judge = function(guid)
         local food = Food()
         if not food then return nil end
-        if Low() then return false end
+        if Low() then return NOT_YET end
         return G("potions", food.healthPotions)
     end },
     { id = "manaPotions", key = "Mana potions", weight = 5, judge = function(guid)
         local food = Food()
         if not food then return nil end
-        if not food.manaPotions or Low() then return false end
+        if not food.manaPotions then return false end
+        if Low() then return NOT_YET end
         return G("potions", food.manaPotions)
     end },
     -- Pet food, for a hunter with a pet out: the food's edges
@@ -136,10 +139,11 @@ PR.CHECKS = {
     -- The class reagent, once the class has learned what needs it and reached the level it counts from
     { id = "reagents", weight = 10, judge = function(guid)
         local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-        if not def or PR.ReagentBelowLevel(guid, def) then return false end
+        if not def then return false end
+        if PR.ReagentBelowLevel(guid, def) then return NOT_YET end
         local r = PR.Row(guid, "reagents")
         if not (type(r) == "table" and r.known) or r.newer then return nil end
-        if not r.learned then return false end
+        if not r.learned then return NOT_YET end
         return G("reagent", r.count)
     end },
     -- Equipment: the whole character's Condition (Wear.lua), red below the durability rule's minimum
@@ -210,7 +214,15 @@ function PR.CheckGrade(guid, id)
     if not (PR.Grade and guid and BY_ID[id]) then return nil end
     local g = Grades(guid)[id]
     if g == UNKNOWN then return nil end
+    if g == NOT_YET then return false end
     return g
+end
+
+-- Whether a check doesn't count yet at this player's level (its grade is false, its row grey): talents and the
+-- potions and buff food below level 10, the class reagent before it counts; the readiness score stays below 100
+function PR.CheckWaits(guid, id)
+    if not (PR.Grade and guid and BY_ID[id]) then return false end
+    return Grades(guid)[id] == NOT_YET
 end
 
 -- Forget the worked-out grades (tests that change the cache by hand, without a write)
