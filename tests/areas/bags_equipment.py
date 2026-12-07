@@ -74,11 +74,6 @@ check(V(w34.facts(LEAD), "Bags/Normal bags") == "20 of 36 free (56%)", "a check 
 # Percentages: never 0% while a slot is free, never 100% while one is taken
 pct = w34.g(LEAD).PR.Percent
 check((pct(1, 200), pct(199, 200), pct(0, 16), pct(16, 16)) == (1, 99, 0, 100), "percentages are honest at the edges")
-# An AllSet without the bags item
-w35 = World(party()[:3])
-w35.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'space' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w35.check(LEAD)
-check(V(w35.open(LEAD, "Borin Stonehand"), "Bags/Normal bags") == "Unknown, older AllSet", "an AllSet without bags: Unknown, older AllSet")
 
 # 36. Equipment: every equipped item with its item ID and item level, one row per player, and each slot's durability in
 # 5% steps inline (Holger, 6 Dec 2026); Condition judged on the checker (at least 30% by default)
@@ -328,8 +323,6 @@ check(not gb37.PR.ITEM_BY_NAME.durability.decode("unknown").known and words(w37.
 w38 = World(party()[:3])
 w38.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'equipment' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w38.check(LEAD)
-check(V(w38.open(LEAD, "Borin Stonehand"), "Equipment/Equipped items") == "Unknown, older AllSet",
-      "an AllSet without equipment (0.36 and older): Unknown, older AllSet")
 check(w38.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without equipment is not judged on durability")
 # Rounding: never 0% while something is left, never 100% while something is missing
 pct = w38.g(LEAD).PR.Percent
@@ -573,8 +566,7 @@ check((V(w40c.open(LEAD, "Dax Ironfoot"), "Reagents/Count"), V(w40c.open(LEAD, "
 w40d = World(reagent_party()[:2])
 w40d.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'reagents' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w40d.check(LEAD)
-check(V(w40d.open(LEAD, "Borin Stonehand"), "Reagents/Count") == "Unknown, older AllSet" and w40d.look(LEAD, "Borin Stonehand") == "installed",
-      "an AllSet without reagents: Unknown, older AllSet, not judged")
+check(w40d.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without reagents is not judged on them")
 
 # 40b. Readiness follows Condition (Holger, 5 Dec 2026, "Condition over Durability"): the rule reads the same Condition
 # the details panel shows, nobody's panel open. Borin, level 40, in level 20 gear fully repaired: every item Old, red,

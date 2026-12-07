@@ -294,11 +294,7 @@ check(fg.startswith("Consumables: Buff food = Unknown, the game didn't say · ne
 w43 = World(party()[:3])
 w43.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'food' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
 w43.check(LEAD)
-_older = ("Consumables: Buff food = Unknown, older AllSet; Plain food = Unknown, older AllSet; Health potions = Unknown, "
-          "older AllSet; Healthstones = Unknown, older AllSet")
-check(G(w43.open(LEAD, "Borin Stonehand"), "Consumables") == _older, "an AllSet without food: Unknown, older AllSet")
-fg = next(x for x in facts_of(w43, LEAD, "Borin Stonehand")["groups"] if x.startswith("Consumables"))
-check(fg == _older, "facts: older AllSet: " + fg)
+w43.open(LEAD, "Borin Stonehand")
 check(w43.details(LEAD)["rows"].get("Consumables/Buff food") == "Unknown, older AllSet",
       "details panel: an AllSet without the food row: Unknown, older AllSet")
 
@@ -382,13 +378,7 @@ w45.check(LEAD)
 check(G(w45.open(LEAD, "Dax Ironfoot"), "Consumables") == _dax_food + "; Pet food = Unknown, the game didn't say", "no pet API: unknown")
 fg = next(x for x in facts_of(w45, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(re.search(r"Pet food = Unknown, the game didn't say · network, \d+ s ago$", fg) is not None, "facts: " + fg)
-w46 = World(pet_party())
-w46.clients["Dax Ironfoot"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'petFood' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w46.check(LEAD)
-check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == _dax_food + "; Pet food = Unknown, older AllSet",
-      "an AllSet without pet food: unknown, older AllSet")
-fg = next(x for x in facts_of(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
-check(fg.endswith("; Pet food = Unknown, older AllSet"), "facts: older AllSet: " + fg)
+# (an AllSet without an item, pet food too: one path for every item, cache_tests.py "row status" and the food row above)
 
 # Only buff food counts (Holger, 7 Dec 2026: "we will, from now on, only count buff foods. nothing else. readiness is
 # about being able to get buffed by food"): plain food has no row, no check and no rule; 20 plain food and no buff food

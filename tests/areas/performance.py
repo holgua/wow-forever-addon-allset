@@ -195,14 +195,3 @@ w.g("Cira Moonwhisper").FPS = 45
 w.run(18)
 t = w.hover(LEAD, "System/Framerate", 0)
 check(t is not None and t[0][3] == "Max  45 fps", "perf: the shown player's new framerate reaches the open panel: %r" % (t,))
-
-# An AllSet without the two items (older): Unknown, older AllSet in their place
-p = party()[:2]
-w = World(p)
-w.clients[B].execute("for i = #AllSet.ITEMS, 1, -1 do local n = AllSet.ITEMS[i].name; "
-                     "if n == 'framerate' or n == 'network' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
-w.check(LEAD); w.run(5)
-w.open(LEAD, B)
-d = w.details(LEAD)
-check(d["rows"]["System/Framerate"] == "Unknown, older AllSet" and d["rows"]["System/Network"] == "Unknown, older AllSet",
-      "perf: an AllSet that doesn't send them: Unknown, older AllSet: %r" % d["groups"][0])
