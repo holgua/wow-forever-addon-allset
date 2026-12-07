@@ -363,6 +363,29 @@ with tempfile.TemporaryDirectory() as _d:
           == ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"],
           "curseforge: only the screenshots the run took are staged, by their time")
 
+# The self test the deployment asks for: run on the version's code (Holger, 7 Dec 2026). The number decides, so a run on
+# 193-alpha counts for 193-beta and 193, promoted from it; another number, or no run, doesn't
+with tempfile.TemporaryDirectory() as _d:
+    _saved = os.path.join(_d, "AllSet.lua")
+    with open(_saved, "w") as _f:
+        _f.write(saved_variables_text({"AllSetSelfTest": {
+            "header": {"allset": "193-alpha", "date": "2026-12-07 15:10:00"}, "screens": []}}))
+    _ok = [cc.played(_saved, v)[0] for v in ("193-alpha", "193-beta", "193", "194-alpha", "192-beta", "0.193-alpha")]
+    check(_ok == [True, True, True, False, False, False],
+          "curseforge: a self test on 193-alpha counts for 193-alpha, 193-beta and 193, not another number: %s" % _ok)
+    check("not on 194-alpha's code" in cc.played(_saved, "194-alpha")[1]
+          and "193-alpha" in cc.played(_saved, "194-alpha")[1],
+          "curseforge: a self test on another version says which version it ran on: %s" % cc.played(_saved, "194-alpha")[1])
+    import contextlib
+    with contextlib.redirect_stdout(io.StringIO()):
+        _codes = (cc.main(["--played", _saved, "193-beta"]), cc.main(["--played", _saved, "194-alpha"]))
+    check(_codes == (0, 1),
+          "curseforge: --played exits 0 for the version's code, 1 otherwise")
+    with open(_saved, "w") as _f:
+        _f.write(saved_variables_text({"Other": {}}))
+    check(cc.played(_saved, "193-alpha")[0] is False and "no self test run" in cc.played(_saved, "193-alpha")[1],
+          "curseforge: no self test run in the saved variables is refused")
+
 # read_live.js turns the console's relation type numbers (seen 6 Dec 2026: Pawn and Questie as 2) into the names
 # page.json uses, so the diff compares them instead of stopping
 with open(os.path.join(REPO, "curseforge", "read_live.js"), encoding="utf-8") as _f:
