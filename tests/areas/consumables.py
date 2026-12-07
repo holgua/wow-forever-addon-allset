@@ -27,7 +27,7 @@ w41.run(4)
 w41.check(LEAD)
 answer = next(m for s_, m, _ in w41.sent if is_answer(m) and s_ == "Borin Stonehand")
 check("food" in fps_of(answer), "food: its fingerprint travels in the answer: " + answer)
-check(food_counts(w41, LEAD, "Borin Stonehand") == "3,10,-,0,-" and food_counts(w41, LEAD, "Cira Moonwhisper") == "0,16,14,0,0",
+check(food_counts(w41, LEAD, "Borin Stonehand") == "3,-,0,-" and food_counts(w41, LEAD, "Cira Moonwhisper") == "0,14,0,0",
       "food: one row per player, buff food, plain food, drinks; '-' for no mana: %r"
       % [food_row(w41, "Borin Stonehand"), food_row(w41, "Cira Moonwhisper")])
 check(w41.look(LEAD, "Borin Stonehand") != "notready", "food and drink make nobody not ready")
@@ -72,20 +72,16 @@ check([kind_letter(m) for m in sent] == ["F", "I"] and is_kind(sent[-1], "I", "f
       and wire(sent[-1])[1]["part"] == "1/1" and wire(sent[-1])[1]["value"] == "0_b:15:3,f:1:20,f:15:4,h:1:5:80",
       "eating: one F message and the row right after it, nobody asks: %r" % sent)
 facts_of(w41, LEAD, "Borin Stonehand")
-check(food_counts(w41, LEAD, "Borin Stonehand") == "3,4,-,0,-", "eating: the leader counts the new row")
 check(len(w41.prints(LEAD)) == prints, "eating writes no chat line")
 
-# A level-up: food that was fine is now too low (cornbread, level 15, at level 31). The row carries raw numbers, so it
-# doesn't change: the leader's rules count again with the new level (Holger, 5 Dec 2026: "send the raw numbers")
+# A level-up: the row carries raw numbers, so it doesn't change and nothing is sent (Holger, 5 Dec 2026: "send the
+# raw numbers"); the leader's rules count again with the new level
 w41.now += 40; w41.run(0)
 start = len(w41.sent)
 w41.members[1]["level"] = 31
 w41.sync_roster(frames=False)
 w41.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 31); w41.run(2)
 w41.open(LEAD, "Borin Stonehand")                     # the panel reads the game's view of him right before it draws
-check(food_counts(w41, LEAD, "Borin Stonehand") == "3,0,-,0,-",
-      "level-up: plain food below the window no longer counts, buff food still does: %r"
-      % food_counts(w41, LEAD, "Borin Stonehand"))
 check(not any(is_kind(m, "I", "food") or (is_kind(m, "F") and "food" in fps_of(m)) for _, m, _ in w41.sent[start:]),
       "level-up: no new food row, the leader applies the limits to the row it holds")
 
@@ -95,12 +91,12 @@ gc41.ITEM_DB[1205].late = True
 gc41.CONTENTS[1][8] = w41.clients["Cira Moonwhisper"].table_from([1205, 6])
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
-check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,16,14,0,0" and 1205 in list(gc41.LOAD_REQUESTS.values()),
+check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,14,0,0" and 1205 in list(gc41.LOAD_REQUESTS.values()),
       "an item not loaded yet is left out and asked for: %r" % food_row(w41, "Cira Moonwhisper"))
 gc41.ITEM_DB[1205].late = None
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 1205, True); w41.run(2)
-check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,16,20,0,0", "once loaded, it counts: %r" % food_row(w41, "Cira Moonwhisper"))
+check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,20,0,0", "once loaded, it counts: %r" % food_row(w41, "Cira Moonwhisper"))
 start = len(w41.sent)
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", 4540, True); w41.run(2)
@@ -111,17 +107,17 @@ check(len(news(w41.sent[start:])) == 0, "an item load with nothing waiting reads
 gc41.ITEM_DB[3770].noUse = True
 gc41.CONTENTS[1][9] = w41.clients["Cira Moonwhisper"].table_from([3770, 5])
 gc41.PR.RefreshOwnRows("food")
-check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,16,20,0,0" and gc41.PR.FoodPending()
+check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,20,0,0" and gc41.PR.FoodPending()
       and 3770 in list(gc41.LOAD_REQUESTS.values()),
       "food: no \"Use:\" line yet: left out, asked for again: %r" % own_food_counts(w41.clients["Cira Moonwhisper"]))
 gc41.ITEM_DB[3770].noUse = None
 gc41.PR.RefreshOwnRows("food")
-check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,21,20,0,0", "food: Mutton Chop counts once its \"Use:\" line is there: %r"
+check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,20,0,0", "food: Mutton Chop counts once its \"Use:\" line is there: %r"
       % own_food_counts(w41.clients["Cira Moonwhisper"]))
 # Boiled Clams (level 1) is buff food: it counts at any level (Holger, 3 Dec 2026), at 19 as at 10
 gc41.CONTENTS[1][10] = w41.clients["Cira Moonwhisper"].table_from([5525, 3])
 gc41.PR.RefreshOwnRows("food")
-check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "3,21,20,0,0", "food: Boiled Clams (level 1) counts as buff food at 19: %r"
+check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "3,20,0,0", "food: Boiled Clams (level 1) counts as buff food at 19: %r"
       % own_food_counts(w41.clients["Cira Moonwhisper"]))
 orig_level = gc41.UnitLevel
 gc41.UnitLevel = w41.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 10 end return 1 end")
@@ -138,7 +134,7 @@ check(not gc41.PR.FoodPending(), "food: an item that restores nothing stops bein
 gc41.CONTENTS[1][9] = None; gc41.CONTENTS[1][10] = None; gc41.CONTENTS[1][11] = None
 gc41.UnitLevel = orig_level
 gc41.PR.RefreshOwnRows("food")
-check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,16,20,0,0", "food: back as before")
+check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,20,0,0", "food: back as before")
 
 # Health and mana potions (Holger, 3 Dec 2026): Consumable > Potion items whose "Use:" line restores health or mana, at
 # least 10% of the player's maximum health or mana (4 Dec 2026), counted in the food row. Cira is a level 19 druid,
@@ -152,7 +148,7 @@ for _ in range(3):                                   # the potions that restore 
     gc41.PR.RefreshOwnRows("food")
 gc41.NOW = gc41.NOW + 60                             # ... once 60 s have passed
 gc41.PR.RefreshOwnRows("food")
-check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,16,20,9,3",
+check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,20,9,3",
       "potions: 3 Healing Potions (level 12), 5 Lesser Healing Potions (level 3, 160 of 895 health, 18%%) and a "
       "Rejuvenation Potion are health potions, 2 Minor Mana Potions and the "
       "Rejuvenation Potion mana potions; a Greater one (21) too high; Swiftness, "
@@ -165,7 +161,7 @@ for slot_, item_ in _potions.items():
     gc41.CONTENTS[0][slot_] = _cc.table_from(item_)
 w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
-check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,16,20,9,3", "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
+check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,20,9,3", "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
 gl41 = w41.g(LEAD)
 gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
@@ -181,7 +177,7 @@ check(re.search(r"; Health potions = 5 \(level 3, restores 160 health\), 1 \(lev
 for slot_ in _potions:
     gc41.CONTENTS[0][slot_] = None
 gc41.PR.RefreshOwnRows("food")
-check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,16,20,0,0", "potions: back as before")
+check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,20,0,0", "potions: back as before")
 
 # The game hides the mana value (secret): the class decides
 gb41.MANA_SECRET = True
@@ -202,7 +198,7 @@ _lvl = w_de.clients["Cira Moonwhisper"].eval("function(l) return function(u) if 
                                               "return 1 end end")
 g_de.UnitLevel = _lvl(10)
 g_de.PR.RefreshOwnRows("food")
-check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "0,6,8,2,0",
+check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "0,8,2,0",
       "German client at level 10: Zähes Brot is plain food, frisches Wasser a drink, Schwacher Heiltrank a health "
       "potion, a Healthstone filed as a potion none (by its item ID, whatever its German name): %r" % own_food_counts(w_de.clients["Cira Moonwhisper"]))
 check(sorted(k for k, _ in w_de.g("Cira Moonwhisper").AllSet.HEALTHSTONES.items()) ==
@@ -210,13 +206,13 @@ check(sorted(k for k, _ in w_de.g("Cira Moonwhisper").AllSet.HEALTHSTONES.items(
       "Healthstones: every rank and both Improved Healthstone versions, by item ID")
 g_de.UnitLevel = _lvl(45)
 g_de.PR.RefreshOwnRows("food")
-check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "3,0,12,0,4",
+check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "3,12,0,4",
       "German client at level 45: Muschelette Surprise (\"werdet Ihr satt\") is buff food, Sprudelwasser a drink, "
       "Großer Manatrank a mana potion (\"Stellt ... Mana wieder her\"): %r" % own_food_counts(w_de.clients["Cira Moonwhisper"]))
 g_de.UnitLevel = _lvl(10)
 w_de.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", True, False); w_de.run(4)
 w_de.check(LEAD)
-check(food_counts(w_de, LEAD, "Cira Moonwhisper") == "0,6,8,2,0",
+check(food_counts(w_de, LEAD, "Cira Moonwhisper") == "0,8,2,0",
       "German client: the leader counts the same from the row on the wire: %r"
       % food_row(w_de, "Cira Moonwhisper"))
 _o = w_de.open(LEAD, "Cira Moonwhisper")
@@ -237,16 +233,16 @@ g_mp.ITEM_DB[3385].noUse = True
 w_mp.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w_mp.run(1.5)   # login: the bags are read
 for id_ in (4540, 2288, 118):                            # other items loading: each one reads the bags again
     w_mp.fire("Cira Moonwhisper", "ITEM_DATA_LOAD_RESULT", id_, True); w_mp.run(1.5)
-check(own_food_counts(w_mp.clients["Cira Moonwhisper"]) == "0,0,0,0,0" and g_mp.PR.FoodPending(),
+check(own_food_counts(w_mp.clients["Cira Moonwhisper"]) == "0,0,0,0" and g_mp.PR.FoodPending(),
       "German Geringer Manatrank without its \"Use:\" text yet: not counted, still waiting: %r" % own_food_counts(w_mp.clients["Cira Moonwhisper"]))
 g_mp.ITEM_DB[3385].noUse = None                          # the text arrives, with no event of its own
 w_mp.run(40)
-check(own_food_counts(w_mp.clients["Cira Moonwhisper"]) == "0,0,0,0,2" and g_mp.PR.OwnRow("foodList").value == "3385:2:m:14:320"
+check(own_food_counts(w_mp.clients["Cira Moonwhisper"]) == "0,0,0,2" and g_mp.PR.OwnRow("foodList").value == "3385:2:m:14:320"
       and not g_mp.PR.FoodPending(),
       "German Geringer Manatrank: counted once its text is there, read again by itself (\"Stellt 280 bis 360 Punkt(e) "
       "Mana wieder her\", 320 of 1000 mana): %r %r" % (own_food_counts(w_mp.clients["Cira Moonwhisper"]), g_mp.PR.OwnRow("foodList").value))
 w_mp.check(LEAD)
-check(food_counts(w_mp, LEAD, "Cira Moonwhisper") == "0,0,0,0,2", "German mana potions: the leader hears 2: %r"
+check(food_counts(w_mp, LEAD, "Cira Moonwhisper") == "0,0,0,2", "German mana potions: the leader hears 2: %r"
       % food_row(w_mp, "Cira Moonwhisper"))
 # An item whose text never comes: read again every 5 s, given up after 60 s, then no more reads
 g_mp.ITEM_DB[3385].noUse = True
@@ -273,7 +269,7 @@ for _loc in ("enUS", "deDE"):
     g_t = w_t.g("Cira Moonwhisper")
     g_t.PR.RefreshOwnRows("food"); g_t.PR.RefreshOwnRows("foodList")
     check_eq((own_food_counts(w_t.clients["Cira Moonwhisper"]), g_t.PR.OwnRow("foodList").value),
-             ("0,3,0,1,3", "90004:3:f:5,2456:1:hm:5:150,2455:2:m:5:160"),
+             ("0,0,1,3", "90004:3:f:5,2456:1:hm:5:150,2455:2:m:5:160"),
              "tooltips (%s): the muffin is plain food only; Rejuvenation counts by its health range (150 of 895 health, "
              "17%%), Minor Mana Potions by theirs (160 of 1000 mana)" % _loc)
 # No tooltip API, a client in a language without tooltip words (French), an AllSet without the item
@@ -422,7 +418,7 @@ for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
     ws.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 ws.run(4)
 ws.slash(LEAD, ""); ws.run(3.5)
-check(food_counts(ws, LEAD, "Borin Stonehand") == "3,10,-,0,-", "secret: the counts before the fight",
+check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the counts before the fight",
       food_counts(ws, LEAD, "Borin Stonehand"))
 gbs = ws.g("Borin Stonehand")
 ws.clients["Borin Stonehand"].execute("""SAVED_LEVEL = UnitLevel
@@ -434,6 +430,6 @@ ws.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); ws.run(40)
 _sent = [m for s_, m, _ in ws.sent[start:] if s_ == "Borin Stonehand" and ("secret" in m or "?s" in m)]
 check(_sent == [] and not ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld()"),
       "secret: a hidden level neither sends the food row as unknown nor holds it", _sent)
-check(food_counts(ws, LEAD, "Borin Stonehand") == "3,4,-,0,-", "secret: the leader gets the new row during the fight",
+check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the leader gets the new row during the fight",
       food_counts(ws, LEAD, "Borin Stonehand"))
 ws.clients["Borin Stonehand"].execute("UnitLevel = SAVED_LEVEL")

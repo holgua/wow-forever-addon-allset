@@ -406,7 +406,7 @@ function PR.FoodItemFit(guid, e)
                       Known(PR.Get(guid, "game.manaMax")))
 end
 
--- What counts of a player's food row: { known, buff, food, drinks (nil without mana), healthPotions, manaPotions (nil
+-- What counts of a player's food row: { known, buff, drinks (nil without mana), healthPotions, manaPotions (nil
 -- without mana) }, or nil while no food row is held. Worked out again only when the row, the level or a maximum changed
 -- (the panel asks on every redraw); never stored in the cache.
 local foodCounts = {}         -- [guid] = { row, level, healthMax, manaMax, out }
@@ -424,12 +424,11 @@ function PR.FoodCounts(guid)
                           Known(PR.Get(guid, "game.manaMax"))
     local m = foodCounts[guid]
     if m and m.row == row and m.level == level and m.hm == hm and m.mm == mm then return m.out end
-    local out = { known = true, buff = 0, food = 0, drinks = row.mana and 0 or nil, healthPotions = 0,
+    local out = { known = true, buff = 0, drinks = row.mana and 0 or nil, healthPotions = 0,
                   manaPotions = row.mana and 0 or nil }
     for _, e in ipairs(row.entries) do
         if not PR.FoodFit(e, level, hm, mm) then
             if e.buff then out.buff = out.buff + e.count end
-            if e.food then out.food = out.food + e.count end
             if e.drink and out.drinks then out.drinks = out.drinks + e.count end
             if e.health then out.healthPotions = out.healthPotions + e.count end
             if e.mana and out.manaPotions then out.manaPotions = out.manaPotions + e.count end
