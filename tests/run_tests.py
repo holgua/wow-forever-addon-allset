@@ -23,7 +23,7 @@ AREAS = os.path.join(HERE, "areas")
 # The order the results are printed in; files not named here run after them, by name
 ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "consumables", "buttons_tabs",
          "details_panel", "trainer_weapons", "cache_tests", "client_check_tests", "release_notes_tests",
-         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "settings", "budgets_check", "budgets_reload", "budgets_events", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
+         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "janitor_tests", "settings", "budgets_check", "budgets_reload", "budgets_events", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
 # The slow files: 75 of about 2,000 checks, but 51 of a run's 60 s (simulated raids of 40 over minutes of game time;
 # measured 7 Dec 2026). A run with no file names skips them on Claude's and a developer's machine unless the change
 # touches what they measure (SLOW_TRIGGERS); with --all, on GitHub (CI is set) and for --coverage they always run.
@@ -35,7 +35,7 @@ SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lu
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
                  "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in SLOW]
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
-              "selftest_report_tests", "curseforge_tests"]
+              "selftest_report_tests", "curseforge_tests", "janitor_tests"]
 
 
 def files():
@@ -74,7 +74,7 @@ DOCS_ONLY = ["repo_checks", "curseforge_tests", "changelog"]
 SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "version_tests",
                 "curseforge_cards.py": "curseforge_tests", "curseforge_page.py": "curseforge_tests",
                 "client_check.py": "client_check_tests", "tests_changed.py": "tests_changed_tests",
-                "selftest_report.py": "selftest_report_tests"}
+                "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests"}
 
 
 def docs_only_files(changed):

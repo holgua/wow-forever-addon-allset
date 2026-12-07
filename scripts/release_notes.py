@@ -25,6 +25,9 @@ CHANGES = os.path.join(ROOT, "changes")
 MARKER = "Notes: reread"
 NAME = re.compile(r"^(\d+)-[a-z0-9]+(?:-[a-z0-9]+)*\.md$|^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md$")
 NOTHING = "- No change for players."
+# The code janitor's lines (.claude/skills/code-janitor/SKILL.md): in CHANGELOG.md for the developer, but in the game's
+# changelog window only as "No change for players.", which the window leaves out (Holger, 7 Dec 2026)
+JANITOR = "Code janitor"
 
 
 def is_fragment(name):
@@ -94,7 +97,8 @@ LUA = "Changelog.lua"
 
 def entries(changelog):
     """The versions in CHANGELOG.md, newest first: [(version, [(headline, text)])]. Every line under a version is one
-    entry; a "**Headline.**" at its start is its headline ("" without one). Markdown marks are taken out."""
+    entry; a "**Headline.**" at its start is its headline ("" without one). Markdown marks are taken out. The code
+    janitor's lines ("**Code janitor...**") are one "No change for players." per version."""
     out = []
     for m in re.finditer(r"^## (\S+)[ \t]*\n(.*?)(?=^## |\Z)", changelog, re.S | re.M):
         items = []
@@ -108,6 +112,10 @@ def entries(changelog):
             h = re.match(r"\*\*(.+?)\*\*\s*(.*)$", line)
             if h:
                 head, line = h.group(1).strip(), h.group(2).strip()
+            if head.startswith(JANITOR):
+                if ("", NOTHING[2:]) not in items:
+                    items.append(("", NOTHING[2:]))
+                continue
             items.append((plain(head), plain(line)))
         out.append((m.group(1), items))
     return out
