@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the talent window (Holger, 4 Dec 2026, his pick A of three mockups: the game's talent window). Clicking
 -- the Unspent talent points row in the details panel's Talents group opens it
 -- beside the panel, right of its side tabs: that

@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the window the details panel is made of, in the game's own window (ButtonFrameTemplate) with the character
 -- windows' header. Each category is a header plate like the character window's stat groups, its name centred, always
 -- open, nothing to click; keys on the left in gold, values right-aligned, every other row on a faint stripe. The

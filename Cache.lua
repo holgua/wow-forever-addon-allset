@@ -1,3 +1,4 @@
+-- Layer: cache
 -- AllSet: the cache. Every value the panels, chat lines and rules use is read from here,
 -- for every player in the group, yourself included. Nothing else holds a value the UI shows.
 --

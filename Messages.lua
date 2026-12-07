@@ -1,3 +1,4 @@
+-- Layer: network
 -- AllSet: the one place that defines the hidden add-on messages (prefix "AllSet", protocol 3).
 --
 -- Every message AllSet sends is built by PR.Encode and every message it hears is read by PR.Decode,

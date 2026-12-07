@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: readiness, the rules layer's one word on a whole player (Holger, 6 Dec 2026; proposal and model B:
 -- https://claude.ai/artifact/5WnfQofdTRGPgtKaazr29b). A score from 0 to 100 out of the grades the details panel
 -- already colours (Grades.lua), and the phrase that says it. The phrase is shown in the details panel's header, in

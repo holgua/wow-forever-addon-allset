@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the changelog, newest version first, for the changelog window. Written by
 -- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.
 -- PR.CHANGELOG = { { version, { { headline ("" without one), text }, ... } }, ... }

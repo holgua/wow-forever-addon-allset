@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: the rules, and the one place that defines the rules AllSet ships with.
 --
 -- AllSet works in layers. Retrieving: each player's AllSet reads its own client and reports it

@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: the quest log and the quests turned in, read on this client and decoded on every other: the quests and
 -- questList rows (Holger, 7 Dec 2026: a leader at a quest giver sees who has turned in and who still has a quest to
 -- turn in). Only quest IDs and levels travel, the same in every language: each client names a quest in its own

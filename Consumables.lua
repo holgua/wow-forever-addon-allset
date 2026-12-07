@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: consumables, read on this client and decoded on every other: the reagents row (the class reagent),
 -- food and foodList (food, drinks and potions from the tooltips) and petFood (a hunter's pet). Schema: Items.lua.
 local _, ns = ...

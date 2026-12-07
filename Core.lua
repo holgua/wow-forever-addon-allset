@@ -1,3 +1,4 @@
+-- Layer: wiring
 -- AllSet: who has AllSet, the roster, what the game shows about each player, the check, chat lines and commands
 local ADDON, ns = ...
 local PR = ns.PR

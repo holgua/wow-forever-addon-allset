@@ -1,3 +1,4 @@
+-- Layer: shared
 -- AllSet: static game data AllSet ships with, Classic's where WoW Forever's isn't checked yet: weapon skills,
 -- weapon masters, class reagents, Healthstones, equip locations. Read by the readers, the rules and the panels.
 local _, ns = ...

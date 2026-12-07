@@ -1,3 +1,4 @@
+-- Layer: network
 -- AllSet: the watch (Holger, 6 Dec 2026: "one player looks at the status panel of another player: they want to see
 -- changes instantly"). A client whose details panel shows another player says so in a W message (Messages.lua); that
 -- player's AllSet then sends its changes within 2 s instead of 30 s (Core.lua, PR.SendChangesSoon) and the rows right

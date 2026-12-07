@@ -1,3 +1,4 @@
+-- Layer: network
 -- AllSet: the row sync. Decides which rows of the group table (Items.lua) this client asks for and which it keeps,
 -- and puts them into the cache (Cache.lua: PR.PutRow, PR.SetHeard, PR.ClearRow). The cache stores; this file decides.
 --

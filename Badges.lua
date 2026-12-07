@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: one badge per player on the game's raid-style group frames, round, right below the frame's role icon and the
 -- same size, in the gold ring the role icon has (Holger, 5 Dec 2026, variant B). AllSet's painted icons:
 --   installed: the AllSet icon, thumbs-up on green      not ready: thumbs-down on yellow

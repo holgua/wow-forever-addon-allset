@@ -66,6 +66,8 @@ _rt = _lua51.LuaRuntime()
 _rt.execute("ns = { PR = {} }")
 _rt.execute("local f = assert(loadstring(...)); f('AllSet', ns)", rn.lua(LOG2))
 _cl = _rt.eval("ns.PR.CHANGELOG")
+check(rn.lua(LOG2).startswith("-- Layer: presentation\n"),
+      "release notes: Changelog.lua starts with its layer line (tests/areas/layers.py)")
 check(len(_cl) == 3 and _cl[1][1] == "0.3-alpha" and _cl[1][2][1][1] == "Bag window." and _cl[1][2][2][2] == "A plain line, 50% of 1 || 2."
       and _cl[2][2][1][2] == "No changes for players. Inside, \"quotes\" and a back\\slash." and _cl[3][1] == "0.1",
       "release notes: Changelog.lua loads in Lua and holds every version and line, \"|\" doubled for the game's font")

@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the bag window (Holger, 4 Dec 2026). A click on a row in the details panel's Bags group opens it beside the
 -- panel, right of its side tabs: that player's bags of that row's type, the normal bags for "Bags", the bags of one
 -- special type for its row ("Reagent Bag"), each bag with its name in its quality colour, "2 / 16 free" and its slots

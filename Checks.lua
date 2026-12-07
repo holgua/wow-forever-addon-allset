@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: the checks, the one place that judges a player (Holger's architecture decision, 7 Dec 2026: "only one single
 -- source of truth on how we rate and grade and check, because we can't show different results in different areas of
 -- the UI"; diagram: /mnt/project-files/readiness-hover-review/architecture.png). One entry per graded row of the details

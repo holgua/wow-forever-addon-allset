@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: talents, read on this client and decoded on every other: the unspentTalentPoints row and the talents
 -- row (the three trees as the game's talent window draws them, for TalentWindow.lua). Schema: Items.lua.
 local _, ns = ...

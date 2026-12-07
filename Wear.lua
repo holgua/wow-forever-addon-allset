@@ -1,3 +1,4 @@
+-- Layer: rules
 -- AllSet: wear & tear, one model for every item and the whole character (review PR 2, 5 Dec 2026). Derived state:
 -- reads only the cache (PR.Row, PR.Get), no game API, and decides no colour. The details panel's doll, its Condition
 -- bar and tooltip, the item tooltips, the Shift charts and the Condition strip all read PR.SlotWear, so they agree by

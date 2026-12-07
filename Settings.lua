@@ -1,3 +1,4 @@
+-- Layer: shared
 -- AllSet: the saved file (AllSetDB). The one place that defines what AllSet saves (PR.SETTINGS) and the only file that
 -- reads or writes AllSetDB. Every other file reads a setting with PR.Setting and changes one with PR.SetSetting.
 --

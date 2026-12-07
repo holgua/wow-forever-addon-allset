@@ -1,3 +1,4 @@
+-- Layer: tools
 -- The rules a screen must meet, in one place: `/allset selftest` applies them in the real game, the visual tests
 -- (tests/visual.py) in the fake client (Holger, 6 Dec 2026: until then the visual tests had their own copy in Python, and
 -- the two had drifted apart). Facts about a text or a bar only: they read nothing from the game and change nothing.

@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: framerate and network, measured on this client (Holger, 7 Dec 2026: the System category's Framerate and
 -- Network rows). A player's AllSet samples its own
 -- framerate every second (GetFramerate) and its world latency every 30 s (GetNetStats: the game itself measures it

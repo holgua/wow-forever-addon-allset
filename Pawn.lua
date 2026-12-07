@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: Pawn upgrades, read on this client through Pawn's globals and decoded on every other: the pawn row.
 -- Schema: Items.lua.
 local _, ns = ...

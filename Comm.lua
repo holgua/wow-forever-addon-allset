@@ -1,3 +1,4 @@
+-- Layer: network
 -- AllSet: hidden add-on messages between group members: the send queue, and what AllSet does with each
 -- message it hears. The message formats are defined in one place, Messages.lua (PR.MESSAGES); every
 -- message here is built with PR.Encode and read with PR.Decode. Unknown types are ignored.

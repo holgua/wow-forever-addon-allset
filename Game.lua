@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: what the game shows about any group member, written into the cache as local rows (Cache.lua).
 -- The only file that reads a member's class, level, role, zone and status from the game, and the names and facts of
 -- the items in their rows.

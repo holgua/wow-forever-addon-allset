@@ -1,3 +1,4 @@
+-- Layer: presentation
 -- AllSet: the details panel, what a player needs to know about one player, without the debug panel's sources, ages,
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,

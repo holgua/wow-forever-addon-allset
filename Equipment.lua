@@ -1,3 +1,4 @@
+-- Layer: game
 -- AllSet: equipment, read on this client and decoded on every other: the equipment row (every equipped item's ID and
 -- item level), the durability row (each slot's durability in 5% steps) and the slots' names. Schema: Items.lua.
 local _, ns = ...
