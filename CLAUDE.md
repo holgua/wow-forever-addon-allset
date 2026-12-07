@@ -56,6 +56,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `SelfTestWindow.lua` | The self test's results window: the counts, the Fails and Skips, the whole run selected to copy. |
 | `ScreenChecks.lua` | The rules a screen must meet (`PR.TextFault`, `PR.BarFault`), one copy for the self test and the visual tests. |
 | `Mouse.lua` | Every hover and click on one list (`PR.Mouse`), and `PR.MouseSweep`, which checks them in the self test and the tests. |
+| `TooltipChecks.lua` | The tooltip checks the hover sweep runs: each tooltip drawn right (inside the screen, nothing cut short or overlapping, clear of what it describes) and saying what its window draws (readiness, counts, bags, AddOns, Framerate and Network, slots). |
 
 There are no libraries. Players are matched by GUID.
 

@@ -58,6 +58,7 @@ local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
 -- Colours come from grades (Grades.lua, the rules layer): the panel turns "good", "warn" and "bad" into a colour and
 -- decides nothing itself. Without grades a bar is neutral grey and a text white: plain state (the layer rule).
 local BAR_COLOR = { good = GREEN, warn = YELLOW, bad = RED }
+PR.GRADE_BAR = BAR_COLOR           -- the tooltip checks read a bar's grade from its colour (TooltipChecks.lua)
 local TEXT_COLOR = { good = GREEN_TEXT, warn = ORANGE_TEXT, bad = RED_TEXT }
 local function Grade(kind, ...) return PR.Grade and PR.Grade(kind, ...) end
 local function BarColor(kind, ...) return BAR_COLOR[Grade(kind, ...)] or NEUTRAL end
@@ -967,6 +968,18 @@ function PR.DetailsTipStamp(tip, guid)
     return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), items and items.updatedAt
 end
 
+-- What the tooltip checks compare a tooltip with its row by (TooltipChecks.lua): readiness, addons, perf, bags, counts
+-- (food, drinks, potions) or slot; nil for one they don't read (talents, spells, weapons, quests, Condition)
+function PR.DetailsTipKind(tip)
+    if tip == READINESS_TIP then return "readiness" end
+    if tip == REQUIRED_TIP then return "addons" end
+    if type(tip) ~= "table" then return nil end
+    if tip.perf then return "perf" end
+    if tip.item == "bagList" then return "bags" end
+    if tip.item == "foodList" then return "counts" end
+    if tip.slot and not tip.item then return "slot" end
+end
+
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
 -- in its quality colour, the item level, then Condition with Durability and Age under it, each in its colour, what
 -- condition is in grey, then the scale.
@@ -1428,6 +1441,7 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
+                            tipKind = function(tip) return PR.DetailsTipKind(tip) end,
                             -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)
                             click = function(tip, guid)
                                 if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then

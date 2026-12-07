@@ -409,9 +409,9 @@ end
 
 -- The tooltip as the game would lay it out: 10 px in from its edges, the first line in a larger font, a double line's
 -- right side against the right edge, at least as wide as SetMinimumWidth; its frames (the scales) anchored to it.
--- Returns the lines as nodes, after placing GameTooltip at the top left of the screen.
+-- Returns the lines as nodes, after placing GameTooltip at the top left of the screen (or its top left at atL, atT).
 local TIP_PAD, TIP_GAP = 10, 2
-function VISUAL_TOOLTIP()
+function VISUAL_TOOLTIP(atL, atT)
     local lines, out = GameTooltip.lines, {}
     local width = rawget(GameTooltip, "minWidth") or 0
     local sizes = {}
@@ -432,8 +432,9 @@ function VISUAL_TOOLTIP()
     end
     GameTooltip.w, GameTooltip.h = width + TIP_PAD * 2, h
     GameTooltip.points = nil
-    RECORD_POINT(GameTooltip, "TOPLEFT", UIParent, "TOPLEFT", 20, -20)
-    local L, T = 20, UIParent.h - 20
+    if atL then RECORD_POINT(GameTooltip, "TOPLEFT", UIParent, "BOTTOMLEFT", atL, atT)
+    else RECORD_POINT(GameTooltip, "TOPLEFT", UIParent, "TOPLEFT", 20, -20) end
+    local L, T = atL or 20, atT or (UIParent.h - 20)
     local y = T - TIP_PAD
     for i, t in ipairs(lines) do
         local size, c, d = sizes[i], GameTooltip.colors[i], GameTooltip.doubles[i]
@@ -456,6 +457,34 @@ function VISUAL_TOOLTIP()
     end
     return out
 end
+-- The tooltip where the game shows it (GameTooltip:Show in the fake client): beside its owner by SetOwner's anchor
+-- (ANCHOR_RIGHT, the default: its bottom left at the owner's top right; ANCHOR_LEFT: its bottom right at the owner's
+-- top left; ANCHOR_TOP: above it, centred; ANCHOR_BOTTOM: below it, centred), kept on the screen as the game keeps it;
+-- each line's place kept for its font string's GetRect (the tooltip checks, TooltipChecks.lua)
+function VISUAL_TOOLTIP_SHOW()
+    VISUAL_TOOLTIP()                            -- its size
+    rects, busy = {}, {}
+    local owner = rawget(GameTooltip, "owner")
+    local o = owner and RECT(owner)
+    local w, h = GameTooltip.w, GameTooltip.h
+    local L, T = 20, UIParent.h - 20
+    if o then
+        local a = rawget(GameTooltip, "anchor") or "ANCHOR_RIGHT"
+        if a == "ANCHOR_TOP" then L, T = (o[1] + o[3]) / 2 - w / 2, o[4] + h
+        elseif a == "ANCHOR_BOTTOM" then L, T = (o[1] + o[3]) / 2 - w / 2, o[2]
+        elseif a == "ANCHOR_LEFT" then L, T = o[1] - w, o[4] + h
+        else L, T = o[3], o[4] + h end
+        L = math.max(0, math.min(L, UIParent.w - w))
+        T = math.min(UIParent.h, math.max(T, h))
+    end
+    local out = {}
+    for _, n in ipairs(VISUAL_TOOLTIP(L, T)) do
+        local i, side = n.name:match("^GameTooltip%.line(%d+)(%a*)$")
+        if i then out[i .. (side ~= "" and side or "left")] = n.rect end
+    end
+    GameTooltip.lineRects = out
+end
+
 -- The tooltip as drawn: its box, its lines, then its frames
 function TOOLTIP_JSON()
     local lines = VISUAL_TOOLTIP()
