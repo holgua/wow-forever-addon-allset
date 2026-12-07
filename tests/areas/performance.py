@@ -156,6 +156,7 @@ p[1]["latency"] = [62, 85, 90, 85, 310]
 p[2]["fps"] = 24
 p[2]["cvars"] = {"useMaxFPSBk": "0"}
 p[2]["latency"] = 500
+p[0]["new_rules"] = True                    # 500 ms is red, so not ready (red means not ready, 7 Dec 2026)
 w = World(p)
 w.slash(LEAD, ""); w.run(3)
 w.open(LEAD, B)

@@ -1160,6 +1160,13 @@ local function DollRow(rows, guid, row)
     local upgrades = up and up.known and up.slots
     local red = RedLimit()
     local sw = PR.SlotWear(guid)
+    -- red only while the items check is red (Checks.lua: red means not ready; its rule switched off, orange)
+    local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
+    local function SlotColor(w, weight)
+        local c = WearColor(w, red)
+        if c == RED and not (itemsRed and weight > 0) then return YELLOW end
+        return c
+    end
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         local ws = sw and sw.slots[slot] or NO_WEAR
@@ -1169,7 +1176,7 @@ local function DollRow(rows, guid, row)
             local icon = it and it.icon or UNKNOWN_ICON
             local q = it and it.quality
             pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
-                      wear and (100 - wear) / 100, wear and WearColor(wear, red), upgrades and upgrades[slot])
+                      wear and (100 - wear) / 100, wear and SlotColor(wear, ws.weight or 0), upgrades and upgrades[slot])
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
@@ -1181,7 +1188,7 @@ local function DollRow(rows, guid, row)
             -- with no level in the corner
             local off = later or ws.unusable ~= nil
             pool.Cell(e, slot, EMPTY_ICON[slot], off and LATER or nil, later and Number(first) or nil,
-                      later and LATER or nil, off, off, slot, fill and 0 or nil, fill and WearColor(100, red) or nil,
+                      later and LATER or nil, off, off, slot, fill and 0 or nil, fill and SlotColor(100, 1) or nil,
                       upgrades and upgrades[slot])
         end
     end

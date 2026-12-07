@@ -557,7 +557,9 @@ gl40 = w40.g(LEAD)
 dax = w40.guid("Dax Ironfoot")
 gl40.PR.OnFingerprints(dax, gl40.PR.DecodeFingerprints("r=2_40"), True)
 o = facts_of(w40, LEAD, "Dax Ironfoot")
-check((V(o, "Reagents/Count"), gl40.PR.Look(dax)) == ("Unknown, newer AllSet", "installed"),
+# (the fingerprints here carry the reagents alone, so his AddOns read as an older AllSet's, red: judged on the reagents)
+check((V(o, "Reagents/Count"), gl40.PR.CheckGrade(dax, "reagents"), gl40.PR.Violation(dax, "reagents"))
+      == ("Unknown, newer AllSet", None, None),
       "a newer list: Unknown, newer AllSet, not judged: " + G(o, "Reagents"))
 p40c = reagent_party()[:5]
 p40c[3]["no_ammo_slot"] = True

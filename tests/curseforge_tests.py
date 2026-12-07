@@ -144,7 +144,15 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "tell you the same.</li>").replace(
     "<li>an equipped item is close to breaking (below 30% durability)</li>",
     "<li>their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows "
-    "(empty slots count from level 10)</li>").replace(
+    "(empty slots count from level 10), or a single item is worn into the red, or a slot they could fill is empty</li>").replace(
+    "<p>A player isn't ready when:</p>",
+    "<p>A player isn't ready when anything on their panel is red, and anything red makes them not ready:</p>").replace(
+    "<li>they have unspent talent points</li>",
+    "<li>they have unspent talent points, or new spells to learn at the class trainer</li>").replace(
+    "a Druid no Rebirth seeds</li>\n</ul>",
+    "a Druid no Rebirth seeds</li>\n<li>they carry fewer than 5 plain food, drinks or buff food, or no healing or mana "
+    "potion (buff food and potions from level 10), or a Hunter's pet has fewer than 5 food</li>\n<li>their bags are 80% "
+    "full</li>\n<li>their framerate is below 15 fps or their latency above 400 ms</li>\n</ul>").replace(
     "a Warlock out of Soul Shards,", "a Warlock from level 18 out of Soul Shards,").replace(
     "food and drinks for their level, and potions strong enough to matter.",
     "food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.").replace(

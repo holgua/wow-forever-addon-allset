@@ -382,7 +382,8 @@ g40 = w40.g(LEAD)
 check(g40.PR.RuleRowPending(w40.guid("Borin Stonehand")) is False, "PR.RuleRowPending: false once the row is held")
 sum40 = w40.clients[LEAD].eval("""(function()
     local s = { total = 3, installed = 3, missing = {}, offline = {}, checking = { "Cira Moonwhisper" }, required = 2,
-                notready = { { name = "Borin Stonehand", problems = { { name = "Questie", letter = "M" } } } } }
+                notready = { { name = "Borin Stonehand", list = { { rule = "required-addons",
+                                                                    problems = { { name = "Questie", letter = "M" } } } } } } }
     return PR.SummaryLine(s) end)()""".replace("PR.", "AllSet."))
 check(sum40 == "all 3 have AllSet. Not ready: Borin Stonehand (Questie: Missing). Checking: Cira Moonwhisper. " + LINK,
       "summary line: Checking after Not ready: " + str(sum40))
