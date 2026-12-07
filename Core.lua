@@ -168,10 +168,10 @@ end
 -- (offline since before it joined or loaded), so how long is unknown. Also the whole minutes, for a window's stamp
 -- (false without them). nil for a player who isn't offline.
 function PR.OfflineText(guid)
-    local e = PR.CacheEntry(guid, "game.status")
-    if not (e and e.value == "offline") then return nil end
-    if not (e.updatedAt and e.enteredAt and e.updatedAt > e.enteredAt) then return "Offline", false end
-    local m = math.floor(math.max(0, GetTime() - e.updatedAt) / 60)
+    if PR.Get(guid, "game.status") ~= "offline" then return nil end
+    local updatedAt, enteredAt = PR.UpdatedAt(guid, "game.status")
+    if not (updatedAt and enteredAt and updatedAt > enteredAt) then return "Offline", false end
+    local m = math.floor(math.max(0, GetTime() - updatedAt) / 60)
     if m < 1 then return "Offline for less than 1 min", m end
     if m < 60 then return "Offline for " .. m .. " min", m end
     return ("Offline for %d h %d min"):format(math.floor(m / 60), m % 60), m
@@ -408,7 +408,7 @@ function PR.StartCheck(auto, only, shared)
         check.before[m.guid] = PR.BeforeKey(m.guid)
         if not only or only[m.guid] then
             PR.Put(m.guid, "check.at", check.at, "local")
-            if not PR.CacheEntry(m.guid, "check.watch") then PR.Put(m.guid, "check.watch", nil, "local") end
+            if not PR.UpdatedAt(m.guid, "check.watch") then PR.Put(m.guid, "check.watch", nil, "local") end
             -- check.answer: "you" | "offline" (not asked) | "waiting" | "answered" | "noanswer", for the sync report
             if m.guid == myGUID then PR.Put(m.guid, "check.answer", "you", "local")
             elseif PR.IsOnline(m.unit) then

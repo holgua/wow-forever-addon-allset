@@ -713,13 +713,14 @@ check(not P.HasPlayer(borin) and P.HasPlayer(wc9.guid("Cira Moonwhisper")) and P
       "border: PR.KeepPlayers forgets everyone not in the set, with every entry")
 
 # ---------------------------------------------------------------------------
-# C10. The cache stores, the row sync decides (RowSync.lua): Cache.lua calls nothing but itself and the items'
-# decode, a row write is a change, and the sync keeps its bookkeeping off the cache's entries
+# C10. The cache stores, the row sync decides (RowSync.lua): Cache.lua calls nothing but itself (the row sync decodes
+# a row before it hands it over, layers review F4), a row write is a change, and the sync keeps its bookkeeping off the
+# cache's entries
 # ---------------------------------------------------------------------------
 _defined = set(re.findall(r"function PR\.(\w+)\(", _sources["Cache.lua"]))
 _called = set(re.findall(r"\bPR\.(\w+)\(", _sources["Cache.lua"]))
-_outside = sorted(_called - _defined - {"DecodeRow"})
-check(not _outside, "cache stores: Cache.lua calls nothing outside itself but the items' decode (%s)" % ", ".join(_outside))
+_outside = sorted(_called - _defined)
+check(not _outside, "cache stores: Cache.lua calls nothing outside itself, not even the items' decode (%s)" % ", ".join(_outside))
 
 wc10 = World(addon_party()[:3])
 g, P = wc10.g(LEAD), wc10.g(LEAD).PR
@@ -730,13 +731,16 @@ e = P.CacheEntry(borin, "space")
 check(e.heard == "aaaaaa" and e.heardAt == 500 and e.updatedAt is None and P.RowStatus(borin, "space") == "none",
       "row writes: a fingerprint heard is no write")
 w_before = P.cacheWrites["space"].n if P.cacheWrites["space"] else 0
-check(P.PutRow(borin, "space", "aaaaaa", "unknown", "network") is True and e.fp == "aaaaaa" and e.source == "network"
+check(P.PutRow(borin, "space", "aaaaaa", "decoded", None, "network") is True and e.fp == "aaaaaa" and e.source == "network"
       and e.updatedAt == 500 and P.cacheWrites["space"].n == w_before + 1,
       "row writes: a new row is a write, and PR.PutRow says it changed")
+check(e.value == "decoded" and e.unknown is None, "row writes: the cache stores the value it is handed, decoded by the row sync")
+check(tuple(P.UpdatedAt(borin, "space")) == (500, e.enteredAt) and P.UpdatedAt(borin, "nothing") is None,
+      "row writes: PR.UpdatedAt, when an entry was last written and when it entered, for the windows' stamps")
 g.NOW = 510
-check(P.PutRow(borin, "space", "aaaaaa", "unknown", "network") is False and e.updatedAt == 500
+check(P.PutRow(borin, "space", "aaaaaa", "decoded", None, "network") is False and e.updatedAt == 500
       and P.cacheWrites["space"].n == w_before + 1, "row writes: the same row again is no write")
-check(P.PutRow(borin, "space", "aaaaaa", "unknown", "local") is False and e.source == "local" and e.updatedAt == 510,
+check(P.PutRow(borin, "space", "aaaaaa", "decoded", None, "local") is False and e.source == "local" and e.updatedAt == 510,
       "row writes: the same row from another source moves the time, not the row")
 P.ClearRow(borin, "space")
 check(e.fp is None and e.heard is None and e.value is None and e.source == "local" and P.RowStatus(borin, "space") == "none",
@@ -802,7 +806,7 @@ b2 = P.PlayerStamp(borin)
 check(b2 > b1, "change stamps: a new fingerprint announced moves the stamp (it changes PR.RowStatus)")
 P.SetHeard(borin, "space", "cccccc")
 check(P.PlayerStamp(borin) == b2, "change stamps: the same fingerprint announced again moves nothing")
-P.PutRow(borin, "space", "cccccc", "unknown", "network")
+P.PutRow(borin, "space", "cccccc", "decoded", None, "network")
 b3 = P.PlayerStamp(borin)
 P.ClearRow(borin, "space")
 check(b2 < b3 < P.PlayerStamp(borin), "change stamps: a row stored and a row cleared each move it")

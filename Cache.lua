@@ -126,7 +126,15 @@ function PR.Get(guid, key)
     if e then return e.value end
 end
 
--- The whole entry (source, times, fingerprints), for the debug panel; nil when there is none
+-- When an entry was last written and when it entered the cache (nil when there is none): what a window compares to know
+-- whether what it shows changed
+function PR.UpdatedAt(guid, key)
+    if PR.countReads then Count(PR.cacheReads, key) end
+    local e = PR.players[guid] and PR.players[guid][key]
+    if e then return e.updatedAt, e.enteredAt end
+end
+
+-- The whole entry (source, times, fingerprints), for the sync report and the tests; nil when there is none
 function PR.CacheEntry(guid, key)
     if PR.countReads then Count(PR.cacheReads, key) end
     local p = PR.players[guid]
@@ -171,12 +179,13 @@ end
 ---------------------------------------------------------------------------
 -- The group table: writes (RowSync.lua decides when; the cache only stores)
 ---------------------------------------------------------------------------
--- Store a row: its fingerprint and its value as sent (raw, decoded here by the item's decode). A row with the
--- fingerprint the entry holds already is no write. Returns true when the row held changed.
-function PR.PutRow(guid, item, fp, raw, source)
+-- Store a row: its fingerprint, its value as decoded (the row sync decodes it, PR.DecodeRow: the cache knows no item)
+-- and why it is unknown ("" when the reason isn't given, nil when it isn't unknown). A row with the fingerprint the
+-- entry holds already is no write. Returns true when the row held changed.
+function PR.PutRow(guid, item, fp, value, unknown, source)
     local e = PR.Entry(guid, item)
     local changed = e.fp ~= fp
-    if changed then e.value, e.unknown = PR.DecodeRow(PR.ITEM_BY_NAME[item], raw); e.fp = fp end
+    if changed then e.value, e.unknown, e.fp = value, unknown, fp end
     if changed or e.source ~= source or not e.updatedAt then Stamp(guid, item, e, source) end
     return changed
 end

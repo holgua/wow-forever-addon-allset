@@ -966,22 +966,20 @@ function PR.DetailsTipStamp(tip, guid)
     if tip == READINESS_TIP then return PR.Readiness(guid), PR.ReadinessStamp and PR.ReadinessStamp(guid) end
     if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
     if tip == REQUIRED_TIP then
-        local e = PR.CacheEntry(guid, "addons"); return e and e.fp, PR.requiredStamp
+        return PR.RowFp(guid, "addons"), PR.requiredStamp
     end
     if type(tip) == "table" and tip.perf then return PR.RowFp(guid, tip.perf), nil end
     if tip == WEAPON_TIP then
-        local e = PR.CacheEntry(guid, "weaponSkills"); return e and e.fp, PR.Get(guid, "game.level")
+        return PR.RowFp(guid, "weaponSkills"), PR.Get(guid, "game.level")
     end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
     if tip.item == "questList" then         -- the titles as they load, and the minutes of "4 min ago"
         PR.RefreshQuestTitles(guid)
-        local titles = PR.CacheEntry(guid, "game.questTitles")
         return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item),
-               (titles and titles.updatedAt or 0) * 100000 + math.floor(PR.QuestServerTime() / 60)
+               (PR.UpdatedAt(guid, "game.questTitles") or 0) * 100000 + math.floor(PR.QuestServerTime() / 60)
     end
-    local items = PR.CacheEntry(guid, "game.items")
-    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), items and items.updatedAt
+    return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), PR.UpdatedAt(guid, "game.items")
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
@@ -1416,8 +1414,7 @@ function PR.DetailsPanelModel(guid)
     model.unit = PR.Get(guid, "game.unit")
     -- the character in 3D between the slots while the game draws it, redrawn when their equipment changes
     model.figureUnit = PR.Get(guid, "game.visible") and model.unit or nil
-    local gear = PR.CacheEntry(guid, "equipment")
-    model.figureGear = gear and gear.fp
+    model.figureGear = PR.RowFp(guid, "equipment")
     local state = PR.GameState(guid)
     model.sub1 = LevelClass(state.level, state.class, model.class)
     -- Offline (Holger's pick A1, 6 Dec 2026, instead of every row "Unknown"): no categories, no location, the face

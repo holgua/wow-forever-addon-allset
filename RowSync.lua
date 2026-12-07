@@ -216,13 +216,21 @@ end
 ---------------------------------------------------------------------------
 -- Rows in
 ---------------------------------------------------------------------------
+-- Hand a row to the cache, decoded (the cache knows no item): decoded only when its fingerprint is new to the cache
+local function PutRow(guid, def, fp, raw, source)
+    local value, unknown
+    local e = PR.Peek(guid, def.name)
+    if not (e and e.fp == fp) then value, unknown = PR.DecodeRow(def, raw) end
+    return PR.PutRow(guid, def.name, fp, value, unknown, source)
+end
+
 -- This client's own rows go straight into the table: local writes, the same path as everyone else's
 function PR.StoreOwnRows()
     local me = PR.myGUID
     if not me then return end
     for _, item in ipairs(PR.ITEMS) do
         local own = PR.OwnRow(item.name)
-        PR.PutRow(me, item.name, own.fp, own.value, "local")
+        PutRow(me, item, own.fp, own.value, "local")
         PR.SetHeard(me, item.name, own.fp)
     end
     PR.Put(me, "allset.protocol", PR.PROTOCOL, "local")
@@ -293,7 +301,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             -- like every row, only on a client that shows something. A heartbeat item's new value (framerate,
             -- network) judges nothing, so it isn't the row a chat line waits for (PR.OnRowArrived): with a reload's
             -- hello it would take that line's turn before the add-ons row came.
-            if fp and item.inline and PR.hasChecked and PR.PutRow(guid, item.name, fp, fp, "network")
+            if fp and item.inline and PR.hasChecked and PutRow(guid, item, fp, fp, "network")
                and not item.beat then
                 arrived = true
             end
@@ -302,7 +310,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             local x = fp and early[guid] and early[guid][item.name]
             if x and x.fp == fp then
                 early[guid][item.name] = nil
-                if GetTime() - x.at < EARLY_KEEP and PR.hasChecked and PR.PutRow(guid, item.name, fp, x.value, "network") then
+                if GetTime() - x.at < EARLY_KEEP and PR.hasChecked and PutRow(guid, item, fp, x.value, "network") then
                     arrived = true
                 end
             end
@@ -339,7 +347,7 @@ function PR.OnRow(guid, item, fp, value)
         PR.NoteRowTime(guid, item, GetTime() - r.askStartAt)
         r.askStartFp, r.askStartAt = nil, nil
     end
-    PR.PutRow(guid, item, fp, value, "network")
+    PutRow(guid, PR.ITEM_BY_NAME[item], fp, value, "network")
     PR.OnRowArrived(guid)
     PR.Changed()
 end

@@ -61,8 +61,6 @@ KNOWN = {
     ("BagWindow.lua", "RefreshSelf"): "F2",
     ("BagWindow.lua", "myGUID"): "F2",
     ("Bags.lua", "Secret"): "F2",
-    ("Cache.lua", "DecodeRow"): "F4",
-    ("Cache.lua", "ITEM_BY_NAME"): "F4",
     ("ChangelogWindow.lua", "PlainText"): "F9",
     ("Checks.lua", "ReagentBelowLevel"): "F3",
     ("Checks.lua", "Secret"): "F2",
@@ -236,6 +234,10 @@ check_eq(users(r"\bAllSetDB\b"), ["Settings.lua"], "layers: only Settings.lua re
 check_eq(users(r"SendAddonMessage", shipped), ["Comm.lua"], "layers: only Comm.lua sends add-on messages")
 check_eq([f for f in users(r"\bPR\.(Encode|Decode|EncodeFingerprints|DecodeFingerprints)\(", shipped)
           if layer[f] != "network"], [], "layers: only network files encode and decode messages")
+# The cache's whole entries (source, times, fingerprints) only for the row sync and the sync report; everyone else
+# reads values, statuses and times through PR.Get, PR.Row, PR.RowStatus, PR.RowFp and PR.UpdatedAt (review F8)
+check_eq([f for f in users(r"\bPR\.(CacheEntry|Peek)\(") if layer[f] not in ("cache", "network", "tools")], [],
+         "layers: only the network layer and the tools read the cache's whole entries (PR.CacheEntry, PR.Peek)")
 check_eq(sorted("PR.%s: %s" % (n, sorted(fs)) for n, fs in assigned.items() if len(fs) > 1), [],
          "layers: every PR. name is assigned in one file")
 

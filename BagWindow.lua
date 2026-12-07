@@ -218,9 +218,8 @@ end
 
 -- What it shows changed: another player, another type, the row, or an item's name, quality or icon arriving
 local function Stamp(guid, kind)
-    local items = PR.CacheEntry(guid, "game.items")
     local name = PR.Get(guid, "game.displayName")
-    return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), items and items.updatedAt, name
+    return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), PR.UpdatedAt(guid, "game.items"), name
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed; asks for the row meanwhile
