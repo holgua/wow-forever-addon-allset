@@ -307,9 +307,21 @@ check({ch.id: ch.weight for ch in g.PR.CHECKS.values()} == {
 c.execute("_G.SAVED_GET = PR.Get; PR.Get = function(g, k) if g == %r and k == 'game.level' then return 6 end "
           "return _G.SAVED_GET(g, k) end; PR.ForgetCheckGrades()" % C)
 low = {i: c.eval("PR.CheckGrade(%r, %r)" % (C, i)) for i in ("buffFood", "healthPotions", "manaPotions", "talents")}
+waits = {i: c.eval("PR.CheckWaits(%r, %r)" % (C, i)) for i in ("buffFood", "healthPotions", "manaPotions", "talents",
+                                                                 "drinks", "bags")}
 tl = phrase_tip(C)
 dl = w.details(LEAD)
+# Born ready needs every row to count (Holger's pick, 7 Dec 2026): with every graded check green, the rows that don't
+# count yet hold the score at 99
+c.execute("_G.SAVED_CG6 = PR.CheckGrade; PR.CheckGrade = function(g, id) local r = _G.SAVED_CG6(g, id) "
+          "if r == false then return false end return 'good' end; "
+          "_G.SAVED_LOOK6 = PR.Look; PR.Look = function() return 'installed' end")
+low_score = score(C)
+c.execute("PR.CheckGrade, PR.Look = _G.SAVED_CG6, _G.SAVED_LOOK6")
 c.execute("PR.Get = _G.SAVED_GET; PR.ForgetCheckGrades()")
+check(waits == {"buffFood": True, "healthPotions": True, "manaPotions": True, "talents": True, "drinks": False,
+                "bags": False}, "level 6: buff food, potions and talents don't count yet, drinks and bags do: %r" % waits)
+check(low_score == 99, "level 6: every graded row green, the rows not counted yet hold the score at 99 (%r)" % low_score)
 check(low["buffFood"] is False and low["healthPotions"] is False and low["manaPotions"] is False
       and low["talents"] is False,
       "level 6: no grade for buff food, potions and talents: %r" % low)

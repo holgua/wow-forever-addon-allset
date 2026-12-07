@@ -36,8 +36,9 @@ PR.READINESS_PHRASES = {
 }
 
 -- The checks and their weights are Checks.lua's (PR.CHECKS, the one place that judges, Holger, 7 Dec 2026): a check
--- that doesn't apply to a player (false) or has no word ("none", Checks.lua) counts nothing; one not known yet (nil)
--- keeps the score below 100.
+-- that doesn't apply to a player (false) or has no word ("none", Checks.lua) counts nothing; one not known yet (nil) or
+-- not counted yet at this level (PR.CheckWaits) keeps the score below 100: Born ready needs every row to count
+-- (Holger's pick, 7 Dec 2026).
 local DIVISOR = { warn = 140, bad = 35 }
 
 local score, unknown, worst, mask
@@ -45,7 +46,7 @@ local record            -- PR.ReadinessFails: each check that isn't green, flat 
 local function Checks(guid)
     for i, c in ipairs(PR.CHECKS) do
         local grade = PR.CheckGrade(guid, c.id)
-        if grade == nil then
+        if grade == nil or (grade == false and PR.CheckWaits(guid, c.id)) then
             unknown = true
         elseif DIVISOR[grade] then
             score = score * math.max(0, 1 - c.weight / DIVISOR[grade])
