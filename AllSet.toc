@@ -37,6 +37,7 @@ Watch.lua
 Game.lua
 Rules.lua
 Grades.lua
+Checks.lua
 Readiness.lua
 Wear.lua
 Badges.lua

@@ -16,6 +16,10 @@ local PR = ns.PR
 --   settings  the defaults; a leader's own changes are saved (Settings.lua) and override them
 --   check     function(guid, settings) -> a violation table, or nil when the player passes. It reads the
 --             player's values in the cache only (PR.Get, PR.Row, PR.RowStatus)
+-- A rule breaks when its check (Checks.lua, the one place that judges, Holger, 7 Dec 2026) is red: the rule only says
+-- what that means (Not ready) and what the chat lines name. Without grades no check has a word, and no rule breaks.
+local function Red(guid, id) return PR.CheckGrade and PR.CheckGrade(guid, id) == "bad" end
+
 PR.DEFAULT_RULES = {
     { name = "has-allset", always = true,
       check = function(guid)
@@ -26,13 +30,14 @@ PR.DEFAULT_RULES = {
       -- player needs most; they fill the Required bar in the details panel's AddOns group, and a player without them is not ready)
       settings = { required = { "Pawn", "Questie" } },
       check = function(guid, settings)
+          if not Red(guid, "required") then return nil end
           local problems = PR.AddOnProblems(guid, settings.required)
           if problems and #problems > 0 then return { rule = "required-addons", problems = problems } end
       end },
     { name = "unspent-talent-points", uses = "unspentTalentPoints",
       settings = { enabled = true },     -- on: any unspent talent point makes a player not ready
       check = function(guid, settings)
-          if not settings.enabled then return nil end
+          if not settings.enabled or not Red(guid, "talents") then return nil end
           local points = PR.Row(guid, "unspentTalentPoints")
           if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
       end },
@@ -44,10 +49,10 @@ PR.DEFAULT_RULES = {
     { name = "durability", uses = "equipment",
       settings = { enabled = true, min = 30 },   -- on: Condition below 30% makes a player not ready
       check = function(guid, settings)
-          if not settings.enabled then return nil end
+          if not settings.enabled or not Red(guid, "condition") then return nil end
           local t = PR.WearTotals and PR.WearTotals(guid)
           local total = t and t.total
-          if total and total > math.max(PR.WEAR_WARN or 50, 100 - settings.min) then
+          if total then
               local left = 100 - math.ceil(total - 1e-9)
               return { rule = "durability", condition = left > 0 and left or 0, min = settings.min }
           end
@@ -55,11 +60,9 @@ PR.DEFAULT_RULES = {
     { name = "reagents", uses = "reagents",
       settings = { enabled = true },     -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
       check = function(guid, settings)
-          if not settings.enabled then return nil end
+          if not settings.enabled or not Red(guid, "reagents") then return nil end
           local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-          local row = def and PR.Row(guid, "reagents")
-          if PR.ReagentBelowLevel(guid, def) then return nil end
-          if row and row.learned and row.count == 0 then return { rule = "reagents", label = def.label } end
+          return { rule = "reagents", label = def.label }
       end },
 }
 

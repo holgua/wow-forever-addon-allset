@@ -137,7 +137,7 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
     "laid out like the character window. Tabs down its side switch to each player in your group.",
     "laid out like the character window. Its header says where the player is and, below it, how ready: \"Kind of "
-    "ready\". Point at that phrase for the score and the checks that fail, each with its points: \"Bags 6 / 12\". Tabs down its side switch to each player in your group. Point at the minimap button for your own: \"You "
+    "ready\". Point at that phrase for the score and every row that isn't green, as the panel shows it: \"Buff food 0 left\". Tabs down its side switch to each player in your group. Point at the minimap button for your own: \"You "
     "are properly ready\".").replace(
     "<li>Works with any group frames, the game's own or ElvUI and similar: AllSet talks to you in chat and in its own panel.</li>",
     "<li>The badges show on the game's own group frames. With ElvUI and similar frames, <code>/allset</code> and the panel "
