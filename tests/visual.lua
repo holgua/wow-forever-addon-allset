@@ -478,11 +478,18 @@ function VISUAL_TOOLTIP_SHOW()
         T = math.min(UIParent.h, math.max(T, h))
     end
     local out = {}
-    for _, n in ipairs(VISUAL_TOOLTIP(L, T)) do
+    for _, n in ipairs(VISUAL_TOOLTIP(L, T)) do      -- each line from the tooltip's top left: it moves with it
         local i, side = n.name:match("^GameTooltip%.line(%d+)(%a*)$")
-        if i then out[i .. (side ~= "" and side or "left")] = n.rect end
+        local r = n.rect
+        if i then out[i .. (side ~= "" and side or "left")] = { r[1] - L, r[2] - T, r[3] - L, r[4] - T } end
     end
     GameTooltip.lineRects = out
+end
+-- A line's place now: where the tooltip is (a panel may place it after Show, ANCHOR_NONE)
+function VISUAL_TIP_LINE(off)
+    rects, busy = {}, {}
+    local t = RECT(GameTooltip)
+    if t then return t[1] + off[1], t[4] + off[2], off[3] - off[1], off[4] - off[2] end
 end
 
 -- The tooltip as drawn: its box, its lines, then its frames

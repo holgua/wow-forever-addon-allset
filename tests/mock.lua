@@ -619,7 +619,7 @@ function GameTooltip:NumLines() return #self.lines end
 local function TipLineRect(key)
     local r = RECORD and rawget(GameTooltip, "lineRects")
     r = r and r[key]
-    if r then return r[1], r[2], r[3] - r[1], r[4] - r[2] end
+    if r and VISUAL_TIP_LINE then return VISUAL_TIP_LINE(r) end
 end
 for i = 1, 60 do
     _G["GameTooltipTextLeft" .. i] = {

@@ -154,56 +154,50 @@ local function Block(lines, from)
     return out
 end
 
--- The panel's rows the readiness phrase's tooltip names otherwise (its word, the row's key)
-local READINESS_ROW = { ["Required add-ons"] = "AddOns" }
-PR.READINESS_ROW = READINESS_ROW
-
 local agree = {}
 -- The readiness phrase's tooltip (Holger, 7 Dec 2026, the case that started these checks: Buff food and Healing
--- potions red on the panel, missing from the hover): the score in the phrase's colour; every row the panel draws
--- yellow or red is under "Checks that fail" in that colour, and nothing else is; the points lost add up to the score
--- (each share and its points are rounded, so within one point a check; a score held at 49 or 50 only on its side)
+-- potions red on the panel, missing from the hover): the score in the phrase's colour; under it, after an empty line,
+-- every row the panel draws yellow or red, by its key, with its value as the panel shows it and in its colour, and
+-- nothing else. Not listed: rows whose check counts for nothing (weight 0 in PR.CHECKS: Framerate and Network). Listed
+-- without a row: Pawn upgrades (its value the slots' names, Checks.lua).
+local function Weightless(key)
+    for _, c in ipairs(PR.CHECKS or {}) do if c.key == key and c.weight == 0 then return true end end
+    return false
+end
 function agree.readiness(ctx, Fault)
     local lines = ctx.lines
-    local _, s = Find(lines, "Score")
-    local score = s and s.right and Num(s.right)
-    if not score then return Fault("no score") end
+    local at, s = Find(lines, "Score")
+    if not (s and s.right and Num(s.right)) then return Fault("no score") end
     if ctx.row and GradeOf(s.rc) ~= GradeOf(ctx.row.color) then
         Fault(("the score is %s, the phrase \"%s\" %s"):format(Word(GradeOf(s.rc)), ctx.row.text, Word(GradeOf(ctx.row.color))))
     end
-    local listed, lost, n = {}, 0, 0
-    local at = Find(lines, "Checks that fail")
-    for _, ln in ipairs(at and Block(lines, at) or {}) do
-        local p, of = (ln.right or ""):match("^(%d+) / (%d+)$")
-        if p then
-            n = n + 1
-            listed[READINESS_ROW[ln.left] or ln.left] = { grade = GradeOf(ln.rc), text = ln.left }
-            lost = lost + tonumber(of) - tonumber(p)
+    local listed = {}
+    local from = at + 1
+    if lines[from] and not lines[from].left:find("%S") then
+        for _, ln in ipairs(Block(lines, from)) do
+            listed[ln.left] = { grade = GradeOf(ln.rc), value = ln.right or "", text = ln.left }
         end
     end
     for _, row in ipairs(ctx.rows or {}) do
         local g = GradeOf(row.color)
         local l = listed[row.key]
-        if (g == "warn" or g == "bad") and not l then
-            Fault(("%s is %s on the panel (%s) but not under \"Checks that fail\""):format(row.key, Word(g), row.text))
+        if (g == "warn" or g == "bad") and not l and not Weightless(row.key) then
+            Fault(("%s is %s on the panel (%s) but not in it"):format(row.key, Word(g), row.text))
         elseif l then
             l.row = true
             if l.grade ~= g then
-                Fault(("%s is %s on the panel (%s), %s under \"Checks that fail\""):format(row.key, Word(g), row.text,
-                    Word(l.grade)))
+                Fault(("%s is %s on the panel (%s), %s in it"):format(row.key, Word(g), row.text, Word(l.grade)))
+            elseif l.value ~= row.text then
+                Fault(("%s is \"%s\" on the panel, \"%s\" in it"):format(row.key, row.text, l.value))
             end
         end
     end
-    for _, l in pairs(listed) do
-        if not l.row then Fault(("\"%s\" is under \"Checks that fail\" but not a row on the panel"):format(l.text)) end
+    local pawn = PR.Check and PR.Check("pawn")
+    for key, l in pairs(listed) do
+        if not l.row and not (pawn and key == pawn.key) then
+            Fault(("\"%s\" is in it but not a row on the panel"):format(l.text))
+        end
     end
-    local want, slack = 100 - lost, n + 1
-    local ok
-    if score == 49 then ok = want >= 49 - slack
-    elseif score == 50 then ok = want <= 50 + slack
-    elseif score == 99 then ok = want >= 99 - slack
-    else ok = math.abs(want - score) <= slack end
-    if not ok then Fault(("the points don't add up: 100 - %d lost = %d, the score is %d%%"):format(lost, want, score)) end
 end
 
 -- Food, drinks and potions: "Counts: N" is the bar's number with its striped tail (Plain food's buff food, counted in
