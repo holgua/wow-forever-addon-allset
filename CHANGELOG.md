@@ -1,5 +1,9 @@
 # AllSet
 
+## 188-alpha
+
+- **The readiness hover reads better.** It shows the phrase on top, the score, the rows to improve under "Improve these", and at the bottom a line on what Readiness means.
+
 ## 187-alpha
 
 - **Grey bars you can see.** The details panel's grey bars (special bags, quests not yet ready to turn in) are a lighter gun metal, and the Quest log bar now shows the open quests after the ready ones.
