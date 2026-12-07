@@ -294,11 +294,11 @@ Step({ name = "Framerate and network", check = function()
         return Report(false, ("Framerate and network: the game has no %s"):format(
             not r.hasFps and (not r.hasMs and "GetFramerate and no GetNetStats" or "GetFramerate") or "GetNetStats"))
     end
-    local function N(v, unit) return v and ("%d %s"):format(math.floor(v + 0.5), unit) or "none yet" end
+    local function Measured(v, unit) return v and ("%d %s"):format(math.floor(v + 0.5), unit) or "none yet" end
     local sk = r.skipped
     Report(not (r.secretFps or r.secretMs), ("Framerate and network: %s and %s read last%s; background cap %s; "
         .. "%d samples in the last 15 min, skipped %d loading, %d AFK, %d secret, %d background"):format(
-        N(r.fps, "fps"), N(r.ms, "ms"), (r.secretFps or r.secretMs) and ", the last read secret" or "",
+        Measured(r.fps, "fps"), Measured(r.ms, "ms"), (r.secretFps or r.secretMs) and ", the last read secret" or "",
         r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
 end })
 
