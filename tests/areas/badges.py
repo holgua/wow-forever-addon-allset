@@ -200,3 +200,64 @@ else:
           % (_red, _amber))
     check(_icons["NotReady"].tobytes() != _icons["NoAllSet"].tobytes() and _icons["NotReady"].tobytes() != _icons["AllSet"].tobytes(),
           "NotReady icon differs from the green and red ones")
+
+# 13. A badge is worked out again only when its player's data, the rules or the group changed (7 Dec 2026: every
+# message redrew all 40 badges in a raid). It still turns on time: a row arriving, a rule switched, the required list,
+# a player leaving.
+wt = World(talent_party())
+wt.slash(LEAD, ""); wt.run(5)
+gt = wt.g(LEAD)
+
+
+def paints(fn):
+    """Badges painted again while fn runs (each badge worked out once more counts one)"""
+    gt.NOW = wt.now
+    gt.TICK()
+    before = gt.COUNT.PaintMark or 0
+    fn()
+    gt.NOW = wt.now
+    gt.TICK()
+    return (gt.COUNT.PaintMark or 0) - before
+
+
+check(badge(wt, LEAD, "Cira Moonwhisper") == "notready", "redraw: Cira has unspent talent points, Not ready")
+check(paints(lambda: None) == 0, "redraw: nothing changed, no badge painted again")
+n = paints(lambda: wt.run(30))
+check(n <= 1, "redraw: 30 s with nothing new from the others, at most your own badge painted again (your Framerate and "
+      "Network rows are new) (%d)" % n)
+# a rule switched off and on: every badge is worked out again, Cira's turns
+n = paints(lambda: wt.rule(LEAD, "unspent-talent-points", False))
+check(badge(wt, LEAD, "Cira Moonwhisper") == "installed" and n == 5,
+      "redraw: the talent rule switched off, Cira green, the 5 badges worked out again (%d)" % n)
+wt.rule(LEAD, "unspent-talent-points", True)
+check(badge(wt, LEAD, "Cira Moonwhisper") == "notready", "redraw: the talent rule switched on again, Cira Not ready")
+# a row arrives: Cira spends her points; only her badge is painted again
+gc_ = wt.g("Cira Moonwhisper")
+
+
+def spend():
+    gc_.UNSPENT = 0
+    wt.fire("Cira Moonwhisper", "TRAIT_TREE_CURRENCY_INFO_UPDATED")
+    wt.run(3)
+
+
+n = paints(spend)
+check(badge(wt, LEAD, "Cira Moonwhisper") == "installed", "redraw: Cira's talents row arrives, her badge turns green")
+check(n == 1, "redraw: only Cira's badge is painted again (%d)" % n)
+# the required list: Cira has BugSack disabled
+wt.require(LEAD, "BugSack")
+check(badge(wt, LEAD, "Cira Moonwhisper") == "notready", "redraw: BugSack required, Cira Not ready")
+wt.set_required(LEAD, [])
+check(badge(wt, LEAD, "Cira Moonwhisper") == "installed", "redraw: nothing required, Cira green again")
+# a player leaves: the group frames move up, each badge shows the player now on its frame
+wt.require(LEAD, "BugSack")
+wt.members.pop(1)                 # Borin leaves; Cira, Dax and Eli move up a frame
+wt.sync_roster()
+wt.fire(LEAD, "GROUP_ROSTER_UPDATE"); wt.run(1)
+check_all("redraw: Borin left, every badge follows its player",
+          gone=badge(wt, LEAD, "Borin Stonehand") is None,
+          count=gt.PR.BadgeCount() == 4,
+          cira=badge(wt, LEAD, "Cira Moonwhisper") == "notready"
+          and gt.BADGE_ICON(wt.guid("Cira Moonwhisper")) == MEDIA + "NotReady",
+          dax=badge(wt, LEAD, "Dax Ironfoot") == "missing" and gt.BADGE_ICON(wt.guid("Dax Ironfoot")) == MEDIA + "NoAllSet",
+          eli=badge(wt, LEAD, "Eli Dawnshade") == "offline" and gt.BADGE_ICON(wt.guid("Eli Dawnshade")) == MEDIA + "Offline")

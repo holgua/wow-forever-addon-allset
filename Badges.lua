@@ -94,26 +94,38 @@ local function MakeBadge(uf)
     return b
 end
 
+-- What a badge's look is worked out from: the player's cache stamp, the settings (rules switched, the durability
+-- minimum), the required list, a player leaving the cache, the grades (none without rules) and who you are; the same
+-- keys Checks.lua keeps its grades by. A badge is worked out again only when one of them moved since it was painted
+-- (7 Dec 2026: every message redrew all 40 badges in a raid; now only the sender's).
+local function Unchanged(b, guid)
+    return b.guid == guid and b.stamp == PR.PlayerStamp(guid) and b.settings == PR.settingsStamp
+       and b.required == PR.requiredStamp and b.drop == PR.dropStamp and b.grade == PR.Grade and b.me == PR.myGUID
+       and b:IsShown()
+end
+
 function PR.UpdateBadges()
     for uf in pairs(tracked) do
         local unit = uf.unit
-        local guid, state
+        local guid
         local show = false
         if PR.badgesShown and ValidUnit(unit) and uf:IsShown() and UnitExists(unit) then
             guid = UnitGUID(unit)
-            if guid and not PR.Secret(guid) and PR.HasPlayer(guid) then
-                state = PR.Look(guid)
-                show = true
-            end
+            if guid and not PR.Secret(guid) and PR.HasPlayer(guid) then show = true end
         end
         local b = badges[uf]
         if show then
             if not b then b = MakeBadge(uf); badges[uf] = b end
-            b.guid, b.unit, b.state = guid, unit, state
-            PR.PaintMark(b.mark, state)
-            b:Show()
+            b.unit = unit
+            if not Unchanged(b, guid) then
+                b.guid, b.state = guid, PR.Look(guid)
+                b.stamp, b.settings, b.required = PR.PlayerStamp(guid), PR.settingsStamp, PR.requiredStamp
+                b.drop, b.grade, b.me = PR.dropStamp, PR.Grade, PR.myGUID
+                PR.PaintMark(b.mark, b.state)
+                b:Show()
+            end
         elseif b then
-            b.guid, b.state = nil, nil
+            b.guid, b.state, b.stamp = nil, nil, nil
             b:Hide()
         end
     end

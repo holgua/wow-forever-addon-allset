@@ -268,3 +268,25 @@ check(not rows.startswith("unknown") and "|unknown" not in rows and "4540x10" in
       "budget: the bag snapshot feeds pet food, Pawn and the bag contents (%r)" % rows)
 check(wb.clients[HUNTER].eval("PR.BagSnapshot() ~= PR.BagSnapshot()"),
       "budget: outside a refresh every read of the bags is new, so no stale bags are kept")
+
+# P8. Badge redraws in a raid of 40 (7 Dec 2026: every message redrew all 40 badges, 40% of this file's time): a
+# badge is worked out and painted again only when its player's data, the rules or the group changed
+wbr = World(big_raid(addons=False), raid=True)
+wbr.slash(RL, ""); wbr.run(10)
+gbr = wbr.g(RL)
+gbr.NOW = wbr.now; gbr.TICK()
+reset_counts(wbr, RL)
+RAIDER = "Raider 07 Longlastname"
+wbr.g(RAIDER).UNSPENT = 1
+wbr.fire(RAIDER, "TRAIT_TREE_CURRENCY_INFO_UPDATED"); wbr.run(3)
+gbr.NOW = wbr.now; gbr.TICK()
+c = counts(wbr, RL)
+check(c.get("PaintMark", 0) <= 2 and wbr.look(RL, RAIDER) == "notready",
+      "budget: one player's new row in a raid of 40: at most 2 badges painted again, theirs and your own (%r)" % c)
+reset_counts(wbr, RL)
+wbr.slash(RL, ""); wbr.run(4)
+gbr.NOW = wbr.now; gbr.TICK()
+c = counts(wbr, RL)
+check(c.get("PaintMark", 0) <= 2 * 40,
+      "budget: a later check in a raid of 40 (40 messages): at most 2 paints per badge, the query's Checking and the "
+      "answer (%r)" % c)
