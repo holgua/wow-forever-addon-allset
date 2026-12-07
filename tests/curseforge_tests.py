@@ -147,7 +147,11 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "(empty slots count from level 10)</li>").replace(
     "a Warlock out of Soul Shards,", "a Warlock from level 18 out of Soul Shards,").replace(
     "food and drinks for their level, and potions strong enough to matter.",
-    "food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.")
+    "food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.").replace(
+    "<li><strong>Bags:</strong> free slots in each kind of bag. Click to see what's inside.</li>\n",
+    "<li><strong>Bags:</strong> free slots in each kind of bag. Click to see what's inside.</li>\n<li><strong>Quests:</strong> "
+    "how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your "
+    "language, and the last quests they turned in: at the quest giver you see who still has to hand one in.</li>\n")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

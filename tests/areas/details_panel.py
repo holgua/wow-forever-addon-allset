@@ -30,9 +30,9 @@ check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colo
 check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
-DETAILS = ["AddOns", "Talents", "Bags", "Consumables", "Equipment"]
-check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: five categories in order, AddOns on top (Holger, "
-      "4 Dec 2026): %r" % dp["groups"])
+DETAILS = ["AddOns", "Talents", "Bags", "Consumables", "Quests", "Equipment"]
+check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categories in order, AddOns on top (Holger, "
+      "4 Dec 2026), Quests after Consumables (Holger, 7 Dec 2026): %r" % dp["groups"])
 check(dp["groups"][0] == "AddOns: Required = 1 / 1; Others = None",
       "details: AllSet alone, nothing else required: Required 1 / 1, no others: %r" % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = Unknown; Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
@@ -44,11 +44,14 @@ check(dp["groups"][3] == "Consumables: Buff food = 51 left; Plain food = 10 left
       "Healing potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, plain food, drinks, health and mana potions left: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
+NEUTRAL = (0.224, 0.263, 0.29)      # gun metal (Holger's pick G2, 7 Dec 2026; 45% grey before)
+check(dp["groups"][4] == "Quests: Quest log = 0 ready, 0 / 35",
+      "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, GREEN),
                      "Consumables/Buff food": (20, 20, GREEN), "Consumables/Plain food": (10, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "AddOns/Required": (1, 1, GREEN),
-                     "AddOns/Others": (1, 1, (0.45, 0.45, 0.45)),
+                     "AddOns/Others": (1, 1, NEUTRAL), "Quests/Quest log": (0, 35, GREEN),
                      "Talents/Weapon skills": (0, 7, GREEN)},     # Others: a full grey bar, no target (4 Dec 2026)
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food, plain food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
@@ -75,8 +78,8 @@ _c47.execute("_G.SAVED_GRADE, _G.SAVED_SCALE = PR.Grade, PR.GradeScale; PR.Grade
              "PR.detailsPanel.Refresh()")
 _dn = w47.details(LEAD)
 _nobars = {k: v[2] for k, v in _dn["bars"].items() if k != "Talents/Weapon skills"}
-check(_nobars and all(c == (0.45, 0.45, 0.45) for c in _nobars.values()) and not _dn["textColors"],
-      "grades: without Grades.lua the panel still draws, every graded bar grey and no text coloured: %r %r"
+check(_nobars and all(c == NEUTRAL for c in _nobars.values()) and not _dn["textColors"],
+      "grades: without Grades.lua the panel still draws, every graded bar gun metal and no text coloured: %r %r"
       % (_nobars, _dn["textColors"]))
 _tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
 check(_tn is not None and not _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
@@ -87,8 +90,8 @@ _ws = [(k.text, k.r) for k in w47.g(LEAD).PR.wearScale.children.values()
        if k.shown and k.kind == "FontString" and k.text in ("Old", "Worn", "New")]
 _wb = sorted(set((k.r, k.g, k.b) for k in w47.g(LEAD).PR.wearScale.children.values()
                  if k.shown and k.kind == "Texture" and k.h == 6))
-check(_ws == [("New", None), ("Worn", None), ("Old", None)] and _wb == [(0.45, 0.45, 0.45)],
-      "grades: without Grades.lua an item's wear strip is grey and its age words keep the font's colour: %r %r" % (_ws, _wb))
+check(_ws == [("New", None), ("Worn", None), ("Old", None)] and _wb == [NEUTRAL],
+      "grades: without Grades.lua an item's wear strip is gun metal and its age words keep the font's colour: %r %r" % (_ws, _wb))
 _c47.execute("GameTooltip:Hide(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; PR.detailsPanel.Refresh()")
 _tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
 check(_tg is not None and _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
@@ -117,9 +120,9 @@ for _k, _vals in (("bags", [(u, 100) for u in range(0, 101, 5)]), ("supply", [(n
     _bad = [v for v in _vals if g47.PR.Grade(_k, *v) != _band(v[0])]
     check(not _bad, "grades: %s: the grade of every value falls in its scale band: %r" % (_k, _bad))
 eq = dp["rows"]
-check(dp["groups"][4] == "Equipment: Condition = 10%;  = doll" and "Equipment/Durability" not in eq,
+check(dp["groups"][5] == "Equipment: Condition = 10%;  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: the whole character's wear & tear (three items, 9 empty slots he could fill) and the paper "
-      "doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r" % dp["groups"][4])
+      "doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r" % dp["groups"][5])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
 # grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
@@ -913,6 +916,7 @@ check(dd["groups"] == ["AddOns: Required = Unknown; Others = Unknown",
                            "Bags: Bags = Unknown",
                            "Consumables: Buff food = Unknown; Plain food = Unknown; Drinks = Unknown; "
                            "Healing potions = Unknown; Mana potions = Unknown; Pet food = Unknown; Ammo = Unknown",
+                           "Quests: Quest log = Unknown",
                            "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
       "details: a player without AllSet (a Hunter: his Pet food and Ammo rows too): every key says Unknown: %r" % dd["groups"])
 check(not dd["textColors"], "details: unknown rows: no colour: %r" % dd["textColors"])
@@ -1078,7 +1082,7 @@ check(gp.PR.BadgeTooltipLines(borin)[1][1] == "Offline for 2 min",
 set_member("online", "true")
 d = wp.details(LEAD)
 tabs = {t.guid: t.grey for t in wp.clients[LEAD].eval("(function() " + tabs_lua + " end)()").values()}
-check(d["notice"] is None and len(d["groups"]) == 5 and d["sub2"] and pf.portrait.desaturated is False
+check(d["notice"] is None and len(d["groups"]) == 6 and d["sub2"] and pf.portrait.desaturated is False
       and tabs.get(borin) is False and dp.shown,
       "details: back online, the categories, the location and the colours return: %r"
       % ((d["notice"], d["sub2"], pf.portrait.desaturated, tabs.get(borin)),))

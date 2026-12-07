@@ -684,7 +684,7 @@ d41, c41 = consumables41("Hana Swiftwind")
 check(c41.get("Pet food") == "10 left" and "Consumables/Pet food" in d41["bars"],
       "details: a Hunter's Pet food row, a bar of what the pet still likes (both meats): %r" % c41)
 d41, c41 = consumables41("Pip Ashwick")
-NEUTRAL41 = (0.45, 0.45, 0.45)
+NEUTRAL41 = d41["bars"]["AddOns/Others"][2]      # no grade: the colour of the Others bar
 check(d41["rows"].get("Talents/Unspent talent points") == "None before level 10",
       "details: below level 10 the talents row says there are none yet: %r" % d41["rows"].get("Talents/Unspent talent points"))
 check(d41["bars"]["Consumables/Healing potions"][2] == NEUTRAL41 and d41["bars"]["Consumables/Mana potions"][2] == NEUTRAL41,

@@ -911,6 +911,45 @@ end
 SPELLS, ITEMS = SPELLS or {}, ITEMS or {}
 if AMMO == nil then AMMO = { id = 2512, count = 200 } end
 if not SPELLBOOK_MISSING then C_SpellBook = { IsSpellKnown = function(id) return SPELLS[id] == true end } end
+-- The quest log (Quests.lua). Python sets QUESTS ({ { id, level, ready } } in the log's order; a header { header =
+-- "Westfall" } and a hidden quest { id, level, hidden = true } take no place), QUEST_MAX (the most the log holds, 35),
+-- QUEST_TITLES ({ [id] = title }, the titles this client's game knows, in its language; a quest missing there is loaded
+-- by RequestLoadQuestByID: its title from QUEST_LOADABLE comes with QUEST_DATA_LOAD_RESULT a second later) and
+-- QUESTLOG_MISSING (no C_QuestLog). GetServerTime is the realm's clock, the same on every client.
+QUESTS, QUEST_TITLES, QUEST_LOADABLE, QUEST_LOADS = QUESTS or {}, QUEST_TITLES or {}, QUEST_LOADABLE or {}, {}
+QUEST_MAX = QUEST_MAX or 35
+GetServerTime = function() return EPOCH + math.floor(NOW) end
+if not QUESTLOG_MISSING then
+    C_QuestLog = {
+        GetNumQuestLogEntries = function()
+            local n = 0
+            for _, q in ipairs(QUESTS) do if not q.header and not q.hidden then n = n + 1 end end
+            return #QUESTS, n
+        end,
+        GetInfo = function(i)
+            local q = QUESTS[i]
+            if not q then return nil end
+            if q.header then return { title = q.header, isHeader = true, questID = 0, level = 0 } end
+            return { title = QUEST_TITLES[q.id] or "", questID = q.id, level = q.level, isHeader = false,
+                     isHidden = q.hidden or false, isTask = false, isBounty = false }
+        end,
+        ReadyForTurnIn = function(id)
+            for _, q in ipairs(QUESTS) do if q.id == id then return q.ready == true end end
+            return false
+        end,
+        GetMaxNumQuestsCanAccept = function() return QUEST_MAX end,
+        GetTitleForQuestID = function(id) return QUEST_TITLES[id] end,
+        RequestLoadQuestByID = function(id)
+            QUEST_LOADS[#QUEST_LOADS + 1] = id
+            if QUEST_LOADABLE[id] then
+                C_Timer.After(1, function()
+                    QUEST_TITLES[id] = QUEST_LOADABLE[id]
+                    if FIRE then FIRE("QUEST_DATA_LOAD_RESULT", id, true) end
+                end)
+            end
+        end,
+    }
+end
 -- The spellbook by name, as the game's spellbook window shows it: Python sets BOOK, { { name, rank, future } } (rank the
 -- subtext, "Rank 3" or ""; future: shown in the spellbook, not learned), in one skill line.
 BOOK = BOOK or {}

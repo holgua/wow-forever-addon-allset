@@ -914,9 +914,11 @@ end
 -- panel shows this player (the watch, Watch.lua; Holger, 6 Dec 2026: "they want to see changes instantly"). Nothing is
 -- sent before this player's hello. Reagents change with every shot and cast, a new spell can bring one into use
 -- (SPELLS_CHANGED) and new ammo goes into the ammo slot (PLAYER_EQUIPMENT_CHANGED); durability changes with
--- UPDATE_INVENTORY_DURABILITY.
+-- UPDATE_INVENTORY_DURABILITY; the quest log with an accepted, abandoned or finished quest (QUEST_LOG_UPDATE also comes
+-- with every objective done) and a turn-in (QUEST_TURNED_IN, below: kept first, Quests.lua).
 local FREQUENT_EVENTS = { BAG_UPDATE_DELAYED = true, BAG_CONTAINER_UPDATE = true, UPDATE_INVENTORY_DURABILITY = true,
-                          PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true }
+                          PLAYER_EQUIPMENT_CHANGED = true, SPELLS_CHANGED = true, QUEST_LOG_UPDATE = true,
+                          QUEST_ACCEPTED = true, QUEST_REMOVED = true }
 for e in pairs(FREQUENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
 local FREQUENT_EVERY, QUICK_EVERY = 30, 2
 PR.FREQUENT_EVERY, PR.QUICK_EVERY = FREQUENT_EVERY, QUICK_EVERY
@@ -968,6 +970,10 @@ for e in pairs(PET_EVENTS) do pcall(f.RegisterEvent, f, e) end
 -- trainer's list (Items.lua), and the group hears the new trainer row right away. A frame later: the list is filled
 -- after the event.
 pcall(f.RegisterEvent, f, "TRAINER_SHOW")
+-- A quest turned in: kept with when (Quests.lua), then the quest rows read again like any frequent row. A quest's title
+-- the game hadn't loaded (QUEST_DATA_LOAD_RESULT): the open panel and tooltip name it now (Game.lua).
+pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
+pcall(f.RegisterEvent, f, "QUEST_DATA_LOAD_RESULT")
 local function TrainerShown()
     if not PR.SaveClassTrainer() then return end
     local list = PR.RefreshOwnRows("spells")
@@ -983,6 +989,11 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
         PR.Later("trainer", 0, TrainerShown)
     elseif FREQUENT_EVENTS[event] then
         QueueFrequent()
+    elseif event == "QUEST_TURNED_IN" then
+        PR.QuestTurnedIn(a1)
+        QueueFrequent()
+    elseif event == "QUEST_DATA_LOAD_RESULT" then
+        Changed()
     elseif PET_EVENTS[event] then
         if a1 == PET_EVENTS[event] and select(2, UnitClass("player")) == "HUNTER" then QueueFrequent() end
     elseif event == "ITEM_DATA_LOAD_RESULT" then

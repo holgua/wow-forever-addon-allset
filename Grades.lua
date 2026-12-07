@@ -69,6 +69,8 @@ function GRADE.trainer(newSince) return newSince and "bad" or "good" end
 function GRADE.spells(n) return n == 0 and "good" or nil end
 -- A count of problems (items in red, empty slots that count): none is good, any is bad
 function GRADE.problems(n) return n > 0 and "bad" or "good" end
+-- Quests ready to turn in (the green part of the Quest log bar): done, good; the rest of the log has no word
+function GRADE.questsReady() return "good" end
 -- Something not yet within reach (a weapon skill below its level, an empty slot the player could fill): warn
 function GRADE.later() return "warn" end
 
