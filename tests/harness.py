@@ -789,7 +789,7 @@ def own_food_counts(client):
 
 
 # The rules that came with "red means not ready" (7 Dec 2026, Rules.lua): off in the scenarios unless asked for
-NEW_RULES = ["framerate", "network", "spells-to-learn", "bags", "buff-food", "plain-food", "drinks", "healing-potions",
+NEW_RULES = ["framerate", "network", "spells-to-learn", "bags", "buff-food", "drinks", "healing-potions",
              "mana-potions", "pet-food", "items"]
 
 

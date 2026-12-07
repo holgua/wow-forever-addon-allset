@@ -390,9 +390,9 @@ check(G(w46.open(LEAD, "Dax Ironfoot"), "Consumables") == _dax_food + "; Pet foo
 fg = next(x for x in facts_of(w46, LEAD, "Dax Ironfoot")["groups"] if x.startswith("Consumables"))
 check(fg.endswith("; Pet food = Unknown, older AllSet"), "facts: older AllSet: " + fg)
 
-# Plain food with buff food (Holger, 5 Dec 2026: "if someone has a lot of buff food with them, plain foods are not
-# that important anymore"; his pick A): another player's Plain food bar is coloured by plain and buff food together,
-# the buff food a striped tail after the fill, the text still the plain food alone. Without buff food: as before.
+# Only buff food counts (Holger, 7 Dec 2026: "we will, from now on, only count buff foods. nothing else. readiness is
+# about being able to get buffed by food"): plain food has no row, no check and no rule; 20 plain food and no buff food
+# leave the Buff food bar empty, and the plain food lifts nothing
 wpf = World(details_party())
 for n_ in (LEAD, "Borin Stonehand"):
     wpf.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
@@ -401,7 +401,7 @@ wpf.check(LEAD)
 gpf, cpf = wpf.g(LEAD), wpf.clients["Borin Stonehand"]
 
 
-def plain_food_bar(buff, plain):
+def food_bars(buff, plain):
     wpf.now += 40; wpf.run(0)
     bag = {2: cpf.table_from([4542, plain])}
     if buff:
@@ -412,18 +412,16 @@ def plain_food_bar(buff, plain):
     gpf.TICK()
     gpf.PR.ShowDetailsPanel(wpf.guid("Borin Stonehand"))
     d = wpf.details(LEAD)
-    return d["bars"].get("Consumables/Plain food"), d["tails"].get("Consumables/Plain food"), \
-        d["rows"].get("Consumables/Plain food")
+    return d["rows"].get("Consumables/Plain food"), d["bars"].get("Consumables/Buff food")
 
 
-GREEN_, YELLOW_, RED_ = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-_pf = plain_food_bar(18, 2)
-check(_pf == ((2, 20, GREEN_), 18, "2 left"),
-      "plain food with buff food: 2 plain food and 18 buff food is green, the buff food its tail, \"2 left\": %r" % (_pf,))
-_pf = plain_food_bar(6, 2)
-check(_pf == ((2, 20, YELLOW_), 6, "2 left"), "plain food with buff food: 2 and 6 is yellow: %r" % (_pf,))
-_pf = plain_food_bar(0, 2)
-check(_pf == ((2, 20, RED_), None, "2 left"), "plain food without buff food: 2 is red, no tail, as before: %r" % (_pf,))
+_pf = food_bars(0, 20)
+check(_pf[0] is None and _pf[1][0] == 0,
+      "only buff food: 20 plain food and no buff food: no Plain food row, the Buff food bar empty: %r" % (_pf,))
+_pf = food_bars(18, 2)
+check(_pf[0] is None and _pf[1][0] == 18, "only buff food: 18 buff food fill the Buff food bar: %r" % (_pf,))
+check(gpf.PR.Check("food") is None and not any(r.name == "plain-food" for r in gpf.PR.DEFAULT_RULES.values()),
+      "only buff food: no plain food check and no plain food rule")
 
 # 41s. The food row is raw numbers and no longer reads the player's level (Holger, 5 Dec 2026: "send the raw
 # numbers"). Before, a level the game hid (a secret value, in combat or an encounter) held the row until after combat.

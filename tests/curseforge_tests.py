@@ -133,7 +133,7 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
     "who is offline.</p>\n", "who is offline.</p>\n<p>On the game's group frames, a round badge under each player's role icon shows "
     "where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that "
-    "player says how ready they are, in one of ten phrases from \"Properly ready\" down to \"Technically present\"; their "
+    "player says how ready they are, in one of eleven phrases from \"Born ready\" down to \"Technically present\"; their "
     "panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
     "laid out like the character window. Tabs down its side switch to each player in your group.",
     "laid out like the character window. Its header says where the player is and, below it, how ready: \"Kind of "
@@ -150,7 +150,7 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<li>they have unspent talent points</li>",
     "<li>they have unspent talent points, or new spells to learn at the class trainer</li>").replace(
     "a Druid no Rebirth seeds</li>\n</ul>",
-    "a Druid no Rebirth seeds</li>\n<li>they carry fewer than 5 plain food, drinks or buff food, or no healing or mana "
+    "a Druid no Rebirth seeds</li>\n<li>they carry fewer than 5 buff food or drinks, or no healing or mana "
     "potion (buff food and potions from level 10), or a Hunter's pet has fewer than 5 food</li>\n<li>their bags are 80% "
     "full</li>\n<li>their framerate is below 15 fps or their latency above 400 ms</li>\n</ul>").replace(
     "a Warlock out of Soul Shards,", "a Warlock from level 18 out of Soul Shards,").replace(
