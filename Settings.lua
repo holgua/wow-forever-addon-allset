@@ -9,7 +9,7 @@
 --   settings  the leader's choices: converted by a step when the format changes (from 1.0 on)
 --   window    where things are (the windows' places, the minimap button's angle): dropped when the format
 --             changes
---   memory    game data AllSet keeps (class trainer visits): dropped when the format changes, a visit after
+--   memory    game data AllSet keeps (class trainer visits, the last quests turned in): dropped when the format changes, a visit after
 --             TRAINER_KEEP_DAYS
 --
 -- On load (PR.LoadSettings): every key is checked by its kind; one that fails is dropped and its default applies. A
@@ -100,6 +100,29 @@ function CHECK.visits(v, def)
     return out
 end
 
+-- { [GUID] = { { id, level, at } } }: the quests each character turned in, the latest first, at most
+-- PR.RECENT_TURN_INS (Quests.lua); a quest without a whole ID or time dropped
+function CHECK.turnins(v)
+    if type(v) ~= "table" then return nil end
+    local out
+    for guid, list in pairs(v) do
+        if type(guid) == "string" and type(list) == "table" then
+            local keep = {}
+            for _, q in ipairs(list) do
+                if #keep >= (PR.RECENT_TURN_INS or 5) then break end
+                if type(q) == "table" and Finite(q.id) and q.id > 0 and q.id == math.floor(q.id) and Finite(q.at) then
+                    keep[#keep + 1] = { id = q.id, at = q.at, level = Finite(q.level) and q.level or nil }
+                end
+            end
+            if keep[1] then
+                out = out or {}
+                out[guid] = keep
+            end
+        end
+    end
+    return out
+end
+
 ---------------------------------------------------------------------------
 -- What AllSet saves. key: its name in its part of the file; default: a value or a function (read when asked, so it
 -- can come from the file that owns it); nil means none.
@@ -124,6 +147,7 @@ PR.SETTINGS = {
     { key = "detailsPos", part = "window", kind = "point" },
     { key = "changelogPos", part = "window", kind = "point" },
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
+    { key = "turnedIn", part = "memory", kind = "turnins" },          -- the last quests turned in, by character GUID
 }
 local BY_KEY = {}
 for _, def in ipairs(PR.SETTINGS) do BY_KEY[def.key] = def end

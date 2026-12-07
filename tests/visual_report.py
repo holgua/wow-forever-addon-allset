@@ -287,7 +287,13 @@ class Canvas:
                 d.ellipse([b[0], b[1], b[0] + w * 0.6, b[1] + w * 0.6], outline=(200, 170, 80), width=2 * S)
             self.layer(ring, a)
         elif "ui-hud-unitframe" in low or "ui-statusbar" in low:
-            pass
+            if vert:        # a bar's solid tail (the Quest log's open quests): the fill's gradient, in its tint
+                def tail(d):
+                    w = max(1, b[2] - b[0])
+                    for i in range(b[0], b[2] + 1):
+                        k = 0.75 + 0.35 * (i - b[0]) / w
+                        d.line([i, b[1], i, b[3]], fill=tuple(min(255, round(x * k)) for x in vert))
+                self.layer(tail, a)
         elif name:
             self.unknown.add(name)
             c = vert or hashed(name)

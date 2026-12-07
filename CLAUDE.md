@@ -29,6 +29,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Pawn.lua` | Reads (through Pawn) and decodes the Pawn upgrades row. |
 | `Trainer.lua` | The class trainer: saves each visit, reads and decodes the trainer and spells rows. |
 | `WeaponSkills.lua` | Reads and decodes the weapon skills row. |
+| `Quests.lua` | Reads and decodes the quests row (ready, in log, most) and the quest list row (each quest's ID and level, the last 5 turned in); keeps the turn-ins; quest difficulty. |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`, `PR.PutRow`); stores, decides nothing; the only file that touches `PR.players`; `PR.KEYS`; read and write counts. |
 | `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache; rows that follow a change unasked. |
 | `Watch.lua` | The watch lease: while your details panel shows another player, their AllSet sends every change within 2 s (`W` messages, 75 s lease renewed every 30 s). |

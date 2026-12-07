@@ -194,6 +194,41 @@ function PR.RefreshSpellIcons(guid)
     Put(guid, "game.spellIcons", new)
 end
 
+-- The titles of the quests in a member's questList row once fetched (the Quest log bar's tooltip), in this client's
+-- language: game.questTitles = { [quest ID] = title }, from C_QuestLog.GetTitleForQuestID. Rows carry quest IDs only
+-- (Holger, 7 Dec 2026: the same in every language, a German leader reads German titles). The game is asked only for a
+-- quest without a title yet (and to load it when it doesn't know it: QUEST_DATA_LOAD_RESULT redraws, Core.lua); the
+-- cache is written only when a title is added or a quest is gone. Read while the Quest log bar's tooltip shows (DetailsPanel.lua),
+-- not with every redraw.
+local questIDs = {}         -- reused: the quest IDs in the row, [id] = true
+local function QuestTitle(id)
+    local get = C_QuestLog and C_QuestLog.GetTitleForQuestID
+    return get and Name(get(id)) or nil
+end
+function PR.RefreshQuestTitles(guid)
+    for id in pairs(questIDs) do questIDs[id] = nil end
+    local row = Held(guid, "questList")
+    if row and row.known then
+        for _, list in ipairs({ row.ready, row.open, row.turnedIn }) do
+            for _, q in ipairs(list) do questIDs[q.id] = true end
+        end
+    end
+    local titles = PR.Get(guid, "game.questTitles")
+    if not next(questIDs) and not titles then return end
+    local added, gone = false, false
+    for id in pairs(questIDs) do
+        if not (titles and titles[id]) then
+            if QuestTitle(id) then added = true
+            elseif C_QuestLog and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(id) end
+        end
+    end
+    for id in pairs(titles or NONE) do if not questIDs[id] then gone = true end end
+    if not (added or gone) then return end
+    local new = {}
+    for id in pairs(questIDs) do new[id] = titles and titles[id] or QuestTitle(id) end
+    Put(guid, "game.questTitles", new)
+end
+
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
 function PR.RefreshGameStatus(unit)
     local guid = unit and UnitGUID(unit)
