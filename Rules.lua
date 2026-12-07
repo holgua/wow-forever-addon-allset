@@ -58,8 +58,7 @@ PR.DEFAULT_RULES = {
           if not settings.enabled then return nil end
           local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
           local row = def and PR.Row(guid, "reagents")
-          local level = PR.Get(guid, "game.level")
-          if def and def.from and type(level) == "number" and level < def.from then return nil end    -- PROTOTYPE
+          if PR.ReagentBelowLevel(guid, def) then return nil end
           if row and row.learned and row.count == 0 then return { rule = "reagents", label = def.label } end
       end },
 }

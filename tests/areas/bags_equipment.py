@@ -108,7 +108,7 @@ check(len(rows) == 2 and all(len(m) <= 255 for m in rows)
       and any(m.endswith(";1:50001:24,5:50005:27,8:50008:20,10:50010:20,16:50016:30") for m in rows),
       "equipment: one row in one part per player, slot:item ID:item level, no durability: %r" % rows)
 check(not any(wire(m)[1].get("item", "").startswith("?") for _, m, _ in w36.sent), "no durability or itemLevels rows")
-check(w36.look(LEAD, "Borin Stonehand") == "notready", "Condition 26% (chest at 18%, empty slots): Borin is not ready")
+check(w36.look(LEAD, "Borin Stonehand") == "notready", "Condition 27% (chest at 18%, empty slots): Borin is not ready")
 check(w36.look(LEAD, "Arin Lightbringer") == "installed", "every item above 30%: green")
 o = w36.open(LEAD, "Borin Stonehand")
 check(G(o, "Equipment").split("; Pawn upgrades = ")[0] == "Equipment: Head = Gear 1 · iLvl 24 · about 85%; Neck = Not equipped; "
@@ -131,12 +131,13 @@ o = w36.open(LEAD, "Eli Dawnshade")
 check(G(o, "Equipment").startswith("Equipment: "), "offline: the category is in the same place")
 line = w36.prints(LEAD)[-1]
 # Readiness follows Condition (Holger, 5 Dec 2026), the whole character's as the details panel shows it: Borin's chest
-# at 18% and five empty slots he could fill, Cira's broken feet and hands, both red
-check("Not ready: Borin Stonehand (Condition 26% (min. 30%)), Cira Moonwhisper (Condition 25% (min. 30%))." in line,
+# at 18% and the empty slots he could fill (not his off hand since 7 Dec 2026: a Warrior without Shield or Dual Wield),
+# Cira's broken feet and hands, both red
+check("Not ready: Borin Stonehand (Condition 27% (min. 30%)), Cira Moonwhisper (Condition 25% (min. 30%))." in line,
       "chat line: " + line)
 w36.post(LEAD)
 posted = [m for _, m, _ in w36.chat]
-check("AllSet: Borin Stonehand: repair or replace gear (Condition 26% (min. 30%))." in posted
+check("AllSet: Borin Stonehand: repair or replace gear (Condition 27% (min. 30%))." in posted
       and "AllSet: Cira Moonwhisper: repair or replace gear (Condition 25% (min. 30%))." in posted,
       "post to group: %r" % posted)
 d = facts_of(w36, LEAD, "Borin Stonehand")
@@ -623,3 +624,93 @@ check(w40e.look(LEAD, "Borin Stonehand") == "notready", "condition rule: a minim
 w40e.rule(LEAD, "durability", False)
 check(w40e.look(LEAD, "Borin Stonehand") == "installed", "condition rule off: Borin's old gear is shown, not judged")
 w40e.rule(LEAD, "durability", True, 30)
+
+# 41. Low-level players (Holger, 7 Dec 2026: "any other instances where we have troubles with low level players?").
+# Pip, a level 6 Priest in starting gear (chest, feet and a one-handed mace from level 1) with no gloves, belt, bracers
+# or cloak yet, was Not ready at Condition 17%: no empty slot counts before level 10 now. Rook, a level 12 Rogue without
+# Dual Wield: his empty off hand doesn't count. Wren, a level 12 Warlock with Minor Healthstone and the Voidwalker and
+# no Soul Shard, was Not ready: Soul Shards count from level 18, with no row before. Hana, a level 12 Hunter: her pet
+# food counted in the readiness phrase with no row to show it. Below level 10: the talents row says why there are none,
+# and potions have no grade and leave readiness.
+def low_party():
+    rook = full_gear(12)
+    del rook["durability"][17]
+    rook["equipped"].pop(17, None)
+    return [dict(name="Arin Lightbringer", cls="PALADIN", addon=True, role="TANK", level=20, spells=[198, 9116],
+                 **full_gear(20)),
+            dict(name="Pip Ashwick", cls="PRIEST", addon=True, role="HEALER", level=6, spells=[198, 227, 5009],
+                 durability={5: [40, 40], 8: [20, 20], 16: [50, 50]}, equipped={5: 1, 8: 1, 16: 1}),
+            dict(name="Rook Blackbriar", cls="ROGUE", addon=True, role="DAMAGER", level=12, spells=[1180, 2567], **rook),
+            dict(name="Wren Duskmantle", cls="WARLOCK", addon=True, role="DAMAGER", level=12, spells=SHARD_SPELLS,
+                 items={6265: 0}, **full_gear(12)),
+            dict(name="Hana Swiftwind", cls="HUNTER", addon=True, role="DAMAGER", level=12, pet=(12, ["Meat"]),
+                 contents={0: {1: [769, 6], 2: [3220, 4]}}, **full_gear(12))]
+
+
+w41 = World(low_party())
+for n in w41.clients:
+    w41.fire(n, "PLAYER_ENTERING_WORLD", True, False)
+w41.run(4)
+w41.check(LEAD)
+g41 = w41.g(LEAD)
+pip41, rook41, wren41, hana41 = (w41.guid(n) for n in ("Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle",
+                                                       "Hana Swiftwind"))
+looks41 = {n: w41.look(LEAD, n) for n in ("Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind")}
+check(set(looks41.values()) == {"installed"}, "low level: nobody is Not ready: %r" % looks41)
+check("Not ready" not in w41.prints(LEAD)[-1], "low level: the chat line names nobody Not ready: " + w41.prints(LEAD)[-1])
+w_total, _, _, _, w_n, w_empty = g41.PR.TotalWear(pip41)
+check(w_empty == 0 and w_n == 3 and w_total < 70,
+      "low level: a level 6 player's empty slots don't count, only the 3 items: %r" % ((w_total, w_n, w_empty),))
+r_total, _, _, _, _, r_empty = g41.PR.TotalWear(rook41)
+check(r_empty == 0 and g41.PR.FillableSlot(rook41, 17) is False
+      and list(g41.PR.UnusableSlot(rook41, 17).values()) == ["Dual Wield"],
+      "low level: a Rogue without Dual Wield: his empty off hand doesn't count, Dual Wield is what he lacks: %r"
+      % (r_empty,))
+check(g41.PR.Violation(wren41, "reagents") is None and g41.PR.ReagentBelowLevel(wren41, g41.PR.REAGENTS.WARLOCK),
+      "low level: a level 12 Warlock without Soul Shards breaks no rule")
+
+
+def consumables41(who):
+    w41.open(LEAD, who)
+    d = w41.details(LEAD)
+    return d, {k.split("/", 1)[1]: v for k, v in d["rows"].items() if k.startswith("Consumables/")}
+
+
+d41, c41 = consumables41("Wren Duskmantle")
+check("Soul Shard" not in c41, "details: no Soul Shard row for a Warlock below 18: %r" % list(c41))
+fails41 = [f.key for f in (g41.PR.ReadinessFails(wren41) or {}).values()]
+check("reagents" not in fails41, "readiness: no Soul Shard check below 18: %r" % fails41)
+d41, c41 = consumables41("Hana Swiftwind")
+check(c41.get("Pet food") == "10 left" and "Consumables/Pet food" in d41["bars"],
+      "details: a Hunter's Pet food row, a bar of what the pet still likes (both meats): %r" % c41)
+d41, c41 = consumables41("Pip Ashwick")
+NEUTRAL41 = (0.45, 0.45, 0.45)
+check(d41["rows"].get("Talents/Unspent talent points") == "None before level 10",
+      "details: below level 10 the talents row says there are none yet: %r" % d41["rows"].get("Talents/Unspent talent points"))
+check(d41["bars"]["Consumables/Healing potions"][2] == NEUTRAL41 and d41["bars"]["Consumables/Mana potions"][2] == NEUTRAL41,
+      "details: below level 10 the potion bars have no grade: %r" % (d41["bars"]["Consumables/Healing potions"][2],))
+fails41 = [f.key for f in (g41.PR.ReadinessFails(pip41) or {}).values()]
+check("healthPotions" not in fails41 and "manaPotions" not in fails41 and "talents" not in fails41,
+      "readiness: below level 10 no potions or talents check: %r" % fails41)
+# At their levels everything counts again: Wren at 18 is Not ready with a red None, Pip at 10 has empty slots that
+# count and graded potions, Hana without her pet says so
+for m in w41.members:
+    if m["name"] == "Wren Duskmantle":
+        m["level"] = 18
+    if m["name"] == "Pip Ashwick":
+        m["level"] = 10
+w41.sync_roster(frames=False)
+w41.run(2)
+d41, c41 = consumables41("Wren Duskmantle")
+check(w41.look(LEAD, "Wren Duskmantle") == "notready" and c41.get("Soul Shard") == "None",
+      "low level: a Warlock at 18 without Soul Shards is Not ready, his row None: %r" % c41.get("Soul Shard"))
+check(g41.PR.TotalWear(pip41)[5] > 0, "low level: at 10 the empty slots count")
+d41, c41 = consumables41("Pip Ashwick")
+check(d41["bars"]["Consumables/Healing potions"][2] != NEUTRAL41
+      and d41["rows"].get("Talents/Unspent talent points") == "None", "details: at 10 potions and talents as before")
+w41.member("Hana Swiftwind")["pet"] = None
+w41.clients["Hana Swiftwind"].execute("PET = nil")
+w41.fire("Hana Swiftwind", "UNIT_PET", "player")
+w41.run(35)
+d41, c41 = consumables41("Hana Swiftwind")
+check(c41.get("Pet food") == "No pet out", "details: a Hunter without a pet out: %r" % c41.get("Pet food"))

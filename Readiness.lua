@@ -41,8 +41,10 @@ PR.READINESS_WEIGHTS = {
 }
 local W = PR.READINESS_WEIGHTS
 local LOSS = { good = 0, warn = 0.5, bad = 1 }
-local TALENTS_FROM = 10
-PR.POTIONS_FROM = 10       -- PROTOTYPE: potions graded from level 10          -- the first talent point comes at level 10
+local TALENTS_FROM = 10          -- the first talent point comes at level 10
+-- Potions are graded from level 10 (Holger, 7 Dec 2026): below it almost no player carries any, and "0 left" in red
+-- pulled every new player's phrase down. The details panel draws their bars grey below it.
+PR.POTIONS_FROM = 10
 
 local kept, total, unknown
 local record            -- PR.ReadinessFails: each counted check, flat (key, weight, grade), or nil (the score alone)
@@ -69,12 +71,11 @@ local function Checks(guid)
     -- Condition, the whole character's (Wear.lua)
     local wear = PR.WearTotals and PR.WearTotals(guid)
     if wear and wear.total then Count("condition", W.condition, G("wear", wear.total)) else unknown = true end
-    -- The class reagent, once the class has learned what needs it
+    -- The class reagent, once the class has learned what needs it and reached the level it counts from
     local classFile = PR.Get(guid, "game.classFile")
     if PR.REAGENTS[classFile or ""] then
         local r = PR.Row(guid, "reagents")
-        local def = PR.REAGENTS[classFile]
-        if r and r.learned and not (def.from and level and level < def.from) then Count("reagents", W.reagents, G("reagent", r.count)) end
+        if r and r.learned and not PR.ReagentBelowLevel(guid, PR.REAGENTS[classFile]) then Count("reagents", W.reagents, G("reagent", r.count)) end
     end
     -- Bags (the normal bags)
     local space = PR.Row(guid, "space")
@@ -84,9 +85,9 @@ local function Checks(guid)
     if food and food.known then
         Count("food", W.food, G("supply", food.food + food.buff))
         if food.drinks then Count("drinks", W.drinks, G("supply", food.drinks)) end
-        if not (level and level < PR.POTIONS_FROM) then          -- PROTOTYPE
-        Count("healthPotions", W.healthPotions, G("potions", food.healthPotions))
-        if food.manaPotions then Count("manaPotions", W.manaPotions, G("potions", food.manaPotions)) end
+        if not (level and level < PR.POTIONS_FROM) then
+            Count("healthPotions", W.healthPotions, G("potions", food.healthPotions))
+            if food.manaPotions then Count("manaPotions", W.manaPotions, G("potions", food.manaPotions)) end
         end
     else
         unknown = true

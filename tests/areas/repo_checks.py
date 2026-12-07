@@ -257,7 +257,7 @@ check(len(_tracked) > 100 and not _privacy, "privacy: no personal data or secret
 MADE_UP_NAMES = {
     "Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade", "Fen Ashgrove",
     "Fen Ashwood", "Gus Mudfoot", "Hal Greaves", "Hela Swiftarrow", "Lead Without", "Mana Muffin", "New Joiner",
-    "Solo Person", "Solo Wanderer", "Bare Slots",
+    "Solo Person", "Solo Wanderer", "Bare Slots", "Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind",
     "Arcane Intellect", "Devotion Aura", "Entangling Roots", "Frost Nova", "Healing Touch", "Heroic Strike",
     "Ice Barrier", "Righteous Fury",
 }
