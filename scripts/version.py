@@ -12,12 +12,24 @@ single number is one higher than the last of them (0.130-alpha, then 131-alpha).
   python scripts/version.py first [<label>]            reads tags on stdin, prints the lowest version (with that label)
   python scripts/version.py reach                      reads tags on stdin, prints the phase that reaches every player
                                                        who has a version: stable once there is one, else beta, else alpha
+  python scripts/version.py newest                     reads tags on stdin, prints the newest version
+  python scripts/version.py changed <version>          prints the add-on files the checked-out commit changes since
+                                                       <version> (Changelog.lua aside), one per line
+  python scripts/version.py promote <version> <beta|stable>
+                                                       reads tags on stdin, prints the version <version> becomes as a
+                                                       beta or stable version, or says why it can't be promoted
+
+Promoting (Holger, 7 Dec 2026): the version Holger played becomes a beta or stable version under the same number, with
+only the label changed: 198-alpha, then 198-beta, then 198, the same code three times. A new number always means new
+code. Only the newest version can be promoted, so nobody is ever "updated" to older code. Two versions with one number
+are ordered alpha, beta, stable: 198 is newer than 198-beta, which is newer than 198-alpha.
 """
 import re
+import subprocess
 import sys
 
 VERSION = re.compile(r"^(?:0\.)?([0-9]+)(?:-(alpha|beta))?$")
-LABELS = ("alpha", "beta", "stable")
+LABELS = ("alpha", "beta", "stable")   # also their order within one number
 
 
 def parse(tag):
@@ -26,6 +38,18 @@ def parse(tag):
     if not m:
         return None
     return int(m.group(1)), m.group(2) or "stable"
+
+
+def key(tag):
+    """What versions sort by: the number, then the label (alpha, beta, stable); None for a tag that isn't a version"""
+    p = parse(tag)
+    return (p[0], LABELS.index(p[1])) if p else None
+
+
+def newest(tags):
+    """The newest version among tags, None without one"""
+    found = [t for t in tags if parse(t)]
+    return max(found, key=key) if found else None
 
 
 def name(number, label):
@@ -43,8 +67,41 @@ def next_version(tags, label):
 
 def first(tags, label=None):
     """The lowest version among tags (with that label), None without one: the first version that holds a commit"""
-    found = sorted((p[0], t) for t, p in ((t, parse(t)) for t in tags) if p and (label is None or p[1] == label))
+    found = sorted((key(t), t) for t, p in ((t, parse(t)) for t in tags) if p and (label is None or p[1] == label))
     return found[0][1] if found else None
+
+
+# The files players get, as the Release workflow's push trigger names them: Lua outside tests/, the .toc, .pkgmeta and
+# Media/. Changelog.lua is left out: the release writes it, so a promoted version's differs by its own heading.
+ADDON_FILES = ["*.lua", "*.toc", ".pkgmeta", "Media", ":(exclude)tests", ":(exclude)Changelog.lua"]
+
+
+def changed(version, head="HEAD", cwd=None):
+    """The add-on files head changes since the version (a tag), sorted: empty when head is that version for players"""
+    out = subprocess.run(["git", "diff", "--name-only", "refs/tags/" + version, head, "--"] + ADDON_FILES, cwd=cwd,
+                         capture_output=True, text=True, check=True).stdout
+    return sorted(l for l in out.splitlines() if l)
+
+
+def promote(tags, played, label):
+    """The version played becomes as a beta or stable version: the same number, the new label (198-alpha as a beta is
+    198-beta). Raises ValueError, with the reason in Holger's words, when it can't: not a version, not the newest one,
+    or already out with that label or a later one."""
+    p = parse(played)
+    if not p:
+        raise ValueError("%s is not a version such as 198-alpha or 198-beta." % played)
+    if label not in ("beta", "stable"):
+        raise ValueError("A version is promoted to beta or stable, not %s." % label)
+    tags = [t for t in tags if parse(t)]
+    if played not in tags:
+        raise ValueError("There is no version %s." % played)
+    top = newest(tags)
+    if parse(top)[0] != p[0]:
+        raise ValueError("%s is newer than %s: play %s and promote that one." % (top, played, top))
+    target = name(p[0], label)
+    if key(top) >= key(target):
+        raise ValueError("%s is already out, so %s can't become %s." % (top, played, target))
+    return target
 
 
 def reach(tags):
@@ -74,6 +131,22 @@ def main(argv):
         return 0
     if argv == ["reach"]:
         print(reach(sys.stdin.read().split()))
+        return 0
+    if argv == ["newest"]:
+        v = newest(sys.stdin.read().split())
+        if v:
+            print(v)
+        return 0
+    if argv[:1] == ["promote"] and len(argv) == 3:
+        try:
+            print(promote(sys.stdin.read().split(), argv[1], argv[2]))
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 1
+        return 0
+    if argv[:1] == ["changed"] and len(argv) == 2:
+        for f in changed(argv[1]):
+            print(f)
         return 0
     if argv == ["filter"]:
         for t in sys.stdin.read().split():

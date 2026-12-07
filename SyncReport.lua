@@ -82,8 +82,8 @@ local function OutOfSync(guid)
 end
 
 -- The players in group order (yourself alone when not in a group); anyone the cache holds who isn't in the roster
--- (an encounter keeps a GUID secret) after them
-local function Players()
+-- (an encounter keeps a GUID secret) after them; the character fingerprint (CharacterFingerprint.lua) takes the same order
+function PR.ReportPlayers()
     local list, seen = {}, {}
     for _, m in ipairs(PR.Roster()) do
         if PR.HasPlayer(m.guid) and not seen[m.guid] then list[#list + 1] = m.guid; seen[m.guid] = true end
@@ -398,7 +398,7 @@ function PR.SyncReport()
     local lines = {}
     PR.Uncounted(function()
         local now = GetTime()
-        local players = Players()
+        local players = PR.ReportPlayers()
         Summary(lines, players, now)
         GroupTable(lines, players, now)
         Unknown(lines, players)

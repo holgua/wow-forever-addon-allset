@@ -5,6 +5,7 @@ Run:  pip install lupa  &&  python tests/run_tests.py
       python tests/run_tests.py bags_equipment network     only these files (names from tests/areas/, or cache_tests ...)
       python tests/run_tests.py .release/AllSet            the add-on in another folder (the Release workflow's zip)
       python tests/run_tests.py --coverage                 instead of the checks: the add-on functions no test calls
+      python tests/run_tests.py --all                      every file, the slow ones included (see SLOW)
 Prints only the failed checks, each with its detail, and the summary line; -v (--verbose) prints every check.
 """
 import json
@@ -23,6 +24,14 @@ AREAS = os.path.join(HERE, "areas")
 ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "consumables", "buttons_tabs",
          "details_panel", "trainer_weapons", "cache_tests", "client_check_tests", "release_notes_tests",
          "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "settings", "budgets", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
+# The slow files: 75 of about 2,000 checks, but 51 of a run's 60 s (simulated raids of 40 over minutes of game time;
+# measured 7 Dec 2026). A run with no file names skips them on Claude's and a developer's machine unless the change
+# touches what they measure (SLOW_TRIGGERS); with --all, on GitHub (CI is set) and for --coverage they always run.
+SLOW = ["budgets", "memory", "heartbeat_flaky"]
+# A change to one of these files (against main, or not committed yet) makes a run with no file names run SLOW too
+SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
+                 "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
+                 "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in SLOW]
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests"]
 
@@ -32,6 +41,31 @@ def files():
     found = {f[:-3]: os.path.join(AREAS, f) for f in os.listdir(AREAS) if f.endswith(".py")}
     found.update({n: os.path.join(HERE, n + ".py") for n in UNIT_FILES})
     return [(n, found[n]) for n in ORDER if n in found] + sorted((n, p) for n, p in found.items() if n not in ORDER)
+
+
+def changed_files():
+    """The files this change touches: against main (origin/main, else main) and not yet committed; None without git"""
+    def git(*a):
+        p = subprocess.run(["git", "-C", os.path.dirname(HERE)] + list(a), capture_output=True, text=True)
+        return p.stdout.split() if p.returncode == 0 else None
+    for base in ("origin/main", "main"):
+        if git("rev-parse", "--verify", "-q", base) is not None:
+            committed = git("diff", "--name-only", base + "...HEAD")
+            if committed is not None:
+                return sorted(set(committed + (git("diff", "--name-only", "HEAD") or [])
+                                  + (git("ls-files", "--others", "--exclude-standard") or [])))
+    return None
+
+
+def run_slow(all_flag, coverage, ci, changed):
+    """Whether a run with no file names runs SLOW too, and why: with --all, --coverage, on CI, or when the change
+    touches a file in SLOW_TRIGGERS (or git can't tell what changed)"""
+    if all_flag or coverage or ci:
+        return True, "--all" if all_flag else "--coverage" if coverage else "CI"
+    if changed is None:
+        return True, "git can't tell what changed"
+    hit = [f for f in changed if f in SLOW_TRIGGERS]
+    return (True, "this change touches " + ", ".join(hit)) if hit else (False, "")
 
 
 def run_one(name, path, out):
@@ -164,7 +198,8 @@ def main():
         return
     verbose = any(a in ("-v", "--verbose") for a in args)
     coverage = "--coverage" in args
-    args = [a for a in args if a not in ("-v", "--verbose", "--coverage")]
+    all_flag = "--all" in args
+    args = [a for a in args if a not in ("-v", "--verbose", "--coverage", "--all")]
     folders = [a for a in args if os.path.isdir(a)]
     if folders:
         os.environ["ALLSET_ADDON_DIR"] = os.path.abspath(folders[0])
@@ -177,6 +212,12 @@ def main():
         print("No test file named %s. The files: %s" % (", ".join(unknown), ", ".join(n for n, _ in every)))
         sys.exit(2)
     chosen = [(n, p) for n, p in every if not names or n in names]
+    quick = False
+    if not names:
+        slow, why = run_slow(all_flag, coverage, bool(os.environ.get("CI")), changed_files())
+        quick = not slow
+        if quick:
+            chosen = [(n, p) for n, p in chosen if n not in SLOW]
     results, sent, printed, called = run_all(chosen, max(2, os.cpu_count() or 2))
     sys.path.insert(0, HERE)
     import harness
@@ -188,6 +229,8 @@ def main():
     if not names:                             # every message of a whole run, against Messages.lua
         check_messages(sent)
         results += harness.results
+    if quick:
+        print("Quick run: %s skipped (--all runs them; GitHub always does)" % ", ".join(SLOW))
     print("\n".join(harness.report_lines(results, verbose)))
     sys.exit(1 if any(not r[0] and r[1] for r in results) else 0)
 
