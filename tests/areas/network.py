@@ -44,7 +44,7 @@ c2.g(CIRA).LOCKDOWN = False; c2.run(5)
 check(c2.look(LEAD, CIRA) == "installed", "raid: the F message queued in the party reaches the leader in the raid")
 check(all(ch == "RAID" for s_, m, ch in c2.sent if s_ == CIRA and m[0] == "F"), "raid: it went out on RAID")
 o = c2.open(LEAD, CIRA)
-check(o and o["name"] == CIRA and V(o, "Player/Class") == "Druid", "raid: her panel opens")
+check(o and o["name"] == CIRA and "Druid" in o["sub1"], "raid: her panel opens: %r" % (o and o["sub1"]))
 c2.check(LEAD)
 check(looks(c2, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "installed", "Fen Ashgrove": "installed"}
       and mismatches(c2, LEAD) == [], "raid: a check reaches every subgroup %r" % looks(c2, LEAD))
@@ -80,7 +80,8 @@ check({ch for _, m, ch in c4.sent if m[0] == "I"} == {"PARTY"}
       and not any(m.endswith("0000BEEF,0000BEEF") for _, m, _ in c4.sent)
       and c4.g(AD).PR.Get(c4.guid(LEAD), "game.name") == "Arin Lightbringer", "realms: rows go to the group, the shared id asked for once")
 o = c4.open(LEAD, SM)
-check(o and o["name"] == SM and V(o, "AddOns/BugSack") == "Disabled (O)", "realms: the panel shows the right one")
+check(o and o["name"] == SM and c4.row(LEAD, SM, "addons")[0].byName["bugsack"] == "O",
+      "realms: the panel shows the right one, with her own add-ons row")
 
 # C5. Loading screens: a player behind one misses every message. A check, an ask or a row sent meanwhile is made good:
 # the query is asked again, the hello after the loading screen brings the asks back, even right after joining.
@@ -115,8 +116,8 @@ for n in c6.clients:
     c6.g(n).SECRET_UNITS = "names"
 c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.fire(CIRA, "GROUP_ROSTER_UPDATE"); c6.run(1)
 o = c6.open(LEAD, CIRA)
-check(o and o["name"] == CIRA and V(o, "Player/Level") == "19" and V(o, "Player/Location") == "Stormwind City",
-      "encounter: secret names, levels and maps leave the known ones %r" % (o and o["rows"]))
+check(o and o["name"] == CIRA and o["sub1"].startswith("Level 19 ") and o["sub2"] == "Stormwind City",
+      "encounter: secret names, levels and maps leave the known ones %r" % ((o["sub1"], o["sub2"]) if o else None,))
 turn_on(c6, CIRA, "BugSack"); c6.run(5)
 check(c6.look(LEAD, CIRA) == "installed", "encounter: Cira's row is whispered to the leader's name from her cache")
 for n in c6.clients:
@@ -148,7 +149,7 @@ try:
     c6b.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6b.run(2)
     for _m in (LEAD, BORIN, CIRA):
         g6b.PR.ShowDetailsPanel(c6b.guid(_m)); g6b.TICK()
-        c6b.details(LEAD); facts_of(c6b, LEAD, _m); c6b.sync(LEAD)
+        c6b.details(LEAD); c6b.sync(LEAD)
         g6b.TICK()
     c6b.run(5)
 except Exception as e:  # a Lua error in AllSet
@@ -268,7 +269,7 @@ c11.clients[CIRA].execute('''
     PR.RefreshOwnRows()''')
 c11.check(LEAD)
 o = c11.open(LEAD, BORIN)
-check(V(o, "AddOns/Loaded add-ons") == "Unknown, newer AllSet" and V(o, "AllSet/Protocol Version") == "Newer than 3",
+check(V(o, "System/AddOns") == "Unknown, newer AllSet" and c11.row(LEAD, BORIN, "addons")[1] == "newer",
       "protocols: a newer protocol is Unknown, newer AllSet %r" % o["rows"])
 # red means not ready (7 Dec 2026): AddOns "Unknown, newer AllSet" are red, so not ready, list or not
 check(c11.look(LEAD, BORIN) == "notready", "protocols: a newer AllSet's AddOns are red, so not ready")

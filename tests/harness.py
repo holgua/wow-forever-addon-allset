@@ -29,7 +29,7 @@ def bytecode():
             if f.endswith(".lua") and not f.startswith("#"):
                 _BYTECODE[f] = dump(os.path.join(ADDON_DIR, f).encode())
     return _BYTECODE
-FACTS = open(os.path.join(HERE, "facts.lua")).read()     # FACTS(guid): what a client holds about a player
+LOAD_CHARACTER = open(os.path.join(HERE, "load_character.lua")).read()   # a pasted character into the cache
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
 # python tests/run_tests.py --coverage: every client records each add-on function it calls ("@<path>:<line where the
@@ -413,7 +413,7 @@ class World:
         if not COVERAGE:                    # --coverage parses the source, so its line numbers stay exact
             g.BYTECODE = lua.table_from(bytecode())
         lua.execute(MOCK)
-        lua.execute(FACTS)
+        lua.execute(LOAD_CHARACTER)
         if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
             lua.execute(m["lua"])
         return lua
@@ -455,29 +455,17 @@ class World:
         return g.LOOK_OF(self.guid(member))
 
     def open(self, viewer, member):
-        """Open the member's details panel, then return what the viewer holds about them (facts())"""
+        """Open the member's details panel and return it as drawn (details())"""
         g = self.g(viewer)
         g.NOW = self.now
         g.TICK()
         g.PR.ShowDetailsPanel(self.guid(member))
-        return self.facts(viewer, member)
+        return self.details(viewer)
 
-    def facts(self, viewer, member=None):
-        """What the viewer's client holds about the member, as text from its cache (tests/facts.lua, the debug panel's
-        Player tab until 6 Dec 2026): {name, groups (one string per category), rows ("Category/Key" -> value with its
-        source and age)}; None when they aren't in the group. Without a member: the one last asked about."""
-        if member is not None:
-            self._facts_of = getattr(self, "_facts_of", {})
-            self._facts_of[viewer] = member
-        member = getattr(self, "_facts_of", {}).get(viewer)
-        if member is None:
-            return None
+    def row(self, viewer, member, item):
+        """The member's row of that item as the viewer holds it, decoded (PR.Row), and its status (PR.RowStatus)"""
         g = self.g(viewer)
-        g.NOW = self.now
-        d = g.FACTS(self.guid(member))
-        if d is None:
-            return None
-        return {"name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()), "colors": {}}
+        return g.PR.Row(self.guid(member), item), g.PR.RowStatus(self.guid(member), item)
 
     def get(self, viewer, member, key):
         """What the viewer's cache holds about the member (PR.Get), the game's view read fresh first, as a panel does"""
@@ -817,16 +805,15 @@ LEAD = "Arin Lightbringer"
 
 
 def V(o, path):
-    """A row's value without its source and age: "Online · local, 0 s ago" -> "Online" """
-    v = o["rows"].get(path)
-    return None if v is None else re.sub(r" · (local|network), [^;]*$", "", v)
+    """A row's value on the details panel (w.open, w.details): V(o, "Bags/Bags") -> "12 / 36 free" """
+    return o["rows"].get(path)
 
 
 def G(o, name):
-    """A category as drawn, without sources and ages: "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); ..." """
+    """A category of the details panel as drawn: "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free" """
     for x in o["groups"]:
-        if x == name or x.startswith(name + ":") or x.startswith(name + " (closed)"):
-            return re.sub(r" · (local|network), [^;]*", "", x)
+        if x == name or x.startswith(name + ":"):
+            return x
     return None
 
 
@@ -855,11 +842,6 @@ def click_minimap(w, who):
     mb = g.PR.MinimapButton()
     mb.sc.OnClick(mb, "LeftButton")
     return w.details(who)
-
-
-def facts_of(w, viewer, member):
-    """What the viewer's client holds about the member (World.facts), without opening a panel"""
-    return w.facts(viewer, member)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -910,7 +892,7 @@ def character_member(text, name, **more):
 
 
 def load_character(w, viewer, text, name):
-    """Put one player's fingerprint into the viewer's cache (tests/facts.lua LOAD_CHARACTER): their AllSet's rows as
+    """Put one player's fingerprint into the viewer's cache (tests/load_character.lua): their AllSet's rows as
     heard from the network, what the game showed of them, their AllSet's state. The player must be in w's group, with
     the fingerprint's GUID (character_member)."""
     p = parse_character(text)[name]

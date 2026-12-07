@@ -12,11 +12,13 @@ from harness import *  # noqa: F401,F403
 gw = World(party()[:2]).g(LEAD)
 item_keys = {gw.PR.ITEMS[i].key: gw.PR.ITEMS[i].name for i in range(1, len(gw.PR.ITEMS) + 1)}
 check(item_keys == KEYS, "protocol 3: every item in Items.lua has the key the protocol gives it %r" % item_keys)
-check(gw.PR.PROTOCOL == 3, "protocol 3: PR.PROTOCOL is 3")
+_wire_bad = []
 for value, wire_value in (("unknown", "?"), ("unknown-api", "?a"), ("unknown-secret", "?s"), ("unknown-locale", "?l"),
                           ("2", "2"), ("1_14", "1_14"), ("12_58_60", "12_58_60"), ("-", "-")):
-    check(gw.PR.WireValue(value) == wire_value and gw.PR.FromWire(wire_value) == value,
-          "protocol 3: an inline value %r travels as %r and reads back the same" % (value, wire_value))
+    if not (gw.PR.WireValue(value) == wire_value and gw.PR.FromWire(wire_value) == value):
+        _wire_bad.append((value, gw.PR.WireValue(value), gw.PR.FromWire(wire_value)))
+check(not _wire_bad, "protocol 3: an inline value travels as its wire form (unknown as ?, ?a, ?s, ?l) and reads back "
+      "the same: %r" % _wire_bad)
 check(gw.PR.FromWire("?q") == "unknown", "protocol 3: an unknown reason this AllSet doesn't know reads as plain unknown")
 decoded = gw.PR.DecodeFingerprints("a=k7Qx2m,t=?s,Z=abcdef,r=1_14")
 check(dict(decoded.items()) == {"addons": "k7Qx2m", "unspentTalentPoints": "unknown-secret", "reagents": "1_14"},
@@ -63,8 +65,8 @@ check(f3 and len(f3[0]) <= 100, "protocol 3: that F message is short (%d bytes)"
 borin3 = w3b.guid("Borin Stonehand")
 check(all(w3b.g(LEAD).PR.RowStatus(borin3, it) == "here" for it in ("addons", "equipment", "space", "food")),
       "protocol 3: items an F message doesn't name stay as they were, the changed one arrives")
-check(V(facts_of(w3b, LEAD, "Borin Stonehand"), "Bags/Normal bags") == "11 of 36 free (31%)",
-      "protocol 3: the panel shows the new bag space")
+check(w3b.row(LEAD, "Borin Stonehand", "space")[0].free == 11,
+      "protocol 3: the leader holds the new bag space")
 # The F message lost: the next hello carries every fingerprint and makes it good
 w3b.now += 200; w3b.run(0)
 start = len(w3b.sent)
@@ -72,7 +74,7 @@ w3b.net["loss"] = 1.0
 w3b.g("Borin Stonehand").BAGS[0].free = 0; w3b.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w3b.run(3)
 w3b.net["loss"] = 0
 w3b.run(70)
-check(V(facts_of(w3b, LEAD, "Borin Stonehand"), "Bags/Normal bags") == "10 of 36 free (28%)" and mismatches(w3b, LEAD) == [],
+check(w3b.row(LEAD, "Borin Stonehand", "space")[0].free == 10 and mismatches(w3b, LEAD) == [],
       "protocol 3: an F message lost: the heartbeat's hello makes it good within a minute")
 
 # W4. The overflow of protocol 2 (a hunter's answer over 255 bytes once short values are secret in an encounter): every

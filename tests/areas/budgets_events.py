@@ -40,8 +40,9 @@ wp5.g("Cira Moonwhisper").LOCKDOWN = False
 wp5.run(10)
 check(wp5.look(LEAD, "Cira Moonwhisper") == "notready", "lockdown: the late answer and add-on states correct the state")
 o = wp5.open(LEAD, "Cira Moonwhisper")
-check(o and G(o, "AddOns") == "AddOns: Loaded add-ons = 2 of 3; AllSet = Loaded (L); BugSack = Disabled (O); BugGrabber = Loaded (L)",
-      "lockdown: the late row reaches the panel")
+_r5 = wp5.row(LEAD, "Cira Moonwhisper", "addons")[0]
+check(o and _r5 and _r5.loaded == 2 and _r5.byName["bugsack"] == "O",
+      "lockdown: the late row reaches the panel: 2 add-ons loaded, BugSack disabled")
 check(wp5.last(LEAD)["missing"] == [] and wp5.last(LEAD)["notready"] == ["Cira Moonwhisper"],
       "lockdown: [Post to group] uses the late answer")
 wp5b = World(addon_party()[:3])

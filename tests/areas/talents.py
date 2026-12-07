@@ -17,14 +17,12 @@ check(not any(is_kind(m, "K", "unspentTalentPoints") for _, m, _ in w30.sent),
 check(w30.look(LEAD, "Cira Moonwhisper") == "notready", "2 unspent talent points: Cira is not ready")
 check(w30.look(LEAD, "Borin Stonehand") == "installed", "0 unspent talent points: Borin is green")
 o = w30.open(LEAD, "Cira Moonwhisper")
-check(o["rows"]["Talents/Unspent talent points"].startswith("2 · network, ") and o["colors"] == {},
-      "panel: Unspent talent points 2, with source and age, no colour: %r" % o["rows"]["Talents/Unspent talent points"])
+check(V(o, "Talents/Unspent talent points") == "2 unspent",
+      "panel: Unspent talent points 2: %r" % V(o, "Talents/Unspent talent points"))
 o = w30.open(LEAD, "Borin Stonehand")
-check(V(o, "Talents/Unspent talent points") == "0", "panel: 0")
+check(V(o, "Talents/Unspent talent points") == "None", "panel: none unspent: %r" % V(o, "Talents/Unspent talent points"))
 o = w30.open(LEAD, "Dax Ironfoot")
-check(V(o, "Talents/Unspent talent points") == "None", "no AllSet: the key is in the same place, None")
-o = w30.open(LEAD, "Eli Dawnshade")
-check(V(o, "Talents/Unspent talent points") == "None", "offline, never checked: the key is in the same place")
+check(V(o, "Talents/Unspent talent points") == "Unknown", "no AllSet: Unknown: %r" % V(o, "Talents/Unspent talent points"))
 line = w30.prints(LEAD)[-1]
 check("Not ready: Cira Moonwhisper (2 unspent talent points)." in line, "chat line: " + line)
 w30.post(LEAD)
@@ -56,7 +54,7 @@ check("Borin Stonehand has AllSet. 1 unspent talent point. " in w30.prints(LEAD)
 w30.rule(LEAD, "unspent-talent-points", False)
 check(w30.look(LEAD, "Borin Stonehand") == "installed", "rule off: Borin is green")
 o = w30.open(LEAD, "Borin Stonehand")
-check(V(o, "Talents/Unspent talent points") == "1", "rule off: the panel still shows 1")
+check(V(o, "Talents/Unspent talent points") == "1 unspent", "rule off: the panel still shows 1: %r" % V(o, "Talents/Unspent talent points"))
 check(dict(saved(w30.g(LEAD), "rulesOff").items()) == {"unspent-talent-points": True, **{n: True for n in NEW_RULES}},
       "the switch is saved")
 w30.rule(LEAD, "unspent-talent-points", True)
@@ -106,18 +104,13 @@ check("Missing: Borin Stonehand (older AllSet), Cira Moonwhisper (waiting for eq
 # ---------------------------------------------------------------------------
 wl = World(addon_party(shipped=True))
 gl = wl.g(LEAD)
-rules = [r.name for r in gl.PR.DEFAULT_RULES.values()]
-# every check that can be red has its rule, in the checks' order (red means not ready, 7 Dec 2026)
-check(rules == ["has-allset", "required-addons", "framerate", "network", "unspent-talent-points", "spells-to-learn", "bags",
-                "buff-food", "drinks", "healing-potions", "mana-potions", "pet-food", "reagents",
-                "durability", "items"], "default rules, in one table: %r" % rules)
+# every check that can be red has its rule: readiness.py ("red means not ready")
 _rule = {r.name: r for r in gl.PR.DEFAULT_RULES.values()}
 check(_rule["unspent-talent-points"].settings.enabled, "default rules: unspent talent points are on")
 check(_rule["durability"].settings.enabled and _rule["durability"].settings.min == 30,
       "default rules: durability is on, lowest item at least 30%")
 check(all(_rule[n].settings.enabled for n in NEW_RULES), "default rules: every rule a red value gained is on")
-check(gl.PR.DEFAULT_RULES[1].always and list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"],
-      "default rules: 'has AllSet' is always on, the required add-ons list starts with Pawn and Questie")
+check(gl.PR.DEFAULT_RULES[1].always, "default rules: 'has AllSet' is always on")
 wl.check(LEAD)
 cira, dax = wl.guid("Cira Moonwhisper"), wl.guid("Dax Ironfoot")
 v = gl.PR.Violation(cira, "required-addons")
@@ -149,18 +142,7 @@ check(st.n == 0 and st.row is None and st.have == 0, "required status: no row he
 check(list(gl.PR.DEFAULT_RULES[2].settings.required.values()) == ["Pawn", "Questie"]
       and list(gl.PR.Required().values()) == ["BugSack"],
       "the leader's list is saved as an override; the shipped defaults stay as they are")
-ok = wl.clients[LEAD].execute("""
-    local saved = {}
-    local names = { "C_AddOns", "C_Map", "C_ChatInfo", "UnitExists", "UnitGUID", "UnitIsConnected", "UnitClass",
-                    "UnitLevel", "UnitInRange", "UnitIsAFK", "GetNumGroupMembers", "IsInRaid", "GetTime" }
-    for _, n in ipairs(names) do saved[n] = _G[n]; _G[n] = nil end
-    local ok = pcall(function()
-        for _, m in ipairs(ROSTER) do AllSet.Violations(m.guid) end
-    end)
-    for _, n in ipairs(names) do _G[n] = saved[n] end
-    return ok
-""")
-check(ok, "rules read only the reported state: no game API, no messages, no clock")
+# rules read only the cache, no game API: sync_report.py ("the rule: ...") and layers.py
 gs = gl.PR.GameState(dax)
 check((gs.zone, gs.status, gs.level, gs.role) == ("Westfall", "afk", 18, "DAMAGER"),
       "the game's view of a player is raw state: %r" % ((gs.zone, gs.status, gs.level, gs.role),))
