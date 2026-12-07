@@ -6,6 +6,13 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "191-alpha", {
+        { "Talent tooltips stay on the screen.", "A talent near the screen's right edge shows its tooltip to the left of it, and the tooltip is laid out again once the spell's text has loaded." },
+        { "Self test measures tooltip text, not its frame.", "/allset selftest no longer reports long spell and item tooltip lines as sticking out when only the empty room around the text did." },
+    } },
+    { "190-alpha", {
+        { "The readiness hover names every reason.", "Point at a player's readiness phrase: \"Not ready because of\" lists every red row, Framerate, Network and the paper doll's empty or worn-out slots too, then \"Improve these\" the orange ones." },
+    } },
     { "189-alpha", {
         { "Red means not ready.", "Anything red in a player's details panel now makes them not ready, and only red does: low food, drinks or potions, full bags, new spells to learn, a worn item or an empty slot, a low framerate or high latency, as well as the four reasons before. The Not ready badge is red, and /allset and [Post to group] name each red value with its limit: \"Buff food 0 (min. 5)\"." },
     } },
