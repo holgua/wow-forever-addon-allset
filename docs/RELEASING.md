@@ -42,7 +42,8 @@ newest alpha ──> Holger plays it ──> good? ──yes──> Release: bet
 
 1. Play the newest alpha in game (`/allset selftest` passes, at least 2 players).
 2. Actions → **Release** → Run workflow on `main`: phase **beta** or **stable**, and the version you played (`198-alpha`; for a stable version also `198-beta`). The release gets the same number with the new label, and its changelog says "The same as 198-alpha, now as a beta."
-3. If something is wrong, in your test or later in a beta or stable version that's out: the fix is merged like any change, its alpha comes out by itself, and the loop starts again with that alpha. On CurseForge, archive the bad file.
+3. If the promotion's own release run fails (204-beta, 7 Dec 2026: its commit and tag were pushed, then the tests of the tagged code failed, so it has no zip and never reached a player), its tag stays (never re-tag) but its heading comes out of `CHANGELOG.md` in the pull request that fixes the failure: `python scripts/release_notes.py unship 204-beta` (only a beta or stable version whose one line is "The same as ..."; it writes `Changelog.lua` too). Otherwise the changelog window would show a stage named after a version nobody got, and the next beta would hold only the alphas since it. Then promote the fix's alpha.
+4. If something is wrong, in your test or later in a beta or stable version that's out: the fix is merged like any change, its alpha comes out by itself, and the loop starts again with that alpha. On CurseForge, archive the bad file.
 
 The Release workflow refuses, with the reason, when:
 - a newer version is out ("199-alpha is newer than 198-alpha: play 199-alpha and promote that one"), so nobody is ever "updated" to older code. A beta can become stable only while no newer alpha is out;

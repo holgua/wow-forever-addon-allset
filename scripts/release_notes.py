@@ -12,6 +12,10 @@ and deletes the fragments, so two pull requests never touch the same line.
                                                       version was promoted from: with no fragment, the new version says
                                                       it is the same as that one
   python scripts/release_notes.py lua                 writes Changelog.lua from CHANGELOG.md
+  python scripts/release_notes.py unship <version>    takes a promoted beta or stable version that never shipped (its
+                                                      release run failed, so it has no zip) out of CHANGELOG.md, then
+                                                      writes Changelog.lua: the changelog window shows no stage named
+                                                      after it (204-beta, 7 Dec 2026). Its tag stays: never re-tag
 
 Changelog.lua is the changelog for the changelog window in the game (PR.CHANGELOG, /allset changelog). The release writes it
 with CHANGELOG.md, so the zip of every version carries the notes up to that version.
@@ -90,6 +94,22 @@ def release(changelog, fragments, version, promoted_from=None):
             mine = mine.rstrip("\n") + "\n" + body + "\n"
         return head + mine.rstrip("\n") + "\n\n" + older if older else head + mine
     return head + "## %s\n\n%s\n\n" % (version, body) + rest
+
+
+def unship(changelog, version):
+    """CHANGELOG.md without the heading of a promoted version that never shipped (204-beta, 7 Dec 2026: its Release
+    commit and tag were pushed, then its release run's tests failed, so it has no zip and never reached a player).
+    Only a beta or stable version whose one line is "The same as <version>, now as ...": a version with changes of its
+    own can't be taken out without them. Raises ValueError with the reason otherwise."""
+    if not re.match(r"^(?:0\.)?\d+(?:-beta)?$", version):
+        raise ValueError("%s is not a beta or stable version: only a promotion can be taken out" % version)
+    m = re.search(r"^## %s[ \t]*\n(.*?)(?=^## |\Z)" % re.escape(version), changelog, re.S | re.M)
+    if not m:
+        raise ValueError("%s is not in CHANGELOG.md" % version)
+    lines = [l.strip() for l in m.group(1).splitlines() if l.strip()]
+    if len(lines) != 1 or not re.match(r"^- The same as \S+, now as an? [a-z ]+\.$", lines[0]):
+        raise ValueError("%s has changes of its own, not only \"The same as ...\": not taken out" % version)
+    return changelog[:m.start()] + changelog[m.end():]
 
 
 LUA = "Changelog.lua"
@@ -172,6 +192,18 @@ def main(argv):
             os.remove(os.path.join(CHANGES, n))
         write_lua()
         print("%s: %d changelog fragments moved into CHANGELOG.md, %s written." % (argv[1], len(names), LUA))
+        return 0
+    if argv[:1] == ["unship"] and len(argv) == 2:
+        path = os.path.join(ROOT, "CHANGELOG.md")
+        try:
+            changelog = unship(open(path, encoding="utf-8").read(), argv[1])
+        except ValueError as e:
+            print(e)
+            return 1
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(changelog)
+        write_lua()
+        print("%s taken out of CHANGELOG.md, %s written." % (argv[1], LUA))
         return 0
     if argv[:1] == ["lua"]:
         write_lua()
