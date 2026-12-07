@@ -142,5 +142,5 @@ Performance budgets (messages, work per frame, memory) are the tests in `tests/a
 - Requirements, defaults per class and talent tree, levels 2–4: Claude Doc https://claude.ai/artifact/AqWLCvuBoZZpZN5LAMuVyM
 - UI design canvas (badges, overlays, MVP overlays): https://claude.ai/artifact/GEGfxwaGnTx7kKQ6sPsUrE
 - The CurseForge page: `curseforge/README.md`; deploying a version: `.claude/skills/deploy/SKILL.md`.
-- The nightly code janitor (Holger, 7 Dec 2026: unattended cleanups that change nothing for players, merged by itself through the merge queue, up to 3 Opus runs a night): `.claude/skills/code-janitor/SKILL.md`, its proof `scripts/janitor.py`, its log `docs/JANITOR.md` and its "Code janitor" lines in `CHANGELOG.md` (the game's changelog window shows them as no change for players).
+- The nightly code janitor (Holger, 7 Dec 2026: unattended cleanups that change nothing for players, merged by itself through the merge queue, up to 3 Opus runs a night): `.claude/skills/code-janitor/SKILL.md`, its proof `scripts/janitor.py`, its log `docs/janitor/` and its "Code janitor" lines in `CHANGELOG.md` (the game's changelog window shows them as no change for players).
 - Every file's details: `docs/CODEMAP.md`. Tests in detail, budgets, in-game checks: `docs/TESTING.md`. Message formats: `docs/PROTOCOL.md`. Releases: `docs/RELEASING.md`.

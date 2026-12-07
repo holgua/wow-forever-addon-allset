@@ -13,4 +13,4 @@ Notes: reread
 
 On a merge that changes the add-on, the **Release** workflow picks the next version, moves every file here into `CHANGELOG.md` under that version (by PR number), deletes them, commits that to `main`, tags it and builds the zip (`scripts/release_notes.py`). `python scripts/release_notes.py check` checks the files; `tests/run_tests.py` runs it too.
 
-The code janitor's fragments (`.claude/skills/code-janitor/SKILL.md`) head every line `**Code janitor...**`: they go into `CHANGELOG.md` like any other, and the game's changelog window shows them only as "No change for players.", which it leaves out.
+The code janitor's fragments (`.claude/skills/code-janitor/SKILL.md`), named `code-janitor-<area>-<date>-run<n>.md`, head every line `**Code janitor...**`: they go into `CHANGELOG.md` like any other, and the game's changelog window shows them only as "No change for players.", which it leaves out.

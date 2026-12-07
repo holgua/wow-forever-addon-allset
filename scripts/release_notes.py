@@ -112,9 +112,11 @@ def entries(changelog):
             h = re.match(r"\*\*(.+?)\*\*\s*(.*)$", line)
             if h:
                 head, line = h.group(1).strip(), h.group(2).strip()
-            item = ("", NOTHING[2:]) if head.startswith(JANITOR) else (plain(head), plain(line))
-            if item not in items or item[0]:
-                items.append(item)
+            if head.startswith(JANITOR):
+                if ("", NOTHING[2:]) not in items:
+                    items.append(("", NOTHING[2:]))
+                continue
+            items.append((plain(head), plain(line)))
         out.append((m.group(1), items))
     return out
 

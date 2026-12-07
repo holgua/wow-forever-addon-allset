@@ -14,10 +14,11 @@ _spec.loader.exec_module(jan)
 _areas = jan.areas()
 _all = [f for _, fs in _areas for f in fs]
 check(len(_all) == len(set(_all)), "janitor: no file is in two areas")
-check(set(jan.toc_files()) <= set(_all), "janitor: every add-on file in AllSet.toc is in an area: %s"
-      % sorted(set(jan.toc_files()) - set(_all)))
-check(set(jan.test_files()) <= set(_all), "janitor: every test file is in an area: %s"
-      % sorted(set(jan.test_files()) - set(_all)))
+_free = lambda fs: {f for f in fs if not jan.off_limits(f)}
+check(_free(jan.toc_files()) <= set(_all), "janitor: every add-on file in AllSet.toc a run may change is in an area: %s"
+      % sorted(_free(jan.toc_files()) - set(_all)))
+check(_free(jan.test_files()) <= set(_all), "janitor: every test file a run may change is in an area: %s"
+      % sorted(_free(jan.test_files()) - set(_all)))
 check("tests/janitor_tests.py" not in _all and "scripts/janitor.py" not in _all,
       "janitor: the janitor's own script and test are in no area (it never changes itself)")
 check(all(f in dict(_areas)["network"] for f in ("Comm.lua", "RowSync.lua", "Watch.lua")),
@@ -31,64 +32,103 @@ _seen = {jan.area_for(jan.EPOCH + _dt.timedelta(days=d), r)[0] for d in range(le
 check(_seen == {n for n, _ in _areas}, "janitor: every area comes round within as many nights as there are areas")
 check(jan.area_for(_night, 1) == jan.area_for(_night, 1), "janitor: a night's area is the same when asked again")
 
-# Lines of code: comments and blank lines don't count (they are never cut to win lines)
+# Lines of code: comments and blank lines don't count (they are never cut to win lines), characters without spaces
 _tmp = tempfile.mkdtemp()
 with open(os.path.join(_tmp, "x.lua"), "w") as _f:
     _f.write("-- a comment\n\nlocal a = 1 -- trailing\n--[[ a\nblock ]]\n    --\nreturn a\n")
 with open(os.path.join(_tmp, "y.py"), "w") as _f:
-    _f.write("# comment\n\nx = 1\n    # indented comment\ny = 2\n")
+    _f.write("# comment\n\nx = 1\n    # indented comment\ny = 2  # trailing\n")
 _root = jan.REPO
 jan.REPO = _tmp
-check(jan.code_lines("x.lua") == 2 and jan.code_lines("y.py") == 2,
-      "janitor: lines of code leave out blank lines and comment lines, Lua's block comments too")
+check(jan.code_lines("x.lua") == (2, len("locala=1") + len("returna")) and jan.code_lines("y.py") == (2, 6),
+      "janitor: lines of code leave out blank lines and comment lines, Lua's block comments too; characters leave out "
+      "spaces and trailing comments: %r %r" % (jan.code_lines("x.lua"), jan.code_lines("y.py")))
 jan.REPO = _root
 
-# Off limits
-check(jan.off_limits(".github/workflows/test.yml") and jan.off_limits("tests/visual/golden/party.png")
-      and jan.off_limits("AllSet.toc") and jan.off_limits("scripts/janitor.py") and jan.off_limits("CHANGELOG.md")
-      and jan.off_limits(".claude/skills/code-janitor/SKILL.md"),
-      "janitor: workflows, golden pictures, the .toc, the changelog and the janitor itself are off limits")
-check(not jan.off_limits("Rules.lua") and not jan.off_limits("tests/areas/badges.py")
-      and not jan.off_limits("changes/301-janitor-rules.md"),
-      "janitor: the add-on, the tests and the run's own fragment may change")
+# Off limits: what players install besides the Lua, the release, the golden pictures, the recorders the proof stands on
+check(all(jan.off_limits(p) for p in (".github/workflows/test.yml", "tests/visual/golden/party.png", "AllSet.toc",
+                                      "scripts/janitor.py", "CHANGELOG.md", ".claude/skills/code-janitor/SKILL.md",
+                                      "tests/harness.py", "tests/mock.lua", "tests/visual.py", "tests/run_tests.py",
+                                      "tests/visual_report.py")),
+      "janitor: workflows, golden pictures, the .toc, the changelog, the janitor and the proof's recorders are off limits")
+check(not jan.off_limits("Rules.lua") and not jan.off_limits("tests/areas/badges.py"),
+      "janitor: the add-on and the test files may change")
+check(not any(jan.off_limits(f) for _, fs in _areas for f in fs), "janitor: no area holds a file that is off limits")
+check(jan.FRAGMENT.match("changes/code-janitor-rules-2026-12-08-run2.md") and not jan.FRAGMENT.match("changes/301-bags.md"),
+      "janitor: a run's fragment is changes/code-janitor-<area>-<date>-run<n>.md, no pull request number needed")
+check(jan.FRAGMENT.match("changes/code-janitor-rules-2026-12-08-run2.md") and
+      jan.FRAGMENT.match("changes/code-janitor-rules-2026-12-08-run2.md").group(0)[len("changes/"):] and
+      not __import__("re").match(r".*[A-Z_]", "code-janitor-rules-2026-12-08-run2.md"),
+      "janitor: the fragment's name is lower case with dashes, as scripts/release_notes.py wants")
+
 
 # The verdict
-def _snap(lines=11000, tests=13000, seconds=100.0, wire="w", chat="c", saved="s", counts=None, memory=500.0,
-          checks=None, screens="p", golden=True, luacheck=0, uncovered=None):
-    d = {"files": {"a": {"checks": checks or [[True, "one"], [True, "two"]], "wire": wire, "chat": chat,
-                         "saved": saved, "counts": counts or {"Roster": 4}, "memory_kb": memory, "seconds": seconds}},
-         "addon_lines": lines, "test_lines": tests, "seconds": seconds, "screens": screens,
-         "golden_pictures_match": golden, "golden_report": [], "luacheck": luacheck}
+def _snap(lines=11000, tests=13000, cpu=100.0, work=50000, wire="w", chat="c", saved="s", counts=None, memory=500.0,
+          checks=None, screens="p", golden=True, luacheck=0, uncovered=None, addon="A", chars=None, tchars=None,
+          files=None):
+    d = {"files": files or {"a": {"checks": checks or [[True, "one"], [True, "two (3 KB)"]], "wire": wire,
+                                  "chat": chat, "saved": saved, "counts": counts or {"Roster": 4}, "memory_kb": memory,
+                                  "cpu": cpu, "lua_work": work}},
+         "addon": addon, "addon_lines": lines, "addon_chars": chars if chars is not None else lines * 30,
+         "test_lines": tests, "test_chars": tchars if tchars is not None else tests * 30, "cpu": cpu, "lua_work": work,
+         "screens": screens, "golden_pictures_match": golden, "golden_report": [], "luacheck": luacheck}
     if uncovered is not None:
         d["uncovered"] = uncovered
     return d
 
 
 _b = _snap()
-check(jan.compare(_b, _copy.deepcopy(_b))[0] == 2, "janitor: the same snapshot twice is the stop rule (nothing better)")
-check(jan.compare(_b, _snap(lines=10970))[0] == 0, "janitor: 30 fewer add-on lines with nothing else changed is kept")
-check(jan.compare(_b, _snap(lines=10990))[0] == 2, "janitor: 10 fewer add-on lines is below the stop rule's margin")
-check(jan.compare(_b, _snap(tests=12950))[0] == 0 and jan.compare(_b, _snap(seconds=90.0))[0] == 0,
-      "janitor: 50 fewer test lines, or a tenth quicker tests, is kept")
+check(jan.compare(_snap(uncovered=[]), _snap(uncovered=[]))[0] == 2, "janitor: the same snapshot twice is the stop rule (nothing better)")
+check(jan.compare(_b, _snap(lines=10970, addon="B"))[0] == 0,
+      "janitor: 30 fewer add-on lines of code with nothing else changed is kept")
+check(jan.compare(_b, _snap(lines=10990, addon="B"))[0] == 2, "janitor: 10 fewer add-on lines is below the stop rule's margin")
+check(jan.compare(_b, _snap(lines=10970, chars=11000 * 30, addon="B"))[0] == 2,
+      "janitor: fewer lines with as many characters (lines joined) is not better")
+check(jan.compare(_b, _snap(work=45000, addon="B"))[0] == 0, "janitor: a tenth less Lua work in the tests is kept")
+check(jan.compare(_b, _snap(cpu=70.0, work=49000, addon="B"))[0] == 2,
+      "janitor: less CPU time is the machine's noise, not better; 2% less Lua work is below the margin")
+check(jan.compare(_b, _snap(lines=10900, cpu=115.0, work=50100, addon="B"))[0] == 0,
+      "janitor: CPU time within the machine's noise and a helper call's worth of Lua work aren't worse")
 for _what, _after in (("the messages sent", _snap(lines=10900, wire="x")), ("a chat line", _snap(lines=10900, chat="x")),
-                      ("the saved file", _snap(lines=10900, saved="x")), ("a screen", _snap(lines=10900, screens="x")),
-                      ("a golden picture", _snap(lines=10900, golden=False))):
-    check(jan.compare(_b, _after)[0] == 1, "janitor: a change to %s is discarded, however many lines it saves" % _what)
-for _what, _after in (("a failing check", _snap(lines=10900, checks=[[True, "one"], [False, "two"]])),
+                      ("the saved variables", _snap(lines=10900, saved="x")),
+                      ("a screen", _snap(lines=10900, screens="x"))):
+    _after["addon"] = "B"
+    check(jan.compare(_b, _after)[0] == 1, "janitor: an add-on run that changes %s is discarded, however many lines "
+          "it saves" % _what)
+check(jan.compare(_b, _snap(lines=10900, golden=False))[0] == 1, "janitor: a golden picture changed is discarded")
+for _what, _after in (("a failing check", _snap(lines=10900, checks=[[True, "one"], [False, "two (3 KB)"]])),
                       ("more work per frame", _snap(lines=10900, counts={"Roster": 5})),
                       ("more memory", _snap(lines=10900, memory=520.0)),
-                      ("slower tests", _snap(lines=10900, seconds=120.0)),
-                      ("a luacheck warning", _snap(lines=10900, luacheck=1))):
+                      ("more Lua work", _snap(lines=10900, work=51000)),
+                      ("far more CPU time", _snap(lines=10900, cpu=130.0)),
+                      ("a luacheck warning", _snap(lines=10900, luacheck=1)),
+                      ("a test file gone", _snap(lines=10900, files={"b": _snap()["files"]["a"]})),
+                      ("a check gone", _snap(lines=10900, checks=[[True, "one"]]))):
+    _after["addon"] = "B"
     check(jan.compare(_b, _after)[0] == 1, "janitor: %s is discarded, however many lines it saves" % _what)
-check(jan.compare(_snap(uncovered=["Rules.lua: A"]), _snap(lines=10900, uncovered=["Rules.lua: A", "Chat.lua: B"]))[0] == 1,
+check(jan.compare(_b, _snap(lines=10900, checks=[[True, "one"], [True, "two (4 KB)"]], addon="B"))[0] == 0,
+      "janitor: a check whose name prints another number is the same check")
+check(jan.compare(_snap(uncovered=["Rules.lua: A"]), _snap(lines=10900, uncovered=["Rules.lua: A", "Chat.lua: B"],
+                                                            addon="B"))[0] == 1,
       "janitor: a function no test calls any more is discarded")
-check(jan.compare(_snap(uncovered=["Rules.lua: A"]), _snap(uncovered=[]))[0] == 0,
+check(jan.compare(_snap(uncovered=["Rules.lua: A"]), _snap(uncovered=[], addon="B"))[0] == 0,
       "janitor: a dead function removed (one fewer no test calls) is kept")
-check(jan.compare(_b, _snap(seconds=105.0, lines=10900))[0] == 0,
-      "janitor: test time within the noise (5% slower) isn't worse")
-_code, _out = jan.compare(_b, _snap(lines=10950, checks=[[True, "one"]]))
-check(_code == 0 and any("checks gone" in l for l in _out) and "| Add-on lines of code | 11000 | 10950 | -50 |" in _out,
-      "janitor: the report names checks gone and has the before and after table for the pull request: %r" % _out)
+
+# A test run: no add-on file changed, so its tests may record other things, but no check goes unexplained
+_t = _snap(tests=12950, wire="x", chat="y", saved="z", screens="q", uncovered=[])
+check(jan.compare(_snap(uncovered=[]), _t)[0] == 0, "janitor: a test run may change what its own tests record")
+check(jan.compare(_snap(), _snap(tests=12950))[0] == 1, "janitor: a test run needs both snapshots with coverage")
+_gone = _snap(tests=12950, uncovered=[], checks=[[True, "one"]])
+check(jan.compare(_snap(uncovered=[]), _gone)[0] == 1, "janitor: a test run that deletes a check without naming its "
+      "replacement is discarded")
+_code, _out = jan.compare(_snap(uncovered=[]), _gone, {"two (3 KB)": "one"})
+check(_code == 0 and any("still tests it" in l for l in _out),
+      "janitor: a deleted check named with the check that still tests it is kept and listed for the pull request")
+check(jan.compare(_snap(uncovered=[]), _gone, {"two (3 KB)": "nothing like it"})[0] == 1,
+      "janitor: the check named as the replacement must exist")
+_code, _out = jan.compare(_b, _snap(lines=10950, addon="B"))
+check(_code == 0 and "| Add-on lines of code | 11000 | 10950 | -50 |" in _out,
+      "janitor: the report has the before and after table for the pull request: %r" % _out)
 check(jan.compare({"files": {}}, _b)[0] == 3, "janitor: a snapshot without test files can't be compared")
-check(jan.steady("table at 0x1a2b3c, /tmp/tmpab_1/x.jpg") == "table at 0x?, /tmp/?",
+check(jan.steady("table at 0x1a2b3c, /tmp/tmpab_1/x.jpg, {0: '/tmp/a+b/W.jpg'}") == "table at 0x?, /tmp/?, {0: '/tmp/?'}",
       "janitor: table addresses and temporary paths, which change from run to run, are taken out before comparing")
