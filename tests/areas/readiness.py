@@ -465,3 +465,50 @@ check(cy.eval("PR.WearTotals(%r).warns" % By) == 1 and warn_slots == [(5, 40)] a
       and "Chest 40%" in tipv,
       "items: a chest at 40%% durability is yellow: counted, named orange in the hover, not red: %r %r %r"
       % (warn_slots, red_slots, tipv))
+
+# Holger's own characters on 201-alpha (7 Dec 2026), rebuilt from the character fingerprints their /allset selftest
+# saved (tests/data/selftest-201-alpha-*.txt; the Rogue's and the Druid's
+# names and GUIDs made up, Thorlas Verringtan's kept with Holger's OK of 6 Dec 2026): each draws what the game showed and gets the phrase the game showed,
+# "Properly ready", for the reasons the rules give. A regression fixture: a change that moves one of these on purpose
+# updates the expected values here.
+FIXTURES = os.path.join(ROOT, "tests", "data")
+
+
+def rebuilt(fixture, name):
+    with open(os.path.join(FIXTURES, fixture), encoding="utf-8") as fh:
+        text = fh.read()
+    w = World([dict(name=LEAD, cls="WARRIOR", addon=True, role="TANK", level=22, map="Westfall"),
+               character_member(text, name)])
+    w.run(5)
+    load_character(w, LEAD, text, name)
+    w.open(LEAD, name)
+    d = w.details(LEAD)
+    P, g = w.g(LEAD).PR, w.guid(name)
+    fails = sorted((f.key, f.grade) for f in P.ReadinessFails(g).values())
+    return text, d["rows"], P.Readiness(g), P.ReadinessPhrase(g).text, fails, P.Look(g)
+
+
+for fixture_, name_, rows_, score_, fails_ in [
+    # Level 22 Paladin: Shield is a weapon skill but not a weapon, so 4 of the class's 7 weapons (the self test's words);
+    # 7 trainer spells left at a visit at this level: white, none new; 2 mana potions and items aging: orange
+    ("selftest-201-alpha-paladin.txt", "Thorlas Verringtan",
+     {"Talents/Weapon skills": "4 / 7", "Talents/Spells to learn": "7", "Consumables/Mana potions": "2 left",
+      "Consumables/Drinks": "10 left", "Equipment/Condition": "89%", "Bags/Bags": "26 / 54 free"},
+     93, [("items", "warn"), ("manaPotions", "warn")]),
+    # Level 6 Rogue: no trainer visit seen (unknown), no food at all (buff food and potions count from level 10, a
+    # Rogue has no mana): the score held below 100 by the unknown row, never Born ready
+    ("selftest-201-alpha-rogue.txt", "Mara Lowhill",
+     {"Talents/Spells to learn": "No trainer visit seen", "Talents/Weapon skills": "3 / 9",
+      "Consumables/Buff food": "0 left", "Talents/Unspent talent points": "None before level 10"},
+     96, [("items", "warn")]),
+    # Level 8 Druid: 6 drinks (orange below 10), the visit at level 6 listed no spell for a later level
+    ("selftest-201-alpha-druid.txt", "Elan Fernsap",
+     {"Talents/Spells to learn": "None", "Talents/Weapon skills": "2 / 5", "Consumables/Drinks": "6 left",
+      "Consumables/Rebirth seeds": "No spell uses it yet"},
+     90, [("drinks", "warn"), ("items", "warn")]),
+]:
+    text_, rows, score, phrase, fails, look = rebuilt(fixture_, name_)
+    check_eq({k: rows.get(k) for k in rows_}, rows_, "Holger's %s, rebuilt: the details panel's rows" % name_)
+    check(score == score_ and phrase == "Properly ready" and fails == fails_ and look == "installed"
+          and '"Properly ready" on the panel header' in text_,
+          "Holger's %s, rebuilt: %r, %r as in game, for these checks: %r" % (name_, score, phrase, fails))

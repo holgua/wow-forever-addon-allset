@@ -407,3 +407,68 @@ w50.open(LEAD, "Cira Moonwhisper")
 check(w50.details(LEAD)["doll"][18]["dashed"], "unusable: a Druid's empty Ranged slot too")
 w49.open(LEAD, B49)
 check(not w49.details(LEAD)["doll"][18]["dashed"], "unusable: a Warrior with Bows: an ordinary empty slot")
+
+# Higher ranks without a rank (Holger's level 22 Paladin's saved visit, 7 Dec 2026): Forever's trainer gave Exorcism at
+# 20, 36 and 44, Seal of Fury at 10, 26, 34, 42 and 50 and Turn Undead at 24, 38 and 52 with no requirement of the rank
+# below, so each without a rank. The spellbook names every rank alike: once the first was learned, every later one
+# counted as learned and never came in as new.
+P51 = "Thorlas Verringtan"
+w51 = World([dict(name=P51, cls="PALADIN", addon=True, level=22, book=[("Seal of the Crusader", "Rank 1")])])
+w51.run(3)
+g51, l51 = w51.g(P51), w51.clients[P51]
+TRAINER51 = dict(services=[
+    dict(name="Seal of the Crusader", rank="Rank 2", kind="available", level=12, cost=720,
+         reqs=[("Seal of the Crusader (Rank 1)", True)]),
+    dict(name="Exorcism", kind="available", level=20, cost=2790),
+    dict(name="Seal of Justice", kind="available", level=22, cost=3060),
+    dict(name="Turn Undead", kind="unavailable", level=24, cost=4320),
+    dict(name="Exorcism", kind="unavailable", level=36, cost=9000),
+    dict(name="Turn Undead", kind="unavailable", level=38, cost=10000),
+    dict(name="Exorcism", kind="unavailable", level=44, cost=12000)])
+g51.TRAINER = trainer_table(l51, TRAINER51)
+w51.fire(P51, "TRAINER_SHOW"); w51.run(2)
+check(g51.PR.OwnRow("trainer").value == "3_22_-_0" and g51.PR.OwnRow("spells").value
+      == "12:720:Seal of the Crusader:Rank 2:,20:2790:Exorcism::,22:3060:Seal of Justice::",
+      "trainer, ranks without a rank: Holger's visit at 22: Seal of the Crusader 2, Exorcism and Seal of Justice to "
+      "learn: %s %s"
+      % (g51.PR.OwnRow("trainer").value, g51.PR.OwnRow("spells").value))
+# Learns Exorcism at that visit: the first rank counts as learned, by the spellbook's word
+g51.BOOK[2] = l51.table_from(["Exorcism", ""])
+w51.fire(P51, "SPELLS_CHANGED"); w51.run(31)
+check(g51.PR.OwnRow("trainer").value == "2_22_-_0", "trainer, ranks without a rank: Exorcism learned at the visit: %s"
+      % g51.PR.OwnRow("trainer").value)
+# Level 36 with no visit since: Turn Undead (24) and the second Exorcism (36) came in, Turn Undead's second rank not yet
+w51.member(P51)["level"] = 36
+w51.sync_roster()
+w51.fire(P51, "PLAYER_LEVEL_UP", 36); w51.run(31)
+check(g51.PR.OwnRow("trainer").value == "4_22_24_2",
+      "trainer, ranks without a rank: Exorcism at 36 comes in as new though the spellbook has Exorcism (before 202-alpha "
+      "it counted as learned, \"3_22_24_1\"): %s" % g51.PR.OwnRow("trainer").value)
+check(g51.PR.OwnRow("spells").value == "12:720:Seal of the Crusader:Rank 2:,22:3060:Seal of Justice::,24:4320:Turn Undead::,"
+      "36:9000:Exorcism::",
+      "trainer, ranks without a rank: the list: %s" % g51.PR.OwnRow("spells").value)
+# Learns Turn Undead: its first rank goes, the second (38) is still to come
+g51.BOOK[3] = l51.table_from(["Turn Undead", ""])
+w51.fire(P51, "SPELLS_CHANGED"); w51.run(31)
+check(g51.PR.OwnRow("trainer").value == "3_22_36_1", "trainer, ranks without a rank: Turn Undead learned: %s"
+      % g51.PR.OwnRow("trainer").value)
+# The next visit, at 36 with the first ranks in the spellbook: the trainer lists the higher ranks alone, and they are
+# kept (Turn Undead at 38 too, listed once)
+g51.TRAINER = trainer_table(l51, dict(services=[
+    dict(name="Seal of Justice", kind="available", level=22, cost=3060),
+    dict(name="Exorcism", kind="available", level=36, cost=9000),
+    dict(name="Turn Undead", kind="unavailable", level=38, cost=10000),
+    dict(name="Exorcism", kind="unavailable", level=44, cost=12000)]))
+w51.fire(P51, "TRAINER_SHOW"); w51.run(2)
+kept51 = [(s_.name, s_.level, s_.higher) for s_ in saved(g51, "trainer")[w51.guid(P51)].spells.values()]
+check(kept51 == [("Seal of Justice", 22, None), ("Exorcism", 36, True), ("Turn Undead", 38, True), ("Exorcism", 44, True)],
+      "trainer, ranks without a rank: at the trainer, a spell without a rank that the spellbook has is a higher rank, "
+      "kept and marked: %r" % kept51)
+# Level 44: the third Exorcism came in after the visit (it counted as learned before)
+w51.member(P51)["level"] = 44
+w51.sync_roster()
+w51.fire(P51, "PLAYER_LEVEL_UP", 44); w51.run(31)
+check(g51.PR.OwnRow("trainer").value == "3_36_38_2",
+      "trainer, ranks without a rank: Seal of Justice still to learn, Turn Undead at 38 and Exorcism at 44 new; "
+      "Exorcism at 36, at or below the visit's level, judged by the spellbook (it may have been bought at that visit): %s"
+      % g51.PR.OwnRow("trainer").value)

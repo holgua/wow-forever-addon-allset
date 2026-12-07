@@ -40,10 +40,34 @@ local function Spellbook()
     bookAt, book = now, ranks
     return ranks
 end
--- Whether the spellbook has this spell at this rank or a higher one (a Paladin's aura keeps only its newest rank)
-local function Learned(ranks, spell)
+-- Whether the spellbook has this spell at this rank or a higher one (a Paladin's aura keeps only its newest rank). A
+-- higher rank the trainer gave no rank for (MarkHigher, below) is never learned by the spellbook's word: only the next
+-- visit, whose list leaves it out once learned, says so. higher: it is one.
+local function Learned(ranks, spell, higher)
+    if higher then return false end
     local have = ranks[spell.name]
     return have ~= nil and have >= PR.RankNumber(spell.rank)
+end
+-- Forever's trainer gives some spells' higher ranks without a requirement of the rank below, so without a rank (Holger's
+-- level 22 Paladin's saved visit, 7 Dec 2026: Exorcism at 20, 36 and 44, Seal of Fury at 10, 26, 34, 42 and 50, Turn
+-- Undead at 24, 38 and 52, each ""). The spellbook names them alike, so once the first rank was learned every later one
+-- counted as learned too, and never came in as new. Such a spell is a higher rank when the same list has the name
+-- without a rank at a lower level, or, read at the trainer, when the spellbook already has it (Forever's trainer lists no
+-- learned spells, and the game's own "used" ones are left out before). list: { { name, rank, level } }; marks[spell] =
+-- true for each higher rank.
+local function MarkHigher(list, ranks, marks)
+    local lowest = {}
+    for _, s in ipairs(list) do
+        if s.rank == "" then
+            if not lowest[s.name] or (s.level or 0) < lowest[s.name] then lowest[s.name] = s.level or 0 end
+        end
+    end
+    for _, s in ipairs(list) do
+        if s.rank == "" and ((s.level or 0) > lowest[s.name] or (ranks and ranks[s.name] ~= nil)) then
+            marks[s] = true
+        end
+    end
+    return marks
 end
 
 -- The trainer window that is open, read as this player's class trainer: { level, spells = { { name, rank, level,
@@ -90,9 +114,11 @@ local function ReadServices(ranks)
             local rank = SpellRank(name, reqs)
             if ranks[name] then ours = true end
             taught[name .. "|" .. PR.RankNumber(rank)] = true
-            services[#services + 1] = { i, name, rank, kind, reqs }
+            local level = GetTrainerServiceLevelReq and tonumber(GetTrainerServiceLevelReq(i)) or 0
+            services[#services + 1] = { i, name, rank, kind, reqs, name = name, rank = rank, level = level }
         end
     end
+    local higher = MarkHigher(services, ranks, {})
     local spells = {}
     for _, s in ipairs(services) do
         local i, name, rank, kind = s[1], s[2], s[3], s[4]
@@ -106,9 +132,9 @@ local function ReadServices(ranks)
                 if not (taught[base .. "|" .. PR.RankNumber(req)] or ranks[base]) then blocked = true end
             end
         end
-        local spell = { name = name, rank = rank }
-        if kind ~= "used" and not blocked and not Learned(ranks, spell) then
-            spell.level = GetTrainerServiceLevelReq and tonumber(GetTrainerServiceLevelReq(i)) or 0
+        local spell = { name = name, rank = rank, higher = higher[s] }
+        if kind ~= "used" and not blocked and not Learned(ranks, spell, spell.higher) then
+            spell.level = s.level
             spell.cost = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i))) or 0
             spell.icon = GetTrainerServiceIcon and tonumber((GetTrainerServiceIcon(i))) or nil     -- a file ID
             spells[#spells + 1] = spell
@@ -174,8 +200,16 @@ local function Unlearned()
     local level = UnitLevel("player")
     if PR.Secret(level) then return nil, "unknown-secret" end
     local out = {}
+    -- A higher rank without a rank counts as not learned only above the visit's level: one at or below it may have been
+    -- bought at that visit, after AllSet read the list, and the spellbook can't tell (it errs toward learned there; a
+    -- new rank since the visit is never missed). A visit saved before 202-alpha has no marks: worked out from the list.
+    local higher = MarkHigher(visit.spells or {}, nil, {})
     for _, s in ipairs(visit.spells or {}) do
-        if (s.level or 0) <= (tonumber(level) or 0) and not Learned(ranks, s) then out[#out + 1] = s end
+        local above = (s.level or 0) > (visit.level or 0)
+        if (s.level or 0) <= (tonumber(level) or 0) and not Learned(ranks, s, above and (s.higher or higher[s]))
+        then
+            out[#out + 1] = s
+        end
     end
     table.sort(out, function(a, b)
         if a.level ~= b.level then return a.level < b.level end

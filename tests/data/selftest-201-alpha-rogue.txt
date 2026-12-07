@@ -1,0 +1,112 @@
+AllSet self test: 67 passed, 0 failed, 4 skipped
+AllSet 201-alpha, client 1.60.1 (71139), interface 16001, enUS, Level 6 Rogue
+Pass Weapon skills: the game says you know 3 of your class's 9 weapons
+Pass Readiness phrase, you: "Properly ready" on the panel header, the badge tooltip, the minimap tooltip
+Sync:
+Summary/Values = 37 · 37 local, 0 network
+Summary/Size = 11.8 KB
+Summary/Last update = 0 s ago · network, Mara Lowhill
+Summary/Oldest value = 14 s ago · addons, Mara Lowhill
+Summary/Players in sync = 1 of 1
+Group table/Mara Lowhill/Check = none
+Group table/Mara Lowhill/Last heard = none
+Group table/Mara Lowhill/addons = held
+Group table/Mara Lowhill/unspentTalentPoints = held
+Group table/Mara Lowhill/space = held
+Group table/Mara Lowhill/equipment = held
+Group table/Mara Lowhill/durability = held
+Group table/Mara Lowhill/reagents = no row
+Group table/Mara Lowhill/food = held
+Group table/Mara Lowhill/petFood = no row
+Group table/Mara Lowhill/bagList = held
+Group table/Mara Lowhill/bagContents = held
+Group table/Mara Lowhill/foodList = held
+Group table/Mara Lowhill/pawn = held
+Group table/Mara Lowhill/trainer = held
+Group table/Mara Lowhill/spells = held
+Group table/Mara Lowhill/weaponSkills = held
+Group table/Mara Lowhill/talents = held
+Group table/Mara Lowhill/quests = held
+Group table/Mara Lowhill/questList = held
+Group table/Mara Lowhill/framerate = held
+Group table/Mara Lowhill/network = held
+Group table/Mara Lowhill/Values = 37 · 11.8 KB
+Unknown values = None
+Reads and writes/Most read keys/game.level = 203 reads · more than 10 a second
+Reads and writes/Most read keys/game.items = 164 reads · more than 10 a second
+Reads and writes/Most read keys/game.classFile = 158 reads · more than 10 a second
+Reads and writes/Least read keys/game.name = 0 reads
+Reads and writes/Least read keys/spells = 0 reads
+Reads and writes/Least read keys/petFood = 1 read · once
+Reads and writes/Most written keys/framerate = 2 writes · every 7.2 s
+Reads and writes/Most written keys/network = 2 writes · every 7.2 s
+Reads and writes/Most written keys/addons = 1 write · once
+Reads and writes/Least written keys/allset.protocol = 1 write · once
+Reads and writes/Least written keys/allset.state = 1 write · once
+Reads and writes/Least written keys/allset.version = 1 write · once
+Now/Combat = Not in combat
+Now/Last lockdown = None
+Now/Allowance = 10 of 10 messages (expected, not measured on Forever)
+Now/Waiting to send = None
+Now/Channel = Not in a group
+Now/Watched by = Nobody
+Last check/Check = None
+Last check/Started by = None
+Last check/Players = None
+Last check/Answers = None
+Last check/Status = None
+Load, last minute/Messages = 0/s sent · 0/s received
+Load, last minute/Rows = 0/s sent · 0/s received
+Load, last minute/Traffic = 0 KB/s sent · 0 KB/s received
+Load, last minute/Average row = None
+Load, last minute/Busiest second = 0 sent · 0 received
+Response time/Answer = None
+Response time/Row = None
+Problems/Throttled = None
+Problems/Dropped = None
+Problems/Open asks = None
+Problems/Rows arriving = None
+Problems/Rows given up = None
+Largest messages = None
+Character fingerprint:
+Character/Mara Lowhill = {guid="Player-1-00000A01",you=true}
+Character/Mara Lowhill/addons = {fp="l290jR",heard="l290jR",source="local",value={byName={allset="L",auctionator="L",details="L",details_compare2="L",details_datastorage="L",details_encounterdetails="L",details_raidcheck="L",details_streamer="L",details_tinythreat="L",details_vanguard="L",foreverbuffed="O",forevermail="L",macromanager="L",macromanagerdata="L",pawn="L",prr="L",questie="L",questiedb="L",questietrace="L"},groups={{folder="AllSet",letter="L",name="AllSet",sortKey="allset",title="AllSet"},{folder="Auctionator",letter="L",name="Auctionator",sortKey="auctionator",title="Auctionator",version="358"},{folder="Details",letter="L",name="Details",sortKey="details",title="Details! Damage Meter",version="#Details.20261124.15450.172"},{folder="ForeverBuffed",letter="O",name="Forever Buffed",sortKey="foreverbuffed",title="Forever Buffed",version="v0.0.9"},{folder="ForeverMail",letter="L",name="ForeverMail",sortKey="forevermail",title="ForeverMail",version="1.0.91"},{folder="MacroManager",letter="L",name="MacroManager",sortKey="macromanager",title="MacroManager",version="v0.3.3"},{folder="Pawn",letter="L",name="Pawn",sortKey="pawn",title="Pawn",version="2.14.12"},{folder="PRR",letter="L",name="PRR",sortKey="prr",title="PRR: Professions Recipes Reagents",version="1.9.0"},{folder="Questie",letter="L",name="Questie",sortKey="questie",title="Questie",version="12.18.0"}},list={{folder="AllSet",letter="L"},{folder="Auctionator",letter="L",version="358"},{folder="Details",letter="L",title="Details! Damage Meter",version="#Details.20261124.15450.172"},{folder="Details_Compare2",letter="L",parent=3},{folder="Details_EncounterDetails",letter="L",parent=3},{folder="Details_RaidCheck",letter="L",parent=3},{folder="Details_DataStorage",letter="L",parent=3},{folder="Details_Streamer",letter="L",parent=3},{folder="Details_TinyThreat",letter="L",parent=3},{folder="Details_Vanguard",letter="L",parent=3},{folder="ForeverBuffed",letter="O",title="Forever Buffed",version="v0.0.9"},{folder="ForeverMail",letter="L",version="1.0.91"},{folder="MacroManager",letter="L",version="v0.3.3"},{folder="MacroManagerData",letter="L",parent=13},{folder="Pawn",letter="L",version="2.14.12"},{folder="PRR",letter="L",title="PRR: Professions Recipes Reagents",version="1.9.0"},{folder="Questie",letter="L",version="12.18.0"},{folder="QuestieDB",letter="L",parent=17},{folder="QuestieTrace",letter="L",parent=17}},loaded=18}}
+Character/Mara Lowhill/allset.protocol = {source="local",value=3}
+Character/Mara Lowhill/allset.state = {source="local",value="yes"}
+Character/Mara Lowhill/allset.version = {source="local",value="201-alpha"}
+Character/Mara Lowhill/bagContents = {fp="m2PX96",heard="m2PX96",source="local",value={bags={{bag=0,free=9,itemID=0,label="Backpack",slots={{count=1,itemID=6948},{count=20,itemID=279981},{count=1,itemID=2722},nil,{count=1,itemID=4471},{count=4,itemID=2678},{count=2,itemID=1081},{count=3,itemID=2677},{count=2,itemID=3174},{count=7,itemID=3172},{count=6,itemID=5784},nil,nil,nil,nil,{count=1,itemID=279935}},total=20},{bag=1,free=6,itemID=4238,label="Bag 1",slots={},total=6}},known=true}}
+Character/Mara Lowhill/bagList = {fp="0u-pUg",heard="0u-pUg",source="local",value={bags={{bag=0,free=9,itemID=0,label="Backpack",total=20},{bag=1,free=6,itemID=4238,label="Bag 1",total=6}},known=true}}
+Character/Mara Lowhill/durability = {fp="----kkkkkk-----k-k",heard="----kkkkkk-----k-k",source="local",value={known=true,slots={[5]={100,100,about="more",step=true},[6]={100,100,about="more",step=true},[7]={100,100,about="more",step=true},[8]={100,100,about="more",step=true},[9]={100,100,about="more",step=true},[10]={100,100,about="more",step=true},[16]={100,100,about="more",step=true},[18]={100,100,about="more",step=true}}}}
+Character/Mara Lowhill/equipment = {fp="jTdw15",heard="jTdw15",source="local",value={known=true,slots={nil,nil,nil,{itemID=49,itemLevel=1,name="Shirt",slot=4},{itemID=60,itemLevel=5,name="Chest",slot=5},{itemID=2186,itemLevel=5,name="Waist",slot=6},{itemID=48,itemLevel=1,name="Legs",slot=7},{itemID=1367,itemLevel=3,name="Feet",slot=8},{itemID=6070,itemLevel=5,name="Wrist",slot=9},{itemID=1368,itemLevel=4,name="Hands",slot=10},nil,nil,nil,nil,{itemID=1376,itemLevel=5,name="Back",slot=15},{itemID=2224,itemLevel=5,name="Main Hand",slot=16},[18]={itemID=2947,itemLevel=3,name="Ranged",slot=18}}}}
+Character/Mara Lowhill/food = {fp="K3Nlm0",heard="K3Nlm0",source="local",value={all={buff=0,food=0,healthPotions=0,known=true},entries={},known=true,mana=false}}
+Character/Mara Lowhill/foodList = {fp="INhj00",heard="INhj00",source="local",value={items={},known=true}}
+Character/Mara Lowhill/framerate = {fp="1n_1n_1o_1",heard="1n_1n_1o_1",source="local",value={avg=59,known=true,max=60,min=59,minutes=1}}
+Character/Mara Lowhill/game.class = {source="local",value="Rogue"}
+Character/Mara Lowhill/game.classFile = {source="local",value="ROGUE"}
+Character/Mara Lowhill/game.displayName = {source="local",value="Mara Lowhill"}
+Character/Mara Lowhill/game.durability = {source="local",value="5:45/45,6:16/16,7:25/25,8:20/20,9:16/16,10:16/16,16:20/20,18:200/200"}
+Character/Mara Lowhill/game.faction = {source="local",value="Alliance"}
+Character/Mara Lowhill/game.healthMax = {source="local",value=460}
+Character/Mara Lowhill/game.items = {source="local",value={[48]={equipLoc="INVTYPE_LEGS",icon=134582,name="Footpad's Pants",quality=0,requiredLevel=1},[49]={equipLoc="INVTYPE_BODY",icon=135009,name="Footpad's Shirt",quality=1,requiredLevel=0},[60]={equipLoc="INVTYPE_CHEST",icon=132724,name="Layered Tunic",quality=1,requiredLevel=0},[1081]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134321,name="Crisp Spider Meat",quality=1,requiredLevel=0},[1367]={equipLoc="INVTYPE_FEET",icon=132540,name="Ragged Leather Boots",quality=0,requiredLevel=1},[1368]={equipLoc="INVTYPE_HAND",icon=132952,name="Ragged Leather Gloves",quality=0,requiredLevel=1},[1376]={equipLoc="INVTYPE_CLOAK",icon=133762,name="Frayed Cloak",quality=0,requiredLevel=1},[2186]={equipLoc="INVTYPE_WAIST",icon=132495,name="Outfitter Belt",quality=1,requiredLevel=0},[2224]={equipLoc="INVTYPE_WEAPON",icon=135641,name="Militia Dagger",quality=1,requiredLevel=0},[2677]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=133972,name="Boar Ribs",quality=1,requiredLevel=0},[2678]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134059,name="Mild Spices",quality=1,requiredLevel=0},[2722]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134939,name="Wine Ticket",quality=1,requiredLevel=0},[2947]={equipLoc="INVTYPE_THROWN",icon=135426,name="Small Throwing Knife",quality=1,requiredLevel=1},[3172]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134342,name="Boar Intestines",quality=1,requiredLevel=0},[3174]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134437,name="Spider Ichor",quality=1,requiredLevel=0},[4238]={equipLoc="INVTYPE_BAG",icon=133622,name="Linen Bag",quality=1,requiredLevel=0},[4471]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=135237,name="Flint and Tinder",quality=1,requiredLevel=0},[5784]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134304,name="Slimy Murloc Scale",quality=1,requiredLevel=0},[6070]={equipLoc="INVTYPE_WRIST",icon=132604,name="Wolfskin Bracers",quality=1,requiredLevel=0},[6948]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=134414,name="Hearthstone",quality=1,requiredLevel=0},[279935]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=133622,name="Book Bag",quality=1,requiredLevel=0},[279981]={equipLoc="INVTYPE_NON_EQUIP_IGNORE",icon=7808148,name="Basic Campfire Kit",quality=1,requiredLevel=0}}}
+Character/Mara Lowhill/game.level = {source="local",value=6}
+Character/Mara Lowhill/game.manaMax = {source="local"}
+Character/Mara Lowhill/game.name = {source="local",value="Mara-Lowhill"}
+Character/Mara Lowhill/game.questTitles = {source="local",value={[62]="The Fargodeep Mine",[332]="Wine Shop Advert",[91775]="Book Return"}}
+Character/Mara Lowhill/game.role = {source="local",value="NONE"}
+Character/Mara Lowhill/game.spellIcons = {source="local",value={[13705]=132222,[13712]=136047,[13713]=132269,[13715]=132147,[13732]=136189,[13741]=132155,[13742]=136205,[13743]=132307,[13750]=136206,[13754]=132219,[13877]=132350,[13958]=136129,[13960]=135328,[13975]=132320,[13976]=136159,[13981]=135994,[13983]=136056,[14057]=132366,[14079]=132282,[14082]=136220,[14113]=132273,[14128]=132109,[14138]=132277,[14144]=132151,[14156]=132122,[14162]=132292,[14165]=132306,[14168]=132354,[14171]=135315,[14174]=132298,[14177]=135988,[14179]=132340,[14183]=136183,[14185]=136121,[14186]=136130,[14251]=132336,[14278]=136136,[14983]=136023,[16511]=136168,[16513]=132293,[18427]=132275,[30894]=132089,[30919]=135882,[399956]=236270,[1224716]=132090,[1224782]=132310,[1310711]=135345,[1310728]=458797,[1316709]=132094,[1329256]=132302,[1329265]=132296,[1329284]=458731,[1329286]=135342,[1329328]=135341}}
+Character/Mara Lowhill/game.status = {source="local",value="online"}
+Character/Mara Lowhill/game.unit = {source="local",value="player"}
+Character/Mara Lowhill/game.visible = {source="local",value=true}
+Character/Mara Lowhill/game.zone = {source="local",value="Stormwind City"}
+Character/Mara Lowhill/network = {fp="15_15_15_1",heard="15_15_15_1",source="local",value={avg=41,known=true,max=41,min=41,minutes=1}}
+Character/Mara Lowhill/pawn = {fp="0",heard="0",source="local",value={known=true,pawn=true,slots={}}}
+Character/Mara Lowhill/petFood = {source="local"}
+Character/Mara Lowhill/questList = {fp="3HCITH",heard="3HCITH",source="local",value={known=true,open={{id=91775,level=6},{id=62,level=7}},ready={{id=332,level=2}},turnedIn={}}}
+Character/Mara Lowhill/quests = {fp="1-3-40",heard="1-3-40",source="local",value={known=true,log=3,max=40,ready=1}}
+Character/Mara Lowhill/reagents = {source="local"}
+Character/Mara Lowhill/space = {fp="2-ulla",heard="2-ulla",source="local",value={free=15,known=true,total=26,types={}}}
+Character/Mara Lowhill/spells = {fp="TOhu10",heard="TOhu10",source="local",value={known=false,seen=false}}
+Character/Mara Lowhill/talents = {fp="N_ZIef",heard="N_ZIef",source="local",value={known=true,trees={{icon=132292,name="Assassination",points=0,talents={{arrows={},col=0,max=3,rank=0,spellID=13741,tier=0},{arrows={},col=1,max=2,rank=0,spellID=14144,tier=0},{arrows={{col=2,tier=2}},col=2,max=5,rank=0,spellID=14138,tier=0},{arrows={},col=0,max=3,rank=0,spellID=14156,tier=1},{arrows={},col=1,max=2,rank=0,spellID=14168,tier=1},{arrows={},col=3,max=3,rank=0,spellID=14165,tier=1},{arrows={},col=0,max=2,rank=0,spellID=14983,tier=2},{arrows={},col=1,max=1,rank=0,spellID=1329256,tier=2},{arrows={},col=2,max=2,rank=0,spellID=14128,tier=2},{arrows={},col=0,max=5,rank=0,spellID=16513,tier=3},{arrows={},col=1,max=1,rank=0,spellID=14177,tier=3},{arrows={},col=2,max=5,rank=0,spellID=14113,tier=3},{arrows={},col=0,max=5,rank=0,spellID=14179,tier=4},{arrows={{col=1,tier=6}},col=1,max=1,rank=0,spellID=1329328,tier=4},{arrows={},col=2,max=2,rank=0,spellID=14174,tier=4},{arrows={},col=2,max=3,rank=0,spellID=14186,tier=5},{arrows={},col=1,max=1,rank=0,spellID=399956,tier=6}}},{icon=132090,name="Combat",points=0,talents={{arrows={},col=0,max=3,rank=0,spellID=14162,tier=0},{arrows={},col=1,max=2,rank=0,spellID=13732,tier=0},{arrows={},col=2,max=5,rank=0,spellID=13712,tier=0},{arrows={},col=0,max=3,rank=0,spellID=1224716,tier=1},{arrows={{col=1,tier=2}},col=1,max=3,rank=0,spellID=13713,tier=1},{arrows={{col=2,tier=3}},col=2,max=3,rank=0,spellID=13705,tier=1},{arrows={},col=3,max=2,rank=0,spellID=13743,tier=1},{arrows={},col=0,max=2,rank=0,spellID=13742,tier=2},{arrows={},col=1,max=1,rank=0,spellID=14251,tier=2},{arrows={},col=3,max=2,rank=0,spellID=1329265,tier=2},{arrows={},col=0,max=2,rank=0,spellID=13754,tier=3},{arrows={},col=1,max=1,rank=0,spellID=1310711,tier=3},{arrows={},col=2,max=2,rank=0,spellID=30919,tier=3},{arrows={},col=3,max=3,rank=0,spellID=18427,tier=3},{arrows={},col=0,max=2,rank=0,spellID=13715,tier=4},{arrows={{col=1,tier=6}},col=1,max=1,rank=0,spellID=13877,tier=4},{arrows={},col=2,max=5,rank=0,spellID=13960,tier=4},{arrows={},col=2,max=5,rank=0,spellID=1329284,tier=5},{arrows={},col=1,max=1,rank=0,spellID=13750,tier=6}}},{icon=132320,name="Subtlety",points=0,talents={{arrows={},col=0,max=3,rank=0,spellID=13983,tier=0},{arrows={},col=1,max=3,rank=0,spellID=13958,tier=0},{arrows={},col=2,max=5,rank=0,spellID=14057,tier=0},{arrows={},col=0,max=2,rank=0,spellID=14082,tier=1},{arrows={},col=1,max=3,rank=0,spellID=13975,tier=1},{arrows={},col=2,max=3,rank=0,spellID=14079,tier=1},{arrows={{col=3,tier=3}},col=3,max=2,rank=0,spellID=1224782,tier=1},{arrows={},col=0,max=3,rank=0,spellID=13976,tier=2},{arrows={},col=1,max=1,rank=0,spellID=14183,tier=2},{arrows={{col=2,tier=4}},col=2,max=3,rank=0,spellID=14171,tier=2},{arrows={},col=0,max=2,rank=0,spellID=13981,tier=3},{arrows={},col=1,max=1,rank=0,spellID=14278,tier=3},{arrows={},col=3,max=2,rank=0,spellID=1310728,tier=3},{arrows={},col=0,max=2,rank=0,spellID=30894,tier=4},{arrows={{col=1,tier=6}},col=1,max=1,rank=0,spellID=14185,tier=4},{arrows={},col=2,max=1,rank=0,spellID=16511,tier=4},{arrows={},col=2,max=5,rank=0,spellID=1329286,tier=5},{arrows={},col=1,max=1,rank=0,spellID=1316709,tier=6}}}}}}
+Character/Mara Lowhill/trainer = {fp="x",heard="x",source="local",value={known=false,seen=false}}
+Character/Mara Lowhill/unspentTalentPoints = {fp="0",heard="0",source="local",value=0}
+Character/Mara Lowhill/weaponSkills = {fp="6ip",heard="6ip",source="local",value={known=true,skills={["1ha"]=true,dag=true,thr=true}}}
