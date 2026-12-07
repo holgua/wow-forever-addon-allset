@@ -846,7 +846,7 @@ local function QuestAgo(at)
     if m < 60 then return m .. " min ago" end
     return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
 end
-local function ByLevel(a, b)
+local function QuestsByLevel(a, b)
     if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
     return a.title < b.title
 end
@@ -866,7 +866,7 @@ local function QuestTooltip(T, guid, list)
         for i, q in ipairs(quests) do
             out[i] = { id = q.id, level = q.level, at = q.at, title = titles and titles[q.id] or ("Quest " .. q.id) }
         end
-        if sorted then table.sort(out, ByLevel) end
+        if sorted then table.sort(out, QuestsByLevel) end
         for _, q in ipairs(out) do Line(q, q.at and QuestAgo(q.at)) end
     end
     Group("Recently turned in", GOLD_TEXT, list.turnedIn, false)
