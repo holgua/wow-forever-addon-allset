@@ -21,8 +21,9 @@
 local _, ns = ...
 local PR = ns.PR
 
--- 300 px wide (Holger, 3 Dec 2026; 270 before): keys 110, values 136, the paper doll 234 wide around a 120 px crest
-local KEY_W, VALUE_W, DOLL_W, CREST, FIGURE_W = 110, 136, 234, 120, 170
+-- 300 px wide (Holger, 3 Dec 2026; 270 before): keys 110, values 136, the paper doll as wide as the column (TreePanel.lua)
+-- around a 120 px crest
+local KEY_W, VALUE_W, CREST, FIGURE_W = 110, 136, 120, 170
 local ROW_STATUS = PR.ROW_STATUS   -- why a row isn't here (Util.lua)
 local NOT_GIVEN = PR.NOT_GIVEN
 
@@ -521,6 +522,8 @@ end
 -- The scale at the bottom of an item's tooltip: the wear strip, a white mark above it at the item's age and one below
 -- it at its durability; an item without durability (a ring, an idol): age only
 local SCALE_W, SCALE_H, SCALE_LINES = 300, 46, 4
+-- age only (no durability labels under the strip): 28 px, two empty lines (Holger, 8 Dec 2026: the tooltip ended 36 px below
+-- its last line with the four lines the durability labels need)
 local SCALE_TOP = -20
 local SCALE_WORDS = { wordsY = SCALE_TOP + 2, wordsPoint = "BOTTOM", ticksY = SCALE_TOP - STRIP_H - 2, ageY = -9,
                       durY = -37, labelPoint = "LEFT" }
@@ -534,7 +537,7 @@ local function ShowScale(a, w, noDurability)
     WearStrip(f, SCALE_TOP, noDurability and SCALE_AGE_ONLY or SCALE_WORDS)
     f.ageMark = a and f.Rect(SX(a) - 1, SCALE_TOP - STRIP_H + 11, 2, 9, MARK, "OVERLAY") or nil
     f.durMark = w and f.Rect(SX(w) - 1, SCALE_TOP - 2, 2, 9, MARK, "OVERLAY") or nil
-    f.Place(SCALE_H, SCALE_LINES)
+    if noDurability then f.Place(28, 2) else f.Place(SCALE_H, SCALE_LINES) end
 end
 local CHILD = "    "                   -- the indent of a row that is part of the one above it
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
@@ -544,6 +547,8 @@ PR.UPGRADE_SOME_TEXT = "Pawn: an upgrade for %d of %d scales is in the bags"
 -- Condition's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear)
 PR.PAWN_WORDS = "%d%% better in the bags"
 PR.SHIFT_TEXT = "Shift: how it is worked out"
+-- A hint (Click, Shift): grey, never the green that means good on the rest of the panel (Holger, 8 Dec 2026)
+PR.HINT_COLOR = { 0.75, 0.75, 0.75 }
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
 PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Age wears faster at higher "
@@ -1064,7 +1069,7 @@ local function BarTooltip(tip, guid)
     else FoodTooltip(T, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
         local open = PR.BagWindowShows(tip.bagKind or "")
-        T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, 0.25, 0.9, 0.25)
+        T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
     end
     if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
 end
@@ -1129,7 +1134,7 @@ function PR.DetailsTooltip(tip, guid)
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
         T:SetText(tip.title, 1, 1, 1)
         local open = PR.TalentWindowShows()
-        T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, 0.25, 0.9, 0.25)
+        T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
         return
     end
     if tip == WEAPON_TIP then WeaponTooltip(guid); return end
@@ -1202,7 +1207,7 @@ function PR.DetailsTooltip(tip, guid)
         local ec = TextColor("problems", empty) or WHITE_TEXT
         T:AddDoubleLine("Empty slots", empty > 0 and tostring(empty) or "None", 1, 1, 1, ec[1], ec[2], ec[3])
         if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
-        T:AddLine(PR.SHIFT_TEXT, 0.25, 0.9, 0.25)
+        T:AddLine(PR.SHIFT_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
         PR.ShowWearBar(guid, slot)
         return
     end
@@ -1587,7 +1592,7 @@ end
 
 local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             posKey = "detailsPos", keyW = KEY_W, valueW = VALUE_W,
-                            dollW = DOLL_W, crestSize = CREST, figureW = FIGURE_W,
+                            crestSize = CREST, figureW = FIGURE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
