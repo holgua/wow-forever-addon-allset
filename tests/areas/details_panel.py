@@ -48,13 +48,13 @@ check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
       "details: Consumables: buff food, drinks, health and mana potions left, no plain food: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
 NEUTRAL = (0.541, 0.6, 0.643)      # light gun metal #8a99a4 (Holger's pick A, 7 Dec 2026; gun metal, then 45% grey before)
-check(dp["groups"][4] == "Quests: Quest log = 0 ready, 0 / 35",
+check(dp["groups"][4] == "Quests: Quest log = 0 / 35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),
                      "Consumables/Buff food": (20, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
-                     "Quests/Quest log": (0, 35, GREEN), "Talents/Weapon skills": (0, 7, GREEN)},
+                     "Quests/Quest log": (0, 35, NEUTRAL), "Talents/Weapon skills": (0, 7, GREEN)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 # The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red

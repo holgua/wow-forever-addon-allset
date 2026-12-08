@@ -279,7 +279,7 @@ function DUMP(root)
             end
             if rawget(o, "kind") == "StatusBar" then
                 Node(o, { t = "fill", value = rawget(o, "value"), min = rawget(o, "min"), max = rawget(o, "max"),
-                          color = Color(o), tex = rawget(o, "barTexture") })
+                          color = Color(o), tex = rawget(o, "barTexture"), tail = rawget(o, "tailPart") })
             end
             local regions = {}
             for i, c in ipairs(kids[o] or {}) do
