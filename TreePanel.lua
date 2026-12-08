@@ -342,40 +342,32 @@ function PR.NewTreePanel(o)
                  name = function() local a, b = name(); return a and (PR.PlainText(a) .. b) end }
     end
 
-    -- A value shown as a bar, as low as a row of text: the unit frames' health bar fill on a dark track with a thin
-    -- dark border, the text centred on it. Made the first time a row needs one.
+    -- A value shown as a bar, as low as a row of text: a flat fill in its colour on a dark track with a thin dark
+    -- border, the text centred on it. Made the first time a row needs one.
     local BAR_H = 14
-    -- The fill of the modern unit frames (Dragonflight and later): the white "-Status" atlas the game tints, its
-    -- gradient running from darker on the left to lighter on the right. The old UI-StatusBar texture (a bright top
-    -- highlight) only when the game doesn't have the atlas.
-    local MODERN_BAR = "UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status"
-    local function BarTexture()
-        if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(MODERN_BAR) then return MODERN_BAR end
-        return "Interface\\TargetingFrame\\UI-StatusBar"
-    end
+    -- Every fill flat, one colour at any length, no texture (Holger, 8 Dec 2026: "no emboss", every bar like the
+    -- empty ones; the modern unit frames' health fill atlas until then, whose dark-to-light gradient and dark inner
+    -- edge were stretched over each fill's length: a short fill a squeezed stub, the Quest log's open quests dark
+    -- again after the green, a full bar embossed and an empty one flat)
+    local FLAT = "Interface\\Buttons\\WHITE8x8"
     local function Tail(b, part, total, tail, solid)
         local from = math.min(part, total)
         local n = tail and math.min(tail, total - from) or 0
         b.tailPart = n > 0 and tail or nil
         if n <= 0 then b.tail:Hide(); return end
         if not solid then b.tail:Hide(); return end
-        -- the bar's own fill texture in the tail's colour, as long as it is; the modern fill is an atlas: SetTexture
-        -- with its name draws nothing (the Quest log's open quests were invisible in game, Holger's screenshot,
-        -- 7 Dec 2026)
-        local tex = BarTexture()
-        if tex == MODERN_BAR then b.tail:SetAtlas(tex) else b.tail:SetTexture(tex) end
+        -- the open quests: the same flat fill in the tail's colour, right after the fill, as long as it is
         b.tail:ClearAllPoints()
         b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
         b.tail:SetSize(VALUE_W * n / total, BAR_H)
-        b.tail:SetTexCoord(0, 1, 0, 1)
-        b.tail:SetVertexColor(solid[1], solid[2], solid[3])
+        b.tail:SetColorTexture(solid[1], solid[2], solid[3])
         b.tail:Show()
     end
     local function Bar(l)
         if not l.bar then
             local b = CreateFrame("StatusBar", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
             b:SetSize(VALUE_W, BAR_H)
-            b:SetStatusBarTexture(BarTexture())
+            b:SetStatusBarTexture(FLAT)
             if b.SetBackdrop then
                 b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
                 b:SetBackdropColor(0, 0, 0, 0.6)

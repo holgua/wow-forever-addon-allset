@@ -162,6 +162,10 @@ class Canvas:
         c = rgb(n.get("color"), (0, 200, 0))
         b = self.box([L, B, L + (R - L) * share, T])
 
+        if "white8x8" in str(n.get("tex") or "").lower():      # a flat fill: one colour at any length
+            self.layer(lambda d: d.rectangle(b, fill=c), n.get("alpha", 1))
+            return
+
         def grad(d):
             w = max(1, b[2] - b[0])
             for i in range(b[0], b[2] + 1):      # darker on the left, lighter on the right, like the game's fill
