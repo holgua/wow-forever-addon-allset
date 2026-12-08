@@ -347,7 +347,6 @@ gde.PR.RefreshOwnRows("spells")
 check(gde.PR.OwnRow("spells").value == "8:200:2:::Ausweiden,8:200:0:::Entrinnen",
       "spells, a visit saved before IDs: the owner's names travel: %s" % gde.PR.OwnRow("spells").value)
 dsp = gle.PR.ITEM_BY_NAME.spells.decode(gde.PR.OwnRow("spells").value)
-gle.PR.SetHeard(CDE, "spells", "fpold1")        # announced and here: this is about the names, not a list on its way
 gle.PR.PutRow(CDE, "spells", "fpold1", dsp, None, "network")
 lines = tip_now(wde, LEAD)
 check(lines[4].endswith("Ausweiden (Rank 2)  2" + SILVER),

@@ -763,7 +763,7 @@ local function FoodTooltip(T, guid, tip, list)
         end
     end
     table.sort(counts, ByLevel); table.sort(out, ByLevel)
-    T:AddLine("Counts: " .. nCounts, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+    T:AddLine("Counts" .. (TIP.stale and "" or ": " .. nCounts), GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
     for _, e in ipairs(counts) do
         local it = e[1]
         T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
@@ -771,7 +771,7 @@ local function FoodTooltip(T, guid, tip, list)
     end
     if #out == 0 then T:AddLine(" "); return end
     T:AddLine(" ")
-    T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
+    T:AddLine("Doesn't count" .. (TIP.stale and "" or ": " .. nOut), GREY, GREY, GREY)
     for _, e in ipairs(out) do
         local it, why = e[1], e[2]
         local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
@@ -817,7 +817,7 @@ local function PotionTooltip(T, guid, tip, list)
         return x.itemID < y.itemID
     end
     table.sort(counts, Strongest); table.sort(out, Strongest)
-    T:AddLine("Counts: " .. nCounts, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+    T:AddLine("Counts" .. (TIP.stale and "" or ": " .. nCounts), GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
     for _, e in ipairs(counts) do
         local it, share = e[1], e[2]
         T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
@@ -825,7 +825,7 @@ local function PotionTooltip(T, guid, tip, list)
     end
     if #out == 0 then T:AddLine(" "); return end
     T:AddLine(" ")
-    T:AddLine("Doesn't count: " .. nOut, GREY, GREY, GREY)
+    T:AddLine("Doesn't count" .. (TIP.stale and "" or ": " .. nOut), GREY, GREY, GREY)
     for _, e in ipairs(out) do
         local it, share, why = e[1], e[2], e[3]
         local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
@@ -1047,12 +1047,11 @@ local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
     if tip.item == "spells" then VisitLine(T, guid) end
-    local list = PR.Row(guid, tip.item)
-    -- A list older than the one announced is not shown (223-alpha self test: "Counts: 19" under a bar that said 18 left,
-    -- the bag changed since the last hover): "Checking..." until the new one is here, unless the row sync gave up
-    local status = PR.RowStatus(guid, tip.item)
-    if list and status == "pending" and not PR.AskGaveUp(guid, tip.item) then list = nil end
-    if not list then T:AddLine(ROW_STATUS[status] or "Unknown", GREY, GREY, GREY)
+    local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
+    -- Held while the new one comes, but its totals aren't shown (223-alpha self test: "Counts: 19" under a bar that said
+    -- 18 left, the bag changed since the last hover): the food tooltips say "Counts" alone until the new list is here
+    TIP.stale = list and PR.RowStatus(guid, tip.item) == "pending"
+    if not list then T:AddLine(ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown", GREY, GREY, GREY)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return

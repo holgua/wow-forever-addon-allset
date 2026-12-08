@@ -1385,9 +1385,9 @@ w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t[:2] == ["Buff food", "Checking..."] and "Counts: 3" not in t,
-      "tooltips: while the new list is on its way, the old one isn't shown (its count would disagree with the bar, "
-      "223-alpha): Checking...: %r" % t)
+check(t[3] == "Counts" and t[4] == "|cffffffffItem 3220|r |cffffffff×3|r  level 15",
+      "tooltips: while the new list is on its way, the last one held is shown without its total (it would disagree "
+      "with the bar, 223-alpha): %r" % t)
 start = len(w47b.sent)
 w47b.run(2)
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"],
@@ -1973,12 +1973,8 @@ check(w223.details(LEAD)["rows"]["Consumables/Buff food"] == "18 left" and "Coun
 # their bags changed: a newer foodList is announced (19 in the list we hold is now the old one)
 g223.PR.SetHeard(ron, "foodList", "newer-fp")
 t = tip_lines(w223, LEAD, "Consumables/Buff food")
-check(t and t[:2] == ["Buff food", "Checking..."] and not any(x.startswith("Counts") for x in t),
-      "stale list: a list older than the one announced isn't shown, \"Checking...\" is: %r" % t)
-g223.PR.SetAskGaveUp(ron, "foodList", "newer-fp")
-t = tip_lines(w223, LEAD, "Consumables/Buff food")
-check(t and any(x.startswith("Counts") for x in t),
-      "stale list: when the row sync gave up asking, the list held is shown again: %r" % t)
+check(t and "Counts" in t and "Counts: 18" not in t and any("×18" in x for x in t),
+      "stale list: the list held stays, its total (which could disagree with the bar) doesn't: %r" % t)
 
 # the tooltip is fitted to its text on every hover of the panel (PR.FitTooltip; the visual tests check what it does)
 fits = g223.PR.fitCalls if hasattr(g223.PR, "fitCalls") else None
