@@ -1,5 +1,9 @@
 # AllSet
 
+## 233-alpha
+
+- **The paper doll lines up with the panel.** Its slot frames now start at the left edge of the Condition key and end at the right edge of its bar.
+
 ## 232-alpha
 
 - **Shorter ring and relic tooltips.** A ring's, a relic's and a Pawn finger's slot tooltip no longer ends with a tall empty band under the Age strip.
