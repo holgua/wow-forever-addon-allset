@@ -65,7 +65,7 @@ fi
 # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
 # so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
 # can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
-SCRIPT_VERSION=5
+SCRIPT_VERSION=6
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-macos.sh"
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
   latest_script=$(cat "$ALLSET_LATEST_SCRIPT_FILE")   # the tests use a saved copy
@@ -93,9 +93,10 @@ if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
   exit 1
 fi
 
-# Automatic updates (Holger, 8 Dec 2026: "A2"): after a tester runs this script once, a copy of it runs by itself when
-# they sign in to the Mac and a minute after the game saves its settings (logout, /reload, quit): a launchd agent
-# watching the saved-settings folders, nothing running in between. "off" turns it off and remembers that; "on" turns it
+# Automatic updates (Holger, 8 Dec 2026: "make it so that /reload is the thing that triggers an update. no worries, if
+# we lag one version behind"): after a tester runs this script once, a copy of it runs by itself a minute after the
+# game saves its settings (/reload, logout, quit), and the next /reload loads what it installed: a launchd agent
+# watching the saved-settings folders, nothing running in between. No run at sign-in (RunAtLoad until 8 Dec 2026). "off" turns it off and remembers that; "on" turns it
 # on again.
 AUTO_DIR="$HOME/Library/Application Support/AllSet"
 AUTO_COPY="$AUTO_DIR/install-allset-macos.sh"
@@ -159,8 +160,6 @@ auto_setup() {
     <key>WOW_DIR</key>
     <string>$(xml "$WOW_DIR")</string>
   </dict>
-  <key>RunAtLoad</key>
-  <true/>
   <key>WatchPaths</key>
   <array>
 $watch  </array>
@@ -176,15 +175,21 @@ PLIST_EOF
   mv -f "$AGENT.new" "$AGENT"
   "$LAUNCHCTL" bootout "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
   if "$LAUNCHCTL" bootstrap "gui/$(id -u)" "$AGENT" >/dev/null 2>&1; then
-    echo "Automatic updates are on: AllSet updates itself when you sign in to your Mac and a minute after you log out of WoW or type /reload. To turn them off: bash \"$0\" off"
+    echo "Automatic updates are on: a minute after you type /reload or log out of WoW, AllSet updates itself; your next /reload loads the new version. To turn them off: bash \"$0\" off"
   else
     echo "Note: Couldn't turn on automatic updates (launchd refused). Run this script again for each new version."
   fi
 }
 
-# A run the agent started: wait a minute (the game may still be saving or loading a /reload; the network may not be
-# up yet just after signing in), then install, trying again twice when GitHub can't be reached.
+# A run the agent started: wait a minute (the game may still be saving or loading a /reload), then install, trying again twice when GitHub can't be reached.
 if [ -n "${ALLSET_AUTO_RUN:-}" ] && [ -z "${ALLSET_AUTO_TRY:-}" ]; then
+  # An agent from a copy before 8 Dec 2026 also ran it at sign-in (RunAtLoad): drop that, the watch stays (Holger:
+  # "will you clean that up?"). launchd reads it at the next sign-in. This copy has replaced the old one above, so
+  # testers need to do nothing.
+  if [ -f "$AGENT" ] && grep -q '<key>RunAtLoad</key>' "$AGENT"; then
+    sed '/<key>RunAtLoad<\/key>/{N;d;}' "$AGENT" > "$AGENT.new" && mv -f "$AGENT.new" "$AGENT"
+    echo "Automatic updates no longer run at sign-in, only after /reload or logout."
+  fi
   if [ -f "$AUTO_LOG" ] && [ "$(wc -c < "$AUTO_LOG")" -gt 1000000 ]; then : > "$AUTO_LOG"; fi
   echo "$(date '+%Y-%m-%d %H:%M') Checking for a new AllSet version"
   for try in 1 2 3; do

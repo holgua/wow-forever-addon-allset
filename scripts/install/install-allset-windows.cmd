@@ -69,7 +69,7 @@ try {
   # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
   # so only for a whole copy of this script (the same batch part, byte for byte, and its own address) and only once a
   # run; where it can't, it stops, changes nothing and says how to download the new one.
-  $scriptVersion = 5
+  $scriptVersion = 6
   $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
   $latestScript = ''
   if ($env:ALLSET_LATEST_SCRIPT_FILE) { $latestScript = Get-Content -LiteralPath $env:ALLSET_LATEST_SCRIPT_FILE -Raw }   # the tests use a saved copy
@@ -102,9 +102,10 @@ try {
     Fail "This copy of the install script is out of date. Nothing was changed. Download the new one and run that instead: $scriptUrl - open that link in the browser, press Ctrl+S, save it as install-allset-windows.cmd (not .txt) in place of this copy, then double-click it as before."
   }
 
-  # Automatic updates (Holger, 8 Dec 2026: "A2"): after a tester runs this script once, a copy of it runs by itself when
-  # they sign in to Windows and a minute after the game saves its settings (logout, /reload, quit). Task Scheduler can't
-  # start a task on a file change, so a small watcher starts at sign-in (the user's Run key, no admin rights) and sleeps
+  # Automatic updates (Holger, 8 Dec 2026: "make it so that /reload is the thing that triggers an update. no worries,
+  # if we lag one version behind"): after a tester runs this script once, a copy of it runs by itself a minute after the
+  # game saves its settings (/reload, logout, quit), and the next /reload loads what it installed. No run at sign-in
+  # (until 8 Dec 2026). Task Scheduler can't start a task on a file change, so a small watcher starts at sign-in (the user's Run key, no admin rights) and sleeps
   # until the game writes into WTF. "set ALLSET_AUTO=off" before running the script turns it off and remembers that;
   # "set ALLSET_AUTO=on" turns it on again.
   $autoDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'AllSet' } else { $null }
@@ -137,10 +138,10 @@ try {
   if ($env:ALLSET_AUTO -eq 'on' -and $autoOff) { Remove-Item -LiteralPath $autoOff -Force -ErrorAction SilentlyContinue }
 
   # The watcher. It runs the copy of this script in the same folder a minute after a change (the game may still be
-  # saving or loading a /reload; the network may not be up yet just after signing in), trying again twice when GitHub
+  # saving or loading a /reload), trying again twice when GitHub
   # can't be reached (exit code 3). Changes while it waits or installs are covered by that run.
   $watcherTemplate = @'
-# Written by AllSet's install script: updates AllSet when you sign in and after WoW Forever saves its settings.
+# Written by AllSet's install script: updates AllSet after WoW Forever saves its settings (/reload, logout, quit).
 # Turn off: in a Command Prompt, set ALLSET_AUTO=off, then run the install script.
 $ErrorActionPreference = 'Continue'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -159,7 +160,6 @@ function Update {
     if ($LASTEXITCODE -ne 3) { break }
   }
 }
-Update
 $wtf = Join-Path $wow '_forever_\WTF'
 New-Item -ItemType Directory -Path $wtf -Force | Out-Null
 $watcher = New-Object IO.FileSystemWatcher $wtf, '*.lua'
@@ -172,8 +172,18 @@ while ($true) {
 
   # Writes the copy, the watcher and the Run entry, and starts the watcher. Run at the end of a run by hand; a run the
   # watcher started leaves them as they are.
+  function Write-Watcher($watch, $wowDir) {
+    [IO.File]::WriteAllText($watch, $watcherTemplate.Replace('@WOW_DIR@', $wowDir.Replace("'", "''")))
+  }
   function Enable-AutoUpdate($wowDir) {
-    if ($env:ALLSET_AUTO_RUN -or -not $autoDir) { return }
+    if (-not $autoDir) { return }
+    if ($env:ALLSET_AUTO_RUN) {
+      # A watcher from a copy before 8 Dec 2026 also updated at sign-in: write today's for the next sign-in (Holger:
+      # "will you clean that up?"). This copy has replaced the old one, so testers need to do nothing.
+      $watch = Join-Path $autoDir 'watch.ps1'
+      if (Test-Path -LiteralPath $watch) { try { Write-Watcher $watch $wowDir } catch { } }
+      return
+    }
     if (Test-Path -LiteralPath $autoOff) { Write-Host 'Automatic updates are off. To turn them on: set ALLSET_AUTO=on, then run this script from the same window.'; return }
     $self = $env:ALLSET_SELF
     if (-not $self -or -not (Test-Path -LiteralPath $self)) { return }
@@ -182,7 +192,7 @@ while ($true) {
       $copy = Join-Path $autoDir 'install-allset-windows.cmd'
       if ([IO.Path]::GetFullPath($self) -ne [IO.Path]::GetFullPath($copy)) { Copy-Item -LiteralPath $self -Destination $copy -Force }
       $watch = Join-Path $autoDir 'watch.ps1'
-      [IO.File]::WriteAllText($watch, $watcherTemplate.Replace('@WOW_DIR@', $wowDir.Replace("'", "''")))
+      Write-Watcher $watch $wowDir
       # conhost --headless: no window, and not Windows Terminal, which would open one.
       $command = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$watch`""
       Set-RunEntry $command
@@ -190,7 +200,7 @@ while ($true) {
       if ($onWindows) {
         Start-Process -FilePath 'conhost.exe' -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$watch`"" -WindowStyle Hidden
       }
-      Write-Host 'Automatic updates are on: AllSet updates itself when you sign in to Windows and a minute after you log out of WoW or type /reload. To turn them off: set ALLSET_AUTO=off, then run this script from the same window.'
+      Write-Host 'Automatic updates are on: a minute after you type /reload or log out of WoW, AllSet updates itself; your next /reload loads the new version. To turn them off: set ALLSET_AUTO=off, then run this script from the same window.'
     } catch {
       Write-Host "Note: Couldn't turn on automatic updates ($($_.Exception.Message)). Run this script again for each new version."
     }
