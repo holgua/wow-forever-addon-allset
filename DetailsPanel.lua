@@ -521,6 +521,8 @@ end
 -- The scale at the bottom of an item's tooltip: the wear strip, a white mark above it at the item's age and one below
 -- it at its durability; an item without durability (a ring, an idol): age only
 local SCALE_W, SCALE_H, SCALE_LINES = 300, 46, 4
+-- age only (no durability labels under the strip): 28 px, two empty lines (Holger, 8 Dec 2026: the tooltip ended 36 px below
+-- its last line with the four lines the durability labels need)
 local SCALE_TOP = -20
 local SCALE_WORDS = { wordsY = SCALE_TOP + 2, wordsPoint = "BOTTOM", ticksY = SCALE_TOP - STRIP_H - 2, ageY = -9,
                       durY = -37, labelPoint = "LEFT" }
@@ -534,7 +536,7 @@ local function ShowScale(a, w, noDurability)
     WearStrip(f, SCALE_TOP, noDurability and SCALE_AGE_ONLY or SCALE_WORDS)
     f.ageMark = a and f.Rect(SX(a) - 1, SCALE_TOP - STRIP_H + 11, 2, 9, MARK, "OVERLAY") or nil
     f.durMark = w and f.Rect(SX(w) - 1, SCALE_TOP - 2, 2, 9, MARK, "OVERLAY") or nil
-    f.Place(SCALE_H, SCALE_LINES)
+    if noDurability then f.Place(28, 2) else f.Place(SCALE_H, SCALE_LINES) end
 end
 local CHILD = "    "                   -- the indent of a row that is part of the one above it
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
