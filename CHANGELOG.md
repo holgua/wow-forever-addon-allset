@@ -1,5 +1,9 @@
 # AllSet
 
+## 235-alpha
+
+- No change for players.
+
 ## 234-alpha
 
 - **Empty bag slots.** In the bag window, empty slots now show as dark squares, as in the game's own bags, instead of blank space.
