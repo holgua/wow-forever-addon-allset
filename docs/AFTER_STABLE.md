@@ -8,3 +8,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
 - [ ] Show how far a player is from the next level (experience).
 - [ ] Changelog: a good AI-written summary instead of the full list of changes.
+- [ ] Show where each player's hearthstone is set.
