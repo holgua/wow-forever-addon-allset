@@ -145,6 +145,45 @@ for promoted, phase in ((newest, "a stable version"),):
           and len(st[0][2]) > 0,
           "changelog: with %s as the newest version its stage holds the alphas before it, open, no range: %r" % (promoted, hs))
 
+# The whole way, as a stable release will run it (Holger, 8 Dec 2026: "test the in-game changelog and how it deals with
+# the change", the beta stage dropped): the real CHANGELOG.md, the newest alpha promoted with release_notes.py release,
+# Changelog.lua written from it with release_notes.py lua and loaded into the game as the zip would load it, the window
+# opened; then the next alpha after it
+_top = alphas[0][0]
+_stable = _top.split("-")[0]
+_md = rn.release(_log, [], _stable, _top)
+check(_md.split("\n## ")[1].startswith("%s\n\n- The same as %s, now as a stable version." % (_stable, _top)),
+      "changelog: the release of %s from %s says it is the same, now as a stable version" % (_stable, _top))
+_lc = w.clients[LEAD]
+_lc.globals().ALLSET_CHANGELOG_CODE = rn.lua(_md)
+_lc.execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
+check(g.PR.CHANGELOG[1][1] == _stable and len(g.PR.CHANGELOG) == len(vers) + 1,
+      "changelog: Changelog.lua written for %s loads in the game with %s on top" % (_stable, _stable))
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+_hs = [x for x in window() if x[0] == "stage"]
+_want = stages(rn.entries(_md))
+_nodes = list(g.DEBUG_NODES(g.AllSetChangelog.ScrollBox).values())
+check(_hs[0][1] == _stable and _hs[0][3] is False and [n for n in _nodes if n in [x[0] for x in _want]] == [x[0] for x in _want]
+      and _nodes[-1] == _want[-1][0] and len(_nodes) == len(_want) + len(_want[0][2])
+      and not any("beta" in n for n in _nodes if n in [x[0] for x in _want]),
+      "changelog: after the release of %s its stage is first and open, the older stages (%s) closed below it, no "
+      "stage named after a beta: %r" % (_stable, ", ".join(x[0] for x in _want[1:]), _hs))
+_since = [x for x in vers if not x[0].endswith("-alpha")][:1]
+_alphas_before = [x for x in vers[:vers.index(_since[0])]] if _since else list(vers)
+check(_hs[0][2] == changes(len(stages(_alphas_before)[0][2]) if _alphas_before else 0)
+      and not any(x[0] == "change" and "The same as" in x[2] for x in window()),
+      "changelog: %s holds every change of the alphas since the stable version before it, the \"same as\" line left "
+      "out: %r" % (_stable, _hs[0]))
+_next = rn.release(_md, [("1-x.md", "- **Next.** After the stable version.\n\nNotes: reread\n")], "%d-alpha" % (int(_stable) + 1))
+_lc.globals().ALLSET_CHANGELOG_CODE = rn.lua(_next)
+_lc.execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+_hs = [x for x in window() if x[0] == "stage"]
+check(_hs[0][1] == "Since %s  |cffc8c8c8%d-alpha|r" % (_stable, int(_stable) + 1) and _hs[0][2] == "1 change"
+      and _hs[1][1] == _stable and _hs[1][3] is True
+      and [x for x in window() if x[0] == "change"] == [("change", "Next.", "After the stable version.")],
+      "changelog: the next alpha is \"Since %s\" with its number in grey, open, %s closed below: %r" % (_stable, _stable, _hs))
+
 # A hand-made changelog with three stages: click the second open, then the first closed
 g.PR.CHANGELOG = T([T([v, T([T([h, x]) for h, x in items])]) for v, items in log])
 w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
