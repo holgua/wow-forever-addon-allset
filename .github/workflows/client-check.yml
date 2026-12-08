@@ -10,8 +10,8 @@
 #   3. a pull request, merged at once
 #   4. the Release workflow on main (a merge with GITHUB_TOKEN starts no workflow by itself): CHANGELOG.md, tag,
 #      GitHub release, as the next alpha. Then, in the phase that reaches every player who has AllSet (Holger, 5 Dec
-#      2026): stable once there is a stable version, else beta once there is a beta, else alpha (scripts/version.py
-#      reach), that alpha promoted under its number (Holger, 7 Dec 2026: 198-alpha becomes 198-beta or 198), alpha
+#      2026): stable once there is a stable version, else alpha (scripts/version.py reach), that alpha promoted
+#      under its number (Holger, 7 Dec 2026: 198-alpha becomes 198; no betas since 8 Dec 2026), alpha
 #      work merged since the last one included. Unlike a promotion by hand, nobody played it first.
 #   5. the Upload to CurseForge workflow for that version, unless release.yml uploads to CurseForge itself. The
 #      version is the first one with that phase that holds the merge, read from the tags once it is there (until

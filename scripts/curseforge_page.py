@@ -487,8 +487,8 @@ def zip_problems(data, version):
 def ready(version, live=None, download=False, fetch=None, gallery=None, changed=None):
     """(problems, notes) for deploying version: problems stop the deployment, notes go on the approval card"""
     problems_, notes = [], []
-    if not re.match(r"^(0\.)?\d+(-(alpha|beta))?$", version):
-        return ["%s is not a version such as 125-alpha, 140-beta or 150" % version], notes
+    if not re.match(r"^(0\.)?\d+(-alpha)?$", version):   # no betas since 8 Dec 2026 (Holger)
+        return ["%s is not a version such as 125-alpha or 150" % version], notes
     if git("rev-parse", "--verify", "-q", "refs/tags/%s^{commit}" % version) is None:
         problems_.append("there is no tag %s (git fetch --tags)" % version)
     try:
@@ -497,7 +497,7 @@ def ready(version, live=None, download=False, fetch=None, gallery=None, changed=
                 problems_.append("CHANGELOG.md has no heading ## %s" % version)
     except OSError:
         problems_.append("CHANGELOG.md is missing")
-    label = (re.search(r"-(alpha|beta)$", version) or [None, "release"])[1]
+    label = "alpha" if version.endswith("-alpha") else "release"
     notes.append("CurseForge file type: %s" % label)
     if download:
         url = RELEASES % (version, version)
