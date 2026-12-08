@@ -1,0 +1,1 @@
+- [ ] Drop raid support: remove the raid group frames and raid checks, and focus on parties.
