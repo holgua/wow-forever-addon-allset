@@ -6,7 +6,8 @@
 local _, ns = ...
 local PR = ns.PR
 
--- The level from which an empty slot counts (Holger, 4 Dec 2026, trinkets 40 since 8 Dec 2026): Head and Neck 25, Trinkets 40, Shoulders 15, from
+-- The level from which an empty slot counts (Holger, 4 Dec 2026; trinkets 40 since 8 Dec 2026):
+-- Head and Neck 25, Trinkets 40, Shoulders 15, from
 -- when leveling guides and the auction houses show items for them (Azure Silk Hood at 24, about 140 on the auction
 -- house; trinkets only from rare drops before level 50; Rough Bronze Shoulders at 17); Rings 15 and Cloaks 3, the
 -- lowest level any item for them requires on WoW Forever (wowforever.wiki.fextralife.com, 3 Dec 2026). An empty slot
