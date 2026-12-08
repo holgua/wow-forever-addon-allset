@@ -8,8 +8,8 @@ from harness import *  # noqa: F401,F403
 # Holger, 7 Dec 2026: at a quest giver the leader sees who has turned in a quest and who still has one to turn in. Each
 # player's AllSet sends quest IDs and levels only (the same in every language); the leader's game names them.
 C = "Cira Moonwhisper"
-GREEN = (0.50, 0.74, 0.29)
-NEUTRAL = (0.541, 0.6, 0.643)      # light gun metal #8a99a4, Holger's pick A
+GREEN = (0.38, 0.56, 0.22)
+NEUTRAL = (0.4, 0.45, 0.5)      # blue-tinted gun metal #66737f (Holger, 8 Dec 2026; light gun metal #8a99a4 before)
 
 
 def quest_party():

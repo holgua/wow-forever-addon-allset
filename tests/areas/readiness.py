@@ -252,8 +252,8 @@ check(mm and mm == panel_tip, "minimap: the hover is the panel's readiness hover
 # 7. One judge (Holger's architecture decision, 7 Dec 2026): every check in Checks.lua is a panel row (Pawn upgrades:
 # the paper doll's arrows), and the panel colours that row with the check's grade, the one the score, the phrase's
 # tooltip and the rules read. Walked for every player with a panel: Borin, Cira and yourself.
-BAR_RGB = {"good": (0.50, 0.74, 0.29), "warn": (0.90, 0.72, 0.20), "bad": (0.80, 0.22, 0.18)}
-NEUTRAL_RGB = (0.541, 0.6, 0.643)
+BAR_RGB = {"good": (0.38, 0.56, 0.22), "warn": (0.68, 0.54, 0.15), "bad": (0.6, 0.17, 0.14)}
+NEUTRAL_RGB = (0.4, 0.45, 0.5)
 TEXT_RGB = {k: tuple(round(x, 2) for x in v.values()) for k, v in g.PR.GRADE_TEXT.items()}
 bad_rows = []
 seen_ids = set()

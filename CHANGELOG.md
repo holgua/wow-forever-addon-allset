@@ -1,5 +1,9 @@
 # AllSet
 
+## 215-alpha
+
+- **Calmer bar colours.** The details panel's bars are a shade darker, and their grey has a hint of blue; the words in item and Condition tooltips stay bright.
+
 ## 214-alpha
 
 - **Flat bars.** Every bar in the details panel is one flat colour, with no embossed edge or gradient: the greys match, and short fills such as the Quest log's open quests read clearly.

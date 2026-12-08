@@ -300,7 +300,7 @@ gr_ = wr_.g(LEAD)
 check(wr_.look(LEAD, "Borin Stonehand") == "notready" and wr_.look(LEAD, "Cira Moonwhisper") == "installed"
       and wr_.look(LEAD, "Arin Lightbringer") == "notready",
       "required by default: Questie disabled or both missing is not ready, both loaded is ready")
-GREEN_BAR, RED_BAR = (0.5, 0.74, 0.29), (0.8, 0.22, 0.18)
+GREEN_BAR, RED_BAR = (0.38, 0.56, 0.22), (0.6, 0.17, 0.14)
 wr_.open(LEAD, "Borin Stonehand")
 d_ = wr_.details(LEAD)
 check(d_["rows"]["System/AddOns"] == "2 / 3" and d_["bars"]["System/AddOns"] == (2, 3, RED_BAR),

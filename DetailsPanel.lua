@@ -44,13 +44,14 @@ local function LevelClass(level, class, classFile)
     return sub.text
 end
 
--- The bars' colours, each a flat fill (Holger, 8 Dec 2026: "no emboss"; TreePanel.lua); the green is the game's health
--- bar green, measured at its right end in a WoW Forever screenshot, 3 Dec 2026
-local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
--- A bar with no grade, and the Quest log's quests not yet ready to turn in: light gun metal #8a99a4 (Holger's pick A,
--- 7 Dec 2026: the gun metal #39434a, his pick G2 the same morning, was almost invisible in game under the fill's dark
--- left end; a plain 45% grey before)
-local NEUTRAL = { 0.541, 0.600, 0.643 }
+-- The bars' colours, each a flat fill (Holger, 8 Dec 2026: "no emboss"; TreePanel.lua), at 75% of the textured bars'
+-- tints (Holger's pick A the same morning: the flat fills at full strength were too bright; 75% is as bright as the old
+-- textured bars at their right end). Green was the game's health bar green, measured in a screenshot, 3 Dec 2026.
+local GREEN, YELLOW, RED = { 0.38, 0.56, 0.22 }, { 0.68, 0.54, 0.15 }, { 0.6, 0.17, 0.14 }
+-- A bar with no grade, and the Quest log's quests not yet ready to turn in: gun metal with a hint of blue, #66737f
+-- (Holger, 8 Dec 2026; light gun metal #8a99a4, his pick A of 7 Dec 2026, too bright as a flat fill; the gun metal
+-- #39434a, his pick G2 of 7 Dec, almost invisible in game under the textured fill's dark left end; a plain 45% grey before)
+local NEUTRAL = { 0.4, 0.45, 0.5 }
 local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
 local ORANGE_TEXT = PR.GRADE_TEXT.warn
 local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
@@ -448,6 +449,9 @@ local function SlotWear(guid, slot)
 end
 -- Wear & tear's colour: green up to 50%, yellow up to the red limit, red above (the "wear" grade)
 local function WearColor(w, red) return BarColor("wear", w, red) end
+-- the same grade as words in a tooltip: the text colours (Holger, 8 Dec 2026: the bars' colours went darker for the
+-- flat fills, too dark for words; the panel's rule, text green, orange, red)
+local function WearText(w, red) return TextColor("wear", w, red) or WHITE_TEXT end
 -- Age in the game world's words (Holger's pick A, 4 Dec 2026), one per band of the scale: New up to a quarter of the age
 -- limit (green), Worn up to half (yellow), Old beyond (red). a: age's share of wear & tear (PR.AgeWear). nil without
 -- grades.
@@ -1094,20 +1098,20 @@ function PR.DetailsTooltip(tip, guid)
         -- after; then the explanation in grey; then the scale
         T:AddLine(" ")
         if wear then
-            local c = WearColor(wear)
+            local c = WearText(wear)
             T:AddDoubleLine("Condition", ConditionWords(s, wear, a, w), 1, 1, 1, c[1], c[2], c[3])
         else
             T:AddDoubleLine("Condition", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         -- an item without durability (d nil: a ring, an idol) is judged by age alone, so it has no Durability row
         if d then
-            local c = BarColor("durability", d[1], d[2])
+            local c = TextColor("durability", d[1], d[2]) or WHITE_TEXT
             T:AddDoubleLine(CHILD .. "Durability", PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
         elseif d == false then
             T:AddDoubleLine(CHILD .. "Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         if age then
-            local c = WearColor(a)
+            local c = WearText(a)
             T:AddDoubleLine(CHILD .. "Age", PR.AgeWord(a) or Levels(age), 1, 1, 1, c[1], c[2], c[3])
         else
             T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
@@ -1124,10 +1128,10 @@ function PR.DetailsTooltip(tip, guid)
         if not total then return end
         local red = RedLimit()
         T:SetText("Equipment", 0.6, 0.6, 0.6)
-        local c = WearColor(total, red)
+        local c = WearText(total, red)
         T:AddDoubleLine("Condition", select(2, Left(total)), 1, 1, 1, c[1], c[2], c[3])
         if worst then
-            local wc = WearColor(worst, red)
+            local wc = WearText(worst, red)
             local ws = (PR.SlotWear(guid) or NO_WEAR).slots
             ws = ws and ws[slot] or NO_WEAR
             T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Gear(guid).slots[slot]),
@@ -1151,7 +1155,7 @@ function PR.DetailsTooltip(tip, guid)
         if sw.fill then                             -- counts as an item at 0%
             local o = TextColor("later") or WHITE_TEXT
             T:AddLine("Not equipped", o[1], o[2], o[3])
-            local c = WearColor(100, RedLimit())
+            local c = WearText(100, RedLimit())
             T:AddDoubleLine("Condition", "0%", 1, 1, 1, c[1], c[2], c[3])
         else
             local can = sw.unusable

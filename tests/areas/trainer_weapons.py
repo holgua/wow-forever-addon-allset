@@ -319,7 +319,7 @@ check(w49.clients[LEAD].eval("""(function() local a = PR.DecodeRow(PR.ITEM_BY_NA
       "weapons: unknown, none known, and a value that doesn't parse")
 w49.open(LEAD, B49)
 dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.50, 0.74, 0.29)),
+check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.38, 0.56, 0.22)),
       "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
       % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
@@ -332,7 +332,7 @@ check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironfo
       "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
 w49.open(LEAD, LEAD)
 dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "7 / 7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.50, 0.74, 0.29)),
+check(dp49["rows"]["Talents/Weapon skills"] == "7 / 7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.38, 0.56, 0.22)),
       "weapons: every weapon of the class learned: a full green bar: %r" % dp49["rows"].get("Talents/Weapon skills"))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
 check(t49 is not None and t49[0] == ["Weapon skills", "Learned", "    One-Handed Axes", "    Two-Handed Axes",
