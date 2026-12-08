@@ -219,10 +219,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run tests
-        run: |
-          pip install lupa==2.8
-          python tests/run_tests.py
+      # The tag's code was tested by the version job a minute before (the same files, Release commit included), so this
+      # run tests only the zip players get (8 Dec 2026: the same tests ran three times in a row, about 35 s more)
+      - name: Install the test runner's library
+        run: pip install lupa==2.8
 
       # The zip players get, tested before anything is uploaded: built without uploading (-d), then the simulated
       # players load the packaged folder instead of the repository (a file .pkgmeta leaves out, a file missing from the

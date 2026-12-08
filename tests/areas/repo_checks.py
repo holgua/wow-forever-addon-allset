@@ -128,6 +128,25 @@ check_eq([run_tests.run_slow(False, False, False, ["Checks.lua", "Comm.lua"]),
 check_eq([run_tests.run_slow(True, False, False, [])[1], run_tests.run_slow(False, True, False, [])[1],
           run_tests.run_slow(False, False, True, [])[1]], ["--all", "--coverage", "CI"],
          "runner: --all, --coverage and GitHub (CI) always run the slow files")
+# GitHub's test jobs (8 Dec 2026): --shard i/n splits the files into n parts that run side by side
+_all = run_tests.files()
+_parts = {n: [[c[0] for c in run_tests.shard(_all, i, n)] for i in range(1, n + 1)] for n in (1, 2, 3, 4)}
+check(all(sorted(sum(_parts[n], [])) == sorted(c[0] for c in _all) for n in _parts),
+      "runner: --shard puts every test file into exactly one part", {n: [len(x) for x in _parts[n]] for n in _parts})
+check(all("screens" in _parts[n][-1] for n in _parts),
+      "runner: screens always runs in the last part, where the workflow draws the pictures")
+check(_parts[2] == [[c[0] for c in run_tests.shard(_all, i, 2)] for i in (1, 2)]
+      and [c[0] for c in run_tests.shard(_all, 1, 2)] == [n for n, _ in _all if n in _parts[2][0]],
+      "runner: the parts are the same on every run and keep ORDER")
+_lon = sorted(run_tests.COST, key=run_tests.COST.get, reverse=True)[:2]
+check(not any(_lon[0] in x and _lon[1] in x for x in _parts[2]),
+      "runner: the two longest files run in different parts", _lon)
+check(set(run_tests.COST) <= set(c[0] for c in _all), "runner: every file COST names is a test file",
+      sorted(set(run_tests.COST) - set(c[0] for c in _all)))
+_bad = [subprocess.run([sys.executable, os.path.join(HERE, "run_tests.py"), "--shard", a], capture_output=True,
+                       text=True) for a in ("3/2", "x", "0/2")]
+check(all(b.returncode == 2 and "--shard takes a part" in b.stdout for b in _bad),
+      "runner: --shard refuses a part that isn't one of n", [b.stdout for b in _bad])
 _chg = run_tests.changed_files()
 check(_chg is None or isinstance(_chg, list), "runner: the files a change touches come from git, or None", _chg)
 _dir = tempfile.mkdtemp(prefix="allset-runner-")

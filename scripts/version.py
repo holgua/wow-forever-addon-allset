@@ -16,6 +16,10 @@ same scale, so the first single number is one higher than the last of them (0.13
   python scripts/version.py newest                     reads tags on stdin, prints the newest version
   python scripts/version.py changed <version>          prints the add-on files the checked-out commit changes since
                                                        <version> (Changelog.lua aside), one per line
+  python scripts/version.py tagged <commit>            prints the version that holds the commit, the first one tagged
+                                                       on top of it; "no version needed" when no add-on file changed
+                                                       since the version before it; fails while a version is still on its way (the
+                                                       merge queue's go, Holger, 8 Dec 2026). Fetch the tags first.
   python scripts/version.py promote <version> stable
                                                        reads tags on stdin, prints the version <version> becomes as a
                                                        stable version, or says why it can't be promoted
@@ -85,6 +89,22 @@ def changed(version, head="HEAD", cwd=None):
     return sorted(l for l in out.splitlines() if l)
 
 
+def tagged(commit, cwd=None):
+    """The version that holds the commit: the lowest version tag that contains it. "no version needed" when no add-on
+    file changed between the newest version before it and the commit (docs, tests, the changelog), so no release comes
+    for it. None while a version is still on its way (the Release run is testing it, or failed)."""
+    def tags(how):
+        out = subprocess.run(["git", "tag", how, commit], cwd=cwd, capture_output=True, text=True, check=True).stdout
+        return [t for t in out.split() if parse(t)]
+    holding = tags("--contains")
+    if holding:
+        return min(holding, key=key)
+    before = tags("--merged")
+    if before and not changed(newest(before), commit, cwd=cwd):
+        return "no version needed"
+    return None
+
+
 def promote(tags, played, label):
     """The alpha played becomes a stable version: the same number, no label (198-alpha becomes 198). Raises
     ValueError, with the reason in Holger's words, when it can't: not an alpha, not the newest version, or already out
@@ -149,6 +169,13 @@ def main(argv):
     if argv[:1] == ["changed"] and len(argv) == 2:
         for f in changed(argv[1]):
             print(f)
+        return 0
+    if argv[:1] == ["tagged"] and len(argv) == 2:
+        v = tagged(argv[1])
+        if not v:
+            print("No version holds %s yet." % argv[1], file=sys.stderr)
+            return 1
+        print(v)
         return 0
     if argv == ["filter"]:
         for t in sys.stdin.read().split():

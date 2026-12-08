@@ -1,37 +1,28 @@
-# Re-releases AllSet when a new WoW Forever game client is live (Holger, 3 Dec 2026: fully automatic).
-# Stopped since 6 Dec 2026: it runs only when started by hand (see "on:" below).
+# Warns Holger when a new WoW Forever game client raises the interface number. It only reports: it changes nothing
+# and releases nothing (Holger, 8 Dec 2026: back on a daily schedule, report only; he decides every deployment).
 #
 # Once a day it asks Blizzard's version service (product "wowf", no login) which client is live. A new build of the
-# same version (1.60.1.71139 to 1.60.1.71200) changes nothing. A new version whose interface number is above the
-# one in AllSet.toc (1.61.0 is 16100) gets, without anyone asking:
-#   1. a branch auto/interface-<number>: ## Interface in AllSet.toc, a changelog fragment
-#      changes/interface-<number>.md (scripts/client_check.py), which the release puts under the next version
-#   2. the tests; red stops here and leaves the branch for a look
-#   3. a pull request, merged at once
-#   4. the Release workflow on main (a merge with GITHUB_TOKEN starts no workflow by itself): CHANGELOG.md, tag,
-#      GitHub release, as the next alpha. Then, in the phase that reaches every player who has AllSet (Holger, 5 Dec
-#      2026): stable once there is a stable version, else alpha (scripts/version.py reach), that alpha promoted
-#      under its number (Holger, 7 Dec 2026: 198-alpha becomes 198; no betas since 8 Dec 2026), alpha
-#      work merged since the last one included. Unlike a promotion by hand, nobody played it first.
-#   5. the Upload to CurseForge workflow for that version, unless release.yml uploads to CurseForge itself. The
-#      version is the first one with that phase that holds the merge, read from the tags once it is there (until
-#      5 Dec 2026 it was guessed before merging, and a merge released in between made it wait for the wrong one)
+# same version (1.60.1.71139 to 1.60.1.71200) changes nothing. A version whose interface number is above the one in
+# AllSet.toc (1.61.0 is 16100) does two things:
+#   1. opens a GitHub issue "WoW Forever 1.61.0 is live (interface 16100)" (once: while one is open, no second), which
+#      GitHub mails to the repository owner
+#   2. fails the run, so the red run shows in Actions and the CI watch picks it up; it stays red each day until
+#      AllSet.toc has the number (an issue closed without that doesn't silence it)
+# A version service that can't be read fails the run too.
 #
-# Actions → "Game client check" → Run workflow runs it now. The repository setting "Allow GitHub Actions to create
-# and approve pull requests" (Settings → Actions → General) must be on, and the CF_API_KEY secret set for step 5.
+# To follow it: change AllSet.toc and `## Interface` in a pull request (scripts/client_check.py bump <interface>
+# <client> does it, with the changelog fragment), as for any change; the release is the usual one.
+# Actions → "Game client check" → Run workflow runs it now.
 name: Game client check
 
 on:
-  # Stopped (Holger, 6 Dec 2026: not yet tested live, and he decides what is deployed): no daily run, only by hand.
-  # To start it again, put back:
-  #   schedule:
-  #     - cron: "17 6 * * *"   # every day at 06:17 UTC (off the hour: GitHub delays jobs at :00)
+  schedule:
+    - cron: "17 6 * * *"   # every day at 06:17 UTC (off the hour: GitHub delays jobs at :00)
   workflow_dispatch:
 
 permissions:
-  contents: write        # push the branch
-  pull-requests: write   # open and merge the pull request
-  actions: write         # start release.yml and curseforge.yml
+  contents: read
+  issues: write    # open the issue
 
 concurrency:
   group: client-check
@@ -44,8 +35,6 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Read the live client version
         id: live
@@ -54,103 +43,23 @@ jobs:
             https://us.version.battle.net/v2/products/wowf/versions > versions.txt
           python3 scripts/client_check.py check < versions.txt | tee -a "$GITHUB_OUTPUT"
 
-      - name: Prepare the change
-        id: change
+      - name: Warn about a new interface number
         if: steps.live.outputs.newer == 'yes'
         env:
           IFACE: ${{ steps.live.outputs.interface }}
+          OURS: ${{ steps.live.outputs.ours }}
           CLIENT: ${{ steps.live.outputs.client }}
+          BUILD: ${{ steps.live.outputs.build }}
         run: |
-          branch="auto/interface-$IFACE"
-          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
-            echo "::warning::$branch is already there from an earlier run; delete it to try again."
-            exit 0
+          title="WoW Forever $CLIENT is live (interface $IFACE)"
+          open=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f per_page=100 \
+                   --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$open" = "0" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" \
+              -f body="WoW Forever client $BUILD is live. Its interface number is $IFACE; AllSet.toc says $OURS. Nothing was changed or released. To follow it: \`python scripts/client_check.py bump $IFACE $CLIENT\` in a pull request, then check AllSet in the game. Opened by the Game client check workflow, which fails every day until AllSet.toc says $IFACE." > /dev/null
+            echo "Opened the issue: $title"
+          else
+            echo "The issue is open already: $title"
           fi
-          # The phase the Release workflow gives it: the one that reaches every player who has AllSet
-          phase=$(git tag -l | python3 scripts/version.py reach)
-          git switch -c "$branch"
-          python3 scripts/client_check.py bump "$IFACE" "$CLIENT"
-          git diff
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          echo "phase=$phase" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: steps.change.outputs.branch != ''
-        with:
-          python-version: "3.12"
-
-      - name: Run tests
-        if: steps.change.outputs.branch != ''
-        run: |
-          pip install lupa==2.8
-          python tests/run_tests.py
-
-      - name: Merge and release
-        id: merge
-        if: steps.change.outputs.branch != ''
-        env:
-          BRANCH: ${{ steps.change.outputs.branch }}
-          PHASE: ${{ steps.change.outputs.phase }}
-          CLIENT: ${{ steps.live.outputs.client }}
-          IFACE: ${{ steps.live.outputs.interface }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A AllSet.toc changes
-          git commit -m "Works with WoW Forever $CLIENT"
-          git push -u origin "$BRANCH"
-          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main \
-                 -f title="Works with WoW Forever $CLIENT" \
-                 -f body="WoW Forever $CLIENT is live (interface $IFACE). AllSet.toc says $IFACE now; the release makes it the next $PHASE version. Tests passed. Opened and merged by the Game client check workflow." \
-                 --jq .number)
-          merged=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash --jq .sha)
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
-          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase=alpha
-          echo "merged=$merged" >> "$GITHUB_OUTPUT"
-          echo "Merged #$pr as $merged; the Release workflow makes the next alpha."
-
-      - name: Promote it
-        if: steps.change.outputs.branch != '' && steps.change.outputs.phase != 'alpha'
-        env:
-          PHASE: ${{ steps.change.outputs.phase }}
-          MERGED: ${{ steps.merge.outputs.merged }}
-        run: |
-          # The Release workflow runs the tests before it tags: wait, up to 30 minutes, for the alpha that holds the
-          # merge, then promote it under its number (the Release workflow refuses if a newer version is out)
-          for i in $(seq 1 90); do
-            git fetch -q --tags --force origin
-            alpha=$(git tag --contains "$MERGED" | python3 scripts/version.py first alpha)
-            if [ -n "$alpha" ]; then
-              gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f phase="$PHASE" -f version="$alpha"
-              echo "Promoting $alpha to $PHASE."
-              exit 0
-            fi
-            sleep 20
-          done
-          echo "::error::No alpha holds $MERGED after 30 minutes, so nothing was promoted. Run Release with phase $PHASE and that alpha once it is tagged."
-          exit 1
-
-      - name: Upload to CurseForge
-        if: steps.change.outputs.branch != ''
-        env:
-          PHASE: ${{ steps.change.outputs.phase }}
-          MERGED: ${{ steps.merge.outputs.merged }}
-        run: |
-          if grep -qE '^ *CURSEFORGE: *"on"' .github/workflows/release.yml; then
-            echo "release.yml uploads to CurseForge itself."
-            exit 0
-          fi
-          # The Release workflow runs the tests before it tags: wait, up to 30 minutes, for the first version with this
-          # phase that holds the merge (another merge released meanwhile can't be taken for it)
-          for i in $(seq 1 90); do
-            git fetch -q --tags --force origin
-            version=$(git tag --contains "$MERGED" | python3 scripts/version.py first "$PHASE")
-            if [ -n "$version" ]; then
-              gh workflow run curseforge.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="$version"
-              echo "Started the CurseForge upload of $version."
-              exit 0
-            fi
-            sleep 20
-          done
-          echo "::error::No $PHASE version holds $MERGED after 30 minutes, so nothing was uploaded to CurseForge. Run Upload to CurseForge with that version once it is tagged."
+          echo "::error::$title; AllSet.toc says $OURS. Nothing was changed or released."
           exit 1

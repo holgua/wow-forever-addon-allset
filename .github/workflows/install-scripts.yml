@@ -5,8 +5,8 @@
 # Linux first (Holger, 7 Dec 2026: "Do on linux whatever we can. Run on mac and win only the minimum"). Every run
 # checks all three scripts on Linux machines: the Linux script, the macOS script with bash, and the Windows script's
 # PowerShell part with pwsh. That is all of each script's logic and takes about a minute. Real macOS and Windows
-# machines run only when the scripts or this workflow change, and when started by hand (before every stable
-# version, see docs/RELEASING.md): only they check the macOS paths (/Applications, /Volumes), the BSD tools (curl,
+# machines run only when started by hand (before every stable version, see docs/RELEASING.md; Holger,
+# 8 Dec 2026: no longer on a change to the scripts): only they check the macOS paths (/Applications, /Volumes), the BSD tools (curl,
 # unzip, mktemp, pgrep), macOS's bash 3.2, cmd.exe starting the script, icacls and drive letters. Until 7 Dec 2026
 # the macOS and Windows jobs ran after every release too: about 13 minutes each on a Mac, often waiting for a free one.
 name: Install scripts
@@ -83,9 +83,9 @@ jobs:
       - shell: pwsh
         run: ./scripts/install/tests/test-windows.ps1
 
-  # Real macOS and Windows: only on a change to the scripts or this workflow, and by hand.
+  # Real macOS and Windows: only when started by hand (the deploy skill does it before a stable release).
   macos:
-    if: github.event_name != 'workflow_run'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,7 +112,7 @@ jobs:
           grep 'more than one place' err.txt
 
   windows:
-    if: github.event_name != 'workflow_run'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
