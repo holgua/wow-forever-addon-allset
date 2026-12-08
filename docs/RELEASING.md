@@ -1,6 +1,6 @@
 # Releasing AllSet
 
-Every merge to `main` that changes the add-on gets the next version (an alpha), built and published to GitHub Releases by itself. A version goes to CurseForge only when Holger names it (Holger, 6 Dec 2026: no automatic deployment of alphas or stable versions), through the deployment skill (`.claude/skills/deploy/SKILL.md`), which also brings the CurseForge page in step with `curseforge/`.
+Every merge to `main` that changes the add-on gets the next version (an alpha), built and published to GitHub Releases by itself. A version goes to CurseForge only when Holger names it (Holger, 6 Dec 2026: no automatic deployment of alphas or stable versions), through the deployment skill (`.claude/skills/deploy/SKILL.md`), which also brings the CurseForge page in step with `curseforge/`. The skill checks the description against what changed since the version on CurseForge, decides what to update and writes it itself, with no wording question for Holger (Holger, 8 Dec 2026); his go is for the version and its stage.
 
 ## One-time setup
 

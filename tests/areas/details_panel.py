@@ -638,7 +638,7 @@ check(round(wq.g(SOLO).PR.AgeLimit(30, 5), 2) == round(wq.g(SOLO).PR.AgeLimit(30
 check(not any(" · " in v or "ago" in v for v in eq.values()), "details: no source or age on any value")
 
 # Pawn's upgrade arrows (Holger, 3 Dec 2026): with Pawn installed, AllSet asks it about the gear in the bags and marks the
-# slot each upgrade would replace; the slots travel as one inline value, so the leader sees them without Pawn
+# slot each upgrade would replace; the slots travel as the pawn row, so the leader sees them without Pawn
 PAWN = """
 PawnIsInitialized = true
 PAWN_UP = { [60001] = "|Hitem:50011|h", [60002] = false, [60004] = "|Hitem:50008|h", [60005] = false }
@@ -660,10 +660,10 @@ wp = World(pawn_party)
 wp.slash("Borin Stonehand", "")
 wp.run(30)
 up = wp.clients[LEAD].eval("PR.OwnRow('pawn').value")
-check(up == g47.PR.ToBase36(1 + 1024) and up == "sh",
+check(up == "1_110ab10a",
       "pawn: the ring replaces Finger 1, the helm fills the empty head; the trinket is no upgrade, the boots too high: %r" % up)
 wp.clients[LEAD].execute("CONTENTS[0][5] = { 60005, 1 }")
-check(wp.clients[LEAD].eval("PR.RefreshOwnRows('pawn') and PR.OwnRow('pawn').value") == g47.PR.ToBase36(1 + 1024 + 2048),
+check(wp.clients[LEAD].eval("PR.RefreshOwnRows('pawn') and PR.OwnRow('pawn').value") == "1_110a" + "b10a" + "c10a",
       "pawn: a second ring that replaces nothing named goes to the ring slot with the lower item level, Finger 2 here")
 wp.clients[LEAD].execute("CONTENTS[0][5] = nil; PR.RefreshOwnRows('pawn')")
 dpp = click_minimap(wp, LEAD)
@@ -672,15 +672,18 @@ arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllS
                                "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
 check(sorted(arrows.values()) == [1, 11], "pawn: the arrow on Head and Finger 1 only: %r" % list(arrows.values()))
 tip = wp.hover(LEAD, "Equipment/", -11)
-check(tip[0][3] == g47.PR.UPGRADE_TEXT and tip[1][3] == (0.25, 0.9, 0.25)
-      and g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -3)[0],
-      "pawn: the slot's tooltip says an upgrade is in the bags, in green, under the item level: %r" % (tip,))
+# Its one scale finds the ring 10% better: Condition's Pawn row says so, and 10% better is the red limit, Condition 30%
+# (Wear.lua, PR.PawnWear; Holger, 8 Dec 2026); no separate line above it
+check(tip[0][4] == "Condition  30%" and tip[0][6] == "    Pawn  10% better in the bags"
+      and g47.PR.UPGRADE_TEXT not in tip[0] and tip[0][8] == g47.PR.PAWN_TEXT
+      and not any(l.startswith("    Pawn") for l in wp.hover(LEAD, "Equipment/", -3)[0]),
+      "pawn: the slot's tooltip has Condition's Pawn row, 10%% better, Condition 30%%, and the Pawn explanation: %r" % (tip,))
 # A one-handed weapon with the off hand empty: Pawn names no item it replaces (it fills the empty off hand), so the
 # arrow goes on the empty Off Hand slot, which drew no arrow until 0.82-alpha (Holger, 4 Dec 2026: no arrow anywhere)
 wp.clients[LEAD].execute("CONTENTS[0][5] = { 60006, 1 }")
 wp.fire(LEAD, "BAG_UPDATE_DELAYED")
 wp.run(2)
-check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == g47.PR.ToBase36(1 + 1024 + 65536),
+check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == "1_110ab10ah10a",
       "pawn: a one-handed weapon that replaces nothing named goes to the empty off hand: %r"
       % wp.clients[LEAD].eval("PR.OwnRow('pawn').value"))
 arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
@@ -876,7 +879,7 @@ cp.execute("PR.players['%s'] = nil" % SWG)
 bg = wp.guid(LEAD)
 check(wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') "
                                           "return r and r.pawn and r.slots[1] and r.slots[11] and not r.slots[3] end)()" % bg),
-      "pawn: a leader without Pawn knows the slots from the inline value: %r"
+      "pawn: a leader without Pawn knows the slots from the pawn row: %r"
       % (wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pawn') local t = {} "
                                             "if r then for k in pairs(r.slots or {}) do t[#t+1] = k end end "
                                             "return tostring(PR.RowStatus('%s', 'pawn')) .. ' ' .. table.concat(t, ',') end)()"
@@ -884,15 +887,70 @@ check(wp.clients["Borin Stonehand"].eval("(function() local r = PR.Row('%s', 'pa
 check(wp.clients["Borin Stonehand"].eval("PR.OwnRow('pawn').value") == "-", "pawn: without Pawn: -")
 dec = lambda v: g47.PR.ITEM_BY_NAME["pawn"].decode(v)
 check(not dec("-").pawn and dec("-").known and dec("0").pawn and not list(dec("0").slots.keys())
-      and not dec("unknown").known and sorted(dec("sh").slots.keys()) == [1, 11],
+      and not dec("unknown").known and sorted(dec("1_110ab10a").slots.keys()) == [1, 11],
       "pawn: decode no Pawn, none, unknown, slots: %r" % ([(dec(v).known, dec(v).pawn, sorted(dec(v).slots.keys()))
-                                                          for v in ("-", "0", "unknown", "sh")],))
-check(all(len(g47.PR.ToBase36(m)) <= 8 for m in (0, 2 ** 19 - 1)), "pawn: every slot set fits an inline value")
+                                                          for v in ("-", "0", "unknown", "1_110ab10a")],))
 _own_pawn = wp.row(LEAD, LEAD, "pawn")[0]
 check(_own_pawn.pawn and sorted(_own_pawn.slots.keys()) == [1, 11]
       and wp.g(LEAD).PR.CacheEntry(wp.guid(LEAD), "pawn").source == "local",
       "pawn: your own row holds the slots (Head, Finger 1), a local value")
 check(not wp.row("Borin Stonehand", "Borin Stonehand", "pawn")[0].pawn, "pawn: without Pawn, the row says so")
+
+# Condition follows Pawn (Holger, 8 Dec 2026: a tester's Spectral Necklace, which Pawn scores 13% higher, carried an
+# arrow for the Thallium Choker, whose only claim was a higher item level, and the Choker would have rated New).
+# Pawn's share of wear & tear: the same bends as age's, on how much better the upgrade is (5% Worn, 10% red, 20% Old)
+pw = lambda pct, red=70: round(g47.PR.PawnWear(pct, red), 2)
+check([pw(p) for p in (0, 2, 5, 8, 10, 13, 15, 20, 40)] == [0, 20, 50, 62, 70, 74.5, 77.5, 85, 85]
+      and pw(10, 60) == 60 and pw(20, 60) == 80,
+      "pawn wear: 0%% none, 5%% the yellow edge, 10%% the red limit, from 20%% what an Old item keeps: %r"
+      % [pw(p) for p in (0, 2, 5, 8, 10, 13, 15, 20, 40)])
+d2 = dec("2_b10pc204")
+check(d2.scales == 2 and sorted(d2.slots.keys()) == [11, 12] and list(d2.percent.keys()) == [12] and d2.percent[12] == 4
+      and d2.agree[11] == 1 and not dec("0_1105").known and not dec("2_").known,
+      "pawn: decode two scales: Finger 1 only one agrees (no percent), Finger 2 both (4%%), no scales unknown")
+# Two scales turned on in Pawn. Only an upgrade both find counts in Condition, by the smaller share; one only one finds
+# is named in the tooltip. An item level upgrade (Pawn's option, no score upgrade) counts nowhere.
+wp.clients[LEAD].execute("""
+PawnCommon = { Scales = { Holy = {}, Protection = {}, Hidden = {} }, ShowItemLevelUpgrades = true }
+function PawnIsScaleVisible(name) return name ~= "Hidden" end
+PAWN_SCALES = { [60001] = { Holy = 0.25, Protection = 0.04 }, [60002] = { Holy = 0.3 } }
+function PawnIsItemAnUpgrade(item)
+    if item.ID == 60004 then return nil, 6 end
+    local s = PAWN_SCALES[item.ID]
+    if not s then return nil end
+    local t = {}
+    for name, share in pairs(s) do
+        t[#t + 1] = { ScaleName = name, PercentUpgrade = share, ExistingItemLink = PAWN_UP[item.ID] or nil }
+    end
+    return t
+end
+GEAR_DB[60004][2] = 15
+PR.RefreshOwnRows('pawn')""")
+wp.fire(LEAD, "BAG_UPDATE_DELAYED")
+wp.run(40)
+check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == "2_110ub204",
+      "pawn: two scales: Head only Holy finds (30%%), Finger 1 both, the smaller 4%%; the boots' item level upgrade "
+      "doesn't count: %r" % wp.clients[LEAD].eval("PR.OwnRow('pawn').value"))
+def leader_slot(slot):
+    return wp.clients["Borin Stonehand"].eval(
+        "(function() local w = PR.SlotWear('%s') local s = w and w.slots[%d] "
+        "return s and (tostring(s.pct) .. ' ' .. tostring(s.p and math.floor(s.p + 0.5))) end)()" % (bg, slot))
+check(leader_slot(11) == "4 40", "pawn: the leader works out Finger 1's Pawn share from the row, 4%% better: %r"
+      % leader_slot(11))
+wp.clients[LEAD].execute("PAWN_SCALES[60001].Protection = 0.13; PR.RefreshOwnRows('pawn')")
+wp.fire(LEAD, "BAG_UPDATE_DELAYED")
+wp.run(70)
+check(leader_slot(11) == "13 75", "pawn: 13%% better by both scales is red, Condition 25%% (the tester's necklace): %r"
+      % leader_slot(11))
+check(wp.clients["Borin Stonehand"].eval("PR.ProblemSlots('%s')[1].slot" % bg) == 11,
+      "pawn: the leader's readiness names Finger 1 as an item in red")
+dpp = click_minimap(wp, LEAD)
+tip = wp.hover(LEAD, "Equipment/", -1)[0]
+check(tip[3] == g47.PR.UPGRADE_SOME_TEXT % (1, 2) and not any(l.startswith("    Pawn") for l in tip),
+      "pawn: an upgrade only one of two scales finds is named under the item level, not in Condition: %r" % (tip,))
+tip = wp.hover(LEAD, "Equipment/", -11)[0]
+check("    Pawn  13% better in the bags" in tip and "Condition  25%" in tip,
+      "pawn: Finger 1's tooltip: Condition 25%%, Pawn 13%% better: %r" % (tip,))
 
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
