@@ -305,11 +305,18 @@ Step({ name = "Framerate and network", check = function()
         return Report(false, ("Framerate and network: the game has no %s"):format(
             not r.hasFps and (not r.hasMs and "GetFramerate and no GetNetStats" or "GetFramerate") or "GetNetStats"))
     end
-    local function Measured(v, unit) return v and ("%d %s"):format(math.floor(v + 0.5), unit) or "none yet" end
+    -- each value on its own: "last read 60 fps and 41 ms", "last read 60 fps; network not read yet" (210-alpha self
+    -- test, 8 Dec 2026: "60 fps and none yet read last")
+    local read, notYet = {}, {}
+    if r.fps then read[#read + 1] = ("%d fps"):format(math.floor(r.fps + 0.5)) else notYet[#notYet + 1] = "framerate" end
+    if r.ms then read[#read + 1] = ("%d ms"):format(math.floor(r.ms + 0.5)) else notYet[#notYet + 1] = "network" end
+    local said = {}
+    if read[1] then said[#said + 1] = "last read " .. table.concat(read, " and ") end
+    if notYet[1] then said[#said + 1] = table.concat(notYet, " and ") .. " not read yet" end
     local sk = r.skipped
-    Report(not (r.secretFps or r.secretMs), ("Framerate and network: %s and %s read last%s; background cap %s; "
+    Report(not (r.secretFps or r.secretMs), ("Framerate and network: %s%s; background cap %s; "
         .. "%d samples in the last 15 min, skipped %d loading, %d AFK, %d secret, %d background"):format(
-        Measured(r.fps, "fps"), Measured(r.ms, "ms"), (r.secretFps or r.secretMs) and ", the last read secret" or "",
+        table.concat(said, "; "), (r.secretFps or r.secretMs) and ", the last read secret" or "",
         r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
 end })
 
@@ -654,6 +661,8 @@ local function HoverStep(name, find)
                 return Report(false, ("%s: no tooltip"):format(name))
             end
             Screen(name, PR.detailsPanel, { GameTooltip })
+            -- a line of its own (210-alpha self test, 8 Dec 2026: the step ran, took its screenshot and said nothing)
+            Report(true, ("%s: its tooltip shown, in one screenshot with your panel"):format(name))
         end,
         after = function()
             local f = run.hovered

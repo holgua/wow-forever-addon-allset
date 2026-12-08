@@ -667,8 +667,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass Probe, the sender name of your own whisper:") for l in lines)
        and any(l.startswith("Pass Probe, slots with durability:") for l in lines),
        "/allset selftest: probes the game %r" % [l for l in lines if "Probe" in l])
-    ok(any(l.startswith("Pass Framerate and network:") for l in lines),
-       "/allset selftest: reads the framerate and network %r" % [l for l in lines if "Framerate" in l])
+    ok(any(re.match(r"Pass Framerate and network: last read \d+ fps and \d+ ms; background cap ", l) for l in lines),
+       "/allset selftest: reads the framerate and network, each value on its own %r" % [l for l in lines if "Framerate" in l])
+    # the gallery hovers say they ran (210-alpha self test, 8 Dec 2026: their steps took screenshots and said nothing)
+    ok(all(any(l.startswith("Pass %s: its tooltip shown" % n) for l in lines) for n in ("Readiness hover", "Quest log hover")),
+       "/allset selftest: a Pass line for each gallery hover %r" % [l for l in lines if "hover" in l])
     c.execute("SHOT_FAILS = 1")
     out = selftest()
     ok(any(l.startswith("Fail Screenshots: 1 of ") and l.endswith(" not taken") for l in out),
