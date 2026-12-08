@@ -12,6 +12,7 @@ exit /b %code%
 # If WoW is installed somewhere unusual, set WOW_DIR to the "World of Warcraft" folder first:
 #   set WOW_DIR=D:\Games\World of Warcraft
 # ALLSET_FORCE=1 reinstalls even when the newest version is already installed.
+# It also turns on automatic updates (a watcher started at sign-in): set ALLSET_AUTO=off first to turn them off, on to turn them on.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $repo = 'holgua/wow-forever-addon-allset'
@@ -68,7 +69,7 @@ try {
   # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
   # so only for a whole copy of this script (the same batch part, byte for byte, and its own address) and only once a
   # run; where it can't, it stops, changes nothing and says how to download the new one.
-  $scriptVersion = 4
+  $scriptVersion = 5
   $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
   $latestScript = ''
   if ($env:ALLSET_LATEST_SCRIPT_FILE) { $latestScript = Get-Content -LiteralPath $env:ALLSET_LATEST_SCRIPT_FILE -Raw }   # the tests use a saved copy
@@ -99,6 +100,100 @@ try {
       }
     }
     Fail "This copy of the install script is out of date. Nothing was changed. Download the new one and run that instead: $scriptUrl - open that link in the browser, press Ctrl+S, save it as install-allset-windows.cmd (not .txt) in place of this copy, then double-click it as before."
+  }
+
+  # Automatic updates (Holger, 8 Dec 2026: "A2"): after a tester runs this script once, a copy of it runs by itself when
+  # they sign in to Windows and a minute after the game saves its settings (logout, /reload, quit). Task Scheduler can't
+  # start a task on a file change, so a small watcher starts at sign-in (the user's Run key, no admin rights) and sleeps
+  # until the game writes into WTF. "set ALLSET_AUTO=off" before running the script turns it off and remembers that;
+  # "set ALLSET_AUTO=on" turns it on again.
+  $autoDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'AllSet' } else { $null }
+  $autoOff = if ($autoDir) { Join-Path $autoDir 'automatic-updates-off' } else { $null }
+  $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  $runName = 'AllSet update'
+  $onWindows = [Environment]::OSVersion.Platform -eq 'Win32NT' -and -not $env:ALLSET_RUN_KEY_FILE   # the tests write the Run entry to a file
+  function Stop-Watcher {
+    if (-not $onWindows) { return }
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -like '*\AllSet\watch.ps1*' } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  }
+  function Set-RunEntry($value) {
+    if ($env:ALLSET_RUN_KEY_FILE) {
+      if ($value) { [IO.File]::WriteAllText($env:ALLSET_RUN_KEY_FILE, $value) } else { Remove-Item -LiteralPath $env:ALLSET_RUN_KEY_FILE -Force -ErrorAction SilentlyContinue }
+    } elseif ($value) { New-ItemProperty -Path $runKey -Name $runName -Value $value -PropertyType String -Force | Out-Null }
+    else { Remove-ItemProperty -Path $runKey -Name $runName -ErrorAction SilentlyContinue }
+  }
+  if ($env:ALLSET_AUTO -and $env:ALLSET_AUTO -notin 'on', 'off') { Fail "Unknown ALLSET_AUTO=$($env:ALLSET_AUTO). Use on or off (automatic updates)." }
+  if ($env:ALLSET_AUTO -eq 'off' -and $autoDir) {
+    Set-RunEntry $null
+    Stop-Watcher
+    New-Item -ItemType Directory -Path $autoDir -Force | Out-Null
+    foreach ($f in 'install-allset-windows.cmd', 'watch.ps1') { Remove-Item -LiteralPath (Join-Path $autoDir $f) -Force -ErrorAction SilentlyContinue }
+    [IO.File]::WriteAllText($autoOff, 'off')
+    Write-Host 'Automatic updates are off. To turn them on again: set ALLSET_AUTO=on, then run this script from the same window.'
+    exit 0
+  }
+  if ($env:ALLSET_AUTO -eq 'on' -and $autoOff) { Remove-Item -LiteralPath $autoOff -Force -ErrorAction SilentlyContinue }
+
+  # The watcher. It runs the copy of this script in the same folder a minute after a change (the game may still be
+  # saving or loading a /reload; the network may not be up yet just after signing in), trying again twice when GitHub
+  # can't be reached (exit code 3). Changes while it waits or installs are covered by that run.
+  $watcherTemplate = @'
+# Written by AllSet's install script: updates AllSet when you sign in and after WoW Forever saves its settings.
+# Turn off: in a Command Prompt, set ALLSET_AUTO=off, then run the install script.
+$ErrorActionPreference = 'Continue'
+$dir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$wow = '@WOW_DIR@'
+$log = Join-Path $dir 'update.log'
+$single = New-Object Threading.Mutex($false, 'Local\AllSetUpdateWatcher')
+try { $first = $single.WaitOne(0) } catch [Threading.AbandonedMutexException] { $first = $true }   # an older watcher was stopped
+if (-not $first) { exit }
+function Update {
+  if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 1MB) { Remove-Item -LiteralPath $log -Force }
+  $env:ALLSET_AUTO_RUN = '1'; $env:ALLSET_NO_PAUSE = '1'; $env:WOW_DIR = $wow
+  foreach ($try in 1, 2, 3) {
+    Start-Sleep -Seconds 60
+    Add-Content -LiteralPath $log -Encoding UTF8 -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm') + ' Checking for a new AllSet version')
+    & $env:ComSpec /c "`"`"$(Join-Path $dir 'install-allset-windows.cmd')`"`"" 2>&1 | Out-File -LiteralPath $log -Append -Encoding UTF8
+    if ($LASTEXITCODE -ne 3) { break }
+  }
+}
+Update
+$wtf = Join-Path $wow '_forever_\WTF'
+New-Item -ItemType Directory -Path $wtf -Force | Out-Null
+$watcher = New-Object IO.FileSystemWatcher $wtf, '*.lua'
+$watcher.IncludeSubdirectories = $true
+while ($true) {
+  $null = $watcher.WaitForChanged([IO.WatcherChangeTypes]::All)
+  Update
+}
+'@
+
+  # Writes the copy, the watcher and the Run entry, and starts the watcher. Run at the end of a run by hand; a run the
+  # watcher started leaves them as they are.
+  function Enable-AutoUpdate($wowDir) {
+    if ($env:ALLSET_AUTO_RUN -or -not $autoDir) { return }
+    if (Test-Path -LiteralPath $autoOff) { Write-Host 'Automatic updates are off. To turn them on: set ALLSET_AUTO=on, then run this script from the same window.'; return }
+    $self = $env:ALLSET_SELF
+    if (-not $self -or -not (Test-Path -LiteralPath $self)) { return }
+    try {
+      New-Item -ItemType Directory -Path $autoDir -Force | Out-Null
+      $copy = Join-Path $autoDir 'install-allset-windows.cmd'
+      if ([IO.Path]::GetFullPath($self) -ne [IO.Path]::GetFullPath($copy)) { Copy-Item -LiteralPath $self -Destination $copy -Force }
+      $watch = Join-Path $autoDir 'watch.ps1'
+      [IO.File]::WriteAllText($watch, $watcherTemplate.Replace('@WOW_DIR@', $wowDir.Replace("'", "''")))
+      # conhost --headless: no window, and not Windows Terminal, which would open one.
+      $command = "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$watch`""
+      Set-RunEntry $command
+      Stop-Watcher
+      if ($onWindows) {
+        Start-Process -FilePath 'conhost.exe' -ArgumentList '--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$watch`"" -WindowStyle Hidden
+      }
+      Write-Host 'Automatic updates are on: AllSet updates itself when you sign in to Windows and a minute after you log out of WoW or type /reload. To turn them off: set ALLSET_AUTO=off, then run this script from the same window.'
+    } catch {
+      Write-Host "Note: Couldn't turn on automatic updates ($($_.Exception.Message)). Run this script again for each new version."
+    }
   }
 
   $wowDir = $env:WOW_DIR
@@ -174,6 +269,7 @@ try {
       if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
       if ($status -eq 403 -or $status -eq 429) { Fail "GitHub is refusing to answer for now: too many requests from your network in the last hour. Try again later." }
       if ($status) { Fail "GitHub answered with an error (HTTP $status) when asked for the newest version. Try again later." }
+      $script:offline = $true
       Fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
     }
   }
@@ -257,8 +353,10 @@ try {
   if ($upToDate) { Write-Host "AllSet $newVersion is already installed and up to date." }
   elseif ($oldVersion) { Write-Host "Updated AllSet from $oldVersion to $newVersion in $target" }
   else { Write-Host "Installed AllSet $newVersion in $target" }
+  Enable-AutoUpdate $wowDir
   exit 0
 } catch {
   Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
+  if ($script:offline) { exit 3 }   # the watcher tries again
   exit 1
 }

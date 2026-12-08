@@ -18,6 +18,10 @@ $elsewhere = Join-Path $work 'elsewhere'
 New-Item -ItemType Directory -Force -Path $scripts, $elsewhere | Out-Null
 $installer = Join-Path $scripts 'install.cmd'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\install-allset-windows.cmd') -Destination $installer
+# Automatic updates go into a folder of the test's own, and the Run entry into a file: no run touches this machine's
+# registry or starts a watcher.
+$env:LOCALAPPDATA = Join-Path $work 'localappdata'
+$env:ALLSET_RUN_KEY_FILE = Join-Path $work 'runkey.txt'
 
 function Run {
   Push-Location $elsewhere
@@ -76,7 +80,8 @@ if ($code -eq 0 -and $out -match 'Updated AllSet from 0\.1 to' -and -not (Test-P
 $env:ALLSET_RELEASES_URL = 'http://127.0.0.1:9/'
 Run
 Remove-Item Env:ALLSET_RELEASES_URL
-if ($code -ne 0 -and $out -match "Couldn't reach GitHub" -and (Test-Path -LiteralPath $toc)) { Pass 'offline: clear error, install kept' } else { Fail 'offline' }
+# Exit code 3: the watcher tries again when GitHub can't be reached.
+if ($code -eq 3 -and $out -match "Couldn't reach GitHub" -and (Test-Path -LiteralPath $toc)) { Pass 'offline: clear error, install kept, exit code 3' } else { Fail "offline (exit code $code)" }
 
 # Deny the current user write access to AddOns.
 if ($onWindows -or (& id -u) -ne '0') {
@@ -188,6 +193,39 @@ if (-not (Test-Path -LiteralPath (Split-Path -Parent $games)) -and -not (Test-Pa
   Write-Host 'SKIP finding WoW on a local drive (this machine already has those folders)'
 }
 }
+
+# Automatic updates (Holger, 8 Dec 2026): a run by hand leaves a copy of the script, a watcher and a Run entry that
+# starts it at sign-in; ALLSET_AUTO=off removes them and is remembered, on brings them back; a run the watcher starts
+# leaves them alone.
+$autoDir = Join-Path $env:LOCALAPPDATA 'AllSet'
+$autoCopy = Join-Path $autoDir 'install-allset-windows.cmd'
+$watch = Join-Path $autoDir 'watch.ps1'
+$runEntry = $env:ALLSET_RUN_KEY_FILE
+Run
+$same = (Test-Path -LiteralPath $autoCopy) -and [IO.File]::ReadAllText($autoCopy) -eq [IO.File]::ReadAllText($installer)
+if ($code -eq 0 -and $out -match 'Automatic updates are on' -and $same -and (Test-Path -LiteralPath $watch) -and (Test-Path -LiteralPath $runEntry)) {
+  Pass 'automatic updates: on after a run by hand, with a copy of the script' } else { Fail 'automatic updates: on after a run by hand' }
+$entry = if (Test-Path -LiteralPath $runEntry) { [IO.File]::ReadAllText($runEntry) } else { '' }
+if ($entry.StartsWith('conhost.exe --headless powershell.exe ') -and $entry.Contains("-File `"$watch`"")) { Pass 'Run entry: starts the watcher with no window' } else { Fail "Run entry ($entry)" }
+$errors = $null
+[Management.Automation.Language.Parser]::ParseFile($watch, [ref]$null, [ref]$errors) | Out-Null
+$wowLine = "`$wow = '" + $env:WOW_DIR.Replace("'", "''") + "'"
+if ($errors.Count -eq 0 -and ([IO.File]::ReadAllLines($watch) -contains $wowLine) -and [IO.File]::ReadAllText($watch).Contains('IncludeSubdirectories = $true')) {
+  Pass 'watcher: parses, watches WTF and its subfolders for this WoW folder' } else { Fail "watcher ($($errors.Count) parse errors)" }
+
+$env:ALLSET_AUTO = 'off'; Run; Remove-Item Env:ALLSET_AUTO
+if ($code -eq 0 -and $out -match 'Automatic updates are off' -and $out -notmatch 'Installed AllSet' -and -not (Test-Path -LiteralPath $runEntry) -and
+    -not (Test-Path -LiteralPath $autoCopy) -and -not (Test-Path -LiteralPath $watch)) { Pass 'off: removes the copy, the watcher and the Run entry, installs nothing' } else { Fail 'off' }
+Run
+if ($code -eq 0 -and $out -match 'Automatic updates are off\. To turn them on' -and -not (Test-Path -LiteralPath $runEntry)) { Pass 'off is remembered by the next run' } else { Fail 'off is remembered' }
+$env:ALLSET_AUTO = 'on'; Run; Remove-Item Env:ALLSET_AUTO
+if ($code -eq 0 -and $out -match 'Automatic updates are on' -and (Test-Path -LiteralPath $runEntry) -and (Test-Path -LiteralPath $watch)) { Pass 'on: turns them on again' } else { Fail 'on' }
+$env:ALLSET_AUTO = 'sideways'; Run; Remove-Item Env:ALLSET_AUTO
+if ($code -ne 0 -and $out -match 'Unknown ALLSET_AUTO') { Pass 'unknown ALLSET_AUTO: clear error' } else { Fail 'unknown ALLSET_AUTO' }
+Remove-Item -LiteralPath $runEntry -Force
+$env:ALLSET_AUTO_RUN = '1'; Run; Remove-Item Env:ALLSET_AUTO_RUN
+if ($code -eq 0 -and $out -match 'already installed and up to date' -and -not (Test-Path -LiteralPath $runEntry)) { Pass 'a run the watcher starts: installs, leaves the Run entry alone' } else { Fail 'a run the watcher starts' }
+$env:ALLSET_AUTO = 'off'; Run; Remove-Item Env:ALLSET_AUTO
 
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
 $pkg = Join-Path $work 'pkg'
