@@ -1211,6 +1211,11 @@ g47b.TICK()
 g47b.PR.ShowDetailsPanel(B)
 w47b.details(LEAD)
 w47b.run(3)         # let the first fingerprints settle
+# The Bags rows' list comes as the panel opens (223-alpha self test: fetched only on a hover, it was an hour old when the
+# next hover came); the food list still only on a hover
+check(g47b.PR.RowStatus(B, "bagList") == "here" and g47b.PR.RowStatus(B, "foodList") == "pending",
+      "tooltips: the panel opened on a player fetches their bag list, not their food list",
+      [g47b.PR.RowStatus(B, "bagList"), g47b.PR.RowStatus(B, "foodList")])
 # Cache: a player is in sync without the lists
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
@@ -1370,7 +1375,8 @@ check(t == ["Bags", "Backpack  2 / 16 free", "Bag 1  10 / 20 free", "Click: what
       "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag: %r" % t)
 check(abs(g47b.PR.barScale.value - 24 * 100 / 36) < 0.01 and g47b.PR.barScale.ticks[1].text == "0% used",
       "tooltips: the bag scale marks the share used")
-check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"], "tooltips: the bag list asked for once")
+check(kinds_sent(w47b, start) == [], "tooltips: the bag list, here since the panel opened, isn't asked for on a hover",
+      kinds_sent(w47b, start))
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Bags/Reagent Bag")
 check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", "Click: what is in them"],
@@ -1981,3 +1987,43 @@ fits = g223.PR.fitCalls if hasattr(g223.PR, "fitCalls") else None
 w223.clients[LEAD].execute("local real = PR.FitTooltip; FIT_CALLS = 0; PR.FitTooltip = function() FIT_CALLS = FIT_CALLS + 1; return real() end")
 tip_lines(w223, LEAD, "Consumables/Buff food")
 check(w223.clients[LEAD].eval("FIT_CALLS") == 1, "tooltip fit: a hover on the panel fits the game's box to its text")
+
+
+# Holger's third self test on 223-alpha (8 Dec 2026), party of 5, while looting: the Bags tooltips said "11 / 42 free" under
+# a row that said "5 / 42 free" (the bag list was fetched on an earlier hover, the bags changed since). The tooltip keeps
+# the list held but says each bag's size, not its free slots, until the new list is here. Rebuilt from the fingerprints.
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "selftest-223-alpha-bags.txt"),
+          encoding="utf-8") as fh_:
+    textbags = fh_.read()
+ERU, GON = "Erundin Hammertoe", "Gonntor Blackwalker"
+wbg = World([dict(name=LEAD, cls="WARRIOR", addon=True, role="TANK", level=22, map="Westfall"),
+             character_member(textbags, ERU), character_member(textbags, GON)])
+wbg.run(5)
+load_character(wbg, LEAD, textbags, ERU)
+load_character(wbg, LEAD, textbags, GON)
+gbg, eru, gon = wbg.g(LEAD), wbg.guid(ERU), wbg.guid(GON)
+wbg.open(LEAD, ERU)
+t = tip_lines(wbg, LEAD, "Bags/Bags")
+check(wbg.details(LEAD)["rows"]["Bags/Bags"] == "5 / 42 free"
+      and t[:5] == ["Bags", "Backpack  0 / 20 free", "|cffffffffWhite Leather Bag|r  0 / 8 free",
+                    "|cffffffffWoolen Bag|r  0 / 8 free", "|cffffffffBook Bag|r  5 / 6 free"],
+      "stale bags: the list held and the row agree, 5 / 42 free", [wbg.details(LEAD)["rows"]["Bags/Bags"], t])
+frees = [x for x in t if x.endswith(" free")]
+check(sum(int(x.split()[-4]) for x in frees) == 5 and sum(int(x.split()[-2]) for x in frees) == 42,
+      "stale bags: the list held adds up to the row's 5 / 42 free", t)
+gbg.GameTooltip.Hide(gbg.GameTooltip)
+# their bags changed: a newer bag list is announced, the one held is the old one
+gbg.PR.SetHeard(eru, "bagList", "newer-fp")
+t = tip_lines(wbg, LEAD, "Bags/Bags")
+check(not any("free" in x for x in t) and sum(1 for x in t if x.endswith(" slots")) == 4
+      and any(x.startswith("Backpack") and x.endswith("20 slots") for x in t),
+      "stale bags: while the new list is on its way, each bag of the list held says its size, not its free slots", t)
+gbg.GameTooltip.Hide(gbg.GameTooltip)
+# a special bag's row the same (Gonntor's Mining Bag said 4 / 4 free under a row that said 3 / 4 free)
+wbg.open(LEAD, GON)
+gbg.PR.SetHeard(gon, "bagList", "newer-fp")
+rows = wbg.details(LEAD)["rows"]
+mining = next((k for k in rows if k.startswith("Bags/") and "Mining" in k), None)
+t = tip_lines(wbg, LEAD, mining) if mining else None
+check(t and not any("free" in x for x in t) and any(x.endswith("4 slots") for x in t),
+      "stale bags: a special bag's tooltip says its size too while the new list is on its way", [mining, t])

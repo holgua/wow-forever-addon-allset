@@ -445,7 +445,8 @@ local SendRow
 SendRow = function(askerGUID, item)
     local def = PR.ITEM_BY_NAME[item]
     if (askerGUID and not PR.UnitForGUID(askerGUID)) or not def then return end
-    if def.onDemand and onDemandAt[item] and GetTime() - onDemandAt[item] < ON_DEMAND_EVERY then
+    -- (0.01 s short of it: a timer that runs at the very moment may find a hair less, and would wait for 0 s again)
+    if def.onDemand and onDemandAt[item] and GetTime() - onDemandAt[item] < ON_DEMAND_EVERY - 0.01 then
         PR.Later("row." .. item, onDemandAt[item] + ON_DEMAND_EVERY - GetTime(), function() SendRow(nil, item) end)
         return
     end
