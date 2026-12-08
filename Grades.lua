@@ -51,10 +51,16 @@ function GRADE.durability(cur, max, min)
     if cur * 100 < DURABILITY_WARN * max then return "warn" end
     return "good"
 end
+-- How far a wear & tear may sit above an edge and still count as on it: the whole character's Condition is a weighted
+-- average, and four items at exactly 30% (Head, Neck, Chest, Wrist) average to 70.000000000000014, which was red while
+-- every line said "Condition 30% (min. 30%)" (the test coverage audit, 8 Dec 2026). The grade and the words (what is
+-- left, 100 minus the wear rounded up: Rules.lua, DetailsPanel.lua) both read this, so they can't disagree.
+PR.WEAR_EPSILON = 1e-9
+local EPS = PR.WEAR_EPSILON
 -- w wear & tear in percent; red (optional) the red limit, the durability rule's by default
 function GRADE.wear(w, red)
-    if w <= WEAR_WARN then return "good" end
-    if w <= (red or PR.WearRedLimit()) then return "warn" end
+    if w <= WEAR_WARN + EPS then return "good" end
+    if w <= (red or PR.WearRedLimit()) + EPS then return "warn" end
     return "bad"
 end
 -- Required add-ons loaded, have of total: all of them or not (one missing is enough for Not ready)
