@@ -78,7 +78,7 @@ end
 -- A screenshot of the screen just checked (every run, Holger, 6 Dec 2026: "it simply always runs"), and the screen's
 -- place, for the saved run
 -- also: frames whose place is added to the screen's (a tooltip beside its window, every group frame), for the card
-local function Screen(name, frame, also)
+local function Screen(name, frame, also, names)
     -- one screenshot per step (a step's screens are all open at once); the step's window stays open until the game
     -- says the picture is taken (SCREENSHOT_SUCCEEDED, in game 6 Dec 2026: shots taken while the next step closed the
     -- window caught nothing of AllSet's, and the game dropped those taken within the same second)
@@ -105,6 +105,12 @@ local function Screen(name, frame, also)
         if not k or k <= 0 then k = 1 end
         s.rect = { Round(r[1] / k), Round(r[2] / k), Round(r[3] / k), Round(r[4] / k) }
     end
+    -- every player name drawn on it, for the cards' invented names (PlayerNames.lua); names: places known already
+    local frames = { frame }
+    for _, o in ipairs(also or {}) do frames[#frames + 1] = o end
+    local found, unplaced = Tests.ScreenNames(frames, Walk)
+    for _, n in ipairs(names or {}) do found[#found + 1] = n end
+    s.names, s.unplaced = found, unplaced
     s.pieces = {}
     Walk(frame, function(f)
         local p = Piece(f, f.IsObjectType and f:IsObjectType("StatusBar") and "StatusBar" or "Frame")
@@ -827,6 +833,7 @@ end
 Step({ name = "Chat line", limit = 10,
     prepare = function()
         if not (Session.GroupChannel and Session.GroupChannel()) then run.chatSkip = "you are alone, run it again in a group" return end
+        run.chatFrom = Tests.ChatCount()
         Session.StartCheck(false)
     end,
     ready = function()
@@ -843,8 +850,16 @@ Step({ name = "Chat line", limit = 10,
         end
         local last = Session.last
         Report(last ~= nil, last and "Chat line: the /allset check is in the chat frame" or "Chat line: no result of the check")
-        if DEFAULT_CHAT_FRAME then Screen("Chat", DEFAULT_CHAT_FRAME) end
-    end })
+        -- shot in a window of its own over the chat frame that holds only AllSet's lines: no channel, no stranger's
+        -- message, each name's place known (Holger, 8 Dec 2026: no player name readable on a gallery card)
+        local lines = Tests.AllSetLines(run.chatFrom)
+        if not lines then return Skip("Chat line: no screenshot, the game gives the chat frame's lines back to no add-on") end
+        if #lines == 0 then return Report(false, "Chat line: no AllSet line in the chat frame after the check") end
+        local win, names = Tests.ChatWindow(lines)
+        Report(true, ("Chat line: %d of AllSet's lines in a window of their own, %d names placed"):format(#lines, #names))
+        Screen("Chat", win, nil, names)
+    end,
+    after = function() Tests.HideChatWindow() run.chatFrom = nil end })
 
 Step({ name = "Probes", limit = 5,
     prepare = function()
@@ -974,7 +989,8 @@ function Tests.EarlierScreens(prev, now)
         local kept = {}
         for _, s in ipairs(r.screens or {}) do
             if s.shot and s.at and s.rect and not have[s.name] then
-                kept[#kept + 1] = { name = s.name, shot = s.shot, at = s.at, rect = s.rect }
+                kept[#kept + 1] = { name = s.name, shot = s.shot, at = s.at, rect = s.rect, names = s.names,
+                                    unplaced = s.unplaced }
                 have[s.name] = true
             end
         end
@@ -998,6 +1014,11 @@ local function Finish(stopped)
         Report(failed == 0, failed == 0 and ("Screenshots: %d, each taken with its window open"):format(run.shots)
             or ("Screenshots: %d of %d not taken"):format(failed, run.shots))
     end
+    if run.namesHidden then
+        local back, left = Tests.RestoreWorldNames()
+        Report(left == 0, left == 0 and ("Names over players: off for the screenshots, %d settings put back"):format(back)
+            or ("Names over players: %d settings put back, %d wait for the fight's end"):format(back, left))
+    end
     if stopped then Report(false, ("Stopped at %s: %s; the results so far"):format(run.stepName or "the start", stopped)) end
     local counts = { pass = 0, fail = 0, skip = 0 }
     for _, r in ipairs(run.results) do counts[r.status] = counts[r.status] + 1 end
@@ -1006,6 +1027,7 @@ local function Finish(stopped)
                     screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
                     sync = Tests.SyncReport(), character = Tests.CharacterFingerprint() }
     saved.earlier = Tests.EarlierScreens(AllSetTests, saved)
+    saved.namesBefore = type(AllSetTests) == "table" and AllSetTests.namesBefore or nil    -- settings still waiting
     AllSetTests = saved
     Tests.selfTest = saved
     run = nil
@@ -1026,6 +1048,10 @@ function Tests.SelfTest()
     Tests.selfTestWatched = run.watched
     run.shots = 0
     run.header = Header()
+    -- the game's names over players and on nameplates off for the screenshots, put back when the run ends
+    local hidden, why = Tests.HideWorldNames()
+    if hidden then run.namesHidden = true
+    else Skip(("Names over players: left on, %s"):format(why or "the game has no setting for them")) end
     for _, e in ipairs(WATCHED) do watch:RegisterEvent(e) end
     local i, waited, gating = 0, 0, false
     local Next, AfterShot
