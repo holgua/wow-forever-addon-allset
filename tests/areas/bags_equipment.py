@@ -609,7 +609,7 @@ check(w40d.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without reag
 
 # 40b. Readiness follows Condition (Holger, 5 Dec 2026, "Condition over Durability"): the rule reads the same Condition
 # the details panel shows, nobody's panel open. Borin, level 40, in level 20 gear fully repaired: every item Old, red,
-# not ready. Cira, level 20 in gear of her level, her chest broken: one item at 0%, Condition still green, ready.
+# not ready, at Condition 15%, the most age takes (Holger's pick A, 8 Dec 2026; 0% until then). Cira, level 20 in gear of her level, her chest broken: one item at 0%, Condition still green, ready.
 p40e = party()[:3]
 p40e[1].update(full_gear(20)); p40e[1]["level"] = 40
 p40e[2].update(full_gear(20)); p40e[2]["durability"][5] = [0, 50]
@@ -618,17 +618,17 @@ w40e.check(LEAD)
 gl40e = w40e.g(LEAD)
 b40e, c40e = w40e.guid("Borin Stonehand"), w40e.guid("Cira Moonwhisper")
 v40e = gl40e.PR.Violation(b40e, "durability")
-check(w40e.look(LEAD, "Borin Stonehand") == "notready" and v40e.condition == 0 and v40e.min == 30
+check(w40e.look(LEAD, "Borin Stonehand") == "notready" and v40e.condition == 15 and v40e.min == 30
       and gl40e.PR.Get(b40e, "game.items") is not None,
       "condition rule: old gear, fully repaired, is red and not ready, its item levels looked up without a panel open")
 check(w40e.look(LEAD, "Cira Moonwhisper") == "installed" and gl40e.PR.Violation(c40e, "durability") is None,
       "condition rule: one broken item in otherwise good gear leaves Condition green: ready (durability alone made "
       "her not ready until 5 Dec 2026)")
 line = w40e.prints(LEAD)[-1]
-check("Not ready: Borin Stonehand (Condition 0% (min. 30%))." in line and "Cira" not in line.split("Not ready:")[1],
+check("Not ready: Borin Stonehand (Condition 15% (min. 30%))." in line and "Cira" not in line.split("Not ready:")[1],
       "condition rule: the chat line says Condition and its minimum: " + line)
 w40e.post(LEAD)
-check("AllSet: Borin Stonehand: repair or replace gear (Condition 0% (min. 30%))." in [m for _, m, _ in w40e.chat],
+check("AllSet: Borin Stonehand: repair or replace gear (Condition 15% (min. 30%))." in [m for _, m, _ in w40e.chat],
       "condition rule: the post tells him what to do")
 # A rule's setting changed after the check: the next post judges again on the rows held, nothing sent (PR.RulesChanged,
 # review PR 7, 5 Dec 2026: the setters only save and signal)
@@ -643,9 +643,31 @@ check("Borin Stonehand" in w40e.last(LEAD)["notready"] and len(w40e.sent) == sen
 gl40e.PR.SetDurabilityMin(30)
 # The panel and the rule agree: the details panel's Condition is the rule's
 gl40e.PR.ShowDetailsPanel(b40e); w40e.run(0.6)
-check(w40e.details(LEAD)["rows"].get("Equipment/Condition") == "0%",
-      "condition rule: the details panel shows the same Condition, 0%")
+check(w40e.details(LEAD)["rows"].get("Equipment/Condition") == "15%",
+      "condition rule: the details panel shows the same Condition, 15%")
 gl40e.PR.HideDetailsPanel()
+
+# Anything equipped counts more than nothing (Holger's pick A, 8 Dec 2026: an Old helm and an empty Head slot were both
+# 0%): Borin and Cira, both level 40 in gear of their level, Borin's helm from level 20 (Old), Cira's Head slot empty.
+# Age alone leaves the helm 15%, the empty slot counts 0%, so Borin's Condition is the higher; both helm and empty slot
+# stay red on the doll and in the items check.
+p40f = party()[:3]
+for m in p40f[1:]:
+    m.update(full_gear(40)); m["level"] = 40
+p40f[1]["equipped"][1] = 20
+del p40f[2]["equipped"][1]; del p40f[2]["durability"][1]
+w40f = World(p40f)
+w40f.check(LEAD)
+gl40f = w40f.g(LEAD)
+gl40f.PR.SetRuleEnabled("items", True)
+b40f, c40f = w40f.guid("Borin Stonehand"), w40f.guid("Cira Moonwhisper")
+helm = gl40f.PR.SlotWear(b40f).slots[1]
+bt, ct = gl40f.PR.WearTotals(b40f), gl40f.PR.WearTotals(c40f)
+check(helm.wear == 85 and bt.reds == 1 and bt.empty == 0 and ct.empty == 1 and ct.reds == 0
+      and bt.total < ct.total and gl40f.PR.CheckGrade(b40f, "items") == gl40f.PR.CheckGrade(c40f, "items") == "bad"
+      and w40f.look(LEAD, "Borin Stonehand") == w40f.look(LEAD, "Cira Moonwhisper") == "notready",
+      "condition: an Old helm keeps 15%%, more than an empty Head slot's 0%%, both red in the items check, both not ready: %r"
+      % ((helm.wear, bt.reds, bt.empty, ct.empty, bt.total, ct.total, w40f.look(LEAD, "Borin Stonehand"), w40f.look(LEAD, "Cira Moonwhisper")),))
 # PR.WearTotals, the rule's, is PR.SlotWear's totals without the slots; a leader's minimum moves the red line for both
 tw40e = gl40e.PR.WearTotals(c40e)
 sw40e = gl40e.PR.SlotWear(c40e)

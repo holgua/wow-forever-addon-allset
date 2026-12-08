@@ -652,13 +652,17 @@ function READINESS_TIP.Model(guid)
     if panel and panel:IsShown() and panel.guid then PR.DetailsPanelModel(panel.guid) end
     return m
 end
-local function ReadinessTooltip(guid)
+-- named: the tooltip already has the player's name as its title (a side tab's hover), so the phrase goes under it
+local function ReadinessTooltip(guid, named)
     local T, ABOUT = GameTooltip, READINESS_TIP.about
     local score = PR.Readiness(guid)
-    if not score then T:SetText("Readiness", 0.6, 0.6, 0.6); return end
+    if not score then
+        if not named then T:SetText("Readiness", 0.6, 0.6, 0.6) end
+        return
+    end
     local phrase = PR.ReadinessPhrase(guid)
     local c = PR.GRADE_TEXT[phrase.grade]
-    T:SetText(phrase.text, c[1], c[2], c[3])
+    if named then T:AddLine(phrase.text, c[1], c[2], c[3]) else T:SetText(phrase.text, c[1], c[2], c[3]) end
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
     local fails = PR.ReadinessFails(guid)
     local m = fails and fails[1] and READINESS_TIP.Model(guid)
@@ -1057,6 +1061,20 @@ function PR.DetailsTipStamp(tip, guid)
     return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), PR.UpdatedAt(guid, "game.items")
 end
 
+-- A side tab's hover (Holger's pick A, 8 Dec 2026: "build A"): under the player's name (TreePanel.lua) the readiness
+-- hover, as it is, for that player: phrase, Score, Fix these, Improve these, what Readiness is. Without a score, the
+-- badge's line: "No AllSet", "Checking...", "Offline for 28 min" (PR.BadgeTooltipLines). Filled again when the
+-- player's cache, the settings, the required list or the offline minutes move (PR.DetailsTabTipStamp).
+function PR.DetailsTabTooltip(guid)
+    if PR.Readiness(guid) then ReadinessTooltip(guid, true); return end
+    for _, l in ipairs(PR.BadgeTooltipLines(guid)) do GameTooltip:AddLine(l[1], l[2][1], l[2][2], l[2][3], true) end
+end
+function PR.DetailsTabTipStamp(guid)
+    local _, minutes = PR.OfflineText(guid)
+    return PR.PlayerStamp(guid) .. ":" .. PR.settingsStamp .. ":" .. PR.requiredStamp .. ":" .. PR.dropStamp .. ":"
+        .. (minutes or 0)
+end
+
 -- What the tooltip checks compare a tooltip with its row by (TooltipChecks.lua): readiness, addons, perf, bags, counts
 -- (food, drinks, potions) or slot; nil for one they don't read (talents, spells, weapons, quests, Condition)
 function PR.DetailsTipKind(tip)
@@ -1270,8 +1288,8 @@ function PR.ShowWearCharts(guid)
     local head = 0
     f.Text("GameFontNormal", 0, head, "Age share")
     local t1 = f.Text("GameFontHighlightSmall", 0, head - 16, ("What age leaves of an item: %d%% at a quarter of its "
-        .. "age limit, %d%% (the durability minimum) at half, none at the limit. Durability lost counts straight.")
-        :format(100 - WEAR_YELLOW, 100 - red), "TOPLEFT", CHART_COL_W, CHART_NOTE)
+        .. "age limit, %d%% (the durability minimum) at half, %d%% from the limit on. Durability lost counts straight.")
+        :format(100 - WEAR_YELLOW, 100 - red, 100 - PR.AgeWearMax(red)), "TOPLEFT", CHART_COL_W, CHART_NOTE)
     -- Right: the age limit by level, per rarity
     local rx = CHART_COL_W + CHART_GAP
     f.Text("GameFontNormal", rx, head, level and ("Age limit at level %d"):format(level) or "Age limit")
@@ -1301,7 +1319,7 @@ function PR.ShowWearCharts(guid)
         f.Line(LX(a), LY(100 - a * 100), LX(b), LY(100 - b * 100), DUR_LINE, 1.5)
     end
     f.Text("GameFontDisableSmall", LX(0.66), LY(38), "Durability", "BOTTOMLEFT", nil, DUR_LINE)
-    local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 0 } }
+    local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 100 - PR.AgeWearMax(red) } }
     local GOLD = { 1, 0.82, 0 }
     for i = 1, 3 do
         f.Line(LX(curve[i][1]), LY(curve[i][2]), LX(curve[i + 1][1]), LY(curve[i + 1][2]), GOLD, 2.5)
@@ -1536,6 +1554,10 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
                             tipKind = function(tip) return PR.DetailsTipKind(tip) end,
+                            -- the side tabs' hover: that player's readiness under their name
+                            tabTip = { show = function(guid) PR.DetailsTabTooltip(guid) end,
+                                       stamp = function(guid) return PR.DetailsTabTipStamp(guid) end,
+                                       kind = function(guid) return PR.Readiness(guid) and "readiness" or nil end },
                             -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)
                             click = function(tip, guid)
                                 if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then
