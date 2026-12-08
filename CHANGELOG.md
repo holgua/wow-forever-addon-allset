@@ -1,5 +1,9 @@
 # AllSet
 
+## 217-alpha
+
+- **An Old item counts more than an empty slot.** Age alone now takes an item's Condition down to 15% at most (half of the durability minimum), so wearing something beats wearing nothing; only a broken item counts 0%, like an empty slot. An Old item is still red.
+
 ## 216-alpha
 
 - **Minimap button hover.** Point at the AllSet button on the minimap and you get the same readiness hover as on your panel: how ready you are, the score and the rows to improve.
