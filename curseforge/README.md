@@ -1,6 +1,6 @@
 # AllSet's CurseForge page
 
-The CurseForge page as it should be: [curseforge.com/wow/addons/allset](https://www.curseforge.com/wow/addons/allset), project 1846214 (Holger, 6 Dec 2026). CurseForge has an API for file uploads only, so everything here is brought onto the page in the authors console, by hand or by the deployment skill ([.claude/skills/deploy/SKILL.md](../.claude/skills/deploy/SKILL.md)) in the Claude app's browser, with Holger's OK. Change the page here first, in a pull request, then deploy.
+The CurseForge page as it should be: [curseforge.com/wow/addons/allset](https://www.curseforge.com/wow/addons/allset), project 1846214 (Holger, 6 Dec 2026). CurseForge has an API for file uploads only, so everything here is brought onto the page in the authors console, by hand or by the deployment skill ([.claude/skills/deploy/SKILL.md](../.claude/skills/deploy/SKILL.md)) in the Claude app's browser, with Holger's OK on the version. The deployment skill keeps `description.md` current at each release and decides its wording itself (Holger, 8 Dec 2026). Change the page here first, in a pull request, then deploy.
 
 | File | What it is | Where it shows |
 | --- | --- | --- |
