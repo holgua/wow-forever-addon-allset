@@ -122,7 +122,7 @@ for _k, _vals in (("bags", [(u, 100) for u in range(0, 101, 5)]), ("supply", [(n
     _bad = [v for v in _vals if g47.PR.Grade(_k, *v) != _band(v[0])]
     check(not _bad, "grades: %s: the grade of every value falls in its scale band: %r" % (_k, _bad))
 eq = dp["rows"]
-check(dp["groups"][5] == "Equipment: Condition = 10%;  = doll" and "Equipment/Durability" not in eq,
+check(dp["groups"][5] == "Equipment: Condition = 11%;  = doll" and "Equipment/Durability" not in eq,
       "details: Equipment: the whole character's wear & tear (three items, 9 empty slots he could fill) and the paper "
       "doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r" % dp["groups"][5])
 
@@ -218,12 +218,13 @@ check(all(doll[s]["border"] == UNCOMMON and doll[s]["text"] == "" and doll[s]["i
       % {s: doll[s] for s in (3, 5, 11)})
 # at level 21 the age limit of an Uncommon item is 20 - 12 * 11 / 50 = 17.36 levels (a quarter 4.34):
 # shoulders (requires 20, 70 / 70): age 1 = 11.5%, durability lost 0%: the bar 88.5% full, green;
-# chest (requires 12, 20 / 100): age 9 = 71.1%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 95.3%
-AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(100, 70 + (a - 8.68) * 30 / 8.68)
+# chest (requires 12, 20 / 100): age 9 = 71.1%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 82.7%
+# (age alone stops at 85%, Condition 15%: Holger's pick A, 8 Dec 2026)
+AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(85, 70 + (a - 8.68) * 15 / 8.68)
 check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 2), GREEN)
       and (doll[5]["bar"], doll[5]["barColor"]) == (round(35 * 0.2, 2), RED)
       and (doll[11]["bar"], doll[11]["barColor"]) == (round(35 * (1 - AW21(16) / 100), 2), RED),
-      "details: the bar fills with what is left: shoulders 88.5%% green, chest 20%% red, ring 4.7%% red: %r"
+      "details: the bar fills with what is left: shoulders 88.5%% green, chest 20%% red, ring 17.3%% red: %r"
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
 # Holger, 3 Dec 2026 (option B): the bar runs up the slot's inner side, outside the icon, as tall as the slot:
 # right of the left column, left of the right column and of the weapons
@@ -265,9 +266,10 @@ check(doll[7]["dark"] and doll[7]["barAt"][3] == filled["barAt"][3] == 7
       "details: an empty bar is as wide as a filled one: dark shade 5 px inside the 1 px border of the 7 px track: %r %r"
       % (doll[7]["dark"], filled["fillW"]))
 aw = lambda a, red=None: g47.PR.AgeWear(a, red)
-check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 73, 88, 100, 100]
-      and [aw(a, 60) for a in (5, 10, 15)] == [50, 60, 80],
-      "details: age as wear & tear: 10%% a level up to 5, then to the red limit at 10, then to 100%% at 20: %r"
+check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 71.5, 79, 85, 85]
+      and [aw(a, 60) for a in (5, 10, 15, 20, 30)] == [50, 60, 70, 80, 80],
+      "details: age as wear & tear: 10%% a level up to 5, then to the red limit at 10, then to 85%% at 20 and never "
+      "more (Holger's pick A, 8 Dec 2026: an Old item keeps half of what the red limit leaves, Condition 15%%): %r"
       % [aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)])
 wc = lambda w: g47.PR.Grade("wear", w)
 check([wc(w) for w in (0, 50, 50.5, 70, 70.5, 100)] == ["good", "good", "warn", "warn", "bad", "bad"],
@@ -275,7 +277,7 @@ check([wc(w) for w in (0, 50, 50.5, 70, 70.5, 100)] == ["good", "good", "warn", 
 check([wc(aw(a)) for a in (0, 5, 6, 10, 11, 30)] == ["good", "good", "warn", "warn", "bad", "bad"],
       "grades: by age alone: 0 to 5 good, 6 to 10 warn, from 11 bad, as before")
 wt = lambda age, d: [round(x, 2) if x is not None else None for x in g47.PR.WearAndTear(age, d)]
-check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None) == [88, 88, None]
+check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None) == [79, 79, None]
       and wt(None, w47.clients[LEAD].eval("{29, 100}")) == [71, None, 71] and wt(False, None) == [None, None, None],
       "details: wear & tear: the worse of age and durability lost; one alone; neither")
 # The age limit tightens with level and stretches with rarity (Holger, 3 Dec 2026)
@@ -287,9 +289,11 @@ check([al(35, q) for q in (0, 1, 2, 3, 4, 5, 6, None)] == [10.5, 12.6, 14, 17.5,
       "details: rarity: Poor 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic 1.5, Legendary and Artifact 1.75, unknown 1: %r"
       % [al(35, q) for q in (0, 1, 2, 3, 4, 5, 6, None)])
 awl = lambda a, lim: round(g47.PR.AgeWear(a, None, lim), 2)
-check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 85, 100, 100]
-      and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 100],
-      "details: the curve scales with the limit: half at a quarter, the red limit at half, 100%% at the limit")
+check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 77.5, 85, 85]
+      and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 85],
+      "details: the curve scales with the limit: half at a quarter, the red limit at half, 85%% at the limit")
+check(g47.PR.AgeWearMax() == 85 and g47.PR.AgeWearMax(50) == 75,
+      "details: age alone leaves half of what the red limit leaves: Condition 15%% at the red limit 70, 25%% at 50")
 # Age in words (Holger's pick A, 4 Dec 2026): New up to a quarter of the age limit, Worn up to half, Old beyond, the
 # same bands as the scale's colours
 aw = lambda a, lim: g47.PR.AgeWord(g47.PR.AgeWear(a, None, lim))
@@ -305,7 +309,7 @@ GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
 tip = w47.hover(LEAD, "Equipment/", -11)
 EXPLAIN = (0.66, 0.66, 0.66)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  4%",
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  17%",
                "    Age  Old", " ", AGE_ONLY_TEXT] + SCALE_ROOM,
               [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 4),
       "details: a slot's tooltip (Holger, 4 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
@@ -367,16 +371,16 @@ check(tip[0][4:7] == ["Condition  88%", "    Durability  100%", "    Age  New"] 
       "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then): %r" % (tip,))
 check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
-# shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 95.3 * 0.55) / 2.3 = 61.3%, yellow
+# shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 82.7 * 0.55) / 2.3 = 58.3%, yellow
 tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
 eqb = dp["bars"].get("Equipment/Condition")
 # and 8 empty slots he could fill at level 21, each an item at 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1;
 # hands, waist, feet 0.75; back, wrist, finger 2 0.55 (not the off hand: a paladin without Shield, 7 Dec 2026; not
 # shirt, tabard, ranged: a paladin's relic; not head, neck and trinkets: open from 25 and 30):
-# (62% * 2.3 + 100% * 5.9) / 8.2 = 89.4% wear & tear, 10% left, red
-check(eqb is not None and eqb[0] == 10 and eqb[1] == 100 and eqb[2] == RED
-      and dp["rows"]["Equipment/Condition"] == "10%"
-      and next(x for x in dp["groups"] if x.startswith("Equipment")).startswith("Equipment: Condition = 10%;"),
+# (58.3% * 2.3 + 100% * 5.9) / 8.2 = 88.3% wear & tear, 11% left, red
+check(eqb is not None and eqb[0] == 11 and eqb[1] == 100 and eqb[2] == RED
+      and dp["rows"]["Equipment/Condition"] == "11%"
+      and next(x for x in dp["groups"] if x.startswith("Equipment")).startswith("Equipment: Condition = 11%;"),
       "details: Condition for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
       % (eqb, dp["rows"].get("Equipment/Condition")))
 locs = w47.clients[LEAD].eval("""(function() local t = {}
@@ -387,7 +391,7 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
       "details: where each item of the row is worn, from C_Item.GetItemInfoInstant (an off hand next to a two-hander "
       "can't be filled): %r" % (locs and dict(locs.items()),))
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
-SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffff4c4c4%|r", "Items in red  2 of 3",
+SUMMARY = ["Equipment", "Condition  11%", "Worst item  |cff1eff00Gear 11|r |cffff4c4c17%|r", "Items in red  2 of 3",
            "Empty slots  8"]
 check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
       and tip[1][:6] == [GREY, RED_TEXT, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
@@ -476,8 +480,8 @@ check(lines[:5] == SUMMARY and all(l == " " for l in lines[5:]) and len(lines) -
       and (cf.point, cf.relPoint, cf.x, cf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8),
       "details: Shift: the summary, then the charts over empty lines at the tooltip's bottom: %r" % (lines,))
 check("Age share" in texts and "Age limit at level 21" in texts
-      and "What age leaves of an item: 50% at a quarter of its age limit, 30% (the durability minimum) at half, none at "
-          "the limit. Durability lost counts straight." in texts
+      and "What age leaves of an item: 50% at a quarter of its age limit, 30% (the durability minimum) at half, 15% "
+          "from the limit on. Durability lost counts straight." in texts
       and ["Poor x0.75", "Common x0.9", "Uncommon x1", "Rare x1.25", "Epic x1.5", "Legendary x1.75"] == [t_ for t_ in texts if " x" in t_][::-1]
       and ["100%", "50%", "30%", "0%"] == [t_ for t_ in texts if t_.endswith("%")]
       and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in texts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")][:4],
@@ -490,7 +494,7 @@ lns = shown("Line")
 gold_curve = [l for l in lns if (l.r, l.g, l.b) == (1, 0.82, 0)]
 ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
 check(len(gold_curve) == 3 and ys == sorted(ys),
-      "details: Shift: the age curve falls from 100%% left at the top to none at the bottom, like the bars: %r" % ys)
+      "details: Shift: the age curve falls from 100%% left at the top to 15%% at the limit, like the bars: %r" % ys)
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 check(not cf.shown and not g47.PR.wearBar.shown, "details: Shift: the charts go with the tooltip, the condition bar isn't shown")
 # Shift let go and pressed while the tooltip shows: filled again at once
