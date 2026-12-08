@@ -6,6 +6,13 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "222-alpha", {
+        { "A group member's bags stay on screen while they change.", "The bag window keeps showing the last bags it had until the new ones arrive, instead of \"Checking...\". It says \"Checking...\" only before any bags arrived." },
+        { "Gear and bags no longer get stuck after a swap.", "When a player's bags, gear or any other shared value went back to how it was before (an item put on and taken off again), other players' AllSet kept the old copy for good, so the same item could show both equipped and in the bags. The new one now arrives." },
+    } },
+    { "221-alpha", {
+        { "Trinkets count from level 40.", "An empty trinket slot now counts in Condition only from level 40 (30 before), and the details panel shows the level it opens at until then." },
+    } },
     { "220-alpha", {
         { "An Old item counts more than an empty slot.", "Age alone now takes an item's Condition down to 15% at most (half of the durability minimum), so wearing something beats wearing nothing; only a broken item counts 0%, like an empty slot. An Old item is still red." },
         { "Relics no longer turn red on age alone.", "An idol, libram or totem ages three times slower, and without a better one in the bags it stays at Worn or better, so it never makes a player Not ready by itself." },
