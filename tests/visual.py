@@ -626,7 +626,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
        "/allset selftest: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     # every bar read: the AddOns Required "0 / 4", the Weapon skills "2 / 7" and the Others count were passed unread
-    # until 6 Dec 2026; the Quest log "0 ready, 0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
+    # until 6 Dec 2026; the Quest log "0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
     # Plain food went (7 Dec 2026)
     ok(any(l.startswith("Pass ") and "Details panel: 10 bars, each as full as its number says" in l for l in lines)
        and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
@@ -1154,7 +1154,7 @@ def _checks(screens, ok, PR):
                 continue
             n_bars += 1
             v, lo, hi = n.get("value") or 0, n.get("min") or 0, n["max"]
-            fault = PR.BarFault(label["text"], lo, hi, v)
+            fault = PR.BarFault(label["text"], lo, hi, v, n.get("tail"))
             if fault:
                 bad.append("%s: %s" % (s["id"], fault))
     ok(n_bars > 0 and not bad, "every bar is as full as the number on it says (%d bars) %s" % (n_bars, bad[:5]))

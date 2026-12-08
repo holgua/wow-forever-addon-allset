@@ -369,13 +369,13 @@ local function ConsumablesGroup(guid)
 end
 
 -- Quests (Holger's pick C1, 7 Dec 2026), after Consumables: one Quest log bar out of the most the log holds, the quests
--- ready to turn in filled green, the rest of the log after them in light gun metal, "3 ready, 12 / 35"; its tooltip names
--- them (QuestTooltip).
-local questText = {}        -- [ready, in log, most] = "3 ready, 12 / 35": made once
+-- ready to turn in filled green, the rest of the log after them in light gun metal, "12 / 35" (quests in the log of
+-- the most it holds; Holger, 8 Dec 2026: no "ready" in it); its tooltip names them (QuestTooltip).
+local questText = {}        -- [ready, in log, most] = "12 / 35": made once
 local function QuestText(q)
     local k = (q.ready * 256 + q.log) * 256 + q.max
     local t = questText[k]
-    if not t then t = ("%d ready, %d / %d"):format(q.ready, q.log, q.max); questText[k] = t end
+    if not t then t = ("%d / %d"):format(q.log, q.max); questText[k] = t end
     return t
 end
 local function QuestsGroup(guid)
@@ -384,7 +384,7 @@ local function QuestsGroup(guid)
     if not PR.HasRow(guid, "quests") then pool.KeyTip(Add(rows, "Quest log", Status(guid, "quests")), TIP.quests)
     elseif not (type(q) == "table" and q.known) then Add(rows, "Quest log", NOT_GIVEN)
     else
-        pool.KeyTip(Bar(rows, "Quest log", QuestText(q), q.ready, q.max, BarColor("questsReady"), q.log - q.ready, NEUTRAL),
+        pool.KeyTip(Bar(rows, "Quest log", QuestText(q), q.ready, q.max, BarColor("questsReady", q.ready), q.log - q.ready, NEUTRAL),
                     TIP.quests)
     end
     return Grp("Quests", rows)

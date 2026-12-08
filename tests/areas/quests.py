@@ -40,9 +40,9 @@ check([D(lv, 19) for lv in (24, 23, 22, 21, 17, 16, 14, 13, 5)] == ["impossible"
       and D(1, 5) == "standard" and D(51, 60) == "trivial" and D(52, 60) == "standard" and D(None, 19) is None,
       "quests: difficulty as the game colours it: red from 5 levels above, orange 3 or 4, yellow within 2, green, grey "
       "at the grey level (19: 13 and below; 60: 51 and below)")
-check(abs(P.BarShare("3 ready, 12 / 35", 35, 3) - 3 / 35) < 1e-9 and P.BarFault("3 ready, 12 / 35", 0, 35, 3) is None
-      and P.BarFault("3 ready, 12 / 35", 0, 35, 12) is not None,
-      "quests: the self test reads the Quest log bar: filled by the quests ready to turn in")
+check(P.BarFault("12 / 35", 0, 35, 3, 9) is None and P.BarFault("12 / 35", 0, 35, 3) is not None
+      and P.BarFault("12 / 35", 0, 35, 12) is None,
+      "quests: the self test reads the Quest log bar: the ready quests and the tail after them fill it as far as the log")
 
 # The rows on Cira's client: the log without headers, hidden quests and the quests of the most it holds
 for n_ in w.clients:
@@ -66,11 +66,15 @@ g.PR.ShowDetailsPanel(cira)
 w.run(1)
 dp = w.details(LEAD)
 check([x.split(":")[0] for x in dp["groups"]][-2:] == ["Quests", "Equipment"]
-      and dp["rows"]["Quests/Quest log"] == "3 ready, 8 / 35",
+      and dp["rows"]["Quests/Quest log"] == "8 / 35",
       "quests: the Quests category after Consumables, before Equipment: %r" % dp["groups"])
 check(dp["bars"]["Quests/Quest log"] == (3, 35, GREEN) and dp["tails"].get("Quests/Quest log") == 5,
       "quests: the bar filled green by the 3 ready of 35, the 5 open after them: %r %r"
       % (dp["bars"]["Quests/Quest log"], dp["tails"]))
+# Nothing ready to turn in is nothing good to say: no grade, so the empty track is neutral, not green (Holger, 8 Dec 2026)
+check(g.PR.Grade("questsReady", 0) is None and g.PR.Grade("questsReady", 1) == "good",
+      "quests: the ready part is graded good only while a quest is ready: %r %r"
+      % (g.PR.Grade("questsReady", 0), g.PR.Grade("questsReady", 1)))
 tail = w.clients[LEAD].eval("""(function()
     local f = AllSetDetailsPanel
     for i = 1, f.drawnCount do
@@ -84,6 +88,27 @@ end)()""")
 check(tail is not None and tail.shown and (round(tail.r, 3), round(tail.g, 3), round(tail.b, 3)) == NEUTRAL
       and "stripes" not in str(tail.texture).lower(),
       "quests: the open quests a solid light gun metal tail, not stripes: %r" % (dict(tail.items()) if tail else None,))
+
+# Bug fix (Holger's screenshot, 8 Dec 2026): a row's key sat at the row's top, 1 px above the centre of the 14 px bar beside
+# it; every bar row's key is centred on its bar now (within half a pixel: the key's whole pixels)
+off = w.clients[LEAD].eval("""(function()
+    local f = AllSetDetailsPanel
+    local worst, n = 0, 0
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" and d.obj.bar and d.obj.bar.shown then
+            local _, _, _, _, ky = d.obj.key:GetPoint()
+            local _, _, _, _, by = d.obj.bar:GetPoint()
+            local kh = math.ceil(d.obj.key:GetStringHeight() or 12)
+            local diff = math.abs((ky - kh / 2) - (by - d.obj.bar:GetHeight() / 2))
+            n = n + 1
+            if diff > worst then worst = diff end
+        end
+    end
+    return { worst = worst, n = n }
+end)()""")
+check(off.n >= 5 and off.worst <= 0.5,
+      "quests: every bar row's key is centred on its bar, Quest log too: %r bars, off by %r px" % (off.n, off.worst))
 
 # Bug fix (Holger's screenshot, 7 Dec 2026): where the game knows the modern bar fill, an atlas, the tail must be set with
 # SetAtlas; SetTexture with an atlas name draws nothing, and the open quests were invisible in game
@@ -153,7 +178,7 @@ check([(k.id, k.level, k.at) for k in kept] == [(65, 17, gc.GetServerTime())],
       "quests: a turn-in kept by character, with its level and the realm's time")
 w.run(3)
 dp = w.details(LEAD)
-check(dp["rows"]["Quests/Quest log"] == "2 ready, 7 / 35",
+check(dp["rows"]["Quests/Quest log"] == "7 / 35",
       "quests: the leader's panel follows the turn-in within 3 s (quick): %s" % dp["rows"]["Quests/Quest log"])
 w.run(125)
 lines = tip(w, LEAD)
