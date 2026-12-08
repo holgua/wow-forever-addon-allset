@@ -44,8 +44,8 @@ local function LevelClass(level, class, classFile)
     return sub.text
 end
 
--- The bars' colours: the tint of the game's health bar fill, whose gradient runs from about half as bright on the left
--- to this on the right (its green measured at the right end in a WoW Forever screenshot, 3 Dec 2026)
+-- The bars' colours, each a flat fill (Holger, 8 Dec 2026: "no emboss"; TreePanel.lua); the green is the game's health
+-- bar green, measured at its right end in a WoW Forever screenshot, 3 Dec 2026
 local GREEN, YELLOW, RED = { 0.50, 0.74, 0.29 }, { 0.90, 0.72, 0.20 }, { 0.80, 0.22, 0.18 }
 -- A bar with no grade, and the Quest log's quests not yet ready to turn in: light gun metal #8a99a4 (Holger's pick A,
 -- 7 Dec 2026: the gun metal #39434a, his pick G2 the same morning, was almost invisible in game under the fill's dark

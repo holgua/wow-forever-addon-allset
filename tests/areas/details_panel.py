@@ -553,7 +553,8 @@ check(len(tr_) == 40 and [t.name for t in tr_] == ["Raider %02d Longlastname" % 
 check(not doll[12]["dashed"] and doll[12]["text"] == "" and doll[13]["dashed"] and doll[13]["text"] == "30",
       "details: at level 21 an empty ring slot is just not equipped, a trinket slot opens at 30")
 
-# The bars use the modern unit frames' tintable health bar fill when the game has it, the old texture when it doesn't
+# Every bar's fill is flat, one colour at any length, with or without the game's modern bar atlas (Holger, 8 Dec 2026:
+# "no emboss"; the modern health bar atlas until then, its gradient and dark inner edge stretched over each fill)
 def bar_texture(atlas):
     wb = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
     if atlas:
@@ -563,9 +564,8 @@ def bar_texture(atlas):
     wb.details(SOLO)
     return wb.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do "
                                  "if l.bar then return l.bar.barTexture end end end)()")
-check(bar_texture(True) == "UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status",
-      "details: bars use the modern health bar atlas when the game has it")
-check(bar_texture(False) == "Interface\\TargetingFrame\\UI-StatusBar", "details: the old bar texture without it")
+check(bar_texture(True) == bar_texture(False) == "Interface\\Buttons\\WHITE8x8",
+      "details: every bar's fill flat (WHITE8x8 tinted), whether or not the game has the modern bar atlas")
 
 # A slot no item fits yet at the player's level: a dashed grey frame with the level it opens at (Head and Neck 25,
 # Trinkets 30, Shoulder 15, Holger, 4 Dec 2026; Finger 15, Back 3), "Available from level 15" in its tooltip; a slot with items from
