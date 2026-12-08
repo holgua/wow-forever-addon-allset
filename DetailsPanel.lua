@@ -621,9 +621,9 @@ function PR.ReadinessTipValue(guid, f, m)
         return table.concat(names, ", ")
     end
     if f.key == "pawn" then
-        local up, names = PR.Row(guid, "pawn"), {}
+        local up, names = PR.UpgradeSlots(guid), {}
         for slot = 1, 19 do
-            if up and up.slots and up.slots[slot] then names[#names + 1] = PR.SlotName(slot) end
+            if up and up[slot] then names[#names + 1] = PR.SlotName(slot) end
         end
         return table.concat(names, ", ")
     end
@@ -1119,7 +1119,7 @@ function PR.DetailsTooltip(tip, guid)
         T:AddLine(ItemName(guid, s), 1, 1, 1)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
         local up = PR.Row(guid, "pawn")
-        if up and up.known and up.slots[s.slot] and not up.percent[s.slot] then
+        if up and up.known and PR.UpgradeSlots(guid, up)[s.slot] and not up.percent[s.slot] then
             T:AddLine(PR.UPGRADE_SOME_TEXT:format(up.agree[s.slot] or 1, up.scales or 1), 0.25, 0.9, 0.25)
         end
         local sw = SlotWear(guid, s.slot) or NO_WEAR
@@ -1205,8 +1205,8 @@ function PR.DetailsTooltip(tip, guid)
                 T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
             end
         end
-        local up = PR.Row(guid, "pawn")
-        if up and up.known and up.slots[tip] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
+        local up = PR.UpgradeSlots(guid)
+        if up and up[tip] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
         return
     end
 end
@@ -1226,8 +1226,7 @@ local function Number(n) numberText[n] = numberText[n] or tostring(n); return nu
 local function DollRow(rows, guid, row)
     local e = pool.Doll(rows)
     local items, level = PR.Get(guid, "game.items"), PR.GameState(guid).level
-    local up = PR.Row(guid, "pawn")
-    local upgrades = up and up.known and up.slots
+    local upgrades = PR.UpgradeSlots(guid)
     local red = RedLimit()
     local sw = PR.SlotWear(guid)
     -- red only while the items check is red (Checks.lua: red means not ready; its rule switched off, orange)
