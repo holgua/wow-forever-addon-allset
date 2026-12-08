@@ -231,7 +231,7 @@ esac
 
 
 # Automatic updates (Holger, 8 Dec 2026): a run by hand leaves a copy of the script and the units (systemd) or agent
-# (launchd) that run it at sign-in and when the game writes its saved settings; "off" removes them and is remembered,
+# (launchd) that run it when the game writes its saved settings (/reload, logout), never at sign-in; "off" removes them and is remembered,
 # "on" brings them back; a run they start waits, tries again when offline, and leaves them alone.
 case "$src" in
   *linux*) auto_copy="$HOME/.local/share/AllSet/install-allset-linux.sh"; units=("$HOME/.config/systemd/user/allset-update.service" "$HOME/.config/systemd/user/allset-update.path") ;;
@@ -248,13 +248,14 @@ case "$src" in
   *linux*)
     svc="${units[0]}"; pth="${units[1]}"
     grep -qxF "ExecStart=/bin/bash \"$auto_copy\"" "$svc" && grep -qxF "Environment=\"WOW_DIR=$WOW_DIR\"" "$svc" \
-      && grep -qx 'Environment=ALLSET_AUTO_RUN=1' "$svc" && grep -qx 'WantedBy=default.target' "$svc" \
-      && pass "systemd service: runs the copy at sign-in with the WoW folder" || { cat "$svc"; fail "systemd service"; }
+      && grep -qx 'Environment=ALLSET_AUTO_RUN=1' "$svc" && ! grep -q 'WantedBy' "$svc" \
+      && pass "systemd service: runs the copy with the WoW folder, not at sign-in" || { cat "$svc"; fail "systemd service"; }
     grep -qxF "PathChanged=$saved" "$pth" && grep -qxF "PathChanged=$WOW_DIR/_forever_/WTF" "$pth" \
       && grep -qx 'Unit=allset-update.service' "$pth" \
       && pass "systemd path unit: watches WTF and each account's saved settings" || { cat "$pth"; fail "systemd path unit"; }
-    grep -q -- '--user enable allset-update.service' "$work/services.log" && grep -q -- '--user restart allset-update.path' "$work/services.log" \
-      && pass "systemd: units enabled and the watch started" || { cat "$work/services.log"; fail "systemd: units enabled"; }
+    ! grep -q -- '--user enable allset-update.service' "$work/services.log" && grep -q -- '--user disable allset-update.service' "$work/services.log" \
+      && grep -q -- '--user enable allset-update.path' "$work/services.log" && grep -q -- '--user restart allset-update.path' "$work/services.log" \
+      && pass "systemd: only the watch enabled and started, a sign-in run from before turned off" || { cat "$work/services.log"; fail "systemd: units enabled"; }
     if systemd-analyze --version >/dev/null 2>&1; then
       # Only what it says about these two units: it also reports the machine's own units (GitHub's runners have a few).
       verify=$(systemd-analyze verify --man=no "$svc" "$pth" 2>&1 | grep 'allset-update' || true)
@@ -264,12 +265,12 @@ case "$src" in
     [ $code -eq 0 ] && out_has "Automatic updates need systemd" && pass "no systemd: says so, install still works" || fail "no systemd" ;;
   *)
     plist="${units[0]}"
-    python3 - "$plist" "$auto_copy" "$WOW_DIR" "$saved" <<'PY' && pass "launchd agent: runs the copy at sign-in, watches WTF and each account's saved settings" || { cat "$plist"; fail "launchd agent"; }
+    python3 - "$plist" "$auto_copy" "$WOW_DIR" "$saved" <<'PY' && pass "launchd agent: runs the copy when WTF or an account's saved settings change, not at sign-in" || { cat "$plist"; fail "launchd agent"; }
 import plistlib, sys
 p = plistlib.load(open(sys.argv[1], 'rb'))
 assert p['ProgramArguments'] == ['/bin/bash', sys.argv[2]], p['ProgramArguments']
 assert p['EnvironmentVariables'] == {'ALLSET_AUTO_RUN': '1', 'WOW_DIR': sys.argv[3]}, p['EnvironmentVariables']
-assert p['RunAtLoad'] is True
+assert not p.get('RunAtLoad'), 'runs at sign-in'
 assert sys.argv[4] in p['WatchPaths'] and sys.argv[3] + '/_forever_/WTF' in p['WatchPaths'], p['WatchPaths']
 PY
     grep -q "^bootstrap gui/$(id -u) $plist\$" "$work/services.log" \
@@ -294,6 +295,21 @@ rm -f "${units[@]}"
 (cd "$work/elsewhere" && ALLSET_AUTO_RUN=1 ALLSET_AUTO_DELAY=0 ALLSET_RELEASES_URL="http://127.0.0.1:9/" bash "$auto_copy") > "$work/out.txt" 2>&1; code=$?
 [ $code -eq 3 ] && [ "$(grep -c "Couldn't reach GitHub" "$work/out.txt")" = 3 ] \
   && pass "a run the units start, offline: tries 3 times" || { cat "$work/out.txt"; fail "a run the units start, offline"; }
+# Units or an agent from a copy before 8 Dec 2026 also ran at sign-in: the next run they start drops that.
+run >/dev/null
+case "$src" in
+  *linux*) printf '\n[Install]\nWantedBy=default.target\n' >> "${units[0]}"; : > "$work/services.log" ;;
+  *) sed 's|<key>WatchPaths</key>|<key>RunAtLoad</key>\
+  <true/>\
+  <key>WatchPaths</key>|' "${units[0]}" > "$work/old.plist" && cp "$work/old.plist" "${units[0]}" ;;
+esac
+(cd "$work/elsewhere" && ALLSET_AUTO_RUN=1 ALLSET_AUTO_DELAY=0 bash "$auto_copy") > "$work/out.txt" 2>&1; code=$?
+case "$src" in
+  *linux*) gone() { ! grep -q 'WantedBy' "${units[0]}" && grep -q '^ExecStart=' "${units[0]}" && grep -q -- '--user disable allset-update.service' "$work/services.log"; } ;;
+  *) gone() { ! grep -q 'RunAtLoad' "${units[0]}" && python3 -c 'import plistlib,sys; plistlib.load(open(sys.argv[1],"rb"))' "${units[0]}"; } ;;
+esac
+[ $code -eq 0 ] && out_has "no longer run at sign-in" && gone && units_there \
+  && pass "a sign-in run from an older copy: the next run drops it, the watch stays" || { cat "$work/out.txt" "${units[@]}"; fail "a sign-in run from an older copy"; }
 run off >/dev/null
 
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
