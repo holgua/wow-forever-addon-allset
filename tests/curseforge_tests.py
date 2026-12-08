@@ -180,6 +180,8 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "<li><strong>AddOns:</strong> whether Pawn and Questie are running, and what else they use.</li>",
     "<li><strong>System:</strong> whether Pawn and Questie are running and what else they use, and their framerate and "
     "network latency over the last 15 minutes: lowest, typical and highest.</li>")
+# Condition follows Pawn (8 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace("Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.", "Durability, age and Pawn all count: gear they've long outleveled is worn out too, and so is an item when Pawn scores one in their bags clearly higher (by every Pawn scale they use; the bigger the upgrade, the lower). A green arrow shows a Pawn upgrade waiting in their bags.")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",
