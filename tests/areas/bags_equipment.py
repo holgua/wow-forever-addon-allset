@@ -274,6 +274,17 @@ after36 = w36.details(LEAD)
 check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipment").slots[1].itemLevel == 26
       and held_slot(w36, LEAD, "Borin Stonehand", 1) == "Gear 1 · iLvl 26 · about 10%",
       "stale while revalidate: the new row replaces the one held once it is here")
+# The old helmet put on again while the panel shows Borin (Holger, 8 Dec 2026: a tester swapped an item and back, the
+# panel kept the item before): the row is back at a fingerprint announced before, and it is taken, not dropped as older
+w36.now += 40; w36.run(0)
+gb36.EQUIPPED[1] = 24
+w36.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED")
+for _ in range(40):
+    w36.run(0.5); w36.details(LEAD)
+check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipment").slots[1].itemLevel == 24
+      and held_slot(w36, LEAD, "Borin Stonehand", 1).startswith("Gear 1 · iLvl 24"),
+      "the item before put on again: the open panel shows it, not the one taken off: %r"
+      % held_slot(w36, LEAD, "Borin Stonehand", 1))
 gl36.PR.HideDetailsPanel()
 import math  # noqa: E402
 # One wear & tear model (Wear.lua): the paper doll's bars, Condition and its tooltip's "Items in red" and "Empty slots"
