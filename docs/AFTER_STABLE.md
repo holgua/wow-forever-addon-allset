@@ -17,3 +17,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Monitoring.
 - [ ] Visual regression tests based on the stable state.
 - [ ] Drop raid support: remove the raid group frames and raid checks, and focus on parties.
+- [ ] Value change animations: bars and values animate when they change.
