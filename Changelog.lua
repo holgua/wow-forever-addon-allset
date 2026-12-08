@@ -6,6 +6,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "236-alpha", {
+        { "Made for parties.", "AllSet is built and tested for parties of up to five players. Raids aren't supported for now." },
+    } },
     { "235-alpha", {
         { "", "No change for players." },
     } },
