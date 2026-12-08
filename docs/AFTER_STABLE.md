@@ -7,3 +7,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Sort the details panel's side tab list the same way as the group/raid frames.
 - [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
 - [ ] Show how far a player is from the next level (experience).
+- [ ] Changelog: a good AI-written summary instead of the full list of changes.
