@@ -1385,12 +1385,13 @@ w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t[4] == "|cffffffffItem 3220|r |cffffffff×3|r  level 15",
-      "tooltips: while the new list is on its way, the last one held is shown, not Checking...: %r" % t)
+check(t[:2] == ["Buff food", "Checking..."] and "Counts: 3" not in t,
+      "tooltips: while the new list is on its way, the old one isn't shown (its count would disagree with the bar, "
+      "223-alpha): Checking...: %r" % t)
 start = len(w47b.sent)
 w47b.run(2)
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"],
-      "tooltips: the list held is shown and the new one is still asked for: %r" % kinds_sent(w47b, start))
+      "tooltips: the new list is asked for: %r" % kinds_sent(w47b, start))
 t = tip_now(w47b, LEAD)
 check(t[4] == "|cffffffffItem 3220|r |cffffffff×2|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
@@ -1952,3 +1953,35 @@ gr5.PR.HideDetailsPanel()
 n5 = redraws5(); play(wr5, LEAD, 3)
 check(redraws5() == n5, "redraw on change: a closed panel draws nothing")
 
+
+# Holger's self test on 223-alpha (8 Dec 2026), party of 5: four panels said "Counts: 19" under a Buff food bar that said
+# "18 left" (the bag changed since the foodList was fetched on an earlier hover), and the Ranged slot's tooltip of a
+# Druid with no ranged weapon skill had a line 3 px past its box. Rebuilt from the character fingerprints.
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "selftest-223-alpha-party.txt"),
+          encoding="utf-8") as fh_:
+    text223 = fh_.read()
+RON = "Ronock Rockbiter"
+w223 = World([dict(name=LEAD, cls="WARRIOR", addon=True, role="TANK", level=22, map="Westfall"),
+              character_member(text223, RON)])
+w223.run(5)
+load_character(w223, LEAD, text223, RON)
+w223.open(LEAD, RON)
+g223, ron = w223.g(LEAD), w223.guid(RON)
+t = tip_lines(w223, LEAD, "Consumables/Buff food")
+check(w223.details(LEAD)["rows"]["Consumables/Buff food"] == "18 left" and "Counts: 18" in t,
+      "stale list: the list held and the bar agree, 18: %r" % t)
+# their bags changed: a newer foodList is announced (19 in the list we hold is now the old one)
+g223.PR.SetHeard(ron, "foodList", "newer-fp")
+t = tip_lines(w223, LEAD, "Consumables/Buff food")
+check(t and t[:2] == ["Buff food", "Checking..."] and not any(x.startswith("Counts") for x in t),
+      "stale list: a list older than the one announced isn't shown, \"Checking...\" is: %r" % t)
+g223.PR.SetAskGaveUp(ron, "foodList", "newer-fp")
+t = tip_lines(w223, LEAD, "Consumables/Buff food")
+check(t and any(x.startswith("Counts") for x in t),
+      "stale list: when the row sync gave up asking, the list held is shown again: %r" % t)
+
+# the tooltip is fitted to its text on every hover of the panel (PR.FitTooltip; the visual tests check what it does)
+fits = g223.PR.fitCalls if hasattr(g223.PR, "fitCalls") else None
+w223.clients[LEAD].execute("local real = PR.FitTooltip; FIT_CALLS = 0; PR.FitTooltip = function() FIT_CALLS = FIT_CALLS + 1; return real() end")
+tip_lines(w223, LEAD, "Consumables/Buff food")
+check(w223.clients[LEAD].eval("FIT_CALLS") == 1, "tooltip fit: a hover on the panel fits the game's box to its text")

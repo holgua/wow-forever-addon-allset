@@ -274,6 +274,7 @@ function PR.NewTreePanel(o)
         if o.tipStamp then self.stampA, self.stampB = o.tipStamp(self.tip, f.guid) end
         o.tooltip(self.tip, f.guid)
         GameTooltip:Show()
+        PR.FitTooltip()       -- the game sizes a wrapped line's box a few px short of its text (Ranged slot, 223-alpha)
         if self.place then self.place(GameTooltip) end      -- placed once it is filled: its size decides where
     end
     f.TipEnter = TipEnter

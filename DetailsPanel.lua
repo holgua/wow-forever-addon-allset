@@ -1047,8 +1047,12 @@ local function BarTooltip(tip, guid)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
     if tip.item == "spells" then VisitLine(T, guid) end
-    local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
-    if not list then T:AddLine(ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown", GREY, GREY, GREY)
+    local list = PR.Row(guid, tip.item)
+    -- A list older than the one announced is not shown (223-alpha self test: "Counts: 19" under a bar that said 18 left,
+    -- the bag changed since the last hover): "Checking..." until the new one is here, unless the row sync gave up
+    local status = PR.RowStatus(guid, tip.item)
+    if list and status == "pending" and not PR.AskGaveUp(guid, tip.item) then list = nil end
+    if not list then T:AddLine(ROW_STATUS[status] or "Unknown", GREY, GREY, GREY)
     elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
     elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
     elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return
