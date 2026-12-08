@@ -85,6 +85,18 @@ local function ItemAge(s, level, items)
     return math.max(0, level - req), req
 end
 
+-- Relics (idols, librams, totems; Holger, 8 Dec 2026, an Idol of Shifting Tides at 0% Old made a Druid Not ready):
+-- few, none at low level, kept for their effect for dozens of levels, so their item level says little about whether a
+-- better one exists. A relic (equipLoc INVTYPE_RELIC) ages PR.RELIC_LIFE times slower, and age alone takes it no
+-- further than Worn (the red limit) while no Pawn upgrade for its slot is in the bags; with one there it ages in full.
+PR.RELIC_LIFE = 3
+local function IsRelic(it) return it ~= nil and it.equipLoc == "INVTYPE_RELIC" end
+-- A relic's age share: its wear & tear, age's share and whether the floor held it (capped)
+local function RelicWear(a, w, red, upgrade)
+    if not (a and a > red) or upgrade then return nil end
+    return w and math.max(red, w) or red, red, true
+end
+
 -- What each slot counts for in the whole character's wear & tear (Holger, 3 Dec 2026, his pick C): as much as the game
 -- makes it worth (its share of an item's power): head, chest, legs and the main hand 1; shoulders, hands, waist, feet
 -- 0.75; trinkets 0.7; neck, back, wrists, rings, the off hand and the ranged slot 0.55 (for hunters the ranged slot 1
@@ -187,7 +199,7 @@ end
 -- Every slot's wear & tear and the whole character's, worked out once from these inputs. Returns nil for a row that
 -- isn't here or isn't known, else
 --   slots[slot] for an equipped item: { item = the row's entry, weight, quality, age (ItemAge), req, limit (its age
---     limit), wear, a (age's share), w (durability's share) }; for an empty slot: { weight, fill (counts as an item at
+--     limit), wear, a (age's share), w (durability's share), relic (true for a relic), held (age stopped at Worn) }; for an empty slot: { weight, fill (counts as an item at
 --     0%), unusable (PR.UnusableSlot's list, or nil) }
 --   total: the weighted average of the counted items' wear & tear and of the empty slots to fill (at 100), nil when
 --     none counts; worstSlot, worst: the item with the most; reds: how many items are red (the wear grade's "bad");
@@ -205,11 +217,18 @@ local function Compute(row, class, level, items, upgrades, skills, red, detail)
             local age, req = ItemAge(s, level, items)
             local it = s.itemID and items and items[s.itemID]
             local q = it and it.quality
+            local relic = IsRelic(it)
             local limit = PR.AgeLimit(level, q)
+            if relic then limit = limit * PR.RELIC_LIFE end
             local wear, a, w = PR.WearAndTear(age, s.durability, limit, red)
+            local held
+            if relic then
+                local hw, ha, h = RelicWear(a, w, red, upgrades and upgrades[slot])
+                if h then wear, a, held = hw, ha, true end
+            end
             if detail then
                 out.slots[slot] = { item = s, weight = k, quality = q, age = age, req = req, limit = limit,
-                                    wear = wear, a = a, w = w }
+                                    wear = wear, a = a, w = w, relic = relic or nil, held = held }
             end
             if wear and k > 0 then
                 sum, weights, out.n = sum + wear * k, weights + k, out.n + 1
