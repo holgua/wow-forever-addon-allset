@@ -6,6 +6,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "216-alpha", {
+        { "Minimap button hover.", "Point at the AllSet button on the minimap and you get the same readiness hover as on your panel: how ready you are, the score and the rows to improve." },
+    } },
     { "215-alpha", {
         { "Calmer bar colours.", "The details panel's bars are a shade darker, and their grey has a hint of blue; the words in item and Condition tooltips stay bright." },
     } },
