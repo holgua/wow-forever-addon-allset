@@ -4,9 +4,10 @@
 -- special type for its row ("Reagent Bag"), each bag with its name in its quality colour, "2 / 16 free" and its slots
 -- in order, 8 to a line: the item's icon framed in its quality colour, the stack count, the game's item tooltip on
 -- hover. What is in the bags is the bagContents row (Items.lua), asked for only while this window shows it
--- (PR.AskOnDemand): "Checking..." until it is here; your own is read at once. It follows the details panel: another
--- player's side tab shows their bags of the same type, closing the panel closes it. A click on the same row, the
--- close button or Esc closes it; the other row switches. Reads only the cache; draws again only when what it shows
+-- (PR.AskOnDemand): "Checking..." until the first one is here, then the last one held while a newer one is on its
+-- way; your own is read at once. It follows the details panel: another player's side tab shows their bags of the
+-- same type, closing the panel closes it. A click on the same row, the close button or Esc closes it; the other row
+-- switches. Reads only the cache; draws again only when what it shows
 -- changed.
 local _, ns = ...
 local PR = ns.PR
@@ -44,8 +45,15 @@ function PR.BagWindowModel(guid, kind)
     model.status = nil
     for i = #model.bags, 1, -1 do model.bags[i] = nil end
     local status = PR.RowStatus(guid, "bagContents")
-    local row = status == "here" and PR.Row(guid, "bagContents")
-    if not row then model.status = ROW_STATUS[status] or "Unknown"; return model end
+    -- the bags held, also while newer ones are on their way (Holger, 8 Dec 2026: an open window gave way to
+    -- "Checking..." each time the player's bags changed); "Checking..." only while none was ever here
+    local row = PR.Row(guid, "bagContents")
+    if not row then
+        -- an ask given up (no answer after every try) isn't "Checking..." any more
+        if status == "pending" and PR.AskGaveUp(guid, "bagContents") then model.status = "Unknown, no answer" end
+        model.status = model.status or ROW_STATUS[status] or "Unknown"
+        return model
+    end
     if not row.known then model.status = NOT_GIVEN; return model end
     local items = PR.Get(guid, "game.items")
     for _, b in ipairs(row.bags) do
