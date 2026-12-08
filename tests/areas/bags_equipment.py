@@ -785,6 +785,46 @@ check(g41.PR.Violation(wren41, "reagents") is None and g41.PR.ReagentBelowLevel(
       "low level: a level 12 Warlock without Soul Shards breaks no rule")
 
 
+# A Pawn upgrade for an off hand the player can't use yet (Holger, 8 Dec 2026: a level 8 Rogue's empty Off Hand was red and
+# had Pawn's arrow, Dual Wield comes at 10): neither counts, at level 8 and at 12 without Dual Wield; with Dual Wield (1180
+# is Daggers, 674 Dual Wield) at level 12 both do.
+OFFHAND_LUA = """
+EQUIP_LOC = { [60020] = "INVTYPE_WEAPONOFFHAND" }
+PawnIsInitialized = true
+PAWN_UP = { [60020] = false }
+function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
+function PawnIsItemAnUpgrade(item)
+    local u = PAWN_UP[item.ID]
+    if u == nil then return nil end
+    return { { LocalizedScaleName = "Rogue", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
+end
+GEAR_DB = { [60020] = { "INVTYPE_WEAPONOFFHAND", 5 } }
+"""
+
+
+def rogue41(level, spells):
+    r = full_gear(level)
+    del r["durability"][17]
+    r["equipped"].pop(17, None)
+    return dict(name="Rook Blackbriar", cls="ROGUE", addon=True, role="DAMAGER", level=level, spells=spells,
+                contents={0: {1: [60020, 1]}}, lua=OFFHAND_LUA, **r)
+
+
+for lvl41, spells41, counts41 in ((8, [1180], False), (12, [1180], False), (12, [1180, 674], True)):
+    wo = World([dict(party()[0])] + [rogue41(lvl41, spells41)])
+    wo.check(LEAD)
+    go, ro = wo.g(LEAD), wo.guid("Rook Blackbriar")
+    up41 = go.PR.Row(ro, "pawn")
+    check(up41 and up41.known and up41.slots[17], "off hand upgrade: Pawn offers one for the off hand, level %d" % lvl41)
+    check(go.PR.FillableSlot(ro, 17) is counts41 and bool(go.PR.UpgradeSlots(ro)[17]) is counts41
+          and go.PR.WearTotals(ro).empty == (1 if counts41 else 0),
+          "off hand upgrade: level %d, skills %r: the empty off hand and Pawn's arrow count: %s, got %r"
+          % (lvl41, spells41, counts41, (go.PR.FillableSlot(ro, 17), go.PR.UpgradeSlots(ro)[17])))
+    check((go.PR.CheckGrade(ro, "pawn") != "good") is counts41,
+          "off hand upgrade: level %d, skills %r: the Pawn upgrades check is red only when the off hand counts: %s"
+          % (lvl41, spells41, counts41))
+
+
 def consumables41(who):
     w41.open(LEAD, who)
     d = w41.details(LEAD)

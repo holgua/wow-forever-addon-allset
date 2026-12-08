@@ -195,6 +195,83 @@ function PR.RefreshSpellIcons(guid)
     Put(guid, "game.spellIcons", new)
 end
 
+-- The trainer spells in a member's spells row once fetched (the Spells to learn tooltip), in this client's language:
+-- game.spellNames = { [spell ID] = { name, rank, icon } }, from C_Spell.GetSpellName, C_Spell.GetSpellSubtext (the
+-- rank, "Rank 2" or "Rang 2", kept only when it has a number) and C_Spell.GetSpellTexture. Rows carry spell IDs only
+-- (8 Dec 2026: Holger's English client showed a German player's spells in German). The game is asked only for a spell
+-- without a name yet (and to load it when it doesn't know it: SPELL_DATA_LOAD_RESULT redraws, Core.lua); the cache is
+-- written only when a name is added or a spell is gone. Read while the tooltip shows (DetailsPanel.lua).
+local trainerIDs = {}       -- reused: the spell IDs in the row, [id] = true
+local function SpellInfo(id)
+    local name = C_Spell and C_Spell.GetSpellName and Name(C_Spell.GetSpellName(id))
+    if not name then return nil end
+    local sub = C_Spell.GetSpellSubtext and Name(C_Spell.GetSpellSubtext(id))
+    local icon = C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
+    if not ((type(icon) == "number" or type(icon) == "string") and not Secret(icon)) then icon = nil end
+    return { name = name, rank = sub and sub:match("%d") and sub or nil, icon = icon }
+end
+function PR.RefreshSpellNames(guid)
+    for id in pairs(trainerIDs) do trainerIDs[id] = nil end
+    local row = Held(guid, "spells")
+    for _, sp in ipairs(row and row.known and row.spells or NONE) do if sp.id then trainerIDs[sp.id] = true end end
+    local names = PR.Get(guid, "game.spellNames")
+    if not next(trainerIDs) and not names then return end
+    local added, gone, found = false, false, {}
+    for id in pairs(trainerIDs) do
+        if not (names and names[id]) then
+            found[id] = SpellInfo(id)
+            if found[id] then added = true
+            elseif C_Spell and C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(id) end
+        end
+    end
+    for id in pairs(names or NONE) do if not trainerIDs[id] then gone = true end end
+    if not (added or gone) then return end
+    local new = {}
+    for id in pairs(trainerIDs) do new[id] = names and names[id] or found[id] end
+    Put(guid, "game.spellNames", new)
+end
+
+-- The names of the tabs of a member's talents row once fetched (the talent window), in this client's language:
+-- game.talentNames = { [group ID] = name }, from C_Traits.GetGroupDisplayInfoByTreeID with the tab's tree ID (8 Dec
+-- 2026: the row carried only the owner's names). A tab the game doesn't name keeps the owner's (TalentWindow.lua).
+-- Written only when a name is added or a tab is gone.
+local function TreeNames(trees)
+    local get = C_Traits and C_Traits.GetGroupDisplayInfoByTreeID
+    local out, asked = {}, {}
+    if not get then return out end
+    for _, tree in ipairs(trees) do
+        if tree.treeID and not asked[tree.treeID] then
+            asked[tree.treeID] = true
+            local ok, groups = pcall(get, tree.treeID)
+            for _, g in ipairs(ok and type(groups) == "table" and groups or NONE) do
+                if type(g) == "table" and type(g.groupID) == "number" then out[g.groupID] = Name(g.displayName) end
+            end
+        end
+    end
+    return out
+end
+function PR.RefreshTalentNames(guid)
+    local row = Held(guid, "talents")
+    local trees = row and row.trees or NONE
+    local names = PR.Get(guid, "game.talentNames")
+    local missing, gone, groups = false, false, {}
+    for _, tree in ipairs(trees) do
+        if tree.groupID then
+            groups[tree.groupID] = true
+            if not (names and names[tree.groupID]) then missing = true end
+        end
+    end
+    for id in pairs(names or NONE) do if not groups[id] then gone = true end end
+    if not (missing or gone) then return end
+    local read = missing and TreeNames(trees) or NONE
+    local new, changed = {}, gone
+    for id in pairs(groups) do
+        new[id] = names and names[id] or read[id]
+        if new[id] and not (names and names[id]) then changed = true end
+    end
+    if changed then Put(guid, "game.talentNames", new) end
+end
+
 -- The titles of the quests in a member's questList row once fetched (the Quest log bar's tooltip), in this client's
 -- language: game.questTitles = { [quest ID] = title }, from C_QuestLog.GetTitleForQuestID. Rows carry quest IDs only
 -- (Holger, 7 Dec 2026: the same in every language, a German leader reads German titles). The game is asked only for a

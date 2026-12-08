@@ -689,10 +689,12 @@ check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == "1_110ab10ah10a",
 arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
                                "if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do "
                                "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
-check(sorted(arrows.values()) == [1, 11, 17], "pawn: the arrow on the empty Off Hand slot too: %r" % list(arrows.values()))
+# Arin is a Paladin without Shield: the off hand isn't usable for him yet, so no arrow and no Pawn line there (Holger,
+# 8 Dec 2026; with Dual Wield or Shield both show: bags_equipment, "off hand upgrade")
+check(sorted(arrows.values()) == [1, 11], "pawn: no arrow on an Off Hand the player can't use yet: %r" % list(arrows.values()))
 tip = wp.hover(LEAD, "Equipment/", -17)
-check(tip[0] == ["Off Hand", "Not equipped", "Condition  0%", g47.PR.UPGRADE_TEXT] and tip[1][3] == (0.25, 0.9, 0.25),
-      "pawn: the empty slot's tooltip says an upgrade is in the bags, under Not equipped: %r" % (tip,))
+check(g47.PR.UPGRADE_TEXT not in tip[0],
+      "pawn: the unusable empty slot's tooltip has no Pawn line: %r" % (tip,))
 check(g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -18)[0],
       "pawn: an empty slot without an upgrade has no Pawn line")
 wp.clients[LEAD].execute("CONTENTS[0][5] = nil")
@@ -1594,17 +1596,17 @@ check(not dec("unknown-api").known and not dec(None).known and len(list(dec("gar
 # opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
 # trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the details panel shows
 # that player
-WARRIOR_TABS = [(11650, "Arms", 132355), (11657, "Fury", 132347), (11670, "Protection", 134952)]
+WARRIOR_TABS = [(11750, "Arms", 132355), (11757, "Fury", 132347), (11770, "Protection", 134952)]
 WARRIOR_NODES = [(1, 0, 0, 5, 5, 12282), (1, 0, 1, 5, 0, 16462, [4]), (1, 1, 0, 2, 0, 12285),
                  (1, 2, 1, 1, 0, 12292), (1, 2, 2, 3, 0, 12700), (2, 0, 1, 5, 3, 12321), (2, 1, 3, 5, 0, 12320, [8]),
                  (2, 1, 2, 2, 0, 12323), (3, 0, 0, 5, 0, 12298)]
-TV = "5:132355:Arms=00559h6,0105cpa>21,10029h9,21019hg,22039ss/3:132347:Fury=01359i9,12029ib,13059i8>12" \
-     "/0:134952:Protection=00059hm"
+TV = "5:132355:791.11750:Arms=00559h6,0105cpa>21,10029h9,21019hg,22039ss/3:132347:791.11757:Fury=01359i9,12029ib," \
+     "13059i8>12/0:134952:791.11770:Protection=00059hm"
 
 
 def talents_party():
     p = tips_party()
-    p[1]["talent_tabs"], p[1]["talent_nodes"] = WARRIOR_TABS, WARRIOR_NODES
+    p[1]["talent_tabs"], p[1]["talent_nodes"], p[1]["talent_tree"] = WARRIOR_TABS, WARRIOR_NODES, 791
     return p
 
 
@@ -1808,15 +1810,56 @@ check(g47k.DEBUG_TALENTS().status == "Unknown, older AllSet", "talent window: an
       % g47k.DEBUG_TALENTS().status)
 # The row decoded on its own
 dec = g47k.PR.ITEM_BY_NAME.talents.decode
-v = dec("2:7:A b=00299h6>11>01,0z119hg/0::C=")
+v = dec("2:7:790.11650:A b=00299h6>11>01,0z119hg/0::790.11657:C=")
 check(v.known and len(list(v.trees.values())) == 2 and v.trees[1].name == "A b" and v.trees[1].points == 2
+      and (v.trees[1].treeID, v.trees[1].groupID, v.trees[2].groupID) == (790, 11650, 11657)
       and v.trees[1].icon == 7 and v.trees[2].icon is None and len(list(v.trees[2].talents.values())) == 0
       and v.trees[1].talents[1].max == 9 and v.trees[1].talents[1].spellID == 12282
       and [(a.tier, a.col) for a in v.trees[1].talents[1].arrows.values()] == [(1, 1), (0, 1)]
       and v.trees[1].talents[2].col == 35 and v.trees[1].talents[2].rank == 1,
-      "talent window: decoded: points, icon, name, every talent's place, ranks, spell and arrows")
-check(not dec(None).known and not dec("unknown-api").known and len(list(dec("garbage").trees.values())) == 0,
-      "talent window: a row missing, unknown, or one that doesn't parse")
+      "talent window: decoded: points, icon, tab IDs, name, every talent's place, ranks, spell and arrows")
+check(not dec(None).known and not dec("unknown-api").known and len(list(dec("garbage").trees.values())) == 0
+      and len(list(dec("2:7:A b=00299h6").trees.values())) == 0,
+      "talent window: a row missing, unknown, or one that doesn't parse (the old format without tab IDs, key g)")
+
+# The tabs in the viewer's language (8 Dec 2026, with the spells to learn: Holger's English client showed a German
+# player's words): the row carries each tab's IDs, the leader's game names the tab; where it can't (a tree the leader's
+# game doesn't name), the owner's name stays
+pde = party()
+pde[2]["locale"] = "deDE"
+wtd = World(pde)
+for n_ in wtd.clients:
+    wtd.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wtd.run(4)
+gtd, gtl = wtd.g("Cira Moonwhisper"), wtd.g(LEAD)
+check("Heilig" in gtd.PR.OwnRow("talents").value, "talent tabs, mixed languages: the German client's row has its own "
+      "name as a fallback: %s" % gtd.PR.OwnRow("talents").value[:40])
+gtl.PR.ShowDetailsPanel(wtd.guid("Cira Moonwhisper"))
+wtd.details(LEAD)
+gtl.DEBUG_CLICK("Talents/Unspent talent points", 0)
+wtd.run(3)
+wtd.details(LEAD)
+check(list(gtl.DEBUG_TALENTS().trees.values()) == ["Holy 0", "Protection 0", "Retribution 13"],
+      "talent tabs, mixed languages: the English leader reads the German player's tabs in English: %r"
+      % list(gtl.DEBUG_TALENTS().trees.values()))
+gtd.PR.ShowDetailsPanel(gtd.PR.myGUID)
+wtd.details("Cira Moonwhisper")
+gtd.DEBUG_CLICK("Talents/Unspent talent points", 0)
+wtd.details("Cira Moonwhisper")
+check(list(gtd.DEBUG_TALENTS().trees.values()) == ["Heilig 0", "Schutz 0", "Vergeltung 13"],
+      "talent tabs, mixed languages: the German player's own window in German: %r"
+      % list(gtd.DEBUG_TALENTS().trees.values()))
+gtd.TALENT_TREE_ID = 799                     # a tree the leader's game has no names for
+gtd.TALENT_TABS = wtd.clients["Cira Moonwhisper"].table_from(
+    [wtd.clients["Cira Moonwhisper"].table_from(dict(id=i_, name=n_, de=n_, icon=1)) for i_, n_ in
+     ((11950, "Heilig"), (11957, "Schutz"), (11970, "Vergeltung"))])
+wtd.fire("Cira Moonwhisper", "TRAIT_CONFIG_UPDATED"); wtd.run(5)
+gtl.PR.ShowDetailsPanel(wtd.guid("Cira Moonwhisper"))
+wtd.details(LEAD); wtd.run(8); wtd.details(LEAD)
+check("799.11950" in gtd.PR.OwnRow("talents").value
+      and list(gtl.DEBUG_TALENTS().trees.values()) == ["Heilig 0", "Schutz 0", "Vergeltung 13"],
+      "talent tabs, mixed languages: a tree the leader's game doesn't name keeps the owner's names: %r"
+      % list(gtl.DEBUG_TALENTS().trees.values()))
 
 # ---------------------------------------------------------------------------
 # The details panel redraws when what it shows changed, within one tick, and not otherwise (review PR 5, 5 Dec 2026:

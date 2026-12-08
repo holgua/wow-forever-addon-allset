@@ -13,15 +13,18 @@ MAGE_TRAINER = dict(services=[
     dict(name="Frost", kind="header", collapsed=True),
     dict(name="Frostbolt", rank="Rank 3", kind="used", level=14, cost=900),
     dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)],
-         icon=135846),
-    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400, icon=135848),
-    dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
+         icon=135846, id=7322),
+    dict(name="Frost Nova", rank="Rank 1", kind="available", level=10, cost=400, icon=135848, id=122),
+    dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)],
+         id=13031),
     dict(name="Fire", kind="header"),
     dict(name="Fireball", rank="Rank 4", kind="used", level=18, cost=1800),
     dict(name="Fireball", rank="Rank 5", kind="unavailable", level=24, cost=5000, reqs=[("Fireball (Rank 4)", True)],
-         icon=135812),
-    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),     # no icon given
-    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)]),
+         icon=135812, id=8400),
+    # no icon and no spell ID given (the game didn't say): its name and no icon travel
+    dict(name="Blizzard", rank="Rank 1", kind="unavailable", level=20, cost=2000),
+    dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)],
+         id=8406),
 ])
 
 
@@ -141,8 +144,9 @@ w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "2_18_-_0",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
-check(gc48.PR.OwnRow("spells").value == "10:400:Frost Nova::135848,18:1800:Frostbolt:Rank 4:135846",
-      "trainer: the spells row, by level, with each icon: %s" % gc48.PR.OwnRow("spells").value)
+check(gc48.PR.OwnRow("spells").value == "10:400:0:122,18:1800:4:7322",
+      "trainer: the spells row, by level, each spell by its ID and rank number, no name: the same in every language "
+      "(8 Dec 2026): %s" % gc48.PR.OwnRow("spells").value)
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-_0" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
@@ -230,7 +234,7 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
     dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
     dict(name="Cone of Cold", rank="Rank 1", kind="available", level=24, cost=3000, reqs=[("", False)])]))
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
-check(gc48.PR.OwnRow("spells").value == "18:1800:Frostbolt:Rank 4:,24:3000:Arcane Intellect:Rank 3:,24:3000:Cone of Cold::",
+check(gc48.PR.OwnRow("spells").value == "18:1800:4:::Frostbolt,24:3000:3:::Arcane Intellect,24:3000:0:::Cone of Cold",
       "trainer: a requirement said not met but in the spellbook counts as met, a talent's missing first rank still "
       "doesn't, a requirement without a name doesn't block: %s" % gc48.PR.OwnRow("spells").value)
 
@@ -253,8 +257,8 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
 w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "6_24_-_0", "trainer: Holger's Paladin trainer: 6 spells to learn, not 4: %s"
       % gc48.PR.OwnRow("trainer").value)
-check(gc48.PR.OwnRow("spells").value == "12:1000:Seal of the Crusader:Rank 2:,16:1000:Righteous Fury::,"
-      "20:1800:Devotion Aura:Rank 3:,20:1800:Exorcism::,22:2000:Seal of Fury::,22:2000:Seal of Justice::",
+check(gc48.PR.OwnRow("spells").value == "12:1000:2:::Seal of the Crusader,16:1000:0:::Righteous Fury,"
+      "20:1800:3:::Devotion Aura,20:1800:0:::Exorcism,22:2000:0:::Seal of Fury,22:2000:0:::Seal of Justice",
       "trainer: Holger's Paladin trainer: each rank from the requirement of the rank below: %s"
       % gc48.PR.OwnRow("spells").value)
 
@@ -266,15 +270,18 @@ check(dec("5_16_18_2").count == 5 and dec("5_16_18_2").visit == 16 and dec("5_16
       and dec("5_16_18").new == 18 and dec("5_16_18").newCount is None and dec("5_16_18_").known is False
       and dec("x").known is False and dec("x").seen is False and dec("unknown").known is False
       and dec("unknown").seen is None, "trainer: the value decodes")
-sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4,24:5000:Fireball:")
-check(sp.known and sp.spells[1].name == "Frostbolt" and sp.spells[1].rank == "Rank 4" and sp.spells[2].rank == ""
-      and sp.spells[2].cost == 5000 and g48.PR.ITEM_BY_NAME.spells.decode("-").known
-      and not g48.PR.ITEM_BY_NAME.spells.decode("x").known and sp.spells[1].icon is None,
-      "trainer: the spell list decodes, a spell without a rank too, a list from before icons too")
-sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball::,26:6000:Frost Nova::135848")
-check([(x.name, x.rank, x.icon) for x in sp.spells.values()] == [("Frostbolt", "Rank 4", 135846), ("Fireball", "", None),
-                                                                 ("Frost Nova", "", 135848)],
-      "trainer: the spell list decodes each icon, a spell without an icon or a rank too")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:4:7322,24:5000:0:8400")
+check(sp.known and [(x.level, x.cost, x.rank, x.id, x.name, x.icon) for x in sp.spells.values()]
+      == [(18, 1800, 4, 7322, None, None), (24, 5000, 0, 8400, None, None)]
+      and g48.PR.ITEM_BY_NAME.spells.decode("-").known and not g48.PR.ITEM_BY_NAME.spells.decode("x").known,
+      "trainer: the spell list decodes: level, cost, rank number and spell ID, no name")
+sp = g48.PR.ITEM_BY_NAME.spells.decode("18:1800:4:::Frostbolt,24:5000:0::135812:Fireball,26:6000:1:122")
+check([(x.name, x.rank, x.icon, x.id) for x in sp.spells.values()]
+      == [("Frostbolt", 4, None, None), ("Fireball", 0, 135812, None), (None, 1, None, 122)],
+      "trainer: a spell without an ID (a visit saved before IDs were kept) decodes with its name and icon")
+check([g48.PR.ITEM_BY_NAME.spells.decode(v).known for v in
+       ("18:1800:Frostbolt:Rank 4:135846", "18:1800:4:7322:Frostbolt", "18:1800:4::135846", "abc")] == [False] * 4,
+      "trainer: the old format (key x), an ID with a name, a spell with neither and junk decode as unknown")
 check((g48.PR.RankNumber("Rank 12"), g48.PR.RankNumber("Rang 3"), g48.PR.RankNumber(""), g48.PR.RankNumber(None))
       == (12, 3, 0, 0), "trainer: rank numbers in any language")
 GOLD, COPPER = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t", "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
@@ -283,6 +290,68 @@ check([g48.PR.Money(c) for c in (0, 5, 120, 8800, 11400, 12960, 1000000)]
           "1" + GOLD + " 29" + SILVER + " 60" + COPPER, "100" + GOLD],
       "trainer: money as the game counts it, with its coin icons, a coin left out at 0: %r"
       % [g48.PR.Money(c) for c in (0, 120, 12960)])
+
+# 48b. Spells to learn in the viewer's language (Holger, 8 Dec 2026: his English client showed a German player's spells as
+# "Ausweiden (Rang 2)" and "Entrinnen"): the row carries spell IDs and rank numbers, each client names them itself
+def german_rogue_party():
+    p = party()
+    p[2].update(cls="ROGUE", level=8, locale="deDE", book=[("Ausweiden", "Rang 1"), ("Finsterer Stoß", "Rang 2")],
+                trainer=dict(services=[
+                    dict(name="Ausweiden", kind="available", level=8, cost=200, id=6760,
+                         reqs=[("Ausweiden (Rang 1)", True)]),
+                    dict(name="Entrinnen", kind="available", level=8, cost=200, id=5277)]))
+    return p
+
+
+wde = World(german_rogue_party())
+for n_ in wde.clients:
+    wde.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wde.run(4)
+gde, gle = wde.g(C48), wde.g(LEAD)
+gde.TRAINER = trainer_table(wde.clients[C48], german_rogue_party()[2]["trainer"])
+wde.fire(C48, "TRAINER_SHOW"); wde.run(2)
+check(gde.PR.OwnRow("spells").value == "8:200:2:6760,8:200:0:5277",
+      "spells, mixed languages: a German client's row holds IDs and rank numbers, no German word: %s"
+      % gde.PR.OwnRow("spells").value)
+CDE = wde.guid(C48)
+gle.SPELL_UNLOADED[5277] = True              # the English client hasn't loaded Evasion yet
+loads = gle.SPELL_LOADS or 0
+gle.PR.ShowDetailsPanel(CDE)
+wde.details(LEAD)
+gle.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
+wde.run(2)
+SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
+lines = tip_now(wde, LEAD)
+check(lines[3:6] == ["Level 8", "|T132292:16:16|t Eviscerate (Rank 2)  2" + SILVER, "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t Spell 5277  2" + SILVER]
+      and (gle.SPELL_LOADS or 0) > loads,
+      "spells, mixed languages: the English leader reads Eviscerate (Rank 2) in English, with its icon from his own "
+      "game; a spell his game hasn't loaded says its ID, a question mark, and is asked for: %r" % lines)
+gle.SPELL_UNLOADED[5277] = None
+wde.fire(LEAD, "SPELL_DATA_LOAD_RESULT", 5277, True); wde.run(1)
+lines = tip_now(wde, LEAD)
+check(lines[5] == "|T136205:16:16|t Evasion  2" + SILVER and not any("Ausweiden" in l or "Entrinnen" in l for l in lines),
+      "spells, mixed languages: once loaded, Evasion by its English name; no German word anywhere: %r" % lines)
+gde.PR.ShowDetailsPanel(gde.PR.myGUID)
+wde.details(C48)
+gde.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
+wde.run(1)
+lines = tip_now(wde, C48)
+check("|T132292:16:16|t Ausweiden (Rang 2)  2" + SILVER in lines and "|T136205:16:16|t Entrinnen  2" + SILVER in lines,
+      "spells, mixed languages: the German player's own panel names them in German, the rank in the game's own word: %r"
+      % lines)
+# A visit saved before spell IDs were kept: the owner's name until the next visit, the rank in AllSet's words
+visit_ = gde.PR.Setting("trainer")[gde.PR.myGUID]
+for s_ in visit_.spells.values():
+    s_.id = None
+gde.PR.RefreshOwnRows("spells")
+check(gde.PR.OwnRow("spells").value == "8:200:2:::Ausweiden,8:200:0:::Entrinnen",
+      "spells, a visit saved before IDs: the owner's names travel: %s" % gde.PR.OwnRow("spells").value)
+dsp = gle.PR.ITEM_BY_NAME.spells.decode(gde.PR.OwnRow("spells").value)
+gle.PR.PutRow(CDE, "spells", "fpold1", dsp, None, "network")
+lines = tip_now(wde, LEAD)
+check(lines[4].endswith("Ausweiden (Rank 2)  2" + SILVER),
+      "spells, a visit saved before IDs: the name as sent, the rank from its number: %r" % lines)
+
 
 # 49. Weapon skills (Holger, 4 Dec 2026, his pick B, never red): which weapon skills each player knows, Shield and Dual
 # Wield too, inline in base 36; the details panel's Talents bar counts the weapons of the class, its tooltip lists the
@@ -452,7 +521,7 @@ TRAINER51 = dict(services=[
 g51.TRAINER = trainer_table(l51, TRAINER51)
 w51.fire(P51, "TRAINER_SHOW"); w51.run(2)
 check(g51.PR.OwnRow("trainer").value == "3_22_-_0" and g51.PR.OwnRow("spells").value
-      == "12:720:Seal of the Crusader:Rank 2:,20:2790:Exorcism::,22:3060:Seal of Justice::",
+      == "12:720:2:::Seal of the Crusader,20:2790:0:::Exorcism,22:3060:0:::Seal of Justice",
       "trainer, ranks without a rank: Holger's visit at 22: Seal of the Crusader 2, Exorcism and Seal of Justice to "
       "learn: %s %s"
       % (g51.PR.OwnRow("trainer").value, g51.PR.OwnRow("spells").value))
@@ -468,8 +537,8 @@ w51.fire(P51, "PLAYER_LEVEL_UP", 36); w51.run(31)
 check(g51.PR.OwnRow("trainer").value == "4_22_24_2",
       "trainer, ranks without a rank: Exorcism at 36 comes in as new though the spellbook has Exorcism (before 202-alpha "
       "it counted as learned, \"3_22_24_1\"): %s" % g51.PR.OwnRow("trainer").value)
-check(g51.PR.OwnRow("spells").value == "12:720:Seal of the Crusader:Rank 2:,22:3060:Seal of Justice::,24:4320:Turn Undead::,"
-      "36:9000:Exorcism::",
+check(g51.PR.OwnRow("spells").value == "12:720:2:::Seal of the Crusader,22:3060:0:::Seal of Justice,24:4320:0:::Turn Undead,"
+      "36:9000:0:::Exorcism",
       "trainer, ranks without a rank: the list: %s" % g51.PR.OwnRow("spells").value)
 # Learns Turn Undead: its first rank goes, the second (38) is still to come
 g51.BOOK[3] = l51.table_from(["Turn Undead", ""])

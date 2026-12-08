@@ -882,7 +882,7 @@ UNSPENT = UNSPENT or 0
 if not TALENTS_MISSING then
     C_ClassTalents = { GetActiveConfigID = function() return 7001 end }
     C_Traits = {
-        GetConfigInfo = function(id) return { ID = id, treeIDs = { 790 } } end,
+        GetConfigInfo = function(id) return { ID = id, treeIDs = { TALENT_TREE_ID or 790 } } end,
         GetTreeCurrencyInfo = function(_, _, _)
             return { { traitCurrencyID = 3820, quantity = UNSPENT, spent = 13, maxQuantity = 13 + UNSPENT, spentInTree = 13 } }
         end,
@@ -894,8 +894,9 @@ end
 -- rank, spell, to = { index of the talent an arrow points to } } }, tier and column from 0), or TALENT_TREES_MISSING
 -- (no group or node API). By default a level 22 Paladin with 13 points in Retribution, the layout of Holger's
 -- screenshot (4 Dec 2026). A system node outside every tab (node 49999) is never a talent.
-TALENT_TABS = TALENT_TABS or { { id = 11650, name = "Holy", icon = 135920 }, { id = 11657, name = "Protection", icon = 135893 },
-                               { id = 11670, name = "Retribution", icon = 135873 } }
+TALENT_TABS = TALENT_TABS or { { id = 11650, name = "Holy", de = "Heilig", icon = 135920 },
+                               { id = 11657, name = "Protection", de = "Schutz", icon = 135893 },
+                               { id = 11670, name = "Retribution", de = "Vergeltung", icon = 135873 } }
 TALENT_NODES = TALENT_NODES or {
     { tab = 1, tier = 0, col = 1, max = 5, rank = 0, spell = 20262 }, { tab = 1, tier = 0, col = 2, max = 5, rank = 0, spell = 20257 },
     { tab = 1, tier = 1, col = 0, max = 5, rank = 0, spell = 20205 }, { tab = 1, tier = 1, col = 1, max = 3, rank = 0, spell = 20237, to = { 8 } },
@@ -914,9 +915,20 @@ TALENT_NODES = TALENT_NODES or {
 }
 if C_Traits and not TALENT_TREES_MISSING then
     local function Tab(n) return TALENT_TABS[n.tab] end
-    C_Traits.GetGroupDisplayInfoByTreeID = function(_)
+    -- Every class's tree is in the game's data: this client's own (TALENT_TREE_ID, TALENT_TABS), and the tests' other
+    -- classes by tree ID, the same on every client (8 Dec 2026: the tabs named in the viewer's language)
+    local KNOWN_TREES = {
+        [790] = { { id = 11650, name = "Holy", de = "Heilig" }, { id = 11657, name = "Protection", de = "Schutz" },
+                  { id = 11670, name = "Retribution", de = "Vergeltung" } },
+        [791] = { { id = 11750, name = "Arms", de = "Waffen" }, { id = 11757, name = "Fury", de = "Furor" },
+                  { id = 11770, name = "Protection", de = "Schutz" } },
+    }
+    C_Traits.GetGroupDisplayInfoByTreeID = function(treeID)
         local out = {}
-        for i, t in ipairs(TALENT_TABS) do out[i] = { groupID = t.id, displayName = t.name, icon = t.icon, orderIndex = i - 1 } end
+        local tabs = treeID == (TALENT_TREE_ID or 790) and TALENT_TABS or KNOWN_TREES[treeID] or {}
+        for i, t in ipairs(tabs) do             -- a tab's de: its name on a German client (LOCALE "deDE")
+            out[i] = { groupID = t.id, displayName = LOCALE == "deDE" and t.de or t.name, icon = t.icon, orderIndex = i - 1 }
+        end
         return out
     end
     C_Traits.GetTreeNodes = function(_)
@@ -940,11 +952,29 @@ if C_Traits and not TALENT_TREES_MISSING then
         return { spellID = n and n.spell }
     end
 end
--- Spells: an icon for every spell ID (a made-up file ID), unless Python sets SPELL_ICONS ({ [spellID] = false }: not
--- loaded yet)
+-- Spells: an icon for every spell ID (a made-up file ID, or SPELL_DB's), unless Python sets SPELL_ICONS ({ [spellID] =
+-- false }: not loaded yet). Names and ranks from SPELL_DB, in the client's language (LOCALE "deDE": de, "Rang"), the
+-- spells the tests' trainers teach (Classic's IDs; German names from German Classic databases); a spell not in it has
+-- no name. Python may set SPELL_UNLOADED ({ [spellID] = true }: the game hasn't loaded its name yet).
+SPELL_DB = SPELL_DB or {
+    [7322] = { "Frostbolt", "Frostblitz", 4, 135846 }, [8406] = { "Frostbolt", "Frostblitz", 5 },
+    [122] = { "Frost Nova", "Frostnova", 1, 135848 }, [13031] = { "Ice Barrier", "Eisbarriere", 2 },
+    [8400] = { "Fireball", "Feuerball", 5, 135812 }, [10] = { "Blizzard", "Blizzard", 1 },
+    [6760] = { "Eviscerate", "Ausweiden", 2, 132292 }, [5277] = { "Evasion", "Entrinnen", nil, 136205 },
+}
 SPELL_ICONS = SPELL_ICONS or {}
+SPELL_UNLOADED = SPELL_UNLOADED or {}
+local function SpellEntry(id) if not SPELL_UNLOADED[id] then return SPELL_DB[id] end end
 C_Spell = {
-    GetSpellTexture = function(id) if SPELL_ICONS[id] == false then return nil end return SPELL_ICONS[id] or (900000 + id) end,
+    GetSpellTexture = function(id)
+        if SPELL_ICONS[id] == false then return nil end
+        return SPELL_ICONS[id] or (SPELL_DB[id] and SPELL_DB[id][4]) or (900000 + id)
+    end,
+    GetSpellName = function(id) local s = SpellEntry(id); return s and (LOCALE == "deDE" and s[2] or s[1]) end,
+    GetSpellSubtext = function(id)
+        local s = SpellEntry(id); if not s then return nil end
+        return s[3] and ((LOCALE == "deDE" and "Rang " or "Rank ") .. s[3]) or ""
+    end,
     RequestLoadSpellData = function(id) SPELL_LOADS = (SPELL_LOADS or 0) + 1 end,
 }
 -- Bags as WoW Forever has them: backpack 0, bags 1-4, reagent bag 5. Python sets BAGS: { [bag] = { total, free,
@@ -1159,6 +1189,12 @@ CONTENTS = CONTENTS or {}
 RETRIEVING_ITEM_INFO = "Retrieving item information"
 LOAD_REQUESTS = {}
 C_TooltipInfo = {
+    -- A trainer service's tooltip data: the spell it teaches (the service's id, set by Python), as the modern client
+    -- gives it; nothing for a service without one (TRAINER_NO_IDS: a client without this API)
+    GetTrainerService = not TRAINER_NO_IDS and function(i)
+        local s = TrainerList()[i]
+        if s and s.id then return { type = 1, id = s.id, lines = { { leftText = s.name } } } end
+    end or nil,
     GetItemByID = function(id)
         local it = ITEM_DB[id]
         if not it then return nil end
