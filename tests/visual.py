@@ -338,6 +338,13 @@ def run(ns):
         "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
     hov.sc.OnLeave(hov)
     g.GameTooltip.Hide(g.GameTooltip)
+    # A side tab's hover (Holger's pick A, 8 Dec 2026): Borin's tab while Cira's panel is open, his name, then his
+    # readiness hover as his own phrase shows it
+    bt = [t for t in g.AllSetDetailsPanel.tabs.values() if t.shown and t.name == "Borin Stonehand"][0]
+    bt.sc.OnEnter(bt)
+    add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
+    bt.sc.OnLeave(bt)
+    g.GameTooltip.Hide(g.GameTooltip)
     # With Shift held: the age share and age limit charts, every rarity Poor to Legendary
     w.clients[LEAD].execute("SHIFT_DOWN = true")
     g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
