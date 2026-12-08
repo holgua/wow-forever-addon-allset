@@ -26,7 +26,9 @@ The skill must be **helpful**: Claude brings answers, not only questions. In eve
 
 **Several pieces, several tasks.** When the todo, or a decision on the way, holds pieces of work that can ship on their own (a fix list next to a tool, say), propose splitting them at the step where they show up: each its own refinement or its own thread.
 
-Say when Claude's first idea may be anchoring the choice, and show a real alternative next to it. Never ask what the code, the docs or a web search can answer. Keep each reply short (CLAUDE.md design rules for every word shown to players; plain sentences for Holger); the task file holds the detail.
+Say when Claude's first idea may be anchoring the choice, and show a real alternative next to it. Never ask what the code, the docs or a web search can answer.
+
+**Show the task as a picture** (Holger, 8 Dec 2026: "visualize task descriptions for me. I need visuals instead of simply text. Make it easy to consume."). Next to `task.md`, keep `task.png`: one page Holger takes in at a glance (the goal in one line, the flow from the game to what he sees, the pieces of the build, what is decided and what is still open, each step's state). Redraw it with every reply that changes the task and attach it; the Markdown file is for the build thread, the picture is for Holger. Each step's question comes with its own picture where the topic allows (a flow, a before and after, the options side by side). Keep each reply short (CLAUDE.md design rules for every word shown to players; plain sentences for Holger); the task file holds the detail.
 
 ## The steps
 
