@@ -210,8 +210,11 @@ if ($entry.StartsWith('conhost.exe --headless powershell.exe ') -and $entry.Cont
 $errors = $null
 [Management.Automation.Language.Parser]::ParseFile($watch, [ref]$null, [ref]$errors) | Out-Null
 $wowLine = "`$wow = '" + $env:WOW_DIR.Replace("'", "''") + "'"
-if ($errors.Count -eq 0 -and ([IO.File]::ReadAllLines($watch) -contains $wowLine) -and [IO.File]::ReadAllText($watch).Contains('IncludeSubdirectories = $true')) {
-  Pass 'watcher: parses, watches WTF and its subfolders for this WoW folder' } else { Fail "watcher ($($errors.Count) parse errors)" }
+$text = [IO.File]::ReadAllText($watch)
+$beforeLoop = $text.Substring(0, [Math]::Max(0, $text.IndexOf('while ($true)')))
+$updatesAtStart = @($beforeLoop -split "`r?`n" | Where-Object { $_.Trim() -eq 'Update' }).Count
+if ($errors.Count -eq 0 -and ([IO.File]::ReadAllLines($watch) -contains $wowLine) -and $text.Contains('IncludeSubdirectories = $true') -and $updatesAtStart -eq 0) {
+  Pass 'watcher: parses, watches WTF and its subfolders for this WoW folder, no update at sign-in' } else { Fail "watcher ($($errors.Count) parse errors)" }
 
 $env:ALLSET_AUTO = 'off'; Run; Remove-Item Env:ALLSET_AUTO
 if ($code -eq 0 -and $out -match 'Automatic updates are off' -and $out -notmatch 'Installed AllSet' -and -not (Test-Path -LiteralPath $runEntry) -and
@@ -223,7 +226,11 @@ if ($code -eq 0 -and $out -match 'Automatic updates are on' -and (Test-Path -Lit
 $env:ALLSET_AUTO = 'sideways'; Run; Remove-Item Env:ALLSET_AUTO
 if ($code -ne 0 -and $out -match 'Unknown ALLSET_AUTO') { Pass 'unknown ALLSET_AUTO: clear error' } else { Fail 'unknown ALLSET_AUTO' }
 Remove-Item -LiteralPath $runEntry -Force
+# A watcher from a copy before 8 Dec 2026 also updated at sign-in: a run it starts writes today's.
+[IO.File]::WriteAllText($watch, "# old`r`nfunction Update { }`r`nUpdate`r`nwhile (`$true) { Update }`r`n")
 $env:ALLSET_AUTO_RUN = '1'; Run; Remove-Item Env:ALLSET_AUTO_RUN
+$rewritten = [IO.File]::ReadAllText($watch)
+if ($rewritten.Contains('IncludeSubdirectories = $true') -and -not $rewritten.StartsWith('# old')) { Pass 'a watcher from an older copy: the next run writes the current one' } else { Fail 'a watcher from an older copy' }
 if ($code -eq 0 -and $out -match 'already installed and up to date' -and -not (Test-Path -LiteralPath $runEntry)) { Pass 'a run the watcher starts: installs, leaves the Run entry alone' } else { Fail 'a run the watcher starts' }
 $env:ALLSET_AUTO = 'off'; Run; Remove-Item Env:ALLSET_AUTO
 

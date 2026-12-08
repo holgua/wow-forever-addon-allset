@@ -103,7 +103,7 @@ fi
 # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
 # so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
 # can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
-SCRIPT_VERSION=6
+SCRIPT_VERSION=7
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh"
 [ -n "$DOWNLOADER" ] || fail "Needs curl or wget to download AllSet. Install one (sudo apt install curl) and run again. Nothing was changed."
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
@@ -136,9 +136,10 @@ if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
 fi
 shopt -s nullglob
 
-# Automatic updates (Holger, 8 Dec 2026: "A2"): after a tester runs this script once, a copy of it runs by itself when
-# they sign in to the computer and a minute after the game saves its settings (logout, /reload, quit): a systemd user
-# service and a path unit watching the saved-settings folders, nothing running in between. "off" turns it off and
+# Automatic updates (Holger, 8 Dec 2026: "make it so that /reload is the thing that triggers an update. no worries, if
+# we lag one version behind"): after a tester runs this script once, a copy of it runs by itself a minute after the
+# game saves its settings (/reload, logout, quit), and the next /reload loads what it installed: a systemd path unit
+# watching the saved-settings folders starts a service, nothing running in between. No run at sign-in (until 8 Dec 2026). "off" turns it off and
 # remembers that; "on" turns it on again.
 AUTO_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/AllSet"
 AUTO_COPY="$AUTO_DIR/install-allset-linux.sh"
@@ -196,9 +197,6 @@ TimeoutStartSec=20min
 Environment=ALLSET_AUTO_RUN=1
 Environment=$(unit_quoted "WOW_DIR=$WOW_DIR")
 ExecStart=/bin/bash $(unit_quoted "$AUTO_COPY")
-
-[Install]
-WantedBy=default.target
 UNIT_EOF
   { echo "# Written by AllSet's install script: updates AllSet after WoW Forever saves its settings."
     echo "[Path]"
@@ -208,17 +206,26 @@ UNIT_EOF
     echo "[Install]"
     echo "WantedBy=default.target"
   } > "$UNIT_DIR/$UNIT.path"
-  if "$SYSTEMCTL" --user daemon-reload >/dev/null 2>&1 && "$SYSTEMCTL" --user enable "$UNIT.service" >/dev/null 2>&1 \
+  # The service only runs when the path unit starts it; one enabled at sign-in by a copy from before is turned off.
+  "$SYSTEMCTL" --user disable "$UNIT.service" >/dev/null 2>&1 || true
+  if "$SYSTEMCTL" --user daemon-reload >/dev/null 2>&1 \
      && "$SYSTEMCTL" --user enable "$UNIT.path" >/dev/null 2>&1 && "$SYSTEMCTL" --user restart "$UNIT.path" >/dev/null 2>&1; then
-    echo "Automatic updates are on: AllSet updates itself when you sign in to your computer and a minute after you log out of WoW or type /reload. To turn them off: bash \"$0\" off"
+    echo "Automatic updates are on: a minute after you type /reload or log out of WoW, AllSet updates itself; your next /reload loads the new version. To turn them off: bash \"$0\" off"
   else
     echo "Note: Couldn't turn on automatic updates (systemd refused). Run this script again for each new version."
   fi
 }
 
-# A run the units started: wait a minute (the game may still be saving or loading a /reload; the network may not be
-# up yet just after signing in), then install, trying again twice when GitHub can't be reached.
+# A run the path unit started: wait a minute (the game may still be saving or loading a /reload), then install, trying again twice when GitHub can't be reached.
 if [ -n "${ALLSET_AUTO_RUN:-}" ] && [ -z "${ALLSET_AUTO_TRY:-}" ]; then
+  # Units from a copy before 8 Dec 2026 also ran it at sign-in: drop that, the watch stays (Holger: "will you clean
+  # that up?"). This copy has replaced the old one above, so testers need to do nothing.
+  if [ -f "$UNIT_DIR/$UNIT.service" ] && grep -q '^WantedBy=' "$UNIT_DIR/$UNIT.service"; then
+    sed '/^\[Install\]$/,$d' "$UNIT_DIR/$UNIT.service" > "$UNIT_DIR/$UNIT.service.new" && mv -f "$UNIT_DIR/$UNIT.service.new" "$UNIT_DIR/$UNIT.service"
+    "$SYSTEMCTL" --user disable "$UNIT.service" >/dev/null 2>&1 || true
+    "$SYSTEMCTL" --user daemon-reload >/dev/null 2>&1 || true
+    echo "Automatic updates no longer run at sign-in, only after /reload or logout."
+  fi
   echo "$(date '+%Y-%m-%d %H:%M') Checking for a new AllSet version"
   for try in 1 2 3; do
     sleep "${ALLSET_AUTO_DELAY:-60}"
