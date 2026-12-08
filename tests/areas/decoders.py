@@ -68,9 +68,9 @@ SEEDS = {
     "foodList": ["4542:8:f,3220:4:bf,1205:6:d,4540:20:f:l,929:2:h:32,118:5:h:w8,5512:1:h:s"],
     "pawn": ["0", "-", "2u9r"],
     "trainer": ["5_16_18", "2_24_-", "x"],
-    "spells": ["18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball:Rank 5:", "-", "x"],
+    "spells": ["18:1800:4:7322,24:5000:5:8400", "24:5000:0::135812:Fireball", "-", "x"],
     "weaponSkills": ["2u9r", "0"],
-    "talents": ["5:135920:Holy=015013cj,1035o6>21,2110abc/0:1:Prot=", "unknown-api"],
+    "talents": ["5:135920:790.11650:Holy=015013cj,1035o6>21,2110abc/0:1:790.11657:Prot=", "unknown-api"],
 }
 # Run once, on the leader's client: the other clients' own rows (a warlock's, a bag party's) join the seeds. The
 # decoders are the same code on every client, so running the same random rows on three clients tried nothing new.

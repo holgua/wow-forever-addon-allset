@@ -29,9 +29,12 @@ end
 -- a display group (C_Traits.GetGroupDisplayInfoByTreeID: groupID, displayName, icon, orderIndex), a talent belongs to
 -- the tab whose groupID is among its node's groupIDs (from ForeverPlusPlus's notes on Forever's API, 4 Dec 2026). The
 -- owner sends the layout with the ranks, so the checker never needs another class's tree from its own game:
--- tabs in the game's order separated by "/", each "<points>:<icon>:<name>=" then its talents by tier and column,
+-- tabs in the game's order separated by "/", each "<points>:<icon>:<tree ID>.<group ID>:<name>=" then its talents by
+-- tier and column,
 -- comma-separated, each "<tier><column><rank><max ranks>" (one base-36 digit each, from 0) then its spell ID in base 36,
--- then ">" and the tier and column of each talent its arrow points to: "5:135920:Holy=015013cj,1035o6>21,...".
+-- then ">" and the tier and column of each talent its arrow points to: "5:135920:790.11650:Holy=015013cj,1035o6>21,...".
+-- The tab's IDs (key 1, 8 Dec 2026; key g had only the name): every client names the tab in its own language from them
+-- (Game.lua, PR.RefreshTalentNames), the owner's name only where its game doesn't say (a German player's "Heilig").
 -- Tier and column come from the node's posX/posY (TalentSlots). An arrow only points down or across within a tab.
 -- Points are the ranks added up (the number above the
 -- tab in the game's window). The rank is activeRank (what is learned; currentRank also counts changes not applied).
@@ -69,7 +72,7 @@ local function ReadTalents()
         local groups = tr.GetGroupDisplayInfoByTreeID(treeID) or {}
         for _, g in ipairs(groups) do
             if type(g.groupID) == "number" and not byGroup[g.groupID] then
-                local tab = { groupID = g.groupID, order = TalentNumber(g.orderIndex) or #tabs,
+                local tab = { groupID = g.groupID, treeID = treeID, order = TalentNumber(g.orderIndex) or #tabs,
                               name = (type(g.displayName) == "string" and not PR.Secret(g.displayName)
                                       and g.displayName or ""):gsub("[/=,:]", " "),
                               icon = TalentNumber(g.icon), nodes = {}, points = 0 }
@@ -126,19 +129,21 @@ local function ReadTalents()
             end
             list[#list + 1] = s
         end
-        parts[#parts + 1] = tab.points .. ":" .. (tab.icon or "") .. ":" .. tab.name .. "=" .. table.concat(list, ",")
+        parts[#parts + 1] = tab.points .. ":" .. (tab.icon or "") .. ":" .. tab.treeID .. "." .. tab.groupID .. ":"
+            .. tab.name .. "=" .. table.concat(list, ",")
     end
     return table.concat(parts, "/")
 end
--- { known, trees = { { name, points, icon (a file ID or nil), talents = { { tier, col, rank, max, spellID (nil for
--- none), arrows = { { tier, col } } } } } } }
+-- { known, trees = { { name (the owner's), treeID, groupID, points, icon (a file ID or nil), talents = { { tier, col,
+-- rank, max, spellID (nil for none), arrows = { { tier, col } } } } } } }
 local function DecodeTalents(value)
     if type(value) ~= "string" or value:match("^unknown") then return { known = false, trees = {} } end
     local out = { known = true, trees = {} }
     for part in value:gmatch("[^/]+") do
-        local points, icon, name, list = part:match("^(%d+):(%d*):([^=]*)=(.*)$")
+        local points, icon, treeID, groupID, name, list = part:match("^(%d+):(%d*):(%d+)%.(%d+):([^=]*)=(.*)$")
         if points then
-            local tree = { name = name, points = tonumber(points), icon = tonumber(icon), talents = {} }
+            local tree = { name = name, treeID = tonumber(treeID), groupID = tonumber(groupID), points = tonumber(points),
+                           icon = tonumber(icon), talents = {} }
             for t in list:gmatch("[^,]+") do
                 local tier, col, rank, max, spell, rest = t:match("^(%w)(%w)(%w)(%w)(%w+)(.*)$")
                 if tier then

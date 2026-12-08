@@ -38,6 +38,7 @@ PR.KEYS = {
     ["game.status"] = "Game.lua", ["game.visible"] = "Game.lua", ["game.healthMax"] = "Game.lua",
     ["game.manaMax"] = "Game.lua", ["game.items"] = "Game.lua",
     ["game.spellIcons"] = "Game.lua", ["game.questTitles"] = "Game.lua",
+    ["game.spellNames"] = "Game.lua", ["game.talentNames"] = "Game.lua",
     ["game.durability"] = "Game.lua",       -- this player's own durability, exact (others': the durability row)
     ["allset.state"] = "Core.lua",          -- "yes" | "no"
     ["allset.version"] = "Core.lua",

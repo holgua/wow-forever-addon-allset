@@ -139,12 +139,15 @@ check(lua_list(saved(g51, "requiredRemoved")) == ["Pawn"] and lua_list(saved(g51
 c51.execute('''local now = time()
                AllSetDB = { format = 1, memory = { trainer = {
                    ["Player-1-A"] = { at = now - 91 * 86400, level = 10, spells = {} },
-                   ["Player-1-B"] = { at = now - 89 * 86400, level = 12, spells = { { name = "Fireball", level = 12, cost = 100 }, 5 } },
+                   ["Player-1-B"] = { at = now - 89 * 86400, level = 12, spells = { { name = "Fireball", level = 12, cost = 100, id = 145 },
+                                                                                 { name = "Frostbolt", id = "116" }, 5 } },
                    ["Player-1-C"] = { level = 12, spells = {} } } } }
                PR.LoadSettings()''')
 t51 = setting51("trainer")
-check(sorted(dict(t51.items())) == ["Player-1-B"] and len(lua_list(t51["Player-1-B"].spells)) == 1,
-      "settings: a visit after 90 days and one without a time are dropped, a spell that isn't one too")
+sp51 = lua_list(t51["Player-1-B"].spells)
+check(sorted(dict(t51.items())) == ["Player-1-B"] and len(sp51) == 2 and sp51[0].id == 145 and sp51[1].id is None,
+      "settings: a visit after 90 days and one without a time are dropped, a spell that isn't one too; a spell's ID "
+      "is kept, one that isn't a number dropped")
 
 # integration: change settings, reload: they come back the same
 load51("nil")

@@ -852,7 +852,15 @@ function PR.Money(copper)
     end
     return table.concat(parts, " ")
 end
-local function SpellName(s) return s.rank ~= "" and (s.name .. " (" .. s.rank .. ")") or s.name end
+-- A spell's name and rank in this client's language (game.spellNames, from its spell ID; 8 Dec 2026): the game's rank
+-- word when it gives one, else "Rank 2" from the row's number. A spell the game hasn't named yet: "Spell 116". A list
+-- from a visit saved before spell IDs were kept carries the owner's name.
+local function SpellName(s, names)
+    local info = s.id and names and names[s.id]
+    local name = info and info.name or s.name or ("Spell " .. (s.id or "?"))
+    local rank = info and info.rank or ((s.rank or 0) > 0 and ("Rank " .. s.rank)) or nil
+    return rank and (name .. " (" .. rank .. ")") or name
+end
 -- Spells to learn (Holger's pick A, 5 Dec 2026; two lines per spell, variant C, until then): one gold header per level,
 -- "Level 20", an empty line above each but the first; a level whose spells came in after the last class trainer visit
 -- in red, "Level 24, new since the last visit"; under it each spell on one line, its icon (the trainer's, a question
@@ -872,6 +880,7 @@ local function SpellsTooltip(T, guid, list)
     local t = PR.Row(guid, "trainer")
     local visit = t and t.known and t.visit or 0
     local cost, level = 0, nil
+    local names = PR.Get(guid, "game.spellNames")
     for _, s in ipairs(list.spells) do             -- the row comes by level
         if s.level ~= level then
             if level then T:AddLine(" ") end
@@ -880,7 +889,9 @@ local function SpellsTooltip(T, guid, list)
             if level > visit then T:AddLine(NEW_LEVEL:format(level), (c or GOLD_TEXT)[1], (c or GOLD_TEXT)[2], (c or GOLD_TEXT)[3])
             else T:AddLine("Level " .. level, 1, 0.82, 0) end
         end
-        T:AddDoubleLine(SPELL_ICON:format(s.icon or NO_ICON) .. SpellName(s), PR.Money(s.cost or 0),
+        local info = s.id and names and names[s.id]
+        T:AddDoubleLine(SPELL_ICON:format(info and info.icon or s.icon or NO_ICON) .. SpellName(s, names),
+                        PR.Money(s.cost or 0),
                         1, 1, 1, 1, 1, 1)
         cost = cost + (s.cost or 0)
     end
@@ -1063,6 +1074,10 @@ function PR.DetailsTipStamp(tip, guid)
     end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
+    if tip.item == "spells" then            -- the names in this client's language as they load
+        PR.RefreshSpellNames(guid)
+        return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), PR.UpdatedAt(guid, "game.spellNames")
+    end
     if tip.item == "questList" then         -- the titles as they load, and the minutes of "4 min ago"
         PR.RefreshQuestTitles(guid)
         return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item),
