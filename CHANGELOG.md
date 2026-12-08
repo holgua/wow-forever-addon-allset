@@ -1,5 +1,9 @@
 # AllSet
 
+## 229-alpha
+
+- **Bags tooltips agree with the Bags row.** Another player's bag list comes when you open their panel and follows their bags while it is open; while a newer one is on its way, each bag shows its size instead of free slots that would not add up.
+
 ## 228-alpha
 
 - **Food and potion tooltips agree with their bar.** While a newer list is on its way, the tooltip keeps the last list but leaves out the totals, so "Counts" never disagrees with the bar's number.
