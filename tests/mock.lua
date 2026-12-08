@@ -1728,7 +1728,7 @@ function DEBUG_ROW_SELECTED(rowPath, frameName)
     end
     return nil
 end
--- What the gold outline of a row is anchored to at its right end: "keyHover" (key to value), "bar" or "key" (the row has none)
+-- What the gold outline of a row is anchored to at its right end: "stripe" (the row's whole width, since 8 Dec 2026), "keyHover", "bar" or "key"
 function DEBUG_ROW_SELECTED_END(rowPath, frameName)
     local f = _G[frameName or "AllSetDetailsPanel"]
     for i = 1, f.drawnCount do
@@ -1737,7 +1737,7 @@ function DEBUG_ROW_SELECTED_END(rowPath, frameName)
             local sel = rawget(d.obj, "sel")
             if not (sel and sel.shown) then return nil end
             local rel = rawget(sel, "rel")
-            for _, n in ipairs({ "keyHover", "bar", "key" }) do
+            for _, n in ipairs({ "stripe", "keyHover", "bar", "key" }) do
                 if rel == rawget(d.obj, n) then return n end
             end
         end

@@ -401,7 +401,7 @@ tip = w47.hover(LEAD, "Equipment/Condition", 0)
 SUMMARY = ["Equipment", "Condition  11%", "Worst item  |cff1eff00Gear 11|r |cffff4c4c17%|r", "Items in red  2 of 3",
            "Empty slots  8"]
 check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
-      and tip[1][:6] == [GREY, RED_TEXT, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
+      and tip[1][:6] == [GREY, RED_TEXT, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.75, 0.75, 0.75)]
       and not g47.PR.wearCharts,
       "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the condition bar: %r"
       % (tip,))
@@ -1458,6 +1458,10 @@ w47d.details(LEAD)
 check(not g47d.DEBUG_BAGS().shown, "bag window: closed until a row is clicked")
 t = tip_lines(w47d, LEAD, "Bags/Bags")
 check(t[-3] == "Click: what is in them", "bag window: the Bags bar's tooltip says a click shows what is in them: %r" % t)
+t_ = g47d.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True)
+cols_ = [tuple(round(x, 2) for x in c.values()) for c in t_.colors.values()]
+check(list(t_.lines.values())[-3] == "Click: what is in them" and cols_[list(t_.lines.values()).index("Click: what is in them")] == (0.75, 0.75, 0.75),
+      "bag window: the click hint is grey, not the green that means good: %r" % (cols_,))
 start = len(w47d.sent)
 check(g47d.DEBUG_CLICK("Bags/Bags", "bar"), "bag window: the Bags bar takes a click")
 d = g47d.DEBUG_BAGS()
@@ -1465,6 +1469,8 @@ check(d.shown and d.title == "Borin Stonehand: Bags" and d.status == "Checking..
       "bag window: opens at once, Checking... until the bags are here: %r" % [d.shown, d.title, d.status])
 check(g47d.DEBUG_ROW_SELECTED("Bags/Bags") and not g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag"),
       "bag window: the row clicked shows a gold outline, the other doesn't")
+check(g47d.DEBUG_ROW_SELECTED_END("Bags/Bags") == "stripe",
+      "bag window: the open row's outline starts and ends at its stripe's edges, not 6 px in and 4 px short (8 Dec 2026)")
 check(list(g47d.GameTooltip.lines.values())[-3] == "Click: close the bag window",
       "bag window: the tooltip under the mouse says what a click does now: %r" % list(g47d.GameTooltip.lines.values()))
 g47d.GameTooltip.Hide(g47d.GameTooltip)
@@ -1674,8 +1680,8 @@ check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
       and list(d.trees.values()) == ["Arms 5", "Fury 3", "Protection 0"],
       "talent window: the three trees side by side, each with its name and points: %r" % [d.title, list(d.trees.values())])
 check(g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"), "talent window: the row clicked shows a gold outline")
-check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "keyHover",
-      "talent window: the gold outline spans the whole row, to the end of its value, not only the key")
+check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "stripe",
+      "talent window: the gold outline spans the whole row, the stripe's edges, not only the key to the value")
 g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
 check(list(g47g.GameTooltip.lines.values())[-1] == "Click: close the talent trees",
       "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.GameTooltip.lines.values()))
