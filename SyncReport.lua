@@ -15,12 +15,14 @@
 --   Last check   the check running or the last one: when, who started it, players, answers, done or waiting
 --   Load, last minute  messages, rows and traffic a second, the average row, the busiest second
 --   Response time, Problems, Largest messages  from Comm.lua's counts since the add-on loaded
--- Reads the cache without counting (PR.Uncounted) and Comm.lua's counts; times are this client's clock.
+-- Reads the cache without counting (Players.Uncounted) and Comm.lua's counts; times are this client's clock.
 local _, ns = ...
-local PR = ns.PR
+local Tests = ns.Tests
+local Checks, Data, Network = AllSet.Checks, AllSet.Data, AllSet.Network
+local Players, Session = AllSet.Players, AllSet.Session
 
 -- "8 s ago", "2 min 10 s ago", "1 h 5 min ago"
-function PR.Ago(seconds)
+function Tests.Ago(seconds)
     seconds = math.max(0, math.floor(seconds))
     if seconds < 60 then return seconds .. " s ago" end
     local m = math.floor(seconds / 60)
@@ -29,7 +31,7 @@ function PR.Ago(seconds)
 end
 
 local function Name(guid)
-    local e = PR.Peek(guid, "game.displayName") or PR.Peek(guid, "game.name")
+    local e = Players.Peek(guid, "game.displayName") or Players.Peek(guid, "game.name")
     return e and e.value or guid
 end
 
@@ -54,42 +56,42 @@ local function Append(text, part) return text and (text .. ", " .. part) or part
 
 -- Whether this player sends the item at all: the reagent only for a class with one, pet food only for a Hunter
 local function Sends(guid, name)
-    local e = PR.Peek(guid, "game.classFile")
+    local e = Players.Peek(guid, "game.classFile")
     local class = e and e.value or ""
-    if name == "reagents" then return PR.REAGENTS[class] ~= nil end
+    if name == "reagents" then return Data.REAGENTS[class] ~= nil end
     if name == "petFood" then return class == "HUNTER" end
     return true
 end
 
 -- Why a player isn't in sync, or nil when every row they send is held as they announced it
 local function OutOfSync(guid)
-    if guid == PR.myGUID then return nil end
-    local state = PR.State(guid)
+    if guid == Session.myGUID then return nil end
+    local state = Checks.State(guid)
     if state == "offline" then return "Offline" end
     if state == "missing" then return "No AllSet" end
     if state == "checking" then return "Checking" end
-    if PR.Get(guid, "allset.protocol") == "older" then return "older AllSet" end
+    if Players.Get(guid, "allset.protocol") == "older" then return "older AllSet" end
     local waiting, older
-    for _, item in ipairs(PR.ITEMS) do
+    for _, item in ipairs(Data.ITEMS) do
         if not item.onDemand and Sends(guid, item.name) then      -- an onDemand row is fetched only when shown
-            local status = PR.RowStatus(guid, item.name)
+            local status = Players.RowStatus(guid, item.name)
             if status == "older" then older = true
             elseif status ~= "here" then waiting = Append(waiting, item.name) end
         end
     end
-    if waiting then return PR.hasChecked and ("waiting for " .. waiting) or "no check this session" end
+    if waiting then return Session.hasChecked and ("waiting for " .. waiting) or "no check this session" end
     if older then return "older AllSet" end
 end
 
 -- The players in group order (yourself alone when not in a group); anyone the cache holds who isn't in the roster
 -- (an encounter keeps a GUID secret) after them; the character fingerprint (CharacterFingerprint.lua) takes the same order
-function PR.ReportPlayers()
+function Tests.ReportPlayers()
     local list, seen = {}, {}
-    for _, m in ipairs(PR.Roster()) do
-        if PR.HasPlayer(m.guid) and not seen[m.guid] then list[#list + 1] = m.guid; seen[m.guid] = true end
+    for _, m in ipairs(Session.Roster()) do
+        if Players.HasPlayer(m.guid) and not seen[m.guid] then list[#list + 1] = m.guid; seen[m.guid] = true end
     end
     local rest = {}
-    for guid in PR.EachPlayer() do if not seen[guid] then rest[#rest + 1] = guid end end
+    for guid in Players.EachPlayer() do if not seen[guid] then rest[#rest + 1] = guid end end
     table.sort(rest, function(a, b) return Name(a) < Name(b) end)
     for _, guid in ipairs(rest) do list[#list + 1] = guid end
     return list
@@ -107,15 +109,15 @@ local EQUIPMENT_UNKNOWN = { { "itemID", "item ID unknown" }, { "itemLevel", "ite
 -- One item's row for one player as this client holds it, and whether that is its usual state
 local function CellText(guid, item)
     if not Sends(guid, item.name) then return "no row", true end
-    local status = PR.RowStatus(guid, item.name)
+    local status = Players.RowStatus(guid, item.name)
     if status == "here" then return "held", true end
     if status == "none" then return "none", false end
     if status == "older" then return "older AllSet", false end
     if status == "newer" then return "newer AllSet", false end
-    local e = PR.Peek(guid, item.name)
+    local e = Players.Peek(guid, item.name)
     local detail, usual
-    local got, total = PR.PartsArriving(guid, item.name, e.heard)
-    local asked, tries = PR.AskState(guid, item.name)
+    local got, total = Network.PartsArriving(guid, item.name, e.heard)
+    local asked, tries = Network.AskState(guid, item.name)
     if got then detail = ("%d/%d"):format(got, total)
     elseif asked == "gave up" then detail = "gave up"
     elseif asked then detail = "asked " .. tries
@@ -127,15 +129,15 @@ end
 
 -- The entry behind a row not in its usual state: fingerprints held and announced, asks, parts arriving
 local function Entry(guid, name, now)
-    local e = PR.Peek(guid, name) or {}
-    local r = PR.SyncRecord(guid, name) or {}
-    local got, total = PR.PartsArriving(guid, name, e.heard)
+    local e = Players.Peek(guid, name) or {}
+    local r = Network.SyncRecord(guid, name) or {}
+    local got, total = Network.PartsArriving(guid, name, e.heard)
     local text = ("held %s · announced %s"):format(tostring(e.fp or "none"), tostring(e.heard or "none"))
     if r.askedFp then
-        text = text .. (" · asked for %s %s, %d for it, %d in all"):format(r.askedFp, PR.Ago(now - (r.askedAt or now)),
+        text = text .. (" · asked for %s %s, %d for it, %d in all"):format(r.askedFp, Tests.Ago(now - (r.askedAt or now)),
             r.tries or 0, r.asks or 0)
     end
-    if r.coveredAt then text = text .. " · counted as asked " .. PR.Ago(now - r.coveredAt) end
+    if r.coveredAt then text = text .. " · counted as asked " .. Tests.Ago(now - r.coveredAt) end
     if got then text = text .. (" · %d of %d parts"):format(got, total) end
     return text
 end
@@ -144,7 +146,7 @@ local function Summary(lines, players, now)
     local all, byLocal, byNet, bytes, seen = 0, 0, 0, 0, {}
     local oldest, oldestGUID, oldestKey
     for _, guid in ipairs(players) do
-        for key, e in PR.EachEntry(guid) do
+        for key, e in Players.EachEntry(guid) do
             if e.source and e.value ~= nil then             -- a key written nil holds no value
                 all = all + 1
                 if e.source == "network" then byNet = byNet + 1 else byLocal = byLocal + 1 end
@@ -158,9 +160,9 @@ local function Summary(lines, players, now)
     local function Add(k, v) lines[#lines + 1] = "Summary/" .. k .. " = " .. v end
     Add("Values", ("%d · %d local, %d network"):format(all, byLocal, byNet))
     Add("Size", Size(bytes))
-    Add("Last update", PR.lastWriteAt and PR.HasPlayer(PR.lastWriteGUID)
-        and ("%s · %s, %s"):format(PR.Ago(now - PR.lastWriteAt), PR.lastWriteKey, Name(PR.lastWriteGUID)) or "None")
-    Add("Oldest value", oldest and ("%s · %s, %s"):format(PR.Ago(now - oldest), oldestKey, Name(oldestGUID)) or "None")
+    Add("Last update", Players.lastWriteAt and Players.HasPlayer(Players.lastWriteGUID)
+        and ("%s · %s, %s"):format(Tests.Ago(now - Players.lastWriteAt), Players.lastWriteKey, Name(Players.lastWriteGUID)) or "None")
+    Add("Oldest value", oldest and ("%s · %s, %s"):format(Tests.Ago(now - oldest), oldestKey, Name(oldestGUID)) or "None")
     local inSync, missing = 0, nil
     for _, guid in ipairs(players) do
         local why = OutOfSync(guid)
@@ -172,17 +174,17 @@ end
 local function GroupTable(lines, players, now)
     for _, guid in ipairs(players) do
         local p = "Group table/" .. Name(guid) .. "/"
-        local answer = PR.Get(guid, "check.answer")
+        local answer = Players.Get(guid, "check.answer")
         lines[#lines + 1] = p .. "Check = " .. (CHECK_ANSWER[answer] or "none")
-        local heard = PR.Get(guid, "allset.heardAt")
-        lines[#lines + 1] = p .. "Last heard = " .. (heard and PR.Ago(now - heard) or "none")
-        for _, item in ipairs(PR.ITEMS) do
+        local heard = Players.Get(guid, "allset.heardAt")
+        lines[#lines + 1] = p .. "Last heard = " .. (heard and Tests.Ago(now - heard) or "none")
+        for _, item in ipairs(Data.ITEMS) do
             local text, usual = CellText(guid, item)
-            if not usual and PR.Peek(guid, item.name) then text = text .. " · " .. Entry(guid, item.name, now) end
+            if not usual and Players.Peek(guid, item.name) then text = text .. " · " .. Entry(guid, item.name, now) end
             lines[#lines + 1] = p .. item.name .. " = " .. text
         end
         local n, bytes, seen = 0, 0, {}
-        for _, e in PR.EachEntry(guid) do
+        for _, e in Players.EachEntry(guid) do
             if e.source and e.value ~= nil then n = n + 1; bytes = bytes + Bytes(e.value, seen) end
         end
         lines[#lines + 1] = p .. ("Values = %d · %s"):format(n, Size(bytes))
@@ -192,18 +194,18 @@ end
 local function Unknown(lines, players)
     local n = #lines
     for _, guid in ipairs(players) do
-        for _, item in ipairs(PR.ITEMS) do
-            local e = PR.Peek(guid, item.name)
+        for _, item in ipairs(Data.ITEMS) do
+            local e = Players.Peek(guid, item.name)
             if e and e.fp and e.unknown then
                 lines[#lines + 1] = ("Unknown values/%s = %s · %s"):format(Name(guid), item.name,
-                    PR.UNKNOWN_WHY[e.unknown] or PR.UNKNOWN_WHY[""])
+                    Data.UNKNOWN_WHY[e.unknown] or Data.UNKNOWN_WHY[""])
             elseif item.name == "equipment" and e and e.fp and type(e.value) == "table" and e.value.slots then
-                local gear = PR.Gear(guid) or e.value
+                local gear = Players.Gear(guid) or e.value
                 for _, what in ipairs(EQUIPMENT_UNKNOWN) do
                     local slots
-                    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+                    for _, slot in ipairs(Data.EQUIPMENT_SLOTS) do
                         local s = gear.slots[slot]
-                        if s and s[what[1]] == false then slots = Append(slots, PR.SlotName(slot)) end
+                        if s and s[what[1]] == false then slots = Append(slots, Players.SlotName(slot)) end
                     end
                     if slots then
                         lines[#lines + 1] = ("Unknown values/%s = equipment · %s: %s"):format(Name(guid), what[2], slots)
@@ -252,9 +254,9 @@ local function Counted(lines, counts, present, name, noun, nouns, now)
 end
 local function ReadsAndWrites(lines, now)
     local present = {}
-    for guid in PR.EachPlayer() do for key in PR.EachEntry(guid) do present[key] = true end end
-    Counted(lines, PR.cacheReads, present, "read", "read", "reads", now)
-    Counted(lines, PR.cacheWrites, present, "written", "write", "writes", now)
+    for guid in Players.EachPlayer() do for key in Players.EachEntry(guid) do present[key] = true end end
+    Counted(lines, Players.cacheReads, present, "read", "read", "reads", now)
+    Counted(lines, Players.cacheWrites, present, "written", "write", "writes", now)
 end
 
 -- "0.8", "12", "0.02", "less than 0.01": a rate per second, never shown as 0 when something was counted
@@ -267,12 +269,12 @@ end
 local function Sec(x) return ("%.1f s"):format(x) end
 -- The player a statistic is about: their name now, or the name they had then (they may have left)
 local function Who(guid, name)
-    if PR.HasPlayer(guid) then return Name(guid) end
+    if Players.HasPlayer(guid) then return Name(guid) end
     return name or guid or "Unknown"
 end
 local function Times(n, at, now)
     if n == 0 then return "None" end
-    return ("%d %s · last %s"):format(n, n == 1 and "time" or "times", PR.Ago(now - at))
+    return ("%d %s · last %s"):format(n, n == 1 and "time" or "times", Tests.Ago(now - at))
 end
 local function ResponseTime(stat, withItem)
     if stat.n == 0 then return "None" end
@@ -281,43 +283,43 @@ local function ResponseTime(stat, withItem)
     return ("%s average · %s worst, %s"):format(Sec(stat.sum / stat.n), Sec(stat.worst), who)
 end
 local function TypeName(kind)
-    local def = PR.MESSAGE_BY_TYPE[kind]
+    local def = Network.MESSAGE_BY_TYPE[kind]
     return ("%s (%s)"):format(def and def.name or kind, kind)
 end
 
 local function Now(lines, now)
     local function Add(k, v) lines[#lines + 1] = "Now/" .. k .. " = " .. v end
-    Add("Combat", PR.inCombat and "In combat" or "Not in combat")
-    Add("Last lockdown", PR.lockdownAt and ("Refused " .. PR.Ago(now - PR.lockdownAt)) or "None")
-    local have, most = PR.Allowance()
+    Add("Combat", Session.inCombat and "In combat" or "Not in combat")
+    Add("Last lockdown", Session.lockdownAt and ("Refused " .. Tests.Ago(now - Session.lockdownAt)) or "None")
+    local have, most = Network.Allowance()
     Add("Allowance", ("%d of %d messages (expected, not measured on Forever)"):format(have, most))
-    local waiting, oldest = PR.QueueSize(), PR.QueueOldest()
+    local waiting, oldest = Network.QueueSize(), Network.QueueOldest()
     local kinds, queued = nil, {}
-    PR.QueuedKinds(queued)
+    Network.QueuedKinds(queued)
     for _, kind in ipairs(queued) do kinds = Append(kinds, TypeName(kind)) end
     Add("Waiting to send", waiting == 0 and "None" or ("%d %s · oldest queued %s · %s"):format(waiting,
-        waiting == 1 and "message" or "messages", PR.Ago(now - oldest), kinds or ""))
-    Add("Channel", PR.GroupChannel() or "Not in a group")
-    local leases, left = PR.WatchLeases()
+        waiting == 1 and "message" or "messages", Tests.Ago(now - oldest), kinds or ""))
+    Add("Channel", Session.GroupChannel() or "Not in a group")
+    local leases, left = Network.WatchLeases()
     Add("Watched by", leases == 0 and "Nobody" or ("%d %s · lease ends in %d s"):format(leases,
         leases == 1 and "player" or "players", math.ceil(left)))
 end
 
 local function LastCheck(lines, now)
     local function Add(k, v) lines[#lines + 1] = "Last check/" .. k .. " = " .. v end
-    local c = PR.check
+    local c = Session.check
     if not c then
         for _, k in ipairs({ "Check", "Started by", "Players", "Answers", "Status" }) do Add(k, "None") end
         return
     end
-    Add("Check", ("%s · %s"):format(c.id, PR.Ago(now - c.at)))
+    Add("Check", ("%s · %s"):format(c.id, Tests.Ago(now - c.at)))
     Add("Started by", c.shared and "Another player's query"
         or (c.auto and "This client, automatically" or "This client, /allset"))
     local players, offline, asked, answered, noAnswer, waiting = 0, 0, 0, 0, nil, nil
     for _, m in ipairs(c.roster) do
-        if PR.HasPlayer(m.guid) and PR.Get(m.guid, "check.at") == c.at then
+        if Players.HasPlayer(m.guid) and Players.Get(m.guid, "check.at") == c.at then
             players = players + 1
-            local a = PR.Get(m.guid, "check.answer")
+            local a = Players.Get(m.guid, "check.answer")
             if a == "offline" then offline = offline + 1
             else
                 asked = asked + 1
@@ -335,7 +337,7 @@ end
 
 local function Load(lines)
     local function Add(k, v) lines[#lines + 1] = "Load, last minute/" .. k .. " = " .. v end
-    local t = PR.NetLoad({})
+    local t = Network.NetLoad({})
     local sec = t.seconds
     Add("Messages", ("%s/s sent · %s/s received"):format(Rate(t.sent / sec), Rate(t.received / sec)))
     Add("Rows", ("%s/s sent · %s/s received"):format(Rate(t.rowsSent / sec), Rate(t.rowsReceived / sec)))
@@ -344,14 +346,14 @@ local function Load(lines)
     local nRows = t.rowsSent + t.rowsReceived
     Add("Average row", nRows > 0 and Size(math.floor(t.rowBytes / nRows + 0.5)) or "None")
     local up, down, mostUp, mostDown = {}, {}, 0, 0
-    PR.NetSeconds(up, down)
+    Network.NetSeconds(up, down)
     for i = 1, #up do mostUp = math.max(mostUp, up[i]) end
     for i = 1, #down do mostDown = math.max(mostDown, down[i]) end
     Add("Busiest second", ("%d sent · %d received"):format(mostUp, mostDown))
 end
 
 local function Messages(lines, now)
-    local net = PR.net
+    local net = Network.net
     local function Add(k, v) lines[#lines + 1] = k .. " = " .. v end
     Add("Response time/Answer", ResponseTime(net.answer))
     Add("Response time/Row", ResponseTime(net.row, true))
@@ -359,13 +361,13 @@ local function Messages(lines, now)
     Add("Problems/Dropped", Times(net.dropped, net.droppedAt, now))
     -- Rows asked for that aren't here yet, per player; those asked for every time allowed are given up
     local open, gaveUp
-    for guid in PR.EachPlayer() do
+    for guid in Players.EachPlayer() do
         local items
-        for _, item in ipairs(PR.ITEMS) do
-            local asked, tries = PR.AskState(guid, item.name)
+        for _, item in ipairs(Data.ITEMS) do
+            local asked, tries = Network.AskState(guid, item.name)
             if asked == "gave up" then
                 gaveUp = Append(gaveUp, ("%s (%s, asked %d times, last %s)"):format(Name(guid), item.name,
-                    tries, PR.Ago(now - (PR.SyncRecord(guid, item.name).askedAt or now))))
+                    tries, Tests.Ago(now - (Network.SyncRecord(guid, item.name).askedAt or now))))
             elseif asked then
                 items = Append(items, item.name)
             end
@@ -374,7 +376,7 @@ local function Messages(lines, now)
     end
     Add("Problems/Open asks", open or "None")
     local arriving
-    PR.EachRowArriving(function(guid, item, got, total)
+    Network.EachRowArriving(function(guid, item, got, total)
         arriving = Append(arriving, ("%s (%s, %d of %d parts)"):format(Who(guid), item, got, total))
     end)
     Add("Problems/Rows arriving", arriving or "None")
@@ -394,11 +396,11 @@ local function Messages(lines, now)
 end
 
 -- The report: a new list of "Category/Key = value" lines, in order
-function PR.SyncReport()
+function Tests.SyncReport()
     local lines = {}
-    PR.Uncounted(function()
+    Players.Uncounted(function()
         local now = GetTime()
-        local players = PR.ReportPlayers()
+        local players = Tests.ReportPlayers()
         Summary(lines, players, now)
         GroupTable(lines, players, now)
         Unknown(lines, players)

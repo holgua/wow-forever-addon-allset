@@ -99,7 +99,7 @@ o = w34.open(LEAD, LEAD)
 check(G(o, "Bags") == "Bags: Bags = 14 / 30 free", "panel: yourself, no special bags: %r" % G(o, "Bags"))
 # An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
 w34b = World(party()[:2])
-w34b.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'space' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+w34b.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'space' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w34b.check(LEAD)
 check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Bags = Unknown, older AllSet"
       and not any(is_kind(m, "K", "space") for _, m, _ in w34b.sent),
@@ -383,7 +383,7 @@ check(words(dd.slots[1]) == "0%" and words(dd.slots[2]) == "less than 5%" and wo
 check(not gb37.PR.ITEM_BY_NAME.durability.decode("unknown").known and words(w37.clients["Arin Lightbringer"].eval("{45, 50}")) == "90%",
       "durability: unknown, and your own exact value without about")
 w38 = World(party()[:3])
-w38.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'equipment' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+w38.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'equipment' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w38.check(LEAD)
 check(w38.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without equipment is not judged on durability")
 # Rounding: never 0% while something is left, never 100% while something is missing
@@ -614,7 +614,7 @@ check((reagent_count(w40c, LEAD, "Dax Ironfoot"), reagent_count(w40c, LEAD, "Eli
       and w40c.look(LEAD, "Dax Ironfoot") == "installed",
       "no ammo slot or spell book in the game: Unknown, not judged")
 w40d = World(reagent_party()[:2])
-w40d.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'reagents' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+w40d.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'reagents' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w40d.check(LEAD)
 check(w40d.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without reagents is not judged on them")
 

@@ -6,7 +6,6 @@
 local ADDON, ns = ...
 local PR = {}
 ns.PR = PR
-_G.AllSet = PR
 
 local function ReadVersion()
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata

@@ -1,11 +1,13 @@
--- Layer: shared
+-- Layer: tools
 -- The rules a screen must meet, in one place: `/allset selftest` applies them in the real game, the visual tests
 -- (tests/visual.py) in the fake client (Holger, 6 Dec 2026: until then the visual tests had their own copy in Python, and
 -- the two had drifted apart). Facts about a text or a bar only: they read nothing from the game and change nothing.
 local _, ns = ...
-local PR = ns.PR
+ns.Tests = {}           -- the self test's own names; AllSet's it reads through its interface, _G.AllSet
+local Tests = ns.Tests
+local Text = AllSet.Text
 
-local Plain = PR.PlainText
+local Plain = Text.PlainText
 
 -- A minus zero ("-0", "-0.0", "-0,00") not after a letter, digit or dot (a name such as "Item-0" is none)
 local function MinusZero(t)
@@ -22,7 +24,7 @@ end
 -- What is wrong with a text a player reads, or nil. names: the names the game gave (a quest's title: "What Comes
 -- Around..."), which AllSet shows as they are; the ellipsis rule is for AllSet's own words (CLAUDE.md), so they are left
 -- out of that one rule (Holger's run, 7 Dec 2026). A set { [name] = true }.
-function PR.TextFault(t, names)
+function Tests.TextFault(t, names)
     t = Plain(t)
     if MinusZero(t) then return "minus zero" end
     if t:find("%f[%a]nil%f[%A]") then return "nil" end
@@ -52,7 +54,7 @@ end
 -- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label". Anything else is nil:
 -- a bar the rules can't read, which `/allset selftest` and the visual tests count as a fault, so a new kind of bar comes
 -- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
-function PR.BarShare(text, hi, value)
+function Tests.BarShare(text, hi, value)
     local t = Plain(text)
     local free, total = t:match("^(%d+) / (%d+) free$")
     if free then return total + 0 > 0 and (total - free) / total or 0 end
@@ -66,9 +68,9 @@ function PR.BarShare(text, hi, value)
 end
 
 -- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar)
-function PR.BarFault(text, lo, hi, value, tail)
+function Tests.BarFault(text, lo, hi, value, tail)
     if not (text and lo and hi and value) or hi <= lo then return nil end
-    local want = PR.BarShare(text, hi, value)
+    local want = Tests.BarShare(text, hi, value)
     if want == "label" then return nil end
     if want == nil then return ("\"%s\": a bar the self test can't read"):format(Plain(text)) end
     local share = (value + (tail or 0) - lo) / (hi - lo)       -- a tail is part of the fill (the Quest log)

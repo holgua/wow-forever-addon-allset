@@ -4,14 +4,15 @@
 -- and Skips on their own, then the whole run as one selected text to copy (Ctrl+C). Opened when a run ends, made empty
 -- again when closed; the run itself is kept in AllSetSelfTest (SelfTest.lua).
 local _, ns = ...
-local PR = ns.PR
+local Tests = ns.Tests
+local Places = AllSet.Places
 
 local WIDTH, PAD, BOX_H, TITLE_H = 520, 14, 190, 30
 local STATUS = { pass = "Pass", fail = "Fail", skip = "Skipped" }
 local COLOUR = { pass = "|cff40ff40", fail = "|cffff4040", skip = "|cffaaaaaa" }
 
 -- The run as text to paste: the counts, what it ran on, every result in order, how long each step took
-function PR.SelfTestText(saved)
+function Tests.SelfTestText(saved)
     local c, h = saved.counts, saved.header or {}
     local lines = {
         ("AllSet self test: %d passed, %d failed, %d skipped"):format(c.pass, c.fail, c.skip),
@@ -50,7 +51,7 @@ local function Make()
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    PR.Mouse(f, { dragStart = function(self) self:StartMoving() end,
+    Places.Mouse(f, { dragStart = function(self) self:StartMoving() end,
                   dragStop = function(self) self:StopMovingOrSizing() end,
                   does = "drag", name = function() return "the self test's window" end })
     tinsert(UISpecialFrames, "AllSetSelfTestWindow")     -- Esc closes it
@@ -60,7 +61,7 @@ local function Make()
     f.title:SetText("AllSet self test")
     f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-    PR.Mouse(f.close, { click = function() f:Hide() end, does = "closes",
+    Places.Mouse(f.close, { click = function() f:Hide() end, does = "closes",
                         name = function() return "the self test's close button" end })
     f.counts = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     f.counts:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TITLE_H - 4)
@@ -70,7 +71,7 @@ local function Make()
     -- the whole run, selected: a multi-line edit box in a scroll frame
     f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     f.scroll:SetSize(WIDTH - 2 * PAD - 24, BOX_H)
-    PR.MouseScrollBar(f.scroll)
+    Places.MouseScrollBar(f.scroll)
     f.box = CreateFrame("EditBox", nil, f.scroll)
     f.box:SetMultiLine(true)
     f.box:SetAutoFocus(false)
@@ -111,7 +112,7 @@ local function Item(i)
 end
 
 -- Opens the window on a finished run (AllSetSelfTest's shape)
-function PR.ShowSelfTestResults(saved)
+function Tests.ShowSelfTestResults(saved)
     if not f then Make() end
     local c = saved.counts
     f.counts:SetText(("%s%d passed|r, %s%d failed|r, %s%d skipped|r"):format(COLOUR.pass, c.pass, COLOUR.fail, c.fail,
@@ -136,7 +137,7 @@ function PR.ShowSelfTestResults(saved)
     f.hint:ClearAllPoints()
     f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - BOX_H - 10)
     f:SetHeight(-y + BOX_H + 36)
-    f.text = PR.SelfTestText(saved)
+    f.text = Tests.SelfTestText(saved)
     f.box:SetText(f.text)
     f:Show()
     f.box:SetFocus()

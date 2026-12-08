@@ -259,7 +259,7 @@ check(len(g2.DEBUG_NODES(g2.AllSetChangelog.ScrollBox)) == 5, "changelog: its ow
 
 # Unit: the screen rule for a Lua value (ScreenChecks.lua) knows "the group table: a line" (the changelog's words) from
 # what tostring gives for a table or function
-TF = g.PR.TextFault
+TF = g.TESTS.TextFault
 check(TF("Cache shows the group table: a line per player") is None and TF("a function: of the window") is None
       and TF(w.clients[LEAD].eval("tostring({})")) == "a Lua value" and TF("function: 0x55d3c2a8") == "a Lua value"
       and TF("table: 000001AB2C3D4E5F") == "a Lua value",

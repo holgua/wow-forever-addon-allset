@@ -272,9 +272,9 @@ def run(ns):
         fs.GetRect = function() return l, b, wd + 300, h end
         local out = {}
         fs.GetStringWidth = function() return wd - 2 end
-        out[1] = #PR.TooltipDrawFaults(nil, "Probe")
+        out[1] = #TESTS.TooltipDrawFaults(nil, "Probe")
         fs.GetStringWidth = function() return wd + 100 end
-        out[2] = #PR.TooltipDrawFaults(nil, "Probe")
+        out[2] = #TESTS.TooltipDrawFaults(nil, "Probe")
         fs.GetRect, fs.GetStringWidth = real, nil
         GameTooltip:Hide()
         return out[1] .. "," .. (out[2] > 0 and "fault" or "none")
@@ -548,11 +548,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     def selftest(world=None, who=None, secs=40):
         world, who = world or w, who or LEAD
         gg = world.g(who)
-        gg.PR.selfTest = None
+        gg.TESTS.selfTest = None
         world.slash(who, "selftest")
         world.run(secs)
-        st = gg.PR.selfTest
-        out = list(gg.PR.SelfTestText(st).split("\n")) if st else []
+        st = gg.TESTS.selfTest
+        out = list(gg.TESTS.SelfTestText(st).split("\n")) if st else []
         print("\n".join(out)) if os.environ.get("SELFTEST_PRINT") else None
         return out
 
@@ -598,14 +598,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # alone replaced the group run's badges and chat line, whose screenshot files stayed unmatched)
     w.clients[LEAD].execute("""
         local prev, v = AllSetSelfTest, AllSetSelfTest.header.allset
-        local kept = PR.EarlierScreens(prev, { header = { allset = v }, screens = {} })
+        local kept = TESTS.EarlierScreens(prev, { header = { allset = v }, screens = {} })
         local n, withShot, pieces = 0, 0, 0
         for _, s in ipairs(prev.screens) do if s.shot and s.at and s.rect then withShot = withShot + 1 end end
         for _, s in ipairs(kept[1] and kept[1].screens or {}) do n = n + 1 if s.pieces then pieces = pieces + 1 end end
         EARLIER_TEST = { runs = #kept, n = n, withShot = withShot, pieces = pieces,
                          sameHeader = kept[1] and kept[1].header.allset == v,
-                         other = #PR.EarlierScreens(prev, { header = { allset = "9999-alpha" }, screens = {} }),
-                         full = #PR.EarlierScreens(prev, { header = { allset = v }, screens = prev.screens }) }
+                         other = #TESTS.EarlierScreens(prev, { header = { allset = "9999-alpha" }, screens = {} }),
+                         full = #TESTS.EarlierScreens(prev, { header = { allset = v }, screens = prev.screens }) }
     """)
     e = g.EARLIER_TEST
     ok(e.runs == 1 and e.n == e.withShot and e.n > 0 and e.pieces == 0 and e.sameHeader,
@@ -777,13 +777,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # The character window closed: it asks the player to open it (the one line in chat) and waits; opened, it looks at it
     g.CharacterFrame.Hide(g.CharacterFrame)
     n = len(g.PRINTS)
-    g.PR.selfTest = None
+    g.TESTS.selfTest = None
     w.slash(LEAD, "selftest")
     w.run(3)
     asked = [l for l in list(g.PRINTS.values())[n:] if "Open your character window (C)" in l]
     open_character()
     w.run(40)
-    out = list(g.PR.SelfTestText(g.PR.selfTest).split("\n"))
+    out = list(g.TESTS.SelfTestText(g.TESTS.selfTest).split("\n"))
     ok(asked and len(g.PRINTS) == n + 2 and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
        and counts(out)[1] == 0 and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset selftest: asks you to open the character window, waits, then checks it %r" % out[:1])
@@ -825,29 +825,29 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(len(g.PRINTS) == n_ + 1 and "No self-test in combat" in list(g.PRINTS.values())[-1], "/allset selftest: none in combat")
     g.COMBAT = False
     # A fight starting during the run stops it, with what it found so far
-    g.PR.selfTest = None
+    g.TESTS.selfTest = None
     w.slash(LEAD, "selftest")
     w.run(1)
     g.FIRE("PLAYER_REGEN_DISABLED")
     w.run(40)
-    out = list(g.PR.SelfTestText(g.PR.selfTest).split("\n")) if g.PR.selfTest else []
+    out = list(g.TESTS.SelfTestText(g.TESTS.selfTest).split("\n")) if g.TESTS.selfTest else []
     ok(any(l.startswith("Fail Stopped at ") and "a fight started" in l for l in out) and counts(out)[0] < 30,
        "/allset selftest: a fight during the run stops it, results so far kept %r" % fails(out))
     g.AllSetSelfTestWindow.Hide(g.AllSetSelfTestWindow)
     # The game blocking something of AllSet's during the run (taint) is a Fail that names it; another add-on's isn't
-    g.PR.selfTest = None
+    g.TESTS.selfTest = None
     w.slash(LEAD, "selftest")
     w.run(1)
     g.FIRE("ADDON_ACTION_BLOCKED", "AllSet", "CompactUnitFrame:Show()")
     g.FIRE("ADDON_ACTION_FORBIDDEN", "OtherAddOn", "CastSpellByName()")
     w.run(40)
-    out = list(g.PR.SelfTestText(g.PR.selfTest).split("\n"))
+    out = list(g.TESTS.SelfTestText(g.TESTS.selfTest).split("\n"))
     ok(any(l == "Fail Taint and blocked actions: CompactUnitFrame:Show(), ADDON_ACTION_BLOCKED" for l in out),
        "/allset selftest: AllSet's blocked action is a Fail naming it %s" % fails(out))
     # A step that stops with a Lua error says which step
-    c.execute("PR._MS = PR.MouseSweep; PR.MouseSweep = function() error('boom') end")
+    c.execute("TESTS._MS = TESTS.MouseSweep; TESTS.MouseSweep = function() error('boom') end")
     out = selftest()
-    c.execute("PR.MouseSweep = PR._MS")
+    c.execute("TESTS.MouseSweep = TESTS._MS")
     ok(any(l.startswith("Fail Talent window: stopped, ") and "boom" in l for l in out),
        "/allset selftest: a step's error names the step %s" % fails(out))
     # The texture check runs where the game knows its atlases: in the fake client only when a test gives it C_Texture
@@ -860,7 +860,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset selftest: checks every texture against the game's atlases %r" % [l for l in out if "texture" in l])
     g.AllSetSelfTestWindow.Hide(g.AllSetSelfTestWindow)
 
-    # Each Fail line of the screen checks, on a frame built to fail it (PR.CheckScreen: the checks the self test runs
+    # Each Fail line of the screen checks, on a frame built to fail it (TESTS.CheckScreen: the checks the self test runs
     # on every screen)
     c.execute("""
         local f = CreateFrame("Frame", nil, UIParent); f:SetSize(300, 200); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 10, -10)
@@ -877,7 +877,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local off = CreateFrame("Frame", nil, UIParent); off:SetSize(50, 50); off:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -40, 0)
         BUILT_FAULTS, BUILT_OFF = f, off
     """)
-    res = [(r.ok, r.text) for r in g.PR.CheckScreen("Built", g.BUILT_FAULTS).values()]
+    res = [(r.ok, r.text) for r in g.TESTS.CheckScreen("Built", g.BUILT_FAULTS).values()]
     bad = [t for okk, t in res if not okk]
     ok(any("minus zero in \"Speed -0.0\"" in t for t in bad), "screen checks: a minus zero is a Fail %r" % bad)
     ok(any("cut short, \"Over it\"" in t for t in bad), "screen checks: a text cut short is a Fail %r" % bad)
@@ -888,7 +888,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "screen checks: a bar not in its grade's colour is a Fail %r" % bad)
     ok(any("overlapping" in t and "\"Speed -0.0\" over \"Over it\"" in t and "two 30x30 frames" in t for t in bad),
        "screen checks: texts over texts and same-size frames over each other are a Fail %r" % bad)
-    res = [(r.ok, r.text) for r in g.PR.CheckScreen("Off", g.BUILT_OFF).values()]
+    res = [(r.ok, r.text) for r in g.TESTS.CheckScreen("Off", g.BUILT_OFF).values()]
     ok(("Off: not inside the screen" in [t for okk, t in res if not okk]), "screen checks: a window off the screen is a Fail")
 
     # Hovers and clicks (Mouse.lua): every frame that takes the mouse is on AllSet's list, reached at its centre, its
@@ -916,7 +916,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         PR.Mouse(tiny, { enter = function() end, tip = function() return false end, name = function() return "Tiny" end })
         BUILT_MOUSE = f
     """)
-    sw = g.PR.MouseSweep(g.BUILT_MOUSE)
+    sw = g.TESTS.MouseSweep(g.BUILT_MOUSE)
     faults = list(sw.faults.values())
     ok(any("a 40 x 20 Frame (UIParent.?.loose) takes the mouse but isn't on AllSet's list" in t for t in faults),
        "hovers and clicks: a frame that takes the mouse and isn't on the list is a fault naming its type, place and size %r"
@@ -981,7 +981,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         f.cutReset = function() GameTooltip.cutLine = nil end
         BUILT_TIPS = f
     """)
-    sw = g.PR.MouseSweep(g.BUILT_TIPS)
+    sw = g.TESTS.MouseSweep(g.BUILT_TIPS)
     g.GameTooltip.cutLine = None
     drawn = list(sw.drawFaults.values())
     ok(sw.drawn == 7, "tooltips drawn: each tooltip the sweep shows is measured (%d of 7)" % sw.drawn)
@@ -999,12 +999,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips drawn: a tooltip whose border is past the screen's edge but its text inside is no fault (the game "
        "keeps a clamped tooltip's box 6 px past the top, 7 Dec 2026) %r" % drawn)
 
-    # Tooltips agree (TooltipChecks.lua): each kind against a panel built by hand, as PR.TooltipAgreeFaults gets it
+    # Tooltips agree (TooltipChecks.lua): each kind against a panel built by hand, as TESTS.TooltipAgreeFaults gets it
     c.execute("""
         local G, B, T = PR.GRADE_BAR, PR.GRADE_TEXT, PR.GRADE_TEXT
         local function L(left, right, lc, rc) return { left = left, right = right, lc = lc, rc = rc } end
         local W = { 1, 1, 1 }
-        function AGREE(ctx) local out = {}; PR.TooltipAgreeFaults(ctx, "Built", out); return out end
+        function AGREE(ctx) local out = {}; TESTS.TooltipAgreeFaults(ctx, "Built", out); return out end
         local rows = { { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Buff food", text = "0 left", color = G.bad },
                        { key = "Bags", text = "12 / 36 free", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
                        { key = "Healing potions", text = "2 left", color = G.warn } }
@@ -1177,7 +1177,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass ") and "Equipment slots: 19 in the character window's frame" in l for l in lines0),
        "/allset selftest: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
 
-    _checks(screens, ok, g.PR)
+    _checks(screens, ok, g.TESTS)
     os.makedirs(OUT, exist_ok=True)
     try:
         commit = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h %s"], capture_output=True, text=True).stdout.strip()
@@ -1199,7 +1199,7 @@ def _cells(g):
 
 # --------------------------------------------------------------------------------------------------------------------
 # The checks on every screen
-# The text and bar rules are the add-on's own (ScreenChecks.lua: PR.TextFault, PR.BarFault), the ones `/allset selftest`
+# The text and bar rules are the add-on's own (ScreenChecks.lua: TESTS.TextFault, TESTS.BarFault), the ones `/allset selftest`
 # applies in the real game, so the two can't drift apart (Holger, 6 Dec 2026)
 
 
@@ -1220,14 +1220,14 @@ def _inside(a, b, slack=0.5):
     return a[0] >= b[0] - slack and a[1] >= b[1] - slack and a[2] <= b[2] + slack and a[3] <= b[3] + slack
 
 
-def _checks(screens, ok, PR):
+def _checks(screens, ok, TESTS):
     texts = sum(1 for s in screens for n in s["nodes"] if n["t"] == "text")
     bad = []
     for s in screens:
         for n in s["nodes"]:
             if n["t"] != "text":
                 continue
-            what = PR.TextFault(n["text"])
+            what = TESTS.TextFault(n["text"])
             if what:
                 bad.append("%s: %s in %r" % (s["id"], what, _plain(n["text"])))
             if n["text"].count("|c") < n["text"].count("|r"):
@@ -1247,7 +1247,7 @@ def _checks(screens, ok, PR):
                 continue
             n_bars += 1
             v, lo, hi = n.get("value") or 0, n.get("min") or 0, n["max"]
-            fault = PR.BarFault(label["text"], lo, hi, v, n.get("tail"))
+            fault = TESTS.BarFault(label["text"], lo, hi, v, n.get("tail"))
             if fault:
                 bad.append("%s: %s" % (s["id"], fault))
     ok(n_bars > 0 and not bad, "every bar is as full as the number on it says (%d bars) %s" % (n_bars, bad[:5]))

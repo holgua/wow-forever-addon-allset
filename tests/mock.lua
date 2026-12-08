@@ -145,7 +145,7 @@ function SHARED.GetChecked(self) return rawget(self, "checked") or false end
 local function Scale() return 1 end
 local function VertexColor(self) return rawget(self, "vr") or 1, rawget(self, "vg") or 1, rawget(self, "vb") or 1 end
 -- Strata and frame level as the game keeps them: a frame without its own takes its parent's strata, and a level one
--- above its parent's (PR.MouseSweep: which frame the pointer reaches, Holger, 6 Dec 2026)
+-- above its parent's (TESTS.MouseSweep: which frame the pointer reaches, Holger, 6 Dec 2026)
 local function SetFrameStrata(self, s) self.strata = s end
 local function GetFrameStrata(self)
     local x = self
@@ -616,7 +616,7 @@ function GameTooltip:AddDoubleLine(l, rt, lr, lg, lb, r, g, b)
 end
 -- The game's item tooltip: which item it was asked for (the bag window's slots)
 -- The game's tooltip lines as font strings (GameTooltipTextLeft1 and on, a double line's right half in
--- GameTooltipTextRight1 and on): what PR.MouseSweep reads
+-- GameTooltipTextRight1 and on): what TESTS.MouseSweep reads
 function GameTooltip:NumLines() return #self.lines end
 -- Their colours (a double line's left half its own), and in the visual tests their place on screen, where the tooltip
 -- was laid out beside its owner when shown (VISUAL_TOOLTIP_SHOW, tests/visual.lua): what the tooltip checks read
@@ -1512,7 +1512,8 @@ for _, f in ipairs(files) do
     local chunk = BYTECODE and BYTECODE[f] and assert(loadstring(BYTECODE[f])) or assert(loadfile(ADDON_DIR .. "/" .. f))
     chunk("AllSet", ns)
 end
-PR = ns.PR
+PR = ns.PR         -- the tests' handle on AllSet's own table (in the game PR is private; _G.AllSet is its interface)
+TESTS = ns.Tests   -- the self test's own names
 -- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDetailsPanel, COUNT.PaintMark
 -- (one badge worked out and painted again)
 COUNT = {}

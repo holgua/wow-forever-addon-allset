@@ -12,7 +12,9 @@
 -- Every run takes a screenshot of each screen (the game's Screenshots folder), its window kept open until the game took it.
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local _, ns = ...
-local PR = ns.PR
+local Tests = ns.Tests
+local Checks, Data, Network, Performance = AllSet.Checks, AllSet.Data, AllSet.Network, AllSet.Performance
+local Places, Players, Session, Text, Windows = AllSet.Places, AllSet.Players, AllSet.Session, AllSet.Text, AllSet.Windows
 
 local run                 -- the run in progress, nil between runs (state lives here, made fresh by every run)
 local STEP_LIMIT = 3      -- seconds a step waits for what it needs, unless it says otherwise
@@ -22,7 +24,7 @@ local WAIT_FOR_WINDOW = 20
 local function Report(ok, text) run.results[#run.results + 1] = { status = ok and "pass" or "fail", text = text } end
 local function Skip(text) run.results[#run.results + 1] = { status = "skip", text = text } end
 
-local Rect = PR.ScreenRect
+local Rect = Places.ScreenRect
 local function Overlap(a, b, slack)
     return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
 end
@@ -30,8 +32,8 @@ local function Inside(a, b, slack)
     return a[1] >= b[1] - slack and a[2] >= b[2] - slack and a[3] <= b[3] + slack and a[4] <= b[4] + slack
 end
 local function Visible(o) return o and o.IsVisible and o:IsVisible() end
-local Secret = PR.Secret
-local Plain = PR.PlainText
+local Secret = Text.Secret
+local Plain = Text.PlainText
 
 -- Every shown frame and region below a frame
 local function Walk(frame, onFrame, onRegion)
@@ -124,7 +126,7 @@ local function CheckFrame(name, frame, report)
             if t and not Secret(t) and t ~= "" then
                 texts[#texts + 1] = r
                 -- prose (a changelog paragraph) may quote "-0%" or "nil" on purpose: only cut short counts there
-                local fault = not r.prose and PR.TextFault(t)
+                local fault = not r.prose and Tests.TextFault(t)
                 if fault then textFaults[#textFaults + 1] = ("%s in \"%s\""):format(fault, Plain(t)) end
                 if r.IsTruncated then
                     canCut = true
@@ -146,7 +148,7 @@ local function CheckFrame(name, frame, report)
         local lo, hi = b:GetMinMaxValues()
         local v = b:GetValue()
         if text and text ~= "" and not Secret(v) then
-            local fault = PR.BarFault(text, lo, hi, v, b.tailPart)
+            local fault = Tests.BarFault(text, lo, hi, v, b.tailPart)
             if fault then barFaults[#barFaults + 1] = fault end
         end
         -- drawn in the colour the panel gave it (its grade, Grades.lua)
@@ -227,7 +229,7 @@ local function CheckFrame(name, frame, report)
 end
 
 -- The same checks on any frame, for the tests: { { ok = true or false, text = ... } }
-function PR.CheckScreen(name, frame)
+function Tests.CheckScreen(name, frame)
     local out = {}
     CheckFrame(name, frame, function(ok, text) out[#out + 1] = { ok = ok and true or false, text = text } end)
     return out
@@ -238,7 +240,7 @@ end
 local AGREE_LINES = 10
 local function N(n, one, many) return ("%d %s"):format(n, n == 1 and one or many) end
 local function CheckMouse(name, frame, opts)
-    local res = PR.MouseSweep(frame, opts)
+    local res = Tests.MouseSweep(frame, opts)
     if #res.faults == 0 then
         Report(true, ("%s: %s, each reached; %s, %s"):format(name,
             N(res.n, "place that takes the mouse", "places that take the mouse"), N(res.tips, "tooltip", "tooltips"),
@@ -274,9 +276,9 @@ Step({ name = "Badges", check = function()
     -- one on every group member's group frame, inside it, right below its role icon, taking no mouse input
     if not (IsInGroup and IsInGroup()) then return Skip("Badges: not in a group") end
     local n, bad, frames = 0, {}, {}
-    for guid in PR.EachPlayer() do
-        local b = PR.BadgeFor and PR.BadgeFor(guid)
-        local who = PR.Get(guid, "game.name") or guid
+    for guid in Players.EachPlayer() do
+        local b = Windows.BadgeFor and Windows.BadgeFor(guid)
+        local who = Players.Get(guid, "game.name") or guid
         if not Visible(b) then
             bad[#bad + 1] = ("%s has none"):format(who)
         else
@@ -299,7 +301,7 @@ end })
 -- Framerate and network (Holger, 7 Dec 2026): what this client reads, so a run tells whether the game gives them (the
 -- names, a secret value in combat), the background cap, and how many samples counted or were skipped
 Step({ name = "Framerate and network", check = function()
-    local r = PR.PerfReport and PR.PerfReport()
+    local r = Performance.PerfReport and Performance.PerfReport()
     if not r then return Skip("Framerate and network: not measured") end
     if not (r.hasFps and r.hasMs) then
         return Report(false, ("Framerate and network: the game has no %s"):format(
@@ -321,8 +323,8 @@ Step({ name = "Framerate and network", check = function()
 end })
 
 Step({ name = "Minimap button", check = function()
-    local b = PR.MinimapButton and PR.MinimapButton()
-    if PR.Setting("minimapHidden") then return Skip("Minimap button: hidden") end
+    local b = Windows.MinimapButton and Windows.MinimapButton()
+    if Session.Setting("minimapHidden") then return Skip("Minimap button: hidden") end
     if not Visible(b) then return Report(false, "Minimap button: not shown") end
     local rb, rm = Rect(b), Rect(Minimap)
     if not (rb and rm) then return Report(false, "Minimap button: no place on screen") end
@@ -340,7 +342,7 @@ end })
 Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
     prepare = function()
         if CharacterFrame and not CharacterFrame:IsShown() then
-            PR.Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
+            Text.Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
                 :format(WAIT_FOR_WINDOW))
         end
     end,
@@ -351,8 +353,8 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
         -- AllSet's side tab: shown, below the last of the game's side tabs (Forever's are Frames, not Buttons: until
         -- 0.79-alpha this check looked for Buttons and said "0 side tabs found"), touching none of them; with none, on
         -- the window's right edge
-        local tab = PR.CharacterTab and PR.CharacterTab()
-        local tabs = PR.CharacterSideTabs and PR.CharacterSideTabs(CharacterFrame) or {}
+        local tab = Windows.CharacterTab and Windows.CharacterTab()
+        local tabs = Windows.CharacterSideTabs and Windows.CharacterSideTabs(CharacterFrame) or {}
         local last, rt, rw = tabs[#tabs], Rect(tab), Rect(CharacterFrame)
         if not (Visible(tab) and rt) then
             Report(false, ("Character window: AllSet's side tab not shown (%d side tabs found)"):format(#tabs))
@@ -400,18 +402,18 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
 -- The readiness phrase where it shows (Holger, 7 Dec 2026): the details panel's header for this player, the same words
 -- in their badge's tooltip and, for yourself, the minimap button's ("You are ready to go")
 local function Phrases(guid, who)
-    local f = PR.detailsPanel
+    local f = Windows.detailsPanel
     local header = f and f.sub3 and f.sub3:IsShown() and Plain(f.sub3:GetText() or "") or ""
     if header == "" then return end
     local places, bad = { "the panel header" }, {}
-    local badge = PR.BadgeTooltipLines and PR.BadgeTooltipLines(guid)
+    local badge = Checks.BadgeTooltipLines and Checks.BadgeTooltipLines(guid)
     badge = badge and badge[1] and Plain(badge[1][1] or "")
     if badge then
         places[#places + 1] = "the badge tooltip"
         if badge ~= header then bad[#bad + 1] = ("the badge tooltip \"%s\""):format(badge) end
     end
-    if guid == PR.myGUID and PR.ShowTooltip and GameTooltip then
-        PR.ShowTooltip(UIParent, "ANCHOR_CURSOR", true)          -- the minimap button's hover, your readiness tooltip
+    if guid == Session.myGUID and Windows.ShowTooltip and GameTooltip then
+        Windows.ShowTooltip(UIParent, "ANCHOR_CURSOR", true)          -- the minimap button's hover, your readiness tooltip
         local mm = Plain(_G.GameTooltipTextLeft1 and _G.GameTooltipTextLeft1:GetText() or "")
         GameTooltip:Hide()
         places[#places + 1] = "the minimap tooltip"
@@ -422,22 +424,22 @@ local function Phrases(guid, who)
 end
 
 Step({ name = "Details panel",
-    prepare = function() PR.ShowOwnDetailsPanel(); PR.RefreshDetailsPanel() end,
-    ready = function() return Visible(PR.detailsPanel) end,
+    prepare = function() Windows.ShowOwnDetailsPanel(); Windows.RefreshDetailsPanel() end,
+    ready = function() return Visible(Windows.detailsPanel) end,
     timeout = function() Report(false, "Details panel: didn't open") end,
     check = function()
-        local f = PR.detailsPanel
+        local f = Windows.detailsPanel
         CheckFrame("Details panel", f)
         -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
         -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's
         -- slot atlas (0.75 to 0.90-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
-        if PR.DollFrameSource and PR.GAME_SLOT then
-            local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(PR.GEAR_SLOT_ATLAS) and true
+        if Windows.DollFrameSource and Data.GAME_SLOT then
+            local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(Data.GEAR_SLOT_ATLAS) and true
             local grey, n = {}, 0
             for slot = 1, 19 do
-                local source = PR.DollFrameSource(slot)
+                local source = Windows.DollFrameSource(slot)
                 if source ~= "retail" then n = n + 1
-                elseif atlas or _G[PR.GAME_SLOT[slot]] then grey[#grey + 1] = PR.SlotName(slot) end
+                elseif atlas or _G[Data.GAME_SLOT[slot]] then grey[#grey + 1] = Players.SlotName(slot) end
             end
             if #grey > 0 then
                 Report(false, ("Equipment slots: %d in the grey retail frame, not the character window's: %s")
@@ -449,10 +451,10 @@ Step({ name = "Details panel",
             end
         end
         -- Weapon skills: every class starts with a weapon, so knowing none means the game doesn't know the proficiency
-        -- spells AllSet reads (Classic's IDs, PR.WEAPON_SKILLS)
-        local me = PR.myGUID
-        local row = me and PR.Row(me, "weaponSkills")
-        local have, total = PR.WeaponSkillCounts(PR.Get(me, "game.classFile"), row)
+        -- spells AllSet reads (Classic's IDs, AllSet's weapon skills in GameData.lua)
+        local me = Session.myGUID
+        local row = me and Players.Row(me, "weaponSkills")
+        local have, total = Checks.WeaponSkillCounts(Players.Get(me, "game.classFile"), row)
         if not (row and row.known) then
             Report(false, "Weapon skills: the game didn't say which weapons you know")
         elseif not have then
@@ -463,7 +465,7 @@ Step({ name = "Details panel",
         end
         Screen("Details panel", f)
         CheckMouse("Details panel", f)
-        Phrases(PR.myGUID, "you")
+        Phrases(Session.myGUID, "you")
     end })
 
 -- The 3D character: never hidden for a moment while the panel redraws (the game reloads it: a black frame). The panel
@@ -477,7 +479,7 @@ local function Model(frame)
 end
 Step({ name = "3D character", limit = REDRAWS * 0.3 + 2,
     prepare = function()
-        local f = PR.detailsPanel
+        local f = Windows.detailsPanel
         run.model = Model(f)
         if not run.model then return end
         run.hides, run.redraws = 0, 0
@@ -508,11 +510,11 @@ Step({ name = "3D character", limit = REDRAWS * 0.3 + 2,
 
 -- The bag window, as a click on your Bags row opens it
 Step({ name = "Bag window",
-    prepare = function() if PR.ToggleBagWindow and PR.detailsPanel.guid then PR.ToggleBagWindow("") end end,
-    ready = function() return Visible(PR.bagWindow) end,
+    prepare = function() if Windows.ToggleBagWindow and Windows.detailsPanel.guid then Windows.ToggleBagWindow("") end end,
+    ready = function() return Visible(Windows.bagWindow) end,
     timeout = function() Report(false, "Bag window: didn't open") end,
     check = function()
-        local f, panel = PR.bagWindow, PR.detailsPanel
+        local f, panel = Windows.bagWindow, Windows.detailsPanel
         CheckFrame("Bag window", f)
         local rb, rp = Rect(f), Rect(panel)
         local ok = rb and rp and not Overlap(rb, rp, 1)
@@ -539,36 +541,36 @@ local function TalentFaults(row)
     return nil, n
 end
 Step({ name = "Talent trees", check = function()
-    local me = PR.myGUID
-    local fault, n = TalentFaults(me and PR.Row(me, "talents"))
+    local me = Session.myGUID
+    local fault, n = TalentFaults(me and Players.Row(me, "talents"))
     Report(not fault, fault and ("Talent trees: " .. fault)
-        or ("Talent trees: %d tabs, %d talents read from the game"):format(#PR.Row(me, "talents").trees, n))
+        or ("Talent trees: %d tabs, %d talents read from the game"):format(#Players.Row(me, "talents").trees, n))
 end })
 
 -- The talent window, as a click on your Unspent talent points row opens it; then, for each other class in the group
 -- whose trees are here, whether this client's game has their talents' icons
 Step({ name = "Talent window",
-    prepare = function() if PR.ToggleTalentWindow and PR.detailsPanel.guid then PR.ToggleTalentWindow() end end,
-    ready = function() return Visible(PR.talentWindow) end,
+    prepare = function() if Windows.ToggleTalentWindow and Windows.detailsPanel.guid then Windows.ToggleTalentWindow() end end,
+    ready = function() return Visible(Windows.talentWindow) end,
     timeout = function() Report(false, "Talent window: didn't open") end,
     check = function()
-        local f, panel = PR.talentWindow, PR.detailsPanel
+        local f, panel = Windows.talentWindow, Windows.detailsPanel
         CheckFrame("Talent window", f)
         local rt, rp = Rect(f), Rect(panel)
         local ok = rt and rp and not Overlap(rt, rp, 1)
         Report(ok, ok and "Talent window: beside the details panel" or "Talent window: over the details panel")
         Screen("Talent window", f)
         CheckMouse("Talent window", f)
-        local me = PR.myGUID
-        local myClass = me and PR.Get(me, "game.classFile")
+        local me = Session.myGUID
+        local myClass = me and Players.Get(me, "game.classFile")
         local done, any = {}, false
-        for guid in PR.EachPlayer() do
-            local class = PR.Get(guid, "game.classFile")
-            local row = guid ~= me and PR.Row(guid, "talents")
+        for guid in Players.EachPlayer() do
+            local class = Players.Get(guid, "game.classFile")
+            local row = guid ~= me and Players.Row(guid, "talents")
             if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
                 done[class], any = true, true
-                PR.RefreshSpellIcons(guid)
-                local icons, have, total = PR.Get(guid, "game.spellIcons"), 0, 0
+                Windows.RefreshSpellIcons(guid)
+                local icons, have, total = Players.Get(guid, "game.spellIcons"), 0, 0
                 for _, tree in ipairs(row.trees) do
                     for _, t in ipairs(tree.talents) do
                         total = total + 1
@@ -577,8 +579,8 @@ Step({ name = "Talent window",
                 end
                 Report(have == total, ("Talent icons of another class (%s): %d of %d"):format(class, have, total))
                 -- 8 Dec 2026: each tab named in this client's language from its IDs; the owner's word where it can't
-                PR.RefreshTalentNames(guid)
-                local names, named = PR.Get(guid, "game.talentNames"), 0
+                Windows.RefreshTalentNames(guid)
+                local names, named = Players.Get(guid, "game.talentNames"), 0
                 for _, tree in ipairs(row.trees) do
                     if names and tree.groupID and names[tree.groupID] then named = named + 1 end
                 end
@@ -588,7 +590,7 @@ Step({ name = "Talent window",
         end
         if not any then Skip("Talent icons of another class: no other class's trees here") end
     end,
-    after = function() PR.HideDetailsPanel() end })
+    after = function() Windows.HideDetailsPanel() end })
 
 -- Every other player's details panel (Holger, 7 Dec 2026): its tooltips drawn right and saying what the panel shows
 -- (TooltipChecks.lua), hovered only, and the readiness phrase where it shows. The lists a tooltip fetches on hover
@@ -598,25 +600,25 @@ local ON_HOVER, ON_HOVER_LIMIT = { "foodList", "bagList" }, 5
 local function Others()
     local out = {}
     if not (IsInGroup and IsInGroup()) then return out end
-    for guid in PR.EachPlayer() do
-        if guid ~= PR.myGUID and PR.BadgeFor and PR.BadgeFor(guid) then out[#out + 1] = guid end
+    for guid in Players.EachPlayer() do
+        if guid ~= Session.myGUID and Windows.BadgeFor and Windows.BadgeFor(guid) then out[#out + 1] = guid end
     end
-    table.sort(out, function(a, b) return (PR.Get(a, "game.name") or a) < (PR.Get(b, "game.name") or b) end)
+    table.sort(out, function(a, b) return (Players.Get(a, "game.name") or a) < (Players.Get(b, "game.name") or b) end)
     return out
 end
 local function WithAllSet(guid)
-    local look = PR.Look(guid)
+    local look = Checks.Look(guid)
     return look == "installed" or look == "notready"
 end
 local function OthersCheck()
     local others = Others()
     if #others == 0 then return Skip("Other players' panels: not in a group") end
     for _, guid in ipairs(others) do
-        local who = PR.Get(guid, "game.name") or guid
-        PR.ShowDetailsPanel(guid)
-        PR.RefreshDetailsPanel()
-        if Visible(PR.detailsPanel) then
-            CheckMouse(who .. "'s panel", PR.detailsPanel, { noClicks = true })
+        local who = Players.Get(guid, "game.name") or guid
+        Windows.ShowDetailsPanel(guid)
+        Windows.RefreshDetailsPanel()
+        if Visible(Windows.detailsPanel) then
+            CheckMouse(who .. "'s panel", Windows.detailsPanel, { noClicks = true })
             Phrases(guid, who)
         else
             Report(false, ("%s's panel: didn't open"):format(who))
@@ -626,7 +628,7 @@ end
 Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
     prepare = function()
         for _, guid in ipairs(Others()) do
-            if WithAllSet(guid) then for _, item in ipairs(ON_HOVER) do PR.AskOnDemand(guid, item) end end
+            if WithAllSet(guid) then for _, item in ipairs(ON_HOVER) do Network.AskOnDemand(guid, item) end end
         end
     end,
     ready = function()
@@ -634,7 +636,7 @@ Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
             if WithAllSet(guid) then
                 -- the newest list, not only the last one held (223-alpha: the check ran with an hour-old bag list)
                 for _, item in ipairs(ON_HOVER) do
-                    if not PR.Row(guid, item) or PR.RowStatus(guid, item) == "pending" then return false end
+                    if not Players.Row(guid, item) or Players.RowStatus(guid, item) == "pending" then return false end
                 end
             end
         end
@@ -642,7 +644,7 @@ Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
     end,
     timeout = OthersCheck,
     check = OthersCheck,
-    after = function() PR.HideDetailsPanel() end })
+    after = function() Windows.HideDetailsPanel() end })
 
 -- The hovers the CurseForge gallery shows (Holger, 8 Dec 2026: every card's screenshot comes from the self test, and a
 -- card that names a screen no step takes fails curseforge_tests): your details panel with one tooltip up, the screenshot
@@ -650,21 +652,21 @@ Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
 local function ListedFrame(root, wanted)
     local found
     Walk(root, function(f)
-        local spec = not found and PR.mouseListed[f]
+        local spec = not found and Places.mouseListed[f]
         if spec and spec.name and Visible(f) then
             local ok, n = pcall(spec.name, f)
-            if ok and n and PR.PlainText(n) == wanted then found = f end
+            if ok and n and Text.PlainText(n) == wanted then found = f end
         end
     end, function() end)
     return found
 end
 local function HoverStep(name, find)
     Step({ name = name,
-        prepare = function() PR.ShowOwnDetailsPanel(); PR.RefreshDetailsPanel() end,
-        ready = function() return Visible(PR.detailsPanel) end,
+        prepare = function() Windows.ShowOwnDetailsPanel(); Windows.RefreshDetailsPanel() end,
+        ready = function() return Visible(Windows.detailsPanel) end,
         timeout = function() Skip(("%s: your details panel didn't open"):format(name)) end,
         check = function()
-            local f = find(PR.detailsPanel)
+            local f = find(Windows.detailsPanel)
             local enter = f and f:GetScript("OnEnter")
             if not (enter and GameTooltip) then return Skip(("%s: nothing to point at on your panel"):format(name)) end
             GameTooltip:Hide()
@@ -673,7 +675,7 @@ local function HoverStep(name, find)
             if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == f) then
                 return Report(false, ("%s: no tooltip"):format(name))
             end
-            Screen(name, PR.detailsPanel, { GameTooltip })
+            Screen(name, Windows.detailsPanel, { GameTooltip })
             -- a line of its own (210-alpha self test, 8 Dec 2026: the step ran, took its screenshot and said nothing)
             Report(true, ("%s: its tooltip shown, in one screenshot with your panel"):format(name))
         end,
@@ -683,7 +685,7 @@ local function HoverStep(name, find)
             local leave = f and f:GetScript("OnLeave")
             if leave then pcall(leave, f) end
             if GameTooltip then GameTooltip:Hide() end
-            PR.HideDetailsPanel()
+            Windows.HideDetailsPanel()
         end })
 end
 HoverStep("Readiness hover", function(p) return Visible(p.sub3Hover) and p.sub3Hover end)
@@ -692,23 +694,23 @@ HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") 
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 Step({ name = "Changelog window",
     prepare = function()
-        local f = PR.changelogWindow
+        local f = Windows.changelogWindow
         run.changelogWas = f:IsShown()
-        if not f:IsShown() then PR.ShowChangelog() end
+        if not f:IsShown() then Windows.ShowChangelog() end
     end,
-    ready = function() return Visible(PR.changelogWindow) end,
+    ready = function() return Visible(Windows.changelogWindow) end,
     timeout = function() Report(false, "Changelog window: didn't open") end,
     check = function()
-        CheckFrame("Changelog window", PR.changelogWindow)
-        Screen("Changelog window", PR.changelogWindow)
-        CheckMouse("Changelog window", PR.changelogWindow)
+        CheckFrame("Changelog window", Windows.changelogWindow)
+        Screen("Changelog window", Windows.changelogWindow)
+        CheckMouse("Changelog window", Windows.changelogWindow)
     end })
 
 -- Its stages (6 Dec 2026): the game's header, only the newest open, a click on its header closes and opens it again,
 -- and with every stage open the list scrolls to the last change. Each waits for the list, which the game lays out
 -- again on its next frame. The window is left as it was: the stages as on opening, closed if it was closed.
 local function ChangelogStages()
-    local box = PR.changelogWindow.ScrollBox
+    local box = Windows.changelogWindow.ScrollBox
     local dp = box and box:GetDataProvider()
     return dp and dp:GetRootNode():GetNodes() or {}, box
 end
@@ -735,7 +737,7 @@ end
 
 Step({ name = "Changelog stages",
     check = function()
-        local f = PR.changelogWindow
+        local f = Windows.changelogWindow
         Report(f.gameHeader, f.gameHeader and "Changelog stages: the game's header (Statistics tab)"
             or "Changelog stages: the plain header, the game has no StatisticsHeaderTemplate")
         local stages = ChangelogStages()
@@ -781,7 +783,7 @@ Step({ name = "Changelog scrolled",
     timeout = function() Report(false, "Changelog scrolled: the last change didn't come into view with every stage open") end,
     check = function()
         if not run.clLast then return Skip("Changelog scrolled: no changelog") end
-        local f = PR.changelogWindow
+        local f = Windows.changelogWindow
         local rl, rb = Rect(ChangeOf(run.clLast)), Rect(f.ScrollBox)
         local inView = rl and rb and Inside(rl, rb, 1)
         local bar = f.ScrollBar:IsVisible() and true or false
@@ -794,7 +796,7 @@ Step({ name = "Changelog scrolled",
         CheckFrame("Changelog window, scrolled", f)
     end,
     after = function()
-        if run.changelogWas then PR.RefreshChangelog() else PR.HideChangelog() end
+        if run.changelogWas then Windows.RefreshChangelog() else Windows.HideChangelog() end
         run.changelogWas, run.clStage, run.clLast, run.clScrolled = nil, nil, nil, nil
     end })
 
@@ -818,12 +820,12 @@ end
 -- in the chat frame. Only in a group: alone it says so and takes none.
 Step({ name = "Chat line", limit = 10,
     prepare = function()
-        if not (PR.GroupChannel and PR.GroupChannel()) then run.chatSkip = "you are alone, run it again in a group" return end
-        PR.StartCheck(false)
+        if not (Session.GroupChannel and Session.GroupChannel()) then run.chatSkip = "you are alone, run it again in a group" return end
+        Session.StartCheck(false)
     end,
     ready = function()
         if run.chatSkip then return true end
-        local c = PR.check
+        local c = Session.check
         return c and c.done and not c.auto and not c.shared and true or false
     end,
     timeout = function() Skip("Chat line: no /allset check finished within 10 s (another check was running?)") end,
@@ -833,7 +835,8 @@ Step({ name = "Chat line", limit = 10,
             run.chatSkip = nil
             return
         end
-        Report(PR.last ~= nil, PR.last and "Chat line: the /allset check is in the chat frame" or "Chat line: no result of the check")
+        local last = Session.last
+        Report(last ~= nil, last and "Chat line: the /allset check is in the chat frame" or "Chat line: no result of the check")
         if DEFAULT_CHAT_FRAME then Screen("Chat", DEFAULT_CHAT_FRAME) end
     end })
 
@@ -895,7 +898,7 @@ Step({ name = "Probes", limit = 5,
         -- 8 Dec 2026: the spells row travels by spell ID, each client names the spells in its own language. Does the
         -- trainer give spell IDs (C_TooltipInfo.GetTrainerService), and how many of the last visit's spells have one?
         Probe("C_TooltipInfo.GetTrainerService", C_TooltipInfo and C_TooltipInfo.GetTrainerService and "yes" or "no")
-        local visit = (PR.Setting("trainer") or {})[PR.myGUID or ""]
+        local visit = (Session.Setting("trainer") or {})[Session.myGUID or ""]
         local withID, all = 0, 0
         for _, sp in ipairs(visit and visit.spells or {}) do
             all = all + 1
@@ -909,7 +912,7 @@ local function Header()
     local h = {}
     local version, build, _, interface
     if GetBuildInfo then version, build, _, interface = GetBuildInfo() end
-    h.allset = PR.VERSION or "?"
+    h.allset = AllSet.Version or "?"
     h.client = version and ("%s (%s), interface %s"):format(tostring(version), tostring(build), tostring(interface)) or "?"
     h.locale = GetLocale and GetLocale() or "?"
     local scale = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
@@ -921,9 +924,9 @@ local function Header()
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
     h.group = n == 0 and "alone" or (IsInRaid and IsInRaid() and ("raid of %d"):format(n) or ("party of %d"):format(n))
     -- Alone, and before any panel was opened, the cache doesn't hold you yet: read yourself first (found 6 Dec 2026: "Level ? ?")
-    if PR.RefreshSelf then PR.RefreshSelf() end
-    local class = PR.myGUID and PR.Get(PR.myGUID, "game.class")
-    local level = PR.myGUID and PR.Get(PR.myGUID, "game.level")
+    if Session.RefreshSelf then Session.RefreshSelf() end
+    local class = Session.myGUID and Players.Get(Session.myGUID, "game.class")
+    local level = Session.myGUID and Players.Get(Session.myGUID, "game.level")
     h.character = ("Level %s %s"):format(tostring(level or "?"), tostring(class or "?"))
     h.date = date and date("%Y-%m-%d %H:%M:%S") or ""
     h.started = time and time() or 0
@@ -934,7 +937,7 @@ end
 local watch = CreateFrame("Frame")
 watch:SetScript("OnEvent", function(_, event, addon, what)
     if not run then return end
-    if event == "PLAYER_REGEN_DISABLED" then return PR.SelfTestStop("a fight started") end
+    if event == "PLAYER_REGEN_DISABLED" then return Tests.SelfTestStop("a fight started") end
     if event == "SCREENSHOT_SUCCEEDED" or event == "SCREENSHOT_FAILED" then
         if event == "SCREENSHOT_FAILED" then run.shotsFailed = (run.shotsFailed or 0) + 1 end
         run.shotPending = nil
@@ -953,7 +956,7 @@ local SHOT_LIMIT = 3      -- seconds a step waits for its screenshot
 -- Only of the same version's number (a screen of older code isn't the UI now), and a screen the new run took wins.
 local EARLIER_MAX = 3
 local function Number(v) return tostring(v or ""):match("^(%d+)") end
-function PR.EarlierScreens(prev, now)
+function Tests.EarlierScreens(prev, now)
     local out = {}
     if type(prev) ~= "table" or type(prev.header) ~= "table" or not now.header
         or Number(prev.header.allset) ~= Number(now.header.allset) then return out end
@@ -995,26 +998,26 @@ local function Finish(stopped)
     run.counts = counts
     local saved = { format = 1, header = run.header, results = run.results, counts = counts, times = run.times,
                     screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
-                    sync = PR.SyncReport(), character = PR.CharacterFingerprint() }
-    saved.earlier = PR.EarlierScreens(AllSetSelfTest, saved)
+                    sync = Tests.SyncReport(), character = Tests.CharacterFingerprint() }
+    saved.earlier = Tests.EarlierScreens(AllSetSelfTest, saved)
     AllSetSelfTest = saved
-    PR.selfTest = saved
+    Tests.selfTest = saved
     run = nil
-    if PR.ShowSelfTestResults then PR.ShowSelfTestResults(saved) end
+    if Tests.ShowSelfTestResults then Tests.ShowSelfTestResults(saved) end
 end
 
 -- Stops the run in progress (a fight started), keeping what it found
-function PR.SelfTestStop(why) if run then Finish(why) end end
+function Tests.SelfTestStop(why) if run then Finish(why) end end
 
 local function Clock() return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0 end
 
-function PR.SelfTest()
-    if run then return PR.Print("The self-test is still running.") end
+function Tests.SelfTest()
+    if run then return Text.Print("The self-test is still running.") end
     if InCombatLockdown and InCombatLockdown() then
-        return PR.Print("No self-test in combat: it opens windows. Try again after the fight.")
+        return Text.Print("No self-test in combat: it opens windows. Try again after the fight.")
     end
-    run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (PR.selfTestWatched or {}) }
-    PR.selfTestWatched = run.watched
+    run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}) }
+    Tests.selfTestWatched = run.watched
     run.shots = 0
     run.header = Header()
     for _, e in ipairs(WATCHED) do watch:RegisterEvent(e) end

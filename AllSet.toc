@@ -19,9 +19,8 @@ Messages.lua
 Settings.lua
 Roster.lua
 Core.lua
-ScreenChecks.lua
 Mouse.lua
-TooltipChecks.lua
+Tooltips.lua
 AddOns.lua
 GameData.lua
 Talents.lua
@@ -54,6 +53,10 @@ ChangelogWindow.lua
 DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
+Interface.lua
+ScreenChecks.lua
+MouseSweep.lua
+TooltipChecks.lua
 SyncReport.lua
 CharacterFingerprint.lua
 SelfTest.lua

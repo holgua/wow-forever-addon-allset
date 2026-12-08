@@ -1286,7 +1286,7 @@ check([_g.PR.PotionAmount(x, w) for x, w in (("restores 90 to 150 mana and 112 t
       "potions: the amount of one resource is the range right before its word (a Rejuvenation Potion names two)")
 # PR.FoodFit (Rules.lua) for a health potion: amount, the player's maximum health and level, the potion's required level
 _fit_lua = w47b.clients[LEAD].eval("""function(amount, max, level, required)
-    local why, share = AllSet.FoodFit({ potion = true, health = true, amount = amount, level = required }, level, max, nil)
+    local why, share = PR.FoodFit({ potion = true, health = true, amount = amount, level = required }, level, max, nil)
     return { why, share }
 end""")
 _fit = lambda *a: (lambda t: [t[1], t[2]])(_fit_lua(*a))
@@ -1425,8 +1425,8 @@ check("Players in sync = 3 of 5" in cache, "tooltips: lists not fetched don't co
 # An AllSet without the lists: Unknown, older AllSet
 w47c = World(tips_party())
 w47c.clients["Borin Stonehand"].execute(
-    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].onDemand then table.remove(AllSet.ITEMS, i) end end; "
-    "AllSet.IndexItems()")
+    "for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].onDemand then table.remove(PR.ITEMS, i) end end; "
+    "PR.IndexItems()")
 w47c.check(LEAD)
 g47c = w47c.g(LEAD)
 g47c.TICK()
@@ -1581,8 +1581,8 @@ check(not g47d.DEBUG_BAGS().shown, "bag window: closing the details panel closes
 # An AllSet without the row: Unknown, older AllSet
 w47e = World(tips_party())
 w47e.clients["Borin Stonehand"].execute(
-    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'bagContents' then "
-    "table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+    "for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'bagContents' then "
+    "table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w47e.check(LEAD)
 g47e = w47e.g(LEAD)
 g47e.TICK()
@@ -1818,8 +1818,8 @@ check(list(d.cells.values())[0].icon.tex == 900000 + 12282, "talent window: draw
 # An AllSet without the row
 w47k = World(talents_party())
 w47k.clients["Borin Stonehand"].execute(
-    "for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'talents' then "
-    "table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+    "for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'talents' then "
+    "table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w47k.check(LEAD)
 g47k = w47k.g(LEAD)
 g47k.TICK()

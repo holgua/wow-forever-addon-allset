@@ -1,5 +1,4 @@
 -- Test code only: loaded by tests/harness.py after the add-on, never shipped.
-local PR = AllSet
 
 -- LOAD_CHARACTER(guid, key, literal, source): one line of a character fingerprint (CharacterFingerprint.lua, saved by
 -- /allset selftest) put into this client's cache, as the network or the game would have: a shared row with its
