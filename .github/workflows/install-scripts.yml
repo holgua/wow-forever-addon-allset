@@ -5,7 +5,7 @@
 # Linux first (Holger, 7 Dec 2026: "Do on linux whatever we can. Run on mac and win only the minimum"). Every run
 # checks all three scripts on Linux machines: the Linux script, the macOS script with bash, and the Windows script's
 # PowerShell part with pwsh. That is all of each script's logic and takes about a minute. Real macOS and Windows
-# machines run only when started by hand (before every beta or stable version, see docs/RELEASING.md; Holger,
+# machines run only when started by hand (before every stable version, see docs/RELEASING.md; Holger,
 # 8 Dec 2026: no longer on a change to the scripts): only they check the macOS paths (/Applications, /Volumes), the BSD tools (curl,
 # unzip, mktemp, pgrep), macOS's bash 3.2, cmd.exe starting the script, icacls and drive letters. Until 7 Dec 2026
 # the macOS and Windows jobs ran after every release too: about 13 minutes each on a Mac, often waiting for a free one.

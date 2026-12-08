@@ -7,7 +7,7 @@ screenshot on the right, in the page's style (curseforge/cards/common.css). Its 
 group). --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
 
 Run:  python scripts/curseforge_cards.py --played AllSet.lua VERSION
-          whether the last self test ran on VERSION's code (193-alpha's run counts for 193-beta and 193): exit 0 or 1
+          whether the last self test ran on VERSION's code (193-alpha's run counts for 193): exit 0 or 1
       python scripts/curseforge_cards.py --needed AllSet.lua NAMES.txt
           which of the screenshots named in NAMES.txt (one file name per line, as device_list_dir lists the game's
           Screenshots folder) the last run took: stage only those
@@ -109,7 +109,7 @@ def needed(saved_path, names):
 
 def played(saved_path, version):
     """(ok, message): was the last /allset selftest run in saved_path run on version's code? The number decides:
-    a run on 193-alpha counts for 193-beta and 193, the same code promoted (Holger, 7 Dec 2026)."""
+    a run on 193-alpha counts for 193, the same code promoted (Holger, 7 Dec 2026)."""
     import re
     import selftest_report as sr
     run = sr.read_saved(saved_path).get("AllSetSelfTest")

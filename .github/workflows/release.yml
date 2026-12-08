@@ -1,8 +1,9 @@
 # Releases AllSet automatically. Versions are one number, one higher with every release, with the phase as a label
-# (Holger, 5 Dec 2026): 125-alpha, 126-alpha, 140-beta, 150. The number never starts again, so alphas, betas and
-# stable versions take turns on one count (150, 151-alpha, 154-beta, 156). The tag is just the version.
-# The label is the CurseForge file type: "alpha" an alpha file, "beta" a beta file, none a release file that every
-# player gets. Until 5 Dec 2026 versions were 0.N-alpha; the count goes on from them (0.130-alpha, then 131-alpha).
+# (Holger, 5 Dec 2026): 125-alpha, 126-alpha, 150. The number never starts again, so alphas and stable versions
+# take turns on one count (150, 151-alpha, 152-alpha, 152). The tag is just the version. Two stages, alpha and stable
+# (Holger, 8 Dec 2026: the beta stage was dropped).
+# The label is the CurseForge file type: "alpha" an alpha file, none a release file that every player gets.
+# Until 5 Dec 2026 versions were 0.N-alpha; the count goes on from them (0.130-alpha, then 131-alpha).
 # scripts/version.py has the rules.
 #
 # 1. A push to main that changes the add-on (Lua, .toc, .pkgmeta or this file) runs the "version" job on main as
@@ -16,9 +17,9 @@
 #    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
 #    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
 #
-# A beta or a stable version is a version Holger played, promoted (Holger, 7 Dec 2026): Actions → Release → Run
-# workflow on main, phase "beta" or "stable", and the version played (198-alpha, or 198-beta for a stable version).
-# It keeps the number and changes only the label: 198-alpha becomes 198-beta, then 198, the same code three times.
+# A stable version is an alpha Holger played, promoted (Holger, 7 Dec 2026; straight from the alpha since 8 Dec 2026):
+# Actions → Release → Run workflow on main, phase "stable", and the version played (198-alpha). It keeps the number
+# and drops the label: 198-alpha becomes 198, the same code twice.
 # It is refused when a newer version is out (play that one: nobody is ever "updated" to older code) and when main's
 # add-on files differ from the version played (an alpha still on its way). Its changelog says it is the same as the
 # version played.
@@ -41,12 +42,12 @@ on:
   workflow_dispatch:
     inputs:
       phase:
-        description: "alpha (the default, as for every merge: main's next version), beta or stable (promotes the version below)"
+        description: "alpha (the default, as for every merge: main's next version) or stable (promotes the version below)"
         type: choice
-        options: [alpha, beta, stable]
+        options: [alpha, stable]
         default: alpha
       version:
-        description: "For beta or stable: the version you played, such as 198-alpha (or 198-beta for a stable version)"
+        description: "For stable: the alpha you played, such as 198-alpha"
         type: string
         default: ""
 
@@ -65,7 +66,7 @@ jobs:
       actions: write    # start the release run on the new tag
     concurrency:
       # One numbering at a time per kind. GitHub keeps one waiting run per group and cancels the one waiting before
-      # it, so a beta or stable run made by hand has a group of its own: a merge arriving meanwhile can't cancel it.
+      # it, so a stable run made by hand has a group of its own: a merge arriving meanwhile can't cancel it.
       # Two runs in different groups that pick the same number collide on the atomic push below; the later one starts
       # a new run, which takes the next number.
       group: release-version-${{ github.event_name == 'workflow_dispatch' && inputs.phase != 'alpha' && 'by-hand' || 'merge' }}
@@ -209,8 +210,8 @@ jobs:
 
       - name: Check the tag is a version number
         run: |
-          if ! [[ "$GITHUB_REF_NAME" =~ ^(0\.)?[0-9]+(-(alpha|beta))?$ ]]; then
-            echo "::error::$GITHUB_REF_NAME is not a version such as 125-alpha, 140-beta or 150."
+          if ! [[ "$GITHUB_REF_NAME" =~ ^(0\.)?[0-9]+(-alpha)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version such as 125-alpha or 150."
             exit 1
           fi
 

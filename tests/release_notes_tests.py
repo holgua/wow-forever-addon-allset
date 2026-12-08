@@ -33,12 +33,11 @@ check(new == "# AllSet\n\n## 0.94-alpha\n\n- A one.\n- A two.\n- B.\n\n## 0.93-a
       "marker, and keeps the rest: %r" % new)
 check(rn.release(LOG, [], "0.94-alpha").startswith("# AllSet\n\n## 0.94-alpha\n\n- No change for players.\n\n## 0.93-alpha"),
       "release notes: a release without fragments says so under its version")
-check(rn.release(LOG, [], "94-beta", "0.93-alpha").startswith("# AllSet\n\n## 94-beta\n\n- The same as 0.93-alpha, now as a beta.\n\n## 0.93-alpha")
-      and "- The same as 94-beta, now as a stable version.\n" in rn.release(LOG, [], "95", "94-beta"),
-      "release notes: a beta or stable version promoted with no fragment says which version it is the same as")
-check(rn.release(LOG, [], "0.93-beta", "0.93-alpha").startswith("# AllSet\n\n## 0.93-beta\n\n- The same as 0.93-alpha, now as a beta.\n\n## 0.93-alpha"),
-      "release notes: a version promoted under the same number (198-alpha to 198-beta) gets a heading of its own on top")
-check(rn.release(LOG, [("1-a.md", GOOD)], "94-beta", "0.93-alpha").startswith("# AllSet\n\n## 94-beta\n\n- **Bag window.**"),
+check(rn.release(LOG, [], "94", "0.93-alpha").startswith("# AllSet\n\n## 94\n\n- The same as 0.93-alpha, now as a stable version.\n\n## 0.93-alpha"),
+      "release notes: a stable version promoted with no fragment says which alpha it is the same as")
+check(rn.release(LOG, [], "93", "0.93-alpha").startswith("# AllSet\n\n## 93\n\n- The same as 0.93-alpha, now as a stable version.\n\n## 0.93-alpha"),
+      "release notes: a version promoted under the same number (198-alpha to 198) gets a heading of its own on top")
+check(rn.release(LOG, [("1-a.md", GOOD)], "94", "0.93-alpha").startswith("# AllSet\n\n## 94\n\n- **Bag window.**"),
       "release notes: a promoted version with fragments lists them, not the \"same as\" line")
 check(rn.release(LOG, [("1-a.md", "- New.\n\nNotes: reread\n")], "0.93-alpha")
       == "# AllSet\n\n## 0.93-alpha\n\n- Old line.\n- New.\n\n## 0.92-alpha\n\n- Older line.\n",
@@ -47,22 +46,22 @@ check(rn.release("# AllSet\n", [("1-a.md", GOOD)], "0.1-alpha") == "# AllSet\n\n
       "release notes: the first version in an empty CHANGELOG.md")
 
 # A promotion that never shipped (204-beta, 7 Dec 2026: tagged, then its release run failed) is taken out again
-_PROMO = "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204-beta\n\n- The same as 204-alpha, now as a beta.\n\n## 204-alpha\n\n- Four.\n"
-check(rn.unship(_PROMO, "204-beta") == "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204-alpha\n\n- Four.\n",
+_PROMO = "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204\n\n- The same as 204-alpha, now as a stable version.\n\n## 204-alpha\n\n- Four.\n"
+check(rn.unship(_PROMO, "204") == "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204-alpha\n\n- Four.\n",
       "release notes: unship takes a promoted version that never shipped out of the changelog, the rest kept")
 check(rn.unship(rn.release(LOG, [], "94", "0.93-alpha"), "94") == LOG,
       "release notes: unship takes out a stable version promoted on top, leaving the changelog as before it")
-for _v, _why in (("204-alpha", "an alpha"), ("203-beta", "a version not in the changelog")):
+for _v, _why in (("204-alpha", "an alpha"), ("203", "a version not in the changelog"), ("204-beta", "a beta (none since 8 Dec 2026)")):
     try:
         rn.unship(_PROMO, _v)
         check(False, "release notes: unship refuses %s" % _why)
     except ValueError:
         check(True, "release notes: unship refuses %s" % _why)
 try:
-    rn.unship(rn.release(LOG, [("1-a.md", GOOD)], "94-beta", "0.93-alpha"), "94-beta")
-    check(False, "release notes: unship refuses a beta with changes of its own")
+    rn.unship(rn.release(LOG, [("1-a.md", GOOD)], "94", "0.93-alpha"), "94")
+    check(False, "release notes: unship refuses a stable version with changes of its own")
 except ValueError:
-    check(True, "release notes: unship refuses a beta with changes of its own")
+    check(True, "release notes: unship refuses a stable version with changes of its own")
 
 # The fragments waiting in changes/ now follow the format (the release refuses to run otherwise)
 _dir = os.path.join(REPO, "changes")
