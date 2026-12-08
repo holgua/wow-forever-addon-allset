@@ -260,3 +260,19 @@ with tempfile.TemporaryDirectory() as tmp:
     check(sorted(os.listdir(os.path.join(shots_dir, sr.TIDY))) == ["2026-1203_100000", "2026-1206_201500"]
           and os.path.exists(os.path.join(home, "WoWScrnShot_120626_201504.jpg")),
           "selftest report: --tidy --delete keeps the last two runs %r" % os.listdir(os.path.join(shots_dir, sr.TIDY)))
+
+# --names: which of the game's screenshots (as a folder listing names them) the run took, to copy only those
+check(sr.run_names(RUN, ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_010126_101010.jpg", "notes.txt", ""])
+      == ["WoWScrnShot_120626_201504.jpg"],
+      "selftest report: --names picks the run's own screenshots out of a folder listing")
+with tempfile.TemporaryDirectory() as tmp:
+    _sv = os.path.join(tmp, "AllSet-Tests.lua")
+    with open(_sv, "w") as f:
+        f.write(text)
+    with open(os.path.join(tmp, "names.txt"), "w") as f:
+        f.write("WoWScrnShot_120626_201504.jpg\nWoWScrnShot_010126_101010.jpg\n")
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = sr.main([_sv, "--names", os.path.join(tmp, "names.txt")])
+    check(rc == 0 and out.getvalue() == "WoWScrnShot_120626_201504.jpg\n",
+          "selftest report: --names prints the run's screenshots, one per line %r" % out.getvalue())

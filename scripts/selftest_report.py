@@ -17,6 +17,8 @@ Run:  python scripts/selftest_report.py <WoW Forever folder, or AllSet-Tests.lua
       --fake    the fake client's run, written by `python tests/run_tests.py screens` (default:
                 tests/visual/out/selftest.json); left out of the report when it isn't there
       --zip     only pack AllSet-Tests.lua and the run's screenshots into one zip to upload, no report
+      --names   NAMES.txt: print which of the screenshot file names listed in it (one per line, as the game's
+                Screenshots folder lists them) the run took, to copy only those from Holger's computer
       --tidy    move the run's screenshots into Screenshots/AllSet-Tests/<date of the run>/ and list the older runs' folders
                 beyond the last two; with --delete, delete those (only once Holger allowed deletion on his computer)
 Needs pillow for the screenshots (pip install pillow); without it the report has no cut screenshots.
@@ -585,6 +587,12 @@ def run_files(run, shots_dir):
     return [f for _, m in match_all(run, shot_files(shots_dir)) for f in m.values()]
 
 
+def run_names(run, names):
+    """Which of the listed screenshot file names the run (and the earlier runs it carries) took, by their base names"""
+    listed = [os.path.basename(n.strip()) for n in names if n.strip()]
+    return sorted({os.path.basename(f) for _, m in match_all(run, listed) for f in m.values()})
+
+
 def tidy(run, shots_dir, delete=False, keep=KEEP):
     """Moves the run's screenshots (and those of the earlier runs it carries) into Screenshots/AllSet-Tests/<run's date>/;
     returns (the folder, the runs' folders beyond the last `keep`, deleted when `delete`). An add-on can't delete files,
@@ -622,6 +630,7 @@ def main(argv=None):
     ap.add_argument("--out", default="selftest-report")
     ap.add_argument("--fake", default=os.path.join(REPO, "tests", "visual", "out", "selftest.json"))
     ap.add_argument("--zip", action="store_true")
+    ap.add_argument("--names")
     ap.add_argument("--tidy", action="store_true")
     ap.add_argument("--delete", action="store_true")
     a = ap.parse_args(argv)
@@ -634,6 +643,10 @@ def main(argv=None):
         print("%s holds no self test run: run /allset-tests, then /reload" % path)
         return 1
     shots_dir = shots_folder(path)
+    if a.names:
+        with open(a.names, encoding="utf-8") as f:
+            print("\n".join(run_names(run, f.read().splitlines())))
+        return 0
     if a.zip:
         print(pack(path, run, shots_dir, a.out))
         return 0
