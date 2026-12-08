@@ -80,6 +80,7 @@ There are no libraries. Players are matched by GUID.
 - **No ellipsis.** Never cut text short. Long names, labels and values wrap; long chat lists go over several lines (each group chat line at most 255 characters). "Checking..." is a progress marker, not truncation.
 - **No redundancy.** Every piece of information appears once per chat line and once per panel category.
 - **Precision.** Every value is precise and every label says exactly what it is: "Location: Westfall (within 40 yd)", "Status: Offline for 28 min", "Drink 4 (min. 10)".
+- **Keys always in the same place.** A label, its key or its column sits in the same place on every panel, tooltip and chat line, for every player (project instructions, moved here 8 Dec 2026).
 - **Helpful and actionable.** Show information only if it changes what the leader does. Not shown: versions, update/query/inspect times, portrait, race, guild, spec. Agreed exceptions: an item's tooltip shows its item level (Holger, 3 Dec 2026); the changelog window (`/allset changelog`) is by version (Holger, 6 Dec 2026).
 - **There is no debug panel** (removed 6 Dec 2026, Holger: "i dont need the UI for cache and network"). Versions, times and fingerprints go into the sync report `/allset selftest` saves (`SyncReport.lua`), text for the developer, never on screen; facts only, no rule results.
 - **For an experienced leader.** No fixing advice, no explanations of add-on behaviour in the panel. Agreed exception: how Condition is worked out, the grey line in an item's tooltip and the charts on Shift (Holger, 3 and 4 Dec 2026).
