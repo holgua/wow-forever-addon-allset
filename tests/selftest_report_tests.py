@@ -167,3 +167,96 @@ with tempfile.TemporaryDirectory() as tmp:
     with contextlib.redirect_stdout(io.StringIO()):
         check(sr.main([tmp, "--out", os.path.join(tmp, "out")]) == 1 and sr.main([os.path.join(tmp, "none")]) == 1,
               "selftest report: no run saved, or no AllSet-Tests.lua, is said and stops")
+
+# For a design review (Holger, 8 Dec 2026): every screenshot cut at full size and named by its screen, a hover's place
+# outlined on a copy (the game's screenshot stays clean), the grid and rhythm measured from the saved boxes, the
+# screenshots taken at the wrong moment named, old runs tidied away
+check(sr.screen_id({"name": "Details panel hover", "kind": "Bag slot #", "state": "yours, warn"})
+      == "details-panel-hover-bag-slot-n-yours-warn"
+      and sr.screen_id({"name": "Details panel click", "kind": "Bags", "state": "yours, warn", "phase": "after"})
+      == "details-panel-click-bags-yours-warn-after",
+      "selftest report: a screenshot's file is named by its screen, kind, state and phase")
+HOVER = {"name": "Details panel hover", "kind": "Bags", "state": "yours, warn", "shot": 1, "at": 1000004,
+         "rect": [100, 200, 500, 800], "place": [120, 700, 300, 712], "seen": True,
+         "pieces": ["Frame|300,600,480,712||TOOLTIP|1||", "FontString|310,690,470,705|ARTWORK|TOOLTIP|1||Bags"]}
+try:
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as tmp:
+        shot = os.path.join(tmp, "WoWScrnShot_120626_201504.jpg")
+        im = Image.new("RGB", (3200, 1800), (10, 20, 30))
+        im.paste((200, 180, 40), (300, 300, 900, 500))
+        im.save(shot, quality=100)
+        blank = os.path.join(tmp, "WoWScrnShot_120626_201505.png")
+        Image.new("RGB", (3200, 1800), (0, 0, 0)).save(blank)
+        run = dict(RUN, screens=[HOVER, dict(RUN["screens"][0], shot=2, at=1000005)])
+        done, empty = sr.review_shots([(run, {0: shot, 1: blank})], os.path.join(tmp, "screens"))
+        names = sorted(os.listdir(os.path.join(tmp, "screens")))
+        with Image.open(os.path.join(tmp, "screens", done[0][1])) as a, \
+                Image.open(os.path.join(tmp, "screens", done[0][2])) as b:
+            size, clean, lined = a.size, a.getpixel((40, 174)), b.getpixel((38, 174))
+        # the place 120..300 x 700..712 on the 400 x 600 screen, twice the size: x 40..400, y 176..200 in the crop
+        check(names == ["001-details-panel-hover-bags-yours-warn-outline.png", "001-details-panel-hover-bags-yours-warn.png",
+                        "002-details-panel.png"] and size == (800, 1200) and lined == sr.OUTLINE and clean != sr.OUTLINE
+              and done[1][2] is None,
+              "selftest report: each screenshot cut at full size, named by its screen; a hover's place outlined on a "
+              "copy only %r %r %r" % (names, lined, clean))
+        check([s["name"] for s, _ in empty] == ["Details panel"],
+              "selftest report: a screenshot with nothing on it (one colour) is named %r" % [s["name"] for s, _ in empty])
+        txt = sr.measurements_text(run, done, sr.wrong_moment(dict(run, screens=[dict(HOVER, seen=False)])) + empty)
+        check("== Details panel hover Bags yours, warn: 001-details-panel-hover-bags-yours-warn.png, "
+              "001-details-panel-hover-bags-yours-warn-outline.png" in txt
+              and "== Taken at the wrong moment" in txt
+              and "Details panel hover Bags yours, warn: its window or tooltip was gone when the game took it" in txt
+              and "Details panel: nothing drawn on its screenshot" in txt,
+              "selftest report: the measurements name each screen's files, and the screenshots taken at the wrong "
+              "moment or with nothing on them:\n%s" % txt)
+except ImportError:
+    check(sr.review_shots([(RUN, {0: "x.jpg"})], "/nonexistent") == ([], []),
+          "selftest report: without pillow, no review copies and nothing fails")
+check(sr.wrong_moment(dict(RUN, screens=[HOVER, dict(HOVER, seen=False), dict(HOVER, seen=None)])) ==
+      [(dict(HOVER, seen=False), "its window or tooltip was gone when the game took it")],
+      "selftest report: a screenshot whose window or tooltip was gone when the game took it is named; one the self "
+      "test didn't watch isn't")
+
+# The grid and rhythm a reviewer reads: a panel 300 wide, keys at left 10, values at left 150, one key 2 units off, rows
+# every 20 units but one at 22
+PANEL = {"name": "Details panel", "rect": [100, 100, 400, 400], "pieces": ["Frame|100,100,400,400||MEDIUM|1||"]}
+for k, top in enumerate((380, 360, 340, 318, 298)):
+    x = 112 if k == 2 else 110
+    PANEL["pieces"] += ["FontString|%d,%d,200,%d|OVERLAY|MEDIUM|2||Key %d" % (x, top - 12, top, k),
+                        "FontString|250,%d,390,%d|OVERLAY|MEDIUM|2||Value %d" % (top - 12, top, k)]
+m = sr.measure(PANEL)
+check(m["size"] == [300, 300] and m["left"] == [(150, 5), (10, 4)] and m["right"] == [(100, 5), (290, 5)]
+      and m["rhythm"] == {150: [20, 20, 22, 20], 10: [20, 42, 20]} and m["steps"] == [(20, 5)]
+      and [(o["piece"], o["side"], o["off"]) for o in m["near"]] == [("Key 2", "left", 2)],
+      "selftest report: a screen's shared edges, its rows' steps and a piece 2 units off a shared edge, measured %r" % m)
+check(sr.measure({"name": "x"}) is None and sr.measure({"name": "x", "rect": [0, 0, 10, 10], "pieces": []})["left"] == [],
+      "selftest report: a screen without a place or pieces measures nothing")
+_t = sr.measurements_text({"screens": [PANEL]})
+check("left edges shared: 150 (5 pieces), 10 (4 pieces)" in _t and "rows at left 150, steps: 20 20 22 20" in _t
+      and "row steps shared: 20 (5 times)" in _t
+      and "near a shared edge: 'Key 2', left edge at 12, +2 from 10" in _t,
+      "selftest report: the measurements as text:\n%s" % _t)
+
+# Tidy: the run's screenshots into Screenshots/AllSet-Tests/<date>/, the last two runs kept, older ones deleted only
+# with --delete; the player's own screenshots left alone
+with tempfile.TemporaryDirectory() as tmp:
+    shots_dir = os.path.join(tmp, "Screenshots")
+    for d in ("2026-1201_100000", "2026-1202_100000", "2026-1203_100000"):
+        os.makedirs(os.path.join(shots_dir, sr.TIDY, d))
+    for n in ("WoWScrnShot_120626_201504.jpg", "WoWScrnShot_010126_101010.jpg"):
+        open(os.path.join(shots_dir, n), "w").close()
+    home, old = sr.tidy(RUN, shots_dir)
+    check(os.path.basename(home) == "2026-1206_201500"
+          and os.listdir(home) == ["WoWScrnShot_120626_201504.jpg"]
+          and sorted(os.listdir(shots_dir)) == [sr.TIDY, "WoWScrnShot_010126_101010.jpg"]
+          and [os.path.basename(d) for d in old] == ["2026-1201_100000", "2026-1202_100000"]
+          and len(os.listdir(os.path.join(shots_dir, sr.TIDY))) == 4,
+          "selftest report: --tidy moves the run's screenshots into its dated folder, names the runs beyond the last "
+          "two and deletes nothing %r" % [home, old])
+    check(sr.run_files(RUN, shots_dir) == [os.path.join(home, "WoWScrnShot_120626_201504.jpg")],
+          "selftest report: a tidied run's screenshots are still found")
+    home, old = sr.tidy(RUN, shots_dir, delete=True)
+    check(sorted(os.listdir(os.path.join(shots_dir, sr.TIDY))) == ["2026-1203_100000", "2026-1206_201500"]
+          and os.path.exists(os.path.join(home, "WoWScrnShot_120626_201504.jpg")),
+          "selftest report: --tidy --delete keeps the last two runs %r" % os.listdir(os.path.join(shots_dir, sr.TIDY)))

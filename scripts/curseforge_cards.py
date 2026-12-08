@@ -60,7 +60,7 @@ p.lead{margin-top:30px}
 """ % (e(css_path), e(card["kicker"]), e(card["headline"]), e(card["lead"]), e(shot_path))
 
 
-def screen_crops(where, out_dir):
+def screen_crops(where, out_dir, screens=None):
     """{screen name: cut screenshot} from the last /allset-tests run in a WoW Forever folder"""
     import selftest_report as sr
     path = sr.find_saved(where)
@@ -69,11 +69,12 @@ def screen_crops(where, out_dir):
     run = sr.read_saved(path).get("AllSetTests")
     if not isinstance(run, dict):
         raise SystemExit("%s holds no self test run: run /allset-tests, then /reload" % path)
-    shots = sr.shots_folder(path)
-    files = [os.path.join(shots, f) for f in os.listdir(shots) if sr.SHOT_NAME.search(f)] if shots else []
+    files = sr.shot_files(sr.shots_folder(path))
     names = {}
-    # the run and the screens it carries from earlier runs (a run alone keeps the group run's badges and chat line)
+    # the run and the screens it carries from earlier runs (a run alone keeps the group run's badges and chat line);
+    # only the cards' screens are cut (a run takes 80 to 120 screenshots since 8 Dec 2026)
     for n, (sub, matched) in enumerate(sr.match_all(run, files)):
+        matched = {i: f for i, f in matched.items() if screens is None or sub["screens"][i].get("name") in screens}
         crops = sr.crop_shots(sub, matched, out_dir, "shot%d" % n)
         for i, name in crops.items():
             screen = sub["screens"][i].get("name")
@@ -100,14 +101,16 @@ def plan(gallery, crops, manual, only=None):
     return todo, missing
 
 
-def needed(saved_path, names):
-    """The screenshot file names the run in saved_path took, out of names (only the base names count)"""
+def needed(saved_path, names, screens=None):
+    """The screenshot file names the run in saved_path took, out of names (only the base names count); with screens,
+    only those of the screens so named (the cards' own, out of the 80 to 120 a run takes since 8 Dec 2026)"""
     import selftest_report as sr
     run = sr.read_saved(saved_path).get("AllSetTests")
     if not isinstance(run, dict):
         return []
     listed = [n.strip() for n in names if n.strip()]
-    return sorted({os.path.basename(f) for _, m in sr.match_all(run, listed) for f in m.values()})
+    return sorted({os.path.basename(f) for sub, m in sr.match_all(run, listed) for i, f in m.items()
+                   if screens is None or sub["screens"][i].get("name") in screens})
 
 
 def played(saved_path, version):
@@ -154,14 +157,15 @@ def main(argv=None):
         ok, message = played(*a.played)
         print(message)
         return 0 if ok else 1
-    if a.needed:
-        with open(a.needed[1], encoding="utf-8") as f:
-            print("\n".join(needed(a.needed[0], f.read().splitlines())))
-        return 0
     with open(os.path.join(CF, "gallery.json"), encoding="utf-8") as f:
         gallery = json.load(f)
+    shots = {g["card"]["shot"] for g in gallery if g.get("card")}
+    if a.needed:
+        with open(a.needed[1], encoding="utf-8") as f:
+            print("\n".join(needed(a.needed[0], f.read().splitlines(), shots)))
+        return 0
     work = tempfile.mkdtemp(prefix="allset-cards-")
-    crops = screen_crops(a.run, work) if a.run else {}
+    crops = screen_crops(a.run, work, shots) if a.run else {}
     manual = {}
     for arg in a.shot:
         try:

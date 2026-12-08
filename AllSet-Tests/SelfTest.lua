@@ -11,8 +11,9 @@
 -- Each result is Pass, Fail or Skipped (a step that couldn't look: the character window not opened, not in a group).
 -- The last run is kept in the saved variable AllSetTests (AllSet-Tests.lua), written by the game on the next /reload or
 -- logout, with each screen's place and every piece drawn on it (scripts/selftest_report.py compares them with the fake
--- client's). Every run takes a screenshot of each screen (the game's Screenshots folder), its window kept open until the
--- game took it.
+-- client's). Every run takes a screenshot of each screen on the screen list (Screens.lua) and of each kind of hover and
+-- click (Holger, 8 Dec 2026: "selftest only makes the screenshots - all of them"; the design review judges them), the
+-- game's Screenshots folder, its window kept open until the game took it.
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local ADDON, ns = ...
 local Tests = ns.Tests
@@ -77,8 +78,19 @@ end
 
 -- A screenshot of the screen just checked (every run, Holger, 6 Dec 2026: "it simply always runs"), and the screen's
 -- place, for the saved run
--- also: frames whose place is added to the screen's (a tooltip beside its window, every group frame), for the card
-local function Screen(name, frame, also)
+-- also: frames whose place is added to the screen's (a tooltip beside its window, every group frame, the windows a
+-- click opened). extra (the hovers and clicks, MouseShots below): group, kind, state, phase ("before" or "after" a
+-- click), place (the frame that takes the mouse: its box is saved, for the report's outline on a review copy; the
+-- screenshot stays clean, Holger, 8 Dec 2026), tip (the tooltip it shows: its pieces are saved, not the window's again),
+-- noPieces (a click's "before": the window's pieces are its screen's)
+local function UI(r)
+    -- in the UI's own units, like the header's uiSize: Rect gives them times the effective scale (found 6 Dec 2026:
+    -- at UI scale 0.64 the panel was cut out at 0.64 of its place)
+    local k = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+    if not k or k <= 0 then k = 1 end
+    return { Round(r[1] / k), Round(r[2] / k), Round(r[3] / k), Round(r[4] / k) }
+end
+local function Screen(name, frame, also, extra)
     -- one screenshot per step (a step's screens are all open at once); the step's window stays open until the game
     -- says the picture is taken (SCREENSHOT_SUCCEEDED, in game 6 Dec 2026: shots taken while the next step closed the
     -- window caught nothing of AllSet's, and the game dropped those taken within the same second)
@@ -98,15 +110,19 @@ local function Screen(name, frame, also)
         end
     end
     local s = { name = name, shot = shot, at = time and time() or 0 }
-    if r then
-        -- in the UI's own units, like the header's uiSize: Rect gives them times the effective scale (found 6 Dec 2026:
-        -- at UI scale 0.64 the panel was cut out at 0.64 of its place)
-        local k = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
-        if not k or k <= 0 then k = 1 end
-        s.rect = { Round(r[1] / k), Round(r[2] / k), Round(r[3] / k), Round(r[4] / k) }
+    if r then s.rect = UI(r) end
+    extra = extra or {}
+    s.group, s.kind, s.state, s.phase = extra.group, extra.kind, extra.state, extra.phase
+    local place = extra.place and Rect(extra.place)
+    if place then s.place = UI(place) end
+    -- what must still be shown when the game takes the picture (SCREENSHOT_SUCCEEDED): seen, for the report
+    if shot then
+        local w = run.shotWatch[shot] or {}
+        w[#w + 1] = { s = s, frame = frame, tipOf = extra.tip and extra.place or nil }
+        run.shotWatch[shot] = w
     end
     s.pieces = {}
-    Walk(frame, function(f)
+    Walk(extra.tip and GameTooltip or (not extra.noPieces and frame), function(f)
         local p = Piece(f, f.IsObjectType and f:IsObjectType("StatusBar") and "StatusBar" or "Frame")
         if p then s.pieces[#s.pieces + 1] = p end
     end, function(r2)
@@ -114,6 +130,18 @@ local function Screen(name, frame, also)
         local p = Piece(r2, kind)
         if p then s.pieces[#s.pieces + 1] = p end
     end)
+    -- the tooltip's lines, where the game keeps them outside its frame's regions
+    if extra.tip then
+        local have = {}
+        for _, p in ipairs(s.pieces) do have[p] = true end
+        for i = 1, GameTooltip.NumLines and GameTooltip:NumLines() or 0 do
+            for _, side in ipairs({ "Left", "Right" }) do
+                local fs = _G["GameTooltipText" .. side .. i]
+                local p = Visible(fs) and Piece(fs, "FontString")
+                if p and not have[p] then s.pieces[#s.pieces + 1] = p; have[p] = true end
+            end
+        end
+    end
     run.screens[#run.screens + 1] = s
 end
 
@@ -273,6 +301,155 @@ local function CheckMouse(name, frame, opts)
     end
 end
 
+-- Steps queued by a step's check, run right after it, before its after() (a window's hovers and clicks, each other
+-- player's panel): one screenshot each
+local function Queue(sub)
+    sub.sub = true
+    run.queue = run.queue or {}
+    run.queue[#run.queue + 1] = sub
+end
+
+-- Every hover and click as a screenshot (Holger, 8 Dec 2026: "interactions are covered by screenshots too"): one per
+-- kind of place and state, the first time the run meets that pair (one bag slot, one talent, each panel row once,
+-- each grade it is drawn in, each owner: a second player in the same state adds none). A hover: one screenshot of the
+-- window with the place's tooltip. A click (one that toggles or selects, as the sweep runs it): one before and one
+-- after, then undone. The game's screenshots show no pointer and an add-on can't move it, so the self test calls
+-- the hover or click itself, as the sweep does; the place's box is saved for the report's outline.
+local GRADES = { "good", "warn", "bad" }
+local function Near(a, b)
+    return type(a) == "table" and type(b) == "table" and a[1] and b[1] and not Secret(a[1])
+        and math.abs(a[1] - b[1]) < 0.03 and math.abs(a[2] - b[2]) < 0.03 and math.abs(a[3] - b[3]) < 0.03
+end
+-- The grade a place is drawn in (a bar's fill, a row's text, a slot's bar), read back from its colour as the tooltip
+-- checks do; "plain" for none
+local function GradeOf(f, spec)
+    local ctx
+    if spec.agree then
+        local ok, c = pcall(spec.agree, f)
+        ctx = ok and c or nil
+    end
+    local colours = { f.wantColor, f.line and f.line.bar and f.line.bar:IsShown() and f.line.bar.wantColor,
+                      f.barColor, ctx and ctx.fillColor, ctx and ctx.row and ctx.row.color }
+    for _, c in pairs(colours) do
+        for _, g in ipairs(GRADES) do
+            if Near(c, Checks.GRADE_BAR and Checks.GRADE_BAR[g]) or Near(c, Checks.GRADE_TEXT and Checks.GRADE_TEXT[g]) then
+                return g, ctx
+            end
+        end
+    end
+    return "plain", ctx
+end
+-- A place's kind: its name without numbers or a player's name; a row's key and its bar are one kind (one tooltip);
+-- every paper doll slot is one kind (a cell with its bar's track, TreePanel.lua)
+local function DollSlot(f) return f.track ~= nil and f.dark ~= nil and f.arrow ~= nil end
+local function KindOf(f, spec)
+    if DollSlot(f) then return "Equipment slot" end
+    if f.allsetPanel and f == f.allsetPanel.sub3Hover then return "Readiness" end      -- named by its phrase
+    local ok, n = pcall(spec.name or function() return "" end, f)
+    n = Plain(ok and n or "")
+    n = n:gsub("%d+", "#"):gsub(" bar$", ""):gsub("^.+'s side tab$", "Side tab")
+    return n
+end
+local function Clipped(f)
+    local p = f.GetParent and f:GetParent()
+    while p do
+        if p.IsObjectType and p:IsObjectType("ScrollFrame") then
+            local r, c = Rect(f), Rect(p)
+            if not (r and c) then return true end
+            local x, y = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+            return not (x >= c[1] and x <= c[3] and y >= c[2] and y <= c[4])
+        end
+        p = p.GetParent and p:GetParent()
+    end
+    return false
+end
+-- Whose window it is, in Tests.OWNER_STATES' keys: yours, or the other player's look (the badge's, Rules.lua)
+local function OwnerOf(guid)
+    if not guid or guid == Session.myGUID then return "own" end
+    return Checks.Look(guid) or "checking"
+end
+-- The windows a click may have opened, for the "after" screenshot's place
+local function OpenWindows()
+    local out = {}
+    for _, f in ipairs({ Windows.detailsPanel, Windows.bagWindow, Windows.talentWindow }) do
+        if Visible(f) then out[#out + 1] = f end
+    end
+    return out
+end
+-- group: the screen list's name of the window ("Details panel"); roots: the frames to look under; frame: the screen's
+-- frame; owner: Tests.OWNER_STATES' key; opts.noClicks: hovers only
+local function MouseShots(group, roots, frame, owner, opts)
+    opts = opts or {}
+    local places, seen = {}, {}
+    for _, root in ipairs(roots) do
+        Walk(root, function(f)
+            local spec = Places.mouseListed[f]
+            if spec and not seen[f] and f.IsMouseEnabled and f:IsMouseEnabled() and Rect(f) and not Clipped(f) then
+                seen[f] = true
+                places[#places + 1] = f
+            end
+        end, function() end)
+    end
+    for _, f in ipairs(places) do
+        local spec = Places.mouseListed[f]
+        local grade = GradeOf(f, spec)
+        local kind = KindOf(f, spec)
+        local state = Tests.OWNER_STATES[owner] .. ", " .. grade
+        if DollSlot(f) then
+            if f.barFill == nil then state = state .. ", no bar" elseif f.barFill == 0 then state = state .. ", empty bar" end
+            if f.arrow:IsShown() then state = state .. ", an upgrade in the bags" end
+        end
+        local enter, leave = f:GetScript("OnEnter"), f:GetScript("OnLeave")
+        local okTip, wantTip = pcall(function() return enter ~= nil and (spec.tip == nil or spec.tip(f)) end)
+        local key = ("%s|%s|%s"):format(group, kind, state)
+        run.met[owner], run.met[grade] = true, true
+        if okTip and wantTip and GameTooltip and not run.pairs[key] then
+            run.pairs[key] = true
+            Queue({ name = group .. " hover", check = function()
+                if not Visible(f) then return Skip(("%s hover, %s: no longer shown"):format(group, kind)) end
+                GameTooltip:Hide()
+                local ok = pcall(enter, f)
+                if not (ok and GameTooltip:IsShown() and GameTooltip:GetOwner() == f) then
+                    return Report(false, ("%s hover, %s: no tooltip for its screenshot"):format(group, kind))
+                end
+                Screen(group .. " hover", frame, { GameTooltip },
+                    { group = group, kind = kind, state = state, place = f, tip = true })
+            end, after = function()
+                if leave then pcall(leave, f) end
+                GameTooltip:Hide()
+            end })
+        end
+        local click = f:GetScript("OnClick") or f:GetScript("OnMouseUp")
+        local okClick, clickable = pcall(function() return spec.clickable == nil or spec.clickable(f) end)
+        key = key .. "|click"
+        if click and not opts.noClicks and (spec.does == "toggle" or spec.does == "select") and okClick and clickable
+           and not run.pairs[key] then
+            run.pairs[key] = true
+            local extra = { group = group, kind = kind, state = state, place = f }
+            Queue({ name = group .. " click", check = function()
+                if not Visible(f) then return Skip(("%s click, %s: no longer shown"):format(group, kind)) end
+                extra.phase, extra.noPieces = "before", true
+                Screen(group .. " click", frame, nil, extra)
+            end })
+            local token
+            Queue({ name = group .. " click", check = function()
+                if not Visible(f) then return end
+                token = spec.remember and spec.remember(f)
+                if GameTooltip then GameTooltip:Hide() end
+                local ok, err = pcall(click, f, "LeftButton")
+                if GameTooltip then GameTooltip:Hide() end
+                if not ok then return Report(false, ("%s click, %s: stopped, %s"):format(group, kind, tostring(err))) end
+                extra.phase, extra.noPieces = "after", nil
+                Screen(group .. " click", frame, OpenWindows(), extra)
+            end, after = function()
+                if spec.does == "toggle" then pcall(click, f, "LeftButton")
+                elseif spec.undo then pcall(spec.undo, f, token) end
+                if GameTooltip then GameTooltip:Hide() end
+            end })
+        end
+    end
+end
+
 -- The steps, in order. Each: name; prepare() opens what it needs; ready() is true once it can look (asked again every
 -- 0.1 s up to limit seconds); check() looks. When ready() never comes true, timeout() reports why (a Fail by default).
 local steps = {}
@@ -340,6 +517,8 @@ Step({ name = "Minimap button", check = function()
     Report(onEdge, onEdge and "Minimap button: on the minimap's edge"
         or ("Minimap button: %d px from the minimap's centre, its edge is at %d"):format(d, radius))
     CheckMouse("Minimap button", b)
+    Screen("Minimap button", b, { Minimap })
+    MouseShots("Minimap button", { b }, b, "own")
 end })
 
 -- The character window: the player opens it. AllSet never shows or hides it itself: the game's own code it runs on
@@ -403,6 +582,8 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
             if ok then CheckMouse("Character window, AllSet's button", button) end
         end
         Screen("Character window", CharacterFrame)
+        run.characterOpen = true
+        MouseShots("Character window", { tab, button }, CharacterFrame, "own")
     end })
 
 -- The readiness phrase where it shows (Holger, 7 Dec 2026): the details panel's header for this player, the same words
@@ -472,6 +653,7 @@ Step({ name = "Details panel",
         Screen("Details panel", f)
         CheckMouse("Details panel", f)
         Phrases(Session.myGUID, "you")
+        MouseShots("Details panel", { f }, f, "own")
     end })
 
 -- The 3D character: never hidden for a moment while the panel redraws (the game reloads it: a black frame). The panel
@@ -527,6 +709,7 @@ Step({ name = "Bag window",
         Report(ok, ok and "Bag window: beside the details panel" or "Bag window: over the details panel")
         Screen("Bag window", f)
         CheckMouse("Bag window", f)
+        MouseShots("Bag window", { f }, f, "own")
     end })
 
 -- Your talent trees as AllSet reads them from the game (the talents row): every tab with talents, no two talents in
@@ -567,6 +750,7 @@ Step({ name = "Talent window",
         Report(ok, ok and "Talent window: beside the details panel" or "Talent window: over the details panel")
         Screen("Talent window", f)
         CheckMouse("Talent window", f)
+        MouseShots("Talent window", { f }, f, "own")
         local me = Session.myGUID
         local myClass = me and Players.Get(me, "game.classFile")
         local done, any = {}, false
@@ -616,19 +800,28 @@ local function WithAllSet(guid)
     local look = Checks.Look(guid)
     return look == "installed" or look == "notready"
 end
+-- Each player's panel a step of its own: checked, a screenshot for each owner state the run hadn't met (a second
+-- player with AllSet adds none), then its hovers, one per new kind and state
 local function OthersCheck()
     local others = Others()
     if #others == 0 then return Skip("Other players' panels: not in a group") end
     for _, guid in ipairs(others) do
         local who = Players.Get(guid, "game.name") or guid
-        Windows.ShowDetailsPanel(guid)
-        Windows.RefreshDetailsPanel()
-        if Visible(Windows.detailsPanel) then
-            CheckMouse(who .. "'s panel", Windows.detailsPanel, { noClicks = true })
-            Phrases(guid, who)
-        else
-            Report(false, ("%s's panel: didn't open"):format(who))
-        end
+        Queue({ name = "Other players' panels",
+            prepare = function() Windows.ShowDetailsPanel(guid); Windows.RefreshDetailsPanel() end,
+            ready = function() return Visible(Windows.detailsPanel) and Windows.detailsPanel.guid == guid end,
+            timeout = function() Report(false, ("%s's panel: didn't open"):format(who)) end,
+            check = function()
+                local f = Windows.detailsPanel
+                CheckMouse(who .. "'s panel", f, { noClicks = true })
+                Phrases(guid, who)
+                local owner = OwnerOf(guid)
+                if not run.pairs["panel|" .. owner] then
+                    run.pairs["panel|" .. owner] = true
+                    Screen("Other player's panel", f, nil, { group = "Other player's panel", state = Tests.OWNER_STATES[owner] })
+                end
+                MouseShots("Other player's panel", { f }, f, owner, { noClicks = true })
+            end })
     end
 end
 Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
@@ -800,6 +993,7 @@ Step({ name = "Changelog scrolled",
                 inView and "in view" or "outside the list", bar and "shown" or "hidden",
                 run.clScrolled and "scrolls" or "fits"))
         CheckFrame("Changelog window, scrolled", f)
+        Screen("Changelog window, scrolled", f)
     end,
     after = function()
         if run.changelogWas then Windows.RefreshChangelog() else Windows.HideChangelog() end
@@ -946,6 +1140,12 @@ watch:SetScript("OnEvent", function(_, event, addon, what)
     if event == "PLAYER_REGEN_DISABLED" then return Tests.SelfTestStop("a fight started") end
     if event == "SCREENSHOT_SUCCEEDED" or event == "SCREENSHOT_FAILED" then
         if event == "SCREENSHOT_FAILED" then run.shotsFailed = (run.shotsFailed or 0) + 1 end
+        -- what the picture holds: its window still shown, a hover's tooltip still its place's (the report names a
+        -- screenshot taken at the wrong moment)
+        for _, w in ipairs(run.stepShot and run.shotWatch[run.stepShot] or {}) do
+            w.s.seen = event == "SCREENSHOT_SUCCEEDED" and Visible(w.frame) and (not w.tipOf
+                or (GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == w.tipOf)) and true or false
+        end
         run.shotPending = nil
         return
     end
@@ -971,16 +1171,54 @@ function Tests.EarlierScreens(prev, now)
     local runs = { { header = prev.header, screens = prev.screens } }
     for _, e in ipairs(prev.earlier or {}) do runs[#runs + 1] = e end
     for _, r in ipairs(runs) do
-        local kept = {}
+        -- every screenshot of a screen this run and the later ones lack (a window's hovers are many of one name)
+        local kept, names = {}, {}
         for _, s in ipairs(r.screens or {}) do
             if s.shot and s.at and s.rect and not have[s.name] then
-                kept[#kept + 1] = { name = s.name, shot = s.shot, at = s.at, rect = s.rect }
-                have[s.name] = true
+                kept[#kept + 1] = { name = s.name, shot = s.shot, at = s.at, rect = s.rect, place = s.place,
+                                    group = s.group, kind = s.kind, state = s.state, phase = s.phase, seen = s.seen }
+                names[s.name] = true
             end
         end
+        for n in pairs(names) do have[n] = true end
         if #kept > 0 and #out < EARLIER_MAX then out[#out + 1] = { header = r.header, screens = kept } end
     end
     return out
+end
+
+-- The run's last lines (Holger, 8 Dec 2026): the screens on the list it took, each one it didn't and why (a screen it
+-- should have taken is a Fail), and the states on the list no screenshot met
+local function NeedsMet(needs)
+    if needs == "party" then
+        for _, guid in ipairs(Others()) do if WithAllSet(guid) then return true end end
+        return false
+    end
+    if needs == "character" then return run.characterOpen and true or false end
+    return true
+end
+local function ScreenLines()
+    local taken = {}
+    for _, s in ipairs(run.screens) do if s.shot then taken[s.name] = true end end
+    local n, notTaken = 0, {}
+    for _, e in ipairs(Tests.SCREENS) do
+        if taken[e.name] then n = n + 1
+        elseif not NeedsMet(e.needs) then notTaken[#notTaken + 1] = ("%s, %s"):format(e.name, Tests.SCREEN_NEEDS[e.needs])
+        elseif e.mouse then notTaken[#notTaken + 1] = ("%s, %s"):format(e.name, Tests.SCREEN_NEEDS[e.mouse])
+        else Report(false, ("Screens: %s not taken"):format(e.name)) end
+    end
+    Report(true, ("Screens: %d of the %d on the list taken"):format(n, #Tests.SCREENS))
+    if #notTaken > 0 then Skip(("Screens not taken: %s"):format(table.concat(notTaken, "; "))) end
+    local owners, grades = {}, {}
+    for _, k in ipairs(Tests.OWNER_ORDER) do
+        if not run.met[k] then owners[#owners + 1] = Tests.OWNER_STATES[k] end
+    end
+    for _, g in ipairs(Tests.GRADE_STATES) do
+        if not run.met[g] then grades[#grades + 1] = g end
+    end
+    local unmet = {}
+    if #owners > 0 then unmet[#unmet + 1] = "whose panel, " .. table.concat(owners, ", ") end
+    if #grades > 0 then unmet[#unmet + 1] = "grade, " .. table.concat(grades, ", ") end
+    if #unmet > 0 then Skip(("States no screenshot met: %s"):format(table.concat(unmet, "; "))) end
 end
 
 local function Finish(stopped)
@@ -998,6 +1236,7 @@ local function Finish(stopped)
         Report(failed == 0, failed == 0 and ("Screenshots: %d, each taken with its window open"):format(run.shots)
             or ("Screenshots: %d of %d not taken"):format(failed, run.shots))
     end
+    if not stopped then ScreenLines() end
     if stopped then Report(false, ("Stopped at %s: %s; the results so far"):format(run.stepName or "the start", stopped)) end
     local counts = { pass = 0, fail = 0, skip = 0 }
     for _, r in ipairs(run.results) do counts[r.status] = counts[r.status] + 1 end
@@ -1022,7 +1261,13 @@ function Tests.SelfTest()
     if InCombatLockdown and InCombatLockdown() then
         return Print("No self-test in combat: it opens windows. Try again after the fight.")
     end
-    run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}) }
+    run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}),
+            steps = {}, pairs = {}, met = {}, shotWatch = {} }
+    for k, s in ipairs(steps) do run.steps[k] = s end
+    -- about 80 screenshots alone, 100 to 120 in a party, 1.1 s apart (Holger, 8 Dec 2026: "how will I know in-game when
+    -- a run is done?")
+    Print("The self test takes about 2 to 3 minutes. Keep your hands off mouse and keyboard; its results window opens "
+        .. "when it is done.")
     Tests.selfTestWatched = run.watched
     run.shots = 0
     run.header = Header()
@@ -1034,7 +1279,7 @@ function Tests.SelfTest()
         local s
         if waited == 0 and not gating then
             i = i + 1
-            s = steps[i]
+            s = run.steps[i]
             if not s then return Finish() end
             run.stepName = s.name
             if s.prepare then
@@ -1045,7 +1290,7 @@ function Tests.SelfTest()
                 end
             end
         else
-            s = steps[i]
+            s = run.steps[i]
         end
         local okReady, ready = pcall(s.ready or function() return true end)
         if okReady and not ready and waited < (s.limit or STEP_LIMIT) then
@@ -1081,11 +1326,20 @@ function Tests.SelfTest()
         end
         if run.shotPending then run.shotsFailed = (run.shotsFailed or 0) + 1 end
         run.shotPending, run.stepShot = nil, nil
+        -- the steps it queued run next, its after() once they are done
+        local queued = run.queue
+        run.queue = nil
+        if queued then
+            if s.after then queued[#queued + 1] = { name = s.name, sub = true, check = function() end, after = s.after } end
+            for k, q in ipairs(queued) do table.insert(run.steps, i + k, q) end
+            if not s.sub then run.times[#run.times + 1] = { step = s.name, ms = Round(Clock() - t0) } end
+            return C_Timer.After(0.1, Next)
+        end
         if run and s.after then
             local okAfter, errAfter = pcall(s.after)
             if not okAfter then Report(false, ("%s: stopped, %s"):format(s.name, tostring(errAfter))) end
         end
-        if run then run.times[#run.times + 1] = { step = s.name, ms = Round(Clock() - t0) } end
+        if run and not s.sub then run.times[#run.times + 1] = { step = s.name, ms = Round(Clock() - t0) } end
         C_Timer.After(0.1, Next)
     end
     Next()

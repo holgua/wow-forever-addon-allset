@@ -718,11 +718,12 @@ time = function() return EPOCH + math.floor(NOW) end
 -- the game's date(): the fake clock in UTC, so a run's date is the same on every machine
 date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or time()) end
 -- The game's Screenshot(): the picture is taken at the end of a later frame, then SCREENSHOT_SUCCEEDED. SHOTS keeps,
--- for each, the names of AllSet's windows shown when it was taken (the self test must keep its window open till then);
+-- for each, the names of AllSet's windows (and the game's tooltip) shown when it was taken (the self test must keep
+-- its window open till then);
 -- SHOT_FAILS: how many of the next ones fail (SCREENSHOT_FAILED)
 SHOTS, SHOT_FAILS, SHOT_TIMES = {}, 0, {}      -- SHOT_TIMES: when each Screenshot() was called
 local SHOWN_AT_SHOT = { "AllSetDetailsPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
-                        "AllSetDebugPanel", "CharacterFrame" }
+                        "AllSetDebugPanel", "CharacterFrame", "GameTooltip" }
 function Screenshot()
     SHOT_TIMES[#SHOT_TIMES + 1] = NOW
     C_Timer.After(0.2, function()

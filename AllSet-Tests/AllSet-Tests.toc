@@ -13,5 +13,6 @@ MouseSweep.lua
 TooltipChecks.lua
 SyncReport.lua
 CharacterFingerprint.lua
+Screens.lua
 SelfTest.lua
 SelfTestWindow.lua
