@@ -199,8 +199,8 @@ end
 -- Every slot's wear & tear and the whole character's, worked out once from these inputs. Returns nil for a row that
 -- isn't here or isn't known, else
 --   slots[slot] for an equipped item: { item = the row's entry, weight, quality, age (ItemAge), req, limit (its age
---     limit), wear, a (age's share), w (durability's share), relic (true for a relic), held (age stopped at Worn) }; for an empty slot: { weight, fill (counts as an item at
---     0%), unusable (PR.UnusableSlot's list, or nil) }
+--     limit), wear, a (age's share), w (durability's share), relic (true for a relic), held (age stopped at Worn) };
+--     for an empty slot: { weight, fill (counts as an item at 0%), unusable (PR.UnusableSlot's list, or nil) }
 --   total: the weighted average of the counted items' wear & tear and of the empty slots to fill (at 100), nil when
 --     none counts; worstSlot, worst: the item with the most; reds: how many items are red (the wear grade's "bad");
 --     warns: how many are yellow (the wear grade's "warn"); n: how many items count; empty: how many empty slots count.
