@@ -5,3 +5,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Show if the mailbox is full: the player's mailbox has no free slots (mail waiting to be taken).
 - [ ] Group overview window: players side by side, for example to sync quests.
 - [ ] Sort the details panel's side tab list the same way as the group/raid frames.
+- [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
