@@ -1,5 +1,9 @@
 # AllSet
 
+## 223-alpha
+
+- **Condition exactly at the minimum is ready.** A player whose Condition was exactly 30% could show as Not ready while the chat line said "Condition 30% (min. 30%)".
+
 ## 222-alpha
 
 - **A group member's bags stay on screen while they change.** The bag window keeps showing the last bags it had until the new ones arrive, instead of "Checking...". It says "Checking..." only before any bags arrived.
