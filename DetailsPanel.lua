@@ -645,7 +645,7 @@ READINESS_TIP.perLine = 3
 -- The rows' values for the tooltip: the model the panel drew when it shows this player; otherwise (the minimap
 -- button's hover, the panel closed or on someone else) one built now, and the panel's own put back as it was, as the
 -- model is one pooled table
-local function TipModel(guid)
+function READINESS_TIP.Model(guid)
     local panel = PR.detailsPanel
     if panel and panel:IsShown() and panel.guid == guid and panel.model then return panel.model end
     local m = PR.DetailsPanelModel(guid)
@@ -661,7 +661,7 @@ local function ReadinessTooltip(guid)
     T:SetText(phrase.text, c[1], c[2], c[3])
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
     local fails = PR.ReadinessFails(guid)
-    local m = fails and fails[1] and TipModel(guid)
+    local m = fails and fails[1] and READINESS_TIP.Model(guid)
     -- the reasons (red) first, then what only lowers the score (orange)
     for _, group in ipairs(READINESS_TIP.groups) do
         local headed = false
