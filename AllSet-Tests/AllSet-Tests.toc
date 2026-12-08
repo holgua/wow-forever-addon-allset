@@ -14,5 +14,6 @@ TooltipChecks.lua
 SyncReport.lua
 CharacterFingerprint.lua
 PlayerNames.lua
+Screens.lua
 SelfTest.lua
 SelfTestWindow.lua

@@ -5,11 +5,22 @@ his connected computer, not through GitHub).
 
 The game writes the run to WTF/Account/<account>/SavedVariables/AllSet-Tests.lua on the next /reload or logout.
 
+For a design review (Holger, 8 Dec 2026, `.claude/skills/design-review/SKILL.md`) the report also writes, into
+<out>/screens/, every screenshot of the run (and the earlier runs it carries) cut at full size to its screen, named by
+screen; a hover or click a second copy with its place outlined (the game's screenshots stay clean); and
+<out>/measurements.txt: per screen its grid (the edges most of its pieces share) and its rhythm (the steps between its
+rows), from the saved boxes, and the screenshots taken at the wrong moment (nothing of AllSet's shown).
+
 Run:  python scripts/selftest_report.py <WoW Forever folder, or AllSet-Tests.lua>  [--out DIR] [--fake FILE] [--zip]
-      --out   where the report goes (default: selftest-report/ here)
-      --fake  the fake client's run, written by `python tests/run_tests.py screens` (default:
-              tests/visual/out/selftest.json); left out of the report when it isn't there
-      --zip   only pack AllSet-Tests.lua and the run's screenshots into one zip to upload, no report
+                                                                                    [--tidy [--delete]]
+      --out     where the report goes (default: selftest-report/ here)
+      --fake    the fake client's run, written by `python tests/run_tests.py screens` (default:
+                tests/visual/out/selftest.json); left out of the report when it isn't there
+      --zip     only pack AllSet-Tests.lua and the run's screenshots into one zip to upload, no report
+      --names   NAMES.txt: print which of the screenshot file names listed in it (one per line, as the game's
+                Screenshots folder lists them) the run took, to copy only those from Holger's computer
+      --tidy    move the run's screenshots into Screenshots/AllSet-Tests/<date of the run>/ and list the older runs' folders
+                beyond the last two; with --delete, delete those (only once Holger allowed deletion on his computer)
 Needs pillow for the screenshots (pip install pillow); without it the report has no cut screenshots.
 """
 import argparse
@@ -169,6 +180,10 @@ def find_saved(where):
     return max(found, key=os.path.getmtime) if found else None
 
 
+TIDY = "AllSet-Tests"     # Screenshots/AllSet-Tests/<run>/: each run's screenshots, moved there by --tidy
+KEEP = 2                  # runs kept by --tidy --delete (Holger, 8 Dec 2026: "the last two")
+
+
 def shots_folder(saved_path):
     """The game's Screenshots folder beside WTF"""
     d = os.path.dirname(saved_path)
@@ -290,6 +305,146 @@ def crop_shots(run, matched, out_dir, prefix="shot"):
             im.convert("RGB").crop(box).save(os.path.join(out_dir, name))
             out[i] = name
     return out
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# For a design review: every screenshot at full size, named by screen, a hover's or click's place outlined on a copy
+def screen_id(s):
+    """A screen's file name: its name, then a hover's or click's kind, state and phase ("details-panel-hover-bags-
+    yours-warn")"""
+    words = " ".join(str(s.get(k) or "") for k in ("name", "kind", "state", "phase"))
+    return re.sub(r"[^a-z0-9]+", "-", words.lower().replace("#", "n")).strip("-") or "screen"
+
+
+OUTLINE = (0, 229, 255)     # the outline on a review copy: a cyan the game's own frames don't use
+
+
+def review_shots(pairs, out_dir):
+    """Each matched screenshot of [(run, {screen index: path})] cut to its screen at full size into out_dir, as
+    <n>-<screen id>.png; a hover or click (a saved place) also as <n>-<screen id>-outline.png, its place outlined. A
+    screenshot whose crop shows nothing (one colour) is listed. Returns ([(screen, file, outlined file or None)],
+    [(screen, why)])."""
+    try:
+        from PIL import Image, ImageDraw, ImageStat
+    except ImportError:
+        return [], []
+    os.makedirs(out_dir, exist_ok=True)
+    done, empty, n = [], [], 0
+    for run, matched in pairs:
+        for i, path in sorted(matched.items()):
+            s = run["screens"][i]
+            if not s.get("rect"):
+                continue
+            with Image.open(path) as im:
+                to_px = ui_to_pixels(run.get("header", {}), im.size)
+                box = to_px(s["rect"])
+                if not box or box[2] <= box[0] or box[3] <= box[1]:
+                    continue
+                crop = im.convert("RGB").crop(box)
+            n += 1
+            name = "%03d-%s.png" % (n, screen_id(s))
+            crop.save(os.path.join(out_dir, name))
+            if max(ImageStat.Stat(crop).stddev) < 1:
+                empty.append((s, "nothing drawn on its screenshot"))
+            outlined = None
+            p = to_px(s["place"]) if s.get("place") else None
+            if p:
+                copy = crop.copy()
+                d = ImageDraw.Draw(copy)
+                x0, y0 = p[0] - box[0], p[1] - box[1]
+                x1, y1 = p[2] - box[0] - 1, p[3] - box[1] - 1
+                for k in range(2):
+                    d.rectangle([x0 - 1 - k, y0 - 1 - k, x1 + 1 + k, y1 + 1 + k], outline=OUTLINE)
+                outlined = name[:-4] + "-outline.png"
+                copy.save(os.path.join(out_dir, outlined))
+            done.append((s, name, outlined))
+    return done, empty
+
+
+def wrong_moment(run):
+    """The screens the game took while what they show was gone: their window hidden, a hover's tooltip down or
+    another's (`seen`, saved by the self test when the game said the picture was taken)"""
+    return [(s, "its window or tooltip was gone when the game took it") for r in runs_of(run)
+            for s in r.get("screens", []) if s.get("shot") and s.get("seen") is False]
+
+
+def _counts(values, at_least):
+    """The values that at least `at_least` of them share, most shared first: [(value, how many)]"""
+    c = {}
+    for v in values:
+        c[v] = c.get(v, 0) + 1
+    return sorted(((v, k) for v, k in c.items() if k >= at_least), key=lambda x: (-x[1], x[0]))
+
+
+def measure(s, shared=3, near=3):
+    """A screen's grid and rhythm from its saved pieces (UI units, from the screen's top left): `left` and `right`,
+    the edges at least `shared` pieces line up on; `near`, pieces whose left or right edge is 1 to `near` units off
+    one of those; `rhythm`, for each shared left edge with texts, the steps from each text's top to the next one's;
+    `steps`, the steps those rows share. Measurements only: the reviewer's eye says what is wrong."""
+    if not s.get("rect"):
+        return None
+    L, T = s["rect"][0], s["rect"][3]
+    pieces = [q for q in (parse_piece(p) for p in s.get("pieces") or []) if q and q["kind"] in ("FontString", "Texture",
+                                                                                                "StatusBar", "Frame")]
+    pieces = [q for q in pieces if q["rect"][2] - q["rect"][0] > 0 and q["rect"][3] - q["rect"][1] > 0
+              and q["rect"] != s["rect"]]
+    lefts = [q["rect"][0] - L for q in pieces]
+    rights = [q["rect"][2] - L for q in pieces]
+    left, right = _counts(lefts, shared), _counts(rights, shared)
+    grid_l, grid_r = {v for v, _ in left}, {v for v, _ in right}
+    off = []
+    for q in pieces:
+        for edge, grid, side in ((q["rect"][0] - L, grid_l, "left"), (q["rect"][2] - L, grid_r, "right")):
+            if edge in grid:
+                continue
+            close = [g for g in grid if 0 < abs(edge - g) <= near]
+            if close:
+                g = min(close, key=lambda x: abs(edge - x))
+                off.append({"piece": q["text"] or q["art"] or q["kind"], "side": side, "at": edge, "grid": g,
+                            "off": edge - g})
+    rhythm = {}
+    texts = [q for q in pieces if q["kind"] == "FontString" and q["text"]]
+    for x, _ in left:
+        col = sorted((T - q["rect"][3] for q in texts if q["rect"][0] - L == x))
+        if len(col) >= shared:
+            rhythm[x] = [b - a for a, b in zip(col, col[1:]) if b != a]
+    steps = _counts([d for v in rhythm.values() for d in v], 2)
+    return {"size": [s["rect"][2] - s["rect"][0], s["rect"][3] - s["rect"][1]], "left": left, "right": right,
+            "near": off, "rhythm": rhythm, "steps": steps}
+
+
+def measurements_text(run, done=None, wrong=None):
+    """The measurements of every screen with pieces, then the screenshots taken at the wrong moment, as text"""
+    files = {id(s): (n, o) for s, n, o in (done or [])}
+    lines = []
+    for r in runs_of(run):
+        for s in r.get("screens", []):
+            title = " ".join(str(x) for x in (s.get("name"), s.get("kind"), s.get("state"), s.get("phase")) if x)
+            f = files.get(id(s))
+            m = measure(s) if s.get("pieces") else None
+            if not (m or f):
+                continue
+            lines.append("== %s%s" % (title, (": " + f[0] + (", " + f[1] if f[1] else "")) if f else ""))
+            if s.get("place"):
+                lines.append("place (left, bottom, right, top in UI units): %s" % s["place"])
+            if not m:
+                continue
+            lines.append("size %d x %d UI units" % tuple(m["size"]))
+            lines.append("left edges shared: " + (", ".join("%d (%d pieces)" % e for e in m["left"]) or "none"))
+            lines.append("right edges shared: " + (", ".join("%d (%d pieces)" % e for e in m["right"]) or "none"))
+            for x, steps in sorted(m["rhythm"].items()):
+                lines.append("rows at left %d, steps: %s" % (x, " ".join(str(d) for d in steps)))
+            if m["steps"]:
+                lines.append("row steps shared: " + ", ".join("%d (%d times)" % e for e in m["steps"]))
+            for o in m["near"]:
+                lines.append("near a shared edge: %r, %s edge at %d, %+d from %d" % (o["piece"], o["side"], o["at"],
+                                                                                   o["off"], o["grid"]))
+    if wrong:
+        lines.append("== Taken at the wrong moment")
+        for s, why in wrong:
+            lines.append("%s: %s" % (" ".join(str(s.get(k)) for k in ("name", "kind", "state", "phase") if s.get(k)),
+                                     why))
+    return "\n".join(lines) + "\n"
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -419,12 +574,42 @@ h1{font-size:20px}h2{font-size:16px;margin-top:28px}h3{font-size:14px}pre{backgr
                                        probes, sdiff or "<li>none</li>", e(sync), "".join(screens))
 
 
-def run_files(run, shots_dir):
-    """The screenshots the run took, by time"""
+def shot_files(shots_dir):
+    """Every screenshot in the game's folder and in the runs' folders --tidy made"""
     if not shots_dir:
         return []
-    files = [f for f in glob.glob(os.path.join(shots_dir, "*")) if SHOT_NAME.search(f)]
-    return [f for _, m in match_all(run, files) for f in m.values()]
+    found = glob.glob(os.path.join(shots_dir, "*")) + glob.glob(os.path.join(shots_dir, TIDY, "*", "*"))
+    return sorted(f for f in found if SHOT_NAME.search(f))
+
+
+def run_files(run, shots_dir):
+    """The screenshots the run took, by time"""
+    return [f for _, m in match_all(run, shot_files(shots_dir)) for f in m.values()]
+
+
+def run_names(run, names):
+    """Which of the listed screenshot file names the run (and the earlier runs it carries) took, by their base names"""
+    listed = [os.path.basename(n.strip()) for n in names if n.strip()]
+    return sorted({os.path.basename(f) for _, m in match_all(run, listed) for f in m.values()})
+
+
+def tidy(run, shots_dir, delete=False, keep=KEEP):
+    """Moves the run's screenshots (and those of the earlier runs it carries) into Screenshots/AllSet-Tests/<run's date>/;
+    returns (the folder, the runs' folders beyond the last `keep`, deleted when `delete`). An add-on can't delete files,
+    so every run's screenshots stay until a review tidies them (Holger, 8 Dec 2026)."""
+    import shutil
+    stamp = re.sub(r"[^0-9]", "", run.get("header", {}).get("date", "")) or "run"
+    home = os.path.join(shots_dir, TIDY, "%s-%s_%s" % (stamp[:4], stamp[4:8], stamp[8:]))
+    os.makedirs(home, exist_ok=True)
+    for f in run_files(run, shots_dir):
+        if os.path.dirname(os.path.abspath(f)) != os.path.abspath(home):
+            shutil.move(f, os.path.join(home, os.path.basename(f)))
+    runs = sorted(d for d in glob.glob(os.path.join(shots_dir, TIDY, "*")) if os.path.isdir(d))
+    old = [d for d in runs[:-keep] if os.path.abspath(d) != os.path.abspath(home)] if keep else runs
+    if delete:
+        for d in old:
+            shutil.rmtree(d)
+    return home, old
 
 
 def pack(saved_path, run, shots_dir, out_dir):
@@ -445,6 +630,9 @@ def main(argv=None):
     ap.add_argument("--out", default="selftest-report")
     ap.add_argument("--fake", default=os.path.join(REPO, "tests", "visual", "out", "selftest.json"))
     ap.add_argument("--zip", action="store_true")
+    ap.add_argument("--names")
+    ap.add_argument("--tidy", action="store_true")
+    ap.add_argument("--delete", action="store_true")
     a = ap.parse_args(argv)
     path = find_saved(a.where)
     if not path:
@@ -455,6 +643,10 @@ def main(argv=None):
         print("%s holds no self test run: run /allset-tests, then /reload" % path)
         return 1
     shots_dir = shots_folder(path)
+    if a.names:
+        with open(a.names, encoding="utf-8") as f:
+            print("\n".join(run_names(run, f.read().splitlines())))
+        return 0
     if a.zip:
         print(pack(path, run, shots_dir, a.out))
         return 0
@@ -464,14 +656,24 @@ def main(argv=None):
         with open(a.fake) as f:
             fake = json.load(f)
     diff = compare(run, fake)
-    files = [f for f in glob.glob(os.path.join(shots_dir, "*")) if SHOT_NAME.search(f)] if shots_dir else []
+    files = shot_files(shots_dir)
     crops = crop_shots(run, match_shots(run, files), a.out)
+    done, empty = review_shots(match_all(run, files), os.path.join(a.out, "screens"))
+    with open(os.path.join(a.out, "measurements.txt"), "w", encoding="utf-8") as f:
+        f.write(measurements_text(run, done, wrong_moment(run) + empty))
     with open(os.path.join(a.out, "report.html"), "w", encoding="utf-8") as f:
         f.write(report_html(run, diff, crops))
     with open(os.path.join(a.out, "report.txt"), "w", encoding="utf-8") as f:
         f.write(text(run) + "\n")
     print(text(run).split("\n")[0])
     print("Report: %s" % os.path.join(a.out, "report.html"))
+    print("Screens: %d in %s, measurements in %s" % (len(done), os.path.join(a.out, "screens"),
+                                                      os.path.join(a.out, "measurements.txt")))
+    if a.tidy and shots_dir:
+        home, old = tidy(run, shots_dir, delete=a.delete)
+        print("Screenshots moved to %s" % home)
+        for d in old:
+            print("%s %s" % ("Deleted" if a.delete else "Older run, kept until --delete:", d))
     return 0
 
 
