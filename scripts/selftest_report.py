@@ -256,8 +256,19 @@ def ui_to_pixels(header, size):
     return box
 
 
-def crop_shots(run, matched, out_dir):
-    """Each matched screenshot cut to its screen's rectangle, saved as shot-<n>.png. Returns {screen index: file}"""
+def runs_of(run):
+    """The run and the earlier runs' screens it carries (`earlier`: header and screens, for the screens this run
+    lacked, 8 Dec 2026), the earlier ones first so that the run's own win"""
+    return [r for r in (run.get("earlier") or []) if isinstance(r, dict)][::-1] + [run]
+
+
+def match_all(run, files):
+    """[(sub-run, {screen index: path})] for the run and what it carries from earlier runs"""
+    return [(r, match_shots(r, files)) for r in runs_of(run)]
+
+
+def crop_shots(run, matched, out_dir, prefix="shot"):
+    """Each matched screenshot cut to its screen's rectangle, saved as <prefix>-<n>.png. Returns {screen index: file}"""
     try:
         from PIL import Image
     except ImportError:
@@ -271,7 +282,7 @@ def crop_shots(run, matched, out_dir):
             box = ui_to_pixels(run.get("header", {}), im.size)(s["rect"])
             if not box or box[2] <= box[0] or box[3] <= box[1]:
                 continue
-            name = "shot-%d.png" % (i + 1)
+            name = "%s-%d.png" % (prefix, i + 1)
             im.convert("RGB").crop(box).save(os.path.join(out_dir, name))
             out[i] = name
     return out
@@ -409,7 +420,7 @@ def run_files(run, shots_dir):
     if not shots_dir:
         return []
     files = [f for f in glob.glob(os.path.join(shots_dir, "*")) if SHOT_NAME.search(f)]
-    return list(match_shots(run, files).values())
+    return [f for _, m in match_all(run, files) for f in m.values()]
 
 
 def pack(saved_path, run, shots_dir, out_dir):
