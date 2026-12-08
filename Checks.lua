@@ -165,7 +165,7 @@ PR.CHECKS = {
         local up = PR.Row(guid, "pawn")
         if not (up and up.known) then return nil end
         if not up.pawn then return false end
-        return next(up.slots) and "bad" or "good"
+        return next(PR.UpgradeSlots(guid, up)) and "bad" or "good"
     end },
 }
 local BY_ID = {}
