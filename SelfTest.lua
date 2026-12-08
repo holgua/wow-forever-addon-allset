@@ -412,7 +412,7 @@ local function Phrases(guid, who)
     end
     if guid == PR.myGUID and PR.ShowTooltip and GameTooltip then
         PR.ShowTooltip(UIParent, "ANCHOR_CURSOR", true)          -- the minimap button's hover, your readiness tooltip
-        local mm = Plain(GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText() or "")
+        local mm = Plain(_G.GameTooltipTextLeft1 and _G.GameTooltipTextLeft1:GetText() or "")
         GameTooltip:Hide()
         places[#places + 1] = "the minimap tooltip"
         if mm ~= header then bad[#bad + 1] = ("the minimap tooltip \"%s\""):format(mm) end
