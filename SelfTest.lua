@@ -146,7 +146,7 @@ local function CheckFrame(name, frame, report)
         local lo, hi = b:GetMinMaxValues()
         local v = b:GetValue()
         if text and text ~= "" and not Secret(v) then
-            local fault = PR.BarFault(text, lo, hi, v)
+            local fault = PR.BarFault(text, lo, hi, v, b.tailPart)
             if fault then barFaults[#barFaults + 1] = fault end
         end
         -- drawn in the colour the panel gave it (its grade, Grades.lua)
