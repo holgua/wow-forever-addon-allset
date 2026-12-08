@@ -1,5 +1,10 @@
 # AllSet
 
+## 224-alpha
+
+- **Condition follows Pawn.** When every Pawn scale a player uses scores an item in their bags higher, the item it would replace loses Condition by how much better it is: above 5% Worn, above 10% red, from 20% as low as an Old item. Its tooltip shows "Pawn: 13% better in the bags".
+- Fixed: Pawn's item level upgrades put an upgrade arrow on an item Pawn scores higher than the one in the bags; only Pawn's score counts now.
+
 ## 223-alpha
 
 - **Condition exactly at the minimum is ready.** A player whose Condition was exactly 30% could show as Not ready while the chat line said "Condition 30% (min. 30%)".
