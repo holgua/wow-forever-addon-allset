@@ -481,7 +481,7 @@ end
 GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18 } }
 """
     pp = party()[:2]
-    pp[0].update(record=True, window=True, lua=pawn_lua)
+    pp[0].update(record=True, window=True, lua=pawn_lua, spells=[198, 9116])   # Shield: the off hand is usable
     pp[0]["equipped"] = {1: 24, 5: 27, 11: 22, 16: 30}
     pp[0]["contents"] = {0: {1: [60001, 1], 2: [60006, 1]}}
     wpw = World(pp)

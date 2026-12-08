@@ -686,10 +686,12 @@ check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == g47.PR.ToBase36(1 + 10
 arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
                                "if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do "
                                "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
-check(sorted(arrows.values()) == [1, 11, 17], "pawn: the arrow on the empty Off Hand slot too: %r" % list(arrows.values()))
+# Arin is a Paladin without Shield: the off hand isn't usable for him yet, so no arrow and no Pawn line there (Holger,
+# 8 Dec 2026; with Dual Wield or Shield both show: bags_equipment, "off hand upgrade")
+check(sorted(arrows.values()) == [1, 11], "pawn: no arrow on an Off Hand the player can't use yet: %r" % list(arrows.values()))
 tip = wp.hover(LEAD, "Equipment/", -17)
-check(tip[0] == ["Off Hand", "Not equipped", "Condition  0%", g47.PR.UPGRADE_TEXT] and tip[1][3] == (0.25, 0.9, 0.25),
-      "pawn: the empty slot's tooltip says an upgrade is in the bags, under Not equipped: %r" % (tip,))
+check(g47.PR.UPGRADE_TEXT not in tip[0],
+      "pawn: the unusable empty slot's tooltip has no Pawn line: %r" % (tip,))
 check(g47.PR.UPGRADE_TEXT not in wp.hover(LEAD, "Equipment/", -18)[0],
       "pawn: an empty slot without an upgrade has no Pawn line")
 wp.clients[LEAD].execute("CONTENTS[0][5] = nil")

@@ -111,10 +111,25 @@ function PR.SlotWeight(slot, class)
 end
 local SlotWeight = PR.SlotWeight
 
+-- The slots Pawn has an upgrade for in the player's bags, minus the off hand while the class can't use it yet (Holger,
+-- 8 Dec 2026: no Dual Wield or Shield, the arrow, the Pawn upgrades row and Condition all ignore it). false while the
+-- row isn't known. Everything that shows or counts Pawn upgrades reads this, never the row's slots.
+local cleaned = setmetatable({}, { __mode = "k" })       -- [row.slots] = { skills, class, slots }: one per pawn row
+local Unusable
 local function Upgrades(guid)
     local up = PR.Row(guid, "pawn")
-    return up and up.known and up.slots or false
+    if not (up and up.known) then return false end
+    if not up.slots[17] then return up.slots end
+    local skills, class = PR.Row(guid, "weaponSkills"), PR.Get(guid, "game.classFile")
+    local c = cleaned[up.slots]
+    if c and c.skills == skills and c.class == class then return c.slots end
+    local slots = {}
+    for k, v in pairs(up.slots) do slots[k] = v end
+    if Unusable(17, skills, nil, class) then slots[17] = nil end
+    cleaned[up.slots] = { skills = skills, class = class, slots = slots }
+    return slots
 end
+PR.UpgradeSlots = Upgrades
 
 -- An empty Ranged slot the player can't use (Holger's pick B, 4 Dec 2026): their weaponSkills row is here and holds
 -- none of Bows, Crossbows, Guns, Thrown and Wands, and no Pawn upgrade for the slot is in the bags. Returns the names of
@@ -122,11 +137,11 @@ end
 -- a class AllSet has no list for), else nil. Only the Ranged slot: any class can hold an off-hand item.
 local RANGED_SKILLS = { "bow", "cbw", "gun", "thr", "wnd" }
 local rangedOfClass = {}        -- [classFile] = the names of the ranged weapons it can learn: made once per class
-local function Unusable(slot, skills, upgrades, class)
+function Unusable(slot, skills, upgrades, class)
     if slot == 17 then
         local need = OFF_HAND_SKILLS[class or ""]
         if not (need and skills and skills.known and skills.skills) then return nil end
-        if upgrades and upgrades[slot] then return nil end
+        -- no Pawn exemption here (Holger, 8 Dec 2026): a weapon in the bags is no use in an off hand the class can't use yet
         for _, code in ipairs(need) do
             if skills.skills[code] then return nil end
         end
@@ -173,12 +188,16 @@ local RELIC_CLASS = { PALADIN = true, DRUID = true, SHAMAN = true }
 local function Fillable(slot, row, upgrades, class, level, items, skills)
     if not (row and row.known) or row.slots[slot] then return false end
     if SlotWeight(slot, class) == 0 then return false end
+    -- The off hand before level 10, or without Dual Wield or Shield, never counts, a Pawn upgrade in the bags or not
+    -- (Holger, 8 Dec 2026: a level 8 Rogue's empty off hand was red because Pawn offered a weapon for it)
+    if slot == 17 and ((level and level < PR.EMPTY_SLOTS_FROM) or Unusable(slot, skills, upgrades, class)) then
+        return false
+    end
     if upgrades and upgrades[slot] then return true end
     local first = FIRST_LEVEL[slot]
     if first and not (level and level >= first) then return false end
     if level and level < PR.EMPTY_SLOTS_FROM then return false end
     if slot == 17 then
-        if Unusable(slot, skills, upgrades, class) then return false end
         local main = row.slots[16]
         if main then
             local it = main.itemID and items and items[main.itemID]
@@ -260,9 +279,8 @@ end
 -- is never let go)
 local KEYS = { "class", "level", "items", "upgrades", "skills", "red" }
 local function Inputs(guid, into)
-    local up = PR.Row(guid, "pawn")
     into.row, into.class, into.level = PR.Gear(guid), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
-    into.items, into.upgrades = PR.Get(guid, "game.items"), up and up.known and up.slots or false
+    into.items, into.upgrades = PR.Get(guid, "game.items"), Upgrades(guid)
     into.skills, into.red = PR.Row(guid, "weaponSkills"), RedLimit()
     return type(into.row) == "table" and into.row.known
 end
@@ -303,9 +321,8 @@ end
 function PR.TotalWear(guid, row)
     local t
     if row then
-        local up = PR.Row(guid, "pawn")
         t = Compute(row, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"), PR.Get(guid, "game.items"),
-                    up and up.known and up.slots or false, PR.Row(guid, "weaponSkills"), RedLimit(), false)
+                    Upgrades(guid), PR.Row(guid, "weaponSkills"), RedLimit(), false)
     else
         t = PR.WearTotals(guid)
     end
