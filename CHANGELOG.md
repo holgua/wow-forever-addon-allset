@@ -1,5 +1,9 @@
 # AllSet
 
+## 234-alpha
+
+- **Empty bag slots.** In the bag window, empty slots now show as dark squares, as in the game's own bags, instead of blank space.
+
 ## 233-alpha
 
 - **The paper doll lines up with the panel.** Its slot frames now start at the left edge of the Condition key and end at the right edge of its bar.
