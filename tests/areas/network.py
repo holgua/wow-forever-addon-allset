@@ -333,8 +333,9 @@ check(not gb13.PR.Watched(), "watch: nobody watches before a panel opens")
 start = len(c13.sent)
 gl13.PR.ShowDetailsPanel(B13); play(c13, LEAD, 1)
 w13 = watches(c13, start)
-check(len(w13) == 1 and w13[0]["ids"] == B13[-8:] and w13[0]["items"] == "" and gb13.PR.Watched(),
-      "watch: the panel opens on Borin, one W names him, his AllSet knows it is watched: %r" % w13)
+check(len(w13) == 1 and w13[0]["ids"] == B13[-8:] and w13[0]["items"] == "b" and gb13.PR.Watched(),
+      "watch: the panel opens on Borin, one W names him and his Bags rows' list, his AllSet knows it is watched: %r"
+      % w13)
 _wb = c13.sync_rows(BORIN)["Now/Watched by"]
 check(re.match(r"^1 player · lease ends in 7[45] s$", _wb), "watch: Borin's sync report says one player watches him: " + _wb)
 # A change right after another one: watched, it goes out within 2 s, not when the 30 s are over
@@ -350,6 +351,16 @@ check(gl13.PR.RowFp(B13, "food") == gb13.PR.OwnRow("food").fp != fp13 and c13.no
       "watch: watched, a change 2 s after another one is on the leader's panel within 3 s (%.1f s)" % (c13.now - t13))
 k13 = [m for s_, m, _ in c13.sent[start:] if is_kind(m, "K", "food")]
 check(not k13, "watch: the food rows came right after their F messages, nobody asked for them %r" % k13)
+# The Bags rows' list follows a change in the bags too while the panel shows him (223-alpha self test: fetched only on a
+# hover, the list held was far behind the Bags row when the next hover came), unasked
+start = len(c13.sent)
+gb13.BAGS[0].free = gb13.BAGS[0].free - 1; c13.fire(BORIN, "BAG_UPDATE_DELAYED"); play(c13, LEAD, 4)
+bl13 = gl13.PR.Row(B13, "bagList")
+check(gl13.PR.RowStatus(B13, "bagList") == "here" and gl13.PR.RowFp(B13, "bagList") == gb13.PR.OwnRow("bagList").fp
+      and sum(b.free for b in bl13.bags.values()) == gl13.PR.Row(B13, "space").free,
+      "watch: watched, Borin's bag list follows the change in his bags and adds up to his Bags row")
+k13 = [m for s_, m, _ in c13.sent[start:] if is_kind(m, "K", "bagList")]
+check(not k13, "watch: the bag list came right after its F message, nobody asked for it", k13)
 # Renewed every 30 s while the panel stays open: the lease never runs out
 start = len(c13.sent)
 play(c13, LEAD, 100, step=1)

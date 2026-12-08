@@ -65,6 +65,9 @@
   "tooltip-bags": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-bags-on-its-way": {
+    "skip": "a moment's state of the Bags tooltip while a newer list arrives; too small for a card of its own"
+  },
   "tooltip-buff-food": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },

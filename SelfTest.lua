@@ -632,7 +632,10 @@ Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
     ready = function()
         for _, guid in ipairs(Others()) do
             if WithAllSet(guid) then
-                for _, item in ipairs(ON_HOVER) do if not PR.Row(guid, item) then return false end end
+                -- the newest list, not only the last one held (223-alpha: the check ran with an hour-old bag list)
+                for _, item in ipairs(ON_HOVER) do
+                    if not PR.Row(guid, item) or PR.RowStatus(guid, item) == "pending" then return false end
+                end
             end
         end
         return true

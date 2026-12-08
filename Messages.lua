@@ -64,8 +64,8 @@ PR.MESSAGES = {
       fields = { { "protocol", "3" }, SENDER,
                  { "ids", "the player the panel shows: the last 8 characters of their GUID; empty when it shows nobody "
                    .. "else any more" },
-                 { "items", "the keys of the onDemand rows its windows show (g: the talent window, c: the bag window), "
-                   .. "run together, like gc; may be empty" } } },
+                 { "items", "the keys of the onDemand rows its windows show (1: the talent window, b: the details "
+                   .. "panel's Bags rows, c: the bag window), run together, like b1c; may be empty" } } },
     { type = "I", name = "Row", from = "the row's owner", to = "group",
       when = "its id is in an ask, or right after its F message without one (the rows that changed); at most once every "
           .. "5 s per item and fingerprint",

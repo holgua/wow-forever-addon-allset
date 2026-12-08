@@ -201,6 +201,15 @@ def run(ns):
         add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Borin Stonehand")
+    # While a newer bag list is on its way (8 Dec 2026): the list held, each bag's size instead of its free slots
+    _borin, _heard = w.guid("Borin Stonehand"), g.PR.Peek(w.guid("Borin Stonehand"), "bagList").heard
+    g.PR.SetHeard(_borin, "bagList", "newer-fp")
+    g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True)
+    w.details(LEAD)
+    add("tooltip-bags-on-its-way", "Tooltip: Borin's Bags bar while his newer bag list is on its way (each bag's size)",
+        tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
+    g.PR.SetHeard(_borin, "bagList", _heard)
     # System (Holger, 7 Dec 2026): the AddOns bar, its tooltip the required add-ons and every other one; Framerate and
     # Network, their tooltips Min, Avg and Max
     for row, part, sid, what in (("System/AddOns", "bar", "addons", "AddOns bar, the required add-ons and the others"),
@@ -778,6 +787,27 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(asked and len(g.PRINTS) == n + 2 and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
        and counts(out)[1] == 0 and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset selftest: asks you to open the character window, waits, then checks it %r" % out[:1])
+    # Borin's bags change after a run fetched his bag list: the next run waits for the new list before it opens and
+    # hovers his panel (223-alpha, Holger's self tests on 8 Dec 2026: it hovered with an hour-old list, "the bags add up
+    # to 23 / 42 free, the row says 7 / 42 free"), then his bags are put back
+    gbo, borin = w.g("Borin Stonehand"), w.guid("Borin Stonehand")
+    free0 = gbo.BAGS[0].free
+    gbo.BAGS[0].free = free0 - 1; w.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w.run(1)
+    g.PR.SetHeard(borin, "bagList", gbo.PR.OwnRow("bagList").fp)        # his F message heard, the list not fetched
+    was = g.PR.RowStatus(borin, "bagList")
+    # his list takes 3 s to come (a busy group's message queue), longer than the run's gap between two screenshots
+    c.execute("BAGS_AT_OPEN = nil; PR._SDP = PR.ShowDetailsPanel; PR.ShowDetailsPanel = function(guid, ...) "
+              "if guid == '%s' then BAGS_AT_OPEN = PR.RowStatus(guid, 'bagList') end; return PR._SDP(guid, ...) end; "
+              "PR._OR = PR.OnRow; PR.OnRow = function(guid, item, ...) local a = { ... } "
+              "if item == 'bagList' then C_Timer.After(3, function() PR._OR(guid, item, unpack(a)) end) "
+              "else PR._OR(guid, item, ...) end end" % borin)
+    out = selftest()
+    c.execute("PR.ShowDetailsPanel = PR._SDP; PR.OnRow = PR._OR")
+    at_open = g.BAGS_AT_OPEN
+    ok(was == "pending" and at_open == "here" and not fails(out),
+       "/allset selftest: a player's newer bag list announced, the run waits for it before it opens their panel %r"
+       % [was, at_open, fails(out)])
+    gbo.BAGS[0].free = free0; w.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w.run(3)
     # Never opened: after 20 s it goes on without it, the window's checks Skipped, not passed
     g.CharacterFrame.Hide(g.CharacterFrame)
     out = selftest(secs=60)
