@@ -1462,6 +1462,8 @@ check(d.shown and d.title == "Borin Stonehand: Bags" and d.status == "Checking..
       "bag window: opens at once, Checking... until the bags are here: %r" % [d.shown, d.title, d.status])
 check(g47d.DEBUG_ROW_SELECTED("Bags/Bags") and not g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag"),
       "bag window: the row clicked shows a gold outline, the other doesn't")
+check(g47d.DEBUG_ROW_SELECTED_END("Bags/Bags") == "stripe",
+      "bag window: the open row's outline starts and ends at its stripe's edges, not 6 px in and 4 px short (8 Dec 2026)")
 check(list(g47d.GameTooltip.lines.values())[-3] == "Click: close the bag window",
       "bag window: the tooltip under the mouse says what a click does now: %r" % list(g47d.GameTooltip.lines.values()))
 g47d.GameTooltip.Hide(g47d.GameTooltip)
@@ -1671,8 +1673,8 @@ check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
       and list(d.trees.values()) == ["Arms 5", "Fury 3", "Protection 0"],
       "talent window: the three trees side by side, each with its name and points: %r" % [d.title, list(d.trees.values())])
 check(g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"), "talent window: the row clicked shows a gold outline")
-check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "keyHover",
-      "talent window: the gold outline spans the whole row, to the end of its value, not only the key")
+check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "stripe",
+      "talent window: the gold outline spans the whole row, the stripe's edges, not only the key to the value")
 g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
 check(list(g47g.GameTooltip.lines.values())[-1] == "Click: close the talent trees",
       "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.GameTooltip.lines.values()))
