@@ -135,11 +135,12 @@ local function Sample()
     if Active() then lastActive = now end
     if loading or now - loadedAt < AFTER_LOADING then skipped.loading = skipped.loading + 1; return end
     if now - sampledNet >= NET_EVERY and HasNetwork() then
-        sampledNet = now
         local ms = select(4, GetNetStats())
-        if PR.Secret(ms) then secret.network = true
-        elseif type(ms) == "number" and ms > 0 then          -- 0: the game hasn't measured yet
-            secret.network, lastMs = false, ms
+        -- 0: the game hasn't measured yet; asked again next second, not in 30 s (210-alpha self test, 8 Dec 2026: right
+        -- after a login the Network row said "Not measured yet" for half a minute)
+        if PR.Secret(ms) then secret.network, sampledNet = true, now
+        elseif type(ms) == "number" and ms > 0 then
+            secret.network, lastMs, sampledNet = false, ms, now
             Push(net, now, math.floor(ms + 0.5))
         end
     end
