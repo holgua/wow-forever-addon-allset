@@ -46,8 +46,10 @@ check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
 check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
       "Healing potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, drinks, health and mana potions left, no plain food: " + dp["groups"][3])
-GREEN, YELLOW, RED = (0.50, 0.74, 0.29), (0.90, 0.72, 0.20), (0.80, 0.22, 0.18)
-NEUTRAL = (0.541, 0.6, 0.643)      # light gun metal #8a99a4 (Holger's pick A, 7 Dec 2026; gun metal, then 45% grey before)
+GREEN, YELLOW, RED = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)
+NEUTRAL = (0.4, 0.45, 0.5)      # blue-tinted gun metal #66737f (Holger, 8 Dec 2026; light gun metal #8a99a4, gun metal, then 45% grey before)
+# a grade in a tooltip's words: the text colours (PR.GRADE_TEXT; the bars' colours, too dark for words since 8 Dec 2026)
+GREEN_TEXT, RED_TEXT = (0.25, 0.9, 0.25), (1, 0.3, 0.3)
 check(dp["groups"][4] == "Quests: Quest log = 0 / 35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),
@@ -305,7 +307,7 @@ tip = w47.hover(LEAD, "Equipment/", -11)
 EXPLAIN = (0.66, 0.66, 0.66)
 check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  4%",
                "    Age  Old", " ", AGE_ONLY_TEXT] + SCALE_ROOM,
-              [GREY, WHITE, WHITE, GOLD, RED, RED, GOLD, EXPLAIN] + [GOLD] * 4),
+              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 4),
       "details: a slot's tooltip (Holger, 4 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
       "condition with durability (none for a ring) and age in words indented under it, then what condition is in "
       "grey: %r" % (tip,))
@@ -336,7 +338,7 @@ check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
 tip = w47.hover(LEAD, "Equipment/", -7)
-check(tip == (["Legs", "Not equipped", "Condition  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED]),
+check(tip == (["Legs", "Not equipped", "Condition  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED_TEXT]),
       "details: an empty slot he could fill: Not equipped in orange, Condition 0%% in red: %r" % (tip,))
 tip = w47.hover(LEAD, "Equipment/", -1)
 check(tip == (["Head", "Available from level 25"], [(0.6, 0.6, 0.6), WHITE]),
@@ -350,7 +352,7 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == ["bad", "bad", "warn", "
 tip = w47.hover(LEAD, "Equipment/", -5)
 check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", " ", "Condition  20%", "    Durability  20%",
                "    Age  Old", " ", WEAR_TEXT] + SCALE_ROOM,
-              [GREY, WHITE, WHITE, GOLD, RED, RED, RED, GOLD, EXPLAIN] + [GOLD] * 4),
+              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 4),
       "details: a worn item's tooltip: durability in red: %r" % (tip,))
 stex, stext = overlay(g47.PR.wearScale)
 marks = sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY")
@@ -361,7 +363,7 @@ check(marks == sorted([(round(x(AW21(9)), 2), -15), (round(x(80), 2), -22)])
       "details: the scale marks the chest's age above the strip and its durability below, durability's ticks under it: "
       "%r %r" % (marks, stext))
 tip = w47.hover(LEAD, "Equipment/", -3)
-check(tip[0][4:7] == ["Condition  88%", "    Durability  100%", "    Age  New"] and tip[1][4:7] == [GREEN, GREEN, GREEN],
+check(tip[0][4:7] == ["Condition  88%", "    Durability  100%", "    Age  New"] and tip[1][4:7] == [GREEN_TEXT, GREEN_TEXT, GREEN_TEXT],
       "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then): %r" % (tip,))
 check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
@@ -385,10 +387,10 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
       "details: where each item of the row is worn, from C_Item.GetItemInfoInstant (an off hand next to a two-hander "
       "can't be filled): %r" % (locs and dict(locs.items()),))
 tip = w47.hover(LEAD, "Equipment/Condition", 0)
-SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffcc382d4%|r", "Items in red  2 of 3",
+SUMMARY = ["Equipment", "Condition  10%", "Worst item  |cff1eff00Gear 11|r |cffff4c4c4%|r", "Items in red  2 of 3",
            "Empty slots  8"]
 check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
-      and tip[1][:6] == [GREY, RED, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
+      and tip[1][:6] == [GREY, RED_TEXT, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.25, 0.9, 0.25)]
       and not g47.PR.wearCharts,
       "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the condition bar: %r"
       % (tip,))
