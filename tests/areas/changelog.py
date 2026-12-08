@@ -129,10 +129,13 @@ check((row.button.allsetText.r, row.button.allsetText.g) == (0.78, 0.78) and row
       "changelog: the text in grey under its headline, a gold diamond before it, both prose for the self test")
 check(len(w.sent) == sent and len(w.chat) == 0, "changelog: nothing sent")
 
-# The real changelog as it is when its newest version is promoted to a stable version under the alpha's number
-alphas = list(vers)
-while alphas and not alphas[0][0].endswith("-alpha"):    # a changelog already promoted: start from its newest alpha
-    alphas.pop(0)
+# The real changelog as it is when its newest version is promoted to a stable version under the alpha's number. It starts
+# at the newest alpha with a change for players: a changelog already promoted (229 on top, as the Release workflow tests
+# it), or with only "No change for players" alphas since (230-alpha after 229, as every pull request tests it), is cut
+# back to that alpha, so its promotion has changes to show
+_base_from = next(v for v, items in vers if v.endswith("-alpha") and items != [("", NONE)])
+_base = _log[:_log.index("\n## ")] + _log[_log.index("\n## %s\n" % _base_from):]
+alphas = rn.entries(_base)
 newest = alphas[0][0].split("-")[0]
 for promoted, phase in ((newest, "a stable version"),):
     top = [(promoted, [("", "The same as %s, now as %s." % (alphas[0][0], phase))])]
@@ -149,12 +152,10 @@ for promoted, phase in ((newest, "a stable version"),):
 # the change", the beta stage dropped): the real CHANGELOG.md, the newest alpha promoted with release_notes.py release,
 # Changelog.lua written from it with release_notes.py lua and loaded into the game as the zip would load it, the window
 # opened; then the next alpha after it
-# The Release workflow runs this on the changelog it has just promoted (Holger, 8 Dec 2026: the first promotion, 229,
-# failed here), so a changelog whose newest version is that promotion is used as it is, and the versions before it are
-# the ones it was promoted from
+# (Holger, 8 Dec 2026: the first promotion, 229, failed here on a changelog already promoted), from the cut changelog
 _top = alphas[0][0]
 _stable = _top.split("-")[0]
-_md = _log if vers[0][0] == _stable else rn.release(_log, [], _stable, _top)
+_md = rn.release(_base, [], _stable, _top)
 _vers_before = [x for x in rn.entries(_md) if x[0] != _stable]
 check(_md.split("\n## ")[1].startswith("%s\n\n- The same as %s, now as a stable version." % (_stable, _top)),
       "changelog: the release of %s from %s says it is the same, now as a stable version" % (_stable, _top))
