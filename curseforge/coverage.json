@@ -98,6 +98,9 @@
   "tooltip-slot-finger-no-durability": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-slot-ranged-relic": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
   "tooltip-slot-head-new": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },

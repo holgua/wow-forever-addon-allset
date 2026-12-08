@@ -668,6 +668,55 @@ check(helm.wear == 85 and bt.reds == 1 and bt.empty == 0 and ct.empty == 1 and c
       and w40f.look(LEAD, "Borin Stonehand") == w40f.look(LEAD, "Cira Moonwhisper") == "notready",
       "condition: an Old helm keeps 15%%, more than an empty Head slot's 0%%, both red in the items check, both not ready: %r"
       % ((helm.wear, bt.reds, bt.empty, ct.empty, bt.total, ct.total, w40f.look(LEAD, "Borin Stonehand"), w40f.look(LEAD, "Cira Moonwhisper")),))
+# Relics (Holger, 8 Dec 2026: an Idol of Shifting Tides at 0%% Old made his Druid Not ready): an idol, libram or totem
+# ages three times slower, and age alone takes it no further than Worn while no Pawn upgrade for the Ranged slot is in
+# the bags; with one there it ages in full. Cira, a level 40 Druid in gear of her level, wears an idol of item level 16
+# that requires no level (aged from its item level, 24 levels behind) and has no durability.
+RELIC_LUA = """
+EQUIP_LOC = { [50018] = "INVTYPE_RELIC" }
+PawnIsInitialized = true
+PAWN_UP = {}
+function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
+function PawnIsItemAnUpgrade(item)
+    local u = PAWN_UP[item.ID]
+    if u == nil then return nil end
+    return { { LocalizedScaleName = "Balance", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
+end
+GEAR_DB = { [60010] = { "INVTYPE_RELIC", 30 } }
+"""
+p40r = party()[:3]
+for m in p40r:
+    m.update(full_gear(40)); m["level"] = 40; m["lua"] = RELIC_LUA
+p40r[2]["equipped"][18] = 16; del p40r[2]["durability"][18]
+p40r[2]["contents"] = {0: {1: [60010, 1]}}         # a better idol, not yet a Pawn upgrade (PAWN_UP has none)
+w40r = World(p40r)
+w40r.check(LEAD)
+gl40r = w40r.g(LEAD)
+gl40r.PR.SetRuleEnabled("items", True)
+c40r = w40r.guid("Cira Moonwhisper")
+idol = gl40r.PR.SlotWear(c40r).slots[18]
+red40r = gl40r.PR.WearRedLimit()
+plain = gl40r.PR.AgeLimit(40, idol.quality)
+check(idol.relic and idol.held and idol.limit == plain * gl40r.PR.RELIC_LIFE and idol.age == 24
+      and gl40r.PR.AgeWear(24, red40r, idol.limit) > red40r and idol.wear == idol.a == red40r
+      and gl40r.PR.Grade("wear", idol.wear) == "warn" and gl40r.PR.WearTotals(c40r).reds == 0
+      and gl40r.PR.CheckGrade(c40r, "items") != "bad" and w40r.look(LEAD, "Cira Moonwhisper") != "notready",
+      "relic: an idol 24 levels behind at level 40 ages three times slower and stops at Worn, Condition 30%%; "
+      "not red, Cira not Not ready: %r" % ((idol.relic, idol.held, idol.limit, plain, idol.age, idol.wear, idol.a),))
+gl40r.PR.ShowDetailsPanel(c40r); w40r.run(0.6)
+tip40r = w40r.hover(LEAD, "Equipment/", -18)
+check(gl40r.PR.RELIC_TEXT in tip40r[0] and "Condition  30%" in tip40r[0] and "    Age  Worn" in tip40r[0],
+      "relic: its tooltip says Condition 30%%, Age Worn, and how a relic ages: %r" % (tip40r[0],))
+gl40r.PR.HideDetailsPanel()
+# A better relic in Cira's bags (a Pawn upgrade for the Ranged slot): the floor goes, the idol ages in full and is red
+cira = w40r.clients["Cira Moonwhisper"]
+cira.execute('PAWN_UP[60010] = "|Hitem:50018|h"; PR.RefreshOwnRows("pawn")')   # Pawn changed its mind
+w40r.check(LEAD)                    # the next check's answer carries the inline pawn row
+idol = gl40r.PR.SlotWear(c40r).slots[18]
+check(not idol.held and idol.wear > red40r and gl40r.PR.CheckGrade(c40r, "items") == "bad"
+      and w40r.look(LEAD, "Cira Moonwhisper") == "notready",
+      "relic: with a better one in the bags it ages in full, red, Cira not ready: %r"
+      % ((idol.held, idol.wear, w40r.look(LEAD, "Cira Moonwhisper")),))
 # PR.WearTotals, the rule's, is PR.SlotWear's totals without the slots; a leader's minimum moves the red line for both
 tw40e = gl40e.PR.WearTotals(c40e)
 sw40e = gl40e.PR.SlotWear(c40e)
