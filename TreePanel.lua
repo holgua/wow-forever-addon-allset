@@ -851,7 +851,7 @@ function PR.NewTreePanel(o)
                 b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
                 b.empty:SetShown(row[3] <= 0 and not (row[16] and row[16] > 0))
                 b.empty:SetColorTexture(row[5][1] * 0.45, row[5][2] * 0.45, row[5][3] * 0.45)
-                b.wantColor = row[5]             -- what /allset selftest compares the drawn colour with
+                b.wantColor = row[5]             -- the colour it should be drawn in (read through the interface)
                 Tail(b, row[3], math.max(1, row[4]), row[16], row[17])
                 b.text:SetText(row[2])
                 b.tip = row[9]

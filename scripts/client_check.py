@@ -5,7 +5,7 @@ the one in AllSet.toc, writes the new number into AllSet.toc with a changelog fr
 (the Release workflow puts it under the next version).
 
   python scripts/client_check.py check < versions.txt   prints client=, interface=, ours=, newer= (for GITHUB_OUTPUT)
-  python scripts/client_check.py bump <interface> <client>   edits AllSet.toc, writes the changelog fragment
+  python scripts/client_check.py bump <interface> <client>   edits AllSet.toc and AllSet-Tests.toc, writes the changelog fragment
 
 The version service (https://us.version.battle.net/v2/products/wowf/versions, no login) answers with a
 pipe-separated table: a header such as "Region!STRING:0|BuildConfig!HEX:16|...|VersionsName!String:0|...",
@@ -76,8 +76,11 @@ def main(argv):
     if argv[:1] == ["bump"] and len(argv) == 3:
         path = os.path.join(ROOT, "AllSet.toc")
         toc, name, fragment = bump(open(path, encoding="utf-8").read(), int(argv[1]), argv[2])
+        # AllSet-Tests' toc (the self test's add-on, 8 Dec 2026) follows AllSet's interface number
+        tests_path = os.path.join(ROOT, "AllSet-Tests", "AllSet-Tests.toc")
+        tests_toc = bump(open(tests_path, encoding="utf-8").read(), int(argv[1]), argv[2])[0]
         os.makedirs(os.path.join(ROOT, "changes"), exist_ok=True)
-        for p, t in ((path, toc), (os.path.join(ROOT, "changes", name), fragment)):
+        for p, t in ((path, toc), (tests_path, tests_toc), (os.path.join(ROOT, "changes", name), fragment)):
             with open(p, "w", encoding="utf-8", newline="\n") as f:
                 f.write(t)
         return 0

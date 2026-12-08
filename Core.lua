@@ -335,8 +335,6 @@ function PR.Slash(msg)
         PR.StartCheck(false)
     elseif cmd == "changelog" then
         PR.ShowChangelog()
-    elseif cmd == "selftest" then
-        ns.Tests.SelfTest()     -- the self test's own names (SelfTest.lua); it leaves AllSet with the AllSet-Tests add-on
     elseif cmd == "help" then
         PR.PrintHelp()
     else

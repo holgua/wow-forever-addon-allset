@@ -83,7 +83,7 @@ PR.CHANGELOG = {
         { "Flat bars.", "Every bar in the details panel is one flat colour, with no embossed edge or gradient: the greys match, and short fills such as the Quest log's open quests read clearly." },
     } },
     { "213-alpha", {
-        { "The self test keeps the group run's screens.", "A later self test run (alone, say) no longer loses the badge and chat screenshots an earlier run of the same version took in a group." },
+        { "", "No change for players." },
     } },
     { "212-alpha", {
         { "An empty Quest log is grey.", "With no quest ready to turn in, the Quest log bar in the details panel is no longer drawn green." },
@@ -94,7 +94,7 @@ PR.CHANGELOG = {
         { "Network right after logging in.", "The details panel's Network row shows your latency within seconds of logging in, not after half a minute of \"Not measured yet\"." },
     } },
     { "210-alpha", {
-        { "The self test takes the gallery's pictures.", "/allset selftest also takes a screenshot of the group frames with their badges, and of your panel with the readiness and Quest log tooltips up." },
+        { "", "No change for players." },
     } },
     { "209-alpha", {
         { "Two stages: alpha and stable.", "There are no betas any more: an alpha that played well becomes the stable version under its number (210-alpha, then 210). /allset changelog puts every alpha in the stable version it led to. Testers on CurseForge keep Release Type Alpha." },
@@ -130,7 +130,7 @@ PR.CHANGELOG = {
         { "Born ready means every row counts.", "A row that doesn't count yet at the player's level, or isn't known yet (no trainer visit seen), keeps the score at 99 at most." },
     } },
     { "198-alpha", {
-        { "A character fingerprint in the self test.", "/allset selftest also saves everything AllSet knows about each player in the group (level, class, gear, durability, bags, food, add-ons, talents, quests), so a pasted run lets a bug be rebuilt for that exact player." },
+        { "", "No change for players." },
     } },
     { "197-alpha", {
         { "Betas and stable versions keep their number.", "A beta or stable version is an alpha that was played and found good, under the same number: 198-alpha, then 198-beta, then 198, the same add-on. The install scripts know one number is one add-on and install nothing new for it." },
@@ -154,7 +154,6 @@ PR.CHANGELOG = {
     } },
     { "191-alpha", {
         { "Talent tooltips stay on the screen.", "A talent near the screen's right edge shows its tooltip to the left of it, and the tooltip is laid out again once the spell's text has loaded." },
-        { "Self test measures tooltip text, not its frame.", "/allset selftest no longer reports long spell and item tooltip lines as sticking out when only the empty room around the text did." },
     } },
     { "190-alpha", {
         { "The readiness hover names every reason.", "Point at a player's readiness phrase: \"Not ready because of\" lists every red row, Framerate, Network and the paper doll's empty or worn-out slots too, then \"Improve these\" the orange ones." },
@@ -178,7 +177,7 @@ PR.CHANGELOG = {
         { "", "No change for players." },
     } },
     { "183-alpha", {
-        { "Self test checks tooltips.", "/allset selftest checks that every tooltip is drawn right (inside the screen, nothing cut short or overlapping) and says what the details panel shows, on your own panel and every other player's." },
+        { "", "No change for players." },
     } },
     { "182-alpha", {
         { "The readiness hover shows the panel's own rows.", "Every row that isn't green, with its value in its colour (\"Buff food 0 left\"), above the window instead of over its header. Buff food counts from level 10. The panel's colours, the readiness score, the badge and the chat now come from one set of checks, so they always agree." },
@@ -222,7 +221,7 @@ PR.CHANGELOG = {
         { "/allset where add-on messages are blocked.", "In restricted content the line says \"add-on messages are blocked here\" and shows the last known state; nobody with AllSet is called Not installed any more." },
     } },
     { "170-alpha", {
-        { "Self test screenshots no longer overwrite each other.", "/allset selftest waits between its screenshots, takes the /allset chat line too when you are in a group, and saves each screen's place in the UI's own units." },
+        { "", "No change for players." },
     } },
     { "169-alpha", {
         { "Room in the grouped tooltips.", "Healing and Mana potions, Plain food, Buff food and Drinks keep an empty line after the rule, before \"Doesn't count\" and above the bar, as the approved picture had." },
@@ -231,7 +230,7 @@ PR.CHANGELOG = {
         { "", "No change for players." },
     } },
     { "167-alpha", {
-        { "Self test covers the changelog stages.", "/allset selftest checks that only the newest stage is open, that a click on a stage closes and opens it, and that the list scrolls to the last change." },
+        { "", "No change for players." },
     } },
     { "166-alpha", {
         { "Another player's details panel updates within seconds.", "While your panel shows a player, their talent points, spells, food, bags and gear show within about 3 seconds instead of up to 30. Group traffic while playing is about half of what it was." },
@@ -262,14 +261,13 @@ PR.CHANGELOG = {
         { "Potion rows use the game's words.", "In the details panel they are now Healing potions and Mana potions; the tooltip still says which potions count (strong enough for the player's level)." },
     } },
     { "157-alpha", {
-        { "Self test screenshots every time.", "/allset selftest takes a screenshot of each screen on every run, with the window still open; /allset selftest shots is gone." },
+        { "", "No change for players." },
     } },
     { "156-alpha", {
         { "What changed, in the game.", "/allset changelog opens a window with every version that changed something for players, newest first. The debug panel and /allset debug are gone." },
-        { "", "/allset selftest ends its results with how your AllSet sees the group's sync and messages, to copy along when a group doesn't sync." },
     } },
     { "155-alpha", {
-        { "Self test in a window.", "/allset selftest shows its results in a window you can copy from instead of in chat, and keeps the last run in the saved variables. It now also hovers and clicks every part of AllSet that takes the mouse and checks how texts and bars look." },
+        { "", "No change for players." },
     } },
     { "154-alpha", {
         { "", "No change for players." },
@@ -436,7 +434,6 @@ PR.CHANGELOG = {
         { "AddOns in two rows.", "The details panel shows a Required bar, 2 / 3 of the required add-ons loaded, and how many Others; hover either for the names and versions." },
     } },
     { "0.102-alpha", {
-        { "Fewer commands.", "/allset, /allset debug, /allset selftest and /allset help are left. The settings commands (require, unrequire, addons, talentpoints, durability, reagents, minimap) are gone until a settings window comes; everyone uses the defaults, and settings saved with them are dropped once. post and hide are gone too: click [Post to group] in the chat line, right-click a badge." },
         { "", "An unknown word after /allset now gets one line pointing to /allset help instead of the whole list." },
     } },
     { "0.101-alpha", {
@@ -472,7 +469,7 @@ PR.CHANGELOG = {
         { "A new description in the game's AddOns list.", "It now says what AllSet is for, seeing who is ready for the dungeon without asking, what makes a player not ready, and what a click on a badge shows." },
     } },
     { "0.91-alpha", {
-        { "Fixed: the equipment slots in the details panel had grey frames.", "From 0.75-alpha to 0.90-alpha they were meant to take the bronze frames with gold studs from your character window, but AllSet looked for that art in the wrong place, so every slot fell back to the old grey frames. It now finds the frame where WoW Forever draws it, and if it ever can't, it draws Forever's slot frame itself. /allset selftest now fails if any slot still has a grey frame." },
+        { "", "No change for players." },
     } },
     { "0.90-alpha", {
         { "Wider weapon wear & tear bars.", "The bars beside Main Hand, Off Hand and Ranged in the details panel are 1 px wider too, 6 instead of 5; the three weapon slots sit 1 px further apart to make room." },
@@ -497,8 +494,7 @@ PR.CHANGELOG = {
         { "", "Each player's AllSet works out which add-ons belong together from their own add-ons' files (what each one requires, folder names such as Bagnon_Config, and libraries such as Ace3 or LibStub), and sends that with its add-on list, with each add-on's version. Everyone in the group needs this version to see the grouping." },
     } },
     { "0.84-alpha", {
-        { "The AllSet tab on the character window is back.", "Below the window's side tabs, as in 0.78-alpha: click it for your details panel, click again to close it; it lights up while your panel is open. 0.79-alpha removed it by mistake: the self-test looked for the side tabs the wrong way, found none and reported the tab as missing." },
-        { "", "/allset selftest now finds WoW Forever's side tabs and checks that AllSet's tab sits below the last one." },
+        { "", "No change for players." },
     } },
     { "0.83-alpha", {
         { "Class trainer, in the details panel.", "Under Unspent talent points, two new rows. Last class trainer visit is the level at which the player last opened their class trainer, red when trainer spells came in after it (a trainer visit missed or due), green otherwise. Available spells is how many trainer spells the player has the level for and hasn't learned: None in green, else the number in white, since leaving a spell out can be a choice. Hover it for the spells, the ones new since the last visit in red, the ones left at a visit in grey, each with its level, then what they cost in all." },
@@ -515,12 +511,9 @@ PR.CHANGELOG = {
         { "Worn out at a level.", "An item's tooltip now says at which character level the item is worn out by age, \"Worn out at level 32\", instead of how many levels behind its wearer that happens (\"17.1 levels\" read like level 17.1). An item already worn out shows the level it happened at; one that lasts beyond level 60 says \"Not before level 60\"; a shirt or tabard \"Never\"." },
     } },
     { "0.79-alpha", {
-        { "Fixed: a Lua error from /allset selftest.", "The self-test opened and closed your character window itself, and the game then failed to show your health on the player frame (\"attempt to compare a secret number value\"), again on every close until a reload. It now asks you to open the character window (C) and waits 20 s; it never opens or closes the game's windows. If you ran the self-test in 0.78-alpha, type /reload once." },
         { "Removed: the AllSet tab on the character window.", "It never showed on WoW Forever. The AllSet button at the bottom left of the character sheet stays, and opens your details panel right of the window's side tabs." },
-        { "Fixed:", "the self-test reported the details panel as overlapping (\"two 191x519 frames\"): it took the window's border and its title for two frames side by side. Both cover the whole window and are now left out of that check." },
     } },
     { "0.78-alpha", {
-        { "/allset selftest.", "AllSet looks at its own screens and says in chat what is wrong, one line per check: a badge on every group frame, the minimap button on the minimap's edge, the AllSet tab below the character window's side tabs and its button on the character sheet, and your details panel (no -0% or other broken text, every bar as full as its number, nothing overlapping, every texture known to the game, the 3D character steady). It opens the character window and your details panel for a moment and closes them again. /allset selftest shots also takes a screenshot of each screen. Not in combat." },
         { "", "Behind the scenes, every screen is now drawn and checked automatically with each change, so fewer layout bugs reach the game." },
     } },
     { "0.77-alpha", {

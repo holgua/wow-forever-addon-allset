@@ -12,7 +12,9 @@ Every change becomes a test version (an alpha) on [GitHub Releases](https://gith
 
 ## Bugs and ideas
 
-Open an [issue](https://github.com/holgua/wow-forever-addon-allset/issues). For anything on screen, add a screenshot. `/allset selftest` checks AllSet's own windows in your game and puts the result in a window ready to copy: paste it into the issue.
+Open an [issue](https://github.com/holgua/wow-forever-addon-allset/issues). For anything on screen, add a screenshot.
+
+Testers who install with the script also get AllSet-Tests, AllSet's self test as an add-on of its own (never on CurseForge): `/allset-tests` looks at AllSet's own buttons, windows, hovers and clicks, takes a screenshot of each window, and opens a window with the results, ready to copy. The last run is kept in AllSet-Tests' saved variables.
 
 ## Commands
 
@@ -20,7 +22,6 @@ Open an [issue](https://github.com/holgua/wow-forever-addon-allset/issues). For 
 | --- | --- |
 | `/allset` | Check the group now and get the result in chat |
 | `/allset changelog` | What changed for players, by stage (every alpha in the stable version it led to), newest open; type it again to close the window |
-| `/allset selftest` | AllSet looks at its own buttons, windows, hovers and clicks, takes a screenshot of each window, and opens a window with the results, ready to copy; it asks you to open your character window. The last run is kept in AllSet's saved variables |
 | `/allset help` | List the commands |
 
 ## What it shares

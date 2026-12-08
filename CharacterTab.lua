@@ -1,6 +1,6 @@
 -- Layer: presentation
 -- AllSet: a tab of its own on the character window, below the game's side tabs (Holger, 3 Dec 2026; it showed there
--- in 0.78-alpha, was removed in 0.79-alpha on a self-test that couldn't find Forever's tabs, and is back, Holger,
+-- in 0.78-alpha, was removed in 0.79-alpha on an in-game check that couldn't find Forever's tabs, and is back, Holger,
 -- 4 Dec 2026: "BRING IT BACK"). It looks like the tab above it (Holger, 4 Dec 2026: until 0.96-alpha a 32 px classic
 -- tab, smaller than Forever's): as big as Forever's last side tab, in the same art (LargeSideTabButtonTemplate, read
 -- from that tab: its Background, Mask, SelectedTexture and HighlightTexture atlases), AllSet's icon cut by the mask
@@ -41,7 +41,7 @@ end
 
 -- A shown frame that takes clicks and is laid out. Forever's side tabs are plain Frames that take clicks
 -- (LargeSideTabButtonTemplate in CharacterFrame.ModeTabs, not Buttons): until 0.79-alpha AllSet looked only for Buttons,
--- found none on Forever, and the self-test said "0 side tabs found"
+-- found none on Forever, and an in-game check said "0 side tabs found"
 local function IsShownTab(b)
     if type(b) ~= "table" or b == tab or not (b.IsObjectType and b.IsShown and b.GetTop) then return false end
     if not (b:IsObjectType("Button") or (b:IsObjectType("Frame") and b.IsMouseEnabled and b:IsMouseEnabled())) then

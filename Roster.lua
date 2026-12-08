@@ -53,7 +53,7 @@ end
 
 -- The name as the game's own unit frames show it (GetUnitName with the realm, as raid frames use it): "Thorlas
 -- Verringtan". PR.FullName is the name for whispers, built from UnitName's two values; on Forever the second one is the
--- last name, not a realm, so it is "Thorlas-Verringtan", and a whisper to that arrives (the self test's probes, 6 Dec 2026).
+-- last name, not a realm, so it is "Thorlas-Verringtan", and a whisper to that arrives (in game, 6 Dec 2026).
 function PR.DisplayName(unit)
     local name = GetUnitName and GetUnitName(unit, true)
     if name and not Secret(name) and name ~= "" then return name end

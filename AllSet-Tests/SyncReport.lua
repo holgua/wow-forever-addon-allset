@@ -1,5 +1,5 @@
 -- Layer: tools
--- AllSet: the sync report, what `/allset selftest` saves next to its results (Holger, 6 Dec 2026: the debug panel
+-- AllSet: the sync report, what `/allset-tests` saves next to its results (Holger, 6 Dec 2026: the debug panel
 -- went; "i don't need the UI for cache and network"). Facts only, as text lines "Category/Key = value", so a run from
 -- a real group shows why a row didn't arrive, read by scripts/selftest_report.py, not on any screen.
 --   Summary      Values (entries that hold a value, local and network), Size (an estimate), Last update, Oldest

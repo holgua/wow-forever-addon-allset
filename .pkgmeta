@@ -4,7 +4,10 @@ manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
 
+# AllSet-Tests is the self test's add-on: its own zip for testers (scripts/tests_zip.py), never in AllSet's. The
+# packager reads a comment after an entry as part of its name, so comments go on lines of their own.
 ignore:
+  - AllSet-Tests
   - tests
   - docs
   - scripts

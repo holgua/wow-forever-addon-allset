@@ -3,7 +3,7 @@
 ## Notes: See who in your party is dungeon-ready: /allset, or hover the badge on each group frame (green: AllSet). Anything red in a player's panel makes them not ready: add-ons, talents, Condition below 30%, food, potions, bags. Minimap button: each player's gear, bags, food, quests. Everyone needs AllSet.
 ## Author: AllSet contributors
 ## Version: @project-version@
-## SavedVariables: AllSetDB, AllSetSelfTest
+## SavedVariables: AllSetDB
 ## OptionalDeps: Pawn
 ## IconTexture: Interface\AddOns\AllSet\Media\AllSet
 ## AddonCompartmentFunc: AllSet_OnAddonCompartmentClick
@@ -54,10 +54,3 @@ DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
 Interface.lua
-ScreenChecks.lua
-MouseSweep.lua
-TooltipChecks.lua
-SyncReport.lua
-CharacterFingerprint.lua
-SelfTest.lua
-SelfTestWindow.lua

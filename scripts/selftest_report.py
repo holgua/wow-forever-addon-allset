@@ -1,15 +1,15 @@
-"""Reads the last `/allset selftest` run from the game's saved variables and turns it into a report: the results, what
+"""Reads the last `/allset-tests` run from the game's saved variables and turns it into a report: the results, what
 the game answered to each probe next to what the fake client answers, each screen drawn from its saved pieces, and the
 screenshots every run takes cut to each screen (Holger, 6 Dec 2026: runs come to the conversation through
 his connected computer, not through GitHub).
 
-The game writes the run to WTF/Account/<account>/SavedVariables/AllSet.lua on the next /reload or logout.
+The game writes the run to WTF/Account/<account>/SavedVariables/AllSet-Tests.lua on the next /reload or logout.
 
-Run:  python scripts/selftest_report.py <WoW Forever folder, or AllSet.lua>  [--out DIR] [--fake FILE] [--zip]
+Run:  python scripts/selftest_report.py <WoW Forever folder, or AllSet-Tests.lua>  [--out DIR] [--fake FILE] [--zip]
       --out   where the report goes (default: selftest-report/ here)
       --fake  the fake client's run, written by `python tests/run_tests.py screens` (default:
               tests/visual/out/selftest.json); left out of the report when it isn't there
-      --zip   only pack AllSet.lua and the run's screenshots into one zip to upload, no report
+      --zip   only pack AllSet-Tests.lua and the run's screenshots into one zip to upload, no report
 Needs pillow for the screenshots (pip install pillow); without it the report has no cut screenshots.
 """
 import argparse
@@ -161,11 +161,11 @@ def read_saved(path):
 
 
 def find_saved(where):
-    """AllSet.lua itself, or the newest one under a WoW Forever folder (WTF/Account/*/SavedVariables)"""
+    """AllSet-Tests.lua itself, or the newest one under a WoW Forever folder (WTF/Account/*/SavedVariables)"""
     if os.path.isfile(where):
         return where
-    found = glob.glob(os.path.join(where, "WTF", "Account", "*", "SavedVariables", "AllSet.lua"))
-    found += glob.glob(os.path.join(where, "_forever_", "WTF", "Account", "*", "SavedVariables", "AllSet.lua"))
+    found = glob.glob(os.path.join(where, "WTF", "Account", "*", "SavedVariables", "AllSet-Tests.lua"))
+    found += glob.glob(os.path.join(where, "_forever_", "WTF", "Account", "*", "SavedVariables", "AllSet-Tests.lua"))
     return max(found, key=os.path.getmtime) if found else None
 
 
@@ -428,31 +428,31 @@ def run_files(run, shots_dir):
 
 
 def pack(saved_path, run, shots_dir, out_dir):
-    """AllSet.lua and the run's screenshots in one zip, to upload"""
+    """AllSet-Tests.lua and the run's screenshots in one zip, to upload"""
     os.makedirs(out_dir, exist_ok=True)
     stamp = re.sub(r"[^0-9]", "", run.get("header", {}).get("date", "")) or "run"
     path = os.path.join(out_dir, "AllSet-selftest-%s.zip" % stamp)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(saved_path, "AllSet.lua")
+        z.write(saved_path, "AllSet-Tests.lua")
         for f in run_files(run, shots_dir):
             z.write(f, "Screenshots/" + os.path.basename(f))
     return path
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Report on the last /allset selftest run")
-    ap.add_argument("where", help="the WoW Forever folder (_forever_), or AllSet.lua")
+    ap = argparse.ArgumentParser(description="Report on the last /allset-tests run")
+    ap.add_argument("where", help="the WoW Forever folder (_forever_), or AllSet-Tests.lua")
     ap.add_argument("--out", default="selftest-report")
     ap.add_argument("--fake", default=os.path.join(REPO, "tests", "visual", "out", "selftest.json"))
     ap.add_argument("--zip", action="store_true")
     a = ap.parse_args(argv)
     path = find_saved(a.where)
     if not path:
-        print("No AllSet.lua under %s (WTF/Account/<account>/SavedVariables)" % a.where)
+        print("No AllSet-Tests.lua under %s (WTF/Account/<account>/SavedVariables)" % a.where)
         return 1
-    run = read_saved(path).get("AllSetSelfTest")
+    run = read_saved(path).get("AllSetTests")
     if not isinstance(run, dict):
-        print("%s holds no self test run: run /allset selftest, then /reload" % path)
+        print("%s holds no self test run: run /allset-tests, then /reload" % path)
         return 1
     shots_dir = shots_folder(path)
     if a.zip:

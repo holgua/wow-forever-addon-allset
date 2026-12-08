@@ -15,8 +15,8 @@ PR.mouseListed = listed
 -- has an OnEnter); does: what a click does, for the sweep: "toggle" (clicked twice, state(frame) must change and come
 -- back), "select" (clicked, state(frame) must be true, then undo(frame, remember(frame)) puts back what was selected), or a word
 -- for a click the sweep leaves alone ("opens", "closes", "drag", "press"); clickable(frame): false when this frame's
--- click does nothing now (a row without anything to open); agree(frame): what its tooltip is compared with (PR.TooltipAgreeFaults'
--- ctx), or nil
+-- click does nothing now (a row without anything to open); agree(frame): what its tooltip is compared with (the
+-- window's rows as drawn), or nil
 function PR.Mouse(frame, spec)
     if spec.enter then frame:SetScript("OnEnter", spec.enter) end
     if spec.leave then frame:SetScript("OnLeave", spec.leave) end
@@ -33,7 +33,7 @@ function PR.MouseListed(frame, spec) listed[frame] = spec; return frame end
 
 -- The game's scroll bar of a UIPanelScrollFrameTemplate (SharedUIPanelTemplates.xml: a Slider ScrollBar with an 18 x 16
 -- ScrollUpButton and ScrollDownButton) on the list: the game's own buttons, clicked only by the player (the sweep
--- leaves a scroll alone). Until 157-alpha they weren't, and the self test failed the changelog window on "a 12 x 10
+-- leaves a scroll alone). Until 157-alpha they weren't, and a check in game failed the changelog window on "a 12 x 10
 -- frame" twice (Holger in game, 6 Dec 2026: 18 x 16 at UI scale 0.64)
 local SCROLL_NAMES = { ScrollUpButton = "Scroll up button", ScrollDownButton = "Scroll down button" }
 local NO_TIP = function() return false end

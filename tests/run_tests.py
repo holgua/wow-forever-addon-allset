@@ -46,7 +46,7 @@ COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
         "network": 1.8}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
-              "selftest_report_tests", "curseforge_tests", "janitor_tests"]
+              "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests"]
 
 
 def files():
@@ -105,7 +105,8 @@ DOC_CHECKS = ["repo_checks", "curseforge_tests", "changelog"]
 SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "version_tests",
                 "curseforge_cards.py": "curseforge_tests", "curseforge_page.py": "curseforge_tests",
                 "client_check.py": "client_check_tests", "tests_changed.py": "tests_changed_tests",
-                "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests"}
+                "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests",
+                "tests_zip.py": "tests_zip_tests"}
 SCREENS = ("tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/visual/")
 # What luacheck reads: every Lua file, its settings, and what the release notes write into Changelog.lua
 # A change whose files take this many seconds or fewer (COST) runs them in the last part alone: a part spends about as

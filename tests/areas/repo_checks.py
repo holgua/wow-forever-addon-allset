@@ -25,6 +25,22 @@ check(("Condition below %s%%" % _min) in notes,
 
 # The add-on's own icon (AddOns list and add-on menu) ships in the add-on folder
 check(toc.get("IconTexture") == "Interface\\AddOns\\AllSet\\Media\\AllSet", "toc: icon is AllSet's own texture")
+
+# AllSet-Tests' toc (the self test's add-on for testers, 8 Dec 2026): the same game, loaded after AllSet, a sub-addon
+# under it in the AddOns list, its own saved run, never on CurseForge
+tests_toc = dict(re.findall(r"^## ([\w-]+): (.*)$", open(os.path.join(ROOT, "AllSet-Tests", "AllSet-Tests.toc"),
+                                                         encoding="utf-8").read(), re.M))
+check_eq({k: tests_toc.get(k) for k in ("Interface", "Title", "Dependencies", "Group", "SavedVariables", "Version")},
+         {"Interface": toc.get("Interface"), "Title": "AllSet-Tests", "Dependencies": "AllSet", "Group": "AllSet",
+          "SavedVariables": "AllSetTests", "Version": "@project-version@"},
+         "toc: AllSet-Tests.toc has AllSet's interface number, depends on AllSet, sits under it, saves AllSetTests")
+check("X-Curse-Project-ID" not in tests_toc and len(tests_toc.get("Notes", "")) <= 300,
+      "toc: AllSet-Tests.toc has no CurseForge project and Notes of at most 300 characters")
+# The packager reads ".pkgmeta" line by line: a comment after an entry becomes part of its name (8 Dec 2026, PR 325's
+# first run packed AllSet-Tests into AllSet's zip), so the entry must be the whole line.
+check("AllSetSelfTest" not in toc.get("SavedVariables", "")
+      and "  - AllSet-Tests" in open(os.path.join(ROOT, ".pkgmeta")).read().splitlines(),
+      "toc: AllSet saves no self-test run, and its zip leaves AllSet-Tests out (.pkgmeta, the entry alone on its line)")
 tga = open(os.path.join(ROOT, "Media", "AllSet.tga"), "rb").read()
 tw, th = tga[12] | tga[13] << 8, tga[14] | tga[15] << 8
 check(tga[2] == 2 and tga[16] == 32 and (tw, th) == (64, 64),

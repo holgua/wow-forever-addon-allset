@@ -403,7 +403,7 @@ function PR.FoodFit(e, level, healthMax, manaMax)
 end
 -- The same for one entry of a player's food or foodList row, with this client's view of that player
 -- A player's maximum health and mana: their own AllSet's maxima row, else what this client's game shows (an AllSet
--- before the row; the game keeps another player's secret, 216-alpha self test, 8 Dec 2026)
+-- before the row; the game keeps another player's secret, 216-alpha in game, 8 Dec 2026)
 local function Maxima(guid)
     local row = PR.Row(guid, "maxima")
     if type(row) == "table" and row.known then return row.health, row.mana end
@@ -457,7 +457,7 @@ function PR.PetFoodCount(row)
     return n
 end
 
--- Weapon skills: meaning the panel and the self-test read from a decoded weaponSkills row and GameData.lua's tables
+-- Weapon skills: meaning the panel reads from a decoded weaponSkills row and GameData.lua's tables
 -- A class's weapons (PR.WEAPON_CLASSES) against a decoded weaponSkills row: how many it knows, how many the class
 -- can use, and the ones it lacks in PR.WEAPON_SKILLS' order. nil for a class AllSet has no list for.
 function PR.WeaponSkillCounts(classFile, row)

@@ -89,6 +89,11 @@ jobs:
           if ! tr -d '\r' < "$toc" | grep -qx "## Version: $NEXT"; then
             echo "::error::The packaged AllSet.toc doesn't say ## Version: $NEXT."; exit 1
           fi
+          # AllSet-Tests' zip, as the release builds it; each zip holds only its own add-on
+          python scripts/tests_zip.py build "$NEXT" --out .release-tests
+          python scripts/tests_zip.py check ".release/AllSet-$NEXT-forever.zip" \
+            ".release-tests/AllSet-Tests-$NEXT-forever.zip" "$NEXT"
+          export ALLSET_TESTS_DIR=.release-tests/AllSet-Tests
           if [ "$TESTS" = all ]; then
             python tests/run_tests.py .release/AllSet --shard ${{ matrix.part }}/2
           else

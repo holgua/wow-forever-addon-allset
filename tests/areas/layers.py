@@ -87,8 +87,15 @@ def code_of(text):
     return out
 
 
-TOC = [l.strip() for l in open(os.path.join(REPO, "AllSet.toc"), encoding="utf-8")
-       if l.strip().endswith(".lua") and not l.startswith("#")]
+def toc_files(toc, folder=""):
+    return [folder + l.strip() for l in open(os.path.join(REPO, toc), encoding="utf-8")
+            if l.strip().endswith(".lua") and not l.startswith("#")]
+
+
+# AllSet's files, then AllSet-Tests' (the self test's add-on, its own folder since 8 Dec 2026), each in its toc's order
+ALLSET_TOC = toc_files("AllSet.toc")
+TESTS_TOC = toc_files(os.path.join("AllSet-Tests", "AllSet-Tests.toc"), "AllSet-Tests/")
+TOC = ALLSET_TOC + TESTS_TOC
 SRC = {f: open(os.path.join(REPO, f), encoding="utf-8").read() for f in TOC}
 CODE = {f: code_of(s) for f, s in SRC.items()}
 
@@ -171,8 +178,15 @@ IFACE = SRC["Interface.lua"]
 GROUPS = {g: set(re.findall(r'"(\w+)"', body)) for g, body in re.findall(r"(\w+) = Group\(\{(.*?)\}\)", IFACE, re.S)}
 check(len(GROUPS) >= 8, "layers: the interface's groups are read from Interface.lua", sorted(GROUPS))
 check_eq([f for f in TOC if layer[f] == "interface"], ["Interface.lua"], "layers: Interface.lua is the interface layer, alone")
-check_eq(TOC[TOC.index("Interface.lua"):], ["Interface.lua"] + [f for f in TOC if layer[f] == "tools"],
-         "layers: the interface loads after every file of AllSet, the tools after it")
+check_eq(ALLSET_TOC[-1:], ["Interface.lua"], "layers: the interface loads after every other file of AllSet")
+# Guard 1, the folder (Holger, 8 Dec 2026): what a player's game runs while they play is AllSet's; what only the self
+# test or the tests need is AllSet-Tests'
+check_eq(sorted(f for f in ALLSET_TOC if layer[f] == "tools"), [], "layers: AllSet.toc names no tools file (they are AllSet-Tests')")
+check_eq(sorted(f for f in TESTS_TOC if layer[f] != "tools"), [], "layers: every file of AllSet-Tests is a tools file")
+_lua_on_disk = sorted(f for f in os.listdir(REPO) if f.endswith(".lua"))
+check_eq(sorted(set(_lua_on_disk) - set(ALLSET_TOC)), [], "layers: every Lua file in AllSet's folder is in AllSet.toc")
+_tests_on_disk = sorted("AllSet-Tests/" + f for f in os.listdir(os.path.join(REPO, "AllSet-Tests")) if f.endswith(".lua"))
+check_eq(sorted(set(_tests_on_disk) - set(TESTS_TOC)), [], "layers: every Lua file in AllSet-Tests' folder is in its toc")
 _assigned_anywhere = set(re.findall(r"\bPR\.(\w+)\s*=(?!=)", "\n".join("\n".join(CODE[f]) for f in TOC if layer[f] != "tools")))
 check_eq(sorted("%s.%s" % (g, n) for g, names in GROUPS.items() for n in names
                 if n not in _assigned_anywhere and n not in owner), [],
@@ -222,11 +236,19 @@ RULE_NAMES = ("BelowTalentLevel", "ReagentBelowLevel", "QuestDifficulty", "State
 check_eq(sorted("PR.%s in %s" % (n, owner.get(n)) for n in RULE_NAMES if layer.get(owner.get(n)) != "rules"), [],
          "layers: every rule is defined in the rules layer")
 
-# 5. No shipped file names the self test's own table (ns.Tests), but the wiring: Core.lua's /allset selftest starts it
-# until the self test leaves AllSet for its own add-on
-check_eq(sorted({f for f in shipped if layer[f] != "wiring" for line in CODE[f]
-                 if re.search(r"\bns\.Tests\b|\bTests\.\w", line)}), [],
-         "layers: no shipped file uses a name of the self test or its report")
+# 5. Guard 2, the direction (Holger, 8 Dec 2026: "the AllSet codebase must not know about AllSet-Test"): no AllSet file
+# names AllSet-Tests, the self test or anything AllSet-Tests defines, in its code or its comments
+_tests_names = set()
+for f in TESTS_TOC:
+    for a, b in re.findall(r"^\s*(?:local\s+)?function\s+Tests\.(\w+)|^\s*Tests\.(\w+)\s*=(?!=)", SRC[f], re.M):
+        _tests_names.add(a or b)
+check(len(_tests_names) >= 10, "layers: AllSet-Tests' own names are read from its files", sorted(_tests_names))
+_names_tests = re.compile(r"AllSet-Tests|AllSetTests|ALLSETTESTS|allset-tests|ns\.Tests\b|\bTests\.\w|self[- ]?test|selftest", re.I)
+check_eq(sorted({"%s:%d" % (f, i) for f in ALLSET_TOC + ["AllSet.toc"] for i, line in
+                 enumerate(open(os.path.join(REPO, f), encoding="utf-8").read().split("\n"), 1)
+                 if _names_tests.search(line)
+                 or any(re.search(r"\b%s\b" % n, line) for n in _tests_names if n not in owner)}), [],
+         "layers: no AllSet file names AllSet-Tests, the self test or a name of AllSet-Tests'")
 
 # 7. Calls up the layers: every PR.Call name is handled once, by the wiring; every handler is called
 def string_calls(fn):

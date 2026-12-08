@@ -506,7 +506,7 @@ check(cy.eval("PR.WearTotals(%r).warns" % By) == 1 and warn_slots == [(5, 40)] a
       "items: a chest at 40%% durability is yellow: counted, named orange in the hover, not red: %r %r %r"
       % (warn_slots, red_slots, tipv))
 
-# Holger's own characters on 201-alpha (7 Dec 2026), rebuilt from the character fingerprints their /allset selftest
+# Holger's own characters on 201-alpha (7 Dec 2026), rebuilt from the character fingerprints their /allset-tests
 # saved (tests/data/selftest-201-alpha-*.txt; the Rogue's and the Druid's
 # names and GUIDs made up, Thorlas Verringtan's kept with Holger's OK of 6 Dec 2026): each draws what the game showed and gets the phrase the game showed,
 # "Properly ready", for the reasons the rules give. A regression fixture: a change that moves one of these on purpose

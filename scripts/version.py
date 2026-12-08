@@ -78,7 +78,7 @@ def first(tags, label=None):
 
 
 # The files players get, as the Release workflow's push trigger names them: Lua outside tests/, the .toc, .pkgmeta and
-# Media/. Changelog.lua is left out: the release writes it, so a promoted version's differs by its own heading.
+# Media/; AllSet-Tests/ (its Lua and .toc, testers' second zip of the same version, 8 Dec 2026) among them. Changelog.lua is left out: the release writes it, so a promoted version's differs by its own heading.
 ADDON_FILES = ["*.lua", "*.toc", ".pkgmeta", "Media", ":(exclude)tests", ":(exclude)Changelog.lua"]
 
 

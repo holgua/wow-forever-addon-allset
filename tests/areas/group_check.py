@@ -304,12 +304,11 @@ n19 = len(w.prints(LEAD))
 w.slash(LEAD, "help")
 check(w.prints(LEAD)[n19:] == ["|cffffcc00AllSet|r: commands",
                                "/allset  |cffc8c8c8check the group now and get the result in chat|r",
-                               "/allset changelog  |cffc8c8c8what changed for players in each version|r",
-                               "/allset selftest  |cffc8c8c8AllSet checks its own screens and takes a screenshot of each|r"],
+                               "/allset changelog  |cffc8c8c8what changed for players in each version|r"],
       "help lists the commands, AllSet: on the first line only: %r" % w.prints(LEAD)[n19:])
 sent19 = len(w.sent)
 for gone in ("debug", "hide", "post", "check", "addons", "require Pawn", "unrequire Pawn", "talentpoints off", "durability 50",
-             "reagents off", "minimap off", "Foo"):
+             "reagents off", "minimap off", "Foo", "selftest"):
     n19 = len(w.prints(LEAD))
     w.slash(LEAD, gone)
     word = gone.split()[0]

@@ -15,7 +15,8 @@
 #    the tests ran, a new run releases main.
 # 2. The "version" job then starts this workflow again on the new tag (a tag pushed with GITHUB_TOKEN
 #    doesn't start workflows by itself, a workflow_dispatch does). That run is the "release" job:
-#    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases.
+#    tests, then the BigWigs packager builds the zip and uploads it to CurseForge and GitHub Releases, and
+#    scripts/tests_zip.py builds AllSet-Tests' zip (testers only) into the same GitHub release.
 #
 # A stable version is an alpha Holger played, promoted (Holger, 7 Dec 2026; straight from the alpha since 8 Dec 2026):
 # Actions → Release → Run workflow on main, phase "stable", and the version played (198-alpha). It keeps the number
@@ -38,6 +39,7 @@ on:
       - ".pkgmeta"
       - "Media/**"
       - ".github/workflows/release.yml"
+      - "scripts/tests_zip.py"
       - "!tests/**"
   workflow_dispatch:
     inputs:
@@ -233,13 +235,23 @@ jobs:
           pandoc: false
           args: -d
 
-      - name: Test the packaged add-on
+      # AllSet-Tests, the self test's add-on for testers (8 Dec 2026): its own zip of the same version, built beside
+      # AllSet's (not by the packager, which wipes .release on its next run), in the same GitHub release, never on
+      # CurseForge. Each zip holds only its own add-on (scripts/tests_zip.py check).
+      - name: Build AllSet-Tests' zip
+        run: python scripts/tests_zip.py build "$GITHUB_REF_NAME" --out .release-tests
+
+      - name: Test the packaged add-ons
+        env:
+          ALLSET_TESTS_DIR: .release-tests/AllSet-Tests
         run: |
           toc=.release/AllSet/AllSet.toc
           test -f "$toc" || { echo "::error::The package has no AllSet/AllSet.toc."; exit 1; }
           if ! tr -d '\r' < "$toc" | grep -qx "## Version: $GITHUB_REF_NAME"; then
             echo "::error::The packaged AllSet.toc doesn't say ## Version: $GITHUB_REF_NAME."; exit 1
           fi
+          python scripts/tests_zip.py check ".release/AllSet-$GITHUB_REF_NAME-forever.zip" \
+            ".release-tests/AllSet-Tests-$GITHUB_REF_NAME-forever.zip" "$GITHUB_REF_NAME"
           python tests/run_tests.py .release/AllSet
 
       - name: Package and upload
@@ -249,3 +261,12 @@ jobs:
           # -L skips the CurseForge upload; the GitHub release is made either way.
           # If CurseForge doesn't recognise interface 16001 as WoW Forever, add: -g <the WoW Forever game version on CurseForge>
           args: ${{ env.CURSEFORGE == 'on' && '' || '-L' }}
+
+      # AllSet-Tests' zip into the same GitHub release, after AllSet's (the install scripts install both or neither,
+      # so a tester waits for this one); CurseForge never gets it
+      - name: Upload AllSet-Tests' zip to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" ".release-tests/AllSet-Tests-$GITHUB_REF_NAME-forever.zip" --clobber \
+            --repo "$GITHUB_REPOSITORY"

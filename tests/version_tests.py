@@ -156,3 +156,10 @@ with _tf.TemporaryDirectory() as _d:
     _git("commit", "-q", "-m", "docs on top of it")
     check(ver.tagged("HEAD", cwd=_d) is None,
           "version: tagged waits for a docs merge too while an add-on change before it has no version yet")
+    # AllSet-Tests' files are add-on files too (8 Dec 2026): its zip carries the same version as AllSet's
+    _write("AllSet-Tests/SelfTest.lua", "5")
+    _write("AllSet-Tests/AllSet-Tests.toc", "5")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "a change to AllSet-Tests")
+    check(ver.changed("200-alpha", cwd=_d) == ["AllSet-Tests/AllSet-Tests.toc", "AllSet-Tests/SelfTest.lua", "Core.lua"],
+          "version: AllSet-Tests' Lua and .toc count as add-on files (both zips carry one version)")

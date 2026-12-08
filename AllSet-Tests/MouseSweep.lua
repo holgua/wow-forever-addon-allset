@@ -1,7 +1,7 @@
 -- Layer: tools
 -- The sweep (Holger, 6 Dec 2026: hovers and clicks kept breaking and he checked them by hand after every release):
 -- Tests.MouseSweep checks a window against AllSet's list of everything that takes the mouse (Mouse.lua), the same way in
--- the fake client (the visual tests) and in the game (`/allset selftest`): every shown frame that takes the mouse is on
+-- the fake client (the visual tests) and in the game (`/allset-tests`): every shown frame that takes the mouse is on
 -- the list, the pointer at its centre would reach it (no frame of AllSet's above it), its tooltip shows and reads right,
 -- and its click does what it should and is undone.
 local _, ns = ...

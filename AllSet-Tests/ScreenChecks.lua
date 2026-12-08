@@ -1,5 +1,5 @@
 -- Layer: tools
--- The rules a screen must meet, in one place: `/allset selftest` applies them in the real game, the visual tests
+-- The rules a screen must meet, in one place: `/allset-tests` applies them in the real game, the visual tests
 -- (tests/visual.py) in the fake client (Holger, 6 Dec 2026: until then the visual tests had their own copy in Python, and
 -- the two had drifted apart). Facts about a text or a bar only: they read nothing from the game and change nothing.
 local _, ns = ...
@@ -52,7 +52,7 @@ end
 -- (filled by the first number; the Quest log's "12 / 35": the quests ready to turn in and the bar's tail, the rest of the
 -- log, together), "3 left" (by what is left, up to the bar's maximum), "76%". A full bar behind a plain
 -- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label". Anything else is nil:
--- a bar the rules can't read, which `/allset selftest` and the visual tests count as a fault, so a new kind of bar comes
+-- a bar the rules can't read, which `/allset-tests` and the visual tests count as a fault, so a new kind of bar comes
 -- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
 function Tests.BarShare(text, hi, value)
     local t = Plain(text)

@@ -1,7 +1,7 @@
 -- Layer: tools
--- The tooltip checks (Holger, 7 Dec 2026: "the selftest doesnt test hover content"): Tests.MouseSweep (Mouse.lua) hovers
+-- The tooltip checks (Holger, 7 Dec 2026: "the selftest doesnt test hover content"): Tests.MouseSweep (MouseSweep.lua) hovers
 -- every place that takes the mouse; once a tooltip shows, these check how it is drawn and whether it says what the
--- window beside it shows. One copy for `/allset selftest` in the game and for the visual tests in the fake client.
+-- window beside it shows. One copy for `/allset-tests` in the game and for the visual tests in the fake client.
 --
 -- Drawn (every tooltip): its texts and drawings inside the screen, no line cut short, a line's two halves apart, no text over another text,
 -- AllSet's drawings in it (the scales AllSet draws) inside it and over no text, and clear of what it describes.

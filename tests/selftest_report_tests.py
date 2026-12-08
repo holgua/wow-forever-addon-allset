@@ -1,4 +1,4 @@
-# scripts/selftest_report.py: reads the last /allset selftest run from the game's saved variables, matches and cuts its
+# scripts/selftest_report.py: reads the last /allset-tests run from the game's saved variables, matches and cuts its
 # screenshots, compares it with the fake client's run and packs it to upload (Holger, 6 Dec 2026).
 # Run by run_tests.py, which defines check(), REPO and the harness's helpers (saved_variables_text).
 import contextlib
@@ -33,9 +33,9 @@ RUN = {
 }
 
 # The game's file format, read back: strings with quotes, backslashes and new lines, nested lists, an empty table
-text = saved_variables_text({"AllSetDB": {"format": 3, "x": "a\"b\\c\nd"}, "AllSetSelfTest": RUN})
+text = saved_variables_text({"AllSetDB": {"format": 3, "x": "a\"b\\c\nd"}, "AllSetTests": RUN})
 back = sr.LuaReader(text).file()
-check(back["AllSetSelfTest"] == RUN and back["AllSetDB"]["x"] == "a\"b\\c\nd",
+check(back["AllSetTests"] == RUN and back["AllSetDB"]["x"] == "a\"b\\c\nd",
       "selftest report: reads the saved variables as the game writes them, every value as it was")
 check(sr.LuaReader('A = { "one", "two", [3] = "three", x = 1 }\nB = -1.5e2\nC = nil\n').file()
       == {"A": {1: "one", 2: "two", 3: "three", "x": 1}, "B": -150.0, "C": None},
@@ -148,7 +148,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sv = os.path.join(tmp, "WTF", "Account", "ACC", "SavedVariables")
     os.makedirs(sv)
     os.makedirs(os.path.join(tmp, "Screenshots"))
-    with open(os.path.join(sv, "AllSet.lua"), "w") as f:
+    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
         f.write(text)
     with open(os.path.join(tmp, "Screenshots", "WoWScrnShot_120626_201504.jpg"), "wb") as f:
         f.write(b"jpg")
@@ -159,11 +159,11 @@ with tempfile.TemporaryDirectory() as tmp:
         rc = sr.main([tmp, "--zip", "--out", os.path.join(tmp, "out")])
     zpath = out.getvalue().strip()
     names = sorted(zipfile.ZipFile(zpath).namelist()) if rc == 0 and os.path.exists(zpath) else []
-    check(names == ["AllSet.lua", "Screenshots/WoWScrnShot_120626_201504.jpg"]
+    check(names == ["AllSet-Tests.lua", "Screenshots/WoWScrnShot_120626_201504.jpg"]
           and zpath.endswith("AllSet-selftest-20261206201500.zip"),
-          "selftest report: --zip packs AllSet.lua and the run's own screenshots, not older ones %r" % names)
-    with open(os.path.join(sv, "AllSet.lua"), "w") as f:
+          "selftest report: --zip packs AllSet-Tests.lua and the run's own screenshots, not older ones %r" % names)
+    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
         f.write(saved_variables_text({"AllSetDB": {"format": 3}}))
     with contextlib.redirect_stdout(io.StringIO()):
         check(sr.main([tmp, "--out", os.path.join(tmp, "out")]) == 1 and sr.main([os.path.join(tmp, "none")]) == 1,
-              "selftest report: no run saved, or no AllSet.lua, is said and stops")
+              "selftest report: no run saved, or no AllSet-Tests.lua, is said and stops")

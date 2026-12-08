@@ -1,4 +1,4 @@
-"""The sync report /allset selftest saves (SyncReport.lua), the cache's sources and counts, the fake client's strictness
+"""The sync report /allset-tests saves (SyncReport.lua), the cache's sources and counts, the fake client's strictness
 
 The debug panel went on 6 Dec 2026 (Holger: "i dont need the UI for cache and network"); what its Cache and Network
 tabs showed is now the sync report, text lines saved with the self test's run.
@@ -333,11 +333,11 @@ check(kb46 < 1, "network: counting 500 messages makes no garbage (%.2f KB)" % kb
 # The character fingerprint (CharacterFingerprint.lua; Holger, 7 Dec 2026: "add all kinds of character fingerprint data
 # to the selftest output"): every value the cache holds about each player, whole, so a run pasted from a real group
 # rebuilds those players here (character_member, load_character in tests/harness.py)
-# TESTS.Literal: any value as one line of Lua that reads back to the same value
+# Tests.Literal: any value as one line of Lua that reads back to the same value
 w60 = World([dict(name=SOLO, cls="MAGE", addon=True)])
 P60, lua60 = w60.g(SOLO).PR, w60.clients[SOLO]
 back60 = lua60.eval("""function(v)
-    local s = TESTS.Literal(v)
+    local s = LOAD_TESTS().Literal(v)
     local chunk = loadstring("return " .. s); setfenv(chunk, {})
     return s, chunk()
 end""")
@@ -356,7 +356,7 @@ v60 = lua60.eval("""{ 19, "a \\"quoted\\"\\nline\\0with\\1control\\\\", 0.1, 1/3
     [true] = 1, empty = {} }""")
 s60, r60 = back60(v60)
 check("\n" not in s60 and "\r" not in s60 and deep60(v60, r60),
-      "character fingerprint: TESTS.Literal writes a value on one line that reads back the same (quotes, line breaks, "
+      "character fingerprint: Tests.Literal writes a value on one line that reads back the same (quotes, line breaks, "
       "control characters, exact numbers, endless ones, holes, odd keys): " + s60[:120])
 check(back60(lua60.eval('{ b = 1, a = 2, [2] = "x", [10] = "y" }'))[0] == '{[2]="x",[10]="y",a=2,b=1}',
       "character fingerprint: keys sorted, numbers before names, so the same value is always the same line")
@@ -371,7 +371,7 @@ V61 = "Borin Stonehand"
 w61.open(V61, LEAD); w61.run(3)
 g61 = w61.g(V61)
 reads61 = {k: g61.PR.cacheReads[k].n for k in g61.PR.cacheReads}
-lines61 = list(g61.TESTS.CharacterFingerprint().values())
+lines61 = list(g61.LOAD_TESTS().CharacterFingerprint().values())
 check({k: g61.PR.cacheReads[k].n for k in g61.PR.cacheReads} == reads61,
       "character fingerprint: working it out reads nothing that counts")
 check(all(CHARACTER_LINE.match(l) for l in lines61) and lines61[0] == 'Character/%s = {guid="%s",you=true}' % (V61, w61.guid(V61)),
@@ -407,7 +407,7 @@ check(w61b.g(V61).PR.Look(w61.guid(LEAD)) == g61.PR.Look(w61.guid(LEAD)) == "not
 # Yourself: Borin's own fingerprint, loaded into Arin's client in a new group, draws what Borin's own panel drew
 w61.open(V61, V61)
 own61 = w61.details(V61)
-text61 = "\n".join(g61.TESTS.CharacterFingerprint().values())
+text61 = "\n".join(g61.LOAD_TESTS().CharacterFingerprint().values())
 w61c = World([dict(name=LEAD, cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall"),
               character_member(text61, V61)])
 w61c.run(5)
