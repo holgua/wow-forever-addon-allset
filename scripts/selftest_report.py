@@ -242,7 +242,11 @@ def match_shots(run, files):
 
 def ui_to_pixels(header, size):
     """How a rectangle in the game's UI (left, bottom, right, top; origin bottom left) becomes a box on a screenshot
-    of `size` pixels: from the UI's size in the header ("1600 x 900")"""
+    of `size` pixels: from the UI's size in the header ("1600 x 900"). One scale for both directions, the smaller of
+    the two, counted from the screenshot's bottom left: on a Mac with a notch the screenshot is the whole screen
+    (3456 x 2234) while the game's UI leaves out the notch's band on top (1856 x 1166 at UI scale 0.64, 2171 px high);
+    a height scale of its own stretched every box and cut the 229 gallery cards about 3% too high (8 Dec 2026: the
+    talent window's last row seemed to sit on its bottom edge, its bottom 23 UI units cut off)"""
     m = re.match(r"(\d+) x (\d+)", header.get("uiSize", ""))
     uw, uh = (int(m.group(1)), int(m.group(2))) if m else (None, None)
     w, h = size
@@ -250,9 +254,9 @@ def ui_to_pixels(header, size):
     def box(r):
         if not uw or not uh:
             return None
-        sx, sy = w / uw, h / uh
+        s = min(w / uw, h / uh)
         L, B, R, T = r
-        return (max(0, round(L * sx)), max(0, round(h - T * sy)), min(w, round(R * sx)), min(h, round(h - B * sy)))
+        return (max(0, round(L * s)), max(0, round(h - T * s)), min(w, round(R * s)), min(h, round(h - B * s)))
     return box
 
 

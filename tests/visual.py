@@ -1300,6 +1300,31 @@ def _checks(screens, ok, PR):
                     bad.append("%s: the frame of %s reaches over %s" % (s["id"], owner.rsplit(".", 1)[-1], cell_b["name"].rsplit(".", 1)[-1]))
     ok(not bad, "no slot's frame art reaches over another slot %s" % sorted(set(bad))[:5])
 
+    # The paper doll's slot frames span the Condition row: the left ones' art starts at the key's left edge, the right
+    # ones' ends at the bar's right edge (Holger, 8 Dec 2026, the 229 design review: 7 px in and 9 px short)
+    bad, n_dolls = [], 0
+    for s in screens:
+        nodes = s["nodes"]
+        arts = [n["rect"] for n in nodes if n["t"] == "tex" and n.get("rect") and "paperdoll-parts" in str(n.get("tex")).lower()
+                and ".Frame" in n["name"]]
+        keys = [n for n in nodes if n["t"] == "text" and n.get("rect") and _plain(n.get("text") or "") == "Condition"
+                and "scrollChild" in n["name"]]
+        if not arts or not keys:
+            continue
+        for key in keys:
+            bar = next((n["rect"] for n in nodes if n["t"] == "fill" and n.get("rect") and n["rect"][0] > key["rect"][0]
+                        and n["rect"][0] - key["rect"][0] < 160 and abs(n["rect"][3] - key["rect"][3]) <= 2), None)
+            col = [a for a in arts if key["rect"][0] - 20 < a[0] < key["rect"][0] + 40]
+            if not bar or not col:
+                continue
+            n_dolls += 1
+            left, right = min(a[0] for a in col), max(a[2] for a in arts if a[0] < bar[2] and a[2] > bar[0] - 40)
+            if abs(left - key["rect"][0]) > 0.5 or abs(right - bar[2]) > 0.5:
+                bad.append("%s: slot frames %.1f to %.1f, Condition key at %.1f, its bar ends at %.1f"
+                           % (s["id"], left, right, key["rect"][0], bar[2]))
+    ok(n_dolls > 0 and not bad, "the paper doll's slot frames run from the Condition key's left edge to its bar's right edge (%d panels) %s"
+       % (n_dolls, bad[:5]))
+
     # A tooltip's scale lies over its empty lines, not over its text
     bad = []
     for s in screens:
