@@ -409,10 +409,10 @@ def run(ns):
         { "157-alpha", { { "Self test screenshots every time.", "/allset selftest takes a screenshot of each screen on every run." } } },
         { "156-alpha", { { "What changed, in the game.", "/allset changelog opens a window with every version that changed something for players." },
                          { "", "/allset selftest ends its results with how your AllSet sees the group's sync and messages." } } },
-        { "155-beta", { { "", "The same as 154-alpha, now as a beta." } } },
+        { "155", { { "", "The same as 155-alpha, now as a stable version." } } },
         { "154-alpha", { { "Self test in a window.", "Its results in a window you can copy from." } } },
         { "153-alpha", { { "One row for the class trainer.", "Spells to learn: 7, or 7, 2 new in red." } } },
-        { "145-beta", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it." } } },
+        { "145", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it." } } },
         { "0.1", { { "", "First release, for WoW Forever." } } } }""")
     w.slash(LEAD, "changelog")
     add("changelog", "Changelog window (/allset changelog): changes by stage, only the newest open, the Statistics tab's headers",

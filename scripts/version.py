@@ -1,17 +1,18 @@
 """AllSet's version numbers (Holger, 5 Dec 2026: one number that only goes up, the phase as a label).
 
-A version is one number, one higher with every release, with the phase after it: 125-alpha, 140-beta, 150. The
-number never starts again: alphas, betas and stable versions take turns on the same count (150, 151-alpha,
-154-beta, 156). The label is all CurseForge reads: "alpha" makes an alpha file, "beta" a beta file, none a release
-file. Before 5 Dec 2026 versions were 0.N-alpha (0.2-alpha on); their N counts on the same scale, so the first
-single number is one higher than the last of them (0.130-alpha, then 131-alpha).
+A version is one number, one higher with every release, with the phase after it: 125-alpha, 150. The number never
+starts again: alphas and stable versions take turns on the same count (150, 151-alpha, 152-alpha, 152). The label
+is all CurseForge reads: "alpha" makes an alpha file, none a release file. There are two stages, alpha and stable
+(Holger, 8 Dec 2026: the beta stage was dropped); the one beta tag, 204-beta, never shipped and stays a version
+only so that the tags still sort. Before 5 Dec 2026 versions were 0.N-alpha (0.2-alpha on); their N counts on the
+same scale, so the first single number is one higher than the last of them (0.130-alpha, then 131-alpha).
 
-  python scripts/version.py next <alpha|beta|stable>   reads tags on stdin, prints the next version with that label
+  python scripts/version.py next <alpha|stable>        reads tags on stdin, prints the next version with that label
   python scripts/version.py label <version>            prints alpha, beta or stable; fails on a tag that isn't one
   python scripts/version.py filter                     reads tags on stdin, prints only the versions
   python scripts/version.py first [<label>]            reads tags on stdin, prints the lowest version (with that label)
   python scripts/version.py reach                      reads tags on stdin, prints the phase that reaches every player
-                                                       who has a version: stable once there is one, else beta, else alpha
+                                                       who has a version: stable once there is one, else alpha
   python scripts/version.py newest                     reads tags on stdin, prints the newest version
   python scripts/version.py changed <version>          prints the add-on files the checked-out commit changes since
                                                        <version> (Changelog.lua aside), one per line
@@ -19,21 +20,22 @@ single number is one higher than the last of them (0.130-alpha, then 131-alpha).
                                                        on top of it; "no version needed" when no add-on file changed
                                                        since the version before it; fails while a version is still on its way (the
                                                        merge queue's go, Holger, 8 Dec 2026). Fetch the tags first.
-  python scripts/version.py promote <version> <beta|stable>
+  python scripts/version.py promote <version> stable
                                                        reads tags on stdin, prints the version <version> becomes as a
-                                                       beta or stable version, or says why it can't be promoted
+                                                       stable version, or says why it can't be promoted
 
-Promoting (Holger, 7 Dec 2026): the version Holger played becomes a beta or stable version under the same number, with
-only the label changed: 198-alpha, then 198-beta, then 198, the same code three times. A new number always means new
-code. Only the newest version can be promoted, so nobody is ever "updated" to older code. Two versions with one number
-are ordered alpha, beta, stable: 198 is newer than 198-beta, which is newer than 198-alpha.
+Promoting (Holger, 7 Dec 2026; alpha straight to stable since 8 Dec 2026): the alpha Holger played becomes a stable
+version under the same number, with only the label changed: 198-alpha, then 198, the same code twice. A new number
+always means new code. Only the newest version can be promoted, so nobody is ever "updated" to older code. Two
+versions with one number are ordered alpha, beta, stable: 198 is newer than 198-alpha.
 """
 import re
 import subprocess
 import sys
 
 VERSION = re.compile(r"^(?:0\.)?([0-9]+)(?:-(alpha|beta))?$")
-LABELS = ("alpha", "beta", "stable")   # also their order within one number
+LABELS = ("alpha", "beta", "stable")   # also their order within one number; "beta" only for the old 204-beta tag
+STAGES = ("alpha", "stable")           # what a release can be (Holger, 8 Dec 2026: no more betas)
 
 
 def parse(tag):
@@ -57,7 +59,7 @@ def newest(tags):
 
 
 def name(number, label):
-    """The version for a number and a label: 125-alpha, 140-beta, 150"""
+    """The version for a number and a label: 125-alpha, 150"""
     if label not in LABELS:
         raise ValueError("label must be one of %s, not %r" % (", ".join(LABELS), label))
     return "%d" % number if label == "stable" else "%d-%s" % (number, label)
@@ -104,14 +106,14 @@ def tagged(commit, cwd=None):
 
 
 def promote(tags, played, label):
-    """The version played becomes as a beta or stable version: the same number, the new label (198-alpha as a beta is
-    198-beta). Raises ValueError, with the reason in Holger's words, when it can't: not a version, not the newest one,
-    or already out with that label or a later one."""
+    """The alpha played becomes a stable version: the same number, no label (198-alpha becomes 198). Raises
+    ValueError, with the reason in Holger's words, when it can't: not an alpha, not the newest version, or already out
+    as a stable version."""
     p = parse(played)
-    if not p:
-        raise ValueError("%s is not a version such as 198-alpha or 198-beta." % played)
-    if label not in ("beta", "stable"):
-        raise ValueError("A version is promoted to beta or stable, not %s." % label)
+    if not p or p[1] != "alpha":
+        raise ValueError("%s is not an alpha such as 198-alpha." % played)
+    if label != "stable":
+        raise ValueError("An alpha is promoted to stable, not %s: there are no betas (Holger, 8 Dec 2026)." % label)
     tags = [t for t in tags if parse(t)]
     if played not in tags:
         raise ValueError("There is no version %s." % played)
@@ -126,21 +128,21 @@ def promote(tags, played, label):
 
 def reach(tags):
     """The phase a release needs so that every player who has AllSet gets it (the daily client check, Holger, 5 Dec
-    2026): CurseForge players on Release get only stable versions, on Beta beta and stable ones. Stable once there is a
-    stable version, else beta once there is a beta, else alpha. The 0.N versions don't count: 0.1, the only one
-    without a label, came before the alpha channel and never reached CurseForge."""
+    2026): CurseForge players on Release get only stable versions. Stable once there is a stable version, else alpha.
+    The 0.N versions don't count: 0.1, the only one without a label, came before the alpha channel and never reached
+    CurseForge. The 204-beta tag never shipped and doesn't count either."""
     labels = {p[1] for p in map(parse, (t for t in tags if not t.startswith("0."))) if p}
-    return "stable" if "stable" in labels else "beta" if "beta" in labels else "alpha"
+    return "stable" if "stable" in labels else "alpha"
 
 
 def main(argv):
-    if argv[:1] == ["next"] and len(argv) == 2 and argv[1] in LABELS:
+    if argv[:1] == ["next"] and len(argv) == 2 and argv[1] in STAGES:
         print(next_version(sys.stdin.read().split(), argv[1]))
         return 0
     if argv[:1] == ["label"] and len(argv) == 2:
         p = parse(argv[1])
         if not p:
-            print("%s is not a version such as 125-alpha, 140-beta or 150." % argv[1], file=sys.stderr)
+            print("%s is not a version such as 125-alpha or 150." % argv[1], file=sys.stderr)
             return 1
         print(p[1])
         return 0
