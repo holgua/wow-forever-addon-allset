@@ -56,7 +56,7 @@ jobs:
         with:
           pandoc: false
           args: -d
-      - name: Run tests (a pull request: on the packaged add-on)
+      - name: Run tests (on a pull request, on the packaged add-on)
         env:
           NEXT: ${{ steps.next.outputs.version }}
         run: |
