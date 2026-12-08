@@ -320,7 +320,7 @@ function Tests.ChatWindow(lines)
             if w.occ then placed[#placed + 1] = { occ = w.occ, row = row, x1 = x + gap, x2 = x + gap + ww } end
             x = x + gap + ww
         end
-        row, x = row + 1, 0
+        row = row + 1
     end
     local height = row * lineH + 2 * pad
     win:ClearAllPoints()
