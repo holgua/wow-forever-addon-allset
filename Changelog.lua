@@ -6,6 +6,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "228-alpha", {
+        { "Food and potion tooltips agree with their bar.", "While a newer list is on its way, the tooltip keeps the last list but leaves out the totals, so \"Counts\" never disagrees with the bar's number." },
+        { "A long line in a details panel tooltip stays inside it.", "The Ranged slot's \"not learned\" line no longer sticks out of its box." },
+    } },
     { "227-alpha", {
         { "Badges show who has AllSet.", "The badge on each group frame is green for a player with AllSet and a grey disc for one without, or before their answer arrives. It no longer turns red for Not ready: point at it for how ready they are, and their panel and /allset say why." },
     } },
