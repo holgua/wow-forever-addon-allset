@@ -1,6 +1,22 @@
 # Install scripts
 
-Each script downloads the newest AllSet version from GitHub Releases (test versions included) and installs it into WoW Forever's `Interface/AddOns/AllSet`, replacing the old copy. Run it again for each new version. If the game is running, type `/reload` afterwards.
+Each script downloads the newest AllSet version from GitHub Releases (test versions included) and installs it into WoW Forever's `Interface/AddOns/AllSet`, replacing the old copy, and turns on automatic updates (below), so a tester runs it once. If the game is running, type `/reload` afterwards.
+
+## Automatic updates (Holger, 8 Dec 2026)
+
+A run by hand leaves a copy of the script in the user's own folders and has it run by itself at two moments: when the user signs in to the computer, and a minute after the game saves its settings (it writes `WTF/Account/<account>/SavedVariables` at logout, /reload and quit). No timer: nothing runs in between (Holger: "i dont want the script to run needlessly every 30mins"; the options compared: project files, `auto-update/auto-update-triggers.png`). Each run is one request for the tag list and downloads only when there is a newer version; it waits a minute first (the game may still be saving or loading a /reload, the network may not be up just after signing in) and tries twice more, a minute apart, when GitHub can't be reached (exit code 3).
+
+| System | The copy | What starts it | Its output |
+| --- | --- | --- | --- |
+| Linux | `~/.local/share/AllSet/install-allset-linux.sh` | systemd user units in `~/.config/systemd/user`: `allset-update.service` (at sign-in, `default.target`) and `allset-update.path` (`PathChanged=` on `WTF`, `WTF/Account` and each `WTF/Account/*/SavedVariables`) | `journalctl --user -u allset-update` |
+| macOS | `~/Library/Application Support/AllSet/install-allset-macos.sh` | a launchd agent, `~/Library/LaunchAgents/com.github.holgua.allset-update.plist` (`RunAtLoad`, `WatchPaths` on the same folders) | `~/Library/Logs/AllSet-update.log` |
+| Windows | `%LOCALAPPDATA%\AllSet\install-allset-windows.cmd` | `watch.ps1` next to it, started at sign-in by the user's Run key (`HKCU\...\Run`, "AllSet update", no admin rights) through `conhost.exe --headless`; Task Scheduler can't start a task on a file change, so it sleeps in `FileSystemWatcher` on `WTF` and its subfolders | `%LOCALAPPDATA%\AllSet\update.log` |
+
+- **Off and on:** `bash install-allset-macos.sh off` (Linux the same); on Windows `set ALLSET_AUTO=off`, then the script from that window (its batch part can't take arguments without breaking older copies' self-update). Off removes the copy, the units, agent or Run entry and the watcher, and leaves a file `automatic-updates-off` there so a later run by hand doesn't turn them on again; `on` (`ALLSET_AUTO=on`) does.
+- **Where it can't:** Linux without a systemd user session, or a folder it may not write to: the install works and the script says to run it for each version.
+- **WoW moved, or a new WoW account:** run the script by hand once more; the folders to watch and `WOW_DIR` are written when it runs by hand. A run the units, agent or watcher start leaves them as they are.
+- The copy updates itself from `main` like any copy (raise `SCRIPT_VERSION`), so a fix to the scripts reaches every tester with their next update.
+
 
 | System | Script | How to run |
 | --- | --- | --- |
@@ -39,6 +55,7 @@ The scripts run on testers' computers, so they trust as little as possible:
 
 - **Only this repository.** The download address must be `https://github.com/holgua/wow-forever-addon-allset/releases/download/…/AllSet-…-forever.zip`; anything else is refused. Only `https` is used, with TLS 1.2 or newer, including redirects (with wget, which can't refuse a redirect in advance, an answer that went through a non-https address is thrown away).
 - **Look before unpacking.** Every path in the zip must be inside `AllSet/`, with no `..` and no links. After unpacking, the folder may only hold plain add-on files (`.lua`, `.toc`, `.xml`, `.tga`, `.blp`, `.ttf`, `.ogg`, `.mp3`, `.txt`, `.md`, `LICENSE`): no hidden files, no programs. Downloads over 20 MB are refused.
+- **Runs by itself, as the user.** The automatic updates run the same script with the user's own rights, from the user's own folders, and change nothing outside them and the AllSet add-on folder; they pull code only from `main` and zips only from this repository's releases, as a run by hand does.
 - **Nothing runs.** The scripts only copy files into `Interface/AddOns/AllSet`. They never run anything they download, and the game runs add-on code in its own sandbox, without access to the rest of the computer.
 - **No elevated rights needed,** and none are suggested except on Windows when the WoW folder itself requires it.
 - **No secrets.** A `GITHUB_TOKEN` in a tester's environment is never sent anywhere; only GitHub's own test machines use one, and only towards `api.github.com`.

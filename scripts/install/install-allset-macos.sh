@@ -6,6 +6,7 @@
 # It looks in /Applications, ~/Applications and on external drives. If WoW is elsewhere, set WOW_DIR:
 #   WOW_DIR="/Volumes/Games/World of Warcraft" bash install-allset-macos.sh
 # ALLSET_FORCE=1 reinstalls even when the newest version is already installed.
+# It also turns on automatic updates (a launchd agent): "bash install-allset-macos.sh off" turns them off, "on" on.
 set -euo pipefail
 
 fail() { echo "Error: $*" >&2; exit 1; }
@@ -64,7 +65,7 @@ fi
 # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
 # so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
 # can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
-SCRIPT_VERSION=4
+SCRIPT_VERSION=5
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-macos.sh"
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
   latest_script=$(cat "$ALLSET_LATEST_SCRIPT_FILE")   # the tests use a saved copy
@@ -90,6 +91,108 @@ if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
   echo "Download the new one and run that instead: $SCRIPT_URL" >&2
   echo "In the browser, right-click that link and choose Save Link As (or open it and press Ctrl+S), save it to Downloads in place of this copy, then run it as before: bash ~/Downloads/install-allset-macos.sh" >&2
   exit 1
+fi
+
+# Automatic updates (Holger, 8 Dec 2026: "A2"): after a tester runs this script once, a copy of it runs by itself when
+# they sign in to the Mac and a minute after the game saves its settings (logout, /reload, quit): a launchd agent
+# watching the saved-settings folders, nothing running in between. "off" turns it off and remembers that; "on" turns it
+# on again.
+AUTO_DIR="$HOME/Library/Application Support/AllSet"
+AUTO_COPY="$AUTO_DIR/install-allset-macos.sh"
+AUTO_OFF="$AUTO_DIR/automatic-updates-off"
+AGENT_LABEL="com.github.holgua.allset-update"
+AGENT="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
+AUTO_LOG="$HOME/Library/Logs/AllSet-update.log"
+LAUNCHCTL="${ALLSET_LAUNCHCTL:-launchctl}"   # the tests use a stand-in that only logs
+auto_mode="${1:-}"
+case "$auto_mode" in on|off|"") ;; *) fail "Unknown option: $auto_mode. Use on or off (automatic updates), or nothing." ;; esac
+[ -n "$auto_mode" ] || [ "${ALLSET_AUTO:-}" != off ] || auto_mode=off
+
+auto_remove() {
+  "$LAUNCHCTL" bootout "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
+  rm -f "$AGENT" "$AUTO_COPY"
+}
+if [ "$auto_mode" = off ]; then
+  auto_remove
+  mkdir -p "$AUTO_DIR" && : > "$AUTO_OFF"
+  echo "Automatic updates are off. To turn them on again: bash \"$0\" on"
+  exit 0
+fi
+[ "$auto_mode" != on ] || rm -f "$AUTO_OFF"
+
+xml() { local s="${1//&/&amp;}"; s="${s//</&lt;}"; printf '%s' "${s//>/&gt;}"; }
+
+# Writes the agent and starts watching. Run at the end of a run by hand; a run the agent started leaves it as it is.
+auto_setup() {
+  [ -z "${ALLSET_AUTO_RUN:-}" ] || return 0
+  if [ -e "$AUTO_OFF" ]; then echo "Automatic updates are off. To turn them on: bash \"$0\" on"; return 0; fi
+  local self="${BASH_SOURCE[0]:-}" forever="$WOW_DIR/_forever_" watch="" d
+  [ -n "$self" ] && [ -f "$self" ] || return 0
+  mkdir -p "$AUTO_DIR" "$(dirname "$AGENT")" "$(dirname "$AUTO_LOG")" 2>/dev/null \
+    || { echo "Note: Couldn't turn on automatic updates (no permission to write to $AUTO_DIR)."; return 0; }
+  if ! [ "$self" -ef "$AUTO_COPY" ]; then cp "$self" "$AUTO_COPY.new" && mv -f "$AUTO_COPY.new" "$AUTO_COPY" || return 0; fi
+  xattr -d com.apple.quarantine "$AUTO_COPY" >/dev/null 2>&1 || true
+  # The game writes each account's saved settings into WTF/Account/<account>/SavedVariables when you log out, /reload
+  # or quit. launchd sees a folder change when a file in it is added or replaced, not in subfolders: the folders that
+  # are there now, and WTF and WTF/Account for a first login.
+  for d in "$forever/WTF" "$forever/WTF/Account" "$forever"/WTF/Account/*/SavedVariables; do
+    [ -d "$d" ] && watch="$watch    <string>$(xml "$d")</string>
+"
+  done
+  cat > "$AGENT.new" <<PLIST_EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Written by AllSet's install script: keeps AllSet up to date. Turn off with: bash "$(xml "$AUTO_COPY")" off -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$AGENT_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$(xml "$AUTO_COPY")</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>ALLSET_AUTO_RUN</key>
+    <string>1</string>
+    <key>WOW_DIR</key>
+    <string>$(xml "$WOW_DIR")</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>WatchPaths</key>
+  <array>
+$watch  </array>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>$(xml "$AUTO_LOG")</string>
+  <key>StandardErrorPath</key>
+  <string>$(xml "$AUTO_LOG")</string>
+</dict>
+</plist>
+PLIST_EOF
+  mv -f "$AGENT.new" "$AGENT"
+  "$LAUNCHCTL" bootout "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
+  if "$LAUNCHCTL" bootstrap "gui/$(id -u)" "$AGENT" >/dev/null 2>&1; then
+    echo "Automatic updates are on: AllSet updates itself when you sign in to your Mac and a minute after you log out of WoW or type /reload. To turn them off: bash \"$0\" off"
+  else
+    echo "Note: Couldn't turn on automatic updates (launchd refused). Run this script again for each new version."
+  fi
+}
+
+# A run the agent started: wait a minute (the game may still be saving or loading a /reload; the network may not be
+# up yet just after signing in), then install, trying again twice when GitHub can't be reached.
+if [ -n "${ALLSET_AUTO_RUN:-}" ] && [ -z "${ALLSET_AUTO_TRY:-}" ]; then
+  if [ -f "$AUTO_LOG" ] && [ "$(wc -c < "$AUTO_LOG")" -gt 1000000 ]; then : > "$AUTO_LOG"; fi
+  echo "$(date '+%Y-%m-%d %H:%M') Checking for a new AllSet version"
+  for try in 1 2 3; do
+    sleep "${ALLSET_AUTO_DELAY:-60}"
+    code=0; ALLSET_AUTO_TRY=$try bash "${BASH_SOURCE[0]}" || code=$?
+    [ "$code" -eq 3 ] || exit "$code"
+  done
+  exit 3
 fi
 
 REPO="holgua/wow-forever-addon-allset"
@@ -163,7 +266,7 @@ if [ -n "${ALLSET_TAGS_FILE:-}" ]; then
 else
   response=$(curl -sSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 ${auth[@]+"${auth[@]}"} \
     -w '\n%{http_code}' "$tags_url" 2>/dev/null) \
-    || fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."
+    || { echo "Error: Couldn't reach GitHub to look for the newest version. Check your internet connection and try again." >&2; exit 3; }
 fi
 status=${response##*$'\n'}
 case "$status" in
@@ -193,6 +296,7 @@ for v in $versions; do
   # 198-beta and 198 are 198-alpha promoted, the same add-on: nothing to install
   if [ -n "$old_version" ] && [ "${old_version%%-*}" = "${v%%-*}" ] && [ -z "${ALLSET_FORCE:-}" ]; then
     echo "AllSet $old_version is already installed and up to date."
+    auto_setup
     exit 0
   fi
   url="https://github.com/$REPO/releases/download/$v/AllSet-$v-forever.zip"
@@ -242,3 +346,4 @@ if [ -n "$old_version" ]; then
 else
   echo "Installed AllSet $new_version in $TARGET"
 fi
+auto_setup
