@@ -503,6 +503,30 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         gp.GameTooltip.Hide(gp.GameTooltip)
     ok(sorted(arrows) == ["Finger 1", "Off Hand"], "Pawn's arrow on Finger 1 and on the empty Off Hand slot %s" % arrows)
 
+    # A relic (Holger, 8 Dec 2026): a level 40 Paladin's libram of item level 16 ages three times slower and, with no
+    # better one in the bags, stops at Worn
+    pr = party()[:2]
+    pr[0].update(record=True, window=True, level=40, lua='EQUIP_LOC = { [50018] = "INVTYPE_RELIC" }')
+    pr[0]["equipped"] = {1: 40, 5: 40, 16: 40, 18: 16}
+    pr[0]["durability"] = {1: [50, 50], 5: [50, 50], 16: [50, 50]}
+    wrl = World(pr)
+    settle(wrl, [LEAD, pr[1]["name"]])
+    gr = wrl.g(LEAD)
+    details(wrl, LEAD, LEAD, "minimap")
+    gr.PR.RefreshDetailsPanel()
+    relic_doll = next(k for k, v in gr.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
+    relic_lines = []
+    for i, cell in enumerate(_cells(gr), 1):
+        t = gr.DEBUG_HOVER(relic_doll, -i, "AllSetDetailsPanel", True)
+        lines = list(t.lines.values()) if t else []
+        if lines and lines[0] == "Ranged":
+            relic_lines = lines
+            add("tooltip-slot-ranged-relic", "Tooltip: your Ranged slot, a libram 24 levels behind: Worn, not red",
+                tooltip(wrl, LEAD))
+        gr.GameTooltip.Hide(gr.GameTooltip)
+    ok("    Age  Worn" in relic_lines and gr.PR.RELIC_TEXT in relic_lines,
+       "a relic's tooltip says Age Worn and how a relic ages %s" % relic_lines)
+
     # /allset selftest in the test client: everything passes; with AllSet's tab or button gone it says so. Its results
     # go to its own window, not to chat (Holger, 6 Dec 2026), and to the saved variable AllSetSelfTest
     def selftest(world=None, who=None, secs=40):

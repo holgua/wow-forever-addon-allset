@@ -544,6 +544,9 @@ PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
 PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Age wears faster at higher "
     .. "levels; better items last longer."
+-- a relic's (Wear.lua: slower age, no further than Worn without a better one in the bags; Holger, 8 Dec 2026)
+PR.RELIC_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Relics age at a third of the "
+    .. "speed; without a better one in the bags, a relic stays at Worn or better."
 PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its "
     .. "wearer). Age wears faster at higher levels; better items last longer."
 
@@ -1135,7 +1138,8 @@ function PR.DetailsTooltip(tip, guid)
             T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         T:AddLine(" ")
-        T:AddLine(d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+        local text = sw.relic and d == nil and PR.RELIC_TEXT or d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT
+        T:AddLine(text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
         ShowScale(a, w, d == nil)
         return
     end
