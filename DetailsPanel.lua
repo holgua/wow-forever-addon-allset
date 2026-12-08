@@ -384,7 +384,7 @@ local function QuestsGroup(guid)
     if not PR.HasRow(guid, "quests") then pool.KeyTip(Add(rows, "Quest log", Status(guid, "quests")), TIP.quests)
     elseif not (type(q) == "table" and q.known) then Add(rows, "Quest log", NOT_GIVEN)
     else
-        pool.KeyTip(Bar(rows, "Quest log", QuestText(q), q.ready, q.max, BarColor("questsReady"), q.log - q.ready, NEUTRAL),
+        pool.KeyTip(Bar(rows, "Quest log", QuestText(q), q.ready, q.max, BarColor("questsReady", q.ready), q.log - q.ready, NEUTRAL),
                     TIP.quests)
     end
     return Grp("Quests", rows)

@@ -72,7 +72,7 @@ function GRADE.spells(n) return n == 0 and "good" or nil end
 -- warn (Holger, 7 Dec 2026: a paper doll with yellow bars is not green); none is good
 function GRADE.problems(n, warns) return n > 0 and "bad" or (warns or 0) > 0 and "warn" or "good" end
 -- Quests ready to turn in (the green part of the Quest log bar): done, good; the rest of the log has no word
-function GRADE.questsReady() return "good" end
+function GRADE.questsReady(ready) if (tonumber(ready) or 0) > 0 then return "good" end end    -- none ready: nothing good to say, neutral (8 Dec 2026)
 -- Framerate, the frames per second (Holger, 7 Dec 2026): bad below 15, warn below 30, good from 30
 local FPS_BAD, FPS_WARN = 15, 30
 function GRADE.framerate(n)

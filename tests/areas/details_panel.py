@@ -54,7 +54,7 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
                      "Consumables/Buff food": (20, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
-                     "Quests/Quest log": (0, 35, GREEN), "Talents/Weapon skills": (0, 7, GREEN)},
+                     "Quests/Quest log": (0, 35, NEUTRAL), "Talents/Weapon skills": (0, 7, GREEN)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "still the free ones; buff food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
 # The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red

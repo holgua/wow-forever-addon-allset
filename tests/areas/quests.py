@@ -71,6 +71,10 @@ check([x.split(":")[0] for x in dp["groups"]][-2:] == ["Quests", "Equipment"]
 check(dp["bars"]["Quests/Quest log"] == (3, 35, GREEN) and dp["tails"].get("Quests/Quest log") == 5,
       "quests: the bar filled green by the 3 ready of 35, the 5 open after them: %r %r"
       % (dp["bars"]["Quests/Quest log"], dp["tails"]))
+# Nothing ready to turn in is nothing good to say: no grade, so the empty track is neutral, not green (Holger, 8 Dec 2026)
+check(g.PR.Grade("questsReady", 0) is None and g.PR.Grade("questsReady", 1) == "good",
+      "quests: the ready part is graded good only while a quest is ready: %r %r"
+      % (g.PR.Grade("questsReady", 0), g.PR.Grade("questsReady", 1)))
 tail = w.clients[LEAD].eval("""(function()
     local f = AllSetDetailsPanel
     for i = 1, f.drawnCount do
