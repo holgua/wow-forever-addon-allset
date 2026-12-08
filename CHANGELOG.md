@@ -1,5 +1,9 @@
 # AllSet
 
+## 214-alpha
+
+- **Flat bars.** Every bar in the details panel is one flat colour, with no embossed edge or gradient: the greys match, and short fills such as the Quest log's open quests read clearly.
+
 ## 213-alpha
 
 - **The self test keeps the group run's screens.** A later self test run (alone, say) no longer loses the badge and chat screenshots an earlier run of the same version took in a group.
