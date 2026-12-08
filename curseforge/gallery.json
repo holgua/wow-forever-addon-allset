@@ -33,7 +33,7 @@
   },
   {
     "file": "images/04-talents.png",
-    "liveId": 2358438,
+    "liveId": 2361787,
     "liveFrom": "229-alpha",
     "madeFrom": "229-alpha",
     "title": "Talents and the trainer",
@@ -47,7 +47,7 @@
   },
   {
     "file": "images/05-bags.png",
-    "liveId": 2358440,
+    "liveId": 2361789,
     "liveFrom": "229-alpha",
     "madeFrom": "229-alpha",
     "title": "What's in their bags",
@@ -61,7 +61,7 @@
   },
   {
     "file": "images/06-readiness.png",
-    "liveId": 2358441,
+    "liveId": 2361803,
     "liveFrom": "229-alpha",
     "madeFrom": "229-alpha",
     "title": "How ready, and why not",
@@ -75,7 +75,7 @@
   },
   {
     "file": "images/07-badges.png",
-    "liveId": 2358443,
+    "liveId": 2361807,
     "liveFrom": "229-alpha",
     "madeFrom": "229-alpha",
     "title": "A badge on every group frame",
@@ -89,7 +89,7 @@
   },
   {
     "file": "images/08-quests.png",
-    "liveId": 2358445,
+    "liveId": 2361808,
     "liveFrom": "229-alpha",
     "madeFrom": "229-alpha",
     "title": "Every quest in their log",
