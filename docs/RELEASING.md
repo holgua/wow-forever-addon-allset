@@ -75,14 +75,16 @@ Upload a version only when Holger asks for that version. The workflow is `.githu
 
 ## Deploying a version to CurseForge
 
-Only when Holger names the number and the stage (alpha or stable), from a Claude thread with his computer connected (the Claude app's built-in browser, signed in to CurseForge): the deployment skill, `.claude/skills/deploy/SKILL.md`. In short:
+Only when Holger names the number and the stage (alpha or stable), from a Claude thread with his computer connected (the Claude app's built-in browser, signed in to CurseForge): the deployment skill, `.claude/skills/deploy/SKILL.md`. His "deploy 229 as stable" is the go; the run is unattended after one check at the start (Holger, 8 Dec 2026). In short:
 
-1. Every run: Holger runs `/allset-tests` in game on that version and `/reload`s; `python scripts/curseforge_cards.py --played <AllSet-Tests.lua> <version>` checks the run was on that number's code (a run on 198-alpha counts for 198).
-2. `python scripts/curseforge_page.py ready <version> --live <live.json> --download`: the tag, its `CHANGELOG.md` heading, the GitHub zip holding that version, what is on CurseForge now, the game version the file should get, whether the tag's `.pkgmeta` sends the relations, and whether the UI changed since (then new screenshots: `/allset-tests` in game, `python scripts/curseforge_cards.py --run <_forever_ folder>`).
-3. `python scripts/curseforge_page.py diff <live.json>`: every difference between `curseforge/` and the live page (`curseforge/read_live.js` reads it in the console).
-4. One approval card with the version, its file type, for a stable version the promotion, and every page change; Unlisted, comments and the name are only listed, never changed. Nothing goes live before Holger's OK, and the page is read again before the first change.
-5. For a stable version, the promotion (Release workflow with the stage and the version played), then the **Upload to CurseForge** workflow for that version (the packager sends the changelog, the game version WoW Forever and `.pkgmeta`'s relations), then the page changes in the console.
-6. Checks after publishing: the file in the console's Files list with its game version, type and relations, its review state until CurseForge approves it, and the public page.
+1. The start, Holger's part all at once: `python scripts/curseforge_page.py preflight <number> <stage>` (the version is tagged and nothing newer is out, the merge rule is in `.claude/settings.json`, the upload key got past the last upload run's check); `python scripts/curseforge_cards.py --played <AllSet-Tests.lua> <version>` (a saved `/allset-tests` run on that number's code: a run on 198-alpha counts for 198); the CurseForge sign-in. One message: "You can leave", or everything missing in one list.
+2. `python scripts/curseforge_page.py ready <version> --live <live.json> --download`: the tag, its `CHANGELOG.md` heading, the GitHub zip holding that version, what is on CurseForge now, the game version the file should get, whether the tag's `.pkgmeta` sends the relations, and whether the UI changed since (then new cards from the saved self test: `python scripts/curseforge_cards.py --run <_forever_ folder>`).
+3. `python scripts/curseforge_page.py diff <live.json>`: every difference between `curseforge/` and the live page (`curseforge/read_live.js` reads it in the console). Unlisted, comments and the name are only listed, never changed. The page is read again before the first change.
+4. For a stable version, the promotion (Release workflow with the stage and the version played), then the **Upload to CurseForge** workflow for that version (the packager sends the changelog, the game version WoW Forever and `.pkgmeta`'s relations), then the page changes in the console.
+5. A failure the repo can fix (a red Release or Upload run, a failing test, a card cut off) is fixed in a pull request through the merge queue, and the step runs again for the same version. Only three things stop the run after the start: a fix that needs `.github/workflows` (Holger's card), a CurseForge sign-out or captcha, CurseForge rejecting the file.
+6. Checks after publishing: the file in the console's Files list with its game version, type and relations, its review state until CurseForge approves it, and the public page; then one reply to Holger.
+
+**Merging without a prompt.** `.claude/settings.json` allows exactly the merge call of this repository (`gh api -X PUT repos/holgua/wow-forever-addon-allset/pulls/<n>/merge ...`), so auto mode doesn't stop a thread's merge with a card. It changes nothing else: every merge still waits for the coordinator's go (The merge queue, below).
 
 ## Before merging an add-on change
 

@@ -562,6 +562,109 @@ def ready(version, live=None, download=False, fetch=None, gallery=None, changed=
 
 
 # ------------------------------------------------------------------------------------------------------------------
+# The deploy skill's start (Holger, 8 Dec 2026: everything only he can do is checked right after his message and asked
+# for in one message, then the run is unattended). The version, the merge rule and the upload key are checked here.
+MERGE_RULE = "Bash(gh api -X PUT repos/holgua/wow-forever-addon-allset/pulls/*/merge*)"
+KEY_STEP = "Check the version and the token"            # curseforge.yml's first step
+KEY_MISSING = "The CF_API_KEY repository secret is missing"
+RUNS_API = "repos/holgua/wow-forever-addon-allset/actions"
+
+
+def _version_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("version", os.path.join(HERE, "version.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def start_version(tags, number, stage):
+    """(played, target, problem) for Holger's "deploy <number> as <stage>": played is the alpha he played, target what
+    the run releases (the alpha itself, or <number> promoted from it). problem is a line for Holger, None when the run
+    can go on. A target that is tagged already (an earlier run promoted it) is no problem: the run skips the promotion."""
+    v = _version_module()
+    tags = [t for t in tags if v.parse(t)]
+    p = v.parse(str(number))
+    if not p or stage not in v.STAGES:
+        return None, None, "Which version and stage? Such as \"deploy 229 as stable\"."
+    played = v.name(p[0], "alpha")
+    target = played if stage == "alpha" else v.name(p[0], "stable")
+    if played not in tags:
+        return played, target, "There is no version %s." % played
+    top = v.newest(tags)
+    if v.parse(top)[0] != p[0]:
+        return played, target, "%s is newer than %s: play %s and name that one." % (top, played, top)
+    return played, target, None
+
+
+def merge_rule_problem(settings_text):
+    """None when .claude/settings.json (its text on main, None if missing) allows the merge call without a prompt"""
+    if settings_text is None:
+        return ".claude/settings.json isn't on main, so auto mode may stop each merge"
+    try:
+        allow = ((json.loads(settings_text).get("permissions") or {}).get("allow")) or []
+    except (ValueError, AttributeError):
+        return ".claude/settings.json on main isn't JSON"
+    return None if MERGE_RULE in allow else ".claude/settings.json on main doesn't allow %s" % MERGE_RULE
+
+
+def upload_key(runs):
+    """(ok, line) from the Upload to CurseForge runs, newest first: each {"id", "step": the conclusion of its first
+    step (KEY_STEP) or None, "log": that job's log when the step failed}. The proxy can't list secrets, so the runs
+    say it: a run past that step had the key; one that failed there on KEY_MISSING didn't (a failure on the version
+    says nothing about the key); no run that tells means no run ever failed on it."""
+    for r in runs:
+        if r.get("step") == "success":
+            return True, "Upload key: run %s got past the CF_API_KEY step." % r.get("id")
+        if r.get("step") == "failure" and KEY_MISSING in (r.get("log") or ""):
+            return False, ("Upload key: run %s says the CF_API_KEY repository secret is missing (repository Settings, "
+                           "Secrets and variables, Actions, CF_API_KEY, a token from your CurseForge author account)."
+                           % r.get("id"))
+    return True, "Upload key: no upload run ever failed on it."
+
+
+def _gh(path, raw=False):
+    r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("gh api %s: %s" % (path, (r.stderr or r.stdout).strip()))
+    return r.stdout if raw else json.loads(r.stdout)
+
+
+def upload_runs(api=_gh, limit=10):
+    """The last finished Upload to CurseForge runs, newest first, in the shape upload_key reads"""
+    runs = api(RUNS_API + "/workflows/curseforge.yml/runs?status=completed&per_page=%d" % limit)["workflow_runs"]
+    out = []
+    for run in runs:
+        entry = {"id": run["id"], "step": None, "log": None}
+        for job in api(RUNS_API + "/runs/%d/jobs" % run["id"])["jobs"]:
+            step = next((s for s in job.get("steps") or [] if s.get("name") == KEY_STEP), None)
+            if step:
+                entry["step"] = step.get("conclusion")
+                if entry["step"] == "failure":
+                    entry["log"] = api(RUNS_API + "/jobs/%d/logs" % job["id"], raw=True)
+        out.append(entry)
+    return out
+
+
+def preflight(number, stage, tags, settings_text, runs):
+    """The start's lines, and whether anything is missing: the version, the merge rule, the upload key"""
+    lines, missing = [], False
+    played, target, problem = start_version(tags, number, stage)
+    if problem:
+        lines.append("Version: " + problem)
+        missing = True
+    else:
+        lines.append("Version: %s played, %s to release%s." % (
+            played, target, " (tagged already: no promotion)" if target != played and target in tags else ""))
+    rule = merge_rule_problem(settings_text)
+    lines.append("Merging: " + (rule or "the repo's merge rule is on main."))
+    missing = missing or bool(rule)
+    ok, line = upload_key(runs)
+    lines.append(line)
+    return lines, missing or not ok
+
+
+# ------------------------------------------------------------------------------------------------------------------
 def main(argv=None):
     ap = argparse.ArgumentParser(description="AllSet's CurseForge page: the repo copy against the live page")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -573,7 +676,20 @@ def main(argv=None):
     r.add_argument("version")
     r.add_argument("--live")
     r.add_argument("--download", action="store_true")
+    f = sub.add_parser("preflight", help="the deploy skill's start: version, merge rule, upload key")
+    f.add_argument("number")
+    f.add_argument("stage")
     a = ap.parse_args(argv)
+    if a.cmd == "preflight":
+        tags = (git("tag", "-l") or "").split()
+        try:
+            runs = upload_runs()
+        except (RuntimeError, ValueError, KeyError) as e:
+            print("Upload key: can't read the upload runs (%s)." % e)
+            return 2
+        lines, missing = preflight(a.number, a.stage, tags, git("show", "origin/main:.claude/settings.json"), runs)
+        print("\n".join(lines))
+        return 1 if missing else 0
     if a.cmd == "check":
         page, gallery, description = load()
         with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as f:
