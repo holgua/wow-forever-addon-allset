@@ -919,6 +919,33 @@ local WATCHED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_REGE
 local SHOT_GAP = 1.1      -- seconds between two screenshots
 local SHOT_LIMIT = 3      -- seconds a step waits for its screenshot
 
+-- The screens of earlier runs that this run lacks (Holger, 8 Dec 2026: a run alone replaced the group run's badges and
+-- chat line, whose screenshot files stayed on disk with nothing pointing at them): the earlier run's screens with a
+-- screenshot, without their pieces, each with the header of the run that took them, so the files still match.
+-- Only of the same version's number (a screen of older code isn't the UI now), and a screen the new run took wins.
+local EARLIER_MAX = 3
+local function Number(v) return tostring(v or ""):match("^(%d+)") end
+function PR.EarlierScreens(prev, now)
+    local out = {}
+    if type(prev) ~= "table" or type(prev.header) ~= "table" or not now.header
+        or Number(prev.header.allset) ~= Number(now.header.allset) then return out end
+    local have = {}
+    for _, s in ipairs(now.screens or {}) do have[s.name] = true end
+    local runs = { { header = prev.header, screens = prev.screens } }
+    for _, e in ipairs(prev.earlier or {}) do runs[#runs + 1] = e end
+    for _, r in ipairs(runs) do
+        local kept = {}
+        for _, s in ipairs(r.screens or {}) do
+            if s.shot and s.at and s.rect and not have[s.name] then
+                kept[#kept + 1] = { name = s.name, shot = s.shot, at = s.at, rect = s.rect }
+                have[s.name] = true
+            end
+        end
+        if #kept > 0 and #out < EARLIER_MAX then out[#out + 1] = { header = r.header, screens = kept } end
+    end
+    return out
+end
+
 local function Finish(stopped)
     if not run then return end
     for _, e in ipairs(WATCHED) do watch:UnregisterEvent(e) end
@@ -941,6 +968,7 @@ local function Finish(stopped)
     local saved = { format = 1, header = run.header, results = run.results, counts = counts, times = run.times,
                     screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
                     sync = PR.SyncReport(), character = PR.CharacterFingerprint() }
+    saved.earlier = PR.EarlierScreens(AllSetSelfTest, saved)
     AllSetSelfTest = saved
     PR.selfTest = saved
     run = nil

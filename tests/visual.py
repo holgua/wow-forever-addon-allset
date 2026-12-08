@@ -540,6 +540,24 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and all(sh and sh != "CharacterFrame" for i, sh in enumerate(shots) if shot_names.get(i + 1) not in games_)
        and screens_[-1].name == "Chat",
        "/allset selftest: a screenshot of each step's screens, taken while its window is open %r %r" % (shots, [(x.name, x.shot) for x in screens_]))
+    # A later run keeps the screens an earlier run of the same version took and it lacks (Holger, 8 Dec 2026: a run
+    # alone replaced the group run's badges and chat line, whose screenshot files stayed unmatched)
+    w.clients[LEAD].execute("""
+        local prev, v = AllSetSelfTest, AllSetSelfTest.header.allset
+        local kept = PR.EarlierScreens(prev, { header = { allset = v }, screens = {} })
+        local n, withShot, pieces = 0, 0, 0
+        for _, s in ipairs(prev.screens) do if s.shot and s.at and s.rect then withShot = withShot + 1 end end
+        for _, s in ipairs(kept[1] and kept[1].screens or {}) do n = n + 1 if s.pieces then pieces = pieces + 1 end end
+        EARLIER_TEST = { runs = #kept, n = n, withShot = withShot, pieces = pieces,
+                         sameHeader = kept[1] and kept[1].header.allset == v,
+                         other = #PR.EarlierScreens(prev, { header = { allset = "9999-alpha" }, screens = {} }),
+                         full = #PR.EarlierScreens(prev, { header = { allset = v }, screens = prev.screens }) }
+    """)
+    e = g.EARLIER_TEST
+    ok(e.runs == 1 and e.n == e.withShot and e.n > 0 and e.pieces == 0 and e.sameHeader,
+       "/allset selftest: a run that took no screens keeps the earlier run's, with its header and without pieces")
+    ok(e.other == 0, "/allset selftest: screens of another version's run are not kept")
+    ok(e.full == 0, "/allset selftest: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
     # and Quest log tooltips up, each cut to the window and its tooltip together
     by_name = {x.name: x for x in screens_}

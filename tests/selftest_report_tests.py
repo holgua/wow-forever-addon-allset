@@ -77,6 +77,17 @@ check(m2 == {2: f2[0], 3: f2[1], 4: f2[2]},
 m3 = sr.match_shots(dict(RUN2, screens=RUN2["screens"][:2] + RUN2["screens"][3:]), f2)
 check(m3 == {0: f2[0], 1: f2[0], 2: f2[1], 3: f2[2]},
       "selftest report: the screens of one step share its file %r" % m3)
+# A run alone carries the earlier group run's screens (`earlier`, 8 Dec 2026): their files still match, by the earlier header
+EARLY = {"header": dict(RUN["header"], date="2026-12-06 19:00:00", started=900000),
+         "screens": [{"name": "Group frames", "shot": 1, "at": 900010, "rect": [1, 2, 3, 4]}]}
+SOLO = dict(RUN, earlier=[EARLY])
+fe = ["/x/WoWScrnShot_120626_190010.jpg", "/x/WoWScrnShot_120626_201504.jpg"]
+pairs = sr.match_all(SOLO, fe)
+check(len(pairs) == 2 and pairs[0][1] == {0: fe[0]} and pairs[1][1] == {0: fe[1]},
+      "selftest report: the run's carried screens match their own files, by their own header %r" % (pairs,))
+check(sr.match_all(RUN, fe)[0][1] == {0: fe[1]} and len(sr.match_all(RUN, fe)) == 1,
+      "selftest report: a run that carries nothing is matched as before")
+
 # At UI scale 0.64 the saved rectangle is in UI units (the panel at 1498, not 959): 1856 x 1166 on 3456 x 2234
 H = {"uiSize": "1856 x 1166"}
 b = sr.ui_to_pixels(H, (3456, 2234))([1498, 100, 1800, 1000])
