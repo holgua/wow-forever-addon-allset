@@ -67,8 +67,9 @@ PR.ITEMS = {
     -- (key l, with why it didn't count, until 5 Dec 2026)
     { name = "foodList", key = "i",
       frequent = true, onDemand = true, read = PR.ReadFoodList, decode = PR.DecodeFoodList },
-    -- The equipment slots an item in the bags is a Pawn upgrade for, or no Pawn
-    { name = "pawn", key = "w", inline = true, frequent = true, read = PR.ReadUpgrades, decode = PR.DecodeUpgrades },
+    -- The equipment slots an item in the bags is a Pawn upgrade for, by how many of the player's Pawn scales and how
+    -- much, or no Pawn (key w, inline, the slots alone, until 8 Dec 2026)
+    { name = "pawn", key = "p", inline = true, frequent = true, read = PR.ReadUpgrades, decode = PR.DecodeUpgrades },
     -- The level of the last class trainer visit, how many trainer spells this player has the level for and hasn't
     -- learned, and the lowest level of one that came in after the visit
     { name = "trainer", key = "n", inline = true, frequent = true, quick = true, read = PR.ReadTrainer, decode = PR.DecodeTrainer },

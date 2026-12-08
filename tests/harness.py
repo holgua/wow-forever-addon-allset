@@ -143,7 +143,7 @@ QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red L
 
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
-        "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "w": "pawn", "n": "trainer", "d": "spells",
+        "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "p": "pawn", "n": "trainer", "d": "spells",
         "k": "weaponSkills", "1": "talents", "j": "quests", "z": "questList", "v": "framerate", "m": "maxima",
         "y": "network"}
 KEY_OF = {v: k for k, v in KEYS.items()}

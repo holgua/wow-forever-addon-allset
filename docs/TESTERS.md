@@ -11,7 +11,7 @@ Not every test version goes to CurseForge: Holger picks which ones do. They show
 
 ## Every test version: a script (Windows, macOS, Linux)
 
-[scripts/install](../scripts/install) has one script per system. Run it once: it installs the newest version (test versions included) and from then on keeps AllSet up to date by itself, when you sign in to your computer and a minute after you log out of WoW or type /reload. Nothing runs in between. A new version is there from your next /reload or login.
+[scripts/install](../scripts/install) has one script per system. Run it once: it installs the newest version (test versions included) and from then on keeps AllSet up to date by itself: a minute after you type /reload or log out of WoW, it fetches the newest version, and your next /reload or login loads it. Nothing runs in between.
 
 - **Windows:** download [install-allset-windows.cmd](https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd) and double-click it. If Windows says it protected your PC, click **More info** → **Run anyway**.
 - **macOS:** download [install-allset-macos.sh](https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-macos.sh), then in Terminal: `bash ~/Downloads/install-allset-macos.sh` (no `chmod` needed). macOS then says a background item was added: that is the updater.

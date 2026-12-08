@@ -58,6 +58,24 @@ function PR.AgeWear(age, red, limit)
     local top = PR.AgeWearMax(red)
     return math.min(top, red + (age - 2 * q) * (top - red) / (2 * q))
 end
+-- Pawn's share (Holger, 8 Dec 2026: "Pawn says to equip it, then Condition rates it worse"): an item for which every
+-- scale the player has turned on in Pawn finds an upgrade in the bags wears by how much better that upgrade is (the
+-- smallest of the scales' shares, in whole percent). The same bends as age's share, on Pawn's percent: up to
+-- PR.PAWN_WARN (5%) better it stays green, at PR.PAWN_RED (10%) it reaches the red limit, at PR.PAWN_MAX (20%) and
+-- beyond what an Old item keeps (PR.AgeWearMax). An item that is Pawn's best never gets a share; without Pawn none does.
+-- At 6 levels behind (level 31, Uncommon) age's share equals Pawn's at about 8% better: a bigger upgrade makes the
+-- item worn now rate lower than the older, better one would.
+PR.PAWN_WARN, PR.PAWN_RED, PR.PAWN_MAX = 5, 10, 20
+function PR.PawnWear(pct, red)
+    red = red or RedLimit()
+    if not pct or pct <= 0 then return 0 end
+    if pct <= PR.PAWN_WARN then return pct * WEAR_YELLOW / PR.PAWN_WARN end
+    if pct <= PR.PAWN_RED then
+        return WEAR_YELLOW + (pct - PR.PAWN_WARN) * (red - WEAR_YELLOW) / (PR.PAWN_RED - PR.PAWN_WARN)
+    end
+    local top = PR.AgeWearMax(red)
+    return math.min(top, red + (pct - PR.PAWN_RED) * (top - red) / (PR.PAWN_MAX - PR.PAWN_RED))
+end
 -- Durability's share: what it has lost, nil for an item with no durability points
 function PR.DurabilityWear(d) return d[2] > 0 and 100 - d[1] * 100 / d[2] or nil end
 -- An item's wear & tear, its share from age and its share from durability (nil where it has none or it's unknown)
@@ -200,14 +218,15 @@ end
 -- Every slot's wear & tear and the whole character's, worked out once from these inputs. Returns nil for a row that
 -- isn't here or isn't known, else
 --   slots[slot] for an equipped item: { item = the row's entry, weight, quality, age (ItemAge), req, limit (its age
---     limit), wear, a (age's share), w (durability's share), relic (true for a relic), held (age stopped at Worn) };
+--     limit), wear, a (age's share), w (durability's share), p (Pawn's share, PR.PawnWear, or nil), pct (Pawn's
+--     percent), relic (true for a relic), held (age stopped at Worn) };
 --     for an empty slot: { weight, fill (counts as an item at 0%), unusable (PR.UnusableSlot's list, or nil) }
 --   total: the weighted average of the counted items' wear & tear and of the empty slots to fill (at 100), nil when
 --     none counts; worstSlot, worst: the item with the most; reds: how many items are red (the wear grade's "bad");
 --     warns: how many are yellow (the wear grade's "warn"); n: how many items count; empty: how many empty slots count.
 -- detail: with slots (the details panel's one player); without, only the totals (the rule, for every player: the
 -- slots' tables are about 14 KB a player)
-local function Compute(row, class, level, items, upgrades, skills, red, detail)
+local function Compute(row, class, level, items, upgrades, skills, red, detail, percent)
     if not (row and row.known) then return nil end
     local out = { slots = detail and {} or nil, reds = 0, warns = 0, n = 0, empty = 0, red = red }
     local sum, weights = 0, 0
@@ -227,9 +246,13 @@ local function Compute(row, class, level, items, upgrades, skills, red, detail)
                 local hw, ha, h = RelicWear(a, w, red, upgrades and upgrades[slot])
                 if h then wear, a, held = hw, ha, true end
             end
+            local pct = percent and percent[slot]
+            local p = pct and PR.PawnWear(pct, red) or nil
+            if p and (not wear or p > wear) then wear = p end
             if detail then
                 out.slots[slot] = { item = s, weight = k, quality = q, age = age, req = req, limit = limit,
-                                    wear = wear, a = a, w = w, relic = relic or nil, held = held }
+                                    wear = wear, a = a, w = w, p = p, pct = pct,
+                                    relic = relic or nil, held = held }
             end
             if wear and k > 0 then
                 sum, weights, out.n = sum + wear * k, weights + k, out.n + 1
@@ -258,11 +281,12 @@ end
 -- weakly: when a player leaves and the cache lets go of their row, it goes with it.
 -- (WearTotals' tables are found by the row, and never hold it: in the game's Lua 5.1 a weak key that its own value holds
 -- is never let go)
-local KEYS = { "class", "level", "items", "upgrades", "skills", "red" }
+local KEYS = { "class", "level", "items", "upgrades", "percent", "skills", "red" }
 local function Inputs(guid, into)
     local up = PR.Row(guid, "pawn")
     into.row, into.class, into.level = PR.Gear(guid), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
     into.items, into.upgrades = PR.Get(guid, "game.items"), up and up.known and up.slots or false
+    into.percent = up and up.known and up.percent or false
     into.skills, into.red = PR.Row(guid, "weaponSkills"), RedLimit()
     return type(into.row) == "table" and into.row.known
 end
@@ -275,7 +299,7 @@ end
 local function Keep(m, inputs, detail)
     for _, k in ipairs(KEYS) do m[k] = inputs[k] end
     m.out = Compute(inputs.row, inputs.class, inputs.level, inputs.items, inputs.upgrades,
-                    inputs.skills, inputs.red, detail)
+                    inputs.skills, inputs.red, detail, inputs.percent)
     return m.out
 end
 local inputs = {}               -- reused
@@ -305,7 +329,8 @@ function PR.TotalWear(guid, row)
     if row then
         local up = PR.Row(guid, "pawn")
         t = Compute(row, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"), PR.Get(guid, "game.items"),
-                    up and up.known and up.slots or false, PR.Row(guid, "weaponSkills"), RedLimit(), false)
+                    up and up.known and up.slots or false, PR.Row(guid, "weaponSkills"), RedLimit(), false,
+                    up and up.known and up.percent or false)
     else
         t = PR.WearTotals(guid)
     end
