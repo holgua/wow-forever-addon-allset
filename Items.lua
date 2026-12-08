@@ -72,14 +72,16 @@ PR.ITEMS = {
     -- The level of the last class trainer visit, how many trainer spells this player has the level for and hasn't
     -- learned, and the lowest level of one that came in after the visit
     { name = "trainer", key = "n", inline = true, frequent = true, quick = true, read = PR.ReadTrainer, decode = PR.DecodeTrainer },
-    -- Each trainer spell this player has the level for and hasn't learned: level, cost, name, rank, icon
-    { name = "spells", key = "x",
+    -- Each trainer spell this player has the level for and hasn't learned: level, cost, rank number, spell ID (every
+    -- client names it in its own language; key x carried the owner's names until 8 Dec 2026)
+    { name = "spells", key = "d",
       frequent = true, onDemand = true, read = PR.ReadTrainerList, decode = PR.DecodeTrainerList },
     -- Which weapon skills this player knows, Shield and Dual Wield too
     { name = "weaponSkills", key = "k",
       inline = true, frequent = true, quick = true, read = PR.ReadWeaponSkills, decode = PR.DecodeWeaponSkills },
-    -- The talent trees: each tab's name, icon and points, every talent's place, rank, spell and arrows
-    { name = "talents", key = "g", onDemand = true, read = PR.ReadTalents, decode = PR.DecodeTalents },
+    -- The talent trees: each tab's IDs (every client names it in its own language), name, icon and points, every
+    -- talent's place, rank, spell and arrows (key g carried no tab IDs until 8 Dec 2026)
+    { name = "talents", key = "1", onDemand = true, read = PR.ReadTalents, decode = PR.DecodeTalents },
     -- The quest log: how many quests are ready to turn in, how many it holds, and the most it can hold
     { name = "quests", key = "j", inline = true, frequent = true, quick = true, read = PR.ReadQuests, decode = PR.DecodeQuests },
     -- Each quest in the log (ID, level, ready to turn in or not) and the last quests turned in (ID, level, when)

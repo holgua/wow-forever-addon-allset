@@ -27,7 +27,8 @@ PR.TALENTS_CLOSE_TEXT = "Click: close the talent trees"
 
 ---------------------------------------------------------------------------
 -- What it shows, from the cache: { title, status (a text when there are no trees to show), trees (the row's, as
--- decoded: name, points, icon, talents), icons (game.spellIcons), cols, tiers }
+-- decoded: name, treeID, groupID, points, icon, talents), icons (game.spellIcons), names (game.talentNames: each
+-- tab in this client's language), cols, tiers }
 ---------------------------------------------------------------------------
 local model = {}
 local titles = {}
@@ -36,7 +37,7 @@ function PR.TalentWindowModel(guid)
     local name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "Unknown"
     titles[name] = titles[name] or (name .. ": Talents")
     model.title = titles[name]
-    model.status, model.trees, model.icons = nil, NONE, nil
+    model.status, model.trees, model.icons, model.names = nil, NONE, nil, nil
     model.cols, model.tiers = MIN_COLS, MIN_TIERS
     -- Below the talent level there are no trees to fetch (Holger, 6 Dec 2026: the window said "Checking..." for ever
     -- for a player of level 7): the final state at once, and nothing is asked for
@@ -53,7 +54,7 @@ function PR.TalentWindowModel(guid)
         return model
     end
     if not row.known or #row.trees == 0 then model.status = NOT_GIVEN; return model end
-    model.trees, model.icons = row.trees, PR.Get(guid, "game.spellIcons")
+    model.trees, model.icons, model.names = row.trees, PR.Get(guid, "game.spellIcons"), PR.Get(guid, "game.talentNames")
     for _, tree in ipairs(row.trees) do
         for _, t in ipairs(tree.talents) do
             if t.col + 1 > model.cols then model.cols = t.col + 1 end
@@ -200,7 +201,7 @@ local function Draw(m, icon)
         t:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -TITLE_H)
         t:SetSize(treeW, treeH)
         if tree.icon then t.icon:SetTexture(tree.icon); t.icon:Show() else t.icon:Hide() end
-        t.label:SetText(tree.name)
+        t.label:SetText(m.names and tree.groupID and m.names[tree.groupID] or tree.name)   -- this client's word first
         t.label:SetWidth(treeW - 2 * TREE_PAD - 28 - 30)
         t.spent:SetText(Num(tree.points))
         t:Show()
@@ -277,10 +278,11 @@ local function Place()
     end
 end
 
--- What it shows changed: another player, the row, or a talent's icon arriving
+-- What it shows changed: another player, the row, or a talent's icon or a tab's name arriving
 local function Stamp(guid)
     return guid, PR.RowStatus(guid, "talents"), PR.RowFp(guid, "talents"), PR.UpdatedAt(guid, "game.spellIcons"),
-           PR.Get(guid, "game.displayName"), PR.BelowTalentLevel(guid), PR.AskGaveUp(guid, "talents")
+           PR.Get(guid, "game.displayName"), PR.BelowTalentLevel(guid), PR.AskGaveUp(guid, "talents"),
+           PR.UpdatedAt(guid, "game.talentNames")
 end
 
 -- Drawn again with the details panel, twice a second, only when what it shows changed
@@ -291,12 +293,13 @@ function PR.RefreshTalentWindow()
     if not guid then f:Hide(); return end
     if not PR.BelowTalentLevel(guid) then PR.AskOnDemand(guid, "talents") end
     PR.RefreshSpellIcons(guid)
+    PR.RefreshTalentNames(guid)
     local m = PR.TalentWindowModel(guid)
     local icon = FitIcon(m)
-    local a, b, c, d, e, lowLevel, asked = Stamp(guid)
+    local a, b, c, d, e, lowLevel, asked, named = Stamp(guid)
     if not (a == f.s1 and b == f.s2 and c == f.s3 and d == f.s4 and e == f.s5 and icon == f.s6 and lowLevel == f.s7
-            and asked == f.s8) then
-        f.s1, f.s2, f.s3, f.s4, f.s5, f.s6, f.s7, f.s8 = a, b, c, d, e, icon, lowLevel, asked
+            and asked == f.s8 and named == f.s9) then
+        f.s1, f.s2, f.s3, f.s4, f.s5, f.s6, f.s7, f.s8, f.s9 = a, b, c, d, e, icon, lowLevel, asked, named
         f.guid = guid
         Draw(m, icon)
     end

@@ -78,12 +78,13 @@ function CHECK.point(v)
         return { x = v.x, y = v.y }
     end
 end
--- { [GUID] = visit }: the class trainer visits, each { at, level, spells = { { name, rank, level, cost, icon, higher } } }
+-- { [GUID] = visit }: the class trainer visits, each { at, level, spells = { { name, rank, level, cost, icon, higher, id } } }
 local function Spell(s)
     if type(s) ~= "table" or type(s.name) ~= "string" then return nil end
     return { name = s.name, rank = type(s.rank) == "string" and s.rank or nil,
              level = Finite(s.level) and s.level or 0, cost = Finite(s.cost) and s.cost or 0,
-             icon = Finite(s.icon) and s.icon or nil, higher = s.higher == true or nil }
+             icon = Finite(s.icon) and s.icon or nil, higher = s.higher == true or nil,
+             id = Finite(s.id) and s.id > 0 and s.id or nil }
 end
 function CHECK.visits(v, def)
     if type(v) ~= "table" then return nil end

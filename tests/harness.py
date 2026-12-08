@@ -143,8 +143,8 @@ QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red L
 
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
-        "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "w": "pawn", "n": "trainer", "x": "spells",
-        "k": "weaponSkills", "g": "talents", "j": "quests", "z": "questList", "v": "framerate", "m": "maxima",
+        "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "w": "pawn", "n": "trainer", "d": "spells",
+        "k": "weaponSkills", "1": "talents", "j": "quests", "z": "questList", "v": "framerate", "m": "maxima",
         "y": "network"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
@@ -355,6 +355,8 @@ class World:
         if "trainer" in m:                  # the trainer window this player opens (TRAINER_SHOW)
             g.TRAINER = trainer_table(lua, m["trainer"])
         g.AMMO_SLOT_MISSING = m.get("no_ammo_slot", False)
+        if "talent_tree" in m:              # the class's tree ID (790 by default, a Paladin's in the fake client)
+            g.TALENT_TREE_ID = m["talent_tree"]
         if "talent_tabs" in m:              # the talent trees: [(groupID, name, icon)]
             g.TALENT_TABS = lua.table_from([lua.table_from({"id": t[0], "name": t[1], "icon": t[2]}) for t in m["talent_tabs"]])
         if "talent_nodes" in m:             # [(tab, tier, col, max, rank, spell, [index the arrow points to])]

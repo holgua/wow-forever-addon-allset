@@ -49,6 +49,8 @@ DOORS = {
     ("Game.lua", "RefreshMember"): {"presentation"},
     ("Game.lua", "RefreshQuestTitles"): {"presentation"},
     ("Game.lua", "RefreshSpellIcons"): {"presentation"},
+    ("Game.lua", "RefreshSpellNames"): {"presentation"},
+    ("Game.lua", "RefreshTalentNames"): {"presentation"},
     # a reader with a timer of its own (Performance.lua) says its rows may have changed; the network layer reads,
     # stores and announces them
     ("RowSync.lua", "OwnRowsChanged"): {"game"},

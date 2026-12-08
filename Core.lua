@@ -622,9 +622,11 @@ for e in pairs(PET_EVENTS) do pcall(f.RegisterEvent, f, e) end
 -- after the event (and PR.TRAINER_READ_DELAY later when AllSet had to turn a filter on, Trainer.lua).
 pcall(f.RegisterEvent, f, "TRAINER_SHOW")
 -- A quest turned in: kept with when (Quests.lua), then the quest rows read again like any frequent row. A quest's title
--- the game hadn't loaded (QUEST_DATA_LOAD_RESULT): the open panel and tooltip name it now (Game.lua).
+-- the game hadn't loaded (QUEST_DATA_LOAD_RESULT), or a spell's (SPELL_DATA_LOAD_RESULT): the open panel and tooltip
+-- name it now (Game.lua).
 pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
 pcall(f.RegisterEvent, f, "QUEST_DATA_LOAD_RESULT")
+pcall(f.RegisterEvent, f, "SPELL_DATA_LOAD_RESULT")
 local function TrainerSaved(saved)
     if not saved then return end
     local list = PR.RefreshOwnRows("spells")
@@ -643,7 +645,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "QUEST_TURNED_IN" then
         PR.QuestTurnedIn(a1)
         QueueFrequent()
-    elseif event == "QUEST_DATA_LOAD_RESULT" then
+    elseif event == "QUEST_DATA_LOAD_RESULT" or event == "SPELL_DATA_LOAD_RESULT" then
         Changed()
     elseif PET_EVENTS[event] then
         if a1 == PET_EVENTS[event] and select(2, UnitClass("player")) == "HUNTER" then QueueFrequent() end
