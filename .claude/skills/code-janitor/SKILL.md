@@ -35,28 +35,30 @@ The area decides the kind, and a run never mixes them:
 
 ## What you need
 
-- The night's date from the task's prompt; no date given: `date +%F` (the date the run started). The run number is 1, or 2 for an extra run Holger starts by hand on the same night.
+- The night's date from the task's prompt; the scheduled task (after midnight) says "the night that began yesterday": `date -u -d yesterday +%F`; no date given: `date +%F` (the date the run started). The run number is 1, or 2 for an extra run Holger starts by hand on the same night.
 - The repository at `origin/main` with its whole history (step 1 reads it), on the branch your session names (or `claude/janitor-<date>-run<n>`): `git fetch --unshallow origin main 2>/dev/null || git fetch origin main`, then `git checkout -B <branch> origin/main`. `git status --porcelain` prints nothing.
 - `pip install lupa pillow==13.0.0` and luacheck (`sudo apt-get install -y -q lua-check`, as the Tests workflow does). Without them `snapshot` stops with "Can't measure"; install them or stop.
 
 ## 1. Tonight's area
 
 ```
-python scripts/janitor.py area --night <date> --run <n>
+python scripts/janitor.py next --night <date> --run <n>
 ```
 
-prints the area (one layer of the add-on, the details panel, the other screens, or half of the tests) and its files. The rotation moves on by date, one area a night, so every area comes round in order (10 areas: every 10 nights); an extra run 2 takes the next night's area.
+decides whether tonight has work (Holger, 8 Dec 2026) and prints either `skip: <why>` or the area, its files and `# ` lines saying why each area before it was passed over:
 
-Take out every file an open pull request changes (but `docs/CODEMAP.md` and `docs/TESTING.md`):
+- `skip: N pull requests open (#a, #b)`: pull requests other than the janitor's own wait to merge (drafts don't count). The night is skipped, so a cleanup never races a feature for the merge queue.
+- Otherwise it walks the areas (one layer of the add-on, the details panel, the other screens, or half of the tests) in rotation order from tonight's (`area --night` prints tonight's alone; an extra run 2 starts at the next night's) and takes the first that changed since its last visit: its newest run log in `docs/janitor/` and that log's `Started from` commit. Commits starting `Code janitor` or `Release ` are no change. An area with no log, a log whose commit git doesn't know, or whose Result is "kept, more left" counts as changed. An area every file of which an open janitor pull request changes is passed over.
+- `skip: no area changed`: nothing to clean tonight.
+
+A skip ends the run: no branch, no pull request, no log; the final message says the skip and why.
+
+Then take out every file an open pull request changes (but `docs/CODEMAP.md` and `docs/TESTING.md`; after a skip for open pull requests this is only the janitor's own):
 
 ```
 gh api 'repos/holgua/wow-forever-addon-allset/pulls?state=open&per_page=100' --jq '.[].number'
 gh api 'repos/holgua/wow-forever-addon-allset/pulls/<n>/files?per_page=100' --jq '.[].filename'
 ```
-
-No file left: stop ("<area>: every file is in an open pull request").
-
-Then find the newest run log for this area (`grep -l "run .: <area>$" docs/janitor/2*.md | sort | tail -1`). When its Result is "kept, nothing more seen", and `git log --format=%s <its "Started from">..origin/main -- <the area's files>` succeeds and prints nothing but the janitor's own commits and releases (lines starting `Code janitor` or `Release `), the area is clean: stop ("<area>: clean since <date>, nothing to do"). A `git log` that fails (a commit it doesn't know) means not clean: go on.
 
 ## 2. The baseline
 
@@ -157,11 +159,11 @@ Tell the coordinator the merge is done when it gave the go. The Release workflow
 
 ## The final message
 
-Under 80 words, for Holger skimming the morning after: the area, the result (merged pull request with its link, left open and why, nothing kept, or stopped and why), the lines of code and the tests' Lua work before and after, and anything new under "Too big for one night".
+The summary for Holger, every night, skipped nights included, under 80 words for him skimming the morning after: the area (and the areas passed over as clean, in one line), the result (merged pull request with its link, left open and why, nothing kept, or stopped and why; or the skip and why), what was kept and what was tried and dropped, the lines of code and the tests' Lua work before and after, and anything new under "Too big for one night". The scheduled task posts it.
 
-## Scheduling (not set up yet)
+## Scheduling
 
-Holger decides when the schedule starts. When he does: one scheduled task a night on Opus (for example 01:00 his time), with the prompt "Run the code janitor skill: night of <date the night began>, run 1." in the AllSet project with this repository.
+Holger, 8 Dec 2026: one scheduled task a night at 02:00 his time (01:00 UTC) on Opus, with this repository, prompt "Run the code janitor skill for the night that began yesterday (date -u -d yesterday +%F), run 1, then post the summary of the final message." Step 1's `next` decides whether the night has work; there is no forced run.
 
 ## Changing this skill
 

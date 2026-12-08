@@ -160,3 +160,53 @@ _scr = '{"commit": "%s", "screens": [{"id": "party", "text": "table: 0x1a2b3c"}]
 check(jan.screens_digest(_scr % "aaa Release 1") == jan.screens_digest(_scr % "bbb Code janitor")
       and jan.screens_digest(_scr % "a") != jan.screens_digest(_scr.replace("party", "raid") % "a"),
       "janitor: the screens' hash leaves out the commit line, not a screen")
+
+# Tonight's work (Holger, 8 Dec 2026): skip while pull requests wait to merge; else the first area from tonight's, in
+# rotation order, that changed since its last visit; skip when none did
+_n = [n for n, _ in _areas]
+_tonight = jan.area_for(_night, 1)[0]
+_i = _n.index(_tonight)
+_rot = _n[_i:] + _n[:_i]
+_clean = {n: ("2026-12-07", 1, "abc", "nothing kept") for n in _n}
+_none = lambda sha, fs: []
+check(jan.pick(_night, 1, [{"number": 7, "draft": False, "janitor": False, "files": []},
+                           {"number": 9, "draft": False, "janitor": False, "files": []}], _clean, _none)
+      == ("skip", "2 pull requests open (#7, #9)"), "janitor: a night with pull requests waiting to merge is skipped")
+check(jan.pick(_night, 1, [{"number": 8, "draft": True, "janitor": False, "files": []}], _clean, _none)
+      == ("skip", "no area changed"), "janitor: a draft pull request doesn't wait to merge; with no area changed the "
+      "night is skipped")
+check(jan.pick(_night, 1, [], {}, _none)[0] == _tonight, "janitor: an area never cleaned (no log) counts as changed")
+_got = jan.pick(_night, 1, [], _clean, lambda sha, fs: ["Bags: one more row"] if fs == dict(_areas)[_rot[2]] else [])
+check(_got[0] == _rot[2] and _got[2][:2] == ["%s: clean since 2026-12-07" % _rot[0], "%s: clean since 2026-12-07" % _rot[1]],
+      "janitor: the clean areas are passed over, in rotation order, to the first that changed: %r" % (_got,))
+check(jan.pick(_night, 1, [], _clean, lambda sha, fs: None)[0] == _tonight,
+      "janitor: an area whose last visit git doesn't know counts as changed")
+_more = dict(_clean, **{_tonight: ("2026-12-07", 1, "abc", "kept, more left")})
+check(jan.pick(_night, 1, [], _more, _none)[0] == _tonight, "janitor: an area whose last run saw more left comes again")
+_mine = {"number": 11, "draft": False, "janitor": True, "files": dict(_areas)[_tonight]}
+check(jan.pick(_night, 1, [_mine], {}, _none)[0] == _rot[1],
+      "janitor: the janitor's own open pull request doesn't skip the night; its area is passed over")
+check(jan.pick(_night, 2, [], {}, _none)[0] == jan.area_for(_night, 2)[0], "janitor: an extra run 2 starts at its own area")
+# The logs and git: the newest log per area, the janitor's merges and the releases are no change
+_root = jan.REPO
+jan.REPO = tempfile.mkdtemp()
+os.makedirs(os.path.join(jan.REPO, "docs", "janitor"))
+for _name, _text in (("README.md", "# The code janitor's log\n"),
+                     ("2026-12-07-run1.md", "# 2026-12-07, run 1: rules\n\nResult: nothing kept\nStarted from: aaa\n"),
+                     ("2026-12-16-run1.md", "# 2026-12-16, run 1: rules\n\nResult: kept, more left\nStarted from: bbb\n"),
+                     ("2026-12-08-run1.md", "# 2026-12-08, run 1: network\n\nResult: nothing kept\nStarted from: ccc\n")):
+    with open(os.path.join(jan.REPO, "docs", "janitor", _name), "w") as _f:
+        _f.write(_text)
+check(jan.last_visits() == {"rules": ("2026-12-16", 1, "bbb", "kept, more left"),
+                            "network": ("2026-12-08", 1, "ccc", "nothing kept")},
+      "janitor: each area's last visit is its newest run log, read from the log's first line: %r" % jan.last_visits())
+jan.REPO = _root
+_git = jan.git
+jan.git = lambda *a: "Code janitor, rules: one table (#300)\nRelease 210-alpha\nBags: one more row (#301)\n"
+check(jan.changes_since("abc", ["Bags.lua"]) == ["Bags: one more row (#301)"],
+      "janitor: the janitor's own merges and the releases don't count as a change to an area")
+jan.git = lambda *a: None
+check(jan.changes_since("abc", ["Bags.lua"]) is None, "janitor: a commit git doesn't know counts as changed")
+jan.git = _git
+check(jan.changes_since(_git("rev-parse", "HEAD").strip(), ["Bags.lua"]) == [],
+      "janitor: nothing changed since the commit checked out")

@@ -2,6 +2,9 @@
 and the proof that a cleanup changed nothing for players and made the code base measurably better.
 
     python scripts/janitor.py area --night YYYY-MM-DD [--run 2]         tonight's area and its files
+    python scripts/janitor.py next --night YYYY-MM-DD [--run 2]         the area to clean tonight (the first in
+                                                                        rotation order that changed since its last
+                                                                        visit), or "skip: ..." and why
     python scripts/janitor.py snapshot <out.json> [--coverage] [--canaries] [--repeat 2]
                                                                         every test file run (twice: and proven
                                                                         steady), everything measured
@@ -153,6 +156,92 @@ def area_for(night, run):
     all_ = areas()
     i = ((night - EPOCH).days * RUNS_PER_NIGHT + (run - 1)) % len(all_)
     return all_[i]
+
+
+LOG_LINE = re.compile(r"^# (\d{4}-\d\d-\d\d), run (\d+): (.+?)\s*$")
+NOT_A_CHANGE = ("Code janitor", "Release ")    # the janitor's own merges and the releases change no area
+
+
+def last_visits():
+    """{area: (night, run, started_from, result)}: each area's newest run log in docs/janitor/"""
+    out = {}
+    folder = os.path.join(REPO, LOG_DIR)
+    for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not n.endswith(".md"):
+            continue
+        with open(os.path.join(folder, n), encoding="utf-8") as f:
+            text = f.read()
+        m = LOG_LINE.match(text.split("\n", 1)[0])
+        if not m:
+            continue
+        sha = re.search(r"^Started from:\s*(\S+)", text, re.M)
+        result = re.search(r"^Result:\s*(.+?)\s*$", text, re.M)
+        visit = (m.group(1), int(m.group(2)), sha.group(1) if sha else None, result.group(1) if result else "")
+        if m.group(3) not in out or visit[:2] > out[m.group(3)][:2]:
+            out[m.group(3)] = visit
+    return out
+
+
+def changes_since(sha, files, ref="HEAD"):
+    """The commit subjects that changed the files after sha, the janitor's own and the releases left out; None when
+    git can't tell (an unknown commit), which counts as changed"""
+    if not sha:
+        return None
+    log = git("log", "--format=%s", "%s..%s" % (sha, ref), "--", *files)
+    if log is None:
+        return None
+    return [s for s in log.splitlines() if s.strip() and not s.startswith(NOT_A_CHANGE)]
+
+
+def pick(night, run, open_prs, visits=None, changes=changes_since):
+    """Tonight's work (Holger, 8 Dec 2026): ("skip", why) or (area, files, notes). Skipped while pull requests other
+    than the janitor's own wait to merge (drafts don't wait); otherwise the first area from tonight's, in rotation
+    order, whose files changed since its last visit (an area with no log, or whose last run kept something and saw
+    more left, counts as changed). An area every file of which an open janitor pull request changes is passed over.
+    open_prs: [{"number", "draft", "janitor", "files"}]."""
+    waiting = sorted(p["number"] for p in open_prs if not p.get("janitor") and not p.get("draft"))
+    if waiting:
+        return ("skip", "%d pull request%s open (%s)" % (len(waiting), "" if len(waiting) == 1 else "s",
+                                                        ", ".join("#%d" % n for n in waiting)))
+    busy = {f for p in open_prs if p.get("janitor") for f in p.get("files", [])}
+    visits = last_visits() if visits is None else visits
+    all_ = areas()
+    first = [n for n, _ in all_].index(area_for(night, run)[0])
+    notes = []
+    for name, fs in all_[first:] + all_[:first]:
+        if all(f in busy for f in fs):
+            notes.append("%s: every file is in an open janitor pull request" % name)
+            continue
+        visit = visits.get(name)
+        if visit is None:
+            return (name, fs, notes + ["%s: never cleaned" % name])
+        if visit[3].startswith("kept, more left"):
+            return (name, fs, notes + ["%s: the run of %s kept something and saw more left" % (name, visit[0])])
+        changed = changes(visit[2], fs)
+        if changed is None:
+            return (name, fs, notes + ["%s: changed since %s (git doesn't know commit %s)" % (name, visit[0], visit[2])])
+        if changed:
+            return (name, fs, notes + ["%s: %d commit%s since %s" % (name, len(changed), "" if len(changed) == 1 else
+                                                                    "s", visit[0])])
+        notes.append("%s: clean since %s" % (name, visit[0]))
+    return ("skip", "no area changed")
+
+
+def open_pull_requests():
+    """The open pull requests, through gh: number, draft, whether it is the janitor's (label janitor), and for the
+    janitor's own the files it changes"""
+    def get(path):
+        p = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+        if p.returncode != 0:
+            raise Broken("gh api %s failed: %s" % (path, p.stderr.strip()[:200]))
+        return json.loads(p.stdout)
+    repo = "repos/holgua/wow-forever-addon-allset"
+    out = []
+    for pr in get(repo + "/pulls?state=open&per_page=100"):
+        mine = any(lb.get("name") == "janitor" for lb in pr.get("labels", []))
+        files = [f["filename"] for f in get("%s/pulls/%d/files?per_page=100" % (repo, pr["number"]))] if mine else []
+        out.append({"number": pr["number"], "draft": pr.get("draft", False), "janitor": mine, "files": files})
+    return out
 
 
 def code_lines(path):
@@ -610,6 +699,17 @@ def main(argv):
             name, fs = area_for(night, run)
             print("%s (run %d of the night of %s)" % (name, run, night.isoformat()))
             print("\n".join(fs))
+            return 0
+        if argv[:1] == ["next"] and "--night" in argv:
+            night = datetime.date.fromisoformat(argv[argv.index("--night") + 1])
+            run = int(argv[argv.index("--run") + 1]) if "--run" in argv else 1
+            got = pick(night, run, open_pull_requests())
+            if got[0] == "skip":
+                print("skip: %s" % got[1])
+            else:
+                print("%s (run %d of the night of %s)" % (got[0], run, night.isoformat()))
+                print("\n".join(got[1]))
+                print("\n".join("# " + n for n in got[2]))
             return 0
         if argv[:1] == ["snapshot"] and len(argv) >= 2:
             repeat = int(argv[argv.index("--repeat") + 1]) if "--repeat" in argv else 1
