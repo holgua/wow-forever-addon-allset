@@ -15,3 +15,4 @@ Work planned for after the first stable version. One line per item, with a short
   - Make the deploy skill run entirely unattended.
   - The deploy skill blurs out player names in gallery screenshots.
 - [ ] Monitoring.
+- [ ] Visual regression tests based on the stable state.
