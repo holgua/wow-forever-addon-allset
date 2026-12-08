@@ -314,11 +314,12 @@ AGE_ONLY_TEXT = ("Condition is what age leaves: the levels the item is behind it
                  "Age wears faster at higher levels; better items last longer.")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
+AGE_ROOM = [" "] * 2            # an age-only scale (a ring, a relic) is 28 px: two lines, not the four of 46 px (Holger, 8 Dec 2026: ended 36 px below its last line)
 tip = w47.hover(LEAD, "Equipment/", -11)
 EXPLAIN = (0.66, 0.66, 0.66)
 check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  17%",
-               "    Age  Old", " ", AGE_ONLY_TEXT] + SCALE_ROOM,
-              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 4),
+               "    Age  Old", " ", AGE_ONLY_TEXT] + AGE_ROOM,
+              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
       "details: a slot's tooltip (Holger, 4 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
       "condition with durability (none for a ring) and age in words indented under it, then what condition is in "
       "grey: %r" % (tip,))
