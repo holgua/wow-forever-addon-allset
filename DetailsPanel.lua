@@ -544,6 +544,8 @@ PR.UPGRADE_SOME_TEXT = "Pawn: an upgrade for %d of %d scales is in the bags"
 -- Condition's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear)
 PR.PAWN_WORDS = "%d%% better in the bags"
 PR.SHIFT_TEXT = "Shift: how it is worked out"
+-- A hint (Click, Shift): grey, never the green that means good on the rest of the panel (Holger, 8 Dec 2026)
+PR.HINT_COLOR = { 0.75, 0.75, 0.75 }
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
 PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Age wears faster at higher "
@@ -1064,7 +1066,7 @@ local function BarTooltip(tip, guid)
     else FoodTooltip(T, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
         local open = PR.BagWindowShows(tip.bagKind or "")
-        T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, 0.25, 0.9, 0.25)
+        T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
     end
     if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
 end
@@ -1129,7 +1131,7 @@ function PR.DetailsTooltip(tip, guid)
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
         T:SetText(tip.title, 1, 1, 1)
         local open = PR.TalentWindowShows()
-        T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, 0.25, 0.9, 0.25)
+        T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
         return
     end
     if tip == WEAPON_TIP then WeaponTooltip(guid); return end
@@ -1202,7 +1204,7 @@ function PR.DetailsTooltip(tip, guid)
         local ec = TextColor("problems", empty) or WHITE_TEXT
         T:AddDoubleLine("Empty slots", empty > 0 and tostring(empty) or "None", 1, 1, 1, ec[1], ec[2], ec[3])
         if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
-        T:AddLine(PR.SHIFT_TEXT, 0.25, 0.9, 0.25)
+        T:AddLine(PR.SHIFT_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
         PR.ShowWearBar(guid, slot)
         return
     end
