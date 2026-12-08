@@ -2,7 +2,7 @@
 
 **Know who in your group isn't ready, and why, without asking.**
 
-AllSet is a WoW Forever add-on for group leaders and their groups: worn-out gear, unspent talent points, no drinks, no Ammo, a required add-on missing. Every player in the group installs it; `/allset` sums up the group in one chat line, and the details panel shows any player's gear, bags, food, potions, talents and add-ons.
+AllSet is a WoW Forever add-on for leaders of parties of up to five players and their parties (raids aren't supported for now): worn-out gear, unspent talent points, no drinks, no Ammo, a required add-on missing. Every player in the group installs it; `/allset` sums up the group in one chat line, and the details panel shows any player's gear, bags, food, potions, talents and add-ons.
 
 **Players: get it from [CurseForge](https://www.curseforge.com/wow/addons/allset).** The CurseForge page describes everything AllSet does, with pictures. This page is for testers, bug reports and development.
 
@@ -36,7 +36,7 @@ python tests/run_tests.py
 luacheck .
 ```
 
-The tests simulate whole groups (party, raid of 40, players joining, going offline and coming back, installing mid-session, combat), with every simulated player running its own copy of the add-on, and hold AllSet to budgets for messages, work per frame and memory. [CLAUDE.md](CLAUDE.md) has the design rules and the code map, [docs/TESTING.md](docs/TESTING.md) the tests.
+The tests simulate whole groups (parties, a raid of 40 as a load test, players joining, going offline and coming back, installing mid-session, combat), with every simulated player running its own copy of the add-on, and hold AllSet to budgets for messages, work per frame and memory. [CLAUDE.md](CLAUDE.md) has the design rules and the code map, [docs/TESTING.md](docs/TESTING.md) the tests.
 
 Every merge to main that changes the add-on becomes the next alpha on GitHub Releases, built by the [BigWigs packager](https://github.com/BigWigsMods/packager) ([docs/RELEASING.md](docs/RELEASING.md)). A version goes to CurseForge only when Holger names it; the CurseForge page's text, settings and gallery are kept in [curseforge/](curseforge/) and brought onto the page with the deployment skill ([.claude/skills/deploy/SKILL.md](.claude/skills/deploy/SKILL.md)).
 

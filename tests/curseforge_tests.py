@@ -126,9 +126,8 @@ LIVE = {"name": "AllSet", "slug": "allset", "summary": PAGE["summary"], "mainCat
         "files": [{"displayName": "0.5-alpha-forever", "status": 8}]}
 _d = cp.diff(PAGE, GALLERY, DESCRIPTION, LIVE)
 _fields = [(c["field"], c.get("note", "")[:40]) for c in _d]
-check([c["field"] for c in _d if c["field"] != "gallery"] == ["sourceUrl", "additionalCategories", "defaultRelations",
-                                                               "description"],
-      "curseforge: the live page of 6 Dec 2026 differs in Source, Raid Frames, Default Relations and the description: %s"
+check([c["field"] for c in _d if c["field"] != "gallery"] == ["sourceUrl", "defaultRelations", "description"],
+      "curseforge: the live page of 6 Dec 2026 differs in Source, Default Relations and the description: %s"
       % _fields)
 _d_live_order = cp.diff(dict(PAGE, additionalCategories=list(reversed(PAGE["additionalCategories"]))), GALLERY, DESCRIPTION,
                         dict(LIVE, additionalCategories=PAGE["additionalCategories"]))
@@ -182,6 +181,12 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "network latency over the last 15 minutes: lowest, typical and highest.</li>")
 # Condition follows Pawn (8 Dec 2026)
 _same["descriptionHtml"] = _same["descriptionHtml"].replace("Durability and age both count: gear they've long outleveled is worn out too. A green arrow shows a Pawn upgrade waiting in their bags.", "Durability, age and Pawn all count: gear they've long outleveled is worn out too, and so is an item when Pawn scores one in their bags clearly higher (by every Pawn scale they use; the bigger the upgrade, the lower). A green arrow shows a Pawn upgrade waiting in their bags.")
+# A party add-on, no raid promise (8 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "for every player in your party or raid, and keeps it current. It works the same for a leveling group, a dungeon run or a raid.",
+    "for every player in your party, and keeps it current. It works the same for a leveling group or a dungeon run.").replace(
+    "<h2>Good to know</h2>\n<ul>\n",
+    "<h2>Good to know</h2>\n<ul>\n<li>Made for parties of up to five players. Raids aren't supported for now.</li>\n")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",
@@ -195,8 +200,11 @@ check(any(c["field"] == "description" and "link" in c["note"]
       "curseforge: a changed link in the description counts as a difference, even with the same words")
 _md = cp.diff_markdown(_d)
 check(_md.startswith("- **Source: Source code**: null to \"https://github.com/holgua/wow-forever-addon-allset\"")
-      and "\n    -/allset debug" in _md and "Raid Frames" in _md,
+      and "\n    -/allset debug" in _md,
       "curseforge: the approval card lists each change with where it is set in the console: %s" % _md[:200])
+_md_cat = cp.diff_markdown(cp.diff(PAGE, GALLERY, DESCRIPTION, dict(LIVE, additionalCategories=["Quests & Leveling"])))
+check("General: Additional categories" in _md_cat and "Bags & Inventory" in _md_cat,
+      "curseforge: the approval card lists a category change with where it is set in the console: %s" % _md_cat[:200])
 
 # --- Can a version be deployed ------------------------------------------------------------------------------------
 check(cp.deployed_version({"files": [{"displayName": "0.5-alpha-forever", "status": 8},
