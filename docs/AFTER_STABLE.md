@@ -16,3 +16,4 @@ Work planned for after the first stable version. One line per item, with a short
   - The deploy skill blurs out player names in gallery screenshots.
 - [ ] Monitoring.
 - [ ] Visual regression tests based on the stable state.
+- [ ] Drop raid support: remove the raid group frames and raid checks, and focus on parties.
