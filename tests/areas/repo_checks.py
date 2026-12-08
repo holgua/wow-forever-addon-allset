@@ -99,13 +99,46 @@ import run_tests  # noqa: E402
 
 _every = [n for n, _ in run_tests.files()]
 check(all(n in _every for n in run_tests.SLOW), "runner: every SLOW file exists")
-_dof = run_tests.docs_only_files
-check(_dof(["docs/TESTING.md", "changes/1-x.md", "curseforge/description.md"]) == ["repo_checks", "curseforge_tests", "changelog"],
-      "runner: a change of docs only runs repo_checks, curseforge_tests and changelog")
-check(_dof(["scripts/version.py", "docs/RELEASING.md"]) == ["repo_checks", "curseforge_tests", "changelog", "version_tests"],
-      "runner: a change to a script adds that script's unit tests")
-check(all(_dof([f]) is None for f in ["Core.lua", "AllSet.toc", "Media/a.tga", "tests/harness.py"]) and _dof([]) is None
-      and _dof(None) is None, "runner: Lua, .toc, Media, tests, no change or no git run the usual files")
+# Only the tests that fit the change (8 Dec 2026): a run with no file names and every pull request's --plan
+_fit = run_tests.fitting_files
+_docs = ["curseforge_tests", "repo_checks", "changelog"]          # in run order
+check_eq(_fit(["docs/AFTER_STABLE.md"]), _docs,
+         "runner: a change of docs only runs the doc checks (repo_checks, curseforge_tests, changelog)")
+check_eq([_fit(["changes/1-x.md", "curseforge/description.md", "CHANGELOG.md", "README.md", ".luacheckrc"]),
+          _fit(["scripts/version.py", "docs/RELEASING.md"]), _fit(["scripts/install/install.sh"])],
+         [_docs, ["version_tests"] + _docs, _docs],
+         "runner: the changelog, curseforge/ and the lint settings run the doc checks; a script adds its unit tests "
+         "(the install scripts have their own workflow)")
+check_eq([_fit(["tests/areas/badges.py"]), _fit(["tests/version_tests.py", "tests/areas/memory.py"]),
+          _fit(["tests/visual/golden/party.png"]), _fit(["tests/visual.py", "tests/visual_report.py"]),
+          _fit(["tests/areas/gone.py"])],
+         [["curseforge_tests", "repo_checks", "badges", "changelog"],
+          ["version_tests", "curseforge_tests", "memory", "repo_checks", "changelog"],
+          ["curseforge_tests", "repo_checks", "screens", "changelog"],
+          ["curseforge_tests", "repo_checks", "screens", "changelog"], _docs],
+         "runner: a changed test file runs itself (a deleted one nothing), the visual tests' files and golden "
+         "pictures run screens, each with the doc checks, in run order")
+check(all(_fit(["docs/TESTING.md", f]) is None for f in
+          ["Core.lua", "AllSet.toc", "Media/a.tga", ".pkgmeta", "tests/harness.py", "tests/mock.lua", "tests/run_tests.py",
+           "tests/data/x.lua", "tests/load_character.lua", ".github/workflows/test.yml", "scripts/new.py"])
+      and _fit([]) is None and _fit(None) is None,
+      "runner: the add-on, the shared test code, a workflow, an unknown script, no change or no git run every file")
+check_eq([run_tests.needs_lint(["docs/AFTER_STABLE.md", "tests/areas/badges.py", "curseforge/page.json"]),
+          run_tests.needs_lint(["tests/visual.lua"]), run_tests.needs_lint(["changes/1-x.md"]),
+          run_tests.needs_lint([".luacheckrc"]), run_tests.needs_lint(["Core.lua"]),
+          run_tests.needs_lint([".github/workflows/test.yml"]), run_tests.needs_lint(None)],
+         [False, True, True, True, True, True, True],
+         "runner: luacheck runs for a Lua file, its settings, the release notes, or whenever every test runs")
+_plan = run_tests.plan
+check_eq([_plan(["docs/AFTER_STABLE.md"], 1, 2), _plan(["docs/AFTER_STABLE.md"], 2, 2), _plan(["Core.lua"], 1, 2),
+          _plan(["docs/AFTER_STABLE.md"])],
+         [["tests=none", "lint=no"], ["tests=curseforge_tests repo_checks changelog", "lint=no"],
+          ["tests=all", "lint=yes"], ["tests=curseforge_tests repo_checks changelog", "lint=no"]],
+         "runner: --plan gives GitHub all or this part's files and whether to lint; a few quick files all go into the "
+         "last part, the other part runs nothing")
+_parts = [_plan(["tests/areas/memory.py", "tests/visual/golden/party.png"], p, 2)[0] for p in (1, 2)]
+check_eq(_parts, ["tests=memory", "tests=curseforge_tests repo_checks screens changelog"],
+         "runner: files that take longer are split between the parts as every file is, screens in the last part")
 _areas = sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "areas")) if f.endswith(".py"))
 check(sorted(set(_every)) == sorted(_areas + run_tests.UNIT_FILES) and len(_every) == len(set(_every)),
       "runner: every area file and every unit test file runs, once", _every)
