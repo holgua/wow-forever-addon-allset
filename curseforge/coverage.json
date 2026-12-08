@@ -77,6 +77,9 @@
   "tooltip-network": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-minimap-button": {
+    "skip": "the readiness tooltip the Readiness card shows, on the minimap button"
+  },
   "tooltip-quest-log": {
     "card": "images/08-quests.png"
   },

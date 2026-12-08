@@ -2,7 +2,7 @@
 -- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a click opens your own
 -- panel (for now), with everything AllSet holds about you. Drag it around the minimap's edge; the position is saved.
 -- Hidden only through PR.SetMinimapButton (a config UI to come). Display only: it decides nothing; its tooltip is
--- your readiness phrase.
+-- the readiness hover of your own panel.
 local _, ns = ...
 local PR = ns.PR
 
@@ -43,20 +43,21 @@ local function FollowCursor()
     Place()
 end
 
--- The minimap button's tooltip, one line (Holger, 6 Dec 2026): your readiness phrase, "You are kind of ready", the
--- phrase in its grade's colour (Readiness.lua); "Checking..." while you have none (no grades: "AllSet")
-function PR.MinimapTooltipText()
-    local p = PR.ReadinessPhrase and PR.ReadinessPhrase(PR.myGUID or UnitGUID("player"))
-    if p then return "You are " .. PR.ColorText(p.text:sub(1, 1):lower() .. p.text:sub(2), PR.GRADE_TEXT[p.grade]) end
-    return PR.Grade and "Checking..." or "AllSet"
-end
-
--- The tooltip, shared with the add-on menu next to the minimap
-function PR.ShowTooltip(owner, anchor, dragLine)
+-- The minimap button's tooltip (Holger, 8 Dec 2026: "use the readiness overlay, as it is, also for the minimap
+-- button"): the very hover of the readiness phrase on your own details panel, the same code (PR.DetailsTooltip with
+-- PR.READINESS_TIP, DetailsPanel.lua): phrase, Score, Fix these, Improve these, what Readiness is. No click line: the
+-- button's one click is on the panel the hover is already about. Without grades there is no score: "AllSet".
+-- The add-on menu's tooltip is its own: "AllSet" and what a click does.
+function PR.ShowTooltip(owner, anchor, minimap)
     GameTooltip:SetOwner(owner or UIParent, anchor or "ANCHOR_LEFT")
-    if dragLine then           -- the minimap button
-        GameTooltip:SetText(PR.MinimapTooltipText(), 1, 1, 1)
-    else                       -- the add-on menu
+    if minimap then
+        local me = PR.Call("RefreshSelf") or PR.myGUID
+        if me and PR.Readiness and PR.Readiness(me) then
+            PR.DetailsTooltip(PR.READINESS_TIP, me)
+        else
+            GameTooltip:SetText(PR.Grade and "Checking..." or "AllSet")
+        end
+    else
         GameTooltip:SetText("AllSet")
         GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
     end

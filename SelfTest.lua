@@ -410,10 +410,12 @@ local function Phrases(guid, who)
         places[#places + 1] = "the badge tooltip"
         if badge ~= header then bad[#bad + 1] = ("the badge tooltip \"%s\""):format(badge) end
     end
-    if guid == PR.myGUID and PR.MinimapTooltipText then
-        local mm = Plain(PR.MinimapTooltipText())
+    if guid == PR.myGUID and PR.ShowTooltip and GameTooltip then
+        PR.ShowTooltip(UIParent, "ANCHOR_CURSOR", true)          -- the minimap button's hover, your readiness tooltip
+        local mm = Plain(GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText() or "")
+        GameTooltip:Hide()
         places[#places + 1] = "the minimap tooltip"
-        if not mm:lower():find(header:lower(), 1, true) then bad[#bad + 1] = ("the minimap tooltip \"%s\""):format(mm) end
+        if mm ~= header then bad[#bad + 1] = ("the minimap tooltip \"%s\""):format(mm) end
     end
     Report(#bad == 0, #bad == 0 and ("Readiness phrase, %s: \"%s\" on %s"):format(who, header, table.concat(places, ", "))
         or ("Readiness phrase, %s: \"%s\" on the panel header, %s"):format(who, header, table.concat(bad, ", ")))

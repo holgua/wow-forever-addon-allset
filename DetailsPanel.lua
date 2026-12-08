@@ -598,7 +598,7 @@ local READINESS_TIP = {
 PR.READINESS_TIP = READINESS_TIP
 -- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
 -- without one); for Pawn upgrades the slots with an arrow
-function PR.ReadinessTipValue(guid, f)
+function PR.ReadinessTipValue(guid, f, m)
     if f.key == "items" then            -- the paper doll's red slots, as the rule names them: "Wrists 12%, Legs empty";
         local names = {}                -- with none red, the yellow ones: "Chest 42%, Feet 38%"
         for _, e in ipairs(PR.ProblemSlots and PR.ProblemSlots(guid, f.grade) or {}) do
@@ -614,7 +614,7 @@ function PR.ReadinessTipValue(guid, f)
         return table.concat(names, ", ")
     end
     local key = PR.CheckKey(guid, f.check)
-    local m = PR.detailsPanel and PR.detailsPanel.model
+    m = m or PR.detailsPanel and PR.detailsPanel.model
     for _, grp in ipairs(m and m.groups or {}) do
         for _, e in ipairs(grp.rows or {}) do
             if e[1] == key then return e[2] end
@@ -638,6 +638,16 @@ end
 READINESS_TIP.groups = { { key = "reasons", red = true }, { key = "heading", red = false } }
 READINESS_TIP.gold = { 1, 0.82, 0 }
 READINESS_TIP.perLine = 3
+-- The rows' values for the tooltip: the model the panel drew when it shows this player; otherwise (the minimap
+-- button's hover, the panel closed or on someone else) one built now, and the panel's own put back as it was, as the
+-- model is one pooled table
+local function TipModel(guid)
+    local panel = PR.detailsPanel
+    if panel and panel:IsShown() and panel.guid == guid and panel.model then return panel.model end
+    local m = PR.DetailsPanelModel(guid)
+    if panel and panel:IsShown() and panel.guid then PR.DetailsPanelModel(panel.guid) end
+    return m
+end
 local function ReadinessTooltip(guid)
     local T, ABOUT = GameTooltip, READINESS_TIP.about
     local score = PR.Readiness(guid)
@@ -647,6 +657,7 @@ local function ReadinessTooltip(guid)
     T:SetText(phrase.text, c[1], c[2], c[3])
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
     local fails = PR.ReadinessFails(guid)
+    local m = fails and fails[1] and TipModel(guid)
     -- the reasons (red) first, then what only lowers the score (orange)
     for _, group in ipairs(READINESS_TIP.groups) do
         local headed = false
@@ -662,7 +673,7 @@ local function ReadinessTooltip(guid)
                 local label = READINESS_TIP.labels[f.key] or PR.CheckKey(guid, f.check)
                 -- a long value (the paper doll's slots) goes on over the next lines, three names to a line
                 local parts, n = {}, 0
-                for part in ((PR.ReadinessTipValue(guid, f) or "") .. ", "):gmatch("(.-), ") do
+                for part in ((PR.ReadinessTipValue(guid, f, m) or "") .. ", "):gmatch("(.-), ") do
                     n = n + 1
                     local at = math.ceil(n / READINESS_TIP.perLine)
                     parts[at] = parts[at] and (parts[at] .. ", " .. part) or part
