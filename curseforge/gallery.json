@@ -21,7 +21,7 @@
     "file": "images/03-why.png",
     "liveId": 2345804,
     "liveFrom": "173-alpha",
-    "madeFrom": "173-alpha",
+    "madeFrom": "229-alpha",
     "title": "Why isn't someone ready?",
     "description": "Any player's gear, talents, add-ons, food and bags in one panel.",
     "card": {
@@ -35,7 +35,7 @@
     "file": "images/04-talents.png",
     "liveId": 2345806,
     "liveFrom": "173-alpha",
-    "madeFrom": "173-alpha",
+    "madeFrom": "229-alpha",
     "title": "Talents and the trainer",
     "description": "Unspent talent points and the trees as the game draws them.",
     "card": {
@@ -49,7 +49,7 @@
     "file": "images/05-bags.png",
     "liveId": 2345675,
     "liveFrom": "173-alpha",
-    "madeFrom": "173-alpha",
+    "madeFrom": "229-alpha",
     "title": "What's in their bags",
     "description": "Click a Bags row to see what a player carries.",
     "card": {
@@ -61,6 +61,7 @@
   },
   {
     "file": "images/06-readiness.png",
+    "madeFrom": "229-alpha",
     "title": "How ready, and why not",
     "description": "Point at a player's readiness phrase for their score and every reason they aren't ready.",
     "card": {
@@ -72,6 +73,7 @@
   },
   {
     "file": "images/07-badges.png",
+    "madeFrom": "229-alpha",
     "title": "A badge on every group frame",
     "description": "Green for every player with AllSet, grey without, right below each player's role icon.",
     "card": {
@@ -83,6 +85,7 @@
   },
   {
     "file": "images/08-quests.png",
+    "madeFrom": "229-alpha",
     "title": "Every quest in their log",
     "description": "Point at the Quest log bar for what a player has ready to turn in, still open and just turned in.",
     "card": {
