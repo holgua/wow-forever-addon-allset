@@ -1,5 +1,9 @@
 # AllSet
 
+## 211-alpha
+
+- **Network right after logging in.** The details panel's Network row shows your latency within seconds of logging in, not after half a minute of "Not measured yet".
+
 ## 210-alpha
 
 - **The self test takes the gallery's pictures.** `/allset selftest` also takes a screenshot of the group frames with their badges, and of your panel with the readiness and Quest log tooltips up.
