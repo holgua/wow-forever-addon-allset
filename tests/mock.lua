@@ -234,7 +234,7 @@ local function Obj(kind, parent)
     function o:GetStringHeight()
         local text, w = rawget(self, "text") or "", rawget(self, "w")
         if text:find("|", 1, true) then text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
-        local per = w and math.max(1, math.floor(w / 5.5)) or 30
+        local per = w and math.max(1, math.floor(w / 5)) or 30
         if not text:find("\n", 1, true) then return 12 * math.max(1, math.ceil(#text / per)) end   -- no garbage
         local lines = 0
         for para in (text .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#para / per)) end
