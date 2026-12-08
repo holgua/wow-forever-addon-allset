@@ -249,6 +249,39 @@ panel_tip = list(g.GameTooltip.lines.values())
 g.PR.HideDetailsPanel()
 check(mm and mm == panel_tip, "minimap: the hover is the panel's readiness hover: %r vs %r" % (mm, panel_tip))
 
+# 6b. The details panel's side tabs (Holger's pick A, 8 Dec 2026): under the player's name, their readiness hover as it
+# is, the same lines as their panel's phrase; a player without a score, the badge's line; filled again when their
+# state moves, while the panel shows someone else
+g.PR.ShowDetailsPanel(B)
+g.PR.RefreshDetailsPanel()
+tab_of = lambda guid: [t for t in list(c.eval("AllSetDetailsPanel.tabs").values()) if t.shown and t.guid == guid][0]
+g.GameTooltip.Hide(g.GameTooltip)
+c.execute("PR.DetailsTooltip(PR.READINESS_TIP, %r)" % C)
+cira_tip = list(g.GameTooltip.lines.values())
+g.GameTooltip.Hide(g.GameTooltip)
+tc_ = tab_of(C)
+tc_.sc.OnEnter(tc_)
+tab_tip = list(g.GameTooltip.lines.values())
+check(tab_tip == ["Cira Moonwhisper"] + cira_tip and len(cira_tip) > 3 and ABOUT in tab_tip,
+      "side tab: Cira's name, then her readiness hover as her phrase shows it: %r vs %r" % (tab_tip, cira_tip))
+cc = g.RAID_CLASS_COLORS["DRUID"]
+check(c.eval("GameTooltip:GetOwner().guid") == C
+      and tuple(round(x, 2) for x in g.GameTooltip.colors[1].values())[:3] == tuple(round(x, 2) for x in (cc.r, cc.g, cc.b)),
+      "side tab: the hover belongs to the tab, the name in the class colour")
+# her state moves while the pointer stays on the tab: the panel's tick fills the hover again
+c.execute("PR.Put(%r, 'game.level', (PR.Get(%r, 'game.level') or 1) + 1, 'local')" % (C, C))
+c.execute("_G.TAB_TIP_FILLS = 0; local f = PR.DetailsTabTooltip; PR.DetailsTabTooltip = function(...) "
+          "TAB_TIP_FILLS = TAB_TIP_FILLS + 1; return f(...) end")
+c.execute("AllSetDetailsPanel.Tick(); AllSetDetailsPanel.Tick()")
+check(c.eval("TAB_TIP_FILLS") == 1, "side tab: her cache moved: the hover is filled again, once: %r" % c.eval("TAB_TIP_FILLS"))
+tc_.sc.OnLeave(tc_)
+td_ = tab_of(D)
+td_.sc.OnEnter(td_)
+check(list(g.GameTooltip.lines.values()) == ["Dax Ironfoot", "No AllSet"],
+      "side tab: no AllSet, no score: the name and the badge's line: %r" % list(g.GameTooltip.lines.values()))
+td_.sc.OnLeave(td_)
+g.PR.HideDetailsPanel()
+
 # 7. One judge (Holger's architecture decision, 7 Dec 2026): every check in Checks.lua is a panel row (Pawn upgrades:
 # the paper doll's arrows), and the panel colours that row with the check's grade, the one the score, the phrase's
 # tooltip and the rules read. Walked for every player with a panel: Borin, Cira and yourself.

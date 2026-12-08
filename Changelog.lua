@@ -6,6 +6,13 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "220-alpha", {
+        { "An Old item counts more than an empty slot.", "Age alone now takes an item's Condition down to 15% at most (half of the durability minimum), so wearing something beats wearing nothing; only a broken item counts 0%, like an empty slot. An Old item is still red." },
+        { "Relics no longer turn red on age alone.", "An idol, libram or totem ages three times slower, and without a better one in the bags it stays at Worn or better, so it never makes a player Not ready by itself." },
+    } },
+    { "219-alpha", {
+        { "Readiness on the side tabs.", "Hover a player's side tab on the details panel: under their name, their readiness, what to fix and what to improve, as the minimap button shows yours." },
+    } },
     { "218-alpha", {
         { "Potions count for every player again.", "The game keeps another player's maximum health and mana secret, so a leader counted their potions by level alone (a level 31 Druid's 9 Healing Potions counted as none). Each player's AllSet now shares its own, and potions count by what share of it they restore." },
     } },

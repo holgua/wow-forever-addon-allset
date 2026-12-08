@@ -544,6 +544,9 @@ PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
 PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Age wears faster at higher "
     .. "levels; better items last longer."
+-- a relic's (Wear.lua: slower age, no further than Worn without a better one in the bags; Holger, 8 Dec 2026)
+PR.RELIC_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Relics age at a third of the "
+    .. "speed; without a better one in the bags, a relic stays at Worn or better."
 PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its "
     .. "wearer). Age wears faster at higher levels; better items last longer."
 
@@ -652,13 +655,17 @@ function READINESS_TIP.Model(guid)
     if panel and panel:IsShown() and panel.guid then PR.DetailsPanelModel(panel.guid) end
     return m
 end
-local function ReadinessTooltip(guid)
+-- named: the tooltip already has the player's name as its title (a side tab's hover), so the phrase goes under it
+local function ReadinessTooltip(guid, named)
     local T, ABOUT = GameTooltip, READINESS_TIP.about
     local score = PR.Readiness(guid)
-    if not score then T:SetText("Readiness", 0.6, 0.6, 0.6); return end
+    if not score then
+        if not named then T:SetText("Readiness", 0.6, 0.6, 0.6) end
+        return
+    end
     local phrase = PR.ReadinessPhrase(guid)
     local c = PR.GRADE_TEXT[phrase.grade]
-    T:SetText(phrase.text, c[1], c[2], c[3])
+    if named then T:AddLine(phrase.text, c[1], c[2], c[3]) else T:SetText(phrase.text, c[1], c[2], c[3]) end
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
     local fails = PR.ReadinessFails(guid)
     local m = fails and fails[1] and READINESS_TIP.Model(guid)
@@ -1057,6 +1064,20 @@ function PR.DetailsTipStamp(tip, guid)
     return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), PR.UpdatedAt(guid, "game.items")
 end
 
+-- A side tab's hover (Holger's pick A, 8 Dec 2026: "build A"): under the player's name (TreePanel.lua) the readiness
+-- hover, as it is, for that player: phrase, Score, Fix these, Improve these, what Readiness is. Without a score, the
+-- badge's line: "No AllSet", "Checking...", "Offline for 28 min" (PR.BadgeTooltipLines). Filled again when the
+-- player's cache, the settings, the required list or the offline minutes move (PR.DetailsTabTipStamp).
+function PR.DetailsTabTooltip(guid)
+    if PR.Readiness(guid) then ReadinessTooltip(guid, true); return end
+    for _, l in ipairs(PR.BadgeTooltipLines(guid)) do GameTooltip:AddLine(l[1], l[2][1], l[2][2], l[2][3], true) end
+end
+function PR.DetailsTabTipStamp(guid)
+    local _, minutes = PR.OfflineText(guid)
+    return PR.PlayerStamp(guid) .. ":" .. PR.settingsStamp .. ":" .. PR.requiredStamp .. ":" .. PR.dropStamp .. ":"
+        .. (minutes or 0)
+end
+
 -- What the tooltip checks compare a tooltip with its row by (TooltipChecks.lua): readiness, addons, perf, bags, counts
 -- (food, drinks, potions) or slot; nil for one they don't read (talents, spells, weapons, quests, Condition)
 function PR.DetailsTipKind(tip)
@@ -1117,7 +1138,8 @@ function PR.DetailsTooltip(tip, guid)
             T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         T:AddLine(" ")
-        T:AddLine(d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+        local text = sw.relic and d == nil and PR.RELIC_TEXT or d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT
+        T:AddLine(text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
         ShowScale(a, w, d == nil)
         return
     end
@@ -1536,6 +1558,10 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
                             tipKind = function(tip) return PR.DetailsTipKind(tip) end,
+                            -- the side tabs' hover: that player's readiness under their name
+                            tabTip = { show = function(guid) PR.DetailsTabTooltip(guid) end,
+                                       stamp = function(guid) return PR.DetailsTabTipStamp(guid) end,
+                                       kind = function(guid) return PR.Readiness(guid) and "readiness" or nil end },
                             -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)
                             click = function(tip, guid)
                                 if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then
