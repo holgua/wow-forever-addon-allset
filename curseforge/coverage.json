@@ -89,6 +89,9 @@
   "tooltip-reagent-bag": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-side-tab": {
+    "skip": "the readiness tooltip the Readiness card shows, under a player's name on a side tab"
+  },
   "tooltip-slot-chest": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },

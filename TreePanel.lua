@@ -1059,12 +1059,26 @@ function PR.NewTreePanel(o)
     local function TabClick(b)
         if b.guid and b.guid ~= f.guid then f.guid, f.portraitFor = b.guid, nil; f.Refresh() end
     end
+    -- The hover: the name in its class colour; with o.tabTip (the details panel: Holger's pick A, 8 Dec 2026) what
+    -- o.tabTip.show adds under it for that player, filled again when o.tabTip.stamp(guid) moves (CheckTip)
+    local TT = o.tabTip
     local function TabEnter(b)
         if not b.name then return end
         local c = RAID_CLASS_COLORS and b.class and RAID_CLASS_COLORS[b.class]
         GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
         GameTooltip:SetText(b.name, c and c.r or 1, c and c.g or 1, c and c.b or 1)
+        if TT and b.guid then
+            b.tabStamp = TT.stamp and TT.stamp(b.guid)
+            TT.show(b.guid)
+        end
         GameTooltip:Show()
+    end
+    -- The tooltip checks for the open player's tab only: its hover against the rows the panel draws for them
+    -- (o.tabTip.kind(guid): what they compare it by, nil for a hover they don't read)
+    local function TabAgree(b)
+        local kind = TT and TT.kind and b.guid and b.guid == f.guid and TT.kind(b.guid)
+        if not kind then return nil end
+        return { kind = kind, rows = f.DrawnRows(), name = (b.name or "a player") .. "'s side tab" }
     end
     local TAB_EDGE = { { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
                        { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }
@@ -1086,7 +1100,8 @@ function PR.NewTreePanel(o)
         b.crest = b:CreateTexture(nil, "ARTWORK")
         b.crest:SetPoint("TOPLEFT", 4, -4); b.crest:SetPoint("BOTTOMRIGHT", -5, 4)
         b.crest:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-        PR.Mouse(b, { click = TabClick, enter = TabEnter, leave = TipLeave, does = "select",
+        b.allsetTabOf = f
+        PR.Mouse(b, { click = TabClick, enter = TabEnter, leave = TipLeave, does = "select", agree = TabAgree,
                       tip = function(self) return self.name ~= nil end,
                       name = function(self) return (self.name or "a player") .. "'s side tab" end,
                       state = function(self) return f.guid == self.guid end,
@@ -1139,6 +1154,9 @@ function PR.NewTreePanel(o)
         if owner and owner.allsetPanel == f and owner.tip ~= nil and owner:IsShown() then
             local a, b2 = o.tipStamp(owner.tip, f.guid)
             if a ~= owner.stampA or b2 ~= owner.stampB then TipEnter(owner) end
+        elseif owner and owner.allsetTabOf == f and TT and TT.stamp and owner.guid and owner:IsShown()
+               and TT.stamp(owner.guid) ~= owner.tabStamp then
+            TabEnter(owner)                                 -- a side tab's hover: that player's readiness moved
         end
     end
 
