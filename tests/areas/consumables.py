@@ -388,7 +388,9 @@ check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the counts
       food_counts(ws, LEAD, "Borin Stonehand"))
 gbs = ws.g("Borin Stonehand")
 ws.clients["Borin Stonehand"].execute("""SAVED_LEVEL = UnitLevel
-UnitLevel = function(u) if u == "player" then return SECRET end return SAVED_LEVEL(u) end""")
+UnitLevel = function(u) if u == "player" then return SECRET end return SAVED_LEVEL(u) end
+SAVED_HEALTH_MAX = UnitHealthMax
+UnitHealthMax = function(u) if u == "player" then return SECRET end return SAVED_HEALTH_MAX(u) end""")
 gbs.CONTENTS[0][2][2] = 4
 start = len(ws.sent)
 ws.fire("Borin Stonehand", "PLAYER_REGEN_DISABLED")
@@ -398,4 +400,43 @@ check(_sent == [] and not ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld
       "secret: a hidden level neither sends the food row as unknown nor holds it", _sent)
 check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the leader gets the new row during the fight",
       food_counts(ws, LEAD, "Borin Stonehand"))
-ws.clients["Borin Stonehand"].execute("UnitLevel = SAVED_LEVEL")
+ws.clients["Borin Stonehand"].execute("UnitLevel = SAVED_LEVEL; UnitHealthMax = SAVED_HEALTH_MAX")
+
+# 41m. Maximum health and mana (8 Dec 2026, the 216-alpha self test: in a party in Stormwind, out of combat, the
+# game kept the party member's UnitHealthMax and UnitPowerMax secret, so the leader judged every potion by the level
+# window alone: a level 31 Druid's 9 Healing Potions counted as none). Each player's AllSet now sends its own, inline
+# (the maxima row), and the leader's rules count a potion by the share it restores of that.
+_mx = World(party()[:2]).clients[LEAD]
+_mxd = _mx.eval("""function(v) local r = AllSet.DecodeMaxima(v) return (r.known and "y" or "n") .. "," ..
+    tostring(r.health) .. "," .. tostring(r.mana) end""")
+check([_mxd(v) for v in ("cs_0", "q4_rs", "unknown", "_0", "0_0", None)]
+      == ["y,460,nil", "y,940,1000", "n,nil,nil", "n,nil,nil", "n,nil,nil", "n,nil,nil"],
+      "maxima: decoded: health and mana in base 36, no mana is nil, anything else unknown")
+p_mx = party()[:2]
+p_mx[1]["contents"] = {0: {1: [929, 1], 2: [858, 5], 3: [118, 3]}}
+w_mx = World(p_mx)
+w_mx.clients[LEAD].execute("""SAVED_HEALTH_MAX, SAVED_POWER_MAX = UnitHealthMax, UnitPowerMax
+UnitHealthMax = function(u) if u == "player" then return SAVED_HEALTH_MAX(u) end return SECRET end
+UnitPowerMax = function(u, p) if u == "player" then return SAVED_POWER_MAX(u, p) end return SECRET end""")
+_b = w_mx.guid("Borin Stonehand")
+gl_mx = w_mx.g(LEAD)
+gl_mx.PR.Put(_b, "game.healthMax", None, "local")     # read before the game turned secret: forgotten
+w_mx.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w_mx.run(4)
+w_mx.check(LEAD)
+check(w_mx.g("Borin Stonehand").PR.OwnRow("maxima").value == "q4_0" and gl_mx.PR.Get(_b, "game.healthMax") is None,
+      "maxima: Borin sends his own, 940 health and no mana; the leader's game keeps his secret: %r" %
+      w_mx.g("Borin Stonehand").PR.OwnRow("maxima").value)
+check(food_counts(w_mx, LEAD, "Borin Stonehand") == "0,-,6,-",
+      "maxima: the leader counts the Healing Potion (34%%) and 5 Lesser Healing Potions (17%%, 17 levels below him) "
+      "by Borin's own maximum, not the Minor ones (9%%): %r" % food_counts(w_mx, LEAD, "Borin Stonehand"))
+gl_mx.PR.ClearRow(_b, "maxima")
+check(food_counts(w_mx, LEAD, "Borin Stonehand") == "0,-,1,-",
+      "maxima: without the row (an older AllSet) the level window decides, as before: %r"
+      % food_counts(w_mx, LEAD, "Borin Stonehand"))
+# In combat the game may hide the player's own maximum: the last one read goes out, never unknown
+gbm = w_mx.g("Borin Stonehand")
+gbm.HEALTH_SECRET = True
+gbm.PR.RefreshOwnRows("maxima")
+check(gbm.PR.OwnRow("maxima").value == "q4_0", "maxima: a secret maximum keeps the last one read: %r"
+      % gbm.PR.OwnRow("maxima").value)
+gbm.HEALTH_SECRET = None

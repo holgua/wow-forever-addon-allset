@@ -52,6 +52,9 @@ PR.ITEMS = {
     -- Buff food, plain food, drinks, health and mana potions and Healthstones: each required level with its count, and
     -- what a potion restores (raw: the checker's rules decide what counts, Rules.lua; key f until 5 Dec 2026)
     { name = "food", key = "o", frequent = true, read = PR.ReadFood, decode = PR.DecodeFood },
+    -- Maximum health and mana, for what share of them a potion restores (8 Dec 2026: the game keeps another player's
+    -- secret)
+    { name = "maxima", key = "m", inline = true, frequent = true, read = PR.ReadMaxima, decode = PR.DecodeMaxima },
     -- The level of a hunter's pet and each item level of what it eats, with its count (no row for other classes; raw:
     -- the checker's rules decide what the pet still likes; key p, the count it liked, until 5 Dec 2026)
     { name = "petFood", key = "h", frequent = true, read = PR.ReadPetFood, decode = PR.DecodePetFood },

@@ -1,6 +1,7 @@
 -- Layer: game
 -- AllSet: consumables, read on this client and decoded on every other: the reagents row (the class reagent),
--- food and foodList (food, drinks and potions from the tooltips) and petFood (a hunter's pet). Schema: Items.lua.
+-- food and foodList (food, drinks and potions from the tooltips), petFood (a hunter's pet) and maxima (maximum
+-- health and mana, for the potions). Schema: Items.lua.
 local _, ns = ...
 local PR = ns.PR
 
@@ -383,8 +384,37 @@ local function DecodePetFood(value)
     return { known = true, pet = true, level = tonumber(level), items = items }
 end
 
+-- Maximum health and mana (8 Dec 2026, the 216-alpha self test: the game keeps a party member's UnitHealthMax and
+-- UnitPowerMax secret, also out of combat in a city, so the checker never knew them and judged every potion by the
+-- level window alone: a level 31 Druid's 9 Healing Potions counted as none). This player's own, which the game gives
+-- (the probe: UnitHealthMax("player") 460), for the potions' share (PR.FoodCounts, Rules.lua): "<health>_<mana>" in
+-- base 36, mana 0 without mana: "cs_0". Not part of the food row, so a buff or a level-up sends only this short
+-- value. A secret value keeps the last one read ("unknown-secret" before any).
+local lastMaxima
+local function ReadMaxima()
+    if not (UnitHealthMax and UnitPowerMax) then return "unknown-api" end
+    local health = UnitHealthMax("player")
+    local mana = UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
+    if PR.Secret(health) or PR.Secret(mana) then return lastMaxima or "unknown-secret" end
+    if type(health) ~= "number" or health <= 0 then return "unknown" end
+    if type(mana) ~= "number" or mana < 0 then mana = 0 end
+    local value = PR.ToBase36(math.floor(health)) .. "_" .. PR.ToBase36(math.floor(mana))
+    if #value > 8 then return "unknown" end          -- an inline value's most (Items.lua): above 46655 health
+    lastMaxima = value
+    return value
+end
+
+-- { known = false } or { known = true, health, mana (nil without mana) }
+local function DecodeMaxima(value)
+    local health, mana = (value or ""):match("^(%w+)_(%w+)$")
+    health, mana = tonumber(health or "", 36), tonumber(mana or "", 36)
+    if not (health and mana and health > 0) then return { known = false } end
+    return { known = true, health = health, mana = mana > 0 and mana or nil }
+end
+
 -- The rows this file reads and decodes (PR.ITEMS, Items.lua)
 PR.ReadReagents, PR.DecodeReagents = ReadReagents, DecodeReagents
 PR.ReadFood, PR.DecodeFood = ReadFood, DecodeFood
 PR.ReadFoodList, PR.DecodeFoodList = ReadFoodList, DecodeFoodList
 PR.ReadPetFood, PR.DecodePetFood = ReadPetFood, DecodePetFood
+PR.ReadMaxima, PR.DecodeMaxima = ReadMaxima, DecodeMaxima
