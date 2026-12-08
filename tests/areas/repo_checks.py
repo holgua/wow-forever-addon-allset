@@ -36,8 +36,11 @@ check_eq({k: tests_toc.get(k) for k in ("Interface", "Title", "Dependencies", "G
          "toc: AllSet-Tests.toc has AllSet's interface number, depends on AllSet, sits under it, saves AllSetTests")
 check("X-Curse-Project-ID" not in tests_toc and len(tests_toc.get("Notes", "")) <= 300,
       "toc: AllSet-Tests.toc has no CurseForge project and Notes of at most 300 characters")
-check("AllSetSelfTest" not in toc.get("SavedVariables", "") and "AllSet-Tests" in open(os.path.join(ROOT, ".pkgmeta")).read(),
-      "toc: AllSet saves no self-test run, and its zip leaves AllSet-Tests out (.pkgmeta)")
+# The packager reads ".pkgmeta" line by line: a comment after an entry becomes part of its name (8 Dec 2026, PR 325's
+# first run packed AllSet-Tests into AllSet's zip), so the entry must be the whole line.
+check("AllSetSelfTest" not in toc.get("SavedVariables", "")
+      and "  - AllSet-Tests" in open(os.path.join(ROOT, ".pkgmeta")).read().splitlines(),
+      "toc: AllSet saves no self-test run, and its zip leaves AllSet-Tests out (.pkgmeta, the entry alone on its line)")
 tga = open(os.path.join(ROOT, "Media", "AllSet.tga"), "rb").read()
 tw, th = tga[12] | tga[13] << 8, tga[14] | tga[15] << 8
 check(tga[2] == 2 and tga[16] == 32 and (tw, th) == (64, 64),
