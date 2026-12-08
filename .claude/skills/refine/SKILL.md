@@ -7,6 +7,8 @@ description: Refine a todo (a line of docs/AFTER_STABLE.md, an issue or an idea)
 
 The input is a todo: a line of `docs/AFTER_STABLE.md`, an issue, or an idea in Holger's words. The output is **the refined task**, a description good enough that a new thread with no other context builds it end to end, and that Holger and Claude are both happy with. The output is never the implementation: this skill writes no add-on code, opens no pull request and merges nothing. Decided with Holger on 8 Dec 2026 (variant B, "propose, then grill the gaps", in the repo); the proposal: project files, `refinement-skill/`.
 
+**Don't be hasty** (Holger, 8 Dec 2026: "it is there to make us both think before we do"). A refinement that reaches "ready" fast has usually skipped thinking. Its first run (visual regression tests, 8 Dec 2026) drafted steps 2 to 6 in one go, marked the look "not needed" while ten fixes to the look were in the task, and asked "ready" three times before every step had been gone through with Holger. The rules below are against that.
+
 ## How it works: propose, then grill the gaps
 
 The skill must be **helpful**: Claude brings answers, not only questions. In every step:
@@ -14,7 +16,15 @@ The skill must be **helpful**: Claude brings answers, not only questions. In eve
 1. **Claude does its homework first** and drafts its own best answer for that step, with 2 to 3 options where the choice matters (always for the look), each with what it costs.
 2. **Holger picks, corrects or says "you decide"**: a `request_decision` card for a real choice (one card per choice, recommended option marked), a plain question otherwise. "You decide" is an answer: take the recommended option and write it down as Claude's call.
 3. **Claude grills only the gaps**: one question at a time, the most important first, each with Claude's guess so Holger can answer "yes". Push back when an answer breaks a rule in `CLAUDE.md` or contradicts an earlier decision, and say which.
-4. **Write the decision into the task** with its date, and move on. A step that doesn't apply ends with one line: "Not needed because …".
+4. **Write the decision into the task** with its date. Before moving on, say in one line what is still open in this step, and move on only when nothing is or Holger says so.
+
+**One step at a time.** Work the steps in order, each with Holger: never draft a later step's answers before the current one is agreed, and never fill several steps in one reply. A section's heading says "agreed" only after Holger answered in that step; Claude's own draft says "Claude's draft" until then.
+
+**"Not needed" is a claim, not a shortcut.** Say why in that step's message and let Holger confirm or object. Test it against everything the task changes: if any part of it changes what a player sees, step 3 is needed for that part, even when the rest is tooling.
+
+**When the goal moves, start again.** An answer that changes the goal (what is built, for whom, what counts as done) sends the refinement back to step 1 with the new goal: rewrite the task file from the top, and move the dropped plans and their decisions out of it (into `not-used/`), so the build thread isn't steered by them.
+
+**Several pieces, several tasks.** When the todo, or a decision on the way, holds pieces of work that can ship on their own (a fix list next to a tool, say), propose splitting them at the step where they show up: each its own refinement or its own thread.
 
 Say when Claude's first idea may be anchoring the choice, and show a real alternative next to it. Never ask what the code, the docs or a web search can answer. Keep each reply short (CLAUDE.md design rules for every word shown to players; plain sentences for Holger); the task file holds the detail.
 
@@ -72,14 +82,15 @@ For every value it shows: where it comes from (game API, event, saved data), whe
 
 ### 7. Ready check
 
-The task is ready when every item holds; say which one fails, if any:
+Don't ask "ready" to find out what's missing. First read the task file from the top as the build thread will, with no other context, and post the check as a list, each item marked done or not, naming what fails. Fix what fails, then ask. The task is ready when every item holds:
 
-- Every section is answered, or says "Not needed because …".
+- Every step was gone through with Holger: every section is agreed, or says "Not needed because …" and Holger saw why.
+- Nothing in the file steers the build or a later agent the wrong way (anchoring): no lists of past bugs, examples or rules handed to a reviewer or judge that should look with fresh eyes, no dropped plans left in, no example that would be copied instead of thought about.
 - The look has a picked, rendered variant and its states.
 - Every acceptance sentence can be checked by a test or is on the in-game list.
 - No open question blocks building (open ones say why they don't).
 - Nothing in it breaks a rule in `CLAUDE.md`, or the break is Holger's dated decision.
-- Holger says "ready" in this thread (ask once, with a `request_decision` card: "Ready to build" / "One more round").
+- Holger says "ready" in this thread (ask with a `request_decision` card, "Ready to build" / "One more round", only after the list above is all done and in its own reply, never in the reply that changes the task).
 
 When he says ready: mark the task "Ready to build", and ask the coordinator (`message_coordinator`) for the build thread with the task file's path and the model from step 6. Building happens there, never in the refinement thread.
 
