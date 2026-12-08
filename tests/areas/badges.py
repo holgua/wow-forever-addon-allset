@@ -31,29 +31,32 @@ def tip_colors(w, viewer):
     return [tuple(round(x, 2) for x in c.values()) for c in g.GameTooltip.colors.values()]
 
 
-# 1. A party after a check: a badge on every group frame, one icon per state
+# 1. A party after a check: a badge on every group frame, two states (Holger, 8 Dec 2026: "only two states from now
+# on: has allset (green), doesnt have allset (grey)"): green for every player whose AllSet answered, ready or not,
+# online or not; grey for the rest
 w = World(talent_party())
 w.require(LEAD, "BugSack")
 check(badge(w, LEAD, "Borin Stonehand") is None, "no badge before the first check")
 w.g(LEAD).SlashCmdList.ALLSET("")          # query sent, answers not delivered yet
-check(badge(w, LEAD, "Borin Stonehand") == "checking", "checking: the hourglass while the answer is on its way")
+check(badge(w, LEAD, "Borin Stonehand") == "none", "not known yet: grey while the answer is on its way")
 check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "Checking..."], "tooltip: checking")
 w.deliver()
 w.run(5)
-check_all("every state has its badge",
+check_all("green for AllSet, grey for the rest",
           you=badge(w, LEAD, LEAD) == "installed",
           borin=badge(w, LEAD, "Borin Stonehand") == "installed",
-          cira=badge(w, LEAD, "Cira Moonwhisper") == "notready",
-          dax=badge(w, LEAD, "Dax Ironfoot") == "missing",
-          eli=badge(w, LEAD, "Eli Dawnshade") == "offline")
+          cira_not_ready_still_green=badge(w, LEAD, "Cira Moonwhisper") == "installed"
+          and w.look(LEAD, "Cira Moonwhisper") == "notready",
+          dax=badge(w, LEAD, "Dax Ironfoot") == "none",
+          eli=badge(w, LEAD, "Eli Dawnshade") == "none")
 g = w.g(LEAD)
-check_all("each state its own icon",
+check_all("two icons: the AllSet thumbs-up, the grey background alone",
           installed=g.BADGE_ICON(w.guid("Borin Stonehand")) == MEDIA + "AllSet",
-          notready=g.BADGE_ICON(w.guid("Cira Moonwhisper")) == MEDIA + "NotReady",
-          missing=g.BADGE_ICON(w.guid("Dax Ironfoot")) == MEDIA + "NoAllSet",
+          not_ready=g.BADGE_ICON(w.guid("Cira Moonwhisper")) == MEDIA + "AllSet",
+          missing=g.BADGE_ICON(w.guid("Dax Ironfoot")) == MEDIA + "Offline",
           offline=g.BADGE_ICON(w.guid("Eli Dawnshade")) == MEDIA + "Offline")
 check(g.PR.BadgeCount() == 5, "5 badges, one per group frame (%d)" % g.PR.BadgeCount())
-check(badge(w, "Borin Stonehand", "Dax Ironfoot") == "missing",
+check(badge(w, "Borin Stonehand", "Dax Ironfoot") == "none",
       "every player in the group has the badges, not only the one who checked")
 
 # 2. It does nothing: no mouse, no clicks, no scripts; the group frame keeps every click and its hover
@@ -79,7 +82,7 @@ check(tip(w, LEAD, "Borin Stonehand", on_badge=False) == ["Borin Stonehand"],
 check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "As ready as it gets"], "tooltip: ready, the phrase alone")
 check(tip_colors(w, LEAD)[1] == (1, 0.6, 0.2), "a phrase with an orange check and no red one is orange")
 check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "No AllSet"], "tooltip: no AllSet")
-check(tip_colors(w, LEAD)[1] == (1, 0.25, 0.25), "not installed is red")
+check(tip_colors(w, LEAD)[1] == (0.6, 0.6, 0.6), "not installed is grey, like its badge")
 check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "Offline"],
       "tooltip: offline since before this client saw them, how long is unknown")
 lines = tip(w, LEAD, "Cira Moonwhisper")
@@ -116,7 +119,7 @@ w.members[1]["online"] = False
 w.sync_roster()
 w.fire(LEAD, "UNIT_CONNECTION")
 w.run(28 * 60 + 5)
-check(badge(w, LEAD, "Borin Stonehand") == "offline", "Borin went offline: grey")
+check(badge(w, LEAD, "Borin Stonehand") == "installed", "Borin went offline: still green, he has AllSet")
 lines = tip(w, LEAD, "Borin Stonehand")
 check(lines == ["Borin Stonehand", "Offline for 28 min"], "tooltip: offline for how long: %r" % lines)
 
@@ -174,9 +177,7 @@ gu = wu.g(LEAD)
 lines = [l[1] for l in gu.PR.BadgeTooltipLines(wu.guid(LEAD)).values()]
 check(lines == ["Acceptably ready"], "BadgeTooltipLines: your own phrase, no name (the weights of 7 Dec 2026): %r" % lines)
 
-# 12. Unit: the Not ready icon (Media/NotReady.tga, Holger, 7 Dec 2026) is the neutral fist on a swirl, red since red
-# came to mean not ready the same day (yellow before): a near-black navy corner like the green and red icons, a red
-# glow in the middle, and it differs from both neighbours (the fist, not No AllSet's thumbs-down)
+# 12. Unit: the two icons are there, 64x64 (Media/AllSet.tga, Media/Offline.tga)
 import os
 # Pillow reads the icon files. The Release workflow's test step installs only lupa, so without Pillow these icon checks
 # are skipped with a line saying so (CI's Tests workflow installs Pillow and runs them)
@@ -188,13 +189,12 @@ if Image is None:
     print("badges: Pillow is not installed, so the icon pictures are not checked here")
 else:
     _media = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Media")
-    _icons = {n: Image.open(os.path.join(_media, n + ".tga")).convert("RGB") for n in ("AllSet", "NotReady", "NoAllSet")}
-    _ni = _icons["NotReady"]
-    check(_ni.size == (64, 64), "NotReady icon is 64x64 (%r)" % (_ni.size,))
+    _icons = {n: Image.open(os.path.join(_media, n + ".tga")).convert("RGB") for n in ("AllSet", "Offline")}
+    check(all(i.size == (64, 64) for i in _icons.values()), "both badge icons are 64x64 (%r)"
+          % {n: i.size for n, i in _icons.items()})
 
-# 13. A badge is worked out again only when its player's data, the rules or the group changed (7 Dec 2026: every
-# message redrew all 40 badges in a raid). It still turns on time: a row arriving, a rule switched, the required list,
-# a player leaving.
+# 13. A badge is worked out again only when its player's data changed (7 Dec 2026: every message redrew all 40
+# badges in a raid); rules, the required list and readiness don't move it any more (8 Dec 2026: two states)
 wt = World(talent_party())
 wt.slash(LEAD, ""); wt.run(5)
 gt = wt.g(LEAD)
@@ -211,18 +211,16 @@ def paints(fn):
     return (gt.COUNT.PaintMark or 0) - before
 
 
-check(badge(wt, LEAD, "Cira Moonwhisper") == "notready", "redraw: Cira has unspent talent points, Not ready")
+check(badge(wt, LEAD, "Cira Moonwhisper") == "installed" and wt.look(LEAD, "Cira Moonwhisper") == "notready",
+      "redraw: Cira has unspent talent points, Not ready, her badge green")
 check(paints(lambda: None) == 0, "redraw: nothing changed, no badge painted again")
 n = paints(lambda: wt.run(30))
 check(n <= 1, "redraw: 30 s with nothing new from the others, at most your own badge painted again (your Framerate and "
       "Network rows are new) (%d)" % n)
-# a rule switched off and on: every badge is worked out again, Cira's turns
 n = paints(lambda: wt.rule(LEAD, "unspent-talent-points", False))
-check(badge(wt, LEAD, "Cira Moonwhisper") == "installed" and n == 5,
-      "redraw: the talent rule switched off, Cira green, the 5 badges worked out again (%d)" % n)
+check(badge(wt, LEAD, "Cira Moonwhisper") == "installed" and n == 0,
+      "redraw: a rule switched off paints no badge again (%d)" % n)
 wt.rule(LEAD, "unspent-talent-points", True)
-check(badge(wt, LEAD, "Cira Moonwhisper") == "notready", "redraw: the talent rule switched on again, Cira Not ready")
-# a row arrives: Cira spends her points; only her badge is painted again
 gc_ = wt.g("Cira Moonwhisper")
 
 
@@ -233,22 +231,16 @@ def spend():
 
 
 n = paints(spend)
-check(badge(wt, LEAD, "Cira Moonwhisper") == "installed", "redraw: Cira's talents row arrives, her badge turns green")
-check(n == 1, "redraw: only Cira's badge is painted again (%d)" % n)
-# the required list: Cira has BugSack disabled
-wt.require(LEAD, "BugSack")
-check(badge(wt, LEAD, "Cira Moonwhisper") == "notready", "redraw: BugSack required, Cira Not ready")
-wt.set_required(LEAD, [])
-check(badge(wt, LEAD, "Cira Moonwhisper") == "installed", "redraw: nothing required, Cira green again")
+check(badge(wt, LEAD, "Cira Moonwhisper") == "installed" and n == 1,
+      "redraw: Cira's talents row arrives, only her badge is painted again, still green (%d)" % n)
 # a player leaves: the group frames move up, each badge shows the player now on its frame
-wt.require(LEAD, "BugSack")
 wt.members.pop(1)                 # Borin leaves; Cira, Dax and Eli move up a frame
 wt.sync_roster()
 wt.fire(LEAD, "GROUP_ROSTER_UPDATE"); wt.run(1)
 check_all("redraw: Borin left, every badge follows its player",
           gone=badge(wt, LEAD, "Borin Stonehand") is None,
           count=gt.PR.BadgeCount() == 4,
-          cira=badge(wt, LEAD, "Cira Moonwhisper") == "notready"
-          and gt.BADGE_ICON(wt.guid("Cira Moonwhisper")) == MEDIA + "NotReady",
-          dax=badge(wt, LEAD, "Dax Ironfoot") == "missing" and gt.BADGE_ICON(wt.guid("Dax Ironfoot")) == MEDIA + "NoAllSet",
-          eli=badge(wt, LEAD, "Eli Dawnshade") == "offline" and gt.BADGE_ICON(wt.guid("Eli Dawnshade")) == MEDIA + "Offline")
+          cira=badge(wt, LEAD, "Cira Moonwhisper") == "installed"
+          and gt.BADGE_ICON(wt.guid("Cira Moonwhisper")) == MEDIA + "AllSet",
+          dax=badge(wt, LEAD, "Dax Ironfoot") == "none" and gt.BADGE_ICON(wt.guid("Dax Ironfoot")) == MEDIA + "Offline",
+          eli=badge(wt, LEAD, "Eli Dawnshade") == "none" and gt.BADGE_ICON(wt.guid("Eli Dawnshade")) == MEDIA + "Offline")

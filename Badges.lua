@@ -1,26 +1,29 @@
 -- Layer: presentation
 -- AllSet: one badge per player on the game's raid-style group frames, round, right below the frame's role icon and the
--- same size, in the gold ring the role icon has (Holger, 5 Dec 2026, variant B). AllSet's painted icons:
---   installed: the AllSet icon, thumbs-up on green      not ready: thumbs-down on yellow
---   missing:   thumbs-down on red                        checking:  hourglass on blue
---   offline:   the grey background alone
+-- same size, in the gold ring the role icon has (Holger, 5 Dec 2026, variant B). Two states (Holger, 8 Dec 2026: "only
+-- two states from now on: has allset (green), doesnt have allset (grey)"; a party of five level 9 players all showed
+-- Not ready from their starting gear):
+--   has AllSet:  the AllSet icon, thumbs-up on green (offline too: their AllSet answered before)
+--   otherwise:   the grey background alone (no AllSet, or not known yet: just joined, the answer on its way)
+-- Whether a player is ready is the details panel's and the chat lines' (Not ready, the reasons); the badge doesn't judge.
 -- The badge takes no mouse input at all (Holger, 5 Dec 2026: "we will show the badge, but it will do nothing"): every
 -- click, hover, click-cast and mouseover macro goes to the group frame under it, as without AllSet (the badges were
 -- dropped on 5 Dec 2026 because a clickable one took healers' clicks). What it means is told in the game's own unit
 -- tooltip: while the pointer is on the badge, AllSet adds its lines under the game's (PR.BadgeTooltipLines).
 -- It stays in combat: nothing of it can be clicked, and an insecure frame may be shown, hidden and anchored any time.
--- Display only: the state comes from PR.Look, the phrase from PR.ReadinessPhrase (Readiness.lua).
+-- Display only: the state comes from the cache (allset.state), the phrase from PR.ReadinessPhrase (Readiness.lua).
 local _, ns = ...
 local PR = ns.PR
 
 local MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
 local LOOK = {
     installed = MEDIA .. "AllSet",
-    missing   = MEDIA .. "NoAllSet",
-    notready  = MEDIA .. "NotReady",
-    offline   = MEDIA .. "Offline",
-    checking  = MEDIA .. "Checking",
+    none      = MEDIA .. "Offline",      -- the grey background alone (Holger's pick A, 8 Dec 2026)
 }
+-- A badge's state: "installed" once the player's AllSet answered, else "none"
+function PR.BadgeState(guid)
+    return PR.Get(guid, "allset.state") == "yes" and "installed" or "none"
+end
 
 -- The ring's outer edge is 1.55 times the icon (the minimap button's geometry: icon 20, ring about 31)
 local RING = 1.55
@@ -94,14 +97,11 @@ local function MakeBadge(uf)
     return b
 end
 
--- What a badge's look is worked out from: the player's cache stamp, the settings (rules switched, the durability
--- minimum), the required list, a player leaving the cache, the grades (none without rules) and who you are; the same
--- keys Checks.lua keeps its grades by. A badge is worked out again only when one of them moved since it was painted
--- (7 Dec 2026: every message redrew all 40 badges in a raid; now only the sender's).
+-- What a badge's look is worked out from: its player and the player's cache stamp. A badge is worked out again only
+-- when one of them moved since it was painted (7 Dec 2026: every message redrew all 40 badges in a raid; now only the
+-- sender's).
 local function Unchanged(b, guid)
-    return b.guid == guid and b.stamp == PR.PlayerStamp(guid) and b.settings == PR.settingsStamp
-       and b.required == PR.requiredStamp and b.drop == PR.dropStamp and b.grade == PR.Grade and b.me == PR.myGUID
-       and b:IsShown()
+    return b.guid == guid and b.stamp == PR.PlayerStamp(guid) and b:IsShown()
 end
 
 function PR.UpdateBadges()
@@ -118,9 +118,7 @@ function PR.UpdateBadges()
             if not b then b = MakeBadge(uf); badges[uf] = b end
             b.unit = unit
             if not Unchanged(b, guid) then
-                b.guid, b.state = guid, PR.Look(guid)
-                b.stamp, b.settings, b.required = PR.PlayerStamp(guid), PR.settingsStamp, PR.requiredStamp
-                b.drop, b.grade, b.me = PR.dropStamp, PR.Grade, PR.myGUID
+                b.guid, b.state, b.stamp = guid, PR.BadgeState(guid), PR.PlayerStamp(guid)
                 PR.PaintMark(b.mark, b.state)
                 b:Show()
             end
@@ -200,7 +198,7 @@ function PR.BadgeTooltipLines(guid)
     if p then return { { p.text, PR.GRADE_TEXT[p.grade] } } end
     if state == "installed" then return { { "Has AllSet", GREEN } } end         -- without rules
     if state == "notready" then return { { "Not ready", RED } } end
-    if state == "missing" then return { { "No AllSet", RED } } end
+    if state == "missing" then return { { "No AllSet", GREY } } end      -- grey like its badge (8 Dec 2026)
     if state == "checking" then return { { "Checking...", BLUE } } end
     return { { PR.OfflineText(guid) or "Offline", GREY } }          -- "Offline for 28 min" (Core.lua)
 end
