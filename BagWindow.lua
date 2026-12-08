@@ -20,7 +20,9 @@ local NOT_GIVEN = PR.NOT_GIVEN
 local BACKPACK_ICON = "Interface\\Buttons\\Button-Backpack-Up"
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
-local EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+-- An empty slot, drawn by AllSet itself: a dark square in a thin bronze edge (Holger's pick A, 8 Dec 2026). The game's
+-- UI-Backpack-EmptySlot drew nothing on Forever (229's gallery card), so every empty slot was blank space.
+local SLOT_EDGE, SLOT_FILL = { 0.23, 0.20, 0.15 }, { 0.04, 0.03, 0.03 }
 
 ---------------------------------------------------------------------------
 -- What it shows, from the cache: { title, status (a text when there are no bags to show), bags = { { name, quality,
@@ -133,8 +135,12 @@ local function Slot(i)
     s = CreateFrame("Frame", nil, f)
     s:SetSize(SLOT, SLOT)
     s.bg = s:CreateTexture(nil, "BACKGROUND")
-    s.bg:SetTexture(EMPTY_SLOT)
+    s.bg:SetColorTexture(SLOT_EDGE[1], SLOT_EDGE[2], SLOT_EDGE[3], 1)
     s.bg:SetAllPoints()
+    s.fill = s:CreateTexture(nil, "BACKGROUND", nil, 1)
+    s.fill:SetColorTexture(SLOT_FILL[1], SLOT_FILL[2], SLOT_FILL[3], 1)
+    s.fill:SetPoint("TOPLEFT", s, "TOPLEFT", 2, -2)
+    s.fill:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -2, 2)
     s.icon = s:CreateTexture(nil, "ARTWORK")
     s.icon:SetAllPoints()
     s.quality = s:CreateTexture(nil, "OVERLAY")         -- the item's quality colour, as on the game's bag slots

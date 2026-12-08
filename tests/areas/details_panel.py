@@ -1473,6 +1473,13 @@ slots = list(d.slots.values())
 check(len(slots) == 36 and slots[:10] == ["3220 x3", "4542 x10", "1205 x5", "4540 x20", "118 x5", "1251 x10",
                                           "929 x2", "5512", "1710", ""] and slots[16] == "4542 x4" and slots[17] == "",
       "bag window: every slot in order, a stack's count, empty slots empty: %r" % slots[:18])
+# An empty slot is drawn by AllSet itself (Holger's pick A, 8 Dec 2026): the game's UI-Backpack-EmptySlot drew
+# nothing on Forever, so empty slots were blank space and an empty bag a tall blank band (229's gallery card)
+empty = list(d.cells.values())[9]
+check(not empty.icon.shown and empty.bg.tex is None and empty.bg.r is not None and empty.fill.tex is None
+      and empty.fill.r is not None and empty.fill.shown is not False,
+      "bag window: an empty slot is a square AllSet draws itself, no game texture: %r"
+      % [empty.bg.tex, empty.bg.r, empty.fill.r if empty.fill else None])
 item = list(d.cells.values())[7]
 item.sc.OnEnter(item)
 check(g47d.GameTooltip.item == "id:5512", "bag window: hovering a slot shows the game's tooltip of its item: %r"
