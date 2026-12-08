@@ -1,5 +1,9 @@
 # AllSet
 
+## 232-alpha
+
+- **Shorter ring and relic tooltips.** A ring's, a relic's and a Pawn finger's slot tooltip no longer ends with a tall empty band under the Age strip.
+
 ## 231-alpha
 
 - **The open row's outline lines up.** The gold outline around the Bags row (or Unspent talent points) whose window is open now spans the row's full width, to the edges of its stripe.
