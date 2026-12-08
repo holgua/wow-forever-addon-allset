@@ -252,10 +252,10 @@ check(doll[7]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Legs" and doll
       "details: an empty slot he could fill: the game's empty slot picture as the character window shows it, an empty "
       "bar (an item at 0%%, Holger's pick B, 4 Dec 2026): %r" % doll[7])
 # Head, Neck and the trinkets empty at level 21 (Holger's level 22 Paladin, 4 Dec 2026): not open yet, dashed with
-# the level they open at (25, 30), no bar, not counted
+# the level they open at (25, 40), no bar, not counted
 check({s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 13, 14)}
-      == {1: ("25", True, None), 2: ("25", True, None), 13: ("30", True, None), 14: ("30", True, None)},
-      "details: an empty head or neck before 25, trinket before 30: dashed with that level, no bar: %r"
+      == {1: ("25", True, None), 2: ("25", True, None), 13: ("40", True, None), 14: ("40", True, None)},
+      "details: an empty head or neck before 25, trinket before 40: dashed with that level, no bar: %r"
       % {s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 13, 14)})
 # the empty bar is as wide as a filled one (Holger, 4 Dec 2026: the dark red filled the whole track, 7 px against 5):
 # a 7 px black track with the dark shade inside its 1 px border, the same 5 px as a filled bar's fill
@@ -556,8 +556,8 @@ check(len(tr_) == 40 and [t.name for t in tr_] == ["Raider %02d Longlastname" % 
       and len(cols_) == -(-40 // ((int(hr_) - 40 + 3) // 35)) and cols_ == [-2 + 35 * i for i in range(len(cols_))],
       "details: a raid of 40 in as many columns of tabs as the window's height needs, group order: %d tabs, "
       "columns %r, height %r" % (len(tr_), cols_, hr_))
-check(not doll[12]["dashed"] and doll[12]["text"] == "" and doll[13]["dashed"] and doll[13]["text"] == "30",
-      "details: at level 21 an empty ring slot is just not equipped, a trinket slot opens at 30")
+check(not doll[12]["dashed"] and doll[12]["text"] == "" and doll[13]["dashed"] and doll[13]["text"] == "40",
+      "details: at level 21 an empty ring slot is just not equipped, a trinket slot opens at 40")
 
 # Every bar's fill is flat, one colour at any length, with or without the game's modern bar atlas (Holger, 8 Dec 2026:
 # "no emboss"; the modern health bar atlas until then, its gradient and dark inner edge stretched over each fill)
@@ -574,13 +574,14 @@ check(bar_texture(True) == bar_texture(False) == "Interface\\Buttons\\WHITE8x8",
       "details: every bar's fill flat (WHITE8x8 tinted), whether or not the game has the modern bar atlas")
 
 # A slot no item fits yet at the player's level: a dashed grey frame with the level it opens at (Head and Neck 25,
-# Trinkets 30, Shoulder 15, Holger, 4 Dec 2026; Finger 15, Back 3), "Available from level 15" in its tooltip; a slot with items from
+# Trinkets 40, Shoulder 15, Holger, 4 Dec 2026; Finger 15, Back 3), "Available from level 15" in its tooltip; a slot with items from
 # level 1 is just empty
 _not_yet = {}
-for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14: 30}, (15, 7, 19)),
-                           (2, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14: 30, 15: 3}, (4,)),
-                           (22, {1: 25, 2: 25, 13: 30, 14: 30}, (11, 15)), (25, {13: 30, 14: 30}, (1, 2, 11)),
-                           (30, {}, (1, 2, 3, 11, 13, 14))):
+for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 40, 14: 40}, (15, 7, 19)),
+                           (2, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 40, 14: 40, 15: 3}, (4,)),
+                           (22, {1: 25, 2: 25, 13: 40, 14: 40}, (11, 15)), (25, {13: 40, 14: 40}, (1, 2, 11)),
+                           (30, {13: 40, 14: 40}, (1, 2, 3, 11)), (39, {13: 40, 14: 40}, (1, 2, 3, 11)),
+                           (40, {}, (1, 2, 3, 11, 13, 14))):
     wl = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=lvl, map="Elwynn Forest",
                      equipped={5: 27, 16: 30}, durability={5: [90, 100], 16: [80, 105]}, spells=[5009])])
     click_minimap(wl, SOLO)
@@ -605,8 +606,8 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 30, 14
         check(tip[0][4:7] == ["Condition  100%", "    Durability  100%", "    Age  New"],
               "details: an item with no wear & tear shows 0%%, not -0%%: %r" % (tip,))
 
-check(not _not_yet, "details: slots not usable yet, dashed with the level they open at, at levels 2, 10, 22, 25 and 30 "
-      "(Head and Neck 25, Shoulder and the rings 15, trinkets 30, Ranged 3); wrong at: %r" % _not_yet)
+check(not _not_yet, "details: slots not usable yet, dashed with the level they open at, at levels 2, 10, 22, 25, 30, 39 and 40 "
+      "(Head and Neck 25, Shoulder and the rings 15, trinkets 40, Ranged 3); wrong at: %r" % _not_yet)
 # Each item framed in its quality colour from Common up, as the character window does; a Poor item has no frame; a
 # better item lasts longer (Holger, 3 Dec 2026)
 wq = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, map="Elwynn Forest",
@@ -697,7 +698,7 @@ wp.run(2)
 
 # Empty slots the player could fill (Holger's pick B, 4 Dec 2026): each counts in Condition as an item at 0%. Unit
 # checks of PR.FillableSlot on hand-built cache values: the slot counts for something (not Shirt or Tabard), is open at
-# the player's level (Head and Neck 25, Trinket 30, Shoulder 15, Finger 15, Back 3), the off hand only next to a one-handed main hand,
+# the player's level (Head and Neck 25, Trinket 40, Shoulder 15, Finger 15, Back 3), the off hand only next to a one-handed main hand,
 # the ranged slot not for Paladins, Druids and Shamans; a Pawn upgrade in the bags makes any empty slot one
 cp = wp.clients[LEAD]
 fill = cp.eval("""function(class, level, slot, mainLoc, upgrade)
@@ -715,12 +716,12 @@ check([fill("WARRIOR", 1, 5), fill("WARRIOR", 9, 10), fill("WARRIOR", 9, 15), fi
       == [False, False, False, True],
       "fill: no empty slot counts below level 10, but one with a Pawn upgrade in the bags does")
 # Holger's level 22 Paladin (4 Dec 2026): red bars on Head, Neck and both trinkets he had nothing to put in. Head and
-# Neck count from 25, trinkets from 30; a Pawn upgrade for one in the bags makes it count before that
+# Neck count from 25, trinkets from 40; a Pawn upgrade for one in the bags makes it count before that
 check([fill("PALADIN", 22, s) for s in (1, 2, 13, 14)] == [False] * 4
       and [fill("PALADIN", 24, s) for s in (1, 2)] == [False] * 2 and [fill("PALADIN", 25, s) for s in (1, 2)] == [True] * 2
-      and [fill("PALADIN", 29, s) for s in (13, 14)] == [False] * 2 and [fill("PALADIN", 30, s) for s in (13, 14)] == [True] * 2
+      and [fill("PALADIN", 39, s) for s in (13, 14)] == [False] * 2 and [fill("PALADIN", 40, s) for s in (13, 14)] == [True] * 2
       and [fill("PALADIN", 22, s, None, True) for s in (1, 2, 13, 14)] == [True] * 4,
-      "fill: Head and Neck count from level 25, trinkets from 30, earlier with a Pawn upgrade for them")
+      "fill: Head and Neck count from level 25, trinkets from 40, earlier with a Pawn upgrade for them")
 check([fill("WARRIOR", 14, 3), fill("WARRIOR", 15, 3), fill("WARRIOR", 14, 3, None, True)] == [False, True, True],
       "fill: Shoulder counts from level 15 (Holger, 4 Dec 2026; from 1 until then)")
 check(not fill("WARRIOR", 60, 4) and not fill("WARRIOR", 60, 19) and not fill("WARRIOR", 60, 4, None, True),
@@ -798,7 +799,7 @@ check(ring.age == 5 and ring.w is None and round(ring.wear, 3) == round(cp.eval(
 check(shirt.age is False and shirt.wear is None and shirt.weight == 0,
       "wear: a shirt that requires no level has no age and counts for nothing", lua_plain(shirt))
 fills = sum(r.slots[s].weight for s in range(1, 20) if r.slots[s].fill)
-check(r.n == 2 and r.empty == 15 and round(r.total, 3) == round((60 + ring.wear * 0.55 + 100 * fills) / (1.55 + fills), 3)
+check(r.n == 2 and r.empty == 13 and round(r.total, 3) == round((60 + ring.wear * 0.55 + 100 * fills) / (1.55 + fills), 3)
       and r.worstSlot == 5
       and round(r.worst, 3) == 60 and r.reds == 0,
       "wear: the total is the weighted average of the counted items, the worst one named", lua_plain(r))
