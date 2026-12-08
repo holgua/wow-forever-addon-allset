@@ -10,3 +10,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Changelog: a good AI-written summary instead of the full list of changes.
 - [ ] Show where each player's hearthstone is set.
 - [ ] Improve the chat messages.
+- [ ] The deploy skill blurs out player names in gallery screenshots.
