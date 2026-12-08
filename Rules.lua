@@ -122,7 +122,7 @@ PR.DEFAULT_RULES = {
           local t = PR.WearTotals and PR.WearTotals(guid)
           local total = t and t.total
           if total then
-              local left = 100 - math.ceil(total - 1e-9)
+              local left = 100 - math.ceil(total - PR.WEAR_EPSILON)
               return { rule = "durability", condition = left > 0 and left or 0, min = settings.min }
           end
       end },
@@ -147,7 +147,7 @@ function PR.ProblemSlots(guid, grade)
         local w = sw and sw.slots[slot]
         local g = w and w.item and w.wear and w.weight > 0 and PR.Grade("wear", w.wear, red)
         if g == "bad" or (yellow and g == "warn") then
-            local left = 100 - math.ceil(w.wear - 1e-9)
+            local left = 100 - math.ceil(w.wear - PR.WEAR_EPSILON)
             slots[#slots + 1] = { slot = slot, condition = left > 0 and left or 0 }
         elseif w and not w.item and w.fill then
             slots[#slots + 1] = { slot = slot }

@@ -467,7 +467,7 @@ end
 -- Never below 0: in the game's Lua, math.ceil of a tiny negative number is -0, which prints "-0" (Holger in game,
 -- 3 Dec 2026: "-0%" on a ring with no wear & tear)
 local function Whole(w)
-    local n = math.ceil(w - 1e-9)
+    local n = math.ceil(w - PR.WEAR_EPSILON)
     return n > 0 and n or 0
 end
 -- What is left of an item, or of the whole character, as every bar and tooltip shows wear & tear: 100% minus it, 100%
