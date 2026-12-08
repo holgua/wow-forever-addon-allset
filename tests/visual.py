@@ -627,6 +627,73 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "panel and its tooltip %r" % [(n, t and t.rect and list(t.rect.values())) for n, t in zip(("Readiness", "Quest log"), tips_)])
     ok(screens_[-1].name == "Chat" and screens_[-1].rect,
        "/allset-tests: the Chat screen, the /allset line for the gallery card, has its place %r" % (screens_[-1].rect,))
+    # Player names (Holger, 8 Dec 2026: no player name readable on a gallery card): each screen saves where every
+    # member's name is drawn, the /allset line is shot in a window of its own with only AllSet's lines, and the game's
+    # names over players are off for the run and put back after
+    roster_ = [m.name for m in g.ROSTER.values()]
+    def names_of(screen):
+        return list(screen.names.values()) if screen.names else []
+    chat_ = screens_[-1]
+    chat_names = names_of(chat_)
+    chat_texts = [p.split("|", 6)[6] for p in chat_.pieces.values() if p.startswith("FontString|")]
+    line_ = [m for m in g.PRINTS.values() if "have AllSet" in m][-1]
+    in_line = [n for n in roster_ if n in re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", line_)]
+    ok(in_line and sorted({n.who for n in chat_names}) == sorted(in_line)
+       and all(n.rect and n.rect[3] > n.rect[1] and n.rect[4] > n.rect[2] and n.size > 0 for n in chat_names)
+       and all(n.rect[1] >= chat_.rect[1] - 0.5 and n.rect[3] <= chat_.rect[3] + 0.5 and n.rect[2] >= chat_.rect[2] - 0.5
+               and n.rect[4] <= chat_.rect[4] + 0.5 for n in chat_names)
+       and not list(chat_.unplaced.values() if chat_.unplaced else [])
+       and all(sorted(n.kind for n in chat_names if n.who == w_) in (["whole"], ["first"], ["first", "last"])
+               for w_ in in_line),
+       "/allset-tests: the Chat screen saves the place of every name in the /allset line, inside the screen %r %r"
+       % (in_line, [(n.who, n.kind, list(n.rect.values())) for n in chat_names]))
+    ok(chat_texts and all(not any(r in t for r in roster_) for t in chat_texts)
+       and " ".join(chat_texts).count("AllSet") >= 1 and not any("AllSet-Tests" in t for t in chat_texts),
+       "/allset-tests: the chat window draws AllSet's line word by word, a name's parts words of their own, and no "
+       "other line %r" % chat_texts[:8])
+    ok(not g.TESTS.chatWindow.IsShown(g.TESTS.chatWindow),
+       "/allset-tests: the chat window is closed after its screenshot")
+    gf_ = by_name.get("Group frames")
+    gf_names = names_of(gf_) if gf_ else []
+    ok(gf_ and sorted({next(r for r in roster_ if r.startswith(n.who)) for n in gf_names}) == sorted(roster_) and all(n.kind in ("whole", "short", "first") for n in gf_names),
+       "/allset-tests: the Group frames screen saves the place of every member's name on every group frame %r"
+       % [(n.who, n.kind) for n in gf_names])
+    det_names = names_of(by_name["Details panel"])
+    ok(det_names and all(n.who in roster_ for n in det_names),
+       "/allset-tests: the details panel's screen saves the names its header and side tabs draw %r"
+       % [n.who for n in det_names])
+    cv_ = dict(g.CVARS.items())
+    ok(cv_["UnitNameFriendlyPlayerName"] == "1" and cv_["nameplateShowEnemies"] == "1" and cv_["UnitNamePlayerPVPTitle"] == "0"
+       and g.AllSetTests.namesBefore is None
+       and any(l.startswith("Pass Names over players: off for the screenshots, 7 settings put back") for l in lines),
+       "/allset-tests: the names over players are put back as they were after the run %r"
+       % [l for l in lines if "Names over" in l])
+    w.clients[LEAD].execute("""
+        NAMES_TEST = {}
+        local T = LOAD_TESTS()
+        T.HideWorldNames()
+        NAMES_TEST.hidden = CVARS.UnitNameFriendlyPlayerName == "0" and CVARS.nameplateShowEnemies == "0"
+        NAMES_TEST.saved = AllSetTests.namesBefore and AllSetTests.namesBefore.UnitNameFriendlyPlayerName == "1"
+        T.namesWaiter:RegisterEvent("ADDON_LOADED")   -- a /reload in the middle of a run: loaded again
+        FIRE("ADDON_LOADED", "AllSet-Tests")
+        NAMES_TEST.reload = CVARS.UnitNameFriendlyPlayerName == "1" and AllSetTests.namesBefore == nil
+        COMBAT = true
+        NAMES_TEST.fight = T.HideWorldNames() == nil and CVARS.UnitNameFriendlyPlayerName == "1"
+        COMBAT = false
+        T.HideWorldNames()
+        COMBAT = true
+        local back, left = T.RestoreWorldNames()
+        NAMES_TEST.waits = left == 2 and CVARS.nameplateShowEnemies == "0" and CVARS.UnitNameOwn == "1"
+        COMBAT = false
+        FIRE("PLAYER_REGEN_ENABLED")
+        NAMES_TEST.after = CVARS.nameplateShowEnemies == "1" and AllSetTests.namesBefore == nil
+    """)
+    nt = g.NAMES_TEST
+    ok(nt.hidden and nt.saved and nt.reload,
+       "/allset-tests: the names' settings are saved before they go off, and a /reload in the middle of a run puts them back")
+    ok(nt.fight and nt.waits and nt.after,
+       "/allset-tests: in a fight the names stay on; the nameplate settings the game refuses in a fight are put back "
+       "when it ends")
     times_ = list(g.SHOT_TIMES.values())
     ok(len(times_) >= len(shots) and all(b - a >= 1.1 for a, b in zip(times_, times_[1:])),
        "/allset-tests: two screenshots at least 1.1 s apart, the game names them by the second %r" % times_)
