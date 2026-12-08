@@ -369,8 +369,8 @@ local function ConsumablesGroup(guid)
 end
 
 -- Quests (Holger's pick C1, 7 Dec 2026), after Consumables: one Quest log bar out of the most the log holds, the quests
--- ready to turn in filled green, the rest of the log after them in light gun metal, "12 / 35" (quests in the log of the most it holds; Holger, 8 Dec 2026: no "ready" in it); its tooltip names
--- them (QuestTooltip).
+-- ready to turn in filled green, the rest of the log after them in light gun metal, "12 / 35" (quests in the log of
+-- the most it holds; Holger, 8 Dec 2026: no "ready" in it); its tooltip names them (QuestTooltip).
 local questText = {}        -- [ready, in log, most] = "12 / 35": made once
 local function QuestText(q)
     local k = (q.ready * 256 + q.log) * 256 + q.max
