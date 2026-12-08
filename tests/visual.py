@@ -497,6 +497,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         lines = list(t.lines.values()) if t else []
         if cell.shown and cell.arrow.shown and lines:
             arrows.append(lines[0])
+        if lines and lines[0] == "Finger 1":
+            # Condition follows Pawn (Holger, 8 Dec 2026): its one scale finds the ring in the bags 10% better
+            add("tooltip-slot-finger-pawn", "Tooltip: your Finger 1 slot, a ring 10% better in the bags: Condition 30%, "
+                "its Pawn row", tooltip(wpw, LEAD))
+            ok("    Pawn  10% better in the bags" in lines and gp.PR.PAWN_TEXT in lines,
+               "the slot's tooltip has Condition's Pawn row and the Pawn explanation %s" % lines)
         if lines and lines[0] == "Off Hand":
             add("tooltip-slot-off-hand-upgrade", "Tooltip: your empty Off Hand slot, with a Pawn upgrade in the bags",
                 tooltip(wpw, LEAD))
