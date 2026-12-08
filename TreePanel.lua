@@ -92,7 +92,7 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --   frameName     the global name of the frame ("AllSetDetailsPanel")
 --   posKey        the setting (Settings.lua) that keeps where it was dragged to ("detailsPos")
 --   keyW, valueW  the widths of the key and value columns
---   dollW, crestSize  the paper doll's width (300) and its class crest's size (128)
+--   crestSize         the paper doll's class crest's size (128); its width follows the column (DOLL_W)
 --   figureW           the width of the player's 3D character between the slots (none without)
 --   model         function(guid) -> { name, class, groups = { { name, rows = { { key, value } } } } } or nil when the
 --                 player isn't in the group any more
@@ -450,7 +450,11 @@ function PR.NewTreePanel(o)
     -- Char-Paperdoll-Parts (left 49 x 44, right 50 x 44, the weapons 42 x 53 with end pieces left and right).
     local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 7, o.crestSize or 128
     local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
-    local DOLL_W = o.dollW or 300
+    -- The doll's slot frames (the art reaches FRAME_OVER past each item button) start at the keys' left edge and end at
+    -- the bars' right edge (Holger, 8 Dec 2026, the 229 design review: they began 7 px right of the Condition key and
+    -- ended 9 px left of its bar)
+    local FRAME_OVER = 4
+    local DOLL_W = COL_W - PLATE_X - 8 - 2 * FRAME_OVER
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
     local DOLL_H = WEAPONS_Y + CELL + 8
     local FIG_Y = (8 * (CELL + CELL_GAP) - CELL_GAP) / 2     -- the middle of the two columns
@@ -914,7 +918,7 @@ function PR.NewTreePanel(o)
             end
             if l.doll and l.doll:IsShown() then
                 l.doll:ClearAllPoints()
-                l.doll:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + (COL_W - DOLL_W) / 2, yy - 4)
+                l.doll:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + PLATE_X + FRAME_OVER, yy - 4)
             end
             l.stripe:ClearAllPoints()
             l.stripe:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX, yy + 4)
