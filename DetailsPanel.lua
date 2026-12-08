@@ -21,7 +21,8 @@
 local _, ns = ...
 local PR = ns.PR
 
--- 300 px wide (Holger, 3 Dec 2026; 270 before): keys 110, values 136, the paper doll's slot frames as wide as the keys' left edge to the bars' right edge, around a 120 px crest
+-- 300 px wide (Holger, 3 Dec 2026; 270 before): keys 110, values 136, the paper doll as wide as the column (TreePanel.lua)
+-- around a 120 px crest
 local KEY_W, VALUE_W, CREST, FIGURE_W = 110, 136, 120, 170
 local ROW_STATUS = PR.ROW_STATUS   -- why a row isn't here (Util.lua)
 local NOT_GIVEN = PR.NOT_GIVEN
