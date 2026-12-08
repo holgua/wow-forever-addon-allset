@@ -6,6 +6,15 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "232-alpha", {
+        { "Shorter ring and relic tooltips.", "A ring's, a relic's and a Pawn finger's slot tooltip no longer ends with a tall empty band under the Age strip." },
+    } },
+    { "231-alpha", {
+        { "The open row's outline lines up.", "The gold outline around the Bags row (or Unspent talent points) whose window is open now spans the row's full width, to the edges of its stripe." },
+    } },
+    { "230-alpha", {
+        { "Click and Shift hints are grey.", "The \"Click: what is in them\", \"Click: close the bag window\" and \"Shift: how it is worked out\" lines in the details panel's tooltips were green, the colour that means good everywhere else." },
+    } },
     { "229", {
         { "", "The same as 229-alpha, now as a stable version." },
     } },

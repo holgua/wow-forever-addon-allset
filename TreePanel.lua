@@ -837,8 +837,10 @@ function PR.NewTreePanel(o)
                     end
                 end
                 l.sel:ClearAllPoints()
-                l.sel:SetPoint("TOPLEFT", l.key, "TOPLEFT", -4, 3)
-                l.sel:SetPoint("BOTTOMRIGHT", row[3] and Bar(l) or l.keyHover, "BOTTOMRIGHT", 4, -3)
+                -- the row's own width, the stripe's edges (6 px inside its left and 4 px short of its right before
+                -- 8 Dec 2026, anchored to the key and the bar)
+                l.sel:SetPoint("TOPLEFT", l.stripe, "TOPLEFT", 0, 0)
+                l.sel:SetPoint("BOTTOMRIGHT", l.stripe, "BOTTOMRIGHT", 0, 0)
                 l.sel:Show()
             elseif l.sel then l.sel:Hide() end
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
