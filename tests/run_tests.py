@@ -6,6 +6,7 @@ Run:  pip install lupa  &&  python tests/run_tests.py
       python tests/run_tests.py .release/AllSet            the add-on in another folder (the Release workflow's zip)
       python tests/run_tests.py --coverage                 instead of the checks: the add-on functions no test calls
       python tests/run_tests.py --all                      every file, the slow ones included (see SLOW)
+      python tests/run_tests.py --shard 1/2                part 1 of 2 of the files chosen (GitHub's test jobs, see COST)
 Prints only the failed checks, each with its detail, and the summary line; -v (--verbose) prints every check.
 """
 import json
@@ -23,7 +24,7 @@ AREAS = os.path.join(HERE, "areas")
 # The order the results are printed in; files not named here run after them, by name
 ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "consumables", "buttons_tabs",
          "details_panel", "trainer_weapons", "cache_tests", "client_check_tests", "release_notes_tests",
-         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "janitor_tests", "settings", "budgets_check", "budgets_reload", "budgets_events", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
+         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "janitor_tests", "settings", "budgets_check", "budgets_reload", "budgets_events", "memory", "memory_raid", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
 # The slow files: 75 of about 2,000 checks, but 51 of a run's 60 s (simulated raids of 40 over minutes of game time;
 # measured 7 Dec 2026). A run with no file names skips them on Claude's and a developer's machine unless the change
 # touches what they measure (SLOW_TRIGGERS); with --all, on GitHub (CI is set) and for --coverage they always run.
@@ -34,6 +35,14 @@ FIRST = SLOW + ["screens", "badges", "addons", "group_check", "details_panel"]
 SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
                  "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in SLOW]
+# Seconds each file takes alone (measured 8 Dec 2026; a file not named here counts 1 s). GitHub runs the tests as
+# parts side by side (--shard i/n, the matrix in .github/workflows/test.yml, Holger, 8 Dec 2026: CI from 57 s to
+# about 35 s on the free runners); each part runs its files several at once, so a part takes about as long as its
+# longest file. screens always goes into the last part with the visual report's time added (the workflow draws the
+# pictures there); the others go, the longest first, to the part with the least time so far.
+COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
+        "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
+        "network": 1.8}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests"]
 
@@ -43,6 +52,17 @@ def files():
     found = {f[:-3]: os.path.join(AREAS, f) for f in os.listdir(AREAS) if f.endswith(".py")}
     found.update({n: os.path.join(HERE, n + ".py") for n in UNIT_FILES})
     return [(n, found[n]) for n in ORDER if n in found] + sorted((n, p) for n, p in found.items() if n not in ORDER)
+
+
+def shard(chosen, part, parts):
+    """The files of part (1 to parts) of chosen: screens in the last part, the rest the longest first to the part with
+    the least time so far; every file in exactly one part, the same parts on every machine"""
+    load, where = [0.0] * parts, {}
+    for name, _ in sorted(chosen, key=lambda c: (c[0] != "screens", -COST.get(c[0], 1.0), c[0])):
+        i = parts - 1 if name == "screens" else min(range(parts), key=lambda k: (load[k], k))
+        load[i] += COST.get(name, 1.0)
+        where[name] = i + 1
+    return [c for c in chosen if where[c[0]] == part]
 
 
 def changed_files():
@@ -223,6 +243,15 @@ def main():
     verbose = any(a in ("-v", "--verbose") for a in args)
     coverage = "--coverage" in args
     all_flag = "--all" in args
+    part = parts = None
+    if "--shard" in args:
+        i = args.index("--shard")
+        m = re.fullmatch(r"(\d+)/(\d+)", args[i + 1] if i + 1 < len(args) else "")
+        if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
+            print("--shard takes a part such as 1/2")
+            sys.exit(2)
+        part, parts = int(m.group(1)), int(m.group(2))
+        del args[i:i + 2]
     args = [a for a in args if a not in ("-v", "--verbose", "--coverage", "--all")]
     folders = [a for a in args if os.path.isdir(a)]
     if folders:
@@ -247,6 +276,8 @@ def main():
         quick = not slow
         if quick:
             chosen = [(n, p) for n, p in chosen if n not in SLOW]
+    if parts:
+        chosen = shard(chosen, part, parts)
     results, sent, printed, called = run_all(chosen, max(2, os.cpu_count() or 2))
     sys.path.insert(0, HERE)
     import harness
@@ -260,6 +291,8 @@ def main():
         results += harness.results
     if docs:
         print("Docs-only run: only %s (no Lua, .toc, Media or tests file changed; --all runs everything)" % ", ".join(docs))
+    if parts:
+        print("Part %d of %d: %s" % (part, parts, ", ".join(n for n, _ in chosen)))
     if quick:
         print("Quick run: %s skipped (--all runs them; GitHub always does)" % ", ".join(SLOW))
     print("\n".join(harness.report_lines(results, verbose)))
