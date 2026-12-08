@@ -36,7 +36,7 @@ g32 = w32.g(LEAD)
 r32 = w32.sync_rows(LEAD)
 count = w32.clients[LEAD].eval("""function()
     local all, loc, net = 0, 0, 0
-    for _, p in pairs(AllSet.players) do for _, e in pairs(p) do
+    for _, p in pairs(PR.players) do for _, e in pairs(p) do
         if e.source and e.value ~= nil then all = all + 1; if e.source == "network" then net = net + 1 else loc = loc + 1 end end
     end end
     return all, loc, net end""")()
@@ -156,10 +156,10 @@ ok, err = w33.clients[LEAD].execute("""
     for _, n in ipairs(names) do saved[n] = _G[n]; _G[n] = nil end
     local ok, err = pcall(function()
         for _, m in ipairs(ROSTER) do
-            assert(AllSet.DetailsPanelModel(m.guid), "details panel model")
-            AllSet.Violations(m.guid); AllSet.Look(m.guid); AllSet.GameState(m.guid)
+            assert(PR.DetailsPanelModel(m.guid), "details panel model")
+            PR.Violations(m.guid); PR.Look(m.guid); PR.GameState(m.guid)
         end
-        AllSet.Summary(AllSet.check.roster)
+        PR.Summary(PR.check.roster)
     end)
     for _, n in ipairs(names) do _G[n] = saved[n] end
     return ok, err
@@ -207,13 +207,13 @@ check(re.match(r"^\d+ · 1\d s ago$", R46("Last check/Check")) and R46("Last che
       and R46("Last check/Answers") == "3 of 4 · no answer: Dax Ironfoot",
       "network: the last check: its id and age, who started it, players, answers, done: %r"
       % [R46("Last check/" + k) for k in ("Check", "Started by", "Players", "Answers", "Status")])
-sent_now = w46.clients[LEAD].eval("function() local u, d = {}, {} AllSet.NetSeconds(u, d) local a, b = 0, 0 "
+sent_now = w46.clients[LEAD].eval("function() local u, d = {}, {} PR.NetSeconds(u, d) local a, b = 0, 0 "
                                  "for i = 1, 60 do a, b = math.max(a, u[i]), math.max(b, d[i]) end return a, b end")()
 check(R46("Load, last minute/Busiest second") == "%d sent · %d received" % tuple(sent_now) and sent_now[0] > 0,
       "network: the busiest second: " + R46("Load, last minute/Busiest second"))
 # Load: counted on this client, the echo of its own group messages not counted as received
 mine = [x for x in w46.sent if x[0] == LEAD]
-load = w46.clients[LEAD].eval("function() local t = AllSet.NetLoad({}) return t.seconds, t.sent, t.received, t.rowsSent, t.rowsReceived end")()
+load = w46.clients[LEAD].eval("function() local t = PR.NetLoad({}) return t.seconds, t.sent, t.received, t.rowsSent, t.rowsReceived end")()
 check(load[1] == len(mine) and load[1] > 0, "network: every message this client sent is counted (%d of %d)" % (load[1], len(mine)))
 lasts = [m for snd, m, ch in w46.sent if snd != LEAD and is_kind(m, "I") and re.search(r";(\d+)/\1;", m)]
 own_lasts = [m for snd, m, ch in w46.sent if snd == LEAD and is_kind(m, "I") and re.search(r";(\d+)/\1;", m)]
@@ -333,11 +333,11 @@ check(kb46 < 1, "network: counting 500 messages makes no garbage (%.2f KB)" % kb
 # The character fingerprint (CharacterFingerprint.lua; Holger, 7 Dec 2026: "add all kinds of character fingerprint data
 # to the selftest output"): every value the cache holds about each player, whole, so a run pasted from a real group
 # rebuilds those players here (character_member, load_character in tests/harness.py)
-# PR.Literal: any value as one line of Lua that reads back to the same value
+# TESTS.Literal: any value as one line of Lua that reads back to the same value
 w60 = World([dict(name=SOLO, cls="MAGE", addon=True)])
 P60, lua60 = w60.g(SOLO).PR, w60.clients[SOLO]
 back60 = lua60.eval("""function(v)
-    local s = AllSet.Literal(v)
+    local s = TESTS.Literal(v)
     local chunk = loadstring("return " .. s); setfenv(chunk, {})
     return s, chunk()
 end""")
@@ -356,7 +356,7 @@ v60 = lua60.eval("""{ 19, "a \\"quoted\\"\\nline\\0with\\1control\\\\", 0.1, 1/3
     [true] = 1, empty = {} }""")
 s60, r60 = back60(v60)
 check("\n" not in s60 and "\r" not in s60 and deep60(v60, r60),
-      "character fingerprint: PR.Literal writes a value on one line that reads back the same (quotes, line breaks, "
+      "character fingerprint: TESTS.Literal writes a value on one line that reads back the same (quotes, line breaks, "
       "control characters, exact numbers, endless ones, holes, odd keys): " + s60[:120])
 check(back60(lua60.eval('{ b = 1, a = 2, [2] = "x", [10] = "y" }'))[0] == '{[2]="x",[10]="y",a=2,b=1}',
       "character fingerprint: keys sorted, numbers before names, so the same value is always the same line")
@@ -371,7 +371,7 @@ V61 = "Borin Stonehand"
 w61.open(V61, LEAD); w61.run(3)
 g61 = w61.g(V61)
 reads61 = {k: g61.PR.cacheReads[k].n for k in g61.PR.cacheReads}
-lines61 = list(g61.PR.CharacterFingerprint().values())
+lines61 = list(g61.TESTS.CharacterFingerprint().values())
 check({k: g61.PR.cacheReads[k].n for k in g61.PR.cacheReads} == reads61,
       "character fingerprint: working it out reads nothing that counts")
 check(all(CHARACTER_LINE.match(l) for l in lines61) and lines61[0] == 'Character/%s = {guid="%s",you=true}' % (V61, w61.guid(V61)),
@@ -407,7 +407,7 @@ check(w61b.g(V61).PR.Look(w61.guid(LEAD)) == g61.PR.Look(w61.guid(LEAD)) == "not
 # Yourself: Borin's own fingerprint, loaded into Arin's client in a new group, draws what Borin's own panel drew
 w61.open(V61, V61)
 own61 = w61.details(V61)
-text61 = "\n".join(g61.PR.CharacterFingerprint().values())
+text61 = "\n".join(g61.TESTS.CharacterFingerprint().values())
 w61c = World([dict(name=LEAD, cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall"),
               character_member(text61, V61)])
 w61c.run(5)

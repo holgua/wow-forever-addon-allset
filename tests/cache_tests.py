@@ -479,7 +479,7 @@ for _ in range(10):
 
 def report():
     """The sync report's lines (SyncReport.lua) as ("Category/...", value), its reads not counted"""
-    return [tuple(l.split(" = ", 1)) for l in P.SyncReport().values()]
+    return [tuple(l.split(" = ", 1)) for l in g.TESTS.SyncReport().values()]
 
 
 def cache_category(guid):

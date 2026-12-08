@@ -370,10 +370,10 @@ sum40 = w40.clients[LEAD].eval("""(function()
     local s = { total = 3, installed = 3, missing = {}, offline = {}, checking = { "Cira Moonwhisper" }, required = 2,
                 notready = { { name = "Borin Stonehand", list = { { rule = "required-addons",
                                                                     problems = { { name = "Questie", letter = "M" } } } } } } }
-    return PR.SummaryLine(s) end)()""".replace("PR.", "AllSet."))
+    return PR.SummaryLine(s) end)()""")
 check(sum40 == "all 3 have AllSet. Not ready: Borin Stonehand (Questie: Missing). Checking: Cira Moonwhisper. " + LINK,
       "summary line: Checking after Not ready: " + str(sum40))
-post40 = w40.clients[LEAD].eval("""AllSet.PostLines({ missing = {}, notready = {}, offline = {}, checking = { "X" },
+post40 = w40.clients[LEAD].eval("""PR.PostLines({ missing = {}, notready = {}, offline = {}, checking = { "X" },
                                                      required = 2 })[1]""")
 check(post40 == "AllSet: everyone has AllSet.",
       "post: no claim about the required add-ons while someone is still Checking: " + str(post40))

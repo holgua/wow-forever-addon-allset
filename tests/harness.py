@@ -481,7 +481,7 @@ class World:
         Group table/Borin Stonehand/addons = held; ..." """
         g = self.g(viewer)
         g.NOW = self.now
-        return "; ".join(g.PR.SyncReport().values())
+        return "; ".join(g.TESTS.SyncReport().values())
 
     def sync_rows(self, viewer):
         """The sync report as {"Category/Key": value}; a key that comes more than once (Unknown values) keeps its last"""
@@ -763,14 +763,13 @@ end"""
 def food_counts(w, viewer, member):
     """The member's food row as the viewer's rules count it, with the viewer's view of their level and maxima"""
     c = w.clients[viewer]
-    return c.eval(_COUNTS_LUA)(c.eval("AllSet.FoodCounts")(w.guid(member)))
+    return c.eval(_COUNTS_LUA)(c.eval("PR.FoodCounts")(w.guid(member)))
 
 
 def own_food_counts(client):
     """A client's own food row (PR.OwnRow, as it would send it) counted by the rules with its own level and maxima,
     "unknown-..." for an unknown row"""
     return client.eval("""function(fmt)
-        local PR = AllSet
         local value = PR.OwnRow("food").value
         local row = PR.DecodeFood(value)
         if not row.known then return value end
@@ -852,7 +851,7 @@ CHARACTER_LINE = re.compile(r"^Character/(.+?)(?:/([A-Za-z][\w.]*))? = (\{.*\})$
 
 
 def parse_character(text):
-    """The players in a pasted self test's (or PR.CharacterFingerprint's) lines: {name: {"guid", "you", "entries": {key: literal}}},
+    """The players in a pasted self test's (or TESTS.CharacterFingerprint's) lines: {name: {"guid", "you", "entries": {key: literal}}},
     in their order. Every other line of the run is skipped, so the whole results window's text can be pasted."""
     players, ev = {}, lua51.LuaRuntime().eval
     for line in text.splitlines():

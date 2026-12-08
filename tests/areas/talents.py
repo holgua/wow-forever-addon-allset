@@ -66,7 +66,7 @@ p31 = talent_party()[:3]
 p31[2]["no_talents"] = True
 w31 = World(p31)
 gb = w31.g("Borin Stonehand")
-w31.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'unspentTalentPoints' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+w31.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'unspentTalentPoints' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w31.check(LEAD)
 o = w31.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "Unknown, older AllSet" and w31.look(LEAD, "Borin Stonehand") == "installed",

@@ -16,8 +16,10 @@ from harness import *  # noqa: F401,F403
 # Bottom to top. shared: helpers and data everyone may use (Util, Settings, GameData); cache: the values; game: what
 # this client reads from the game (each area's reader, and its decoder beside it); network: the group table on the
 # wire; rules: what a value means; presentation: windows, badges, chat lines; wiring: Core.lua, the events that set
-# everything going; tools: the self test and its report, which may look at everything.
-LAYERS = ("shared", "cache", "game", "network", "rules", "presentation", "wiring", "tools")
+# everything going; interface: Interface.lua, _G.AllSet, the one door into AllSet for code outside it (Holger, 8 Dec
+# 2026), which may forward to every layer below; tools: the self test and its report, which reach AllSet only through
+# the interface.
+LAYERS = ("shared", "cache", "game", "network", "rules", "presentation", "wiring", "interface", "tools")
 ALLOWED = {
     "shared": {"shared"},
     "cache": {"cache", "shared"},
@@ -25,8 +27,9 @@ ALLOWED = {
     "network": {"network", "cache", "shared"},
     "rules": {"rules", "cache", "shared"},
     "presentation": {"presentation", "rules", "cache", "shared"},
-    "wiring": set(LAYERS),
-    "tools": set(LAYERS),
+    "wiring": set(LAYERS) - {"interface", "tools"},
+    "interface": set(LAYERS) - {"tools"},
+    "tools": {"tools", "interface"},
 }
 # The names of a game file that read only the cache or static data (decoded rows, their views, slot and state
 # tables): usable from the layers that show or judge values, and from the network layer
@@ -99,7 +102,7 @@ check_eq(sorted(f for f in TOC if layer[f] not in LAYERS), [],
 
 # The allowed links run one way only: no two layers may use each other
 two_way = sorted((a, b) for a in LAYERS for b in ALLOWED[a] if a < b and a in ALLOWED[b]
-                 and "wiring" not in (a, b) and "tools" not in (a, b))
+                 and "wiring" not in (a, b) and "interface" not in (a, b))
 check_eq(two_way, [], "layers: the allowed links run one way, bottom to top (no two layers use each other)")
 
 # Who defines each PR. name: `function PR.X(`, `PR.X = ` and `PR.X, PR.Y = `, in load order (the first one owns it)
@@ -161,6 +164,40 @@ for f in TOC:
 check_eq(api, [], "layers: cache, rules, Messages, Settings and GameData use no game API but the clock")
 
 
+# The interface (Holger, 8 Dec 2026: "AllSet exposes information generically through a defined interface"): its
+# groups list PR names, forwarded when looked up. Guard 2: the tools reach AllSet through it only, by its groups'
+# listed names; they name no PR and no ns.PR.
+IFACE = SRC["Interface.lua"]
+GROUPS = {g: set(re.findall(r'"(\w+)"', body)) for g, body in re.findall(r"(\w+) = Group\(\{(.*?)\}\)", IFACE, re.S)}
+check(len(GROUPS) >= 8, "layers: the interface's groups are read from Interface.lua", sorted(GROUPS))
+check_eq([f for f in TOC if layer[f] == "interface"], ["Interface.lua"], "layers: Interface.lua is the interface layer, alone")
+check_eq(TOC[TOC.index("Interface.lua"):], ["Interface.lua"] + [f for f in TOC if layer[f] == "tools"],
+         "layers: the interface loads after every file of AllSet, the tools after it")
+_assigned_anywhere = set(re.findall(r"\bPR\.(\w+)\s*=(?!=)", "\n".join("\n".join(CODE[f]) for f in TOC if layer[f] != "tools")))
+check_eq(sorted("%s.%s" % (g, n) for g, names in GROUPS.items() for n in names
+                if n not in _assigned_anywhere and n not in owner), [],
+         "layers: every name the interface lists is one AllSet defines")
+TOOL_FILES = [f for f in TOC if layer[f] == "tools"]
+_bad = []
+for f in TOOL_FILES:
+    for i, line in enumerate(CODE[f], 1):
+        if re.search(r"\bPR\b", line):
+            _bad.append("%s:%d names PR" % (f, i))
+        for g in re.findall(r"\bAllSet\.(\w+)", line):
+            if g not in GROUPS and g != "Version":
+                _bad.append("%s:%d AllSet.%s is no group of the interface" % (f, i, g))
+        for g, n in re.findall(r"(?<![\w.])(%s)\.(\w+)" % "|".join(GROUPS), line):
+            if n not in GROUPS[g]:
+                _bad.append("%s:%d %s.%s is not on the interface's %s list" % (f, i, g, n, g))
+        for g, n in re.findall(r"\bAllSet\.(\w+)\.(\w+)", line):
+            if g in GROUPS and n not in GROUPS[g]:
+                _bad.append("%s:%d AllSet.%s.%s is not on the interface's list" % (f, i, g, n))
+check_eq(_bad, [], "layers: the tools reach AllSet only through its interface (AllSet.<group>.<listed name>), never PR")
+check_eq(sorted(f for f in TOC if layer[f] != "tools" and f != "Interface.lua" and any("AllSet." in l for l in CODE[f])), [],
+         "layers: AllSet's own files use PR, not its interface")
+check_eq(sorted(f for f in TOC if layer[f] != "interface" and any(re.search(r"_G\.AllSet\b", l) for l in CODE[f])), [],
+         "layers: only Interface.lua makes the global AllSet")
+
 # 4. One owner each
 def users(pattern, files=TOC):
     return sorted({f for f in files if any(re.search(pattern, line) for line in CODE[f])})
@@ -185,9 +222,10 @@ RULE_NAMES = ("BelowTalentLevel", "ReagentBelowLevel", "QuestDifficulty", "State
 check_eq(sorted("PR.%s in %s" % (n, owner.get(n)) for n in RULE_NAMES if layer.get(owner.get(n)) != "rules"), [],
          "layers: every rule is defined in the rules layer")
 
-# 5. No shipped file uses a name of the tools layer (Core.lua's /allset selftest starts the self test)
-check_eq(sorted({"%s PR.%s" % (f, n) for f in shipped if layer[f] != "wiring" for line in CODE[f] for n in re.findall(r"\bPR\.(\w+)", line)
-                 if layer.get(owner.get(n)) == "tools" and (f, n) not in KNOWN}), [],
+# 5. No shipped file names the self test's own table (ns.Tests), but the wiring: Core.lua's /allset selftest starts it
+# until the self test leaves AllSet for its own add-on
+check_eq(sorted({f for f in shipped if layer[f] != "wiring" for line in CODE[f]
+                 if re.search(r"\bns\.Tests\b|\bTests\.\w", line)}), [],
          "layers: no shipped file uses a name of the self test or its report")
 
 # 7. Calls up the layers: every PR.Call name is handled once, by the wiring; every handler is called
@@ -227,12 +265,14 @@ check_eq([(n, owner.get(n)) for n, f in (("PROTOCOL", "Messages.lua"), ("Split",
 check_eq(sorted(KNOWN), [], "layers: no link against the layers is left (KNOWN is empty)")
 
 # 10. No dead names (Holger, 7 Dec 2026: "at the end, look for dead code"): every PR. name a file defines is used, by
-# another line of the add-on or by a test (a test's hook counts: it is how the tests see inside)
+# another line of AllSet or by a test (a test's hook counts: it is how the tests see inside). The self test's uses
+# don't count (guard 3, Holger, 8 Dec 2026): only the interface may hold names AllSet itself doesn't use, so a name
+# only the self test reads is listed in Interface.lua. The self test's own names (Tests.X) are used by it or a test.
 TESTS = os.path.join(REPO, "tests")
 test_text = "\n".join(open(os.path.join(d, n), encoding="utf-8", errors="replace").read()
                       for d, _, ns_ in os.walk(TESTS) for n in ns_ if n.endswith((".py", ".lua")) and "visual/out" not in d)
-all_code = "\n".join("\n".join(CODE[f]) for f in TOC)
-raw_code = "\n".join(SRC[f] for f in TOC)
+all_code = "\n".join("\n".join(CODE[f]) for f in shipped)
+raw_code = "\n".join(SRC[f] for f in shipped)
 dead = []
 import collections
 _uses = collections.Counter(re.findall(r"\bPR\.(\w+)\b", all_code))
@@ -243,11 +283,18 @@ for m in re.finditer(r"((?:\bPR\.\w+\s*,\s*)*\bPR\.\w+)\s*=(?!=)", all_code):
     for n in re.findall(r"PR\.(\w+)", m.group(1)):
         _defs[n] += 1
 _test_words = set(re.findall(r"\w+", test_text))
+_listed = {n for names in GROUPS.values() for n in names}
 for n, f in sorted(owner.items()):
     uses = _uses[n] - _defs[n]
-    if uses <= 0 and n not in _test_words and '"%s"' % n not in raw_code:
+    if uses <= 0 and n not in _test_words and n not in _listed and '"%s"' % n not in raw_code:
         dead.append("%s PR.%s" % (f, n))
-check_eq(dead, [], "layers: every PR. name is used by the add-on or a test (no dead names)")
+check_eq(dead, [], "layers: every PR. name is used by AllSet, a test or the interface (no dead names)")
+tools_code = "\n".join("\n".join(CODE[f]) for f in TOOL_FILES)
+_tdefs = set(re.findall(r"^\s*(?:local\s+)?function\s+Tests\.(\w+)\b|^\s*Tests\.(\w+)\s*=(?!=)", tools_code, flags=re.M))
+_tdefs = {a or b for a, b in _tdefs}
+_tuses = collections.Counter(re.findall(r"\bTests\.(\w+)\b", tools_code))
+check_eq(sorted(n for n in _tdefs if _tuses[n] <= 1 and n not in _test_words), [],
+         "layers: every name of the self test's own (Tests.X) is used by it or a test")
 
 # 11. No guard on a name that is always there (dead code, 7 Dec 2026): every file loads before the first event, so
 # `PR.X and PR.X()` or `if PR.X then` on a function or table a file defines at its top level (a capital first letter;

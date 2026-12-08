@@ -1,49 +1,23 @@
--- Layer: presentation
--- The tooltip checks (Holger, 7 Dec 2026: "the selftest doesnt test hover content"): PR.MouseSweep (Mouse.lua) hovers
+-- Layer: tools
+-- The tooltip checks (Holger, 7 Dec 2026: "the selftest doesnt test hover content"): Tests.MouseSweep (Mouse.lua) hovers
 -- every place that takes the mouse; once a tooltip shows, these check how it is drawn and whether it says what the
 -- window beside it shows. One copy for `/allset selftest` in the game and for the visual tests in the fake client.
 --
 -- Drawn (every tooltip): its texts and drawings inside the screen, no line cut short, a line's two halves apart, no text over another text,
--- AllSet's drawings in it (the scales, PR.TooltipOverlay) inside it and over no text, and clear of what it describes.
+-- AllSet's drawings in it (the scales AllSet draws) inside it and over no text, and clear of what it describes.
 -- Agrees (the details panel's rows): the tooltip against what the panel draws, the row hovered and the other rows, and
 -- its own sums; never against the code that builds it. Reads what is drawn only: no cache, no rules.
 local _, ns = ...
-local PR = ns.PR
+local Tests = ns.Tests
+local Checks, Places, Text = AllSet.Checks, AllSet.Places, AllSet.Text
 
-local function Plain(t) return t and PR.PlainText(t) or "" end
+local function Plain(t) return t and Text.PlainText(t) or "" end
 local function Shown(o) return o and (not o.IsShown or o:IsShown()) end
 local function Overlap(a, b, slack)
     return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
 end
 local function Inside(a, b, slack)
     return a[1] >= b[1] - slack and a[2] >= b[2] - slack and a[3] <= b[3] + slack and a[4] <= b[4] + slack
-end
-
--- The colour a text is drawn in: its first colour code ("|cffff4d4d"), else the font string's own (r, g, b)
-function PR.TextColor(text, r, g, b)
-    local hex = text and not PR.Secret(text) and text:match("^|c%x%x(%x%x%x%x%x%x)")
-    if hex then
-        return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
-    end
-    if r == nil or PR.Secret(r) then return nil end
-    return { r, g, b }
-end
-
--- The tooltip's lines as drawn: { left, right (nil on a single line), lc, rc (colours), lfs, rfs (the font strings) }
-function PR.TooltipLines()
-    local out = {}
-    local n = GameTooltip and GameTooltip.NumLines and GameTooltip:NumLines() or 0
-    for i = 1, n do
-        local L, R = _G["GameTooltipTextLeft" .. i], _G["GameTooltipTextRight" .. i]
-        local lt = L and L.GetText and L:GetText()
-        local rt = R and Shown(R) and R.GetText and R:GetText()
-        if PR.Secret(lt) then lt = nil end
-        if PR.Secret(rt) or rt == "" then rt = nil end
-        local lc = L and L.GetTextColor and PR.TextColor(lt, L:GetTextColor())
-        local rc = rt and R.GetTextColor and PR.TextColor(rt, R:GetTextColor()) or nil
-        out[i] = { left = Plain(lt), right = rt and Plain(rt) or nil, lfs = L, rfs = rt and R or nil, lc = lc, rc = rc }
-    end
-    return out
 end
 
 -- Which side a rect leaves the screen by
@@ -56,7 +30,7 @@ local function Sides(r, s)
     return table.concat(out, ", ")
 end
 
--- Every region of AllSet's drawings in the tooltip (the frames PR.TooltipOverlay made, shown)
+-- Every region of AllSet's drawings in the tooltip (the frames AllSet made for it, shown)
 local function Drawings(out)
     if not (GameTooltip and GameTooltip.GetChildren) then return out end
     for i = 1, select("#", GameTooltip:GetChildren()) do
@@ -71,44 +45,10 @@ local function Drawings(out)
     return out
 end
 
--- Where a line's text is drawn: its font string's rect cut to the text's own width. The game gives a wrapped line's font
--- string the widest room it may have, and sizes the tooltip to the text, so the font string can stand wider than the
--- tooltip with every letter inside it (Holger's run on 189-alpha, 7 Dec 2026: the long description lines of spell and
--- item tooltips "stuck out" by the frame, the text didn't). The text is what a player sees, so it is what is checked.
-local function TextRect(fs, r)
-    local w = fs.GetStringWidth and fs:GetStringWidth()
-    if not w or PR.Secret(w) or w <= 0 or w >= r[3] - r[1] then return r end
-    if fs.GetJustifyH and fs:GetJustifyH() == "RIGHT" then return { r[3] - w, r[2], r[3], r[4] } end
-    return { r[1], r[2], r[1] + w, r[4] }
-end
-
--- Makes the game's tooltip as wide as its text (Holger's run on 194-alpha, 7 Dec 2026: on a spell or item tooltip the
--- game's own box came out 3 to 8 px narrower than its wrapped lines, text 774 to 921 in a box 767 to 918, the same size
--- again on every try). Measures the lines once the tooltip is shown; a line past the right edge widens the box by that
--- and the room the line keeps on the left, and the tooltip is shown again. A tooltip that already holds its text is left.
-function PR.FitTooltip()
-    local T = GameTooltip and PR.ScreenRect(GameTooltip)
-    if not (T and GameTooltip.SetMinimumWidth) then return end
-    local over, pad = 0, 0
-    for _, ln in ipairs(PR.TooltipLines()) do
-        local fs = ln.lfs
-        local r = fs and Shown(fs) and ln.left ~= "" and PR.ScreenRect(fs)
-        if r then
-            r = TextRect(fs, r)
-            if r[3] - T[3] > over then over, pad = r[3] - T[3], math.max(0, r[1] - T[1]) end
-        end
-    end
-    if over <= 0 then return end
-    local scale = GameTooltip.GetEffectiveScale and GameTooltip:GetEffectiveScale() or 1
-    if scale <= 0 then return end
-    GameTooltip:SetMinimumWidth(GameTooltip:GetWidth() + (over + pad) / scale)
-    GameTooltip:Show()
-end
-
 -- How the tooltip shown now is drawn: nil when the game gives no place for it (nothing to measure), else a list of
 -- faults (empty when it is drawn right). owner: the frame hovered; name: what a player calls it.
-function PR.TooltipDrawFaults(owner, name)
-    local Rect = PR.ScreenRect
+function Tests.TooltipDrawFaults(owner, name)
+    local Rect = Places.ScreenRect
     local T = GameTooltip and Rect(GameTooltip)
     if not T then return nil end
     local faults = {}
@@ -124,13 +64,13 @@ function PR.TooltipDrawFaults(owner, name)
         end
     end
     local texts = {}
-    for _, ln in ipairs(PR.TooltipLines()) do
+    for _, ln in ipairs(Places.TooltipLines()) do
         local halves = {}
         for _, h in ipairs({ { ln.lfs, ln.left }, { ln.rfs, ln.right } }) do
             local fs, text = h[1], h[2]
             if fs and text and text:find("%S") and Shown(fs) then
                 local frame = Rect(fs)
-                local r = frame and TextRect(fs, frame)
+                local r = frame and Places.TooltipTextRect(fs, frame)
                 if fs.IsTruncated and fs:IsTruncated() then Fault(("cut short, \"%s\""):format(text)) end
                 if r then
                     OnScreen(r, ("\"%s\""):format(text))
@@ -173,11 +113,11 @@ end
 -- ----------------------------------------------------------------------------------------------------------------------
 -- Agrees: the tooltip against the window it belongs to
 
--- A colour as the grade it shows: the panel's bars (PR.GRADE_BAR) and texts (PR.GRADE_TEXT); nil for any other colour
+-- A colour as the grade it shows: the panel's bars (Checks.GRADE_BAR) and texts (Checks.GRADE_TEXT); nil for any other colour
 -- (white, grey: no grade)
-function PR.GradeOfColor(c)
+function Tests.GradeOfColor(c)
     if not c then return nil end
-    for _, set in ipairs({ PR.GRADE_BAR or {}, PR.GRADE_TEXT or {} }) do
+    for _, set in ipairs({ Checks.GRADE_BAR or {}, Checks.GRADE_TEXT or {} }) do
         for grade, g in pairs(set) do
             if math.abs(c[1] - g[1]) < 0.03 and math.abs(c[2] - g[2]) < 0.03 and math.abs(c[3] - g[3]) < 0.03 then
                 return grade
@@ -185,7 +125,7 @@ function PR.GradeOfColor(c)
         end
     end
 end
-local GradeOf = PR.GradeOfColor
+local GradeOf = Tests.GradeOfColor
 local GRADE_WORD = { good = "green", warn = "yellow", bad = "red" }
 local function Word(grade) return GRADE_WORD[grade] or "not coloured" end
 
@@ -206,14 +146,14 @@ end
 local agree = {}
 -- The readiness phrase's tooltip (Holger, 7 Dec 2026, the case that started these checks: Buff food and Healing
 -- potions red on the panel, missing from the hover): the phrase as its title, the score in the phrase's colour; under
--- it, after an empty line and the heading (PR.READINESS_TIP.heading), every row the panel draws yellow or red, by its
--- key (or the hover's longer label for it, PR.READINESS_TIP.labels), with its value as the panel shows it and in its
+-- it, after an empty line and the heading (Checks.READINESS_TIP.heading), every row the panel draws yellow or red, by its
+-- key (or the hover's longer label for it, Checks.READINESS_TIP.labels), with its value as the panel shows it and in its
 -- colour, and nothing else. Since Holger's pick B (7 Dec 2026) in two blocks: every red row under the reasons heading
--- (PR.READINESS_TIP.reasons), weight or not, and the orange ones under the heading; an orange row whose check counts
--- for nothing (weight 0 in PR.CHECKS: Framerate and Network) is not listed. Listed without a row: Pawn upgrades and the
+-- (Checks.READINESS_TIP.reasons), weight or not, and the orange ones under the heading; an orange row whose check counts
+-- for nothing (weight 0 in Checks.CHECKS: Framerate and Network) is not listed. Listed without a row: Pawn upgrades and the
 -- paper doll's items ("Equipment", the slots' names, Checks.lua).
 local function Weightless(key)
-    for _, c in ipairs(PR.CHECKS or {}) do if c.key == key and c.weight == 0 then return true end end
+    for _, c in ipairs(Checks.CHECKS or {}) do if c.key == key and c.weight == 0 then return true end end
     return false
 end
 function agree.readiness(ctx, Fault)
@@ -226,10 +166,10 @@ function agree.readiness(ctx, Fault)
     if ctx.row and GradeOf(s.rc) ~= GradeOf(ctx.row.color) then
         Fault(("the score is %s, the phrase \"%s\" %s"):format(Word(GradeOf(s.rc)), ctx.row.text, Word(GradeOf(ctx.row.color))))
     end
-    local tip = PR.READINESS_TIP or {}
+    local tip = Checks.READINESS_TIP or {}
     local keyOf = {}            -- a hover label back to its panel row's key
     for id, label in pairs(tip.labels or {}) do
-        local c = PR.Check and PR.Check(id)
+        local c = Checks.Check and Checks.Check(id)
         if c and c.key then keyOf[label] = c.key end
     end
     local listed = {}
@@ -271,11 +211,11 @@ function agree.readiness(ctx, Fault)
             end
         end
     end
-    local items = PR.Check and PR.Check("items")
+    local items = Checks.Check and Checks.Check("items")
     for key, l in pairs(listed) do
         if not l.row and items and key == items.key then l.row = true end    -- the paper doll's slots: no row
     end
-    local pawn = PR.Check and PR.Check("pawn")
+    local pawn = Checks.Check and Checks.Check("pawn")
     for key, l in pairs(listed) do
         if not l.row and not (pawn and key == pawn.key) then
             Fault(("\"%s\" is in it but not a row on the panel"):format(l.text))
@@ -370,14 +310,14 @@ function agree.slot(ctx, Fault)
     end
 end
 
--- The tooltip shown now against its window: ctx = { kind, lines (PR.TooltipLines), row (the row hovered, as drawn:
+-- The tooltip shown now against its window: ctx = { kind, lines (Places.TooltipLines), row (the row hovered, as drawn:
 -- key, text, color), rows (every row of the window, as drawn), fill, fillColor (a slot's bar), name (what to call it,
 -- else name) }. Returns how many
 -- checks ran (0 for a kind without any) and adds each fault to faults, named after name.
-function PR.TooltipAgreeFaults(ctx, name, faults)
+function Tests.TooltipAgreeFaults(ctx, name, faults)
     local fn = ctx and agree[ctx.kind or ""]
     if not fn then return 0 end
-    ctx.lines = ctx.lines or PR.TooltipLines()
+    ctx.lines = ctx.lines or Places.TooltipLines()
     name = ctx.name or name
     fn(ctx, function(text) faults[#faults + 1] = ("%s tooltip: %s"):format(name, text) end)
     return 1

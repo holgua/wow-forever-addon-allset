@@ -1,5 +1,5 @@
 -- Layer: tools
--- AllSet: the character fingerprint (not a row's fingerprint, PR.Fingerprint in Items.lua), what `/allset selftest`
+-- AllSet: the character fingerprint (not a row's fingerprint, the one in Items.lua), what `/allset selftest`
 -- saves next to its sync report (Holger, 7 Dec 2026: "add all kinds of character fingerprint data to the selftest
 -- output"). Everything this client's cache holds about each player, every value whole, so a run pasted from a real
 -- group rebuilds those players in the tests (tests/harness.py: character_member, load_character). Facts only, on no
@@ -9,9 +9,10 @@
 --   Character/<name>/<key> = {source="network", value=..., fp="...", heard="...", unknown="api"}
 -- Each value is one Lua table literal on one line: strings quoted with their line breaks and control characters
 -- escaped, numbers exact, keys sorted; a value Lua can't write (a function, a cycle) is nil. A field the entry doesn't
--- hold is left out. Times aren't in it: the sync report has the ages. Reads the cache without counting (PR.Uncounted).
+-- hold is left out. Times aren't in it: the sync report has the ages. Reads the cache without counting (Players.Uncounted).
 local _, ns = ...
-local PR = ns.PR
+local Tests = ns.Tests
+local Players, Session = AllSet.Players, AllSet.Session
 
 local ESCAPE = { ["\\"] = "\\\\", ['"'] = '\\"', ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 local function Quote(s)
@@ -80,7 +81,7 @@ Write = function(v, out, seen)
 end
 
 -- Any value as one line of Lua that reads back to the same value
-function PR.Literal(v)
+function Tests.Literal(v)
     local out = {}
     Write(v, out, {})
     return table.concat(out)
@@ -88,26 +89,26 @@ end
 
 local ENTRY = { "source", "value", "fp", "heard", "unknown" }
 local function Name(guid)
-    local e = PR.Peek(guid, "game.displayName") or PR.Peek(guid, "game.name")
+    local e = Players.Peek(guid, "game.displayName") or Players.Peek(guid, "game.name")
     return e and e.value or guid
 end
 
--- The character fingerprint: a new list of lines, every player the cache holds in the sync report's order (PR.ReportPlayers)
-function PR.CharacterFingerprint()
+-- The character fingerprint: a new list of lines, every player the cache holds in the sync report's order (Tests.ReportPlayers)
+function Tests.CharacterFingerprint()
     local lines = {}
-    PR.Uncounted(function()
-        for _, guid in ipairs(PR.ReportPlayers()) do
+    Players.Uncounted(function()
+        for _, guid in ipairs(Tests.ReportPlayers()) do
             local name = Name(guid)
-            lines[#lines + 1] = ("Character/%s = %s"):format(name, PR.Literal({ guid = guid, you = guid == PR.myGUID }))
+            lines[#lines + 1] = ("Character/%s = %s"):format(name, Tests.Literal({ guid = guid, you = guid == Session.myGUID }))
             local keys = {}
-            for key, e in PR.EachEntry(guid) do
+            for key, e in Players.EachEntry(guid) do
                 if e.source or e.heard then keys[#keys + 1] = key end
             end
             table.sort(keys)
             for _, key in ipairs(keys) do
-                local e, entry = PR.Peek(guid, key), {}
+                local e, entry = Players.Peek(guid, key), {}
                 for _, f in ipairs(ENTRY) do entry[f] = e[f] end
-                lines[#lines + 1] = ("Character/%s/%s = %s"):format(name, key, PR.Literal(entry))
+                lines[#lines + 1] = ("Character/%s/%s = %s"):format(name, key, Tests.Literal(entry))
             end
         end
     end)

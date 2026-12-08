@@ -186,7 +186,7 @@ g_de.PR.RefreshOwnRows("food")
 check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "0,8,2,0",
       "German client at level 10: Zähes Brot is plain food, frisches Wasser a drink, Schwacher Heiltrank a health "
       "potion, a Healthstone filed as a potion none (by its item ID, whatever its German name): %r" % own_food_counts(w_de.clients["Cira Moonwhisper"]))
-check(sorted(k for k, _ in w_de.g("Cira Moonwhisper").AllSet.HEALTHSTONES.items()) ==
+check(sorted(k for k, _ in w_de.g("Cira Moonwhisper").PR.HEALTHSTONES.items()) ==
       [5509, 5510, 5511, 5512, 9421, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013],
       "Healthstones: every rank and both Improved Healthstone versions, by item ID")
 g_de.UnitLevel = _lvl(45)
@@ -237,7 +237,7 @@ check(not g_mp.PR.FoodPending(), "an item whose text never comes is given up aft
 w_mp.run(120)
 check(not g_mp.PR.FoodPending(), "and nothing is read again for it afterwards")
 g_mp.ITEM_DB[3770].noUse = None
-_de_words = w_de.clients["Cira Moonwhisper"].eval("AllSet.TOOLTIP_WORDS.deDE.wellFed")
+_de_words = w_de.clients["Cira Moonwhisper"].eval("PR.TOOLTIP_WORDS.deDE.wellFed")
 check(not g_de.string.find("ein sattel aus leder", _de_words) and g_de.string.find("werdet ihr satt und", _de_words),
       "German buff food: \"satt\" as a whole word, not inside \"Sattel\"")
 
@@ -270,7 +270,7 @@ check(V(w42.open(LEAD, "Borin Stonehand"), "Consumables/Buff food") == "Unknown,
       and V(w42.open(LEAD, "Cira Moonwhisper"), "Consumables/Buff food") == "Unknown, the game didn't say",
       "no tooltip API, or a client not in English or German: Unknown")
 w43 = World(party()[:3])
-w43.clients["Borin Stonehand"].execute("for i = #AllSet.ITEMS, 1, -1 do if AllSet.ITEMS[i].name == 'food' then table.remove(AllSet.ITEMS, i) end end; AllSet.IndexItems()")
+w43.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'food' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w43.check(LEAD)
 w43.open(LEAD, "Borin Stonehand")
 check(w43.details(LEAD)["rows"].get("Consumables/Buff food") == "Unknown, older AllSet",
@@ -293,7 +293,7 @@ _pet_rows = [wire(m)[1]["value"] for _, m, _ in w44.sent if is_kind(m, "I", "pet
 check(_pet_rows == ["40_7:20,25:5,45:8"],
       "pet food: the row once: the pet's level, then each item level with its count, sorted: %r" % _pet_rows)
 _cl44 = w44.clients[LEAD]
-_lead_pet = lambda: _cl44.eval("AllSet.PetFoodCount")(_cl44.eval("AllSet.Row")(w44.guid("Dax Ironfoot"), "petFood"))
+_lead_pet = lambda: _cl44.eval("PR.PetFoodCount")(_cl44.eval("PR.Row")(w44.guid("Dax Ironfoot"), "petFood"))
 check(_lead_pet() == 13, "pet food: the leader's rules count 13, item level 7 is more than 20 below the pet's 40 (%r)"
       % _lead_pet())
 o = w44.open(LEAD, "Dax Ironfoot")
@@ -319,7 +319,7 @@ check(V(w44.open(LEAD, "Dax Ironfoot"), "Consumables/Pet food") == "No pet out" 
 w44.now += 40; w44.run(0)
 gd44.PET = w44.clients["Dax Ironfoot"].table_from({"level": 40, "diet": w44.clients["Dax Ironfoot"].table_from(["Bread"])})
 w44.fire("Dax Ironfoot", "UNIT_PET", "player"); w44.run(2)
-_own_pet = lambda: w44.clients["Dax Ironfoot"].eval("AllSet.PetFoodCount(AllSet.DecodePetFood(AllSet.OwnRow('petFood').value))")
+_own_pet = lambda: w44.clients["Dax Ironfoot"].eval("PR.PetFoodCount(PR.DecodePetFood(PR.OwnRow('petFood').value))")
 check(gd44.PR.OwnRow("petFood").value == "40_25:10" and _own_pet() == 10,
       "a new pet with another diet: bread counts now (%s)" % gd44.PR.OwnRow("petFood").value)
 # The pet levels up past the cornbread
@@ -396,7 +396,7 @@ start = len(ws.sent)
 ws.fire("Borin Stonehand", "PLAYER_REGEN_DISABLED")
 ws.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); ws.run(40)
 _sent = [m for s_, m, _ in ws.sent[start:] if s_ == "Borin Stonehand" and ("secret" in m or "?s" in m)]
-check(_sent == [] and not ws.clients["Borin Stonehand"].eval("AllSet.OwnRowsHeld()"),
+check(_sent == [] and not ws.clients["Borin Stonehand"].eval("PR.OwnRowsHeld()"),
       "secret: a hidden level neither sends the food row as unknown nor holds it", _sent)
 check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the leader gets the new row during the fight",
       food_counts(ws, LEAD, "Borin Stonehand"))
@@ -407,7 +407,7 @@ ws.clients["Borin Stonehand"].execute("UnitLevel = SAVED_LEVEL; UnitHealthMax = 
 # window alone: a level 31 Druid's 9 Healing Potions counted as none). Each player's AllSet now sends its own, inline
 # (the maxima row), and the leader's rules count a potion by the share it restores of that.
 _mx = World(party()[:2]).clients[LEAD]
-_mxd = _mx.eval("""function(v) local r = AllSet.DecodeMaxima(v) return (r.known and "y" or "n") .. "," ..
+_mxd = _mx.eval("""function(v) local r = PR.DecodeMaxima(v) return (r.known and "y" or "n") .. "," ..
     tostring(r.health) .. "," .. tostring(r.mana) end""")
 check([_mxd(v) for v in ("cs_0", "q4_rs", "unknown", "_0", "0_0", None)]
       == ["y,460,nil", "y,940,1000", "n,nil,nil", "n,nil,nil", "n,nil,nil", "n,nil,nil"],

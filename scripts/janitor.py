@@ -144,7 +144,7 @@ def areas():
            ("rules", by.get("rules", [])),
            ("details panel", panels),
            ("other screens", small),
-           ("wiring and self test", by.get("wiring", []) + by.get("tools", [])),
+           ("wiring and self test", by.get("wiring", []) + by.get("interface", []) + by.get("tools", [])),
            ("tests A", tests[:half]),
            ("tests B", tests[half:])]
     return [(n, fs) for n, fs in out if fs]

@@ -15,7 +15,6 @@ wd.slash(LEAD, ""); wd.run(4)
 
 FUZZ = r"""
 local seeds = SEEDS_ARG
-local PR = AllSet
 local ALPHABET = "0123456789abcdefxz?-_,:;/=.>!|LOVMDBE "
 local rng = 12345
 local function R(n) rng = (rng * 1103515245 + 12345) % 2147483648; return rng % n + 1 end

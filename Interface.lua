@@ -1,0 +1,71 @@
+-- Layer: interface
+-- AllSet's interface (Holger, 8 Dec 2026: "AllSet exposes information generically through a defined interface, an
+-- API, if you will"): the only global AllSet makes for other code, `_G.AllSet`; PR stays private to AllSet's files.
+-- It offers what AllSet has, by group, never who asks: its version, the session, the players as the cache holds them,
+-- the checks, the network, the windows, the places that take the mouse, the performance report and static data.
+--
+-- Each group is a list of names, forwarded to PR at the moment one is looked up (re-exports, Holger, 8 Dec 2026: "simply
+-- forwarding ... to the right location (pointers)"): nothing is copied, so a value that changes while playing (a window
+-- made on first use, the last check, the network counts) is never stale. A name not on a group's list gives nil;
+-- writing into the interface is refused. Loaded after every other file of AllSet, so it may read every layer.
+-- The interface is the one place in AllSet that may hold names AllSet itself doesn't use (tests/areas/layers.py).
+local _, ns = ...
+local PR = ns.PR
+
+local function Refuse(_, key) error(("AllSet's interface is read only (%s)"):format(tostring(key)), 2) end
+
+-- A group: a lookup of a listed name answers PR's value of that moment
+local function Group(names)
+    local listed = {}
+    for _, n in ipairs(names) do listed[n] = true end
+    return setmetatable({}, {
+        __index = function(_, key) if listed[key] then return PR[key] end end,
+        __newindex = Refuse,
+        __metatable = names,        -- getmetatable() gives the group's names (the tests list them)
+    })
+end
+
+local groups = {
+    -- The helpers: a text without colour codes, a line in chat, a secret value (unknown)
+    Text = Group({ "PlainText", "Print", "Secret" }),
+    -- This session: who you are, whether you checked, the check running and the last one, combat, the game's
+    -- restricted content, the roster, the group's chat channel, the saved settings
+    Session = Group({ "myGUID", "hasChecked", "check", "last", "inCombat", "lockdownAt", "StartCheck", "RefreshSelf",
+                      "Roster", "GroupChannel", "Setting" }),
+    -- Every player's values as the cache holds them
+    Players = Group({ "EachPlayer", "HasPlayer", "Get", "Row", "RowStatus", "Peek", "EachEntry", "Uncounted", "Gear",
+                      "SlotName", "cacheReads", "cacheWrites", "lastWriteAt", "lastWriteGUID", "lastWriteKey" }),
+    -- The checks and readiness as the panel shows them, and the colours of the grades
+    Checks = Group({ "State", "Look", "Check", "CHECKS", "WeaponSkillCounts", "READINESS_TIP", "GRADE_BAR", "GRADE_TEXT",
+                     "BadgeTooltipLines" }),
+    -- The group table on the wire: the send queue and its allowance, rows on their way, asks, watch leases, the counts
+    Network = Group({ "Allowance", "EachRowArriving", "NetLoad", "NetSeconds", "PartsArriving", "QueueOldest",
+                      "QueueSize", "QueuedKinds", "net", "AskOnDemand", "AskState", "SyncRecord", "WatchLeases",
+                      "MESSAGE_BY_TYPE" }),
+    -- AllSet's windows and buttons: open, close, refresh, the frame (made on first use)
+    Windows = Group({ "ShowOwnDetailsPanel", "ShowDetailsPanel", "HideDetailsPanel", "RefreshDetailsPanel",
+                      "detailsPanel", "ToggleBagWindow", "bagWindow", "ToggleTalentWindow", "talentWindow",
+                      "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
+                      "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
+                      "RefreshSpellIcons", "RefreshTalentNames" }),
+    -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
+    -- game's tooltip as drawn
+    Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "ScreenRect", "TooltipLines", "TooltipTextRect" }),
+    -- This client's framerate and latency
+    Performance = Group({ "PerfReport" }),
+    -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, the game's slot frames
+    Data = Group({ "ITEMS", "UNKNOWN_WHY", "EQUIPMENT_SLOTS", "REAGENTS", "GAME_SLOT", "GEAR_SLOT_ATLAS" }),
+}
+
+local groupNames = { "Version" }
+for name in pairs(groups) do groupNames[#groupNames + 1] = name end
+table.sort(groupNames)
+
+_G.AllSet = setmetatable({}, {
+    __index = function(_, key)
+        if key == "Version" then return PR.VERSION end
+        return groups[key]
+    end,
+    __newindex = Refuse,
+    __metatable = groupNames,       -- getmetatable() gives the version and the groups' names
+})
