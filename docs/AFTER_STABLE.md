@@ -12,3 +12,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Improve the chat messages.
 - [ ] The deploy skill blurs out player names in gallery screenshots.
 - [ ] Make the deploy skill run entirely unattended.
+- [ ] Monitoring.
