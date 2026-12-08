@@ -224,6 +224,22 @@ check(row9 and row9.byName[LONG[5].lower()] == "L", "parts: a part that doesn't 
 ga9.FIRE("CHAT_MSG_ADDON", "AllSet", old[0], "WHISPER", BORIN)          # a stray part of the old version, late
 c9.run(31)
 check(ga9.PR.RowsArriving() == 0, "parts: a row that stops arriving is forgotten after 30 s")
+# A row that goes back to a value it had before (an item put on and taken off again; Holger, 8 Dec 2026): its
+# fingerprint was announced before, but now it is the newest, so it is taken, not dropped as an older one
+for a in gb9.ADDONS.values():
+    if a.folder == LONG[3]:
+        a.state = "loaded"
+gb9.PR.RefreshOwnRows("addons"); gb9.PR.StoreOwnRows()
+check(list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values()) == old,
+      "back again: the row is the one of two changes ago, its fingerprint too")
+ga9.PR.OnFingerprints(c9.guid(BORIN), ga9.PR.DecodeFingerprints(gb9.PR.OwnFingerprints()), True)   # the F message
+for msg in old:
+    ga9.FIRE("CHAT_MSG_ADDON", "AllSet", msg, "WHISPER", BORIN)
+row9 = ga9.PR.Row(c9.guid(BORIN), "addons")
+check(mismatches(c9, LEAD) == [] and ga9.PR.RowStatus(c9.guid(BORIN), "addons") == "here"
+      and row9.byName[LONG[3].lower()] == "L",
+      "back again: the row with a fingerprint announced before is taken once it is the newest %r"
+      % mismatches(c9, LEAD))
 
 # C10. Fingerprint collisions. Two values with the same fingerprint would hide a change for good, so the fingerprint has
 # 36 bits and every small change to a row (a count or durability point up or down, one add-on's state) gives a new one.

@@ -7,6 +7,7 @@
 # "World of Warcraft" folder:
 #   WOW_DIR="$HOME/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft" bash install-allset-linux.sh
 # ALLSET_FORCE=1 reinstalls even when the newest version is already installed.
+# It also turns on automatic updates (systemd user units): "bash install-allset-linux.sh off" turns them off, "on" on.
 # Started with "sh install-allset-linux.sh" (dash on Mint and Ubuntu): run it again with bash.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
@@ -102,7 +103,7 @@ fi
 # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
 # so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
 # can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
-SCRIPT_VERSION=5
+SCRIPT_VERSION=6
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh"
 [ -n "$DOWNLOADER" ] || fail "Needs curl or wget to download AllSet. Install one (sudo apt install curl) and run again. Nothing was changed."
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
@@ -134,6 +135,98 @@ if [ -n "$latest_version" ] && [ "$latest_version" -gt "$SCRIPT_VERSION" ]; then
   exit 1
 fi
 shopt -s nullglob
+
+# Automatic updates (Holger, 8 Dec 2026: "A2"): after a tester runs this script once, a copy of it runs by itself when
+# they sign in to the computer and a minute after the game saves its settings (logout, /reload, quit): a systemd user
+# service and a path unit watching the saved-settings folders, nothing running in between. "off" turns it off and
+# remembers that; "on" turns it on again.
+AUTO_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/AllSet"
+AUTO_COPY="$AUTO_DIR/install-allset-linux.sh"
+AUTO_OFF="$AUTO_DIR/automatic-updates-off"
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+UNIT=allset-update
+SYSTEMCTL="${ALLSET_SYSTEMCTL:-systemctl}"   # the tests use a stand-in that only logs
+auto_mode="${1:-}"
+case "$auto_mode" in on|off|"") ;; *) fail "Unknown option: $auto_mode. Use on or off (automatic updates), or nothing." ;; esac
+[ -n "$auto_mode" ] || [ "${ALLSET_AUTO:-}" != off ] || auto_mode=off
+
+auto_remove() {
+  "$SYSTEMCTL" --user disable --now "$UNIT.path" "$UNIT.service" >/dev/null 2>&1 || true
+  rm -f "$UNIT_DIR/$UNIT.path" "$UNIT_DIR/$UNIT.service" "$AUTO_COPY"
+  "$SYSTEMCTL" --user daemon-reload >/dev/null 2>&1 || true
+}
+if [ "$auto_mode" = off ]; then
+  auto_remove
+  mkdir -p "$AUTO_DIR" && : > "$AUTO_OFF"
+  echo "Automatic updates are off. To turn them on again: bash \"$0\" on"
+  exit 0
+fi
+[ "$auto_mode" != on ] || rm -f "$AUTO_OFF"
+
+# A path inside a systemd unit: % is a specifier, so %%.
+unit_path() { printf '%s' "${1//%/%%}"; }
+unit_quoted() { local p; p=$(unit_path "$1"); p=${p//\\/\\\\}; printf '"%s"' "${p//\"/\\\"}"; }
+
+# Writes the units and starts watching. Run at the end of a run by hand; a run the units started leaves them as they are.
+auto_setup() {
+  [ -z "${ALLSET_AUTO_RUN:-}" ] || return 0
+  if [ -e "$AUTO_OFF" ]; then echo "Automatic updates are off. To turn them on: bash \"$0\" on"; return 0; fi
+  local self="${BASH_SOURCE[0]:-}" forever="$WOW_DIR/_forever_" watch=() d
+  if ! "$SYSTEMCTL" --user show-environment >/dev/null 2>&1; then
+    echo "Note: Automatic updates need systemd, which this system doesn't run for you. Run this script again for each new version."
+    return 0
+  fi
+  [ -n "$self" ] && [ -f "$self" ] || return 0
+  mkdir -p "$AUTO_DIR" "$UNIT_DIR" 2>/dev/null || { echo "Note: Couldn't turn on automatic updates (no permission to write to $AUTO_DIR)."; return 0; }
+  if ! [ "$self" -ef "$AUTO_COPY" ]; then cp "$self" "$AUTO_COPY.new" && mv -f "$AUTO_COPY.new" "$AUTO_COPY" || return 0; fi
+  # The game writes each account's saved settings into WTF/Account/<account>/SavedVariables when you log out, /reload
+  # or quit. Not recursive, so the folders that are there now, and WTF and WTF/Account for a first login.
+  for d in "$forever/WTF" "$forever/WTF/Account" "$forever"/WTF/Account/*/SavedVariables; do
+    [ -d "$d" ] && watch+=("PathChanged=$(unit_path "$d")")
+  done
+  [ ${#watch[@]} -gt 0 ] || watch=("PathChanged=$(unit_path "$forever/WTF")")
+  cat > "$UNIT_DIR/$UNIT.service" <<UNIT_EOF
+# Written by AllSet's install script: keeps AllSet up to date. Turn off with: bash $AUTO_COPY off
+[Unit]
+Description=Keep the AllSet add-on up to date
+
+[Service]
+Type=oneshot
+TimeoutStartSec=20min
+Environment=ALLSET_AUTO_RUN=1
+Environment=$(unit_quoted "WOW_DIR=$WOW_DIR")
+ExecStart=/bin/bash $(unit_quoted "$AUTO_COPY")
+
+[Install]
+WantedBy=default.target
+UNIT_EOF
+  { echo "# Written by AllSet's install script: updates AllSet after WoW Forever saves its settings."
+    echo "[Path]"
+    printf '%s\n' "${watch[@]}"
+    echo "Unit=$UNIT.service"
+    echo
+    echo "[Install]"
+    echo "WantedBy=default.target"
+  } > "$UNIT_DIR/$UNIT.path"
+  if "$SYSTEMCTL" --user daemon-reload >/dev/null 2>&1 && "$SYSTEMCTL" --user enable "$UNIT.service" >/dev/null 2>&1 \
+     && "$SYSTEMCTL" --user enable "$UNIT.path" >/dev/null 2>&1 && "$SYSTEMCTL" --user restart "$UNIT.path" >/dev/null 2>&1; then
+    echo "Automatic updates are on: AllSet updates itself when you sign in to your computer and a minute after you log out of WoW or type /reload. To turn them off: bash \"$0\" off"
+  else
+    echo "Note: Couldn't turn on automatic updates (systemd refused). Run this script again for each new version."
+  fi
+}
+
+# A run the units started: wait a minute (the game may still be saving or loading a /reload; the network may not be
+# up yet just after signing in), then install, trying again twice when GitHub can't be reached.
+if [ -n "${ALLSET_AUTO_RUN:-}" ] && [ -z "${ALLSET_AUTO_TRY:-}" ]; then
+  echo "$(date '+%Y-%m-%d %H:%M') Checking for a new AllSet version"
+  for try in 1 2 3; do
+    sleep "${ALLSET_AUTO_DELAY:-60}"
+    code=0; ALLSET_AUTO_TRY=$try bash "${BASH_SOURCE[0]}" || code=$?
+    [ "$code" -eq 3 ] || exit "$code"
+  done
+  exit 3
+fi
 
 REPO="holgua/wow-forever-addon-allset"
 GAME_PROCESS="wow.*\.exe"
@@ -224,7 +317,7 @@ if [ -n "${ALLSET_TAGS_FILE:-}" ]; then
   status=200
 else
   status=$(fetch "$tags_url" "$tmp/tags.json" 60 "" "$auth") \
-    || { rm -rf "$tmp"; fail "Couldn't reach GitHub to look for the newest version. Check your internet connection and try again."; }
+    || { rm -rf "$tmp"; echo "Error: Couldn't reach GitHub to look for the newest version. Check your internet connection and try again." >&2; exit 3; }
 fi
 case "$status" in
   200) ;;
@@ -252,6 +345,7 @@ for v in $versions; do
   # 198-beta and 198 are 198-alpha promoted, the same add-on: nothing to install
   if [ -n "$old_version" ] && [ "${old_version%%-*}" = "${v%%-*}" ] && [ -z "${ALLSET_FORCE:-}" ]; then
     echo "AllSet $old_version is already installed and up to date."
+    auto_setup
     exit 0
   fi
   url="https://github.com/$REPO/releases/download/$v/AllSet-$v-forever.zip"
@@ -300,3 +394,4 @@ if [ -n "$old_version" ]; then
 else
   echo "Installed AllSet $new_version in $TARGET"
 fi
+auto_setup

@@ -14,7 +14,17 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 scripts="$work/Holger's Down loads"
 mkdir -p "$scripts" "$work/elsewhere"
 cp "$src" "$scripts/install.sh"
-run() { (cd "$work/elsewhere" && bash "$scripts/install.sh") > "$work/out.txt" 2>&1; code=$?; cat "$work/out.txt"; return $code; }
+run() { (cd "$work/elsewhere" && bash "$scripts/install.sh" "$@") > "$work/out.txt" 2>&1; code=$?; cat "$work/out.txt"; return $code; }
+
+# Automatic updates (systemd on Linux, launchd on macOS) go into a home folder of the test's own, and the service
+# managers are stand-ins that log what they were asked: no run touches this machine's own services.
+export HOME="$work/userhome"
+mkdir -p "$HOME"
+unset XDG_DATA_HOME XDG_CONFIG_HOME
+mkdir -p "$work/bin"
+printf '#!/bin/bash\necho "$*" >> "%s"\n[ -z "${ALLSET_TEST_NO_SYSTEMD:-}" ]\n' "$work/services.log" > "$work/bin/services"
+chmod +x "$work/bin/services"
+export ALLSET_SYSTEMCTL="$work/bin/services" ALLSET_LAUNCHCTL="$work/bin/services"
 out_has() { grep -q "$1" "$work/out.txt"; }
 
 export WOW_DIR="$work/World of Warcraft"
@@ -218,6 +228,73 @@ case "$src" in *linux*)
   [ $code -ne 0 ] && out_has "more than one place" && pass "two prefixes: asks which one" || fail "two prefixes: asks which one"
   rm -rf "$home" "$work/second drive" ;;
 esac
+
+
+# Automatic updates (Holger, 8 Dec 2026): a run by hand leaves a copy of the script and the units (systemd) or agent
+# (launchd) that run it at sign-in and when the game writes its saved settings; "off" removes them and is remembered,
+# "on" brings them back; a run they start waits, tries again when offline, and leaves them alone.
+case "$src" in
+  *linux*) auto_copy="$HOME/.local/share/AllSet/install-allset-linux.sh"; units=("$HOME/.config/systemd/user/allset-update.service" "$HOME/.config/systemd/user/allset-update.path") ;;
+  *) auto_copy="$HOME/Library/Application Support/AllSet/install-allset-macos.sh"; units=("$HOME/Library/LaunchAgents/com.github.holgua.allset-update.plist") ;;
+esac
+units_there() { local u; for u in "${units[@]}"; do [ -f "$u" ] || return 1; done; }
+units_gone() { local u; for u in "${units[@]}"; do [ ! -e "$u" ] || return 1; done; }
+saved="$WOW_DIR/_forever_/WTF/Account/TESTER/SavedVariables"
+mkdir -p "$saved"
+: > "$work/services.log"
+run && out_has "Automatic updates are on" && units_there && cmp -s "$scripts/install.sh" "$auto_copy" \
+  && pass "automatic updates: on after a run by hand, with a copy of the script" || { cat "$work/out.txt"; fail "automatic updates: on after a run by hand"; }
+case "$src" in
+  *linux*)
+    svc="${units[0]}"; pth="${units[1]}"
+    grep -qxF "ExecStart=/bin/bash \"$auto_copy\"" "$svc" && grep -qxF "Environment=\"WOW_DIR=$WOW_DIR\"" "$svc" \
+      && grep -qx 'Environment=ALLSET_AUTO_RUN=1' "$svc" && grep -qx 'WantedBy=default.target' "$svc" \
+      && pass "systemd service: runs the copy at sign-in with the WoW folder" || { cat "$svc"; fail "systemd service"; }
+    grep -qxF "PathChanged=$saved" "$pth" && grep -qxF "PathChanged=$WOW_DIR/_forever_/WTF" "$pth" \
+      && grep -qx 'Unit=allset-update.service' "$pth" \
+      && pass "systemd path unit: watches WTF and each account's saved settings" || { cat "$pth"; fail "systemd path unit"; }
+    grep -q -- '--user enable allset-update.service' "$work/services.log" && grep -q -- '--user restart allset-update.path' "$work/services.log" \
+      && pass "systemd: units enabled and the watch started" || { cat "$work/services.log"; fail "systemd: units enabled"; }
+    if systemd-analyze --version >/dev/null 2>&1; then
+      # Only what it says about these two units: it also reports the machine's own units (GitHub's runners have a few).
+      verify=$(systemd-analyze verify --man=no "$svc" "$pth" 2>&1 | grep 'allset-update' || true)
+      [ -z "$verify" ] && pass "systemd: units verify" || { echo "$verify"; fail "systemd: units verify"; }
+    fi
+    ALLSET_TEST_NO_SYSTEMD=1 run; code=$?
+    [ $code -eq 0 ] && out_has "Automatic updates need systemd" && pass "no systemd: says so, install still works" || fail "no systemd" ;;
+  *)
+    plist="${units[0]}"
+    python3 - "$plist" "$auto_copy" "$WOW_DIR" "$saved" <<'PY' && pass "launchd agent: runs the copy at sign-in, watches WTF and each account's saved settings" || { cat "$plist"; fail "launchd agent"; }
+import plistlib, sys
+p = plistlib.load(open(sys.argv[1], 'rb'))
+assert p['ProgramArguments'] == ['/bin/bash', sys.argv[2]], p['ProgramArguments']
+assert p['EnvironmentVariables'] == {'ALLSET_AUTO_RUN': '1', 'WOW_DIR': sys.argv[3]}, p['EnvironmentVariables']
+assert p['RunAtLoad'] is True
+assert sys.argv[4] in p['WatchPaths'] and sys.argv[3] + '/_forever_/WTF' in p['WatchPaths'], p['WatchPaths']
+PY
+    grep -q "^bootstrap gui/$(id -u) $plist\$" "$work/services.log" \
+      && pass "launchd: agent loaded" || { cat "$work/services.log"; fail "launchd: agent loaded"; } ;;
+esac
+
+run off; code=$?
+[ $code -eq 0 ] && out_has "Automatic updates are off" && units_gone && [ ! -e "$auto_copy" ] && ! out_has "Installed AllSet" \
+  && pass "off: removes the copy and the units, installs nothing" || fail "off"
+run; code=$?
+[ $code -eq 0 ] && out_has "Automatic updates are off. To turn them on" && units_gone \
+  && pass "off is remembered by the next run" || fail "off is remembered"
+run on; code=$?
+[ $code -eq 0 ] && out_has "Automatic updates are on" && units_there && pass "on: turns them on again" || fail "on"
+run sideways; code=$?
+[ $code -ne 0 ] && out_has "Unknown option" && pass "unknown option: clear error" || fail "unknown option"
+
+rm -f "${units[@]}"
+(cd "$work/elsewhere" && ALLSET_AUTO_RUN=1 ALLSET_AUTO_DELAY=0 bash "$auto_copy") > "$work/out.txt" 2>&1; code=$?
+[ $code -eq 0 ] && out_has "Checking for a new AllSet version" && out_has "already installed and up to date" && units_gone \
+  && pass "a run the units start: installs, leaves the units alone" || { cat "$work/out.txt"; fail "a run the units start"; }
+(cd "$work/elsewhere" && ALLSET_AUTO_RUN=1 ALLSET_AUTO_DELAY=0 ALLSET_RELEASES_URL="http://127.0.0.1:9/" bash "$auto_copy") > "$work/out.txt" 2>&1; code=$?
+[ $code -eq 3 ] && [ "$(grep -c "Couldn't reach GitHub" "$work/out.txt")" = 3 ] \
+  && pass "a run the units start, offline: tries 3 times" || { cat "$work/out.txt"; fail "a run the units start, offline"; }
+run off >/dev/null
 
 # Package checks on unpacked folders: the real release passes, tampered ones don't.
 pkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet" "$work/pkg/AllSet"; }
