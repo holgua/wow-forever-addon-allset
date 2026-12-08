@@ -12,22 +12,31 @@ permissions:
   contents: read    # the tests only read the repository
 
 jobs:
+  # The tests in two parts side by side (Holger, 8 Dec 2026: from 57 s to about 35 s on the free runners). Each part
+  # is a 4-core machine running its files several at once; the parts are balanced by how long each file takes (COST
+  # in tests/run_tests.py), so neither waits much on the other. A third part saves nothing: memory.py alone takes
+  # about as long as each part. Part 2 runs screens and so draws the pictures.
   test:
+    name: test (part ${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false    # both parts report every failed check
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install lupa==2.8 pillow==13.0.0
-      - run: python tests/run_tests.py
+      - run: python tests/run_tests.py --shard ${{ matrix.part }}/2
       # The visual tests' pictures: each screen drawn and compared with tests/visual/golden; a picture that changed
       # fails until its new golden image is committed (python tests/visual_report.py --update)
       - name: Pictures against the golden images
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 2 }}
         run: python tests/visual_report.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 2 }}
         with:
           name: visual-report
           path: tests/visual/out/
