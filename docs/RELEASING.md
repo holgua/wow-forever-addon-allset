@@ -86,7 +86,7 @@ Only when Holger names the number and the stage (alpha or stable), from a Claude
 
 ## Before merging an add-on change
 
-Pull requests are merged by the Claude threads that made them, one at a time through the coordinator's merge queue (below), once CI is green (Holger, 5 Dec 2026: no manual step). What that checks: the tests, the pictures against the golden ones and `luacheck .` (the **Tests** workflow), and a change to code comes with a change to its tests. In game, by hand and not before every merge:
+Pull requests are merged by the Claude threads that made them, one at a time through the coordinator's merge queue (below), once CI is green (Holger, 5 Dec 2026: no manual step). What that checks: the tests, the pictures against the golden ones and `luacheck .` (the **Tests** workflow), and a change to code comes with a change to its tests. The tests run as the release will run them after the merge (since 8 Dec 2026): on the next version's release notes and its packaged zip, built on the runner and never pushed (`docs/TESTING.md`, the packaged add-on). In game, by hand and not before every merge:
 
 - [ ] Tested in game with at least 2 players, one without the add-on, no Lua errors (BugSack)
 - [ ] Before a stable version: it installs from the CurseForge app with WoW Forever selected, and `/allset selftest` passes
