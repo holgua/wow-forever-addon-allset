@@ -6,6 +6,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "210-alpha", {
+        { "The self test takes the gallery's pictures.", "/allset selftest also takes a screenshot of the group frames with their badges, and of your panel with the readiness and Quest log tooltips up." },
+    } },
     { "209-alpha", {
         { "Two stages: alpha and stable.", "There are no betas any more: an alpha that played well becomes the stable version under its number (210-alpha, then 210). /allset changelog puts every alpha in the stable version it led to. Testers on CurseForge keep Release Type Alpha." },
     } },
