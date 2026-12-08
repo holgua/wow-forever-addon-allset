@@ -437,3 +437,60 @@ check(len(_o) == 1 and _o[0]["live"] == ["images/a.png", "images/c.png", "images
       and _o[0]["repo"] == ["images/a.png", "images/b.png", "images/c.png"] and "Reorder gallery" in _o[0]["note"]
       and _ok == [],
       "curseforge: a gallery in another order than gallery.json's is a change in the diff, with where to fix it: %s" % _o)
+
+# --- The deploy skill's start (Holger, 8 Dec 2026: his part checked at once, then unattended) ----------------------
+_tags = ["228-alpha", "229-alpha", "0.130-alpha", "other"]
+check(cp.start_version(_tags, "229", "stable") == ("229-alpha", "229", None)
+      and cp.start_version(_tags, "229", "alpha") == ("229-alpha", "229-alpha", None)
+      and cp.start_version(_tags + ["229"], "229", "stable") == ("229-alpha", "229", None),
+      "curseforge: deploy 229 as stable releases 229 from 229-alpha, as alpha 229-alpha itself, and a 229 tagged "
+      "already is no problem")
+_bad = [cp.start_version(_tags, "228", "stable")[2], cp.start_version(_tags, "231", "alpha")[2],
+        cp.start_version(_tags, "229", "beta")[2], cp.start_version(_tags, "latest", "stable")[2]]
+check("229-alpha is newer" in _bad[0] and "no version 231-alpha" in _bad[1] and "Which version" in _bad[2]
+      and "Which version" in _bad[3],
+      "curseforge: a version with a newer one out, one without a tag, a beta and no number are each refused: %s" % _bad)
+with open(os.path.join(REPO, ".claude", "settings.json"), encoding="utf-8") as _f:
+    _settings = _f.read()
+check(cp.merge_rule_problem(_settings) is None,
+      "curseforge: .claude/settings.json allows the repo's merge call, so auto mode doesn't stop a merge")
+_mr = [cp.merge_rule_problem(None), cp.merge_rule_problem("{"), cp.merge_rule_problem('{"permissions": {"allow": []}}')]
+check(all(_mr) and "isn't on main" in _mr[0] and "isn't JSON" in _mr[1] and "doesn't allow" in _mr[2],
+      "curseforge: no settings file, a broken one and one without the merge rule are each missing: %s" % _mr)
+_key = [cp.upload_key([{"id": 3, "step": "failure", "log": "::error::\"x\" is not a version"},
+                       {"id": 2, "step": "success"}]),
+        cp.upload_key([{"id": 3, "step": "failure", "log": "::error::" + cp.KEY_MISSING + ", so nothing"},
+                       {"id": 2, "step": "success"}]),
+        cp.upload_key([]), cp.upload_key([{"id": 4, "step": "skipped"}])]
+check(_key[0] == (True, "Upload key: run 2 got past the CF_API_KEY step.") and _key[1][0] is False
+      and "run 3" in _key[1][1] and "Secrets and variables" in _key[1][1]
+      and _key[2] == _key[3] == (True, "Upload key: no upload run ever failed on it."),
+      "curseforge: the upload key is there when the newest telling run got past its step, missing when that run "
+      "failed on it, and a failure on the version says nothing about the key: %s" % _key)
+
+
+def _api(path, raw=False):
+    if path.endswith("runs?status=completed&per_page=10"):
+        return {"workflow_runs": [{"id": 9}, {"id": 8}]}
+    if path.endswith("/runs/9/jobs"):
+        return {"jobs": [{"id": 90, "steps": [{"name": "Set up job", "conclusion": "success"},
+                                              {"name": cp.KEY_STEP, "conclusion": "failure"}]}]}
+    if path.endswith("/runs/8/jobs"):
+        return {"jobs": [{"id": 80, "steps": [{"name": cp.KEY_STEP, "conclusion": "success"}]}]}
+    if path.endswith("/jobs/90/logs") and raw:
+        return "##[error]" + cp.KEY_MISSING
+    raise AssertionError(path)
+
+
+_runs = cp.upload_runs(_api)
+check(_runs == [{"id": 9, "step": "failure", "log": "##[error]" + cp.KEY_MISSING},
+                {"id": 8, "step": "success", "log": None}] and cp.upload_key(_runs)[0] is False,
+      "curseforge: the upload runs are read newest first, the key step's conclusion and, when it failed, its log: %s"
+      % _runs)
+_pf = cp.preflight("229", "stable", _tags, _settings, [{"id": 2, "step": "success"}])
+check(_pf == (["Version: 229-alpha played, 229 to release.", "Merging: the repo's merge rule is on main.",
+               "Upload key: run 2 got past the CF_API_KEY step."], False)
+      and cp.preflight("229", "stable", _tags + ["229"], _settings, [])[0][0].endswith("(tagged already: no promotion).")
+      and cp.preflight("228", "stable", _tags, None, [])[1] is True,
+      "curseforge: the start's lines name the version, the merge rule and the upload key, and anything missing "
+      "makes it ask: %s" % (_pf,))
