@@ -35,6 +35,19 @@ check([P.Grade("framerate", n) for n in (14, 15, 29, 30)] == ["bad", "warn", "wa
 check([P.Grade("network", n) for n in (149, 150, 400, 401)] == ["good", "warn", "warn", "bad"],
       "perf: network under 150 ms green, up to 400 orange, over 400 red")
 
+# The game gives a world latency of 0 until it has measured one (about every 30 s): asked again the next second, not
+# 30 s later (210-alpha self test, 8 Dec 2026: right after a login the Network row said "Not measured yet" for half a
+# minute and the self test "none yet")
+p = party()[:2]
+p[1]["latency"] = [0, 0, 0, 90]
+w = World(p)
+w.run(10)
+gb = w.g(B)
+check(gb.PR.PerfReport().ms == 90, "perf: a world latency of 0 is asked again the next second: %r" % gb.PR.PerfReport().ms)
+w.run(10)
+check(gb.PR.OwnRow("network").value != "-", "perf: the Network row has its value within 20 s of the login: %s"
+      % gb.PR.OwnRow("network").value)
+
 # ---------------------------------------------------------------------------
 # The owner: what counts. A background cap of 30 (the game's default): a framerate at or under it while the player
 # does nothing for 10 s is the game throttled in the background (Holger, 7 Dec 2026), not counted; a fight at 20 fps is
