@@ -1288,8 +1288,8 @@ function PR.ShowWearCharts(guid)
     local head = 0
     f.Text("GameFontNormal", 0, head, "Age share")
     local t1 = f.Text("GameFontHighlightSmall", 0, head - 16, ("What age leaves of an item: %d%% at a quarter of its "
-        .. "age limit, %d%% (the durability minimum) at half, none at the limit. Durability lost counts straight.")
-        :format(100 - WEAR_YELLOW, 100 - red), "TOPLEFT", CHART_COL_W, CHART_NOTE)
+        .. "age limit, %d%% (the durability minimum) at half, %d%% from the limit on. Durability lost counts straight.")
+        :format(100 - WEAR_YELLOW, 100 - red, 100 - PR.AgeWearMax(red)), "TOPLEFT", CHART_COL_W, CHART_NOTE)
     -- Right: the age limit by level, per rarity
     local rx = CHART_COL_W + CHART_GAP
     f.Text("GameFontNormal", rx, head, level and ("Age limit at level %d"):format(level) or "Age limit")
@@ -1319,7 +1319,7 @@ function PR.ShowWearCharts(guid)
         f.Line(LX(a), LY(100 - a * 100), LX(b), LY(100 - b * 100), DUR_LINE, 1.5)
     end
     f.Text("GameFontDisableSmall", LX(0.66), LY(38), "Durability", "BOTTOMLEFT", nil, DUR_LINE)
-    local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 0 } }
+    local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 100 - PR.AgeWearMax(red) } }
     local GOLD = { 1, 0.82, 0 }
     for i = 1, 3 do
         f.Line(LX(curve[i][1]), LY(curve[i][2]), LX(curve[i + 1][1]), LY(curve[i + 1][2]), GOLD, 2.5)

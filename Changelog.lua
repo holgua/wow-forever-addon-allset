@@ -6,6 +6,12 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "218-alpha", {
+        { "Potions count for every player again.", "The game keeps another player's maximum health and mana secret, so a leader counted their potions by level alone (a level 31 Druid's 9 Healing Potions counted as none). Each player's AllSet now shares its own, and potions count by what share of it they restore." },
+    } },
+    { "217-alpha", {
+        { "An Old item counts more than an empty slot.", "Age alone now takes an item's Condition down to 15% at most (half of the durability minimum), so wearing something beats wearing nothing; only a broken item counts 0%, like an empty slot. An Old item is still red." },
+    } },
     { "216-alpha", {
         { "Minimap button hover.", "Point at the AllSet button on the minimap and you get the same readiness hover as on your panel: how ready you are, the score and the rows to improve." },
     } },

@@ -364,7 +364,8 @@ end
 -- Each player's AllSet sends what it carries as raw numbers (the food, foodList and petFood rows: required level,
 -- count, what a potion restores; Consumables.lua), and the limits are applied here, on the checker's copy (Holger,
 -- 5 Dec 2026: "send the raw numbers"; each player's own AllSet applied them before), with the checker's view of the
--- player's level and maximum health and mana (game.level, game.healthMax, game.manaMax, Game.lua).
+-- player's level (game.level, Game.lua) and maximum health and mana (the player's maxima row, Consumables.lua; what
+-- this client's game shows, game.healthMax and game.manaMax, for an AllSet without it).
 -- Food, drinks and potions count when their required level is at most the player's level and, for plain food, drinks
 -- and potions, at most FOOD_LEVEL_WINDOW below it. Buff food counts at any level (Holger, 3 Dec 2026): Forever's
 -- cooked buff food mostly requires level 1 or 5, and it is carried for Well Fed, not for the health it restores. Food
@@ -401,9 +402,16 @@ function PR.FoodFit(e, level, healthMax, manaMax)
     return nil, nil
 end
 -- The same for one entry of a player's food or foodList row, with this client's view of that player
+-- A player's maximum health and mana: their own AllSet's maxima row, else what this client's game shows (an AllSet
+-- before the row; the game keeps another player's secret, 216-alpha self test, 8 Dec 2026)
+local function Maxima(guid)
+    local row = PR.Row(guid, "maxima")
+    if type(row) == "table" and row.known then return row.health, row.mana end
+    return Known(PR.Get(guid, "game.healthMax")), Known(PR.Get(guid, "game.manaMax"))
+end
 function PR.FoodItemFit(guid, e)
-    return PR.FoodFit(e, Known(PR.Get(guid, "game.level")), Known(PR.Get(guid, "game.healthMax")),
-                      Known(PR.Get(guid, "game.manaMax")))
+    local hm, mm = Maxima(guid)
+    return PR.FoodFit(e, Known(PR.Get(guid, "game.level")), hm, mm)
 end
 
 -- What counts of a player's food row: { known, buff, drinks (nil without mana), healthPotions, manaPotions (nil
@@ -420,8 +428,8 @@ function PR.FoodCounts(guid)
     local row = PR.Row(guid, "food")
     if type(row) ~= "table" then return nil end
     if not row.known then return FOOD_UNKNOWN end
-    local level, hm, mm = Known(PR.Get(guid, "game.level")), Known(PR.Get(guid, "game.healthMax")),
-                          Known(PR.Get(guid, "game.manaMax"))
+    local level = Known(PR.Get(guid, "game.level"))
+    local hm, mm = Maxima(guid)
     local m = foodCounts[guid]
     if m and m.row == row and m.level == level and m.hm == hm and m.mm == mm then return m.out end
     local out = { known = true, buff = 0, drinks = row.mana and 0 or nil, healthPotions = 0,
