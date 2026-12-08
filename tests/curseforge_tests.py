@@ -319,6 +319,125 @@ with tempfile.TemporaryDirectory() as _d:
     check([g["file"] for g, _ in _todo] == ["images/02-who.png"] and _missing == [],
           "curseforge: a screenshot given by hand makes its card; --only leaves the others alone")
 
+# --- Player names on the cards (Holger, 8 Dec 2026: marker stripes, invented fun names picked to fit) --------------
+_adv = {c: 60.0 for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"}
+_adv.update({" ": 25.0, ".": 25.0, "i": 25.0, "l": 25.0, "m": 90.0, "W": 95.0})
+check(cc.text_width(_adv, "Mo Oom", 10) == (60 + 60 + 25 + 60 + 60 + 90) / 10,
+      "curseforge: a text's width is its characters' measured advances at the card's size")
+_sh = [cc.shorten(_adv, "Shieldy Goldfinger", w, 10) for w in (200, 60, 10)]
+check(_sh[0] == "Shieldy Goldfinger" and _sh[1].endswith("...") and _sh[1] != "..."
+      and cc.text_width(_adv, _sh[1], 10) * cc.FIT <= 60 and _sh[2] == "S...",
+      "curseforge: an invented name is shortened with ... only where it doesn't fit, as the game shortened the real one: %s"
+      % _sh)
+_players = {"g1": {"role": "TANK", "places": [{"kind": "whole", "width": 80, "size": 10}]},
+            "g2": {"role": "HEALER", "places": [{"kind": "whole", "width": 120, "size": 10},
+                                                {"kind": "short", "width": 30, "size": 10}]},
+            "g3": {"role": None, "places": [{"kind": "first", "width": 30, "size": 10},
+                                            {"kind": "last", "width": 50, "size": 10}]},
+            "g4": {"role": "DAMAGER", "places": [{"kind": "whole", "width": 5, "size": 10}]}}
+_names = cc.pick_names(_players, _adv)
+_fits = lambda key: all(cc.text_width(_adv, cc.stripe_text(_adv, _names[key], pl), pl["size"]) * cc.FIT <= pl["width"]
+                        for pl in _players[key]["places"])
+check(all(_fits(k) for k in ("g1", "g2", "g3")),
+      "curseforge: every invented name fits each place it covers: %s" % _names)
+check(_names["g1"][0] in cc.FIRST_NAMES["TANK"] and _names["g2"][0] in cc.FIRST_NAMES["HEALER"],
+      "curseforge: a tank and a healer get a first name of their role where one fits: %s" % _names)
+check(len({n[0] for n in _names.values()}) == 4 and len({n[1] for n in _names.values()}) == 4,
+      "curseforge: no invented first or last name twice in a run: %s" % _names)
+_w2 = cc.text_width(_adv, " ".join(_names["g2"]), 10) * cc.FIT / 120
+_better = [(f, l) for f in cc.FIRST_NAMES["HEALER"] for l in cc.LAST_NAMES
+           if f not in (_names["g1"][0], _names["g3"][0], _names["g4"][0])
+           and l not in (_names["g1"][1], _names["g3"][1], _names["g4"][1])
+           and _w2 < cc.text_width(_adv, f + " " + l, 10) * cc.FIT / 120 <= 1]
+check(_w2 <= 1 and _better == [] or _w2 > 0.85,
+      "curseforge: the name picked fills its place as far as the lists allow: %.2f" % _w2)
+check(cc.stripe_text(_adv, _names["g2"], {"kind": "short", "width": 30, "size": 10}).endswith("...")
+      and cc.stripe_text(_adv, ("Healy", "Plz"), {"kind": "last", "width": 99, "size": 10}) == "Plz",
+      "curseforge: a shortened place shows the invented name shortened, a wrapped name's part shows that part")
+check(_names["g4"] and not _fits("g4"),
+      "curseforge: a place no name fits still gets the narrowest name, never none: %s" % (_names["g4"],))
+
+# where the self test saved a name, on the cut screenshot: at the Mac notch scale (PR 320) and a plain one
+_hdr = {"uiSize": "1856 x 1166"}
+_scr = {"rect": [100, 200, 500, 600], "names": [{"guid": "G1", "role": "TANK", "who": "Borin Stonehand", "kind": "whole",
+                                                 "rect": [120, 560, 220, 575], "size": 12}]}
+_np = cc.name_places(_hdr, _scr, (3456, 2234))
+_k = min(3456 / 1856, 2234 / 1166)
+check(len(_np) == 1 and abs(_np[0]["box"][0] - 20 * _k) <= 1 and abs(_np[0]["box"][1] - 25 * _k) <= 1
+      and abs(_np[0]["box"][2] - 120 * _k) <= 1 and abs(_np[0]["box"][3] - 40 * _k) <= 1
+      and abs(_np[0]["size"] - 12 * _k) < 0.01 and _np[0]["guid"] == "G1",
+      "curseforge: a saved name lands on its place in the cut screenshot of a notch Mac, the same scale as the crop: %s"
+      % _np)
+_np2 = cc.name_places({"uiSize": "1600 x 900"}, dict(_scr, names={1: _scr["names"][0]}), (1600, 900))
+check(_np2[0]["box"] == (20, 25, 120, 40),
+      "curseforge: and on a screenshot the UI's own size, read from the saved table as the game writes it: %s" % _np2)
+check(cc.shown_size((1440, 380)) == (0.5, (720, 190)) and cc.shown_size((300, 200)) == (1.0, (300, 200)),
+      "curseforge: a screenshot is shown at its size or smaller to fit the card, never larger")
+
+with tempfile.TemporaryDirectory() as _d:
+    _shot = os.path.join(_d, "s.png")
+    open(_shot, "wb").close()
+    _t, _m = cc.plan(GALLERY, {"Chat": _shot}, {}, only=["images/02-who.png"],
+                     marks={"Chat": {"names": [], "saved": True, "unplaced": ["Borin Stonehand"]}})
+    check(_t == [] and "couldn't place: Borin Stonehand" in _m[0][1],
+          "curseforge: a screen with a name the self test couldn't place makes no card: %s" % _m)
+    _t, _m = cc.plan(GALLERY, {"Chat": _shot}, {}, only=["images/02-who.png"],
+                     marks={"Chat": {"names": [], "saved": False, "unplaced": []}})
+    check(_t == [] and "saved no name places" in _m[0][1],
+          "curseforge: a run from before the name places makes no card: %s" % _m)
+    _who = next(g for g in GALLERY if g["file"] == "images/02-who.png")
+    _bad = next(g for g in GALLERY if g["file"] == "images/07-badges.png")
+    _mk = {"Chat": {"saved": True, "unplaced": [], "names": [
+               {"guid": "G1", "role": "TANK", "who": "Borin Stonehand", "kind": "whole", "box": (10, 10, 150, 30), "size": 14},
+               {"guid": "G2", "role": "HEALER", "who": "Cira Dawnwhisper", "kind": "first", "box": (300, 40, 360, 60), "size": 14},
+               {"guid": "G2", "role": "HEALER", "who": "Cira Dawnwhisper", "kind": "last", "box": (4, 64, 120, 84), "size": 14}]},
+           "Group frames": {"saved": True, "unplaced": [], "names": [
+               {"guid": "G1", "role": "TANK", "who": "Borin Stonehand", "kind": "short", "box": (30, 5, 100, 20), "size": 10},
+               {"guid": "G2", "role": "HEALER", "who": "Cira", "kind": "first", "box": (30, 50, 70, 65), "size": 10}]}}
+    _jobs = cc.card_jobs([(_who, _shot), (_bad, _shot)], _mk, _adv, sizes={_shot: (800, 300)})
+    _st = {g["file"]: st for g, _, _, st, _ in _jobs}
+    _one = {s["key"]: s["text"] for s in _st["images/02-who.png"] if s["key"] == "G1"}["G1"]
+    _g2 = [s["text"] for s in _st["images/02-who.png"] if s["key"] == "G2"]
+    _bt = {s["key"]: s["text"] for s in _st["images/07-badges.png"]}
+    check(len(_g2) == 2 and _bt["G2"] == _g2[0] and (_bt["G1"] == _one or (_bt["G1"].endswith("...")
+                                                                            and _one.startswith(_bt["G1"][:-3]))),
+          "curseforge: a player keeps one invented name on every card of the run, its parts where the line wrapped "
+          "and shortened where the game shortened: %s %s" % (_st, _bt))
+    check(all(s["text"] not in ("Borin Stonehand", "Cira Dawnwhisper", "Cira") for st in _st.values() for s in st),
+          "curseforge: no stripe says a real name")
+    _k = cc.shown_size((800, 300))[0]
+    check(_st["images/02-who.png"][0]["box"] == tuple(v * _k for v in (10, 10, 150, 30))
+          and {sz for _, _, _, _, sz in _jobs} == {round(14 * _k), round(10 * _k)},
+          "curseforge: the stripes sit on the names as the screenshot is shown, one font size per card from its names")
+    _ox, _oy = cc.shot_origin(cc.shown_size((800, 300))[1])
+    _hj = cc.card_jobs([(_who, _shot)], _mk, _adv, hides=[(_ox + 50, _oy + 100, 80, 20, "Borin Stonehand"),
+                                                         (_ox + 5, _oy + 5, 40, 20, "Someone Else")],
+                       sizes={_shot: (800, 300)})
+    _hs = _hj[0][3]
+    check(len(_hs) == 5 and _hs[3]["key"] == "G1" and _hs[3]["text"] == _hs[0]["text"]
+          and _hs[3]["box"] == (50, 100, 130, 120) and _hs[4]["key"] == "hide:Someone Else",
+          "curseforge: --hide adds a stripe on the finished card's pixels, the same invented name for a player the run "
+          "knows: %s" % _hs)
+    _html = cc.card_html(_who["card"], _shot, "/x/common.css", _jobs[0][2], _st["images/02-who.png"], 13)
+    check(_html.count('class="stripe"') == 3 and "#ffec3c" in _html and "font-weight:700" in _html
+          and "font-size:13px" in _html and all(w not in _html.split("<body>")[0].split(".stripe{")[1]
+                                               for w in ("transform", "letter-spacing", "font-stretch", "scale"))
+          and "clip-path:polygon(" in _html,
+          "curseforge: the stripes are drawn in the card's font at one size, never stretched or squeezed, ragged edges")
+check([cc.parse_hide("1,2,30,4,Borin Stonehand")] == [(1.0, 2.0, 30.0, 4.0, "Borin Stonehand")],
+      "curseforge: --hide X,Y,W,H,WHO")
+for _bad_hide in ("1,2,3", "1,2,0,4,X", "a,b,c,d,X", "1,2,3,4,"):
+    try:
+        cc.parse_hide(_bad_hide)
+        _ok = False
+    except ValueError:
+        _ok = True
+    check(_ok, "curseforge: --hide %r is refused" % _bad_hide)
+import contextlib as _cl
+with _cl.redirect_stdout(io.StringIO()):
+    _rc = cc.main(["--hide", "1,2,30,4,Borin Stonehand"])
+check(_rc == 2, "curseforge: --hide without --only one card is refused")
+
 # --- After the review (6 Dec 2026) --------------------------------------------------------------------------------
 check(cp.file_version({"displayName": "0.5-alpha-forever"}) == "0.5-alpha"
       and cp.file_version({"displayName": "", "fileName": "AllSet-157-beta-forever.zip"}) == "157-beta"

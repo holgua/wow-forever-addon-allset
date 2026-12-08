@@ -11,8 +11,6 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
 - [ ] Changelog: a good AI-written summary instead of the full list of changes.
 - [ ] Improve the chat messages.
-- [ ] Deploy skill improvements:
-  - The deploy skill blurs out player names in gallery screenshots.
 - [ ] Monitoring.
 - [ ] Visual regression tests based on the stable state.
 - [ ] Drop raid support: remove the raid group frames and raid checks, and focus on parties (nothing promises raids since 8 Dec 2026).

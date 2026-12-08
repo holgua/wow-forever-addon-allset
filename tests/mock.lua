@@ -32,7 +32,10 @@ do
 end
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m end, IsVisible = function() return true end,
-                       GetRect = function() return 20, 150, 430, 120 end, GetEffectiveScale = function() return 1 end }
+                       GetRect = function() return 20, 150, 430, 120 end, GetEffectiveScale = function() return 1 end,
+                       -- its lines as the game gives them back (the self test's chat window), and its font
+                       GetNumMessages = function() return #PRINTS end, GetMessageInfo = function(_, i) return PRINTS[i] end,
+                       GetFont = function() return "Fonts\\ARIALN.TTF", 14, "" end }
 SlashCmdList = {}
 UISpecialFrames = {}
 tinsert = table.insert
@@ -848,8 +851,17 @@ local function PerfValue(name, v)
 end
 if not FPS_MISSING then GetFramerate = function() return PerfValue("fps", FPS) end end
 if not NET_MISSING then GetNetStats = function() return 0.5, 0.2, 40, PerfValue("ms", LATENCY) end end
-CVARS = CVARS or { useMaxFPSBk = "1", maxFPSBk = "30" }
-C_CVar = { GetCVar = function(name) return CVARS[name] end }
+CVARS = CVARS or { useMaxFPSBk = "1", maxFPSBk = "30", UnitNameOwn = "1", UnitNameFriendlyPlayerName = "1",
+                  UnitNameEnemyPlayerName = "1", UnitNamePlayerGuild = "1", UnitNamePlayerPVPTitle = "0",
+                  nameplateShowFriends = "0", nameplateShowEnemies = "1" }
+-- SetCVar: the game refuses the nameplate settings in a fight (CVAR_COMBAT_REFUSED, to check in game)
+C_CVar = { GetCVar = function(name) return CVARS[name] end,
+           SetCVar = function(name, value)
+               if COMBAT and name:find("^nameplate") then error("blocked in combat") end
+               CVARS[name] = tostring(value)
+               return true
+           end }
+SetCVar = C_CVar.SetCVar
 GetCVar = C_CVar.GetCVar
 GetUnitSpeed = function(u) if u == "player" and MOVING then return 7, 7, 4.5, 4.7 end return 0, 7, 4.5, 4.7 end
 UnitAffectingCombat = function(u) return u == "player" and COMBAT == true end
