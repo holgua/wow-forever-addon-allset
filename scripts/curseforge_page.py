@@ -45,7 +45,13 @@ SHOTS = {
     "Bag window": ["tests/visual/golden/party-bag-window-"],
     "Talent window": ["tests/visual/golden/party-talent-window"],
     "Changelog window": ["tests/visual/golden/changelog"],
+    "Group frames": ["tests/visual/golden/party-group-frames", "tests/visual/golden/raid-group-frames"],
+    "Readiness hover": ["tests/visual/golden/tooltip-readiness"],
+    "Quest log hover": ["tests/visual/golden/tooltip-quest-log"],
 }
+# Every golden picture, and so every screen and tooltip AllSet has, is either shown by a gallery card or left off the
+# page with a reason (Holger, 8 Dec 2026: a new feature gets a card or a decision not to, in its own pull request)
+GOLDEN = os.path.join(REPO, "tests", "visual", "golden")
 # Changes on the live page that only the console can make, and where (authors.curseforge.com, Projects, AllSet)
 WHERE = {
     "name": "General: Project name", "summary": "General: Summary", "mainCategory": "General: Main category",
@@ -79,6 +85,31 @@ def load(cf=CF):
     with open(os.path.join(cf, "description.md"), encoding="utf-8") as f:
         description = f.read()
     return page, gallery, description
+
+
+def load_coverage(cf=CF):
+    """coverage.json: {golden picture's name: {"card": gallery file} or {"skip": why it isn't on the page}}"""
+    with open(os.path.join(cf, "coverage.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def coverage_problems(coverage, gallery, golden=GOLDEN):
+    """Golden pictures that coverage.json doesn't sort, entries for pictures that are gone, cards it names that the
+    gallery doesn't have; [] when none"""
+    out = []
+    names = {f[:-4] for f in os.listdir(golden) if f.endswith(".png")}
+    files = {g.get("file") for g in gallery if g.get("card")}
+    for n in sorted(names - set(coverage)):
+        out.append("coverage.json: %s.png is new: name the gallery card that shows it (\"card\") or why the page "
+                   "leaves it out (\"skip\")" % n)
+    for n in sorted(set(coverage) - names):
+        out.append("coverage.json: %s.png is no longer a golden picture" % n)
+    for n, c in sorted(coverage.items()):
+        if not isinstance(c, dict) or len(c) != 1 or not (c.get("card") or c.get("skip")):
+            out.append("coverage.json: %s needs one of \"card\" or \"skip\" with a value" % n)
+        elif c.get("card") and c["card"] not in files:
+            out.append("coverage.json: %s names %s, which is no card in gallery.json" % (n, c["card"]))
+    return out
 
 
 def png_size(path):
@@ -547,6 +578,7 @@ def main(argv=None):
         page, gallery, description = load()
         with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as f:
             p = problems(page, gallery, description, pkgmeta=pkgmeta_relations(f.read()))
+        p += coverage_problems(load_coverage(), gallery)
         print("\n".join(p) if p else "curseforge/ is fine.")
         return 1 if p else 0
     live = None
