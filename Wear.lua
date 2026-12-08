@@ -41,13 +41,21 @@ function PR.AgeLimit(level, quality)
     local f = quality and (PR.RARITY_LIFE[quality] or (quality > 5 and PR.RARITY_LIFE[5])) or 1
     return n * f
 end
--- Age's share of wear & tear: half at a quarter of the age limit, the red limit at half of it, 100% at the limit
+-- Age's share of wear & tear: half at a quarter of the age limit, the red limit at half of it, and at the limit as far
+-- as age goes: an item that is only old keeps half of what the red limit leaves (Holger's pick A, 8 Dec 2026: anything
+-- equipped counts more than an empty slot; Condition 15% with the durability minimum at 30%, 0% until then). Only
+-- durability (a broken item gives no stats) and an empty slot reach 100%.
+function PR.AgeWearMax(red)
+    red = red or RedLimit()
+    return (100 + red) / 2
+end
 function PR.AgeWear(age, red, limit)
     red, limit = red or RedLimit(), limit or 20
     local q = limit / 4
     if age <= q then return age * WEAR_YELLOW / q end
     if age <= 2 * q then return WEAR_YELLOW + (age - q) * (red - WEAR_YELLOW) / q end
-    return math.min(100, red + (age - 2 * q) * (100 - red) / (2 * q))
+    local top = PR.AgeWearMax(red)
+    return math.min(top, red + (age - 2 * q) * (top - red) / (2 * q))
 end
 -- Durability's share: what it has lost, nil for an item with no durability points
 function PR.DurabilityWear(d) return d[2] > 0 and 100 - d[1] * 100 / d[2] or nil end
