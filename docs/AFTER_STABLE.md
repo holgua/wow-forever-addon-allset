@@ -1,0 +1,5 @@
+# After the first stable release
+
+Work planned for after the first stable version. One line per item, with a short note on what it means. New items go into this file (Holger adds them); an item that is built moves out of the list in the pull request that builds it.
+
+- [ ] Show if the mailbox is full: the player's mailbox has no free slots (mail waiting to be taken).
