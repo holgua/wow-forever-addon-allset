@@ -95,6 +95,18 @@ function PR.SetTrainerFilter(t, on)
     return (pcall(SetTrainerServiceTypeFilter, t, on and true or false))
 end
 
+-- The spell a trainer service teaches, by its ID (8 Dec 2026, Holger's English client showed a German player's spells in
+-- German: the row carried their names). The trainer API gives no ID; the game's tooltip data for the service does
+-- (C_TooltipInfo.GetTrainerService, its id). nil when the game doesn't say.
+local function ServiceSpellID(i)
+    local get = C_TooltipInfo and C_TooltipInfo.GetTrainerService
+    local ok, data = false, nil
+    if get then ok, data = pcall(get, i) end
+    local id = ok and type(data) == "table" and data.id or nil
+    if type(id) == "number" and not PR.Secret(id) and id > 0 and id == math.floor(id) then return id end
+    return nil
+end
+
 -- Every spell the open trainer shows that this player hasn't learned, and whether any of its spells is in the
 -- spellbook (a class trainer of this player's class). Run with every filter on and every header open.
 local function ReadServices(ranks)
@@ -115,7 +127,8 @@ local function ReadServices(ranks)
             if ranks[name] then ours = true end
             taught[name .. "|" .. PR.RankNumber(rank)] = true
             local level = GetTrainerServiceLevelReq and tonumber(GetTrainerServiceLevelReq(i)) or 0
-            services[#services + 1] = { i, name, rank, kind, reqs, name = name, rank = rank, level = level }
+            services[#services + 1] = { i, name, rank, kind, reqs, name = name, rank = rank, level = level,
+                                        id = ServiceSpellID(i) }
         end
     end
     local higher = MarkHigher(services, ranks, {})
@@ -132,7 +145,7 @@ local function ReadServices(ranks)
                 if not (taught[base .. "|" .. PR.RankNumber(req)] or ranks[base]) then blocked = true end
             end
         end
-        local spell = { name = name, rank = rank, higher = higher[s] }
+        local spell = { name = name, rank = rank, higher = higher[s], id = s.id }
         if kind ~= "used" and not blocked and not Learned(ranks, spell, spell.higher) then
             spell.level = s.level
             spell.cost = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i))) or 0
@@ -276,10 +289,13 @@ local function DecodeTrainer(value)
              newCount = tonumber(newCount) }
 end
 
--- The spells row: each spell of the trainer row, by level: "<level>:<cost in copper>:<name>:<rank>:<icon file ID>",
--- comma-separated: "18:1800:Frostbolt:Rank 4:135846,24:5000:Fireball:Rank 5:". The icon is empty when the trainer
--- gave none (a visit saved before icons were kept). "," ":" and ";" are left out of names. "-" for none, "x" before a
--- visit AllSet saw.
+-- The spells row (key d, 8 Dec 2026; key x carried each spell's name and rank in the owner's language, so a leader on
+-- an English client read a German player's spells in German): each spell of the trainer row, by level, as
+-- "<level>:<cost in copper>:<rank number>:<spell ID>", comma-separated: "18:1800:4:116,24:5000:5:145". Every client
+-- names the spell, its rank and its icon in its own language from the ID (Game.lua, PR.RefreshSpellNames). The rank
+-- number is the one the trainer's requirements gave, 0 for none. A spell from a visit saved before spell IDs were kept
+-- has no ID: "<level>:<cost>:<rank number>::<icon file ID>:<name>", its name as the owner's game gave it, until the
+-- next visit. "," ":" and ";" are left out of names. "-" for none, "x" before a visit AllSet saw.
 local function Clean(text) return (text:gsub("[,:;]", "")) end
 local function ReadTrainerList()
     local list, visit = Unlearned()
@@ -287,18 +303,30 @@ local function ReadTrainerList()
     if #list == 0 then return "-" end
     local parts = {}
     for i, s in ipairs(list) do
-        parts[i] = ("%d:%d:%s:%s:%s"):format(s.level, s.cost or 0, Clean(s.name), Clean(s.rank), s.icon or "")
+        local head = ("%d:%d:%d:"):format(s.level, s.cost or 0, PR.RankNumber(s.rank))
+        parts[i] = s.id and (head .. s.id) or (head .. ":" .. (s.icon or "") .. ":" .. Clean(s.name))
     end
     return table.concat(parts, ",")
 end
--- { known = false } or { known = true, spells = { { level, cost, name, rank, icon (nil when not given) } } }
+-- { known = false } or { known = true, spells = { { level, cost, rank (a number, 0 for none), id (nil from a visit
+-- saved before IDs were kept), icon and name (only without an ID) } } }
 local function DecodeTrainerList(value)
     if value == "x" then return { known = false, seen = false } end
     if value == "-" then return { known = true, spells = {} } end
     local spells = {}
-    for level, cost, name, rank, icon in (value or ""):gmatch("(%d+):(%d+):([^:,]+):([^:,]*):?([^:,]*)") do
-        spells[#spells + 1] = { level = tonumber(level), cost = tonumber(cost), name = name, rank = rank,
-                                icon = tonumber(icon) }
+    for part in (value or ""):gmatch("[^,]+") do
+        local level, cost, rank, id, rest = part:match("^(%d+):(%d+):(%d+):(%d*)(.*)$")
+        if level then
+            local s = { level = tonumber(level), cost = tonumber(cost), rank = tonumber(rank), id = tonumber(id) }
+            if not s.id then
+                local icon, name = rest:match("^:(%d*):([^:]+)$")
+                if not name then return { known = false } end
+                s.icon, s.name = tonumber(icon), name
+            elseif rest ~= "" then
+                return { known = false }
+            end
+            spells[#spells + 1] = s
+        end
     end
     if #spells == 0 then return { known = false } end
     return { known = true, spells = spells }

@@ -75,7 +75,8 @@ def run(ns):
                       "Pawn": dict(state="loaded", version="2.9.2"), "WeakAuras": dict(state="loaded", version="5.12.0"),
                       "Auctionator": dict(state="disabled", version="10.2.5")}
     # Borin's talent trees (4 Dec 2026): a level 20 warrior, 8 points in Arms, 3 in Fury
-    p[1]["talent_tabs"] = [(11650, "Arms", 132355), (11657, "Fury", 132347), (11670, "Protection", 134952)]
+    p[1]["talent_tabs"] = [(11750, "Arms", 132355), (11757, "Fury", 132347), (11770, "Protection", 134952)]
+    p[1]["talent_tree"] = 791
     p[1]["talent_nodes"] = [
         (1, 0, 0, 3, 3, 12282), (1, 0, 1, 5, 5, 16462), (1, 0, 2, 3, 0, 12286), (1, 1, 0, 2, 0, 12285),
         (1, 1, 1, 5, 0, 12300, [10]), (1, 1, 2, 3, 0, 12295), (1, 2, 0, 2, 0, 12290), (1, 2, 1, 1, 0, 12296),
@@ -481,7 +482,7 @@ end
 GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18 } }
 """
     pp = party()[:2]
-    pp[0].update(record=True, window=True, lua=pawn_lua)
+    pp[0].update(record=True, window=True, lua=pawn_lua, spells=[198, 9116])   # Shield: the off hand is usable
     pp[0]["equipped"] = {1: 24, 5: 27, 11: 22, 16: 30}
     pp[0]["contents"] = {0: {1: [60001, 1], 2: [60006, 1]}}
     wpw = World(pp)

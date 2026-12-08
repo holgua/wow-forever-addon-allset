@@ -576,6 +576,14 @@ Step({ name = "Talent window",
                     end
                 end
                 Report(have == total, ("Talent icons of another class (%s): %d of %d"):format(class, have, total))
+                -- 8 Dec 2026: each tab named in this client's language from its IDs; the owner's word where it can't
+                PR.RefreshTalentNames(guid)
+                local names, named = PR.Get(guid, "game.talentNames"), 0
+                for _, tree in ipairs(row.trees) do
+                    if names and tree.groupID and names[tree.groupID] then named = named + 1 end
+                end
+                Report(named == #row.trees, ("Talent tabs of another class (%s) in this client's language: %d of %d")
+                    :format(class, named, #row.trees))
             end
         end
         if not any then Skip("Talent icons of another class: no other class's trees here") end
@@ -881,6 +889,16 @@ Step({ name = "Probes", limit = 5,
             Probe("UnitPowerMax(\"party1\", mana)", Answer(UnitPowerMax and UnitPowerMax("party1", 0)))
         end
         Probe("locale", Answer(GetLocale and GetLocale()))
+        -- 8 Dec 2026: the spells row travels by spell ID, each client names the spells in its own language. Does the
+        -- trainer give spell IDs (C_TooltipInfo.GetTrainerService), and how many of the last visit's spells have one?
+        Probe("C_TooltipInfo.GetTrainerService", C_TooltipInfo and C_TooltipInfo.GetTrainerService and "yes" or "no")
+        local visit = (PR.Setting("trainer") or {})[PR.myGUID or ""]
+        local withID, all = 0, 0
+        for _, sp in ipairs(visit and visit.spells or {}) do
+            all = all + 1
+            if sp.id then withID = withID + 1 end
+        end
+        Probe("trainer spells kept with a spell ID", ("%d of %d"):format(withID, all))
     end })
 
 -- The run's first lines: what it ran on

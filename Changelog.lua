@@ -6,6 +6,12 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "226-alpha", {
+        { "Spells to learn in your own language.", "The Spells to learn tooltip names each spell, its rank and its icon in your game's language, whatever language the other player plays in (an English client showed a German player's spells in German). The talent window names the tabs in your language too." },
+    } },
+    { "225-alpha", {
+        { "Fixed: an empty off hand before Dual Wield.", "A level 8 Rogue's empty Off Hand is no longer red and gets no Pawn arrow until the class can use it (Dual Wield or Shield); before, a weapon in the bags that Pawn offered for it made it count." },
+    } },
     { "224-alpha", {
         { "Condition follows Pawn.", "When every Pawn scale a player uses scores an item in their bags higher, the item it would replace loses Condition by how much better it is: above 5% Worn, above 10% red, from 20% as low as an Old item. Its tooltip shows \"Pawn: 13% better in the bags\"." },
         { "", "Fixed: Pawn's item level upgrades put an upgrade arrow on an item Pawn scores higher than the one in the bags; only Pawn's score counts now." },
