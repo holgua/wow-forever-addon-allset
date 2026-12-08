@@ -8,11 +8,11 @@ and deletes the fragments, so two pull requests never touch the same line.
   python scripts/release_notes.py check               fails on a fragment that doesn't follow the format
   python scripts/release_notes.py release <version> [<same as>]
                                                       writes the fragments into CHANGELOG.md and deletes them, then
-                                                      Changelog.lua from it. <same as> is the version a beta or stable
-                                                      version was promoted from: with no fragment, the new version says
+                                                      Changelog.lua from it. <same as> is the alpha a stable version
+                                                      was promoted from: with no fragment, the new version says
                                                       it is the same as that one
   python scripts/release_notes.py lua                 writes Changelog.lua from CHANGELOG.md
-  python scripts/release_notes.py unship <version>    takes a promoted beta or stable version that never shipped (its
+  python scripts/release_notes.py unship <version>    takes a promoted stable version that never shipped (its
                                                       release run failed, so it has no zip) out of CHANGELOG.md, then
                                                       writes Changelog.lua: the changelog window shows no stage named
                                                       after it (204-beta, 7 Dec 2026). Its tag stays: never re-tag
@@ -70,15 +70,15 @@ def entry(text):
 
 
 def same_as(version, earlier):
-    """The changelog line of a version promoted from an earlier one with no change: 154-beta from 153-alpha"""
-    phase = "a beta" if version.endswith("-beta") else "an alpha" if version.endswith("-alpha") else "a stable version"
+    """The changelog line of a version promoted from an earlier one with no change: 154 from 154-alpha"""
+    phase = "an alpha" if version.endswith("-alpha") else "a stable version"
     return "- The same as %s, now as %s." % (earlier, phase)
 
 
 def release(changelog, fragments, version, promoted_from=None):
     """CHANGELOG.md with the fragments ([(name, text)]) under a new heading for version, on top of the older ones.
     A heading for this version already on top (written by hand) takes the fragments below its own lines.
-    promoted_from: the version this one was promoted from (a beta or stable version made by hand from main)."""
+    promoted_from: the version this one was promoted from (a stable version made by hand from main)."""
     texts = dict(fragments)
     body = "\n".join(entry(texts[n]) for n in order(texts)) or (same_as(version, promoted_from) if promoted_from
                                                                  else NOTHING)
@@ -99,10 +99,10 @@ def release(changelog, fragments, version, promoted_from=None):
 def unship(changelog, version):
     """CHANGELOG.md without the heading of a promoted version that never shipped (204-beta, 7 Dec 2026: its Release
     commit and tag were pushed, then its release run's tests failed, so it has no zip and never reached a player).
-    Only a beta or stable version whose one line is "The same as <version>, now as ...": a version with changes of its
-    own can't be taken out without them. Raises ValueError with the reason otherwise."""
-    if not re.match(r"^(?:0\.)?\d+(?:-beta)?$", version):
-        raise ValueError("%s is not a beta or stable version: only a promotion can be taken out" % version)
+    Only a stable version whose one line is "The same as <version>, now as ...": a version with changes of its own
+    can't be taken out without them. Raises ValueError with the reason otherwise."""
+    if not re.match(r"^(?:0\.)?\d+$", version):
+        raise ValueError("%s is not a stable version: only a promotion can be taken out" % version)
     m = re.search(r"^## %s[ \t]*\n(.*?)(?=^## |\Z)" % re.escape(version), changelog, re.S | re.M)
     if not m:
         raise ValueError("%s is not in CHANGELOG.md" % version)

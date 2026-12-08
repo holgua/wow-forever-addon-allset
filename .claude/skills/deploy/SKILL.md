@@ -1,26 +1,25 @@
 ---
 name: deploy
-description: Release an AllSet version Holger names, in the stage he names (alpha, beta, stable), end to end - promote the alpha he played to beta or stable, upload the file to CurseForge, bring the CurseForge page in step with curseforge/ (description, summary, categories, links, relations, gallery from his in-game self test), check it after publishing. Use when Holger asks for a beta or stable release, or to put, upload, publish or deploy a version on CurseForge, or to update the CurseForge page.
+description: Release an AllSet version Holger names, in the stage he names (alpha or stable), end to end - promote the alpha he played to stable, upload the file to CurseForge, bring the CurseForge page in step with curseforge/ (description, summary, categories, links, relations, gallery from his in-game self test), check it after publishing. Use when Holger asks for a stable release, or to put, upload, publish or deploy a version on CurseForge, or to update the CurseForge page.
 ---
 
 # Release an AllSet version and deploy it to CurseForge
 
-Takes one version Holger played to CurseForge in the stage he names, and brings the CurseForge page in step with `curseforge/` on `main`. For a beta or stable version it first makes that version by promoting the one he played (step 7). Decided by Holger on 6 Dec 2026, the release model on 7 Dec 2026; the plan and his decisions: https://claude.ai/artifact/MtbS7qLWcnNp9DUGt69dtD. A page update without a new file is the same run with "Only the page changes" on the card.
+Takes one version Holger played to CurseForge in the stage he names, and brings the CurseForge page in step with `curseforge/` on `main`. For a stable version it first makes that version by promoting the alpha he played (step 7). Decided by Holger on 6 Dec 2026, the release model on 7 Dec 2026, two stages (alpha and stable, no beta) on 8 Dec 2026; the plan and his decisions: https://claude.ai/artifact/MtbS7qLWcnNp9DUGt69dtD. A page update without a new file is the same run with "Only the page changes" on the card.
 
 ## The release model (Holger, 7 Dec 2026)
 
-Every merge to `main` is the next alpha, by itself. A beta or stable version is never new code: it is an alpha Holger played, **promoted under its own number** with the Release workflow. 198-alpha becomes 198-beta, then 198, the same code three times. Versions are never re-tagged, replaced or reverted, and a fix is always the next alpha, played and promoted the same way. The Release workflow refuses, with the reason, when a newer version is out, when `main`'s add-on files differ from the version played (an alpha still on its way) or when that version is already out with that label. `docs/RELEASING.md`, "Making a beta or a stable version", has the loop.
+Every merge to `main` is the next alpha, by itself. A stable version is never new code: it is an alpha Holger played, **promoted under its own number** with the Release workflow. 198-alpha becomes 198, the same code twice. There are no betas (Holger, 8 Dec 2026): asked for one, say so in one line and ask whether he means stable. Versions are never re-tagged, replaced or reverted, and a fix is always the next alpha, played and promoted the same way. The Release workflow refuses, with the reason, when a newer version is out, when `main`'s add-on files differ from the version played (an alpha still on its way) or when that version is already out with that label. `docs/RELEASING.md`, "Making a stable version", has the loop.
 
 | Stage Holger names | Version played | What this run releases | CurseForge file type |
 | --- | --- | --- | --- |
 | alpha | 198-alpha | 198-alpha as it is (no promotion) | Alpha |
-| beta | 198-alpha | 198-beta, promoted from 198-alpha | Beta |
-| stable | 198-alpha or 198-beta | 198, promoted from it | Release |
+| stable | 198-alpha | 198, promoted from 198-alpha | Release |
 
 ## Rules that never bend
 
-- **Holger names the number and the stage, every time** (Holger, 7 Dec 2026: "so that it's clear which code to get and what to release"). The number says which code (the alpha he played, such as 198 or 198-alpha); the stage says what to release (alpha, beta or stable). Both must be in his own message in this thread. Either one missing or unclear ("the latest", "make a beta", "the one I tested"): ask him for both in one line and stop, even when only one version could work. Never pick, suggest-and-start, infer or "upgrade" one, and never switch to a newer number when the Release workflow refuses: tell him and stop.
-- **Every run asks for the in-game self test**, even when the media look up to date (Holger, 7 Dec 2026: the latest screenshots, and a beta needs his in-game test first). Step 2.
+- **Holger names the number and the stage, every time** (Holger, 7 Dec 2026: "so that it's clear which code to get and what to release"). The number says which code (the alpha he played, such as 198 or 198-alpha); the stage says what to release (alpha or stable). Both must be in his own message in this thread. Either one missing or unclear ("the latest", "make it stable", "the one I tested"): ask him for both in one line and stop, even when only one version could work. Never pick, suggest-and-start, infer or "upgrade" one, and never switch to a newer number when the Release workflow refuses: tell him and stop.
+- **Every run asks for the in-game self test**, even when the media look up to date (Holger, 7 Dec 2026: the latest screenshots, and a stable version needs his in-game test first). Step 2.
 - **One approval card, then nothing else live without asking.** The promotion (it pushes a version tag), every upload and every saved change on the page wait for the one `request_decision` card of step 6. Anything new after his OK (a new difference, a failed step, another file type) is a new card.
 - **CurseForge only.** No Wago, no WoWInterface, no WowUp (Holger, 6 Dec 2026).
 - **Read through the console's endpoints, write only through its forms.** `curseforge/read_live.js` reads; every change is made on the authors console's own pages, as Holger would, so he can watch it in the Claude app's browser. Never `fetch` a write (`POST`, `PUT`, `PATCH`, `DELETE`) to `/_api/`.
@@ -31,7 +30,7 @@ Every merge to `main` is the next alpha, by itself. A beta or stable version is 
 ## What you need
 
 - Holger's computer connected to the thread with the Claude app's built-in browser (`mcp__remote-devices__Claude_Browser__*`), signed in to CurseForge. Missing: `connect_device` with purpose `browser` once, then end the turn.
-- The Release workflow that promotes: `grep -A14 'workflow_dispatch:' .github/workflows/release.yml | grep -q '^      version:'` must succeed on `main`. Failing, a beta or stable run stops: tell Holger the promotion isn't on `main` yet (its workflow would release `main` under a new number instead, code he may not have played). An alpha run doesn't need it.
+- The Release workflow that promotes: `grep -A14 'workflow_dispatch:' .github/workflows/release.yml | grep -q '^      version:'` must succeed on `main`. Failing, a stable run stops: tell Holger the promotion isn't on `main` yet (its workflow would release `main` under a new number instead, code he may not have played). An alpha run doesn't need it.
 - The repo exactly at `main`, with tags: `git fetch --tags origin main && git status --porcelain` (must print nothing; otherwise commit or stash your own work first) `&& git checkout --detach origin/main`. Do this again after any pull request this run merges (steps 4 and 5).
 - `pip install lupa pillow==13.0.0`; node with Playwright for cards (the cloud container has it).
 
@@ -43,7 +42,7 @@ The payload holds the summary, categories, license, source link, relations, the 
 
 ## 2. The number, the stage and the self test
 
-Write down the **played** version (the number Holger named, with its label as tagged: `198` with stage beta is `198-alpha`; for stable, `198-beta` when it exists, else `198-alpha`) and the **target**: the played version itself for alpha, `<number>-beta` for beta, `<number>` for stable. Before anything else:
+Write down the **played** version (the number Holger named, with its label as tagged: `198` is `198-alpha`) and the **target**: the played version itself for alpha, `<number>` for stable. Before anything else:
 
 - `git tag -l '<number>*'`: the played version is tagged. The target tagged already means an earlier run promoted it (or the upload failed after the promotion): skip step 7, and run `ready` on the target instead of the played version. No tag for the played version: tell Holger in one line and stop.
 - `git tag -l | python scripts/version.py filter | sort -V | tail -3`: a version newer than the played one means the promotion will be refused. Say so and stop; he plays the newer one or names it.
@@ -54,7 +53,7 @@ Then ask Holger in one message, every run: "In game, in a party, on <played>: `/
 python scripts/curseforge_cards.py --played <staged AllSet.lua> <target>
 ```
 
-It must exit 0 (the last self test ran on that number's code: a run on 198-alpha counts for 198-beta and 198). Exit 1 prints the version and time the run was on: show Holger that line and ask again, once; failing twice, stop. For a beta or stable version, his "it's good" in the thread is the in-game test; the self test passing alone is not. Ask "Did 198-alpha play well? Then I'll prepare 198-beta." when he hasn't said it.
+It must exit 0 (the last self test ran on that number's code: a run on 198-alpha counts for 198). Exit 1 prints the version and time the run was on: show Holger that line and ask again, once; failing twice, stop. For a stable version, his "it's good" in the thread is the in-game test; the self test passing alone is not. Ask "Did 198-alpha play well? Then I'll prepare 198." when he hasn't said it.
 
 ## 3. Is the version ready
 
@@ -63,9 +62,9 @@ python scripts/curseforge_page.py check
 python scripts/curseforge_page.py ready <played> --live /tmp/deploy/live.json --download
 ```
 
-For a beta or stable version the target has no tag yet, so `ready` runs on the played version (the same code; its file type note says the played label: the card says the target's, and an "Already uploaded" note about the played version doesn't count: only the target's does). After the promotion, step 7 runs `ready <target>` again. `check` must say `curseforge/ is fine.`; if not, fix `curseforge/` in a pull request first. `ready` stops the deployment for a version without a tag, without its `## <version>` heading in `CHANGELOG.md`, or whose GitHub zip doesn't download or doesn't say that version: tell Holger what failed in one line (a release still uploading: look again every 2 minutes, for up to 15 minutes). Its notes go on the approval card:
+For a stable version the target has no tag yet, so `ready` runs on the played version (the same code; its file type note says the played label: the card says the target's, and an "Already uploaded" note about the played version doesn't count: only the target's does). After the promotion, step 7 runs `ready <target>` again. `check` must say `curseforge/ is fine.`; if not, fix `curseforge/` in a pull request first. `ready` stops the deployment for a version without a tag, without its `## <version>` heading in `CHANGELOG.md`, or whose GitHub zip doesn't download or doesn't say that version: tell Holger what failed in one line (a release still uploading: look again every 2 minutes, for up to 15 minutes). Its notes go on the approval card:
 
-- the CurseForge file type (`-alpha` alpha, `-beta` beta, no label release) and the game version the file should get (from the tag's `## Interface`);
+- the CurseForge file type (`-alpha` alpha, no label release) and the game version the file should get (from the tag's `## Interface`);
 - what is on CurseForge now; **"Already uploaded"** means an earlier run uploaded this version: skip step 8, never upload it again, and offer only the page changes;
 - **"Relations: … doesn't send …"**: that tag's `.pkgmeta` predates the relations, so step 9 sets them on the file's page by hand;
 - **"Media: … is out of date"**: a gallery card that doesn't show this version's UI (step 4). "Media: every gallery card shows <version>'s UI" means the gallery is up to date.
@@ -76,7 +75,7 @@ Every gallery card must show the UI of the version being deployed (Holger, 6 Dec
 
 1. Its screenshots taken after the update count even when the saved run is older, given by hand with `--shot`.
 2. List `Screenshots/` with `device_list_dir`, write the names to `/tmp/deploy/names.txt`, run `python scripts/curseforge_cards.py --needed <staged AllSet.lua> /tmp/deploy/names.txt` and stage only the names it prints. Staging keeps the folders, so the staged `_forever_` copy has `WTF/` and `Screenshots/` side by side.
-3. `python scripts/curseforge_cards.py --run <staged _forever_ folder> --only <the out-of-date cards>` writes them into `curseforge/images/` and names every card it couldn't make and why. Set each new card's `madeFrom` in `gallery.json` to the played version (a beta's code is its alpha's); run `ready` again until no card it can make is out of date.
+3. `python scripts/curseforge_cards.py --run <staged _forever_ folder> --only <the out-of-date cards>` writes them into `curseforge/images/` and names every card it couldn't make and why. Set each new card's `madeFrom` in `gallery.json` to the played version (a stable version's code is its alpha's); run `ready` again until no card it can make is out of date.
 4. Read each card before anyone else sees it: the screenshot sharp, nothing cut off, the words not covering it, and **no other player's name or anything private** (party members' names show in the details panel's side tabs and header): if there is one, ask Holger before going on. Show the cards to Holger in the thread (attach the PNGs), open a pull request with them, merge it through the merge queue once CI is green, and check out the new `main` (What you need). That merge changes no add-on file, so it doesn't stop the promotion.
 
 ## 5. The diff and the description
@@ -93,24 +92,24 @@ Add what the diff can't see: the issue tracker link (legacy settings, `page.json
 
 ## 6. The one approval card
 
-Post one message: the target and its file type, for a beta or stable version "promoted from <played>, the code you played", the self test line from step 2, the readiness notes, then the diff's list. Then one `request_decision` card: "Release <target> and deploy it to CurseForge with these page changes?" (alpha: "Deploy <target> to CurseForge with these page changes?"), options "Deploy all" (recommended), "Only the file", "Only the page changes", "Stop" (with "Already uploaded": "Page changes" and "Stop" only; "Only the page changes" makes no promotion). Wait for his choice; do nothing live meanwhile.
+Post one message: the target and its file type, for a stable version "promoted from <played>, the code you played", the self test line from step 2, the readiness notes, then the diff's list. Then one `request_decision` card: "Release <target> and deploy it to CurseForge with these page changes?" (alpha: "Deploy <target> to CurseForge with these page changes?"), options "Deploy all" (recommended), "Only the file", "Only the page changes", "Stop" (with "Already uploaded": "Page changes" and "Stop" only; "Only the page changes" makes no promotion). Wait for his choice; do nothing live meanwhile.
 
 Approval can come hours later. Before the first write, read the live page again (step 1) and run `diff` again: anything that differs from what the card showed is a new card.
 
-## 7. Promote (beta and stable only)
+## 7. Promote (stable only)
 
 Skip for an alpha. Ask the coordinator (`message_coordinator`) to hold the merge queue until the promotion's release is out, so no merge makes a newer alpha meanwhile, and wait for its go. Note the time, then:
 
 ```
 gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/dispatches \
-  -f ref=main -f 'inputs[phase]=<beta or stable>' -f 'inputs[version]=<played>'
+  -f ref=main -f 'inputs[phase]=stable' -f 'inputs[version]=<played>'
 gh api 'repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/runs?event=workflow_dispatch&per_page=5' \
   --jq '.workflow_runs[] | [.id, .created_at, .status, .conclusion, .display_title] | @tsv'
 ```
 
 Take the run created after the dispatch and look again every minute or two until it ends. **Refused or red:** read the failed step's `::error::` line (`gh api repos/holgua/wow-forever-addon-allset/actions/runs/<id>/jobs`, then the job's log), quote it to Holger in one line, tell the coordinator the queue is free, and stop. Never dispatch again with another version, never re-tag, never edit `release.yml`. Green: the run tagged the target and started a second Release run on the tag, which builds and uploads the zip to GitHub Releases. Then `ready <target> --live /tmp/deploy/live.json --download`, every 2 minutes for up to 15 minutes, until it has no problems (its `## <target>` heading says "The same as <played>"); then tell the coordinator the queue is free. Still failing after 15 minutes: tell Holger what `ready` says and stop. The target is on GitHub now and stays (versions only go up); a later run deploys it without promoting again.
 
-Then the install scripts on real macOS and Windows (Holger, 7 Dec 2026: after every release they run on Linux machines only, the real ones before each beta or stable version). Start the **Install scripts** workflow on `main` and go on with step 8 while it runs:
+Then the install scripts on real macOS and Windows (Holger, 8 Dec 2026: the real macOS and Windows jobs run only when started by hand, never on a change to the scripts; after every release the install tests run on Linux machines only, and this dispatch is the real check before a stable release). Start the **Install scripts** workflow on `main` and go on with step 8 while it runs:
 
 ```
 gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/install-scripts.yml/dispatches -f ref=main
@@ -153,7 +152,7 @@ Each one gets a line in the final reply, ✓ or what is wrong:
 3. The public page `https://www.curseforge.com/wow/addons/allset` read as text: the summary, the description's headings, the gallery's count; its Files tab lists the version once CurseForge approved it.
 4. CurseForge reviews every file before it shows. Not approved yet: `send_later` in 30 minutes, then 2 hours, then 8 hours, each message saying "deploy check <n> of 3: is <version> (file id <id>) approved on CurseForge? Read the live page with curseforge/read_live.js and check its status". Still waiting after the third, tell Holger it waits on CurseForge's review and stop checking. A file CurseForge rejects: tell Holger its reason as the console shows it, and stop; the fix is the next alpha, played and promoted (never the same version again).
 
-Final reply, under 80 words: the version and its file type (for a beta or stable version, the alpha it was promoted from), a link to the public page, what changed on the page, the checks, anything still waiting.
+Final reply, under 80 words: the version and its file type (for a stable version, the alpha it was promoted from), a link to the public page, what changed on the page, the checks, anything still waiting.
 
 ## Changing this skill
 

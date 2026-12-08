@@ -4,13 +4,13 @@
 -- lists; mockups in the project files, ui-mockup/changelog-stages/). From PR.CHANGELOG (Changelog.lua, written from
 -- CHANGELOG.md with every release).
 --
--- Stages: a beta holds every alpha since the beta or stable version before it; a stable version every beta and alpha
--- since the stable version before it. The alphas after the newest beta or stable version are one stage of their own,
--- "Since 155-beta" with "156 to 162-alpha" beside it. Newest stage first; only it is open when the window opens.
+-- Stages (two since 8 Dec 2026, Holger: the beta stage was dropped): a stable version holds every alpha since the
+-- stable version before it. The alphas after the newest stable version are one stage of their own, "Since 155" with
+-- "156 to 162-alpha" beside it. Newest stage first; only it is open when the window opens.
 -- Each stage is a header of the game's Statistics tab (StatisticsHeaderTemplate: a wide bar, the name in gold, plus or
 -- minus on the right) with "6 changes" beside the sign; each change a gold diamond, its headline in white, its text
 -- in grey below. A line without a headline joins the change above it when that one has a headline. "No change for
--- players." and "The same as 162-alpha, now as a beta." are left out. The list is the game's ScrollBox tree list
+-- players." and "The same as 162-alpha, now as a stable version." are left out. The list is the game's ScrollBox tree list
 -- (CreateScrollBoxListTreeListView, CreateTreeDataProvider) with its MinimalScrollBar, shown only when it scrolls.
 -- Agreed exception to "no versions" (Holger, 6 Dec 2026): a changelog is by version.
 local _, ns = ...
@@ -19,7 +19,7 @@ local PR = ns.PR
 local NO_CHANGE = "No change for players."
 local HEADER = "StatisticsHeaderTemplate"
 
--- A version's phase from its name: "162-alpha" alpha, "155-beta" beta, "150" or "0.1" stable
+-- A version's phase from its name: "162-alpha" alpha, "150" or "0.1" stable
 function PR.ChangelogPhase(v)
     return v:match("%-(%a+)$") or "stable"
 end
@@ -33,30 +33,13 @@ end
 -- The stages of a changelog (newest version first, as PR.CHANGELOG), newest first: { name, range (or nil), changes =
 -- { { head, texts = { text, ... } } } }; a stage without a change is left out
 function PR.ChangelogStages(log)
-    local stages, pending, sinceStable, last = {}, {}, {}, nil
+    local stages, pending, last = {}, {}, nil
     for i = #(log or {}), 1, -1 do
         local v = log[i]
-        local phase = PR.ChangelogPhase(v[1])
-        if phase == "alpha" then
-            pending[#pending + 1] = v
-        else
-            for _, x in ipairs(pending) do sinceStable[#sinceStable + 1] = x end
-            pending = {}
-            sinceStable[#sinceStable + 1] = v
-            local stage = { name = v[1], phase = phase }
-            if phase == "beta" then
-                local from = #sinceStable
-                while from > 1 and PR.ChangelogPhase(sinceStable[from - 1][1]) == "alpha" do from = from - 1 end
-                stage.versions = {}
-                for k = from, #sinceStable do stage.versions[#stage.versions + 1] = sinceStable[k] end
-            else
-                stage.versions = sinceStable
-                sinceStable = {}
-                -- the betas since the stable version before are in this one now
-                for k = #stages, 1, -1 do if stages[k].phase == "beta" then table.remove(stages, k) end end
-            end
-            stages[#stages + 1] = stage
-            last = v[1]
+        pending[#pending + 1] = v
+        if PR.ChangelogPhase(v[1]) ~= "alpha" then     -- a stable version closes its stage
+            stages[#stages + 1] = { name = v[1], versions = pending }
+            pending, last = {}, v[1]
         end
     end
     if #pending > 0 then

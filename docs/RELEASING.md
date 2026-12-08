@@ -1,6 +1,6 @@
 # Releasing AllSet
 
-Every merge to `main` that changes the add-on gets the next version (an alpha), built and published to GitHub Releases by itself. A version goes to CurseForge only when Holger names it (Holger, 6 Dec 2026: no automatic deployment of alphas, betas or stable versions), through the deployment skill (`.claude/skills/deploy/SKILL.md`), which also brings the CurseForge page in step with `curseforge/`.
+Every merge to `main` that changes the add-on gets the next version (an alpha), built and published to GitHub Releases by itself. A version goes to CurseForge only when Holger names it (Holger, 6 Dec 2026: no automatic deployment of alphas or stable versions), through the deployment skill (`.claude/skills/deploy/SKILL.md`), which also brings the CurseForge page in step with `curseforge/`.
 
 ## One-time setup
 
@@ -21,32 +21,31 @@ Releases are automatic. Every merge to `main` that changes the add-on (any Lua f
 2. Merge it. The **Release** workflow tests `main`, picks the next version (one higher than the last tag, always an alpha), moves every fragment into `CHANGELOG.md` under it and deletes them, writes `Changelog.lua` from it for the changelog window (`/allset changelog`) (`scripts/release_notes.py`), commits that to `main` as "Release <version>", tags it and starts a second **Release** run on that tag, which builds the zip and uploads it to CurseForge and GitHub Releases. The first run runs the tests and luacheck before it tags; the second builds the zip without uploading, checks that the packaged `AllSet.toc` says the version and runs the tests again on the packaged folder (`python tests/run_tests.py .release/AllSet`: the simulated players load the add-on as players get it), and only then uploads (5 Dec 2026; until 8 Dec 2026 it also ran the tests on the tag's code first, which the first run had just tested). If any of it fails, nothing is tagged or uploaded. Every change to `Media/` makes a version too. Two merges close together become one version when the first run tests `main` after the second landed; a run that finds `main` moved on while it tested starts a new run for `main` as it is now. A merge with no fragment gets "No change for players." under its version.
 3. On CurseForge, check the new file is listed for game version **WoW Forever**. If it isn't, set it once by hand on the file, and set `-g` in `.github/workflows/release.yml` (see the comment there) so later uploads get it automatically.
 
-**Versions** (Holger, 5 Dec 2026) are one number, one higher with every new add-on, with the phase as a label: `125-alpha`, `140-beta`, `150`. The number never starts again. Every merge gets the next number as an alpha; a beta or stable version is an alpha Holger played, promoted under its own number (Holger, 7 Dec 2026): 198-alpha, then 198-beta, then 198, the same code three times. So a new number always means new code, and one number with another label is the same add-on: 196-alpha, 197-alpha, 198-alpha, 198-beta, 199-alpha, 200-alpha, 200-beta, 200. Within one number, 198 is newer than 198-beta, which is newer than 198-alpha. The tag is just the version and becomes the add-on's version. Versions until 5 Dec 2026 were `0.N-alpha` (from 0.2-alpha; 0.1 was the only release before the alpha channel); the count goes on from them, so the first single number is one higher than the last of them (0.130-alpha, then 131-alpha), and every single number is newer than every 0.N. `scripts/version.py` has the rules; the workflows and the install scripts use them.
+**Versions** (Holger, 5 Dec 2026) are one number, one higher with every new add-on, with the phase as a label: `125-alpha`, `150`. The number never starts again. **Two stages, alpha and stable** (Holger, 8 Dec 2026: the beta stage was dropped; comparison in the project files, `release-stages/release-stages-options.png`). Every merge gets the next number as an alpha; a stable version is an alpha Holger played, promoted under its own number (Holger, 7 Dec 2026): 198-alpha, then 198, the same code twice. So a new number always means new code, and one number with another label is the same add-on: 196-alpha, 197-alpha, 198-alpha, 198, 199-alpha, 200-alpha, 200. Within one number, 198 is newer than 198-alpha. The one beta tag, `204-beta`, never shipped (its release run failed, 7 Dec 2026); it stays a tag (never re-tagged) and the scripts still sort it, but no workflow releases or uploads a beta. The tag is just the version and becomes the add-on's version. Versions until 5 Dec 2026 were `0.N-alpha` (from 0.2-alpha; 0.1 was the only release before the alpha channel); the count goes on from them, so the first single number is one higher than the last of them (0.130-alpha, then 131-alpha), and every single number is newer than every 0.N. `scripts/version.py` has the rules; the workflows and the install scripts use them.
 
 | Phase | Version | Made by | CurseForge file type | Who gets it |
 | --- | --- | --- | --- | --- |
 | Alpha | `125-alpha` | every merge, automatically | Alpha | the install scripts; CurseForge app players with Release Type Alpha, for the alphas Holger uploads |
-| Beta | `140-beta` | Holger, by hand: 140-alpha promoted | Beta | also CurseForge app players with Release Type Beta |
-| Stable | `150` | Holger, by hand: 150-alpha or 150-beta promoted | Release | every CurseForge app player (the app's default) |
+| Stable | `150` | Holger, by hand: 150-alpha promoted | Release | every CurseForge app player (the app's default) |
 
-CurseForge reads only the label: "alpha" in the version makes an alpha file, "beta" a beta file, none a release file (the BigWigs packager). A project with only alpha files is on the CurseForge website but not in the CurseForge app: the app lists AllSet once a beta or release file has been approved.
+CurseForge reads only the label: "alpha" in the version makes an alpha file, none a release file (the BigWigs packager). A project with only alpha files is on the CurseForge website but not in the CurseForge app: the app lists AllSet once a release file has been approved, so the first stable version is also AllSet's first appearance in the app.
 
-**Making a beta or a stable version** (Holger, 7 Dec 2026: one loop for every beta, stable version and fix):
+**Making a stable version** (Holger, 7 Dec 2026: one loop for every stable version and fix; straight from the alpha since 8 Dec 2026):
 
 ```
-newest alpha ──> Holger plays it ──> good? ──yes──> Release: beta (198-alpha becomes 198-beta)
-     ▲                                 │            beta players play it ──> good? ──yes──> Release: stable (198)
-     │                                 no                                     │
-     └──────── a fix is merged <───────┴──────────────────────────────────────┘ (or a bug in the stable version)
+newest alpha ──> Holger plays it ──> good? ──yes──> Release: stable (198-alpha becomes 198)
+     ▲                                 │                         │
+     │                                 no                        a bug in the stable version
+     └──────── a fix is merged <───────┴─────────────────────────┘
 ```
 
 1. Play the newest alpha in game (`/allset selftest` passes, at least 2 players).
-2. Actions → **Release** → Run workflow on `main`: phase **beta** or **stable**, and the version you played (`198-alpha`; for a stable version also `198-beta`). The release gets the same number with the new label, and its changelog says "The same as 198-alpha, now as a beta."
-3. The Release run writes the new version's changelog first and runs every test on it before it commits, tags or pushes anything (since 7 Dec 2026), so a promotion whose tests fail is refused with nothing tagged. If an older promotion's own release run fails all the same (204-beta, 7 Dec 2026: its commit and tag were pushed, then the tests of the tagged code failed, so it has no zip and never reached a player), its tag stays (never re-tag) but its heading comes out of `CHANGELOG.md` in the pull request that fixes the failure: `python scripts/release_notes.py unship 204-beta` (only a beta or stable version whose one line is "The same as ..."; it writes `Changelog.lua` too). Otherwise the changelog window would show a stage named after a version nobody got, and the next beta would hold only the alphas since it. Then promote the fix's alpha.
-4. If something is wrong, in your test or later in a beta or stable version that's out: the fix is merged like any change, its alpha comes out by itself, and the loop starts again with that alpha. On CurseForge, archive the bad file.
+2. Actions → **Release** → Run workflow on `main`: phase **stable**, and the alpha you played (`198-alpha`). The release gets the same number without the label, and its changelog says "The same as 198-alpha, now as a stable version."
+3. The Release run writes the new version's changelog first and runs every test on it before it commits, tags or pushes anything (since 7 Dec 2026), so a promotion whose tests fail is refused with nothing tagged. If a promotion's own release run fails all the same (as 204-beta's did, 7 Dec 2026: its commit and tag were pushed, then the tests of the tagged code failed, so it has no zip and never reached a player), its tag stays (never re-tag) but its heading comes out of `CHANGELOG.md` in the pull request that fixes the failure: `python scripts/release_notes.py unship 204` (only a stable version whose one line is "The same as ..."; it writes `Changelog.lua` too). Otherwise the changelog window would show a stage named after a version nobody got, and the next stable version would hold only the alphas since it. Then promote the fix's alpha.
+4. If something is wrong, in your test or later in a stable version that's out: the fix is merged like any change, its alpha comes out by itself, and the loop starts again with that alpha. On CurseForge, archive the bad file.
 
 The Release workflow refuses, with the reason, when:
-- a newer version is out ("199-alpha is newer than 198-alpha: play 199-alpha and promote that one"), so nobody is ever "updated" to older code. A beta can become stable only while no newer alpha is out;
+- a newer version is out ("199-alpha is newer than 198-alpha: play 199-alpha and promote that one"), so nobody is ever "updated" to older code;
 - `main`'s add-on files (Lua outside `tests/`, the `.toc`, `.pkgmeta`, `Media/`; `Changelog.lua` aside, which the release writes) differ from the version played: a merge whose alpha is still on its way (`scripts/version.py changed`);
 - the version is already out with that label or a later one.
 
@@ -54,12 +53,12 @@ Nothing is held back, picked or reverted: every merge is a finished change, so e
 
 ```
 gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/dispatches \
-  -f ref=main -f 'inputs[phase]=beta' -f 'inputs[version]=198-alpha'
+  -f ref=main -f 'inputs[phase]=stable' -f 'inputs[version]=198-alpha'
 ```
 
 **CurseForge uploads are paused** (since 2 Dec 2026): `CURSEFORGE: "off"` at the top of `.github/workflows/release.yml`, so releases go to GitHub Releases only (the install scripts keep working). Set it to `"on"` in a pull request to upload again; the next release after the merge goes to CurseForge.
 
-**Uploading one version to CurseForge** while uploads are paused: Actions → **Upload to CurseForge** → Run workflow, and type the version (an existing tag such as `125-alpha`). It builds that version's zip with the same packager, runs its tests and uploads it to CurseForge only; the GitHub release and the tags stay as they are, and the file type follows the version (alpha, beta or release). A Claude thread starts it with:
+**Uploading one version to CurseForge** while uploads are paused: Actions → **Upload to CurseForge** → Run workflow, and type the version (an existing tag such as `125-alpha`). It builds that version's zip with the same packager, runs its tests and uploads it to CurseForge only; the GitHub release and the tags stay as they are, and the file type follows the version (alpha or release). A Claude thread starts it with:
 
 ```
 gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/curseforge.yml/dispatches \
@@ -70,32 +69,57 @@ Upload a version only when Holger asks for that version. The workflow is `.githu
 
 **New game clients** (Holger, 8 Dec 2026: back on, report only; it re-released by itself from 3 to 6 Dec 2026, until he decided every deployment is his). The **Game client check** workflow (`.github/workflows/client-check.yml`) runs every day at 06:17 UTC and asks Blizzard's version service which WoW Forever client is live (`https://us.version.battle.net/v2/products/wowf/versions`, no login). A new build of the same version does nothing. A version whose interface number is above the one in `AllSet.toc` (1.61.0 is 16100: the first three parts of the version, two digits each after the first) opens a GitHub issue "WoW Forever 1.61.0 is live (interface 16100)" (once while one is open; GitHub mails the owner) and fails the run, which stays red each day until `AllSet.toc` has the number, so the CI watch sees it. It changes and releases nothing. To follow it: `python scripts/client_check.py bump <interface> <client>` (edits `AllSet.toc`, writes the fragment `changes/interface-<number>.md`) in a pull request, then check AllSet in the game. A version service that can't be read fails the run too. Actions → Game client check → Run workflow runs it now.
 
-**Alpha channel.** Every merge is an alpha on GitHub; it goes to CurseForge only when Holger uploads it (Holger, 6 Dec 2026: he decides what is deployed). Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha** (or **Beta** for betas and stable versions only); they then get each version Holger uploads as a normal update. On GitHub alphas and betas are pre-releases. For every alpha, testers use the install scripts; see [TESTERS.md](TESTERS.md). WowUp is not supported (Holger, 6 Dec 2026).
+**Alpha channel.** Every merge is an alpha on GitHub; it goes to CurseForge only when Holger uploads it (Holger, 6 Dec 2026: he decides what is deployed). Players who keep AllSet on the default Release type don't get them. Testers: in the CurseForge app, right-click AllSet and set **Release Type** to **Alpha**; they then get each version Holger uploads as a normal update. On GitHub alphas are pre-releases. For every alpha, testers use the install scripts; see [TESTERS.md](TESTERS.md). WowUp is not supported (Holger, 6 Dec 2026).
 
-**If an upload fails** (for example CurseForge was down): Actions → Release → Run workflow on `main`, phase **alpha**, no version. It re-uploads the version the latest commit already has (the newest of them, 198 before 198-beta), or tags and releases it as the next alpha if it has none. To re-upload an older version, run it on that version's tag instead.
+**If an upload fails** (for example CurseForge was down): Actions → Release → Run workflow on `main`, phase **alpha**, no version. It re-uploads the version the latest commit already has (the newest of them, 198 before 198-alpha), or tags and releases it as the next alpha if it has none. To re-upload an older version, run it on that version's tag instead.
 
 ## Deploying a version to CurseForge
 
-Only when Holger names the number and the stage (alpha, beta or stable), from a Claude thread with his computer connected (the Claude app's built-in browser, signed in to CurseForge): the deployment skill, `.claude/skills/deploy/SKILL.md`. In short:
+Only when Holger names the number and the stage (alpha or stable), from a Claude thread with his computer connected (the Claude app's built-in browser, signed in to CurseForge): the deployment skill, `.claude/skills/deploy/SKILL.md`. In short:
 
-1. Every run: Holger runs `/allset selftest` in game on that version and `/reload`s; `python scripts/curseforge_cards.py --played <AllSet.lua> <version>` checks the run was on that number's code (a run on 198-alpha counts for 198-beta and 198).
+1. Every run: Holger runs `/allset selftest` in game on that version and `/reload`s; `python scripts/curseforge_cards.py --played <AllSet.lua> <version>` checks the run was on that number's code (a run on 198-alpha counts for 198).
 2. `python scripts/curseforge_page.py ready <version> --live <live.json> --download`: the tag, its `CHANGELOG.md` heading, the GitHub zip holding that version, what is on CurseForge now, the game version the file should get, whether the tag's `.pkgmeta` sends the relations, and whether the UI changed since (then new screenshots: `/allset selftest` in game, `python scripts/curseforge_cards.py --run <_forever_ folder>`).
 3. `python scripts/curseforge_page.py diff <live.json>`: every difference between `curseforge/` and the live page (`curseforge/read_live.js` reads it in the console).
-4. One approval card with the version, its file type, for a beta or stable version the promotion, and every page change; Unlisted, comments and the name are only listed, never changed. Nothing goes live before Holger's OK, and the page is read again before the first change.
-5. For a beta or stable version, the promotion (Release workflow with the stage and the version played), then the **Upload to CurseForge** workflow for that version (the packager sends the changelog, the game version WoW Forever and `.pkgmeta`'s relations), then the page changes in the console.
+4. One approval card with the version, its file type, for a stable version the promotion, and every page change; Unlisted, comments and the name are only listed, never changed. Nothing goes live before Holger's OK, and the page is read again before the first change.
+5. For a stable version, the promotion (Release workflow with the stage and the version played), then the **Upload to CurseForge** workflow for that version (the packager sends the changelog, the game version WoW Forever and `.pkgmeta`'s relations), then the page changes in the console.
 6. Checks after publishing: the file in the console's Files list with its game version, type and relations, its review state until CurseForge approves it, and the public page.
 
 ## Before merging an add-on change
 
-Pull requests are merged by the Claude threads that made them, one at a time through the coordinator's merge queue, once CI is green (Holger, 5 Dec 2026: no manual step). What that checks: the tests, the pictures against the golden ones and `luacheck .` (the **Tests** workflow), and a change to code comes with a change to its tests. In game, by hand and not before every merge:
+Pull requests are merged by the Claude threads that made them, one at a time through the coordinator's merge queue (below), once CI is green (Holger, 5 Dec 2026: no manual step). What that checks: the tests, the pictures against the golden ones and `luacheck .` (the **Tests** workflow), and a change to code comes with a change to its tests. In game, by hand and not before every merge:
 
 - [ ] Tested in game with at least 2 players, one without the add-on, no Lua errors (BugSack)
-- [ ] Before a beta or stable version: it installs from the CurseForge app with WoW Forever selected, and `/allset selftest` passes
-- [ ] Before a beta or stable version: the **Install scripts** workflow, started by hand on `main` (Actions, Install scripts, Run workflow; the deploy skill does it after the promotion), is green on real macOS and Windows. After every release it runs on Linux machines only (Holger, 7 Dec 2026: "Do on linux whatever we can. Run on mac and win only the minimum"); real Macs and Windows machines run on their own only when `scripts/install/` or the workflow changes.
+- [ ] Before a stable version: it installs from the CurseForge app with WoW Forever selected, and `/allset selftest` passes
+- [ ] Before a stable version: the **Install scripts** workflow, started by hand on `main` (Actions, Install scripts, Run workflow; the deploy skill does it after the promotion), is green on real macOS and Windows. After every release it runs on Linux machines only (Holger, 7 Dec 2026: "Do on linux whatever we can. Run on mac and win only the minimum"); real Macs and Windows machines run only when started by hand (Holger, 8 Dec 2026: not on a change to `scripts/install/` any more).
 
-**A job that got no machine** (Holger, 7 Dec 2026): GitHub sometimes has no free macOS runner, and the job is cancelled after about 15 minutes in the queue, before any step, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (4 and 7 Dec 2026, about 3 in 100 Install scripts runs). The **Retry when no runner** workflow (`retry-no-runner.yml`) then reruns that run's failed jobs once, for Install scripts and Tests. A job that ran and failed is never retried, and a second miss stays red: rerun it from the run's page. Since the install tests run on Linux after every release (7 Dec 2026), a Mac job runs only on a script change or by hand, so misses are rarer; the retry stays for those runs, which are the ones a beta or stable version waits on.
+**A job that got no machine** (Holger, 7 Dec 2026): GitHub sometimes has no free macOS runner, and the job is cancelled after about 15 minutes in the queue, before any step, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (4 and 7 Dec 2026, about 3 in 100 Install scripts runs). The **Retry when no runner** workflow (`retry-no-runner.yml`) then reruns that run's failed jobs once, for Install scripts and Tests. A job that ran and failed is never retried, and a second miss stays red: rerun it from the run's page. Since 8 Dec 2026 a Mac job runs only by hand, before a release, so misses are rare; the retry stays for those runs, which are the ones a release waits on.
 
 **If a version is bad:** revert its pull request (GitHub's Revert button on the merged pull request, then merge the revert like any other); the next version is the fix, and every alpha player gets it as an update. On CurseForge, also set the bad file to Archived (the file's page, Edit), so nobody installs it by hand meanwhile. Tags and GitHub releases stay: versions only go up.
+
+## The merge queue
+
+One pull request merges at a time, each after the coordinator's go (`message_coordinator`). Since 8 Dec 2026 (Holger) the next go comes **as soon as the last merge's version is tagged**, about a minute after the merge, not when its zip is out about two minutes later:
+
+```
+merge ──> Release run "version": tests, next version, "Release <version>" commit + tag ──> NEXT GO
+                                                                                        └──> Release run on the tag: zip, its tests, upload
+```
+
+1. Merge (main merged in right before).
+2. Wait for the version, looking every 15 seconds: `git fetch -q --tags origin && python scripts/version.py tagged <merge commit>`. It prints the version that holds the merge, or "no version needed" when no add-on file changed since the version before it (docs, tests, `changes/`), and fails while the version is on its way.
+3. Tell the coordinator the version: that is the next go.
+4. Follow the zip until it downloads (Git and releases in `CLAUDE.md`), and say the version is out only then.
+
+A **Release** run that fails, or no version after 15 minutes, holds the queue: the thread tells the coordinator, which gives no go until the failure is fixed (a merge on a red `main` would only fail the same way).
+
+Why the next merge can't race the release before it (checked in `release.yml`, 8 Dec 2026):
+
+- **Numbering.** The next merge's "version" run starts after the tag, from `main` as it is then (the Release commit included), so it reads the new tag and takes the next number. Version runs share one concurrency group, so two never number at once; and the Release commit and its tag go in one atomic push, so a run that finds `main` moved on pushes nothing and starts a new run.
+- **Changelog.** The Release commit deletes the fragments it moved into `CHANGELOG.md`; the next pull request adds only its own fragment and touches neither `CHANGELOG.md` nor `Changelog.lua`, so the merge can't conflict or put a fragment under the wrong version.
+- **Zips.** Each tag's build and upload is a run of its own (concurrency group `release-<tag>`) that checks out its tag, so two zips can build at once. Alphas are pre-releases on GitHub, and the install scripts take the highest version whose zip downloads, so a zip finishing before the one before it changes nothing.
+- **Promotions.** A stable version still holds the queue until its zip is out (`.claude/skills/deploy/SKILL.md`, step 7).
+
+Before 8 Dec 2026 each go waited for the release run's zip, about 155 seconds a merge.
 
 ## Repository protection
 

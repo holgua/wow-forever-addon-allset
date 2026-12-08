@@ -212,15 +212,17 @@ def _zip(toc):
     return b.getvalue()
 
 
-check(cp.zip_problems(_zip("## Title: AllSet\r\n## Version: 157-beta\r\n"), "157-beta") == []
-      and cp.zip_problems(_zip("## Version: 156-alpha\n"), "157-beta") != []
-      and cp.zip_problems(_zip(None), "157-beta") != [] and cp.zip_problems(b"<html>", "157-beta") != [],
+check(cp.zip_problems(_zip("## Title: AllSet\r\n## Version: 157\r\n"), "157") == []
+      and cp.zip_problems(_zip("## Version: 157-alpha\n"), "157") != []
+      and cp.zip_problems(_zip(None), "157") != [] and cp.zip_problems(b"<html>", "157") != [],
       "curseforge: the release zip must hold AllSet/AllSet.toc saying the version")
 _p, _n = cp.ready("1.0.0-beta1")
 check(_p and "not a version" in _p[0], "curseforge: a version that isn't one (1.0.0-beta1) is refused")
-_p, _n = cp.ready("99999-beta", live={"files": []}, download=True, fetch=lambda u: _zip("## Version: 99999-beta\n"),
+_p, _n = cp.ready("157-beta")
+check(_p and "not a version" in _p[0], "curseforge: a beta is refused (Holger, 8 Dec 2026: no more betas)")
+_p, _n = cp.ready("99999", live={"files": []}, download=True, fetch=lambda u: _zip("## Version: 99999\n"),
                   gallery=[{"file": "images/no-such.png", "card": {"shot": "Chat"}}])
-check(any("no tag" in p for p in _p) and any("CHANGELOG" in p for p in _p) and "CurseForge file type: beta" in _n
+check(any("no tag" in p for p in _p) and any("CHANGELOG" in p for p in _p) and "CurseForge file type: release" in _n
       and "On CurseForge now: no file" in _n
       and any(n.startswith("Media: images/no-such.png is out of date: not made yet") for n in _n),
       "curseforge: a version with no tag or changelog heading is not ready; the notes say the file type, what is on "
@@ -283,7 +285,7 @@ def _fail(u):
     raise OSError("404")
 
 
-_p, _n = cp.ready("99999-beta", download=True, fetch=_fail)
+_p, _n = cp.ready("99999", download=True, fetch=_fail)
 check(any("doesn't download yet" in p for p in _p), "curseforge: a zip that doesn't download stops the deployment")
 check(cp.changed_ui("no-such-version", "HEAD") is None and cp.changed_ui(None, "HEAD") is None,
       "curseforge: an unknown last version means \"can't tell\", not \"no change\"")
@@ -382,21 +384,21 @@ with tempfile.TemporaryDirectory() as _d:
           "curseforge: only the screenshots the run took are staged, by their time")
 
 # The self test the deployment asks for: run on the version's code (Holger, 7 Dec 2026). The number decides, so a run on
-# 193-alpha counts for 193-beta and 193, promoted from it; another number, or no run, doesn't
+# 193-alpha counts for 193, promoted from it; another number, or no run, doesn't
 with tempfile.TemporaryDirectory() as _d:
     _saved = os.path.join(_d, "AllSet.lua")
     with open(_saved, "w") as _f:
         _f.write(saved_variables_text({"AllSetSelfTest": {
             "header": {"allset": "193-alpha", "date": "2026-12-07 15:10:00"}, "screens": []}}))
-    _ok = [cc.played(_saved, v)[0] for v in ("193-alpha", "193-beta", "193", "194-alpha", "192-beta", "0.193-alpha")]
-    check(_ok == [True, True, True, False, False, False],
-          "curseforge: a self test on 193-alpha counts for 193-alpha, 193-beta and 193, not another number: %s" % _ok)
+    _ok = [cc.played(_saved, v)[0] for v in ("193-alpha", "193", "194-alpha", "192", "0.193-alpha")]
+    check(_ok == [True, True, False, False, False],
+          "curseforge: a self test on 193-alpha counts for 193-alpha and 193, not another number: %s" % _ok)
     check("not on 194-alpha's code" in cc.played(_saved, "194-alpha")[1]
           and "193-alpha" in cc.played(_saved, "194-alpha")[1],
           "curseforge: a self test on another version says which version it ran on: %s" % cc.played(_saved, "194-alpha")[1])
     import contextlib
     with contextlib.redirect_stdout(io.StringIO()):
-        _codes = (cc.main(["--played", _saved, "193-beta"]), cc.main(["--played", _saved, "194-alpha"]))
+        _codes = (cc.main(["--played", _saved, "193"]), cc.main(["--played", _saved, "194-alpha"]))
     check(_codes == (0, 1),
           "curseforge: --played exits 0 for the version's code, 1 otherwise")
     with open(_saved, "w") as _f:

@@ -19,7 +19,7 @@ Open an [issue](https://github.com/holgua/wow-forever-addon-allset/issues). For 
 | Command | What it does |
 | --- | --- |
 | `/allset` | Check the group now and get the result in chat |
-| `/allset changelog` | What changed for players, by stage (every alpha in the beta it led to, every beta in the stable version), newest open; type it again to close the window |
+| `/allset changelog` | What changed for players, by stage (every alpha in the stable version it led to), newest open; type it again to close the window |
 | `/allset selftest` | AllSet looks at its own buttons, windows, hovers and clicks, takes a screenshot of each window, and opens a window with the results, ready to copy; it asks you to open your character window. The last run is kept in AllSet's saved variables |
 | `/allset help` | List the commands |
 
