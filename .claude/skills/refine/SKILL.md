@@ -1,0 +1,105 @@
+---
+name: refine
+description: Refine a todo (a line of docs/AFTER_STABLE.md, an issue or an idea) with Holger, interactively, into a task description both agree on and a fresh build thread can implement end to end - goal, data, mockups of the look and interactions, architecture, network, cache and performance, tests and release. Use when Holger says refine, grill me, spec or shape a todo, or asks to make an item ready to build. Builds nothing.
+---
+
+# Refine a todo into a task we both sign off
+
+The input is a todo: a line of `docs/AFTER_STABLE.md`, an issue, or an idea in Holger's words. The output is **the refined task**, a description good enough that a new thread with no other context builds it end to end, and that Holger and Claude are both happy with. The output is never the implementation: this skill writes no add-on code, opens no pull request and merges nothing. Decided with Holger on 8 Dec 2026 (variant B, "propose, then grill the gaps", in the repo); the proposal: project files, `refinement-skill/`.
+
+## How it works: propose, then grill the gaps
+
+The skill must be **helpful**: Claude brings answers, not only questions. In every step:
+
+1. **Claude does its homework first** and drafts its own best answer for that step, with 2 to 3 options where the choice matters (always for the look), each with what it costs.
+2. **Holger picks, corrects or says "you decide"**: a `request_decision` card for a real choice (one card per choice, recommended option marked), a plain question otherwise. "You decide" is an answer: take the recommended option and write it down as Claude's call.
+3. **Claude grills only the gaps**: one question at a time, the most important first, each with Claude's guess so Holger can answer "yes". Push back when an answer breaks a rule in `CLAUDE.md` or contradicts an earlier decision, and say which.
+4. **Write the decision into the task** with its date, and move on. A step that doesn't apply ends with one line: "Not needed because …".
+
+Say when Claude's first idea may be anchoring the choice, and show a real alternative next to it. Never ask what the code, the docs or a web search can answer. Keep each reply short (CLAUDE.md design rules for every word shown to players; plain sentences for Holger); the task file holds the detail.
+
+## The steps
+
+Keep the checklist (`update_progress_checklist`) to these steps. Holger can stop at any point: the task file keeps what was decided, and the next session resumes it from its open sections.
+
+### 0. Read first (no questions yet)
+
+- The todo line and anything near it in `docs/AFTER_STABLE.md`; a task file this todo already has (resume it).
+- `CLAUDE.md` and the `docs/CODEMAP.md` rows of every file it may touch; the dated decisions that bear on it (Holger's words win over Claude's taste).
+- `docs/PROTOCOL.md`, `PR.ITEMS` in `Items.lua`, `PR.CHECKS` in `Checks.lua`, the budget tests and their history in `docs/TESTING.md` when data moves between players.
+- The golden pictures of the screens it touches (`tests/visual/golden/`), and earlier mockups in the project files.
+- The game API it needs: search the web (Midnight client, interface `16001`; whether the value is available for other players, and whether it can be secret).
+
+Then open with **"What I think you mean"**: three lines (the goal, who it is for, the smallest version that helps), and the first question.
+
+### 1. Goal
+
+- What does the leader **do differently** because of it? Design rule "helpful and actionable": if nothing changes for the leader, say so and propose to drop or park the todo (Holger decides).
+- For whom and when: party, raid, solo; before the run, during, after.
+- The smallest version that helps, and what is **not** in it (non-goals).
+- Acceptance: two to five sentences of the form "When …, the leader sees …", each one a test can check.
+
+### 2. Data
+
+For every value it shows: where it comes from (game API, event, saved data), whether the game shows it for other players or only the player's own client (then it needs a shared row), whether it can be secret (in combat, encounters), how often it changes, and what to show while it is unknown. Everything only the real game can answer goes into the task's in-game list, never a guess.
+
+### 3. Look and interaction
+
+- **Rendered pictures, about 3 variants side by side**, in the first round (Holger's project instructions); no text-only design. For a change to an existing screen, render it with the real panel: change the add-on on a scratch branch and draw it with `tests/visual.py`, or `python tests/visual_report.py`, and take before and after. A new window or a quick sketch may be HTML rendered with Playwright, made to look like the game's frames.
+- Then the picked variant in **every state**: own, another player, no AllSet, not known yet, offline, secret, low level, party and raid, longest name and value (wraps, never cut short).
+- Every word against the design rules (precision, no redundancy, no ellipsis, keys always in the same place, the game's own words, no fixing advice). Colours come from a grade; red only while a rule that is on belongs to it ("red means not ready"); a colour never says something alone.
+- Interactions: hover (tooltips and where they sit), click, what opens, what updates while it is open. Badges take no mouse input.
+- Save the pictures to the project files under `refine/<slug>/` and name them in the task.
+
+### 4. Architecture
+
+- Which files change and on which layer (`-- Layer:` lines, `tests/areas/layers.py`): readers in game, a new item in `Items.lua`, a check in `Checks.lua` (one judge), a rule in `Rules.lua`, the row in the panel; new files get their layer. No new link in `KNOWN` (that needs Holger's OK).
+- Everything through the cache: name the new keys and who writes them.
+- A small diagram of the data path, from the game to the screen, for anything that crosses players.
+
+### 5. Network, cache and performance
+
+- New or changed rows: size in bytes, how often they change, whether they follow a change unasked; messages per minute for 5 and 40 players, in and out of combat. Work it out from `Items.lua` and the budget tests; run a quick simulation with `tests/harness.py` when the numbers matter.
+- Protocol and cache changes: free until the first stable version, after it ask Holger first (project instructions). Say whether the protocol number moves.
+- Which budget test (`budgets_check`, `budgets_reload`, `budgets_events`, `memory`, `memory_raid`) should move, and the reason if one does ("a reason, not a higher number").
+- Memory and work per frame for anything that runs often (OnUpdate, events in combat).
+
+### 6. Tests and release
+
+- Tests by kind, as `CLAUDE.md` "Which tests a change needs" asks: unit, integration (which simulated players do what), visual (which goldens change, which new screen, the self test step, the `curseforge/coverage.json` line), and what goes on the "Not covered by the tests" list.
+- The changelog fragment's words, and whether `## Notes` in `AllSet.toc` or `curseforge/description.md` change.
+- The split: one pull request, or several that each ship something whole; Sonnet for small work, Opus for design, protocol and larger work.
+
+### 7. Ready check
+
+The task is ready when every item holds; say which one fails, if any:
+
+- Every section is answered, or says "Not needed because …".
+- The look has a picked, rendered variant and its states.
+- Every acceptance sentence can be checked by a test or is on the in-game list.
+- No open question blocks building (open ones say why they don't).
+- Nothing in it breaks a rule in `CLAUDE.md`, or the break is Holger's dated decision.
+- Holger says "ready" in this thread (ask once, with a `request_decision` card: "Ready to build" / "One more round").
+
+When he says ready: mark the task "Ready to build", and ask the coordinator (`message_coordinator`) for the build thread with the task file's path and the model from step 6. Building happens there, never in the refinement thread.
+
+## The refined task file
+
+One Markdown file per todo: `/mnt/project-files/refine/<slug>/task.md`, its pictures next to it. Write it from the first step on, so it grows with the session and survives it; read it again before each change (the folder is shared). Attach it, and each new picture, to the reply that changes it.
+
+```
+# <Goal, verb first>                         Status: Refining | Ready to build
+From: <the todo line, word for word>. Refined with Holger, <date>. Build: <PRs>, <model>.
+
+## 1. Goal            (agreed | open | not needed because …)
+Leader story. Acceptance: "When …, the leader sees …". Not in it: …
+## 2. Data            table: value, where from, own or all players, secret?, unknown shows …
+## 3. Look and interaction   picked variant, states sheet, words, hover and click; pictures
+## 4. Architecture    table: layer, file, change; data path diagram
+## 5. Network, cache and performance   bytes, messages per minute (5 and 40), protocol, budgets
+## 6. Tests and release   unit, integration, visual, in game only; fragment; Notes, CurseForge
+## 7. Open questions  each with who answers it and whether it blocks building
+## Decisions          dated, one line each, who decided ("Holger" or "Claude, Holger said: you decide")
+```
+
+Every section's heading carries its state, so Holger sees at a glance what is left.
