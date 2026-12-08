@@ -88,11 +88,18 @@ check(len(pairs) == 2 and pairs[0][1] == {0: fe[0]} and pairs[1][1] == {0: fe[1]
 check(sr.match_all(RUN, fe)[0][1] == {0: fe[1]} and len(sr.match_all(RUN, fe)) == 1,
       "selftest report: a run that carries nothing is matched as before")
 
-# At UI scale 0.64 the saved rectangle is in UI units (the panel at 1498, not 959): 1856 x 1166 on 3456 x 2234
+# At UI scale 0.64 the saved rectangle is in UI units (the panel at 1498, not 959): 1856 x 1166 on 3456 x 2234, a Mac
+# with a notch, whose screenshot holds the notch's band (63 px on top) that the game's UI leaves out: one scale, from
+# the bottom (8 Dec 2026: y scaled by 2234 / 1166 cut the 229 talent window card 23 UI units short at the bottom)
 H = {"uiSize": "1856 x 1166"}
+k = 3456 / 1856
 b = sr.ui_to_pixels(H, (3456, 2234))([1498, 100, 1800, 1000])
-check(b[0] == round(1498 * 3456 / 1856) and b[2] == round(1800 * 3456 / 1856) and b[3] == round(2234 - 100 * 2234 / 1166) and b[1] == round(2234 - 1000 * 2234 / 1166),
-      "selftest report: a screen in UI units lands in place on a Retina screenshot %r" % (b,))
+check(b == (round(1498 * k), round(2234 - 1000 * k), round(1800 * k), round(2234 - 100 * k)),
+      "selftest report: a screen in UI units lands in place on a Retina screenshot with a notch %r" % (b,))
+# The talent window of the 229 card (656 x 429 UI units, top at 1100): its whole height on the picture, none cut off
+t = sr.ui_to_pixels(H, (3456, 2234))([600, 671, 1256, 1100])
+check(abs((t[3] - t[1]) - 429 * k) <= 1 and abs((t[3] - t[1]) / (t[2] - t[0]) - 429 / 656) < 0.005 and t[1] >= 2234 - 1166 * k - 1,
+      "selftest report: a window keeps its shape on a notch screenshot, nothing cut off below or added above %r" % (t,))
 
 # A rectangle in the game's UI (1600 x 900, origin bottom left) on a 3200 x 1800 screenshot: twice the size, top down
 box = sr.ui_to_pixels(RUN["header"], (3200, 1800))
