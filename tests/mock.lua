@@ -103,7 +103,7 @@ end
 function SHARED.SetBackdrop(self, b) if RECORD then self.backdrop = b end end
 function SHARED.SetBackdropColor(self, r, g, b, a) if RECORD then self.backdropColor = { r, g, b, a or 1 } end end
 function SHARED.SetBackdropBorderColor(self, r, g, b, a) if RECORD then self.backdropBorder = { r, g, b, a or 1 } end end
--- Where the game put a frame, and what a status bar holds (the visual tests: /allset selftest in the test client)
+-- Where the game put a frame, and what a status bar holds (the visual tests: /allset-tests in the test client)
 function SHARED.GetRect(self) if RECORD then return VISUAL_RECT(self) end end
 function SHARED.GetMinMaxValues(self) return rawget(self, "min"), rawget(self, "max") end
 function SHARED.GetValue(self) return rawget(self, "value") end
@@ -1329,6 +1329,8 @@ C_AddOns.GetNumAddOns = function() return #ADDONS end
 C_AddOns.GetAddOnMetadata = function(x, field)
     local a = FindAddOn(x)
     if field == "Version" and ((a and a.folder == "AllSet") or (not a and tostring(x) == "AllSet")) then return VERSION_STR end
+    -- AllSet-Tests (not on the AddOns list here, so no player's addons row changes): the same version, or TESTS_VERSION
+    if field == "Version" and not a and tostring(x) == "AllSet-Tests" then return TESTS_VERSION or VERSION_STR end
     if not a then return nil end
     if field == "Title" then return a.title elseif field == "Version" then return a.version
     elseif field == "X-Category" then return a.category end
@@ -1513,7 +1515,6 @@ for _, f in ipairs(files) do
     chunk("AllSet", ns)
 end
 PR = ns.PR         -- the tests' handle on AllSet's own table (in the game PR is private; _G.AllSet is its interface)
-TESTS = ns.Tests   -- the self test's own names
 -- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDetailsPanel, COUNT.PaintMark
 -- (one badge worked out and painted again)
 COUNT = {}
@@ -1531,6 +1532,25 @@ for name, orig in pairs(C_Container or {}) do
 end
 FIRE("ADDON_LOADED", "AllSet")
 FIRE("PLAYER_LOGIN")
+
+-- AllSet-Tests, the self test's add-on (testers only, 8 Dec 2026): loaded only for the simulated players that run the
+-- self test or the visual tests (LOAD_TESTS, harness: World.tests), so the budgets measure what players load. Its own
+-- namespace, after AllSet as its "## Dependencies: AllSet" makes the game load it; it reaches AllSet only through
+-- _G.AllSet. TESTS: the tests' handle on its own names. TESTS_FRAMES: the frames it made while loading (the idle check).
+function LOAD_TESTS()
+    if TESTS then return TESTS end
+    local tns, made = {}, {}
+    local create = CreateFrame
+    CreateFrame = function(...) local f = create(...); made[#made + 1] = f; return f end
+    for line in io.lines(TESTS_DIR .. "/AllSet-Tests.toc") do
+        local f = line:match("^%s*([^#%s].-%.lua)%s*$")
+        if f then assert(loadfile(TESTS_DIR .. "/" .. f))("AllSet-Tests", tns) end
+    end
+    CreateFrame = create
+    TESTS, TESTS_FRAMES = tns.Tests, made
+    FIRE("ADDON_LOADED", "AllSet-Tests")
+    return TESTS
+end
 
 -- The game's raid-style party/raid frames: one per member, set up after login
 UNITFRAMES = {}

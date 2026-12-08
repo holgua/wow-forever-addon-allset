@@ -3,15 +3,15 @@
 
 Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
 screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
-(`/allset selftest`, cut to its screen by scripts/selftest_report.py; "Chat", the /allset line, only when the run was in a
+(`/allset-tests`, cut to its screen by scripts/selftest_report.py; "Chat", the /allset line, only when the run was in a
 group). --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
 
-Run:  python scripts/curseforge_cards.py --played AllSet.lua VERSION
+Run:  python scripts/curseforge_cards.py --played AllSet-Tests.lua VERSION
           whether the last self test ran on VERSION's code (193-alpha's run counts for 193): exit 0 or 1
-      python scripts/curseforge_cards.py --needed AllSet.lua NAMES.txt
+      python scripts/curseforge_cards.py --needed AllSet-Tests.lua NAMES.txt
           which of the screenshots named in NAMES.txt (one file name per line, as device_list_dir lists the game's
           Screenshots folder) the last run took: stage only those
-      python scripts/curseforge_cards.py [--run <_forever_ folder or AllSet.lua>] [--shot NAME=PATH[:L,T,R,B]]
+      python scripts/curseforge_cards.py [--run <_forever_ folder or AllSet-Tests.lua>] [--shot NAME=PATH[:L,T,R,B]]
           [--only FILE ...] [--out DIR]
           makes the cards into DIR (default curseforge/, as gallery.json says) and names each one it couldn't make
 Needs pillow, node and Playwright (`require('playwright')` must resolve: in the cloud container it does; elsewhere
@@ -61,14 +61,14 @@ p.lead{margin-top:30px}
 
 
 def screen_crops(where, out_dir):
-    """{screen name: cut screenshot} from the last /allset selftest run in a WoW Forever folder"""
+    """{screen name: cut screenshot} from the last /allset-tests run in a WoW Forever folder"""
     import selftest_report as sr
     path = sr.find_saved(where)
     if not path:
-        raise SystemExit("No AllSet.lua under %s: run /allset selftest, then /reload" % where)
-    run = sr.read_saved(path).get("AllSetSelfTest")
+        raise SystemExit("No AllSet-Tests.lua under %s: run /allset-tests, then /reload" % where)
+    run = sr.read_saved(path).get("AllSetTests")
     if not isinstance(run, dict):
-        raise SystemExit("%s holds no self test run: run /allset selftest, then /reload" % path)
+        raise SystemExit("%s holds no self test run: run /allset-tests, then /reload" % path)
     shots = sr.shots_folder(path)
     files = [os.path.join(shots, f) for f in os.listdir(shots) if sr.SHOT_NAME.search(f)] if shots else []
     names = {}
@@ -95,7 +95,7 @@ def plan(gallery, crops, manual, only=None):
         elif card["shot"] in manual:
             missing.append((g["file"], "the --shot %s file is missing" % card["shot"]))
         else:
-            missing.append((g["file"], "no %s screenshot in the run (--run): run /allset selftest in a group, "
+            missing.append((g["file"], "no %s screenshot in the run (--run): run /allset-tests in a group, "
                                        "then /reload" % card["shot"]))
     return todo, missing
 
@@ -103,7 +103,7 @@ def plan(gallery, crops, manual, only=None):
 def needed(saved_path, names):
     """The screenshot file names the run in saved_path took, out of names (only the base names count)"""
     import selftest_report as sr
-    run = sr.read_saved(saved_path).get("AllSetSelfTest")
+    run = sr.read_saved(saved_path).get("AllSetTests")
     if not isinstance(run, dict):
         return []
     listed = [n.strip() for n in names if n.strip()]
@@ -111,19 +111,19 @@ def needed(saved_path, names):
 
 
 def played(saved_path, version):
-    """(ok, message): was the last /allset selftest run in saved_path run on version's code? The number decides:
+    """(ok, message): was the last /allset-tests run in saved_path run on version's code? The number decides:
     a run on 193-alpha counts for 193, the same code promoted (Holger, 7 Dec 2026)."""
     import re
     import selftest_report as sr
-    run = sr.read_saved(saved_path).get("AllSetSelfTest")
+    run = sr.read_saved(saved_path).get("AllSetTests")
     if not isinstance(run, dict):
-        return False, "%s holds no self test run: run /allset selftest, then /reload" % saved_path
+        return False, "%s holds no self test run: run /allset-tests, then /reload" % saved_path
     h = run.get("header", {})
     ran = str(h.get("allset", "?"))
     number = lambda v: (re.match(r"^((?:0\.)?\d+)(?:-(?:alpha|beta))?$", v) or [None, None])[1]
     when = h.get("date", "an unknown time")
     if number(ran) is None or number(ran) != number(version):
-        return False, "The last self test ran on %s (%s), not on %s's code: install %s, /allset selftest, then /reload" % (
+        return False, "The last self test ran on %s (%s), not on %s's code: install %s, /allset-tests, then /reload" % (
             ran, when, version, version)
     return True, "The last self test ran on %s (%s): %s's code" % (ran, when, version)
 
@@ -145,7 +145,7 @@ def main(argv=None):
     ap.add_argument("--needed", nargs=2, metavar=("ALLSET_LUA", "NAMES_TXT"))
     ap.add_argument("--played", nargs=2, metavar=("ALLSET_LUA", "VERSION"),
                     help="exit 0 when the last self test ran on VERSION's code (its number), else 1")
-    ap.add_argument("--run", help="the WoW Forever folder (_forever_), or AllSet.lua, of a /allset selftest run")
+    ap.add_argument("--run", help="the WoW Forever folder (_forever_), or AllSet-Tests.lua, of a /allset-tests run")
     ap.add_argument("--shot", action="append", default=[], help="NAME=PATH[:L,T,R,B], a screenshot taken by hand")
     ap.add_argument("--only", nargs="*", help="only these gallery files (images/03-why.png)")
     ap.add_argument("--out", default=None, help="where the pictures go (default: curseforge/, as gallery.json says)")

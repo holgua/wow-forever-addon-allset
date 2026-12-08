@@ -41,9 +41,6 @@ $addons = Join-Path $env:WOW_DIR '_forever_\Interface\AddOns'
 $toc = Join-Path $addons 'AllSet\AllSet.toc'
 New-Item -ItemType Directory -Force -Path (Join-Path $env:WOW_DIR '_forever_') | Out-Null
 
-Run
-if ($code -eq 0 -and $out -match 'Installed AllSet' -and (Test-Path -LiteralPath $toc)) { Pass 'fresh install (AddOns folder created)' } else { Fail 'fresh install' }
-
 # The newest version is the highest version tag, not what GitHub's release list says (it lists 0.9 before 0.10,
 # and once left out 0.20-alpha for more than 15 minutes after it was published).
 $hdr = @{ 'User-Agent' = 'AllSet-test' }; if ($env:GITHUB_TOKEN) { $hdr['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
@@ -59,7 +56,34 @@ $newest = Invoke-RestMethod -Uri 'https://api.github.com/repos/holgua/wow-foreve
         -Uri "https://github.com/holgua/wow-forever-addon-allset/releases/download/$_/AllSet-$_-forever.zip" | Out-Null; $true }
     catch { $false }
   } | Select-Object -First 1
+if (-not $newest) { Write-Host 'FAIL no release with a zip on GitHub'; exit 1 }
+
+# AllSet and AllSet-Tests come as two zips of one version (8 Dec 2026). The script downloads from a folder laid out
+# as the releases (<version>\<zip>): the real AllSet zip, and AllSet-Tests' real zip or, for a version before the
+# first one that has it, one built from this checkout under the same version.
+$rel = Join-Path $work 'releases'
+New-Item -ItemType Directory -Force -Path (Join-Path $rel $newest) | Out-Null
+$base = "https://github.com/holgua/wow-forever-addon-allset/releases/download/$newest"
+Invoke-WebRequest -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-test' } -Uri "$base/AllSet-$newest-forever.zip" `
+  -OutFile (Join-Path $rel "$newest\AllSet-$newest-forever.zip")
+try {
+  Invoke-WebRequest -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-test' } -Uri "$base/AllSet-Tests-$newest-forever.zip" `
+    -OutFile (Join-Path $rel "$newest\AllSet-Tests-$newest-forever.zip")
+} catch {
+  $py = if ($onWindows) { 'python' } else { 'python3' }
+  & $py (Join-Path $PSScriptRoot '..\..\tests_zip.py') build $newest --out (Join-Path $work 'built') | Out-Null
+  Copy-Item -LiteralPath (Join-Path $work "built\AllSet-Tests-$newest-forever.zip") -Destination (Join-Path $rel $newest)
+}
+if (-not (Test-Path -LiteralPath (Join-Path $rel "$newest\AllSet-Tests-$newest-forever.zip"))) { Write-Host "FAIL AllSet-Tests' zip for $newest"; exit 1 }
+$env:ALLSET_DOWNLOAD_DIR = $rel
+$testsToc = Join-Path $addons 'AllSet-Tests\AllSet-Tests.toc'
+
+Run
+if ($code -eq 0 -and $out -match 'Installed AllSet ' -and $out -match 'Installed AllSet-Tests' -and (Test-Path -LiteralPath $toc) -and (Test-Path -LiteralPath $testsToc)) {
+  Pass 'fresh install: both add-ons (AddOns folder created)' } else { Fail 'fresh install' }
 $installed = ((Get-Content -LiteralPath $toc) -match '^## Version: ') -replace '^## Version: ', ''
+$testsInstalled = ((Get-Content -LiteralPath $testsToc) -match '^## Version: ') -replace '^## Version: ', ''
+if ("$testsInstalled" -eq "$installed") { Pass "AllSet-Tests is AllSet's version ($testsInstalled)" } else { Fail "AllSet-Tests' version (got $testsInstalled, AllSet $installed)" }
 if ($newest -and "$installed" -eq $newest) { Pass "installs the highest version ($installed)" } else { Fail "installs the highest version (got $installed, newest with a zip $newest)" }
 
 Run
@@ -73,7 +97,7 @@ if ($code -eq 0 -and $out -match "AllSet $twin is already installed and up to da
 (Get-Content -LiteralPath $toc) -replace '^## Version: .*', '## Version: 0.1' | Set-Content -LiteralPath $toc
 New-Item -ItemType File -Force -Path (Join-Path $addons 'AllSet\Old.lua') | Out-Null
 Run
-$leftovers = @(Get-ChildItem -LiteralPath $addons -Force | Where-Object { $_.Name -ne 'AllSet' })
+$leftovers = @(Get-ChildItem -LiteralPath $addons -Force | Where-Object { $_.Name -cnotmatch '^AllSet(-Tests)?$' })
 if ($code -eq 0 -and $out -match 'Updated AllSet from 0\.1 to' -and -not (Test-Path -LiteralPath (Join-Path $addons 'AllSet\Old.lua')) -and $leftovers.Count -eq 0) {
   Pass 'older version replaced, no leftovers' } else { Fail 'older version replaced' }
 
@@ -145,7 +169,28 @@ if ($code -eq 0 -and $out -match [regex]::Escape("Downloaded AllSet-$real-foreve
 Set-Content -LiteralPath $future -Value (Tags '99.0-alpha')
 Run
 Remove-Item Env:ALLSET_TAGS_FILE; Remove-Item Env:ALLSET_FORCE
-if ($code -ne 0 -and $out -match "Couldn't find an AllSet download" -and (Test-Path -LiteralPath $toc)) { Pass 'no download for any tag: clear error, install kept' } else { Fail 'no download for any tag' }
+if ($code -eq 0 -and $out -match 'stays: no newer version has both of its downloads' -and (Test-Path -LiteralPath $toc)) { Pass 'no download for any tag: says so, install kept' } else { Fail 'no download for any tag' }
+$kept = Join-Path $work 'kept'
+Move-Item -LiteralPath $addons -Destination $kept; New-Item -ItemType Directory -Path $addons | Out-Null
+$env:ALLSET_TAGS_FILE = $future; Run; Remove-Item Env:ALLSET_TAGS_FILE
+if ($code -ne 0 -and $out -match "Couldn't find an AllSet download" -and @(Get-ChildItem -LiteralPath $addons -Force).Count -eq 0) {
+  Pass 'no download for any tag, nothing installed: clear error' } else { Fail 'no download for any tag, nothing installed' }
+Remove-Item -LiteralPath $addons -Recurse -Force; Move-Item -LiteralPath $kept -Destination $addons
+
+# Both or neither: a version whose AllSet-Tests zip isn't up yet is skipped, nothing changes.
+New-Item -ItemType Directory -Force -Path (Join-Path $rel '99.0-alpha') | Out-Null
+Copy-Item -LiteralPath (Join-Path $rel "$real\AllSet-$real-forever.zip") -Destination (Join-Path $rel '99.0-alpha\AllSet-99.0-alpha-forever.zip')
+function Snapshot { (Get-ChildItem -LiteralPath $addons -Recurse -File -Force | Sort-Object FullName | ForEach-Object { $_.FullName + ' ' + (Get-FileHash -LiteralPath $_.FullName).Hash }) -join "`n" }
+$before = Snapshot
+$env:ALLSET_TAGS_FILE = $future; Run; Remove-Item Env:ALLSET_TAGS_FILE
+if ($code -eq 0 -and $out -match [regex]::Escape("AllSet $real stays") -and (Snapshot) -eq $before) { Pass 'second zip missing: nothing changed' } else { Fail 'second zip missing' }
+Remove-Item -LiteralPath (Join-Path $rel '99.0-alpha') -Recurse -Force
+
+# AllSet up to date, AllSet-Tests missing: installs it.
+Remove-Item -LiteralPath (Join-Path $addons 'AllSet-Tests') -Recurse -Force
+Run
+if ($code -eq 0 -and $out -notmatch 'already installed and up to date' -and $out -match [regex]::Escape("Installed AllSet-Tests $real") -and (Test-Path -LiteralPath $testsToc)) {
+  Pass 'AllSet up to date, AllSet-Tests missing: installs it' } else { Fail 'AllSet up to date, AllSet-Tests missing' }
 
 # An outdated copy replaces itself with the newest copy and runs it; a copy that isn't a whole script doesn't
 # replace it: it stops, links the new one and says how to save it. A current copy carries on.
@@ -159,6 +204,15 @@ if ($onWindows) {   # the new copy is started with cmd.exe
   $replaced = [IO.File]::ReadAllText($installer) -match '(?m)^\s*\$scriptVersion = 999'
   $leftovers = @(Get-ChildItem -LiteralPath $scripts -Force | Where-Object { $_.Name -ne 'install.cmd' }).Count
   if ($code -eq 0 -and $out -match 'Updated this install script to its newest copy \(version 999\)' -and $replaced -and $leftovers -eq 0 -and ([regex]::Matches($out, 'Updated this install script')).Count -eq 1) { Pass 'outdated script: replaces itself with the newest copy and runs it, once' } else { Fail 'outdated script: replaces itself' }
+  Copy-Item -LiteralPath $original -Destination $installer -Force
+  # A version 7 copy (AllSet only) updates itself to this one and installs both add-ons.
+  [IO.File]::WriteAllText($installer, ([IO.File]::ReadAllText($original) -replace '(?m)^(\s*)\$scriptVersion = \d+', '$1$scriptVersion = 7'))
+  Remove-Item -LiteralPath (Join-Path $addons 'AllSet-Tests') -Recurse -Force
+  $env:ALLSET_LATEST_SCRIPT_FILE = (Resolve-Path -LiteralPath $original).Path
+  Run
+  $same = [IO.File]::ReadAllText($installer) -eq [IO.File]::ReadAllText($original)
+  if ($code -eq 0 -and $out -match 'Updated this install script to its newest copy \(version 8\)' -and $same -and (Test-Path -LiteralPath $testsToc)) {
+    Pass 'version 7 copy: updates itself, installs both' } else { Fail 'version 7 copy' }
   Copy-Item -LiteralPath $original -Destination $installer -Force
 } else {
   Write-Host 'SKIP outdated script replacing itself (needs cmd.exe)'
@@ -254,6 +308,18 @@ New-Pkg; New-Item -ItemType File -Path (Join-Path $pkg 'AllSet\.hidden') | Out-N
 if ($code -ne 0 -and $out -match 'hidden file') { Pass 'package check: hidden file refused' } else { Fail 'package check: hidden file' }
 New-Pkg; New-Item -ItemType Directory -Path (Join-Path $pkg 'Other') | Out-Null; Check
 if ($code -ne 0 -and $out -match 'besides the AllSet folder') { Pass 'package check: extra folder refused' } else { Fail 'package check: extra folder' }
+# AllSet-Tests' zip: its own folder only
+function New-TestsPkg {
+  if (Test-Path -LiteralPath $pkg) { Remove-Item -LiteralPath $pkg -Recurse -Force }
+  New-Item -ItemType Directory -Path $pkg | Out-Null
+  Copy-Item -LiteralPath (Join-Path $addons 'AllSet-Tests') -Destination (Join-Path $pkg 'AllSet-Tests') -Recurse
+}
+$env:ALLSET_CHECK_NAME = 'AllSet-Tests'
+New-TestsPkg; Check
+if ($code -eq 0 -and $out -match 'Package OK') { Pass 'package check: AllSet-Tests passes' } else { Fail 'package check: AllSet-Tests' }
+New-TestsPkg; Copy-Item -LiteralPath (Join-Path $addons 'AllSet') -Destination (Join-Path $pkg 'AllSet') -Recurse; Check
+if ($code -ne 0 -and $out -match 'besides the AllSet-Tests folder') { Pass "package check: AllSet inside AllSet-Tests' zip refused" } else { Fail "package check: AllSet in AllSet-Tests' zip" }
+Remove-Item Env:ALLSET_CHECK_NAME
 
 Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host "$failures failed"

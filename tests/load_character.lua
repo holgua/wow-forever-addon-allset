@@ -1,7 +1,7 @@
 -- Test code only: loaded by tests/harness.py after the add-on, never shipped.
 
 -- LOAD_CHARACTER(guid, key, literal, source): one line of a character fingerprint (CharacterFingerprint.lua, saved by
--- /allset selftest) put into this client's cache, as the network or the game would have: a shared row with its
+-- /allset-tests) put into this client's cache, as the network or the game would have: a shared row with its
 -- fingerprint and the one announced, any other key as a value. source, when given, replaces a row's saved one (your
 -- own rows were local on your client; on this one they are another player's, from the network).
 function LOAD_CHARACTER(guid, key, literal, source)

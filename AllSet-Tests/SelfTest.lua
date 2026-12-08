@@ -1,20 +1,26 @@
 -- Layer: tools
--- /allset selftest: AllSet looks at its own screens in the real game and says what is wrong, in its own results window
--- (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026). It opens your details panel, your bag window and your talent
--- window and the changelog window for a moment, asks you to open the character window (it never opens or closes the
--- game's windows itself: that taints them), reads back where the game put each frame, and checks what the test client
--- can't: the game's own frames (group frames, the character sheet, the minimap), its textures, its fonts, the 3D
--- character, every hover and click of AllSet's (Mouse.lua), what the game answers to a few questions the tests can only
--- assume (probes), and whether the game blocked anything AllSet did meanwhile (taint).
+-- /allset-tests (AllSet-Tests, the self test's own add-on for testers since 8 Dec 2026; AllSet knows nothing of it and
+-- it reaches AllSet only through AllSet's interface, _G.AllSet): AllSet's self test looks at AllSet's screens in the
+-- real game and says what is wrong, in its own results window (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026).
+-- It opens your details panel, your bag window and your talent window and the changelog window for a moment, asks you
+-- to open the character window (it never opens or closes the game's windows itself: that taints them), reads back where
+-- the game put each frame, and checks what the test client can't: the game's own frames (group frames, the character
+-- sheet, the minimap), its textures, its fonts, the 3D character, every hover and click of AllSet's (MouseSweep.lua),
+-- what the game answers to a few questions the tests can only assume (probes), and whether the game blocked anything
+-- AllSet or AllSet-Tests did meanwhile (taint).
 -- Each result is Pass, Fail or Skipped (a step that couldn't look: the character window not opened, not in a group).
--- The last run is kept in the saved variable AllSetSelfTest, written by the game on the next /reload or logout, with
--- each screen's place and every piece drawn on it (scripts/selftest_report.py compares them with the fake client's).
--- Every run takes a screenshot of each screen (the game's Screenshots folder), its window kept open until the game took it.
+-- The last run is kept in the saved variable AllSetTests (AllSet-Tests.lua), written by the game on the next /reload or
+-- logout, with each screen's place and every piece drawn on it (scripts/selftest_report.py compares them with the fake
+-- client's). Every run takes a screenshot of each screen (the game's Screenshots folder), its window kept open until the
+-- game took it.
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
-local _, ns = ...
+local ADDON, ns = ...
 local Tests = ns.Tests
 local Checks, Data, Network, Performance = AllSet.Checks, AllSet.Data, AllSet.Network, AllSet.Performance
 local Places, Players, Session, Text, Windows = AllSet.Places, AllSet.Players, AllSet.Session, AllSet.Text, AllSet.Windows
+
+-- AllSet-Tests' own lines in chat
+local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet-Tests|r: " .. tostring(msg)) end
 
 local run                 -- the run in progress, nil between runs (state lives here, made fresh by every run)
 local STEP_LIMIT = 3      -- seconds a step waits for what it needs, unless it says otherwise
@@ -342,7 +348,7 @@ end })
 Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
     prepare = function()
         if CharacterFrame and not CharacterFrame:IsShown() then
-            Text.Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
+            Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
                 :format(WAIT_FOR_WINDOW))
         end
     end,
@@ -982,10 +988,10 @@ local function Finish(stopped)
     for _, e in ipairs(WATCHED) do watch:UnregisterEvent(e) end
     local mine, others = {}, 0
     for _, b in ipairs(run.blocked) do
-        if b.addon == "AllSet" then mine[#mine + 1] = ("%s, %s"):format(b.what, b.event)
+        if b.addon == "AllSet" or b.addon == ADDON then mine[#mine + 1] = ("%s, %s"):format(b.what, b.event)
         else others = others + 1 end
     end
-    Report(#mine == 0, #mine == 0 and ("Taint and blocked actions: none of AllSet's during the run%s"):format(
+    Report(#mine == 0, #mine == 0 and ("Taint and blocked actions: none of AllSet's or AllSet-Tests' during the run%s"):format(
         others > 0 and (", %d of other add-ons'"):format(others) or "") or ("Taint and blocked actions: %s"):format(List(mine)))
     if (run.shots or 0) > 0 then
         local failed = run.shotsFailed or 0
@@ -999,8 +1005,8 @@ local function Finish(stopped)
     local saved = { format = 1, header = run.header, results = run.results, counts = counts, times = run.times,
                     screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
                     sync = Tests.SyncReport(), character = Tests.CharacterFingerprint() }
-    saved.earlier = Tests.EarlierScreens(AllSetSelfTest, saved)
-    AllSetSelfTest = saved
+    saved.earlier = Tests.EarlierScreens(AllSetTests, saved)
+    AllSetTests = saved
     Tests.selfTest = saved
     run = nil
     if Tests.ShowSelfTestResults then Tests.ShowSelfTestResults(saved) end
@@ -1012,9 +1018,9 @@ function Tests.SelfTestStop(why) if run then Finish(why) end end
 local function Clock() return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0 end
 
 function Tests.SelfTest()
-    if run then return Text.Print("The self-test is still running.") end
+    if run then return Print("The self-test is still running.") end
     if InCombatLockdown and InCombatLockdown() then
-        return Text.Print("No self-test in combat: it opens windows. Try again after the fight.")
+        return Print("No self-test in combat: it opens windows. Try again after the fight.")
     end
     run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}) }
     Tests.selfTestWatched = run.watched
@@ -1083,4 +1089,23 @@ function Tests.SelfTest()
         C_Timer.After(0.1, Next)
     end
     Next()
+end
+
+-- AllSet-Tests' version: its toc's, "dev" in a checkout (as AllSet's own)
+local function OwnVersion()
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local v = get and get(ADDON, "Version")
+    if not v or v == "" or v:find("@", 1, true) then return "dev" end
+    return v
+end
+Tests.VERSION = OwnVersion()
+
+-- /allset-tests, registered by AllSet-Tests itself (Holger, 8 Dec 2026: AllSet doesn't know it). It runs only on the
+-- AllSet version it was built with: the two zips of one release carry the same version.
+SLASH_ALLSETTESTS1 = "/allset-tests"
+SlashCmdList.ALLSETTESTS = function()
+    if Tests.VERSION ~= AllSet.Version then
+        return Print(("AllSet-Tests is %s and AllSet is %s. No self test."):format(Tests.VERSION, tostring(AllSet.Version)))
+    end
+    Tests.SelfTest()
 end

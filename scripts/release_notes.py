@@ -154,14 +154,22 @@ def quote(s):
     return '"%s"' % s
 
 
+# The self test is AllSet-Tests', for testers (Holger, 8 Dec 2026: "players without AllSet-Tests never see anything
+# about the test suite"): a change that names it stays in CHANGELOG.md but not in the game's changelog window
+SELF_TEST = re.compile(r"self[- ]?test|selftest|AllSet-Tests|allset-tests", re.I)
+NO_CHANGE = ("", NOTHING[2:])
+
+
 def lua(changelog):
-    """Changelog.lua for the changelog window"""
+    """Changelog.lua for the changelog window, without the changes that name the self test (a version left with none
+    says "No change for players.")"""
     lines = ["-- Layer: presentation",
              "-- AllSet: the changelog, newest version first, for the changelog window. Written by",
              "-- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.",
              "-- PR.CHANGELOG = { { version, { { headline (\"\" without one), text }, ... } }, ... }",
              "local _, ns = ...", "local PR = ns.PR", "", "PR.CHANGELOG = {"]
     for version, items in entries(changelog):
+        items = [(h, t) for h, t in items if not SELF_TEST.search(h + " " + t)] or [NO_CHANGE]
         lines.append("    { %s, {" % quote(version))
         for head, text in items:
             lines.append("        { %s, %s }," % (quote(head), quote(text)))

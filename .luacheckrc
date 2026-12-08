@@ -13,7 +13,7 @@ stds.wow_lua = {
 }
 std = "wow_lua"
 max_line_length = 140
-exclude_files = { "tests/", ".release/" }
+exclude_files = { "tests/", ".release/", ".release-tests/" }
 ignore = {
     "212",          -- unused argument: event handlers and hooks receive arguments they don't need
 }
@@ -22,7 +22,6 @@ ignore = {
 globals = {
     "AllSet",
     "AllSetDB",
-    "AllSetSelfTest",
     "SLASH_ALLSET1",
     "AllSet_OnAddonCompartmentClick",
     "AllSet_OnAddonCompartmentEnter",
@@ -53,3 +52,6 @@ read_globals = {
 
 -- Written by scripts/release_notes.py from CHANGELOG.md: one changelog line per Lua line
 files["Changelog.lua"] = { max_line_length = false }
+
+-- AllSet-Tests, the self test's add-on for testers (its own folder, 8 Dec 2026): its saved run and its command
+files["AllSet-Tests/"] = { globals = { "AllSetTests", "SLASH_ALLSETTESTS1" } }

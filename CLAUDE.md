@@ -56,15 +56,20 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` with every release: `PR.CHANGELOG` for the changelog window. Never edit by hand. |
 | `ChangelogWindow.lua` | `/allset changelog`: the changes for players by stage (alphas rolled into their stable version), newest open, on the game's tree list with the statistics tab's headers. |
 | `Interface.lua` | AllSet's interface, `_G.AllSet`, the only global and the only door into AllSet for code outside it: `AllSet.Version` and groups of `PR` names (Text, Session, Players, Checks, Network, Windows, Places, Performance, Data), forwarded live when looked up, read only. |
-| `SyncReport.lua` | The sync report `/allset selftest` saves with its run: each player's rows as this client holds them, the cache's numbers, the network counts; text, no window. |
-| `CharacterFingerprint.lua` | The character fingerprint `/allset selftest` saves: every value the cache holds about each player, whole, one Lua literal per line, so the tests can rebuild a pasted player (`load_character` in `tests/harness.py`). |
-| `SelfTest.lua` | `/allset selftest`: AllSet checks its own screens, hovers and clicks in the real game, as named steps; the run is saved in `AllSetSelfTest`. |
-| `SelfTestWindow.lua` | The self test's results window: the counts, the Fails and Skips, the whole run selected to copy. |
-| `ScreenChecks.lua` | The rules a screen must meet (`Tests.TextFault`, `Tests.BarFault`), one copy for the self test and the visual tests; makes the self test's own table, `ns.Tests`. |
 | `Mouse.lua` | Every hover and click on one list (`PR.Mouse`, `PR.mouseListed`); `PR.ScreenRect`, where a frame sits on screen. |
-| `MouseSweep.lua` | `Tests.MouseSweep`, which checks every window against the list in the self test and the tests. |
 | `Tooltips.lua` | The game's tooltip as the windows use it: its lines as drawn (`PR.TooltipLines`), a text's colour, `PR.FitTooltip`. |
-| `TooltipChecks.lua` | The tooltip checks the hover sweep runs: each tooltip drawn right (inside the screen, nothing cut short or overlapping, clear of what it describes) and saying what its window draws (readiness, counts, bags, AddOns, Framerate and Network, slots). |
+
+**Two add-ons** (Holger, 8 Dec 2026, `refine/selftest-addon/task.md` in the project files). Code a player's game runs goes into AllSet; code only the self test or the tests need goes into AllSet-Tests (`AllSet-Tests/`, its own `AllSet-Tests.toc` with `## Dependencies: AllSet`, `## Group: AllSet`, `## SavedVariables: AllSetTests`), the self test's add-on for testers: its own zip from the same release (`scripts/tests_zip.py`), never sent to CurseForge, installed by the install scripts together with AllSet. AllSet-Tests reaches AllSet only through the interface (`_G.AllSet`), and no AllSet file names AllSet-Tests or the self test (`tests/areas/layers.py`). `/allset-tests` runs the self test; it refuses when its version differs from AllSet's.
+
+| AllSet-Tests file | What it does |
+| --- | --- |
+| `AllSet-Tests/ScreenChecks.lua` | The rules a screen must meet (`Tests.TextFault`, `Tests.BarFault`), one copy for the self test and the visual tests; makes the self test's own table, `ns.Tests`. |
+| `AllSet-Tests/MouseSweep.lua` | `Tests.MouseSweep`, which checks every window against the list in the self test and the tests. |
+| `AllSet-Tests/TooltipChecks.lua` | The tooltip checks the hover sweep runs: each tooltip drawn right (inside the screen, nothing cut short or overlapping, clear of what it describes) and saying what its window draws (readiness, counts, bags, AddOns, Framerate and Network, slots). |
+| `AllSet-Tests/SyncReport.lua` | The sync report `/allset-tests` saves with its run: each player's rows as this client holds them, the cache's numbers, the network counts; text, no window. |
+| `AllSet-Tests/CharacterFingerprint.lua` | The character fingerprint `/allset-tests` saves: every value the cache holds about each player, whole, one Lua literal per line, so the tests can rebuild a pasted player (`load_character` in `tests/harness.py`). |
+| `AllSet-Tests/SelfTest.lua` | `/allset-tests`: AllSet checks its own screens, hovers and clicks in the real game, as named steps; the run is saved in `AllSetTests` (`AllSet-Tests.lua`). |
+| `AllSet-Tests/SelfTestWindow.lua` | The self test's results window: the counts, the Fails and Skips, the whole run selected to copy. |
 
 There are no libraries. Players are matched by GUID.
 
@@ -85,7 +90,7 @@ There are no libraries. Players are matched by GUID.
 - **Precision.** Every value is precise and every label says exactly what it is: "Location: Westfall (within 40 yd)", "Status: Offline for 28 min", "Drink 4 (min. 10)".
 - **Keys always in the same place.** A label, its key or its column sits in the same place on every panel, tooltip and chat line, for every player (project instructions, moved here 8 Dec 2026).
 - **Helpful and actionable.** Show information only if it changes what the leader does. Not shown: versions, update/query/inspect times, portrait, race, guild, spec. Agreed exceptions: an item's tooltip shows its item level (Holger, 3 Dec 2026); the changelog window (`/allset changelog`) is by version (Holger, 6 Dec 2026).
-- **There is no debug panel** (removed 6 Dec 2026, Holger: "i dont need the UI for cache and network"). Versions, times and fingerprints go into the sync report `/allset selftest` saves (`SyncReport.lua`), text for the developer, never on screen; facts only, no rule results.
+- **There is no debug panel** (removed 6 Dec 2026, Holger: "i dont need the UI for cache and network"). Versions, times and fingerprints go into the sync report `/allset-tests` saves (AllSet-Tests) (`SyncReport.lua`), text for the developer, never on screen; facts only, no rule results.
 - **For an experienced leader.** No fixing advice, no explanations of add-on behaviour in the panel. Agreed exception: how Condition is worked out, the grey line in an item's tooltip and the charts on Shift (Holger, 3 and 4 Dec 2026).
 - **No window, no bar.** Badges and chat lines carry everything. There is no "Check again" button: the panel must always show the latest state.
 - **Show it.** For UI work, show Holger a rendered picture of the result, not only text (Holger, 3 Dec 2026).
@@ -123,7 +128,7 @@ Every change to code (Lua, `AllSet.toc`, `Media/`, `scripts/`) comes in the same
 
 - **Unit**: one function or one file against values built by hand (`tests/cache_tests.py`, the script tests, checks in `tests/areas/` that call one `PR.` function). Needed for every new or changed function that computes something.
 - **Integration**: several simulated players, in the file of its area in `tests/areas/`. Needed for anything that sends, hears, caches or shows another player's state, and for every bug fixed (a test that fails without the fix).
-- **Visual**: layout checks in `tests/areas/` and `tests/visual.py`, golden images in `tests/visual/golden/`. Needed for every change to a badge, panel, button, tab, tooltip or chat line; a new screen gets a screen in `tests/visual.py` and a step in `/allset selftest`; a new golden picture gets a line in `curseforge/coverage.json`: the gallery card that shows it, or why the CurseForge page leaves it out (a new card goes into `curseforge/gallery.json` with a screen the self test takes; the deploy skill makes it). A change that alters a picture on purpose runs `python tests/visual_report.py --update <screen> ...` for the screens it meant to change (`--update` alone takes every picture) and commits `tests/visual/golden/`.
+- **Visual**: layout checks in `tests/areas/` and `tests/visual.py`, golden images in `tests/visual/golden/`. Needed for every change to a badge, panel, button, tab, tooltip or chat line; a new screen gets a screen in `tests/visual.py` and a step in `/allset-tests`; a new golden picture gets a line in `curseforge/coverage.json`: the gallery card that shows it, or why the CurseForge page leaves it out (a new card goes into `curseforge/gallery.json` with a screen the self test takes; the deploy skill makes it). A change that alters a picture on purpose runs `python tests/visual_report.py --update <screen> ...` for the screens it meant to change (`--update` alone takes every picture) and commits `tests/visual/golden/`.
 - **In game only**: what the fake client can't know goes on the "Not covered by the tests" list in `docs/TESTING.md`, in the same pull request.
 
 Existing tests follow the code: a change that alters behaviour updates the tests that describe the old behaviour (never loosens a check only to get it green), and deletes the tests of behaviour AllSet no longer has. The pull request lists each deleted test with a one-line reason ("tested the `durability` row, replaced by `equipment`").

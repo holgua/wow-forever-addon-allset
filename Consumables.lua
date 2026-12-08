@@ -384,7 +384,7 @@ local function DecodePetFood(value)
     return { known = true, pet = true, level = tonumber(level), items = items }
 end
 
--- Maximum health and mana (8 Dec 2026, the 216-alpha self test: the game keeps a party member's UnitHealthMax and
+-- Maximum health and mana (8 Dec 2026, 216-alpha in game: the game keeps a party member's UnitHealthMax and
 -- UnitPowerMax secret, also out of combat in a city, so the checker never knew them and judged every potion by the
 -- level window alone: a level 31 Druid's 9 Healing Potions counted as none). This player's own, which the game gives
 -- (the probe: UnitHealthMax("player") 460), for the potions' share (PR.FoodCounts, Rules.lua): "<health>_<mana>" in

@@ -272,9 +272,9 @@ def run(ns):
         fs.GetRect = function() return l, b, wd + 300, h end
         local out = {}
         fs.GetStringWidth = function() return wd - 2 end
-        out[1] = #TESTS.TooltipDrawFaults(nil, "Probe")
+        out[1] = #LOAD_TESTS().TooltipDrawFaults(nil, "Probe")
         fs.GetStringWidth = function() return wd + 100 end
-        out[2] = #TESTS.TooltipDrawFaults(nil, "Probe")
+        out[2] = #LOAD_TESTS().TooltipDrawFaults(nil, "Probe")
         fs.GetRect, fs.GetStringWidth = real, nil
         GameTooltip:Hide()
         return out[1] .. "," .. (out[2] > 0 and "fault" or "none")
@@ -543,16 +543,16 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok("    Age  Worn" in relic_lines and gr.PR.RELIC_TEXT in relic_lines,
        "a relic's tooltip says Age Worn and how a relic ages %s" % relic_lines)
 
-    # /allset selftest in the test client: everything passes; with AllSet's tab or button gone it says so. Its results
-    # go to its own window, not to chat (Holger, 6 Dec 2026), and to the saved variable AllSetSelfTest
+    # /allset-tests in the test client: everything passes; with AllSet's tab or button gone it says so. Its results
+    # go to its own window, not to chat (Holger, 6 Dec 2026), and to the saved variable AllSetTests
     def selftest(world=None, who=None, secs=40):
         world, who = world or w, who or LEAD
         gg = world.g(who)
-        gg.TESTS.selfTest = None
-        world.slash(who, "selftest")
+        gg.LOAD_TESTS().selfTest = None
+        world.selftest(who)
         world.run(secs)
-        st = gg.TESTS.selfTest
-        out = list(gg.TESTS.SelfTestText(st).split("\n")) if st else []
+        st = gg.LOAD_TESTS().selfTest
+        out = list(gg.LOAD_TESTS().SelfTestText(st).split("\n")) if st else []
         print("\n".join(out)) if os.environ.get("SELFTEST_PRINT") else None
         return out
 
@@ -571,81 +571,81 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     me_row["game.class"] = None
     lines = selftest()
     ok(len(lines) > 1 and re.search(r"Level \d+ \w+", lines[1]) and "?" not in lines[1].split(", UI scale")[0].split("Level")[1],
-       "/allset selftest: its header says your level and class from a cold cache %r" % lines[1:2])
+       "/allset-tests: its header says your level and class from a cold cache %r" % lines[1:2])
     ok(counts(lines) and counts(lines)[0] > 30 and counts(lines)[1] == 0 and not fails(lines),
-       "/allset selftest: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
+       "/allset-tests: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
     ok(len(g.PRINTS) == n_chat + 1 and "have AllSet" in list(g.PRINTS.values())[-1],
-       "/allset selftest: in chat only the /allset line its Chat step makes %r" % list(g.PRINTS.values())[n_chat:])
+       "/allset-tests: in chat only the /allset line its Chat step makes %r" % list(g.PRINTS.values())[n_chat:])
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
-       "/allset selftest: its results window opens with the whole run selected to copy")
-    ok(g.AllSetSelfTest is not None and g.AllSetSelfTest.counts.fail == 0 and len(list(g.AllSetSelfTest.screens.values())) >= 4,
-       "/allset selftest: the run is kept in AllSetSelfTest, with each screen it looked at %r"
-       % [x.name for x in g.AllSetSelfTest.screens.values()])
+       "/allset-tests: its results window opens with the whole run selected to copy")
+    ok(g.AllSetTests is not None and g.AllSetTests.counts.fail == 0 and len(list(g.AllSetTests.screens.values())) >= 4,
+       "/allset-tests: the run is kept in AllSetTests, with each screen it looked at %r"
+       % [x.name for x in g.AllSetTests.screens.values()])
     # Screenshots (Holger, 6 Dec 2026: every run takes them, no "shots" argument): one per step with a screen, each
     # taken while that step's window is still open (in game only 3 of 5 landed and 2 showed no AllSet window)
     shots = list(g.SHOTS.values())
-    screens_ = list(g.AllSetSelfTest.screens.values())
+    screens_ = list(g.AllSetTests.screens.values())
     steps_shot = sorted({x.shot for x in screens_ if x.shot})
     # the group frames, the character window and the chat line are the game's own; every other shot shows AllSet's window
     games_ = {"Group frames", "Character window", "Chat"}
     shot_names = {x.shot: x.name for x in screens_ if x.shot}
-    ok(len(shots) == len(steps_shot) == g.AllSetSelfTest.shots and len(shots) >= 4
+    ok(len(shots) == len(steps_shot) == g.AllSetTests.shots and len(shots) >= 4
        and all(sh and sh != "CharacterFrame" for i, sh in enumerate(shots) if shot_names.get(i + 1) not in games_)
        and screens_[-1].name == "Chat",
-       "/allset selftest: a screenshot of each step's screens, taken while its window is open %r %r" % (shots, [(x.name, x.shot) for x in screens_]))
+       "/allset-tests: a screenshot of each step's screens, taken while its window is open %r %r" % (shots, [(x.name, x.shot) for x in screens_]))
     # A later run keeps the screens an earlier run of the same version took and it lacks (Holger, 8 Dec 2026: a run
     # alone replaced the group run's badges and chat line, whose screenshot files stayed unmatched)
     w.clients[LEAD].execute("""
-        local prev, v = AllSetSelfTest, AllSetSelfTest.header.allset
-        local kept = TESTS.EarlierScreens(prev, { header = { allset = v }, screens = {} })
+        local prev, v = AllSetTests, AllSetTests.header.allset
+        local kept = LOAD_TESTS().EarlierScreens(prev, { header = { allset = v }, screens = {} })
         local n, withShot, pieces = 0, 0, 0
         for _, s in ipairs(prev.screens) do if s.shot and s.at and s.rect then withShot = withShot + 1 end end
         for _, s in ipairs(kept[1] and kept[1].screens or {}) do n = n + 1 if s.pieces then pieces = pieces + 1 end end
         EARLIER_TEST = { runs = #kept, n = n, withShot = withShot, pieces = pieces,
                          sameHeader = kept[1] and kept[1].header.allset == v,
-                         other = #TESTS.EarlierScreens(prev, { header = { allset = "9999-alpha" }, screens = {} }),
-                         full = #TESTS.EarlierScreens(prev, { header = { allset = v }, screens = prev.screens }) }
+                         other = #LOAD_TESTS().EarlierScreens(prev, { header = { allset = "9999-alpha" }, screens = {} }),
+                         full = #LOAD_TESTS().EarlierScreens(prev, { header = { allset = v }, screens = prev.screens }) }
     """)
     e = g.EARLIER_TEST
     ok(e.runs == 1 and e.n == e.withShot and e.n > 0 and e.pieces == 0 and e.sameHeader,
-       "/allset selftest: a run that took no screens keeps the earlier run's, with its header and without pieces")
-    ok(e.other == 0, "/allset selftest: screens of another version's run are not kept")
-    ok(e.full == 0, "/allset selftest: a screen the new run took is not taken from the earlier run")
+       "/allset-tests: a run that took no screens keeps the earlier run's, with its header and without pieces")
+    ok(e.other == 0, "/allset-tests: screens of another version's run are not kept")
+    ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
     # and Quest log tooltips up, each cut to the window and its tooltip together
     by_name = {x.name: x for x in screens_}
     tips_ = [by_name.get(n) for n in ("Readiness hover", "Quest log hover")]
     panel_ = by_name.get("Details panel")
     ok(by_name.get("Group frames") is not None and by_name["Group frames"].rect,
-       "/allset selftest: a screenshot of the group frames with their badges, with its place %r" % list(by_name))
+       "/allset-tests: a screenshot of the group frames with their badges, with its place %r" % list(by_name))
     ok(panel_ is not None and all(t is not None and t.rect for t in tips_)
        and all(t.rect[1] <= panel_.rect[1] and t.rect[2] <= panel_.rect[2] and t.rect[3] >= panel_.rect[3]
                and t.rect[4] >= panel_.rect[4] for t in tips_)
        and list(tips_[0].rect.values()) != list(panel_.rect.values()),
-       "/allset selftest: a screenshot of your panel with its readiness and its Quest log tooltip up, each cut to the "
+       "/allset-tests: a screenshot of your panel with its readiness and its Quest log tooltip up, each cut to the "
        "panel and its tooltip %r" % [(n, t and t.rect and list(t.rect.values())) for n, t in zip(("Readiness", "Quest log"), tips_)])
     ok(screens_[-1].name == "Chat" and screens_[-1].rect,
-       "/allset selftest: the Chat screen, the /allset line for the gallery card, has its place %r" % (screens_[-1].rect,))
+       "/allset-tests: the Chat screen, the /allset line for the gallery card, has its place %r" % (screens_[-1].rect,))
     times_ = list(g.SHOT_TIMES.values())
     ok(len(times_) >= len(shots) and all(b - a >= 1.1 for a, b in zip(times_, times_[1:])),
-       "/allset selftest: two screenshots at least 1.1 s apart, the game names them by the second %r" % times_)
+       "/allset-tests: two screenshots at least 1.1 s apart, the game names them by the second %r" % times_)
     ok(any(l == "Pass Screenshots: %d, each taken with its window open" % len(shots) for l in lines),
-       "/allset selftest: says how many screenshots it took %r" % [l for l in lines if "Screenshots" in l])
-    sync_ = list(g.AllSetSelfTest.sync.values()) if g.AllSetSelfTest and g.AllSetSelfTest.sync else []
+       "/allset-tests: says how many screenshots it took %r" % [l for l in lines if "Screenshots" in l])
+    sync_ = list(g.AllSetTests.sync.values()) if g.AllSetTests and g.AllSetTests.sync else []
     ok(sync_ and sync_[0].startswith("Summary/Values = ") and any(l.startswith("Problems/Open asks = ") for l in sync_)
        and "Sync:" in lines and lines[lines.index("Sync:") + 1:lines.index("Sync:") + 1 + len(sync_)] == sync_,
-       "/allset selftest: the run saves the sync report (SyncReport.lua) and its text carries it, to copy %r" % sync_[:2])
-    char_ = list(g.AllSetSelfTest.character.values()) if g.AllSetSelfTest and g.AllSetSelfTest.character else []
+       "/allset-tests: the run saves the sync report (SyncReport.lua) and its text carries it, to copy %r" % sync_[:2])
+    char_ = list(g.AllSetTests.character.values()) if g.AllSetTests and g.AllSetTests.character else []
     ok(char_ and char_[0].startswith("Character/") and any("/game.level = " in l for l in char_)
        and any("/equipment = {fp=" in l for l in char_)
        and lines[-len(char_) - 1] == "Character fingerprint:" and lines[-len(char_):] == char_,
-       "/allset selftest: the run saves the character fingerprint (CharacterFingerprint.lua) and its text ends with it %r"
+       "/allset-tests: the run saves the character fingerprint (CharacterFingerprint.lua) and its text ends with it %r"
        % char_[:1])
     # The run as the game would save it, read back by scripts/selftest_report.py: the same run, nothing differs from the
     # fake client's own (written to tests/visual/out/selftest.json for that script)
     import importlib.util, tempfile
-    fake_run = ns["lua_plain"](g.AllSetSelfTest, 12)
+    fake_run = ns["lua_plain"](g.AllSetTests, 12)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "selftest.json"), "w") as f:
         json.dump(fake_run, f)
@@ -656,9 +656,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     with tempfile.TemporaryDirectory() as tmp:
         sv = os.path.join(tmp, "WTF", "Account", "ACC", "SavedVariables")
         os.makedirs(sv)
-        with open(os.path.join(sv, "AllSet.lua"), "w") as f:
-            f.write(ns["saved_variables_text"]({"AllSetDB": {"format": 1}, "AllSetSelfTest": fake_run}))
-        back = sr.read_saved(sr.find_saved(tmp))["AllSetSelfTest"]
+        with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
+            f.write(ns["saved_variables_text"]({"AllSetDB": {"format": 1}, "AllSetTests": fake_run}))
+        back = sr.read_saved(sr.find_saved(tmp))["AllSetTests"]
         ok(sr.text(back) == "\n".join(lines),
            "selftest_report.py: reads the run from the game's saved variables, the same text as the results window")
         d = sr.compare(back, fake_run)
@@ -671,72 +671,72 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         ok(rc == 0 and "AllSet self test: %d passed, 0 failed" % counts(lines)[0] in page and "<svg" in page
            and page.count("<h3>") == len(back["screens"]),
            "selftest_report.py: writes a report with the counts and each screen drawn")
-    st = g.AllSetSelfTest
+    st = g.AllSetTests
     det = next((s for s in st.screens.values() if s.name == "Details panel"), None)
     ok(det is not None and det.rect is not None and len(list(det.pieces.values())) > 50
        and any(p.startswith("FontString|") for p in det.pieces.values()),
-       "/allset selftest: the saved run holds the details panel's place and every piece drawn on it")
-    ok(any(l.startswith("Times: ") and "Details panel" in l for l in lines), "/allset selftest: each step's time is in the text")
+       "/allset-tests: the saved run holds the details panel's place and every piece drawn on it")
+    ok(any(l.startswith("Times: ") and "Details panel" in l for l in lines), "/allset-tests: each step's time is in the text")
     ok(any(l.startswith("AllSet ") and "client" in l for l in lines[1:3]) and any("UI scale" in l for l in lines[1:3]),
-       "/allset selftest: the text starts with what it ran on %r" % lines[1:3])
+       "/allset-tests: the text starts with what it ran on %r" % lines[1:3])
     win.Hide(win)
-    ok(win.box.GetText(win.box) == "", "/allset selftest: its window is empty again once closed")
+    ok(win.box.GetText(win.box) == "", "/allset-tests: its window is empty again once closed")
     ok(len(list(g.GAME_WINDOW_CALLS.values())) == 0,
-       "/allset selftest: never opens or closes the game's windows itself (that taints them) %r"
+       "/allset-tests: never opens or closes the game's windows itself (that taints them) %r"
        % list(g.GAME_WINDOW_CALLS.values()))
     ok(g.PR.CharacterButton() is None and not any("character sheet" in l for l in lines),
-       "/allset selftest: no character sheet button by default, none checked")
+       "/allset-tests: no character sheet button by default, none checked")
     ok(any(l.startswith("Pass ") and "AllSet's side tab below the last of 6 side tabs" in l for l in lines),
-       "/allset selftest: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
+       "/allset-tests: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
        % [l for l in lines if "side tab" in l])
     lines0 = lines
     ok(any(l.startswith("Pass ") and "Badges: on 5 group frames, each inside its frame below the role icon, no mouse" in l for l in lines),
-       "/allset selftest: a badge on each of the 5 group frames, below the role icon, no mouse %r"
+       "/allset-tests: a badge on each of the 5 group frames, below the role icon, no mouse %r"
        % [l for l in lines if "Badges" in l])
     ok(any(l.startswith("Pass ") and "Weapon skills: the game says you know 2 of your class's 7 weapons" in l for l in lines),
-       "/allset selftest: reads your weapon skills %r" % [l for l in lines if "Weapon" in l])
+       "/allset-tests: reads your weapon skills %r" % [l for l in lines if "Weapon" in l])
     ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
-       "/allset selftest: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
+       "/allset-tests: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     # every bar read: the AddOns Required "0 / 4", the Weapon skills "2 / 7" and the Others count were passed unread
     # until 6 Dec 2026; the Quest log "0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
     # Plain food went (7 Dec 2026)
     ok(any(l.startswith("Pass ") and "Details panel: 10 bars, each as full as its number says" in l for l in lines)
        and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
-       "/allset selftest: every bar of the details panel read and in its colour %r" % [l for l in lines if "bar" in l])
+       "/allset-tests: every bar of the details panel read and in its colour %r" % [l for l in lines if "bar" in l])
     ok(any(l.startswith("Pass ") and "3D character: on screen through 4 redraws, never hidden" in l for l in lines),
-       "/allset selftest: the 3D character watched through 4 redraws it makes itself %r" % [l for l in lines if "3D" in l])
+       "/allset-tests: the 3D character watched through 4 redraws it makes itself %r" % [l for l in lines if "3D" in l])
     ok(any(l.startswith("Pass ") and "Details panel: no text cut short" in l for l in lines),
-       "/allset selftest: asks the game whether a text was cut short")
+       "/allset-tests: asks the game whether a text was cut short")
     mouse = [l for l in lines if re.search("takes? the mouse", l)]
     ok(any(l.startswith("Pass Details panel:") and re.search(r"(\d+) places? that takes? the mouse, each reached; (\d+) tooltips?, (\d+) clicks?", l)
            and int(re.search(r"(\d+) tooltips", l).group(1)) >= 20 and int(re.search(r"(\d+) clicks", l).group(1)) >= 4
            for l in mouse),
-       "/allset selftest: hovers every place of the details panel that takes the mouse and runs its clicks %r" % mouse)
+       "/allset-tests: hovers every place of the details panel that takes the mouse and runs its clicks %r" % mouse)
     ok(all(l.startswith("Pass ") for l in mouse) and len(mouse) >= 6,
-       "/allset selftest: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents, "
+       "/allset-tests: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents, "
        "changelog) %r"
        % mouse)
-    ok(any(l.startswith("Pass Taint and blocked actions: none of AllSet's during the run") for l in lines),
-       "/allset selftest: no blocked action during the run")
+    ok(any(l.startswith("Pass Taint and blocked actions: none of AllSet's or AllSet-Tests' during the run") for l in lines),
+       "/allset-tests: no blocked action during the run")
     ok(any(l.startswith("Pass Probe, the sender name of your own whisper:") for l in lines)
        and any(l.startswith("Pass Probe, slots with durability:") for l in lines),
-       "/allset selftest: probes the game %r" % [l for l in lines if "Probe" in l])
+       "/allset-tests: probes the game %r" % [l for l in lines if "Probe" in l])
     ok(any(re.match(r"Pass Framerate and network: last read \d+ fps and \d+ ms; background cap ", l) for l in lines),
-       "/allset selftest: reads the framerate and network, each value on its own %r" % [l for l in lines if "Framerate" in l])
+       "/allset-tests: reads the framerate and network, each value on its own %r" % [l for l in lines if "Framerate" in l])
     # the gallery hovers say they ran (210-alpha self test, 8 Dec 2026: their steps took screenshots and said nothing)
     ok(all(any(l.startswith("Pass %s: its tooltip shown" % n) for l in lines) for n in ("Readiness hover", "Quest log hover")),
-       "/allset selftest: a Pass line for each gallery hover %r" % [l for l in lines if "hover" in l])
+       "/allset-tests: a Pass line for each gallery hover %r" % [l for l in lines if "hover" in l])
     c.execute("SHOT_FAILS = 1")
     out = selftest()
     ok(any(l.startswith("Fail Screenshots: 1 of ") and l.endswith(" not taken") for l in out),
-       "/allset selftest: a screenshot the game didn't take is a Fail %r" % [l for l in out if "Screenshots" in l])
+       "/allset-tests: a screenshot the game didn't take is a Fail %r" % [l for l in out if "Screenshots" in l])
     tab = g.PR.CharacterTab()
     tab.Hide(tab)
     lines = selftest()
     tab.Show(tab)
     ok(any(l.startswith("Fail ") and "AllSet's side tab not shown (6 side tabs found)" in l for l in lines)
        and counts(lines)[1] == 1,
-       "/allset selftest: a missing side tab is a failure %s" % fails(lines))
+       "/allset-tests: a missing side tab is a failure %s" % fails(lines))
     # A stage header whose click does nothing: the self test says so (the stage steps, 6 Dec 2026)
     c.execute("""
         local box = AllSetChangelog.ScrollBox
@@ -747,7 +747,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     lines = selftest()
     c.execute("for fr, fn in pairs(KEPT_CLICKS) do fr.sc.OnClick = fn end KEPT_CLICKS = nil")
     ok("Fail Changelog stages: a click on an open stage's header didn't close it" in lines and counts(lines)[1] == 1,
-       "/allset selftest: a stage header that doesn't close its stage is a failure %s" % fails(lines))
+       "/allset-tests: a stage header that doesn't close its stage is a failure %s" % fails(lines))
     add("selftest-results", "Self test results window: a run with one Fail, the whole run selected to copy",
         dump(w, LEAD, g.AllSetSelfTestWindow))
     # The 32 px tab of 0.96-alpha and before, smaller than Forever's (Holger's screenshot, 4 Dec 2026), fails
@@ -756,9 +756,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     open_character()
     c.execute("AllSetCharacterTab:SetSize(44, 50)")
     ok(any(l.startswith("Fail ") and "AllSet's side tab 32 x 32, the game's 44 x 50" in l for l in lines),
-       "/allset selftest: a side tab smaller than Forever's is a failure %s" % fails(lines))
+       "/allset-tests: a side tab smaller than Forever's is a failure %s" % fails(lines))
     ok(any(l.startswith("Pass ") and "AllSet's side tab lit keeps its icon visible" in l for l in lines0),
-       "/allset selftest: AllSet's side tab lit keeps its icon visible %r" % [l for l in lines0 if "lit" in l])
+       "/allset-tests: AllSet's side tab lit keeps its icon visible %r" % [l for l in lines0 if "lit" in l])
     # The lit look of 0.97-alpha and before: CheckButtonHilight as a plain checked texture, a black square with a yellow
     # edge over the icon while the panel was open (Holger's screenshot, 4 Dec 2026), fails
     c.execute("AllSetCharacterTab:SetCheckedTexture('Interface\\\\Buttons\\\\CheckButtonHilight');"
@@ -767,26 +767,26 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     open_character()
     c.execute("AllSetCharacterTab:SetCheckedTexture(nil)")
     ok(any(l.startswith("Fail ") and "AllSet's side tab lit covers its icon" in l for l in lines),
-       "/allset selftest: a lit look laid over the icon is a failure %s" % fails(lines))
+       "/allset-tests: a lit look laid over the icon is a failure %s" % fails(lines))
     c.execute("AllSetCharacterTab:ClearAllPoints(); AllSetCharacterTab:SetPoint('TOPLEFT', CharacterFrame.ModeTabs.Tabs[5], "
               "'TOPLEFT', 0, 0)")
     lines = selftest()
     open_character()
     ok(any(l.startswith("Fail ") and "AllSet's side tab not below the last of 6 side tabs" in l for l in lines),
-       "/allset selftest: AllSet's tab over a side tab is a failure %s" % fails(lines))
+       "/allset-tests: AllSet's tab over a side tab is a failure %s" % fails(lines))
     # The character window closed: it asks the player to open it (the one line in chat) and waits; opened, it looks at it
     g.CharacterFrame.Hide(g.CharacterFrame)
     n = len(g.PRINTS)
-    g.TESTS.selfTest = None
-    w.slash(LEAD, "selftest")
+    g.LOAD_TESTS().selfTest = None
+    w.selftest(LEAD)
     w.run(3)
     asked = [l for l in list(g.PRINTS.values())[n:] if "Open your character window (C)" in l]
     open_character()
     w.run(40)
-    out = list(g.TESTS.SelfTestText(g.TESTS.selfTest).split("\n"))
+    out = list(g.LOAD_TESTS().SelfTestText(g.LOAD_TESTS().selfTest).split("\n"))
     ok(asked and len(g.PRINTS) == n + 2 and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
        and counts(out)[1] == 0 and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
-       "/allset selftest: asks you to open the character window, waits, then checks it %r" % out[:1])
+       "/allset-tests: asks you to open the character window, waits, then checks it %r" % out[:1])
     # Borin's bags change after a run fetched his bag list: the next run waits for the new list before it opens and
     # hovers his panel (223-alpha, Holger's self tests on 8 Dec 2026: it hovered with an hour-old list, "the bags add up
     # to 23 / 42 free, the row says 7 / 42 free"), then his bags are put back
@@ -805,7 +805,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     c.execute("PR.ShowDetailsPanel = PR._SDP; PR.OnRow = PR._OR")
     at_open = g.BAGS_AT_OPEN
     ok(was == "pending" and at_open == "here" and not fails(out),
-       "/allset selftest: a player's newer bag list announced, the run waits for it before it opens their panel %r"
+       "/allset-tests: a player's newer bag list announced, the run waits for it before it opens their panel %r"
        % [was, at_open, fails(out)])
     gbo.BAGS[0].free = free0; w.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w.run(3)
     # Never opened: after 20 s it goes on without it, the window's checks Skipped, not passed
@@ -813,43 +813,43 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     out = selftest(secs=60)
     ok(any(l == "Skipped Character window: not opened within 20 s" for l in out) and counts(out)[1] == 0
        and counts(out)[2] >= 1 and not any("side tab" in l for l in out),
-       "/allset selftest: the character window not opened: Skipped, the rest goes on %r" % out[:1])
+       "/allset-tests: the character window not opened: Skipped, the rest goes on %r" % out[:1])
     g.CharacterFrame.Show(g.CharacterFrame)
-    c.execute("PR.Slash('selftest')")
-    c.execute("PR.Slash('selftest')")
-    ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset selftest: one at a time")
+    c.execute("SlashCmdList.ALLSETTESTS('')")
+    c.execute("SlashCmdList.ALLSETTESTS('')")
+    ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset-tests: one at a time")
     w.run(40)
     g.COMBAT = True
     n_ = len(g.PRINTS)
-    w.slash(LEAD, "selftest")
-    ok(len(g.PRINTS) == n_ + 1 and "No self-test in combat" in list(g.PRINTS.values())[-1], "/allset selftest: none in combat")
+    w.selftest(LEAD)
+    ok(len(g.PRINTS) == n_ + 1 and "No self-test in combat" in list(g.PRINTS.values())[-1], "/allset-tests: none in combat")
     g.COMBAT = False
     # A fight starting during the run stops it, with what it found so far
-    g.TESTS.selfTest = None
-    w.slash(LEAD, "selftest")
+    g.LOAD_TESTS().selfTest = None
+    w.selftest(LEAD)
     w.run(1)
     g.FIRE("PLAYER_REGEN_DISABLED")
     w.run(40)
-    out = list(g.TESTS.SelfTestText(g.TESTS.selfTest).split("\n")) if g.TESTS.selfTest else []
+    out = list(g.LOAD_TESTS().SelfTestText(g.LOAD_TESTS().selfTest).split("\n")) if g.LOAD_TESTS().selfTest else []
     ok(any(l.startswith("Fail Stopped at ") and "a fight started" in l for l in out) and counts(out)[0] < 30,
-       "/allset selftest: a fight during the run stops it, results so far kept %r" % fails(out))
+       "/allset-tests: a fight during the run stops it, results so far kept %r" % fails(out))
     g.AllSetSelfTestWindow.Hide(g.AllSetSelfTestWindow)
     # The game blocking something of AllSet's during the run (taint) is a Fail that names it; another add-on's isn't
-    g.TESTS.selfTest = None
-    w.slash(LEAD, "selftest")
+    g.LOAD_TESTS().selfTest = None
+    w.selftest(LEAD)
     w.run(1)
     g.FIRE("ADDON_ACTION_BLOCKED", "AllSet", "CompactUnitFrame:Show()")
     g.FIRE("ADDON_ACTION_FORBIDDEN", "OtherAddOn", "CastSpellByName()")
     w.run(40)
-    out = list(g.TESTS.SelfTestText(g.TESTS.selfTest).split("\n"))
+    out = list(g.LOAD_TESTS().SelfTestText(g.LOAD_TESTS().selfTest).split("\n"))
     ok(any(l == "Fail Taint and blocked actions: CompactUnitFrame:Show(), ADDON_ACTION_BLOCKED" for l in out),
-       "/allset selftest: AllSet's blocked action is a Fail naming it %s" % fails(out))
+       "/allset-tests: AllSet's blocked action is a Fail naming it %s" % fails(out))
     # A step that stops with a Lua error says which step
-    c.execute("TESTS._MS = TESTS.MouseSweep; TESTS.MouseSweep = function() error('boom') end")
+    c.execute("LOAD_TESTS()._MS = LOAD_TESTS().MouseSweep; LOAD_TESTS().MouseSweep = function() error('boom') end")
     out = selftest()
-    c.execute("TESTS.MouseSweep = TESTS._MS")
+    c.execute("LOAD_TESTS().MouseSweep = LOAD_TESTS()._MS")
     ok(any(l.startswith("Fail Talent window: stopped, ") and "boom" in l for l in out),
-       "/allset selftest: a step's error names the step %s" % fails(out))
+       "/allset-tests: a step's error names the step %s" % fails(out))
     # The texture check runs where the game knows its atlases: in the fake client only when a test gives it C_Texture
     c.execute("C_Texture = { GetAtlasInfo = function(a) if a == 'common-sidetab' or a:find('FakeForever') or "
               "a:find('UI%-') then return {} end end }")
@@ -857,10 +857,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     c.execute("C_Texture = nil")
     ok(any(l.startswith("Pass Details panel:") and "textures, the game knows each" in l for l in out)
        or any(l.startswith("Fail ") and "textures the game doesn't know" in l for l in out),
-       "/allset selftest: checks every texture against the game's atlases %r" % [l for l in out if "texture" in l])
+       "/allset-tests: checks every texture against the game's atlases %r" % [l for l in out if "texture" in l])
     g.AllSetSelfTestWindow.Hide(g.AllSetSelfTestWindow)
 
-    # Each Fail line of the screen checks, on a frame built to fail it (TESTS.CheckScreen: the checks the self test runs
+    # Each Fail line of the screen checks, on a frame built to fail it (Tests.CheckScreen: the checks the self test runs
     # on every screen)
     c.execute("""
         local f = CreateFrame("Frame", nil, UIParent); f:SetSize(300, 200); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 10, -10)
@@ -877,7 +877,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local off = CreateFrame("Frame", nil, UIParent); off:SetSize(50, 50); off:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -40, 0)
         BUILT_FAULTS, BUILT_OFF = f, off
     """)
-    res = [(r.ok, r.text) for r in g.TESTS.CheckScreen("Built", g.BUILT_FAULTS).values()]
+    res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Built", g.BUILT_FAULTS).values()]
     bad = [t for okk, t in res if not okk]
     ok(any("minus zero in \"Speed -0.0\"" in t for t in bad), "screen checks: a minus zero is a Fail %r" % bad)
     ok(any("cut short, \"Over it\"" in t for t in bad), "screen checks: a text cut short is a Fail %r" % bad)
@@ -888,7 +888,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "screen checks: a bar not in its grade's colour is a Fail %r" % bad)
     ok(any("overlapping" in t and "\"Speed -0.0\" over \"Over it\"" in t and "two 30x30 frames" in t for t in bad),
        "screen checks: texts over texts and same-size frames over each other are a Fail %r" % bad)
-    res = [(r.ok, r.text) for r in g.TESTS.CheckScreen("Off", g.BUILT_OFF).values()]
+    res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Off", g.BUILT_OFF).values()]
     ok(("Off: not inside the screen" in [t for okk, t in res if not okk]), "screen checks: a window off the screen is a Fail")
 
     # Hovers and clicks (Mouse.lua): every frame that takes the mouse is on AllSet's list, reached at its centre, its
@@ -916,7 +916,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         PR.Mouse(tiny, { enter = function() end, tip = function() return false end, name = function() return "Tiny" end })
         BUILT_MOUSE = f
     """)
-    sw = g.TESTS.MouseSweep(g.BUILT_MOUSE)
+    sw = g.LOAD_TESTS().MouseSweep(g.BUILT_MOUSE)
     faults = list(sw.faults.values())
     ok(any("a 40 x 20 Frame (UIParent.?.loose) takes the mouse but isn't on AllSet's list" in t for t in faults),
        "hovers and clicks: a frame that takes the mouse and isn't on the list is a fault naming its type, place and size %r"
@@ -981,7 +981,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         f.cutReset = function() GameTooltip.cutLine = nil end
         BUILT_TIPS = f
     """)
-    sw = g.TESTS.MouseSweep(g.BUILT_TIPS)
+    sw = g.LOAD_TESTS().MouseSweep(g.BUILT_TIPS)
     g.GameTooltip.cutLine = None
     drawn = list(sw.drawFaults.values())
     ok(sw.drawn == 7, "tooltips drawn: each tooltip the sweep shows is measured (%d of 7)" % sw.drawn)
@@ -999,12 +999,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips drawn: a tooltip whose border is past the screen's edge but its text inside is no fault (the game "
        "keeps a clamped tooltip's box 6 px past the top, 7 Dec 2026) %r" % drawn)
 
-    # Tooltips agree (TooltipChecks.lua): each kind against a panel built by hand, as TESTS.TooltipAgreeFaults gets it
+    # Tooltips agree (TooltipChecks.lua): each kind against a panel built by hand, as Tests.TooltipAgreeFaults gets it
     c.execute("""
         local G, B, T = PR.GRADE_BAR, PR.GRADE_TEXT, PR.GRADE_TEXT
         local function L(left, right, lc, rc) return { left = left, right = right, lc = lc, rc = rc } end
         local W = { 1, 1, 1 }
-        function AGREE(ctx) local out = {}; TESTS.TooltipAgreeFaults(ctx, "Built", out); return out end
+        function AGREE(ctx) local out = {}; LOAD_TESTS().TooltipAgreeFaults(ctx, "Built", out); return out end
         local rows = { { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Buff food", text = "0 left", color = G.bad },
                        { key = "Bags", text = "12 / 36 free", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
                        { key = "Healing potions", text = "2 left", color = G.warn } }
@@ -1172,12 +1172,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     out = selftest(wb, bare[0]["name"], 60)
     ok(any(l.startswith("Fail ") and "Equipment slots: 19 in the grey retail frame, not the character window's: Head, Neck" in l
            for l in out),
-       "/allset selftest: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
+       "/allset-tests: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
        % [l for l in out if "Equipment slots" in l])
     ok(any(l.startswith("Pass ") and "Equipment slots: 19 in the character window's frame" in l for l in lines0),
-       "/allset selftest: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
+       "/allset-tests: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
 
-    _checks(screens, ok, g.TESTS)
+    _checks(screens, ok, g.LOAD_TESTS())
     os.makedirs(OUT, exist_ok=True)
     try:
         commit = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h %s"], capture_output=True, text=True).stdout.strip()
@@ -1199,7 +1199,7 @@ def _cells(g):
 
 # --------------------------------------------------------------------------------------------------------------------
 # The checks on every screen
-# The text and bar rules are the add-on's own (ScreenChecks.lua: TESTS.TextFault, TESTS.BarFault), the ones `/allset selftest`
+# The text and bar rules are the add-on's own (ScreenChecks.lua: Tests.TextFault, Tests.BarFault), the ones `/allset-tests`
 # applies in the real game, so the two can't drift apart (Holger, 6 Dec 2026)
 
 

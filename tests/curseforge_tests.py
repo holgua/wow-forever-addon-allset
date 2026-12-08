@@ -42,11 +42,11 @@ with tempfile.TemporaryDirectory() as _gd:
           and any("no-such.png, which is no card" in p for p in _cv) and any("y needs one of" in p for p in _cv),
           "curseforge: a new golden picture coverage.json doesn't sort, one that is gone, a card the gallery lacks and an "
           "empty entry are each a problem: %s" % _cv)
-# Each card's shot is a screen /allset selftest takes, so no card waits for a screenshot that never comes
-with open(os.path.join(REPO, "SelfTest.lua"), encoding="utf-8") as _f:
+# Each card's shot is a screen /allset-tests takes, so no card waits for a screenshot that never comes
+with open(os.path.join(REPO, "AllSet-Tests", "SelfTest.lua"), encoding="utf-8") as _f:
     _taken = set(re.findall(r'(?:Screen|HoverStep)\("([^"]+)"', _f.read()))
 check(set(cp.SHOTS) <= _taken and all(g["card"]["shot"] in _taken for g in GALLERY if g.get("card")),
-      "curseforge: every card's screen is one /allset selftest takes a screenshot of: %s not in %s"
+      "curseforge: every card's screen is one /allset-tests takes a screenshot of: %s not in %s"
       % (sorted(set(cp.SHOTS) - _taken), sorted(_taken)))
 check(PKGMETA == {"pawn": "optionalDependency", "questie": "optionalDependency"},
       "curseforge: .pkgmeta sends Pawn and Questie as optional dependencies with every file: %s" % PKGMETA)
@@ -373,9 +373,9 @@ for _bad in ("chat", "chat=/a.png:300,20,10,80"):
     except ValueError:
         check(True, "curseforge: a --shot without = or with a box the wrong way round is refused")
 with tempfile.TemporaryDirectory() as _d:
-    _saved = os.path.join(_d, "AllSet.lua")
+    _saved = os.path.join(_d, "AllSet-Tests.lua")
     with open(_saved, "w") as _f:
-        _f.write(saved_variables_text({"AllSetSelfTest": {
+        _f.write(saved_variables_text({"AllSetTests": {
             "header": {"date": "2026-12-06 20:15:00", "started": 1000000, "uiSize": "1600 x 900"},
             "screens": [{"name": "Details panel", "shot": 1, "at": 1000004, "rect": [1, 1, 2, 2]},
                         {"name": "Bag window", "shot": 2, "at": 1000030, "rect": [1, 1, 2, 2]}]}}))
@@ -387,9 +387,9 @@ with tempfile.TemporaryDirectory() as _d:
 # The self test the deployment asks for: run on the version's code (Holger, 7 Dec 2026). The number decides, so a run on
 # 193-alpha counts for 193, promoted from it; another number, or no run, doesn't
 with tempfile.TemporaryDirectory() as _d:
-    _saved = os.path.join(_d, "AllSet.lua")
+    _saved = os.path.join(_d, "AllSet-Tests.lua")
     with open(_saved, "w") as _f:
-        _f.write(saved_variables_text({"AllSetSelfTest": {
+        _f.write(saved_variables_text({"AllSetTests": {
             "header": {"allset": "193-alpha", "date": "2026-12-07 15:10:00"}, "screens": []}}))
     _ok = [cc.played(_saved, v)[0] for v in ("193-alpha", "193", "194-alpha", "192", "0.193-alpha")]
     check(_ok == [True, True, False, False, False],

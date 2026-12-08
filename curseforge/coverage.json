@@ -54,7 +54,7 @@
     "card": "images/07-badges.png"
   },
   "selftest-results": {
-    "skip": "for testers, not players"
+    "skip": "AllSet-Tests' window: the self test's add-on, for testers, never on CurseForge"
   },
   "solo-details-plain": {
     "skip": "another state of a screen a card shows"

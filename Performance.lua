@@ -136,7 +136,7 @@ local function Sample()
     if loading or now - loadedAt < AFTER_LOADING then skipped.loading = skipped.loading + 1; return end
     if now - sampledNet >= NET_EVERY and HasNetwork() then
         local ms = select(4, GetNetStats())
-        -- 0: the game hasn't measured yet; asked again next second, not in 30 s (210-alpha self test, 8 Dec 2026: right
+        -- 0: the game hasn't measured yet; asked again next second, not in 30 s (210-alpha in game, 8 Dec 2026: right
         -- after a login the Network row said "Not measured yet" for half a minute)
         if PR.Secret(ms) then secret.network, sampledNet = true, now
         elseif type(ms) == "number" and ms > 0 then
@@ -175,7 +175,7 @@ local function Tick()
     end
 end
 
--- What the self test reports: the last values read, the background cap, the samples kept and skipped
+-- The performance report (the interface's Performance group): the last values read, the background cap, the samples kept and skipped
 function PR.PerfReport()
     local kept = 0
     for i = 1, math.min(fps.n, fps.cap) do if GetTime() - fps.t[i] <= WINDOW then kept = kept + 1 end end

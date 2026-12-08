@@ -1,5 +1,5 @@
 -- Layer: tools
--- AllSet: the character fingerprint (not a row's fingerprint, the one in Items.lua), what `/allset selftest`
+-- AllSet: the character fingerprint (not a row's fingerprint, the one in Items.lua), what `/allset-tests`
 -- saves next to its sync report (Holger, 7 Dec 2026: "add all kinds of character fingerprint data to the selftest
 -- output"). Everything this client's cache holds about each player, every value whole, so a run pasted from a real
 -- group rebuilds those players in the tests (tests/harness.py: character_member, load_character). Facts only, on no

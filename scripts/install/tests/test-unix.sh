@@ -31,9 +31,6 @@ export WOW_DIR="$work/World of Warcraft"
 addons="$WOW_DIR/_forever_/Interface/AddOns"
 mkdir -p "$WOW_DIR/_forever_"
 
-run && out_has "Installed AllSet" && [ -f "$addons/AllSet/AllSet.toc" ] \
-  && pass "fresh install (AddOns folder created)" || fail "fresh install"
-
 # The newest version is the highest version tag, not what GitHub's release list says (it lists 0.9 before 0.10,
 # and once left out 0.20-alpha for more than 15 minutes after it was published).
 auth=(); [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
@@ -55,7 +52,28 @@ for tag in $(grep -Eo '"refs/tags/[0-9]+(\.[0-9]+)?(-[a-z]+)?"' "$work/tags.json
   | sort -k1,1nr -k2,2nr -k3,3nr | head -3 | cut -d' ' -f4); do
   if has_zip "$tag"; then newest="$tag"; break; fi
 done
+[ -n "$newest" ] || { echo "FAIL no release with a zip on GitHub"; exit 1; }
+
+# AllSet and AllSet-Tests come as two zips of one version (8 Dec 2026). The script downloads from a folder laid out
+# as the releases (<version>/<zip>): the real AllSet zip, and AllSet-Tests' real zip or, for a version before the
+# first one that has it, one built from this checkout under the same version.
+repo=$(cd "$(dirname "$0")/../../.." && pwd)
+rel="$work/releases"; mkdir -p "$rel/$newest"
+get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"; else wget -q -O "$2" "$1"; fi; }
+base="https://github.com/holgua/wow-forever-addon-allset/releases/download/$newest"
+get "$base/AllSet-$newest-forever.zip" "$rel/$newest/AllSet-$newest-forever.zip" || { echo "FAIL download AllSet-$newest"; exit 1; }
+if ! get "$base/AllSet-Tests-$newest-forever.zip" "$rel/$newest/AllSet-Tests-$newest-forever.zip" 2>/dev/null; then
+  python3 "$repo/scripts/tests_zip.py" build "$newest" --out "$work/built" >/dev/null \
+    && cp "$work/built/AllSet-Tests-$newest-forever.zip" "$rel/$newest/" || { echo "FAIL AllSet-Tests' zip for $newest"; exit 1; }
+fi
+export ALLSET_DOWNLOAD_DIR="$rel"
+
+run && out_has "Installed AllSet " && out_has "Installed AllSet-Tests" && [ -f "$addons/AllSet/AllSet.toc" ] \
+  && [ -f "$addons/AllSet-Tests/AllSet-Tests.toc" ] && pass "fresh install: both add-ons (AddOns folder created)" || fail "fresh install"
+
 installed=$(sed -n 's/^## Version: //p' "$addons/AllSet/AllSet.toc" | tr -d '\r')
+tests_installed=$(sed -n 's/^## Version: //p' "$addons/AllSet-Tests/AllSet-Tests.toc" | tr -d '\r')
+[ "$tests_installed" = "$installed" ] && pass "AllSet-Tests is AllSet's version ($tests_installed)" || fail "AllSet-Tests' version (got $tests_installed, AllSet $installed)"
 [ -n "$newest" ] && [ "$installed" = "$newest" ] \
   && pass "installs the highest version ($installed)" || fail "installs the highest version (got $installed, newest with a zip $newest)"
 
@@ -70,7 +88,7 @@ run && out_has "AllSet $twin is already installed and up to date" \
 sed -i.bak 's/^## Version: .*/## Version: 0.1/' "$addons/AllSet/AllSet.toc" && rm -f "$addons/AllSet/AllSet.toc.bak"
 touch "$addons/AllSet/Old.lua"
 run && out_has "Updated AllSet from 0.1 to" && [ ! -e "$addons/AllSet/Old.lua" ] \
-  && [ -z "$(ls -A "$addons" | grep -v '^AllSet$')" ] \
+  && [ -z "$(ls -A "$addons" | grep -Ev '^AllSet(-Tests)?$')" ] \
   && pass "older version replaced, no leftovers" || fail "older version replaced"
 
 ALLSET_RELEASES_URL="http://127.0.0.1:9/" run; code=$?
@@ -138,8 +156,28 @@ ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
   && pass "newest tag still uploading: installs $real" || fail "newest tag still uploading"
 tags 99.0-alpha > "$work/future.json"
 ALLSET_TAGS_FILE="$work/future.json" ALLSET_FORCE=1 run; code=$?
-[ $code -ne 0 ] && out_has "Couldn't find an AllSet download" && [ -f "$addons/AllSet/AllSet.toc" ] \
-  && pass "no download for any tag: clear error, install kept" || fail "no download for any tag"
+[ $code -eq 0 ] && out_has "stays: no newer version has both of its downloads" && [ -f "$addons/AllSet/AllSet.toc" ] \
+  && pass "no download for any tag: says so, install kept" || fail "no download for any tag"
+mv "$addons" "$work/kept"; mkdir -p "$addons"
+ALLSET_TAGS_FILE="$work/future.json" run; code=$?
+[ $code -ne 0 ] && out_has "Couldn't find an AllSet download" && [ -z "$(ls -A "$addons")" ] \
+  && pass "no download for any tag, nothing installed: clear error" || fail "no download for any tag, nothing installed"
+rm -rf "$addons"; mv "$work/kept" "$addons"
+
+# Both or neither: a version whose AllSet-Tests zip isn't up yet is skipped, nothing changes.
+mkdir -p "$rel/99.0-alpha"; cp "$rel/$real/AllSet-$real-forever.zip" "$rel/99.0-alpha/AllSet-99.0-alpha-forever.zip"
+before=$(cd "$addons" && find . -type f | sort | xargs cksum)
+ALLSET_TAGS_FILE="$work/future.json" run; code=$?
+[ $code -eq 0 ] && out_has "AllSet $real stays" && [ "$(cd "$addons" && find . -type f | sort | xargs cksum)" = "$before" ] \
+  && pass "second zip missing: nothing changed" || fail "second zip missing"
+rm -rf "$rel/99.0-alpha"
+
+# AllSet up to date, AllSet-Tests missing: installs it.
+rm -rf "$addons/AllSet-Tests"
+run; code=$?
+[ $code -eq 0 ] && ! out_has "already installed and up to date" && out_has "Installed AllSet-Tests $real" \
+  && [ -f "$addons/AllSet-Tests/AllSet-Tests.toc" ] && pass "AllSet up to date, AllSet-Tests missing: installs it" \
+  || fail "AllSet up to date, AllSet-Tests missing"
 
 # An outdated copy replaces itself with the newest copy and runs it; a copy that isn't a whole script doesn't
 # replace it: it stops, links the new one and says how to save it. A current copy carries on.
@@ -162,13 +200,20 @@ else [ $code -ne 0 ] && out_has "Save Link As" && cmp -s "$src" "$scripts/instal
   && pass "read-only folder: kept this copy, says how to download the new one" || fail "outdated script, read-only folder"; fi
 ALLSET_LATEST_SCRIPT_FILE="$scripts/install.sh" run; code=$?
 [ $code -eq 0 ] && ! out_has "out of date" && pass "current script: carries on" || fail "current script"
+# A version 7 copy (AllSet only) updates itself to this one and installs both add-ons.
+sed 's/^SCRIPT_VERSION=[0-9]*$/SCRIPT_VERSION=7/' "$src" > "$scripts/install.sh"
+rm -rf "$addons/AllSet-Tests"
+ALLSET_LATEST_SCRIPT_FILE="$(cd "$(dirname "$src")" && pwd)/$(basename "$src")" run; code=$?
+[ $code -eq 0 ] && out_has "Updated this install script to its newest copy (version 8)" && cmp -s "$src" "$scripts/install.sh" \
+  && [ -f "$addons/AllSet-Tests/AllSet-Tests.toc" ] && pass "version 7 copy: updates itself, installs both" || fail "version 7 copy"
+cp "$src" "$scripts/install.sh"
 
 # Linux: Linux Mint and Ubuntu may have wget but not curl, start scripts with sh (dash), and keep WoW in many Wine prefixes.
 case "$src" in *linux*)
   tags "$real" > "$work/current.json"
   if command -v wget >/dev/null 2>&1; then
-    rm -rf "$addons/AllSet"
-    ALLSET_DOWNLOADER=wget run && out_has "Installed AllSet" && [ -f "$addons/AllSet/AllSet.toc" ] \
+    rm -rf "$addons/AllSet" "$addons/AllSet-Tests"
+    ALLSET_DOWNLOADER=wget run && out_has "Installed AllSet" && [ -f "$addons/AllSet/AllSet.toc" ] && [ -d "$addons/AllSet-Tests" ] \
       && pass "wget only: fresh install" || fail "wget only: fresh install"
     ALLSET_DOWNLOADER=wget run && out_has "already installed and up to date" \
       && pass "wget only: same version" || fail "wget only: same version"
@@ -326,6 +371,12 @@ pkg; touch "$work/pkg/AllSet/.hidden"
 check; [ $? -ne 0 ] && out_has "hidden file" && pass "package check: hidden file refused" || fail "package check: hidden file"
 pkg; mkdir -p "$work/pkg/Other"
 check; [ $? -ne 0 ] && out_has "besides the AllSet folder" && pass "package check: extra folder refused" || fail "package check: extra folder"
+# AllSet-Tests' zip: its own folder only
+tpkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet-Tests" "$work/pkg/AllSet-Tests"; }
+tcheck() { ALLSET_CHECK_ONLY="$work/pkg" ALLSET_CHECK_NAME=AllSet-Tests run; }
+tpkg; tcheck && out_has "Package OK" && pass "package check: AllSet-Tests passes" || fail "package check: AllSet-Tests"
+tpkg; cp -R "$addons/AllSet" "$work/pkg/AllSet"
+tcheck; [ $? -ne 0 ] && out_has "besides the AllSet-Tests folder" && pass "package check: AllSet inside AllSet-Tests' zip refused" || fail "package check: AllSet in AllSet-Tests' zip"
 
 chmod -R u+w "$work"; rm -rf "$work"
 echo "$failures failed"

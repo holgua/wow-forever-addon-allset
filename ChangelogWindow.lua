@@ -140,7 +140,7 @@ end
 
 -- A stage's header: the game's, as the Statistics tab draws it; its own plain bar when the game has no such template
 local hasTemplate = C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo(HEADER) ~= nil
-f.gameHeader = hasTemplate                      -- for /allset selftest: the game's header, not the plain one
+f.gameHeader = hasTemplate                      -- the game's header, not the plain one (read through the interface)
 local function OwnIcon(b)
     local closed = b.treeNode:IsCollapsed()
     if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-button-list-plus") then
@@ -191,7 +191,7 @@ end
 -- A change: the diamond, the headline in white, the text in grey below
 local function InitChange(row, node)
     local d = node:GetData()
-    row.allsetNode = node                       -- for /allset selftest: which change this row shows
+    row.allsetNode = node                       -- which change this row shows (read through the interface)
     if not row.allsetHead then
         row.diamond = row:CreateTexture(nil, "ARTWORK")
         row.diamond:SetSize(6, 6)
@@ -205,7 +205,7 @@ local function InitChange(row, node)
             fs:SetJustifyV("TOP")
             fs:SetWordWrap(true)
             if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end
-            fs.prose = true                 -- prose: the value rules don't apply, see SelfTest.lua
+            fs.prose = true                 -- prose: the rules for values don't apply to it
         end
         row.allsetText:SetTextColor(GREY[1], GREY[2], GREY[3])
     end

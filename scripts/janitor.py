@@ -15,7 +15,7 @@ and the proof that a cleanup changed nothing for players and made the code base 
 
 A snapshot runs every test file (the slow ones too) in its own process, as tests/run_tests.py does, and records per
 file what players would notice: every add-on message sent, with its time, sender, channel and target; every chat line
-(group chat and the chat frame); every simulated player's saved variables (AllSetDB, AllSetSelfTest) at the end; the
+(group chat and the chat frame); every simulated player's saved variables (AllSetDB, AllSetTests) at the end; the
 work counters (COUNT in tests/mock.lua) and Lua memory; and the checks. Then the screens
 (tests/visual/out/screens.json) and visual_report.py against the golden pictures, luacheck, the lines and characters
 of code, each file's Lua work (instructions, counted) and its CPU time. The simulated group is seeded, so two snapshots of the same code are equal.
@@ -95,12 +95,13 @@ def git(*args):
 
 
 def toc_files():
-    """The add-on's Lua files, in AllSet.toc's order"""
+    """The add-ons' Lua files: AllSet.toc's in its order, then AllSet-Tests' (the self test's add-on, AllSet-Tests/)"""
     out = []
-    for line in open(os.path.join(REPO, "AllSet.toc"), encoding="utf-8"):
-        f = line.strip()
-        if f.endswith(".lua") and not f.startswith("#"):
-            out.append(f)
+    for toc, folder in (("AllSet.toc", ""), ("AllSet-Tests/AllSet-Tests.toc", "AllSet-Tests/")):
+        for line in open(os.path.join(REPO, toc), encoding="utf-8"):
+            f = line.strip()
+            if f.endswith(".lua") and not f.startswith("#"):
+                out.append(folder + f)
     return out
 
 
@@ -283,7 +284,7 @@ def lines():
 def addon_digest():
     """One hash of everything players install: the .toc, its Lua files and Media/ (equal: a test run)"""
     h = hashlib.sha256()
-    paths = ["AllSet.toc"] + toc_files()
+    paths = ["AllSet.toc", "AllSet-Tests/AllSet-Tests.toc"] + toc_files()
     for root, _, names in os.walk(os.path.join(REPO, "Media")):
         paths += sorted(os.path.relpath(os.path.join(root, n), REPO) for n in names)
     for p in paths:
@@ -397,7 +398,7 @@ def run_one(name, path, out):
             g = lua.globals()
             clients += 1
             work += int(g.JANITOR_WORK()) if g.JANITOR_WORK is not None else 0
-            saved.append([who, canonical(g.AllSetDB), canonical(g.AllSetSelfTest)])
+            saved.append([who, canonical(g.AllSetDB), canonical(g.AllSetTests)])
             if g.COUNT is not None:
                 for k, v in g.COUNT.items():
                     counts[str(k)] = counts.get(str(k), 0) + int(v)
@@ -497,7 +498,7 @@ def canaries():
         if text.count(old) != 1:
             continue
         tmp = tempfile.mkdtemp(prefix="allset-canary-")
-        for f in ["AllSet.toc"] + toc_files():
+        for f in ["AllSet.toc"] + [f for f in toc_files() if "/" not in f]:    # AllSet's own; the tests' from REPO
             shutil.copy(os.path.join(REPO, f), tmp)
         shutil.copytree(os.path.join(REPO, "Media"), os.path.join(tmp, "Media"))
         with open(os.path.join(tmp, path), "w", encoding="utf-8") as f:

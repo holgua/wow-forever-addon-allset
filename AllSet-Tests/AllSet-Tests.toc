@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: AllSet-Tests
+## Notes: AllSet's self test, for testers: /allset-tests checks AllSet's screens, hovers and clicks and takes a screenshot of each.
+## Author: AllSet contributors
+## Version: @project-version@
+## Dependencies: AllSet
+## Group: AllSet
+## SavedVariables: AllSetTests
+## X-License: MIT
+
+ScreenChecks.lua
+MouseSweep.lua
+TooltipChecks.lua
+SyncReport.lua
+CharacterFingerprint.lua
+SelfTest.lua
+SelfTestWindow.lua

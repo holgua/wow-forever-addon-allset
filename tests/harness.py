@@ -17,6 +17,13 @@ REPO = os.path.dirname(HERE)
 # .release/AllSet the Release workflow tests before it uploads (docs, scripts and the changelog are read from REPO);
 # run_tests.py hands it over in ALLSET_ADDON_DIR
 ADDON_DIR = os.environ.get("ALLSET_ADDON_DIR") or REPO
+# AllSet-Tests, the self test's add-on (8 Dec 2026): beside the add-on tested (.release/AllSet-Tests next to
+# .release/AllSet), else the repository's; ALLSET_TESTS_DIR names it. Loaded only into the clients that need it
+# (World.tests).
+TESTS_DIR = (os.environ.get("ALLSET_TESTS_DIR")
+             or next((d for d in [os.path.join(os.path.dirname(os.path.abspath(ADDON_DIR)), "AllSet-Tests")]
+                      if ADDON_DIR != REPO and os.path.isfile(os.path.join(d, "AllSet-Tests.toc"))), None)
+             or os.path.join(REPO, "AllSet-Tests"))
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
 _BYTECODE = {}
 def bytecode():
@@ -298,6 +305,7 @@ class World:
         lua = lua51.LuaRuntime()
         g = lua.globals()
         g.ADDON_DIR = ADDON_DIR
+        g.TESTS_DIR = TESTS_DIR
         g.ROSTER = self._roster(lua)
         g.ME = idx + 1
         g.RANDOM_SEED = self.net.get("seed", 1) * 1000 + idx + 1     # each client's own math.random (mock.lua)
@@ -476,12 +484,24 @@ class World:
         g.PR.RefreshMember(self.guid(member))
         return g.PR.Get(self.guid(member), key)
 
+    def tests(self, name):
+        """AllSet-Tests loaded into this player's client (once; a tester's game loads it at login): its own names"""
+        return self.g(name).LOAD_TESTS()
+
+    def selftest(self, name):
+        """`/allset-tests` on this player's client, AllSet-Tests loaded first"""
+        self.tests(name)
+        g = self.g(name)
+        g.NOW = self.now
+        g.SlashCmdList.ALLSETTESTS("")
+        self.deliver()
+
     def sync(self, viewer):
-        """The viewer's sync report (SyncReport.lua, saved with /allset selftest) as one line: "Summary/Values = ...;
-        Group table/Borin Stonehand/addons = held; ..." """
+        """The viewer's sync report (AllSet-Tests' SyncReport.lua, saved with /allset-tests) as one line:
+        "Summary/Values = ...; Group table/Borin Stonehand/addons = held; ..." """
         g = self.g(viewer)
         g.NOW = self.now
-        return "; ".join(g.TESTS.SyncReport().values())
+        return "; ".join(self.tests(viewer).SyncReport().values())
 
     def sync_rows(self, viewer):
         """The sync report as {"Category/Key": value}; a key that comes more than once (Unknown values) keeps its last"""
@@ -846,7 +866,7 @@ def click_minimap(w, who):
 
 
 # ------------------------------------------------------------------------------------------------------------------
-# Character fingerprints (CharacterFingerprint.lua): the lines /allset selftest saves, pasted from a real group, rebuild a player
+# Character fingerprints (CharacterFingerprint.lua): the lines /allset-tests saves, pasted from a real group, rebuild a player
 CHARACTER_LINE = re.compile(r"^Character/(.+?)(?:/([A-Za-z][\w.]*))? = (\{.*\})$")
 
 

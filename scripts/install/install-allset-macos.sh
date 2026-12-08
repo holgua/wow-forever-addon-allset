@@ -11,17 +11,17 @@ set -euo pipefail
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
-# The only place a download may come from: this repository's GitHub Releases.
-DOWNLOAD_URL_PATTERN='^https://github\.com/holgua/wow-forever-addon-allset/releases/download/[0-9A-Za-z._-]+/AllSet-[0-9A-Za-z._-]+-forever\.zip$'
+# The only place a download may come from: this repository's GitHub Releases, AllSet's zip or AllSet-Tests'.
+DOWNLOAD_URL_PATTERN='^https://github\.com/holgua/wow-forever-addon-allset/releases/download/[0-9A-Za-z._-]+/AllSet(-Tests)?-[0-9A-Za-z._-]+-forever\.zip$'
 
-# What an unpacked AllSet download may contain: one AllSet folder with plain add-on files.
-# No links, no hidden files, nothing a computer would run outside the game.
+# What an unpacked download may contain: one folder, the add-on's ($2: AllSet or AllSet-Tests), with plain add-on
+# files. No links, no hidden files, nothing a computer would run outside the game.
 check_package() {
-  local dir="$1" entry rel
-  [ -f "$dir/AllSet/AllSet.toc" ] || fail "The download doesn't contain AllSet/AllSet.toc. Nothing was changed."
+  local dir="$1" addon="${2:-AllSet}" entry rel
+  [ -f "$dir/$addon/$addon.toc" ] || fail "The download doesn't contain $addon/$addon.toc. Nothing was changed."
   for entry in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
     [ -e "$entry" ] || [ -L "$entry" ] || continue
-    [ "$entry" = "$dir/AllSet" ] || fail "The download contains something besides the AllSet folder ($(basename "$entry")). Nothing was changed."
+    [ "$entry" = "$dir/$addon" ] || fail "The download contains something besides the $addon folder ($(basename "$entry")). Nothing was changed."
   done
   while IFS= read -r -d '' entry; do
     rel=${entry#"$dir"/}
@@ -36,7 +36,7 @@ check_package() {
       *.lua|*.toc|*.xml|*.tga|*.blp|*.ttf|*.ogg|*.mp3|*.txt|*.md|LICENSE) ;;
       *) fail "The download contains a file AllSet never ships ($rel). Nothing was changed." ;;
     esac
-  done < <(find "$dir/AllSet" -mindepth 1 -print0)
+  done < <(find "$dir/$addon" -mindepth 1 -print0)
 }
 
 # Reads the repository's tag list and prints its versions, highest first: 126, 125-beta, 124-alpha, 0.12-alpha, 0.9-alpha
@@ -52,7 +52,7 @@ list_versions() {
 
 # Used by the tests in tests/: check an unpacked folder, or sort a saved tag list, and stop.
 if [ -n "${ALLSET_CHECK_ONLY:-}" ]; then
-  check_package "$ALLSET_CHECK_ONLY"
+  check_package "$ALLSET_CHECK_ONLY" "${ALLSET_CHECK_NAME:-AllSet}"
   echo "Package OK"
   exit 0
 fi
@@ -65,7 +65,7 @@ fi
 # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
 # so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
 # can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
-SCRIPT_VERSION=6
+SCRIPT_VERSION=8
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-macos.sh"
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
   latest_script=$(cat "$ALLSET_LATEST_SCRIPT_FILE")   # the tests use a saved copy
@@ -252,6 +252,10 @@ if [ -f "$TARGET/AllSet.toc" ]; then
 elif [ -e "$TARGET" ]; then
   old_version="damaged copy"
 fi
+tests_version=""
+if [ -f "$ADDONS/AllSet-Tests/AllSet-Tests.toc" ]; then
+  tests_version=$(sed -n 's/^## Version: *//p' "$ADDONS/AllSet-Tests/AllSet-Tests.toc" | tr -d '\r')
+fi
 
 if pgrep -if "$GAME_PROCESS" >/dev/null 2>&1; then
   echo "Note: WoW seems to be running. After installing, type /reload in game (or log out and back in)."
@@ -283,72 +287,129 @@ versions=$(printf '%s' "${response%$'\n'*}" | list_versions | head -5 || true)
 [ -n "$versions" ] || fail "Couldn't find an AllSet version on GitHub."
 
 tmp=$(mktemp -d)
-staged="$ADDONS/.AllSet-new.$$"
-backup="$ADDONS/.AllSet-old.$$"
-# Stopped between the two moves below (Ctrl-C, a closed window): put the old version back.
-cleanup() {
-  rm -rf "$tmp" "$staged"
-  if [ -e "$backup" ]; then
-    if [ -e "$TARGET" ]; then rm -rf "$backup"; else mv "$backup" "$TARGET" 2>/dev/null || true; fi
+# The zip at $1 into $2: prints its HTTP status
+download_zip() {
+  if [ -n "${ALLSET_DOWNLOAD_DIR:-}" ]; then
+    # The tests only: a folder laid out as this repository's releases (<version>/<zip>), for a version whose zips
+    # aren't on GitHub (AllSet-Tests' before its first release). The address was checked above; a tester never sets it.
+    local f="$ALLSET_DOWNLOAD_DIR/${1#"https://github.com/$REPO/releases/download/"}"
+    if [ -f "$f" ]; then cp "$f" "$2" && printf 200; else printf 404; fi
+    return 0
   fi
+  curl -sSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --max-filesize 20000000 \
+    -w '%{http_code}' "$1" -o "$2" 2>/dev/null
+}
+
+# Both add-ons of one version, every run (8 Dec 2026): AllSet and AllSet-Tests, the self test's add-on for testers.
+# Each is staged next to the old copy, then both are swapped in, so a failure never leaves either half installed.
+ADDON_NAMES="AllSet AllSet-Tests"
+cleanup() {
+  local a
+  rm -rf "$tmp"
+  for a in $ADDON_NAMES; do
+    rm -rf "$ADDONS/.$a-new.$$"
+    if [ -e "$ADDONS/.$a-old.$$" ]; then
+      if [ -e "$ADDONS/$a" ]; then rm -rf "$ADDONS/.$a-old.$$"; else mv "$ADDONS/.$a-old.$$" "$ADDONS/$a" 2>/dev/null || true; fi
+    fi
+  done
 }
 trap cleanup EXIT
 
-# The highest version whose download is there. A version tagged a minute ago may still be uploading;
-# then the one before it is the newest.
+# The zip of add-on $1 of version $2 into $tmp/$1.zip: prints its HTTP status (200, 404 ...)
+download() {
+  local url="https://github.com/$REPO/releases/download/$2/$1-$2-forever.zip"
+  printf '%s' "$url" | grep -Eq "$DOWNLOAD_URL_PATTERN" \
+    || fail "Refusing to download from an unexpected address: $url"
+  download_zip "$url" "$tmp/$1.zip" \
+    || fail "The download failed. Check your internet connection and try again. Nothing was changed."
+}
+
+# The highest version whose two downloads are both there. A version tagged a minute ago may still be uploading (its
+# second zip comes a minute after the first); then the one before it is the newest.
 new_version=""
 for v in $versions; do
-  # 198-beta and 198 are 198-alpha promoted, the same add-on: nothing to install
-  if [ -n "$old_version" ] && [ "${old_version%%-*}" = "${v%%-*}" ] && [ -z "${ALLSET_FORCE:-}" ]; then
+  # 198 is 198-alpha promoted, the same add-on: nothing to install when both are this version
+  if [ -n "$old_version" ] && [ "${old_version%%-*}" = "${v%%-*}" ] && [ "${tests_version%%-*}" = "${v%%-*}" ] \
+     && [ -z "${ALLSET_FORCE:-}" ]; then
     echo "AllSet $old_version is already installed and up to date."
     auto_setup
     exit 0
   fi
-  url="https://github.com/$REPO/releases/download/$v/AllSet-$v-forever.zip"
-  printf '%s' "$url" | grep -Eq "$DOWNLOAD_URL_PATTERN" \
-    || fail "Refusing to download from an unexpected address: $url"
-  status=$(curl -sSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 300 --max-filesize 20000000 \
-    -w '%{http_code}' "$url" -o "$tmp/AllSet.zip" 2>/dev/null) \
-    || fail "The download failed. Check your internet connection and try again. Nothing was changed."
+  status=$(download AllSet "$v")
+  case "$status" in
+    200) ;;
+    404) rm -f "$tmp/AllSet.zip"; continue ;;
+    *) fail "The download failed (HTTP $status). Try again later. Nothing was changed." ;;
+  esac
+  status=$(download AllSet-Tests "$v")
   case "$status" in
     200) new_version=$v; break ;;
-    404) rm -f "$tmp/AllSet.zip" ;;
+    404) rm -f "$tmp/AllSet.zip" "$tmp/AllSet-Tests.zip" ;;       # not up yet: both or neither
     *) fail "The download failed (HTTP $status). Try again later. Nothing was changed." ;;
   esac
 done
-[ -n "$new_version" ] || fail "Couldn't find an AllSet download on GitHub. Nothing was changed."
-echo "Downloaded AllSet-$new_version-forever.zip"
-if command -v unzip >/dev/null 2>&1; then
-  # Look inside before unpacking: only paths under AllSet/, no "..", no links.
-  names=$(unzip -Z1 "$tmp/AllSet.zip" 2>/dev/null) || fail "The download is damaged. Try again. Nothing was changed."
-  while IFS= read -r name; do
-    case "$name" in AllSet/*) ;; *) fail "The download contains something outside the AllSet folder ($name). Nothing was changed." ;; esac
-    case "$name" in *..*|*\\*) fail "The download contains an unsafe path ($name). Nothing was changed." ;; esac
-  done <<< "$names"
-  if unzip -Z "$tmp/AllSet.zip" 2>/dev/null | grep -q '^l'; then
-    fail "The download contains a link. Nothing was changed."
+if [ -z "$new_version" ]; then
+  if [ -n "$old_version" ]; then
+    echo "AllSet $old_version stays: no newer version has both of its downloads on GitHub yet. Nothing was changed."
+    auto_setup
+    exit 0
   fi
-  unzip -q "$tmp/AllSet.zip" -d "$tmp/unzipped" 2>/dev/null || fail "The download is damaged. Try again. Nothing was changed."
-elif command -v python3 >/dev/null 2>&1; then
-  python3 -m zipfile -e "$tmp/AllSet.zip" "$tmp/unzipped" 2>/dev/null || fail "The download is damaged. Try again. Nothing was changed."
-else
-  fail "Needs unzip or python3 to unpack the download. Install unzip and run again. Nothing was changed."
+  fail "Couldn't find an AllSet download on GitHub. Nothing was changed."
 fi
-check_package "$tmp/unzipped"
+echo "Downloaded AllSet-$new_version-forever.zip and AllSet-Tests-$new_version-forever.zip"
 
-# Copy next to the old copy first, then swap, so a failure never leaves AllSet half installed.
-cp -R "$tmp/unzipped/AllSet" "$staged" 2>/dev/null || fail "Couldn't copy the new version into $ADDONS. $NO_PERMISSION_HINT Nothing was changed."
-if [ -e "$TARGET" ]; then
-  mv "$TARGET" "$backup" 2>/dev/null || fail "Couldn't replace $TARGET. $NO_PERMISSION_HINT Nothing was changed."
-fi
-if ! mv "$staged" "$TARGET" 2>/dev/null; then
-  [ -e "$backup" ] && mv "$backup" "$TARGET"
-  fail "Couldn't install into $TARGET. $NO_PERMISSION_HINT The old version was kept."
-fi
+# Unpacks add-on $1's zip into $tmp/$1 and checks it
+unpack() {
+  local a="$1" names name
+  if command -v unzip >/dev/null 2>&1; then
+    # Look inside before unpacking: only paths under its own folder, no "..", no links.
+    names=$(unzip -Z1 "$tmp/$a.zip" 2>/dev/null) || fail "The download is damaged. Try again. Nothing was changed."
+    while IFS= read -r name; do
+      case "$name" in "$a"/*) ;; *) fail "The download contains something outside the $a folder ($name). Nothing was changed." ;; esac
+      case "$name" in *..*|*\\*) fail "The download contains an unsafe path ($name). Nothing was changed." ;; esac
+    done <<< "$names"
+    if unzip -Z "$tmp/$a.zip" 2>/dev/null | grep -q '^l'; then
+      fail "The download contains a link. Nothing was changed."
+    fi
+    unzip -q "$tmp/$a.zip" -d "$tmp/$a" 2>/dev/null || fail "The download is damaged. Try again. Nothing was changed."
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -m zipfile -e "$tmp/$a.zip" "$tmp/$a" 2>/dev/null || fail "The download is damaged. Try again. Nothing was changed."
+  else
+    fail "Needs unzip or python3 to unpack the download. Install unzip and run again. Nothing was changed."
+  fi
+  check_package "$tmp/$a" "$a"
+}
+unpack AllSet
+unpack AllSet-Tests
+
+# Copy each next to its old copy first, then swap both; a failed swap puts every old copy back (both or neither).
+for a in $ADDON_NAMES; do
+  cp -R "$tmp/$a/$a" "$ADDONS/.$a-new.$$" 2>/dev/null \
+    || fail "Couldn't copy the new version into $ADDONS. $NO_PERMISSION_HINT Nothing was changed."
+done
+swapped=""
+rollback() {
+  local b
+  for b in $swapped; do rm -rf "${ADDONS:?}/$b"; done
+  for b in $ADDON_NAMES; do
+    if [ -e "$ADDONS/.$b-old.$$" ] && [ ! -e "$ADDONS/$b" ]; then mv "$ADDONS/.$b-old.$$" "$ADDONS/$b" 2>/dev/null || true; fi
+  done
+}
+for a in $ADDON_NAMES; do
+  if [ -e "$ADDONS/$a" ]; then
+    mv "$ADDONS/$a" "$ADDONS/.$a-old.$$" 2>/dev/null \
+      || { rollback; fail "Couldn't replace $ADDONS/$a. $NO_PERMISSION_HINT Nothing was changed."; }
+  fi
+  mv "$ADDONS/.$a-new.$$" "$ADDONS/$a" 2>/dev/null \
+    || { rollback; fail "Couldn't install into $ADDONS/$a. $NO_PERMISSION_HINT The old version was kept."; }
+  swapped="$swapped $a"
+done
+for a in $ADDON_NAMES; do rm -rf "$ADDONS/.$a-old.$$"; done
 
 if [ -n "$old_version" ]; then
   echo "Updated AllSet from $old_version to $new_version in $TARGET"
 else
   echo "Installed AllSet $new_version in $TARGET"
 fi
+echo "Installed AllSet-Tests $new_version (the self test, /allset-tests) in $ADDONS/AllSet-Tests"
 auto_setup

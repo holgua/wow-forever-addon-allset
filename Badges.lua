@@ -165,7 +165,7 @@ function PR.ScanFrames()
     PR.QueueBadgeUpdate()
 end
 
--- How many group frames carry a badge you can see, and the one a player has (the tests and /allset selftest)
+-- How many group frames carry a badge you can see, and the one a player has (the tests)
 function PR.BadgeCount()
     local n = 0
     for _, b in pairs(badges) do if b:IsVisible() then n = n + 1 end end

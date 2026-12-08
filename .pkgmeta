@@ -5,6 +5,7 @@ manual-changelog:
   markup-type: markdown
 
 ignore:
+  - AllSet-Tests   # the self test's add-on: its own zip for testers (scripts/tests_zip.py), never in AllSet's
   - tests
   - docs
   - scripts

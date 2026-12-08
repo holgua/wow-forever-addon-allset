@@ -253,7 +253,6 @@ end
 local HELP = {
     { "/allset", "check the group now and get the result in chat" },
     { "/allset changelog", "what changed for players in each version" },
-    { "/allset selftest", "AllSet checks its own screens and takes a screenshot of each" },
 }
 
 function PR.PrintHelp()

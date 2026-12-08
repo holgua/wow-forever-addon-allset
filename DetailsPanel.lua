@@ -722,7 +722,7 @@ local function Level(req) return req and req > 0 and ("Level " .. req) or (req =
 local WHY = { l = "too low", h = "too high", w = "too little" }
 local DIM = 0.72
 -- While a newer bag list is on its way (TIP.stale), each bag says its size, not its free slots: those are the last
--- list's and would not add up to the row (223-alpha self test: "23 / 42 free" in the tooltip, "7 / 42 free" on the row)
+-- list's and would not add up to the row (223-alpha in game: "23 / 42 free" in the tooltip, "7 / 42 free" on the row)
 local function BagsTooltip(T, guid, tip, list)
     local any = false
     for _, b in ipairs(list.bags) do
@@ -1056,7 +1056,7 @@ local function BarTooltip(tip, guid)
     T:SetText(tip.title, 1, 1, 1)
     if tip.item == "spells" then VisitLine(T, guid) end
     local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
-    -- Held while the new one comes, but its totals aren't shown (223-alpha self test: "Counts: 19" under a bar that said
+    -- Held while the new one comes, but its totals aren't shown (223-alpha in game: "Counts: 19" under a bar that said
     -- 18 left, the bag changed since the last hover): the food tooltips say "Counts" alone, the bags their sizes, until
     -- the new list is here
     TIP.stale = list and PR.RowStatus(guid, tip.item) == "pending"
@@ -1640,7 +1640,7 @@ function f.ReportShowing(now)
     local open, items = f:IsShown(), f.showingItems
     items.talents = open and PR.TalentWindowShows ~= nil and PR.TalentWindowShows() or nil
     items.bagContents = open and PR.bagWindow ~= nil and PR.bagWindow:IsShown() or nil
-    -- The Bags rows' list, fetched while the panel shows the player and pushed with each change (223-alpha self test:
+    -- The Bags rows' list, fetched while the panel shows the player and pushed with each change (223-alpha in game:
     -- fetched only on a hover, the list held was an hour old when the next hover came)
     items.bagList = open or nil
     if open and f.guid then PR.AskOnDemand(f.guid, "bagList") end

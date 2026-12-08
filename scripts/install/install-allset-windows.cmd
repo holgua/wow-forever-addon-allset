@@ -20,18 +20,18 @@ $noPermission = 'Right-click the script and choose "Run as administrator", or ch
 
 function Fail($message) { throw $message }
 
-# The only place a download may come from: this repository's GitHub Releases.
-$downloadUrlPattern = '^https://github\.com/holgua/wow-forever-addon-allset/releases/download/[0-9A-Za-z._-]+/AllSet-[0-9A-Za-z._-]+-forever\.zip$'
+# The only place a download may come from: this repository's GitHub Releases, AllSet's zip or AllSet-Tests'.
+$downloadUrlPattern = '^https://github\.com/holgua/wow-forever-addon-allset/releases/download/[0-9A-Za-z._-]+/AllSet(-Tests)?-[0-9A-Za-z._-]+-forever\.zip$'
 $allowedFile = '^(.+\.(lua|toc|xml|tga|blp|ttf|ogg|mp3|txt|md)|LICENSE)$'
 
-# What an unpacked AllSet download may contain: one AllSet folder with plain add-on files.
-# No links, no hidden files, nothing a computer would run outside the game.
-function Test-Package($dir) {
-  if (-not (Test-Path -LiteralPath (Join-Path $dir 'AllSet\AllSet.toc'))) { Fail "The download doesn't contain AllSet\AllSet.toc. Nothing was changed." }
+# What an unpacked download may contain: one folder, the add-on's ($addon: AllSet or AllSet-Tests), with plain add-on
+# files. No links, no hidden files, nothing a computer would run outside the game.
+function Test-Package($dir, $addon = 'AllSet') {
+  if (-not (Test-Path -LiteralPath (Join-Path $dir "$addon\$addon.toc"))) { Fail "The download doesn't contain $addon\$addon.toc. Nothing was changed." }
   foreach ($e in Get-ChildItem -LiteralPath $dir -Force) {
-    if ($e.Name -ne 'AllSet') { Fail "The download contains something besides the AllSet folder ($($e.Name)). Nothing was changed." }
+    if ($e.Name -ne $addon) { Fail "The download contains something besides the $addon folder ($($e.Name)). Nothing was changed." }
   }
-  foreach ($e in Get-ChildItem -LiteralPath (Join-Path $dir 'AllSet') -Recurse -Force) {
+  foreach ($e in Get-ChildItem -LiteralPath (Join-Path $dir $addon) -Recurse -Force) {
     $rel = $e.FullName.Substring($dir.Length).TrimStart('\')
     if ($e.Attributes -band [IO.FileAttributes]::ReparsePoint) { Fail "The download contains a link ($rel). Nothing was changed." }
     if ($e.Name.StartsWith('.')) { Fail "The download contains a hidden file ($rel). Nothing was changed." }
@@ -59,7 +59,7 @@ function Read-TocVersion($toc) {
 
 try {
   # Used by the tests in tests\: check an unpacked folder, or sort a saved tag list, and stop.
-  if ($env:ALLSET_CHECK_ONLY) { Test-Package $env:ALLSET_CHECK_ONLY; Write-Host 'Package OK'; exit 0 }
+  if ($env:ALLSET_CHECK_ONLY) { Test-Package $env:ALLSET_CHECK_ONLY $(if ($env:ALLSET_CHECK_NAME) { $env:ALLSET_CHECK_NAME } else { 'AllSet' }); Write-Host 'Package OK'; exit 0 }
   if ($env:ALLSET_PICK_ONLY) {
     $saved = Get-Content -LiteralPath $env:ALLSET_PICK_ONLY -Raw | ConvertFrom-Json
     Get-Versions $saved | ForEach-Object { Write-Host $_ }; exit 0
@@ -69,7 +69,7 @@ try {
   # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
   # so only for a whole copy of this script (the same batch part, byte for byte, and its own address) and only once a
   # run; where it can't, it stops, changes nothing and says how to download the new one.
-  $scriptVersion = 6
+  $scriptVersion = 8
   $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
   $latestScript = ''
   if ($env:ALLSET_LATEST_SCRIPT_FILE) { $latestScript = Get-Content -LiteralPath $env:ALLSET_LATEST_SCRIPT_FILE -Raw }   # the tests use a saved copy
@@ -256,6 +256,9 @@ while ($true) {
   $oldVersion = $null
   if (Test-Path -LiteralPath (Join-Path $target 'AllSet.toc')) { $oldVersion = Read-TocVersion (Join-Path $target 'AllSet.toc') }
   elseif (Test-Path -LiteralPath $target) { $oldVersion = 'damaged copy' }
+  $testsVersion = $null
+  $testsToc = Join-Path $addons 'AllSet-Tests\AllSet-Tests.toc'
+  if (Test-Path -LiteralPath $testsToc) { $testsVersion = Read-TocVersion $testsToc }
 
   if (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue) {
     Write-Host 'Note: WoW is running. After installing, type /reload in game (or log out and back in).'
@@ -286,83 +289,133 @@ while ($true) {
   $versions = @(Get-Versions $refs | Select-Object -First 5)
   if ($versions.Count -eq 0) { Fail "Couldn't find an AllSet version on GitHub." }
 
+  # Both add-ons of one version, every run (8 Dec 2026): AllSet and AllSet-Tests, the self test's add-on for testers.
+  # Each is staged next to the old copy, then both are swapped in, so a failure never leaves either half installed.
+  $addonNames = @('AllSet', 'AllSet-Tests')
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ("allset-" + [Guid]::NewGuid())
-  $staged = Join-Path $addons ".AllSet-new.$PID"
-  $backup = Join-Path $addons ".AllSet-old.$PID"
   $upToDate = $false
+  $stays = $false
   New-Item -ItemType Directory -Path $tmp | Out-Null
-  try {
-    $zip = Join-Path $tmp 'AllSet.zip'
-    # The highest version whose download is there. A version tagged a minute ago may still be uploading;
-    # then the one before it is the newest.
-    $newVersion = $null
-    foreach ($v in $versions) {
-      # 198-beta and 198 are 198-alpha promoted, the same add-on: nothing to install
-      if ($oldVersion -and ($oldVersion -split '-')[0] -eq ($v -split '-')[0] -and -not $env:ALLSET_FORCE) { $upToDate = $true; $newVersion = $oldVersion; break }
-      $url = "https://github.com/$repo/releases/download/$v/AllSet-$v-forever.zip"
-      if ($url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $url" }
-      try {
-        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' } -TimeoutSec 120
-        $newVersion = $v; break
-      } catch {
-        $status = 0
-        if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
-        if ($status -eq 404) { continue }
-        if ($status) { Fail "The download failed (HTTP $status). Try again later. Nothing was changed." }
-        Fail "The download failed. Check your internet connection and try again. Nothing was changed."
+  # The zip of add-on $addon of version $v into $tmp: $true, or $false when it isn't there (404)
+  function Get-Zip($addon, $v) {
+    $url = "https://github.com/$repo/releases/download/$v/$addon-$v-forever.zip"
+    if ($url -cnotmatch $downloadUrlPattern) { Fail "Refusing to download from an unexpected address: $url" }
+    $zip = Join-Path $tmp "$addon.zip"
+    if ($env:ALLSET_DOWNLOAD_DIR) {
+      # The tests only: a folder laid out as this repository's releases (<version>\<zip>), for a version whose zips
+      # aren't on GitHub (AllSet-Tests' before its first release). The address was checked above; a tester never sets it.
+      $f = Join-Path $env:ALLSET_DOWNLOAD_DIR (Join-Path $v "$addon-$v-forever.zip")
+      if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination $zip -Force; return $true }
+      return $false
+    }
+    try {
+      Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'AllSet-installer' } -TimeoutSec 120
+      return $true
+    } catch {
+      $status = 0
+      if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+      if ($status -eq 404) { return $false }
+      if ($status) { Fail "The download failed (HTTP $status). Try again later. Nothing was changed." }
+      Fail "The download failed. Check your internet connection and try again. Nothing was changed."
+    }
+  }
+  # Unpacks add-on $addon's zip into $tmp\$addon and checks it; returns the unpacked folder
+  function Expand-Zip($addon) {
+    $zip = Join-Path $tmp "$addon.zip"
+    if ((Get-Item -LiteralPath $zip).Length -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
+    # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # Look inside before unpacking: only paths under its own folder, no "..".
+    try { $archive = [IO.Compression.ZipFile]::OpenRead($zip) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
+    try {
+      foreach ($entry in $archive.Entries) {
+        $name = $entry.FullName
+        if (-not $name.StartsWith("$addon/")) { Fail "The download contains something outside the $addon folder ($name). Nothing was changed." }
+        if ($name.Contains('..') -or $name.Contains('\') -or $name.Contains(':')) { Fail "The download contains an unsafe path ($name). Nothing was changed." }
+      }
+    } finally { $archive.Dispose() }
+    $out = Join-Path $tmp $addon
+    try { [IO.Compression.ZipFile]::ExtractToDirectory($zip, $out) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
+    Test-Package $out $addon
+    return (Join-Path $out $addon)
+  }
+  $swapped = @()
+  # A failed swap puts every old copy back (both or neither)
+  function Undo-Swap {
+    foreach ($b in $script:swapped) { Remove-Item -LiteralPath (Join-Path $addons $b) -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($b in $addonNames) {
+      $old = Join-Path $addons ".$b-old.$PID"
+      if ((Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath (Join-Path $addons $b))) {
+        Rename-Item -LiteralPath $old -NewName $b -ErrorAction SilentlyContinue
       }
     }
-    if (-not $newVersion) { Fail "Couldn't find an AllSet download on GitHub. Nothing was changed." }
-    if (-not $upToDate) {
-      Write-Host "Downloaded AllSet-$newVersion-forever.zip"
-      if ((Get-Item -LiteralPath $zip).Length -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
-      # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
-      Add-Type -AssemblyName System.IO.Compression.FileSystem
-      # Look inside before unpacking: only paths under AllSet/, no "..".
-      try { $archive = [IO.Compression.ZipFile]::OpenRead($zip) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
-      try {
-        foreach ($entry in $archive.Entries) {
-          $name = $entry.FullName
-          if (-not $name.StartsWith('AllSet/')) { Fail "The download contains something outside the AllSet folder ($name). Nothing was changed." }
-          if ($name.Contains('..') -or $name.Contains('\') -or $name.Contains(':')) { Fail "The download contains an unsafe path ($name). Nothing was changed." }
-        }
-      } finally { $archive.Dispose() }
-      try {
-        [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $tmp 'unzipped'))
-      } catch {
-        Fail "The download is damaged. Try again. Nothing was changed."
-      }
-      Test-Package (Join-Path $tmp 'unzipped')
-      $new = Join-Path $tmp 'unzipped\AllSet'
-
-      # Copy next to the old copy first, then swap, so a failure never leaves AllSet half installed.
-      try { Copy-Item -LiteralPath $new -Destination $staged -Recurse } catch {
-        Fail "Couldn't copy the new version into $addons. $noPermission Nothing was changed."
-      }
-      if (Test-Path -LiteralPath $target) {
-        try { Rename-Item -LiteralPath $target -NewName (Split-Path -Leaf $backup) } catch {
-          Fail "Couldn't replace $target. Close WoW if it is running. $noPermission Nothing was changed."
+  }
+  try {
+    # The highest version whose two downloads are both there. A version tagged a minute ago may still be uploading
+    # (its second zip comes a minute after the first); then the one before it is the newest.
+    $newVersion = $null
+    foreach ($v in $versions) {
+      # 198 is 198-alpha promoted, the same add-on: nothing to install when both are this version
+      $n = ($v -split '-')[0]
+      if ($oldVersion -and ($oldVersion -split '-')[0] -eq $n -and $testsVersion -and ($testsVersion -split '-')[0] -eq $n -and
+          -not $env:ALLSET_FORCE) { $upToDate = $true; $newVersion = $oldVersion; break }
+      if (-not (Get-Zip 'AllSet' $v)) { continue }
+      if (Get-Zip 'AllSet-Tests' $v) { $newVersion = $v; break }     # not up yet: both or neither
+    }
+    if (-not $newVersion) {
+      if ($oldVersion) { $stays = $true }
+      else { Fail "Couldn't find an AllSet download on GitHub. Nothing was changed." }
+    }
+    if (-not $upToDate -and -not $stays) {
+      Write-Host "Downloaded AllSet-$newVersion-forever.zip and AllSet-Tests-$newVersion-forever.zip"
+      $new = @{}
+      foreach ($a in $addonNames) { $new[$a] = Expand-Zip $a }
+      # Copy each next to its old copy first, then swap both.
+      foreach ($a in $addonNames) {
+        try { Copy-Item -LiteralPath $new[$a] -Destination (Join-Path $addons ".$a-new.$PID") -Recurse } catch {
+          Fail "Couldn't copy the new version into $addons. $noPermission Nothing was changed."
         }
       }
-      try { Rename-Item -LiteralPath $staged -NewName 'AllSet' } catch {
-        if (Test-Path -LiteralPath $backup) { Rename-Item -LiteralPath $backup -NewName 'AllSet' }
-        Fail "Couldn't install into $target. $noPermission The old version was kept."
+      foreach ($a in $addonNames) {
+        $dest = Join-Path $addons $a
+        if (Test-Path -LiteralPath $dest) {
+          try { Rename-Item -LiteralPath $dest -NewName ".$a-old.$PID" } catch {
+            Undo-Swap
+            Fail "Couldn't replace $dest. Close WoW if it is running. $noPermission Nothing was changed."
+          }
+        }
+        try { Rename-Item -LiteralPath (Join-Path $addons ".$a-new.$PID") -NewName $a } catch {
+          Undo-Swap
+          Fail "Couldn't install into $dest. $noPermission The old version was kept."
+        }
+        $script:swapped += $a
+      }
+      foreach ($a in $addonNames) {
+        $old = Join-Path $addons ".$a-old.$PID"
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
       }
     }
   } finally {
-    foreach ($d in $tmp, $staged) {
-      if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
-    }
-    # Stopped between the two renames (window closed, Ctrl+C): put the old version back.
-    if (Test-Path -LiteralPath $backup) {
-      if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
-      else { Rename-Item -LiteralPath $backup -NewName 'AllSet' -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($a in $addonNames) {
+      $staged = Join-Path $addons ".$a-new.$PID"
+      if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Recurse -Force -ErrorAction SilentlyContinue }
+      # Stopped between the renames (window closed, Ctrl+C): put the old version back.
+      $old = Join-Path $addons ".$a-old.$PID"
+      if (Test-Path -LiteralPath $old) {
+        if (Test-Path -LiteralPath (Join-Path $addons $a)) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
+        else { Rename-Item -LiteralPath $old -NewName $a -ErrorAction SilentlyContinue }
+      }
     }
   }
 
   if ($upToDate) { Write-Host "AllSet $newVersion is already installed and up to date." }
-  elseif ($oldVersion) { Write-Host "Updated AllSet from $oldVersion to $newVersion in $target" }
-  else { Write-Host "Installed AllSet $newVersion in $target" }
+  elseif ($stays) { Write-Host "AllSet $oldVersion stays: no newer version has both of its downloads on GitHub yet. Nothing was changed." }
+  else {
+    if ($oldVersion) { Write-Host "Updated AllSet from $oldVersion to $newVersion in $target" }
+    else { Write-Host "Installed AllSet $newVersion in $target" }
+    Write-Host "Installed AllSet-Tests $newVersion (the self test, /allset-tests) in $(Join-Path $addons 'AllSet-Tests')"
+  }
   Enable-AutoUpdate $wowDir
   exit 0
 } catch {
