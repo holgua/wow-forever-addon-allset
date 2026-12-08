@@ -6,6 +6,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "219-alpha", {
+        { "Readiness on the side tabs.", "Hover a player's side tab on the details panel: under their name, their readiness, what to fix and what to improve, as the minimap button shows yours." },
+    } },
     { "218-alpha", {
         { "Potions count for every player again.", "The game keeps another player's maximum health and mana secret, so a leader counted their potions by level alone (a level 31 Druid's 9 Healing Potions counted as none). Each player's AllSet now shares its own, and potions count by what share of it they restore." },
     } },
