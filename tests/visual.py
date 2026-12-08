@@ -533,9 +533,26 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     shots = list(g.SHOTS.values())
     screens_ = list(g.AllSetSelfTest.screens.values())
     steps_shot = sorted({x.shot for x in screens_ if x.shot})
+    # the group frames, the character window and the chat line are the game's own; every other shot shows AllSet's window
+    games_ = {"Group frames", "Character window", "Chat"}
+    shot_names = {x.shot: x.name for x in screens_ if x.shot}
     ok(len(shots) == len(steps_shot) == g.AllSetSelfTest.shots and len(shots) >= 4
-       and all(sh and sh != "CharacterFrame" for sh in shots[1:-1]) and screens_[-1].name == "Chat",
+       and all(sh and sh != "CharacterFrame" for i, sh in enumerate(shots) if shot_names.get(i + 1) not in games_)
+       and screens_[-1].name == "Chat",
        "/allset selftest: a screenshot of each step's screens, taken while its window is open %r %r" % (shots, [(x.name, x.shot) for x in screens_]))
+    # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
+    # and Quest log tooltips up, each cut to the window and its tooltip together
+    by_name = {x.name: x for x in screens_}
+    tips_ = [by_name.get(n) for n in ("Readiness hover", "Quest log hover")]
+    panel_ = by_name.get("Details panel")
+    ok(by_name.get("Group frames") is not None and by_name["Group frames"].rect,
+       "/allset selftest: a screenshot of the group frames with their badges, with its place %r" % list(by_name))
+    ok(panel_ is not None and all(t is not None and t.rect for t in tips_)
+       and all(t.rect[1] <= panel_.rect[1] and t.rect[2] <= panel_.rect[2] and t.rect[3] >= panel_.rect[3]
+               and t.rect[4] >= panel_.rect[4] for t in tips_)
+       and list(tips_[0].rect.values()) != list(panel_.rect.values()),
+       "/allset selftest: a screenshot of your panel with its readiness and its Quest log tooltip up, each cut to the "
+       "panel and its tooltip %r" % [(n, t and t.rect and list(t.rect.values())) for n, t in zip(("Readiness", "Quest log"), tips_)])
     ok(screens_[-1].name == "Chat" and screens_[-1].rect,
        "/allset selftest: the Chat screen, the /allset line for the gallery card, has its place %r" % (screens_[-1].rect,))
     times_ = list(g.SHOT_TIMES.values())

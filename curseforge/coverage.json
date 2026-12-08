@@ -1,0 +1,119 @@
+{
+  "changelog": {
+    "skip": "the changelog window: for players who look for it, not a reason to install"
+  },
+  "changelog-scrolls": {
+    "skip": "the changelog window: for players who look for it, not a reason to install"
+  },
+  "character-window": {
+    "skip": "a way into the details panel, which the Why card shows"
+  },
+  "character-window-open": {
+    "skip": "a way into the details panel, which the Why card shows"
+  },
+  "minimap-button": {
+    "skip": "a way into the details panel, which the Why card shows"
+  },
+  "party-bag-window-bags": {
+    "card": "images/05-bags.png"
+  },
+  "party-bag-window-reagent-bag": {
+    "skip": "another state of a screen a card shows"
+  },
+  "party-details-borin": {
+    "skip": "another state of a screen a card shows"
+  },
+  "party-details-cira": {
+    "skip": "another state of a screen a card shows"
+  },
+  "party-details-dax": {
+    "skip": "another state of a screen a card shows"
+  },
+  "party-details-eli": {
+    "skip": "another state of a screen a card shows"
+  },
+  "party-details-own": {
+    "card": "images/03-why.png"
+  },
+  "party-group-frames": {
+    "card": "images/07-badges.png"
+  },
+  "party-talent-window": {
+    "card": "images/04-talents.png"
+  },
+  "party-talent-window-low-level": {
+    "skip": "another state of a screen a card shows"
+  },
+  "pawn-details-own": {
+    "skip": "Pawn's arrows, inside the panel the Why card shows"
+  },
+  "raid-details-own": {
+    "skip": "another state of a screen a card shows"
+  },
+  "raid-group-frames": {
+    "card": "images/07-badges.png"
+  },
+  "selftest-results": {
+    "skip": "for testers, not players"
+  },
+  "solo-details-plain": {
+    "skip": "another state of a screen a card shows"
+  },
+  "tooltip-addons": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-bags": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-buff-food": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-framerate": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-health-potions": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-network": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-quest-log": {
+    "card": "images/08-quests.png"
+  },
+  "tooltip-readiness": {
+    "card": "images/06-readiness.png"
+  },
+  "tooltip-reagent-bag": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-slot-chest": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-slot-finger-no-durability": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-slot-head-new": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-slot-legs": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-slot-off-hand-upgrade": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-slot-ranged-cant-use": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-spells-to-learn": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-weapon-skills": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-wear-charts": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-wear-total": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  }
+}

@@ -30,6 +30,24 @@ with open(os.path.join(REPO, "tests", "data", "curseforge_live_description.html"
 # --- The repo copy itself -----------------------------------------------------------------------------------------
 _p = cp.problems(PAGE, GALLERY, DESCRIPTION, pkgmeta=PKGMETA)
 check(_p == [], "curseforge: the repo's page, gallery and description follow the rules: %s" % _p)
+# Every golden picture is shown by a gallery card or left off the page with a reason (Holger, 8 Dec 2026)
+COVERAGE = cp.load_coverage()
+_cv = cp.coverage_problems(COVERAGE, GALLERY)
+check(_cv == [], "curseforge: coverage.json sorts every golden picture into a gallery card or a reason it isn't on the page: %s" % _cv)
+with tempfile.TemporaryDirectory() as _gd:
+    for _n in list(COVERAGE)[1:] + ["tooltip-brand-new"]:
+        open(os.path.join(_gd, _n + ".png"), "wb").close()
+    _cv = cp.coverage_problems(dict(COVERAGE, **{"x": {"card": "images/no-such.png"}, "y": {}}), GALLERY, golden=_gd)
+    check(any("tooltip-brand-new.png is new" in p for p in _cv) and any(list(COVERAGE)[0] + ".png is no longer" in p for p in _cv)
+          and any("no-such.png, which is no card" in p for p in _cv) and any("y needs one of" in p for p in _cv),
+          "curseforge: a new golden picture coverage.json doesn't sort, one that is gone, a card the gallery lacks and an "
+          "empty entry are each a problem: %s" % _cv)
+# Each card's shot is a screen /allset selftest takes, so no card waits for a screenshot that never comes
+with open(os.path.join(REPO, "SelfTest.lua"), encoding="utf-8") as _f:
+    _taken = set(re.findall(r'(?:Screen|HoverStep)\("([^"]+)"', _f.read()))
+check(set(cp.SHOTS) <= _taken and all(g["card"]["shot"] in _taken for g in GALLERY if g.get("card")),
+      "curseforge: every card's screen is one /allset selftest takes a screenshot of: %s not in %s"
+      % (sorted(set(cp.SHOTS) - _taken), sorted(_taken)))
 check(PKGMETA == {"pawn": "optionalDependency", "questie": "optionalDependency"},
       "curseforge: .pkgmeta sends Pawn and Questie as optional dependencies with every file: %s" % PKGMETA)
 with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as _f:
@@ -122,10 +140,10 @@ check("-/allset debug Everything AllSet knows about your target, or about you" i
       "curseforge: the description differs by the removed /allset debug row and the badges coming back: %r" % _desc)
 _gal = [c["note"] for c in _d if c["field"] == "gallery"]
 check(any(n.startswith("title of images/01-hero.png") for n in _gal)
-      and sum(n.startswith("upload ") for n in _gal) == 4
+      and sum(n.startswith("upload ") for n in _gal) == len(GALLERY) - 1
       and all(("not made yet" in n) != os.path.exists(os.path.join(REPO, "curseforge", g["file"]))
               for g in GALLERY[1:] for n in _gal if n.startswith("upload " + g["file"] + ":")),
-      "curseforge: the banner's title is matched by its live id and changed, the four cards are uploaded, those not "
+      "curseforge: the banner's title is matched by its live id and changed, every card is uploaded, those not "
       "made yet named so: %s" % _gal)
 _same = dict(LIVE, sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
              gallery=[{"id": 2336752, "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
@@ -280,7 +298,7 @@ with tempfile.TemporaryDirectory() as _d:
     open(_shot, "wb").close()
     _todo, _missing = cc.plan(GALLERY, {"Details panel": _shot}, {})
     check([g["file"] for g, _ in _todo] == ["images/03-why.png"]
-          and [m[0] for m in _missing] == ["images/02-who.png", "images/04-talents.png", "images/05-bags.png"]
+          and [m[0] for m in _missing] == [g["file"] for g in GALLERY if g.get("card") and g["file"] != "images/03-why.png"]
           and "in a group" in _missing[0][1],
           "curseforge: cards are made for the screens the run holds; the others are named with what to do: %s" % _missing)
     _todo, _missing = cc.plan(GALLERY, {}, {"Chat": _shot}, only=["images/02-who.png"])

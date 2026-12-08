@@ -58,5 +58,38 @@
       "lead": "Click a Bags row to see every bag and what is in it.",
       "shot": "Bag window"
     }
+  },
+  {
+    "file": "images/06-readiness.png",
+    "title": "How ready, and why not",
+    "description": "Point at a player's readiness phrase for their score and every reason they aren't ready.",
+    "card": {
+      "kicker": "Why: in one hover",
+      "headline": "How ready, and why not",
+      "lead": "Point at a player's readiness phrase: their score, and every row that keeps them from Ready.",
+      "shot": "Readiness hover"
+    }
+  },
+  {
+    "file": "images/07-badges.png",
+    "title": "A badge on every group frame",
+    "description": "Ready, not ready or no AllSet, right below each player's role icon.",
+    "card": {
+      "kicker": "At a glance",
+      "headline": "A badge on every group frame",
+      "lead": "Ready, not ready or no AllSet, right below each player's role icon. Clicks still reach the player.",
+      "shot": "Group frames"
+    }
+  },
+  {
+    "file": "images/08-quests.png",
+    "title": "Every quest in their log",
+    "description": "Point at the Quest log bar for what a player has ready to turn in, still open and just turned in.",
+    "card": {
+      "kicker": "Why: quests",
+      "headline": "Every quest in their log",
+      "lead": "Point at the Quest log bar: ready to turn in, still open and just turned in, each by level.",
+      "shot": "Quest log hover"
+    }
   }
 ]

@@ -69,7 +69,8 @@ end
 
 -- A screenshot of the screen just checked (every run, Holger, 6 Dec 2026: "it simply always runs"), and the screen's
 -- place, for the saved run
-local function Screen(name, frame)
+-- also: frames whose place is added to the screen's (a tooltip beside its window, every group frame), for the card
+local function Screen(name, frame, also)
     -- one screenshot per step (a step's screens are all open at once); the step's window stays open until the game
     -- says the picture is taken (SCREENSHOT_SUCCEEDED, in game 6 Dec 2026: shots taken while the next step closed the
     -- window caught nothing of AllSet's, and the game dropped those taken within the same second)
@@ -82,6 +83,12 @@ local function Screen(name, frame)
         run.stepShot, run.shotPending = shot, true
     end
     local r = Rect(frame)
+    for _, o in ipairs(also or {}) do
+        local ro = Visible(o) and Rect(o)
+        if ro and r then
+            r = { math.min(r[1], ro[1]), math.min(r[2], ro[2]), math.max(r[3], ro[3]), math.max(r[4], ro[4]) }
+        end
+    end
     local s = { name = name, shot = shot, at = time and time() or 0 }
     if r then
         -- in the UI's own units, like the header's uiSize: Rect gives them times the effective scale (found 6 Dec 2026:
@@ -266,7 +273,7 @@ local function Step(s) steps[#steps + 1] = s end
 Step({ name = "Badges", check = function()
     -- one on every group member's group frame, inside it, right below its role icon, taking no mouse input
     if not (IsInGroup and IsInGroup()) then return Skip("Badges: not in a group") end
-    local n, bad = 0, {}
+    local n, bad, frames = 0, {}, {}
     for guid in PR.EachPlayer() do
         local b = PR.BadgeFor and PR.BadgeFor(guid)
         local who = PR.Get(guid, "game.name") or guid
@@ -274,6 +281,7 @@ Step({ name = "Badges", check = function()
             bad[#bad + 1] = ("%s has none"):format(who)
         else
             n = n + 1
+            frames[#frames + 1] = b:GetParent()
             local rb, ru = Rect(b), Rect(b:GetParent())
             if not (rb and ru and Inside(rb, ru, 1)) then bad[#bad + 1] = ("%s's sticks out of the frame"):format(who) end
             local role = b:GetParent().roleIcon
@@ -284,6 +292,8 @@ Step({ name = "Badges", check = function()
     end
     Report(#bad == 0, #bad == 0 and ("Badges: on %d group frames, each inside its frame below the role icon, no mouse"):format(n)
         or ("Badges: %s"):format(table.concat(bad, "; ")))
+    -- the group frames with their badges, for the CurseForge gallery's badges card
+    if frames[1] then Screen("Group frames", table.remove(frames, 1), frames) end
 end })
 
 -- Framerate and network (Holger, 7 Dec 2026): what this client reads, so a run tells whether the game gives them (the
@@ -613,6 +623,49 @@ Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
     timeout = OthersCheck,
     check = OthersCheck,
     after = function() PR.HideDetailsPanel() end })
+
+-- The hovers the CurseForge gallery shows (Holger, 8 Dec 2026: every card's screenshot comes from the self test, and a
+-- card that names a screen no step takes fails curseforge_tests): your details panel with one tooltip up, the screenshot
+-- cut to the panel and the tooltip together. Nothing to point at on your panel (no quests): Skipped, no screenshot.
+local function ListedFrame(root, wanted)
+    local found
+    Walk(root, function(f)
+        local spec = not found and PR.mouseListed[f]
+        if spec and spec.name and Visible(f) then
+            local ok, n = pcall(spec.name, f)
+            if ok and n and PR.PlainText(n) == wanted then found = f end
+        end
+    end, function() end)
+    return found
+end
+local function HoverStep(name, find)
+    Step({ name = name,
+        prepare = function() PR.ShowOwnDetailsPanel(); PR.RefreshDetailsPanel() end,
+        ready = function() return Visible(PR.detailsPanel) end,
+        timeout = function() Skip(("%s: your details panel didn't open"):format(name)) end,
+        check = function()
+            local f = find(PR.detailsPanel)
+            local enter = f and f:GetScript("OnEnter")
+            if not (enter and GameTooltip) then return Skip(("%s: nothing to point at on your panel"):format(name)) end
+            GameTooltip:Hide()
+            enter(f)
+            run.hovered = f
+            if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == f) then
+                return Report(false, ("%s: no tooltip"):format(name))
+            end
+            Screen(name, PR.detailsPanel, { GameTooltip })
+        end,
+        after = function()
+            local f = run.hovered
+            run.hovered = nil
+            local leave = f and f:GetScript("OnLeave")
+            if leave then pcall(leave, f) end
+            if GameTooltip then GameTooltip:Hide() end
+            PR.HideDetailsPanel()
+        end })
+end
+HoverStep("Readiness hover", function(p) return Visible(p.sub3Hover) and p.sub3Hover end)
+HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") end)
 
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 Step({ name = "Changelog window",
