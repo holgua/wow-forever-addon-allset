@@ -37,8 +37,8 @@ check(not any(m.startswith("A;") for _, m, _ in w3a.sent), "protocol 3: no A mes
 check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       and w3a.guid("Borin Stonehand") not in ans3["Borin Stonehand"],
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
-check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "durability", "food", "bagList",
-                                            "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
+check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "durability", "food", "maxima",
+                                            "bagList", "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
                                             "talents", "quests", "questList", "framerate", "network"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.look(LEAD, "Borin Stonehand") == "installed" and mismatches(w3a, LEAD) == [],

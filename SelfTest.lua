@@ -875,6 +875,11 @@ Step({ name = "Probes", limit = 5,
         Probe("equipped items with an item level", tostring(levels))
         Probe("UnitHealthMax(\"player\")", Answer(UnitHealthMax and UnitHealthMax("player")))
         Probe("UnitPowerMax(\"player\", mana)", Answer(UnitPowerMax and UnitPowerMax("player", 0)))
+        -- 8 Dec 2026: 216-alpha's run held no game.healthMax for party1 out of combat (a secret, the maxima row since)
+        if IsInGroup and IsInGroup() and UnitExists and UnitExists("party1") then
+            Probe("UnitHealthMax(\"party1\")", Answer(UnitHealthMax and UnitHealthMax("party1")))
+            Probe("UnitPowerMax(\"party1\", mana)", Answer(UnitPowerMax and UnitPowerMax("party1", 0)))
+        end
         Probe("locale", Answer(GetLocale and GetLocale()))
     end })
 
