@@ -433,6 +433,13 @@ def run(ns):
     g.PR.CHANGELOG = real_changelog
     g.AllSetChangelog.Hide(g.AllSetChangelog)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
+    # Its hover (Holger, 8 Dec 2026): the readiness tooltip of your own panel, as it is
+    mb = g.PR.MinimapButton()
+    mb.sc.OnEnter(mb)
+    add("tooltip-minimap-button", "Tooltip: the minimap button, your readiness hover as the panel's phrase shows it",
+        tooltip(w, LEAD))
+    mb.sc.OnLeave(mb)
+    g.GameTooltip.Hide(g.GameTooltip)
 
     # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks
     def open_character():

@@ -229,7 +229,8 @@ check(score(B) is None, "no grades: no score")
 check([l[1] for l in g.PR.BadgeTooltipLines(B).values()] == ["Has AllSet"]
       and [l[1] for l in g.PR.BadgeTooltipLines(C).values()] == ["Has AllSet"],
       "no grades: no check judges, the badge says the state: %r" % [l[1] for l in g.PR.BadgeTooltipLines(C).values()])
-check(c.eval("PR.MinimapTooltipText()") == "AllSet", "no grades: the minimap button says AllSet")
+c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
+check(list(g.GameTooltip.lines.values()) == ["AllSet"], "no grades: the minimap button says AllSet: %r" % list(g.GameTooltip.lines.values()))
 g.PR.ShowDetailsPanel(B)
 g.PR.RefreshDetailsPanel()
 check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
@@ -237,10 +238,16 @@ check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
 g.PR.HideDetailsPanel()
 c.execute("PR.Grade = _G.SAVED_GRADE")
 
-# 6. The minimap button: "You are" and your phrase, its first letter small, in its colour
-me = g.PR.ReadinessPhrase(w.guid(LEAD))
-check(c.eval("PR.MinimapTooltipText()") == "You are %s%s|r" % (hexc(me.grade), me.text[0].lower() + me.text[1:]),
-      "minimap: you are, then your phrase: %r" % c.eval("PR.MinimapTooltipText()"))
+# 6. The minimap button: the panel's readiness hover, the same lines (Holger, 8 Dec 2026)
+c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
+mm = list(g.GameTooltip.lines.values())
+g.PR.ShowDetailsPanel(w.guid(LEAD))
+g.PR.RefreshDetailsPanel()
+g.GameTooltip.Hide(g.GameTooltip)
+c.execute("PR.DetailsTooltip(PR.READINESS_TIP, %r)" % w.guid(LEAD))
+panel_tip = list(g.GameTooltip.lines.values())
+g.PR.HideDetailsPanel()
+check(mm and mm == panel_tip, "minimap: the hover is the panel's readiness hover: %r vs %r" % (mm, panel_tip))
 
 # 7. One judge (Holger's architecture decision, 7 Dec 2026): every check in Checks.lua is a panel row (Pawn upgrades:
 # the paper doll's arrows), and the panel colours that row with the check's grade, the one the score, the phrase's

@@ -13,9 +13,13 @@ mb = g37.PR.MinimapButton()
 check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
 check(saved(g37, "minimapAngle") is None and saved(g37, "minimapHidden") is None, "minimap: nothing saved until the button is moved or hidden")
 mb.sc.OnEnter(mb)
-# One line, your readiness phrase in its grade's colour (Holger, 6 Dec 2026), also before any check
-check(list(g37.GameTooltip.lines.values()) == ["You are |cff40e640properly ready|r"],
-      "minimap: tooltip: your readiness phrase alone: %r" % list(g37.GameTooltip.lines.values()))
+# The readiness hover of your own panel, as it is (Holger, 8 Dec 2026): the phrase, Score, the closing explanation
+tl = list(g37.GameTooltip.lines.values())
+me37 = g37.PR.ReadinessPhrase(w37.guid(LEAD))
+check(tl and tl[0] == me37.text and any(l.startswith("Score") or l == "Score" for l in tl)
+      and any(l.startswith("How ready this player is") for l in tl),
+      "minimap: tooltip: the readiness hover (phrase, Score, what Readiness is): %r" % tl)
+check(not any("Click" in l or "drag" in l.lower() for l in tl), "minimap: tooltip: no click or drag line")
 g37.AllSet_OnAddonCompartmentEnter(None, None)
 check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in the group has AllSet"],
       "minimap: the add-on menu's tooltip has no drag line: %r" % list(g37.GameTooltip.lines.values()))
