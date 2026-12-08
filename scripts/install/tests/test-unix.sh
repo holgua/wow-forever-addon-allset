@@ -256,7 +256,8 @@ case "$src" in
     grep -q -- '--user enable allset-update.service' "$work/services.log" && grep -q -- '--user restart allset-update.path' "$work/services.log" \
       && pass "systemd: units enabled and the watch started" || { cat "$work/services.log"; fail "systemd: units enabled"; }
     if systemd-analyze --version >/dev/null 2>&1; then
-      verify=$(systemd-analyze verify --man=no "$svc" "$pth" 2>&1 | grep -v -e 'Failed to .*bus' -e 'Failed to connect' || true)
+      # Only what it says about these two units: it also reports the machine's own units (GitHub's runners have a few).
+      verify=$(systemd-analyze verify --man=no "$svc" "$pth" 2>&1 | grep 'allset-update' || true)
       [ -z "$verify" ] && pass "systemd: units verify" || { echo "$verify"; fail "systemd: units verify"; }
     fi
     ALLSET_TEST_NO_SYSTEMD=1 run; code=$?
