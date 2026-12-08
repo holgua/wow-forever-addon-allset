@@ -2,7 +2,7 @@
 
 **Know who in your group isn't ready, and why, without asking.**
 
-Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed: AllSet finds it for every player in your party or raid, and keeps it current. It works the same for a leveling group, a dungeon run or a raid.
+Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed: AllSet finds it for every player in your party, and keeps it current. It works the same for a leveling group or a dungeon run.
 
 ## At a glance
 
@@ -61,6 +61,7 @@ Someone still missing it? `/allset` names them in chat, and **[Post to group]** 
 
 ## Good to know
 
+- Made for parties of up to five players. Raids aren't supported for now.
 - The badges show on the game's own group frames. With ElvUI and similar frames, `/allset` and the panel tell you the same.
 - Food, drinks and potions are recognized on English and German game clients.
 - The checks are fixed for now. Settings come in a later version.

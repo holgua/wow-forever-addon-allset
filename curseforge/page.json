@@ -4,7 +4,7 @@
   "slug": "allset",
   "summary": "The ready check that knows: who in your group isn't ready, and why, without asking anyone.",
   "mainCategory": "Guild",
-  "additionalCategories": ["Bags & Inventory", "Chat & Communication", "Quests & Leveling", "Raid Frames"],
+  "additionalCategories": ["Bags & Inventory", "Chat & Communication", "Quests & Leveling"],
   "license": "MIT License",
   "allowDistribution": true,
   "allowComments": false,
