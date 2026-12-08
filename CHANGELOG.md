@@ -1,5 +1,9 @@
 # AllSet
 
+## 213-alpha
+
+- **The self test keeps the group run's screens.** A later self test run (alone, say) no longer loses the badge and chat screenshots an earlier run of the same version took in a group.
+
 ## 212-alpha
 
 - **An empty Quest log is grey.** With no quest ready to turn in, the Quest log bar in the details panel is no longer drawn green.
