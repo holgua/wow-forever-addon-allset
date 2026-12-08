@@ -174,11 +174,14 @@ end
 
 -- Whether a row heard on its way is worth keeping: from a player in the group, on a client that shows something, and
 -- not the one we hold already (rows go to the whole group), nor one announced before (older). Another version may be
--- the next one, arriving before its announcement (PR.OnRow keeps it a while).
+-- the next one, arriving before its announcement (PR.OnRow keeps it a while). The one announced last is always
+-- wanted, also when it was announced before too (Holger, 8 Dec 2026: an item put on and taken off again brings the
+-- bags back to a fingerprint they had; dropped as older, the row was asked for again and again and never taken).
 function PR.WantsRow(guid, item, fp)
     if not PR.HasPlayer(guid) or not PR.hasChecked then return false end
     local e, r = PR.Peek(guid, item), PR.SyncRecord(guid, item)
     if e and e.fp == fp then return false end
+    if e and e.heard == fp then return true end
     for _, old in ipairs(r and r.older or {}) do
         if old == fp then return false end
     end

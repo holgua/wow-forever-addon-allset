@@ -1430,12 +1430,19 @@ gb47d.CONTENTS[1][2] = gb47d.CONTENTS[1][1]
 gb47d.CONTENTS[1][1] = None
 w47d.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
 start = len(w47d.sent)
+seen47d = set()                     # what the window showed while the new bags were on their way
 for _ in range(80):
     w47d.run(0.5); w47d.details(LEAD)
+    d = g47d.DEBUG_BAGS()
+    seen47d.add((d.status, len(list(d.bags.values()))))
 d = g47d.DEBUG_BAGS()
 slots = list(d.slots.values())
 check(slots[16] == "" and slots[17] == "4542 x4" and kinds_sent(w47d, start, "bagContents"),
       "bag window: a change while it shows is fetched and drawn: %r" % slots[16:18])
+# Holger, 8 Dec 2026: the open window gave way to "Checking..." while the changed bags were on their way. It keeps the
+# bags it showed until the new ones are here
+check(seen47d == {(False, 2)}, "bag window: keeps showing the last bags while the new ones are on their way, never "
+      "Checking...: %r" % sorted(seen47d, key=str))
 # No room right of the panel (and its side tabs): the bag window goes left of it, not over its tabs; with room, right
 c47d = w47d.clients[LEAD]
 c47d.execute("AllSetDetailsPanel.GetRect = function() return 1200, 100, 300, 500 end; AllSetDetailsPanel.tabsW = 40")
@@ -1457,6 +1464,26 @@ for _ in range(80):
     w47d.run(0.5); w47d.details(LEAD)
 check(not [m for m in kinds_sent(w47d, start, "bagContents") if m.startswith("K") or m.startswith("I")],
       "bag window: a change while it is closed isn't fetched: %r" % kinds_sent(w47d, start, "bagContents"))
+# Opened again after that change: the bags held show at once, the new ones follow
+check(g47d.PR.RowStatus(B, "bagContents") == "pending", "bag window: the change made while it was closed is announced")
+g47d.DEBUG_CLICK("Bags/Bags", "bar")
+w47d.details(LEAD)
+d = g47d.DEBUG_BAGS()
+slots = list(d.slots.values())
+check(d.shown and d.status is False and slots[16] == "" and slots[17] == "4542 x4",
+      "bag window: opened while newer bags are on their way, it shows the last bags held at once, not Checking...: %r"
+      % [d.status, slots[16:18]])
+start = len(w47d.sent)
+for _ in range(80):
+    w47d.run(0.5); w47d.details(LEAD)
+slots = list(g47d.DEBUG_BAGS().slots.values())
+# Holger, 8 Dec 2026: the bags went back to a fingerprint they had before (the stack moved back); that row was dropped
+# as an older one, asked for again and again and never taken, so the window kept the bags before
+check(g47d.PR.RowStatus(B, "bagContents") == "here" and slots[16] == "4542 x4" and slots[17] == "",
+      "bag window: then the new bags replace them, also when they are the same as two changes ago: %r" % slots[16:18])
+check(len([m for m in kinds_sent(w47d, start, "bagContents") if m.startswith("I")]) == 1,
+      "bag window: those bags come once, not again and again: %r" % kinds_sent(w47d, start, "bagContents"))
+g47d.PR.bagWindow.Hide(g47d.PR.bagWindow)
 # Another player's side tab: their bags of the same type; your own come at once, nothing asked
 g47d.DEBUG_CLICK("Bags/Bags", "bar")
 start = len(w47d.sent)
