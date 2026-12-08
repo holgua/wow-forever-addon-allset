@@ -6,6 +6,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "221-alpha", {
+        { "Trinkets count from level 40.", "An empty trinket slot now counts in Condition only from level 40 (30 before), and the details panel shows the level it opens at until then." },
+    } },
     { "220-alpha", {
         { "An Old item counts more than an empty slot.", "Age alone now takes an item's Condition down to 15% at most (half of the durability minimum), so wearing something beats wearing nothing; only a broken item counts 0%, like an empty slot. An Old item is still red." },
         { "Relics no longer turn red on age alone.", "An idol, libram or totem ages three times slower, and without a better one in the bags it stays at Worn or better, so it never makes a player Not ready by itself." },
