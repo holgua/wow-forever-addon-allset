@@ -149,15 +149,19 @@ for promoted, phase in ((newest, "a stable version"),):
 # the change", the beta stage dropped): the real CHANGELOG.md, the newest alpha promoted with release_notes.py release,
 # Changelog.lua written from it with release_notes.py lua and loaded into the game as the zip would load it, the window
 # opened; then the next alpha after it
+# The Release workflow runs this on the changelog it has just promoted (Holger, 8 Dec 2026: the first promotion, 229,
+# failed here), so a changelog whose newest version is that promotion is used as it is, and the versions before it are
+# the ones it was promoted from
 _top = alphas[0][0]
 _stable = _top.split("-")[0]
-_md = rn.release(_log, [], _stable, _top)
+_md = _log if vers[0][0] == _stable else rn.release(_log, [], _stable, _top)
+_vers_before = [x for x in rn.entries(_md) if x[0] != _stable]
 check(_md.split("\n## ")[1].startswith("%s\n\n- The same as %s, now as a stable version." % (_stable, _top)),
       "changelog: the release of %s from %s says it is the same, now as a stable version" % (_stable, _top))
 _lc = w.clients[LEAD]
 _lc.globals().ALLSET_CHANGELOG_CODE = rn.lua(_md)
 _lc.execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
-check(g.PR.CHANGELOG[1][1] == _stable and len(g.PR.CHANGELOG) == len(vers) + 1,
+check(g.PR.CHANGELOG[1][1] == _stable and len(g.PR.CHANGELOG) == len(_vers_before) + 1,
       "changelog: Changelog.lua written for %s loads in the game with %s on top" % (_stable, _stable))
 w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
 _hs = [x for x in window() if x[0] == "stage"]
@@ -168,8 +172,8 @@ check(_hs[0][1] == _stable and _hs[0][3] is False and [n for n in _nodes if n in
       and not any("beta" in n for n in _nodes if n in [x[0] for x in _want]),
       "changelog: after the release of %s its stage is first and open, the older stages (%s) closed below it, no "
       "stage named after a beta: %r" % (_stable, ", ".join(x[0] for x in _want[1:]), _hs))
-_since = [x for x in vers if not x[0].endswith("-alpha")][:1]
-_alphas_before = [x for x in vers[:vers.index(_since[0])]] if _since else list(vers)
+_since = [x for x in _vers_before if not x[0].endswith("-alpha")][:1]
+_alphas_before = [x for x in _vers_before[:_vers_before.index(_since[0])]] if _since else list(_vers_before)
 check(_hs[0][2] == changes(len(stages(_alphas_before)[0][2]) if _alphas_before else 0)
       and not any(x[0] == "change" and "The same as" in x[2] for x in window()),
       "changelog: %s holds every change of the alphas since the stable version before it, the \"same as\" line left "
