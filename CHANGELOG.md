@@ -1,5 +1,9 @@
 # AllSet
 
+## 227-alpha
+
+- **Badges show who has AllSet.** The badge on each group frame is green for a player with AllSet and a grey disc for one without, or before their answer arrives. It no longer turns red for Not ready: point at it for how ready they are, and their panel and `/allset` say why.
+
 ## 226-alpha
 
 - **Spells to learn in your own language.** The Spells to learn tooltip names each spell, its rank and its icon in your game's language, whatever language the other player plays in (an English client showed a German player's spells in German). The talent window names the tabs in your language too.
