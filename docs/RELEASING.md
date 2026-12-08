@@ -87,7 +87,7 @@ Only when Holger names the number and the stage (alpha, beta or stable), from a 
 
 ## Before merging an add-on change
 
-Pull requests are merged by the Claude threads that made them, one at a time through the coordinator's merge queue, once CI is green (Holger, 5 Dec 2026: no manual step). What that checks: the tests, the pictures against the golden ones and `luacheck .` (the **Tests** workflow), and a change to code comes with a change to its tests. In game, by hand and not before every merge:
+Pull requests are merged by the Claude threads that made them, one at a time through the coordinator's merge queue (below), once CI is green (Holger, 5 Dec 2026: no manual step). What that checks: the tests, the pictures against the golden ones and `luacheck .` (the **Tests** workflow), and a change to code comes with a change to its tests. In game, by hand and not before every merge:
 
 - [ ] Tested in game with at least 2 players, one without the add-on, no Lua errors (BugSack)
 - [ ] Before a beta or stable version: it installs from the CurseForge app with WoW Forever selected, and `/allset selftest` passes
@@ -96,6 +96,31 @@ Pull requests are merged by the Claude threads that made them, one at a time thr
 **A job that got no machine** (Holger, 7 Dec 2026): GitHub sometimes has no free macOS runner, and the job is cancelled after about 15 minutes in the queue, before any step, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (4 and 7 Dec 2026, about 3 in 100 Install scripts runs). The **Retry when no runner** workflow (`retry-no-runner.yml`) then reruns that run's failed jobs once, for Install scripts and Tests. A job that ran and failed is never retried, and a second miss stays red: rerun it from the run's page. Since the install tests run on Linux after every release (7 Dec 2026), a Mac job runs only on a script change or by hand, so misses are rarer; the retry stays for those runs, which are the ones a beta or stable version waits on.
 
 **If a version is bad:** revert its pull request (GitHub's Revert button on the merged pull request, then merge the revert like any other); the next version is the fix, and every alpha player gets it as an update. On CurseForge, also set the bad file to Archived (the file's page, Edit), so nobody installs it by hand meanwhile. Tags and GitHub releases stay: versions only go up.
+
+## The merge queue
+
+One pull request merges at a time, each after the coordinator's go (`message_coordinator`). Since 8 Dec 2026 (Holger) the next go comes **as soon as the last merge's version is tagged**, about a minute after the merge, not when its zip is out about two minutes later:
+
+```
+merge ──> Release run "version": tests, next version, "Release <version>" commit + tag ──> NEXT GO
+                                                                                        └──> Release run on the tag: tests, zip, upload
+```
+
+1. Merge (main merged in right before).
+2. Wait for the version, looking every 15 seconds: `git fetch -q --tags origin && python scripts/version.py tagged <merge commit>`. It prints the version that holds the merge, or "no version needed" when no add-on file changed since the version before it (docs, tests, `changes/`), and fails while the version is on its way.
+3. Tell the coordinator the version: that is the next go.
+4. Follow the zip until it downloads (Git and releases in `CLAUDE.md`), and say the version is out only then.
+
+A **Release** run that fails, or no version after 15 minutes, holds the queue: the thread tells the coordinator, which gives no go until the failure is fixed (a merge on a red `main` would only fail the same way).
+
+Why the next merge can't race the release before it (checked in `release.yml`, 8 Dec 2026):
+
+- **Numbering.** The next merge's "version" run starts after the tag, from `main` as it is then (the Release commit included), so it reads the new tag and takes the next number. Version runs share one concurrency group, so two never number at once; and the Release commit and its tag go in one atomic push, so a run that finds `main` moved on pushes nothing and starts a new run.
+- **Changelog.** The Release commit deletes the fragments it moved into `CHANGELOG.md`; the next pull request adds only its own fragment and touches neither `CHANGELOG.md` nor `Changelog.lua`, so the merge can't conflict or put a fragment under the wrong version.
+- **Zips.** Each tag's build and upload is a run of its own (concurrency group `release-<tag>`) that checks out its tag, so two zips can build at once. Alphas and betas are pre-releases on GitHub, and the install scripts take the highest version whose zip downloads, so a zip finishing before the one before it changes nothing.
+- **Promotions.** A beta or stable version still holds the queue until its zip is out (`.claude/skills/deploy/SKILL.md`, step 7).
+
+Before 8 Dec 2026 each go waited for the release run's zip, about 155 seconds a merge.
 
 ## Repository protection
 

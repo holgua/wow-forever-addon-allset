@@ -123,3 +123,30 @@ with _tf.TemporaryDirectory() as _d:
     _git("commit", "-q", "-m", "an add-on change")
     check(ver.changed("198-alpha", cwd=_d) == ["AllSet.toc", "Core.lua", "Media/a.tga"],
           "version: Lua, the .toc and Media/ changed since 198-alpha stop its promotion (their alpha is on its way)")
+    # The merge queue's go (Holger, 8 Dec 2026): the next pull request may merge once the last one's version is tagged
+    check(ver.tagged("198-alpha^{commit}", cwd=_d) == "198-alpha", "version: tagged names the version a commit is")
+    check(ver.tagged("HEAD~1", cwd=_d) == "no version needed",
+          "version: tagged says a merge of docs, tests and the changelog needs no version (no release comes for it)")
+    check(ver.tagged("HEAD", cwd=_d) is None, "version: tagged has no version for an add-on change still being released")
+    _write("CHANGELOG.md", "3")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "Release 199-alpha")
+    _git("tag", "199-alpha")
+    _write("Core.lua", "3")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "a later add-on change")
+    _git("tag", "200-alpha")
+    check(ver.tagged("HEAD~1", cwd=_d) == "199-alpha" and ver.tagged("HEAD~2", cwd=_d) == "199-alpha",
+          "version: tagged names the first version on top of a commit (its Release commit's), not a later one")
+    _write("Core.lua", "4")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "an add-on change on its way")
+    _r = [_sp.run([sys.executable, os.path.join(REPO, "scripts", "version.py"), "tagged", c], cwd=_d,
+                  capture_output=True, text=True) for c in ("HEAD~1", "HEAD")]
+    check((_r[0].returncode, _r[0].stdout.strip(), _r[1].returncode, _r[1].stdout) == (0, "200-alpha", 1, ""),
+          "version: python scripts/version.py tagged prints the version, and fails while it is on its way")
+    _write("docs/RELEASING.md", "4")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "docs on top of it")
+    check(ver.tagged("HEAD", cwd=_d) is None,
+          "version: tagged waits for a docs merge too while an add-on change before it has no version yet")
