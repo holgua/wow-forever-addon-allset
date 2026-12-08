@@ -73,11 +73,11 @@
   {
     "file": "images/07-badges.png",
     "title": "A badge on every group frame",
-    "description": "Ready, not ready or no AllSet, right below each player's role icon.",
+    "description": "Green for every player with AllSet, grey without, right below each player's role icon.",
     "card": {
       "kicker": "At a glance",
       "headline": "A badge on every group frame",
-      "lead": "Ready, not ready or no AllSet, right below each player's role icon. Clicks still reach the player.",
+      "lead": "Green with AllSet, grey without, right below each player's role icon. Point at it: how ready. Clicks still reach the player.",
       "shot": "Group frames"
     }
   },

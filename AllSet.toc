@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: See who in your group is dungeon-ready: a badge on each group frame (hover: how ready) or /allset. Anything red in a player's panel makes them not ready: add-ons, talents, Condition below 30%, food, potions, bags. Minimap button: each player's gear, bags, food, quests. Everyone needs AllSet.
+## Notes: See who in your group is dungeon-ready: /allset, or hover the badge on each group frame (green: AllSet). Anything red in a player's panel makes them not ready: add-ons, talents, Condition below 30%, food, potions, bags. Minimap button: each player's gear, bags, food, quests. Everyone needs AllSet.
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB, AllSetSelfTest

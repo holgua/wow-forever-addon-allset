@@ -16,7 +16,7 @@ check(not tc.verdict(["DetailsPanel.lua"], ["documentation"])[0], "tests changed
 check(tc.verdict(["CLAUDE.md", "README.md", "CHANGELOG.md", "docs/PROTOCOL.md", "changes/115-bag-window.md"])[0],
       "tests changed: documentation and changelog fragments alone need no test change")
 check(tc.verdict([".github/workflows/test.yml"])[0], "tests changed: a workflow alone needs no test change")
-for p in ["AllSet.toc", "Media/NotReady.tga", "scripts/client_check.py", "scripts/install/install-allset-linux.sh"]:
+for p in ["AllSet.toc", "Media/AllSet.tga", "scripts/client_check.py", "scripts/install/install-allset-linux.sh"]:
     check(not tc.verdict([p])[0], "tests changed: %s counts as code" % p)
 check(tc.verdict(["scripts/install/install-allset-linux.sh", "scripts/install/tests/run.sh"])[0],
       "tests changed: the install scripts' own tests count")

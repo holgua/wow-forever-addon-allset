@@ -150,7 +150,7 @@ _same = dict(LIVE, sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["addit
 _same["descriptionHtml"] = LIVE_HTML.replace(
     "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
     "who is offline.</p>\n", "who is offline.</p>\n<p>On the game's group frames, a round badge under each player's role icon shows "
-    "where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that "
+    "who has AllSet: green with AllSet, grey without. Point at it and the game's tooltip for that "
     "player says how ready they are, in one of eleven phrases from \"Born ready\" down to \"Technically present\"; their "
     "panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.</p>\n").replace(
     "laid out like the character window. Tabs down its side switch to each player in your group.",

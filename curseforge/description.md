@@ -16,7 +16,7 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 
 Type `/allset` before you head out or pull. One line in your chat, only you see it, sums up the group: who isn't ready and why, who doesn't have AllSet yet and who is offline.
 
-On the game's group frames, a round badge under each player's role icon shows where they stand: ready, not ready, no AllSet, checking or offline. Point at it and the game's tooltip for that player says how ready they are, in one of eleven phrases from "Born ready" down to "Technically present"; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
+On the game's group frames, a round badge under each player's role icon shows who has AllSet: green with AllSet, grey without. Point at it and the game's tooltip for that player says how ready they are, in one of eleven phrases from "Born ready" down to "Technically present"; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
 
 A player isn't ready when anything on their panel is red, and anything red makes them not ready:
 

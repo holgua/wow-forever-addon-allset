@@ -149,7 +149,7 @@ def run(ns):
                 nodes += dump(w, viewer, uf)
         return nodes
 
-    add("party-group-frames", "Group frames: a party of 5 after a check (you, has AllSet, not ready, no AllSet, offline), "
+    add("party-group-frames", "Group frames: a party of 5 after a check (green for the 3 with AllSet, one of them not ready; grey for no AllSet and offline), "
         "each badge round, right below the role icon", unit_frames(w, LEAD))
 
     def details(w, viewer, member, how="panel"):

@@ -421,7 +421,7 @@ def red_or_not(who):
     ok = bool(reds) == notready == phrase_red == bool(violations) == bool(named) and (look == "notready") == notready
     if ok and who != LEAD:
         gr.TICK()
-        ok = (gr.BADGE_OF(guid) == "notready") == notready
+        ok = gr.BADGE_OF(guid) == "installed"        # the badge says only "has AllSet" (8 Dec 2026), ready or not
     return ok, reds, notready, violations
 
 
