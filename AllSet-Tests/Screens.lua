@@ -1,0 +1,70 @@
+-- Layer: tools
+-- The screen list (Holger, 8 Dec 2026: "selftest only makes the screenshots - all of them. then you do the visual
+-- design review on the screenshots"): every screen AllSet draws, each with the self test's step that takes its
+-- screenshot and what it needs, or why the self test leaves it out. One list for the self test (SelfTest.lua walks it
+-- and names in its last lines every screen it didn't take and why), the visual tests (tests/visual.py: every screen
+-- they draw is on it, and the fake run takes each) and the CurseForge gallery (every card's screen is on it).
+-- A screen's name is the name its screenshots carry in the saved run. A "hover" or "click" screen is every place of
+-- that window that takes the mouse, one screenshot per kind of place and state (SelfTest.lua, MouseShots).
+local _, ns = ...
+local Tests = ns.Tests
+
+-- needs: nil (alone is enough), "party" (a party member with AllSet), "character" (you open the character window
+-- when the self test asks). mouse: "hover" or "click", a window's places as met (Holger, 8 Dec 2026: states are met,
+-- not staged): none met this run (empty bags, no clickable row) is said, not a Fail. visual: the screens of
+-- tests/visual.py (tests/visual/golden) this one shows in the game.
+Tests.SCREENS = {
+    { name = "Group frames", step = "Badges", needs = "party", visual = { "party-group-frames" } },
+    { name = "Minimap button", step = "Minimap button", visual = { "minimap-button" } },
+    { name = "Minimap button hover", mouse = "hover", step = "Minimap button", visual = { "tooltip-minimap-button" } },
+    { name = "Character window", step = "Character window", needs = "character", visual = { "character-window" } },
+    { name = "Character window hover", mouse = "hover", step = "Character window", needs = "character", visual = {} },
+    { name = "Character window click", mouse = "click", step = "Character window", needs = "character",
+      visual = { "character-window-open" } },
+    { name = "Details panel", step = "Details panel",
+      visual = { "party-details-own", "solo-details-plain", "pawn-details-own" } },
+    { name = "Details panel hover", mouse = "hover", step = "Details panel",
+      visual = { "tooltip-slot-head-new", "tooltip-slot-ranged-cant-use", "tooltip-slot-finger-no-durability",
+                 "tooltip-slot-finger-pawn", "tooltip-slot-off-hand-upgrade", "tooltip-slot-ranged-relic" } },
+    { name = "Details panel click", mouse = "click", step = "Details panel", visual = {} },
+    { name = "Bag window", step = "Bag window", visual = { "party-bag-window-bags", "party-bag-window-reagent-bag" } },
+    { name = "Bag window hover", mouse = "hover", step = "Bag window", visual = {} },
+    { name = "Talent window", step = "Talent window",
+      visual = { "party-talent-window", "party-talent-window-low-level" } },
+    { name = "Talent window hover", mouse = "hover", step = "Talent window", visual = {} },
+    { name = "Other player's panel", step = "Other players' panels", needs = "party",
+      visual = { "party-details-borin", "party-details-cira", "party-details-dax", "party-details-eli" } },
+    { name = "Other player's panel hover", mouse = "hover", step = "Other players' panels", needs = "party",
+      visual = { "tooltip-addons", "tooltip-bags", "tooltip-bags-on-its-way", "tooltip-buff-food", "tooltip-framerate",
+                 "tooltip-health-potions", "tooltip-network", "tooltip-reagent-bag", "tooltip-side-tab",
+                 "tooltip-slot-chest", "tooltip-slot-legs", "tooltip-spells-to-learn", "tooltip-weapon-skills",
+                 "tooltip-wear-total" } },
+    { name = "Readiness hover", step = "Readiness hover", visual = { "tooltip-readiness" } },
+    { name = "Quest log hover", step = "Quest log hover", visual = { "tooltip-quest-log" } },
+    { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
+    { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
+    { name = "Chat", step = "Chat line", needs = "party", visual = {} },
+}
+
+-- The screens of tests/visual.py the self test leaves out, and why
+Tests.SCREENS_LEFT_OUT = {
+    ["raid-group-frames"] = "raids are not supported",
+    ["raid-details-own"] = "raids are not supported",
+    ["selftest-results"] = "the self test's own window, opened once the run is over",
+    ["tooltip-wear-charts"] = "needs Shift held, and an add-on can't press a key",
+}
+
+-- What a screen that wasn't taken needed, in the run's last lines
+Tests.SCREEN_NEEDS = {
+    party = "needs a party member with AllSet",
+    character = "needs the character window open (C) when the self test asks",
+    hover = "nothing on it with a tooltip this run",
+    click = "nothing on it to click this run",
+}
+
+-- The states a run can meet, in the words of its last lines: whose panel (the badge's look, Rules.lua's PR.Look) and
+-- each grade a row or slot is drawn in (Grades.lua)
+Tests.OWNER_STATES = { own = "yours", installed = "has AllSet", notready = "not ready", missing = "no AllSet",
+                       offline = "offline", checking = "not known yet" }
+Tests.OWNER_ORDER = { "own", "installed", "notready", "missing", "offline", "checking" }
+Tests.GRADE_STATES = { "good", "warn", "bad", "plain" }

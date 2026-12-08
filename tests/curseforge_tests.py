@@ -42,11 +42,14 @@ with tempfile.TemporaryDirectory() as _gd:
           and any("no-such.png, which is no card" in p for p in _cv) and any("y needs one of" in p for p in _cv),
           "curseforge: a new golden picture coverage.json doesn't sort, one that is gone, a card the gallery lacks and an "
           "empty entry are each a problem: %s" % _cv)
-# Each card's shot is a screen /allset-tests takes, so no card waits for a screenshot that never comes
-with open(os.path.join(REPO, "AllSet-Tests", "SelfTest.lua"), encoding="utf-8") as _f:
-    _taken = set(re.findall(r'(?:Screen|HoverStep)\("([^"]+)"', _f.read()))
-check(set(cp.SHOTS) <= _taken and all(g["card"]["shot"] in _taken for g in GALLERY if g.get("card")),
-      "curseforge: every card's screen is one /allset-tests takes a screenshot of: %s not in %s"
+# Each card's shot is a screen on the self test's screen list (AllSet-Tests/Screens.lua, 8 Dec 2026: the same list for
+# every screen, widened from the gallery's own), so no card waits for a screenshot that never comes; tests/visual.py
+# checks the self test takes each screen on the list
+with open(os.path.join(REPO, "AllSet-Tests", "Screens.lua"), encoding="utf-8") as _f:
+    _list = _f.read()
+_taken = set(re.findall(r'\{ name = "([^"]+)"', _list.split("Tests.SCREENS = {", 1)[1].split("\n}", 1)[0]))
+check(len(_taken) >= 15 and set(cp.SHOTS) <= _taken and all(g["card"]["shot"] in _taken for g in GALLERY if g.get("card")),
+      "curseforge: every card's screen is on the self test's screen list: %s not in %s"
       % (sorted(set(cp.SHOTS) - _taken), sorted(_taken)))
 check(PKGMETA == {"pawn": "optionalDependency", "questie": "optionalDependency"},
       "curseforge: .pkgmeta sends Pawn and Questie as optional dependencies with every file: %s" % PKGMETA)
@@ -510,6 +513,9 @@ with tempfile.TemporaryDirectory() as _d:
                              "WoWScrnShot_120626_201530.jpg", ""])
           == ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"],
           "curseforge: only the screenshots the run took are staged, by their time")
+    check(cc.needed(_saved, ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"], {"Bag window"})
+          == ["WoWScrnShot_120626_201530.jpg"],
+          "curseforge: with the cards' screens named, only their screenshots are staged, not the run's 80 others")
 
 # The self test the deployment asks for: run on the version's code (Holger, 7 Dec 2026). The number decides, so a run on
 # 193-alpha counts for 193, promoted from it; another number, or no run, doesn't
