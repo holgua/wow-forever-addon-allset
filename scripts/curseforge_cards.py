@@ -71,12 +71,14 @@ def screen_crops(where, out_dir):
         raise SystemExit("%s holds no self test run: run /allset selftest, then /reload" % path)
     shots = sr.shots_folder(path)
     files = [os.path.join(shots, f) for f in os.listdir(shots) if sr.SHOT_NAME.search(f)] if shots else []
-    crops = sr.crop_shots(run, sr.match_shots(run, files), out_dir)
     names = {}
-    for i, name in crops.items():
-        screen = run["screens"][i].get("name")
-        if screen:
-            names[screen] = os.path.join(out_dir, name)   # the last one of a screen wins
+    # the run and the screens it carries from earlier runs (a run alone keeps the group run's badges and chat line)
+    for n, (sub, matched) in enumerate(sr.match_all(run, files)):
+        crops = sr.crop_shots(sub, matched, out_dir, "shot%d" % n)
+        for i, name in crops.items():
+            screen = sub["screens"][i].get("name")
+            if screen:
+                names[screen] = os.path.join(out_dir, name)   # the last one of a screen wins
     return names
 
 
@@ -104,7 +106,8 @@ def needed(saved_path, names):
     run = sr.read_saved(saved_path).get("AllSetSelfTest")
     if not isinstance(run, dict):
         return []
-    return sorted({os.path.basename(f) for f in sr.match_shots(run, [n.strip() for n in names if n.strip()]).values()})
+    listed = [n.strip() for n in names if n.strip()]
+    return sorted({os.path.basename(f) for _, m in sr.match_all(run, listed) for f in m.values()})
 
 
 def played(saved_path, version):

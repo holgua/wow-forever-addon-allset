@@ -146,7 +146,7 @@ local function CheckFrame(name, frame, report)
         local lo, hi = b:GetMinMaxValues()
         local v = b:GetValue()
         if text and text ~= "" and not Secret(v) then
-            local fault = PR.BarFault(text, lo, hi, v)
+            local fault = PR.BarFault(text, lo, hi, v, b.tailPart)
             if fault then barFaults[#barFaults + 1] = fault end
         end
         -- drawn in the colour the panel gave it (its grade, Grades.lua)
@@ -305,11 +305,18 @@ Step({ name = "Framerate and network", check = function()
         return Report(false, ("Framerate and network: the game has no %s"):format(
             not r.hasFps and (not r.hasMs and "GetFramerate and no GetNetStats" or "GetFramerate") or "GetNetStats"))
     end
-    local function Measured(v, unit) return v and ("%d %s"):format(math.floor(v + 0.5), unit) or "none yet" end
+    -- each value on its own: "last read 60 fps and 41 ms", "last read 60 fps; network not read yet" (210-alpha self
+    -- test, 8 Dec 2026: "60 fps and none yet read last")
+    local read, notYet = {}, {}
+    if r.fps then read[#read + 1] = ("%d fps"):format(math.floor(r.fps + 0.5)) else notYet[#notYet + 1] = "framerate" end
+    if r.ms then read[#read + 1] = ("%d ms"):format(math.floor(r.ms + 0.5)) else notYet[#notYet + 1] = "network" end
+    local said = {}
+    if read[1] then said[#said + 1] = "last read " .. table.concat(read, " and ") end
+    if notYet[1] then said[#said + 1] = table.concat(notYet, " and ") .. " not read yet" end
     local sk = r.skipped
-    Report(not (r.secretFps or r.secretMs), ("Framerate and network: %s and %s read last%s; background cap %s; "
+    Report(not (r.secretFps or r.secretMs), ("Framerate and network: %s%s; background cap %s; "
         .. "%d samples in the last 15 min, skipped %d loading, %d AFK, %d secret, %d background"):format(
-        Measured(r.fps, "fps"), Measured(r.ms, "ms"), (r.secretFps or r.secretMs) and ", the last read secret" or "",
+        table.concat(said, "; "), (r.secretFps or r.secretMs) and ", the last read secret" or "",
         r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
 end })
 
@@ -654,6 +661,8 @@ local function HoverStep(name, find)
                 return Report(false, ("%s: no tooltip"):format(name))
             end
             Screen(name, PR.detailsPanel, { GameTooltip })
+            -- a line of its own (210-alpha self test, 8 Dec 2026: the step ran, took its screenshot and said nothing)
+            Report(true, ("%s: its tooltip shown, in one screenshot with your panel"):format(name))
         end,
         after = function()
             local f = run.hovered
@@ -910,6 +919,33 @@ local WATCHED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_REGE
 local SHOT_GAP = 1.1      -- seconds between two screenshots
 local SHOT_LIMIT = 3      -- seconds a step waits for its screenshot
 
+-- The screens of earlier runs that this run lacks (Holger, 8 Dec 2026: a run alone replaced the group run's badges and
+-- chat line, whose screenshot files stayed on disk with nothing pointing at them): the earlier run's screens with a
+-- screenshot, without their pieces, each with the header of the run that took them, so the files still match.
+-- Only of the same version's number (a screen of older code isn't the UI now), and a screen the new run took wins.
+local EARLIER_MAX = 3
+local function Number(v) return tostring(v or ""):match("^(%d+)") end
+function PR.EarlierScreens(prev, now)
+    local out = {}
+    if type(prev) ~= "table" or type(prev.header) ~= "table" or not now.header
+        or Number(prev.header.allset) ~= Number(now.header.allset) then return out end
+    local have = {}
+    for _, s in ipairs(now.screens or {}) do have[s.name] = true end
+    local runs = { { header = prev.header, screens = prev.screens } }
+    for _, e in ipairs(prev.earlier or {}) do runs[#runs + 1] = e end
+    for _, r in ipairs(runs) do
+        local kept = {}
+        for _, s in ipairs(r.screens or {}) do
+            if s.shot and s.at and s.rect and not have[s.name] then
+                kept[#kept + 1] = { name = s.name, shot = s.shot, at = s.at, rect = s.rect }
+                have[s.name] = true
+            end
+        end
+        if #kept > 0 and #out < EARLIER_MAX then out[#out + 1] = { header = r.header, screens = kept } end
+    end
+    return out
+end
+
 local function Finish(stopped)
     if not run then return end
     for _, e in ipairs(WATCHED) do watch:UnregisterEvent(e) end
@@ -932,6 +968,7 @@ local function Finish(stopped)
     local saved = { format = 1, header = run.header, results = run.results, counts = counts, times = run.times,
                     screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
                     sync = PR.SyncReport(), character = PR.CharacterFingerprint() }
+    saved.earlier = PR.EarlierScreens(AllSetSelfTest, saved)
     AllSetSelfTest = saved
     PR.selfTest = saved
     run = nil

@@ -894,7 +894,10 @@ function PR.NewTreePanel(o)
         local yy = d.y - top
         if d.kind == "row" then
             local l = d.obj
-            l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
+            -- the key centred on the row: next to a bar taller than the text it sat at the top, 1 px above the bar's centre
+            -- (Holger's screenshot, 8 Dec 2026)
+            l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x,
+                                                   yy - math.floor(((l.rowH or 0) - H(l.key)) / 2))
             l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
             if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
             -- A row's tooltip on the whole row: the key, the gap and the value or bar, as tall as the row (Holger,

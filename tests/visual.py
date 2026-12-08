@@ -540,6 +540,24 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and all(sh and sh != "CharacterFrame" for i, sh in enumerate(shots) if shot_names.get(i + 1) not in games_)
        and screens_[-1].name == "Chat",
        "/allset selftest: a screenshot of each step's screens, taken while its window is open %r %r" % (shots, [(x.name, x.shot) for x in screens_]))
+    # A later run keeps the screens an earlier run of the same version took and it lacks (Holger, 8 Dec 2026: a run
+    # alone replaced the group run's badges and chat line, whose screenshot files stayed unmatched)
+    w.clients[LEAD].execute("""
+        local prev, v = AllSetSelfTest, AllSetSelfTest.header.allset
+        local kept = PR.EarlierScreens(prev, { header = { allset = v }, screens = {} })
+        local n, withShot, pieces = 0, 0, 0
+        for _, s in ipairs(prev.screens) do if s.shot and s.at and s.rect then withShot = withShot + 1 end end
+        for _, s in ipairs(kept[1] and kept[1].screens or {}) do n = n + 1 if s.pieces then pieces = pieces + 1 end end
+        EARLIER_TEST = { runs = #kept, n = n, withShot = withShot, pieces = pieces,
+                         sameHeader = kept[1] and kept[1].header.allset == v,
+                         other = #PR.EarlierScreens(prev, { header = { allset = "9999-alpha" }, screens = {} }),
+                         full = #PR.EarlierScreens(prev, { header = { allset = v }, screens = prev.screens }) }
+    """)
+    e = g.EARLIER_TEST
+    ok(e.runs == 1 and e.n == e.withShot and e.n > 0 and e.pieces == 0 and e.sameHeader,
+       "/allset selftest: a run that took no screens keeps the earlier run's, with its header and without pieces")
+    ok(e.other == 0, "/allset selftest: screens of another version's run are not kept")
+    ok(e.full == 0, "/allset selftest: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
     # and Quest log tooltips up, each cut to the window and its tooltip together
     by_name = {x.name: x for x in screens_}
@@ -626,7 +644,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
        "/allset selftest: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     # every bar read: the AddOns Required "0 / 4", the Weapon skills "2 / 7" and the Others count were passed unread
-    # until 6 Dec 2026; the Quest log "0 ready, 0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
+    # until 6 Dec 2026; the Quest log "0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
     # Plain food went (7 Dec 2026)
     ok(any(l.startswith("Pass ") and "Details panel: 10 bars, each as full as its number says" in l for l in lines)
        and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
@@ -649,8 +667,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass Probe, the sender name of your own whisper:") for l in lines)
        and any(l.startswith("Pass Probe, slots with durability:") for l in lines),
        "/allset selftest: probes the game %r" % [l for l in lines if "Probe" in l])
-    ok(any(l.startswith("Pass Framerate and network:") for l in lines),
-       "/allset selftest: reads the framerate and network %r" % [l for l in lines if "Framerate" in l])
+    ok(any(re.match(r"Pass Framerate and network: last read \d+ fps and \d+ ms; background cap ", l) for l in lines),
+       "/allset selftest: reads the framerate and network, each value on its own %r" % [l for l in lines if "Framerate" in l])
+    # the gallery hovers say they ran (210-alpha self test, 8 Dec 2026: their steps took screenshots and said nothing)
+    ok(all(any(l.startswith("Pass %s: its tooltip shown" % n) for l in lines) for n in ("Readiness hover", "Quest log hover")),
+       "/allset selftest: a Pass line for each gallery hover %r" % [l for l in lines if "hover" in l])
     c.execute("SHOT_FAILS = 1")
     out = selftest()
     ok(any(l.startswith("Fail Screenshots: 1 of ") and l.endswith(" not taken") for l in out),
@@ -1151,7 +1172,7 @@ def _checks(screens, ok, PR):
                 continue
             n_bars += 1
             v, lo, hi = n.get("value") or 0, n.get("min") or 0, n["max"]
-            fault = PR.BarFault(label["text"], lo, hi, v)
+            fault = PR.BarFault(label["text"], lo, hi, v, n.get("tail"))
             if fault:
                 bad.append("%s: %s" % (s["id"], fault))
     ok(n_bars > 0 and not bad, "every bar is as full as the number on it says (%d bars) %s" % (n_bars, bad[:5]))
