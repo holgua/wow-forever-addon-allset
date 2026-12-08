@@ -539,6 +539,10 @@ end
 local CHILD = "    "                   -- the indent of a row that is part of the one above it
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
+-- An upgrade only some of the player's Pawn scales find (Holger, 8 Dec 2026): named, but no part of Condition
+PR.UPGRADE_SOME_TEXT = "Pawn: an upgrade for %d of %d scales is in the bags"
+-- Condition's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear)
+PR.PAWN_WORDS = "%d%% better in the bags"
 PR.SHIFT_TEXT = "Shift: how it is worked out"
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
@@ -547,6 +551,9 @@ PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind 
 -- a relic's (Wear.lua: slower age, no further than Worn without a better one in the bags; Holger, 8 Dec 2026)
 PR.RELIC_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Relics age at a third of the "
     .. "speed; without a better one in the bags, a relic stays at Worn or better."
+-- an item with an upgrade every Pawn scale finds (Wear.lua, PR.PawnWear; Holger, 8 Dec 2026)
+PR.PAWN_TEXT = "Condition is the lowest of durability left, what age leaves and Pawn: the bigger the upgrade in the "
+    .. "bags, the lower: above " .. PR.PAWN_WARN .. "% better it is Worn, above " .. PR.PAWN_RED .. "% Old."
 PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its "
     .. "wearer). Age wears faster at higher levels; better items last longer."
 
@@ -1112,7 +1119,9 @@ function PR.DetailsTooltip(tip, guid)
         T:AddLine(ItemName(guid, s), 1, 1, 1)
         T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
         local up = PR.Row(guid, "pawn")
-        if up and up.known and up.slots[s.slot] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
+        if up and up.known and up.slots[s.slot] and not up.percent[s.slot] then
+            T:AddLine(PR.UPGRADE_SOME_TEXT:format(up.agree[s.slot] or 1, up.scales or 1), 0.25, 0.9, 0.25)
+        end
         local sw = SlotWear(guid, s.slot) or NO_WEAR
         local age, wear, a, w = sw.age, sw.wear, sw.a, sw.w
         -- one block (Holger, 4 Dec 2026): Condition, then Durability and Age indented under it, an empty line before and
@@ -1137,8 +1146,12 @@ function PR.DetailsTooltip(tip, guid)
         else
             T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
+        if sw.p then
+            local c = WearText(sw.p)
+            T:AddDoubleLine(CHILD .. "Pawn", PR.PAWN_WORDS:format(sw.pct), 1, 1, 1, c[1], c[2], c[3])
+        end
         T:AddLine(" ")
-        local text = sw.relic and d == nil and PR.RELIC_TEXT or d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT
+        local text = sw.p and PR.PAWN_TEXT or sw.relic and d == nil and PR.RELIC_TEXT or d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT
         T:AddLine(text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
         ShowScale(a, w, d == nil)
         return
