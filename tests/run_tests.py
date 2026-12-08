@@ -7,6 +7,8 @@ Run:  pip install lupa  &&  python tests/run_tests.py
       python tests/run_tests.py --coverage                 instead of the checks: the add-on functions no test calls
       python tests/run_tests.py --all                      every file, the slow ones included (see SLOW)
       python tests/run_tests.py --shard 1/2                part 1 of 2 of the files chosen (GitHub's test jobs, see COST)
+      python tests/run_tests.py --plan --shard 1/2         no tests: the files part 1 of this change needs, and lint
+                                                           (GitHub's pull requests, see fitting_files)
 Prints only the failed checks, each with its detail, and the summary line; -v (--verbose) prints every check.
 """
 import json
@@ -66,11 +68,13 @@ def shard(chosen, part, parts):
 
 
 def changed_files():
-    """The files this change touches: against main (origin/main, else main) and not yet committed; None without git"""
+    """The files this change touches: against its base (a pull request's on GitHub, else origin/main, else main) and
+    not yet committed; None without git"""
     def git(*a):
         p = subprocess.run(["git", "-C", os.path.dirname(HERE)] + list(a), capture_output=True, text=True)
         return p.stdout.split() if p.returncode == 0 else None
-    for base in ("origin/main", "main"):
+    bases = ["origin/" + os.environ["GITHUB_BASE_REF"]] if os.environ.get("GITHUB_BASE_REF") else []
+    for base in bases + ["origin/main", "main"]:
         if git("rev-parse", "--verify", "-q", base) is not None:
             committed = git("diff", "--name-only", base + "...HEAD")
             if committed is not None:
@@ -90,24 +94,66 @@ def run_slow(all_flag, coverage, ci, changed):
     return (True, "this change touches " + ", ".join(hit)) if hit else (False, "")
 
 
-DOCS_ONLY = ["repo_checks", "curseforge_tests", "changelog"]
+# Only the tests that fit the change (Holger, 8 Dec 2026: "We must only run tests that fit the change"). A run with no
+# file names on a developer's machine, and every pull request on GitHub (--plan), runs only the files a change needs:
+# the doc checks always (repo_checks reads every tracked file, curseforge_tests and changelog the pages and the notes,
+# under a second together), a changed test file itself, screens for the visual tests' files and golden pictures, a
+# script's unit tests. Every test loads the whole add-on, so a change to the add-on (Lua, .toc, .pkgmeta, Media), to the
+# shared test code (harness, mock, the runner, tests/data) or to a workflow, an unknown script, no change or no git
+# runs every file: a green pull request still means a green release. main and the Release workflow always run them all.
+DOC_CHECKS = ["repo_checks", "curseforge_tests", "changelog"]
 SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "version_tests",
                 "curseforge_cards.py": "curseforge_tests", "curseforge_page.py": "curseforge_tests",
                 "client_check.py": "client_check_tests", "tests_changed.py": "tests_changed_tests",
                 "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests"}
+SCREENS = ("tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/visual/")
+# What luacheck reads: every Lua file, its settings, and what the release notes write into Changelog.lua
+# A change whose files take this many seconds or fewer (COST) runs them in the last part alone: a part spends about as
+# long getting ready (checkout, Python, the release notes, the zip) as splitting them would save
+SPLIT_ABOVE = 15.0
+LINTED = (".luacheckrc", "CHANGELOG.md", "scripts/release_notes.py", "changes/")
 
 
-def docs_only_files(changed):
-    """The files a change with no Lua, .toc, Media or tests file needs (docs, changelog fragments, curseforge/,
-    workflows, scripts): repo_checks, curseforge_tests, changelog and the unit tests of the scripts it touches;
-    None when the change has any of those or git can't tell (then every file the run would choose)"""
+def fitting_files(changed):
+    """The test files a change needs, in run order, or None for every file (see DOC_CHECKS above)"""
     if not changed:
         return None
+    need = set(DOC_CHECKS)
     for f in changed:
-        if f.endswith((".lua", ".toc")) or f.startswith(("Media/", "tests/", ".pkgmeta")):
+        name = os.path.basename(f)[:-3]
+        if f.startswith("tests/areas/") and f.endswith(".py"):
+            need.add(name)
+        elif f.startswith("tests/") and f.endswith(".py") and name in UNIT_FILES:
+            need.add(name)
+        elif f.startswith(SCREENS):
+            need.add("screens")
+        elif (f.startswith(("tests/", ".github/", "Media/")) or f == ".pkgmeta" or f.endswith((".lua", ".toc"))
+              or (f.startswith("scripts/") and os.path.basename(f) not in SCRIPT_TESTS
+                  and not f.startswith("scripts/install/"))):
             return None
-    return DOCS_ONLY + sorted({SCRIPT_TESTS[os.path.basename(f)] for f in changed
-                               if f.startswith("scripts/") and os.path.basename(f) in SCRIPT_TESTS} - set(DOCS_ONLY))
+        elif f.startswith("scripts/") and os.path.basename(f) in SCRIPT_TESTS:
+            need.add(SCRIPT_TESTS[os.path.basename(f)])
+    return [n for n, _ in files() if n in need]       # a deleted test file has nothing left to run
+
+
+def needs_lint(changed):
+    """Whether luacheck has anything new to read: a Lua file, its settings, the release notes, or every file's tests"""
+    return fitting_files(changed) is None or any(f.endswith(".lua") or f.startswith(LINTED) for f in changed)
+
+
+def plan(changed, part=None, parts=None):
+    """The --plan lines for GitHub's outputs: tests=all, tests=none or this part's file names; lint=yes or no"""
+    fit = fitting_files(changed)
+    if fit is None:
+        tests = "all"
+    else:
+        chosen = [(n, None) for n in fit]
+        if parts and sum(COST.get(n, 1.0) for n in fit) <= SPLIT_ABOVE:   # a few files: all in the last part
+            chosen = chosen if part == parts else []
+        elif parts:
+            chosen = shard(chosen, part, parts)
+        tests = " ".join(n for n, _ in chosen) or "none"
+    return ["tests=" + tests, "lint=" + ("yes" if needs_lint(changed) else "no")]
 
 
 def run_one(name, path, out):
@@ -243,6 +289,7 @@ def main():
     verbose = any(a in ("-v", "--verbose") for a in args)
     coverage = "--coverage" in args
     all_flag = "--all" in args
+    plan_flag = "--plan" in args
     part = parts = None
     if "--shard" in args:
         i = args.index("--shard")
@@ -252,6 +299,9 @@ def main():
             sys.exit(2)
         part, parts = int(m.group(1)), int(m.group(2))
         del args[i:i + 2]
+    if plan_flag:                             # GitHub's pull requests: which files this part runs, whether to lint
+        print("\n".join(plan(changed_files(), part, parts)))
+        return
     args = [a for a in args if a not in ("-v", "--verbose", "--coverage", "--all")]
     folders = [a for a in args if os.path.isdir(a)]
     if folders:
@@ -268,7 +318,7 @@ def main():
     quick = False
     docs = None
     if not names and not (all_flag or coverage or os.environ.get("CI")):
-        docs = docs_only_files(changed_files())
+        docs = fitting_files(changed_files())
         if docs:
             chosen = [(n, p) for n, p in chosen if n in docs]
     if not names and not docs:
@@ -290,7 +340,8 @@ def main():
         check_messages(sent)
         results += harness.results
     if docs:
-        print("Docs-only run: only %s (no Lua, .toc, Media or tests file changed; --all runs everything)" % ", ".join(docs))
+        print("Only the tests that fit this change: %s (no add-on file or shared test code changed; --all runs "
+              "everything)" % ", ".join(docs))
     if parts:
         print("Part %d of %d: %s" % (part, parts, ", ".join(n for n, _ in chosen)))
     if quick:

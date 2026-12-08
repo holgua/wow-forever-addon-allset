@@ -23,6 +23,12 @@ jobs:
   # the tags, its release notes into CHANGELOG.md and Changelog.lua, fragments deleted, committed and tagged here
   # only, never pushed), then the zip built as the release job builds it, then the tests on that packaged folder.
   # About 5 s more per part (the history and tags, the packager).
+  #
+  # Only the tests that fit the change (Holger, 8 Dec 2026): on a pull request each part first asks the runner which of
+  # its files this change needs (tests/run_tests.py --plan, fitting_files there): every file for a change to the add-on,
+  # the shared test code or a workflow; the doc checks for docs, the changelog and curseforge/; a changed test file
+  # itself; screens for the pictures. A part with none skips every later step and passes. A push to main always runs
+  # every file, and the Release workflow tests every file again before it tags and before it uploads.
   test:
     name: test (part ${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
@@ -34,12 +40,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # the tags, for the next version, and the history the packager reads
+      # Before the release notes below change CHANGELOG.md, Changelog.lua and changes/
+      - name: Which tests this change needs
+        id: plan
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 tests/run_tests.py --plan --shard ${{ matrix.part }}/2 | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "tests=all" | tee -a "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.plan.outputs.tests != 'none'
         with:
           python-version: "3.12"
       - run: pip install lupa==2.8 pillow==13.0.0
+        if: steps.plan.outputs.tests != 'none'
       - name: Release notes as the next version, as the release writes them
         id: next
+        if: steps.plan.outputs.tests != 'none'
         run: |
           next=$(git tag -l | python scripts/version.py next alpha)
           python scripts/release_notes.py check
@@ -51,14 +69,16 @@ jobs:
       # On a pull request only: on a push the packager sees the tag above on main's commit and stops, and the
       # Release workflow builds and tests main's zip itself
       - name: Build the zip as the release does, without uploading
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.plan.outputs.tests != 'none'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2
         with:
           pandoc: false
           args: -d
       - name: Run tests (on a pull request, on the packaged add-on)
+        if: steps.plan.outputs.tests != 'none'
         env:
           NEXT: ${{ steps.next.outputs.version }}
+          TESTS: ${{ steps.plan.outputs.tests }}
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             python tests/run_tests.py --shard ${{ matrix.part }}/2
@@ -69,14 +89,18 @@ jobs:
           if ! tr -d '\r' < "$toc" | grep -qx "## Version: $NEXT"; then
             echo "::error::The packaged AllSet.toc doesn't say ## Version: $NEXT."; exit 1
           fi
-          python tests/run_tests.py .release/AllSet --shard ${{ matrix.part }}/2
+          if [ "$TESTS" = all ]; then
+            python tests/run_tests.py .release/AllSet --shard ${{ matrix.part }}/2
+          else
+            python tests/run_tests.py .release/AllSet $TESTS    # already this part's files
+          fi
       # The visual tests' pictures: each screen drawn and compared with tests/visual/golden; a picture that changed
       # fails until its new golden image is committed (python tests/visual_report.py --update)
       - name: Pictures against the golden images
-        if: ${{ !cancelled() && matrix.part == 2 }}
+        if: ${{ !cancelled() && matrix.part == 2 && (steps.plan.outputs.tests == 'all' || contains(steps.plan.outputs.tests, 'screens')) }}
         run: python tests/visual_report.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && matrix.part == 2 }}
+        if: ${{ !cancelled() && matrix.part == 2 && (steps.plan.outputs.tests == 'all' || contains(steps.plan.outputs.tests, 'screens')) }}
         with:
           name: visual-report
           path: tests/visual/out/
@@ -88,12 +112,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # the tags, for the next version
+      # On a pull request only when luacheck has something new to read (a Lua file, .luacheckrc, the release notes)
+      - name: Whether this change needs the lint
+        id: plan
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 tests/run_tests.py --plan | grep '^lint=' | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "lint=yes" | tee -a "$GITHUB_OUTPUT"
+          fi
       # luacheck on Changelog.lua as the release writes it, as release.yml's version job lints it
       - name: Release notes as the next version, as the release writes them
+        if: steps.plan.outputs.lint == 'yes'
         run: python3 scripts/release_notes.py release "$(git tag -l | python3 scripts/version.py next alpha)"
       - name: Install luacheck
+        if: steps.plan.outputs.lint == 'yes'
         run: sudo apt-get update -q && sudo apt-get install -y -q lua-check
       - name: luacheck (settings in .luacheckrc)
+        if: steps.plan.outputs.lint == 'yes'
         run: luacheck . --codes
 
   # A change to code comes with a change under tests/, or the label no-tests-needed for a pure refactor
