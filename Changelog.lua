@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "265-alpha", {
+        { "Long names stay in their party panel column.", "A name like Silverbrook-Featherstone breaks after its hyphen instead of running into the next player's portrait." },
+    } },
     { "264-alpha", {
         { "", "No change for players." },
     } },
