@@ -395,7 +395,8 @@ function PR.DrawHeader(h, m, owner, key, width)
     -- the readiness phrase's hover, over its words alone
     local ph = h.phraseHover
     ph.tip = phrase and not m.stateText and m.phraseTip or nil
-    ph:SetSize(math.max(1, math.min(W(h.phrase), h.phrase:GetWidth() or W(h.phrase))), math.max(H(h.phrase), 1))   -- snap: the hover's size, not drawn
+    local phW = math.max(1, math.min(W(h.phrase), h.phrase:GetWidth() or W(h.phrase)))
+    ph:SetSize(phW, math.max(H(h.phrase), 1))   -- snap: the hover's size, not drawn
     ph:SetShown(ph.tip ~= nil)
     -- the place: the zone, then the Hearthstone; the details panel's beside the portrait, a party column's below it,
     -- across the column (header A's pictures)
