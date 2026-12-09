@@ -96,7 +96,8 @@ end
 -- change, so the game is asked only for an ID that has none yet (and to load it when it hasn't), and the cache is
 -- written only when an item is added or gone: a new map then, never an edited one.
 -- Read for the player whose panel is open, right before it redraws.
-local itemIDs = {}          -- reused: the item IDs in the rows, [id] = true
+local ids = {}              -- reused: the IDs in the rows a refresh reads, [id] = true (refreshes never nest)
+local function ClearIDs() for id in pairs(ids) do ids[id] = nil end end
 local NONE = {}
 local function Held(guid, item)
     local row = PR.Row(guid, item)                              -- the row held, even while a newer one is on its way
@@ -104,6 +105,7 @@ local function Held(guid, item)
 end
 local function Number(v) return type(v) == "number" and not Secret(v) and v or nil end
 local function Name(v) return type(v) == "string" and not Secret(v) and v ~= "" and v or nil end
+local function Icon(v) return (type(v) == "number" or type(v) == "string") and not Secret(v) and v or nil end
 -- One item's facts from the game; only equipLoc (or nil) while it hasn't loaded the rest (asked to load them meanwhile)
 local function ReadItem(id)
     local loc = C_Item and C_Item.GetItemInfoInstant and Name(select(4, C_Item.GetItemInfoInstant(id)))
@@ -117,82 +119,90 @@ local function ReadItem(id)
         return loc and { equipLoc = loc } or nil
     end
     return { name = name, quality = Number(quality), requiredLevel = Number(requiredLevel),
-             icon = (type(icon) == "number" or type(icon) == "string") and not Secret(icon) and icon or nil,
+             icon = Icon(icon),
              equipLoc = loc }
 end
 function PR.RefreshItemNames(guid)
-    for id in pairs(itemIDs) do itemIDs[id] = nil end
+    ClearIDs()
     local any = false
     local row = Held(guid, "equipment")
     if row and row.slots then
-        for _, s in pairs(row.slots) do if s.itemID then itemIDs[s.itemID] = true; any = true end end
+        for _, s in pairs(row.slots) do if s.itemID then ids[s.itemID] = true; any = true end end
     end
     local bags = Held(guid, "bagList")
     for _, b in ipairs(bags and bags.bags or NONE) do
-        if b.itemID and b.itemID > 0 then itemIDs[b.itemID] = true; any = true end
+        if b.itemID and b.itemID > 0 then ids[b.itemID] = true; any = true end
     end
     local contents = Held(guid, "bagContents")
     for _, b in ipairs(contents and contents.bags or NONE) do
-        if b.itemID and b.itemID > 0 then itemIDs[b.itemID] = true; any = true end
-        for _, it in pairs(b.slots) do if it.itemID then itemIDs[it.itemID] = true; any = true end end
+        if b.itemID and b.itemID > 0 then ids[b.itemID] = true; any = true end
+        for _, it in pairs(b.slots) do if it.itemID then ids[it.itemID] = true; any = true end end
     end
     local food = Held(guid, "foodList")
-    for _, it in ipairs(food and food.items or NONE) do itemIDs[it.itemID] = true; any = true end
+    for _, it in ipairs(food and food.items or NONE) do ids[it.itemID] = true; any = true end
     local items = PR.Get(guid, "game.items")
     if not any and not items then return end
     local missing, gone = false, false
     -- An item the game hasn't loaded is a change only once it has (asked to load it meanwhile): nothing is made while
     -- it hasn't, as an item that never loads would otherwise cost new tables on every redraw
-    for id in pairs(itemIDs) do
+    for id in pairs(ids) do
         if not (items and items[id] and items[id].name) and C_Item and C_Item.GetItemInfo then
             if Name(C_Item.GetItemInfo(id)) then missing = true
             elseif C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
         end
     end
-    for id in pairs(items or NONE) do if not itemIDs[id] then gone = true end end
+    for id in pairs(items or NONE) do if not ids[id] then gone = true end end
     if not (missing or gone) then return end
     local new = {}
-    for id in pairs(itemIDs) do
+    for id in pairs(ids) do
         local old = items and items[id]
         new[id] = old and old.name and old or ReadItem(id)
     end
     Put(guid, "game.items", new)
 end
 
+-- A map of the IDs in ids to what this client's game knows of them, cached under key: the game is read (read) only
+-- for an ID the map lacks, and asked to load (load, if given) one it doesn't know yet; the cache is written only
+-- when an entry is added or an ID is gone.
+local found = {}            -- reused: what the game says about the IDs the map lacks, [id] = read(id)
+local function RefreshMap(guid, key, read, load)
+    local map = PR.Get(guid, key)
+    if not next(ids) and not map then return end
+    local added, gone = false, false
+    for id in pairs(ids) do
+        if not (map and map[id]) then
+            found[id] = read(id)
+            if found[id] then added = true elseif load then load(id) end
+        end
+    end
+    for id in pairs(map or NONE) do if not ids[id] then gone = true end end
+    if added or gone then
+        local new = {}
+        for id in pairs(ids) do new[id] = map and map[id] or found[id] end
+        Put(guid, key, new)
+    end
+    for id in pairs(found) do found[id] = nil end
+end
+local function LoadSpell(id)
+    if C_Spell and C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(id) end
+end
+
 -- The icons of the talents in a member's talents row once fetched (the talent window), as this client's game knows
 -- them: game.spellIcons = { [spell ID] = file ID }, from C_Spell.GetSpellTexture, for any class's spell. The game is
 -- asked only for a spell without an icon yet (and to load it when it hasn't one); the cache is written only when an
 -- icon is added or a talent is gone. Read for the player whose talent window is open, right before it redraws.
-local spellIDs = {}         -- reused: the spell IDs in the row, [id] = true
+local function SpellIcon(id)
+    local get = C_Spell and C_Spell.GetSpellTexture
+    return get and Icon(get(id)) or nil
+end
 function PR.RefreshSpellIcons(guid)
-    for id in pairs(spellIDs) do spellIDs[id] = nil end
+    ClearIDs()
     local row = Held(guid, "talents")
     for _, tree in ipairs(row and row.trees or NONE) do
-        for _, t in ipairs(tree.talents) do if t.spellID then spellIDs[t.spellID] = true end end
+        for _, t in ipairs(tree.talents) do if t.spellID then ids[t.spellID] = true end end
     end
-    local icons = PR.Get(guid, "game.spellIcons")
-    if not next(spellIDs) and not icons then return end
-    local get = C_Spell and C_Spell.GetSpellTexture
-    local added, gone = false, false
-    for id in pairs(spellIDs) do
-        if not (icons and icons[id]) and get then
-            local icon = get(id)
-            if (type(icon) == "number" or type(icon) == "string") and not Secret(icon) then added = true
-            elseif C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(id) end
-        end
-    end
-    for id in pairs(icons or NONE) do if not spellIDs[id] then gone = true end end
-    if not (added or gone) then return end
-    local new = {}
-    for id in pairs(spellIDs) do
-        local icon = icons and icons[id]
-        if not icon and get then
-            icon = get(id)
-            if not ((type(icon) == "number" or type(icon) == "string") and not Secret(icon)) then icon = nil end
-        end
-        new[id] = icon
-    end
-    Put(guid, "game.spellIcons", new)
+    -- without the game's icons there is nothing to load them for
+    RefreshMap(guid, "game.spellIcons", SpellIcon, C_Spell and C_Spell.GetSpellTexture and LoadSpell)
 end
 
 -- The trainer spells in a member's spells row once fetched (the Spells to learn tooltip), in this client's language:
@@ -201,34 +211,17 @@ end
 -- (8 Dec 2026: Holger's English client showed a German player's spells in German). The game is asked only for a spell
 -- without a name yet (and to load it when it doesn't know it: SPELL_DATA_LOAD_RESULT redraws, Core.lua); the cache is
 -- written only when a name is added or a spell is gone. Read while the tooltip shows (DetailsPanel.lua).
-local trainerIDs = {}       -- reused: the spell IDs in the row, [id] = true
 local function SpellInfo(id)
     local name = C_Spell and C_Spell.GetSpellName and Name(C_Spell.GetSpellName(id))
     if not name then return nil end
     local sub = C_Spell.GetSpellSubtext and Name(C_Spell.GetSpellSubtext(id))
-    local icon = C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
-    if not ((type(icon) == "number" or type(icon) == "string") and not Secret(icon)) then icon = nil end
-    return { name = name, rank = sub and sub:match("%d") and sub or nil, icon = icon }
+    return { name = name, rank = sub and sub:match("%d") and sub or nil, icon = SpellIcon(id) }
 end
 function PR.RefreshSpellNames(guid)
-    for id in pairs(trainerIDs) do trainerIDs[id] = nil end
+    ClearIDs()
     local row = Held(guid, "spells")
-    for _, sp in ipairs(row and row.known and row.spells or NONE) do if sp.id then trainerIDs[sp.id] = true end end
-    local names = PR.Get(guid, "game.spellNames")
-    if not next(trainerIDs) and not names then return end
-    local added, gone, found = false, false, {}
-    for id in pairs(trainerIDs) do
-        if not (names and names[id]) then
-            found[id] = SpellInfo(id)
-            if found[id] then added = true
-            elseif C_Spell and C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(id) end
-        end
-    end
-    for id in pairs(names or NONE) do if not trainerIDs[id] then gone = true end end
-    if not (added or gone) then return end
-    local new = {}
-    for id in pairs(trainerIDs) do new[id] = names and names[id] or found[id] end
-    Put(guid, "game.spellNames", new)
+    for _, sp in ipairs(row and row.known and row.spells or NONE) do if sp.id then ids[sp.id] = true end end
+    RefreshMap(guid, "game.spellNames", SpellInfo, LoadSpell)
 end
 
 -- The names of the tabs of a member's talents row once fetched (the talent window), in this client's language:
@@ -278,33 +271,22 @@ end
 -- quest without a title yet (and to load it when it doesn't know it: QUEST_DATA_LOAD_RESULT redraws, Core.lua); the
 -- cache is written only when a title is added or a quest is gone. Read while the Quest log bar's tooltip shows (DetailsPanel.lua),
 -- not with every redraw.
-local questIDs = {}         -- reused: the quest IDs in the row, [id] = true
 local function QuestTitle(id)
     local get = C_QuestLog and C_QuestLog.GetTitleForQuestID
     return get and Name(get(id)) or nil
 end
+local function LoadQuest(id)
+    if C_QuestLog and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(id) end
+end
 function PR.RefreshQuestTitles(guid)
-    for id in pairs(questIDs) do questIDs[id] = nil end
+    ClearIDs()
     local row = Held(guid, "questList")
     if row and row.known then
         for _, list in ipairs({ row.ready, row.open, row.turnedIn }) do
-            for _, q in ipairs(list) do questIDs[q.id] = true end
+            for _, q in ipairs(list) do ids[q.id] = true end
         end
     end
-    local titles = PR.Get(guid, "game.questTitles")
-    if not next(questIDs) and not titles then return end
-    local added, gone = false, false
-    for id in pairs(questIDs) do
-        if not (titles and titles[id]) then
-            if QuestTitle(id) then added = true
-            elseif C_QuestLog and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(id) end
-        end
-    end
-    for id in pairs(titles or NONE) do if not questIDs[id] then gone = true end end
-    if not (added or gone) then return end
-    local new = {}
-    for id in pairs(questIDs) do new[id] = titles and titles[id] or QuestTitle(id) end
-    Put(guid, "game.questTitles", new)
+    RefreshMap(guid, "game.questTitles", QuestTitle, LoadQuest)
 end
 
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
@@ -315,7 +297,7 @@ function PR.RefreshGameStatus(unit)
 end
 
 -- What a panel shows about a member, read from the game into the cache right before it looks (review PR 5, 5 Dec
--- 2026: called by the details and debug panels' update, no longer by TreePanel.lua itself). false: not in the group.
+-- 2026: called by the details panel's update, no longer by TreePanel.lua itself). false: not in the group.
 function PR.RefreshMember(guid)
     if not PR.RefreshGameRows(guid) then return false end
     PR.RefreshItemNames(guid)
