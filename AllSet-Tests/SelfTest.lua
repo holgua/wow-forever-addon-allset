@@ -1212,6 +1212,54 @@ Step({ name = "Party panel motion",
         Windows.HidePartyPanel()
     end })
 
+-- Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the details
+-- panel set over the party panel's left side for this step only (it opens where it was left again next time); every
+-- frame of the panel in front on DIALOG, every frame of the one behind on HIGH, so no layer of one cuts through the
+-- other; opening the party panel again brings it forward. An add-on can't press the mouse, so a press on the panel
+-- behind is the tests' (party_panel.py) and the player's to see.
+local function Stacking(name, front, back)
+    local strata, wrong = { front = "DIALOG", back = "HIGH" }, {}
+    for side, panel in pairs({ front = front, back = back }) do
+        Walk(panel, function(f)
+            local s = f.GetFrameStrata and f:GetFrameStrata()
+            if s ~= strata[side] then wrong[#wrong + 1] = ("a frame of the panel %s on %s"):format(
+                side == "front" and "in front" or "behind", tostring(s)) end
+        end, function() end)
+    end
+    local a, b = Rect(front), Rect(back)
+    local over = a and b and Overlap(a, b, 20)
+    Report(#wrong == 0 and over, not over and (name .. ": the panels don't overlap")
+        or #wrong == 0 and (name .. ": every frame of the panel in front on DIALOG, every frame of the one behind on HIGH")
+        or (name .. ": " .. List(wrong)))
+end
+local function OverlapParty()
+    local d, p = Windows.detailsPanel, Windows.partyPanel
+    d:ClearAllPoints()
+    d:SetPoint("TOPLEFT", p, "TOPLEFT", 160, -60)       -- for this step only: the next opening puts it back
+end
+Step({ name = "Panels overlapping",
+    prepare = function()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+        Windows.ShowOwnDetailsPanel()
+        OverlapParty()
+    end,
+    ready = function() return Visible(Windows.partyPanel) and Visible(Windows.detailsPanel) end,
+    timeout = function() Report(false, "Panels overlapping: the two panels didn't open") end,
+    check = function()
+        Stacking("Panels overlapping, details panel in front", Windows.detailsPanel, Windows.partyPanel)
+        Screen("Panels overlapping", Windows.detailsPanel, { Windows.partyPanel })
+        Queue({ name = "Panels overlapping, party panel in front",
+            prepare = function() Windows.ShowPartyPanel(); OverlapParty() end,
+            check = function()
+                Stacking("Panels overlapping, party panel in front", Windows.partyPanel, Windows.detailsPanel)
+                Screen("Panels overlapping, party panel in front", Windows.partyPanel, { Windows.detailsPanel })
+            end })
+    end,
+    after = function()
+        Windows.HideDetailsPanel()
+        Windows.HidePartyPanel()
+    end })
+
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 Step({ name = "Changelog window",
     prepare = function()
