@@ -1067,6 +1067,17 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                          name = function() return "Dead" end })
         local tiny = CreateFrame("Frame", nil, f); tiny:SetSize(2, 2); tiny:SetPoint("TOPLEFT", 200, -10); tiny:EnableMouse(true)
         PR.Mouse(tiny, { enter = function() end, tip = function() return false end, name = function() return "Tiny" end })
+        -- a track pressed anywhere: under its own thumb is fine, under another frame is not
+        for i = 1, 2 do
+            local track = CreateFrame("Frame", nil, f); track:SetSize(8, 60); track:SetPoint("TOPLEFT", 250 + 20 * i, -100)
+            track:EnableMouse(true)
+            PR.Mouse(track, { does = "press", anywhere = true, tip = function() return false end,
+                              name = function() return "Track " .. i end })
+            local thumb = CreateFrame("Frame", nil, i == 1 and track or f); thumb:SetSize(8, 58)
+            thumb:SetPoint("CENTER", track, "CENTER")
+            thumb:EnableMouse(true); thumb:SetFrameLevel(track:GetFrameLevel() + 2)
+            PR.Mouse(thumb, { does = "drag", tip = function() return false end, name = function() return "Thumb " .. i end })
+        end
         BUILT_MOUSE = f
     """)
     sw = g.LOAD_TESTS().MouseSweep(g.BUILT_MOUSE)
@@ -1075,6 +1086,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "hovers and clicks: a frame that takes the mouse and isn't on the list is a fault naming its type, place and size %r"
        % faults)
     ok(any("Under is under Lid" in t for t in faults), "hovers and clicks: a frame covered by another one is a fault %r" % faults)
+    ok(not any("Track 1 is under" in t for t in faults) and any("Track 2 is under Thumb 2" in t for t in faults),
+       "hovers and clicks: a scroll bar's track under its own thumb is no fault, under another frame it is %r" % faults)
     ok(any("Mute: no tooltip on hover" in t for t in faults), "hovers and clicks: a hover that shows no tooltip is a fault")
     ok(any("Nan's tooltip: not a number in \"Speed nan\"" in t for t in faults)
        and any("Nan: its tooltip stays after the pointer leaves" in t for t in faults),
