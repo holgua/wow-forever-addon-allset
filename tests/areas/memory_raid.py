@@ -46,11 +46,13 @@ wp6.members[5]["level"] = 30; wp6.sync_roster(frames=False); play(wp6, RL, 0.5)
 ch_reads, ch_calls = reads6() - r6, g6.WIDGET_CALLS - wc6
 # 9 Dec 2026, header A: 115 reads (104 before): the header's model reads the experience, hearthstone and mail rows and
 # the class file, and the stamp the Hearthstone's minutes, 113 measured.
+# 9 Dec 2026: 125 reads (115 before): Condition split into Durability and Fit, two checks and two rows where there was
+# one, each reading the wear model's inputs once per change (121 measured).
 # 7 Dec 2026: 104 reads (100 before): the System category's Framerate and Network rows, one read each, where the
 # Others row read none of its own (Holger, 7 Dec 2026), and the low-level rules of the same day, 102 measured.
 # 6 Dec 2026: 360 and 100 (300 and 60 before): the header's readiness phrase is worked out from every row the panel
 # shows and the rules (about 37 reads), and a new phrase can wrap the header's second line, which places the rows again
-check(fd6.redraws == n6 + 1 and ch_calls <= 360 and ch_reads <= 115,
+check(fd6.redraws == n6 + 1 and ch_calls <= 360 and ch_reads <= 125,
       "performance: a level-up of the player shown in a raid of 40: one redraw, %d widget calls and %d cache reads "
-      "(budget 360 and 115; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
+      "(budget 360 and 125; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
 g6.PR.HideDetailsPanel()

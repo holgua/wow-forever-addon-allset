@@ -5,9 +5,9 @@
    MEASURED: every value below that copies the game says where it comes from. After a new /allset-tests run,
    measure again (README, "Measure again") and change only this block. */
 :root {
-  /* One game unit in CSS pixels. 1.86 is what a unit measures on Holger's 3456x2234 screenshots (DetailsPanel's
-     VALUE_W 136 = 253 px, WoWScrnShot_120826_115536); 1.5 reads well in a 720 px pane. */
-  --u: 1.5px;
+  /* One game unit in CSS pixels: 1, game units, by default (Holger, 9 Dec 2026). 1.86 is what a unit measures on
+     Holger's 3456x2234 screenshots (DetailsPanel's VALUE_W 136 = 253 px, WoWScrnShot_120826_115536). */
+  --u: 1px;
   /* The game's font (Friz Quadrata) is licensed to Blizzard: a free lookalike, closest of six compared on 9 Dec 2026 */
   --wow-font: "Quattrocento Sans", "Philosopher", Georgia, serif;
   /* MEASURED: Friz Quadrata runs wider than the lookalike: "Unspent talent points" is 200 px on the screenshot, 170 px in

@@ -1,7 +1,8 @@
-# AllSet 250-alpha
+# AllSet 251-alpha
 
 ## Every change since 229
 
+- **Durability and Fit in place of Condition.** The details panel and the party panel show Durability (the most worn item, fixed by Repair All Items) and Fit (gear outleveled, or a better item from Pawn in the bags) apart, a repair hammer marks each worn item, and the readiness tooltip says what to do: Repair All Items, or Replace, Fill and Equip with the slots.
 - **Experience, Hearthstone and mail.** The details panel and the party panel show each player's level on their portrait, their experience on a bar like the game's (blue while rested), where their Hearthstone is set and whether it is ready, and an envelope for unread mail or a full inbox; point at them for the numbers.
 - **The details panel moves.** While it is open, bars glide to their new values, numbers count, words such as the zone flip, and rows, categories and side tabs fade in and out as the panel grows or shrinks. Opening it or switching player draws in place.
 - **The party panel moves.** While it is open, what changes moves into place: bars glide, numbers count, words flip, a turned-in quest flies to its new section, a player who joins or leaves fades in or out.

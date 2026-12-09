@@ -110,47 +110,56 @@ PR.DEFAULT_RULES = {
           local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
           return { rule = "reagents", label = def.label }
       end },
-    -- Condition (Holger, 5 Dec 2026, his answer to the details panel review: "Condition over Durability"; the lowest
-    -- item's durability until then): a player is not ready when the whole character's Condition is red, the same
-    -- Condition the details panel shows (PR.WearTotals, Wear.lua: wear & tear from durability, age and the empty slots to
-    -- fill). Red is wear & tear above the red limit, 100% minus min (30% unless the leader set another), so Condition
-    -- below min. Still called "durability" in code and in the saved settings (durabilityMin, rulesOff).
-    { name = "durability", grade = "condition", uses = "equipment",
-      settings = { enabled = true, min = 30 },   -- on: Condition below 30% makes a player not ready
+    -- Durability (Holger, 9 Dec 2026: Condition split into Durability and Fit): a player is not ready when the most worn
+    -- item's durability is below min (30% unless the leader set another), the Durability the details panel shows
+    -- (PR.WearTotals, Wear.lua). durability: the percent left, whole, rounded down
+    { name = "durability", grade = "durability", uses = "equipment",
+      settings = { enabled = true, min = 30 },   -- on: Durability below 30% makes a player not ready
       check = function(guid, settings)
-          if not (On(settings) and Red(guid, "condition")) then return nil end
+          if not (On(settings) and Red(guid, "durability")) then return nil end
           local t = PR.WearTotals and PR.WearTotals(guid)
-          local total = t and t.total
-          if total then
-              local left = 100 - math.ceil(total - PR.WEAR_EPSILON)
-              return { rule = "durability", condition = left > 0 and left or 0, min = settings.min }
+          if t and t.lowDur then
+              return { rule = "durability", durability = math.floor(t.lowDur), min = settings.min }
           end
       end },
-    -- The paper doll (Holger, 7 Dec 2026): an item whose own Condition is red, or an empty slot the player could fill
-    -- (its bar is dark red), even while the whole character's Condition passes. slots: { { slot, condition } }, a
-    -- condition of nil for an empty slot; min the durability minimum
+    -- Fit (Holger, 9 Dec 2026): a player is not ready when the whole character's Fit is red, below 30% (fixed, Grades.lua):
+    -- gear outleveled, Pawn's clearly better items in the bags, empty slots to fill. fit: what is left, whole
+    { name = "fit", grade = "fit", uses = "equipment", settings = { enabled = true },
+      check = function(guid, settings)
+          if not (On(settings) and Red(guid, "fit")) then return nil end
+          local t = PR.WearTotals and PR.WearTotals(guid)
+          if t and t.wear then
+              local left = 100 - math.ceil(t.wear - PR.WEAR_EPSILON)
+              return { rule = "fit", fit = left > 0 and left or 0 }
+          end
+      end },
+    -- The paper doll (Holger, 7 Dec 2026): an item whose own Fit is red, or an empty slot the player could fill (its bar
+    -- is dark red), even while the whole character's Fit passes. slots: PR.ProblemSlots' list
     { name = "items", grade = "items", uses = "equipment", settings = { enabled = true },
       check = function(guid, settings)
           if not (On(settings) and Red(guid, "items")) then return nil end
-          return { rule = "items", slots = PR.ProblemSlots(guid), min = PR.DurabilityMin() }
+          return { rule = "items", slots = PR.ProblemSlots(guid) }
       end },
 }
 
--- The paper doll's problem slots, in the slots' order: { { slot, condition } }, a condition of nil for an empty slot
--- the player could fill; what the items rule names, and what the readiness hover lists while the rule is off too.
+-- The paper doll's problem slots, in the slots' order: { { slot, fit, verb, grade } }: fit what is left of the item
+-- (nil for an empty slot), verb what to do (Holger, 9 Dec 2026): "Replace" (age), "Fill" (an empty slot the player
+-- could fill), "Equip" (Pawn's share the higher: a better item is in the bags), grade the item's (wear grade; "bad"
+-- for an empty slot). What the items rule names, and what the readiness hover lists while the rule is off too.
 -- grade "warn" (the items check orange): the yellow items too, so the hover names what makes it orange
 function PR.ProblemSlots(guid, grade)
-    local sw, red = PR.SlotWear(guid), PR.WearRedLimit()
+    local sw = PR.SlotWear(guid)
     local yellow = grade == "warn"
     local slots = {}
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local w = sw and sw.slots[slot]
-        local g = w and w.item and w.wear and w.weight > 0 and PR.Grade("wear", w.wear, red)
+        local g = w and w.item and w.wear and w.weight > 0 and PR.Grade("wear", w.wear)
         if g == "bad" or (yellow and g == "warn") then
             local left = 100 - math.ceil(w.wear - PR.WEAR_EPSILON)
-            slots[#slots + 1] = { slot = slot, condition = left > 0 and left or 0 }
+            slots[#slots + 1] = { slot = slot, fit = left > 0 and left or 0, grade = g,
+                                  verb = (w.p and (not w.a or w.p > w.a)) and "Equip" or "Replace" }
         elseif w and not w.item and w.fill then
-            slots[#slots + 1] = { slot = slot }
+            slots[#slots + 1] = { slot = slot, verb = "Fill", grade = "bad" }
         end
     end
     return slots

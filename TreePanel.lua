@@ -56,16 +56,17 @@ function PR.ModelPool()
     -- A row that is the game's character window's equipment slots around the player's class crest (p.Cell adds one slot): the slot
     -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
     -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar up its inner side: how full (0 to
-    -- 1, nil for none) and its colour, and upgrade (Pawn's upgrade arrow in its top left corner)
+    -- 1, nil for none) and its colour, upgrade (Pawn's upgrade arrow in its top left corner) and hammer (the repair
+    -- hammer in its top right corner: "warn" orange, "bad" red, nil for none)
     function p.Doll(rows)
         local e = p.Add(rows, "", "")
         e[11] = p.L()
         return e
     end
-    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor, upgrade)
+    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor, upgrade, hammer)
         local c = p.E(slot, text)
         c[3], c[4], c[5], c[6], c[7], c[10] = icon, border, textColor, dashed, empty, tip
-        c[8], c[9], c[12] = bar, barColor, upgrade or false
+        c[8], c[9], c[12], c[13] = bar, barColor, upgrade or false, hammer or false
         e[11][#e[11] + 1] = c
         return c
     end
@@ -75,11 +76,6 @@ function PR.ModelPool()
         local g = p.L()
         g.name, g.rows = name, rows
         return g
-    end
-    function p.One(name, k, v)          -- a category with a single row
-        local rows = p.L()
-        p.Add(rows, k, v)
-        return p.Grp(name, rows)
     end
     function p.Reuse() usedE, usedL = 0, 0 end
     return p
@@ -758,6 +754,8 @@ function PR.NewTreePanel(o)
             else
                 c.arrow:SetTexture("Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow")
             end
+            c.hammer = PR.HammerMark(c, 16)                    -- a worn item: the repair hammer (Badges.lua)
+            c.hammer:SetAlpha(0)
             c.text = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
             c.text:SetPoint("BOTTOMRIGHT", -3, 3)
             c:SetFrameLevel((doll:GetFrameLevel() or 0) + 2)
@@ -817,6 +815,7 @@ function PR.NewTreePanel(o)
     -- A slot's bar as Motion draws it: the fill's height, hidden at 0 (each slot's channels go by SLOT_KEY)
     local SLOT_KEY = {}
     for slot = 1, 19 do SLOT_KEY[slot] = "slot " .. slot end
+    local function ApplyHammer(c, a) c.hammer:SetAlpha(a) end
     local function ApplySlotFill(c, h)
         c.drawnFill = h
         if h >= 0.5 and c.fillOn then c.fill:SetHeight(h); c.fill:Show() else c.fill:Hide() end
@@ -903,8 +902,11 @@ function PR.NewTreePanel(o)
             c.dark:SetShown(fill == 0 and fc ~= nil)
             if fill == 0 and fc then c.dark:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45) end
             c.arrow:SetShown(cell[12] and true or false)
+            -- the hammer fades in and out (kind fade), its ring's colour at once
+            if cell[13] then PR.PaintHammer(c.hammer, cell[13]) end
+            Motion.To(f, sk, "hammer", cell[13] and 1 or 0, "fade", ApplyHammer, c)
             c.tip = cell[10]
-            c.barFill, c.barColor = fill, fc          -- what the tooltip checks compare its Condition with
+            c.barFill, c.barColor = fill, fc          -- what the tooltip checks compare its Fit with
             c:Show()
         end
         for i = #cells + 1, #l.dollCells do l.dollCells[i]:Hide(); l.dollCells[i].tip = nil end

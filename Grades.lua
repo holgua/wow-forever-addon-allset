@@ -12,11 +12,11 @@ function PR.DurabilityMin()
     local s = PR.RuleSettings and PR.RuleSettings("durability")
     return s and s.min or 30
 end
--- Wear & tear (0 good, 100 worn out): good up to WEAR_WARN, warn up to the red limit (100% minus the durability minimum,
--- 70% unless the leader set another), bad above
-local WEAR_WARN = 50
-PR.WEAR_WARN = WEAR_WARN
-function PR.WearRedLimit() return math.max(WEAR_WARN, 100 - PR.DurabilityMin()) end
+-- Fit's wear (0 good, 100 worn out; Fit is 100% minus it, Wear.lua): good up to WEAR_WARN (Fit 50%), warn up to
+-- WEAR_RED (Fit 30%), bad above. Fixed edges since Durability and Fit went apart (Holger's pick B, 9 Dec 2026): the
+-- durability minimum moves Durability only, never Fit. Age's and Pawn's bends (Wear.lua) read these.
+local WEAR_WARN, WEAR_RED = 50, 70
+PR.WEAR_WARN, PR.WEAR_RED = WEAR_WARN, WEAR_RED
 
 -- A bag is fuller the worse (Holger's user test, 3 Dec 2026): good up to 60% used, warn below 80%, bad from 80%
 local BAGS_WARN, BAGS_BAD = 60, 80
@@ -51,16 +51,16 @@ function GRADE.durability(cur, max, min)
     if cur * 100 < DURABILITY_WARN * max then return "warn" end
     return "good"
 end
--- How far a wear & tear may sit above an edge and still count as on it: the whole character's Condition is a weighted
--- average, and four items at exactly 30% (Head, Neck, Chest, Wrist) average to 70.000000000000014, which was red while
--- every line said "Condition 30% (min. 30%)" (the test coverage audit, 8 Dec 2026). The grade and the words (what is
--- left, 100 minus the wear rounded up: Rules.lua, DetailsPanel.lua) both read this, so they can't disagree.
+-- How far a wear may sit above an edge and still count as on it: the whole character's Fit is a weighted average, and
+-- four items at exactly 30% (Head, Neck, Chest, Wrist) average to 70.000000000000014, which was red while every line
+-- said 30% (the test coverage audit, 8 Dec 2026). The grade and the words (what is left, 100 minus the wear rounded
+-- up: Rules.lua, DetailsPanel.lua) both read this, so they can't disagree. Durability is the lowest item and needs none.
 PR.WEAR_EPSILON = 1e-9
 local EPS = PR.WEAR_EPSILON
--- w wear & tear in percent; red (optional) the red limit, the durability rule's by default
-function GRADE.wear(w, red)
+-- w: Fit's wear in percent (an item's or the whole character's)
+function GRADE.wear(w)
     if w <= WEAR_WARN + EPS then return "good" end
-    if w <= (red or PR.WearRedLimit()) + EPS then return "warn" end
+    if w <= WEAR_RED + EPS then return "warn" end
     return "bad"
 end
 -- Required add-ons loaded, have of total: all of them or not (one missing is enough for Not ready)
@@ -122,16 +122,20 @@ end
 
 -- The colour scale a bar's tooltip draws, from the same edges as the grades: the value range (max), the edges at 0, the
 -- first and second edge and the end, and each band's grade, in drawing order (low values first). Made once per kind;
--- the wear scale again when the durability minimum changes.
+-- the durability scale (percent left, the tooltip of the Durability row) again when the durability minimum changes.
 local scales = {
     bags = { max = 100, at = { 0, BAGS_WARN, BAGS_BAD, 100 }, grades = { "good", "warn", "bad" } },
     supply = { max = SUPPLY_FULL, at = { 0, SUPPLY_BAD, SUPPLY_WARN, SUPPLY_FULL }, grades = { "bad", "warn", "good" } },
     potions = { max = POTIONS_FULL, at = { 0, POTIONS_BAD, POTIONS_WARN, POTIONS_FULL }, grades = { "bad", "warn", "good" } },
-    wear = { max = 100, at = { 0, WEAR_WARN, 70, 100 }, grades = { "good", "warn", "bad" } },
+    wear = { max = 100, at = { 0, WEAR_WARN, WEAR_RED, 100 }, grades = { "good", "warn", "bad" } },
+    durability = { max = 100, at = { 0, 30, DURABILITY_WARN, 100 }, grades = { "bad", "warn", "good" } },
 }
 function PR.GradeScale(kind)
     local s = scales[kind]
-    if kind == "wear" then s.at[3] = PR.WearRedLimit() end
+    if kind == "durability" then        -- a minimum above 50 closes the yellow band rather than turning it around
+        local min = PR.DurabilityMin()
+        s.at[2], s.at[3] = min, math.max(DURABILITY_WARN, min)
+    end
     return s
 end
 -- Where a bar of this kind is full: SUPPLY_FULL food, POTIONS_FULL potions

@@ -28,7 +28,7 @@ local ROW_STATUS = PR.ROW_STATUS   -- why a row isn't here (Util.lua)
 local NOT_GIVEN = PR.NOT_GIVEN
 
 local pool = PR.ModelPool()
-local L, Add, Bar, Look, Grp, One, Reuse = pool.L, pool.Add, pool.Bar, pool.Look, pool.Grp, pool.One, pool.Reuse
+local L, Add, Bar, Look, Grp, Reuse = pool.L, pool.Add, pool.Bar, pool.Look, pool.Grp, pool.Reuse
 
 local function Status(guid, item) return ROW_STATUS[PR.RowStatus(guid, item)] or "None" end
 
@@ -140,7 +140,7 @@ PR.ROW_MOTION = {
     Bags = "bar",
     ["Buff food"] = "bar", Drinks = "bar", ["Healing potions"] = "bar", ["Mana potions"] = "bar", ["Pet food"] = "bar",
     Ammo = "text", ["Soul Shard"] = "text", Ankh = "text", ["Rebirth seeds"] = "text",
-    ["Quest log"] = "bar", Condition = "bar",
+    ["Quest log"] = "bar", Durability = "bar", Fit = "bar",
 }
 -- A row's kind of motion (nil: none said, which the guard test fails); tip: the row's tooltip (a special bag's names
 -- its bag type)
@@ -441,9 +441,18 @@ function PR.DurabilityWords(d)
     return d.about and ("about " .. pct) or pct
 end
 
+-- The whole character's Durability in words (Holger, 9 Dec 2026: the percentage only, never a slot name): the most
+-- worn item's, "10%" (another player's 5% step without "about"; "less than 5%" at the lowest step), "Broken" at 0,
+-- "100%" at full durability (another player's top step too). t: PR.WearTotals' table; d: that item's durability
+function PR.DurabilityText(t, d)
+    if t.lowDur <= 0 then return "Broken" end
+    if d and d.about == "less" then return "less than 5%" end
+    if d and d.about == "more" then return "100%" end
+    return PR.Percent(t.lowDur, 100) .. "%"
+end
+
 -- An item's durability in its tooltip: red below the durability rule's minimum (30% unless the leader set another),
 -- yellow below 50%, green (the "durability" grade).
-local function DurabilityMin() return PR.DurabilityMin() end
 local Levels
 -- The game's item quality colours, Poor to Heirloom (ITEM_QUALITY_COLORS)
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
@@ -462,26 +471,24 @@ local function ItemName(guid, s)
     return q and ("|cff" .. q .. name .. "|r") or name
 end
 
--- Wear & tear: the model is Wear.lua's (PR.SlotWear: every slot's and the whole character's, worked out once per
--- change). The panel only draws it. Where its colours bend: the wear grade's edges (Grades.lua), read, never
--- copied (review F10): without colours (no PR.Grade) the strip keeps its shape and is light gun metal.
-local WEAR_YELLOW = PR.WEAR_WARN
-local function RedLimit() return PR.WearRedLimit() end
+-- Durability and Fit: the model is Wear.lua's (PR.SlotWear: every slot's and the whole character's, worked out once
+-- per change). The panel only draws it. Where its colours bend: the grades' edges (Grades.lua), read, never copied
+-- (review F10): without colours (no PR.Grade) the strips keep their shape and are light gun metal.
 local NO_WEAR = {}               -- a slot the model has nothing on (no equipment row)
 local function SlotWear(guid, slot)
     local t = PR.SlotWear(guid)
     return t and t.slots[slot]
 end
--- Wear & tear's colour: green up to 50%, yellow up to the red limit, red above (the "wear" grade)
-local function WearColor(w, red) return BarColor("wear", w, red) end
+-- Fit's colour: green down to 50%, yellow down to 30%, red below (the "wear" grade)
+local function WearColor(w) return BarColor("wear", w) end
 -- the same grade as words in a tooltip: the text colours (Holger, 8 Dec 2026: the bars' colours went darker for the
 -- flat fills, too dark for words; the panel's rule, text green, orange, red)
-local function WearText(w, red) return TextColor("wear", w, red) or WHITE_TEXT end
+local function WearText(w) return TextColor("wear", w) or WHITE_TEXT end
 -- Age in the game world's words (Holger's pick A, 4 Dec 2026), one per band of the scale: New up to a quarter of the age
--- limit (green), Worn up to half (yellow), Old beyond (red). a: age's share of wear & tear (PR.AgeWear). nil without
+-- limit (green), Worn up to half (yellow), Old beyond (red). a: age's share of Fit's wear (PR.AgeWear). nil without
 -- grades.
 local AGE_WORD = { good = "New", warn = "Worn", bad = "Old" }
-function PR.AgeWord(a, red) return AGE_WORD[Grade("wear", a, red)] end
+function PR.AgeWord(a) return AGE_WORD[Grade("wear", a)] end
 -- Levels as the tooltip writes them: whole, or with one decimal ("11.5 levels"); bare for the scale's inner ticks
 Levels = function(n, bare)
     local t = math.abs(n - math.floor(n + 0.5)) < 0.05 and ("%d"):format(math.floor(n + 0.5)) or ("%.1f"):format(n)
@@ -495,96 +502,83 @@ local function Whole(w)
     local n = math.ceil(w - PR.WEAR_EPSILON)
     return n > 0 and n or 0
 end
--- What is left of an item, or of the whole character, as every bar and tooltip shows wear & tear: 100% minus it, 100%
--- new, 0% worn out ("76%"; Holger, 4 Dec 2026: no "left", the number always reads 100% good, 0% bad)
+-- What is left of an item's Fit, or of the whole character's, as every bar and tooltip shows it: 100% minus its wear,
+-- 100% new, 0% worn out ("76%"; Holger, 4 Dec 2026: no "left", the number always reads 100% good, 0% bad)
 local leftText = {}
 local function Left(w)
     local n = 100 - Whole(w)
     leftText[n] = leftText[n] or (n .. "%")
     return n, leftText[n]
 end
-local WEAR_TIP = "wear"                -- what the total's row hands its tooltip
--- An item's Condition in words: what is left, "64%"; another player's durability is a 5% step (Holger, 6 Dec 2026, his
--- pick C), so where durability decides it, its words: "about 10%", "less than 5%"
-local function ConditionWords(item, wear, a, w)
-    local d = item and item.durability
-    if d and d.about and w and (not a or w >= a) then return PR.DurabilityWords(d) end
-    return select(2, Left(wear))
-end
+-- What the two rows hand their tooltips (Holger, 9 Dec 2026: Condition split into Durability and Fit)
+local EQUIP_TIP = { durability = { equip = "durability" }, fit = { equip = "fit" } }
 
--- The wear strip (review PR 4, 5 Dec 2026: one drawer for both, which had their own copies), drawn on a tooltip overlay
--- (PR.TooltipOverlay) by an item's tooltip and by Condition's: what is left, worn out on the left in red to new on the
--- right in green, like every wear & tear bar (Holger, 3 Dec 2026: "less is more wear and red"), 230 px from x 62. Its
--- age bands named with the Age line's words, Old, Worn, New, each in its band's colour (Holger's pick C, 5 Dec 2026:
--- the item tooltip said levels, "17.4 / 8.7 / 4.3 / 0 levels", the Condition strip fractions, "limit / 1/2 limit /
--- 1/4 limit / 0 levels"); durability's ticks below it (0%, the rule's minimum, 50%, 100%); "Age" and "Durability" on
--- the left. Without grades the strip is grey and the words are the font's grey.
-local STRIP_H, STRIP_X, STRIP_W = 6, 62, 230
-local function SX(w) return STRIP_X + (100 - math.min(100, w)) * STRIP_W / 100 end   -- w: wear & tear; 0 on the right
-local BAND_GRADES = { "good", "warn", "bad" }      -- the wear scale's bands, low wear first
-local TICK_POINT = { "TOPRIGHT", "TOP", "TOP", "TOPLEFT" }
--- top: the strip's top; o: where its words go: wordsY and wordsPoint (the age words), ticksY (durability's ticks' top;
--- nil: an item without durability, no ticks and no Durability label), ageY, durY and labelPoint (the two labels)
-local function WearStrip(f, top, o)
-    local sc = Scale("wear")
-    local at = sc and sc.at or { 0, WEAR_YELLOW, RedLimit(), 100 }
-    local grades = sc and sc.grades or BAND_GRADES
-    for i = 1, 3 do
-        f.Rect(SX(at[i + 1]), top, SX(at[i]) - SX(at[i + 1]), STRIP_H, sc and sc.colors[i] or NEUTRAL, "ARTWORK")
-        f.Text("GameFontDisableSmall", (SX(at[i]) + SX(at[i + 1])) / 2, o.wordsY, AGE_WORD[grades[i]], o.wordsPoint, nil,
-               sc and TEXT_COLOR[grades[i]] or nil)
-    end
-    f.Text("GameFontHighlightSmall", 0, o.ageY, "Age", o.labelPoint)
-    if o.ticksY then
-        local min = DurabilityMin() .. "%"
-        local ticks = { "100%", "50%", min, "0%" }
-        for i = 1, 4 do f.Text("GameFontDisableSmall", SX(at[i]), o.ticksY, ticks[i], TICK_POINT[i]) end
-        f.Text("GameFontHighlightSmall", 0, o.durY, "Durability", o.labelPoint)
-    end
-end
-
--- The scale at the bottom of an item's tooltip: the wear strip, a white mark above it at the item's age and one below
--- it at its durability; an item without durability (a ring, an idol): age only
-local SCALE_W, SCALE_H, SCALE_LINES = 300, 46, 4
--- age only (no durability labels under the strip): 28 px, two empty lines (Holger, 8 Dec 2026: the tooltip ended 36 px below
--- its last line with the four lines the durability labels need)
-local SCALE_TOP = -20
-local SCALE_WORDS = { wordsY = SCALE_TOP + 2, wordsPoint = "BOTTOM", ticksY = SCALE_TOP - STRIP_H - 2, ageY = -9,
-                      durY = -37, labelPoint = "LEFT" }
-local SCALE_AGE_ONLY = { wordsY = SCALE_TOP + 2, wordsPoint = "BOTTOM", ageY = -9, labelPoint = "LEFT" }
+-- A strip of what is left, 0% on the left in red to 100% on the right in green (Holger, 3 Dec 2026: "less is more wear
+-- and red"), drawn on a tooltip overlay (PR.TooltipOverlay) by an item's tooltip, the Durability and the Fit tooltip;
+-- its bands named, each in its band's colour: Fit's Old, Worn, New (Holger's pick C, 5 Dec 2026), Durability's Repair,
+-- Worn, Fine (Holger, 9 Dec 2026). The bands' edges are the grade's (PR.GradeScale: Fit's "wear", Durability's
+-- "durability"). A white mark at the value, what is left. Without grades the strip is grey and the words the font's grey.
+local STRIP_H, STRIP_X, STRIP_W = 6, 8, 284
+local STRIP = {
+    -- kind: the grade scale; names: low first; left: the bands' edges in percent left, low first, from the scale's
+    fit = { kind = "wear", names = { "Old", "Worn", "New" } },
+    durability = { kind = "durability", names = { "Repair", "Worn", "Fine" } },
+}
+local function SX(left) return STRIP_X + math.max(0, math.min(100, left)) * STRIP_W / 100 end
 local MARK = { 1, 1, 1 }
+local SCALE_W, SCALE_TOP = 300, -20
+-- f: the overlay; which: STRIP's; value: what is left, in percent, or nil for no mark
+local function PercentStrip(f, which, value)
+    local st = STRIP[which]
+    local sc = Scale(st.kind)
+    local at = sc and sc.at or (which == "fit" and { 0, PR.WEAR_WARN, PR.WEAR_RED, 100 } or { 0, 30, 50, 100 })
+    -- in percent left, low first: the wear scale counts wear (good first), the durability scale percent left
+    local edges = {}
+    for i = 1, 4 do edges[i] = st.kind == "wear" and 100 - at[5 - i] or at[i] end
+    for i = 1, 3 do
+        local g = sc and (st.kind == "wear" and sc.grades[4 - i] or sc.grades[i]) or nil
+        local col = g and BAR_COLOR[g] or NEUTRAL
+        f.Rect(SX(edges[i]), SCALE_TOP, SX(edges[i + 1]) - SX(edges[i]), STRIP_H, col, "ARTWORK")
+        f.Text("GameFontDisableSmall", (SX(edges[i]) + SX(edges[i + 1])) / 2, SCALE_TOP + 2, st.names[i], "BOTTOM", nil,
+               g and TEXT_COLOR[g] or nil)
+    end
+    f.mark = value and f.Rect(SX(value) - 1, SCALE_TOP + 2, 2, STRIP_H + 4, MARK, "OVERLAY") or nil
+    f.Place(28, 2)
+end
 local scale
-local function ShowScale(a, w, noDurability)
+local function ShowScale(which, value)
     if not scale then scale = PR.TooltipOverlay(SCALE_W); PR.wearScale = scale end
-    local f = scale
-    f.Reset()
-    WearStrip(f, SCALE_TOP, noDurability and SCALE_AGE_ONLY or SCALE_WORDS)
-    f.ageMark = a and f.Rect(SX(a) - 1, SCALE_TOP - STRIP_H + 11, 2, 9, MARK, "OVERLAY") or nil
-    f.durMark = w and f.Rect(SX(w) - 1, SCALE_TOP - 2, 2, 9, MARK, "OVERLAY") or nil
-    if noDurability then f.Place(28, 2) else f.Place(SCALE_H, SCALE_LINES) end
+    scale.Reset()
+    PercentStrip(scale, which, value)
 end
 local CHILD = "    "                   -- the indent of a row that is part of the one above it
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
--- An upgrade only some of the player's Pawn scales find (Holger, 8 Dec 2026): named, but no part of Condition
+-- An upgrade only some of the player's Pawn scales find (Holger, 8 Dec 2026): named, but no part of Fit
 PR.UPGRADE_SOME_TEXT = "Pawn: an upgrade for %d of %d scales is in the bags"
--- Condition's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear)
+-- Fit's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear)
 PR.PAWN_WORDS = "%d%% better in the bags"
 PR.SHIFT_TEXT = "Shift: how it is worked out"
 -- A hint (Click, Shift): grey, never the green that means good on the rest of the panel (Holger, 8 Dec 2026)
 PR.HINT_COLOR = { 0.75, 0.75, 0.75 }
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
-PR.AGE_ONLY_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Age wears faster at higher "
-    .. "levels; better items last longer."
--- a relic's (Wear.lua: slower age, no further than Worn without a better one in the bags; Holger, 8 Dec 2026)
-PR.RELIC_TEXT = "Condition is what age leaves: the levels the item is behind its wearer. Relics age at a third of the "
+-- What an item's tooltip says Durability and Fit are, in grey (Holger, 9 Dec 2026): an item with durability; one
+-- without (a ring, a trinket); a relic's (Wear.lua: slower age, no further than Worn without a better one in the bags;
+-- Holger, 8 Dec 2026)
+PR.WEAR_TEXT = "Durability is durability left; Repair All Items restores it. Fit is what age and Pawn leave: the levels "
+    .. "the item is behind its wearer, or how much better an item in the bags is."
+PR.AGE_ONLY_TEXT = "Fit is what age and Pawn leave: the levels the item is behind its wearer, or how much better an item "
+    .. "in the bags is."
+PR.RELIC_TEXT = "Fit is what age leaves: the levels the item is behind its wearer. Relics age at a third of the "
     .. "speed; without a better one in the bags, a relic stays at Worn or better."
--- an item with an upgrade every Pawn scale finds (Wear.lua, PR.PawnWear; Holger, 8 Dec 2026)
-PR.PAWN_TEXT = "Condition is the lowest of durability left, what age leaves and Pawn: the bigger the upgrade in the "
-    .. "bags, the lower: above " .. PR.PAWN_WARN .. "% better it is Worn, above " .. PR.PAWN_RED .. "% Old."
-PR.WEAR_TEXT = "Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its "
-    .. "wearer). Age wears faster at higher levels; better items last longer."
+-- The Durability and the Fit row's tooltips (Holger, 9 Dec 2026)
+PR.DURABILITY_TEXT = "Durability is durability left: the most worn item's. Repair All Items at any repair vendor "
+    .. "restores every item at once."
+PR.FIT_TEXT = "Fit is how well the gear suits the player now: each item's age (levels behind its wearer) or how much "
+    .. "better a Pawn upgrade in the bags is, and empty slots at 0%."
+-- What to do about Fit, in this order (the readiness hover, Holger, 9 Dec 2026; the Fit tooltip lists Fill first)
+PR.FIT_VERBS = { "Replace", "Fill", "Equip" }
 
 -- The bars' tooltips (Holger, 3 Dec 2026): what the bar counts, item by item, then its colour scale with this player
 -- marked. The list is a row of its own (bagList, foodList), fetched only while the mouse is on the bar
@@ -623,47 +617,117 @@ local function ShowBarScale(kind, value)
 end
 
 -- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026; this layout, his pick A
--- with description 2, 7 Dec 2026): the phrase in its colour as the title, the score in the same colour, then under
--- the gold heading "Improve these" every counted check that isn't green as the panel shows it: its value in its
--- grade's colour ("Buff food  0 left"), its key as the panel's row says it, or longer where the hover has no category
--- to say it (Required AddOns, Equipment Condition). Pawn upgrades have no row: the slots the arrows are on. Last, in
--- small grey type, what Readiness is. Above or beside the window, never over its header (TreePanel.lua).
+-- with description 2, 7 Dec 2026): the phrase in its colour as the title, the score in the same colour, then every
+-- counted check that isn't green as the panel shows it: its value in its grade's colour ("Bags  1 / 36 free"), its
+-- key as the panel's row says it, or as the hover says it (labels: "Required AddOns  2 missing", "Talent points
+-- 2 unspent", "Spells to learn  2 new", "Repair All Items  10%"). Last, in small grey type, what Readiness is. Above
+-- or beside the window, never over its header (TreePanel.lua).
 -- Two groups since red came to mean not ready (Holger's pick B, 7 Dec 2026): first, under "Fix these" in red (Holger,
--- 7 Dec 2026; "Not ready because of" before), every red check (the paper doll's items as "Equipment": "Wrists 12%,
--- Legs empty"); then, under "Improve these", the orange ones.
+-- 7 Dec 2026; "Not ready because of" before), every red check; then, under "Improve these", the orange ones.
+-- By category (Holger, 9 Dec 2026): in each group the rows in the panel's order; Consumables and Equipment are headings
+-- with their rows indented, shown only when two or more of their rows are in that group; a row alone stands alone,
+-- Fit then as "Equipment Fit". Equipment says what to do: "Repair All Items  10%" (Durability), and Fit as its slots
+-- with verbs, "Replace Waist, Legs. Fill Hands. Equip Neck." (the paper doll's items and Pawn's upgrades are part of
+-- Fit's line, never lines of their own).
 local READINESS_TIP = {
     reasons = "Fix these",
     heading = "Improve these",
-    labels = { required = "Required AddOns", condition = "Equipment Condition", items = "Equipment" },
+    labels = { required = "Required AddOns", talents = "Talent points", durability = "Repair All Items", fit = "Fit" },
+    alone = { fit = "Equipment Fit" },
+    cats = { buffFood = "Consumables", drinks = "Consumables", healthPotions = "Consumables", manaPotions = "Consumables",
+             petFood = "Consumables", reagents = "Consumables", durability = "Equipment", fit = "Equipment" },
+    merged = { items = "fit", pawn = "fit" },
     about = { text = "How ready this player is for a dungeon run: 100% when every row in their details panel is green. "
         .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more.", w = 240 },
 }
 PR.READINESS_TIP = READINESS_TIP
--- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
--- without one); for Pawn upgrades the slots with an arrow
-function PR.ReadinessTipValue(guid, f, m)
-    if f.key == "items" then            -- the paper doll's red slots, as the rule names them: "Wrists 12%, Legs empty";
-        local names = {}                -- with none red, the yellow ones: "Chest 42%, Feet 38%"
-        for _, e in ipairs(PR.ProblemSlots and PR.ProblemSlots(guid, f.grade) or {}) do
-            names[#names + 1] = PR.SlotName(e.slot) .. (e.condition and (" " .. e.condition .. "%") or " empty")
-        end
-        return table.concat(names, ", ")
+READINESS_TIP.perLine = 3
+-- What to do about Fit, by verb (Rules.lua, PR.ProblemSlots: Replace, Fill, Equip), each a list of slots in the slots'
+-- order, and each verb's worst grade. grade "warn": the yellow items too. Pawn's upgrades in the bags are Equip, unless
+-- a slot already has its verb.
+function PR.FitSlots(guid, grade)
+    local by, worst, seen = { Replace = {}, Fill = {}, Equip = {} }, {}, {}
+    for _, e in ipairs(PR.ProblemSlots and PR.ProblemSlots(guid, grade) or {}) do
+        local l = by[e.verb]
+        l[#l + 1] = e.slot
+        seen[e.slot] = true
+        if worst[e.verb] ~= "bad" then worst[e.verb] = e.grade end
     end
-    if f.key == "pawn" then
-        local up, names = PR.UpgradeSlots(guid), {}
-        for slot = 1, 19 do
-            if up and up[slot] then names[#names + 1] = PR.SlotName(slot) end
+    local up = PR.UpgradeSlots(guid)
+    if up and next(up) then
+        local l = by.Equip
+        for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+            if up[slot] and not seen[slot] then l[#l + 1] = slot end
         end
-        return table.concat(names, ", ")
+        table.sort(l)
+        worst.Equip = worst.Equip or "warn"
+    end
+    return by, worst
+end
+-- The slots as lines of the tooltip, three a line, commas between: { "Waist, Legs, Wrist,", "Hands" }; verbs: the
+-- readiness hover's sentences ("Replace Waist, Legs. Fill Hands.")
+function PR.SlotLines(slots, verb, lines)
+    lines = lines or {}
+    local n = lines.n or 0
+    for i, slot in ipairs(slots) do
+        local word = (verb and i == 1 and (verb .. " ") or "") .. PR.SlotName(slot)
+            .. (i < #slots and "," or (verb and "." or ""))
+        if n % READINESS_TIP.perLine == 0 then lines[#lines + 1] = word
+        else lines[#lines] = lines[#lines] .. " " .. word end
+        n = n + 1
+    end
+    lines.n = n
+    return lines
+end
+-- The readiness hover's Fit line: each verb's sentence, in PR.FIT_VERBS' order, three slots a line; nil with none
+function PR.FitAdvice(guid, grade)
+    local by = PR.FitSlots(guid, grade)
+    local lines = {}
+    for _, verb in ipairs(PR.FIT_VERBS) do PR.SlotLines(by[verb], verb, lines) end
+    lines.n = nil
+    return lines[1] and lines or nil
+end
+-- A failing check's value: the one the panel shows on the row with its key, from the model it drew last (nil
+-- without one), as the hover says it: Required AddOns how many are missing, Spells to learn how many are new; Fit
+-- (with the paper doll's items and Pawn's upgrades) what to do. Returns the value's lines.
+local row1 = {}
+function PR.ReadinessTipValue(guid, f, m)
+    if f.key == "fit" or READINESS_TIP.merged[f.key] then
+        local advice = PR.FitAdvice(guid, f.grade == "bad" and "bad" or "warn")
+        if advice then return advice end
+        f = { key = "fit", check = PR.Check and PR.Check("fit") or f.check }
     end
     local key = PR.CheckKey(guid, f.check)
     m = m or PR.detailsPanel and PR.detailsPanel.model
     for _, grp in ipairs(m and m.groups or {}) do
         for _, e in ipairs(grp.rows or {}) do
-            if e[1] == key then return e[2] end
+            if e[1] == key then
+                local text = e[2]
+                if f.key == "required" and e[3] and e[4] then text = (e[4] - e[3]) .. " missing"
+                elseif f.key == "spells" then text = (text or ""):match("(%d+ new)") or text end
+                row1[1] = text
+                return row1
+            end
         end
     end
     return nil
+end
+-- The hover's entries for a player's failing checks, in the panel's order: { id, grade } with the paper doll's items
+-- and Pawn's upgrades folded into Fit's (the worst grade of the three)
+function READINESS_TIP.Entries(fails)
+    local out, at = {}, {}
+    for _, f in ipairs(fails or {}) do
+        local id = READINESS_TIP.merged[f.key] or f.key
+        local e = at[id]
+        if not e then
+            e = { key = id, check = f.check, grade = f.grade }
+            out[#out + 1] = e
+            at[id] = e
+        elseif f.grade == "bad" then
+            e.grade = "bad"
+        end
+    end
+    return out
 end
 -- The explanation's line in the game's small tooltip font, the tooltip at least about.w wide so it wraps into a few
 -- lines, not a column; both go back when the tooltip is cleared or hidden, as the game reuses its lines for every
@@ -680,7 +744,6 @@ if GameTooltip and GameTooltip.HookScript then
 end
 READINESS_TIP.groups = { { key = "reasons", red = true }, { key = "heading", red = false } }
 READINESS_TIP.gold = { 1, 0.82, 0 }
-READINESS_TIP.perLine = 3
 -- The rows' values for the tooltip: the model the panel drew when it shows this player; otherwise (the minimap
 -- button's hover, the panel closed or on someone else) one built now, and the panel's own put back as it was, as the
 -- model is one pooled table
@@ -706,27 +769,35 @@ local function ReadinessTooltip(guid, named)
     local fails = PR.ReadinessFails(guid)
     local m = fails and fails[1] and READINESS_TIP.Model(guid)
     -- the reasons (red) first, then what only lowers the score (orange)
+    local entries = READINESS_TIP.Entries(fails)
     for _, group in ipairs(READINESS_TIP.groups) do
-        local headed = false
-        for _, f in ipairs(fails or {}) do
-            if (f.grade == "bad") == group.red then
+        local headed, inCat = false, {}
+        for _, e in ipairs(entries) do
+            local cat = READINESS_TIP.cats[e.key]
+            if cat and (e.grade == "bad") == group.red then inCat[cat] = (inCat[cat] or 0) + 1 end
+        end
+        local catShown = {}
+        for _, e in ipairs(entries) do
+            if (e.grade == "bad") == group.red then
                 if not headed then
                     T:AddLine(" ")
                     local hc = group.red and PR.GRADE_TEXT.bad or READINESS_TIP.gold
                     T:AddLine(READINESS_TIP[group.key], hc[1], hc[2], hc[3])
                     headed = true
                 end
-                local fc = PR.GRADE_TEXT[f.grade]
-                local label = READINESS_TIP.labels[f.key] or PR.CheckKey(guid, f.check)
-                -- a long value (the paper doll's slots) goes on over the next lines, three names to a line
-                local parts, n = {}, 0
-                for part in ((PR.ReadinessTipValue(guid, f, m) or "") .. ", "):gmatch("(.-), ") do
-                    n = n + 1
-                    local at = math.ceil(n / READINESS_TIP.perLine)
-                    parts[at] = parts[at] and (parts[at] .. ", " .. part) or part
+                local cat = READINESS_TIP.cats[e.key]
+                local under = cat and inCat[cat] > 1
+                if under and not catShown[cat] then
+                    T:AddLine(cat, 1, 1, 1)
+                    catShown[cat] = true
                 end
-                for i, text in ipairs(parts[1] and parts or { "" }) do
-                    T:AddDoubleLine(i == 1 and label or " ", text, 1, 1, 1, fc[1], fc[2], fc[3])
+                local fc = PR.GRADE_TEXT[e.grade]
+                local label = (not under and READINESS_TIP.alone[e.key]) or READINESS_TIP.labels[e.key]
+                    or PR.CheckKey(guid, e.check)
+                -- a long value (Fit's slots) goes on over the next lines, three slots to a line
+                local value = PR.ReadinessTipValue(guid, e, m)
+                for i, text in ipairs(value and value[1] and value or { "" }) do
+                    T:AddDoubleLine(i == 1 and ((under and CHILD or "") .. label) or " ", text, 1, 1, 1, fc[1], fc[2], fc[3])
                 end
             end
         end
@@ -740,6 +811,71 @@ local function ReadinessTooltip(guid, named)
     end
     if T.SetMinimumWidth then T:SetMinimumWidth(ABOUT.w); ABOUT.widened = true end
 end
+
+-- The repair hammer (Holger, 9 Dec 2026, variant C): on an item below 50% durability, orange, red below the durability
+-- minimum (the "durability" grade): the grade, or nil for none. dur: the item's durability left in percent
+function EQUIP_TIP.Hammer(dur)
+    if not dur then return nil end
+    local g = Grade("durability", dur, 100)
+    return (g == "bad" or g == "warn") and g or nil
+end
+-- The Durability row's tooltip (Holger, 9 Dec 2026): "Durability" in grey; every item with durability, lowest first,
+-- "Feet  about 10%" in its grade's colour; what Durability is in grey; the scale, Repair, Worn, Fine, marked at the
+-- value. The Fit row's: "Fit  27%" as the title line; Fill, Replace, Equip each with its slots (three a line) or "None"
+-- in grey; what Fit is in grey; "Shift: how it is worked out", the charts with Shift held.
+local durList = {}
+function EQUIP_TIP.Show(which, guid)
+    local T = GameTooltip
+    if PR.wearCharts then PR.wearCharts:Hide() end
+    local t, gear, sw = PR.WearTotals(guid), PR.Gear(guid), PR.SlotWear(guid)
+    if not (t and gear and gear.known and sw) then return end
+    if which == "durability" then
+        T:SetText("Durability", 0.6, 0.6, 0.6)
+        for k = #durList, 1, -1 do durList[k] = nil end
+        for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+            if sw.slots[slot].dur then durList[#durList + 1] = slot end
+        end
+        table.sort(durList, function(x, y)
+            local a, b = sw.slots[x].dur, sw.slots[y].dur
+            if a ~= b then return a < b end
+            return x < y
+        end)
+        for _, slot in ipairs(durList) do
+            local d = gear.slots[slot].durability
+            local c = TextColor("durability", d[1], d[2]) or WHITE_TEXT
+            T:AddDoubleLine(PR.SlotName(slot), PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
+        end
+        if not durList[1] then T:AddLine(t.durNone and "None" or "Unknown", 0.6, 0.6, 0.6) end
+        T:AddLine(" ")
+        T:AddLine(PR.DURABILITY_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+        if t.lowDur then ShowScale("durability", t.lowDur) end
+        return
+    end
+    if not t.wear then return end
+    local c = CheckText(guid, "fit") or WHITE_TEXT
+    T:AddDoubleLine("Fit", select(2, Left(t.wear)), 1, 1, 1, c[1], c[2], c[3])
+    T:AddLine(" ")
+    local by, worst = PR.FitSlots(guid, "warn")
+    local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
+    for _, verb in ipairs(EQUIP_TIP.FIT_ORDER) do
+        local lines = PR.SlotLines(by[verb])
+        if lines[1] then
+            local g = worst[verb]
+            if g == "bad" and not itemsRed then g = "warn" end
+            local vc = TEXT_COLOR[g] or WHITE_TEXT
+            for i, text in ipairs(lines) do
+                T:AddDoubleLine(i == 1 and verb or " ", text, 1, 1, 1, vc[1], vc[2], vc[3])
+            end
+        else
+            T:AddDoubleLine(verb, "None", 1, 1, 1, 0.6, 0.6, 0.6)
+        end
+    end
+    T:AddLine(" ")
+    T:AddLine(PR.FIT_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+    if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
+    T:AddLine(PR.SHIFT_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
+end
+EQUIP_TIP.FIT_ORDER = { "Fill", "Replace", "Equip" }
 
 local GREY = 0.5
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
@@ -1121,7 +1257,9 @@ end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
 function PR.DetailsTipStamp(tip, guid)
     if tip == READINESS_TIP then return PR.Readiness(guid), PR.ReadinessStamp and PR.ReadinessStamp(guid) end
-    if tip == WEAR_TIP then return "shift", IsShiftKeyDown and IsShiftKeyDown() or false end
+    if type(tip) == "table" and tip.equip then
+        return PR.PlayerStamp(guid), tip.equip == "fit" and IsShiftKeyDown and IsShiftKeyDown() or false
+    end
     if tip == REQUIRED_TIP then
         return PR.RowFp(guid, "addons"), PR.requiredStamp
     end
@@ -1159,12 +1297,13 @@ function PR.DetailsTabTipStamp(guid)
 end
 
 -- What the tooltip checks compare a tooltip with its row by (TooltipChecks.lua): readiness, addons, perf, bags, counts
--- (food, drinks, potions) or slot; nil for one they don't read (talents, spells, weapons, quests, Condition)
+-- (food, drinks, potions), slot, durability or fit; nil for one they don't read (talents, spells, weapons, quests)
 function PR.DetailsTipKind(tip)
     if tip == READINESS_TIP then return "readiness" end
     if tip == REQUIRED_TIP then return "addons" end
     if type(tip) ~= "table" then return nil end
     if tip.head then return tip.head end           -- "experience", "hearthstone", "mail" (Header.lua)
+    if tip.equip then return tip.equip end         -- "durability", "fit"
     if tip.perf then return "perf" end
     if tip.item == "bagList" then return "bags" end
     if tip.item == "foodList" then return "counts" end
@@ -1172,8 +1311,8 @@ function PR.DetailsTipKind(tip)
 end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
--- in its quality colour, the item level, then Condition with Durability and Age under it, each in its colour, what
--- condition is in grey, then the scale. host: the window the row is on (the party panel's rows have the same
+-- in its quality colour, the item level, then Durability, Fit with Age and Pawn under it, each in its colour, what
+-- they are in grey, then Fit's scale. host: the window the row is on (the party panel's rows have the same
 -- tooltips; the details panel when not given), for the click hints of the rows that open the bag and talent windows.
 function PR.DetailsTooltip(tip, guid, host)
     local T = GameTooltip
@@ -1189,6 +1328,7 @@ function PR.DetailsTooltip(tip, guid, host)
     if tip == WEAPON_TIP then WeaponTooltip(guid); return end
     if tip == READINESS_TIP then ReadinessTooltip(guid); return end
     if type(tip) == "table" and tip.item then BarTooltip(tip, guid, host); return end
+    if type(tip) == "table" and tip.equip then EQUIP_TIP.Show(tip.equip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
         T:SetText(s.name, 0.6, 0.6, 0.6)
@@ -1199,22 +1339,24 @@ function PR.DetailsTooltip(tip, guid, host)
             T:AddLine(PR.UPGRADE_SOME_TEXT:format(up.agree[s.slot] or 1, up.scales or 1), 0.25, 0.9, 0.25)
         end
         local sw = SlotWear(guid, s.slot) or NO_WEAR
-        local age, wear, a, w = sw.age, sw.wear, sw.a, sw.w
-        -- one block (Holger, 4 Dec 2026): Condition, then Durability and Age indented under it, an empty line before and
-        -- after; then the explanation in grey; then the scale
+        local age, wear, a = sw.age, sw.wear, sw.a
+        -- Durability, then Fit with Age and Pawn indented under it (Holger, 9 Dec 2026), an empty line before and
+        -- after; then the explanation in grey; then Fit's scale. The hammer before Durability while the slot has one
         T:AddLine(" ")
-        if wear then
-            local c = WearText(wear)
-            T:AddDoubleLine("Condition", ConditionWords(s, wear, a, w), 1, 1, 1, c[1], c[2], c[3])
-        else
-            T:AddDoubleLine("Condition", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
-        end
-        -- an item without durability (d nil: a ring, an idol) is judged by age alone, so it has no Durability row
+        -- an item without durability (d nil: a ring, an idol) has no Durability line
         if d then
             local c = TextColor("durability", d[1], d[2]) or WHITE_TEXT
-            T:AddDoubleLine(CHILD .. "Durability", PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
+            local hammer = EQUIP_TIP.Hammer(sw.dur)
+            T:AddDoubleLine((hammer and ("|T" .. PR.REPAIR_ICON .. ":14|t ") or "") .. "Durability",
+                            PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
         elseif d == false then
-            T:AddDoubleLine(CHILD .. "Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+            T:AddDoubleLine("Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+        end
+        if wear then
+            local c = WearText(wear)
+            T:AddDoubleLine("Fit", select(2, Left(wear)), 1, 1, 1, c[1], c[2], c[3])
+        else
+            T:AddDoubleLine("Fit", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end
         if age then
             local c = WearText(a)
@@ -1227,37 +1369,9 @@ function PR.DetailsTooltip(tip, guid, host)
             T:AddDoubleLine(CHILD .. "Pawn", PR.PAWN_WORDS:format(sw.pct), 1, 1, 1, c[1], c[2], c[3])
         end
         T:AddLine(" ")
-        local text = sw.p and PR.PAWN_TEXT or sw.relic and d == nil and PR.RELIC_TEXT or d == nil and PR.AGE_ONLY_TEXT or PR.WEAR_TEXT
+        local text = d ~= nil and PR.WEAR_TEXT or sw.relic and not sw.p and PR.RELIC_TEXT or PR.AGE_ONLY_TEXT
         T:AddLine(text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-        ShowScale(a, w, d == nil)
-        return
-    end
-    if tip == WEAR_TIP then                -- the whole character's wear & tear
-        if PR.wearCharts then PR.wearCharts:Hide() end
-        if PR.wearBar then PR.wearBar:Hide() end
-        local total, slot, worst, reds, n, empty = PR.TotalWear(guid)
-        if not total then return end
-        local red = RedLimit()
-        T:SetText("Equipment", 0.6, 0.6, 0.6)
-        local c = WearText(total, red)
-        T:AddDoubleLine("Condition", select(2, Left(total)), 1, 1, 1, c[1], c[2], c[3])
-        if worst then
-            local wc = WearText(worst, red)
-            local ws = (PR.SlotWear(guid) or NO_WEAR).slots
-            ws = ws and ws[slot] or NO_WEAR
-            T:AddDoubleLine("Worst item", ("%s %s%s|r"):format(ItemName(guid, PR.Gear(guid).slots[slot]),
-                ("|cff%02x%02x%02x"):format(wc[1] * 255, wc[2] * 255, wc[3] * 255),
-                ConditionWords(ws.item, worst, ws.a, ws.w)), 1, 1, 1, 1, 1, 1)
-        else
-            T:AddDoubleLine("Worst item", "None", 1, 1, 1, 0.6, 0.6, 0.6)
-        end
-        local rc = TextColor("problems", reds) or WHITE_TEXT
-        T:AddDoubleLine("Items in red", reds > 0 and ("%d of %d"):format(reds, n) or "None", 1, 1, 1, rc[1], rc[2], rc[3])
-        local ec = TextColor("problems", empty) or WHITE_TEXT
-        T:AddDoubleLine("Empty slots", empty > 0 and tostring(empty) or "None", 1, 1, 1, ec[1], ec[2], ec[3])
-        if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
-        T:AddLine(PR.SHIFT_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
-        PR.ShowWearBar(guid, slot)
+        ShowScale("fit", wear and (100 - Whole(wear)) or nil)
         return
     end
     if type(tip) == "number" then          -- an empty slot
@@ -1266,8 +1380,8 @@ function PR.DetailsTooltip(tip, guid, host)
         if sw.fill then                             -- counts as an item at 0%
             local o = TextColor("later") or WHITE_TEXT
             T:AddLine("Not equipped", o[1], o[2], o[3])
-            local c = WearText(100, RedLimit())
-            T:AddDoubleLine("Condition", "0%", 1, 1, 1, c[1], c[2], c[3])
+            local c = WearText(100)
+            T:AddDoubleLine("Fit", "0%", 1, 1, 1, c[1], c[2], c[3])
         else
             local can = sw.unusable
             if can then       -- Holger's pick B: what they could learn for it, or that their class has none
@@ -1303,12 +1417,11 @@ local function DollRow(rows, guid, row)
     local e = pool.Doll(rows)
     local items, level = PR.Get(guid, "game.items"), PR.GameState(guid).level
     local upgrades = PR.UpgradeSlots(guid)
-    local red = RedLimit()
     local sw = PR.SlotWear(guid)
     -- red only while the items check is red (Checks.lua: red means not ready; its rule switched off, orange)
     local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
     local function SlotColor(w, weight)
-        local c = WearColor(w, red)
+        local c = WearColor(w)
         if c == RED and not (itemsRed and weight > 0) then return YELLOW end
         return c
     end
@@ -1320,8 +1433,10 @@ local function DollRow(rows, guid, row)
             local it = s.itemID and items and items[s.itemID]
             local icon = it and it.icon or UNKNOWN_ICON
             local q = it and it.quality
+            -- the bar: the item's Fit (Holger, 9 Dec 2026); the hammer: its durability below 50%
             pool.Cell(e, slot, icon, q and q >= 1 and QUALITY_RGB[q] or nil, nil, nil, false, false, s,
-                      wear and (100 - wear) / 100, wear and SlotColor(wear, ws.weight or 0), upgrades and upgrades[slot])
+                      wear and (100 - wear) / 100, wear and SlotColor(wear, ws.weight or 0), upgrades and upgrades[slot],
+                      EQUIP_TIP.Hammer(ws.dur))
         else
             local first = FIRST_LEVEL[slot]
             local later = first and level and level < first
@@ -1339,10 +1454,12 @@ local function DollRow(rows, guid, row)
     end
 end
 
--- The whole character's wear & tear with Shift held (Holger, 3 Dec 2026: "all of the explainer in the tooltip on
--- shift", then only its two charts): side by side, what age leaves of an item (its curve, worn out at the bottom in red
--- like every wear & tear bar, durability's straight line, a dot per item of this player's in its quality colour) and
--- the age limit by level per rarity, marked at the player's level. Laid over empty lines like the item scale.
+-- The Fit tooltip with Shift held (Holger, 3 Dec 2026: "all of the explainer in the tooltip on shift", then only its
+-- two charts; Fit's since 9 Dec 2026, durability's line gone): side by side, what age and Pawn leave of an item (one
+-- curve, worn out at the bottom in red like every Fit bar, read on two lanes below it: the age limit's fractions and
+-- how much better Pawn's upgrade is; a dot per item of this player's at its age in its quality colour, a green-edged
+-- one at its Pawn upgrade) and the age limit by level per rarity, marked at the player's level. Laid over empty lines
+-- like the item scale.
 local CHART_COL_W, CHART_GAP, PLOT_H, LIMIT_PLOT_W = 230, 20, 110, 100
 local CHARTS_W = 2 * CHART_COL_W + CHART_GAP
 local RARITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
@@ -1355,19 +1472,29 @@ local function ChartsFrame()
 end
 local CHART_NOTE = { 0.6, 0.6, 0.6 }
 local GRID, AXIS, DOT_EDGE = { 1, 1, 1, 0.15 }, { 0.75, 0.75, 0.75 }, { 0, 0, 0 }
-local DUR_LINE = { 0.6, 0.67, 0.73 }
+local PAWN_EDGE = { 0.25, 0.9, 0.25 }
 local function Fraction(n)
     if n == 0.25 then return "1/4 limit" elseif n == 0.5 then return "1/2 limit" elseif n == 1 then return "limit" end
     return "0"
 end
--- The items the total counts with a known age: { age, limit, share, quality }; only while the tooltip is built
+-- Where Pawn's percent sits on the age limit's lane: 5% at a quarter, 10% at half, 20% at the limit (PR.PawnWear's bends)
+local function PawnX(pct)
+    if pct <= PR.PAWN_WARN then return pct / PR.PAWN_WARN * 0.25 end
+    if pct <= PR.PAWN_RED then return 0.25 + (pct - PR.PAWN_WARN) / (PR.PAWN_RED - PR.PAWN_WARN) * 0.25 end
+    return math.min(1, 0.5 + (pct - PR.PAWN_RED) / (PR.PAWN_MAX - PR.PAWN_RED) * 0.5)
+end
+-- The items Fit counts with a known age: { x, share, quality, pawn }, and a second dot for each with a Pawn share;
+-- only while the tooltip is built
 local function AgedItems(guid)
     local sw, out = PR.SlotWear(guid), {}
     if not sw then return out end
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local it = sw.slots[slot]
         if it.item and it.weight > 0 and it.age then
-            out[#out + 1] = { age = it.age, limit = it.limit, share = it.a, quality = it.quality }
+            out[#out + 1] = { x = math.min(1, it.age / it.limit), share = it.a, quality = it.quality }
+        end
+        if it.item and it.weight > 0 and it.p then
+            out[#out + 1] = { x = PawnX(it.pct), share = it.p, quality = it.quality, pawn = true }
         end
     end
     return out
@@ -1375,13 +1502,14 @@ end
 function PR.ShowWearCharts(guid)
     local f = ChartsFrame()
     f.Reset()
-    local red, level = RedLimit(), PR.GameState(guid).level
+    local red, level, WEAR_YELLOW = PR.WEAR_RED, PR.GameState(guid).level, PR.WEAR_WARN
     -- Left: what age leaves of an item
     local head = 0
-    f.Text("GameFontNormal", 0, head, "Age share")
-    local t1 = f.Text("GameFontHighlightSmall", 0, head - 16, ("What age leaves of an item: %d%% at a quarter of its "
-        .. "age limit, %d%% (the durability minimum) at half, %d%% from the limit on. Durability lost counts straight.")
-        :format(100 - WEAR_YELLOW, 100 - red, 100 - PR.AgeWearMax(red)), "TOPLEFT", CHART_COL_W, CHART_NOTE)
+    f.Text("GameFontNormal", 0, head, "Age and Pawn")
+    local t1 = f.Text("GameFontHighlightSmall", 0, head - 16, ("What age or Pawn leaves of an item's Fit: %d%% at a "
+        .. "quarter of its age limit or %d%% better in the bags, %d%% at half or %d%% better, %d%% from the limit or "
+        .. "%d%% better on. The lower one counts."):format(100 - WEAR_YELLOW, PR.PAWN_WARN, 100 - red, PR.PAWN_RED,
+        100 - PR.AgeWearMax(red), PR.PAWN_MAX), "TOPLEFT", CHART_COL_W, CHART_NOTE)
     -- Right: the age limit by level, per rarity
     local rx = CHART_COL_W + CHART_GAP
     f.Text("GameFontNormal", rx, head, level and ("Age limit at level %d"):format(level) or "Age limit")
@@ -1402,25 +1530,23 @@ function PR.ShowWearCharts(guid)
         f.Line(lx, LY(v), lx + lw, LY(v), GRID, 1)
         f.Text("GameFontDisableSmall", lx - 3, LY(v) + 5, v .. "%", "TOPRIGHT")
     end
+    local PAWN_TICK = { [0] = "0%", [0.25] = PR.PAWN_WARN .. "%", [0.5] = PR.PAWN_RED .. "%", [1] = PR.PAWN_MAX .. "% better" }
     for _, x in ipairs({ 0, 0.25, 0.5, 1 }) do
+        local point = x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP"
         f.Line(LX(x), top, LX(x), LY(0), GRID, 1)
-        f.Text("GameFontDisableSmall", LX(x), LY(0) - 3, Fraction(x), x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP")
+        f.Text("GameFontDisableSmall", LX(x), LY(0) - 3, Fraction(x), point)
+        f.Text("GameFontDisableSmall", LX(x), LY(0) - 15, PAWN_TICK[x], point, nil, PAWN_EDGE)
     end
-    for i = 0, 9 do                                   -- durability: straight, dashed
-        local a, b = i / 10, i / 10 + 0.05
-        f.Line(LX(a), LY(100 - a * 100), LX(b), LY(100 - b * 100), DUR_LINE, 1.5)
-    end
-    f.Text("GameFontDisableSmall", LX(0.66), LY(38), "Durability", "BOTTOMLEFT", nil, DUR_LINE)
     local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 100 - PR.AgeWearMax(red) } }
     local GOLD = { 1, 0.82, 0 }
     for i = 1, 3 do
         f.Line(LX(curve[i][1]), LY(curve[i][2]), LX(curve[i + 1][1]), LY(curve[i + 1][2]), GOLD, 2.5)
     end
-    f.Text("GameFontNormalSmall", LX(0.74), LY(10), "Age", "TOPRIGHT")
+    f.Text("GameFontNormalSmall", LX(0.74), LY(10), "Age, Pawn", "TOPRIGHT")
     for _, it in ipairs(AgedItems(guid)) do
-        local x, y = LX(math.min(1, it.age / it.limit)), LY(100 - it.share)
+        local x, y = LX(it.x), LY(100 - it.share)
         local c = QUALITY_RGB[it.quality] or QUALITY_RGB[1]
-        f.Rect(x - 4, y + 4, 8, 8, DOT_EDGE, "OVERLAY")
+        f.Rect(x - 4, y + 4, 8, 8, it.pawn and PAWN_EDGE or DOT_EDGE, "OVERLAY")
         f.Rect(x - 3, y + 3, 6, 6, c, "OVERLAY")
     end
     -- the right plot: wearer level 1 to 60 across, the age limit up to 40 levels (Legendary reaches 35)
@@ -1453,104 +1579,39 @@ function PR.ShowWearCharts(guid)
         f.Text("GameFontHighlightSmall", PX(60) + 8, labelYs[q] + lift,
             ("%s x%s"):format(RARITY_NAMES[q], ("%g"):format(PR.RARITY_LIFE[q])), "TOPLEFT", nil, c)
     end
-    f.Place(-(PY(0)) + 16)
+    f.Place(-(PY(0)) + 28)
 end
 
 
--- Where every item sits (Holger's pick A, 5 Dec 2026, in place of the map, "the same style as the other overlays"), on
--- hovering Condition: one strip like an item tooltip's scale, what is left from worn out in red on the left to new in
--- green on the right; age read on top (the age limit, half, a quarter of it, 0), durability below (0%, the rule's
--- minimum, 50%, 100%). Each counted item's icon in a 1 px frame of its quality colour stands above the strip at its
--- age and hangs below it at its durability, a thin line to the strip; icons that would touch stack away from the
--- strip. The worst item in a white frame. An item without durability (neck, rings, trinkets) only above, one without
--- an age (shirt, tabard) only below; one whose value isn't known isn't drawn there. Empty slots are the "Empty slots"
--- line. Laid over empty lines like the charts.
-local CBAR_W, CBAR_ICON, CBAR_STEP = 300, 16, 18
-local WHITE, STEM = { 1, 1, 1 }, { 1, 1, 1, 0.55 }
-local CX = SX
--- Rows for icons along the strip: each in the first row where it touches none already there (sorted by x)
-local function Stack(list)
-    table.sort(list, function(a, b) if a.x ~= b.x then return a.x < b.x end return a.slot < b.slot end)
-    local rows = 0
-    for i, it in ipairs(list) do
-        local row = 0
-        local busy = true
-        while busy do
-            busy = false
-            for j = 1, i - 1 do
-                if list[j].row == row and math.abs(list[j].x - it.x) < CBAR_ICON + 1 then busy = true; break end
-            end
-            if busy then row = row + 1 end
-        end
-        it.row = row
-        rows = math.max(rows, row + 1)
-    end
-    return rows
-end
-PR.ConditionStack = Stack
-local bar
-function PR.ShowWearBar(guid, worstSlot)
-    if not bar then bar = PR.TooltipOverlay(CBAR_W); PR.wearBar = bar end
-    local f = bar
-    f.Reset()
-    local sw = PR.SlotWear(guid)
-    local ages, durs = {}, {}
-    if sw then
-        local items = PR.Get(guid, "game.items")
-        for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-            local it = sw.slots[slot]
-            local s = it.item
-            if s and it.weight > 0 then
-                local q = it.quality
-                local known = s.itemID and items and items[s.itemID]
-                local icon = known and known.icon or UNKNOWN_ICON
-                if it.age then ages[#ages + 1] = { slot = slot, q = q, icon = icon, x = CX(it.a) } end
-                if it.w then durs[#durs + 1] = { slot = slot, q = q, icon = icon, x = CX(it.w) } end
-            end
-        end
-    end
-    local nA, nD = Stack(ages), Stack(durs)
-    local h = CBAR_ICON / 2
-    local stripTop = -14 - math.max(1, nA) * CBAR_STEP - 2
-    local stripBottom = stripTop - STRIP_H
-    local bottomTicks = stripBottom - 4 - math.max(1, nD) * CBAR_STEP - 2
-    WearStrip(f, stripTop, { wordsY = 0, wordsPoint = "TOP", ticksY = bottomTicks, ageY = (stripTop + 4) / 2 - 6,
-                             durY = (stripBottom + bottomTicks) / 2 + 6, labelPoint = "TOPLEFT" })
-    local function Draw(it, cy, stemFrom, stemTo)
-        if stemFrom ~= stemTo then f.Rect(it.x - 0.5, stemFrom, 1, stemFrom - stemTo, STEM, "BORDER") end
-        if it.slot == worstSlot then f.Rect(it.x - h - 2, cy + h + 2, CBAR_ICON + 4, CBAR_ICON + 4, WHITE, "BORDER") end
-        f.Icon(it.x, cy, CBAR_ICON, it.icon, QUALITY_RGB[it.q] or QUALITY_RGB[1])
-    end
-    for _, it in ipairs(ages) do         -- above the strip, row 0 next to it
-        local cy = stripTop + 2 + it.row * CBAR_STEP + h
-        Draw(it, cy, cy - h, stripTop)
-    end
-    for _, it in ipairs(durs) do         -- below it
-        local cy = stripBottom - 4 - it.row * CBAR_STEP - h
-        Draw(it, cy, stripBottom, cy + h)
-    end
-    f.Place(-(bottomTicks - 14))
-    return #ages, #durs
-end
-
--- The paper doll (Holger, 3 Dec 2026: no Durability row, each slot's wear & tear covers it), the whole character's
--- wear & tear in a row above it (Holger, 3 Dec 2026): a bar of what is left, like the slot bars ("less is worse"), with
--- that number on it, "76%", in the wear & tear's colour (Holger, 3 Dec 2026: "24%" on a bar three quarters full
--- didn't add up; 4 Dec 2026: "76% left" before, the "left" dropped). Its label is "Condition" (Holger, 4 Dec 2026:
--- "Wear & tear" until then, which read backwards with 100% good)
+-- Equipment (Holger, 9 Dec 2026: Condition split in two): Durability, a bar of the most worn item's durability left,
+-- "10%" (the percentage only), its colour the durability check's; "Broken" at 0, red, the bar empty; "None" in grey
+-- with nothing with durability equipped. Fit, a bar of what age, Pawn and the empty slots leave, "27%", its colour the
+-- fit check's. Then the paper doll. Without the row: Durability says why, where its value would be.
 local function EquipmentGroup(guid)
     local row = PR.Gear(guid)
-    -- without the row: Condition says why, where its value would be (reliable location; "Equipped items" until 5 Dec 2026)
-    if not row then return One("Equipment", "Condition", Status(guid, "equipment")) end
-    if not row.known then return One("Equipment", "Condition", NOT_GIVEN) end
+    if not (row and row.known) then        -- both keys, in their places, with the one reason
+        local why = row and NOT_GIVEN or Status(guid, "equipment")
+        local rows = L()
+        Add(rows, "Durability", why)
+        Add(rows, "Fit", why)
+        return Grp("Equipment", rows)
+    end
     local rows = L()
-    local sw = PR.SlotWear(guid)
-    local total = sw and sw.total
-    if total then
-        local left, text = Left(total)
-        pool.KeyTip(Bar(rows, "Condition", text, left, 100, CheckBar(guid, "condition")), WEAR_TIP)
+    local t = PR.WearTotals(guid)
+    if t and t.lowDur then
+        local d = row.slots[t.lowDurSlot] and row.slots[t.lowDurSlot].durability
+        pool.KeyTip(Bar(rows, "Durability", PR.DurabilityText(t, d), t.lowDur, 100, CheckBar(guid, "durability")),
+                    EQUIP_TIP.durability)
+    elseif t and t.durNone then
+        Look(Add(rows, "Durability", "None"), PR.HINT_COLOR)
     else
-        Add(rows, "Condition", "Unknown")
+        Add(rows, "Durability", PR.Row(guid, "durability") and "Unknown" or Status(guid, "durability"))
+    end
+    if t and t.wear then
+        local left, text = Left(t.wear)
+        pool.KeyTip(Bar(rows, "Fit", text, left, 100, CheckBar(guid, "fit")), EQUIP_TIP.fit)
+    else
+        Add(rows, "Fit", "Unknown")
     end
     DollRow(rows, guid, row)
     return Grp("Equipment", rows)
@@ -1736,12 +1797,12 @@ function PR.ShowOwnDetailsPanel(anchor, below)
     if me then PR.ShowDetailsPanel(me, anchor, below) end
 end
 
--- Shift pressed or let go while the whole character's wear & tear tooltip shows: filled again at once, not only on the
+-- Shift pressed or let go while the Fit tooltip shows: filled again at once, not only on the
 -- panel's next redraw
 local shiftWatch = CreateFrame("Frame")
 shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
 shiftWatch:SetScript("OnEvent", function()
     local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner()
-    local panel = owner and owner.tip == WEAR_TIP and owner.allsetPanel
+    local panel = owner and owner.tip == EQUIP_TIP.fit and owner.allsetPanel
     if panel and panel.TipEnter and owner:IsShown() then panel.TipEnter(owner) end
 end)

@@ -1792,7 +1792,10 @@ function DEBUG_PANEL(frameName)
                                             -- an empty bar's dark shade: colour, width, height, point, x (inside the border)
                                             dark = c.dark.shown and { { c.dark.r, c.dark.g, c.dark.b }, c.dark.w, c.dark.h,
                                                                       c.dark.point, c.dark.x, c.dark.y } or false,
-                                            fillW = rawget(c.fill, "w") or false }
+                                            fillW = rawget(c.fill, "w") or false,
+                                            -- the repair hammer: its ring's colour while it shows, or false
+                                            hammer = c.hammer and c.hammer:GetAlpha() > 0.5
+                                                and { c.hammer.border.vr, c.hammer.border.vg, c.hammer.border.vb } or false }
                     end
                 end
                 text = "doll"

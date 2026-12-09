@@ -67,6 +67,25 @@ function PR.MakeMark(parent, size)
     return m
 end
 
+-- The repair hammer (Holger, 9 Dec 2026, variant C): a round mark like the badges', the game's repair icon inside, its
+-- ring orange or red by the item's durability grade (the details panel's and the party panel's paper dolls, in an
+-- item icon's top right corner). No mouse of its own: the slot's tooltip shows. size: the whole mark, ring included.
+PR.REPAIR_ICON = "Interface\\Icons\\Trade_BlackSmithing"
+function PR.HammerMark(parent, size)
+    local m = PR.MakeMark(parent, size / RING)
+    m.icon:SetTexture(PR.REPAIR_ICON)
+    m.border:SetDesaturated(true)
+    m:EnableMouse(false)
+    m:SetPoint("CENTER", parent, "TOPRIGHT", -size * 0.3, -size * 0.3)
+    m:SetFrameLevel(parent:GetFrameLevel() + 3)
+    return m
+end
+-- grade: the durability grade ("warn" orange, "bad" red; PR.GRADE_TEXT); its alpha is the caller's (Motion.lua)
+function PR.PaintHammer(m, grade)
+    local c = PR.GRADE_TEXT[grade] or PR.GRADE_TEXT.warn
+    m.border:SetVertexColor(c[1], c[2], c[3])
+end
+
 function PR.PaintMark(m, state)
     m.icon:SetTexture(LOOK[state])
 end

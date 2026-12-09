@@ -8,10 +8,9 @@ from harness import *  # noqa: F401,F403
 
 B = "Borin Stonehand"
 
-# 1. Condition exactly at the durability minimum (the audit's bug): Borin, level 5 (no empty slot counts), wears four
-# items at exactly 30% durability, Head, Shoulder, Wrist and Off Hand. Their weighted average is 70.00000000000001 in
-# floating point, a hair above the red limit 70: he was Not ready while the chat line said "Condition 30% (min. 30%)".
-# The grade now allows the same margin the words round with (PR.WEAR_EPSILON), so 30% passes.
+# 1. Durability exactly at the durability minimum (Condition until 9 Dec 2026, the audit's bug was its average): Borin,
+# level 5 (no empty slot counts), wears four items at exactly 30% durability, Head, Shoulder, Wrist and Off Hand.
+# Durability is the lowest item's, 30%: orange, not Not ready.
 p = party()[:2]
 p[1]["level"] = 5
 p[1]["durability"] = {s: [30, 100] for s in (1, 3, 9, 17)}
@@ -21,14 +20,14 @@ w.check(LEAD)
 g = w.g(LEAD)
 b = w.guid(B)
 t = g.PR.WearTotals(b)
-check(t.n == 4 and t.empty == 0 and 70 < t.total < 70 + 1e-9,
-      "condition edge: four items at 30%% average to a hair above 70 in floating point: %r" % t.total)
-check(g.PR.CheckGrade(b, "condition") == "warn" and w.look(LEAD, B) == "installed"
+check(t.n == 4 and t.empty == 0 and t.lowDur == 30 and t.lowDurSlot == 1 and t.wear == 0,
+      "durability edge: four items at 30%%, the lowest the first of them, Fit untouched (new items): %r"
+      % ((t.lowDur, t.lowDurSlot, t.wear),))
+check(g.PR.CheckGrade(b, "durability") == "warn" and w.look(LEAD, B) == "installed"
       and g.PR.Violation(b, "durability") is None,
-      "condition edge: Condition exactly 30%% is not red and not Not ready: %r" % w.look(LEAD, B))
-check(V(w.open(LEAD, B), "Equipment/Condition") == "30%", "condition edge: the panel says 30%")
-# The margin is the words' rounding, no more: the next durability step down (others' durability travels in 5% steps)
-# is red and says 25%
+      "durability edge: Durability exactly 30%% is not red and not Not ready: %r" % w.look(LEAD, B))
+check(V(w.open(LEAD, B), "Equipment/Durability") == "30%", "durability edge: the panel says 30%")
+# Another player's durability travels in 5% steps: the next step down is red and says 25%
 p2 = party()[:2]
 p2[1]["level"] = 5
 p2[1]["durability"] = {s: [25, 100] for s in (1, 3, 9, 17)}
@@ -36,20 +35,37 @@ p2[1]["equipped"] = {s: 5 for s in (1, 3, 9, 17)}
 w2 = World(p2)
 w2.check(LEAD)
 v2 = w2.g(LEAD).PR.Violation(w2.guid(B), "durability")
-check(w2.look(LEAD, B) == "notready" and v2 is not None and v2.condition == 25 and v2.min == 30,
-      "condition edge: 25%% is red and Not ready, its violation at 25 (min. 30)")
+check(w2.look(LEAD, B) == "notready" and v2 is not None and v2.durability == 25 and v2.min == 30,
+      "durability edge: 25%% is red and Not ready, its violation at 25 (min. 30)")
+dg = lambda x: g.PR.Grade("durability", x, 100)
+check([dg(x) for x in (29, 29.99, 30, 49, 49.99, 50)] == ["bad", "bad", "warn", "warn", "warn", "good"],
+      "grades: Durability red below the minimum (30), orange below 50, green from 50: %r"
+      % [dg(x) for x in (29, 29.99, 30, 49, 49.99, 50)])
+# Fit exactly at its red edge (the audit's bug, 8 Dec 2026): four items at exactly 30% Fit (age at half its limit:
+# wear 70) average to a hair above 70 in floating point; the grade allows the margin the words round with
+# (PR.WEAR_EPSILON), so 30% is orange and says 30%
+avg = w.clients[LEAD].eval("""function()
+    local a, sum, n = PR.AgeWear(10, nil, 20), 0, 0
+    for _, slot in ipairs({ 1, 3, 9, 17 }) do sum, n = sum + a * PR.SlotWeight(slot), n + PR.SlotWeight(slot) end
+    return a, sum / n, PR.Grade("wear", sum / n) end""")()
+check(avg[0] == 70 and 70 < avg[1] < 70 + 1e-9 and avg[2] == "warn",
+      "fit edge: four items at 30%% average to a hair above 70 in floating point, still orange: %r" % (avg,))
 wg = lambda x: g.PR.Grade("wear", x)
 check([wg(x) for x in (50, 50 + 1e-12, 50.001, 70, 70 + 1e-12, 70.001)] == ["good", "good", "warn", "warn", "warn", "bad"],
-      "grades: wear & tear on an edge, or a rounding error above it, is still on it; anything more is past it")
+      "grades: Fit's wear on an edge, or a rounding error above it, is still on it; anything more is past it")
+check([wg(100 - x) for x in (29.99, 30, 49.99, 50)] == ["bad", "warn", "warn", "good"],
+      "grades: Fit red below 30%%, orange below 50%%, green from 50%%: %r" % [wg(100 - x) for x in (29.99, 30, 49.99, 50)])
 
-# 2. A durability minimum above 50: the red limit never goes below the yellow edge (PR.WearRedLimit's floor), so the
-# yellow band closes rather than turning around
+# 2. The durability minimum moves Durability only, never Fit (Holger's pick B, 9 Dec 2026: Fit's edges are fixed). A
+# minimum above 50 closes Durability's yellow band rather than turning it around.
 g.PR.SetDurabilityMin(60)
-check(g.PR.WearRedLimit() == 50 and [wg(x) for x in (50, 50.001)] == ["good", "bad"]
-      and g.PR.GradeScale("wear").at[3] == 50,
-      "red limit: a minimum of 60%% puts it at 50, never 40; the scale follows: %r" % g.PR.WearRedLimit())
+check([dg(x) for x in (59, 60)] == ["bad", "good"] and list(g.PR.GradeScale("durability").at.values()) == [0, 60, 60, 100]
+      and list(g.PR.GradeScale("wear").at.values()) == [0, 50, 70, 100] and [wg(x) for x in (50.001, 70.001)] == ["warn", "bad"],
+      "durability minimum 60%%: Durability red below 60, no yellow band; Fit's edges stay at 50 and 30: %r"
+      % list(g.PR.GradeScale("durability").at.values()))
 g.PR.SetDurabilityMin(30)
-check(g.PR.WearRedLimit() == 70 and g.PR.GradeScale("wear").at[3] == 70, "red limit: back at 70 with the minimum 30%")
+check(list(g.PR.GradeScale("durability").at.values()) == [0, 30, 50, 100],
+      "durability minimum back at 30%: the scale follows")
 
 # 3. The chat words name the edge the grade uses. Bags: "min. N free" is the fewest free slots whose bags aren't red,
 # for every size of bags (its own formula in Rules.lua: floor(total * 20%) + 1)
@@ -130,10 +146,10 @@ pet = w.clients[LEAD].eval("""function(level)
 check([pet(40), pet(39), pet(41)] == [3, 8, 0],
       "pet food: an item exactly 20 levels below the pet counts, 21 below doesn't: %r" % [pet(40), pet(39), pet(41)])
 
-# 6. Wear & tear's parts: an item with no durability points (0 / 0) has no durability share, only its age's
-check(g.PR.DurabilityWear(w.clients[LEAD].eval("{0, 0}")) is None
-      and list(g.PR.WearAndTear(0, w.clients[LEAD].eval("{0, 0}"))) == [0, 0, None],
-      "wear: 0 max durability is no durability, age alone counts")
+# 6. Durability left: an item with no durability points (0 / 0) has none; 45 of 50 is 90%
+check(g.PR.DurabilityLeft(w.clients[LEAD].eval("{0, 0}")) is None
+      and g.PR.DurabilityLeft(w.clients[LEAD].eval("{45, 50}")) == 90,
+      "durability: 0 max durability is no durability, 45 of 50 is 90%")
 
 # 7. Quest difficulty: the grey level in each of the game's bands and where they meet (5 below up to level 5, 5 +
 # level / 10 below up to 39, 1 + level / 5 below up to 59, 9 below from 60)

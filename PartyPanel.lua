@@ -5,9 +5,9 @@
 -- player's state), System (AddOns, Framerate, Network), Talents (Unspent talent points, Spells to learn, Weapon skills),
 -- Bags, Consumables (Food & Drinks, Potions, Others: the class reagent and pet food as icons), Quests (Recently turned in,
 -- Ready to turn in, Open: each player's, the quests the party shares joined by a line from player to player, dotted
--- where it passes behind a player who doesn't have it), Equipment (Condition and a small paper doll). "Dim what's fine"
--- draws every green value, green slot, slot with no bar and quest chain that is fine at 30%. A quest that moves while the
--- panel is open is lit gold for 3 s, then fades.
+-- where it passes behind a player who doesn't have it), Equipment (Durability & Fit, two cells like Food & Drinks, and
+-- a small paper doll). "Dim what's fine" draws every green value, green slot, slot with no bar and quest chain that is
+-- fine at 30%. A quest that moves while the panel is open is lit gold for 3 s, then fades.
 -- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
 -- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with two of its own: a quest line (each
 -- player in column order with their state for that quest) and an Others icon (PR.OthersTooltip). Whether a quest chain
@@ -140,7 +140,7 @@ local BANDS = {
     { id = "ready", key = "Ready to turn in", quests = true, stripe = true },
     { id = "open", key = "Open", quests = true },
     { id = "equipment", cat = "Equipment" },
-    { id = "condition", key = "Condition" }, { id = "doll", doll = true },
+    { id = "equip", key = "Durability & Fit" }, { id = "doll", doll = true },
 }
 local BAND = {}
 for i, b in ipairs(BANDS) do
@@ -335,6 +335,8 @@ local function Slot(doll, slot)
     c.fill = c:CreateTexture(nil, "OVERLAY", nil, 1)
     c.fill:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 0, 0)
     c.fill:SetWidth(3)
+    c.hammer = PR.HammerMark(c, 11)                    -- a worn item: the repair hammer (Badges.lua)
+    c.hammer:SetAlpha(0)
     c.arrow = c:CreateTexture(nil, "OVERLAY", nil, 2)
     c.arrow:SetSize(9, 9)
     c.arrow:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
@@ -372,6 +374,9 @@ end
 local columns = {}             -- the columns shown, in the order of the party frames
 f.columns = columns
 local function Who(col) return function() return (col.name or "a player") .. "'s " end end
+-- Durability & Fit's cells: their rows' keys and icons (the game's repair hammer, a chest)
+local EQUIP_KEY = { "Durability", "Fit" }
+local EQUIP_ICON = { "Interface\\Icons\\Trade_BlackSmithing", "Interface\\Icons\\INV_Chest_Chain" }
 local QuestLine, ReleaseLine, OtherCell, ReleaseOther
 local SECTIONS = { "turnedIn", "ready", "open" }
 local function NewColumn()
@@ -419,7 +424,16 @@ local function NewColumn()
     end
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
-    col.condition = Mark(BarCell("Condition bar", 155, cf))
+    -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon before the bars
+    col.equip = {}
+    for k, key in ipairs(EQUIP_KEY) do
+        local c = Mark(BarCell(key .. " bar", 62, cf))
+        c.icon = c:CreateTexture(nil, "ARTWORK")
+        c.icon:SetSize(12, 12)
+        c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
+        c.icon:SetTexture(EQUIP_ICON[k])
+        col.equip[k] = c
+    end
     col.doll = Doll(col)
     col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
                        col.food[2], col.food[3], col.food[4] }
@@ -461,7 +475,7 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.bags, "bags", x, 5)
     ApplyAt(col.food[1], "food", x, 14); ApplyAt(col.food[2], "food", x, 98)
     ApplyAt(col.food[3], "potions", x, 14); ApplyAt(col.food[4], "potions", x, 98)
-    ApplyAt(col.condition, "condition", x, 5)
+    ApplyAt(col.equip[1], "equip", x, 14); ApplyAt(col.equip[2], "equip", x, 98)
     ApplyAt(col.doll, "doll", x, 7, 2)
     for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, 4) end
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14, 4) end
@@ -557,7 +571,7 @@ local function Snapshot(col, guid)
                     local s = col.cells[c[1]]
                     if not s then s = {}; col.cells[c[1]] = s end
                     s.icon, s.border, s.text, s.textColor, s.dashed, s.empty = c[3], c[4], c[2], c[5], c[6], c[7]
-                    s.tip, s.bar, s.barColor, s.upgrade = c[10], c[8], c[9], c[12]
+                    s.tip, s.bar, s.barColor, s.upgrade, s.hammer = c[10], c[8], c[9], c[12], c[13]
                 end
             elseif e[1] ~= "" then
                 Copy(col, e[1], e)
@@ -670,6 +684,7 @@ end
 
 -- A paper doll slot's bar up its inner side, as drawn
 local function ApplySlotFill(c, h) c.fill:SetHeight(h) end
+local function ApplyHammer(c, a) c.hammer:SetAlpha(a) end
 
 -- One column, drawn from what Snapshot copied; returns the heights its cells need in each band
 local need = {}
@@ -756,14 +771,16 @@ local function DrawColumn(col, now)
         end
     end
     col.otherList:End()
-    -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Condition
+    -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Durability and Fit
     local dc = col.drawnCells
     for k = #dc, 1, -1 do dc[k] = nil end
     for k, c in ipairs(col.fixedCells) do dc[k] = c end
     for _, c in ipairs(others) do dc[#dc + 1] = c end
-    dc[#dc + 1] = col.condition
-    -- Condition and the paper doll
-    if Shown(col.condition) then Need("condition", PaintBarCell(col, col.condition, Row(col, "Condition"), guid)) end
+    -- Durability & Fit, then the paper doll
+    for k, c in ipairs(col.equip) do
+        dc[#dc + 1] = c
+        if Shown(c) then Need("equip", PaintBarCell(col, c, Row(col, EQUIP_KEY[k]), guid)) end
+    end
     local d = col.doll
     if content and col.dollPass == pass then
         local unit = col.figureUnit
@@ -808,6 +825,8 @@ local function DrawColumn(col, now)
                     c.fill:Hide()
                 end
                 c.arrow:SetShown(s.upgrade and true or false)
+                if s.hammer then PR.PaintHammer(c.hammer, s.hammer) end
+                Motion.To(f, sk, "hammer", s.hammer and 1 or 0, "fade", ApplyHammer, c)
                 c.tip, c.guid = s.tip, guid
                 c.barFill, c.barColor = fill, fc
                 -- dimmed: a green slot, and a slot with no bar
@@ -1054,7 +1073,7 @@ local panel = {}
 local function EachCell(col, fn)
     for _, c in ipairs(col.head) do fn(c) end
     for _, c in ipairs(col.fixedCells) do fn(c) end
-    fn(col.condition)
+    for _, c in ipairs(col.equip) do fn(c) end
     for _, c in pairs(col.otherList.items) do fn(c) end
     for _, q in pairs(col.questLines.items) do fn(q) end
     for _, c in pairs(col.doll.slots) do fn(c) end
@@ -1073,9 +1092,11 @@ local function ReleaseColumn(col)
     for _, c in ipairs(col.head) do c:Hide() end
     col.hd.frame:Hide()
     col.portraitFor = nil
-    for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.condition,
-                         col.doll }) do c:Hide() end
+    for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.doll }) do
+        c:Hide()
+    end
     for _, c in ipairs(col.food) do c:Hide() end
+    for _, c in ipairs(col.equip) do c:Hide() end
     for _, t in ipairs(col.seps) do t:Hide() end
     col.questLines:Clear()
     col.otherList:Clear()

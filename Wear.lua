@@ -1,8 +1,11 @@
 -- Layer: rules
--- AllSet: wear & tear, one model for every item and the whole character (review PR 2, 5 Dec 2026). Derived state:
--- reads only the cache (PR.Row, PR.Get), no game API, and decides no colour. The details panel's doll, its Condition
--- bar and tooltip, the item tooltips, the Shift charts and the Condition strip all read PR.SlotWear, so they agree by
--- construction. Before, DetailsPanel.lua worked each slot's wear & tear out in four loops of its own.
+-- AllSet: Durability and Fit, one model for every item and the whole character (review PR 2, 5 Dec 2026; Condition
+-- split into the two, Holger, 9 Dec 2026: "the leader sees at once whether a player needs one click at a repair
+-- vendor or new gear, and for which slots"). Durability: the most worn item's durability, fixed by Repair All Items.
+-- Fit: how well the gear suits the player now, from each item's age and Pawn's upgrades, and the empty slots to fill.
+-- Derived state: reads only the cache (PR.Row, PR.Get), no game API, and decides no colour. The details panel's
+-- doll, its Durability and Fit bars and tooltips, the item tooltips, the hammers, the Shift charts and the party
+-- panel all read PR.SlotWear or PR.WearTotals, so they agree by construction.
 local _, ns = ...
 local PR = ns.PR
 
@@ -15,21 +18,20 @@ local PR = ns.PR
 PR.SLOT_FIRST_LEVEL = { [1] = 25, [2] = 25, [3] = 15, [11] = 15, [12] = 15, [13] = 40, [14] = 40, [15] = 3 }
 local FIRST_LEVEL = PR.SLOT_FIRST_LEVEL
 -- No empty slot counts before level 10 (Holger, 7 Dec 2026): a level 6 character in its starting gear, with no gloves,
--- belt, bracers or cloak yet, was Not ready (Condition 17%); gear from quests comes in from about level 10.
+-- belt, bracers or cloak yet, was Not ready (17%); gear from quests comes in from about level 10.
 PR.EMPTY_SLOTS_FROM = 10
 -- The off hand of a class that fills it only with a shield or a second weapon (Holger, 7 Dec 2026): the skills that make
 -- it usable (a Rogue learns Dual Wield at 10, a Hunter at 20). The other classes hold off-hand items without a skill.
 local OFF_HAND_SKILLS = { ROGUE = { "dw" }, HUNTER = { "dw" }, WARRIOR = { "shd", "dw" }, PALADIN = { "shd" }, SHAMAN = { "shd" } }
 local offHandNames = {}         -- [classFile] = the names of those skills: made once per class
 
--- Wear & tear (Holger, 3 Dec 2026): one share, 0 to 100%, for how much an item wants repairing or replacing; the worse
--- of what its durability has lost (100% minus durability) and its age, scaled so that the limits fall together: a
--- quarter of the item's age limit is 50% (durability 50%, where yellow starts), half of it is where red starts (100%
--- minus the durability rule's minimum, 70% unless the leader set another), the limit itself is 100%.
--- Where age's share bends: the wear grade's edges (Grades.lua), read, never copied
--- (review F10).
+-- An item's wear (Holger, 3 Dec 2026; durability taken out, 9 Dec 2026): one share, 0 to 100%, for how much an item
+-- wants replacing, the higher of its age's and Pawn's; its Fit is 100% minus it. A quarter of the item's age limit is
+-- 50% (Fit 50%, where yellow starts), half of it is where red starts (Fit 30%), the limit itself as far as age goes.
+-- Where the shares bend: Fit's edges (Grades.lua, PR.WEAR_WARN and PR.WEAR_RED, fixed), read, never copied
+-- (review F10). The durability minimum moves Durability only.
 local WEAR_YELLOW = PR.WEAR_WARN
-local function RedLimit() return PR.WearRedLimit() end
+local function RedLimit() return PR.WEAR_RED end
 
 -- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
@@ -42,10 +44,9 @@ function PR.AgeLimit(level, quality)
     local f = quality and (PR.RARITY_LIFE[quality] or (quality > 5 and PR.RARITY_LIFE[5])) or 1
     return n * f
 end
--- Age's share of wear & tear: half at a quarter of the age limit, the red limit at half of it, and at the limit as far
--- as age goes: an item that is only old keeps half of what the red limit leaves (Holger's pick A, 8 Dec 2026: anything
--- equipped counts more than an empty slot; Condition 15% with the durability minimum at 30%, 0% until then). Only
--- durability (a broken item gives no stats) and an empty slot reach 100%.
+-- Age's share: half at a quarter of the age limit, the red limit at half of it, and at the limit as far as age goes: an
+-- item that is only old keeps half of what the red limit leaves (Holger's pick A, 8 Dec 2026: anything equipped counts
+-- more than an empty slot; Fit 15%, 0% until then). Only an empty slot reaches 100%.
 function PR.AgeWearMax(red)
     red = red or RedLimit()
     return (100 + red) / 2
@@ -58,8 +59,8 @@ function PR.AgeWear(age, red, limit)
     local top = PR.AgeWearMax(red)
     return math.min(top, red + (age - 2 * q) * (top - red) / (2 * q))
 end
--- Pawn's share (Holger, 8 Dec 2026: "Pawn says to equip it, then Condition rates it worse"): an item for which every
--- scale the player has turned on in Pawn finds an upgrade in the bags wears by how much better that upgrade is (the
+-- Pawn's share (Holger, 8 Dec 2026: "Pawn says to equip it, then Condition rates it worse"; Fit's since 9 Dec 2026):
+-- an item for which every scale the player has turned on in Pawn finds an upgrade in the bags wears by how much better that upgrade is (the
 -- smallest of the scales' shares, in whole percent). The same bends as age's share, on Pawn's percent: up to
 -- PR.PAWN_WARN (5%) better it stays green, at PR.PAWN_RED (10%) it reaches the red limit, at PR.PAWN_MAX (20%) and
 -- beyond what an Old item keeps (PR.AgeWearMax). An item that is Pawn's best never gets a share; without Pawn none does.
@@ -76,15 +77,9 @@ function PR.PawnWear(pct, red)
     local top = PR.AgeWearMax(red)
     return math.min(top, red + (pct - PR.PAWN_RED) * (top - red) / (PR.PAWN_MAX - PR.PAWN_RED))
 end
--- Durability's share: what it has lost, nil for an item with no durability points
-function PR.DurabilityWear(d) return d[2] > 0 and 100 - d[1] * 100 / d[2] or nil end
--- An item's wear & tear, its share from age and its share from durability (nil where it has none or it's unknown)
-function PR.WearAndTear(age, d, limit, red)
-    local a = age and PR.AgeWear(age, red, limit) or nil
-    local w = d and PR.DurabilityWear(d) or nil
-    if a and w then return math.max(a, w), a, w end
-    return a or w, a, w
-end
+-- An item's durability left in percent, exact (another player's 5% step as its percent), nil for an item with no
+-- durability points or none known
+function PR.DurabilityLeft(d) return d and d[2] > 0 and d[1] * 100 / d[2] or nil end
 
 -- An item's age (Holger, 3 Dec 2026): how many levels the player is past the level the item requires, so the higher,
 -- the sooner it wants replacing; false for an item that has no age, nil while the game hasn't loaded it. Also the
@@ -110,13 +105,13 @@ end
 -- further than Worn (the red limit) while no Pawn upgrade for its slot is in the bags; with one there it ages in full.
 PR.RELIC_LIFE = 3
 local function IsRelic(it) return it ~= nil and it.equipLoc == "INVTYPE_RELIC" end
--- A relic's age share: its wear & tear, age's share and whether the floor held it (capped)
-local function RelicWear(a, w, red, upgrade)
-    if not (a and a > red) or upgrade then return nil end
-    return w and math.max(red, w) or red, red, true
+-- A relic's age share: held at the red limit while no upgrade is in the bags; and whether the floor held it
+local function RelicAge(a, red, upgrade)
+    if not (a and a > red) or upgrade then return a, nil end
+    return red, true
 end
 
--- What each slot counts for in the whole character's wear & tear (Holger, 3 Dec 2026, his pick C): as much as the game
+-- What each slot counts for in the whole character's Fit (Holger, 3 Dec 2026, his pick C): as much as the game
 -- makes it worth (its share of an item's power): head, chest, legs and the main hand 1; shoulders, hands, waist, feet
 -- 0.75; trinkets 0.7; neck, back, wrists, rings, the off hand and the ranged slot 0.55 (for hunters the ranged slot 1
 -- and the main hand 0.55); shirt and tabard don't count.
@@ -130,7 +125,7 @@ end
 local SlotWeight = PR.SlotWeight
 
 -- The slots Pawn has an upgrade for in the player's bags, minus the off hand while the class can't use it yet (Holger,
--- 8 Dec 2026: no Dual Wield or Shield, the arrow, the Pawn upgrades row and Condition all ignore it). false while the
+-- 8 Dec 2026: no Dual Wield or Shield, the arrow, the Pawn upgrades row and Fit all ignore it). false while the
 -- row isn't known. Everything that shows or counts Pawn upgrades reads this, never the row's slots.
 local cleaned = setmetatable({}, { __mode = "k" })       -- [row.slots] = { skills, class, slots }: one per pawn row
 local Unusable
@@ -196,7 +191,7 @@ function PR.UnusableSlot(guid, slot, upgrades)
     return Unusable(slot, PR.Row(guid, "weaponSkills"), upgrades, PR.Get(guid, "game.classFile"))
 end
 
--- An empty slot the player could fill (Holger's pick B, 4 Dec 2026: it counts in Condition as an item at 0%): the slot
+-- An empty slot the player could fill (Holger's pick B, 4 Dec 2026: it counts in Fit as an item at 0%): the slot
 -- counts for something (never Shirt or Tabard), it is open at the player's level (PR.SLOT_FIRST_LEVEL, the others from
 -- level 1), the off hand only next to a main hand that isn't two-handed (game.items' equipLoc; not while that isn't
 -- known), the ranged slot not for Paladins, Druids and Shamans (relics: few, none at low level) nor for a player who
@@ -234,21 +229,26 @@ function PR.FillableSlot(guid, slot, row, upgrades)
                     PR.Get(guid, "game.items"), (slot == 18 or slot == 17) and PR.Row(guid, "weaponSkills") or nil)
 end
 
--- Every slot's wear & tear and the whole character's, worked out once from these inputs. Returns nil for a row that
--- isn't here or isn't known, else
+-- Every slot's Fit and durability and the whole character's, worked out once from these inputs. Returns nil for a row
+-- that isn't here or isn't known, else
 --   slots[slot] for an equipped item: { item = the row's entry, weight, quality, age (ItemAge), req, limit (its age
---     limit), wear, a (age's share), w (durability's share), p (Pawn's share, PR.PawnWear, or nil), pct (Pawn's
---     percent), relic (true for a relic), held (age stopped at Worn) };
+--     limit), wear (Fit's wear: 100 minus the item's Fit), a (age's share), p (Pawn's share, PR.PawnWear, or nil), pct
+--     (Pawn's percent), relic (true for a relic), held (age stopped at Worn), dur (durability left in percent, nil
+--     without durability or while unknown) };
 --     for an empty slot: { weight, fill (counts as an item at 0%), unusable (PR.UnusableSlot's list, or nil) }
---   total: the weighted average of the counted items' wear & tear and of the empty slots to fill (at 100), nil when
---     none counts; worstSlot, worst: the item with the most; reds: how many items are red (the wear grade's "bad");
---     warns: how many are yellow (the wear grade's "warn"); n: how many items count; empty: how many empty slots count.
+--   wear: Fit's wear, the weighted average of the counted items' and of the empty slots to fill (at 100), nil when
+--     none counts; worstSlot, worst: the item with the most; reds, warns: how many items are red or yellow (the wear
+--     grade); n: how many items count; empty: how many empty slots count.
+--   lowDur, lowDurSlot: the lowest durability left of the equipped items that have durability, in percent, and its
+--     slot (the first in the slots' order on a tie); nil while none is known. durNone: the durability is known and no
+--     item equipped has any (rings only, or nothing equipped).
 -- detail: with slots (the details panel's one player); without, only the totals (the rule, for every player: the
--- slots' tables are about 14 KB a player)
-local function Compute(row, class, level, items, upgrades, skills, red, detail, percent)
+-- slots' tables are about 14 KB a player). durKnown: the durability row (or this player's own) is here and known.
+local function Compute(row, class, level, items, upgrades, skills, detail, percent, durKnown)
     if not (row and row.known) then return nil end
-    local out = { slots = detail and {} or nil, reds = 0, warns = 0, n = 0, empty = 0, red = red }
-    local sum, weights = 0, 0
+    local red = RedLimit()
+    local out = { slots = detail and {} or nil, reds = 0, warns = 0, n = 0, empty = 0 }
+    local sum, weights, durAny = 0, 0, false
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         local k = SlotWeight(slot, class)
@@ -259,23 +259,25 @@ local function Compute(row, class, level, items, upgrades, skills, red, detail, 
             local relic = IsRelic(it)
             local limit = PR.AgeLimit(level, q)
             if relic then limit = limit * PR.RELIC_LIFE end
-            local wear, a, w = PR.WearAndTear(age, s.durability, limit, red)
+            local a = age and PR.AgeWear(age, red, limit) or nil
             local held
-            if relic then
-                local hw, ha, h = RelicWear(a, w, red, upgrades and upgrades[slot])
-                if h then wear, a, held = hw, ha, true end
-            end
+            if relic then a, held = RelicAge(a, red, upgrades and upgrades[slot]) end
+            local wear = a
             local pct = percent and percent[slot]
             local p = pct and PR.PawnWear(pct, red) or nil
             if p and (not wear or p > wear) then wear = p end
+            local d = s.durability
+            local dur = durKnown and PR.DurabilityLeft(d) or nil
+            if d ~= nil then durAny = true end
+            if dur and (not out.lowDur or dur < out.lowDur) then out.lowDur, out.lowDurSlot = dur, slot end
             if detail then
                 out.slots[slot] = { item = s, weight = k, quality = q, age = age, req = req, limit = limit,
-                                    wear = wear, a = a, w = w, p = p, pct = pct,
+                                    wear = wear, a = a, p = p, pct = pct, dur = dur,
                                     relic = relic or nil, held = held }
             end
             if wear and k > 0 then
                 sum, weights, out.n = sum + wear * k, weights + k, out.n + 1
-                local grade = PR.Grade and PR.Grade("wear", wear, red)
+                local grade = PR.Grade and PR.Grade("wear", wear)
                 if grade == "bad" then out.reds = out.reds + 1 elseif grade == "warn" then out.warns = out.warns + 1 end
                 if not out.worst or wear > out.worst then out.worstSlot, out.worst = slot, wear end
             end
@@ -285,14 +287,16 @@ local function Compute(row, class, level, items, upgrades, skills, red, detail, 
             if fill then sum, weights, out.empty = sum + 100 * k, weights + k, out.empty + 1 end
         end
     end
-    if weights > 0 then out.total = sum / weights end
+    if weights > 0 then out.wear = sum / weights end
+    out.durNone = durKnown and not durAny or nil
     return out
 end
 
 -- PR.SlotWear(guid): the table above for a player's equipment row as the cache holds it, and PR.WearTotals(guid): the
--- same without slots. Each is worked out again only when one of its inputs changed: the equipment, pawn and
--- weaponSkills rows, the class, the level, the item data the game gave (qualities, required levels, equip locations)
--- and the red limit (the durability rule's minimum). The cache puts a new table in whenever a row or item data changes
+-- same without slots. Each is worked out again only when one of its inputs changed: the equipment row with its
+-- durability (PR.Gear), the pawn and weaponSkills rows, the class, the level, the item data the game gave (qualities,
+-- required levels, equip locations); whether durability is known comes with PR.Gear's row. Not the durability minimum (9 Dec 2026): Fit no
+-- longer reads it, and Durability's grade reads it when it judges. The cache puts a new table in whenever a row or item data changes
 -- (a row is decoded anew per fingerprint, the item data is made anew when an item is added or gone), so comparing them
 -- by identity is comparing their fingerprints and updatedAt. The panel redraws twice a second and the rule runs for
 -- every player on every look; this keeps that from being work each time.
@@ -300,13 +304,19 @@ end
 -- weakly: when a player leaves and the cache lets go of their row, it goes with it.
 -- (WearTotals' tables are found by the row, and never hold it: in the game's Lua 5.1 a weak key that its own value holds
 -- is never let go)
-local KEYS = { "class", "level", "items", "upgrades", "percent", "skills", "red" }
+local KEYS = { "class", "level", "items", "upgrades", "percent", "skills" }
+-- Whether this player's durability is known: their own exact values, or the durability row, here and known
+local function DurKnown(guid)
+    if PR.Get(guid, "game.durability") then return true end
+    local dur = PR.Row(guid, "durability")
+    return type(dur) == "table" and dur.known == true
+end
 local function Inputs(guid, into)
     into.row, into.class, into.level = PR.Gear(guid), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
     local up = PR.Row(guid, "pawn")
     into.items, into.upgrades = PR.Get(guid, "game.items"), Upgrades(guid, up)
     into.percent = up and up.known and up.percent or false
-    into.skills, into.red = PR.Row(guid, "weaponSkills"), RedLimit()
+    into.skills = PR.Row(guid, "weaponSkills")
     return type(into.row) == "table" and into.row.known
 end
 local function Same(m, inputs)
@@ -318,7 +328,7 @@ end
 local function Keep(m, inputs, detail)
     for _, k in ipairs(KEYS) do m[k] = inputs[k] end
     m.out = Compute(inputs.row, inputs.class, inputs.level, inputs.items, inputs.upgrades,
-                    inputs.skills, inputs.red, detail, inputs.percent)
+                    inputs.skills, detail, inputs.percent, inputs.row.durKnown)
     return m.out
 end
 local inputs = {}               -- reused
@@ -340,19 +350,19 @@ function PR.WearTotals(guid)
     return Keep(m, inputs, false)
 end
 
--- The whole character's wear & tear: the total (nil when no item counts), the worst item's slot and its wear & tear,
--- how many items are red, how many count and how many empty slots count. With a row: that row (worked out on the spot,
--- for checks on hand-built rows), else the cache's (PR.SlotWear).
-function PR.TotalWear(guid, row)
+-- The whole character's Fit's wear (nil when no item counts), the worst item's slot and its wear, how many items are
+-- red, how many count and how many empty slots count. With a row: that row (worked out on the spot, for checks on
+-- hand-built rows), else the cache's (PR.WearTotals).
+function PR.FitWear(guid, row)
     local t
     if row then
         local up = PR.Row(guid, "pawn")
         t = Compute(row, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"), PR.Get(guid, "game.items"),
-                    Upgrades(guid, up), PR.Row(guid, "weaponSkills"), RedLimit(), false,
-                    up and up.known and up.percent or false)
+                    Upgrades(guid, up), PR.Row(guid, "weaponSkills"), false,
+                    up and up.known and up.percent or false, row.durKnown == nil and DurKnown(guid) or row.durKnown)
     else
         t = PR.WearTotals(guid)
     end
-    if not (t and t.total) then return nil end
-    return t.total, t.worstSlot, t.worst, t.reds, t.n, t.empty
+    if not (t and t.wear) then return nil end
+    return t.wear, t.worstSlot, t.worst, t.reds, t.n, t.empty
 end

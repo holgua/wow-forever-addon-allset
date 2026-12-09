@@ -56,6 +56,7 @@ DETAILS = {
         "PERF.Tooltip": "the game's tooltip's lines", "WeaponTooltip": "the game's tooltip's lines",
         "PR.OthersTooltip": "the game's tooltip's lines", "BarTooltip": "the game's tooltip's lines",
         "PR.DetailsTooltip": "the game's tooltip's lines", "PR.ShowDetailsPanel": "where the window opens",
+        "EQUIP_TIP.Show": "the game's tooltip's lines",
     },
     "factories": set(),
 }

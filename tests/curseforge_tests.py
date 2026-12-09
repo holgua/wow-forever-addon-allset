@@ -217,6 +217,13 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "and where their Hearthstone is set (grey while it cools down), and an envelope when they have unread mail or a "
     "full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the "
     "details: experience to go, the Hearthstone's minutes left, the mail waiting.")
+# Durability and Fit in place of Condition (9 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows "
+    "(empty slots count from level 10), or a single item is worn into the red, or a slot they could fill is empty",
+    "their gear's Durability is below 30% (Repair All Items fixes it), or its Fit is below 30%: outleveled, or Pawn "
+    "finds a clearly better item in the bags (empty slots count from level 10); or a single item's Fit is in the red, "
+    "or a slot they could fill is empty")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",
