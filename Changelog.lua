@@ -7,6 +7,12 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "257-alpha", {
+        { "The details panel header shows the name again.", "The name sits centred in the window's title bar, and the level on the portrait and the mail envelope show again (the window's frame hid them). The experience bar has a mark every 10% and keeps clear of the box below." },
+    } },
+    { "256-alpha", {
+        { "Framerate and Network move live on your own panel.", "With your details panel open, the two rows update every 2 seconds, not every 15 to 30." },
+    } },
     { "255-alpha", {
         { "No more Shift on the Fit tooltip.", "The Fit row's tooltip no longer has the \"Shift: how it is worked out\" line and its two charts; its slots to Fill, Replace and Equip and what Fit is stay." },
     } },
