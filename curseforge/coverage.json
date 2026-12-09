@@ -23,6 +23,12 @@
   "minimap-button": {
     "skip": "a way into the details panel, which the Why card shows"
   },
+  "panels-overlap": {
+    "skip": "both panels open over each other: a fix, not a reason to install"
+  },
+  "panels-overlap-party-front": {
+    "skip": "both panels open over each other: a fix, not a reason to install"
+  },
   "party-bag-window-bags": {
     "card": "images/05-bags.png"
   },

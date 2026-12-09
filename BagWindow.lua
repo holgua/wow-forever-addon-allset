@@ -83,7 +83,7 @@ end
 local f = CreateFrame("Frame", "AllSetBagWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 PR.bagWindow = f
 f:SetSize(WIDTH, 120)
-f:SetFrameStrata("DIALOG")
+PR.Stacked(f, function(w) return w.host or PR.detailsPanel end)   -- with the window it was opened from
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
@@ -266,6 +266,7 @@ function PR.ToggleBagWindow(kind, host, guid)
     f.kind, f.host, f.fixed = kind, host, guid
     f.s1 = nil
     f:Show()
+    PR.ToFront(f)
     PR.RefreshBagWindow()
     if before and before ~= host and before.Refresh and before:IsShown() then before.Refresh() end
     if host and host.Refresh then host.Refresh() end     -- the row's outline

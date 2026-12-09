@@ -70,7 +70,7 @@ end
 local f = CreateFrame("Frame", "AllSetTalentWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 PR.talentWindow = f
 f:SetSize(300, 120)
-f:SetFrameStrata("DIALOG")
+PR.Stacked(f, function(w) return w.host or PR.detailsPanel end)   -- with the window it was opened from
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
@@ -318,6 +318,7 @@ function PR.ToggleTalentWindow(host, guid)
     f.host, f.fixed = host, guid
     f.s1 = nil
     f:Show()
+    PR.ToFront(f)
     PR.RefreshTalentWindow()
     if before and before ~= host and before.Refresh and before:IsShown() then before.Refresh() end
     if host and host.Refresh then host.Refresh() end     -- the row's outline
