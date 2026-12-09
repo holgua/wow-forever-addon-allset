@@ -1,7 +1,8 @@
-# AllSet 241-alpha
+# AllSet 242-alpha
 
 ## Every change since 229
 
+- **A summary first.** In the changelog window (/allset changelog), each stable version opens with a few lines on what it brought; every change is one click away under Every change.
 - The details panel's side tabs are in the same order as the game's party frames.
 - AllSet loads less code at login.
 - **Made for parties.** AllSet is built and tested for parties of up to five players. Raids aren't supported for now.
