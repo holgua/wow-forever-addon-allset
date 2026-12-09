@@ -448,6 +448,53 @@ check(any("Readiness tooltip: Framerate is red on the panel (9 fps) but not in i
 fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The header on the window's bright ground, the rows on the darker inset (Holger, 9 Dec 2026: the inset began at the
+# template's fixed place, above the Hearthstone and the experience bar; "Dim what's fine" sat at the header's top; the
+# title was under the border art). The self test's check (Tests.PartyHeaderGround) on the placed frames, and on a broken
+# panel
+# ---------------------------------------------------------------------------------------------------------------------
+pf = g.AllSetPartyPanel
+REPORT = w.clients[LEAD].eval("""function()
+    local out = {}
+    return out, function(ok, text) out[#out + 1] = (ok and "Pass " or "Fail ") .. text end
+end""")
+
+
+def ground(f):
+    out, rep = REPORT()
+    TS.PartyHeaderGround(f, rep)
+    return list(out.values())
+
+
+said = ground(pf)
+check(said[:1] == ["Pass Party panel: every header on the bright ground, above the inset"]
+      and re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?0\.\d off\)", said[1])
+      and said[2] == "Pass Party panel: its title above the window's border art" and len(said) == 3,
+      "party panel: every header above the inset, the box centred on the bright ground, the title above the border %r" % said)
+heads = [c.hd.height for c in pf.columns.values() if c.guid and c.hd.name.shown]
+check(pf.insetTop == 30 + max(heads) + 2 + 9 and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
+      "party panel: the inset starts 9 below the tallest header (%r, headers %r)" % (pf.insetTop, heads))
+d_ = list(P.ScreenRect(pf.dim).values())
+check(abs((d_[1] + d_[3]) / 2 - (P.ScreenRect(pf)[4] - (21 + pf.insetTop) / 2)) <= 0.5,
+      "party panel: \"Dim what's fine\" in the middle of the bright ground %r" % (d_,))
+# broken as in 251-alpha: the inset at the template's place, the box at the header's top: both faults said
+pf.Inset.ClearAllPoints(pf.Inset)
+pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -41)
+pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
+pf.dim.ClearAllPoints(pf.dim)
+pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -32)
+said = ground(pf)
+check(len(said) == 3 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
+      and said[1].startswith("Fail Party panel: \"Dim what's fine\" not centred on the bright ground"),
+      "party panel: an inset over the header and a box off the middle are faults %r" % said)
+pf.Inset.ClearAllPoints(pf.Inset)       # put back as drawn
+pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -pf.insetTop)
+pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
+pf.dim.ClearAllPoints(pf.dim)
+pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -int((21 + pf.insetTop - 18) / 2 + 0.5))
+check(ground(pf)[:1] == ["Pass Party panel: every header on the bright ground, above the inset"], "party panel: put back")
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Durability & Fit (Holger, 9 Dec 2026, refine/condition-and-fit): one band of two cells, Durability at x 14 and Fit at
 # x 98, 62 wide, each after its 12 px icon (the repair hammer, a chest), saying what the details panel's rows say; on
 # the doll the repair hammer marks a worn item (orange below 50%, red below the durability minimum), fades in and out
@@ -656,6 +703,18 @@ def toward(vals, target):
     within = all((first - 1e-9 <= v <= target + 1e-9) if up else (target - 1e-9 <= v <= first + 1e-9) for v in vals)
     return ok and within and abs(vals[-1] - target) < 1e-6
 
+
+# Cira walks to Westfall: her zone and Hearthstone fit on one line, her header (the tallest) shrinks, and the inset's top
+# and the "Dim what's fine" box glide up with it (kind layout), landing 9 below the tallest header left
+top0 = MF.insetTop
+mw.members[2]["map"] = "Westfall"; mw.sync_roster(frames=False)
+MP.RefreshPartyPanel()
+tops = frames(2, lambda: MF.insetTop, lambda: M.Channel(MF, "window", "inset") is None and MF.insetTop != top0)
+heads_ = [c.hd.height for c in MF.columns.values() if c.guid and c.hd.name.shown]
+check(MF.insetTop == 30 + max(heads_) + 2 + 9 and MF.insetTop < top0 and len(set(tops)) > 2
+      and toward([top0] + tops, MF.insetTop),
+      "motion: a header that shrinks takes the inset's top up with it, gliding (%r -> %r over %d frames)"
+      % (top0, MF.insetTop, len(tops)))
 
 # Borin's bags fill: the bar glides there over about 0.65 s, its words already say the new numbers (readers see the
 # target), frame by frame it only moves toward it

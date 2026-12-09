@@ -3,7 +3,7 @@
 The game's look for the interactive mock-ups threads publish as artifacts (Holger, 9 Dec 2026: "make the mockup
 artifacts look like the game"). Every UI mock-up uses it, so a design is judged in the look the player will see.
 
-- `kit.css`: the pieces, drawn in CSS: a window (metal rim, title bar, red close button), the details panel's header
+- `kit.css`: the pieces, drawn in CSS: a window (metal rim, title bar, red close button; `.grounded` gives it the game window's brighter ground, and a `.wow-inset` in it the darker inset the rows sit on), the details panel's header
   (portrait with the level, class in its colour, readiness phrase), category plates, rows (gold key, value or bar), bars in
   the grades' colours, the game's tooltip, side tabs, equipment slots, party frames with AllSet's badge, a game button.
 - `kit.js`: `WoW.panel`, `WoW.row`, `WoW.bar`, `WoW.unit`, `WoW.slot`, `WoW.tooltipHTML` build them as HTML strings;

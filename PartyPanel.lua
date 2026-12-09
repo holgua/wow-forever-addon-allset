@@ -28,6 +28,14 @@ local _, ns = ...
 local PR = ns.PR
 
 local PAD, TOP = 12, 30                  -- the window's edge to the body; the title bar
+-- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
+-- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (TITLE_H) to
+-- the inset's top, as far below the header as the header is below the title bar (HEAD_BELOW), and System starts
+-- INSET_IN inside the inset
+local TITLE_H = 21
+local HEAD_BELOW = TOP - TITLE_H
+local INSET_IN = 5
+local CHECK = 18                         -- the "Dim what's fine" box, centred on the bright ground
 local KEY_X, KEY_W = 10, 110             -- the keys
 local COL0, COL_W, CELL_W = 120, 175, 165  -- where the first column starts, a column's width, what a cell may use
 local COL_IN = 5                         -- a cell's left edge inside its column
@@ -83,10 +91,12 @@ else
 end
 PR.MouseListed(f.close, { does = "closes", name = function() return "the close button" end })
 
--- The title, "Party", on a layer above the template's title bar art (TreePanel.lua: it covered the window's own text)
+-- The title, "Party", on a layer above the template's title bar art: the game draws its border (NineSlice) at a frame
+-- level of its own, far above the window's, so the layer goes above that (until 9 Dec 2026 it sat 20 above the window,
+-- under the border, and the game showed no title)
 f.titleLayer = CreateFrame("Frame", nil, f)
 f.titleLayer:SetAllPoints()
-f.titleLayer:SetFrameLevel(f:GetFrameLevel() + 20)
+f.titleLayer:SetFrameLevel(math.max(f:GetFrameLevel() + 20, f.NineSlice and f.NineSlice:GetFrameLevel() + 2 or 0))
 f.title = f.titleLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 f.title:SetPoint("TOP", f, "TOP", 0, -5)
 f.title:SetText("Party")
@@ -129,7 +139,7 @@ f.cellLayer:SetFrameLevel(f.chains:GetFrameLevel() + 2)
 -- only the bands below it
 ---------------------------------------------------------------------------
 local BANDS = {
-    { id = "head", head = true, gapAfter = 6 },        -- header A (Header.lua)
+    { id = "head", head = true, gapAfter = HEAD_BELOW + INSET_IN },        -- header A (Header.lua)
     { id = "system", key = "System", stripe = true }, { id = "talents", key = "Talents" },
     { id = "bags", key = "Bags", stripe = true },
     { id = "consumables", cat = "Consumables" },
@@ -930,6 +940,18 @@ local function ApplyHeight(_, h)
     f.body:SetHeight(h)
     f:SetHeight(TOP + h + PAD)
 end
+-- The template's darker inset from below the header to the window's foot (the details panel does the same,
+-- TreePanel.lua), and the "Dim what's fine" box in the middle of the bright ground above it
+local function ApplyInset(_, top)
+    if f.window and f.Inset then
+        f.Inset:ClearAllPoints()
+        f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -top)
+        f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+    end
+    f.insetTop = top
+    f.dim:ClearAllPoints()
+    f.dim:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -math.floor((TITLE_H + top - CHECK) / 2 + 0.5))
+end
 local function Layout()
     local y = 0
     for _, b in ipairs(BANDS) do
@@ -950,6 +972,7 @@ local function Layout()
     local w, h = COL0 + nPlaced * COL_W, y
     Motion.To(f, "window", "w", w, "layout", ApplyWidth)
     Motion.To(f, "window", "h", h, "layout", ApplyHeight)
+    Motion.To(f, "window", "inset", TOP + BAND.head.height + HEAD_BELOW, "layout", ApplyInset)
     f.height = TOP + h + PAD
     -- the quest lines in their bands: a line whose band or place changed flies there
     for i = 1, nCols do
@@ -1286,8 +1309,8 @@ end)
 -- "Dim what's fine": a box with a check mark, its label beside it, top left (Holger, 9 Dec 2026: on by default)
 do
     local b = CreateFrame("Button", nil, f.cellLayer, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    b:SetSize(18, 18)
-    b:SetPoint("TOPLEFT", BAND.head.frame, "TOPLEFT", KEY_X - 2, -2)
+    b:SetSize(CHECK, CHECK)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -TOP)     -- snap: its first place; Layout centres it (ApplyInset)
     if b.SetBackdrop then
         b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
         b:SetBackdropColor(0.06, 0.05, 0.04, 1)
@@ -1303,7 +1326,8 @@ do
         b.check[k] = l
     end
     b.label = Text(b, "GameFontNormalSmall", KEY_W - 24)
-    b.label:SetPoint("TOPLEFT", b, "TOPRIGHT", 4, -3)
+    b.label:SetPoint("LEFT", b, "RIGHT", 4, 0)
+    b.label:SetJustifyV("MIDDLE")
     b.label:SetText("Dim what's fine")
     function b.Paint()
         local on = PR.Setting("dimFine") and true or false
