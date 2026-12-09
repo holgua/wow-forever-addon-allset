@@ -508,10 +508,22 @@ class World:
         """AllSet-Tests loaded into this player's client (once; a tester's game loads it at login): its own names"""
         return self.g(name).LOAD_TESTS()
 
+    def knows_simulated_party(self, name):
+        """This player's fake game names the simulated party's items, spells, quests and maps, as the real game does
+        (scripts/simulated_party.py), its own facts kept"""
+        spec = importlib.util.spec_from_file_location("simulated_party", os.path.join(REPO, "scripts", "simulated_party.py"))
+        sp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sp)
+        self.clients[name].execute(sp.items_lua(keep=True))
+
     def selftest(self, name):
-        """`/allset-tests` on this player's client, AllSet-Tests loaded first"""
+        """`/allset-tests` on this player's client, AllSet-Tests loaded first. Alone, the run starts the simulated party
+        (refine/simulate-group): the client gets the names of its items, spells, quests and maps first, as the real
+        game has them, its own facts kept"""
         self.tests(name)
         g = self.g(name)
+        if not g.IsInGroup():
+            self.knows_simulated_party(name)
         g.NOW = self.now
         g.SlashCmdList.ALLSETTESTS("")
         self.deliver()

@@ -5,6 +5,7 @@ tests/visual_report.py to draw and compare with the golden pictures.
 
 tests/areas/screens.py runs this with the harness's names: run(globals()). It needs nothing but lupa.
 """
+import importlib.util
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "visual", "out")
+REPO_ = os.path.dirname(HERE)
 
 # Textures AllSet ships: each must be a file in Media/
 MEDIA = "interface\\addons\\allset\\media\\"
@@ -733,6 +735,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and any(re.fullmatch(r"Pass Party panel: (\d+) tooltips say what the window shows", l)
                and int(re.fullmatch(r"Pass Party panel: (\d+) .*", l).group(1)) >= 15 for l in pp_),
        "/allset-tests: the party panel's step checks its columns' order and compares its tooltips with its columns %r" % pp_)
+    # the party panel's header on the bright ground (Holger, 9 Dec 2026: the inset began above the Hearthstone and the
+    # experience bar, "Dim what's fine" sat at the top, the title under the border art)
+    ok(all(("Pass Party panel: " + t) in pp_ for t in (
+           "every header on the bright ground, above the inset", "its title above the window's border art"))
+       and any(re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?\d+\.\d off\)", l)
+               for l in pp_),
+       "/allset-tests: the party panel's step checks its header's ground, the box's place and the title %r" % pp_)
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset-tests: its results window opens with the whole run selected to copy")
@@ -829,7 +838,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # what it costs a tester (Holger, 8 Dec 2026: 2 to 3 min, about 1 MB saved); AllSet's own budgets don't move
     t_ = list(g.SHOT_TIMES.values())
     size_ = len(ns["saved_variables_text"]({"AllSetTests": ns["lua_plain"](g.AllSetTests, 12)}))
-    ok(t_[-1] - t_[0] < 180 and size_ < 1500000,
+    # 185 s since 9 Dec 2026: the party panel's short words got a hover (one kind, "Short words"), its screenshot took
+    # the run from 178 to 180 s
+    ok(t_[-1] - t_[0] < 185 and size_ < 1500000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1375,6 +1386,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             slot_colour = AGREE({ kind = "slot", fill = 0.15, fillColor = G.good, lines = {
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             none = AGREE({ kind = "talents", lines = {} }),
+            short_ok = AGREE({ kind = "short", full = "No trainer visit seen",
+                row = { key = "Spells to learn", text = "No visit" },
+                lines = { L("Spells to learn"), L("No trainer visit seen") } }),
+            short_bad = AGREE({ kind = "short", full = "No trainer visit seen",
+                row = { key = "Spells to learn", text = "No trainer visit seen" },
+                lines = { L("Talent trees"), L("Not yet") } }),
         }
     """)
     A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
@@ -1421,6 +1438,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["slot_colour"] == ["Built tooltip: its bar is green, Fit in the tooltip red"],
        "tooltips agree: a slot's bar in the colour of the Fit its tooltip says %r" % A["slot_colour"])
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
+    ok(A["short_ok"] == [], "tooltips agree: a party panel cell's short words, its tooltip the key and the full words %r"
+       % A["short_ok"])
+    ok(A["short_bad"] == ['Built tooltip: the first line is "Talent trees", not the row\'s key "Spells to learn"',
+                          'Built tooltip: doesn\'t say "No trainer visit seen"',
+                          'Built tooltip: the cell says "No trainer visit seen", not shorter than "No trainer visit seen"'],
+       "tooltips agree: short words whose tooltip lacks the key or the full words, or that aren't short, are faults %r"
+       % A["short_bad"])
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)
@@ -1533,22 +1557,48 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
            for l in out),
        "/allset-tests: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
        % [l for l in out if "Equipment slots" in l])
-    ok("Skipped Screens not taken: Group frames, needs a party member with AllSet; Character window hover, nothing on it "
-       "with a tooltip this run; Character window click, nothing on it to click this run; Repair hammer, needs an item "
-       "of yours or your party's below 50% durability; Readiness repair line, needs an item of yours or your party's "
-       "below 50% durability; Bag window hover, nothing on "
-       "it with a tooltip this run; Other player's panel, needs a party member with AllSet; Other player's panel hover, "
-       "needs a party member with AllSet; Mail hover, needs unread mail or a full inbox" in out
+    # alone, the simulated party stands in for one (refine/simulate-group): only the game's group frames need a real group
+    ok("Skipped Screens not taken: Group frames, needs a real group; Character window hover, nothing on it with a "
+       "tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on it with "
+       "a tooltip this run; Mail hover, needs unread mail or a full inbox" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
     said_alone = [m for m in gb.PRINTS.values() if m.startswith("|cffffcc00AllSet-Tests|r: ")]
-    ok(said_alone[:2] == ["|cffffcc00AllSet-Tests|r: Self test started alone: 2 to 3 min. Keep your hands off mouse and "
-                          "keyboard; its results window opens when it is done.",
-                          "|cffffcc00AllSet-Tests|r: Alone: 3 screens need a party member and are skipped. Run it again in "
-                          "a group for them."],
+    ok(said_alone[:2] == ["|cffffcc00AllSet-Tests|r: Self test started alone, with a simulated party of 5: 2 to 3 min. "
+                          "Keep your hands off mouse and keyboard; its results window opens when it is done.",
+                          "|cffffcc00AllSet-Tests|r: Alone: 1 screen needs a real group and is skipped. Run it again in a "
+                          "group for it."],
        "/allset-tests: alone, chat says so at the start and how many screens it skips (Holger, 9 Dec 2026) %r" % said_alone)
     ok(any(l.startswith("Pass ") and "Equipment slots: 19 in the character window's frame" in l for l in lines0),
        "/allset-tests: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
+
+    # The simulated party (refine/simulate-group, Holger, 9 Dec 2026): alone, `/allset-tests simulate-group` fills the
+    # party with the four the tests build (scripts/simulated_party.py); the party panel and Maelwyn's panel as a tester
+    # sees them, 12 s in, before the recording's first change (at 20 s)
+    spec_ = importlib.util.spec_from_file_location("simulated_party", os.path.join(REPO_, "scripts", "simulated_party.py"))
+    sp_ = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(sp_)
+    wsim = World([dict(sp_.world_members()[0], record=True)])
+    settle(wsim, [sp_.YOU])
+    gsim = wsim.g(sp_.YOU)
+    wsim.tests(sp_.YOU)
+    gsim.NOW = wsim.now
+    gsim.SlashCmdList.ALLSETTESTS("simulate-group")
+    wsim.run(12)
+    gsim.NOW = wsim.now
+    gsim.PR.RefreshPartyPanel()
+    land(wsim, sp_.YOU)
+    add("simulated-party-panel", "Party panel, alone with the simulated party: Aldric all set, Maelwyn not ready and red "
+        "on most checks, Brakka in between, Tobin without AllSet and dead", dump(wsim, sp_.YOU, gsim.AllSetPartyPanel))
+    gsim.PR.HidePartyPanel()
+    gsim.PR.ShowDetailsPanel(sp_.GUIDS[sp_.MAELWYN])
+    wsim.run(3)
+    gsim.NOW = wsim.now
+    gsim.PR.RefreshDetailsPanel()
+    add("simulated-details-maelwyn", "Details panel: Maelwyn of the simulated party, not ready, red on most checks",
+        dump(wsim, sp_.YOU, gsim.AllSetDetailsPanel))
+    gsim.PR.HideDetailsPanel()
+    wsim.tests(sp_.YOU).SimulationEnd()
 
     # The screen list (AllSet-Tests/Screens.lua, Holger, 8 Dec 2026): every screen drawn here is on it, with the self
     # test's step that takes it, or left out with a reason; nothing on it that isn't drawn here

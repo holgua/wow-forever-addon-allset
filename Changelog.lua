@@ -7,6 +7,18 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "264-alpha", {
+        { "", "No change for players." },
+    } },
+    { "263-alpha", {
+        { "Empty food and potion bars are visible below level 10.", "A \"0 left\" bar that doesn't count yet (no grade below level 10) shows its track in grey instead of a black that looked like a missing bar, in the party panel and the details panel; a red \"0 left\" stays as it was." },
+    } },
+    { "262-alpha", {
+        { "Short words in the party panel.", "Long words such as \"None before level 10\", \"No trainer visit seen\" and \"Unknown, older AllSet\" no longer wrap onto two or three lines in the party panel's narrow cells: they say Not yet, No visit or Unknown in grey on one line, and hovering the cell shows the full words." },
+    } },
+    { "261-alpha", {
+        { "", "The party panel's header sits on the window's bright ground down to below the experience bar, the rows on the darker ground under it; \"Dim what's fine\" is centred on the bright part, and the \"Party\" title shows again." },
+    } },
     { "260-alpha", {
         { "Party panel rows are centred.", "Keys such as \"System\", and every value and bar, sit in the middle of their row's stripe, the tall Talents row too." },
     } },
