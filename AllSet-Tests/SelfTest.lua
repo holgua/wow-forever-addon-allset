@@ -190,7 +190,8 @@ local function CheckFrame(name, frame, report)
         local lo, hi = b:GetMinMaxValues()
         local v = b:GetValue()
         if text and text ~= "" and not Secret(v) then
-            local fault = Tests.BarFault(text, lo, hi, v, b.tailPart)
+            local outlined = b.dashes and b.dashes[1]:IsShown() or false     -- None's dashed outline (TreePanel.lua)
+            local fault = Tests.BarFault(text, lo, hi, v, b.tailPart, outlined)
             if fault then barFaults[#barFaults + 1] = fault end
         end
         -- drawn in the colour the panel gave it (its grade, Grades.lua)

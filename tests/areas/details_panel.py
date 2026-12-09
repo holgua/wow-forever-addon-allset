@@ -50,7 +50,7 @@ check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 # No Plain food since 7 Dec 2026 (Holger: "we will, from now on, only count buff foods")
-check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
+check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = None; "
       "Healing potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, drinks, health and mana potions left, no plain food: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)
@@ -1018,9 +1018,9 @@ w47.check(LEAD)
 borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
-check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
+check(db["rows"]["Consumables/Buff food"] == "None" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
       and "Consumables/Plain food" not in db["rows"]
-      and db["rows"]["Consumables/Healing potions"] == "0 left" and db["bars"]["Consumables/Healing potions"] == (0, 5, RED)
+      and db["rows"]["Consumables/Healing potions"] == "None" and db["bars"]["Consumables/Healing potions"] == (0, 5, RED)
       and "Consumables/Drinks" not in db["rows"] and "Consumables/Mana potions" not in db["rows"],
       "details: no Drinks and no Mana potions row for a player without mana: %r" % db["groups"][2])
 check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "details: network equipment row")
@@ -2305,6 +2305,54 @@ zch = DM.Channel(DF, "head zone", "text")
 check(zch is not None and zch.mode == "flip" and DF.sub2.GetText(DF.sub2) == "Elwynn Forest",
       "details motion: the location flips to the new zone, the line already holding it (%r)" % DF.sub2.GetText(DF.sub2))
 dframes(2, lambda: None, lambda: DP.MotionIdle())
+
+# None left (Holger's pick A, 9 Dec 2026): Borin (a warrior, level 20) carries no healing potion: "None" in a red
+# dashed outline, no track. He picks up 3 Healing Potions: the outline fades out (kind fade) while the fill glides in
+# and the words turn white; he drinks them: the outline fades back in.
+pl = dline("Consumables", "Healing potions")
+pbar, pkey = pl.bar, pl.kBar
+RED_TEXT_ = tuple(dg.PR.GRADE_TEXT.bad.values())
+check(pbar.text.GetText(pbar.text) == "None" and pbar.value == 0 and pbar.drawnNone == 1
+      and pbar.dashes[1].shown and (pbar.dashes[1].r, pbar.dashes[1].g, pbar.dashes[1].b) == RED_TEXT_
+      and (pbar.text.r, pbar.text.g, pbar.text.b) == RED_TEXT_ and not pbar.empty.shown and pbar.bdca == 0,
+      "none: Borin's Healing potions say None in a red dashed outline, red words, no dark track and no backdrop")
+check(len(pbar.dashes) == 2 * len(range(0, 136, 7)) + 2 * len(range(3, 14 - 1 - 3 + 1, 7)),
+      "none: the outline is dashes of 4 with gaps of 3 along each side of the 136 wide bar (%d)" % len(pbar.dashes))
+dw.clients[BORIN].execute("CONTENTS[0][2] = { 929, 3 }"); dw.fire(BORIN, "BAG_UPDATE_DELAYED")
+dframes(5, lambda: None, lambda: DM.Channel(DF, pkey, "none") is not None)
+nones_ = dframes(1.2, lambda: pbar.drawnNone, lambda: DM.Channel(DF, pkey, "none") is None)
+check(len(nones_) > 3 and dtoward(nones_, 0) and pbar.value > 0 and pbar.text.GetText(pbar.text) == "3 left"
+      and not pbar.dashes[1].shown and pbar.bdca == 0.6 and (pbar.text.r, pbar.text.g, pbar.text.b) == (1, 1, 1),
+      "none motion: the outline fades out over %d frames as the potions come, the bar back, its words white" % len(nones_))
+dframes(2, lambda: None, lambda: DP.MotionIdle())
+dw.clients[BORIN].execute("CONTENTS[0][2] = nil"); dw.fire(BORIN, "BAG_UPDATE_DELAYED")
+dframes(5, lambda: None, lambda: DM.Channel(DF, pkey, "none") is not None)
+nones_ = dframes(1.2, lambda: pbar.drawnNone, lambda: DM.Channel(DF, pkey, "none") is None)
+check(len(nones_) > 3 and dtoward(nones_, 1) and pbar.text.GetText(pbar.text) == "None" and pbar.dashes[1].shown,
+      "none motion: drunk, the outline fades back in over %d frames, None" % len(nones_))
+dframes(2, lambda: None, lambda: DP.MotionIdle())
+
+# The self test's bar rule (ScreenChecks.lua) reads None on an empty bar as empty, and faults one without its outline
+TT = dg.LOAD_TESTS()
+check(TT.BarFault("None", 0, 5, 0, None, True) is None and TT.BarFault("None", 0, 5, 0) is None
+      and "without its dashed outline" in str(TT.BarFault("None", 0, 5, 0, None, False))
+      and TT.BarFault("None", 0, 5, 2, None, True) is not None and TT.BarShare("None", 5, 0) == 0,
+      "none: the self test reads None on an empty bar as empty, a None without its outline is a fault, None on a part "
+      "filled bar too")
+# Below level 10 nothing is graded (PR.POTIONS_FROM): None and its outline in grey, not red
+dw.clients[LEAD].execute("""
+    NB = PR.NewBar(UIParent, 62)
+    local f = AllSetDetailsPanel
+    PR.PaintBar(NB, "None", 0, 5, PR.GRADE_BAR.bad, nil, nil, f, "test none", PR.GRADE_TEXT.bad)
+    PR.Motion.Settle(f)
+    PR.PaintBar(NB, "None", 0, 5, { 0.4, 0.45, 0.5 }, nil, nil, f, "test none", { 0.62, 0.62, 0.62 })
+    PR.Motion.Settle(f)""")
+NB = dg.NB
+check(NB.dashes[1].shown and round(NB.dashes[1].r, 2) == 0.62 and round(NB.text.r, 2) == 0.62,
+      "none: an ungraded bar's None and outline are grey, also after it was red")
+dw.clients[LEAD].execute("""PR.PaintBar(NB, "3 left", 3, 5, { 0.4, 0.45, 0.5 }, nil, nil, AllSetDetailsPanel, "test none")
+    PR.Motion.Settle(AllSetDetailsPanel)""")
+check(not NB.dashes[1].shown and NB.text.r == 1, "none: painted with a count, the outline is gone and the words white")
 
 # Another player (a side tab): drawn in place, nothing starts; and back
 starts_ = DM.starts

@@ -33,7 +33,7 @@ check(food_counts(w41, LEAD, "Borin Stonehand") == "3,-,0,-" and food_counts(w41
 check(w41.look(LEAD, "Borin Stonehand") != "notready", "food and drink make nobody not ready")
 o = w41.open(LEAD, "Borin Stonehand")
 check(food_row(w41, "Borin Stonehand").endswith(";0_b:15:3,f:1:20,f:15:10,h:1:5:80")
-      and G(o, "Consumables") == "Consumables: Buff food = 3 left; Healing potions = 0 left",
+      and G(o, "Consumables") == "Consumables: Buff food = 3 left; Healing potions = None",
       "food: the row's raw numbers by kind and level; no Drinks or Mana potions for a player without mana: %r %r"
       % (food_row(w41, "Borin Stonehand"), G(o, "Consumables")))
 o = w41.open(LEAD, "Cira Moonwhisper")
@@ -41,8 +41,8 @@ check(food_row(w41, "Cira Moonwhisper").endswith(";1_d:5:10,f:1:2,f:15:12,fd:15:
       "food: an item that is food and a drink counts once per level, as a drink too: %r %r"
       % (food_row(w41, "Cira Moonwhisper"), V(o, "Consumables/Drinks")))
 o = w41.open(LEAD, LEAD)
-check(w41.g(LEAD).PR.OwnRow("food").value == "1_" and G(o, "Consumables") == "Consumables: Buff food = 0 left; Drinks = 0 "
-      "left; Healing potions = 0 left; Mana potions = 0 left", "food: yourself, nothing in your bags: %r" % G(o, "Consumables"))
+check(w41.g(LEAD).PR.OwnRow("food").value == "1_" and G(o, "Consumables") == "Consumables: Buff food = None; Drinks = None; "
+      "Healing potions = None; Mana potions = None", "food: yourself, nothing in your bags: %r" % G(o, "Consumables"))
 _g = G(w41.open(LEAD, "Dax Ironfoot"), "Consumables")
 check(_g == "Consumables: Buff food = Unknown; Drinks = Unknown; Healing potions = Unknown; Mana potions = Unknown; "
       "Pet food = Unknown; Ammo = Unknown", "no AllSet, a hunter: Unknown: %r" % _g)

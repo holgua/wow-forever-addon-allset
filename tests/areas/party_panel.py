@@ -92,7 +92,10 @@ PICTURE = """function()
     local function Put(name, c)
         if not c then return end
         local t = c.text and c.text.GetText and c.text:GetText() or ""
-        if c.bar and c.bar.shown then t = t .. "|bar " .. tostring(c.bar.text:GetText()) .. " " .. tostring(c.bar.value) end
+        if c.bar and c.bar.shown then
+            t = t .. "|bar " .. tostring(c.bar.text:GetText()) .. " " .. tostring(c.bar.value) .. " none "
+                .. tostring(rawget(c.bar, "drawnNone"))
+        end
         out[#out + 1] = table.concat({ name, tostring(c.shown), tostring(c.point), tostring(c.x), tostring(c.y),
                                        tostring(c.w), tostring(c.h), tostring(rawget(c, "alpha") or 1), t }, ";")
     end
@@ -427,6 +430,20 @@ sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": T
 check(sw.agreed >= 15 and len(list(sw.agreeFaults.values())) == 0,
       "party panel tooltips: each player's readiness, AddOns, Framerate, Network, Bags, food, potions and slot tooltips "
       "compared with the column they are in, all agree (%d compared) %r" % (sw.agreed, list(sw.agreeFaults.values())[:3]))
+# None left (Holger's pick A, 9 Dec 2026): a food or potion cell with nothing left says None in a dashed outline in
+# its grade's colour, the same bar as the details panel's (Holger's screenshot: a rogue's "0 left" on a dark track)
+nones_ = [(c.guid, k) for c in g.AllSetPartyPanel.columns.values() for k, f_ in c.food.items()
+          if f_.shown and f_.bar.text.GetText(f_.bar.text) == "None"]
+check(nones_ and all(next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == gu).food[k].bar.dashes[1].shown
+                     for gu, k in nones_),
+      "party panel: every food or potion cell with nothing left says None in its dashed outline: %r" % nones_)
+for c in g.AllSetPartyPanel.columns.values():
+    for k, f_ in c.food.items():
+        if f_.shown and f_.bar.text.GetText(f_.bar.text) == "None":
+            b_ = f_.bar
+            check(b_.value == 0 and (b_.text.r, b_.text.g, b_.text.b) == (b_.dashes[1].r, b_.dashes[1].g, b_.dashes[1].b)
+                  and not b_.empty.shown and b_.bdca == 0,
+                  "party panel: None and its outline in one colour, no track behind them (%s, cell %d)" % (c.guid, k))
 # a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
 bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
 was = bcol.bags.bar.text.GetText(bcol.bags.bar.text)

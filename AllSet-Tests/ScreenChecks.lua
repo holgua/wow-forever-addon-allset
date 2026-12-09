@@ -51,7 +51,8 @@ end
 -- How full a bar must be for the text on it, as a share from 0 to 1: "8 / 54 free" (filled by what is used), "2 / 7"
 -- (filled by the first number; the Quest log's "12 / 35": the quests ready to turn in and the bar's tail, the rest of the
 -- log, together), "3 left" (by what is left, up to the bar's maximum), "76%". A full bar behind a plain
--- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label". Anything else is nil:
+-- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label"; "None" on an empty bar
+-- (a food or potion bar with nothing left, in its dashed outline: Holger's pick A, 9 Dec 2026) is 0. Anything else is nil:
 -- a bar the rules can't read, which `/allset-tests` and the visual tests count as a fault, so a new kind of bar comes
 -- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
 function Tests.BarShare(text, hi, value)
@@ -65,11 +66,16 @@ function Tests.BarShare(text, hi, value)
     local left = t:match("^(%d+) left$")
     if left then return hi > 0 and math.min(left + 0, hi) / hi or 0 end
     if (t:match("^%d+$") or t == "None") and value and hi and value >= hi then return "label" end
+    if t == "None" and value and value <= 0 then return 0 end
 end
 
--- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar)
-function Tests.BarFault(text, lo, hi, value, tail)
+-- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar); outlined: whether
+-- its dashed outline is drawn (nil: not known), which "None" on an empty bar needs (it reads as a missing bar without)
+function Tests.BarFault(text, lo, hi, value, tail, outlined)
     if not (text and lo and hi and value) or hi <= lo then return nil end
+    if outlined == false and Plain(text) == "None" and value <= lo then
+        return "\"None\" on an empty bar without its dashed outline"
+    end
     local want = Tests.BarShare(text, hi, value)
     if want == "label" then return nil end
     if want == nil then return ("\"%s\": a bar the self test can't read"):format(Plain(text)) end

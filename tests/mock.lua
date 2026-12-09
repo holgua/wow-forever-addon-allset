@@ -121,7 +121,7 @@ function SHARED.SetAllPoints(self, rel)
     end
 end
 function SHARED.SetBackdrop(self, b) if RECORD then self.backdrop = b end end
-function SHARED.SetBackdropColor(self, r, g, b, a) if RECORD then self.backdropColor = { r, g, b, a or 1 } end end
+function SHARED.SetBackdropColor(self, r, g, b, a) self.bdca = a or 1; if RECORD then self.backdropColor = { r, g, b, a or 1 } end end
 function SHARED.SetBackdropBorderColor(self, r, g, b, a) if RECORD then self.backdropBorder = { r, g, b, a or 1 } end end
 -- Where the game put a frame, and what a status bar holds (the visual tests: /allset-tests in the test client)
 function SHARED.GetRect(self) if RECORD then return VISUAL_RECT(self) end end
@@ -1760,7 +1760,13 @@ function DEBUG_PANEL(frameName)
                 bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
                                                   tail = rawget(bar, "tailPart"),
                                                   empty = bar.empty and bar.empty.shown
-                                                      and { bar.empty.r, bar.empty.g, bar.empty.b } or false }
+                                                      and { bar.empty.r, bar.empty.g, bar.empty.b } or false,
+                                                  -- None (PR.PaintBar's noneColor): the dashed outline's colour, the
+                                                  -- dashes' count and the text's colour
+                                                  none = rawget(bar, "dashes") and bar.dashes[1].shown
+                                                      and { bar.dashes[1].r, bar.dashes[1].g, bar.dashes[1].b } or false,
+                                                  dashes = rawget(bar, "dashes") and #bar.dashes or 0,
+                                                  textColor = { bar.text.r, bar.text.g, bar.text.b } }
             end
             local dl = rawget(l, "doll")
             if dl and dl.shown then

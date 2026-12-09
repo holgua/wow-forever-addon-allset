@@ -40,7 +40,7 @@ PARTY = {
 }
 TREE = {
     "builders": {"PR.NewBar", "Text", "NewPlate", "NewLine", "Bar", "KeyHover", "Round", "Cell", "Doll", "DressFrame",
-                 "NewTab", "NewNotice", "do"},
+                 "NewTab", "NewNotice", "Dashes", "do"},
     "exempt": {
         "PlaceAbove": "the game's tooltip, placed above the window or beside it (the header's hovers)",
         "TabEnter": "the game's tooltip's lines",
@@ -118,7 +118,7 @@ for name, rules in MOVING.items():
     check(not bad, "motion guard: %s sets no text, colour, place, size, alpha or bar value outside Motion" % name,
           "\n".join("%s:%d in %s: %s" % (name, n, fn, l) for n, fn, l in bad[:10]))
     bars = [(n, l.strip()) for n, l in enumerate(src, 1) if "PR.PaintBar(" in l and not l.lstrip().startswith("function")]
-    plain = [(n, l) for n, l in bars if not re.search(r",\s*f,\s*\w+\)\s*$", l.split("--")[0].strip())]
+    plain = [(n, l) for n, l in bars if not re.search(r",\s*f,\s*\w+(,\s*[\w.\[\]]+)?\)\s*$", l.split("--")[0].strip())]
     check((bars or name != "PartyPanel.lua") and not plain, "motion guard: %s paints every bar with its owner and key, so it glides (%d bars)"
           % (name, len(bars)), plain)
     snaps = [l for l in src if "-- snap:" in l]
