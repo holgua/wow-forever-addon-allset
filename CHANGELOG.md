@@ -1,5 +1,9 @@
 # AllSet
 
+## 250-alpha
+
+- **Experience, Hearthstone and mail.** The details panel and the party panel show each player's level on their portrait, their experience on a bar like the game's (blue while rested), where their Hearthstone is set and whether it is ready, and an envelope for unread mail or a full inbox; point at them for the numbers.
+
 ## 249-alpha
 
 - **The details panel moves.** While it is open, bars glide to their new values, numbers count, words such as the zone flip, and rows, categories and side tabs fade in and out as the panel grows or shrinks. Opening it or switching player draws in place.
