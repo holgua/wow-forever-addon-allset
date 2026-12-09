@@ -455,6 +455,7 @@ function PR.RosterChanged()
         for guid, online in pairs(known) do if fresh[guid] == nil then fresh[guid] = online end end
     end
     known = fresh
+    PR.RefreshFrameOrder()
     PR.KeepPlayers(fresh)                                -- the cache forgets players who left the group
     PR.ForgetAsksOf(fresh)
     PR.ForgetIncoming(fresh)
@@ -527,9 +528,11 @@ local f = CreateFrame("Frame")
 PR.frame = f
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "GROUP_JOINED", "CHAT_MSG_ADDON",
                      "GROUP_ROSTER_UPDATE", "UNIT_CONNECTION", "PLAYER_FLAGS_CHANGED", "UNIT_FLAGS",
-                     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+                     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ROLES_ASSIGNED" }) do
     f:RegisterEvent(e)
 end
+-- The Sort By setting of the party frames changes with the layout: registered only where the client has the event
+pcall(f.RegisterEvent, f, "EDIT_MODE_LAYOUTS_UPDATED")
 -- The talent system's events: registered only where the client has them (the game errors on unknown events)
 local TALENT_EVENTS = { PLAYER_LEVEL_UP = true, TRAIT_CONFIG_UPDATED = true, TRAIT_TREE_CURRENCY_INFO_UPDATED = true }
 for e in pairs(TALENT_EVENTS) do pcall(f.RegisterEvent, f, e) end
@@ -685,7 +688,8 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
         end
     elseif event == "CHAT_MSG_ADDON" and a1 == PR.PREFIX then
         PR.OnAddonMessage(a2, a3, a4)
-    elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" then
+    elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_CONNECTION" or event == "PLAYER_ROLES_ASSIGNED"
+        or event == "EDIT_MODE_LAYOUTS_UPDATED" then
         PR.QueueRosterScan()
     elseif event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FLAGS" then
         -- fires for every unit (target, nameplates) many times a second in a fight: a group member's change only,

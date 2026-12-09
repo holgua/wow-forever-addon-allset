@@ -7,7 +7,6 @@ Work planned for after the first stable version. One line per item, with a short
   - Show how far a player is from the next level (experience).
   - Show where each player's hearthstone is set.
 - [ ] Group overview window: players side by side, for example to sync quests.
-- [ ] Sort the details panel's side tab list the same way as the group/raid frames.
 - [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
 - [ ] Changelog: a good AI-written summary instead of the full list of changes.
 - [ ] Improve the chat messages.

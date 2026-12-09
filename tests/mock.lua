@@ -1373,6 +1373,17 @@ Enum = { TooltipDataType = { Unit = 2 }, SpellBookSpellBank = { Player = 0, Pet 
         SendAddonMessageResult = { Success = 0, InvalidPrefix = 1, InvalidMessage = 2, AddonMessageThrottle = 3,
     InvalidChatType = 4, NotInGroup = 5, TargetRequired = 6, InvalidChannel = 7, ChannelThrottle = 8,
     GeneralError = 9, NotInGuild = 10, AddOnMessageLockdown = 11 } }
+-- The party frames' Sort By setting (Edit Mode, Roster.lua): SORT_BY nil leaves the setting out of the layout, as a client
+-- that doesn't say; 0 sorts by Role, 1 by Group (Enum.SortPlayersBy); SORT_BY_MISSING: no Edit Mode at all
+Enum.EditModeSystem = { UnitFrame = 7 }
+Enum.EditModeUnitFrameSystemIndices = { Party = 2 }
+Enum.EditModeUnitFrameSetting = { SortPlayersBy = 9 }
+Enum.SortPlayersBy = { Role = 0, Group = 1 }
+EditModeManagerFrame = { GetActiveLayoutInfo = function()
+    if SORT_BY_MISSING then error("no Edit Mode") end
+    local settings = SORT_BY ~= nil and { { setting = 9, value = SORT_BY } } or {}
+    return { systems = { { system = 7, systemIndex = 2, settings = settings } } }
+end }
 THROTTLE_BURST, THROTTLE_REGEN = 10, 1
 LOCKDOWN = false
 SENT_OK, REFUSED = 0, {}          -- counters for the tests: messages that left, refusals by reason

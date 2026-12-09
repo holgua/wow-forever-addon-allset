@@ -87,6 +87,13 @@ function PR.RefreshGameRows(guid, unit)
     return true
 end
 
+-- Where the game's party frames put every member (PR.FrameOrder, Roster.lua): 1 first. Read at a roster scan, which
+-- also follows a role change and a change of the frames' Sort By setting; the details panel's side tabs sort by it.
+function PR.RefreshFrameOrder()
+    local order = PR.FrameOrder()
+    for i = 1, #order do Put(order[i], "game.frameOrder", i) end
+end
+
 -- The items in a member's equipment row, and the bags, food, drinks and potions in their bagList and foodList rows and
 -- everything in their bagContents row once fetched (the details panel's tooltips, the bag window), as this client's
 -- game knows them: game.items = { [item ID] = { name, quality, requiredLevel, icon, equipLoc } }, for those items now.
