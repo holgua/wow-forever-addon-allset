@@ -1,11 +1,15 @@
 -- Layer: presentation
 -- AllSet: the changelog, newest version first, for the changelog window. Written by
 -- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.
--- PR.CHANGELOG = { { version, { { headline ("" without one), text }, ... } }, ... }
+-- PR.CHANGELOG = { { version, { { headline ("" without one), text }, ... },
+--                    summary = { { headline, text }, ... } (a stable version's, when it has one) }, ... }
 local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "242-alpha", {
+        { "A summary first.", "In the changelog window (/allset changelog), each stable version opens with a few lines on what it brought; every change is one click away under Every change." },
+    } },
     { "241-alpha", {
         { "", "The details panel's side tabs are in the same order as the game's party frames." },
     } },
@@ -44,6 +48,14 @@ PR.CHANGELOG = {
     } },
     { "229", {
         { "", "The same as 229-alpha, now as a stable version." },
+    }, summary = {
+        { "How ready, in one phrase.", "Every player gets a readiness score and one of eleven phrases, from \"Born ready\" down; anything red on their panel means Not ready." },
+        { "A details panel for every player.", "The minimap button or the AllSet tab on your character window opens yours; its side tabs switch to each player in your group." },
+        { "What counts toward ready.", "Condition, unspent talent points, new spells, Pawn and Questie, reagents, food, drinks, potions, bags, framerate and latency." },
+        { "Condition for every item.", "Durability, age and Pawn upgrades in one value per slot and for the whole character, on a paper doll around your character in 3D." },
+        { "Windows behind the rows.", "Click Bags for what is in them, Unspent talent points for the talent trees; Spells to learn and Quests have rows of their own." },
+        { "Badges that take no clicks.", "A round badge below each role icon shows who has AllSet; point at it for their readiness. Clicks go to the group frame as before." },
+        { "Up to date by itself.", "AllSet checks the group on a join, a login or a reload; another player's panel follows their changes within seconds while it is open." },
     } },
     { "229-alpha", {
         { "Bags tooltips agree with the Bags row.", "Another player's bag list comes when you open their panel and follows their bags while it is open; while a newer one is on its way, each bag shows its size instead of free slots that would not add up." },

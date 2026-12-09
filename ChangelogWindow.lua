@@ -12,6 +12,11 @@
 -- in grey below. A line without a headline joins the change above it when that one has a headline. "No change for
 -- players." and "The same as 162-alpha, now as a stable version." are left out. The list is the game's ScrollBox tree list
 -- (CreateScrollBoxListTreeListView, CreateTreeDataProvider) with its MinimalScrollBar, shown only when it scrolls.
+-- A stable version with a summary (summaries/<version>.md, Holger, 9 Dec 2026: variant 2 of three, mockups in the project
+-- files, refine/changelog-summary/) opens its stage with the summary's lines, drawn as changes, then the "Every change"
+-- line: gold, a thin rule above it, the count and the plus or minus on its right, always closed when the window opens;
+-- a click opens the stage's changes right under it. Such a stage's header shows no count: the count sits on the line
+-- next to the list it counts.
 -- Agreed exception to "no versions" (Holger, 6 Dec 2026): a changelog is by version.
 local _, ns = ...
 local PR = ns.PR
@@ -31,14 +36,15 @@ local function Empty(head, text)
 end
 
 -- The stages of a changelog (newest version first, as PR.CHANGELOG), newest first: { name, range (or nil), changes =
--- { { head, texts = { text, ... } } } }; a stage without a change is left out
+-- { { head, texts = { text, ... } } }, summary (or nil) = { { head, texts = { text } } } }: the summary of the stable
+-- version that closes the stage; a stage without a change is left out
 function PR.ChangelogStages(log)
     local stages, pending, last = {}, {}, nil
     for i = #(log or {}), 1, -1 do
         local v = log[i]
         pending[#pending + 1] = v
         if PR.ChangelogPhase(v[1]) ~= "alpha" then     -- a stable version closes its stage
-            stages[#stages + 1] = { name = v[1], versions = pending }
+            stages[#stages + 1] = { name = v[1], versions = pending, summary = v.summary }
             pending, last = {}, v[1]
         end
     end
@@ -66,7 +72,12 @@ function PR.ChangelogStages(log)
                 end
             end
         end
-        if #changes > 0 then out[#out + 1] = { name = s.name, range = s.range, changes = changes } end
+        local summary
+        if s.summary and #s.summary > 0 then
+            summary = {}
+            for _, c in ipairs(s.summary) do summary[#summary + 1] = { head = c[1], texts = { c[2] } } end
+        end
+        if #changes > 0 then out[#out + 1] = { name = s.name, range = s.range, changes = changes, summary = summary } end
     end
     return out
 end
@@ -78,6 +89,7 @@ local BOX_W = WIDTH - 2 * PAD - BAR_ROOM
 local TEXT_X = 26                       -- a change's text, right of its diamond
 local TEXT_W = BOX_W - TEXT_X - 6
 local HEAD_H = 26                       -- the template's height
+local EVERY_H = 24                      -- the "Every change" line
 local SPACING = 3                       -- between the list's rows, as the Statistics tab
 local GREY = { 0.78, 0.78, 0.78 }
 
@@ -143,7 +155,7 @@ local hasTemplate = C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTem
 f.gameHeader = hasTemplate                      -- the game's header, not the plain one (read through the interface)
 local function OwnIcon(b)
     local closed = b.treeNode:IsCollapsed()
-    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-button-list-plus") then
+    if hasTemplate or (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-button-list-plus")) then
         b.StateIcon:SetAtlas(closed and "common-button-list-plus" or "common-button-list-minus", true)
     else
         b.StateIcon:SetTexture(closed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
@@ -188,6 +200,39 @@ local function InitHeader(b, node)
     b.allsetCount:SetText(d.count)
 end
 
+-- The "Every change" line under a summary: gold, a thin rule above it, the count and the plus or minus on its right.
+-- A CheckButton, not a Button: the list pools its frames by type, and a stage header without the game's template is a
+-- Button
+local EVERY_SPEC = { does = "press", name = function() return "Every change line" end }
+local function InitEvery(b, node)
+    if not b.allsetEvery then
+        b.allsetEvery = true
+        b.rule = b:CreateTexture(nil, "ARTWORK")
+        b.rule:SetPoint("TOPLEFT", b, "TOPLEFT", TEXT_X - 16, -1)
+        b.rule:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -1)
+        b.rule:SetHeight(1)
+        b.rule:SetColorTexture(0.62, 0.52, 0.30, 0.7)
+        b.StateIcon = b:CreateTexture(nil, "ARTWORK")
+        b.StateIcon:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+        b.Name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        b.Name:SetPoint("LEFT", b, "LEFT", TEXT_X, 0)
+        b.Name:SetText("Every change")
+        b.allsetEveryCount = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.allsetEveryCount:SetPoint("RIGHT", b.StateIcon, "LEFT", -8, 0)
+        b.allsetEveryCount:SetTextColor(GREY[1], GREY[2], GREY[3])
+        b:SetScript("OnClick", function(self)
+            self.treeNode:ToggleCollapsed(TreeDataProviderConstants.RetainChildCollapse,
+                                          TreeDataProviderConstants.DoInvalidation)
+            OwnIcon(self)
+        end)
+        PR.MouseListed(b, EVERY_SPEC)
+    end
+    b.treeNode, b.allsetNode = node, node
+    b.allsetEveryCount:SetText(node:GetData().count)
+    OwnIcon(b)
+    b.StateIcon:SetSize(14, 14)                 -- as the header's
+end
+
 -- A change: the diamond, the headline in white, the text in grey below
 local function InitChange(row, node)
     local d = node:GetData()
@@ -228,12 +273,14 @@ bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 5, -2)
 bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 5, 4)
 local view = CreateScrollBoxListTreeListView(0, 0, 4, 0, 0, SPACING)
 view:SetElementFactory(function(factory, node)
-    if node:GetData().stage then factory(hasTemplate and HEADER or "Button", InitHeader)
+    local d = node:GetData()
+    if d.stage then factory(hasTemplate and HEADER or "Button", InitHeader)
+    elseif d.every then factory("CheckButton", InitEvery)
     else factory("Frame", InitChange) end
 end)
 view:SetElementExtentCalculator(function(_, node)
     local d = node:GetData()
-    return d.stage and HEAD_H or d.h
+    return d.stage and HEAD_H or d.every and EVERY_H or d.h
 end)
 ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
 if bar.SetHideIfUnscrollable then bar:SetHideIfUnscrollable(true) end
@@ -241,16 +288,17 @@ PR.MouseScrollBox(box, bar)
 
 -- The stages as the list's data, worked out again only when the changelog changes
 local built, stages
+local function Fit(c)
+    c.text = table.concat(c.texts, "\n")
+    c.h = 6 + (c.head ~= "" and Measure("GameFontHighlight", c.head) + 2 or 0) + Measure("GameFontHighlightSmall", c.text) + 6
+end
 local function Stages()
     if built ~= PR.CHANGELOG then
         built, stages = PR.CHANGELOG, PR.ChangelogStages(PR.CHANGELOG)
         for _, s in ipairs(stages) do
             s.count = #s.changes == 1 and "1 change" or (#s.changes .. " changes")
-            for _, c in ipairs(s.changes) do
-                c.text = table.concat(c.texts, "\n")
-                c.h = 6 + (c.head ~= "" and Measure("GameFontHighlight", c.head) + 2 or 0)
-                      + Measure("GameFontHighlightSmall", c.text) + 6
-            end
+            for _, c in ipairs(s.changes) do Fit(c) end
+            for _, c in ipairs(s.summary or {}) do Fit(c) end
         end
     end
     return stages
@@ -263,7 +311,12 @@ function PR.RefreshChangelog()
     local want = 4
     for i, s in ipairs(list) do
         want = want + HEAD_H + (i > 1 and SPACING or 0)
-        if i == 1 then for _, c in ipairs(s.changes) do want = want + SPACING + c.h end end
+        if i == 1 and s.summary then
+            for _, c in ipairs(s.summary) do want = want + SPACING + c.h end
+            want = want + SPACING + EVERY_H
+        elseif i == 1 then
+            for _, c in ipairs(s.changes) do want = want + SPACING + c.h end
+        end
     end
     local screenH = UIParent:GetHeight() or 0
     local h = math.max(120, math.min(TOP + want + PAD, 640, screenH > 300 and screenH - 80 or 640))
@@ -271,8 +324,14 @@ function PR.RefreshChangelog()
     box:SetSize(BOX_W, h - TOP - PAD)
     local dp = CreateTreeDataProvider()
     for i, s in ipairs(list) do
-        local node = dp:Insert({ stage = true, name = s.name, range = s.range, count = s.count })
-        for _, c in ipairs(s.changes) do node:Insert({ head = c.head, text = c.text, h = c.h }) end
+        local node = dp:Insert({ stage = true, name = s.name, range = s.range, count = s.summary and "" or s.count })
+        local under = node
+        if s.summary then
+            for _, c in ipairs(s.summary) do node:Insert({ head = c.head, text = c.text, h = c.h }) end
+            under = node:Insert({ every = true, count = s.count })
+            under:SetCollapsed(true)
+        end
+        for _, c in ipairs(s.changes) do under:Insert({ head = c.head, text = c.text, h = c.h }) end
         if i > 1 then node:SetCollapsed(true) end
     end
     box:SetDataProvider(dp)

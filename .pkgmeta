@@ -1,7 +1,9 @@
 package-as: AllSet
 
+# The CurseForge file page's notes (Holger, 9 Dec 2026): the version's summary and its changes since the stable version
+# before, written by scripts/release_notes.py with every release
 manual-changelog:
-  filename: CHANGELOG.md
+  filename: CURSEFORGE_NOTES.md
   markup-type: markdown
 
 # AllSet-Tests is the self test's add-on: its own zip for testers (scripts/tests_zip.py), never in AllSet's. The
@@ -13,6 +15,8 @@ ignore:
   - scripts
   - README.md
   - CHANGELOG.md
+  - CURSEFORGE_NOTES.md
+  - summaries
   - changes
   - CLAUDE.md
   - curseforge
