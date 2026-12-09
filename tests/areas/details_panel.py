@@ -1092,6 +1092,9 @@ check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.titled")
       and t_.x + t_.w <= 12 + wf.w - 28 + 1,
       "details: the name centred in the title bar, clear of the portrait and the close button: %r"
       % ((t_.x, t_.y, t_.w, wf.w),))
+lr_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelRing")
+check(lr_.point == "CENTER" and lr_.relPoint == "CENTER" and abs(lr_.x + 31 * 0.7071) < 0.01 and abs(lr_.y + 31 * 0.7071) < 0.01,
+      "details: the level centred on the portrait's rim at the lower left, not inside it: %r" % ((lr_.point, lr_.x, lr_.y),))
 c_ = wf.sub1
 check(-c_.y >= 12 + 20 + 4, "details: the class line below the title bar: %r" % c_.y)
 # The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), and 6 clear of the

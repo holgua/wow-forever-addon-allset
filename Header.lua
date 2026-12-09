@@ -328,7 +328,10 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.fillShare, h.stretchShare, h.barW = 0, 0, 100
     -- what sits at one place for good: the level on the portrait's rim, the envelope on its edge, the dot, what
     -- follows the Hearthstone's icon, the bar's fill and stretch on its track, the hovers over what they describe
-    h.levelRing:SetPoint("CENTER", h.portrait, "BOTTOMLEFT", S.ring * 0.55, S.ring * 0.55)
+    -- centred on the portrait's gold rim at the lower left (Holger, 9 Dec 2026: at the corner + 0.55 ring it sat inside
+    -- the small portrait)
+    local rim = (S.portrait / 2 - 1) * 0.7071
+    h.levelRing:SetPoint("CENTER", h.portrait, "CENTER", -rim, -rim)
     h.levelDisc:SetPoint("CENTER", h.levelRing, "CENTER", 0, 0)
     h.level:SetPoint("CENTER", h.levelRing, "CENTER", 0, 0)
     h.mail:SetPoint("CENTER", h.portrait, "TOPRIGHT", -S.mail * 0.35, -S.mail * 0.3)
