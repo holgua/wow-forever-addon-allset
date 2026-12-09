@@ -10,3 +10,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Value change animations: bars and values animate when they change.
 - [ ] Presentation website: AllSet needs its own site presenting the add-on (potentially hosted on GitHub Pages).
 - [ ] Proper switching between the details panel and the party (group) panel: today left-click on the minimap button opens your own details panel and right-click opens the party panel.
+- [ ] Make the interactive mockup artifacts look like the game: the HTML artifacts threads publish to show UI designs should use the game's look (fonts, frames, textures, colours), not a generic web style.
