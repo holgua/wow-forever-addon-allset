@@ -1,7 +1,9 @@
-# AllSet 268-alpha
+# AllSet 269-alpha
 
 ## Every change since 229
 
+- **A clearer party panel.** No portraits: each player's name, level, zone and readiness sit centred and on one line across the columns. "Dim what's fine" is now "Highlight problems". One background, Talents says "2", Others are bars like Food & Drinks, and the paper dolls look like the details panel's.
+- **Who isn't on a quest.** Quests are listed by level, and a new Not on list shows the quests most of the party has that a player doesn't. Point at a quest to light it in every column and see where each player stands with it. The lines between players and the quest tooltip are gone.
 - **Tooltips beside what they describe at the screen's edge.** A bag slot's tooltip and the party panel's tooltips go left of the slot or cell when the screen has no room on the right, instead of covering it.
 - **A clearer header in the details panel.** Under the name: "Level 22 Paladin", the zone and how ready the player is, centred, with more room around them. The level no longer sits on the portrait, in either panel. Point at the zone for where the player's Hearthstone is set and its cooldown. The experience bar now marks where the header ends.
 - **The paper doll lines up with the panel in the game too.** Its slot frames now run from the left edge of the Condition key to the right edge of its bar, whatever size Forever draws the frames at.
