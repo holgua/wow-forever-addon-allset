@@ -986,6 +986,30 @@ check(bar.text.GetText(bar.text) != was_ and M.starts == starts and MP.MotionIdl
 MP.SetSetting("motion", True)
 
 # ---------------------------------------------------------------------------------------------------------------------
+# A long name stays inside its column (Holger, 9 Dec 2026: the simulated Maelwyn Silverbrook-Featherstone ran into the next
+# column's portrait): a hyphenated word wider than the line breaks after its hyphen; a word with no hyphen breaks inside
+# as the last resort; a name that fits is drawn as it is
+# ---------------------------------------------------------------------------------------------------------------------
+NAME_DRAW = w.clients[LEAD].eval("""function(name)
+    local fr = CreateFrame("Frame")
+    local h = PR.NewHeader(fr, "small", function() return CreateFrame("Frame") end)
+    local height = h.Draw({ name = name, level = 19, classText = "Druid" }, nil, "n", 175)
+    local lines, widest = 0, 0
+    for line in (h.name:GetText() .. "\\n"):gmatch("([^\\n]*)\\n") do
+        lines = lines + 1
+        widest = math.max(widest, 5.5 * #line)
+    end
+    return h.name:GetText(), lines, widest, h.name.nonSpaceWrap, h.name:GetStringHeight()
+end""")
+for name_, text_, lines_, inside_ in (
+        ("Maelwyn Silverbrook-Featherstonehaven", "Maelwyn Silverbrook-\nFeatherstonehaven", 2, False),
+        ("Aldric Thornwood", "Aldric Thornwood", 1, False),
+        ("Maelwyn Abcdefghijklmnopqrstuvwxyzabc", "Maelwyn Abcdefghijklmnopqrstuvwxyzabc", None, True)):
+    t_, n_, widest_, nsw_, _ = NAME_DRAW(name_)
+    check(t_ == text_ and (lines_ is None or n_ == lines_) and bool(nsw_) == inside_
+          and (inside_ or widest_ <= 133),
+          "long name: %r drawn %r in %s lines, widest %s of 133, may break inside a word %s" % (name_, t_, n_, widest_, nsw_))
+
 # Short words (Holger's pick A, 9 Dec 2026): the narrow cells (System, Talents, the consumable and equipment bars) show
 # the details panel's long corner-case words short and grey, on one line; the hover says the key and the full words
 # ---------------------------------------------------------------------------------------------------------------------

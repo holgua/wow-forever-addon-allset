@@ -1135,6 +1135,17 @@ Step({ name = "Party panel",
         end
         Report(bare == nil, bare and ("Party panel: nothing beside " .. bare)
                or "Party panel: every quest section and Others says something in each column")
+        -- a long name stays inside its column (Holger, 9 Dec 2026: Maelwyn Silverbrook-Featherstone ran into the next
+        -- column's portrait): the widest line the game draws is no wider than the width the name has
+        local over
+        for _, col in ipairs(f.columns) do
+            if col.guid and col.hd.name:IsShown() then
+                local name = col.hd.name
+                if (name:GetStringWidth() or 0) > (name:GetWidth() or 0) + 1 then over = name:GetText() end
+            end
+        end
+        Report(over == nil, over and ("Party panel: the name " .. over .. " runs past its column")
+               or "Party panel: every name inside its column")
         -- the columns in the order of the party frames (their Edit Mode Sort By), as the game says it this run
         local last, inOrder, known = -1, true, 0
         for _, col in ipairs(f.columns) do
