@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllSet mock-up kit</title>
+<meta name="claude:search" content="A sample page of a kit that draws a fantasy game's interface in plain CSS: a details panel with gold labels, coloured bars and tooltips, party frames with round badges, side tabs and equipment slots. Point at rows for tooltips, use a drink to watch a bar glide, switch the font and the size, and compare it with a screenshot of the game.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quattrocento+Sans:wght@400;700&family=Philosopher&family=Marcellus&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<style>
+/* VOICE: a workbench page around the game's own look
+   IDEA: the kit's pieces laid out as they sit in the game, beside the game itself
+   PICTURE: the details panel and the party frames, full size, live
+   COLOUR and TYPE: the game's dark ground; Inter for the page, the kit's lookalike inside the game pieces
+   LAYOUT: controls on top, the panel and frames, then the real screenshot to compare */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#16130f;color:#e8e2d6;font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 8px;color:#ffd100}
+p{max-width:72ch;margin:0 0 10px}.dim{color:#aaa197;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.ctl span{font-size:14px;color:#aaa197;margin-right:2px}
+.ctl button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:2px solid #5a4626;background:#2a2116;color:#eee;cursor:pointer}
+.ctl button[aria-pressed=true]{background:#ffd100;color:#16130f;border-color:#ffd100}
+button:focus-visible,[data-tip]:focus-visible{outline:3px solid #33ccff;outline-offset:2px}
+.stage{display:flex;flex-wrap:wrap;gap:calc(var(--u) * 50);align-items:flex-start;padding:24px max(4vw,16px) 40px;overflow-x:auto;
+ background:radial-gradient(90% 70% at 30% 20%,#3b2a3a,#20161f 60%,#120c11)}
+.frames{display:flex;flex-direction:column;gap:calc(var(--u) * 2)}
+.slots{display:flex;gap:calc(var(--u) * 4);margin-top:calc(var(--u) * 10);justify-content:center}
+.real{max-width:100%;border:1px solid #3a3024;border-radius:4px}
+</style></head><body>
+<section class="band">
+<h1>The game's look, in CSS</h1>
+<p>Every piece here comes from <code>kit.css</code> and <code>kit.js</code> in <code>docs/mockup-kit/</code>: no game art, no game font. Point at a row, the readiness phrase or a party frame for its tooltip. "Drink one" moves the Drinks bar the way AllSet's panels move.</p>
+<div class="ctl" role="group" aria-label="Font"><span>Font</span>
+ <button data-font='"Quattrocento Sans"' aria-pressed="true">Quattrocento Sans</button><button data-font="Philosopher" aria-pressed="false">Philosopher</button><button data-font="Marcellus" aria-pressed="false">Marcellus</button></div>
+<div class="ctl" role="group" aria-label="Size"><span>Size</span>
+ <button data-u="1.5" aria-pressed="true">Pane (1.5)</button><button data-u="1.86" aria-pressed="false">As on the screenshot (1.86)</button><button data-u="1" aria-pressed="false">Game units (1)</button></div>
+<div class="ctl"><span>Motion</span><button id="drink">Drink one</button><button id="restock">Buy 20 drinks</button><button id="off">Borin goes offline</button></div>
+</section>
+<div class="stage" id="stage"></div>
+<section class="band">
+<h3 style="margin:0 0 6px">Compare: the game</h3>
+<p class="dim">Holger's self test screenshot (8 Dec 2026), only in the published sample; it never goes into the repository.</p>
+<img class="real" src="real-panel.jpg" alt="The details panel in the game" onerror="this.closest('section').hidden=true">
+</section>
+<script src="kit.js"></script>
+<script>
+{
+const W = window.WoW;
+const READY = [{ t: "As ready as it gets", c: "bad" }, { l: "Score", r: "83%", rc: "bad" }, { gap: true },
+  { t: "Fix these", c: "bad" }, { l: "Mana potions", r: "0 left", rc: "bad" }, { gap: true },
+  { t: "Improve these", c: "gold" }, { l: "Equipment", r: "Waist 43%", rc: "warn" }, { gap: true },
+  { wrap: "How ready this player is for a dungeon run: 100% when every row in their details panel is green. A red row makes them not ready. Each orange or red row lowers the score, the important ones more." }];
+let drinks = 14;
+const drinkBar = n => [Math.min(1, n / 20), n + " left", n < 5 ? "bad" : n < 10 ? "warn" : "good"];
+const panel = W.panel({ title: "", width: 300, tabs: [{ on: true }, {}, {}, {}],
+  head: { level: 10, cls: "Druid", classFile: "DRUID", zone: "Darnassus", phrase: ["As ready as it gets", "bad", READY] },
+  groups: [
+    ["System", [{ key: "AddOns", bar: [1, "3 / 3", "good"], tip: [{ t: "AddOns" }, { l: "Required", r: "3 / 3", rc: "good" }] },
+                { key: "Framerate", value: "60 fps", grade: "good", tip: [{ t: "Framerate" }, { l: "Min", r: "41 fps" }, { l: "Avg", r: "60 fps", rc: "good" }, { l: "Max", r: "62 fps" }] },
+                { key: "Network", value: "43 ms", grade: "good" }]],
+    ["Talents", [{ key: "Unspent talent points", value: "None", grade: "good" },
+                 { key: "Spells to learn", value: "None", grade: "good" },
+                 { key: "Weapon skills", bar: [0.4, "2 / 5", "good"] }]],
+    ["Bags", [{ key: "Bags", bar: [30 / 52, "30 / 52 free", "good"] }, { key: "Reagent Bag", bar: [1, "6 / 6 free"] }]],
+    ["Consumables", [{ key: "Buff food", bar: [1, "30 left", "good"] },
+                     { key: "Drinks", id: "drinks", bar: drinkBar(drinks), tip: [{ t: "Drinks" }, { l: "Left", r: "14" }] },
+                     { key: "Healing potions", bar: [0.6, "3 left", "good"] },
+                     { key: "Mana potions", bar: [0, "0 left", "bad"] },
+                     { key: "Rebirth seeds", value: "No spell uses it yet" }]]],
+  body: '<div class="slots">' + [W.slot({ quality: "uncommon" }), W.slot({ quality: "rare" }), W.slot({ empty: true, opens: 25 })].join("") + "</div>" });
+const party = [{ name: "Arin", classFile: "PALADIN", role: "T", badge: "has", health: 1 },
+  { name: "Borin", classFile: "WARRIOR", role: "D", badge: "has", health: .72 },
+  { name: "Cira", classFile: "DRUID", role: "H", badge: "has", health: .9 },
+  { name: "Dax", classFile: "ROGUE", role: "D", badge: "none", health: 1 },
+  { name: "Eli", classFile: "MAGE", role: "D", badge: "none", offline: true }];
+const tipOf = u => u.offline ? [{ t: u.name }, { l: "Offline for 28 min", lc: "grey" }] :
+  [{ t: u.name }, { l: "Level 10 " + (u.classFile[0] + u.classFile.slice(1).toLowerCase()) },
+   u.badge === "has" ? { l: "As ready as it gets", lc: "bad" } : { l: "No AllSet", lc: "grey" }];
+const drawFrames = () => '<div class="frames">' + party.map(u => W.unit({ ...u, tip: tipOf(u) })).join("") + "</div>";
+const stage = document.getElementById("stage");
+stage.innerHTML = panel + '<div id="fr">' + drawFrames() + "</div>";
+W.bind(document);
+const setDrinks = n => { drinks = Math.max(0, n); const b = drinkBar(drinks); W.setBar(document.querySelector("#drinks .wow-bar"), b[0], b[1], b[2]); };
+document.getElementById("drink").onclick = () => setDrinks(drinks - 1);
+document.getElementById("restock").onclick = () => setDrinks(drinks + 20);
+document.getElementById("off").onclick = () => { party[1].offline = !party[1].offline; document.getElementById("fr").innerHTML = drawFrames(); };
+const pick = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(sel).forEach(x => x.setAttribute("aria-pressed", x === b)); fn(b); }));
+pick("[data-font]", b => document.documentElement.style.setProperty("--wow-font", b.dataset.font + ", Georgia, serif"));
+pick("[data-u]", b => document.documentElement.style.setProperty("--u", b.dataset.u + "px"));
+}
+</script>
+</body></html>
