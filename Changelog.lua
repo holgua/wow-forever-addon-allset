@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "245-alpha", {
+        { "", "No change for players." },
+    } },
     { "244-alpha", {
         { "The whole party at once.", "Right-click the minimap button for the party panel: every player of your party side by side, with what's fine dimmed and the party's quests lined up." },
     } },
