@@ -1,5 +1,9 @@
 # AllSet
 
+## 260-alpha
+
+- **Party panel rows are centred.** Keys such as "System", and every value and bar, sit in the middle of their row's stripe, the tall Talents row too.
+
 ## 259-alpha
 
 - **Both panels open over each other.** The details panel and the party panel no longer cut through each other: the one you opened or clicked last is whole in front, and a click anywhere on the other brings it forward.

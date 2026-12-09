@@ -152,11 +152,11 @@ for i, b in ipairs(BANDS) do
     b.frame:SetSize(1, 1)
     if b.key then
         b.label = Text(b.frame, "GameFontNormal", KEY_W)
-        b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -3)
+        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)      -- centred on its band (Layout gives the frame its height)
         b.label:SetText(b.key)
     elseif b.cat then
         b.label = Text(b.frame, "GameFontHighlight")
-        b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -8)
+        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)
         b.label:SetText(b.cat)
         b.line = b.frame:CreateTexture(nil, "ARTWORK")
         b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
@@ -171,6 +171,8 @@ for i, b in ipairs(BANDS) do
     b.index = i
     b.motionKey = "band " .. b.id
 end
+
+f.bands = BANDS            -- the rows, for the tests (every text sits in the middle of its row)
 
 ---------------------------------------------------------------------------
 -- The hovers and clicks: every cell is a frame of its own on PR.Mouse's list
@@ -470,9 +472,17 @@ local function Key(col, name)
 end
 
 -- A widget at x (the column's left edge as drawn) plus dx in a band
+-- dy: its top below the band's top; nil: centred on the band (every row's cells and keys, so the text sits in the middle
+-- of its stripe whatever the tallest cell of the row is)
 local function ApplyAt(c, band, x, dx, dy)
     c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -(dy or 3))
+    if dy then c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -dy)
+    else c:SetPoint("LEFT", BAND[band].frame, "LEFT", x + dx, 0) end
+end
+-- A cell's words in the middle of the cell (its height is the tallest of the cell and its words)
+local function CenterWords(c, fs, h)
+    fs:ClearAllPoints()   -- snap: the place of the words inside the cell, not a value that moves
+    fs:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -math.floor((c:GetHeight() - h) / 2))   -- snap: same
 end
 -- A quest line at its place as drawn: its column's x, its y in the body (so a line that changes section flies)
 local function ApplyQuestPlace(q)
@@ -486,15 +496,15 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.hd.frame, "head", x, 0, 0)
     ApplyAt(col.addons, "system", x, 0); ApplyAt(col.fps, "system", x, 57); ApplyAt(col.ms, "system", x, 113)
     ApplyAt(col.unspent, "talents", x, 0); ApplyAt(col.spells, "talents", x, 57); ApplyAt(col.weapons, "talents", x, 113)
-    for k, t in ipairs(col.seps) do ApplyAt(t, k <= 2 and "system" or "talents", x, k % 2 == 1 and 54 or 110, 4) end
+    for k, t in ipairs(col.seps) do ApplyAt(t, k <= 2 and "system" or "talents", x, k % 2 == 1 and 54 or 110) end
     ApplyAt(col.bags, "bags", x, 5)
     ApplyAt(col.food[1], "food", x, 14); ApplyAt(col.food[2], "food", x, 98)
     ApplyAt(col.food[3], "potions", x, 14); ApplyAt(col.food[4], "potions", x, 98)
     ApplyAt(col.equip[1], "equip", x, 14); ApplyAt(col.equip[2], "equip", x, 98)
     ApplyAt(col.doll, "doll", x, 7, 2)
     for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, 4) end
-    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14, 4) end
-    ApplyAt(col.otherNone, "others", x, 0, 4)
+    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14) end
+    ApplyAt(col.otherNone, "others", x, 0)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
 end
 
@@ -626,6 +636,7 @@ local function PaintText(col, c, r, guid)
     Say(c.text, k, r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c:SetHeight(math.max(LINE_H, H(c.text)))         -- snap: the hover's height, not drawn
+    CenterWords(c, c.text, H(c.text))
     Fade(c, k, Alpha(Green(r.tcolor)))
     c:Show()
     return H(c.text)
@@ -649,6 +660,7 @@ local function PaintBarCell(col, c, r, guid)
     Say(words, Key(col, r.key .. " words"), r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
     words:Show()
     c:SetHeight(math.max(PR.BAR_H, H(words)))       -- snap: the hover's height, not drawn
+    CenterWords(c, words, H(words))
     Fade(c, k, Alpha(Green(r.tcolor)))
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c:Show()
@@ -783,7 +795,7 @@ local function DrawColumn(col, now)
                 local c = col.otherList:Use(key)
                 others[nOther] = c
                 c.dx = nOther == 1 and 14 or 98
-                ApplyAt(c, "others", col.drawX or col.x, c.dx, 4)
+                ApplyAt(c, "others", col.drawX or col.x, c.dx)
                 local text = r.text == PR.NO_SPELL_TEXT and "not yet" or r.text
                 local tc = r.tcolor or (r.part and r.color) or (r.text == PR.NO_SPELL_TEXT and STATE_GREY) or WHITE
                 if r.part then tc = r.color == PR.GRADE_BAR.good and PR.GRADE_TEXT.good
@@ -794,6 +806,7 @@ local function DrawColumn(col, now)
                 c.icon:SetTexture(OthersIcon(guid, key))
                 c.guid, c.other, c.otherText, c.otherColor, c.key = guid, key, r.text, tc ~= WHITE and tc or nil, key
                 c:SetHeight(math.max(LINE_H, H(c.text)))        -- snap: the hover's height, not drawn
+                CenterWords(c, c.text, H(c.text))
                 Fade(c, k, Alpha(Green(tc)))
                 c:Show()
                 Need("others", H(c.text))
@@ -952,7 +965,7 @@ local nCols, nPlaced = 0, 0    -- the columns shown; and placed, with those that
 local bandTop = {}             -- each band's top, where it goes
 -- A band at its top as drawn (every cell in it follows), its stripe as tall as drawn
 local function ApplyBandY(b, y) b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y) end
-local function ApplyBandH(b, h) b.stripeTex:SetHeight(h) end
+local function ApplyBandH(b, h) b.frame:SetHeight(h); if b.stripeTex then b.stripeTex:SetHeight(h) end end
 -- The window as wide and as tall as drawn: the body, the stripes and the categories' lines with it
 local function ApplyWidth(_, w)
     f.body:SetWidth(w)
@@ -980,7 +993,7 @@ local function Layout()
         bandTop[b.id] = y
         Motion.To(f, b.motionKey, "y", y, "layout", ApplyBandY, b)
         b.height = h
-        if b.stripeTex then Motion.To(f, b.motionKey, "h", h, "layout", ApplyBandH, b) end
+        Motion.To(f, b.motionKey, "h", h, "layout", ApplyBandH, b)
         y = y + h + (b.gapAfter or 0)
     end
     local w, h = COL0 + nPlaced * COL_W, y

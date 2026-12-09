@@ -1149,6 +1149,46 @@ Step({ name = "Party panel",
             Report(inOrder, inOrder and "Party panel: its columns in the order of the party frames"
                    or "Party panel: its columns not in the order of the party frames")
         end
+        -- every key and every cell in the middle of its row's stripe (the tall Talents row too)
+        local rects, off, checked = {}, {}, 0
+        for _, b in ipairs(f.bands) do rects[b] = b.frame:IsVisible() and Rect(b.frame) end
+        local function Band(r)
+            local mid = (r[2] + r[4]) / 2
+            for _, b in ipairs(f.bands) do
+                local br = rects[b]
+                if b.key and br and mid >= br[2] and mid <= br[4] then return br, b end
+            end
+        end
+        local function Test(what, r)
+            if not r then return end
+            local br, b = Band(r)
+            if not br then return end
+            checked = checked + 1
+            local fault = Tests.CenterFault(r[2], r[4], br[2], br[4])
+            if fault then off[#off + 1] = ("%s in %s: %s"):format(what, b.key, fault) end
+        end
+        for _, b in ipairs(f.bands) do
+            if b.key and rects[b] then
+                local r = Rect(b.label)
+                if r then   -- the key is centred in its own row: its middle is the row's
+                    checked = checked + 1
+                    local fault = Tests.CenterFault(r[2], r[4], rects[b][2], rects[b][4])
+                    if fault then off[#off + 1] = ("the key %s: %s"):format(b.key, fault) end
+                end
+            end
+        end
+        for _, col in ipairs(f.columns) do
+            if col.guid and col.content then
+                for _, c in ipairs(col.drawnCells) do
+                    if c.IsVisible and c:IsVisible() then
+                        local shown = c.bar and c.bar:IsShown() and c.bar or c.text
+                        Test(tostring(c.key), shown and shown.IsVisible and shown:IsVisible() and Rect(shown) or nil)
+                    end
+                end
+            end
+        end
+        Report(#off == 0, #off == 0 and ("Party panel: every key and cell centred on its row (%d checked)"):format(checked)
+               or ("Party panel: off the middle of its row: " .. table.concat(off, "; ")))
         Screen("Party panel", f)
         CheckMouse("Party panel", f)
         MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column

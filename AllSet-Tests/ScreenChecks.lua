@@ -48,6 +48,16 @@ function Tests.TextFault(t, names)
     if u:find("%.%.%.") or u:find("\226\128\166") then return "an ellipsis" end
 end
 
+-- Whether a text (or a bar) sits in the middle of the row it is on, or nil: its bottom and top and the row's, in screen
+-- pixels (Places.ScreenRect); more than 1 px off is a fault, says which way
+-- (Holger, 9 Dec 2026: "System" sat too high on its stripe in the party panel).
+function Tests.CenterFault(bottom, top, bandBottom, bandTop)
+    if not (bottom and top and bandBottom and bandTop) then return nil end
+    local off = (bottom + top) / 2 - (bandBottom + bandTop) / 2
+    if off > 1.01 then return ("%.1f px too high"):format(off) end
+    if off < -1.01 then return ("%.1f px too low"):format(-off) end
+end
+
 -- How full a bar must be for the text on it, as a share from 0 to 1: "8 / 54 free" (filled by what is used), "2 / 7"
 -- (filled by the first number; the Quest log's "12 / 35": the quests ready to turn in and the bar's tail, the rest of the
 -- log, together), "3 left" (by what is left, up to the bar's maximum), "76%". A full bar behind a plain

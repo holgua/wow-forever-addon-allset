@@ -210,6 +210,44 @@ check(s[4]["state"].startswith("Offline") and s[4]["zone"] is None and not s[4][
 check(all(c["content"] and c["addons"] is not None and c["bags"] is not None for c in s[:3]),
       "party panel: a player with AllSet has every row")
 
+# Rows: every key and every cell is centred on its row (Holger, 9 Dec 2026: "System" sat too high on its stripe): anchored
+# by its left middle to the row's frame, which is as tall as the row, so a tall row (Talents) centres a short cell too
+CENTRE = """function()
+    local f = AllSetPartyPanel
+    local bad, n = {}, 0
+    local function Mid(o, band)
+        return o.point == "LEFT" and o.rel == band.frame and o.relPoint == "LEFT" and o.y == 0
+    end
+    for _, b in ipairs(f.bands) do
+        if b.label and b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame height" end
+        if b.label then
+            n = n + 1
+            if not Mid(b.label, b) then bad[#bad + 1] = b.id .. " key" end
+        end
+    end
+    local at = {}
+    for _, b in ipairs(f.bands) do at[b.frame] = b end
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.content then
+            for _, c in ipairs(col.drawnCells) do
+                if c.shown then
+                    n = n + 1
+                    local band = at[c.rel]
+                    if not (band and band.key and Mid(c, band)) then bad[#bad + 1] = tostring(c.key) end
+                end
+            end
+        end
+    end
+    return { n = n, bad = table.concat(bad, ", ") }
+end"""
+r = w.clients[LEAD].eval(CENTRE)()
+check(r.n > 20 and r.bad == "", "party panel rows: every key and every cell centred on its row (%d checked): %s" % (r.n, r.bad))
+
+CF = g.LOAD_TESTS().CenterFault
+check(CF(10, 24, 0, 34) is None and CF(11, 25, 0, 34) is None and CF(9, 23, 0, 34) is None
+      and "high" in CF(12, 26, 0, 34) and "low" in CF(8, 22, 0, 34) and CF(None, None, 0, 1) is None,
+      "CenterFault: a text 1 px off the middle of its row passes, 2 px off fails, says which way")
+
 # Sort By Role: the columns follow the party frames
 k0 = keys(w, LEAD)
 g.SORT_BY = 0
