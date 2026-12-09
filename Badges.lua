@@ -109,8 +109,8 @@ function PR.UpdateBadges()
         local unit = uf.unit
         local guid
         local show = false
-        if PR.badgesShown and ValidUnit(unit) and uf:IsShown() and UnitExists(unit) then
-            guid = UnitGUID(unit)
+        if PR.badgesShown and ValidUnit(unit) and uf:IsShown() and PR.GameAPI.UnitExists(unit) then
+            guid = PR.GameAPI.UnitGUID(unit)
             if guid and not PR.Secret(guid) and PR.HasPlayer(guid) then show = true end
         end
         local b = badges[uf]

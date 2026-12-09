@@ -88,7 +88,7 @@ end
 
 local function OwnPanelOpen()
     local p = PR.detailsPanel
-    return p and p:IsShown() and p.guid ~= nil and p.guid == UnitGUID("player") or false
+    return p and p:IsShown() and p.guid ~= nil and p.guid == PR.GameAPI.UnitGUID("player") or false
 end
 
 -- Below the last side tab shown, at its left edge, its art as far from it as the tabs are apart; with none, low on

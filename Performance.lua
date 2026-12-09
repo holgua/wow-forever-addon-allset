@@ -144,7 +144,7 @@ local function Sample()
             Push(net, now, math.floor(ms + 0.5))
         end
     end
-    if UnitIsAFK and Yes(UnitIsAFK("player")) then skipped.afk = skipped.afk + 1; return end
+    if PR.GameAPI.UnitIsAFK and Yes(PR.GameAPI.UnitIsAFK("player")) then skipped.afk = skipped.afk + 1; return end
     if not HasFramerate() then return end
     local v = GetFramerate()
     if PR.Secret(v) then secret.framerate = true; skipped.secret = skipped.secret + 1; return end

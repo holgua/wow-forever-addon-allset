@@ -127,3 +127,71 @@ check_eq(w3.prints(LEAD)[n3:], ["|cffffcc00AllSet-Tests|r: AllSet-Tests is 240-a
                                "from the same release."],
          "AllSet-Tests of another version: one line, no run")
 check(T3.selfTest is None and w3.g(LEAD).AllSetTests is None, "AllSet-Tests of another version: nothing run or saved")
+
+# The game seam (Util.lua, Holger, 9 Dec 2026, way B): PR.GameAPI holds the game's own functions after load, filled from
+# one list (PR.GAME_API); the interface's Game group puts a function in for one and takes it out, and raises an event
+# to AllSet's own handler as the game would
+w4 = World(party()[:3])
+c4, g4 = w4.clients[LEAD], w4.g(LEAD)
+own = c4.eval("""function()
+    local out = {}
+    for _, entry in ipairs(AllSet.Game.GAME_API) do
+        local space, name = entry:match("^(.-)%.?([^.]+)$")
+        local game = space == "" and _G[name] or (_G[space] and _G[space][name])
+        if name ~= "SetModelUnit" and not rawequal(PR.GameAPI[name], game) then out[#out + 1] = entry end
+    end
+    local n = 0
+    for _ in pairs(PR.GameAPI) do n = n + 1 end
+    return out, n, #AllSet.Game.GAME_API
+end""")
+_wrong, _n, _listed = own()
+check_eq(list(_wrong.values()), [], "seam: after load, PR.GameAPI holds the game's own function for every entry of the list")
+check(_n == _listed and _listed >= 25, "seam: one key in PR.GameAPI for each entry of the list, nothing else", (_n, _listed))
+model = c4.eval("""function()
+    local unit
+    PR.GameAPI.SetModelUnit({ SetUnit = function(_, u) unit = u end }, "party2")
+    return unit
+end""")()
+check_eq(model, "party2", "seam: SetModelUnit is the model's own SetUnit")
+
+# A stand-in for the send: AllSet's messages go to it, not to the game; taken out, they go to the game again
+_sent0 = len(w4.sent)
+stand = c4.eval("""function()
+    STAND_IN_SENT = {}
+    AllSet.Game.SetGameAPI("SendAddonMessage", function(prefix, msg, channel)
+        STAND_IN_SENT[#STAND_IN_SENT + 1] = channel .. " " .. msg
+        return Enum.SendAddonMessageResult.Success
+    end)
+end""")
+stand()
+w4.slash(LEAD, ""); w4.run(1)
+_by_lead = [m for s_, m, _ in w4.sent[_sent0:] if s_ == LEAD]
+check(len(c4.eval("STAND_IN_SENT")) >= 1 and _by_lead == [],
+      "seam: with a stand-in for the send, AllSet's messages go to it and none to the game", (_by_lead, len(c4.eval("STAND_IN_SENT"))))
+c4.execute('AllSet.Game.SetGameAPI("SendAddonMessage", nil)')
+check(c4.eval("rawequal(PR.GameAPI.SendAddonMessage, C_ChatInfo.SendAddonMessage)"),
+      "seam: SetGameAPI(name, nil) puts the game's own function back")
+w4.run(30)
+_sent1 = len(w4.sent)
+w4.slash(LEAD, ""); w4.run(1)
+check(any(s_ == LEAD for s_, _, _ in w4.sent[_sent1:]), "seam: taken out, AllSet's messages go to the game again")
+refused4 = c4.eval("""function()
+    local ok = pcall(AllSet.Game.SetGameAPI, "GetItemInfo", function() end)
+    return ok, PR.GameAPI.GetItemInfo == nil
+end""")()
+check_eq(list(refused4), [False, True], "seam: a name not on the list is refused")
+
+# A stand-in for a unit function: AllSet reads its answer (the roster reads UnitIsConnected through the seam)
+_cira = w4.guid("Cira Moonwhisper")
+c4.execute("""SEAM_SAVED = PR.GameAPI.UnitIsConnected
+AllSet.Game.SetGameAPI("UnitIsConnected", function(u) if UnitGUID(u) == %r then return false end return SEAM_SAVED(u) end)""" % _cira)
+_online = c4.eval("function(g) return PR.IsOnline((PR.UnitForGUID(g))) end")
+check(not _online(_cira), "seam: AllSet's roster asks the stand-in whether a member is online")
+c4.execute('AllSet.Game.SetGameAPI("UnitIsConnected", nil)')
+check(_online(_cira), "seam: taken out, the game answers again")
+
+# An event raised to AllSet as the game would: the same handler (a fight begins and ends)
+c4.execute('AllSet.Game.GameEvent("PLAYER_REGEN_DISABLED")')
+_in = g4.PR.inCombat
+c4.execute('AllSet.Game.GameEvent("PLAYER_REGEN_ENABLED")')
+check_eq([_in, g4.PR.inCombat], [True, False], "seam: GameEvent raises an event to AllSet's own handler")

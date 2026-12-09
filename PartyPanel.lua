@@ -685,9 +685,9 @@ local function DrawColumn(col, now)
     -- the face only when the player changes (the game draws it), the class icon without a unit; greyed offline
     if col.portraitFor ~= guid then
         col.portraitFor = guid
-        if col.unit and SetPortraitTexture then
+        if col.unit and PR.GameAPI.SetPortraitTexture then
             hdr.portrait:SetTexCoord(0, 1, 0, 1)
-            SetPortraitTexture(hdr.portrait, col.unit)
+            PR.GameAPI.SetPortraitTexture(hdr.portrait, col.unit)
         else
             local tc = CLASS_ICON_TCOORDS and col.class and CLASS_ICON_TCOORDS[col.class]
             hdr.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
@@ -770,7 +770,7 @@ local function DrawColumn(col, now)
         local ch = d.figure
         if unit then
             if ch.guidShown ~= guid or ch.unitShown ~= unit or ch.gearShown ~= col.figureGear or not ch:IsShown() then
-                ch:SetUnit(unit)
+                PR.GameAPI.SetModelUnit(ch, unit)
                 if ch.SetPortraitZoom then ch:SetPortraitZoom(0) end
                 ch.guidShown, ch.unitShown, ch.gearShown = guid, unit, col.figureGear
             end

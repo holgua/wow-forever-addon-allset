@@ -75,7 +75,7 @@ local function ReadUpgrades()
             and C_Item.GetItemInfoInstant and GetInventoryItemID) then return "unknown-api" end
     if _G.PawnIsInitialized == false then upgradesPending = true; return "0" end
     upgradesPending = false
-    local found, level = {}, UnitLevel("player")
+    local found, level = {}, PR.GameAPI.UnitLevel("player")
     local snap = PR.BagSnapshot()
     for _, bag in ipairs(snap and snap.bags or {}) do
         for _, slotItem in ipairs(PR.BagItems(bag)) do

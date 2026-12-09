@@ -2,7 +2,8 @@
 -- AllSet's interface (Holger, 8 Dec 2026: "AllSet exposes information generically through a defined interface, an
 -- API, if you will"): the only global AllSet makes for other code, `_G.AllSet`; PR stays private to AllSet's files.
 -- It offers what AllSet has, by group, never who asks: its version, the session, the players as the cache holds them,
--- the checks, the network, the windows, the places that take the mouse, the performance report and static data.
+-- the checks, the network, the windows, the places that take the mouse, the performance report, static data and the
+-- game seam.
 --
 -- Each group is a list of names, forwarded to PR at the moment one is looked up (re-exports, Holger, 8 Dec 2026: "simply
 -- forwarding ... to the right location (pointers)"): nothing is copied, so a value that changes while playing (a window
@@ -32,16 +33,21 @@ local groups = {
     -- restricted content, the roster, the group's chat channel, the saved settings
     Session = Group({ "myGUID", "hasChecked", "check", "inCombat", "lockdownAt", "StartCheck", "RefreshSelf",
                       "Roster", "GroupChannel", "Setting" }),
-    -- Every player's values as the cache holds them
+    -- Every player's values as the cache holds them; the fingerprint of a row's text
     Players = Group({ "EachPlayer", "HasPlayer", "Get", "Row", "RowStatus", "Peek", "EachEntry", "Uncounted", "Gear",
-                      "SlotName", "HearthMinutes", "cacheReads", "cacheWrites", "lastWriteAt", "lastWriteGUID", "lastWriteKey" }),
+                      "SlotName", "Fingerprint", "HearthMinutes", "cacheReads", "cacheWrites", "lastWriteAt",
+                      "lastWriteGUID", "lastWriteKey" }),
     -- The checks and readiness as the panel shows them, and the colours of the grades
     Checks = Group({ "State", "Look", "Check", "CHECKS", "WeaponSkillCounts", "READINESS_TIP", "GRADE_BAR", "GRADE_TEXT",
                      "BadgeTooltipLines" }),
-    -- The group table on the wire: the send queue and its allowance, rows on their way, asks, watch leases, the counts
+    -- The group table on the wire: the send queue and its allowance, rows on their way, asks, watch leases, the counts,
+    -- the messages' prefix, encoder and decoder
     Network = Group({ "Allowance", "EachRowArriving", "NetLoad", "NetSeconds", "PartsArriving", "QueueOldest",
                       "QueueSize", "QueuedKinds", "net", "AskOnDemand", "AskState", "SyncRecord", "WatchLeases",
-                      "MESSAGE_BY_TYPE" }),
+                      "MESSAGE_BY_TYPE", "PREFIX", "Encode", "Decode", "EncodeFingerprints", "DecodeFingerprints" }),
+    -- The game seam (Util.lua): the list of the game's functions AllSet reaches through it, a function put in for one
+    -- of them or the game's own put back (SetGameAPI(name, nil)), an event raised to AllSet as the game would
+    Game = Group({ "GAME_API", "SetGameAPI", "GameEvent" }),
     -- AllSet's windows and buttons: open, close, refresh, the frame (made on first use)
     Windows = Group({ "ShowOwnDetailsPanel", "ShowDetailsPanel", "HideDetailsPanel", "RefreshDetailsPanel",
                       "detailsPanel", "ToggleBagWindow", "bagWindow", "ToggleTalentWindow", "talentWindow",

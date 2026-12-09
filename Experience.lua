@@ -35,7 +35,7 @@ local function AtMaxLevel()
         local at = IsPlayerAtEffectiveMaxLevel()
         if not PR.Secret(at) then return at == true end
     end
-    local level = Number(UnitLevel and UnitLevel("player"))
+    local level = Number(PR.GameAPI.UnitLevel and PR.GameAPI.UnitLevel("player"))
     local max = GetMaxPlayerLevel and Number(GetMaxPlayerLevel())
     return level and max and level >= max or false
 end

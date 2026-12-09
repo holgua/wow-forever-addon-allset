@@ -38,6 +38,41 @@ function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. t
 -- Forever (like Midnight) can hand add-ons "secret" values in restricted content; treat them as unknown.
 function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 
+-- The game seam (Holger, 9 Dec 2026, way B): AllSet reaches the game's group and unit functions, the add-on send, a
+-- portrait and a model's unit through one table of its own, PR.GameAPI, filled here at load with the game's own
+-- functions (PR.GameAPI.UnitGUID is UnitGUID: a plain table, no wrapper, the same one lookup as the global). Nothing in
+-- AllSet calls one of these directly (tests/areas/layers.py). Other code may put a function of its own in for one
+-- (PR.SetGameAPI, on the interface's Game group) and take it out again; AllSet only holds it.
+-- One list (E1): the table is filled from it, the guard test reads it, the interface offers it.
+PR.GAME_API = { "IsInGroup", "IsInRaid", "GetNumGroupMembers", "GetNumSubgroupMembers", "UnitExists", "UnitGUID",
+                "UnitName", "GetUnitName", "UnitClass", "UnitLevel", "UnitFactionGroup", "UnitGroupRolesAssigned",
+                "UnitHealthMax", "UnitPowerMax", "UnitIsConnected", "UnitIsGroupLeader", "UnitIsGhost", "UnitIsDead",
+                "UnitIsAFK", "UnitIsDND", "UnitIsVisible", "C_Map.GetBestMapForUnit", "C_ChatInfo.SendAddonMessage",
+                "SetPortraitTexture", "SetModelUnit" }
+-- An entry's key in PR.GameAPI is the name after the dot; its value the game's own function (nil where this client
+-- lacks it). SetModelUnit(model, unit) is a model's SetUnit, a method with no global to point at.
+local function SeamKey(entry) return (entry:match("([^.]+)$")) end
+local function GameOwn(entry)
+    if entry == "SetModelUnit" then return function(model, unit) model:SetUnit(unit) end end
+    local space = entry:match("^(.+)%.")
+    local from = _G
+    if space then from = _G[space] end
+    return from and from[SeamKey(entry)]
+end
+local gameOwn, seamKey = {}, {}
+PR.GameAPI = {}
+for _, entry in ipairs(PR.GAME_API) do
+    local key = SeamKey(entry)
+    seamKey[key], gameOwn[key] = true, GameOwn(entry)
+    PR.GameAPI[key] = gameOwn[key]
+end
+-- Put a function in for one of the seam's (its key: "UnitGUID", "GetBestMapForUnit"); nil puts the game's own back.
+-- A name not on the list is refused.
+function PR.SetGameAPI(name, fn)
+    if not seamKey[name] then error(("AllSet: %s is not one of the game seam's functions"):format(tostring(name)), 2) end
+    if fn == nil then PR.GameAPI[name] = gameOwn[name] else PR.GameAPI[name] = fn end
+end
+
 -- A whole number 0 or more in base 36, lower case: 1295 is "zz" (the talents, pawn and weaponSkills rows)
 function PR.ToBase36(n)
     local out = ""

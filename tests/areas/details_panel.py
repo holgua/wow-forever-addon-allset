@@ -189,20 +189,20 @@ for knows in (True, False):
               "details: neither the game's frame nor its atlas: the retail frames: %r %r" % (dbr[1]["frame"], src))
 # Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns, while
 # the game doesn't draw the character (out of sight: the 3D character's tests are below)
-w47.clients[LEAD].execute("SEEN_UnitIsVisible = UnitIsVisible; UnitIsVisible = function() return false end")
+w47.clients[LEAD].execute("SEEN_UnitIsVisible = PR.GameAPI.UnitIsVisible; PR.GameAPI.UnitIsVisible = function() return false end")
 g47.NOW = w47.now; g47.PR.RefreshDetailsPanel()
 fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
                              "then return l.doll.figure end end end)()")
 check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
       and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75),
       "details: the paladin's class crest between the slots (its place: the golden pictures)")
-w47.clients[LEAD].execute("UnitIsVisible = SEEN_UnitIsVisible")
+w47.clients[LEAD].execute("PR.GameAPI.UnitIsVisible = SEEN_UnitIsVisible")
 g47.PR.RefreshDetailsPanel()
 # With the game's Class Trial ring atlas (188 px, sharp at 120; Holger picked it 3 Dec 2026) the crest is that ring;
 # the 64 px circle above stays the fallback when C_Texture doesn't know the atlas
 def doll_figure(cls, atlases):
     wr = World([dict(name=SOLO, cls=cls, addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
-    wr.clients[SOLO].execute("UnitIsVisible = nil")      # a game without it: the crest
+    wr.clients[SOLO].execute("PR.GameAPI.UnitIsVisible = nil")      # a game without it: the crest
     wr.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return (%s)[name] and {} or nil end }"
                              % ("{" + ", ".join("['%s'] = true" % a for a in atlases) + "}"))
     click_minimap(wr, SOLO)
@@ -1089,7 +1089,7 @@ check(all(d.obj.key.x == 10 for d in rows_), "details: keys start just inside th
 # No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
 # CLASS_ICON_TCOORDS: no class crest between the slots
 wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None, new_rules=True)])
-wu.clients[SOLO].execute("SetPortraitTexture = nil")
+wu.clients[SOLO].execute("PR.GameAPI.SetPortraitTexture = nil")
 click_minimap(wu, SOLO)
 check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff4d4dReady if you squint|r",     # red: no food, so not ready
       "details: no zone: Location unknown, the phrase below it: %r %r" % (wu.details(SOLO)["sub2"], wu.details(SOLO)["sub3"]))
@@ -1342,7 +1342,7 @@ p_pot[1]["contents"] = {0: {1: [929, 1], 2: [858, 5], 3: [118, 3], 4: [2455, 2]}
 p_pot[1]["level"] = 22                  # the leader sees him at 22 too: its rules count with its own view (1030 health)
 w_pot = World(p_pot)
 g_pot = w_pot.g("Borin Stonehand")
-g_pot.UnitLevel = w_pot.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+g_pot.PR.GameAPI.UnitLevel = w_pot.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
 g_pot.PR.RefreshOwnRows("food")
 check(own_food_counts(w_pot.clients["Borin Stonehand"]) == "0,-,6,-"
       and g_pot.PR.OwnRow("foodList").value == "929:1:h:12:320,858:5:h:3:160,118:3:h:1:80",
@@ -1356,8 +1356,8 @@ check(g_pot.PR.OwnRow("food").value == _raw_pot, "potions: maximum health secret
 g_pot.HEALTH_SECRET = None
 w_pot2 = World(p_pot)
 g_pot2 = w_pot2.g("Borin Stonehand")
-g_pot2.UnitLevel = w_pot2.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
-g_pot2.UnitHealthMax = None
+g_pot2.PR.GameAPI.UnitLevel = w_pot2.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+g_pot2.PR.GameAPI.UnitHealthMax = None
 g_pot2.PR.RefreshOwnRows("food")
 check(g_pot2.PR.OwnRow("food").value == _raw_pot,
       "potions: a game that never says the player's maximum sends the same row: %r" % g_pot2.PR.OwnRow("food").value)
@@ -1374,7 +1374,7 @@ gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 # The number in the rule is the leader's view of Borin's maximum health; unknown (secret, or never said): no number
 _B = w_pot.guid("Borin Stonehand")
 gl_pot.PR.Put(_B, "game.healthMax", 1030, "local")
-gl_pot.UnitHealthMax = None
+gl_pot.PR.GameAPI.UnitHealthMax = None
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
 check(t[1] == "Each must heal at least 10% of full health and be usable at level 22", "potions: the rule has no total, "
       "only the player's level: %r" % t[1])
@@ -1389,7 +1389,7 @@ p_mana = party()[:3]
 p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1], 4: [1205, 3], 5: [159, 5]}}   # 159: water, level 1
 w_mana = World(p_mana)
 _cira = p_mana[2]["name"]
-w_mana.g(_cira).UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
+w_mana.g(_cira).PR.GameAPI.UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
 w_mana.g(_cira).PR.RefreshOwnRows("food")
 w_mana.check(LEAD)
 gm = w_mana.g(LEAD)

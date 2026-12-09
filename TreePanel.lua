@@ -834,7 +834,7 @@ function PR.NewTreePanel(o)
         if ch and unit then
             local gear = f.model.figureGear
             if ch.guidShown ~= f.guid or ch.unitShown ~= unit or ch.gearShown ~= gear or not ch:IsShown() then
-                ch:SetUnit(unit)
+                PR.GameAPI.SetModelUnit(ch, unit)
                 ch:SetPortraitZoom(0)                  -- the whole body
                 ch.guidShown, ch.unitShown, ch.gearShown = f.guid, unit, gear
             end
@@ -1436,9 +1436,9 @@ function PR.NewTreePanel(o)
             -- The face only when the player changes (the game draws it), the class icon when there is no unit
             if f.portraitFor ~= f.guid then
                 f.portraitFor = f.guid
-                if m.unit and SetPortraitTexture then
+                if m.unit and PR.GameAPI.SetPortraitTexture then
                     f.portrait:SetTexCoord(0, 1, 0, 1)
-                    SetPortraitTexture(f.portrait, m.unit)
+                    PR.GameAPI.SetPortraitTexture(f.portrait, m.unit)
                 else
                     local tc = CLASS_ICON_TCOORDS and m.class and CLASS_ICON_TCOORDS[m.class]
                     f.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")

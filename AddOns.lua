@@ -27,7 +27,7 @@ local function API(name) return (C_AddOns and C_AddOns[name]) or _G[name] end
 -- Whether this character has an add-on turned on (0 off), from the game's index: C_AddOns takes the add-on first, the
 -- old global the character first
 local function EnableState(index)
-    local me = UnitName("player")
+    local me = PR.GameAPI.UnitName("player")
     if C_AddOns and C_AddOns.GetAddOnEnableState then return C_AddOns.GetAddOnEnableState(index, me) end
     if GetAddOnEnableState then return GetAddOnEnableState(me, index) end
 end
