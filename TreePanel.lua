@@ -274,6 +274,9 @@ function PR.NewTreePanel(o)
     -- A (Header.lua) beside it: the level on its rim, the envelope on its edge, the name, the class and readiness
     -- phrase, the zone and the Hearthstone, the experience bar along the header's bottom edge
     local PORTRAIT, PORTRAIT_OUT, BOTTOM = 64, 12, PAD
+    -- from the inset's top edge (the experience bar's lowest pixel) to the first category (Holger, 9 Dec 2026: "proper
+    -- padding between the header background and the first category")
+    local INSET_GAP = 10
     do
         local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
         local function Round(layer, size, sub)
@@ -522,7 +525,7 @@ function PR.NewTreePanel(o)
     end
 
     -- Header A (Header.lua). Its hovers: the readiness phrase (m.phraseTip: the readiness phrase's, Holger, 6 Dec 2026),
-    -- the envelope, the experience bar, the Hearthstone. The readiness tooltip goes above the whole window, clear of the
+    -- the envelope, the experience bar, the Location (the zone, with the Hearthstone). The readiness tooltip goes above the whole window, clear of the
     -- portrait; beside it (the bag window's side) when the screen has no room above. Never over the header: the game's
     -- tooltip is see-through, and the name, level and location showed through it (Holger's screenshot, 7 Dec 2026).
     local PORTRAIT_OVER = 8                                  -- the portrait's ring above the window's top edge
@@ -581,6 +584,9 @@ function PR.NewTreePanel(o)
     local DOLL_W = COL_W - PLATE_X - 8 - 2 * FRAME_OVER
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
     local DOLL_H = WEAPONS_Y + CELL + 8
+    -- room between the row above (Fit) and the slots' frames (Holger, 9 Dec 2026: "proper padding between gear slots
+    -- and the Fit row"; they nearly touched)
+    local DOLL_TOP = 6
     local FIG_Y = (8 * (CELL + CELL_GAP) - CELL_GAP) / 2     -- the middle of the two columns
     local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
     local CELL_AT, CELL_SIDE = {}, {}
@@ -794,7 +800,7 @@ function PR.NewTreePanel(o)
         if not l.doll then
             local d = CreateFrame("Frame", nil, l.frame)
             d:SetSize(DOLL_W, DOLL_H)
-            d:SetPoint("TOPLEFT", l.frame, "TOPLEFT", PLATE_X + FRAME_OVER, -4)
+            d:SetPoint("TOPLEFT", l.frame, "TOPLEFT", PLATE_X + FRAME_OVER, -4 - DOLL_TOP)
             d.figure = d:CreateTexture(nil, "BACKGROUND")      -- the player's class crest, centred between the slots
             d.figure:SetSize(FIG_SIZE, FIG_SIZE)
             d.figure:SetPoint("CENTER", d, "TOP", 0, -FIG_Y)
@@ -1032,7 +1038,7 @@ function PR.NewTreePanel(o)
             if not l.live then
                 NoMouse(l)
                 Mark("row", l, path, 0, true)
-                y = y - (l.hadDoll and DOLL_H + 4 or (l.rowH or BAR_H) + 8)
+                y = y - (l.hadDoll and DOLL_H + 4 + DOLL_TOP or (l.rowH or BAR_H) + 8)
             else
                 local row = l.row
                 stripes = stripes + 1
@@ -1095,7 +1101,7 @@ function PR.NewTreePanel(o)
                 l.rowH = rowH
                 Motion.To(f, l.motionKey, "h", rowH, "layout", ApplyRowH, l)
                 l.stripe:SetShown(stripes % 2 == 0 and not row[11])
-                if row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
+                if row[11] then y = y - DOLL_H - 4 - DOLL_TOP      -- 8 before 4 Dec 2026: room for the class trainer rows
                 else y = y - rowH - 8 end                 -- a little more room, for the stripes (8: the details panel
                 -- with the class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
             end
@@ -1183,7 +1189,7 @@ function PR.NewTreePanel(o)
         f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
         if window and f.Inset then              -- the template's darker inset holds the tree
             f.Inset:ClearAllPoints()
-            f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -hh + 6)
+            f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -hh + INSET_GAP)   -- at the experience bar's lowest pixel
             f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
         end
     end
@@ -1250,10 +1256,12 @@ function PR.NewTreePanel(o)
         local function DrawHead(contentW)
             local hd = f.model and f.model.head
             if not hd then return 66 end
-            hd.top, hd.barX, hd.barW = PORTRAIT_OUT + 6, PAD + PORTRAIT_OUT, contentW
+            -- the experience bar as wide as the inset below it (4 to 6 from the window's edges, its 1 pixel frame
+            -- included): it is the edge between the bright ground and the dark inset (Holger, 9 Dec 2026)
+            local winW = contentW + 2 * PAD
+            hd.top, hd.barX, hd.barW = PORTRAIT_OUT + 6, PORTRAIT_OUT + 5, winW - 12
             -- the name in the template's title bar (Holger's pick A, 9 Dec 2026): right of the portrait, clear of the
             -- close button, 20 tall at the window's top; none without the template
-            local winW = contentW + 2 * PAD
             if window then
                 hd.titleX, hd.titleY, hd.titleW, hd.titleH = PORTRAIT_OUT + PORTRAIT - 6, PORTRAIT_OUT, winW - 86, 20
             else
@@ -1261,8 +1269,9 @@ function PR.NewTreePanel(o)
             end
             -- through Motion as the rest of the panel: the level counts, the bar glides (another player: drawn in place)
             local hh = f.head.Draw(hd, f, "head ", contentW + 2 * PAD + PORTRAIT_OUT - 28)   -- clear of the close button
-            -- the inset's top edge 6 below the experience bar (in game, 9 Dec 2026, the bar touched it)
-            return math.max(66, hh - PORTRAIT_OUT + 14)
+            -- the inset's top edge at the bar's lowest pixel, the first category INSET_GAP below it (Holger, 9 Dec
+            -- 2026: "the lower pixel of the bright background aligns with the lower pixel of the xp bar")
+            return math.max(66, hh - PORTRAIT_OUT + INSET_GAP)
         end
         local headH = DrawHead(f.contentW or COL_W)
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0

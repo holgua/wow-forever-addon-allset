@@ -681,6 +681,30 @@ Step({ name = "Details panel",
             Report(name ~= "" and f.head.titled == true or not f.window,
                 ("Details panel header: the name \"%s\" %s"):format(name, f.head.titled and "in the title bar"
                     or "below the title bar"))
+            -- Header B (Holger, 9 Dec 2026): "Level 22 Paladin", the zone and the phrase centred under the name, and the
+            -- experience bar's lowest pixel where the bright ground ends and the dark inset begins
+            local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+            local nr = f.head.titled and Rect(f.title)
+            for _, k in ipairs({ "class", "zone", "phrase" }) do
+                local fs = f.head[k]
+                local r = nr and fs:IsVisible() and Rect(fs)
+                local text = Plain(fs:GetText() or "")
+                -- "Level 22" and the class: one line of two texts, centred together
+                local lr = k == "class" and f.head.level:IsVisible() and Rect(f.head.level)
+                if lr and r then r = { lr[1], r[2], r[3], r[4] }; text = Plain(f.head.level:GetText() or "") .. " " .. text end
+                if r then
+                    local off = ((r[1] + r[3]) - (nr[1] + nr[3])) / 2 / s
+                    Report(math.abs(off) <= 1, ("Details panel header: \"%s\" %s under the name (%.1f off)")
+                        :format(text, math.abs(off) <= 1 and "centred" or "not centred", off))
+                end
+            end
+            local er = f.head.barEdge:IsVisible() and Rect(f.head.barEdge)
+            local ir = f.window and f.Inset and Rect(f.Inset)
+            if er and ir then
+                local off = (er[2] - ir[4]) / s
+                Report(math.abs(off) <= 1, ("Details panel header: the experience bar's lowest pixel %s the inset's top"
+                    .. " (%.1f off)"):format(math.abs(off) <= 1 and "on" or "not on", off))
+            end
         end
         -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
         -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's
@@ -1072,10 +1096,10 @@ local function HoverStep(name, find)
 end
 HoverStep("Readiness hover", function(p) return Visible(p.sub3Hover) and p.sub3Hover end)
 HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") end)
--- Header A's overlays (9 Dec 2026): your experience bar, your Hearthstone and your envelope (only while you have unread
--- mail or a full inbox: else Skipped, nothing to point at)
+-- Header A's overlays (9 Dec 2026): your experience bar, your zone (the Location, with the Hearthstone) and your envelope
+-- (only while you have unread mail or a full inbox: else Skipped, nothing to point at)
 HoverStep("Experience hover", function(p) return Visible(p.head.xpHover) and p.head.xpHover end)
-HoverStep("Hearthstone hover", function(p) return Visible(p.head.hearthHover) and p.head.hearthHover end)
+HoverStep("Location hover", function(p) return Visible(p.head.zoneHover) and p.head.zoneHover end)
 HoverStep("Mail hover", function(p)
     run.mailMet = Visible(p.head.mailHover) and true or false
     return run.mailMet and p.head.mailHover
@@ -1235,8 +1259,7 @@ function Tests.PartyHeaderGround(f, report)
     if not (fr and ir) then return end                 -- no template window (the game always has one): nothing to check
     local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
     local insetTop, low, lowName = ir[4], nil, nil
-    local PARTS = { "portrait", "ring", "levelRing", "name", "class", "phrase", "zone", "pin", "hearthIcon", "town",
-                    "barEdge", "track" }
+    local PARTS = { "portrait", "ring", "name", "class", "phrase", "zone", "barEdge", "track" }
     for _, col in ipairs(f.columns) do
         if col.guid and col.hd and col.hd.name:IsShown() then
             for _, k in ipairs(PARTS) do
@@ -1718,8 +1741,7 @@ Step({ name = "Probes", limit = 5,
         local art = Windows.HeaderArt or {}
         Probe("the experience bar's art", ("%s (%s)"):format(tostring(art.bar), art.barFound and "the game's bar"
               or "not found: the drawn bar"))
-        Probe("header icons found", ("Hearthstone %s, envelope %s, map pin %s"):format(tostring(art.hearthFound),
-              tostring(art.mailFound), tostring(art.pinFound)))
+        Probe("header icons found", ("envelope %s"):format(tostring(art.mailFound)))
     end })
 
 -- The run's first lines: what it ran on

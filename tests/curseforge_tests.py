@@ -217,6 +217,16 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "and where their Hearthstone is set (grey while it cools down), and an envelope when they have unread mail or a "
     "full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the "
     "details: experience to go, the Hearthstone's minutes left, the mail waiting.")
+# Header B (9 Dec 2026): no level on the portrait, the Hearthstone only in the zone's overlay
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "Its header says how ready the player is (\"Kind of ready\"), their level on the portrait, where they are "
+    "and where their Hearthstone is set (grey while it cools down), and an envelope when they have unread mail or a "
+    "full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the "
+    "details: experience to go, the Hearthstone's minutes left, the mail waiting.",
+    "Its header gives the player's level and class, where they are and how ready they are (\"Kind of ready\"), and "
+    "an envelope when they have unread mail or a full inbox. A bar along it shows their experience to the next level, "
+    "blue while rested. Point at each for the details: experience to go, where their Hearthstone is set and its "
+    "minutes left, the mail waiting.")
 # Durability and Fit in place of Condition (9 Dec 2026)
 _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows "

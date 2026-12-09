@@ -361,9 +361,9 @@ function agree.fit(ctx, Fault)
 end
 
 -- Header A's overlays (Holger, 9 Dec 2026, refine/more-player-state) against the header as drawn (ctx.head: the
--- envelope, the experience bar's fill, rested stretch and colour, the Hearthstone's town and whether its icon is greyed)
+-- envelope, the experience bar's fill, rested stretch and colour, the zone, the level in "Level 22 Paladin")
 local function Plain0(s) return (s or ""):gsub(",", "") end
--- Experience: "Maximum level" exactly when the bar is full and golden; else To level N one more than the portrait's
+-- Experience: "Maximum level" exactly when the bar is full and golden; else To level N one more than the header's
 -- level, its XP and the bar's fill agreeing within the rounding step; Rested "None" exactly when there is no stretch
 function agree.experience(ctx, Fault)
     local h = ctx.head
@@ -377,7 +377,7 @@ function agree.experience(ctx, Fault)
     for _, ln in ipairs(ctx.lines) do
         local n = ln.left:match("^To level (%d+)$")
         if n and tonumber(n) ~= (tonumber(h.level) or -1) + 1 then
-            Fault(("says %s, the portrait level %s"):format(ln.left, tostring(h.level)))
+            Fault(("says %s, the header's level %s"):format(ln.left, tostring(h.level)))
         end
     end
     local _, rested = Find(ctx.lines, "Rested")
@@ -388,18 +388,18 @@ function agree.experience(ctx, Fault)
         Fault(none and "Rested None, the bar draws a rested stretch" or "a rested amount, the bar draws no stretch")
     end
 end
--- The Hearthstone: Set to the town drawn; Ready exactly when the icon is plain (not greyed)
-function agree.hearthstone(ctx, Fault)
+-- The Location: its Zone the zone the header draws; the Hearthstone (only from the player's own AllSet) with both its
+-- lines, Set to and Cooldown, the cooldown orange while it isn't ready
+function agree.location(ctx, Fault)
     local h = ctx.head
+    if not (h and h.zone) then Fault("the overlay shows with no zone drawn"); return end
+    local _, zone = Find(ctx.lines, "Zone")
+    if not zone then Fault("no Zone line"); return end
+    if zone.right ~= h.zone then Fault(("Zone %s, the header says %s"):format(zone.right, h.zone)) end
     local _, set = Find(ctx.lines, "Set to")
-    if not (h and set) then return end
-    if h.town and set.right ~= h.town then Fault(("Set to %s, the header says %s"):format(set.right, h.town)) end
     local _, cd = Find(ctx.lines, "Cooldown")
-    if not cd then Fault("no Cooldown line"); return end
-    if cd.right == "Ready" and h.hearthGrey then Fault("Ready, the icon is greyed") end
-    if (cd.right:find("min left") or cd.right == "Not in the bags") and not h.hearthGrey then
-        Fault(("%s, the icon is plain"):format(cd.right))
-    end
+    if not (set or cd) then return end
+    if not (set and cd) then Fault(set and "no Cooldown line" or "no Set to line"); return end
     if cd.right ~= "Ready" and cd.right ~= "Unknown" and Tests.GradeOfColor(cd.rc) ~= "warn" then
         Fault(("Cooldown %s isn't orange"):format(cd.right))
     end

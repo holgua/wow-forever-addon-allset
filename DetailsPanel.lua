@@ -1322,7 +1322,7 @@ function PR.DetailsTipKind(tip)
     if tip == READINESS_TIP then return "readiness" end
     if tip == REQUIRED_TIP then return "addons" end
     if type(tip) ~= "table" then return nil end
-    if tip.head then return tip.head end           -- "experience", "hearthstone", "mail" (Header.lua)
+    if tip.head then return tip.head end           -- "experience", "location", "mail" (Header.lua)
     if tip.equip then return tip.equip end         -- "durability", "fit"
     if tip.perf then return "perf" end
     if tip.item == "bagList" then return "bags" end
@@ -1576,8 +1576,8 @@ function PR.DetailsPanelModel(guid)
     local offline = PR.State(guid) == "offline"
     model.offline = offline
     model.notice = offline and PR.OfflineText(guid) or nil
-    -- Header A (Header.lua): the level on the portrait, the class and phrase, the zone and the Hearthstone, the
-    -- experience bar and the envelope; the last three only from an online player's own AllSet
+    -- Header A (Header.lua): "Level 22 Paladin", the zone (the Hearthstone in its overlay), the readiness phrase, the
+    -- experience bar and the envelope; the bar, the envelope and the Hearthstone only from an online player's own AllSet
     local head = PR.HeaderModel(guid, model.head, not offline)
     model.head = head
     head.name, head.offline, head.stateText = model.name, offline, nil
@@ -1638,9 +1638,7 @@ PR.detailsPanel = f
 -- by one: no string is made.
 function PR.DetailsPanelStamp(guid)
     local _, minutes = PR.OfflineText(guid)          -- "Offline for 28 min" counts up while nothing else changes
-    -- and the Hearthstone's minutes count down (its icon turns plain when it is ready): both in one number
-    return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp,
-           (minutes or 0) * 100000 + (PR.HearthMinutes(guid) or 99999)
+    return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, minutes or 0
 end
 
 -- Tell the watch what the windows show (Watch.lua, PR.Showing): the player, the talent and bag windows' rows, and

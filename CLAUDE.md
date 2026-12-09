@@ -53,7 +53,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `CharacterButton.lua` | The button on the character sheet that opens your own details panel. |
 | `CharacterTab.lua` | AllSet's side tab on the character window, below Forever's own. |
 | `TreePanel.lua` | The window the details panel is built from (`PR.NewTreePanel`, `PR.ModelPool`): categories, columns, bars, paper doll, side tabs, tooltips; it moves (bars glide, texts count or flip, rows and tabs come and go, the window grows and shrinks) through `Motion.lua`. |
-| `Header.lua` | Header A of the details panel and the party panel's columns: portrait with the level and the envelope, name, class, readiness phrase, zone and Hearthstone, the experience bar; its three overlays. |
+| `Header.lua` | The header of the details panel and the party panel's columns: portrait with the envelope, name, "Level 22 Paladin", zone (the Hearthstone in its overlay), readiness phrase, the experience bar; its three overlays. |
 | `DetailsPanel.lua` | The details panel: header, System (AddOns, Framerate, Network), Talents, Bags, Consumables, Equipment with the paper doll, wear & tear, their tooltips. |
 | `PartyPanel.lua` | The party panel (right-click on the minimap button): every player of the party side by side in the order of the party frames, the details panel's rows per column, what's fine dimmed, the party's quests lined up with chains; it moves (bars glide, texts count or flip, quests fly, columns come and go) through `Motion.lua`. |
 | `BagWindow.lua` | The bag window opened from a Bags row of the details panel. |
