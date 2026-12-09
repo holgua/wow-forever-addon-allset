@@ -390,3 +390,23 @@ _at = [_ver.find(s) for s in ('release_notes.py release "$next"', "python tests/
                               "git push --atomic")]
 check(-1 not in _at and _at == sorted(_at),
       "release workflow: the release notes are written before the tests, and nothing is tagged or pushed before them: %r" % _at)
+
+# The mock-up kit (docs/mockup-kit/, 9 Dec 2026) draws AllSet's own colours: they must be the code's, so a mock-up never
+# shows a bar or a grade in a colour the add-on no longer uses
+def _hex(rgb):
+    return "#" + "".join("%02x" % int(float(x) * 255 + 0.5) for x in rgb)
+
+
+_kit = open(os.path.join(REPO, "docs", "mockup-kit", "kit.css"), encoding="utf-8").read()
+_kit_colors = dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", _kit))
+_details = open(os.path.join(REPO, "DetailsPanel.lua"), encoding="utf-8").read()
+_bars = re.search(r"local GREEN, YELLOW, RED = \{ ([\d., ]+) \}, \{ ([\d., ]+) \}, \{ ([\d., ]+) \}", _details).groups()
+_neutral = re.search(r"local NEUTRAL = \{ ([\d., ]+) \}", _details).group(1)
+_texts = dict(re.findall(r"(good|warn|bad) = \{ ([\d., ]+) \}",
+                         re.search(r"PR\.GRADE_TEXT = \{(.*)\}", open(os.path.join(REPO, "Badges.lua"),
+                                                                       encoding="utf-8").read()).group(1)))
+_code_colors = {"grade-bar-good": _bars[0], "grade-bar-warn": _bars[1], "grade-bar-bad": _bars[2],
+                "grade-bar-none": _neutral, "grade-text-good": _texts["good"], "grade-text-warn": _texts["warn"],
+                "grade-text-bad": _texts["bad"], "wow-gold": "1, 0.82, 0"}
+check_eq({k: _kit_colors.get(k) for k in _code_colors}, {k: _hex(v.split(",")) for k, v in _code_colors.items()},
+         "mock-up kit: its bar, grade and gold colours are the add-on's (DetailsPanel.lua, Badges.lua)")
