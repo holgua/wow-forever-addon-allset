@@ -54,6 +54,66 @@ def snap(w, viewer):
     return res
 
 
+# Keys (architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp, group F): which widget draws what. Per column
+# in order: its GUID, the column's own table, its x, and each quest line's table by quest ID; the column list's counts
+KEYS = """function()
+    local f = AllSetPartyPanel
+    local out = { cols = {} }
+    for i, col in ipairs(f.columns) do
+        local q = {}
+        for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+            for _, l in ipairs(col.lines[sec]) do
+                if q[l.quest] then out.twice = (out.twice or "") .. " " .. l.quest end
+                q[l.quest] = tostring(l)
+            end
+        end
+        out.cols[i] = { guid = col.guid, id = tostring(col), x = col.x, quests = q }
+    end
+    out.n, out.pool, out.made = f.columnList:Counts()
+    return out
+end"""
+
+
+def keys(w, viewer):
+    k = w.clients[viewer].eval(KEYS)()
+    cols = [dict(guid=c.guid, id=c.id, x=c.x, quests=dict(c.quests.items())) for c in k.cols.values()]
+    return dict(cols=cols, n=k.n, pool=k.pool, made=k.made, twice=k.twice)
+
+
+# Every widget the panel draws, by what it shows (the same widgets whichever drew them): for "motion on equals motion
+# off" (group G)
+PICTURE = """function()
+    local f = AllSetPartyPanel
+    local out = {}
+    local function Put(name, c)
+        if not c then return end
+        local t = c.text and c.text.GetText and c.text:GetText() or ""
+        if c.bar and c.bar.shown then t = t .. "|bar " .. tostring(c.bar.text:GetText()) .. " " .. tostring(c.bar.value) end
+        out[#out + 1] = table.concat({ name, tostring(c.shown), tostring(c.point), tostring(c.x), tostring(c.y),
+                                       tostring(c.w), tostring(c.h), tostring(rawget(c, "alpha") or 1), t }, ";")
+    end
+    for _, col in ipairs(f.columns) do
+        local g = col.guid
+        for id, c in pairs(col.head) do Put(g .. " head " .. id, c) end
+        for _, k in ipairs({ "addons", "fps", "ms", "unspent", "spells", "weapons", "bags", "condition" }) do
+            Put(g .. " " .. k, col[k])
+        end
+        for k, c in ipairs(col.food) do Put(g .. " food " .. k, c) end
+        for _, c in ipairs(col.others) do Put(g .. " other " .. tostring(c.key), c) end
+        for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+            for _, q in ipairs(col.lines[sec]) do Put(g .. " quest " .. q.quest, q) end
+        end
+    end
+    out[#out + 1] = "size " .. tostring(f.w) .. " " .. tostring(f.h)
+    table.sort(out)
+    return table.concat(out, "\\n")
+end"""
+
+
+def picture(w, viewer):
+    return w.clients[viewer].eval(PICTURE)()
+
+
 def tip(w, viewer):
     """The game's tooltip as drawn: a double line's two halves joined by two spaces"""
     T = w.g(viewer).GameTooltip
@@ -133,11 +193,21 @@ check(all(c["content"] and c["addons"] is not None and c["bags"] is not None for
       "party panel: a player with AllSet has every row")
 
 # Sort By Role: the columns follow the party frames
+k0 = keys(w, LEAD)
 g.SORT_BY = 0
 roster_update(w); play(w, LEAD, 1)
 order = [c["guid"] for c in snap(w, LEAD)]
 check(order == list(P.FrameOrder().values()) and order[0] == A and order[1] in (C, E),
       "party panel: Sort By Role, tank, healers, then damage, as the frames: %r" % order)
+# Keys (group F): a column re-sorted to another place is the same column, never another player's widgets; its quest
+# lines go with it
+k1 = keys(w, LEAD)
+before_ = {c["guid"]: c for c in k0["cols"]}
+check(k1["made"] == k0["made"] == 5 and [c["guid"] for c in k0["cols"]] != order
+      and all(c["id"] == before_[c["guid"]]["id"] and c["quests"] == before_[c["guid"]]["quests"] for c in k1["cols"])
+      and [c["x"] for c in k1["cols"]] == [c["x"] for c in k0["cols"]],
+      "keys: re-sorted, each player keeps their own column and quest lines, only the places change; no column made: %r"
+      % [(c["guid"][-4:], c["x"]) for c in k1["cols"]])
 g.SORT_BY = None
 roster_update(w); play(w, LEAD, 1)
 
@@ -170,6 +240,7 @@ gc.QUESTS = cl.table_from([cl.table_from({"id": 135, "level": 18, "ready": False
                            cl.table_from({"id": 103, "level": 19, "ready": False}),
                            cl.table_from({"id": 9, "level": 14, "ready": False})])
 start = len(w.sent)
+line65 = keys(w, LEAD)["cols"][2]["quests"][65]
 w.fire(CIRA, "QUEST_TURNED_IN", 65, 500, 0)
 w.fire(CIRA, "QUEST_REMOVED", 65)
 t0 = w.now
@@ -182,6 +253,9 @@ check(65 in s[2]["quests"]["turnedIn"] and 65 not in s[2]["quests"]["ready"] and
       "turn-in: Cira's turn-in under Turned in on the leader's panel within 3 s (%.1f s): %r"
       % (w.now - t0, s[2]["quests"]))
 check(65 in s[2]["glow"], "turn-in: the quest that moved is lit: %r" % s[2]["glow"])
+k2 = keys(w, LEAD)
+check(k2["cols"][2]["quests"][65] == line65 and not k2["twice"],
+      "keys: a quest that moves from Ready to Turned in keeps its line (keyed by quest ID), one line per quest")
 k = [m for s_, m, _ in w.sent[start:] if is_kind(m, "K", "questList")]
 check(not k, "turn-in: the list came right after its F message, nobody asked for it", k)
 play(w, LEAD, 4.5)
@@ -385,14 +459,16 @@ cw.resume(BORIN); play(cw, LEAD, 5)
 check(bcol.bags.bar.shown and not bcol.bags.text.shown and "free" in bcol.bags.bar.text.GetText(bcol.bags.bar.text),
       "rows on their way: once here, the bar in its place and the words gone")
 
-# A player leaves: the panel is one column narrower, the last column's cells all hidden, none of them hoverable
+# A player leaves: the panel is one column narrower, the leaver's column (keyed by GUID) released with all its cells
+# hidden, none of them hoverable
 ncol = len([c for c in snap(cw, LEAD)])
+left_ = next(c for c in cg.AllSetPartyPanel.columns.values() if c.guid == cw.members[3]["guid"])
 cw.members.pop(3); roster_update(cw); play(cw, LEAD, 2)
-cols = list(cg.AllSetPartyPanel.columns.values())
-left_ = cols[4]
 check(len(snap(cw, LEAD)) == ncol - 1 == 4 and left_.guid is None and not left_.head.name.shown and not left_.bags.shown
-      and not left_.doll.shown and not any(c.shown for c in left_.food.values()),
-      "a player leaves: 4 columns, the fifth's cells hidden: %r" % [c["name"] for c in snap(cw, LEAD)])
+      and not left_.doll.shown and not any(c.shown for c in left_.food.values())
+      and left_ not in list(cg.AllSetPartyPanel.columns.values()),
+      "a player leaves: 4 columns, the leaver's column released, its cells hidden: %r"
+      % [c["name"] for c in snap(cw, LEAD)])
 check(DAX not in [c["name"] for c in snap(cw, LEAD)], "a player leaves: Dax's column is gone, the others close up")
 
 # Dragged: its place is saved (whole pixels) and it opens there again
@@ -416,3 +492,54 @@ check(cg.GameTooltip.IsShown(cg.GameTooltip) and any(l.startswith("Backpack") an
       and any(l.startswith("Backpack") and "%d / " % free_ in l for l in after),
       "hover: the tooltip of a cell under the pointer fills again when its row changes %r -> %r" % (before[:3], after[:3]))
 bags.sc.OnLeave(bags)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Keys and motion (architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp, groups F and G of pull request 2):
+# players leaving and joining again, and the same session with motion on and off
+# ---------------------------------------------------------------------------------------------------------------------
+def keyed_session(motion):
+    kw = World(quest_world())
+    for n_ in kw.clients:
+        kw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+    kw.check(LEAD); kw.settle(); kw.run(70)
+    kg = kw.g(LEAD)
+    kg.PR.SetSetting("motion", motion)
+    kg.PR.ShowPartyPanel(); play(kw, LEAD, 6)
+    seen = []
+    # Borin's bags fill, Cira turns in a quest, the frames sort by role, Dax leaves and joins again three times
+    gb_ = kw.g(BORIN)
+    gb_.BAGS[0].free = gb_.BAGS[0].free - 4; kw.fire(BORIN, "BAG_UPDATE_DELAYED")
+    cl_ = kw.clients[CIRA]
+    kw.g(CIRA).QUESTS = cl_.table_from([cl_.table_from({"id": q, "level": lv, "ready": r})
+                                        for q, lv, r in ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False))])
+    kw.fire(CIRA, "QUEST_TURNED_IN", 65, 500, 0); kw.fire(CIRA, "QUEST_REMOVED", 65)
+    play(kw, LEAD, 4)
+    kg.SORT_BY = 0
+    roster_update(kw); play(kw, LEAD, 2)
+    dax = kw.members[3]
+    for _ in range(3):
+        kw.members.pop(3); roster_update(kw); play(kw, LEAD, 2)
+        seen.append(keys(kw, LEAD))
+        kw.members.insert(3, dax); roster_update(kw); play(kw, LEAD, 2)
+        seen.append(keys(kw, LEAD))
+    play(kw, LEAD, 5)
+    return picture(kw, LEAD), seen, kw
+
+
+pic_on, seen_on, kw_on = keyed_session(True)
+dax_ = kw_on.members[3]["guid"]
+left_ = seen_on[0::2]
+back_ = seen_on[1::2]
+check(all(len(k["cols"]) == 4 and dax_ not in [c["guid"] for c in k["cols"]] for k in left_)
+      and all(len(k["cols"]) == 5 and dax_ in [c["guid"] for c in k["cols"]] for k in back_),
+      "keys: Dax leaves and joins three times: 4 columns, then 5 with his: %r" % [len(k["cols"]) for k in seen_on])
+dax_ids = {next(c["id"] for c in k["cols"] if c["guid"] == dax_) for k in back_}
+check(all(k["made"] == 5 and k["n"] + k["pool"] == 5 for k in seen_on) and len(dax_ids) == 1,
+      "keys: no column made for a player who comes back (5 made, each held or pooled), and he gets his own column "
+      "again: %r" % [(k["n"], k["pool"], k["made"]) for k in seen_on])
+check(not any(k["twice"] for k in seen_on), "keys: never two lines for one quest in a column")
+pic_off, _, _ = keyed_session(False)
+check(pic_on == pic_off and pic_on.count("\n") > 60,
+      "motion on equals motion off: the same session draws the same party panel, widget by widget (%d widgets)"
+      % (pic_on.count("\n") + 1),
+      "\n".join(a + "  |  " + b for a, b in zip(pic_on.split("\n"), pic_off.split("\n")) if a != b)[:600])
