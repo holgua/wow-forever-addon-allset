@@ -525,9 +525,10 @@ function PR.NewTreePanel(o)
     end
 
     -- Header A (Header.lua). Its hovers: the readiness phrase (m.phraseTip: the readiness phrase's, Holger, 6 Dec 2026),
-    -- the envelope, the experience bar, the Location (the zone, with the Hearthstone). The readiness tooltip goes above the whole window, clear of the
-    -- portrait; beside it (the bag window's side) when the screen has no room above. Never over the header: the game's
-    -- tooltip is see-through, and the name, level and location showed through it (Holger's screenshot, 7 Dec 2026).
+    -- the envelope, the experience bar, the Location (the zone, with the Hearthstone). The readiness tooltip goes above
+    -- the whole window, clear of the portrait; beside it (the bag window's side) when the screen has no room above.
+    -- Never over the header: the game's tooltip is see-through, and the name, level and location showed through it
+    -- (Holger's screenshot, 7 Dec 2026).
     local PORTRAIT_OVER = 8                                  -- the portrait's ring above the window's top edge
     local function PlaceAbove(self, T)
         T:ClearAllPoints()
