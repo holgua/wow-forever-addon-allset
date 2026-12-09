@@ -230,7 +230,8 @@ check([l[1] for l in g.PR.BadgeTooltipLines(B).values()] == ["Has AllSet"]
       and [l[1] for l in g.PR.BadgeTooltipLines(C).values()] == ["Has AllSet"],
       "no grades: no check judges, the badge says the state: %r" % [l[1] for l in g.PR.BadgeTooltipLines(C).values()])
 c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
-check(list(g.GameTooltip.lines.values()) == ["AllSet"], "no grades: the minimap button says AllSet: %r" % list(g.GameTooltip.lines.values()))
+check(list(g.GameTooltip.lines.values()) == ["AllSet", "Right-click: the party panel"],
+      "no grades: the minimap button says AllSet, then its right-click (the party panel, 9 Dec 2026): %r" % list(g.GameTooltip.lines.values()))
 g.PR.ShowDetailsPanel(B)
 g.PR.RefreshDetailsPanel()
 check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
@@ -238,7 +239,8 @@ check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
 g.PR.HideDetailsPanel()
 c.execute("PR.Grade = _G.SAVED_GRADE")
 
-# 6. The minimap button: the panel's readiness hover, the same lines (Holger, 8 Dec 2026)
+# 6. The minimap button: the panel's readiness hover, the same lines (Holger, 8 Dec 2026), then its right-click's hint
+# (9 Dec 2026)
 c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
 mm = list(g.GameTooltip.lines.values())
 g.PR.ShowDetailsPanel(w.guid(LEAD))
@@ -247,7 +249,8 @@ g.GameTooltip.Hide(g.GameTooltip)
 c.execute("PR.DetailsTooltip(PR.READINESS_TIP, %r)" % w.guid(LEAD))
 panel_tip = list(g.GameTooltip.lines.values())
 g.PR.HideDetailsPanel()
-check(mm and mm == panel_tip, "minimap: the hover is the panel's readiness hover: %r vs %r" % (mm, panel_tip))
+check(mm and mm == panel_tip + ["Right-click: the party panel"],
+      "minimap: the hover is the panel's readiness hover, then \"Right-click: the party panel\": %r vs %r" % (mm, panel_tip))
 
 # 6b. The details panel's side tabs (Holger's pick A, 8 Dec 2026): under the player's name, their readiness hover as it
 # is, the same lines as their panel's phrase; a player without a score, the badge's line; filled again when their

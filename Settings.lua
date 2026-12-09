@@ -48,6 +48,8 @@ function CHECK.number(v, def)
 end
 -- true, or nothing
 function CHECK.flag(v) if v == true then return true end end
+-- true or false (a setting whose default is true keeps only false)
+function CHECK.bool(v) if v == true or v == false then return v end end
 -- { [name] = true } of names def.known accepts; unknown names dropped
 function CHECK.names(v, def)
     if type(v) ~= "table" then return nil end
@@ -143,6 +145,8 @@ PR.SETTINGS = {
     { key = "minimapAngle", part = "window", kind = "number", min = 0, max = 360, default = 225 },
     { key = "detailsPos", part = "window", kind = "point" },
     { key = "changelogPos", part = "window", kind = "point" },
+    { key = "partyPanelPos", part = "window", kind = "point" },
+    { key = "dimFine", part = "window", kind = "bool", default = true },  -- the party panel's "Dim what's fine"
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
     { key = "turnedIn", part = "memory", kind = "turnins" },          -- the last quests turned in, by character GUID
 }
@@ -179,7 +183,8 @@ local function Decode(raw, dropped)
     local out = Empty()
     for _, def in ipairs(PR.SETTINGS) do
         local part = raw[def.part]
-        local v = type(part) == "table" and part[def.key] or nil
+        local v
+        if type(part) == "table" then v = part[def.key] end
         if v ~= nil then
             local clean = CHECK[def.kind](v, def)
             if clean == nil then dropped[def.key] = "wrong type or out of range"

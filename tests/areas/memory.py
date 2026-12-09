@@ -67,3 +67,43 @@ check(sorted(db.keys()) == ["format", "memory", "settings", "window"]
       and len(lua_list(db["settings"].requiredAdded)) <= 10
       and not list(db["window"].keys()) and not list(db["memory"].keys()),
       "saved variables: the format and the leader's change to the required list, nothing else", lua_plain(db))
+
+# The party panel (PartyPanel.lua, 9 Dec 2026): its tick, with every player of a party of 5 read from the game into the
+# cache, makes less than 3 KB of garbage, as the details panel's; a player's change redraws that column for about what
+# the details panel's redraw of the same change costs (the model is the same, DetailsPanelModel), plus 3 KB
+wpm = World(details_party())
+for n in wpm.clients:
+    wpm.fire(n, "PLAYER_ENTERING_WORLD", True, False)
+wpm.check(LEAD); wpm.settle(); wpm.run(70)
+gpm = wpm.g(LEAD)
+fpm = gpm.AllSetPartyPanel
+gpm.PR.ShowPartyPanel(); play(wpm, LEAD, 10); wpm.run(40)
+fpm.Tick(); fpm.Tick()
+
+
+def garbage(fn, n):
+    gpm.collectgarbage("collect"); gpm.collectgarbage("stop")
+    k = gpm.collectgarbage("count")
+    for i in range(n):
+        fn(i)
+    kb = (gpm.collectgarbage("count") - k) / n
+    gpm.collectgarbage("restart")
+    return kb
+
+
+kb = garbage(lambda i: fpm.Tick(), 60)
+check(kb < 3, "garbage: a party panel tick makes less than 3 KB (%.2f KB)" % kb)
+
+
+def level_up(i):
+    wpm.members[1]["level"] = 22 + i
+    wpm.sync_roster(frames=False)
+
+
+base = garbage(level_up, 10)                 # the roster scan alone
+party_kb = garbage(lambda i: (level_up(10 + i), fpm.Tick()), 10) - base
+gpm.PR.HidePartyPanel()
+gpm.PR.ShowDetailsPanel(wpm.guid(BORIN)); play(wpm, LEAD, 2)
+details_kb = garbage(lambda i: (level_up(20 + i), gpm.PR.RefreshDetailsPanel()), 10) - base
+check(party_kb < details_kb + 3, "garbage: a level-up on the party panel (%.1f KB) at most 3 KB above the details "
+      "panel's redraw of it (%.1f KB)" % (party_kb, details_kb))

@@ -201,6 +201,15 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "<p>Someone still missing it? <code>/allset</code> names them in chat, and <strong>[Post to group]</strong> tells them "
     "where to get it.</p>", "<p>Someone still missing it? Their badge stays grey.</p>").replace(
     "<td>Check the group now and sum it up in chat</td>", "<td>Check the group now</td>")
+# The party panel (9 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "<h2>Asked to install AllSet by your group leader?</h2>",
+    "<h2>The whole party at once</h2>\n<p>Right-click the AllSet button on the minimap for the party panel: every player "
+    "of your party side by side, in the order of your party frames, with the same rows as the details panel. What's fine "
+    "is dimmed, so what needs doing stands out (\"Dim what's fine\" turns it off). Their quests line up in Recently "
+    "turned in, Ready to turn in and Open, joined from player to player: at a glance you see who lacks a quest or still "
+    "has one to hand in, and a turn-in lights up as it happens. Point at a quest for where each player stands with "
+    "it.</p>\n<h2>Asked to install AllSet by your group leader?</h2>")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

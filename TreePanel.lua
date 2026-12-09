@@ -83,6 +83,63 @@ function PR.ModelPool()
     return p
 end
 
+-- A value shown as a bar, as low as a row of text: a flat fill in its colour on a dark track with a thin dark border,
+-- the text centred on it (the details panel's rows, and the party panel's cells, 9 Dec 2026). width: the bar's.
+PR.BAR_H = 14
+-- Every fill flat, one colour at any length, no texture (Holger, 8 Dec 2026: "no emboss", every bar like the
+-- empty ones; the modern unit frames' health fill atlas until then, whose dark-to-light gradient and dark inner
+-- edge were stretched over each fill's length: a short fill a squeezed stub, the Quest log's open quests dark
+-- again after the green, a full bar embossed and an empty one flat)
+local FLAT = "Interface\\Buttons\\WHITE8x8"
+function PR.NewBar(parent, width)
+    local b = CreateFrame("StatusBar", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    b:SetSize(width, PR.BAR_H)
+    b.width = width
+    b:SetStatusBarTexture(FLAT)
+    if b.SetBackdrop then
+        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        b:SetBackdropColor(0, 0, 0, 0.6)
+        b:SetBackdropBorderColor(0, 0, 0, 1)
+    end
+    -- an empty bar (0 left): the whole track in a dark shade of its colour, as the paper doll's empty slots, so
+    -- a red 0 shows red (Holger's screenshot, 7 Dec 2026: Plain food "0 left" red in the hover, black on the panel)
+    b.empty = b:CreateTexture(nil, "BORDER")
+    b.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    b.empty:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    b.empty:Hide()
+    b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: the fill texture in the tail's colour
+    b.tail:Hide()
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local file, size = b.text:GetFont()       -- outlined: readable over the fill's bright edge (found in game)
+    if file then b.text:SetFont(file, size, "OUTLINE") end
+    b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+    return b
+end
+-- A tail (the Quest log's open quests): the same flat fill in the tail's colour, right after the fill, as long as it is
+local function Tail(b, part, total, tail, solid)
+    local from = math.min(part, total)
+    local n = tail and math.min(tail, total - from) or 0
+    b.tailPart = n > 0 and tail or nil
+    if n <= 0 or not solid then b.tail:Hide(); return end
+    b.tail:ClearAllPoints()
+    b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", b.width * from / total, 0)
+    b.tail:SetSize(b.width * n / total, PR.BAR_H)
+    b.tail:SetColorTexture(solid[1], solid[2], solid[3])
+    b.tail:Show()
+end
+-- What a bar shows: text on it, part of total filled in color ({ r, g, b }), and an optional tail
+function PR.PaintBar(b, text, part, total, color, tail, tailColor)
+    total = math.max(1, total)
+    b:SetMinMaxValues(0, total)
+    b:SetValue(part)
+    b:SetStatusBarColor(color[1], color[2], color[3])
+    b.empty:SetShown(part <= 0 and not (tail and tail > 0))
+    b.empty:SetColorTexture(color[1] * 0.45, color[2] * 0.45, color[3] * 0.45)
+    b.wantColor = color             -- the colour it should be drawn in (read through the interface)
+    Tail(b, part, total, tail, tailColor)
+    b.text:SetText(text)
+end
+
 local PAD = 12
 local COL_GAP = 16
 local CAT_H = 24                             -- the smallest height of a header plate
@@ -343,49 +400,11 @@ function PR.NewTreePanel(o)
                  name = function() local a, b = name(); return a and (PR.PlainText(a) .. b) end }
     end
 
-    -- A value shown as a bar, as low as a row of text: a flat fill in its colour on a dark track with a thin dark
-    -- border, the text centred on it. Made the first time a row needs one.
-    local BAR_H = 14
-    -- Every fill flat, one colour at any length, no texture (Holger, 8 Dec 2026: "no emboss", every bar like the
-    -- empty ones; the modern unit frames' health fill atlas until then, whose dark-to-light gradient and dark inner
-    -- edge were stretched over each fill's length: a short fill a squeezed stub, the Quest log's open quests dark
-    -- again after the green, a full bar embossed and an empty one flat)
-    local FLAT = "Interface\\Buttons\\WHITE8x8"
-    local function Tail(b, part, total, tail, solid)
-        local from = math.min(part, total)
-        local n = tail and math.min(tail, total - from) or 0
-        b.tailPart = n > 0 and tail or nil
-        if n <= 0 then b.tail:Hide(); return end
-        if not solid then b.tail:Hide(); return end
-        -- the open quests: the same flat fill in the tail's colour, right after the fill, as long as it is
-        b.tail:ClearAllPoints()
-        b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_W * from / total, 0)
-        b.tail:SetSize(VALUE_W * n / total, BAR_H)
-        b.tail:SetColorTexture(solid[1], solid[2], solid[3])
-        b.tail:Show()
-    end
+    -- A value shown as a bar (PR.NewBar, below), made the first time a row needs one
+    local BAR_H = PR.BAR_H
     local function Bar(l)
         if not l.bar then
-            local b = CreateFrame("StatusBar", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
-            b:SetSize(VALUE_W, BAR_H)
-            b:SetStatusBarTexture(FLAT)
-            if b.SetBackdrop then
-                b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-                b:SetBackdropColor(0, 0, 0, 0.6)
-                b:SetBackdropBorderColor(0, 0, 0, 1)
-            end
-            -- an empty bar (0 left): the whole track in a dark shade of its colour, as the paper doll's empty slots, so
-            -- a red 0 shows red (Holger's screenshot, 7 Dec 2026: Plain food "0 left" red in the hover, black on the panel)
-            b.empty = b:CreateTexture(nil, "BORDER")
-            b.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-            b.empty:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-            b.empty:Hide()
-            b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: the fill texture in the tail's colour
-            b.tail:Hide()
-            b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            local file, size = b.text:GetFont()       -- outlined: readable over the fill's bright edge (found in game)
-            if file then b.text:SetFont(file, size, "OUTLINE") end
-            b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+            local b = PR.NewBar(f.content, VALUE_W)
             b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
             PR.Mouse(b, RowSpec(function() return l.key:GetText(), " bar" end))
             b.allsetPanel = f
@@ -846,14 +865,7 @@ function PR.NewTreePanel(o)
             if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
             if row[3] then
                 local b = Bar(l)
-                b:SetMinMaxValues(0, math.max(1, row[4]))
-                b:SetValue(row[3])
-                b:SetStatusBarColor(row[5][1], row[5][2], row[5][3])
-                b.empty:SetShown(row[3] <= 0 and not (row[16] and row[16] > 0))
-                b.empty:SetColorTexture(row[5][1] * 0.45, row[5][2] * 0.45, row[5][3] * 0.45)
-                b.wantColor = row[5]             -- the colour it should be drawn in (read through the interface)
-                Tail(b, row[3], math.max(1, row[4]), row[16], row[17])
-                b.text:SetText(row[2])
+                PR.PaintBar(b, row[2], row[3], row[4], row[5], row[16], row[17])
                 b.tip = row[9]
                 b:Show()
                 l.value:SetText(""); l.value:Hide()

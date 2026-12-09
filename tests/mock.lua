@@ -56,6 +56,23 @@ local function NOOP() end
 SHARED = {}
 -- Calls to the four widget methods a redraw makes most (SetText, SetPoint, Show, SetTextColor), for the panel's
 -- performance budget (review PR 5)
+-- The lines a text takes in a width of per characters, wrapped between words as the game does (a word longer than
+-- the width takes lines of its own); reads the string in place, no garbage
+function WrapLines(text, i, j, per)
+    if j - i + 1 <= per then return 1 end
+    local lines, len, at = 1, 0, i
+    while at <= j do
+        local s = text:find(" ", at, true)
+        local e = (s and s <= j) and s - 1 or j
+        local word = e - at + 1
+        if len > 0 and len + 1 + word > per then lines = lines + 1; len = 0 end
+        if len > 0 then len = len + 1 end
+        len = len + word
+        while len > per do lines = lines + 1; len = len - per end
+        at = e + 2
+    end
+    return lines
+end
 WIDGET_CALLS = 0
 -- Where a frame sits on screen (left, right, top, bottom set by a test), what it holds, and its textures as the
 -- game hands them back
@@ -238,9 +255,13 @@ local function Obj(kind, parent)
         local text, w = rawget(self, "text") or "", rawget(self, "w")
         if text:find("|", 1, true) then text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
         local per = w and math.max(1, math.floor(w / 5)) or 30
-        if not text:find("\n", 1, true) then return 12 * math.max(1, math.ceil(#text / per)) end   -- no garbage
-        local lines = 0
-        for para in (text .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#para / per)) end
+        if not text:find("\n", 1, true) then return 12 * WrapLines(text, 1, #text, per) end   -- no garbage
+        local lines, at = 0, 1
+        while at <= #text + 1 do
+            local nl = text:find("\n", at, true) or (#text + 1)
+            lines = lines + WrapLines(text, at, nl - 1, per)
+            at = nl + 1
+        end
         return 12 * lines
     end
     -- the text on one line, colour codes left out: 5.5 per character, as above

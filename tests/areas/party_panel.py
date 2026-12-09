@@ -1,0 +1,328 @@
+"""The party panel (PartyPanel.lua): every player of the party side by side, in the order of the game's party frames,
+what's fine dimmed, the party's quests lined up; the watch list that keeps it live (Watch.lua); PR.QuestChains
+(Checks.lua)
+
+Run alone: python tests/run_tests.py party_panel   (the harness: tests/harness.py)
+"""
+from harness import *  # noqa: F401,F403
+
+# Holger, 9 Dec 2026 (refine/group-panel/task.md): right-click on the minimap button opens it; one column per player,
+# at most 5; the header says a player's state once; "Dim what's fine" on by default; a turn-in moves the quest and lights
+# it for 3 s; a quest line's tooltip names every player in column order.
+
+SNAP = """function()
+    local f = AllSetPartyPanel
+    local out = {}
+    local function A(c) return c.shown and (rawget(c, "alpha") or 1) or nil end
+    for i = 1, #f.columns do
+        local col = f.columns[i]
+        if col.guid and col.head.name.shown then
+            local c = { guid = col.guid, name = col.head.name.text:GetText(), level = col.head.level.text:GetText(),
+                        zone = col.head.zone.shown and col.head.zone.text:GetText() or nil,
+                        state = col.head.state.text:GetText(), content = col.content and true or false,
+                        addons = A(col.addons), bags = A(col.bags), condition = A(col.condition),
+                        bagsText = col.bags.shown and col.rows.Bags and col.rows.Bags.text or nil,
+                        quests = {}, glow = {}, alpha = {}, status = col.status.turnedIn.shown
+                            and col.status.turnedIn:GetText() or nil }
+            for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                local l = {}
+                for _, q in ipairs(col.lines[sec]) do
+                    if q.shown and q.quest then
+                        l[#l + 1] = q.quest
+                        c.alpha[q.quest] = rawget(q, "alpha") or 1
+                        if q.glow.shown then c.glow[#c.glow + 1] = q.quest end
+                    end
+                end
+                c.quests[sec] = l
+            end
+            out[#out + 1] = c
+        end
+    end
+    return out
+end"""
+
+
+def snap(w, viewer):
+    cols = w.clients[viewer].eval(SNAP)()
+    res = []
+    for i in range(1, len(cols) + 1):
+        c = cols[i]
+        res.append(dict(guid=c.guid, name=c.name, level=c.level, zone=c.zone, state=c.state, content=c.content,
+                        addons=c.addons, bags=c.bags, condition=c.condition, bagsText=c.bagsText, status=c.status,
+                        quests={s: list(c.quests[s].values()) for s in ("turnedIn", "ready", "open")},
+                        glow=list(c.glow.values()), alpha=dict(c.alpha.items())))
+    return res
+
+
+def tip(w, viewer):
+    """The game's tooltip as drawn: a double line's two halves joined by two spaces"""
+    T = w.g(viewer).GameTooltip
+    out = []
+    for i, left in T.lines.items():
+        d = T.doubles[i]
+        out.append(left + ("  " + d[2] if d is not None else ""))
+    return out
+
+
+def watches(w, start, sender=LEAD):
+    return [wire(m)[1] for s_, m, _ in w.sent[start:] if s_ == sender and m.startswith("W;")]
+
+
+def quest_world():
+    p = party()
+    p[0]["quests"] = [(135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False)]
+    p[1]["quests"] = [(135, 18, False), (103, 19, False), (9, 14, False)]
+    p[2]["quests"] = [(65, 17, True), (135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False)]
+    return p
+
+
+w = World(quest_world())
+for n_ in w.clients:
+    w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w.check(LEAD); w.settle(); w.run(70)
+g = w.g(LEAD)
+P = g.PR
+A, B, C, D, E = (w.guid(n) for n in (LEAD, BORIN, CIRA, DAX, ELI))
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Unit: the watch's list of ids (Watch.lua): a list of short ids run together, an AllSet finds its own in it
+# ---------------------------------------------------------------------------------------------------------------------
+gb = w.g(BORIN)
+me = B[-8:]
+for ids, name in ((me, "one id, as an AllSet before 9 Dec 2026 sends it"), (A[-8:] + me, "its id second in a list"),
+                  (me + C[-8:] + E[-8:], "its id first of three")):
+    gb.PR.OnWatch(A, ids, "b")
+    check(gb.PR.Watched(), "watch list: Borin's AllSet is watched by %s" % name)
+    gb.PR.OnWatch(A, "", "")
+for ids, name in ((C[-8:] + E[-8:], "a list without it"), (C[-8:] + me[:4], "half of its id at the end"),
+                  (C[-4:] + me + "abcd", "its id not on an 8-character step")):
+    gb.PR.OnWatch(A, ids, "b")
+    check(not gb.PR.Watched(), "watch list: Borin's AllSet is not watched by %s" % name)
+    gb.PR.OnWatch(A, "", "")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Unit: PR.QuestChains (Checks.lua): who's known, each quest's sections, the chains that are fine
+# ---------------------------------------------------------------------------------------------------------------------
+P.ShowPartyPanel()                         # the lists are fetched while the panel shows them
+play(w, LEAD, 6)
+ch = P.QuestChains(w.clients[LEAD].table_from([A, B, C, D, E]))
+check(ch.nKnown == 3 and ch.known[A] and ch.known[B] and ch.known[C] and not ch.known[D] and not ch.known[E],
+      "chains: known are the players with AllSet whose quest list is here; Dax (no AllSet), Eli (offline) aren't: %r"
+      % [k for k in ch.known.keys()])
+q = ch.quests
+check(q[135].count == 3 and q[135].fine and q[103].fine and q[9].fine,
+      "chains: a quest open for all three known players is fine")
+check(q[153].count == 2 and not q[153].fine and q[153].sections[A] == "ready" and q[153].sections[C] == "ready",
+      "chains: a quest Borin doesn't have isn't fine, though ready for the other two")
+check(q[65].count == 1 and not q[65].fine, "chains: a quest only Cira has isn't fine")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Integration: the columns, their order, the header states
+# ---------------------------------------------------------------------------------------------------------------------
+s = snap(w, LEAD)
+check([c["guid"] for c in s] == [A, B, C, D, E] == list(P.FrameOrder().values()),
+      "party panel: one column per player, in the order of the game's party frames: %r" % [c["name"] for c in s])
+check([c["name"] for c in s] == [LEAD, BORIN, CIRA, DAX, ELI], "party panel: each column's name in its header")
+check(s[0]["level"].startswith("Level 21") and s[0]["zone"] == "Westfall" and s[0]["content"],
+      "party panel: the header's level and zone lines: %r %r" % (s[0]["level"], s[0]["zone"]))
+check(s[3]["state"] == "No AllSet" and not s[3]["content"] and s[3]["addons"] is None and s[3]["bags"] is None,
+      "party panel: a player without AllSet says it once in the header, the column below is empty: %r" % s[3]["state"])
+check(s[4]["state"].startswith("Offline") and s[4]["zone"] is None and not s[4]["content"],
+      "party panel: an offline player says it once in the header, no zone, the column empty: %r" % s[4]["state"])
+check(all(c["content"] and c["addons"] is not None and c["bags"] is not None for c in s[:3]),
+      "party panel: a player with AllSet has every row")
+
+# Sort By Role: the columns follow the party frames
+g.SORT_BY = 0
+roster_update(w); play(w, LEAD, 1)
+order = [c["guid"] for c in snap(w, LEAD)]
+check(order == list(P.FrameOrder().values()) and order[0] == A and order[1] in (C, E),
+      "party panel: Sort By Role, tank, healers, then damage, as the frames: %r" % order)
+g.SORT_BY = None
+roster_update(w); play(w, LEAD, 1)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Dimming: what's fine at 30 % while "Dim what's fine" is on (the default), everything at full when off
+# ---------------------------------------------------------------------------------------------------------------------
+s = snap(w, LEAD)
+check(P.Setting("dimFine") is True, "dim: on by default")
+check(s[0]["alpha"][135] == 0.3 and s[2]["alpha"][65] == 1 and s[2]["alpha"][153] == 1,
+      "dim: a quest the whole party shares at 30 %%, a quest some lack at full: %r" % s[2]["alpha"])
+check(s[0]["condition"] in (0.3, 1) and any(c["addons"] == 0.3 for c in s[:3]),
+      "dim: a green row dims: %r" % [c["addons"] for c in s[:3]])
+dim = g.AllSetPartyPanel.dim
+dim.sc.OnClick(dim, "LeftButton")
+s = snap(w, LEAD)
+check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["alpha"].values())
+      and all(c["addons"] == 1 for c in s[:3]),
+      "dim: off, every row and quest at full")
+dim.sc.OnClick(dim, "LeftButton")
+check(P.Setting("dimFine") is True and snap(w, LEAD)[0]["alpha"][135] == 0.3, "dim: on again")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A turn-in: the quest moves to Turned in within 3 s, lit for 3 s; the leader's panel follows with nobody asking
+# ---------------------------------------------------------------------------------------------------------------------
+play(w, LEAD, 30)
+gc = w.g(CIRA)
+cl = w.clients[CIRA]
+gc.QUESTS = cl.table_from([cl.table_from({"id": 135, "level": 18, "ready": False}),
+                           cl.table_from({"id": 153, "level": 18, "ready": True}),
+                           cl.table_from({"id": 103, "level": 19, "ready": False}),
+                           cl.table_from({"id": 9, "level": 14, "ready": False})])
+start = len(w.sent)
+w.fire(CIRA, "QUEST_TURNED_IN", 65, 500, 0)
+w.fire(CIRA, "QUEST_REMOVED", 65)
+t0 = w.now
+for _ in range(16):
+    play(w, LEAD, 0.25)
+    if 65 in snap(w, LEAD)[2]["quests"]["turnedIn"]:
+        break
+s = snap(w, LEAD)
+check(65 in s[2]["quests"]["turnedIn"] and 65 not in s[2]["quests"]["ready"] and w.now - t0 <= 3.01,
+      "turn-in: Cira's turn-in under Turned in on the leader's panel within 3 s (%.1f s): %r"
+      % (w.now - t0, s[2]["quests"]))
+check(65 in s[2]["glow"], "turn-in: the quest that moved is lit: %r" % s[2]["glow"])
+k = [m for s_, m, _ in w.sent[start:] if is_kind(m, "K", "questList")]
+check(not k, "turn-in: the list came right after its F message, nobody asked for it", k)
+play(w, LEAD, 4.5)
+check(65 not in snap(w, LEAD)[2]["glow"], "turn-in: the light is gone after 3 s and the fade")
+
+# The quest line's tooltip: every player in column order with their state for that quest
+pf = g.AllSetPartyPanel
+line = None
+for q_ in pf.columns[1].lines["ready"].values():
+    if q_.shown and q_.quest == 153:
+        line = q_
+check(line is not None, "tooltip: the leader's ready quest 153 drawn")
+if line is not None:
+    line.sc.OnEnter(line)
+    lines = tip(w, LEAD)
+    g.GameTooltip.Hide(g.GameTooltip)
+    check(lines[0] == "[18] Red Leather Bandanas", "tooltip: the quest's level and name first: %r" % lines[:1])
+    names = [x.split("  ")[0] for x in lines[1:]]
+    check(names[:5] == [LEAD, BORIN, CIRA, DAX, ELI], "tooltip: every player in column order: %r" % lines)
+    check(lines[1].endswith("Ready to turn in") and lines[2].endswith("Not in quest log") and lines[4].endswith("No AllSet")
+          and "Offline" in lines[5],
+          "tooltip: each player's state for the quest: %r" % lines)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The watch: one W per 30 s naming every player shown; a change reaches the panel within 3 s, nobody asks
+# ---------------------------------------------------------------------------------------------------------------------
+start = len(w.sent)
+play(w, LEAD, 90, step=1)
+ws = watches(w, start)
+check(3 <= len(ws) <= 4, "watch: at most one W per 30 s with the panel open (%d in 90 s)" % len(ws))
+check(all(x["ids"] == B[-8:] + C[-8:] for x in ws) and gb.PR.Watched() and gc.PR.Watched()
+      and not w.g(LEAD).PR.Watched(),
+      "watch: the W names every player shown with AllSet, run together, not the leader himself: %r" % ws[:1])
+check(all("z" in x["items"] and "b" in x["items"] for x in ws), "watch: the quests' and bags' lists named: %r" % ws[:1])
+# The details panel open too: one W still, both panels' players in it
+P.ShowDetailsPanel(B); play(w, LEAD, 2)
+start = len(w.sent)
+play(w, LEAD, 31, step=1)
+ws = watches(w, start)
+check(len(ws) == 1 and ws[0]["ids"] == B[-8:] + C[-8:], "watch: both panels open, one W for both: %r" % ws)
+P.HideDetailsPanel(); play(w, LEAD, 1)
+# Borin's bags change: on the party panel within 3 s, no K
+start = len(w.sent)
+before = snap(w, LEAD)[1]["bagsText"]
+gb.BAGS[0].free = gb.BAGS[0].free - 2; w.fire(BORIN, "BAG_UPDATE_DELAYED")
+t0 = w.now
+for _ in range(16):
+    play(w, LEAD, 0.25)
+    if snap(w, LEAD)[1]["bagsText"] != before:
+        break
+check(snap(w, LEAD)[1]["bagsText"] != before and w.now - t0 <= 3.01,
+      "watch: Borin's bags on the party panel within 3 s (%.1f s): %r -> %r"
+      % (w.now - t0, before, snap(w, LEAD)[1]["bagsText"]))
+check(not [m for s_, m, _ in w.sent[start:] if s_ != BORIN and is_kind(m, "K")], "watch: nobody asked for it")
+# Closing the panel: one W naming nobody
+start = len(w.sent)
+P.HidePartyPanel(); play(w, LEAD, 1)
+ws = watches(w, start)
+check(len(ws) == 1 and ws[0]["ids"] == "" and not gb.PR.Watched() and not gc.PR.Watched(),
+      "watch: closing the panel is one W naming nobody, the leases end: %r" % ws)
+
+# An AllSet before 9 Dec 2026 reads the ids as one player's: a list isn't its id, so it isn't watched and keeps its usual
+# 30 s; the panel still shows its changes within 30 s
+ow = World(quest_world())
+for n_ in ow.clients:
+    ow.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+ow.check(LEAD); ow.settle(); ow.run(70)
+ob = ow.clients[BORIN]
+ob.execute("""local on = PR.OnWatch
+PR.OnWatch = function(guid, ids, keys)
+    if ids ~= "" and ids ~= UnitGUID("player"):sub(-8) then ids = "" end
+    return on(guid, ids, keys)
+end""")
+og = ow.g(LEAD)
+og.PR.ShowPartyPanel()
+play(ow, LEAD, 6)
+check(not ow.g(BORIN).PR.Watched(), "old AllSet: a list of ids doesn't watch it")
+before = snap(ow, LEAD)[1]["bagsText"]
+gob = ow.g(BORIN)
+gob.BAGS[0].free = gob.BAGS[0].free - 2; ow.fire(BORIN, "BAG_UPDATE_DELAYED")
+play(ow, LEAD, 32, step=0.5)
+check(snap(ow, LEAD)[1]["bagsText"] != before, "old AllSet: its change on the party panel within 30 s: %r -> %r"
+      % (before, snap(ow, LEAD)[1]["bagsText"]))
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The windows a click opens: beside the panel they were opened from
+# ---------------------------------------------------------------------------------------------------------------------
+P.ShowPartyPanel(); play(w, LEAD, 2)
+pf = g.AllSetPartyPanel
+bags = pf.columns[2].bags
+bags.sc.OnMouseUp(bags, "LeftButton"); play(w, LEAD, 1)
+bw = P.bagWindow
+check(bw is not None and bw.shown and w.clients[LEAD].eval("PR.bagWindow.host == AllSetPartyPanel") and P.BagWindowShows("", pf, B),
+      "windows: the Bags bar of Borin's column opens his bag window, beside the party panel")
+P.ShowDetailsPanel(C); play(w, LEAD, 1)
+P.ToggleBagWindow("", P.detailsPanel); play(w, LEAD, 1)
+check(w.clients[LEAD].eval("PR.bagWindow.host == PR.detailsPanel") and P.BagWindowShows("", P.detailsPanel) and not P.BagWindowShows("", pf, B),
+      "windows: the details panel's Bags row takes the bag window beside the details panel")
+P.HideDetailsPanel(); play(w, LEAD, 1)
+check(not bw.shown, "windows: closing the details panel closes its bag window")
+unspent = pf.columns[3].unspent
+unspent.sc.OnMouseUp(unspent, "LeftButton"); play(w, LEAD, 1)
+check(P.TalentWindowShows(pf, C), "windows: Unspent talent points of Cira's column opens her talent window")
+P.HidePartyPanel(); play(w, LEAD, 1)
+check(not P.TalentWindowShows(pf, C), "windows: closing the party panel closes the windows opened from it")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Stale while revalidate: a row on its way keeps the old value on screen; a list never fetched says "Checking..."
+# ---------------------------------------------------------------------------------------------------------------------
+fw = World(quest_world())
+for n_ in fw.clients:
+    fw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+fw.check(LEAD); fw.settle(); fw.run(70)
+fg = fw.g(LEAD)
+fw.suspend(CIRA)
+fg.PR.ShowPartyPanel(); play(fw, LEAD, 1)
+s = snap(fw, LEAD)
+check(s[2]["content"] and s[2]["status"] == "Checking...",
+      "stale: Cira's quest list on its way: her quests say \"Checking...\": %r" % s[2]["status"])
+fw.resume(CIRA); play(fw, LEAD, 4)
+s = snap(fw, LEAD)
+check(s[2]["status"] is None and s[2]["quests"]["ready"], "stale: the list here, her quests drawn")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Solo: one column, yours
+# ---------------------------------------------------------------------------------------------------------------------
+sw = World([dict(name=SOLO, cls="MAGE", addon=True, level=12, map="Elwynn Forest")])
+sw.run(5)
+sw.g(SOLO).PR.ShowPartyPanel(); play(sw, SOLO, 2)
+s = snap(sw, SOLO)
+check(len(s) == 1 and s[0]["name"] == SOLO and s[0]["content"], "solo: one column, yours: %r" % [c["name"] for c in s])
+
+# The minimap button: left-click your details panel, right-click the party panel; its tooltip says so
+mb = sw.g(SOLO).PR.MinimapButton()
+mb.sc.OnClick(mb, "RightButton")
+check(not sw.g(SOLO).AllSetPartyPanel.shown, "minimap: right-click closes the open party panel")
+mb.sc.OnClick(mb, "RightButton")
+check(sw.g(SOLO).AllSetPartyPanel.shown and not sw.g(SOLO).AllSetDetailsPanel.shown,
+      "minimap: right-click opens the party panel")
+mb.sc.OnClick(mb, "LeftButton")
+check(sw.g(SOLO).AllSetDetailsPanel.shown, "minimap: left-click still opens your details panel")
+mb.sc.OnEnter(mb)
+lines = tip(sw, SOLO)
+check(lines[-1] == "Right-click: the party panel", "minimap: the tooltip's last line names the right-click: %r" % lines)

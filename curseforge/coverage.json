@@ -44,6 +44,12 @@
   "party-group-frames": {
     "card": "images/07-badges.png"
   },
+  "party-panel": {
+    "skip": "a card of its own is for the next deploy Holger names: the self test's Party panel screenshot from a real party"
+  },
+  "party-panel-no-dim": {
+    "skip": "another state of the party panel, whose card comes with the next deploy"
+  },
   "party-talent-window": {
     "card": "images/04-talents.png"
   },
@@ -65,6 +71,9 @@
   "solo-details-plain": {
     "skip": "another state of a screen a card shows"
   },
+  "solo-party-panel": {
+    "skip": "another state of the party panel, whose card comes with the next deploy"
+  },
   "tooltip-addons": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
@@ -83,11 +92,17 @@
   "tooltip-health-potions": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-minimap-button": {
+    "skip": "the readiness tooltip the Readiness card shows, on the minimap button"
+  },
   "tooltip-network": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
-  "tooltip-minimap-button": {
-    "skip": "the readiness tooltip the Readiness card shows, on the minimap button"
+  "tooltip-party-others": {
+    "skip": "a tooltip inside the party panel"
+  },
+  "tooltip-party-quest": {
+    "skip": "a tooltip inside the party panel"
   },
   "tooltip-quest-log": {
     "card": "images/08-quests.png"
@@ -110,9 +125,6 @@
   "tooltip-slot-finger-pawn": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
-  "tooltip-slot-ranged-relic": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
-  },
   "tooltip-slot-head-new": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
@@ -123,6 +135,9 @@
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
   "tooltip-slot-ranged-cant-use": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-slot-ranged-relic": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
   "tooltip-spells-to-learn": {
