@@ -15,7 +15,8 @@
 -- is said once, in the header ("Checking...", "No AllSet", "Offline for 12 min"), and their column stays empty; a row
 -- still on its way says "Checking..." in its cell alone; a quest section with no quest says "None" and Others with
 -- neither a reagent nor pet food "None needed", in grey, dimmed as fine (Holger's pick A, 9 Dec 2026). Every row is
--- as tall as its tallest cell, so a key sits on the same line for every player. Reads only the cache; draws again only the column whose player changed, and the chains.
+-- as tall as its tallest cell, so a key sits on the same line for every player. Reads only the cache; draws again
+-- only the column whose player changed, and the chains.
 -- Opened by a right-click on the minimap button (Minimap.lua); while open it watches every player in it (Watch.lua).
 -- It moves (Holger, 9 Dec 2026, value change animations, PR 3 of 4; Motion.lua): what changes while it is open goes
 -- to its new state instead of jumping there. A bar's fill and colour glide and its words count or flip; a text counts
