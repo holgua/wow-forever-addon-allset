@@ -101,9 +101,6 @@
   "tooltip-fit": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
-  "tooltip-fit-charts": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
-  },
   "tooltip-framerate": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },

@@ -65,7 +65,6 @@ Tests.SCREENS_LEFT_OUT = {
     ["raid-group-frames"] = "raids are not supported",
     ["raid-details-own"] = "raids are not supported",
     ["selftest-results"] = "the self test's own window, opened once the run is over",
-    ["tooltip-fit-charts"] = "needs Shift held, and an add-on can't press a key",
 }
 
 -- What a screen that wasn't taken needed, in the run's last lines
