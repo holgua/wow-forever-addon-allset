@@ -115,7 +115,9 @@ No card and no message (Holger, 8 Dec 2026: his "deploy N as <stage>" is the go,
 
 ## 7. Promote (stable only)
 
-Skip for an alpha. Ask the coordinator (`message_coordinator`) to hold the merge queue until the promotion's release is out, so no merge makes a newer alpha meanwhile, and wait for its go. Note the time, then:
+Skip for an alpha. **First the summary** (Holger, 9 Dec 2026): count the target's changes since the last stable version as the changelog window counts them (`python -c "import sys; sys.path.insert(0, 'scripts'); import release_notes as r; print(len(r.stage_changes(open('CHANGELOG.md').read(), '<played>')))"`, the played alpha's stage). More than 8 and no `summaries/<target>.md`: write it from every change since the last stable version (`CHANGELOG.md`, the headings since that version), for a player who skipped every alpha: 5 to 8 lines `- **Headline.** Text.`, what AllSet does now that it didn't before, at most 150 characters of text each, no version number, no self test, by the design rules in CLAUDE.md (`summaries/README.md`). `python scripts/release_notes.py check` passes it. Open a pull request with that file alone and merge it through the merge queue (it changes no add-on file, so it makes no version; the hold's own-fix exception below covers it when the hold is already on). The Release workflow refuses to promote a version with more than 8 changes and no summary, and tags nothing ("<target> has N changes since the stable version before it and no summary"): the fix is this pull request, then dispatch again. 8 changes or fewer: no summary, the stage shows its plain list.
+
+Then ask the coordinator (`message_coordinator`) to hold the merge queue until the promotion's release is out, so no merge makes a newer alpha meanwhile, and wait for its go. Note the time, then:
 
 ```
 gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/dispatches \

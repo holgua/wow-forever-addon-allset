@@ -8,7 +8,6 @@ Work planned for after the first stable version. One line per item, with a short
   - Show where each player's hearthstone is set.
 - [ ] Group overview window: players side by side, for example to sync quests.
 - [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
-- [ ] Changelog: a good AI-written summary instead of the full list of changes.
 - [ ] Improve the chat messages.
 - [ ] Monitoring.
 - [ ] Value change animations: bars and values animate when they change.

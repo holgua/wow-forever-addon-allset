@@ -7,8 +7,11 @@ from harness import *  # noqa: F401,F403
 _rn_spec = importlib.util.spec_from_file_location("release_notes_cl", os.path.join(REPO, "scripts", "release_notes.py"))
 rn = importlib.util.module_from_spec(_rn_spec); _rn_spec.loader.exec_module(rn)
 _log = open(os.path.join(REPO, "CHANGELOG.md"), encoding="utf-8").read()
-check(open(os.path.join(ADDON_DIR, "Changelog.lua"), encoding="utf-8").read() == rn.lua(_log),
-      "changelog: Changelog.lua is written from CHANGELOG.md as it is (python scripts/release_notes.py lua)")
+_sums = rn.read_summaries()
+check(open(os.path.join(ADDON_DIR, "Changelog.lua"), encoding="utf-8").read() == rn.lua(_log, _sums),
+      "changelog: Changelog.lua is written from CHANGELOG.md and summaries/ as they are (python scripts/release_notes.py lua)")
+check(open(os.path.join(REPO, "CURSEFORGE_NOTES.md"), encoding="utf-8").read() == rn.curseforge_notes(_log, _sums),
+      "changelog: CURSEFORGE_NOTES.md is written from CHANGELOG.md and summaries/ as they are")
 vers = rn.entries(_log)
 
 w = World(party()[:2])
@@ -25,6 +28,8 @@ def window():
     for e in g.DEBUG_LIST(g.AllSetChangelog.ScrollBox).values():
         if e.kind == "stage":
             out.append(("stage", e.name, e.count, e.closed, e.icon))
+        elif e.kind == "every":
+            out.append(("every", e.name, e.count, e.closed, e.icon))
         else:
             out.append(("change", e.head, e.text))
     return out
@@ -231,6 +236,77 @@ w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
 check(window() == [] and g.AllSetChangelog.none.shown and g.AllSetChangelog.none.text == "None",
       "changelog: without a changelog, None")
 
+# A stable version's summary (Holger, 9 Dec 2026, variant 2): the stage opens with its summary lines, then the "Every
+# change" line, closed, with the count; the header shows no count. A stage without a summary draws as before.
+def entry(v, items, summary=None):
+    e = T([v, T([T([h, x]) for h, x in items])])
+    if summary is not None:
+        e["summary"] = T([T([h, x]) for h, x in summary])
+    return e
+
+
+SUM = [("Head %d." % i, "Text %d." % i) for i in range(1, 6)]
+slog = [entry("13-alpha", [("Thirteen.", "t")]), entry("12", [("", "The same as 12-alpha, now as a stable version.")], SUM),
+        entry("12-alpha", [("Twelve.", "w")]), entry("11-alpha", [("Eleven.", "e"), ("", "more")]),
+        entry("10-alpha", [("Ten.", "x")]), entry("9", [("Nine.", "n")], []), entry("8-alpha", [("Eight.", "e")])]
+st = list(g.PR.ChangelogStages(T(slog)).values())
+check([s.name for s in st] == ["Since 12", "12", "9"] and st[0].summary is None and st[2].summary is None
+      and [(c.head, list(c.texts.values())) for c in st[1].summary.values()] == [(h, [x]) for h, x in SUM]
+      and [c.head for c in st[1].changes.values()] == ["Twelve.", "Eleven.", "Ten."],
+      "changelog: PR.ChangelogStages hands a stable stage its summary, an alpha stage and an empty summary none")
+g.PR.CHANGELOG = T(slog[1:])
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+d = window()
+check(d[0] == ("stage", "12", "", False, "common-button-list-minus")
+      and [x[1:] for x in d[1:6]] == [(h, x) for h, x in SUM]
+      and d[6] == ("every", "Every change", "3 changes", True, "common-button-list-plus")
+      and d[7] == ("stage", "9", "2 changes", True, "common-button-list-plus") and len(d) == 8,
+      "changelog: a summarized stage opens with its summary, then Every change closed with the count; no count on "
+      "its header; a stage without a summary keeps its count on the header: %r" % d)
+every = next(e for e in g.DEBUG_LIST(box).values() if e.kind == "every")
+eb = every.button
+check(eb.Name.text == "Every change" and eb.rule.h == 1
+      and (eb.allsetEveryCount.r, eb.allsetEveryCount.g) == (0.78, 0.78)
+      and g.PR.mouseListed[eb] is not None and g.PR.mouseListed[eb].does == "press" and eb.mouse,
+      "changelog: the Every change line is gold, a thin rule above it, the count in grey, a mouse target like a header")
+eb.sc.OnClick(eb)
+check(list(g.DEBUG_NODES(box).values()) == ["12"] + [h for h, _ in SUM] + ["Every change", "Twelve.", "Eleven.", "Ten.", "9"],
+      "changelog: a click on Every change opens the stage's changes right under it, the summary above: %r"
+      % list(g.DEBUG_NODES(box).values()))
+box.ScrollToElementDataByPredicate(box, lambda n: bool(n.data.every), g.ScrollBoxConstants.AlignBegin)
+d = window()
+check(("every", "Every change", "3 changes", False, "common-button-list-minus") in d
+      and ("change", "Eleven.", "e\nmore") in d,
+      "changelog: opened, its sign turns to minus and the changes show as today's list: %r" % d)
+every = next(e for e in g.DEBUG_LIST(box).values() if e.kind == "every")
+every.button.sc.OnClick(every.button)
+check(list(g.DEBUG_NODES(box).values()) == ["12"] + [h for h, _ in SUM] + ["Every change", "9"],
+      "changelog: a second click closes it again")
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+check(window()[6] == ("every", "Every change", "3 changes", True, "common-button-list-plus"),
+      "changelog: opened again, Every change starts closed")
+# Not the newest stage: closed, no count on its header; opened, its summary and the closed line
+g.PR.CHANGELOG = T(slog)
+w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+d = window()
+check([x for x in d if x[0] == "stage"] == [("stage", "Since 12  |cffc8c8c813-alpha|r", "1 change", False, "common-button-list-minus"),
+                                            ("stage", "12", "", True, "common-button-list-plus"),
+                                            ("stage", "9", "2 changes", True, "common-button-list-plus")],
+      "changelog: the alphas after a summarized stable version are a plain list as today, the summarized stage below "
+      "closed with no count: %r" % d)
+second = [e for e in g.DEBUG_LIST(box).values() if e.kind == "stage"][1]
+second.button.sc.OnClick(second.button)
+check(list(g.DEBUG_NODES(box).values()) == ["Since 12", "Thirteen.", "12"] + [h for h, _ in SUM] + ["Every change", "9"],
+      "changelog: opening a summarized stage shows its summary and the closed Every change line")
+# The real changelog: 229's stage opens with summaries/229.md, its changes under Every change
+_lc.globals().ALLSET_CHANGELOG_CODE = rn.lua(_log, _sums)
+_lc.execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
+_st = {s.name: s for s in g.PR.ChangelogStages(g.PR.CHANGELOG).values()}
+check("229" in _st and len(_st["229"].summary) == len(rn.summary_items(_sums["229"]))
+      and len(_st["229"].changes) == len(rn.stage_changes(_log, "229")) > 8,
+      "changelog: 229 opens with its summary (%d lines) over its %d changes"
+      % (len(rn.summary_items(_sums["229"])), len(rn.stage_changes(_log, "229"))))
+
 # Where it opens
 f = g.AllSetChangelog
 w.slash(LEAD, "changelog")
@@ -256,6 +332,18 @@ check(len(own) == 3 and own[0].button.template is False and own[0].icon.endswith
       "changelog: without the game's header template, AllSet's own bar with the plus and minus buttons")
 own[1].button.sc.OnClick(own[1].button)
 check(len(g2.DEBUG_NODES(g2.AllSetChangelog.ScrollBox)) == 5, "changelog: its own bar opens a stage too")
+_e2 = w2.clients[LEAD].table_from
+_s2 = _e2([_e2(["12", _e2([_e2(["", "The same as 12-alpha, now as a stable version."])])]),
+           _e2(["12-alpha", _e2([_e2(["Twelve.", "w"])])])])
+_s2[1]["summary"] = _e2([_e2([h, x]) for h, x in SUM])
+g2.PR.CHANGELOG = _s2
+w2.slash(LEAD, "changelog"); w2.slash(LEAD, "changelog")
+_ev = [e for e in g2.DEBUG_LIST(g2.AllSetChangelog.ScrollBox).values() if e.kind == "every"]
+check(len(_ev) == 1 and _ev[0].icon.endswith("UI-PlusButton-Up") and _ev[0].button.kind == "CheckButton",
+      "changelog: without the game's header template, the Every change line has the plain plus, on a frame of its own kind")
+_ev[0].button.sc.OnClick(_ev[0].button)
+check(list(g2.DEBUG_NODES(g2.AllSetChangelog.ScrollBox).values())[-1] == "Twelve.",
+      "changelog: without the game's header template, a click on Every change opens it")
 
 # Unit: the screen rule for a Lua value (ScreenChecks.lua) knows "the group table: a line" (the changelog's words) from
 # what tostring gives for a table or function
