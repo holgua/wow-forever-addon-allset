@@ -10,9 +10,10 @@ PR.PREFIX = "AllSet"
 -- Which channel reaches the whole group
 PR.GROUP = "GROUP"          -- for PR.Send: the group channel at the moment the message leaves (a party may become a raid)
 function PR.GroupChannel()
-    if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
-    if IsInRaid and IsInRaid() then return "RAID" end
-    if IsInGroup and IsInGroup() then return "PARTY" end
+    local game = PR.GameAPI
+    if game.IsInGroup and LE_PARTY_CATEGORY_INSTANCE and game.IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+    if game.IsInRaid and game.IsInRaid() then return "RAID" end
+    if game.IsInGroup and game.IsInGroup() then return "PARTY" end
     return nil
 end
 
@@ -122,7 +123,7 @@ local ALLOWANCE, REGEN = 10, 1
 local allowance, allowanceAt = ALLOWANCE, nil
 
 local Enqueue
-local function MyGUID() return UnitGUID("player") or "" end
+local function MyGUID() return PR.GameAPI.UnitGUID("player") or "" end
 local function MyId() return PR.ShortId(MyGUID()) end
 local function KeyOf(name) local item = PR.ITEM_BY_NAME[name]; return item and item.key or name end
 local function NameOfKey(key) local item = key and PR.ITEM_BY_KEY[key]; return item and item.name or key end
@@ -264,7 +265,7 @@ local function Pump()
         C_Timer.After(SEND_GAP, Pump)
         return
     end
-    local outcome = Outcome(C_ChatInfo.SendAddonMessage(PR.PREFIX, item.msg, channel, item.target))
+    local outcome = Outcome(PR.GameAPI.SendAddonMessage(PR.PREFIX, item.msg, channel, item.target))
     if outcome == "throttle" then PR.net.throttled, PR.net.throttledAt = PR.net.throttled + 1, now end
     if outcome == "retry" or outcome == "throttle" then
         allowance = 0                            -- the game's allowance is smaller than expected, or lockdown

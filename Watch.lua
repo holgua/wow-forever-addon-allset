@@ -102,7 +102,7 @@ local function Target()
     local set = target.set
     for g in pairs(set) do set[g] = nil end
     local ids, keys = "", ""
-    local idle = GetTime() - mouseAt >= IDLE or (UnitIsAFK and UnitIsAFK("player"))
+    local idle = GetTime() - mouseAt >= IDLE or (PR.GameAPI.UnitIsAFK and PR.GameAPI.UnitIsAFK("player"))
     if not idle then
         local want = {}
         for _, name in ipairs(WINDOWS) do

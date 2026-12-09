@@ -19,7 +19,7 @@ end
 -- A value the game keeps secret (an encounter) leaves the cached one as it is: unknown for now isn't a new value
 local KEEP = {}
 local function Zone(unit)
-    local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
+    local mapID = PR.GameAPI.GetBestMapForUnit and PR.GameAPI.GetBestMapForUnit(unit)
     if Secret(mapID) then return KEEP end
     if not mapID then return nil end
     local info = C_Map.GetMapInfo(mapID)
@@ -31,17 +31,17 @@ end
 
 local function Status(unit)
     if not PR.IsOnline(unit) then return "offline" end
-    if Flag(UnitIsGhost, unit) then return "ghost" end
-    if Flag(UnitIsDead, unit) then return "dead" end
-    if Flag(UnitIsAFK, unit) then return "afk" end
-    if Flag(UnitIsDND, unit) then return "dnd" end
+    if Flag(PR.GameAPI.UnitIsGhost, unit) then return "ghost" end
+    if Flag(PR.GameAPI.UnitIsDead, unit) then return "dead" end
+    if Flag(PR.GameAPI.UnitIsAFK, unit) then return "afk" end
+    if Flag(PR.GameAPI.UnitIsDND, unit) then return "dnd" end
     return "online"
 end
 
 -- The member's unit now: the one cached at the last roster scan, or found again if the group was reordered
 local function UnitOf(guid)
     local unit = PR.Get(guid, "game.unit")
-    if unit and UnitGUID(unit) == guid then return unit end
+    if unit and PR.GameAPI.UnitGUID(unit) == guid then return unit end
     return PR.UnitForGUID(guid)
 end
 
@@ -58,28 +58,28 @@ function PR.RefreshGameRows(guid, unit)
     Put(guid, "game.unit", unit)
     Put(guid, "game.name", PR.FullName(unit) or KEEP)
     Put(guid, "game.displayName", PR.DisplayName(unit) or KEEP)
-    local class, classFile = UnitClass(unit)
+    local class, classFile = PR.GameAPI.UnitClass(unit)
     Put(guid, "game.class", Known(class))
     Put(guid, "game.classFile", Known(classFile))
     -- "Alliance" or "Horde", for the weapon masters in the details panel's Weapon skills tooltip; nil otherwise
-    local faction = UnitFactionGroup and Known(UnitFactionGroup(unit))
+    local faction = PR.GameAPI.UnitFactionGroup and Known(PR.GameAPI.UnitFactionGroup(unit))
     Put(guid, "game.faction", (faction == "Alliance" or faction == "Horde") and faction or (faction == KEEP and KEEP or nil))
-    local level = Known(UnitLevel(unit))
+    local level = Known(PR.GameAPI.UnitLevel(unit))
     if level ~= KEEP and not (level and level > 0) then level = nil end
     Put(guid, "game.level", level)
-    Put(guid, "game.role", UnitGroupRolesAssigned and Known(UnitGroupRolesAssigned(unit)) or nil)
+    Put(guid, "game.role", PR.GameAPI.UnitGroupRolesAssigned and Known(PR.GameAPI.UnitGroupRolesAssigned(unit)) or nil)
     local status = Status(unit)
     local zone = status ~= "offline" and Zone(unit) or nil
     Put(guid, "game.zone", zone)
     Put(guid, "game.status", status)
     -- whether this client's game draws the member's character now (near enough, in the same zone): the 3D model in
     -- the details panel, else the class crest
-    Put(guid, "game.visible", status ~= "offline" and Flag(UnitIsVisible, unit))
+    Put(guid, "game.visible", status ~= "offline" and Flag(PR.GameAPI.UnitIsVisible, unit))
     -- the most health and mana the member has, for the details panel's potion tooltips ("Each heals at least 10% of
     -- full health (94)"); no mana is nil
-    local health = UnitHealthMax and Known(UnitHealthMax(unit))
+    local health = PR.GameAPI.UnitHealthMax and Known(PR.GameAPI.UnitHealthMax(unit))
     Put(guid, "game.healthMax", health == KEEP and KEEP or (type(health) == "number" and health > 0 and health or nil))
-    local mana = UnitPowerMax and Known(UnitPowerMax(unit, Enum and Enum.PowerType and Enum.PowerType.Mana or 0))
+    local mana = PR.GameAPI.UnitPowerMax and Known(PR.GameAPI.UnitPowerMax(unit, Enum and Enum.PowerType and Enum.PowerType.Mana or 0))
     Put(guid, "game.manaMax", mana == KEEP and KEEP or (type(mana) == "number" and mana > 0 and mana or nil))
     -- this player's own durability, exact (the group gets it in 5% steps: the durability row, Equipment.lua); text, so
     -- that an unchanged one is no change
@@ -304,7 +304,7 @@ end
 
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
 function PR.RefreshGameStatus(unit)
-    local guid = unit and UnitGUID(unit)
+    local guid = unit and PR.GameAPI.UnitGUID(unit)
     if not guid or Secret(guid) or not PR.HasPlayer(guid) then return false end
     return PR.Put(guid, "game.status", Status(unit), "local")    -- true when it changed
 end

@@ -517,15 +517,15 @@ gb17.PR.MSG_MAX = 255
 # A message the game refuses for a reason that isn't the allowance or lockdown: dropped, counted, never sent again
 gl17 = c17.g(LEAD)
 c17.clients[LEAD].execute("""
-    _G.REAL_SEND = C_ChatInfo.SendAddonMessage
-    C_ChatInfo.SendAddonMessage = function() return Enum.SendAddonMessageResult.InvalidMessage end""")
+    _G.REAL_SEND = PR.GameAPI.SendAddonMessage
+    PR.GameAPI.SendAddonMessage = function() return Enum.SendAddonMessageResult.InvalidMessage end""")
 dropped = gl17.PR.net.dropped
 start = len(c17.sent)
 c17.slash(LEAD, ""); c17.run(3)
 check(gl17.PR.net.dropped == dropped + 1 and gl17.PR.QueueSize() == 0,
       "send queue: a message the game refuses as invalid is dropped and counted, not retried (%d)"
       % (gl17.PR.net.dropped - dropped))
-c17.clients[LEAD].execute("C_ChatInfo.SendAddonMessage = REAL_SEND")
+c17.clients[LEAD].execute("PR.GameAPI.SendAddonMessage = REAL_SEND")
 
 # Leaving the group with messages still in the queue: they go nowhere, the queue empties, nothing is sent alone
 c17.g(CIRA).LOCKDOWN = True

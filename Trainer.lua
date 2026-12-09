@@ -211,7 +211,7 @@ function PR.ReadClassTrainer(done)
         local ok, spells, ours = false, nil, false
         if ranks then ok, spells, ours = pcall(ReadServices, ranks) end
         CloseList(state)
-        local level = UnitLevel("player")
+        local level = PR.GameAPI.UnitLevel("player")
         if not (ok and ours) or type(level) ~= "number" or PR.Secret(level) then return done(nil) end
         return done({ level = level, spells = spells })
     end
@@ -240,7 +240,7 @@ local function Unlearned()
     if not visit then return nil, "x" end
     local ranks = Spellbook()
     if not ranks then return nil, "unknown-api" end
-    local level = UnitLevel("player")
+    local level = PR.GameAPI.UnitLevel("player")
     if PR.Secret(level) then return nil, "unknown-secret" end
     local out = {}
     -- A higher rank without a rank counts as not learned only above the visit's level: one at or below it may have been

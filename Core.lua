@@ -26,7 +26,7 @@ local Leader = PR.IsLeader
 -- Your own rows read fresh and stored, the game's view of you read, nothing sent: what your own details panel, bag
 -- window and details panel show is never older than the moment they draw. nil when the game doesn't know you yet.
 function PR.RefreshSelf()
-    local me = UnitGUID("player")
+    local me = PR.GameAPI.UnitGUID("player")
     if not me then return nil end
     if not PR.myGUID then PR.SetMe(me) end
     PR.RefreshFrequentRows()
@@ -128,7 +128,7 @@ function PR.StartCheck(auto, only, shared)
 
     PR.counter = PR.counter + 1
     local id = shared or (tostring(math.floor((GetTime() * 100) % 1000000)) .. PR.counter)
-    local myGUID = UnitGUID("player")
+    local myGUID = PR.GameAPI.UnitGUID("player")
     local check = { id = id, roster = PR.Roster(), pending = {}, done = false,
                     channel = PR.GroupChannel(), auto = auto, at = GetTime(), shared = shared ~= nil }
     local asked = {}
@@ -263,7 +263,8 @@ function PR.FirstChecker()
     local first
     for _, m in ipairs(PR.Roster()) do
         local state = m.guid == PR.myGUID and "yes" or PR.Get(m.guid, "allset.state")
-        if UnitIsGroupLeader and UnitIsGroupLeader(m.unit) and state ~= "no" and PR.IsOnline(m.unit) then return m.guid end
+        local leads = PR.GameAPI.UnitIsGroupLeader and PR.GameAPI.UnitIsGroupLeader(m.unit)
+        if leads and state ~= "no" and PR.IsOnline(m.unit) then return m.guid end
         if state == "yes" and PR.IsOnline(m.unit) and (not first or m.guid < first) then first = m.guid end
     end
     return first
@@ -557,7 +558,7 @@ local function TrainerSaved(saved)
     end
 end
 
-f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
+local function OnEvent(_, event, a1, a2, a3, a4)
     if event == "TRAINER_SHOW" then
         PR.Later("trainer", 0, function() PR.SaveClassTrainer(TrainerSaved) end)
     elseif FREQUENT_EVENTS[event] then
@@ -571,7 +572,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "QUEST_DATA_LOAD_RESULT" or event == "SPELL_DATA_LOAD_RESULT" then
         Changed()
     elseif PET_EVENTS[event] then
-        if a1 == PET_EVENTS[event] and select(2, UnitClass("player")) == "HUNTER" then QueueFrequent() end
+        if a1 == PET_EVENTS[event] and select(2, PR.GameAPI.UnitClass("player")) == "HUNTER" then QueueFrequent() end
     elseif event == "ITEM_DATA_LOAD_RESULT" then
         if Pending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then
@@ -584,13 +585,13 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
         if PR.Reached("loggedIn") then PR.Later("addonRows", 2, RefreshOwnRows) end
     elseif event == "ADDON_LOADED" then
         PR.LoadSettings()
-        PR.SetMe(UnitGUID("player"))
+        PR.SetMe(PR.GameAPI.UnitGUID("player"))
         C_ChatInfo.RegisterAddonMessagePrefix(PR.PREFIX)
         PR.inCombat = InCombatLockdown and InCombatLockdown() or false
         PR.RosterChanged()
         Enter("loaded")
     elseif event == "PLAYER_LOGIN" then
-        PR.SetMe(UnitGUID("player"))
+        PR.SetMe(PR.GameAPI.UnitGUID("player"))
         Enter("loggedIn")
         -- The heartbeat: a hello every HEARTBEAT seconds while in a group, so that a lost hello or F message is made good
         -- within a minute and the group can tell this AllSet is still there; and a look for AllSets that went silent
@@ -629,7 +630,11 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
         if PR.OwnRowsHeld() then QueueFrequent() end           -- a row the game hid in combat: read it again now
         PR.AfterCombat()
     end
-end)
+end
+f:SetScript("OnEvent", OnEvent)
+-- An event raised to AllSet as the game would raise it (the interface's Game group: what a stand-in for the game
+-- seam, Util.lua, says happened; Holger, 9 Dec 2026): the same handler, nothing else
+function PR.GameEvent(event, ...) OnEvent(f, event, ...) end
 
 ---------------------------------------------------------------------------
 -- What follows from what a lower layer says (PR.Call, Util.lua; layers review F2): an answer, a query or a message

@@ -6,10 +6,10 @@ local _, ns = ...
 local PR = ns.PR
 local Secret = PR.Secret
 
-function PR.IsLeader() return UnitIsGroupLeader and UnitIsGroupLeader("player") or false end
+function PR.IsLeader() return PR.GameAPI.UnitIsGroupLeader and PR.GameAPI.UnitIsGroupLeader("player") or false end
 
 function PR.IsOnline(unit)
-    local c = UnitIsConnected(unit)
+    local c = PR.GameAPI.UnitIsConnected(unit)
     if Secret(c) then return true end
     return c and true or false
 end
@@ -19,12 +19,12 @@ local RAID_UNITS, PARTY_UNITS = {}, { "player" }
 for i = 1, 40 do RAID_UNITS[i] = "raid" .. i end
 for i = 1, 4 do PARTY_UNITS[i + 1] = "party" .. i end
 local function GroupUnits()
-    if IsInRaid and IsInRaid() then return RAID_UNITS, math.min(40, GetNumGroupMembers() or 0) end
-    return PARTY_UNITS, math.min(5, 1 + (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0))
+    if PR.GameAPI.IsInRaid and PR.GameAPI.IsInRaid() then return RAID_UNITS, math.min(40, PR.GameAPI.GetNumGroupMembers() or 0) end
+    return PARTY_UNITS, math.min(5, 1 + (PR.GameAPI.GetNumSubgroupMembers and PR.GameAPI.GetNumSubgroupMembers() or 0))
 end
 
 local function Member(unit, guid)
-    local _, class = UnitClass(unit)
+    local _, class = PR.GameAPI.UnitClass(unit)
     return { unit = unit, guid = guid, name = PR.FullName(unit), class = class }
 end
 
@@ -35,8 +35,8 @@ function PR.Roster()
     local roster, complete = {}, true
     for i = 1, n do
         local unit = units[i]
-        if UnitExists(unit) then
-            local guid = UnitGUID(unit)
+        if PR.GameAPI.UnitExists(unit) then
+            local guid = PR.GameAPI.UnitGUID(unit)
             if guid and not Secret(guid) then roster[#roster + 1] = Member(unit, guid) else complete = false end
         end
     end
@@ -79,10 +79,10 @@ end
 local RANK = { TANK = 1, HEALER = 2, DAMAGER = 3 }
 function PR.FrameOrder()
     local roster = PR.Roster()
-    local byRole = not (IsInRaid and IsInRaid()) and PR.FrameSortBy() == "role"
+    local byRole = not (PR.GameAPI.IsInRaid and PR.GameAPI.IsInRaid()) and PR.FrameSortBy() == "role"
     local rank = {}
     for i, m in ipairs(roster) do
-        rank[m.guid] = byRole and RANK[UnitGroupRolesAssigned(m.unit)] or 4
+        rank[m.guid] = byRole and RANK[PR.GameAPI.UnitGroupRolesAssigned(m.unit)] or 4
         roster[i] = m.guid
     end
     if byRole then
@@ -98,7 +98,7 @@ end
 
 -- The name for whispers, "Name" or "Name-Realm"; nil while the game keeps it secret
 function PR.FullName(unit)
-    local name, realm = UnitName(unit)
+    local name, realm = PR.GameAPI.UnitName(unit)
     if not name or Secret(name) then return nil end
     if realm and realm ~= "" and not Secret(realm) then return name .. "-" .. realm end
     return name
@@ -108,7 +108,7 @@ end
 -- Verringtan". PR.FullName is the name for whispers, built from UnitName's two values; on Forever the second one is the
 -- last name, not a realm, so it is "Thorlas-Verringtan", and a whisper to that arrives (in game, 6 Dec 2026).
 function PR.DisplayName(unit)
-    local name = GetUnitName and GetUnitName(unit, true)
+    local name = PR.GameAPI.GetUnitName and PR.GameAPI.GetUnitName(unit, true)
     if name and not Secret(name) and name ~= "" then return name end
     return PR.FullName(unit)                  -- nil while secret
 end
@@ -132,12 +132,12 @@ function PR.SenderGUID(id, sender)
     local units, n = GroupUnits()
     local found, count = nil, 0
     for i = 1, n do
-        local g = UnitGUID(units[i])
+        local g = PR.GameAPI.UnitGUID(units[i])
         if g and not Secret(g) and EndsWith(g, id) then found, count = found or g, count + 1 end
     end
     if count <= 1 or not sender then return count == 1 and found or nil end
     for i = 1, n do
-        local g = UnitGUID(units[i])
+        local g = PR.GameAPI.UnitGUID(units[i])
         if g and not Secret(g) and EndsWith(g, id) and SenderIs(units[i], sender) then return g end
     end
 end
@@ -146,7 +146,7 @@ function PR.UnitForGUID(guid)
     local units, n = GroupUnits()
     for i = 1, n do
         local unit = units[i]
-        local g = UnitGUID(unit)
+        local g = PR.GameAPI.UnitGUID(unit)
         if g == guid and not Secret(g) then return unit, Member(unit, guid) end
     end
 end

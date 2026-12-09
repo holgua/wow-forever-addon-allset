@@ -171,6 +171,32 @@ for f in TOC:
                 if n in GAME:
                     api.append("%s:%d %s" % (f, i, n))
 check_eq(api, [], "layers: cache, rules, Messages, Settings and GameData use no game API but the clock")
+check_eq(sorted("%s:%d" % (f, i) for f in TOC if layer[f] in NO_GAME or f in NO_GAME_FILES
+                for i, line in enumerate(CODE[f], 1) if re.search(r"\bPR\.GameAPI\b", line)), [],
+         "layers: cache, rules, Messages, Settings and GameData use no function of the game seam (PR.GameAPI)")
+
+# 3b. The game seam (Holger, 9 Dec 2026, way B; risk 2 of the task: a direct call makes a simulation half real): AllSet
+# reaches every function on the seam's one list (PR.GAME_API, Util.lua) through PR.GameAPI only. Util.lua fills it;
+# no other file of AllSet names one of them as the game's (`UnitGUID(`, `C_Map.GetBestMapForUnit`, a model's `:SetUnit(`).
+_seam_src = re.search(r"PR\.GAME_API = \{(.*?)\}", SRC["Util.lua"], re.S)
+SEAM = re.findall(r'"([\w.]+)"', _seam_src.group(1)) if _seam_src else []
+check(len(SEAM) >= 25 and "UnitGUID" in SEAM and "C_ChatInfo.SendAddonMessage" in SEAM and "SetModelUnit" in SEAM,
+      "layers: the game seam's list is read from Util.lua", SEAM)
+_seam_patterns = []
+for entry in SEAM:
+    if entry == "SetModelUnit":
+        _seam_patterns.append((entry, re.compile(r":SetUnit\s*\(")))
+    else:
+        _seam_patterns.append((entry, re.compile(r"(?<![\w.:])%s\b" % re.escape(entry))))
+_direct = sorted("%s:%d %s" % (f, i, entry) for f in ALLSET_TOC if f != "Util.lua"
+                 for i, line in enumerate(CODE[f], 1) for entry, pat in _seam_patterns if pat.search(line))
+check_eq(_direct, [], "layers: no file of AllSet but Util.lua calls a function of the game seam directly (PR.GameAPI.X, not X)")
+# The guard sees what it guards: a direct call in a line of code is found
+check(any(p.search("local g = UnitGUID(unit)") for _, p in _seam_patterns)
+      and any(p.search("C_ChatInfo.SendAddonMessage(a, b)") for _, p in _seam_patterns)
+      and any(p.search("ch:SetUnit(unit)") for _, p in _seam_patterns)
+      and not any(p.search("PR.GameAPI.UnitGUID(unit)") or p.search("PR.UnitForGUID(g)") for _, p in _seam_patterns),
+      "layers: the seam guard finds a direct call and passes a call through PR.GameAPI")
 
 
 # The interface (Holger, 8 Dec 2026: "AllSet exposes information generically through a defined interface"): its

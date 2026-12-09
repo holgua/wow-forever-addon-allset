@@ -13,7 +13,7 @@ PR.REAGENT_LIST = 1
 -- "<list>_<count>": "1_14"; "1_-" when this player knows none of the spells that use it; "unknown" when the game
 -- doesn't say; nil (no row) for a class without a reagent. Bags only, not the bank.
 local function ReadReagents()
-    local _, class = UnitClass("player")
+    local _, class = PR.GameAPI.UnitClass("player")
     local def = PR.REAGENTS[class or ""]
     if not def then return nil end
     local prefix = PR.REAGENT_LIST .. "_"
@@ -192,9 +192,9 @@ end
 function PR.FoodPending() return foodPending or petFoodPending or PR.UpgradesPending() end
 
 local function HasMana()
-    local max = UnitPowerMax and UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
+    local max = PR.GameAPI.UnitPowerMax and PR.GameAPI.UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
     if type(max) == "number" and not PR.Secret(max) then return max > 0 end
-    return not NO_MANA[select(2, UnitClass("player")) or ""]
+    return not NO_MANA[select(2, PR.GameAPI.UnitClass("player")) or ""]
 end
 
 -- Every food, drink, potion and Healthstone in the bags, in bag order: each(itemID, count, kinds, level, amount),
@@ -331,12 +331,12 @@ end
 -- left out until it has.
 local petEats, petDiet = {}, nil      -- [itemID] = true | false for the diet petDiet
 local function ReadPetFood()
-    if select(2, UnitClass("player")) ~= "HUNTER" then return nil end
+    if select(2, PR.GameAPI.UnitClass("player")) ~= "HUNTER" then return nil end
     local c, p = C_Container, C_PetInfo
     if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo
             and p and p.CanPetEatItem and p.GetPetFoodTypes and C_Item and C_Item.GetItemInfo) then return "unknown-api" end
-    if not UnitExists("pet") then return "-" end
-    local level = UnitLevel("pet")
+    if not PR.GameAPI.UnitExists("pet") then return "-" end
+    local level = PR.GameAPI.UnitLevel("pet")
     if PR.Secret(level) then return "unknown-secret" end
     if type(level) ~= "number" or level <= 0 then return "unknown" end
     local types = p.GetPetFoodTypes()
@@ -392,9 +392,9 @@ end
 -- value. A secret value keeps the last one read ("unknown-secret" before any).
 local lastMaxima
 local function ReadMaxima()
-    if not (UnitHealthMax and UnitPowerMax) then return "unknown-api" end
-    local health = UnitHealthMax("player")
-    local mana = UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
+    if not (PR.GameAPI.UnitHealthMax and PR.GameAPI.UnitPowerMax) then return "unknown-api" end
+    local health = PR.GameAPI.UnitHealthMax("player")
+    local mana = PR.GameAPI.UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
     if PR.Secret(health) or PR.Secret(mana) then return lastMaxima or "unknown-secret" end
     if type(health) ~= "number" or health <= 0 then return "unknown" end
     if type(mana) ~= "number" or mana < 0 then mana = 0 end

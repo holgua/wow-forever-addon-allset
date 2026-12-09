@@ -154,6 +154,8 @@ ok, err = w33.clients[LEAD].execute("""
                     "C_Container", "C_Item", "GetInventoryItemID", "GetInventoryItemDurability" }
     local saved = {}
     for _, n in ipairs(names) do saved[n] = _G[n]; _G[n] = nil end
+    local seam = {}                                      -- and the game seam's functions (Util.lua)
+    for n, fn in pairs(PR.GameAPI) do seam[n] = fn; PR.GameAPI[n] = nil end
     local ok, err = pcall(function()
         for _, m in ipairs(ROSTER) do
             assert(PR.DetailsPanelModel(m.guid), "details panel model")
@@ -161,6 +163,7 @@ ok, err = w33.clients[LEAD].execute("""
         end
     end)
     for _, n in ipairs(names) do _G[n] = saved[n] end
+    for n, fn in pairs(seam) do PR.GameAPI[n] = fn end
     return ok, err
 """)
 check(ok, "the rule: the details panel and the rules read only the cache, no game API (%s)" % err)

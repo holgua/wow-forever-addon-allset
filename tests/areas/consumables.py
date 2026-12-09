@@ -106,8 +106,8 @@ gc41.CONTENTS[1][10] = w41.clients["Cira Moonwhisper"].table_from([5525, 3])
 gc41.PR.RefreshOwnRows("food")
 check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "3,20,0,0", "food: Boiled Clams (level 1) counts as buff food at 19: %r"
       % own_food_counts(w41.clients["Cira Moonwhisper"]))
-orig_level = gc41.UnitLevel
-gc41.UnitLevel = w41.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 10 end return 1 end")
+orig_level = gc41.PR.GameAPI.UnitLevel
+gc41.PR.GameAPI.UnitLevel = w41.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 10 end return 1 end")
 gc41.PR.RefreshOwnRows("food")
 check(own_food_counts(w41.clients["Cira Moonwhisper"]).startswith("3,"), "food: Boiled Clams is buff food: %r" % own_food_counts(w41.clients["Cira Moonwhisper"]))
 # A Food & Drink item whose text never says what it restores: read 3 times over 60 s, then neither, and nothing waits
@@ -119,7 +119,7 @@ gc41.NOW = gc41.NOW + 60
 gc41.PR.RefreshOwnRows("food")
 check(not gc41.PR.FoodPending(), "food: an item that restores nothing stops being asked for after 3 reads and 60 s")
 gc41.CONTENTS[1][9] = None; gc41.CONTENTS[1][10] = None; gc41.CONTENTS[1][11] = None
-gc41.UnitLevel = orig_level
+gc41.PR.GameAPI.UnitLevel = orig_level
 gc41.PR.RefreshOwnRows("food")
 check(own_food_counts(w41.clients["Cira Moonwhisper"]) == "0,20,0,0", "food: back as before")
 
@@ -181,7 +181,8 @@ w_de = World(p_de)
 g_de = w_de.g("Cira Moonwhisper")
 _lvl = w_de.clients["Cira Moonwhisper"].eval("function(l) return function(u) if u == 'player' then return l end "
                                               "return 1 end end")
-g_de.UnitLevel = _lvl(10)
+# the level through the game seam, and the fake game's own (its maximum health and mana follow the level)
+g_de.UnitLevel = g_de.PR.GameAPI.UnitLevel = _lvl(10)
 g_de.PR.RefreshOwnRows("food")
 check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "0,8,2,0",
       "German client at level 10: Zähes Brot is plain food, frisches Wasser a drink, Schwacher Heiltrank a health "
@@ -189,12 +190,12 @@ check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "0,8,2,0",
 check(sorted(k for k, _ in w_de.g("Cira Moonwhisper").PR.HEALTHSTONES.items()) ==
       [5509, 5510, 5511, 5512, 9421, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013],
       "Healthstones: every rank and both Improved Healthstone versions, by item ID")
-g_de.UnitLevel = _lvl(45)
+g_de.UnitLevel = g_de.PR.GameAPI.UnitLevel = _lvl(45)
 g_de.PR.RefreshOwnRows("food")
 check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "3,12,0,4",
       "German client at level 45: Muschelette Surprise (\"werdet Ihr satt\") is buff food, Sprudelwasser a drink, "
       "Großer Manatrank a mana potion (\"Stellt ... Mana wieder her\"): %r" % own_food_counts(w_de.clients["Cira Moonwhisper"]))
-g_de.UnitLevel = _lvl(10)
+g_de.UnitLevel = g_de.PR.GameAPI.UnitLevel = _lvl(10)
 w_de.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", True, False); w_de.run(4)
 w_de.check(LEAD)
 check(food_counts(w_de, LEAD, "Cira Moonwhisper") == "0,8,2,0",
@@ -212,7 +213,7 @@ p_mp[2]["locale"] = "deDE"
 p_mp[2]["contents"] = {0: {1: [3385, 2]}}
 w_mp = World(p_mp)
 g_mp = w_mp.g("Cira Moonwhisper")
-g_mp.UnitLevel = w_mp.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 30 end return 1 end")
+g_mp.PR.GameAPI.UnitLevel = w_mp.clients["Cira Moonwhisper"].eval("function(u) if u == 'player' then return 30 end return 1 end")
 g_mp.ITEM_DB[3385].noUse = True
 w_mp.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w_mp.run(1.5)   # login: the bags are read
 for id_ in (4540, 2288, 118):                            # other items loading: each one reads the bags again
@@ -399,10 +400,10 @@ ws.slash(LEAD, ""); ws.run(3.5)
 check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the counts before the fight",
       food_counts(ws, LEAD, "Borin Stonehand"))
 gbs = ws.g("Borin Stonehand")
-ws.clients["Borin Stonehand"].execute("""SAVED_LEVEL = UnitLevel
-UnitLevel = function(u) if u == "player" then return SECRET end return SAVED_LEVEL(u) end
-SAVED_HEALTH_MAX = UnitHealthMax
-UnitHealthMax = function(u) if u == "player" then return SECRET end return SAVED_HEALTH_MAX(u) end""")
+ws.clients["Borin Stonehand"].execute("""SAVED_LEVEL = PR.GameAPI.UnitLevel
+PR.GameAPI.UnitLevel = function(u) if u == "player" then return SECRET end return SAVED_LEVEL(u) end
+SAVED_HEALTH_MAX = PR.GameAPI.UnitHealthMax
+PR.GameAPI.UnitHealthMax = function(u) if u == "player" then return SECRET end return SAVED_HEALTH_MAX(u) end""")
 gbs.CONTENTS[0][2][2] = 4
 start = len(ws.sent)
 ws.fire("Borin Stonehand", "PLAYER_REGEN_DISABLED")
@@ -412,7 +413,7 @@ check(_sent == [] and not ws.clients["Borin Stonehand"].eval("PR.OwnRowsHeld()")
       "secret: a hidden level neither sends the food row as unknown nor holds it", _sent)
 check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the leader gets the new row during the fight",
       food_counts(ws, LEAD, "Borin Stonehand"))
-ws.clients["Borin Stonehand"].execute("UnitLevel = SAVED_LEVEL; UnitHealthMax = SAVED_HEALTH_MAX")
+ws.clients["Borin Stonehand"].execute("PR.GameAPI.UnitLevel = SAVED_LEVEL; PR.GameAPI.UnitHealthMax = SAVED_HEALTH_MAX")
 
 # 41m. Maximum health and mana (8 Dec 2026, the 216-alpha self test: in a party in Stormwind, out of combat, the
 # game kept the party member's UnitHealthMax and UnitPowerMax secret, so the leader judged every potion by the level
@@ -427,9 +428,9 @@ check([_mxd(v) for v in ("cs_0", "q4_rs", "unknown", "_0", "0_0", None)]
 p_mx = party()[:2]
 p_mx[1]["contents"] = {0: {1: [929, 1], 2: [858, 5], 3: [118, 3]}}
 w_mx = World(p_mx)
-w_mx.clients[LEAD].execute("""SAVED_HEALTH_MAX, SAVED_POWER_MAX = UnitHealthMax, UnitPowerMax
-UnitHealthMax = function(u) if u == "player" then return SAVED_HEALTH_MAX(u) end return SECRET end
-UnitPowerMax = function(u, p) if u == "player" then return SAVED_POWER_MAX(u, p) end return SECRET end""")
+w_mx.clients[LEAD].execute("""SAVED_HEALTH_MAX, SAVED_POWER_MAX = PR.GameAPI.UnitHealthMax, PR.GameAPI.UnitPowerMax
+PR.GameAPI.UnitHealthMax = function(u) if u == "player" then return SAVED_HEALTH_MAX(u) end return SECRET end
+PR.GameAPI.UnitPowerMax = function(u, p) if u == "player" then return SAVED_POWER_MAX(u, p) end return SECRET end""")
 _b = w_mx.guid("Borin Stonehand")
 gl_mx = w_mx.g(LEAD)
 gl_mx.PR.Put(_b, "game.healthMax", None, "local")     # read before the game turned secret: forgotten
