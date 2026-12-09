@@ -266,7 +266,9 @@ local function Obj(kind, parent)
     end
     -- the text on one line, colour codes left out: 5.5 per character, as above
     function o:GetStringWidth()
-        local t = tostring(rawget(self, "text") or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        local t = rawget(self, "text") or ""
+        if type(t) == "string" and not t:find("|", 1, true) then return 5.5 * #t end      -- no garbage, as the game's
+        t = tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         return 5.5 * #t
     end
     function o:SetPoint(point, rel, relPoint, x, y)
@@ -791,6 +793,11 @@ function NEXT_DUE()
     return m
 end
 function RUN_DUE()
+    -- the frames between two timers: the motion driver (Motion.lua) runs, as the game runs it every frame while
+    -- something moves, so what moved has landed when a timer looks (the self test's screenshots wait for that)
+    local d = PR and PR.Motion and PR.Motion.driver
+    local step = d and rawget(d.sc, "OnUpdate")
+    if step then step(d, 0) end
     local ran = true
     while ran do
         ran = false

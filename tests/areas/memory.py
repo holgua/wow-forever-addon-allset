@@ -101,7 +101,12 @@ def level_up(i):
 
 
 base = garbage(level_up, 10)                 # the roster scan alone
-party_kb = garbage(lambda i: (level_up(10 + i), fpm.Tick()), 10) - base
+# The party panel moves (value change animations, 9 Dec 2026): a change starts the texts it changes moving (the level,
+# the quests' colours), which take their glyphs and channels from pools that grow on the first changes and are reused
+# after. Warmed up first; each level-up's motion lands before the next (in the game they are minutes apart).
+for i in range(3):
+    level_up(50 + i); fpm.Tick(); gpm.PR.Motion.Settle()
+party_kb = garbage(lambda i: (level_up(10 + i), fpm.Tick(), gpm.PR.Motion.Settle()), 10) - base
 gpm.PR.HidePartyPanel()
 gpm.PR.ShowDetailsPanel(wpm.guid(BORIN)); play(wpm, LEAD, 2)
 details_kb = garbage(lambda i: (level_up(20 + i), gpm.PR.RefreshDetailsPanel()), 10) - base

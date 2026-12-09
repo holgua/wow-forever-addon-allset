@@ -51,6 +51,8 @@ Motion.KINDS = {
     text    = { duration = 1.0, count = 0.9 },              -- a text: Flip-through, or Counter
     perf    = { duration = 1.0, count = 0.9, every = 2 },   -- Framerate and Network: at most once every 2 s
     offline = { duration = 0, count = 0 },                  -- "Offline for 28 min": counts up every minute, snaps
+    snap    = { duration = 0, count = 0 },                  -- snaps on purpose (PR.ROW_MOTION: a value that moving
+                                                            -- would only make harder to read)
 }
 Motion.SPEED_CAP = 3            -- the speed kept on a retarget, at most this x |distance| / duration
 Motion.TRAVEL = 1 / 3           -- a flipping character's travel, in lines
@@ -136,8 +138,14 @@ local glyphPool = setmetatable({}, { __mode = "k" })   -- [parent frame] = { fon
 
 local Tick
 
--- Whether nothing moves (a screenshot waits for it; AllSet.Windows.MotionIdle)
-function PR.MotionIdle() return moving[1] == nil end
+-- Whether nothing moves on screen (a screenshot waits for it; AllSet.Windows.MotionIdle): a Framerate that landed and
+-- waits out its 2 s before the next change (Motion.KINDS.perf) is still
+function PR.MotionIdle()
+    for i = 1, #moving do
+        if not moving[i].waiting then return false end
+    end
+    return true
+end
 
 local function Hidden(owner)
     return type(owner) == "table" and owner.IsVisible ~= nil and not owner:IsVisible()
@@ -201,7 +209,12 @@ end
 ---------------------------------------------------------------------------
 local function Chars(s, out)
     local n = 0
-    for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do n = n + 1; out[n] = ch end
+    local i, len = 1, #s
+    while i <= len do                       -- no gmatch: its closure would be garbage on every text that moves
+        local e = select(2, s:find("^[%z\1-\127\194-\244][\128-\191]*", i)) or i
+        n = n + 1; out[n] = s:sub(i, e)
+        i = e + 1
+    end
     for i = #out, n + 1, -1 do out[i] = nil end
     return n
 end
@@ -268,8 +281,9 @@ local function SetGlyph(g, ch, r, gr, b, alpha)
 end
 
 -- The characters on screen right now (a flip that changes again goes on from them)
+local SHOWN_ = {}
 local function Shown(c, now)
-    local out = {}
+    local out = SHOWN_
     if c.mode == "count" then
         local j = 0
         return (c.to:gsub("%d+", function()
@@ -277,6 +291,7 @@ local function Shown(c, now)
             return tostring(floor(Sample(c.nums[j], now) + 0.5))
         end))
     end
+    for i = #out, c.n + 1, -1 do out[i] = nil end
     for i = 1, c.n do
         local cell = c.cells[i]
         local ch
@@ -320,7 +335,19 @@ local function Wrap(fs, B, n, lineOf, zero)
     return line + 1
 end
 
-local A_, B_, LINE_, ZERO_ = {}, {}, {}, {}
+local A_, B_, LINE_, ZERO_, FROM_NUMS_, TO_NUMS_ = {}, {}, {}, {}, {}, {}
+-- The numbers of a text into out (no gmatch: no garbage); how many
+local function Numbers(t, out)
+    local n, at = 0, 1
+    while true do
+        local a, b = t:find("%d+", at)
+        if not a then break end
+        n = n + 1; out[n] = tonumber(t:sub(a, b))
+        at = b + 1
+    end
+    for x = #out, n + 1, -1 do out[x] = nil end
+    return n
+end
 
 -- Lay a text channel out from the text drawn (from) to its target (c.to): its cells, lines and widths. old: the
 -- cells before (a Counter retargeting keeps each column's width as drawn).
@@ -344,8 +371,8 @@ local function Layout(c, from, now, old, oldN)
     local parent = c.parent
     if c.mode == "count" then
         -- the text's parts: each number a column per digit, the rest still
-        local fromNums, j = {}, 0
-        for d in from:gmatch("%d+") do j = j + 1; fromNums[j] = tonumber(d) end
+        local fromNums = FROM_NUMS_
+        Numbers(from, fromNums)
         local i, num = 1, 0
         while i <= nb do
             if B_[i]:find("^%d$") then
@@ -469,8 +496,23 @@ local function DrawText(c, now)
     return landed
 end
 
--- The template of a text: its numbers as #
-local function Template(t) return (t:gsub("%d+", "#")) end
+-- Whether two texts are the same but for their numbers (each number as #), read in place: no strings made
+local byte = string.byte
+local function Same(a, i, ie, b, j, je)
+    if ie - i ~= je - j then return false end
+    for k = 0, ie - i do if byte(a, i + k) ~= byte(b, j + k) then return false end end
+    return true
+end
+local function SameTemplate(a, b)
+    local i, j = 1, 1
+    while true do
+        local a1, a2 = a:find("%d+", i)
+        local b1, b2 = b:find("%d+", j)
+        if not (a1 and b1) then return not a1 and not b1 and Same(a, i, #a, b, j, #b) end
+        if not Same(a, i, a1 - 1, b, j, b1 - 1) then return false end
+        i, j = a2 + 1, b2 + 1
+    end
+end
 
 local function Plain(t) return not t:find("|", 1, true) and not t:find("\n", 1, true) end
 
@@ -478,25 +520,25 @@ local function Plain(t) return not t:find("|", 1, true) and not t:find("\n", 1, 
 -- text keeps to one line, else Flip-through. A Counter that turns keeps its numbers' speed and its columns' widths.
 local function BeginText(c, from, now, dur, countDur)
     FontFrom(measure, c.fs)
-    local keep = c.mode == "count" and Template(from) == Template(c.to)
+    local same = SameTemplate(from, c.to)
+    local keep = c.mode == "count" and same
     local oldCells, oldN = c.cells, c.n
     c.cells, c.n, c.spare = c.spare or {}, 0, nil
-    if Template(from) == Template(c.to) and from ~= c.to and from:find("%d")
+    if same and from ~= c.to and from:find("%d")
         and Wrap(c.fs, B_, Chars(c.to, B_), LINE_, ZERO_) == 1 then
         c.nums = c.nums or {}
-        local j = 0
-        for d in c.to:gmatch("%d+") do
-            j = j + 1
-            local curve = c.nums[j]
+        local j = Numbers(c.to, TO_NUMS_)
+        Numbers(from, FROM_NUMS_)
+        for x = 1, j do
+            local d = TO_NUMS_[x]
+            local curve = c.nums[x]
             if keep and curve then
                 local v, s = Sample(curve, now)
-                Aim(curve, now, v, s, tonumber(d), countDur)
+                Aim(curve, now, v, s, d, countDur)
             else
                 curve = curve or {}
-                c.nums[j] = curve
-                local a, m = 0, 0
-                for x in from:gmatch("%d+") do m = m + 1; if m == j then a = tonumber(x) end end
-                Aim(curve, now, a, 0, tonumber(d), countDur)
+                c.nums[x] = curve
+                Aim(curve, now, FROM_NUMS_[x] or 0, 0, d, countDur)
             end
         end
         for i = #c.nums, j + 1, -1 do c.nums[i] = nil end
@@ -626,7 +668,7 @@ function Motion.To(owner, key, prop, target, kind, apply, ctx)
 end
 
 -- A text at rest keeps its colour beside it (slot.r, slot.g, slot.b), so the same colour again starts nothing (the
--- game may hand a colour back rounded)
+-- game may hand a colour back rounded); a number of the same key must not be named text, r, g or b
 local function Rest(slot, fs, text, r, g, b)
     slot.text = text
     if r then slot.r, slot.g, slot.b = r, g, b end
@@ -659,6 +701,7 @@ function Motion.Text(owner, key, fs, text, kind, r, g, b)
         e.to, e.waiting, e.pending = text, nil, nil
         e.started = now
         fs:SetText(text)
+        fs:SetTextColor(e.r1, e.g1, e.b1)
         fs:SetAlpha(0)
         BeginText(e, from, now, dur, countDur)
         DrawText(e, now)
@@ -683,6 +726,7 @@ function Motion.Text(owner, key, fs, text, kind, r, g, b)
     c.started = now
     slot.text = c
     fs:SetText(text)
+    fs:SetTextColor(c.r1, c.g1, c.b1)
     fs:SetAlpha(0)
     BeginText(c, e, now, dur, countDur)
     Track(c)
@@ -803,6 +847,20 @@ function List:End()
     end
 end
 
+-- States whose time is up pass on between two passes (entering: shown; leaving: released), so a leaving item doesn't
+-- wait for its window's next redraw to go back to the pool; true when one was released
+function List:Step()
+    local now = Now()
+    local enterT, leaveT = self:Time("enter"), self:Time("leave")
+    local freed = false
+    for key in pairs(self.items) do
+        local s = self.state[key]
+        if s == "leaving" and now - self.since[key] >= leaveT then Free(self, key); freed = true
+        elseif s == "entering" and now - self.since[key] >= enterT then self.state[key] = "shown" end
+    end
+    return freed
+end
+
 -- Every item at its end state now: entering ones shown, leaving ones released (a window closing)
 function List:Settle()
     for key in pairs(self.items) do
@@ -844,6 +902,7 @@ local function Step(c, now)
                 c.r0, c.g0, c.b0 = c.r1, c.g1, c.b1
                 c.r1, c.g1, c.b1 = c.pr or c.r1, c.pg or c.g1, c.pb or c.b1
                 c.fs:SetText(target)
+                c.fs:SetTextColor(c.r1, c.g1, c.b1)
                 c.fs:SetAlpha(0)
                 BeginText(c, from, now, k.duration, k.count or k.duration)
                 DrawText(c, now)

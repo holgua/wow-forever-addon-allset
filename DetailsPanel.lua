@@ -129,6 +129,30 @@ function PR.AddOnsInOrder(row)
     for _, g in ipairs(row.groups) do if NotLoaded(g) and not IsKey(g.folder) then out[#out + 1] = g end end
     return out
 end
+-- How each row moves when its value changes (Holger, 9 Dec 2026, value change animations; the kinds are Motion.KINDS):
+-- the one list, by row key, that every panel drawing these rows reads, so a row can't be added without saying how it
+-- moves (tests/areas/motion_guard.py fails on a key a model draws without one). bar: the fill and colour glide, the
+-- words count or flip; text: they count or flip; perf: the same, at most once every 2 s (Framerate, Network); snap: at
+-- once, on purpose. A special bag's row is keyed by the game's name for its type: a bar.
+PR.ROW_MOTION = {
+    AddOns = "bar", Framerate = "perf", Network = "perf",
+    ["Unspent talent points"] = "text", ["Spells to learn"] = "text", ["Weapon skills"] = "bar",
+    Bags = "bar",
+    ["Buff food"] = "bar", Drinks = "bar", ["Healing potions"] = "bar", ["Mana potions"] = "bar", ["Pet food"] = "bar",
+    Ammo = "text", ["Soul Shard"] = "text", Ankh = "text", ["Rebirth seeds"] = "text",
+    ["Quest log"] = "bar", Condition = "bar",
+}
+-- A row's kind of motion (nil: none said, which the guard test fails); tip: the row's tooltip (a special bag's names
+-- its bag type)
+function PR.RowMotion(key, tip)
+    return PR.ROW_MOTION[key] or (type(tip) == "table" and tip.bagKind ~= nil and "bar") or nil
+end
+-- The kind a text of that row moves by (Motion.Text: text, perf or snap; a bar's words count like a text)
+function PR.TextMotion(key, tip)
+    local k = PR.RowMotion(key, tip)
+    return (k == "perf" or k == "snap") and k or "text"
+end
+
 -- Framerate and Network (Holger's pick A, 7 Dec 2026): the Avg of the last 15 minutes as text, "41 fps", "85 ms", in
 -- its grade's colour; the tooltip Min, Avg and Max (the 5th, 50th and 95th percentile, Performance.lua) under
 -- "Framerate, last 15 min" (the minutes sampled, fewer right after a login). "Not measured yet" before the first

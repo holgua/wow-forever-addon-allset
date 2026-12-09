@@ -10,6 +10,7 @@
 - [ ] **Integration** (simulated players in `tests/run_tests.py`): added or updated:
 - [ ] **Visual** (layout checks, golden images; before and after pictures for a UI change): added or updated:
 - [ ] **Deleted** tests, each with why it is outdated:
+- [ ] **Motion** (a panel that moves): every new row or value has its kind in `PR.ROW_MOTION` and goes through `Motion.lua` (`motion_guard.py`), with a check that it moves and lands; or none needed, why:
 - [ ] **In game only**: added to "Not covered by the tests" in docs/TESTING.md:
 - [ ] Pure refactor, no change in behaviour: labelled `no-tests-needed`
 
