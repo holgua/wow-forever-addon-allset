@@ -819,3 +819,73 @@ check(bar.text.GetText(bar.text) != was_ and M.starts == starts and MP.MotionIdl
       "motion off: a change snaps, nothing starts (%d started): %r -> %r" % (M.starts - starts, was_,
                                                                           bar.text.GetText(bar.text)))
 MP.SetSetting("motion", True)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Short words (Holger's pick A, 9 Dec 2026): the narrow cells (System, Talents, the consumable and equipment bars) show
+# the details panel's long corner-case words short and grey, on one line; the hover says the key and the full words
+# ---------------------------------------------------------------------------------------------------------------------
+S_ = P.ShortText
+check((S_("None before level 10"), S_("No trainer visit seen"), S_("Not measured yet"), S_("Unknown, older AllSet"),
+       S_("Unknown, newer AllSet"), S_("Unknown, the game didn't say"), S_("7, new spells"), S_("12, new spells"))
+      == ("Not yet", "No visit", "Not yet", "Unknown", "Unknown", "Unknown", "7, new", "12, new"),
+      "short words: each long corner case has its short words")
+check(all(S_(t) is None for t in ("None", "2 unspent", "7, 2 new", "Checking...", "62 fps", "Unknown")),
+      "short words: words that fit have none")
+
+sp = party()
+sp[1]["level"] = 6                          # Borin below level 10: no talents yet
+sw = World(sp)
+for n_ in sw.clients:
+    sw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+sw.check(LEAD); sw.settle(); sw.run(70)
+sg = sw.g(LEAD)
+sg.PR.ShowPartyPanel(); play(sw, LEAD, 3)
+SHORT_SNAP = """function()
+    local out = {}
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        if col.guid then
+            for _, k in ipairs({ "fps", "ms", "unspent", "spells" }) do
+                local c = col[k]
+                if c.shown then
+                    out[#out + 1] = { guid = col.guid, k = k, text = c.text:GetText(), full = c.full,
+                                      h = c.text:GetStringHeight(), r = c.text.r, g = c.text.g, b = c.text.b }
+                end
+            end
+        end
+    end
+    return out
+end"""
+cells_ = [dict(guid=c.guid, k=c.k, text=c.text, full=c.full, h=c.h, color=(c.r, c.g, c.b))
+          for c in sw.clients[LEAD].eval(SHORT_SNAP)().values()]
+bguid = sw.guid(BORIN)
+b_un = next((c for c in cells_ if c["guid"] == bguid and c["k"] == "unspent"), None)
+check(b_un is not None and b_un["text"] == "Not yet" and b_un["full"] == "None before level 10"
+      and all(abs(x - 0.62) < 0.01 for x in b_un["color"]),
+      "short words: Borin at level 6, Unspent talent points says Not yet in grey, not None before level 10: %r" % b_un)
+b_sp = next((c for c in cells_ if c["guid"] == bguid and c["k"] == "spells"), None)
+check(b_sp is not None and b_sp["text"] == "No visit" and b_sp["full"] == "No trainer visit seen",
+      "short words: no class trainer visit seen, Spells to learn says No visit: %r" % b_sp)
+check(cells_ and all(c["h"] <= 12 for c in cells_),
+      "short words: every System and Talents cell on one line: %r" % [(c["text"], c["h"]) for c in cells_ if c["h"] > 12])
+check(all(c["full"] is None for c in cells_ if c["text"] not in ("Not yet", "No visit", "Unknown")),
+      "short words: a cell with its own words keeps no full words: %r" % [c for c in cells_ if c["full"]])
+# its hover: the row's key, the full words, the talent window's click hint
+bcol_ = next(col for col in sg.AllSetPartyPanel.columns.values() if col.guid == bguid)
+un_ = bcol_.unspent
+un_.sc.OnEnter(un_)
+t_ = tip(sw, LEAD)
+check(sg.GameTooltip.IsShown(sg.GameTooltip) and t_[:2] == ["Unspent talent points", "None before level 10"]
+      and t_[2] == sg.PR.TALENTS_CLICK_TEXT,
+      "short words: the hover says the key, the details panel's words, then the click's hint: %r" % t_)
+un_.sc.OnLeave(un_)
+sp_ = bcol_.spells
+sp_.sc.OnEnter(sp_)
+t_ = tip(sw, LEAD)
+check(t_ == ["Spells to learn", "No trainer visit seen"], "short words: Spells to learn's hover: %r" % t_)
+sp_.sc.OnLeave(sp_)
+# the details panel keeps its words
+sw.open(LEAD, BORIN)
+d_ = sw.details(LEAD)
+check(d_["rows"].get("Talents/Unspent talent points") == "None before level 10"
+      and d_["rows"].get("Talents/Spells to learn") == "No trainer visit seen",
+      "short words: the details panel keeps the full words: %r" % d_["rows"].get("Talents/Spells to learn"))

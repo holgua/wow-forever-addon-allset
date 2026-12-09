@@ -365,6 +365,7 @@ local function DollSlot(f) return f.track ~= nil and f.dark ~= nil and f.arrow ~
 local function KindOf(f, spec)
     if DollSlot(f) then return "Equipment slot" end
     if f.allsetPanel and f == f.allsetPanel.sub3Hover then return "Readiness" end      -- named by its phrase
+    if f.full then return "Short words" end      -- the party panel's short words, one kind whichever row (9 Dec 2026)
     local ok, n = pcall(spec.name or function() return "" end, f)
     n = Plain(ok and n or "")
     n = n:gsub("%d+", "#"):gsub(" bar$", ""):gsub("^.+'s side tab$", "Side tab")
@@ -1085,6 +1086,24 @@ Step({ name = "Party panel",
             Report(inOrder, inOrder and "Party panel: its columns in the order of the party frames"
                    or "Party panel: its columns not in the order of the party frames")
         end
+        -- the narrow cells (System, Talents, Food & Drinks, Potions, Durability & Fit) on one line each: the details
+        -- panel's long words ("None before level 10") wrapped there and pushed rows down (Holger, 9 Dec 2026, pick A:
+        -- short grey words, the full ones in the hover)
+        local tall, cells = nil, 0
+        for _, col in ipairs(f.columns) do
+            if col.guid then
+                for _, list in ipairs({ col.fixedCells, col.equip }) do
+                    for _, c in ipairs(list) do
+                        if c:IsShown() and c.text and c.text:IsShown() and c:GetWidth() < 100 then
+                            cells = cells + 1
+                            if (c.text:GetStringHeight() or 0) >= 18 then tall = tall or (c.text:GetText() or "") end
+                        end
+                    end
+                end
+            end
+        end
+        Report(tall == nil, tall and ("Party panel: \"%s\" wraps in its narrow cell"):format(tall)
+               or ("Party panel: %d narrow cells with words, each on one line"):format(cells))
         Screen("Party panel", f)
         CheckMouse("Party panel", f)
         MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column

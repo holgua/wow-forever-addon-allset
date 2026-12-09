@@ -417,6 +417,20 @@ function agree.mail(ctx, Fault)
     if at and full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
+-- A party panel cell showing short words (Holger's pick A, 9 Dec 2026): its tooltip names the row's key first, then
+-- says the details panel's words the cell left out; the cell's own words are shorter, on one line
+function agree.short(ctx, Fault)
+    local row, lines = ctx.row, ctx.lines
+    if not (row and ctx.full) then Fault("short words, but no cell or no full words to compare"); return end
+    if not (lines[1] and lines[1].left == row.key) then
+        Fault(("the first line is \"%s\", not the row's key \"%s\""):format(lines[1] and lines[1].left or "", row.key))
+    end
+    if not Find(lines, ctx.full) then Fault(("doesn't say \"%s\""):format(ctx.full)) end
+    if #row.text >= #ctx.full then
+        Fault(("the cell says \"%s\", not shorter than \"%s\""):format(row.text, ctx.full))
+    end
+end
+
 -- The tooltip shown now against its window: ctx = { kind, lines (Places.TooltipLines), row (the row hovered, as drawn:
 -- key, text, color), rows (every row of the window, as drawn), fill, fillColor (a slot's bar), name (what to call it,
 -- else name) }. Returns how many
