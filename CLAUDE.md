@@ -42,7 +42,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Checks.lua` | The checks (`PR.CHECKS`, `PR.CheckGrade`): the one place that judges a player, one entry per graded row of the details panel (key, weight, rule, grade); the panel's colours, the readiness score and its tooltip, the rules and so the badge and chat all read it. |
 | `Readiness.lua` | Readiness (`PR.Readiness`): a 0 to 100 score from the panel's grades, every check that isn't green multiplying it down by its weight, the phrase coloured by the worst check; `PR.READINESS_PHRASES`, the one place that names the eleven phrases that show it (panel header, badge tooltip, minimap tooltip). |
 | `Wear.lua` | Wear & tear, one model (`PR.SlotWear`): every slot's and the whole character's Condition from the cache, worked out once per change; the doll, Condition and its tooltips read it. |
-| `Roster.lua` | The group as the game shows it: roster, online, names, leader, who sent a message, a player's unit. |
+| `Roster.lua` | The group as the game shows it: roster, online, names, leader, who sent a message, a player's unit, `PR.FrameOrder` (the order of the game's party frames, by their Edit Mode Sort By). |
 | `Core.lua` | The wiring: checks (manual and automatic), heartbeat, events, slash commands; what follows from a lower layer's `PR.Call` (`PR.Handle`). |
 | `Chat.lua` | The chat lines' words: the summary, the [Post to group] lines, one player's line, what a player breaks, `PR.OfflineText`, the commands' help. |
 | `Badges.lua` | The badges on the group frames: round, below the role icon, no mouse input; AllSet's line in the game's unit tooltip while the pointer is on one, the readiness phrase (`PR.BadgeTooltipLines`). |

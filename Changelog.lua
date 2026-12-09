@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "241-alpha", {
+        { "", "The details panel's side tabs are in the same order as the game's party frames." },
+    } },
     { "240-alpha", {
         { "", "No change for players." },
     } },

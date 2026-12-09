@@ -43,6 +43,59 @@ function PR.Roster()
     return roster, complete
 end
 
+-- How the game's raid-style party frames sort the party: its Edit Mode "Sort By" setting for party frames (Role or
+-- Group). "role", "group", or nil when this client doesn't say (no Edit Mode, no such setting, not a number). The
+-- layout is the active one, asked of Edit Mode itself (GetActiveLayoutInfo), else found in the account's layouts after
+-- the game's two presets. Read in a pcall: a client that words it differently only leaves the order to the game's party
+-- order (to be checked in game, docs/TESTING.md).
+local function SettingOf(layout)
+    local E = Enum
+    local sys, idx, set = E and E.EditModeSystem, E and E.EditModeUnitFrameSystemIndices, E and E.EditModeUnitFrameSetting
+    if not (layout and layout.systems and sys and idx and set and sys.UnitFrame and idx.Party and set.SortPlayersBy) then return end
+    for _, s in ipairs(layout.systems) do
+        if s.system == sys.UnitFrame and s.systemIndex == idx.Party then
+            for _, v in ipairs(s.settings or {}) do
+                if v.setting == set.SortPlayersBy then return v.value end
+            end
+        end
+    end
+end
+local function ActiveLayout()
+    if EditModeManagerFrame and EditModeManagerFrame.GetActiveLayoutInfo then return EditModeManagerFrame:GetActiveLayoutInfo() end
+    local all = C_EditMode and C_EditMode.GetLayouts and C_EditMode.GetLayouts()
+    if all and all.layouts and all.activeLayout then return all.layouts[all.activeLayout - 2] end
+end
+function PR.FrameSortBy()
+    local ok, value = pcall(function() return SettingOf(ActiveLayout()) end)
+    local by = Enum and Enum.SortPlayersBy
+    if not (ok and by and type(value) == "number") then return nil end
+    if value == by.Role then return "role" end
+    if value == by.Group then return "group" end
+end
+
+-- The party in the order the game's raid-style party frames show it: a list of GUIDs. Sort By Role: tanks, healers,
+-- then damage (no role last), ties in the game's order; Sort By Group, or a setting this client doesn't say: the
+-- game's party order, you first. A raid keeps the game's order. The details panel's side tabs follow it.
+local RANK = { TANK = 1, HEALER = 2, DAMAGER = 3 }
+function PR.FrameOrder()
+    local roster = PR.Roster()
+    local byRole = not (IsInRaid and IsInRaid()) and PR.FrameSortBy() == "role"
+    local rank = {}
+    for i, m in ipairs(roster) do
+        rank[m.guid] = byRole and RANK[UnitGroupRolesAssigned(m.unit)] or 4
+        roster[i] = m.guid
+    end
+    if byRole then
+        local place = {}
+        for i, g in ipairs(roster) do place[g] = i end
+        table.sort(roster, function(a, b)
+            if rank[a] ~= rank[b] then return rank[a] < rank[b] end
+            return place[a] < place[b]
+        end)
+    end
+    return roster
+end
+
 -- The name for whispers, "Name" or "Name-Realm"; nil while the game keeps it secret
 function PR.FullName(unit)
     local name, realm = UnitName(unit)

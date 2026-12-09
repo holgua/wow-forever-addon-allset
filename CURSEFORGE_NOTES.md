@@ -1,7 +1,8 @@
-# AllSet 240-alpha
+# AllSet 241-alpha
 
 ## Every change since 229
 
+- The details panel's side tabs are in the same order as the game's party frames.
 - AllSet loads less code at login.
 - **Made for parties.** AllSet is built and tested for parties of up to five players. Raids aren't supported for now.
 - **Empty bag slots.** In the bag window, empty slots now show as dark squares, as in the game's own bags, instead of blank space.
