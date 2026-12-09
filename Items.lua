@@ -6,7 +6,8 @@
 -- Every other client keeps the fingerprints it hears and asks for a row only when it shows something
 -- (Cache.lua). If something isn't in this table, AllSet doesn't send it. Each item's reader and decoder live in the
 -- file of its area, side by side, since they share one format: AddOns.lua, Talents.lua, Bags.lua, Equipment.lua,
--- Consumables.lua, Pawn.lua, Trainer.lua, WeaponSkills.lua, Quests.lua, Performance.lua; all load before this file.
+-- Consumables.lua, Pawn.lua, Trainer.lua, WeaponSkills.lua, Quests.lua, Performance.lua, Experience.lua, Hearthstone.lua,
+-- Mail.lua; all load before this file.
 --   name    the row's name in the cache, the rules and the panels
 --   key     the row's name on the wire, one letter (protocol 3): never reused for another item, a new format of an item
 --           gets a new key
@@ -91,6 +92,14 @@ PR.ITEMS = {
     { name = "framerate", key = "v", inline = true, beat = true, read = PR.ReadFramerate, decode = PR.DecodeFramerate },
     -- World latency over the last 15 minutes, the same way
     { name = "network", key = "y", inline = true, beat = true, read = PR.ReadNetwork, decode = PR.DecodeNetwork },
+    -- Experience: the level's total, what is left to the next level and rested, each rounded to a step of about 1% of
+    -- the level (Experience.lua), or the maximum level. Every lower-case letter is taken or retired: capitals from here
+    { name = "experience", key = "E", inline = true, frequent = true, read = PR.ReadExperience, decode = PR.DecodeExperience },
+    -- Where the Hearthstone is set, and when its cooldown ends in the realm's time, or ready, or not in the bags
+    { name = "hearthstone", key = "H",
+      frequent = true, quick = true, read = PR.ReadHearthstone, decode = PR.DecodeHearthstone },
+    -- Unread mail, and the mails the inbox showed and held beyond them at the last mailbox visit
+    { name = "mail", key = "M", inline = true, frequent = true, quick = true, read = PR.ReadMail, decode = PR.DecodeMail },
 }
 
 -- The items by name and by key (as messages name them). A test that adds or removes an item in PR.ITEMS calls

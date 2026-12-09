@@ -935,6 +935,14 @@ local function HoverStep(name, find)
 end
 HoverStep("Readiness hover", function(p) return Visible(p.sub3Hover) and p.sub3Hover end)
 HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") end)
+-- Header A's overlays (9 Dec 2026): your experience bar, your Hearthstone and your envelope (only while you have unread
+-- mail or a full inbox: else Skipped, nothing to point at)
+HoverStep("Experience hover", function(p) return Visible(p.head.xpHover) and p.head.xpHover end)
+HoverStep("Hearthstone hover", function(p) return Visible(p.head.hearthHover) and p.head.hearthHover end)
+HoverStep("Mail hover", function(p)
+    run.mailMet = Visible(p.head.mailHover) and true or false
+    return run.mailMet and p.head.mailHover
+end)
 
 -- The party panel (right-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
 -- own column; its hovers and clicks, each place by whose column it is in; closed again once its screenshots are taken
@@ -949,7 +957,7 @@ Step({ name = "Party panel",
         local f = Windows.partyPanel
         CheckFrame("Party panel", f)
         local n = 0
-        for _, col in ipairs(f.columns) do if col.guid and col.head.name:IsShown() then n = n + 1 end end
+        for _, col in ipairs(f.columns) do if col.guid and col.hd.name:IsShown() then n = n + 1 end end
         local want = 0
         for _ in Players.EachPlayer() do want = want + 1 end
         want = math.min(want, 5)
@@ -974,7 +982,7 @@ Step({ name = "Party panel",
         -- the columns in the order of the party frames (their Edit Mode Sort By), as the game says it this run
         local last, inOrder, known = -1, true, 0
         for _, col in ipairs(f.columns) do
-            local at = col.guid and col.head.name:IsShown() and Players.Get(col.guid, "game.frameOrder")
+            local at = col.guid and col.hd.name:IsShown() and Players.Get(col.guid, "game.frameOrder")
             if at then
                 known = known + 1
                 inOrder = inOrder and at > last
@@ -1313,6 +1321,25 @@ Step({ name = "Probes", limit = 5,
             if sp.id then withID = withID + 1 end
         end
         Probe("trainer spells kept with a spell ID", ("%d of %d"):format(withID, all))
+        -- 9 Dec 2026, header A: experience, the Hearthstone and mail as this client's game gives them (secret anywhere?
+        -- the names GetBindLocation gives, the Hearthstone's item ID), and the art the experience bar is drawn with
+        Probe("UnitXP, UnitXPMax, GetXPExhaustion", UnitXP and ("%s, %s, %s"):format(Answer(UnitXP("player")),
+              Answer(UnitXPMax and UnitXPMax("player")), Answer(GetXPExhaustion and GetXPExhaustion()) or "none") or nil)
+        Probe("IsPlayerAtEffectiveMaxLevel", IsPlayerAtEffectiveMaxLevel and Answer(IsPlayerAtEffectiveMaxLevel()) or "none")
+        Probe("GetBindLocation", GetBindLocation and Answer(GetBindLocation()) or nil)
+        local count = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(6948)
+        local start, duration
+        if C_Container and C_Container.GetItemCooldown then start, duration = C_Container.GetItemCooldown(6948) end
+        Probe("the Hearthstone (6948): in the bags, cooldown", ("%s, %s for %s s"):format(Answer(count) or "?",
+              Answer(start) or "?", Answer(duration) or "?"))
+        Probe("HasNewMail", HasNewMail and Answer(HasNewMail()) or nil)
+        local box = (Session.Setting("mailbox") or {})[Session.myGUID or ""]
+        Probe("the mailbox at your last visit", box and ("%d shown of %d"):format(box.shown, box.total) or "not opened yet")
+        local art = Windows.HeaderArt or {}
+        Probe("the experience bar's art", ("%s (%s)"):format(tostring(art.bar), art.barFound and "the game's bar"
+              or "not found: the drawn bar"))
+        Probe("header icons found", ("Hearthstone %s, envelope %s, map pin %s"):format(tostring(art.hearthFound),
+              tostring(art.mailFound), tostring(art.pinFound)))
     end })
 
 -- The run's first lines: what it ran on
@@ -1403,6 +1430,7 @@ local function NeedsMet(needs)
         return false
     end
     if needs == "character" then return run.characterOpen and true or false end
+    if needs == "mail" then return run.mailMet and true or false end
     return true
 end
 local function ScreenLines()

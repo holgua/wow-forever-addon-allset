@@ -1126,6 +1126,7 @@ function PR.DetailsTipStamp(tip, guid)
         return PR.RowFp(guid, "addons"), PR.requiredStamp
     end
     if type(tip) == "table" and tip.perf then return PR.RowFp(guid, tip.perf), nil end
+    if type(tip) == "table" and tip.head then return PR.HeaderTipStamp(tip, guid) end
     if tip == WEAPON_TIP then
         return PR.RowFp(guid, "weaponSkills"), PR.Get(guid, "game.level")
     end
@@ -1163,6 +1164,7 @@ function PR.DetailsTipKind(tip)
     if tip == READINESS_TIP then return "readiness" end
     if tip == REQUIRED_TIP then return "addons" end
     if type(tip) ~= "table" then return nil end
+    if tip.head then return tip.head end           -- "experience", "hearthstone", "mail" (Header.lua)
     if tip.perf then return "perf" end
     if tip.item == "bagList" then return "bags" end
     if tip.item == "foodList" then return "counts" end
@@ -1175,6 +1177,7 @@ end
 -- tooltips; the details panel when not given), for the click hints of the rows that open the bag and talent windows.
 function PR.DetailsTooltip(tip, guid, host)
     local T = GameTooltip
+    if type(tip) == "table" and tip.head then PR.HeaderTooltip(tip, guid); return end   -- header A's (Header.lua)
     if tip == REQUIRED_TIP then AddOnsTooltip(guid); return end
     if type(tip) == "table" and tip.perf then PERF.Tooltip(guid, tip); return end
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
@@ -1602,7 +1605,7 @@ local function Phrase(guid)
 end
 
 -- Everything the details panel shows for one player, or nil if they are not in the group any more
-local model = { groups = {} }
+local model = { groups = {}, head = {} }
 function PR.DetailsPanelModel(guid)
     if not (PR.HasPlayer(guid) and PR.Get(guid, "game.unit")) then return nil end
     Reuse()
@@ -1620,13 +1623,20 @@ function PR.DetailsPanelModel(guid)
     local offline = PR.State(guid) == "offline"
     model.offline = offline
     model.notice = offline and PR.OfflineText(guid) or nil
+    -- Header A (Header.lua): the level on the portrait, the class and phrase, the zone and the Hearthstone, the
+    -- experience bar and the envelope; the last three only from an online player's own AllSet
+    local head = PR.HeaderModel(guid, model.head, not offline)
+    model.head = head
+    head.name, head.offline, head.stateText = model.name, offline, nil
     if offline then
         model.sub2, model.sub3 = nil, nil
+        head.zone, head.phrase, head.phraseTip = nil, nil, nil
         g[1] = nil
     else
         model.sub2 = state.zone or "Location unknown"
         model.sub3 = Phrase(guid)
         model.sub3Tip = READINESS_TIP
+        head.zone, head.phrase, head.phraseTip = model.sub2, model.sub3, READINESS_TIP
         g[1], g[2], g[3], g[4], g[5], g[6], g[7] = SystemGroup(guid), TalentsGroup(guid), BagsGroup(guid),
                                                    ConsumablesGroup(guid), QuestsGroup(guid), EquipmentGroup(guid), nil
     end
@@ -1675,7 +1685,9 @@ PR.detailsPanel = f
 -- by one: no string is made.
 function PR.DetailsPanelStamp(guid)
     local _, minutes = PR.OfflineText(guid)          -- "Offline for 28 min" counts up while nothing else changes
-    return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, minutes or 0
+    -- and the Hearthstone's minutes count down (its icon turns plain when it is ready): both in one number
+    return PR.PlayerStamp(guid), PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp,
+           (minutes or 0) * 100000 + (PR.HearthMinutes(guid) or 99999)
 end
 
 -- Tell the watch what the windows show (Watch.lua, PR.Showing): the player, the talent and bag windows' rows, and

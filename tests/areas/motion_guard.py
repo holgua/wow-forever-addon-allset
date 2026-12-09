@@ -42,7 +42,7 @@ TREE = {
     "builders": {"PR.NewBar", "Text", "NewPlate", "NewLine", "Bar", "KeyHover", "Round", "Cell", "Doll", "DressFrame",
                  "NewTab", "NewNotice", "do"},
     "exempt": {
-        "f.sub3Hover.place": "the game's tooltip, placed above the window or beside it",
+        "PlaceAbove": "the game's tooltip, placed above the window or beside it (the header's hovers)",
         "TabEnter": "the game's tooltip's lines",
         "f.ShowFor": "where the window opens",
         "PR.TooltipOverlay": "a picture in the game's tooltip, drawn with it",
@@ -59,7 +59,12 @@ DETAILS = {
     },
     "factories": set(),
 }
-MOVING = {"PartyPanel.lua": PARTY, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS}
+HEADER = {                     # header A (9 Dec 2026): the details panel's and every party column's
+    "builders": {"PR.NewHeader", "Text"},
+    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines"},
+    "factories": set(),
+}
+MOVING = {"PartyPanel.lua": PARTY, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"
                  r"^[\w.:]+\(\s*\"(\w+)\",\s*function\s*\(|^(do)\s*$")

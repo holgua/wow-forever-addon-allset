@@ -310,6 +310,63 @@ function agree.slot(ctx, Fault)
     end
 end
 
+-- Header A's overlays (Holger, 9 Dec 2026, refine/more-player-state) against the header as drawn (ctx.head: the
+-- envelope, the experience bar's fill, rested stretch and colour, the Hearthstone's town and whether its icon is greyed)
+local function Plain0(s) return (s or ""):gsub(",", "") end
+-- Experience: "Maximum level" exactly when the bar is full and golden; else To level N one more than the portrait's
+-- level, its XP and the bar's fill agreeing within the rounding step; Rested "None" exactly when there is no stretch
+function agree.experience(ctx, Fault)
+    local h = ctx.head
+    if not (h and h.xp) then Fault("the overlay shows with no experience bar drawn"); return end
+    local maxLine = Find(ctx.lines, "Maximum level")
+    local golden = h.xpColor and h.xpColor[1] > 0.8 and h.xpColor[2] > 0.6
+    if (maxLine ~= nil) ~= (golden and h.xp >= 0.999 or false) then
+        Fault(maxLine and "says Maximum level, the bar isn't full and golden" or "the bar is full and golden, no Maximum level")
+    end
+    if maxLine then return end
+    for _, ln in ipairs(ctx.lines) do
+        local n = ln.left:match("^To level (%d+)$")
+        if n and tonumber(n) ~= (tonumber(h.level) or -1) + 1 then
+            Fault(("says %s, the portrait level %s"):format(ln.left, tostring(h.level)))
+        end
+    end
+    local _, rested = Find(ctx.lines, "Rested")
+    if not rested then Fault("no Rested line"); return end
+    local none = rested.right == "None"
+    local stretch = (h.stretch or 0) > (h.xp or 0) + 1e-6
+    if none == stretch then
+        Fault(none and "Rested None, the bar draws a rested stretch" or "a rested amount, the bar draws no stretch")
+    end
+end
+-- The Hearthstone: Set to the town drawn; Ready exactly when the icon is plain (not greyed)
+function agree.hearthstone(ctx, Fault)
+    local h = ctx.head
+    local _, set = Find(ctx.lines, "Set to")
+    if not (h and set) then return end
+    if h.town and set.right ~= h.town then Fault(("Set to %s, the header says %s"):format(set.right, h.town)) end
+    local _, cd = Find(ctx.lines, "Cooldown")
+    if not cd then Fault("no Cooldown line"); return end
+    if cd.right == "Ready" and h.hearthGrey then Fault("Ready, the icon is greyed") end
+    if (cd.right:find("min left") or cd.right == "Not in the bags") and not h.hearthGrey then
+        Fault(("%s, the icon is plain"):format(cd.right))
+    end
+    if cd.right ~= "Ready" and cd.right ~= "Unknown" and Tests.GradeOfColor(cd.rc) ~= "warn" then
+        Fault(("Cooldown %s isn't orange"):format(cd.right))
+    end
+end
+-- Mail: only while the envelope is drawn, and with a reason for it (unread mail, or a full inbox)
+function agree.mail(ctx, Fault)
+    local h = ctx.head
+    if not (h and h.mail) then Fault("the overlay shows with no envelope drawn"); return end
+    local unread = Find(ctx.lines, "Unread mail") ~= nil
+    local full = false
+    for _, ln in ipairs(ctx.lines) do if ln.left:find("^Inbox full") then full = true end end
+    if not (unread or full) then Fault("an envelope, the overlay says neither unread mail nor a full inbox") end
+    local _, at = Find(ctx.lines, "At the last mailbox visit")
+    if not at then Fault("no line for the last mailbox visit") end
+    if at and full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
+end
+
 -- The tooltip shown now against its window: ctx = { kind, lines (Places.TooltipLines), row (the row hovered, as drawn:
 -- key, text, color), rows (every row of the window, as drawn), fill, fillColor (a slot's bar), name (what to call it,
 -- else name) }. Returns how many

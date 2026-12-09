@@ -159,7 +159,7 @@ PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "p": "pawn", "n": "trainer", "d": "spells",
         "k": "weaponSkills", "1": "talents", "j": "quests", "z": "questList", "v": "framerate", "m": "maxima",
-        "y": "network"}
+        "y": "network", "E": "experience", "H": "hearthstone", "M": "mail"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
@@ -393,6 +393,19 @@ class World:
         for key, glob in (("fps", "FPS"), ("latency", "LATENCY")):
             if key in m:
                 g[glob] = lua.table_from(m[key]) if isinstance(m[key], list) else m[key]
+        # Experience, the Hearthstone and mail: xp (xp, max, rested) or "max"; bind (the town); hearth_cd (start,
+        # duration on the game's clock) or "secret"; no_hearthstone; new_mail; inbox (shown, total)
+        if "xp" in m:
+            g.XP = lua.table_from(list(m["xp"])) if not isinstance(m["xp"], str) else m["xp"]
+        g.XP_MISSING = m.get("no_xp", False)
+        if "bind" in m:
+            g.BIND = m["bind"]
+        if "hearth_cd" in m:
+            g.HEARTH_CD = lua.table_from(list(m["hearth_cd"])) if not isinstance(m["hearth_cd"], str) else m["hearth_cd"]
+        g.NO_HEARTHSTONE = m.get("no_hearthstone", False)
+        g.NEW_MAIL = m.get("new_mail", False)
+        if "inbox" in m:
+            g.INBOX = lua.table_from(list(m["inbox"]))
         if "cvars" in m:                    # the game's options as this client has them (the background cap)
             g.CVARS = lua.table_from(m["cvars"])
         g.FPS_MISSING = m.get("no_fps", False)
@@ -546,7 +559,9 @@ class World:
                               "fillW": c.fillW}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "tails": tails, "empties": empties, "textColors": tcolors,
-                "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text, "sub3": f.sub3.text, "titleColor": (f.title.r, f.title.g, f.title.b)}
+                "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text if f.sub2.shown else "",
+                "sub3": f.sub3.text if f.sub3.shown else "", "titleColor": (f.title.r, f.title.g, f.title.b),
+                "level": f.head.level.text, "head": head_drawn(f.head)}
 
     def hover(self, viewer, row, index):
         """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""
@@ -838,6 +853,16 @@ def party():
 
 
 LEAD = "Arin Lightbringer"
+
+
+def head_drawn(h):
+    """Header A as drawn (Header.lua, h.Drawn): the envelope, the experience bar's fill, rested stretch and colour, the
+    Hearthstone's town and whether its icon is greyed, the level"""
+    d = h.Drawn()
+    return {"mail": bool(d.mail), "xp": None if d.xp is None else round(d.xp, 3),
+            "stretch": None if d.stretch is None else round(d.stretch, 3),
+            "xpColor": tuple(round(x, 2) for x in d.xpColor.values()) if d.xpColor else None,
+            "town": d.town, "hearthGrey": d.hearthGrey, "level": d.level}
 
 
 def V(o, path):

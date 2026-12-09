@@ -19,13 +19,13 @@ g47 = w47.g(LEAD)
 o = click_minimap(w47, LEAD)
 dp = w47.details(LEAD)
 check(o is not None and dp is not None, "details: the minimap button opens your details panel")
-# The header of the game's character windows (Holger, 3 Dec 2026): the name in gold, "Level 21 Paladin" with the class
-# in its class colour, the location below; no Player category
+# The header of the game's character windows (Holger, 3 Dec 2026): the name in gold; header A (9 Dec 2026): the level
+# on the portrait's rim, the class in its class colour with the readiness phrase, the location below; no Player category
 check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.82, 0),
       "details: the name alone in gold: %r" % dp["title"])
-check(dp["sub1"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
+check(dp["level"] == "21" and dp["sub1"] == "|c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
       and dp["sub2"] == "Westfall" and dp["sub3"] == "|cffff4d4dNot ready, but trying|r",
-      "details: level and class, the location, then the readiness phrase on its own line in its colour (a "
+      "details: the level on the portrait, the class, the readiness phrase in its colour beside it, the location (a "
       "rule fails here: red): %r %r %r" % (dp["sub1"], dp["sub2"], dp["sub3"]))
 check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
@@ -523,8 +523,8 @@ g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 # 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait. Each
 # column: with AddOns on top (4 Dec 2026) this panel is taller than a 900 px screen has room for, and flows into two
 dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
-check(dpw.columns == 2 and dpw.w == 2 * 276 + 16 + 24 and dpw.title.w == dpw.w - 2 * 56,
-      "details: 300 px a column, the name centred between the portrait and the close button: %r"
+check(dpw.columns == 2 and dpw.w == 2 * 276 + 16 + 24 and dpw.title.w == dpw.w - 90,
+      "details: 300 px a column, the name between the portrait and the close button: %r"
       % ((dpw.columns, dpw.w, dpw.title.w),))
 check(dpw.scroll.template is False and dpw.h > dpw.content.h,
       "details: no scroll bar (Holger, 3 Dec 2026), the window as tall as its groups: %r" % ((dpw.h, dpw.content.h),))
@@ -1062,10 +1062,10 @@ check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
       and ww.clients[SOLO].eval("AllSetDetailsPanel.close == AllSetDetailsPanel.CloseButton and AllSetDetailsPanel.portrait "
                                 "== AllSetDetailsPanel.PortraitContainer.portrait")
       and wf.portrait.portraitUnit == "player"
-      and (wf.title.point, wf.title.y) == ("TOP", -5) and wd_["title"] == SOLO
+      and wf.title.point == "TOPLEFT" and wd_["title"] == SOLO
       and wf.Inset.point == "BOTTOMRIGHT",
-      "details: in the game's own window, the face in its portrait, the name in its title bar")
-check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent == AllSetDetailsPanel.titleLayer")
+      "details: in the game's own window, the face in its portrait, the name beside it")
+check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent.parent == AllSetDetailsPanel.titleLayer")
       and wf.titleLayer.level > wf.GetFrameLevel(wf),
       "details: the name on a layer above the template's title bar art, which covered it in game")
 dpf0_ = g47.AllSetDetailsPanel
@@ -1174,7 +1174,7 @@ check(d["groups"] == [] and not d["rows"] and not d["doll"],
 check(n is not None and n["text"] == "Offline for less than 1 min" and n["crestShown"] and n["desaturated"]
       and "ui-classes-circles" in str(n["crest"]).lower() and tuple(n["color"].values()) == (0.5, 0.5, 0.5),
       "details: offline, the class medallion greyed over the time offline: %r" % (n,))
-check(d["sub1"].startswith("Level ") and d["sub2"] == "" and d["sub3"] == "",
+check(d["level"].isdigit() and "Warrior" in d["sub1"] and d["sub2"] == "" and d["sub3"] == "",
       "details: offline, the level and class stay, no location: %r" % ((d["sub1"], d["sub2"]),))
 pf = gp.AllSetDetailsPanel
 check(pf.portrait.desaturated is True, "details: offline, the face greyed")
@@ -1972,8 +1972,8 @@ check(gr5.PR.Get(cira5, "game.zone") == "Elwynn Forest" and redraws5() == n5,
 # A level-up: read from the game on the next tick, shown
 wr5.members[1]["level"] = 21; wr5.sync_roster(frames=False)
 n5 = redraws5(); play(wr5, LEAD, 0.6)
-check(redraws5() > n5 and fr5.sub1.text.startswith("Level 21"),
-      "redraw on change: Borin's level-up shows within one tick: %r" % fr5.sub1.text)
+check(redraws5() > n5 and fr5.head.level.text == "21",
+      "redraw on change: Borin's level-up shows within one tick: %r" % fr5.head.level.text)
 # A row arriving: Borin's gear breaks, his AllSet sends the new equipment row
 before5 = wr5.details(LEAD)["rows"].get("Equipment/Condition")
 wr5.g("Borin Stonehand").DURABILITY[1] = wr5.clients["Borin Stonehand"].table_from([0, 100])
@@ -2292,8 +2292,8 @@ check(mid_rows == drawn_rows() and DP.MotionIdle(),
 
 # The header: Borin walks into another zone, his location flips (Flip-through), the font string holds the target
 dw.members[1]["map"] = "Elwynn Forest"; dw.sync_roster(frames=False)
-dframes(3, lambda: None, lambda: DM.Channel(DF, "sub2", "text") is not None)
-zch = DM.Channel(DF, "sub2", "text")
+dframes(3, lambda: None, lambda: DM.Channel(DF, "head zone", "text") is not None)
+zch = DM.Channel(DF, "head zone", "text")
 check(zch is not None and zch.mode == "flip" and DF.sub2.GetText(DF.sub2) == "Elwynn Forest",
       "details motion: the location flips to the new zone, the line already holding it (%r)" % DF.sub2.GetText(DF.sub2))
 dframes(2, lambda: None, lambda: DP.MotionIdle())

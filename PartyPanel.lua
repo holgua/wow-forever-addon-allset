@@ -129,8 +129,7 @@ f.cellLayer:SetFrameLevel(f.chains:GetFrameLevel() + 2)
 -- only the bands below it
 ---------------------------------------------------------------------------
 local BANDS = {
-    { id = "name", head = true }, { id = "level", head = true }, { id = "zone", head = true },
-    { id = "state", head = true, gapAfter = 6 },
+    { id = "head", head = true, gapAfter = 6 },        -- header A (Header.lua)
     { id = "system", key = "System", stripe = true }, { id = "talents", key = "Talents" },
     { id = "bags", key = "Bags", stripe = true },
     { id = "consumables", cat = "Consumables" },
@@ -235,10 +234,14 @@ local function Agree(self)
     for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c) end
     -- one check per player and tooltip: every column's rows have their own
     local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip) }
-    if self == col.head.state then
-        local text = self.text:GetText() or ""
-        ctx.row = { key = "", text = PR.PlainText(text), color = PR.TextColor(text, self.text:GetTextColor()) }
+    if self == col.hd.phraseHover then
+        local fs = col.hd.phrase
+        local text = fs:GetText() or ""
+        ctx.row = { key = "", text = PR.PlainText(text), color = PR.TextColor(text, fs:GetTextColor()) }
         ctx.name = (col.name or "a player") .. "'s Readiness"
+    elseif self.headName then              -- the envelope, the experience bar, the Hearthstone: the header as drawn
+        ctx.head = col.hd.Drawn()
+        ctx.name = (col.name or "a player") .. "'s " .. self.headName
     elseif self.slot then
         ctx.fill, ctx.fillColor = self.barFill, self.barColor
     else
@@ -370,7 +373,6 @@ local columns = {}             -- the columns shown, in the order of the party f
 f.columns = columns
 local function Who(col) return function() return (col.name or "a player") .. "'s " end end
 local QuestLine, ReleaseLine, OtherCell, ReleaseOther
-local HEAD = { "name", "level", "zone", "state" }
 local SECTIONS = { "turnedIn", "ready", "open" }
 local function NewColumn()
     local col = { rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {} },
@@ -382,15 +384,13 @@ local function NewColumn()
     local cf = col.frame
     local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
-    col.head = {}
-    for _, id in ipairs(HEAD) do
-        local c = Mark(TextCell(" " .. id, CELL_W, id == "name" and "GameFontNormal"
-                                  or id == "zone" and "GameFontDisable" or "GameFontHighlight", nil, cf))
-        col.head[id] = c
-    end
-    -- the readiness phrase centred on its column, its hover over its words alone
-    col.head.state.text:ClearAllPoints()
-    col.head.state.text:SetPoint("TOP", col.head.state, "TOP", 0, 0)
+    -- header A (Header.lua): its hovers are cells of the column, as every other
+    col.hd = PR.NewHeader(cf, "small", function(name)
+        local c = Mark(Cell(" " .. name, 10, 10, cf))
+        c.headName = name ~= "Readiness" and name or nil
+        return c
+    end)
+    col.head = { col.hd.phraseHover, col.hd.mailHover, col.hd.xpHover, col.hd.hearthHover }
     col.addons = Mark(BarCell("AddOns bar", 50, cf))
     col.fps = Mark(TextCell("Framerate", 50, nil, nil, cf))
     col.ms = Mark(TextCell("Network", 50, nil, nil, cf))
@@ -454,12 +454,7 @@ local function ApplyQuestY(q, y) q.drawY = y; ApplyQuestPlace(q) end
 -- A column at x as drawn: every widget of it follows
 local function ApplyColumnX(col, x)
     col.drawX = x
-    for _, id in ipairs(HEAD) do
-        if id ~= "state" then ApplyAt(col.head[id], id, x, 0, 0) end
-    end
-    local st = col.head.state
-    st:ClearAllPoints()
-    st:SetPoint("TOP", BAND.state.frame, "TOPLEFT", x + CELL_W / 2, 0)
+    ApplyAt(col.hd.frame, "head", x, 0, 0)
     ApplyAt(col.addons, "system", x, 0); ApplyAt(col.fps, "system", x, 57); ApplyAt(col.ms, "system", x, 113)
     ApplyAt(col.unspent, "talents", x, 0); ApplyAt(col.spells, "talents", x, 57); ApplyAt(col.weapons, "talents", x, 113)
     for k, t in ipairs(col.seps) do ApplyAt(t, k <= 2 and "system" or "talents", x, k % 2 == 1 and 54 or 110, 4) end
@@ -535,6 +530,13 @@ local function Snapshot(col, guid)
     col.gone = false
     col.name, col.class = m.name, m.class
     col.sub1, col.zone, col.phrase, col.phraseTip = m.sub1, m.sub2, m.sub3, m.sub3Tip
+    -- header A's model, copied (the details panel's is one pooled table)
+    local hm = col.headModel or {}
+    col.headModel = hm
+    for k in pairs(hm) do hm[k] = nil end
+    for k, v in pairs(m.head) do hm[k] = v end
+    hm.top, hm.barX, hm.barW = nil, nil, nil          -- the details panel's own places
+    col.unit = m.unit
     col.figureUnit, col.figureGear = m.figureUnit, m.figureGear
     local state = PR.State(guid)
     col.state = state
@@ -542,6 +544,10 @@ local function Snapshot(col, guid)
     elseif state == "missing" then col.stateText = "No AllSet"
     elseif state == "checking" then col.stateText = PR.ROW_STATUS.pending
     else col.stateText = nil end
+    if state ~= "installed" then                       -- no AllSet, offline, not known yet: none of the three
+        hm.xp, hm.hearth, hm.mail = nil, nil, nil
+    end
+    hm.zone, hm.stateText, hm.offline = col.zone, col.stateText, state == "offline"
     col.dollPass = nil
     for _, g in ipairs(m.groups) do
         for _, e in ipairs(g.rows) do
@@ -671,36 +677,24 @@ local function DrawColumn(col, now)
     local guid = col.guid
     for k in pairs(need) do need[k] = nil end
     local function Need(band, h) if h > (need[band] or 0) then need[band] = h end end
-    local hd = col.head
-    Say(hd.name.text, Key(col, "name"), col.name or "", "text", GOLD)
-    hd.name:SetHeight(H(hd.name.text)); hd.name:Show()          -- snap: the hover's height, not drawn
-    Need("name", H(hd.name.text))
-    Say(hd.level.text, Key(col, "level"), col.sub1 or "", "text")
-    hd.level:SetHeight(H(hd.level.text)); hd.level:Show()       -- snap: the hover's height, not drawn
-    Need("level", H(hd.level.text))
-    if col.zone then
-        Say(hd.zone.text, Key(col, "zone"), col.zone, "text")
-        hd.zone:SetHeight(H(hd.zone.text)); hd.zone:Show()      -- snap: the hover's height, not drawn
-        Need("zone", H(hd.zone.text))
-    else
-        hd.zone:Hide()
+    -- header A (Header.lua), through Motion: the level counts, the town flips, the bar glides
+    local hdr = col.hd
+    for _, c in ipairs(col.head) do c.guid = guid end
+    hdr.frame:Show()
+    Need("head", hdr.Draw(col.headModel, f, Key(col, "head "), CELL_W))
+    -- the face only when the player changes (the game draws it), the class icon without a unit; greyed offline
+    if col.portraitFor ~= guid then
+        col.portraitFor = guid
+        if col.unit and SetPortraitTexture then
+            hdr.portrait:SetTexCoord(0, 1, 0, 1)
+            SetPortraitTexture(hdr.portrait, col.unit)
+        else
+            local tc = CLASS_ICON_TCOORDS and col.class and CLASS_ICON_TCOORDS[col.class]
+            hdr.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+            if tc then hdr.portrait:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
+        end
     end
-    local st = hd.state
-    if col.stateText then
-        -- "Offline for 28 min" counts up every minute: it snaps (Motion.KINDS.offline)
-        Say(st.text, Key(col, "state"), col.stateText, col.state == "offline" and "offline" or "text", STATE_GREY)
-        st.tip, st.guid = nil, guid
-    else
-        Say(st.text, Key(col, "state"), col.phrase or "", "text", WHITE)
-        st.tip, st.guid = col.phrase and col.phraseTip or nil, guid
-    end
-    -- the phrase's hover on its words alone (the words it goes to)
-    local w = math.min(st.text:GetStringWidth() or 0, CELL_W)
-    st:SetWidth(CELL_W)                                         -- snap: the hover's width, not drawn
-    st:SetHeight(H(st.text))                                    -- snap: the hover's height, not drawn
-    st.hoverW = w
-    st:Show()
-    Need("state", H(st.text))
+    hdr.portrait:SetDesaturated(col.state == "offline")
 
     local content = not col.stateText
     local function Shown(c) if content then return true end; c:Hide(); return false end
@@ -938,11 +932,6 @@ local function Layout()
     Motion.To(f, "window", "w", w, "layout", ApplyWidth)
     Motion.To(f, "window", "h", h, "layout", ApplyHeight)
     f.height = TOP + h + PAD
-    -- the readiness phrase's hover over its words alone
-    for i = 1, nCols do
-        local st = columns[i].head.state
-        if st.hoverW then st:SetWidth(math.max(1, st.hoverW)) end   -- snap: the hover's width, not drawn
-    end
     -- the quest lines in their bands: a line whose band or place changed flies there
     for i = 1, nCols do
         for _, sec in ipairs(SECTIONS) do
@@ -1056,13 +1045,14 @@ end
 
 local function ColumnStamp(guid)
     local _, minutes = PR.OfflineText(guid)
-    return PR.PlayerStamp(guid) * 1000 + (minutes or 0)
+    -- the Hearthstone's minutes count down: its icon turns plain when it is ready
+    return (PR.PlayerStamp(guid) * 1000 + (minutes or 0)) * 10000 + math.min(9999, PR.HearthMinutes(guid) or 9999)
 end
 f.redraws, f.columnDraws = 0, 0
 local panel = {}
 -- Every cell of a column that takes the mouse
 local function EachCell(col, fn)
-    for _, c in pairs(col.head) do fn(c) end
+    for _, c in ipairs(col.head) do fn(c) end
     for _, c in ipairs(col.fixedCells) do fn(c) end
     fn(col.condition)
     for _, c in pairs(col.otherList.items) do fn(c) end
@@ -1080,7 +1070,9 @@ end
 -- A column released: hidden, its quest lines and Others released, its motion forgotten, back to the pool for the next
 -- player
 local function ReleaseColumn(col)
-    for _, c in pairs(col.head) do c:Hide() end
+    for _, c in ipairs(col.head) do c:Hide() end
+    col.hd.frame:Hide()
+    col.portraitFor = nil
     for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.condition,
                          col.doll }) do c:Hide() end
     for _, c in ipairs(col.food) do c:Hide() end
@@ -1274,7 +1266,7 @@ end)
 do
     local b = CreateFrame("Button", nil, f.cellLayer, BackdropTemplateMixin and "BackdropTemplate" or nil)
     b:SetSize(18, 18)
-    b:SetPoint("TOPLEFT", BAND.name.frame, "TOPLEFT", KEY_X - 2, -2)
+    b:SetPoint("TOPLEFT", BAND.head.frame, "TOPLEFT", KEY_X - 2, -2)
     if b.SetBackdrop then
         b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
         b:SetBackdropColor(0.06, 0.05, 0.04, 1)

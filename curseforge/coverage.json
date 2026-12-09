@@ -86,11 +86,29 @@
   "tooltip-buff-food": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-experience": {
+    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+  },
+  "tooltip-experience-max": {
+    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+  },
   "tooltip-framerate": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
   "tooltip-health-potions": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-hearthstone-cooldown": {
+    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+  },
+  "tooltip-hearthstone-ready": {
+    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+  },
+  "tooltip-mail-full": {
+    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+  },
+  "tooltip-mail-unread": {
+    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
   },
   "tooltip-minimap-button": {
     "skip": "the readiness tooltip the Readiness card shows, on the minimap button"

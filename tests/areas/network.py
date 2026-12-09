@@ -115,8 +115,8 @@ for n in c6.clients:
     c6.g(n).SECRET_UNITS = "names"
 c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.fire(CIRA, "GROUP_ROSTER_UPDATE"); c6.run(1)
 o = c6.open(LEAD, CIRA)
-check(o and o["name"] == CIRA and o["sub1"].startswith("Level 19 ") and o["sub2"] == "Stormwind City",
-      "encounter: secret names, levels and maps leave the known ones %r" % ((o["sub1"], o["sub2"]) if o else None,))
+check(o and o["name"] == CIRA and o["level"] == "19" and o["sub1"].startswith("|cff") and o["sub2"] == "Stormwind City",
+      "encounter: secret names, levels and maps leave the known ones %r" % ((o["level"], o["sub1"], o["sub2"]) if o else None,))
 turn_on(c6, CIRA, "BugSack"); c6.run(5)
 check(c6.look(LEAD, CIRA) == "installed", "encounter: Cira's row is whispered to the leader's name from her cache")
 for n in c6.clients:

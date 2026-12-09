@@ -210,6 +210,13 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "turned in, Ready to turn in and Open, joined from player to player: at a glance you see who lacks a quest or still "
     "has one to hand in, and a turn-in lights up as it happens. Point at a quest for where each player stands with "
     "it.</p>\n<h2>Asked to install AllSet by your group leader?</h2>")
+# Header A (9 Dec 2026): the level, the Hearthstone, mail and experience in the details panel's header
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "Its header says where the player is and, below it, how ready: \"Kind of ready\".",
+    "Its header says how ready the player is (\"Kind of ready\"), their level on the portrait, where they are "
+    "and where their Hearthstone is set (grey while it cools down), and an envelope when they have unread mail or a "
+    "full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the "
+    "details: experience to go, the Hearthstone's minutes left, the mail waiting.")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

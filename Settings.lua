@@ -127,6 +127,22 @@ function CHECK.turnins(v)
     return out
 end
 
+-- { [GUID] = { at, shown, total } }: the mailbox at each character's last visit (Mail.lua): how many mails it showed
+-- and how many it held; a visit without whole counts dropped
+function CHECK.mailbox(v)
+    if type(v) ~= "table" then return nil end
+    local out
+    for guid, m in pairs(v) do
+        if type(guid) == "string" and type(m) == "table" and Finite(m.at) and Finite(m.shown) and Finite(m.total)
+            and m.shown >= 0 and m.total >= m.shown and m.shown == math.floor(m.shown)
+            and m.total == math.floor(m.total) then
+            out = out or {}
+            out[guid] = { at = m.at, shown = m.shown, total = m.total }
+        end
+    end
+    return out
+end
+
 ---------------------------------------------------------------------------
 -- What AllSet saves. key: its name in its part of the file; default: a value or a function (read when asked, so it
 -- can come from the file that owns it); nil means none. The file that owns a setting's meaning hands over its default
@@ -151,6 +167,7 @@ PR.SETTINGS = {
                                                                             -- false: every change snaps
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
     { key = "turnedIn", part = "memory", kind = "turnins" },          -- the last quests turned in, by character GUID
+    { key = "mailbox", part = "memory", kind = "mailbox" },           -- the mailbox at the last visit, by character GUID
 }
 local BY_KEY = {}
 for _, def in ipairs(PR.SETTINGS) do BY_KEY[def.key] = def end

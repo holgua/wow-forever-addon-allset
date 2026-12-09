@@ -48,6 +48,8 @@ read_globals = {
     "SetTrainerServiceTypeFilter", "GetTrainerServiceIcon", "ExpandTrainerSkillLine", "CollapseTrainerSkillLine",
     "CharacterFrame", "CharacterWristSlot", "PaperDollFrame", "PaperDollItemsFrame", "ToggleCharacter", "Screenshot",
     "date", "GetBuildInfo", "GetPhysicalScreenSize", "debugprofilestop",
+    "UnitXP", "UnitXPMax", "GetXPExhaustion", "IsPlayerAtEffectiveMaxLevel", "GetMaxPlayerLevel", "GetBindLocation",
+    "GetItemCooldown", "GetItemCount", "HasNewMail", "GetInboxNumItems", "MainMenuExpBar",
 }
 
 -- Written by scripts/release_notes.py from CHANGELOG.md: one changelog line per Lua line

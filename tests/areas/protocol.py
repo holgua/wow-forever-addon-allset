@@ -39,7 +39,8 @@ check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
 check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "durability", "food", "maxima",
                                             "bagList", "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
-                                            "talents", "quests", "questList", "framerate", "network"},
+                                            "talents", "quests", "questList", "framerate", "network",
+                                            "experience", "hearthstone", "mail"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.look(LEAD, "Borin Stonehand") == "installed" and mismatches(w3a, LEAD) == [],
       "protocol 3: the leader holds every row after the check")
@@ -101,10 +102,14 @@ check(V(o, "Talents/Unspent talent points").startswith("Unknown"), "protocol 3: 
 check(re.search(r"Dax Ironfoot = [^;]*· secret value", w3c.sync(LEAD)) is not None,
       "protocol 3: and why, in the sync report: " + w3c.sync(LEAD))
 
-# W5. Room to grow: with 8 more items (the town and door checks to come), a hunter's longest answer still fits in one
-# message; with 30 more, nothing goes over 255 bytes and the leader still hears every fingerprint
+# W5. Room to grow: with 6 more items (the town and door checks to come; 8 until 9 Dec 2026, when experience,
+# the Hearthstone and mail took the room of two), a hunter's longest answer still fits in one message; with 30 more, nothing goes over 255 bytes and the leader still hears every fingerprint
+# Keys no item has (E, H and M are experience, hearthstone and mail since 9 Dec 2026; 1 the talent trees)
+EXTRA_KEYS = "ABCDFGIJKLNOPQRSTUVWXYZ0256789"
+
+
 def extra_items(w, names, n, inline):
-    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    letters = EXTRA_KEYS
     for name in names:
         w.clients[name].execute("""
             for i = 1, %d do
@@ -120,11 +125,11 @@ def extra_items(w, names, n, inline):
 w3d = World(pet_party(), version="0.104-alpha")
 w3d.clients[DAXW].execute("""
     for _, it in ipairs(PR.ITEMS) do if it.inline then it.read = function() return "unknown-secret" end end end""")
-extra_items(w3d, list(w3d.clients), 8, False)
+extra_items(w3d, list(w3d.clients), 6, False)
 w3d.check(LEAD)
 mine = [m for s_, m, _ in w3d.sent if s_ == DAXW and (is_answer(m) or is_kind(m, "F"))]
 check(len(mine) == 1 and is_answer(mine[0]) and len(mine[0]) <= 255,
-      "protocol 3: room for 8 more items: the longest answer is still one message (%r)" % [len(m) for m in mine])
+      "protocol 3: room for 6 more items: the longest answer is still one message (%r)" % [len(m) for m in mine])
 w3e = World(pet_party(), version="0.104-alpha")
 extra_items(w3e, list(w3e.clients), 30, False)
 try:
@@ -134,7 +139,7 @@ try:
 except Exception as e:
     ok3e = str(e)
 dax3 = w3e.guid(DAXW)
-heard = [n for n in ("extra" + c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123")
+heard = [n for n in ("extra" + c for c in EXTRA_KEYS[:30])
          if w3e.g(LEAD).PR.CacheEntry(dax3, n) and w3e.g(LEAD).PR.CacheEntry(dax3, n).heard]
 check(ok3e is True and all(len(m) <= 255 for _, m, _ in w3e.sent),
       "protocol 3: with 30 more items no message is over 255 bytes (%r)" % ok3e)
