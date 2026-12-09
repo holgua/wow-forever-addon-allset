@@ -45,6 +45,8 @@ Tests.SCREENS = {
     { name = "Party panel hover", mouse = "hover", step = "Party panel",
       visual = { "tooltip-party-quest", "tooltip-party-others" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
+    { name = "Party panel moving", step = "Party panel motion", visual = {} },
+    { name = "Party panel settled", step = "Party panel motion", visual = {} },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },

@@ -802,8 +802,9 @@ garbage = lua.execute(r"""
 local t = 5000.02
 collectgarbage("collect")
 collectgarbage("stop")
--- a collection shrinks Lua's stack, and the first frame after it grows it back (about 1 KB, once): counted from there
-t = t + 1 / 60; TICK(t)
+-- a collection shrinks Lua's stack, and the first frames after it grow it back (about 1.5 KB, once; since 9 Dec 2026,
+-- the party panel's motion loaded, in the second frame): counted from there
+for _ = 1, 3 do t = t + 1 / 60; TICK(t) end
 local before = collectgarbage("count")
 for i = 1, 600 do t = t + 1 / 60; TICK(t) end
 local kb = collectgarbage("count") - before

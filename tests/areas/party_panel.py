@@ -222,11 +222,13 @@ check(s[0]["condition"] in (0.3, 1) and any(c["addons"] == 0.3 for c in s[:3]),
       "dim: a green row dims: %r" % [c["addons"] for c in s[:3]])
 dim = g.AllSetPartyPanel.dim
 dim.sc.OnClick(dim, "LeftButton")
+play(w, LEAD, 1)                           # what dims or brightens fades there (0.4 s, Motion.KINDS.fade)
 s = snap(w, LEAD)
 check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["alpha"].values())
       and all(c["addons"] == 1 for c in s[:3]),
       "dim: off, every row and quest at full")
 dim.sc.OnClick(dim, "LeftButton")
+play(w, LEAD, 1)
 check(P.Setting("dimFine") is True and snap(w, LEAD)[0]["alpha"][135] == 0.3, "dim: on again")
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -516,6 +518,10 @@ def keyed_session(motion):
     play(kw, LEAD, 4)
     kg.SORT_BY = 0
     roster_update(kw); play(kw, LEAD, 2)
+    # Borin levels up, Cira goes offline and comes back (PR 3: the header's texts, a column emptied and filled again)
+    kw.members[1]["level"] = 21; kw.sync_roster(frames=False); play(kw, LEAD, 2)
+    kw.members[2]["online"] = False; roster_update(kw); play(kw, LEAD, 2)
+    kw.members[2]["online"] = True; roster_update(kw); play(kw, LEAD, 4)
     dax = kw.members[3]
     for _ in range(3):
         kw.members.pop(3); roster_update(kw); play(kw, LEAD, 2)
@@ -543,3 +549,185 @@ check(pic_on == pic_off and pic_on.count("\n") > 60,
       "motion on equals motion off: the same session draws the same party panel, widget by widget (%d widgets)"
       % (pic_on.count("\n") + 1),
       "\n".join(a + "  |  " + b for a, b in zip(pic_on.split("\n"), pic_off.split("\n")) if a != b)[:600])
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The party panel moves (value change animations, PR 3 of 4; architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp,
+# groups D, F, H, J and K): opening draws in place; a change glides, counts or flies, frame by frame never past its
+# target; whatever reads the panel reads the target; what goes takes no mouse; motion off snaps
+# ---------------------------------------------------------------------------------------------------------------------
+mw = World(quest_world())
+for n_ in mw.clients:
+    mw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+mw.check(LEAD); mw.settle(); mw.run(70)
+mg = mw.g(LEAD)
+MP, MF, M = mg.PR, mg.AllSetPartyPanel, mg.PR.Motion
+starts = M.starts
+MP.ShowPartyPanel()
+check(MP.MotionIdle() and M.starts == starts and MF.shown,
+      "motion: opening the party panel draws what it knows in place, nothing moves (%d started)" % (M.starts - starts))
+play(mw, LEAD, 6)
+MB, MC = mw.guid(BORIN), mw.guid(CIRA)
+
+
+def mcol(guid):
+    return next((c for c in MF.columns.values() if c.guid == guid), None)
+
+
+def frames(seconds, read, until=None):
+    """The panel frame by frame (1/60 s): read() after each frame; stops early once until() holds"""
+    out = []
+    for _ in range(int(seconds * 60)):
+        play(mw, LEAD, 1 / 60, step=1 / 60)
+        out.append(read())
+        if until and until():
+            break
+    return out
+
+
+def toward(vals, target):
+    """Never moving away from the target, never past it, landing on it"""
+    if not vals:
+        return False
+    first = vals[0]
+    up = target >= first
+    ok = all((b >= a - 1e-9) if up else (b <= a + 1e-9) for a, b in zip(vals, vals[1:]))
+    within = all((first - 1e-9 <= v <= target + 1e-9) if up else (target - 1e-9 <= v <= first + 1e-9) for v in vals)
+    return ok and within and abs(vals[-1] - target) < 1e-6
+
+
+# Borin's bags fill: the bar glides there over about 0.65 s, its words already say the new numbers (readers see the
+# target), frame by frame it only moves toward it
+bc = mcol(MB)
+bar = bc.bags.bar
+bkey = bc.kc["Bags"]
+before_text = bar.text.GetText(bar.text)
+gbm = mw.g(BORIN)
+gbm.BAGS[0].free = gbm.BAGS[0].free - 6; mw.fire(BORIN, "BAG_UPDATE_DELAYED")
+frames(3, lambda: None, lambda: M.Channel(MF, bkey, "fill") is not None)
+ch = M.Channel(MF, bkey, "fill")
+mid_text = bar.text.GetText(bar.text)
+check(ch is not None and mid_text != before_text and mid_text == M.Target(MF, bkey, "text"),
+      "motion: Borin's Bags bar glides to its new fill; its words already say the target (%r -> %r)"
+      % (before_text, mid_text))
+mx = bar.max if hasattr(bar, "max") else None
+fills = frames(1.2, lambda: M.Channel(MF, bkey, "fill") and M.Channel(MF, bkey, "fill").p0 is not None
+               and bar.value or bar.value, lambda: M.Channel(MF, bkey, "fill") is None)
+target_fill = M.Target(MF, bkey, "fill")
+check(len(fills) <= 0.75 * 60 and M.Channel(MF, bkey, "fill") is None,
+      "motion: the bar lands within 0.65 s and a frame (%d frames)" % len(fills))
+_, total_ = bar.GetMinMaxValues(bar)
+check(toward(fills, target_fill * total_),
+      "motion: frame by frame the bar's fill only moves toward its target, never past it, and lands on it: %r"
+      % [round(v, 2) for v in fills[:6]])
+# what a tooltip check reads of the cell mid-way: the target (DrawnCell reads the words, which hold the target)
+gbm.BAGS[0].free = gbm.BAGS[0].free + 3; mw.fire(BORIN, "BAG_UPDATE_DELAYED")
+frames(3, lambda: None, lambda: M.Channel(MF, bkey, "fill") is not None)
+check(M.Channel(MF, bkey, "fill") is not None and bar.text.GetText(bar.text) == M.Target(MF, bkey, "text")
+      and bar.text.GetText(bar.text) == bc.rows.Bags.text,
+      "readers: mid-glide the bar's words are what the model says, not a number on the way: %r"
+      % bar.text.GetText(bar.text))
+# its words count (Counter): only the numbers differ, "7 / 16 free" to "10 / 16 free"
+check(M.Channel(MF, bkey, "text") is not None and M.Channel(MF, bkey, "text").mode == "count",
+      "motion: the Bags bar's words count to the new numbers (Counter)")
+frames(1.5, lambda: None, lambda: MP.MotionIdle())
+check(MP.MotionIdle() and (mg.rawget(bar.text, "alpha") or 1) == 1 and bar.text.GetText(bar.text) == bc.rows.Bags.text,
+      "motion: the count lands: the bar's own words shown again, nothing left moving")
+
+# Borin levels up: the level line carries the class colour as a colour code, which Motion doesn't take apart: it snaps
+# to "Level 21 Warrior" (Motion.lua: a text with colour codes snaps)
+lvl = bc.head.level.text
+lkey = bc.kc["level"]
+mw.members[1]["level"] = 21; mw.sync_roster(frames=False)
+frames(3, lambda: None, lambda: lvl.GetText(lvl).startswith("Level 21"))
+check(lvl.GetText(lvl).startswith("Level 21") and M.Channel(MF, lkey, "text") is None,
+      "motion: a level-up's header line (a class colour code in it) snaps: %r" % lvl.GetText(lvl))
+
+# Cira turns in quest 65: its line (keyed by quest ID) flies from Ready to turn in to Recently turned in, frame by frame
+# toward its new place, the chains drawn on every frame from where the lines are; the gold light still on it
+cc = mcol(MC)
+q65 = next(q for q in cc.lines["ready"].values() if q.quest == 65)
+y0 = q65.drawY
+gcm = mw.g(CIRA)
+clm = mw.clients[CIRA]
+gcm.QUESTS = clm.table_from([clm.table_from({"id": q, "level": lv, "ready": r})
+                             for q, lv, r in ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False))])
+mw.fire(CIRA, "QUEST_TURNED_IN", 65, 500, 0); mw.fire(CIRA, "QUEST_REMOVED", 65)
+frames(3, lambda: None, lambda: M.Channel(MF, q65.motionKey, "y") is not None)
+check(M.Channel(MF, q65.motionKey, "y") is not None and any(q.quest == 65 for q in cc.lines["turnedIn"].values()),
+      "motion: Cira's turn-in flies her quest line to Recently turned in (the same line)")
+ty = M.Target(MF, q65.motionKey, "y")
+ys = frames(1.2, lambda: q65.drawY, lambda: M.Channel(MF, q65.motionKey, "y") is None)
+check(ty != y0 and toward([y0] + ys, ty),
+      "motion: frame by frame the line only moves toward its new place and lands there (%.0f -> %.0f, %d frames)"
+      % (y0, ty, len(ys)))
+check(q65.glow.shown, "motion: the moved quest's gold light stays (Holger: the existing glow stays)")
+
+# Borin goes offline: "Offline for 0 min" snaps (offline minutes count up every minute)
+mw.members[1]["online"] = False; roster_update(mw)
+frames(3, lambda: None, lambda: (bc.head.state.text.GetText(bc.head.state.text) or "").startswith("Offline"))
+check((bc.head.state.text.GetText(bc.head.state.text) or "").startswith("Offline")
+      and M.Channel(MF, bc.kc["state"], "text") is None,
+      "motion: \"Offline for 0 min\" snaps, no flip: %r" % bc.head.state.text.GetText(bc.head.state.text))
+mw.members[1]["online"] = True; roster_update(mw)
+play(mw, LEAD, 4)
+
+# Dax leaves: his column empties in its place (fades out, takes no mouse), then is released and the columns right of it
+# glide left as the window narrows; he joins again: his column fades in from nothing as the others make room
+MD = mw.members[3]["guid"]
+dax = mw.members[3]
+dc_ = mcol(MD)
+ec_ = mcol(mw.guid(ELI))
+ex0, w0 = ec_.x, MF.w
+mw.members.pop(3); roster_update(mw)
+frames(3, lambda: None, lambda: dc_.leaving)
+alpha = mg.rawget(dc_.frame, "alpha")
+check(dc_.leaving and not any(c.guid for c in dc_.head.values()) and ec_.x == ex0,
+      "motion: a player who leaves: his column empties in its place and takes no mouse, the others stay until it "
+      "is gone")
+alphas = frames(1, lambda: mg.rawget(dc_.frame, "alpha") if mg.rawget(dc_.frame, "alpha") is not None else 1,
+                lambda: dc_.guid is None)
+check(dc_.guid is None and toward([v for v in alphas if v is not None], alphas[-1]) and min(alphas) < 0.5,
+      "motion: it fades out, then is released (%d frames)" % len(alphas))
+xs = frames(1.2, lambda: ec_.drawX, lambda: M.Channel(MF, ec_.kc["x"], "x") is None and MP.MotionIdle())
+check(ec_.x < ex0 and toward([ex0] + xs, ec_.x) and MF.w < w0,
+      "motion: then Eli's column glides left into its place and the window narrows (%.0f -> %.0f)" % (ex0, ec_.x))
+mw.members.insert(3, dax); roster_update(mw)
+frames(3, lambda: None, lambda: mcol(MD) is not None)
+dn = mcol(MD)
+fa = frames(1, lambda: mg.rawget(dn.frame, "alpha") if mg.rawget(dn.frame, "alpha") is not None else 1,
+            lambda: MP.MotionIdle())
+check(dn is not None and fa and fa[0] < 0.5 and fa[-1] == 1 and toward(fa, 1),
+      "motion: a player who joins: his column fades in from nothing (%r)" % [round(a, 2) for a in fa[:4]])
+
+# A quest line that goes: fades out where it was and takes no mouse (Cira abandons 153)
+q153 = next(q for q in cc.lines["ready"].values() if q.quest == 153)
+gcm.QUESTS = clm.table_from([clm.table_from({"id": q, "level": lv, "ready": r})
+                             for q, lv, r in ((135, 18, False), (103, 19, False), (9, 14, False))])
+mw.fire(CIRA, "QUEST_REMOVED", 153)
+frames(3, lambda: None, lambda: q153.leaving)
+check(q153.leaving and q153.shown and q153.guid is None and not any(q.quest == 153 for s_ in cc.lines.values()
+                                                                    for q in s_.values()),
+      "motion: an abandoned quest's line fades out where it was, takes no mouse, and is no longer one of the lines")
+frames(1.5, lambda: None, lambda: not q153.shown)
+check(not q153.shown, "motion: then it is released (hidden, back to the pool)")
+
+# Closed mid-way: everything lands at once
+gbm.BAGS[0].free = gbm.BAGS[0].free - 2; mw.fire(BORIN, "BAG_UPDATE_DELAYED")
+frames(3, lambda: None, lambda: M.Channel(MF, bkey, "fill") is not None)
+moving_ = M.Channel(MF, bkey, "fill") is not None
+MP.HidePartyPanel()
+check(moving_ and M.Channel(MF, bkey, "fill") is None and abs(bar.value - M.Target(MF, bkey, "fill") * total_) < 1e-6,
+      "motion: closing the panel mid-glide lands everything on its target")
+
+# Motion off: the same change snaps, through the same code
+MP.SetSetting("motion", False)
+MP.ShowPartyPanel(); play(mw, LEAD, 2)
+starts = M.starts
+was_ = bar.text.GetText(bar.text)
+gbm.BAGS[0].free = gbm.BAGS[0].free + 2; mw.fire(BORIN, "BAG_UPDATE_DELAYED")
+play(mw, LEAD, 4, step=1 / 30)
+check(bar.text.GetText(bar.text) != was_ and M.starts == starts and MP.MotionIdle()
+      and abs(bar.value - M.Target(MF, bkey, "fill") * total_) < 1e-6,
+      "motion off: a change snaps, nothing starts (%d started): %r -> %r" % (M.starts - starts, was_,
+                                                                          bar.text.GetText(bar.text)))
+MP.SetSetting("motion", True)

@@ -127,17 +127,46 @@ local function Tail(b, part, total, tail, solid)
     b.tail:SetColorTexture(solid[1], solid[2], solid[3])
     b.tail:Show()
 end
--- What a bar shows: text on it, part of total filled in color ({ r, g, b }), and an optional tail
-function PR.PaintBar(b, text, part, total, color, tail, tailColor)
+-- What Motion draws on a moving bar (owner and key given to PR.PaintBar): its fill as a share of the track, and its
+-- colour, a part at a time; the empty shade only once the fill drawn is 0
+local function ApplyBarColor(b)
+    local c = b.drawnColor
+    b:SetStatusBarColor(c[1], c[2], c[3])
+    b.empty:SetColorTexture(c[1] * 0.45, c[2] * 0.45, c[3] * 0.45)
+end
+local function ApplyFill(b, v)
+    b.drawnFill = v
+    b:SetValue(v * b.total)
+    b.empty:SetShown(v <= 0 and not b.tailPart)
+end
+local function ApplyRed(b, v) b.drawnColor[1] = v; ApplyBarColor(b) end
+local function ApplyGreen(b, v) b.drawnColor[2] = v; ApplyBarColor(b) end
+local function ApplyBlue(b, v) b.drawnColor[3] = v; ApplyBarColor(b) end
+-- What a bar shows: text on it, part of total filled in color ({ r, g, b }), and an optional tail. With owner and key
+-- (a window that moves, Motion.lua): the fill glides (kind bar, as a share of the track, so a new total moves it too),
+-- the colour glides (kind color), the text counts or flips (kind text); without, all at once. The tail snaps.
+function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key)
     total = math.max(1, total)
     b:SetMinMaxValues(0, total)
-    b:SetValue(part)
-    b:SetStatusBarColor(color[1], color[2], color[3])
-    b.empty:SetShown(part <= 0 and not (tail and tail > 0))
-    b.empty:SetColorTexture(color[1] * 0.45, color[2] * 0.45, color[3] * 0.45)
     b.wantColor = color             -- the colour it should be drawn in (read through the interface)
     Tail(b, part, total, tail, tailColor)
-    b.text:SetText(text)
+    if not owner then
+        b:SetValue(part)
+        b:SetStatusBarColor(color[1], color[2], color[3])
+        b.empty:SetShown(part <= 0 and not (tail and tail > 0))
+        b.empty:SetColorTexture(color[1] * 0.45, color[2] * 0.45, color[3] * 0.45)
+        b.text:SetText(text)
+        return
+    end
+    b.total = total
+    if b.drawnFill then b:SetValue(b.drawnFill * total) end     -- the fill as drawn, on the new scale
+    b.drawnColor = b.drawnColor or { color[1], color[2], color[3] }
+    local M = PR.Motion
+    M.To(owner, key, "fill", math.max(0, math.min(part, total)) / total, "bar", ApplyFill, b)
+    M.To(owner, key, "red", color[1], "color", ApplyRed, b)
+    M.To(owner, key, "green", color[2], "color", ApplyGreen, b)
+    M.To(owner, key, "blue", color[3], "color", ApplyBlue, b)
+    M.Text(owner, key, b.text, text, "text")
 end
 
 local PAD = 12
