@@ -1,5 +1,5 @@
 -- Layer: cache
--- AllSet: the cache. Every value the panels, chat lines and rules use is read from here,
+-- AllSet: the cache. Every value the panels, badges and rules use is read from here,
 -- for every player in the group, yourself included. Nothing else holds a value the UI shows.
 --
 --   PR.players[guid][key] = entry
@@ -46,7 +46,6 @@ PR.KEYS = {
     ["allset.protocol"] = "RowSync.lua",      -- 3 | "older" | "newer"
     ["allset.heardAt"] = "Comm.lua",        -- the last message heard from their AllSet
     ["check.at"] = "Core.lua", ["check.answer"] = "Core.lua", ["check.badgeSince"] = "Core.lua",
-    ["check.watch"] = "Core.lua",
 }
 
 PR.players = {}             -- [guid] = { [key] = entry }: only the current group

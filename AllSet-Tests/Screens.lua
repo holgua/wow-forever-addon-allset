@@ -45,7 +45,6 @@ Tests.SCREENS = {
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },
     { name = "Changelog window, every change", step = "Changelog every change", visual = { "changelog-every-change" } },
-    { name = "Chat", step = "Chat line", needs = "party", visual = {} },
 }
 
 -- The screens of tests/visual.py the self test leaves out, and why

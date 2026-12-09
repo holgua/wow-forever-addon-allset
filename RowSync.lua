@@ -260,22 +260,9 @@ function PR.ForgetShared(guid)
     if PR.Peek(guid, "allset.protocol") then PR.Put(guid, "allset.protocol", nil, "local") end
 end
 
--- Whether a hello or F message announces a row the player changed (a reload, an add-on turned on) that isn't a
--- frequent item (bags change with every loot, durability with every death) or a heartbeat item (framerate and network
--- change with every update). Writes nothing.
-local function AnnouncesChange(guid, fps)
-    if not PR.hasChecked or type(fps) ~= "table" then return false end
-    for name, fp in pairs(fps) do
-        local e, item = PR.Peek(guid, name), PR.ITEM_BY_NAME[name]
-        if e and e.fp and e.fp ~= fp and not (item and (item.frequent or item.beat)) then return true end
-    end
-    return false
-end
-
 -- A player announced their fingerprints ("older" or "newer": their AllSet speaks an older or a newer protocol than
 -- this one, so their fingerprints can't be read).
--- announce: a hello or F message, sent by the player on their own, not an answer to a check: a row they changed gets
--- a chat line once it is here (Core.lua, PR.WatchForChange, told before anything is stored).
+-- announce: a hello or F message, sent by the player on their own, not an answer to a check.
 -- partial: an F message, which names only the items that changed (protocol 3): the others stay as they were.
 -- hello: the player's AllSet just started or came out of a loading screen, so it missed whatever was sent meanwhile,
 -- our asks too: rows still missing are asked for again.
@@ -286,7 +273,6 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
         PR.Call("Changed")
         return
     end
-    if announce and AnnouncesChange(guid, fps) then PR.Call("WatchForChange", guid) end
     PR.Put(guid, "allset.protocol", PR.PROTOCOL, "network")
     local arrived, pushed = false, nil
     for _, item in ipairs(PR.ITEMS) do
@@ -316,8 +302,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
             if r and not (r.coveredAt and GetTime() - r.coveredAt < ASK_AGAIN) then r.askedFp = nil end
             -- An inline item's value came with the fingerprints: it is its own row, nothing to ask for. Kept,
             -- like every row, only on a client that shows something. A heartbeat item's new value (framerate,
-            -- network) judges nothing, so it isn't the row a chat line waits for (PR.OnRowArrived): with a reload's
-            -- hello it would take that line's turn before the add-ons row came.
+            -- network) is no row that arrived (PR.OnRowArrived).
             if fp and item.inline and PR.hasChecked and PutRow(guid, item, fp, fp, "network")
                and not item.beat then
                 arrived = true

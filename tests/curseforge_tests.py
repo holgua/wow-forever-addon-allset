@@ -159,8 +159,8 @@ _same["descriptionHtml"] = LIVE_HTML.replace(
     "laid out like the character window. Its header says where the player is and, below it, how ready: \"Kind of "
     "ready\". Point at that phrase for the score, what makes them not ready, then the rows to improve, each as the panel shows it (\"Buff food 0 left\"), and a line on what Readiness means. Tabs down its side switch to each player in your group; point at one for that player's readiness. Point at the minimap button for the same hover on your own readiness.").replace(
     "<li>Works with any group frames, the game's own or ElvUI and similar: AllSet talks to you in chat and in its own panel.</li>",
-    "<li>The badges show on the game's own group frames. With ElvUI and similar frames, <code>/allset</code> and the panel "
-    "tell you the same.</li>").replace(
+    "<li>The badges show on the game's own group frames. With ElvUI and similar frames, the panel's tabs tell you the "
+    "same.</li>").replace(
     "<li>an equipped item is close to breaking (below 30% durability)</li>",
     "<li>their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows "
     "(empty slots count from level 10), or a single item is worn into the red, or a slot they could fill is empty</li>").replace(
@@ -190,6 +190,17 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "for every player in your party, and keeps it current. It works the same for a leveling group or a dungeon run.").replace(
     "<h2>Good to know</h2>\n<ul>\n",
     "<h2>Good to know</h2>\n<ul>\n<li>Made for parties of up to five players. Raids aren't supported for now.</li>\n")
+# No chat lines (9 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "<li><strong>Who:</strong> type <code>/allset</code> and one chat line names everyone who isn't ready.</li>",
+    "<li><strong>Who:</strong> point at a player's badge on the group frames, or at their tab on the details panel, for "
+    "how ready they are.</li>").replace(
+    "<p>Type <code>/allset</code> before you head out or pull. One line in your chat, only you see it, sums up the group: "
+    "who isn't ready and why, who doesn't have AllSet yet and who is offline.</p>\n", "").replace(
+    "AllSet never posts in chat unless you click <strong>[Post to group]</strong>.</p>", "AllSet never posts in chat.</p>").replace(
+    "<p>Someone still missing it? <code>/allset</code> names them in chat, and <strong>[Post to group]</strong> tells them "
+    "where to get it.</p>", "<p>Someone still missing it? Their badge stays grey.</p>").replace(
+    "<td>Check the group now and sum it up in chat</td>", "<td>Check the group now</td>")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",
@@ -233,7 +244,7 @@ check(_p and "not a version" in _p[0], "curseforge: a version that isn't one (1.
 _p, _n = cp.ready("157-beta")
 check(_p and "not a version" in _p[0], "curseforge: a beta is refused (Holger, 8 Dec 2026: no more betas)")
 _p, _n = cp.ready("99999", live={"files": []}, download=True, fetch=lambda u: _zip("## Version: 99999\n"),
-                  gallery=[{"file": "images/no-such.png", "card": {"shot": "Chat"}}])
+                  gallery=[{"file": "images/no-such.png", "card": {"shot": "Talent window"}}])
 check(any("no tag" in p for p in _p) and any("CHANGELOG" in p for p in _p) and "CurseForge file type: release" in _n
       and "On CurseForge now: no file" in _n
       and any(n.startswith("Media: images/no-such.png is out of date: not made yet") for n in _n),
@@ -257,7 +268,7 @@ with tempfile.TemporaryDirectory() as _d:
           {"file": "images/b.png", "madeFrom": "173-alpha", "card": {"shot": "Bag window"}},
           {"file": "images/c.png", "madeFrom": "9999-alpha", "card": {"shot": "Talent window"}},
           {"file": "images/d.png", "card": {"shot": "Bag window"}},
-          {"file": "images/e.png", "card": {"shot": "Chat"}}]
+          {"file": "images/e.png", "card": {"shot": "Talent window"}}]
     _s = dict(cp.stale_media(_g, "174-alpha", _changed, cf=_d))
     check(sorted(_s) == ["images/a.png", "images/c.png", "images/d.png", "images/e.png"]
           and "its screen changed since (1 files, such as tests/visual/golden/party-details-own.png)" in _s["images/a.png"]
@@ -271,13 +282,12 @@ with tempfile.TemporaryDirectory() as _d:
           "curseforge: with no card out of date, ready says so: %s" % _n)
 _git = cp.git
 cp.git = lambda *a: "abc" if a[0] == "rev-parse" else (
-    "Chat.lua\nMedia/badge.tga\ntests/visual/golden/party-details-own.png\ntests/visual/golden/party-group-frames.png\n")
-_dp, _bw, _ch, _all = (cp.changed_ui("173-alpha", "174-alpha", s) for s in ("Details panel", "Bag window", "Chat", None))
+    "Media/badge.tga\ntests/visual/golden/party-details-own.png\ntests/visual/golden/party-group-frames.png\n")
+_dp, _bw, _gf, _all = (cp.changed_ui("173-alpha", "174-alpha", s) for s in ("Details panel", "Bag window", "Group frames", None))
 cp.git = _git
 check(_dp == ["Media/badge.tga", "tests/visual/golden/party-details-own.png"] and _bw == ["Media/badge.tga"]
-      and _ch == ["Chat.lua", "Media/badge.tga"] and len(_all) == 4,
-      "curseforge: a screen's changes are only the files that draw it and Media (the group frames are on no card): "
-      "%s %s %s" % (_dp, _bw, _ch))
+      and _gf == ["Media/badge.tga", "tests/visual/golden/party-group-frames.png"] and len(_all) == 3,
+      "curseforge: a screen's changes are only the files that draw it and Media: %s %s %s" % (_dp, _bw, _gf))
 _p = cp.problems(PAGE, [dict(g, madeFrom="yesterday") if g.get("card") else g for g in GALLERY], DESCRIPTION,
                  pkgmeta=PKGMETA)
 check(any("madeFrom must name the version" in p for p in _p) and any("'yesterday' is not a version" in p for p in _p),
@@ -315,8 +325,8 @@ with tempfile.TemporaryDirectory() as _d:
           and [m[0] for m in _missing] == [g["file"] for g in GALLERY if g.get("card") and g["file"] != "images/03-why.png"]
           and "in a group" in _missing[0][1],
           "curseforge: cards are made for the screens the run holds; the others are named with what to do: %s" % _missing)
-    _todo, _missing = cc.plan(GALLERY, {}, {"Chat": _shot}, only=["images/02-who.png"])
-    check([g["file"] for g, _ in _todo] == ["images/02-who.png"] and _missing == [],
+    _todo, _missing = cc.plan(GALLERY, {}, {"Talent window": _shot}, only=["images/04-talents.png"])
+    check([g["file"] for g, _ in _todo] == ["images/04-talents.png"] and _missing == [],
           "curseforge: a screenshot given by hand makes its card; --only leaves the others alone")
 
 # --- Player names on the cards (Holger, 8 Dec 2026: marker stripes, invented fun names picked to fit) --------------
@@ -377,17 +387,17 @@ check(cc.shown_size((1440, 380)) == (0.5, (720, 190)) and cc.shown_size((300, 20
 with tempfile.TemporaryDirectory() as _d:
     _shot = os.path.join(_d, "s.png")
     open(_shot, "wb").close()
-    _t, _m = cc.plan(GALLERY, {"Chat": _shot}, {}, only=["images/02-who.png"],
-                     marks={"Chat": {"names": [], "saved": True, "unplaced": ["Borin Stonehand"]}})
+    _t, _m = cc.plan(GALLERY, {"Talent window": _shot}, {}, only=["images/04-talents.png"],
+                     marks={"Talent window": {"names": [], "saved": True, "unplaced": ["Borin Stonehand"]}})
     check(_t == [] and "couldn't place: Borin Stonehand" in _m[0][1],
           "curseforge: a screen with a name the self test couldn't place makes no card: %s" % _m)
-    _t, _m = cc.plan(GALLERY, {"Chat": _shot}, {}, only=["images/02-who.png"],
-                     marks={"Chat": {"names": [], "saved": False, "unplaced": []}})
+    _t, _m = cc.plan(GALLERY, {"Talent window": _shot}, {}, only=["images/04-talents.png"],
+                     marks={"Talent window": {"names": [], "saved": False, "unplaced": []}})
     check(_t == [] and "saved no name places" in _m[0][1],
           "curseforge: a run from before the name places makes no card: %s" % _m)
-    _who = next(g for g in GALLERY if g["file"] == "images/02-who.png")
+    _who = next(g for g in GALLERY if g["file"] == "images/04-talents.png")
     _bad = next(g for g in GALLERY if g["file"] == "images/07-badges.png")
-    _mk = {"Chat": {"saved": True, "unplaced": [], "names": [
+    _mk = {"Talent window": {"saved": True, "unplaced": [], "names": [
                {"guid": "G1", "role": "TANK", "who": "Borin Stonehand", "kind": "whole", "box": (10, 10, 150, 30), "size": 14},
                {"guid": "G2", "role": "HEALER", "who": "Cira Dawnwhisper", "kind": "first", "box": (300, 40, 360, 60), "size": 14},
                {"guid": "G2", "role": "HEALER", "who": "Cira Dawnwhisper", "kind": "last", "box": (4, 64, 120, 84), "size": 14}]},
@@ -396,8 +406,8 @@ with tempfile.TemporaryDirectory() as _d:
                {"guid": "G2", "role": "HEALER", "who": "Cira", "kind": "first", "box": (30, 50, 70, 65), "size": 10}]}}
     _jobs = cc.card_jobs([(_who, _shot), (_bad, _shot)], _mk, _adv, sizes={_shot: (800, 300)})
     _st = {g["file"]: st for g, _, _, st, _ in _jobs}
-    _one = {s["key"]: s["text"] for s in _st["images/02-who.png"] if s["key"] == "G1"}["G1"]
-    _g2 = [s["text"] for s in _st["images/02-who.png"] if s["key"] == "G2"]
+    _one = {s["key"]: s["text"] for s in _st["images/04-talents.png"] if s["key"] == "G1"}["G1"]
+    _g2 = [s["text"] for s in _st["images/04-talents.png"] if s["key"] == "G2"]
     _bt = {s["key"]: s["text"] for s in _st["images/07-badges.png"]}
     check(len(_g2) == 2 and _bt["G2"] == _g2[0] and (_bt["G1"] == _one or (_bt["G1"].endswith("...")
                                                                             and _one.startswith(_bt["G1"][:-3]))),
@@ -406,7 +416,7 @@ with tempfile.TemporaryDirectory() as _d:
     check(all(s["text"] not in ("Borin Stonehand", "Cira Dawnwhisper", "Cira") for st in _st.values() for s in st),
           "curseforge: no stripe says a real name")
     _k = cc.shown_size((800, 300))[0]
-    check(_st["images/02-who.png"][0]["box"] == tuple(v * _k for v in (10, 10, 150, 30))
+    check(_st["images/04-talents.png"][0]["box"] == tuple(v * _k for v in (10, 10, 150, 30))
           and {sz for _, _, _, _, sz in _jobs} == {round(14 * _k), round(10 * _k)},
           "curseforge: the stripes sit on the names as the screenshot is shown, one font size per card from its names")
     _ox, _oy = cc.shot_origin(cc.shown_size((800, 300))[1])
@@ -418,7 +428,7 @@ with tempfile.TemporaryDirectory() as _d:
           and _hs[3]["box"] == (50, 100, 130, 120) and _hs[4]["key"] == "hide:Someone Else",
           "curseforge: --hide adds a stripe on the finished card's pixels, the same invented name for a player the run "
           "knows: %s" % _hs)
-    _html = cc.card_html(_who["card"], _shot, "/x/common.css", _jobs[0][2], _st["images/02-who.png"], 13)
+    _html = cc.card_html(_who["card"], _shot, "/x/common.css", _jobs[0][2], _st["images/04-talents.png"], 13)
     check(_html.count('class="stripe"') == 3 and "#ffec3c" in _html and "font-weight:700" in _html
           and "font-size:13px" in _html and all(w not in _html.split("<body>")[0].split(".stripe{")[1]
                                                for w in ("transform", "letter-spacing", "font-stretch", "scale"))

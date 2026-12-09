@@ -1,8 +1,8 @@
 -- Layer: shared
 -- AllSet: the add-on's table and the helpers every layer uses: the version, secret values, base 36, shares, work
--- that waits, chat output; the session's facts (who you are, whether you typed /allset, whether you checked); and the
--- calls up the layers (PR.Call, PR.Handle). Loaded first. Moved here from Core.lua and Comm.lua (layers review F2,
--- 7 Dec 2026).
+-- that waits, chat output (the commands' answers); the session's facts (who you are, whether you typed /allset,
+-- whether you checked); and the calls up the layers (PR.Call, PR.Handle). Loaded first. Moved here from Core.lua
+-- and Comm.lua (layers review F2, 7 Dec 2026).
 local ADDON, ns = ...
 local PR = {}
 ns.PR = PR
@@ -72,7 +72,7 @@ function PR.Later(key, delay, fn)
 end
 
 -- The session's facts, written only here (Core.lua sets them): PR.myGUID, this player's GUID once the game knows it;
--- PR.typed, this player typed /allset (or chose AllSet in the add-on menu) this session, so chat lines are for them;
+-- PR.typed, this player typed /allset (or chose AllSet in the add-on menu) this session, so its asks go first;
 -- PR.hasChecked, this client checked the group (its own check or one it took part in) and so keeps the rows.
 PR.myGUID, PR.typed, PR.hasChecked = nil, false, false
 function PR.SetMe(guid) PR.myGUID = guid end

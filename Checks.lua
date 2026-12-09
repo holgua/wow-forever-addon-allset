@@ -4,7 +4,7 @@
 -- the UI"; diagram: /mnt/project-files/readiness-hover-review/architecture.png). One entry per graded row of the details
 -- panel, in the panel's order. Everything that says how good something is reads these and judges nothing itself: the
 -- details panel's colours, the readiness score and its tooltip (Readiness.lua), the rules that make the badge Not ready
--- (Rules.lua) and through them the badge and the chat lines.
+-- (Rules.lua) and through them the badge.
 --
 -- Each check: id; key, the panel row's key (the class reagent's is its name, Ammo, Soul Shard ...); weight, its share
 -- of the readiness score (Holger, 7 Dec 2026: everything that can go red counts in the score; three tiers: 15 for

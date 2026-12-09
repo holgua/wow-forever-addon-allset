@@ -24,8 +24,8 @@ t = g.PR.WearTotals(b)
 check(t.n == 4 and t.empty == 0 and 70 < t.total < 70 + 1e-9,
       "condition edge: four items at 30%% average to a hair above 70 in floating point: %r" % t.total)
 check(g.PR.CheckGrade(b, "condition") == "warn" and w.look(LEAD, B) == "installed"
-      and g.PR.Violation(b, "durability") is None and "Not ready" not in w.prints(LEAD)[-1],
-      "condition edge: Condition exactly 30%% is not red and not Not ready: %r %r" % (w.look(LEAD, B), w.prints(LEAD)[-1]))
+      and g.PR.Violation(b, "durability") is None,
+      "condition edge: Condition exactly 30%% is not red and not Not ready: %r" % w.look(LEAD, B))
 check(V(w.open(LEAD, B), "Equipment/Condition") == "30%", "condition edge: the panel says 30%")
 # The margin is the words' rounding, no more: the next durability step down (others' durability travels in 5% steps)
 # is red and says 25%
@@ -36,9 +36,8 @@ p2[1]["equipped"] = {s: 5 for s in (1, 3, 9, 17)}
 w2 = World(p2)
 w2.check(LEAD)
 v2 = w2.g(LEAD).PR.Violation(w2.guid(B), "durability")
-check(w2.look(LEAD, B) == "notready" and v2 is not None and v2.condition == 25
-      and "Condition 25% (min. 30%)" in w2.prints(LEAD)[-1],
-      "condition edge: 25%% is red, Not ready, and says so: %r" % w2.prints(LEAD)[-1])
+check(w2.look(LEAD, B) == "notready" and v2 is not None and v2.condition == 25 and v2.min == 30,
+      "condition edge: 25%% is red and Not ready, its violation at 25 (min. 30)")
 wg = lambda x: g.PR.Grade("wear", x)
 check([wg(x) for x in (50, 50 + 1e-12, 50.001, 70, 70 + 1e-12, 70.001)] == ["good", "good", "warn", "warn", "warn", "bad"],
       "grades: wear & tear on an edge, or a rounding error above it, is still on it; anything more is past it")
@@ -79,8 +78,8 @@ end""")(b)
 check(bad == "", "bags rule: red exactly when the rule breaks, and min. free is the fewest that pass, 1 to 160 slots: %s"
       % bad[:300])
 w.clients[LEAD].execute("PR.PutRow(%r, 'space', 'edge36', PR.DecodeBags('7/36'), nil, 'network')" % b)
-check("Bags 7 / 36 free (min. 8 free)" in g.PR.NotReadyText(g.PR.NotReadyInfo(b)),
-      "bags rule: the chat words: %r" % g.PR.NotReadyText(g.PR.NotReadyInfo(b)))
+vb_ = g.PR.Violation(b, "bags")
+check(vb_ is not None and (vb_.free, vb_.total, vb_.minFree) == (7, 36, 8), "bags rule: 7 of 36 free breaks it, min. 8 free")
 w.clients[LEAD].execute("PR.PutRow(%r, 'space', 'edge36b', PR.DecodeBags('8/36'), nil, 'network')" % b)
 check(g.PR.Violation(b, "bags") is None, "bags rule: 8 of 36 free passes")
 w.rule(LEAD, "bags", False)
@@ -94,15 +93,13 @@ perf = lambda item, avg: w.clients[LEAD].execute(
 perf("framerate", 15)
 check(g.PR.Violation(b, "framerate") is None, "framerate rule: 15 fps passes")
 perf("framerate", 14)
-check(g.PR.Violation(b, "framerate") is not None
-      and "Framerate 14 fps (min. 15)" in g.PR.NotReadyText(g.PR.NotReadyInfo(b)),
-      "framerate rule: 14 fps breaks it and says the edge: %r" % g.PR.NotReadyText(g.PR.NotReadyInfo(b)))
+vf_ = g.PR.Violation(b, "framerate")
+check(vf_ is not None and (vf_.value, vf_.min) == (14, 15), "framerate rule: 14 fps breaks it, the edge 15")
 perf("network", 400)
 check(g.PR.Violation(b, "network") is None, "network rule: 400 ms passes")
 perf("network", 401)
-check(g.PR.Violation(b, "network") is not None
-      and "Network 401 ms (max. 400)" in g.PR.NotReadyText(g.PR.NotReadyInfo(b)),
-      "network rule: 401 ms breaks it and says the edge: %r" % g.PR.NotReadyText(g.PR.NotReadyInfo(b)))
+vn_ = g.PR.Violation(b, "network")
+check(vn_ is not None and (vn_.value, vn_.max) == (401, 400), "network rule: 401 ms breaks it, the edge 400")
 
 # 4. Level gates on both sides: talents, buff food and potions count from level 10 (PR.TALENT_LEVEL,
 # PR.POTIONS_FROM), Soul Shards from 18 (PR.REAGENTS' from)

@@ -23,11 +23,9 @@ o = w30.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "None", "panel: none unspent: %r" % V(o, "Talents/Unspent talent points"))
 o = w30.open(LEAD, "Dax Ironfoot")
 check(V(o, "Talents/Unspent talent points") == "Unknown", "no AllSet: Unknown: %r" % V(o, "Talents/Unspent talent points"))
-line = w30.prints(LEAD)[-1]
-check("Not ready: Cira Moonwhisper (2 unspent talent points)." in line, "chat line: " + line)
-w30.post(LEAD)
-posted = [m for _, m, _ in w30.chat]
-check("AllSet: Cira Moonwhisper: spend 2 unspent talent points." in posted, "post to group: %r" % posted)
+v30 = w30.g(LEAD).PR.Violation(w30.guid("Cira Moonwhisper"), "unspent-talent-points")
+check(w30.last(LEAD)["notready"] == ["Cira Moonwhisper"] and v30 is not None and v30.points == 2,
+      "Cira not ready for her 2 unspent talent points")
 
 # Spending points one after the other sends one message
 gc = w30.g("Cira Moonwhisper")
@@ -39,7 +37,6 @@ sent = [m for _, m, _ in news(w30.sent[start:])]
 check(len(sent) == 1 and is_kind(sent[0], "F") and fps_of(sent[0]).get("unspentTalentPoints") == "0",
       "two points spent in a row: one F message: %r" % sent)
 check(w30.look(LEAD, "Cira Moonwhisper") == "installed", "Cira spent her points: green")
-check(w30.prints(LEAD)[-1] == "|cffffcc00AllSet|r: Cira Moonwhisper has AllSet.", "one chat line: " + w30.prints(LEAD)[-1])
 
 # A level-up mid-run
 gb = w30.g("Borin Stonehand")
@@ -48,7 +45,7 @@ gb.UNSPENT = 1; w30.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 21); w30.run(3)
 sent = [m for _, m, _ in news(w30.sent[start:])]
 check(len(sent) == 1 and is_kind(sent[0], "F"), "a level-up sends one message and nobody asks for a row: %r" % sent)
 check(w30.look(LEAD, "Borin Stonehand") == "notready", "after a level-up: Borin is not ready")
-check("Borin Stonehand has AllSet. 1 unspent talent point. " in w30.prints(LEAD)[-1], "chat: " + w30.prints(LEAD)[-1])
+check(w30.allset_lines(LEAD) == [], "no chat line: %r" % w30.allset_lines(LEAD))
 
 # The leader switches the rule off: the number stays, the judgement goes
 w30.rule(LEAD, "unspent-talent-points", False)

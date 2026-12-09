@@ -435,15 +435,11 @@ check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in 
       == ["Consumables/Buff food", "Consumables/Healing potions"]
       and _db["bars"]["Consumables/Buff food"][0] == 0,
       "red means not ready: an empty red bar (0 left) is drawn in a dark shade of red, not black: %r" % _db["empties"])
-# The chat words for the new reasons: the value and the limit it breaks
-line = gr.PR.NotReadyText(gr.PR.NotReadyInfo(B_))
-check(line == "Buff food 0 (min. 5), Healing potions 0 (min. 1), Finger 1 empty, Finger 2 empty, "
-      "Back empty", "red means not ready: the chat line names each red value with its limit: %r" % line)
-wr.post(LEAD)
-posted = [m for _, m, _ in wr.chat if "Borin" in m]
-check(posted == ["AllSet: Borin Stonehand: restock Buff food (0, min. 5), restock Healing "
-                 "potions (0, min. 1), fill Finger 1, Finger 2, Back."],
-      "red means not ready: [Post to group] tells him what to do: %r" % posted)
+# The new reasons as violations: the value and the limit it breaks
+_vb = [(v.rule, v.label, v.count, v.min) for v in gr.PR.Violations(B_).values() if v.rule != "items"]
+check(_vb == [("buff-food", "Buff food", 0, 5), ("healing-potions", "Healing potions", 0, 1)]
+      and gr.PR.Violation(B_, "items") is not None,
+      "red means not ready: each red value is a violation with its limit, the empty slots one too: %r" % _vb)
 # The hover names every reason too (Holger's pick B, 7 Dec 2026), those that count nothing in the score as well: the
 # paper doll's empty slots as "Equipment", under "Not ready because of" with the others
 hv = gr.AllSetDetailsPanel.sub3Hover

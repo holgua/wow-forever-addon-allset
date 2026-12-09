@@ -19,16 +19,16 @@ check(w.look(LEAD, "Dax Ironfoot") == "missing", "Dax: no AllSet")
 check(w.look(LEAD, "Eli Dawnshade") == "offline", "Eli: offline")
 r = w.last(LEAD)
 check(r["installed"] == 3 and r["total"] == 5, "summary counts 3 of 5")
-line = w.prints(LEAD)[-1]
-check(line == "|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed: Dax Ironfoot. Offline: Eli Dawnshade. " + LINK,
-      "private summary line: " + line)
+check(w.allset_lines(LEAD) == [] and w.chat == [],
+      "/allset writes nothing to chat (Holger, 9 Dec 2026): no result line, nothing posted: %r %r"
+      % (w.allset_lines(LEAD), w.chat))
 q = [m for s, m, ch in w.sent if is_query(m)]
 a = [m for s, m, ch in w.sent if is_answer(m)]
 check(len(q) == 1 and len(a) == 2, "one query, two answers (%d/%d)" % (len(q), len(a)))
 check(all(ch == "PARTY" for _, m, ch in w.sent if not is_kind(m, "I")), "messages go to PARTY")
 check(all(ch == "PARTY" for _, m, ch in w.sent if is_kind(m, "I")), "rows go to the whole group")
-check(len(w.prints("Borin Stonehand")) == 0 and w.look("Borin Stonehand", "Dax Ironfoot") == "missing",
-      "members who didn't type /allset take part in the check: their state, no chat lines")
+check(w.look("Borin Stonehand", "Dax Ironfoot") == "missing",
+      "members who didn't type /allset take part in the check: their state")
 check(not any(is_query(m) for s_, m, _ in w.sent if s_ != LEAD), "they send no query of their own")
 
 # 1b. Checks come by themselves: a player joins, every AllSet in the group knows their state, with one query for all
@@ -48,7 +48,7 @@ check(all(wa.look(n_, "Hal Greaves") == "missing" for n_ in wa.clients)
       and wa.look("Cira Moonwhisper", LEAD) == "installed",
       "auto: a join gives every player in the group the state, nobody typed /allset")
 check(full_queries(wa) == [LEAD], "auto: the leader's query, shared by everyone: %r" % full_queries(wa))
-check(all(len(wa.prints(n_)) == 0 for n_ in wa.clients), "auto: no chat lines for players who didn't type /allset")
+check(all(len(wa.prints(n_)) == 0 for n_ in wa.clients), "auto: no chat lines")
 check(all(wa.g(n_).PR.RowStatus(wa.guid("Borin Stonehand"), "addons") == "here" for n_ in wa.clients if n_ != "Borin Stonehand"),
       "auto: everyone holds the rows")
 # A leader without AllSet: one of the others checks, a little later
@@ -84,9 +84,8 @@ check(wt.clients["Borin Stonehand"].eval("PR.check ~= nil and PR.check.shared an
 wt.check("Borin Stonehand")
 check(full_queries(wt) == [LEAD, "Borin Stonehand"] and wt.clients["Borin Stonehand"].eval("not PR.check.shared"),
       "takeover: /allset during a check taken part in sends a query of its own: %r" % full_queries(wt))
-check(len(wt.prints("Borin Stonehand")) > 0 and wt.prints("Borin Stonehand")[-1].startswith("|cffffcc00AllSet|r: ")
-      and wt.look("Borin Stonehand", "Cira Moonwhisper") == "installed",
-      "takeover: ... and Borin gets the chat line: %r" % wt.prints("Borin Stonehand"))
+check(wt.clients["Borin Stonehand"].eval("PR.check.done") and wt.look("Borin Stonehand", "Cira Moonwhisper") == "installed",
+      "takeover: ... and Borin's check finishes with the result")
 
 # 2. A player's panel
 
@@ -112,13 +111,9 @@ w.sync_roster(frames=False)
 w.details(LEAD)
 check(w.g(LEAD).PR.Get(w.guid("Dax Ironfoot"), "game.status") == "online", "the cache updates without a new check, while the panel is open")
 
-# 4. Post to group
-w.post(LEAD)
-check(len(w.chat) == 1 and w.chat[0][2] == "PARTY", "post goes to party chat")
-check(w.chat[0][1] == "AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever.",
-      "post line: " + w.chat[0][1])
+# 4. No [Post to group] (Holger, 9 Dec 2026): its old link does nothing
 w.g(LEAD).CLICK_LINK("addon:AllSet:post"); w.deliver()
-check(len(w.chat) == 2, "clicking [Post to group] in your chat posts too")
+check(w.chat == [], "the old [Post to group] link posts nothing")
 
 # 5. Nothing fades: every state stays
 w.run(121)
@@ -134,16 +129,16 @@ add_client(w, "Dax Ironfoot")
 w.fire("Dax Ironfoot", "PLAYER_ENTERING_WORLD", True, False)
 w.run(4)
 check(w.look(LEAD, "Dax Ironfoot") == "installed", "hello: Dax has AllSet")
-check(w.prints(LEAD)[-1].endswith("Dax Ironfoot now has AllSet."), "chat: Dax now has AllSet")
+check(w.allset_lines(LEAD) == [], "no chat line about Dax: %r" % w.allset_lines(LEAD))
 
-# 7. Eli comes online: automatic re-check, one line in chat
+# 7. Eli comes online: automatic re-check
 w.members[4]["online"] = True
 w.members[4]["map"] = "Westfall"
 add_client(w, "Eli Dawnshade")
 w.fire(LEAD, "UNIT_CONNECTION", "party4", True)
 w.run(15)
 check(w.look(LEAD, "Eli Dawnshade") == "installed", "Eli online: has AllSet after the automatic check")
-check(w.prints(LEAD)[-1].endswith("Eli Dawnshade has AllSet."), "chat: one line about Eli: " + w.prints(LEAD)[-1])
+check(w.allset_lines(LEAD) == [], "no chat line about Eli: %r" % w.allset_lines(LEAD))
 
 # 8. Borin goes offline: status shows for how long, verdict says what we knew
 w.members[1]["online"] = False
@@ -155,7 +150,7 @@ w.check(LEAD)
 check(gv("Borin Stonehand", "game.zone") is None and gv("Borin Stonehand", "allset.version") == "1",
       "offline: what we knew stays, the location is unknown")
 
-# 9. Someone without AllSet joins: automatic check, no AllSet, one line with the post link
+# 9. Someone without AllSet joins: automatic check, no AllSet
 w9 = World(party()[:3])
 w9.slash(LEAD, ""); w9.run(3.5)
 w9.members.append(dict(name="Gus Mudfoot", cls="SHAMAN", addon=False, online=True, guid="Player-1-00000098", map="Westfall"))
@@ -163,7 +158,7 @@ w9.sync_roster()
 w9.fire(LEAD, "GROUP_ROSTER_UPDATE")
 w9.run(15)
 check(w9.look(LEAD, "Gus Mudfoot") == "missing", "joiner without AllSet: no AllSet")
-check(w9.prints(LEAD)[-1].endswith("Gus Mudfoot doesn't have AllSet. " + LINK), "chat line for the joiner")
+check(w9.allset_lines(LEAD) == [], "no chat line for the joiner: %r" % w9.allset_lines(LEAD))
 q9 = [m for s, m, ch in w9.sent if is_query(m) and s == LEAD]
 check(len(q9) == 2, "exactly one automatic re-check (%d queries)" % len(q9))
 check(not any(is_query(m) for s, m, ch in w9.sent if s != LEAD), "players who never ran a check don't re-check")
@@ -261,25 +256,20 @@ check(gl.PR.phase == "loggedIn" and gl.PR.Reached("loaded") and not gl.PR.Reache
 wl.fire(LEAD, "PLAYER_ENTERING_WORLD", True, False); wl.run(4)
 check(gl.PR.phase == "announced" and gl.PR.Reached("loggedIn"), "phase: announced after the first hello: %s" % gl.PR.phase)
 
-# 13. Raid of 40 with 10 long-named players missing: names over several lines, nothing cut
+# 13. Raid of 40 with 10 long-named players missing
 raid = [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=(i < 30)) for i in range(40)]
 w13 = World(raid, raid=True)
 w13.check("Raider 00 Longlastname")
 r13 = w13.last("Raider 00 Longlastname")
 check(r13["installed"] == 30 and r13["total"] == 40, "raid: 30 of 40")
 check(all(ch == "RAID" for _, m, ch in w13.sent if not is_kind(m, "I")), "raid messages go to RAID")
-w13.post("Raider 00 Longlastname")
-posted = [m for _, m, _ in w13.chat]
-check(len(posted) >= 2 and all(len(m) <= 255 for m in posted), "long post split into lines of at most 255 (%d lines)" % len(posted))
-check(all(("Raider %02d Longlastname" % i) in " ".join(posted) for i in range(30, 40)), "every missing name is posted")
-check(posted[-1] == "AllSet: Get it on CurseForge: search AllSet, game version WoW Forever.", "last line says where to get it")
+check(sorted(r13["missing"]) == ["Raider %02d Longlastname" % i for i in range(30, 40)] and w13.chat == [],
+      "raid: the 10 without AllSet are No AllSet, nothing posted")
 
 # 14. Everyone has it
 w14 = World([dict(name="A One", cls="MAGE", addon=True), dict(name="B Two", cls="ROGUE", addon=True)])
 w14.check("A One")
-check(w14.prints("A One")[-1].endswith("all 2 have AllSet."), "summary when everyone has it")
-w14.post("A One")
-check(w14.chat[-1][1] == "AllSet: everyone has AllSet.", "post when everyone has it")
+check(w14.last("A One")["installed"] == 2 and w14.allset_lines("A One") == [], "everyone has it, no chat line")
 
 # 15. Unknown message types and garbage are ignored
 w15 = World(party()[:2])
@@ -303,7 +293,7 @@ check(w17.prints("Solo Person")[-1].endswith("You're not in a group. To see your
 n19 = len(w.prints(LEAD))
 w.slash(LEAD, "help")
 check(w.prints(LEAD)[n19:] == ["|cffffcc00AllSet|r: commands",
-                               "/allset  |cffc8c8c8check the group now and get the result in chat|r",
+                               "/allset  |cffc8c8c8check the group now: the badges and details panels show the result|r",
                                "/allset changelog  |cffc8c8c8what changed for players in each version|r"],
       "help lists the commands, AllSet: on the first line only: %r" % w.prints(LEAD)[n19:])
 sent19 = len(w.sent)
@@ -325,10 +315,10 @@ check_eq((timer("WAIT"), timer("HEARTBEAT"), timer("ASK_AGAIN", "RowSync.lua")),
          "harness: timer() reads the add-on's timers, file by file")
 wq = World(party()[:3])
 wq.run(30)
-t0, lines0 = wq.now, len(wq.prints(LEAD))
+t0 = wq.now
 took = wq.check(LEAD)
 check_all("harness: w.check() runs the check to its end and then the quiet wait",
-          chat_line=len(wq.prints(LEAD)) > lines0, not_busy=not wq.busy(),
+          done=bool(wq.clients[LEAD].eval("PR.check.done")), not_busy=not wq.busy(),
           waited=timer("WAIT") <= took <= 3 * timer("WAIT") + 1, clock=abs(wq.now - t0 - took) < 1e-9)
 check_eq(wq.settle(), timer("WAIT"), "harness: a quiet group settles after one quiet wait")
 wq.clients[LEAD].execute("PR.check = { done = false }")
@@ -341,8 +331,7 @@ check_eq(stuck_err, "the group is still busy after 20 s", "harness: a group that
 
 
 # 40. /allset never passes a player on rows it hasn't seen (6 Dec 2026, "does /allset do what we promise?"): rows that
-# arrive after the 3 s wait made the line say "all 3 have AllSet and the required add-ons" for a player without Questie,
-# and nothing followed. Now such a player is Checking in the line, and gets one line when the row is here.
+# arrive after the 3 s wait passed a player without Questie. Such a player is Checking until the row is here.
 def slow_party():
     p = party()[:3]
     for m in p:
@@ -355,52 +344,34 @@ def slow_party():
 w40 = World(slow_party(), net=dict(latency=(0.2, 1.0), seed=1))
 w40.slash(LEAD, "")
 w40.settle()
-lines40 = [l.replace("|cffffcc00AllSet|r: ", "") for l in w40.prints(LEAD)]
-check(lines40[0] == "all 3 have AllSet. Checking: Borin Stonehand.",
-      "slow rows: the line names the player whose add-ons row is on its way as Checking, no claim about the required "
-      "add-ons: %r" % lines40)
-check(lines40[1:] == ["Borin Stonehand has AllSet. Questie: Missing. " + LINK],
-      "slow rows: one line follows once the row is here: %r" % lines40[1:])
 check(w40.look(LEAD, "Borin Stonehand") == "notready" and w40.last(LEAD)["notready"] == ["Borin Stonehand"],
-      "slow rows: then not ready, and [Post to group] uses it")
+      "slow rows: not ready once the row is here")
 g40 = w40.g(LEAD)
 check(g40.PR.RuleRowPending(w40.guid("Borin Stonehand")) is False, "PR.RuleRowPending: false once the row is held")
-sum40 = w40.clients[LEAD].eval("""(function()
-    local s = { total = 3, installed = 3, missing = {}, offline = {}, checking = { "Cira Moonwhisper" }, required = 2,
-                notready = { { name = "Borin Stonehand", list = { { rule = "required-addons",
-                                                                    problems = { { name = "Questie", letter = "M" } } } } } } }
-    return PR.SummaryLine(s) end)()""")
-check(sum40 == "all 3 have AllSet. Not ready: Borin Stonehand (Questie: Missing). Checking: Cira Moonwhisper. " + LINK,
-      "summary line: Checking after Not ready: " + str(sum40))
-post40 = w40.clients[LEAD].eval("""PR.PostLines({ missing = {}, notready = {}, offline = {}, checking = { "X" },
-                                                     required = 2 })[1]""")
-check(post40 == "AllSet: everyone has AllSet.",
-      "post: no claim about the required add-ons while someone is still Checking: " + str(post40))
 
-# 41. Restricted content: the game refuses add-on messages, nobody can answer. /allset says so and keeps the last known
-# state; nobody becomes Not installed and no rows are forgotten (until 6 Dec 2026: every AllSet "Not installed" with a
-# [Post to group] that told them to install it). A player never heard from stays Checking and gets a line afterwards.
+# 41. Restricted content: the game refuses add-on messages, nobody can answer. /allset keeps the last known state;
+# nobody becomes Not installed and no rows are forgotten (until 6 Dec 2026: every AllSet "Not installed"). A player
+# never heard from stays Checking until their answer comes.
 w41 = World(party())
 w41.check(LEAD)
 cira41 = w41.guid("Cira Moonwhisper")
 had41 = w41.g(LEAD).PR.HasRow(cira41, "addons")
 for n in w41.clients:
     w41.g(n).LOCKDOWN = True
-n41 = len(w41.prints(LEAD))
 w41.slash(LEAD, "")
 w41.run(20)
-l41 = w41.prints(LEAD)[n41:]
-check(l41 == ["|cffffcc00AllSet|r: add-on messages are blocked here. Last known: 3 of 5 have AllSet. Not installed: "
-              "Dax Ironfoot. Offline: Eli Dawnshade. " + LINK],
-      "lockdown: the line says messages are blocked and shows the last known state: %r" % l41)
+r41 = w41.last(LEAD)
+check((r41["installed"], r41["missing"], r41["offline"]) == (3, ["Dax Ironfoot"], ["Eli Dawnshade"])
+      and w41.g(LEAD).PR.check.blocked and w41.allset_lines(LEAD) == [],
+      "lockdown: the check knows messages are blocked and keeps the last known state: %r" % r41)
 check(w41.look(LEAD, "Borin Stonehand") == "installed" and w41.look(LEAD, "Cira Moonwhisper") == "installed"
       and had41 and w41.g(LEAD).PR.HasRow(cira41, "addons"),
       "lockdown: nobody with AllSet becomes Not installed, their rows are kept")
 for n in w41.clients:
     w41.g(n).LOCKDOWN = False
 w41.run(60)
-check(w41.prints(LEAD)[n41 + 1:] == [], "lockdown over: nothing changed, no line: %r" % w41.prints(LEAD)[n41 + 1:])
-# a player who joined during the lockdown: Checking, then their line
+check(w41.last(LEAD)["installed"] == 3, "lockdown over: nothing changed")
+# a player who joined during the lockdown: Checking, then has AllSet
 w41b = World(party()[:2])
 w41b.check(LEAD)
 w41b.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=True, online=True, guid="Player-1-00000097"))
@@ -409,27 +380,14 @@ w41b.sync_roster()
 for n in w41b.clients:
     w41b.g(n).LOCKDOWN = True
     w41b.fire(n, "GROUP_ROSTER_UPDATE")
-n41b = len(w41b.prints(LEAD))
 w41b.slash(LEAD, "")
 w41b.run(5)
-l41b = w41b.prints(LEAD)[n41b:]
-check(l41b == ["|cffffcc00AllSet|r: add-on messages are blocked here. Last known: 2 of 3 have AllSet. Checking: Hal "
-               "Greaves."] and w41b.look(LEAD, "Hal Greaves") == "checking",
-      "lockdown: a player never heard from is Checking, not Not installed: %r" % l41b)
+check(w41b.look(LEAD, "Hal Greaves") == "checking", "lockdown: a player never heard from is Checking, not Not installed")
 for n in w41b.clients:
     w41b.g(n).LOCKDOWN = False
 w41b.run(60)
-check(w41b.prints(LEAD)[n41b + 1:] == ["|cffffcc00AllSet|r: Hal Greaves has AllSet."],
-      "lockdown over: their answer gets one line: %r" % w41b.prints(LEAD)[n41b + 1:])
-
-# 42. A line that starts with a reagent starts with a capital: "Cira Moonwhisper has AllSet. No Ankh."
-p42 = party()[:3]
-p42[2].update(cls="SHAMAN", spells=[20608], items={17030: 0})
-w42 = World(p42, net=dict(latency=(0.5, 1.5), seed=4))
-w42.slash(LEAD, "")
-w42.settle()
-check("|cffffcc00AllSet|r: Cira Moonwhisper has AllSet. No Ankh. " + LINK in w42.prints(LEAD),
-      "the follow-up line starts its sentence with a capital: %r" % w42.prints(LEAD))
+check(w41b.look(LEAD, "Hal Greaves") == "installed" and w41b.allset_lines(LEAD) == [],
+      "lockdown over: their answer makes them has AllSet, no chat line")
 
 # 43. Unit (review F2, 7 Dec 2026): calls up the layers go through the wiring, the state reads only the cache
 w43 = World(party()[:2])
