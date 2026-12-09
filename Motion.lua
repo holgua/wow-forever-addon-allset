@@ -136,7 +136,7 @@ local glyphPool = setmetatable({}, { __mode = "k" })   -- [parent frame] = { fon
 
 local Tick
 
--- Whether nothing moves (the self test waits for it before a screenshot; AllSet.Windows.MotionIdle)
+-- Whether nothing moves (a screenshot waits for it; AllSet.Windows.MotionIdle)
 function PR.MotionIdle() return moving[1] == nil end
 
 local function Hidden(owner)
@@ -144,11 +144,11 @@ local function Hidden(owner)
 end
 
 -- How long a change of this kind takes for this owner now: 0 means it snaps
-local function Duration(owner, kind, counting)
+local function TimeFor(owner, kind)
     local k = KINDS[kind]
     if not k then error("AllSet: no motion kind " .. tostring(kind)) end
     if k.off or held[owner] or not PR.Setting("motion") or Hidden(owner) then return 0, k end
-    return (counting and k.count or k.duration), k
+    return k.duration, k
 end
 
 -- Screen pixels per UI unit, read once per frame (the UI scale can change)
@@ -593,7 +593,7 @@ end
 function Motion.To(owner, key, prop, target, kind, apply, ctx)
     local slot = Slot(owner, key)
     local e = slot[prop]
-    local dur, k = Duration(owner, kind)
+    local dur, k = TimeFor(owner, kind)
     if e == nil then slot[prop] = target; apply(ctx, target); return end
     local now
     if type(e) == "table" then
@@ -640,7 +640,7 @@ function Motion.Text(owner, key, fs, text, kind, r, g, b)
     kind = kind or "text"
     local slot = Slot(owner, key)
     local e = slot.text
-    local dur, k = Duration(owner, kind)
+    local dur, k = TimeFor(owner, kind)
     local countDur = dur > 0 and (k.count or dur) or 0
     if type(e) == "table" then
         if e.fs ~= fs then Land(e); slot.text = nil; return Motion.Text(owner, key, fs, text, kind, r, g, b) end
