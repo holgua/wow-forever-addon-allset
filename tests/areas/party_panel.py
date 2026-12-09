@@ -658,6 +658,16 @@ xs_ = frames(1.5, lambda: hd.fillShare, lambda: M.Channel(MF, xkey, "fill") is N
 check(xt is not None and abs(xt - 0.72) < 0.01 and toward([f0] + xs_, xt),
       "motion: frame by frame the experience bar only moves toward 72 %%, never past it, and lands (%.2f -> %.2f, "
       "%d frames)" % (f0, xt or -1, len(xs_)))
+# Borin levels up again: the bar empties at once (never backwards through the old share), then glides to the new one
+frames(2, lambda: None, lambda: M.Channel(MF, xkey, "fill") is None)
+gbm.XP = mw.clients[BORIN].table_from([5000, 26000, 0]); mw.fire(BORIN, "PLAYER_XP_UPDATE", "player")
+mw.members[1]["level"] = 22; mw.sync_roster(frames=False)
+lv_ = frames(40, lambda: hd.fillShare, lambda: M.Channel(MF, xkey, "fill") is not None)
+xt2 = M.Target(MF, xkey, "fill")
+up = frames(1.5, lambda: hd.fillShare, lambda: M.Channel(MF, xkey, "fill") is None)
+check(xt2 is not None and abs(xt2 - 5000 / 26000) < 0.01 and min(lv_ + up) == 0 and toward([0] + up, xt2),
+      "motion: a level-up empties the experience bar at once, then it glides up to the new share (%.2f, %d frames)"
+      % (xt2 or -1, len(up)))
 
 # Cira turns in quest 65: its line (keyed by quest ID) flies from Ready to turn in to Recently turned in, frame by frame
 # toward its new place, the chains drawn on every frame from where the lines are; the gold light still on it

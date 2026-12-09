@@ -457,15 +457,13 @@ function PR.DrawHeader(h, m, owner, key, width)
         h.track:SetPoint("TOPLEFT", fr, "TOPLEFT", barX, -y)             -- snap: below the lines as they wrap
         h.track:SetSize(barW, S.bar)                                     -- snap: the header's width, the window's
         local c = m.xpMax and XP_COLOR.max or m.xpRested and XP_COLOR.rested or XP_COLOR.normal
-        -- a level up: the bar empties at once, never backwards, then glides to the new share
-        if owner and h.drawnLevel and m.level and m.level > h.drawnLevel and not m.xpMax then
-            Motion.Forget(owner, key .. "xp")
-            ApplyFill(h, 0)
-            ApplyStretch(h, 0)
-            Motion.To(owner, key .. "xp", "fill", 0, "bar", ApplyFill, h)
-            Motion.To(owner, key .. "xp", "stretch", 0, "bar", ApplyStretch, h)
+        -- a level up (experience never goes down otherwise): the bar empties at once, never backwards, then glides
+        -- to the new share; whether the level or the row reaches this client first
+        local was = owner and Motion.Target(owner, key .. "xp", "fill")
+        if was and (m.xpShare or 0) < was and not m.xpMax then
+            Motion.To(owner, key .. "xp", "fill", 0, "snap", ApplyFill, h)
+            Motion.To(owner, key .. "xp", "stretch", 0, "snap", ApplyStretch, h)
         end
-        h.drawnLevel = m.level
         Num(h, owner, key .. "xp", "fill", m.xpShare or 0, "bar", ApplyFill)
         Num(h, owner, key .. "xp", "stretch", m.xpRested and m.xpRestedEnd or 0, "bar", ApplyStretch)
         Num(h, owner, key .. "xp", "red", c[1], "color", ApplyRed)

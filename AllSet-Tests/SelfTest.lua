@@ -902,7 +902,10 @@ HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") 
 -- mail or a full inbox: else Skipped, nothing to point at)
 HoverStep("Experience hover", function(p) return Visible(p.head.xpHover) and p.head.xpHover end)
 HoverStep("Hearthstone hover", function(p) return Visible(p.head.hearthHover) and p.head.hearthHover end)
-HoverStep("Mail hover", function(p) return Visible(p.head.mailHover) and p.head.mailHover end)
+HoverStep("Mail hover", function(p)
+    run.mailMet = Visible(p.head.mailHover) and true or false
+    return run.mailMet and p.head.mailHover
+end)
 
 -- The party panel (right-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
 -- own column; its hovers and clicks, each place by whose column it is in; closed again once its screenshots are taken
@@ -1390,6 +1393,7 @@ local function NeedsMet(needs)
         return false
     end
     if needs == "character" then return run.characterOpen and true or false end
+    if needs == "mail" then return run.mailMet and true or false end
     return true
 end
 local function ScreenLines()

@@ -147,9 +147,9 @@ def run(ns):
             { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } })""")
     settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])
     w.run(150)          # framerate and latency samples over 2.5 min, and the hellos that bring them
-    # Borin used his Hearthstone 37 min ago (23 min left) and opened his full mailbox
+    # Borin used his Hearthstone half a minute ago (58 min left) and opened his full mailbox
     gb_ = w.g("Borin Stonehand")
-    gb_.HEARTH_CD = w.clients["Borin Stonehand"].table_from([w.now - 37 * 60 + 30, 3600])
+    gb_.HEARTH_CD = w.clients["Borin Stonehand"].table_from([w.now - 30, 3600])   # the fake clock starts at 0
     w.fire("Borin Stonehand", "BAG_UPDATE_COOLDOWN")
     w.fire("Borin Stonehand", "MAIL_INBOX_UPDATE")
     w.run(4)
@@ -1474,7 +1474,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok("Skipped Screens not taken: Group frames, needs a party member with AllSet; Character window hover, nothing on it "
        "with a tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on "
        "it with a tooltip this run; Other player's panel, needs a party member with AllSet; Other player's panel hover, "
-       "needs a party member with AllSet" in out
+       "needs a party member with AllSet; Mail hover, needs unread mail or a full inbox" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
     said_alone = [m for m in gb.PRINTS.values() if m.startswith("|cffffcc00AllSet-Tests|r: ")]

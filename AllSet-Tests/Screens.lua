@@ -10,8 +10,9 @@ local _, ns = ...
 local Tests = ns.Tests
 
 -- needs: nil (alone is enough), "party" (a party member with AllSet), "character" (you open the character window
--- when the self test asks). mouse: "hover" or "click", a window's places as met (Holger, 8 Dec 2026: states are met,
--- not staged): none met this run (empty bags, no clickable row) is said, not a Fail. visual: the screens of
+-- when the self test asks), "mail" (unread mail or a full inbox, so your envelope shows). mouse: "hover" or "click",
+-- a window's places as met (Holger, 8 Dec 2026: states are met, not staged): none met this run (empty bags, no
+-- clickable row) is said, not a Fail. visual: the screens of
 -- tests/visual.py (tests/visual/golden) this one shows in the game.
 Tests.SCREENS = {
     { name = "Group frames", step = "Badges", needs = "party", visual = { "party-group-frames" } },
@@ -43,7 +44,7 @@ Tests.SCREENS = {
     { name = "Experience hover", step = "Experience hover", visual = { "tooltip-experience", "tooltip-experience-max" } },
     { name = "Hearthstone hover", step = "Hearthstone hover",
       visual = { "tooltip-hearthstone-ready", "tooltip-hearthstone-cooldown" } },
-    { name = "Mail hover", step = "Mail hover", visual = { "tooltip-mail-unread", "tooltip-mail-full" } },
+    { name = "Mail hover", step = "Mail hover", needs = "mail", visual = { "tooltip-mail-unread", "tooltip-mail-full" } },
     { name = "Quest log hover", step = "Quest log hover", visual = { "tooltip-quest-log" } },
     { name = "Party panel", step = "Party panel", visual = { "party-panel", "party-panel-no-dim", "solo-party-panel" } },
     { name = "Party panel hover", mouse = "hover", step = "Party panel",
@@ -69,6 +70,7 @@ Tests.SCREENS_LEFT_OUT = {
 Tests.SCREEN_NEEDS = {
     party = "needs a party member with AllSet",
     character = "needs the character window open (C) when the self test asks",
+    mail = "needs unread mail or a full inbox",
     hover = "nothing on it with a tooltip this run",
     click = "nothing on it to click this run",
 }

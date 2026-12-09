@@ -28,16 +28,17 @@ per_sender = {}
 for sender, m, _ in msgs:
     kinds[kind_letter(m)] = kinds.get(kind_letter(m), 0) + 1
     per_sender[sender] = per_sender.get(sender, 0) + 1
-check(kinds == {"Q": 1, "A": 39, "K": 13, "I": 244},
-      "budget: the first check of a session is 40 messages plus 13 asks (2 per item for the others' rows, 1 per item for "
-      "the checker's) and 40 add-on rows in 3 parts, 40 space rows, 40 equipment rows, 40 food rows and the 4 hunters' "
-      "pet food rows in 1 part (12 asks and 240 rows until 5 Dec 2026: the petFood row carries raw numbers, too long "
+check(kinds == {"Q": 1, "A": 39, "K": 15, "I": 284},
+      "budget: the first check of a session is 40 messages plus 15 asks (2 per item for the others' rows, 1 per item for "
+      "the checker's) and 40 add-on rows in 3 parts, 40 space rows, 40 equipment rows, 40 food rows, 40 Hearthstone "
+      "rows and the 4 hunters' pet food rows in 1 part (13 asks and 244 rows until 9 Dec 2026: the hearthstone row, "
+      "header A shows where each player's Hearthstone is set; 12 asks and 240 rows until 5 Dec 2026: the petFood row carries raw numbers, too long "
       "to travel inline) %r" % kinds)
-check(per_sender[RL] <= 16 and max(v for k, v in per_sender.items() if k != RL) <= 9,
-      "budget: first check: the checker sends at most 16 messages (15 until the petFood ask, 5 Dec 2026), everyone "
-      "else at most 9 (%d, %d)"
+check(per_sender[RL] <= 18 and max(v for k, v in per_sender.items() if k != RL) <= 10,
+      "budget: first check: the checker sends at most 18 messages (16 until the hearthstone row's ask and its own row, "
+      "9 Dec 2026; 15 until the petFood ask, 5 Dec 2026), everyone else at most 10 (9 until its hearthstone row) (%d, %d)"
       % (per_sender[RL], max(v for k, v in per_sender.items() if k != RL)))
-check(sum(len(m) for _, m, _ in msgs) <= 39200, "budget: first check in a raid of 40 is at most 39.2 KB (38.9 KB until 8 Dec 2026: the inline maxima value, m=<health>_<mana>, about 7 bytes in every answer and query, 0.3 KB for 40 (8 Dec 2026, the 216-alpha self test: the game keeps another player's maximum health secret, so each player's AllSet sends its own for the potions' share); 38.6 KB until 7 Dec 2026: the inline framerate and network values in every answer and query, v=- and y=- before the first 15 s of samples, 0.15 KB for 40 (Holger, 7 Dec 2026: Framerate and Network in the System category); raised from 34.5 KB on 5 Dec 2026, no change to the protocol: the fake client's players now wear six more armour items, about 100 bytes more per equipment row, 4.1 KB for 40, because readiness follows Condition and a player in three items was always not ready; raised from 34.4 KB on 4 Dec 2026 for the talents fingerprint in every answer, its row only while a details panel shows the player; raised from 34.0 KB the same day for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
+check(sum(len(m) for _, m, _ in msgs) <= 42100, "budget: first check in a raid of 40 is at most 42.1 KB (39.2 KB until 9 Dec 2026: the inline experience and mail values and the hearthstone fingerprint in every answer and query, about 22 bytes, 0.9 KB for 40, and the 40 hearthstone rows with their 2 asks, about 1.9 KB (Holger, 9 Dec 2026: header A, experience, where the Hearthstone is set and its cooldown, mail); 38.9 KB until 8 Dec 2026: the inline maxima value, m=<health>_<mana>, about 7 bytes in every answer and query, 0.3 KB for 40 (8 Dec 2026, the 216-alpha self test: the game keeps another player's maximum health secret, so each player's AllSet sends its own for the potions' share); 38.6 KB until 7 Dec 2026: the inline framerate and network values in every answer and query, v=- and y=- before the first 15 s of samples, 0.15 KB for 40 (Holger, 7 Dec 2026: Framerate and Network in the System category); raised from 34.5 KB on 5 Dec 2026, no change to the protocol: the fake client's players now wear six more armour items, about 100 bytes more per equipment row, 4.1 KB for 40, because readiness follows Condition and a player in three items was always not ready; raised from 34.4 KB on 4 Dec 2026 for the talents fingerprint in every answer, its row only while a details panel shows the player; raised from 34.0 KB the same day for the inline weaponSkills value, k=0 in every answer and hello, 0.1 KB, and up to 3 bytes more each for players who know weapon skills, 0.3 KB in all; protocol 3, 4 Dec 2026: down from 41.2 KB, short keys and sender ids in every answer and row part; the bagList and foodList fingerprints, 3 Dec 2026; their rows only on hover; the inline pawn value; the inline trainer value and the spells fingerprint, 4 Dec 2026: 0.9 KB, and 0.3 KB for a trainer value of players who visited one, longer than the test's x; the bagContents fingerprint, 4 Dec 2026, its row only on a click), rows to the group (%d bytes)"
       % sum(len(m) for _, m, _ in msgs))
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
@@ -49,7 +50,7 @@ for sender, m, _ in msgs:
     per_sender[sender] = per_sender.get(sender, 0) + 1
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
-check(sum(len(m) for _, m, _ in msgs) <= 7700, "budget: a later check is at most 7.7 KB (7.4 KB until 8 Dec 2026: the inline maxima value, m=<health>_<mana>, about 7 bytes in every answer, 0.3 KB for 40 (8 Dec 2026, the 216-alpha self test: the game keeps another player's maximum health secret, so each player's AllSet sends its own for the potions' share); 6.4 KB until 7 Dec 2026: the "
+check(sum(len(m) for _, m, _ in msgs) <= 8800, "budget: a later check is at most 8.8 KB (7.7 KB until 9 Dec 2026: the inline experience and mail values and the hearthstone fingerprint in every answer, about 22 bytes, 1 KB for 40 (Holger, 9 Dec 2026: header A); 7.4 KB until 8 Dec 2026: the inline maxima value, m=<health>_<mana>, about 7 bytes in every answer, 0.3 KB for 40 (8 Dec 2026, the 216-alpha self test: the game keeps another player's maximum health secret, so each player's AllSet sends its own for the potions' share); 6.4 KB until 7 Dec 2026: the "
       "inline framerate and network values in every answer, Min, Avg, Max and the minutes each, about 25 bytes, 1 KB "
       "for 40 (Holger, 7 Dec 2026: Framerate and Network in the System category; they go out with the hellos and "
       "answers only, never in an F message of their own unless a details panel shows the player); 5.6 KB until 7 Dec 2026: the "
@@ -66,8 +67,8 @@ check(refused(wp1) == 0, "budget: no message refused by the game's throttle")
 start = len(wp1.sent)
 wp1.run(60)
 beats = [m for _, m, _ in wp1.sent[start:] if is_hello(m)]
-check(len(beats) == 40 and sum(len(m) for m in beats) <= 7500,
-      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 7.5 KB (7.2 KB until 8 Dec 2026: the inline maxima value, m=<health>_<mana>, about 7 bytes in every hello, 0.3 KB for 40 (8 Dec 2026, the 216-alpha self test: the game keeps another player's maximum health secret, so each player's AllSet sends its own for the potions' share); 6.2 KB until 7 Dec 2026: the inline "
+check(len(beats) == 40 and sum(len(m) for m in beats) <= 8600,
+      "budget: the heartbeat in a raid of 40 is 40 hellos a minute, at most 8.6 KB (7.5 KB until 9 Dec 2026: the inline experience and mail values and the hearthstone fingerprint in every hello, about 22 bytes, 1 KB for 40 (Holger, 9 Dec 2026: header A); 7.2 KB until 8 Dec 2026: the inline maxima value, m=<health>_<mana>, about 7 bytes in every hello, 0.3 KB for 40 (8 Dec 2026, the 216-alpha self test: the game keeps another player's maximum health secret, so each player's AllSet sends its own for the potions' share); 6.2 KB until 7 Dec 2026: the inline "
       "framerate and network values in every hello, about 25 bytes, 1 KB for 40; in exchange a new value never sends a "
       "message of its own while nobody watches, where an F message every 30 s from every player would be about 80 "
       "messages and 2.8 KB a minute; 5.4 KB until 7 Dec 2026: the inline "
