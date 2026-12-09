@@ -52,7 +52,7 @@ f.window = window
 if window and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
 if window and ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
 f:SetSize(COL0 + COL_W + 2 * PAD, 200)
-f:SetFrameStrata("DIALOG")
+PR.Stacked(f)                              -- DIALOG; behind another window of AllSet's in front of it (Mouse.lua)
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
@@ -1369,6 +1369,7 @@ function PR.ShowPartyPanel(anchor)
     elseif anchor then f:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
     else f:SetPoint("CENTER") end
     f:Show()
+    PR.ToFront(f)
     f.dim.Paint()
     panel[1] = nil
     -- what it already knows is drawn in place: nothing moves while it opens

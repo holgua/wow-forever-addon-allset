@@ -1789,6 +1789,7 @@ function PR.ShowDetailsPanel(guid, anchor, below)
         if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
         else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
     end)
+    PR.ToFront(f)
     f.ReportShowing(true)
 end
 -- Closed any way (Esc too, which calls no function of ours): the watch hears it at once

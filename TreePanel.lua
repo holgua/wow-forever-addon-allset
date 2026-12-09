@@ -208,7 +208,7 @@ function PR.NewTreePanel(o)
     f.window = window
     if window and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
     f:SetSize(WIDTH, 200)
-    f:SetFrameStrata("DIALOG")
+    PR.Stacked(f)                              -- DIALOG; behind another window of AllSet's in front of it (Mouse.lua)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:Hide()

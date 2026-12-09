@@ -526,6 +526,9 @@ pcall(f.RegisterEvent, f, "TRAINER_SHOW")
 pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
 pcall(f.RegisterEvent, f, "QUEST_DATA_LOAD_RESULT")
 pcall(f.RegisterEvent, f, "SPELL_DATA_LOAD_RESULT")
+-- A mouse button pressed anywhere: the window of AllSet's under the pointer comes to the front (Mouse.lua; Holger,
+-- 9 Dec 2026: both panels open over each other)
+pcall(f.RegisterEvent, f, "GLOBAL_MOUSE_DOWN")
 -- Experience, the Hearthstone and mail (Holger, 9 Dec 2026, refine/more-player-state): each read again on its own
 -- events only, 1 s after the last (a fight's kills one after the other read once). Experience is frequent (announced
 -- at most every 30 s, Items.lua) but a level up goes out at once; the Hearthstone and mail are quick. A mailbox visit
@@ -559,7 +562,9 @@ local function TrainerSaved(saved)
 end
 
 local function OnEvent(_, event, a1, a2, a3, a4)
-    if event == "TRAINER_SHOW" then
+    if event == "GLOBAL_MOUSE_DOWN" then
+        PR.WindowPressed()
+    elseif event == "TRAINER_SHOW" then
         PR.Later("trainer", 0, function() PR.SaveClassTrainer(TrainerSaved) end)
     elseif FREQUENT_EVENTS[event] then
         QueueFrequent()
