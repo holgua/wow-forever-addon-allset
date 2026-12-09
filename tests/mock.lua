@@ -640,8 +640,6 @@ function DEBUG_NODES(box)
     end
     return out
 end
-SHIFT_DOWN = false
-function IsShiftKeyDown() return SHIFT_DOWN end
 UIParent = Obj("Frame")
 GLOBAL_NAMES[UIParent] = "UIParent"
 UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen

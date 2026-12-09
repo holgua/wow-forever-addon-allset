@@ -1,7 +1,9 @@
-# AllSet 254-alpha
+# AllSet 256-alpha
 
 ## Every change since 229
 
+- **Framerate and Network move live on your own panel.** With your details panel open, the two rows update every 2 seconds, not every 15 to 30.
+- **No more Shift on the Fit tooltip.** The Fit row's tooltip no longer has the "Shift: how it is worked out" line and its two charts; its slots to Fill, Replace and Equip and what Fit is stay.
 - **The strip in tooltips lines up.** The colour strip under an item's tooltip and the scales under the bars' tooltips now run from the text's left edge to its right edge.
 - **Durability and Fit in place of Condition.** The details panel and the party panel show Durability (the most worn item, fixed by Repair All Items) and Fit (gear outleveled, or a better item from Pawn in the bags) apart, a repair hammer marks each worn item, and the readiness tooltip says what to do: Repair All Items, or Replace, Fill and Equip with the slots.
 - **Experience, Hearthstone and mail.** The details panel and the party panel show each player's level on their portrait, their experience on a bar like the game's (blue while rested), where their Hearthstone is set and whether it is ready, and an envelope for unread mail or a full inbox; point at them for the numbers.
