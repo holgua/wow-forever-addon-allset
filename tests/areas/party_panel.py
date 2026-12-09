@@ -21,7 +21,9 @@ SNAP = """function()
                         zone = col.hd.zone.shown and col.hd.zone:GetText() or nil,
                         state = col.hd.phrase.shown and col.hd.phrase:GetText() or "", content = col.content and true or false,
                         head = col.hd.Drawn(),
-                        addons = A(col.addons), bags = A(col.bags), condition = A(col.condition),
+                        addons = A(col.addons), bags = A(col.bags), durability = A(col.equip[1]), fit = A(col.equip[2]),
+                        durabilityText = col.equip[1].shown and col.rows.Durability and col.rows.Durability.text or nil,
+                        fitText = col.equip[2].shown and col.rows.Fit and col.rows.Fit.text or nil,
                         bagsText = col.bags.shown and col.rows.Bags and col.rows.Bags.text or nil,
                         quests = {}, glow = {}, alpha = {}, status = col.status.turnedIn.shown
                             and col.status.turnedIn:GetText() or nil }
@@ -49,7 +51,8 @@ def snap(w, viewer):
     for i in range(1, len(cols) + 1):
         c = cols[i]
         res.append(dict(guid=c.guid, name=c.name, level=c.level, zone=c.zone, state=c.state, content=c.content,
-                        addons=c.addons, bags=c.bags, condition=c.condition, bagsText=c.bagsText, status=c.status,
+                        addons=c.addons, bags=c.bags, durability=c.durability, fit=c.fit, durabilityText=c.durabilityText,
+                        fitText=c.fitText, bagsText=c.bagsText, status=c.status,
                         quests={s: list(c.quests[s].values()) for s in ("turnedIn", "ready", "open")},
                         glow=list(c.glow.values()), alpha=dict(c.alpha.items())))
     return res
@@ -96,9 +99,10 @@ PICTURE = """function()
     for _, col in ipairs(f.columns) do
         local g = col.guid
         for id, c in pairs(col.head) do Put(g .. " head " .. id, c) end
-        for _, k in ipairs({ "addons", "fps", "ms", "unspent", "spells", "weapons", "bags", "condition" }) do
+        for _, k in ipairs({ "addons", "fps", "ms", "unspent", "spells", "weapons", "bags" }) do
             Put(g .. " " .. k, col[k])
         end
+        for k, c in ipairs(col.equip) do Put(g .. " equip " .. k, c) end
         for k, c in ipairs(col.food) do Put(g .. " food " .. k, c) end
         for _, c in ipairs(col.others) do Put(g .. " other " .. tostring(c.key), c) end
         for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
@@ -219,7 +223,7 @@ s = snap(w, LEAD)
 check(P.Setting("dimFine") is True, "dim: on by default")
 check(s[0]["alpha"][135] == 0.3 and s[2]["alpha"][65] == 1 and s[2]["alpha"][153] == 1,
       "dim: a quest the whole party shares at 30 %%, a quest some lack at full: %r" % s[2]["alpha"])
-check(s[0]["condition"] in (0.3, 1) and any(c["addons"] == 0.3 for c in s[:3]),
+check(s[0]["durability"] in (0.3, 1) and s[0]["fit"] in (0.3, 1) and any(c["addons"] == 0.3 for c in s[:3]),
       "dim: a green row dims: %r" % [c["addons"] for c in s[:3]])
 dim = g.AllSetPartyPanel.dim
 dim.sc.OnClick(dim, "LeftButton")
@@ -442,6 +446,63 @@ faults = list(sw.agreeFaults.values())
 check(any("Readiness tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
       "party panel tooltips: a red cell the readiness tooltip leaves out is a fault %r" % faults)
 fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Durability & Fit (Holger, 9 Dec 2026, refine/condition-and-fit): one band of two cells, Durability at x 14 and Fit at
+# x 98, 62 wide, each after its 12 px icon (the repair hammer, a chest), saying what the details panel's rows say; on
+# the doll the repair hammer marks a worn item (orange below 50%, red below the durability minimum), fades in and out
+# ---------------------------------------------------------------------------------------------------------------------
+EQ = """function(guid)
+    local f = AllSetPartyPanel
+    for _, col in ipairs(f.columns) do
+        if col.guid == guid then
+            local out = {}
+            for k, c in ipairs(col.equip) do
+                local _, _, _, x = c:GetPoint(1)
+                out[k] = { shown = c.shown, w = c.w, x = x - (col.drawX or col.x or 0),
+                           text = c.bar.shown and c.bar.text:GetText() or (c.text.shown and c.text:GetText()) or nil,
+                           icon = c.icon:GetTexture(), iconW = c.icon.w }
+            end
+            local h = col.doll.slots[5].hammer
+            out.hammer = { alpha = rawget(h, "alpha") or 1, border = { h.border:GetVertexColor() } }
+            return out
+        end
+    end
+end"""
+eq = w.clients[LEAD].eval(EQ)
+for who in (A, B, C):
+    e = eq(who)
+    P.detailsPanel.ShowFor(P.detailsPanel, who)
+    d = w.details(LEAD)
+    check(e[1].shown and e[2].shown and (e[1].x, e[2].x) == (14, 98) and e[1].w == e[2].w == 62
+          and e[1].iconW == e[2].iconW == 12 and e[1].icon == P.REPAIR_ICON and "Chest" in str(e[2].icon)
+          and e[1].text == d["rows"]["Equipment/Durability"] and e[2].text == d["rows"]["Equipment/Fit"],
+          "party panel: Durability & Fit cells at 14 and 98, 62 wide, a 12 px hammer and chest, saying what the details "
+          "panel says: %r %r" % ((e[1].x, e[2].x, e[1].w, e[1].text, e[2].text),
+                                 (d["rows"].get("Equipment/Durability"), d["rows"].get("Equipment/Fit"))))
+P.HideDetailsPanel()
+gbw = w.g(BORIN)
+def borin_chest(cur):
+    gbw.DURABILITY[5] = w.clients[BORIN].table_from([cur, 100])
+    w.fire(BORIN, "UPDATE_INVENTORY_DURABILITY")
+alphas = []
+borin_chest(40)
+for _ in range(240):
+    play(w, LEAD, 1 / 60, step=1 / 60)
+    alphas.append(eq(B).hammer.alpha)
+    if alphas[-1] == 1 and P.MotionIdle():
+        break
+h40 = eq(B).hammer
+check(alphas[-1] == 1 and any(0 < a < 1 for a in alphas) and all(b >= a - 1e-9 for a, b in zip(alphas, alphas[1:]))
+      and [round(v, 2) for v in list(h40.border.values())[:3]] == [round(v, 2) for v in list(P.GRADE_TEXT.warn.values())[:3]],
+      "party panel: Borin's chest at 40%%: the hammer fades in, orange: %r" % ([round(a, 2) for a in alphas[:6]],))
+borin_chest(20); play(w, LEAD, 35)
+h20 = eq(B).hammer
+check(h20.alpha == 1 and [round(v, 2) for v in list(h20.border.values())[:3]]
+      == [round(v, 2) for v in list(P.GRADE_TEXT.bad.values())[:3]],
+      "party panel: below the durability minimum (30%%) the hammer is red")
+borin_chest(100); play(w, LEAD, 35)
+check(eq(B).hammer.alpha == 0, "party panel: repaired, the hammer is gone")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # What no test reached before the test coverage audit (9 Dec 2026): a row on its way in a bar's place, a player leaving,

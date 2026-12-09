@@ -18,7 +18,7 @@ On the game's group frames, a round badge under each player's role icon shows wh
 
 A player isn't ready when anything on their panel is red, and anything red makes them not ready:
 
-- their gear's Condition is below 30%: worn out, broken or long outleveled, the same Condition their panel shows (empty slots count from level 10), or a single item is worn into the red, or a slot they could fill is empty
+- their gear's Durability is below 30% (Repair All Items fixes it), or its Fit is below 30%: outleveled, or Pawn finds a clearly better item in the bags (empty slots count from level 10); or a single item's Fit is in the red, or a slot they could fill is empty
 - they have unspent talent points, or new spells to learn at the class trainer
 - Pawn or Questie is missing or turned off
 - a Hunter is out of Ammo, a Warlock from level 18 out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds

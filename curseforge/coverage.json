@@ -17,6 +17,9 @@
   "character-window-open": {
     "skip": "a way into the details panel, which the Why card shows"
   },
+  "details-repair-hammers": {
+    "skip": "the repair hammer is on every details panel card that shows a worn item; this picture checks it alone"
+  },
   "minimap-button": {
     "skip": "a way into the details panel, which the Why card shows"
   },
@@ -86,11 +89,20 @@
   "tooltip-buff-food": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-durability": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
   "tooltip-experience": {
     "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
   },
   "tooltip-experience-max": {
     "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+  },
+  "tooltip-fit": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "tooltip-fit-charts": {
+    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
   "tooltip-framerate": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
@@ -162,12 +174,6 @@
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
   "tooltip-weapon-skills": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
-  },
-  "tooltip-wear-charts": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
-  },
-  "tooltip-wear-total": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   }
 }

@@ -8,7 +8,7 @@
 --
 -- Each check: id; key, the panel row's key (the class reagent's is its name, Ammo, Soul Shard ...); weight, its share
 -- of the readiness score (Holger, 7 Dec 2026: everything that can go red counts in the score; three tiers: 15 for
--- what stops a run, Required AddOns and Condition; 10 for what costs the group every pull, talents, drinks, healing
+-- what stops a run, Required AddOns, Durability and Fit; 10 for what costs the group every pull, talents, drinks, healing
 -- potions, the class reagent and buff food; 5 for the rest); rule, the rule a red grade breaks (Not ready on the
 -- badge), taken from Rules.lua's list (PR.DEFAULT_RULES' grade), the one map between checks and rules; judge(guid),
 -- the grade: "good", "warn", "bad", NONE (graded, but no word: the panel shows it white and the score leaves it out),
@@ -146,15 +146,25 @@ PR.CHECKS = {
         if not r.learned then return NOT_YET end
         return G("reagent", r.count)
     end },
-    -- Equipment: the whole character's Condition (Wear.lua), red below the durability rule's minimum
-    { id = "condition", key = "Condition", weight = 15, judge = function(guid)
+    -- Equipment (Condition split in two, Holger, 9 Dec 2026). Durability: the most worn item's durability left (Wear.lua),
+    -- red below the durability rule's minimum (30% unless the leader set another), orange below 50%. Nothing with
+    -- durability equipped: no word, it counts nothing.
+    { id = "durability", key = "Durability", weight = 15, judge = function(guid)
         local wear = PR.WearTotals and PR.WearTotals(guid)
-        return wear and wear.total and G("wear", wear.total) or nil
+        if not wear then return nil end
+        if wear.durNone then return NONE end
+        return wear.lowDur and G("durability", wear.lowDur, 100) or nil
     end },
-    -- The paper doll's items (Holger, 7 Dec 2026): an item whose own Condition is red, or an empty slot the player could
-    -- fill (a dark red bar), is red even while the whole character's Condition passes; an item whose bar is yellow makes
-    -- it orange (Holger, 7 Dec 2026: "look at the equipment! its by far not green"). No row of its own; weight 5, since
-    -- Condition counts the same items' wear
+    -- Fit: how well the gear suits the player now (Wear.lua: age, Pawn, the empty slots to fill), red below 30%, orange
+    -- below 50% (fixed edges, Grades.lua)
+    { id = "fit", key = "Fit", weight = 15, judge = function(guid)
+        local wear = PR.WearTotals and PR.WearTotals(guid)
+        return wear and wear.wear and G("wear", wear.wear) or nil
+    end },
+    -- The paper doll's items (Holger, 7 Dec 2026): an item whose own Fit is red, or an empty slot the player could fill
+    -- (a dark red bar), is red even while the whole character's Fit passes; an item whose bar is yellow makes it orange
+    -- (Holger, 7 Dec 2026: "look at the equipment! its by far not green"). No row of its own; weight 5, since Fit counts
+    -- the same items
     { id = "items", key = "Equipment", weight = 5, judge = function(guid)
         local wear = PR.WearTotals and PR.WearTotals(guid)
         if not wear then return nil end

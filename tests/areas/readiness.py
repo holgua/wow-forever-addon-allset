@@ -68,15 +68,20 @@ def score_with(grades, unknown=()):
 check(score_with({}) == (100, "good") and pf(100) == "Born ready", "score: every check green: 100, Born ready, green")
 check(score_with({}, ("trainer" if "trainer" in weights else "spells",))[0] == 99,
       "score: every check green but one unknown: 99, never 100")
-for grades in ({"required": "bad"}, {"talents": "bad"}, {"bags": "bad"}, {"condition": "warn"},
-               {"required": "bad", "condition": "bad", "talents": "warn"}, {"framerate": "warn", "pawn": "warn"}):
+for grades in ({"required": "bad"}, {"talents": "bad"}, {"bags": "bad"}, {"durability": "warn"}, {"fit": "warn"},
+               {"required": "bad", "durability": "bad", "talents": "warn"}, {"framerate": "warn", "pawn": "warn"},
+               {"durability": "bad", "fit": "bad"}):
     want = expected(grades)
     got, colour = score_with(grades)
     check(got == want, "score: %r: %r (want %r)" % (grades, got, want))
     check(colour == ("bad" if "bad" in grades.values() else "warn"), "score: %r: the colour from the worst check: %r"
           % (grades, colour))
-check(score_with({"required": "bad"})[0] == 57 and score_with({"condition": "warn"})[0] == 89
-      and score_with({"bags": "bad"})[0] == 86, "score: weight 15 red keeps 57, weight 15 orange 89, weight 5 red 86")
+check(score_with({"required": "bad"})[0] == 57 and score_with({"durability": "warn"})[0] == 89
+      and score_with({"fit": "warn"})[0] == 89 and score_with({"bags": "bad"})[0] == 86,
+      "score: weight 15 red keeps 57, weight 15 orange 89 (Durability, Fit), weight 5 red 86")
+# Two checks at 15 where Condition was one (Holger, 9 Dec 2026, accepted): low on both drops further than one alone
+check(score_with({"durability": "bad", "fit": "bad"})[0] == 33 < score_with({"durability": "bad"})[0] == 57,
+      "score: Durability and Fit both red keep 33, one of them 57")
 # Every check red is far down the scale, never 0
 allbad = score_with({k: "bad" for k in weights})[0]
 check(1 <= allbad <= 5, "score: every check red: near 0, not 0 (%r)" % allbad)
@@ -163,27 +168,30 @@ phr = g.PR.ReadinessPhraseFor(score(C)).text
 # Holger's pick B (7 Dec 2026): the reasons, red, under "Fix these" (Holger, 7 Dec 2026; "Not ready because of" before),
 # then the orange rows under "Improve these"; a long value (the paper doll's slots) goes on over the next lines
 n_red = len([1 for _, gr in fc if gr == "bad"])
-n_more = len([l for l in tc if l.startswith("   ")])
+have_, all_ = dc["rows"]["System/AddOns"].split(" / ")
 check(TIP.reasons == "Fix these" and tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Fix these"]
-      and tc[4:6] == ["Required AddOns  %s" % dc["rows"]["System/AddOns"],
-                      "Unspent talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
-      and n_red == 2 and tc[6:8] == [" ", "Improve these"]
-      and tc[-2:] == [" ", ABOUT] and len(tc) == 8 + len(fc) + n_more,
-      "tooltip: Cira: the phrase, Score, her two reasons, then the rows to improve, as the panel's rows, what it is: %r" % tc)
+      and tc[4:6] == ["Required AddOns  %d missing" % (int(all_) - int(have_)),
+                      "Talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
+      and n_red == 2 and tc[6:8] == [" ", "Improve these"] and tc[-2:] == [" ", ABOUT],
+      "tooltip: Cira: the phrase, Score, her two reasons as the hover says them (AddOns missing, Talent points), then "
+      "the rows to improve, what it is: %r" % tc)
 check(ABOUT.startswith("How ready this player is for a dungeon run: 100% when every row in their details panel is green. "
                        "A red row makes them not ready."),
       "tooltip: the explanation says a red row makes the player not ready: %r" % ABOUT)
-fails_lines = tc[4:6] + tc[8:-2]
-equipment_line = [l for l in fails_lines if l.startswith("Equipment  ")]
-# the paper doll's slots have no row of their own: the Equipment line names them, its value going on over the next line
-fails_lines = [l for l in fails_lines if not l.startswith(("Equipment  ", "   "))]
-check(equipment_line and "Finger 1 empty" in equipment_line[0],
-      "tooltip: the paper doll's empty slots under Equipment: %r" % equipment_line)
+# By category (Holger, 9 Dec 2026): Consumables a heading over its four rows, indented; Fit alone in Equipment says it,
+# "Equipment Fit", its slots to fill as a sentence going on over the next line, three to a line
+improve = tc[8:-2]
+check(improve == ["Consumables", "    Buff food  0 left", "    Drinks  0 left", "    Healing potions  0 left",
+                  "    Mana potions  0 left", "Equipment Fit  Fill Finger 1, Finger 2, Back,", "   Off Hand."],
+      "tooltip: by category, Consumables over its rows, Fit alone as Equipment Fit with its slots to fill: %r" % improve)
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
 # panel colours yellow or red is a line
-LABEL_KEY = {"Required AddOns": "AddOns", "Equipment Condition": "Condition"}
+LABEL_KEY = {"Required AddOns": "AddOns", "Talent points": "Unspent talent points", "Repair All Items": "Durability",
+             "Equipment Fit": "Fit"}
+fails_lines = [l.strip() for l in tc[4:6] + improve if "  " in l.strip() and not l.startswith("   O")]
 rows_c = {k.split("/", 1)[1]: v for k, v in dc["rows"].items()}
-check(all(rows_c.get(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0])) == l.split("  ", 1)[1] for l in fails_lines),
+check(all(rows_c.get(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0])) == l.split("  ", 1)[1]
+          for l in fails_lines if l.split("  ")[0] not in ("Required AddOns", "Equipment Fit")),
       "tooltip: each line is the panel's row, key and value: %r" % fails_lines)
 # The explanation in the game's small font; the line gets its own font back once the tooltip is cleared or hidden
 c.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
@@ -195,9 +203,9 @@ c.execute("if GameTooltip.sc.OnHide then GameTooltip.sc.OnHide(GameTooltip) end"
 back = c.eval("GameTooltipTextLeft%d:GetFontObject() == GameTooltipText" % n_about)
 check(small and back, "tooltip: the explanation in the small font, the line back to the normal one after: %r %r"
       % (small, back))
-counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0 and x.id != "items"}
-red_rows = [x.key for x in g.PR.CHECKS.values() if x.id in counted and x.key
-            and c.eval("PR.CheckGrade(%r, %r)" % (C, x.id)) in ("warn", "bad")]
+counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0 and x.id not in ("pawn",)}
+red_rows = {"Fit" if x.id == "items" else x.key for x in g.PR.CHECKS.values() if x.id in counted and x.key
+            and c.eval("PR.CheckGrade(%r, %r)" % (C, x.id)) in ("warn", "bad")}
 check(sorted(red_rows) == sorted(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0]) for l in fails_lines),
       "tooltip: lists exactly the counted checks that aren't green: %r %r" % (red_rows, fails_lines))
 # Borin with every check green: the score alone
@@ -369,14 +377,14 @@ check(dl["bars"]["Consumables/Buff food"][2] == NEUTRAL_RGB and dl["bars"]["Cons
 check(not any(l.startswith(("Buff food", "Healing potions", "Mana potions")) for l in tl),
       "level 6: the tooltip lists no buff food and no potions: %r" % tl)
 
-# 9. Pawn upgrades have no row: the tooltip names the slots with an arrow
+# 9. Pawn upgrades have no row: Fit's line names their slots as Equip (Holger, 9 Dec 2026), after the slots to fill
 c.execute("_G.SAVED_ROW = PR.Row; PR.Row = function(g, item) if g == %r and item == 'pawn' then "
-          "return { known = true, pawn = true, slots = { [7] = true, [16] = true } } end return _G.SAVED_ROW(g, item) end"
-          % C)
-pv = c.eval("PR.ReadinessTipValue(%r, { key = 'pawn', check = PR.Check('pawn') })" % C)
-c.execute("PR.Row = _G.SAVED_ROW")
-check(pv == "%s, %s" % (c.eval("PR.SlotName(7)"), c.eval("PR.SlotName(16)")),
-      "pawn: the tooltip's value is the slots with an upgrade: %r" % pv)
+          "return { known = true, pawn = true, slots = { [7] = true, [16] = true }, percent = {} } end "
+          "return _G.SAVED_ROW(g, item) end; PR.ForgetCheckGrades()" % C)
+pv = list(c.eval("PR.ReadinessTipValue(%r, { key = 'pawn', check = PR.Check('pawn'), grade = 'warn' })" % C).values())
+c.execute("PR.Row = _G.SAVED_ROW; PR.ForgetCheckGrades()")
+check(pv == ["Fill Finger 1, Finger 2, Back,", "Off Hand. Equip Legs, Main Hand."],
+      "pawn: Fit's value names the slots with an upgrade as Equip, after Fill, three slots a line: %r" % pv)
 
 # 10. Red means not ready, and not ready means red (Holger, 7 Dec 2026: "red means not ready, and not ready has to mean
 # red"; "combine red and not ready at the rules layer, so that they don't drift apart again"). With AllSet's own rules,
@@ -453,9 +461,9 @@ btip = [str(x) for x in gr.GameTooltip.lines.values()]
 hv.sc.OnLeave(hv)
 gr.GameTooltip.Hide(gr.GameTooltip)
 at = btip.index("Fix these") if "Fix these" in btip else -1
-check(at == 3 and btip[at + 1:at + 4] == ["Buff food  0 left", "Healing potions  0 left",
-                                          "Equipment  Finger 1 empty, Finger 2 empty, Back empty"],
-      "red means not ready: the hover names Borin's reasons, the empty slots as Equipment: %r" % btip)
+check(at == 3 and btip[at + 1:at + 5] == ["Consumables", "    Buff food  0 left", "    Healing potions  0 left",
+                                          "Equipment Fit  Fill Finger 1, Finger 2, Back."],
+      "red means not ready: the hover names Borin's reasons, the empty slots to fill under Equipment Fit: %r" % btip)
 # One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red
 steps = []
 for rule in [v.rule for v in gr.PR.Violations(B_).values() if v.rule != "has-allset"]:
@@ -475,7 +483,8 @@ check(cr.eval("PR.CheckGrade(%r, 'pawn')" % B_) == "warn", "red means not ready:
 cr.execute("PR.Check('pawn').judge = _G.SAVED_PAWN; PR.ForgetCheckGrades()")
 
 # 12. Yellow item bars (Holger, 7 Dec 2026: "look at the equipment! its by far not green! how could it be 100%"):
-# an item whose bar is yellow makes the Equipment check orange, and the hover names it
+# an item whose bar is yellow makes the Equipment check orange, and the hover names it. Since 9 Dec 2026 the bars are
+# Fit's: a chest at 40% durability is Durability's (orange, "Repair All Items  40%"), its Fit bar stays green
 wy = World(talent_party())
 gy = wy.g(LEAD)
 gy.SlashCmdList.ALLSET("")
@@ -497,13 +506,13 @@ wy.now += 200
 wy.run(0)
 wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
 wy.run(5)
-warn_slots = [(e.slot, e.condition) for e in cy.eval("PR.ProblemSlots(%r, 'warn')" % By).values() if e.condition]
-red_slots = [e.slot for e in cy.eval("PR.ProblemSlots(%r)" % By).values() if e.condition]
-tipv = cy.eval("PR.ReadinessTipValue(%r, { key = 'items', grade = 'warn' })" % By)
-check(cy.eval("PR.WearTotals(%r).warns" % By) == 1 and warn_slots == [(5, 40)] and red_slots == []
-      and "Chest 40%" in tipv,
-      "items: a chest at 40%% durability is yellow: counted, named orange in the hover, not red: %r %r %r"
-      % (warn_slots, red_slots, tipv))
+warn_slots = [(e.slot, e.fit) for e in cy.eval("PR.ProblemSlots(%r, 'warn')" % By).values() if e.fit]
+tipv = list(cy.eval("PR.ReadinessTipValue(%r, { key = 'durability', check = PR.Check('durability'), grade = 'warn' }, "
+                    "PR.READINESS_TIP.Model(%r))" % (By, By)).values())
+check(cy.eval("PR.WearTotals(%r).warns" % By) == 0 and warn_slots == [] and cy.eval("PR.CheckGrade(%r, 'durability')" % By)
+      == "warn" and tipv == ["40%"],
+      "items: a chest at 40%% durability: no Fit bar yellow, Durability orange, \"40%%\" in the hover: %r %r"
+      % (warn_slots, tipv))
 
 # Holger's own characters on 201-alpha (7 Dec 2026), rebuilt from the character fingerprints their /allset-tests
 # saved (tests/data/selftest-201-alpha-*.txt; the Rogue's and the Druid's
@@ -532,7 +541,8 @@ for fixture_, name_, rows_, score_, fails_ in [
     # 7 trainer spells left at a visit at this level: white, none new; 2 mana potions and items aging: orange
     ("selftest-201-alpha-paladin.txt", "Thorlas Verringtan",
      {"Talents/Weapon skills": "4 / 7", "Talents/Spells to learn": "7", "Consumables/Mana potions": "2 left",
-      "Consumables/Drinks": "10 left", "Equipment/Condition": "89%", "Bags/Bags": "26 / 54 free"},
+      "Consumables/Drinks": "10 left", "Equipment/Durability": "100%", "Equipment/Fit": "89%",
+      "Bags/Bags": "26 / 54 free"},
      93, [("items", "warn"), ("manaPotions", "warn")]),
     # Level 6 Rogue: no trainer visit seen (unknown), no food at all (buff food and potions count from level 10, a
     # Rogue has no mana): the score held below 100 by the unknown row, never Born ready
@@ -551,3 +561,90 @@ for fixture_, name_, rows_, score_, fails_ in [
     check(score == score_ and phrase == "Properly ready" and fails == fails_ and look == "installed"
           and '"Properly ready" on the panel header' in text_,
           "Holger's %s, rebuilt: %r, %r as in game, for these checks: %r" % (name_, score, phrase, fails))
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Durability and Fit apart (Holger, 9 Dec 2026, refine/condition-and-fit), on the drawn panel, its hover and the rules:
+# Lia, a level 30 Warrior in gear she just bought (every item requires level 30: Fit green), dies six times
+# ---------------------------------------------------------------------------------------------------------------------
+GEAR = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+DURABLE = [1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18]
+LIA = "Lia Brightforge"
+wd = World([dict(name=LIA, cls="WARRIOR", addon=True, role="TANK", level=30, map="Westfall", new_rules=True,
+                 equipped={s: 30 for s in GEAR}, req={50000 + s: 30 for s in GEAR},
+                 durability={s: [100, 100] for s in DURABLE},
+                 contents={0: {1: [3220, 20], 2: [929, 5]}})])   # buff food and Healing Potions: nothing else red
+for n_ in wd.clients:
+    wd.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wd.run(4); wd.check(LIA); wd.run(5)
+gd, cd_ = wd.g(LIA), wd.clients[LIA]
+LG = wd.guid(LIA)
+
+
+def lia(dur=None, req=None):
+    """Her gear's durability (every item the same) and the levels some items require; the panel, its hover, her rules"""
+    if dur is not None:
+        gd.DURABILITY = cd_.table_from({s: cd_.table_from([dur, 100]) for s in DURABLE})
+        wd.fire(LIA, "UPDATE_INVENTORY_DURABILITY")
+    if req is not None:
+        reqs = {50000 + s: 30 for s in GEAR}
+        reqs.update(req)
+        gd.REQ_LEVEL = cd_.table_from(reqs)
+        gd.PR.Put(LG, "game.items", None, "local")
+        wd.fire(LIA, "PLAYER_EQUIPMENT_CHANGED", 6)
+    wd.run(3)
+    gd.PR.ShowDetailsPanel(LG); gd.NOW = wd.now; gd.PR.RefreshDetailsPanel()
+    d = wd.details(LIA)
+    hv_ = gd.AllSetDetailsPanel.sub3Hover
+    cd_.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+    hv_.sc.OnEnter(hv_)
+    tip_ = [str(x) for x in gd.GameTooltip.lines.values()]
+    hv_.sc.OnLeave(hv_); gd.GameTooltip.Hide(gd.GameTooltip)
+    rules = sorted(v.rule for v in gd.PR.Violations(LG).values() if v.rule != "has-allset")
+    hammers = {s: x["hammer"] for s, x in d["doll"].items() if x.get("hammer")}
+    return d, tip_, rules, hammers
+
+
+def under(tip_, heading):
+    """The lines of a hover's section, up to the next blank line"""
+    if heading not in tip_:
+        return []
+    i = tip_.index(heading) + 1
+    return tip_[i:tip_.index(" ", i)] if " " in tip_[i:] else tip_[i:]
+
+
+ORANGE_BAR, ORANGE_TEXT = BAR_RGB["warn"], TEXT_RGB["warn"]
+d0, t0, r0, h0 = lia()
+check(d0["rows"]["Equipment/Durability"] == "100%" and d0["rows"]["Equipment/Fit"] == "100%" and not h0
+      and not any(l.strip().startswith(("Repair", "Equipment", "Fit")) for l in t0),
+      "durability and fit: Lia in new gear: Durability 100%%, Fit 100%%, no hammer, nothing in the hover: %r"
+      % (((d0["rows"].get("Equipment/Durability"), d0["rows"].get("Equipment/Fit")), h0, t0),))
+# six deaths, 10% each: 40%, orange; Fit stays green; "Repair All Items  40%" under Improve these; no reason
+d1, t1, r1, h1 = lia(dur=40)
+check(d1["rows"]["Equipment/Durability"] == "40%"
+      and tuple(round(x, 2) for x in d1["bars"]["Equipment/Durability"][2]) == ORANGE_BAR
+      and d1["rows"]["Equipment/Fit"] == "100%" and "Repair All Items  40%" in under(t1, "Improve these")
+      and "Fix these" not in t1 and r1 == [] and set(h1) == set(DURABLE)
+      and all(tuple(round(v, 2) for v in c) == ORANGE_TEXT for c in h1.values()),
+      "durability and fit: died six times: Durability 40%% orange, Fit green, Repair All Items under Improve these, "
+      "an orange hammer on every item that wears, ready: %r" % ((d1["rows"].get("Equipment/Durability"), t1, r1, h1),))
+# below the minimum (30%): red, Not ready, the line under Fix these, red hammers
+d2, t2, r2, h2 = lia(dur=25)
+check(d2["rows"]["Equipment/Durability"] == "25%" and "Repair All Items  25%" in under(t2, "Fix these")
+      and r2 == ["durability"] and gd.PR.NotReady(LG) and d2["rows"]["Equipment/Fit"] == "100%"
+      and all(tuple(round(v, 2) for v in c) == TEXT_RGB["bad"] for c in h2.values()),
+      "durability and fit: below 30%%: Durability red, Not ready by durability alone, Repair All Items under Fix these, "
+      "red hammers: %r" % ((d2["rows"].get("Equipment/Durability"), t2, r2),))
+# repaired: ready, no hammer, no line
+d3, t3, r3, h3 = lia(dur=100)
+check(d3["rows"]["Equipment/Durability"] == "100%" and not h3 and r3 == [] and not gd.PR.NotReady(LG)
+      and not any("Repair" in l for l in t3),
+      "durability and fit: repaired: ready, no hammer, no line: %r" % ((t3, r3, h3),))
+# repaired, but legs and waist 12 levels behind: their doll bars red, Not ready by the items check (and Fit if the
+# total falls below 30%) only, Durability green, the hover names them: "Replace Waist, Legs."
+d4, t4, r4, h4 = lia(req={50006: 18, 50007: 18})
+reds4 = sorted(s for s, x in d4["doll"].items() if tuple(round(v, 2) for v in (x.get("barColor") or ())) == BAR_RGB["bad"])
+check(reds4 == [6, 7] and "items" in r4 and set(r4) <= {"items", "fit"} and gd.PR.NotReady(LG)
+      and d4["rows"]["Equipment/Durability"] == "100%" and not h4
+      and any("Replace Waist, Legs." in l for l in under(t4, "Fix these")),
+      "durability and fit: legs and waist 12 levels behind: their Fit red, Not ready by Fit's checks only, Durability "
+      "green, the hover says Replace Waist, Legs.: %r" % ((reds4, r4, d4["rows"].get("Equipment/Durability"), t4),))

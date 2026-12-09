@@ -5,7 +5,7 @@ local _, ns = ...
 local PR = ns.PR
 
 -- The equipment slots an item in the bags is a Pawn upgrade for (Holger, 3 Dec 2026: Pawn's upgrade arrow on the paper
--- doll), and how much of one (Holger, 8 Dec 2026: Condition follows Pawn). Pawn is another add-on; when it is installed,
+-- doll), and how much of one (Holger, 8 Dec 2026: Condition, now Fit, follows Pawn). Pawn is another add-on; when it is installed,
 -- AllSet asks it, through its global functions, about every item in the bags whose level the player has:
 -- PawnGetItemData and PawnIsItemAnUpgrade. Its answer lists, per scale the player has turned on (visible), the share
 -- the item is better by and the equipped item it would replace. That item's slot gets the upgrade; for an empty slot,

@@ -85,7 +85,7 @@ end
 
 -- A row arrived
 function PR.OnRowArrived(guid)
-    PR.RefreshItemNames(guid)               -- a new equipment row: the levels and qualities Condition's age needs
+    PR.RefreshItemNames(guid)               -- a new equipment row: the levels and qualities Fit's age needs
 end
 
 ---------------------------------------------------------------------------
@@ -197,7 +197,7 @@ function PR.FinishCheck(id)
         end
     end
     for _, m in ipairs(check.roster) do
-        PR.RefreshItemNames(m.guid)         -- the levels and qualities Condition's age needs (Wear.lua)
+        PR.RefreshItemNames(m.guid)         -- the levels and qualities Fit's age needs (Wear.lua)
     end
     if not check.shared then PR.QueryAgain(id, 1) end
     Changed()

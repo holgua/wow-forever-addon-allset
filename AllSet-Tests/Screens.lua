@@ -28,6 +28,8 @@ Tests.SCREENS = {
       visual = { "tooltip-slot-head-new", "tooltip-slot-ranged-cant-use", "tooltip-slot-finger-no-durability",
                  "tooltip-slot-finger-pawn", "tooltip-slot-off-hand-upgrade", "tooltip-slot-ranged-relic" } },
     { name = "Details panel click", mouse = "click", step = "Details panel", visual = {} },
+    { name = "Repair hammer", step = "Repair hammer", needs = "worn", visual = { "details-repair-hammers" } },
+    { name = "Readiness repair line", step = "Readiness repair line", needs = "worn", visual = {} },
     { name = "Bag window", step = "Bag window", visual = { "party-bag-window-bags", "party-bag-window-reagent-bag" } },
     { name = "Bag window hover", mouse = "hover", step = "Bag window", visual = {} },
     { name = "Talent window", step = "Talent window",
@@ -39,7 +41,7 @@ Tests.SCREENS = {
       visual = { "tooltip-addons", "tooltip-bags", "tooltip-bags-on-its-way", "tooltip-buff-food", "tooltip-framerate",
                  "tooltip-health-potions", "tooltip-network", "tooltip-reagent-bag", "tooltip-side-tab",
                  "tooltip-slot-chest", "tooltip-slot-legs", "tooltip-spells-to-learn", "tooltip-weapon-skills",
-                 "tooltip-wear-total" } },
+                 "tooltip-durability", "tooltip-fit" } },
     { name = "Readiness hover", step = "Readiness hover", visual = { "tooltip-readiness" } },
     { name = "Experience hover", step = "Experience hover", visual = { "tooltip-experience", "tooltip-experience-max" } },
     { name = "Hearthstone hover", step = "Hearthstone hover",
@@ -63,7 +65,7 @@ Tests.SCREENS_LEFT_OUT = {
     ["raid-group-frames"] = "raids are not supported",
     ["raid-details-own"] = "raids are not supported",
     ["selftest-results"] = "the self test's own window, opened once the run is over",
-    ["tooltip-wear-charts"] = "needs Shift held, and an add-on can't press a key",
+    ["tooltip-fit-charts"] = "needs Shift held, and an add-on can't press a key",
 }
 
 -- What a screen that wasn't taken needed, in the run's last lines
@@ -71,6 +73,7 @@ Tests.SCREEN_NEEDS = {
     party = "needs a party member with AllSet",
     character = "needs the character window open (C) when the self test asks",
     mail = "needs unread mail or a full inbox",
+    worn = "needs an item of yours or your party's below 50% durability",
     hover = "nothing on it with a tooltip this run",
     click = "nothing on it to click this run",
 }

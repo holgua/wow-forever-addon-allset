@@ -556,7 +556,8 @@ class World:
                               "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
                               "barAt": list(c.barAt.values()) if c.barAt else None,
                               "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
-                              "fillW": c.fillW}
+                              "fillW": c.fillW,
+                              "hammer": tuple(round(x, 2) for x in c.hammer.values()) if c.hammer else None}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "tails": tails, "empties": empties, "textColors": tcolors,
                 "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text if f.sub2.shown else "",
@@ -841,7 +842,7 @@ def own_food_counts(client):
 
 # The rules that came with "red means not ready" (7 Dec 2026, Rules.lua): off in the scenarios unless asked for
 NEW_RULES = ["framerate", "network", "spells-to-learn", "bags", "buff-food", "drinks", "healing-potions",
-             "mana-potions", "pet-food", "items"]
+             "mana-potions", "pet-food", "items", "fit"]          # fit: 9 Dec 2026, the paper doll as items
 
 
 def party():
