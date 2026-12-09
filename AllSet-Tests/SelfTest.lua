@@ -526,6 +526,18 @@ Step({ name = "Framerate and network", check = function()
         r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
 end })
 
+-- Live values (Holger, 9 Dec 2026: Framerate and Network on his own open panel moved every 30 s): with your own details
+-- panel open, AllSet works the two rows out every 2 s, not every 15 s
+Step({ name = "Framerate and network live",
+    prepare = function() Windows.ShowOwnDetailsPanel(); Windows.RefreshDetailsPanel() end,
+    check = function()
+        local r = Performance.PerfReport and Performance.PerfReport()
+        if not r then return Skip("Framerate and network live: not measured") end
+        Report(r.live == true and r.statsEvery == 2, ("Framerate and network live: own panel open, updated every %s s%s")
+            :format(tostring(r.statsEvery), r.live and "" or " (not live)"))
+    end,
+    after = function() Windows.HideDetailsPanel() end })
+
 Step({ name = "Minimap button", check = function()
     local b = Windows.MinimapButton and Windows.MinimapButton()
     if Session.Setting("minimapHidden") then return Skip("Minimap button: hidden") end

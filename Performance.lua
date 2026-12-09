@@ -25,6 +25,12 @@ local PR = ns.PR
 
 local WINDOW = 900                       -- seconds kept: 15 minutes
 local SAMPLE_EVERY, NET_EVERY, STATS_EVERY = 1, 30, 15
+-- While a window of this client shows this player (their own details panel or the party panel), Min, Avg and Max are
+-- worked out every LIVE_STATS seconds and the network read every LIVE_NET
+-- (Holger, 9 Dec 2026: "values like fps and latency don't update more than every 30 s when looking at the details
+-- panel"): the lease only decides when a change is sent to others, and the own panel never asked for a faster update. A latency read that
+-- differs from the last one kept is a new sample at once; an unchanged one is kept every NET_EVERY, as before.
+local LIVE_STATS, LIVE_NET = 2, 5
 local IDLE = 10                          -- seconds without input before a capped framerate counts as background
 local AFTER_LOADING = 5                  -- seconds after a loading screen whose samples don't count
 
@@ -35,7 +41,7 @@ local function Push(r, t, v)
     local i = (r.n - 1) % r.cap + 1
     r.t[i], r.v[i] = t, v
 end
-local fps, net = Ring(WINDOW / SAMPLE_EVERY + 1), Ring(WINDOW / NET_EVERY + 1)
+local fps, net = Ring(WINDOW / SAMPLE_EVERY + 1), Ring(WINDOW / LIVE_NET + 1)
 
 -- Min, Avg and Max of a ring's samples in the last WINDOW seconds (nearest rank: the 5th, 50th and 95th percentile),
 -- and the minutes they span; nil when there are none. One buffer, sorted again each time: no garbage.
@@ -129,19 +135,25 @@ local function Active()
     return false
 end
 
-local sampledNet = -100
+local sampledNet, keptNet = -100, -100
+-- Whether a window of this client shows this player now (Core.lua answers: the network layer knows)
+local function Live() return PR.Call("PerfLive") == true end
 local function Sample()
     local now = GetTime()
     if Active() then lastActive = now end
     if loading or now - loadedAt < AFTER_LOADING then skipped.loading = skipped.loading + 1; return end
-    if now - sampledNet >= NET_EVERY and HasNetwork() then
+    if now - sampledNet >= (Live() and LIVE_NET or NET_EVERY) and HasNetwork() then
         local ms = select(4, GetNetStats())
         -- 0: the game hasn't measured yet; asked again next second, not in 30 s (210-alpha in game, 8 Dec 2026: right
         -- after a login the Network row said "Not measured yet" for half a minute)
         if PR.Secret(ms) then secret.network, sampledNet = true, now
         elseif type(ms) == "number" and ms > 0 then
+            local changed = lastMs ~= ms
             secret.network, lastMs, sampledNet = false, ms, now
-            Push(net, now, math.floor(ms + 0.5))
+            if changed or now - keptNet >= NET_EVERY then
+                keptNet = now
+                Push(net, now, math.floor(ms + 0.5))
+            end
         end
     end
     if PR.GameAPI.UnitIsAFK and Yes(PR.GameAPI.UnitIsAFK("player")) then skipped.afk = skipped.afk + 1; return end
@@ -169,7 +181,7 @@ local function Tick()
     C_Timer.After(SAMPLE_EVERY, Tick)
     Sample()
     sinceStats = sinceStats + SAMPLE_EVERY
-    if sinceStats >= STATS_EVERY then
+    if sinceStats >= (Live() and LIVE_STATS or STATS_EVERY) then
         sinceStats = 0
         Update()
     end
@@ -181,7 +193,7 @@ function PR.PerfReport()
     for i = 1, math.min(fps.n, fps.cap) do if GetTime() - fps.t[i] <= WINDOW then kept = kept + 1 end end
     return { fps = lastFps, ms = lastMs, cap = BackgroundCap(), kept = kept, skipped = skipped,
              secretFps = secret.framerate, secretMs = secret.network,
-             hasFps = HasFramerate(), hasMs = HasNetwork() }
+             hasFps = HasFramerate(), hasMs = HasNetwork(), live = Live(), statsEvery = Live() and LIVE_STATS or STATS_EVERY }
 end
 
 local f = CreateFrame("Frame")

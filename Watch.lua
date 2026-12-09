@@ -188,6 +188,18 @@ function PR.Showing(window, guids, items, mouse, now)
     if list[1] or sent.ids ~= "" or changed then PR.Later("watch", SETTLE, Check) end
 end
 
+-- Whether a window of this client shows this player's own rows: Performance.lua then works out its values every 2 s
+-- instead of every 15. A lease alone doesn't: the watcher's F messages would then come every 2 s and hold back its quick
+-- rows (a turn-in) by that much.
+function PR.PerfLive()
+    for _, s in pairs(shown) do
+        for _, guid in ipairs(s.guids) do
+            if guid == PR.myGUID then return true end
+        end
+    end
+    return false
+end
+
 -- Whether this client's last W asked this player for this onDemand row (it then comes after the player's F unasked)
 function PR.WatchingRow(guid, item)
     local def = PR.ITEM_BY_NAME[item]
