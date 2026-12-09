@@ -192,3 +192,42 @@ w.clients[B].execute("""
     PR.LoadSettings()""")
 gb.NEW_MAIL = False
 check(gb.PR.ReadMail() == "02s08", "mail: after a reload the mailbox count is still known: %s" % gb.PR.ReadMail())
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Readiness stays as it was (task, "Not judged"): the three rows add facts, no check. A Hearthstone cooling down or not
+# in the bags, unread mail, a full inbox or experience gained leave the score, the phrase and the badge the same
+# ---------------------------------------------------------------------------------------------------------------------
+wr = World(party()[:3])
+for n_ in wr.clients:
+    wr.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wr.check(LEAD); wr.settle(); wr.run(70)
+gr = wr.g(B)
+bg = wr.guid(B)
+
+
+def judged():
+    P_ = wr.g(LEAD).PR
+    ph = P_.ReadinessPhrase(bg)
+    return (P_.Readiness(bg), ph and ph.text, ph and ph.grade, P_.Look(bg))
+
+
+before = judged()
+gr.HEARTH_CD = wr.clients[B].table_from([wr.now, 1800])
+wr.fire(B, "BAG_UPDATE_COOLDOWN")
+gr.NEW_MAIL = True
+wr.fire(B, "UPDATE_PENDING_MAIL")
+gr.INBOX = wr.clients[B].table_from([100, 140])
+wr.fire(B, "MAIL_INBOX_UPDATE")
+gr.XP = wr.clients[B].table_from([20000, 25000, 4000])
+wr.fire(B, "PLAYER_XP_UPDATE", "player")
+wr.run(40)
+hb, mb_ = wr.row(LEAD, B, "hearthstone")[0], wr.row(LEAD, B, "mail")[0]
+check(hb.endsAt and mb_.full and mb_.unread, "readiness: the cooldown, unread mail and a full inbox reached the leader")
+check(judged() == before, "readiness: a cooldown, mail, a full inbox and experience leave the score, the phrase and "
+      "the badge as they were: %r, then %r" % (before, judged()))
+gr.NO_HEARTHSTONE = True
+wr.fire(B, "BAG_UPDATE")
+wr.fire(B, "BAG_UPDATE_COOLDOWN")
+wr.run(40)
+check(wr.row(LEAD, B, "hearthstone")[0].notInBags and judged() == before,
+      "readiness: no Hearthstone in the bags leaves them as they were too")

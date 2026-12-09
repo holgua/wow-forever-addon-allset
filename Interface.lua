@@ -34,7 +34,7 @@ local groups = {
                       "Roster", "GroupChannel", "Setting" }),
     -- Every player's values as the cache holds them
     Players = Group({ "EachPlayer", "HasPlayer", "Get", "Row", "RowStatus", "Peek", "EachEntry", "Uncounted", "Gear",
-                      "SlotName", "cacheReads", "cacheWrites", "lastWriteAt", "lastWriteGUID", "lastWriteKey" }),
+                      "SlotName", "HearthMinutes", "cacheReads", "cacheWrites", "lastWriteAt", "lastWriteGUID", "lastWriteKey" }),
     -- The checks and readiness as the panel shows them, and the colours of the grades
     Checks = Group({ "State", "Look", "Check", "CHECKS", "WeaponSkillCounts", "READINESS_TIP", "GRADE_BAR", "GRADE_TEXT",
                      "BadgeTooltipLines" }),
@@ -48,7 +48,7 @@ local groups = {
                       "ShowPartyPanel", "HidePartyPanel", "TogglePartyPanel", "RefreshPartyPanel", "partyPanel",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
                       "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
-                      "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle" }),
+                      "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt" }),
     -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
     -- game's tooltip as drawn
     Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "ScreenRect", "TooltipLines", "TooltipTextRect" }),

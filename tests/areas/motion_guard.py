@@ -21,16 +21,17 @@ from harness import *  # noqa: F401,F403
 ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on a pull request)
 
 # The panels that move (PR 3 of 4: the party panel; PR 4 adds the details panel)
-MOVING = ["PartyPanel.lua"]
+MOVING = ["PartyPanel.lua", "Header.lua"]      # the header: the details panel's and every party column's
 # What draws without Motion: a widget being made, once
 BUILDERS = {"Text", "Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell",
-            "QuestLine", "do"}
+            "QuestLine", "do", "PR.NewHeader"}
 # Sets that aren't a value changing, each with why
 EXEMPT = {
     "TipEnter": "the game's tooltip, placed beside what it describes",
     "Lights": "the moved quest's gold light: its own 3 s light and 1 s fade, timed there",
     "PR.ShowPartyPanel": "where the window opens",
     "PR.PartyQuestTooltip": "the game's tooltip's lines",
+    "PR.HeaderTooltip": "the game's tooltip's lines",
 }
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"
@@ -73,13 +74,17 @@ for name in MOVING:
           "\n".join("%s:%d in %s: %s" % (name, n, fn, l) for n, fn, l in bad[:10]))
     bars = [(n, l.strip()) for n, l in enumerate(src, 1) if "PR.PaintBar(" in l]
     plain = [(n, l) for n, l in bars if not re.search(r",\s*f,\s*\w+\)\s*$", l.split("--")[0].strip())]
-    check(bars and not plain, "motion guard: %s paints every bar with its owner and key, so it glides (%d bars)"
+    check((bars or name != "PartyPanel.lua") and not plain, "motion guard: %s paints every bar with its owner and key, so it glides (%d bars)"
           % (name, len(bars)), plain)
     snaps = [l for l in src if "-- snap:" in l]
     check(all(re.search(r"--\s*snap:\s*\w", l) for l in snaps), "motion guard: every snap in %s says why" % name)
-    for fn in EXEMPT:
-        check(any(re.match(r"^(?:local\s+)?function\s+%s\s*\(" % re.escape(fn), l) for l in src),
-              "motion guard: the exempt %s is still in %s (an exemption no code needs goes)" % (fn, name))
+sources = {}
+for name in MOVING:
+    with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+        sources[name] = fh.read().split("\n")
+for fn in EXEMPT:
+    check(any(re.match(r"^(?:local\s+)?function\s+%s\s*\(" % re.escape(fn), l) for src in sources.values() for l in src),
+          "motion guard: the exempt %s is still in a panel that moves (an exemption no code needs goes)" % fn)
 
 # The guard bites: a value set in a drawing function, a snap without a reason, a set in an Apply function
 bites = offences(["local function Draw(c, r)", "    c.text:SetText(r.text)", "    c:SetAlpha(0.3)  -- snap:",

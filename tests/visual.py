@@ -359,6 +359,34 @@ def run(ns):
         "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
     hov.sc.OnLeave(hov)
     g.GameTooltip.Hide(g.GameTooltip)
+    # Header A's overlays (9 Dec 2026): experience, the Hearthstone and mail, each on the panel's header hover
+    def head_tip(sid, title, member, hover):
+        details(w, LEAD, member)
+        hv = g.AllSetDetailsPanel.head[hover]
+        ok(hv.shown, "the header's %s hover is there on %s's panel" % (hover, member))
+        hv.sc.OnEnter(hv)
+        add(sid, title, tooltip(w, LEAD))
+        hv.sc.OnLeave(hv)
+        g.GameTooltip.Hide(g.GameTooltip)
+    head_tip("tooltip-experience", "Tooltip: your experience bar (to the next level and rested, rounded to the level's "
+             "step)", LEAD, "xpHover")
+    head_tip("tooltip-hearthstone-ready", "Tooltip: your Hearthstone, ready", LEAD, "hearthHover")
+    head_tip("tooltip-hearthstone-cooldown", "Tooltip: Borin's Hearthstone on cooldown (the minutes left, counting "
+             "down)", "Borin Stonehand", "hearthHover")
+    head_tip("tooltip-mail-unread", "Tooltip: your envelope (unread mail, the count at the last mailbox visit)", LEAD,
+             "mailHover")
+    head_tip("tooltip-mail-full", "Tooltip: Borin's envelope (a full inbox, how many more wait)", "Borin Stonehand",
+             "mailHover")
+    ga_ = w.g(LEAD)
+    old_xp = ga_.XP
+    ga_.XP = "max"
+    w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
+    w.run(2)
+    head_tip("tooltip-experience-max", "Tooltip: the experience bar at the maximum level (full and golden)", LEAD,
+             "xpHover")
+    ga_.XP = old_xp
+    w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
+    w.run(2)
     # A side tab's hover (Holger's pick A, 8 Dec 2026): Borin's tab while Cira's panel is open, his name, then his
     # readiness hover as his own phrase shows it
     bt = [t for t in g.AllSetDetailsPanel.tabs.values() if t.shown and t.name == "Borin Stonehand"][0]

@@ -644,6 +644,21 @@ check(M.Channel(MF, lkey, "text") is not None and M.Channel(MF, lkey, "text").mo
 frames(2, lambda: None, lambda: M.Channel(MF, lkey, "text") is None)
 check(lvl.GetText(lvl) == "21", "motion: the level lands on 21: %r" % lvl.GetText(lvl))
 
+# Borin gains experience: the bar under his portrait glides to its new share, frame by frame toward it, never past it,
+# and lands; the rested stretch with it (header A, 9 Dec 2026)
+hd = bc.hd
+xkey = bc.kc["head "] + "xp"
+play(mw, LEAD, 3)
+f0 = hd.fillShare
+gbm.XP = mw.clients[BORIN].table_from([18000, 25000, 2000]); mw.fire(BORIN, "PLAYER_XP_UPDATE", "player")
+frames(40, lambda: None, lambda: M.Channel(MF, xkey, "fill") is not None)
+check(M.Channel(MF, xkey, "fill") is not None, "motion: Borin's experience bar glides to its new share")
+xt = M.Target(MF, xkey, "fill")
+xs_ = frames(1.5, lambda: hd.fillShare, lambda: M.Channel(MF, xkey, "fill") is None)
+check(xt is not None and abs(xt - 0.72) < 0.01 and toward([f0] + xs_, xt),
+      "motion: frame by frame the experience bar only moves toward 72 %%, never past it, and lands (%.2f -> %.2f, "
+      "%d frames)" % (f0, xt or -1, len(xs_)))
+
 # Cira turns in quest 65: its line (keyed by quest ID) flies from Ready to turn in to Recently turned in, frame by frame
 # toward its new place, the chains drawn on every frame from where the lines are; the gold light still on it
 cc = mcol(MC)

@@ -39,6 +39,8 @@ DATA = {
     "Talents.lua": {"TALENT_LEVEL"},
     "Quests.lua": {"QuestServerTime"},
     "Bags.lua": {"BagTypeName"},          # the game's own name for a bag type, static
+    # the minutes left on a decoded Hearthstone, by the realm's clock (like QuestServerTime), and its item ID
+    "Hearthstone.lua": {"HearthstoneMinutesLeft", "HEARTHSTONE_ID"},
 }
 DATA_FROM = {"network", "rules", "presentation"}
 # Items.lua, the group table's schema, binds each item to its reader and decoder in the file of its area
