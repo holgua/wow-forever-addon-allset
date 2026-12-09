@@ -1138,6 +1138,7 @@ Step({ name = "Party panel",
             Report(inOrder, inOrder and "Party panel: its columns in the order of the party frames"
                    or "Party panel: its columns not in the order of the party frames")
         end
+        Tests.PartyHeaderGround(f, Report)
         -- every key and every cell in the middle of its row's stripe (the tall Talents row too)
         local rects, off, checked = {}, {}, 0
         for _, b in ipairs(f.bands) do rects[b] = b.frame:IsVisible() and Rect(b.frame) end
@@ -1183,6 +1184,43 @@ Step({ name = "Party panel",
         MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column
         Queue({ name = "Party panel", check = function() Windows.HidePartyPanel() end })
     end })
+
+-- The party panel's header on the window's bright ground and its rows on the darker inset (Holger, 9 Dec 2026: the
+-- ground ended above the Hearthstone and the experience bar, and the title was under the window's border art): every
+-- part of every column's header above the inset's top, "Dim what's fine" in the middle of the bright ground (from the
+-- title bar's foot, 21 below the window's top, to the inset), the title "Party" above the border
+function Tests.PartyHeaderGround(f, report)
+    local inset = f.window and f.Inset
+    local fr, ir = Rect(f), inset and Rect(inset)
+    if not (fr and ir) then return end                 -- no template window (the game always has one): nothing to check
+    local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+    local insetTop, low, lowName = ir[4], nil, nil
+    local PARTS = { "portrait", "ring", "levelRing", "name", "class", "phrase", "zone", "pin", "hearthIcon", "town",
+                    "barEdge", "track" }
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.hd and col.hd.name:IsShown() then
+            for _, k in ipairs(PARTS) do
+                local r = col.hd[k]
+                local rr = r and r.IsVisible and r:IsVisible() and Rect(r)
+                if rr and (low == nil or rr[2] < low) then low, lowName = rr[2], k end
+            end
+        end
+    end
+    local above = low ~= nil and low >= insetTop
+    report(above, above and "Party panel: every header on the bright ground, above the inset"
+           or ("Party panel: a header's %s on the inset, %.1f below its top"):format(lowName or "?",
+                                                                                    (insetTop - (low or insetTop)) / s))
+    local dr = f.dim and Rect(f.dim)
+    if dr then
+        local off = ((dr[2] + dr[4]) / 2 - (fr[4] - 21 * s + insetTop) / 2) / s
+        report(math.abs(off) <= 1, ("Party panel: \"Dim what's fine\" %s the bright ground (%.1f off)")
+               :format(math.abs(off) <= 1 and "centred on" or "not centred on", off))
+    end
+    local over = f.NineSlice and f.titleLayer and f.titleLayer:GetFrameLevel() > f.NineSlice:GetFrameLevel()
+    report(over and f.title:IsVisible() and true or false,
+           over and "Party panel: its title above the window's border art"
+           or "Party panel: its title under the window's border art")
+end
 
 -- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
 -- same code as any other: "Dim what's fine" turned off, every dimmed cell brightens over 0.4 s. A screenshot mid-way,

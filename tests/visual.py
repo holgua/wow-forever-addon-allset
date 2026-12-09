@@ -733,6 +733,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and any(re.fullmatch(r"Pass Party panel: (\d+) tooltips say what the window shows", l)
                and int(re.fullmatch(r"Pass Party panel: (\d+) .*", l).group(1)) >= 15 for l in pp_),
        "/allset-tests: the party panel's step checks its columns' order and compares its tooltips with its columns %r" % pp_)
+    # the party panel's header on the bright ground (Holger, 9 Dec 2026: the inset began above the Hearthstone and the
+    # experience bar, "Dim what's fine" sat at the top, the title under the border art)
+    ok(all(("Pass Party panel: " + t) in pp_ for t in (
+           "every header on the bright ground, above the inset", "its title above the window's border art"))
+       and any(re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?\d+\.\d off\)", l)
+               for l in pp_),
+       "/allset-tests: the party panel's step checks its header's ground, the box's place and the title %r" % pp_)
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset-tests: its results window opens with the whole run selected to copy")
