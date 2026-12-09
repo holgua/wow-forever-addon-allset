@@ -12,5 +12,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Changelog: a good AI-written summary instead of the full list of changes.
 - [ ] Improve the chat messages.
 - [ ] Monitoring.
-- [ ] Drop raid support: remove the raid group frames and raid checks, and focus on parties (nothing promises raids since 8 Dec 2026).
 - [ ] Value change animations: bars and values animate when they change.
