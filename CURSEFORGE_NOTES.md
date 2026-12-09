@@ -1,7 +1,8 @@
-# AllSet 266-alpha
+# AllSet 267-alpha
 
 ## Every change since 229
 
+- **A clearer header in the details panel.** Under the name: "Level 22 Paladin", the zone and how ready the player is, centred, with more room around them. The level no longer sits on the portrait, in either panel. Point at the zone for where the player's Hearthstone is set and its cooldown. The experience bar now marks where the header ends.
 - **The paper doll lines up with the panel in the game too.** Its slot frames now run from the left edge of the Condition key to the right edge of its bar, whatever size Forever draws the frames at.
 - **Long names stay in their party panel column.** A name like Silverbrook-Featherstone breaks after its hyphen instead of running into the next player's portrait.
 - **Empty food and potion bars are visible below level 10.** A "0 left" bar that doesn't count yet (no grade below level 10) shows its track in grey instead of a black that looked like a missing bar, in the party panel and the details panel; a red "0 left" stays as it was.
