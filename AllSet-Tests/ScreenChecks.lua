@@ -60,7 +60,8 @@ end
 
 -- How full a bar must be for the text on it, as a share from 0 to 1: "8 / 54 free" (filled by what is used), "2 / 7"
 -- (filled by the first number; the Quest log's "12 / 35": the quests ready to turn in and the bar's tail, the rest of the
--- log, together), "3 left" (by what is left, up to the bar's maximum), "76%". A full bar behind a plain
+-- log, together), "3 left" (by what is left, up to the bar's maximum), "76%", "Broken" (Durability at 0: empty), "less
+-- than 5%" (Durability's lowest step: "less", any fill under 5%). A full bar behind a plain
 -- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label". Anything else is nil:
 -- a bar the rules can't read, which `/allset-tests` and the visual tests count as a fault, so a new kind of bar comes
 -- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
@@ -70,6 +71,8 @@ function Tests.BarShare(text, hi, value)
     if free then return total + 0 > 0 and (total - free) / total or 0 end
     local have, of = t:match("^(%d+) / (%d+)$")
     if have then return of + 0 > 0 and math.min(have + 0, of + 0) / of or 0 end
+    if t == "Broken" then return 0 end
+    if t == "less than 5%" then return "less" end
     local pct = t:match("^(%d+)%%$") or t:match("^(%d+)%% left$")
     if pct then return pct / 100 end
     local left = t:match("^(%d+) left$")
@@ -95,6 +98,10 @@ function Tests.BarFault(text, lo, hi, value, tail)
     if want == "label" then return nil end
     if want == nil then return ("\"%s\": a bar the self test can't read"):format(Plain(text)) end
     local share = (value + (tail or 0) - lo) / (hi - lo)       -- a tail is part of the fill (the Quest log)
+    if want == "less" then
+        if share >= 0.05 then return ("\"%s\" on a bar %d%% full"):format(Plain(text), math.floor(share * 100 + 0.5)) end
+        return nil
+    end
     if math.abs(share - want) > 0.015 then
         return ("\"%s\" on a bar %d%% full"):format(Plain(text), math.floor(share * 100 + 0.5))
     end

@@ -485,7 +485,10 @@ local function Step(s) steps[#steps + 1] = s end
 
 Step({ name = "Badges", check = function()
     -- one on every group member's group frame, inside it, right below its role icon, taking no mouse input
-    if not (IsInGroup and IsInGroup()) then return Skip("Badges: not in a group") end
+    -- the game's own group frames: a real group only (the simulated party has none, Holger, 9 Dec 2026)
+    if not (IsInGroup and IsInGroup()) then
+        return Skip(Tests.Simulating() and "Badges: the simulated party has no group frames" or "Badges: not in a group")
+    end
     local n, bad, frames = 0, {}, {}
     for guid in Players.EachPlayer() do
         local b = Windows.BadgeFor and Windows.BadgeFor(guid)
@@ -849,11 +852,12 @@ Step({ name = "Talent window",
 -- (food, bags) are asked for first, up to ON_HOVER_LIMIT seconds, so the tooltips list them; then the check runs with
 -- what came.
 local ON_HOVER, ON_HOVER_LIMIT = { "foodList", "bagList" }, 5
+-- Who is in the party as AllSet's roster has it (B5: a real party or the simulated one; the game itself sees no
+-- simulated player)
 local function Others()
     local out = {}
-    if not (IsInGroup and IsInGroup()) then return out end
-    for guid in Players.EachPlayer() do
-        if guid ~= Session.myGUID and Windows.BadgeFor and Windows.BadgeFor(guid) then out[#out + 1] = guid end
+    for _, m in ipairs(Session.Roster()) do
+        if m.guid ~= Session.myGUID and Players.HasPlayer(m.guid) then out[#out + 1] = m.guid end
     end
     table.sort(out, function(a, b) return (Players.Get(a, "game.name") or a) < (Players.Get(b, "game.name") or b) end)
     return out
@@ -1315,6 +1319,69 @@ Step({ name = "Party panel motion",
         Windows.HidePartyPanel()
     end })
 
+-- The simulated party moving (refine/simulate-group, Holger, 9 Dec 2026): alone, the recording one change forward while
+-- the party panel is open; the change comes in as a real player's would (F message, rows), the panel moves and lands
+Step({ name = "Simulated party moving", limit = 5, moving = true,
+    prepare = function()
+        if not Tests.Simulating() then return end
+        Windows.HideDetailsPanel()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+        run.simStep = { at = GetTime(), who = Tests.SimulationStep() or {} }
+    end,
+    ready = function()
+        if not Tests.Simulating() then return true end
+        Windows.RefreshPartyPanel()             -- what the panel's own twice-a-second look does, asked at once
+        return Visible(Windows.partyPanel) and not Windows.MotionIdle()
+    end,
+    timeout = function()
+        Report(false, ("Simulated party moving: %s changed, but the party panel didn't move"):format(
+            List(run.simStep and run.simStep.who or {})))
+    end,
+    check = function()
+        if not Tests.Simulating() then return end         -- a real group: nothing simulated to look at
+        Report(true, ("Simulated party moving: %s changed, the party panel moves"):format(List(run.simStep.who)))
+        Queue({ name = "Simulated party settled",
+            ready = function() return Windows.MotionIdle() end,
+            check = function() CheckFrame("Simulated party settled", Windows.partyPanel) end })
+    end,
+    after = function() Windows.HidePartyPanel() end })
+
+-- The simulated party's names (refine/simulate-group): every item, spell, quest and map the recording names, as the
+-- real game names them in this client's language (the tests' fake client names them all); asked for once, then
+-- waited for up to 5 s
+local function SimulatedNames()
+    local ids, missing = Tests.SIMULATED_PARTY.ids, {}
+    local function Want(kind, id, name)
+        if name == nil or name == "" or Secret(name) then missing[#missing + 1] = kind .. " " .. id end
+    end
+    for _, id in ipairs(ids.items) do Want("item", id, C_Item.GetItemInfo(id)) end
+    for _, id in ipairs(ids.spells) do Want("spell", id, C_Spell.GetSpellName(id)) end
+    for _, id in ipairs(ids.quests) do Want("quest", id, C_QuestLog.GetTitleForQuestID(id)) end
+    for _, id in ipairs(ids.maps) do
+        local info = C_Map.GetMapInfo(id)
+        Want("map", id, info and info.name)
+    end
+    return missing, #ids.items + #ids.spells + #ids.quests + #ids.maps
+end
+Step({ name = "Simulated party's names", limit = 5,
+    prepare = function()
+        if not Tests.Simulating() then return end
+        local ids = Tests.SIMULATED_PARTY.ids
+        for _, id in ipairs(ids.items) do C_Item.RequestLoadItemDataByID(id) end
+        for _, id in ipairs(ids.spells) do C_Spell.RequestLoadSpellData(id) end
+        for _, id in ipairs(ids.quests) do C_QuestLog.RequestLoadQuestByID(id) end
+    end,
+    ready = function() return not Tests.Simulating() or #SimulatedNames() == 0 end,
+    timeout = function()
+        local missing = SimulatedNames()
+        Report(false, ("Simulated party's names: the game names none of %s"):format(List(missing)))
+    end,
+    check = function()
+        if not Tests.Simulating() then return end
+        local _, all = SimulatedNames()
+        Report(true, ("Simulated party's names: the game names all %d items, spells, quests and maps"):format(all))
+    end })
+
 -- Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the details
 -- panel set over the party panel's left side for this step only (it opens where it was left again next time); every
 -- frame of the panel in front on DIALOG, every frame of the one behind on HIGH, so no layer of one cuts through the
@@ -1584,7 +1651,8 @@ Step({ name = "Probes", limit = 5,
         Probe("UnitName(\"player\")", Answer(name) and (Answer(name) .. (realm and (", realm " .. Answer(realm)) or ", no realm")))
         Probe("GetUnitName(\"player\", true)", Answer(GetUnitName and GetUnitName("player", true)))
         Probe("your zone's map", Answer(C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")))
-        if IsInGroup and IsInGroup() and UnitExists and UnitExists("party1") then
+        if Tests.Simulating() then Probe("party1's map", "simulated party")
+        elseif IsInGroup and IsInGroup() and UnitExists and UnitExists("party1") then
             Probe("party1's map", Answer(C_Map.GetBestMapForUnit("party1")) or "none")
         end
         local slots = {}
@@ -1604,7 +1672,10 @@ Step({ name = "Probes", limit = 5,
         Probe("UnitHealthMax(\"player\")", Answer(UnitHealthMax and UnitHealthMax("player")))
         Probe("UnitPowerMax(\"player\", mana)", Answer(UnitPowerMax and UnitPowerMax("player", 0)))
         -- 8 Dec 2026: 216-alpha's run held no game.healthMax for party1 out of combat (a secret, the maxima row since)
-        if IsInGroup and IsInGroup() and UnitExists and UnitExists("party1") then
+        if Tests.Simulating() then
+            Probe("UnitHealthMax(\"party1\")", "simulated party")
+            Probe("UnitPowerMax(\"party1\", mana)", "simulated party")
+        elseif IsInGroup and IsInGroup() and UnitExists and UnitExists("party1") then
             Probe("UnitHealthMax(\"party1\")", Answer(UnitHealthMax and UnitHealthMax("party1")))
             Probe("UnitPowerMax(\"party1\", mana)", Answer(UnitPowerMax and UnitPowerMax("party1", 0)))
         end
@@ -1656,6 +1727,8 @@ local function Header()
     h.uiSize = UIParent and ("%d x %d"):format(Round(UIParent:GetWidth()), Round(UIParent:GetHeight())) or "?"
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
     h.group = n == 0 and "alone" or (IsInRaid and IsInRaid() and ("raid of %d"):format(n) or ("party of %d"):format(n))
+    -- the simulated party (C1): the run's players are made up, and its report says so
+    if n == 0 and Tests.Simulating() then h.group, h.party = "alone, a simulated party of 5", "simulated" end
     -- Alone, and before any panel was opened, the cache doesn't hold you yet: read yourself first (found 6 Dec 2026: "Level ? ?")
     if Session.RefreshSelf then Session.RefreshSelf() end
     local class = Session.myGUID and Players.Get(Session.myGUID, "game.class")
@@ -1723,6 +1796,7 @@ end
 -- The run's last lines (Holger, 8 Dec 2026): the screens on the list it took, each one it didn't and why (a screen it
 -- should have taken is a Fail), and the states on the list no screenshot met
 local function NeedsMet(needs)
+    if needs == "groupFrames" then return IsInGroup and IsInGroup() or false end
     if needs == "party" then
         for _, guid in ipairs(Others()) do if WithAllSet(guid) then return true end end
         return false
@@ -1759,6 +1833,8 @@ end
 
 local function Finish(stopped)
     if not run then return end
+    -- the simulated party lives on after the run, and leaves 10 s after the last AllSet window closes
+    if run.simulated then Tests.SimulationHold(false) end
     for _, e in ipairs(WATCHED) do watch:UnregisterEvent(e) end
     local mine, others = {}, 0
     for _, b in ipairs(run.blocked) do
@@ -1822,17 +1898,30 @@ function Tests.SelfTest()
             steps = {}, pairs = {}, met = {}, shotWatch = {} }
     for k, s in ipairs(steps) do run.steps[k] = s end
     run.startedAt = GetTime and GetTime() or nil
+    -- Alone, the simulated party stands in for one (Holger, 9 Dec 2026, refine/simulate-group: B5): started for the
+    -- party steps and held while the run lasts, its replay paused, so the party stands still for the screenshots
+    local alone = not (IsInGroup and IsInGroup())
+    if alone and not Tests.Simulating() then
+        Tests.SimulateGroup()
+        Windows.HidePartyPanel()                -- each step opens what it shows
+    end
+    run.simulated = alone and Tests.Simulating()
+    if run.simulated then Tests.SimulationHold(true) end
     -- about 85 screenshots alone, 125 in a party, 1.1 s apart (Holger, 8 Dec 2026: "how will I know in-game when
-    -- a run is done?"); alone, the screens that need a party member are named (Holger, 9 Dec 2026)
+    -- a run is done?"); alone, the screens it skips are named (Holger, 9 Dec 2026)
     local members = Session.Roster and #Session.Roster() or 1
     Print(("Self test started %s: 2 to 3 min. Keep your hands off mouse and keyboard; its results window opens when "
-        .. "it is done."):format(members > 1 and ("in a party of " .. members) or "alone"))
-    if members <= 1 then
-        local party = 0
-        for _, screen in ipairs(Tests.SCREENS or {}) do if screen.needs == "party" then party = party + 1 end end
-        if party > 0 then
-            Print(("Alone: %d %s a party member and %s skipped. Run it again in a group for %s."):format(party,
-                party == 1 and "screen needs" or "screens need", party == 1 and "is" or "are", party == 1 and "it" or "them"))
+        .. "it is done."):format(run.simulated and "alone, with a simulated party of " .. members
+            or members > 1 and ("in a party of " .. members) or "alone"))
+    if alone then
+        local skipped = 0
+        for _, screen in ipairs(Tests.SCREENS or {}) do
+            if screen.needs == "groupFrames" or (screen.needs == "party" and not run.simulated) then skipped = skipped + 1 end
+        end
+        if skipped > 0 then
+            Print(("Alone: %d %s a real group and %s skipped. Run it again in a group for %s."):format(skipped,
+                skipped == 1 and "screen needs" or "screens need", skipped == 1 and "is" or "are",
+                skipped == 1 and "it" or "them"))
         end
     end
     Tests.selfTestWatched = run.watched
@@ -1931,10 +2020,12 @@ Tests.VERSION = OwnVersion()
 -- /allset-tests, registered by AllSet-Tests itself (Holger, 8 Dec 2026: AllSet doesn't know it). It runs only on the
 -- AllSet version it was built with: the two zips of one release carry the same version.
 SLASH_ALLSETTESTS1 = "/allset-tests"
-SlashCmdList.ALLSETTESTS = function()
+-- `/allset-tests simulate-group` fills your party with four simulated players (SimulateGroup.lua).
+SlashCmdList.ALLSETTESTS = function(msg)
     if Tests.VERSION ~= AllSet.Version then
         return Print(("AllSet-Tests is %s and AllSet is %s. No self test: install both from the same release.")
             :format(Tests.VERSION, tostring(AllSet.Version)))
     end
+    if (msg or ""):lower():match("^%s*simulate%-group%s*$") then return Tests.SimulateGroup() end
     Tests.SelfTest()
 end

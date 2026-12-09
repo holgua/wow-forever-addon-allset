@@ -48,7 +48,7 @@ COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
         "network": 1.8, "motion_mutations": 3.1}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
-              "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests"]
+              "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests"]
 
 
 def files():
@@ -108,7 +108,7 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "curseforge_cards.py": "curseforge_tests", "curseforge_page.py": "curseforge_tests",
                 "client_check.py": "client_check_tests", "tests_changed.py": "tests_changed_tests",
                 "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests",
-                "tests_zip.py": "tests_zip_tests"}
+                "tests_zip.py": "tests_zip_tests", "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
 SCREENS = ("tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/visual/")
 # What luacheck reads: every Lua file, its settings, and what the release notes write into Changelog.lua
 # A change whose files take this many seconds or fewer (COST) runs them in the last part alone: a part spends about as
@@ -135,7 +135,8 @@ def fitting_files(changed):
                   and not f.startswith("scripts/install/"))):
             return None
         elif f.startswith("scripts/") and os.path.basename(f) in SCRIPT_TESTS:
-            need.add(SCRIPT_TESTS[os.path.basename(f)])
+            names = SCRIPT_TESTS[os.path.basename(f)]
+            need.update((names,) if isinstance(names, str) else names)
     return [n for n, _ in files() if n in need]       # a deleted test file has nothing left to run
 
 
