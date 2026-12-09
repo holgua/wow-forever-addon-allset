@@ -2,7 +2,13 @@
   "changelog": {
     "skip": "the changelog window: for players who look for it, not a reason to install"
   },
+  "changelog-every-change": {
+    "skip": "the changelog window: for players who look for it, not a reason to install"
+  },
   "changelog-scrolls": {
+    "skip": "the changelog window: for players who look for it, not a reason to install"
+  },
+  "changelog-summary": {
     "skip": "the changelog window: for players who look for it, not a reason to install"
   },
   "character-window": {

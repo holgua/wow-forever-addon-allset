@@ -143,9 +143,11 @@ function Tests.MouseSweep(root, opts)
             else
                 res.n = res.n + 1
                 local s, l = Order(f)
-                -- a window is dragged by any free spot of it: its centre is under its rows, as it should be
+                -- a window is dragged by any free spot of it: its centre is under its rows, as it should be; a
+                -- frame pressed anywhere (a scroll bar's track) may be under its own child (its thumb), never another
                 for _, t in ipairs(spec.does == "drag" and {} or takers) do
-                    if t.f ~= f and Inside(x, y, t.r) and (t.s > s or (t.s == s and t.l > l)) then
+                    if t.f ~= f and Inside(x, y, t.r) and (t.s > s or (t.s == s and t.l > l))
+                        and not (spec.anywhere and t.f:GetParent() == f) then
                         Fault(("%s is under %s"):format(name, Name(t.f, listed[t.f])))
                         break
                     end

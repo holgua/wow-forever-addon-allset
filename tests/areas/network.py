@@ -61,8 +61,7 @@ c3.members.insert(2, gone); roster_update(c3); c3.fire(CIRA, "GROUP_JOINED"); c3
 check(looks(c3, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing"}
       and mismatches(c3, LEAD) == [], "rejoin: she is judged again, every row back %r" % looks(c3, LEAD))
 check(len([1 for _, m, _ in news(c3.sent) if is_query(m)]) == q_before + 1, "rejoin: one automatic check")
-check(len(c3.prints(LEAD)) == p_before + 1 and CIRA in c3.prints(LEAD)[-1], "rejoin: one chat line about her %r"
-      % c3.prints(LEAD)[p_before:])
+check(len(c3.prints(LEAD)) == p_before, "rejoin: no chat line about her %r" % c3.prints(LEAD)[p_before:])
 
 # C4. Players from other realms, and two players with the same name: told apart by GUID, whispered as Name-Realm.
 # Their GUIDs end the same, so an ask for one is an ask for both: each row still lands with its owner.
@@ -161,14 +160,13 @@ check(_err6b == [] and len(list(g6b.PR.players.keys())) == 3,
 # that were asked for meanwhile come with the hello; no chat line, the state stays.
 c7 = World(addon_party()[:3])
 c7.require(LEAD, "BugSack"); c7.slash(LEAD, ""); c7.run(0.2)
-p_before = len(c7.prints(LEAD))
 del c7.clients[BORIN]; c7.run(2)
 add_client(c7, BORIN); c7.fire(BORIN, "PLAYER_ENTERING_WORLD"); c7.run(15)
 check(mismatches(c7, LEAD) == [] and stuck(c7, LEAD) == (0, 0, 0), "reconnect: every row arrives %r" % mismatches(c7, LEAD))
 check(c7.look(LEAD, BORIN) == "installed", "reconnect: Borin has AllSet")
 
 # C7b. A login in the game's real order: the group arrives after PLAYER_ENTERING_WORLD. It is this client's arrival,
-# not five players joining: nobody in focus, the client's own check at 3 to 6 s (it waited 12 to 15 s before)
+# not five players joining: the client's own check at 3 to 6 s (it waited 12 to 15 s before)
 c7b = World(addon_party()[:4])
 c7b.slash(LEAD, ""); c7b.run(30)
 del c7b.clients[BORIN]; c7b.run(2)
@@ -178,9 +176,8 @@ c7b.sync_roster(); c7b.fire(BORIN, "GROUP_ROSTER_UPDATE")
 n0 = len(c7b.sent)
 c7b.run(7)
 gb = c7b.g(BORIN)
-check([s for s, m, _ in c7b.sent[n0:] if is_query(m, True)] == [BORIN] and gb.PR.check
-      and next(iter(gb.PR.check.focus.keys()), None) is None,
-      "login, group reported late: Borin's own check within 7 s, nobody in focus")
+check([s for s, m, _ in c7b.sent[n0:] if is_query(m, True)] == [BORIN] and gb.PR.check,
+      "login, group reported late: Borin's own check within 7 s")
 c7b.run(10)
 check(all(c7b.look(BORIN, key_of(m)) in ("installed", "missing", "notready") for m in c7b.members),
       "login, group reported late: Borin sees everyone: %r" % {key_of(m): c7b.look(BORIN, key_of(m)) for m in c7b.members})
@@ -291,9 +288,7 @@ check(V(o, "System/AddOns") == "Unknown, newer AllSet" and c11.row(LEAD, BORIN, 
 check(c11.look(LEAD, BORIN) == "notready", "protocols: a newer AllSet's AddOns are red, so not ready")
 c11.require(LEAD, "BugSack")
 check(c11.look(LEAD, BORIN) == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
-c11.check(LEAD); c11.post(LEAD)
-check(not any(BORIN in m for _, m, _ in c11.chat), "protocols: nothing is posted for the player with the newer AllSet %r"
-      % [m for _, m, _ in c11.chat])
+c11.check(LEAD)
 check(not any(is_kind(m, "K") and wire(m)[1]["item"] == "?z" for _, m, _ in c11.sent) and [x for x in mismatches(c11, LEAD) if x[0] == CIRA] == []
       and c11.look(LEAD, CIRA) == "notready", "protocols: an item this AllSet doesn't know is ignored, the rest works")
 

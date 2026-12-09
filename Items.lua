@@ -17,14 +17,13 @@
 --           at most 8 characters (durability: 19, one per slot); an unknown value travels short ("?s", PR.WireValue)
 --   frequent true: the value changes all the time (bags with every loot, equipment with every gear change).
 --           Read again right before every answer and check, announced in an F message at most every 30 s, every
---           2 s while a group member's details panel shows this player (the watch, Watch.lua; Core.lua), and a
---           change writes no chat line (Cache.lua)
+--           2 s while a group member's details panel shows this player (the watch, Watch.lua; Core.lua)
 --   quick   true (with frequent): read like a frequent item, but a change is announced at once, at most every 2 s: it
 --           changes rarely and means something when it does (durability in 5% steps, a spell learned, a weapon skill)
 --   beat    true (with inline): the value is worked out on a timer of its own (framerate and network every 15 s,
 --           Performance.lua) and changes at almost every update. It travels in every hello and answer; a change is
 --           announced in an F message only while a group member's details panel shows this player (the watch), never
---           otherwise: it waits for the next hello (Holger, 7 Dec 2026). A change writes no chat line.
+--           otherwise: it waits for the next hello (Holger, 7 Dec 2026).
 --   onDemand true: only the details panel's tooltips, the bag window and the talent window use it. Its
 --           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
 --           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise

@@ -28,9 +28,9 @@ end
 local groups = {
     -- The helpers: a text without colour codes, a secret value (unknown)
     Text = Group({ "PlainText", "Secret" }),
-    -- This session: who you are, whether you checked, the check running and the last one, combat, the game's
+    -- This session: who you are, whether you checked, the check running or the last one, combat, the game's
     -- restricted content, the roster, the group's chat channel, the saved settings
-    Session = Group({ "myGUID", "hasChecked", "check", "last", "inCombat", "lockdownAt", "StartCheck", "RefreshSelf",
+    Session = Group({ "myGUID", "hasChecked", "check", "inCombat", "lockdownAt", "StartCheck", "RefreshSelf",
                       "Roster", "GroupChannel", "Setting" }),
     -- Every player's values as the cache holds them
     Players = Group({ "EachPlayer", "HasPlayer", "Get", "Row", "RowStatus", "Peek", "EachEntry", "Uncounted", "Gear",

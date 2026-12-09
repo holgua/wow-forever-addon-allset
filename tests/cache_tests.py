@@ -465,7 +465,7 @@ at(1000); P.Put(A, "game.unit", "player", "local"); P.Put(A, "game.displayName",
 at(1010); P.Put(B, "game.unit", "party1", "local"); P.Put(B, "game.displayName", "Borin Stonehand", "local")
 P.Put(B, "allset.state", "yes", "network")
 at(1020); P.Put(C, "game.unit", "party2", "local"); P.Put(C, "game.displayName", "Cira Moonwhisper", "local")
-P.Put(C, "game.level", 19, "local"); P.Put(C, "check.watch", None, "local")
+P.Put(C, "game.level", 19, "local"); P.Put(C, "check.answer", None, "local")
 at(1030); P.Put(B, "allset.state", "yes", "network")
 at(1040); P.Put(A, "game.displayName", "Arin Lightbringer", "local")
 at(1050)
@@ -509,7 +509,7 @@ rows, subs = cache_category(A)
 check(rows[0] == ("Values", "8 · 7 local, 1 network"),
       "cache numbers: values held, local and network (a key written nil holds no value): %r" % (rows[0],))
 check(rows[1] == ("Size", "77 bytes"), "cache numbers: size, strings by length and numbers 8 bytes: %r" % (rows[1],))
-check(rows[2] == ("Last update", "1 min 20 s ago · check.watch, Cira Moonwhisper"),
+check(rows[2] == ("Last update", "1 min 20 s ago · check.answer, Cira Moonwhisper"),
       "cache numbers: the last write; writing an unchanged value again (at 1030 and 1040) is none: %r" % (rows[2],))
 check(rows[3] == ("Oldest value", "1 min 40 s ago · game.displayName, Arin Lightbringer"),
       "cache numbers: the value written longest ago, an unchanged one written again doesn't get younger: %r" % (rows[3],))
@@ -523,12 +523,12 @@ check([(n, gt[n]["Values"]) for n in gt] == [("Arin Lightbringer", "2 · 23 byte
 check(subs["Most read keys"] == [("allset.state", "30 reads · every 1.7 s"), ("game.displayName", "20 reads · every 2.5 s"),
                                  ("game.level", "10 reads · every 5 s")],
       "cache numbers: the three keys read most: %r" % subs["Most read keys"])
-check(subs["Least read keys"] == [("check.watch", "0 reads"), ("game.unit", "0 reads")],
+check(subs["Least read keys"] == [("check.answer", "0 reads"), ("game.unit", "0 reads")],
       "cache numbers: the keys read least, none of them repeated from the most read: %r" % subs["Least read keys"])
 check(subs["Most written keys"] == [("game.displayName", "3 writes · every 33 s"), ("game.unit", "3 writes · every 33 s"),
                                     ("allset.state", "1 write · once")],
       "cache numbers: the three keys written most: %r" % subs["Most written keys"])
-check(subs["Least written keys"] == [("check.watch", "1 write · once"), ("game.level", "1 write · once")],
+check(subs["Least written keys"] == [("check.answer", "1 write · once"), ("game.level", "1 write · once")],
       "cache numbers: the keys written least: %r" % subs["Least written keys"])
 rows2, subs2 = cache_category(C)
 check(rows2[:5] == rows[:5] and subs2 == subs, "cache numbers: the same whoever asks")

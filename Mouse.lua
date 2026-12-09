@@ -16,7 +16,9 @@ PR.mouseListed = listed
 -- back), "select" (clicked, state(frame) must be true, then undo(frame, remember(frame)) puts back what was selected), or a word
 -- for a click the sweep leaves alone ("opens", "closes", "drag", "press"); clickable(frame): false when this frame's
 -- click does nothing now (a row without anything to open); agree(frame): what its tooltip is compared with (the
--- window's rows as drawn), or nil
+-- window's rows as drawn), or nil; anywhere: true when any free spot of it takes the press and the game moves its own
+-- child over it (a scroll bar's track and its thumb, which covers nearly all of it when the list is only a little longer
+-- than its window)
 function PR.Mouse(frame, spec)
     if spec.enter then frame:SetScript("OnEnter", spec.enter) end
     if spec.leave then frame:SetScript("OnLeave", spec.leave) end
@@ -59,7 +61,8 @@ function PR.MouseScrollBox(box, bar)
     end
     local track = bar.Track
     if track then
-        listed[track] = { does = "press", tip = NO_TIP, name = function() return "Scroll bar track" end }
+        listed[track] = { does = "press", anywhere = true, tip = NO_TIP,
+                          name = function() return "Scroll bar track" end }
         if track.Thumb then
             listed[track.Thumb] = { does = "drag", tip = NO_TIP, name = function() return "Scroll bar thumb" end }
         end

@@ -573,11 +573,10 @@ function PR.OnAddonMessage(text, _, sender)
     elseif kind == "H" and m.checkId and m.checkId ~= "" then  -- the answer to a query
         local asked = querySentAt[m.checkId]
         if asked then Note(PR.net.answer, GetTime() - asked, guid) end
-        local late = PR.Call("OnSeen", guid, m.version, m.checkId)
+        PR.Call("OnSeen", guid, m.version, m.checkId)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints))
-        if late then PR.Call("OnLateAnswer", guid) end
     elseif kind == "H" then
-        PR.Call("OnSeen", guid, m.version, nil, true)
+        PR.Call("OnSeen", guid, m.version)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, true)
         PR.OnWatchedHello(guid)       -- it may have forgotten who watches it
     elseif kind == "W" then

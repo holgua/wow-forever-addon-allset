@@ -708,13 +708,6 @@ class World:
         g.SlashCmdList.ALLSET(msg)
         self.deliver()
 
-    def post(self, name):
-        """A click on [Post to group] in the chat line (there is no /allset post since 4 Dec 2026)"""
-        g = self.g(name)
-        g.NOW = self.now
-        g.PR.Post()
-        self.deliver()
-
     def set_required(self, name, folders):
         """The leader's required add-ons, as the config UI to come will set them (no /allset require since 4 Dec 2026)"""
         lua = self.clients[name]
@@ -737,16 +730,29 @@ class World:
         self.set_required(name, list(self.g(name).PR.Required().values()) + list(folders))
 
     def last(self, name):
-        last = self.g(name).PR.last
-        if last is None:
+        """The last check's result as this player's badges and panels show it (AllSet keeps no summary since 9 Dec
+        2026, when its chat lines went): None before the first check is done; counts and names by look"""
+        g = self.g(name)
+        check_ = g.PR.check
+        if check_ is None or not check_.done:
             return None
-        return {"installed": last.installed, "total": last.total,
-                "missing": list(last.missing.values()), "offline": list(last.offline.values()),
-                "notready": [x.name for x in last.notready.values()]}
+        out = {"installed": 0, "total": 0, "missing": [], "offline": [], "notready": [], "checking": []}
+        for m in check_.roster.values():
+            guid = m.guid
+            look = g.PR.Look(guid)
+            who = g.PR.Get(guid, "game.displayName") or m.name
+            out["total"] += 1
+            if look in ("installed", "notready") or (look == "checking" and g.PR.Get(guid, "allset.state") == "yes"):
+                out["installed"] += 1
+            if look in ("missing", "offline", "notready", "checking"):
+                out[look].append(who)
+        return out
+
+    def allset_lines(self, name):
+        """What AllSet itself wrote to this player's chat (its commands' answers only since 9 Dec 2026)"""
+        return [m for m in self.prints(name) if m.startswith("|cffffcc00AllSet|r: ")]
 
 
-
-LINK = "|Haddon:AllSet:post|h|cff71d5ff[Post to group]|r|h"
 
 
 def routine(m):

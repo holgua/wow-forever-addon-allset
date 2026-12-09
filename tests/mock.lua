@@ -369,7 +369,8 @@ end
 -- handed out last in, first out, as the game's pools do.
 TreeDataProviderConstants = { RetainChildCollapse = false, DoInvalidation = false, SkipInvalidation = true,
                               ExcludeCollapsed = true, IncludeCollapsed = false }
-ScrollBoxConstants = { RetainScrollPosition = true, DiscardScrollPosition = false }
+ScrollBoxConstants = { RetainScrollPosition = true, DiscardScrollPosition = false, AlignBegin = 0, AlignCenter = 0.5,
+                       AlignEnd = 1, NoScrollInterpolation = true }
 local TreeNode = {}
 TreeNode.__index = TreeNode
 local function NewNode(provider, parent, data)
@@ -486,6 +487,22 @@ function GAME_TEMPLATES.WowScrollBoxList(box)
         self.offset = math.max(0, (self.total - self:GetHeight()) * p)
         self:FullUpdate()
     end
+    -- the game's ScrollToElementDataByPredicate on a tree list: the first open node the predicate takes, at the list's
+    -- top (ScrollBoxConstants.AlignBegin) or bottom (AlignEnd)
+    function box.ScrollToElementDataByPredicate(self, pred, align)
+        local view, y = self.view, self.view.top
+        for i, n in ipairs(self.dp:Visible()) do
+            if i > 1 then y = y + view.spacing end
+            local e = view.extent(i, n)
+            if pred(n) then
+                local H = self:GetHeight()
+                self.offset = math.max(0, math.min(align == ScrollBoxConstants.AlignEnd and y + e - H or y,
+                                                   self.total - H))
+                return self:FullUpdate()
+            end
+            y = y + e
+        end
+    end
     function box.ScrollToBegin(self) self:SetScrollPercentage(0) end
     function box.ScrollToEnd(self) self:SetScrollPercentage(1) end
     function box.HasScrollableExtent(self) return self.total > self:GetHeight() + 0.5 end
@@ -590,7 +607,11 @@ function DEBUG_LIST(box)
     for _, fr in ipairs(box.active) do sorted[#sorted + 1] = fr end
     table.sort(sorted, function(a, b) return a.y > b.y end)
     for _, fr in ipairs(sorted) do
-        if rawget(fr, "allsetCount") then
+        if rawget(fr, "allsetEvery") then
+            out[#out + 1] = { kind = "every", name = fr.Name:GetText(), count = fr.allsetEveryCount:GetText(),
+                              closed = fr.treeNode:IsCollapsed(), icon = fr.StateIcon.atlasName or fr.StateIcon.tex,
+                              button = fr }
+        elseif rawget(fr, "allsetCount") then
             out[#out + 1] = { kind = "stage", name = fr.Name:GetText(), count = fr.allsetCount:GetText(),
                               closed = fr.treeNode:IsCollapsed(), icon = fr.StateIcon.atlasName or fr.StateIcon.tex,
                               button = fr }
@@ -604,7 +625,9 @@ end
 -- What the list holds as open, scrolled into view or not: each stage's name, each change's headline
 function DEBUG_NODES(box)
     local out = {}
-    for _, n in ipairs(box.dp:Visible()) do out[#out + 1] = n.data.stage and n.data.name or n.data.head end
+    for _, n in ipairs(box.dp:Visible()) do
+        out[#out + 1] = n.data.stage and n.data.name or n.data.every and "Every change" or n.data.head
+    end
     return out
 end
 SHIFT_DOWN = false

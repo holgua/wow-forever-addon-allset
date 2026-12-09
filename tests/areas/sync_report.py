@@ -159,12 +159,11 @@ ok, err = w33.clients[LEAD].execute("""
             assert(PR.DetailsPanelModel(m.guid), "details panel model")
             PR.Violations(m.guid); PR.Look(m.guid); PR.GameState(m.guid)
         end
-        PR.Summary(PR.check.roster)
     end)
     for _, n in ipairs(names) do _G[n] = saved[n] end
     return ok, err
 """)
-check(ok, "the rule: the details panel, the rules and the summary read only the cache, no game API (%s)" % err)
+check(ok, "the rule: the details panel and the rules read only the cache, no game API (%s)" % err)
 
 
 # The network part of the report: this client's add-on messages

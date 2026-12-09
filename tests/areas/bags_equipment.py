@@ -188,17 +188,13 @@ check(held_slot(w36, LEAD, "Cira Moonwhisper", 8) == "Gear 8 · iLvl 20 · 0%" a
       "held: a broken item at 0; an item without durability shows no durability: " + gear(w36, LEAD, "Cira Moonwhisper"))
 o = w36.open(LEAD, "Dax Ironfoot")
 check(gear(w36, LEAD, "Dax Ironfoot").startswith("Head = none;"), "no AllSet: no equipment row")
-line = w36.prints(LEAD)[-1]
 # Readiness follows Condition (Holger, 5 Dec 2026), the whole character's as the details panel shows it: Borin's chest
 # at 18% and the empty slots he could fill (not his off hand since 7 Dec 2026: a Warrior without Shield or Dual Wield),
 # Cira's broken feet and hands, both red
-check("Not ready: Borin Stonehand (Condition 27% (min. 30%)), Cira Moonwhisper (Condition 25% (min. 30%))." in line,
-      "chat line: " + line)
-w36.post(LEAD)
-posted = [m for _, m, _ in w36.chat]
-check("AllSet: Borin Stonehand: repair or replace gear (Condition 27% (min. 30%))." in posted
-      and "AllSet: Cira Moonwhisper: repair or replace gear (Condition 25% (min. 30%))." in posted,
-      "post to group: %r" % posted)
+v36 = [w36.g(LEAD).PR.Violation(w36.guid(n), "durability") for n in ("Borin Stonehand", "Cira Moonwhisper")]
+check(w36.last(LEAD)["notready"] == ["Borin Stonehand", "Cira Moonwhisper"]
+      and [(v.condition, v.min) for v in v36] == [(27, 30), (25, 30)],
+      "not ready: Borin at Condition 27%, Cira at 25% (min. 30%)")
 items = w36.g(LEAD).PR.Get(borin, "game.items")
 names = {k: v.name for k, v in items.items()}
 check(names == {50001: "Gear 1", 50005: "Gear 5", 50010: "Gear 10", 50016: "Gear 16"},
@@ -551,12 +547,9 @@ o = w40.open(LEAD, LEAD)
 check(reagent_label(w40, LEAD, LEAD) is None and w40.row(LEAD, LEAD, "reagents")[0] is None,
       "held: a Warrior has no reagent and no row: %r" % (w40.row(LEAD, LEAD, "reagents"),))
 check(",reagents=" not in w40.g(LEAD).PR.OwnFingerprints(), "a Warrior sends no reagent row")
-line = w40.prints(LEAD)[-1]
-check("Not ready: Borin Stonehand (no Ankh), Dax Ironfoot (no Ammo)." in line, "chat line: " + line)
-w40.post(LEAD)
-posted = [m for _, m, _ in w40.chat]
-check("AllSet: Borin Stonehand: restock Ankh." in posted and "AllSet: Dax Ironfoot: restock Ammo." in posted,
-      "post to group: %r" % posted)
+v40 = [w40.g(LEAD).PR.Violation(w40.guid(n), "reagents") for n in ("Borin Stonehand", "Dax Ironfoot")]
+check(w40.last(LEAD)["notready"] == ["Borin Stonehand", "Dax Ironfoot"] and [v and v.label for v in v40] == ["Ankh", "Ammo"],
+      "not ready: Borin carries no Ankh, Dax no Ammo")
 g40 = w40.g(LEAD)
 check("Players in sync = 5 of 5;" in w40.sync(LEAD), "sync report: a Warrior sends no reagent row and is in sync: "
       + w40.sync(LEAD))
@@ -635,13 +628,8 @@ check(w40e.look(LEAD, "Borin Stonehand") == "notready" and v40e.condition == 15 
 check(w40e.look(LEAD, "Cira Moonwhisper") == "installed" and gl40e.PR.Violation(c40e, "durability") is None,
       "condition rule: one broken item in otherwise good gear leaves Condition green: ready (durability alone made "
       "her not ready until 5 Dec 2026)")
-line = w40e.prints(LEAD)[-1]
-check("Not ready: Borin Stonehand (Condition 15% (min. 30%))." in line and "Cira" not in line.split("Not ready:")[1],
-      "condition rule: the chat line says Condition and its minimum: " + line)
-w40e.post(LEAD)
-check("AllSet: Borin Stonehand: repair or replace gear (Condition 15% (min. 30%))." in [m for _, m, _ in w40e.chat],
-      "condition rule: the post tells him what to do")
-# A rule's setting changed after the check: the next post judges again on the rows held, nothing sent (PR.RulesChanged,
+check(w40e.last(LEAD)["notready"] == ["Borin Stonehand"], "condition rule: only Borin is not ready")
+# A rule's setting changed after the check: the badges judge again on the rows held, nothing sent (PR.RulesChanged,
 # review PR 7, 5 Dec 2026: the setters only save and signal)
 sent40e = len(w40e.sent)
 gl40e.PR.SetRuleEnabled("durability", False)
@@ -772,7 +760,6 @@ pip41, rook41, wren41, hana41 = (w41.guid(n) for n in ("Pip Ashwick", "Rook Blac
                                                        "Hana Swiftwind"))
 looks41 = {n: w41.look(LEAD, n) for n in ("Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind")}
 check(set(looks41.values()) == {"installed"}, "low level: nobody is Not ready: %r" % looks41)
-check("Not ready" not in w41.prints(LEAD)[-1], "low level: the chat line names nobody Not ready: " + w41.prints(LEAD)[-1])
 w_total, _, _, _, w_n, w_empty = g41.PR.TotalWear(pip41)
 check(w_empty == 0 and w_n == 3 and w_total < 70,
       "low level: a level 6 player's empty slots don't count, only the 3 items: %r" % ((w_total, w_n, w_empty),))

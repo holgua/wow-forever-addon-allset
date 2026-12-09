@@ -39,10 +39,7 @@ check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "a required add-on fails
 check(w20.look(LEAD, "Dax Ironfoot") == "missing", "no AllSet: still orange")
 r = w20.last(LEAD)
 check(r["notready"] == ["Cira Moonwhisper"] and r["installed"] == 3, "summary: Cira not ready")
-line = w20.prints(LEAD)[-1]
-check(line == "|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed: Dax Ironfoot. "
-              "Not ready: Cira Moonwhisper (BugSack: Disabled, Details: Missing). Offline: Eli Dawnshade. " + LINK,
-      "summary line with add-ons: " + line)
+check(r["missing"] == ["Dax Ironfoot"] and r["offline"] == ["Eli Dawnshade"], "summary: Dax no AllSet, Eli offline: %r" % r)
 k20 = kinds_of(w20.sent)
 check(k20 == {"Q": 1, "A": 2, "K": 8, "I": 12},
       "a first check: query, answers, one ask per item for the others' rows and one for the leader's, one row each: %r" % k20)
@@ -62,11 +59,6 @@ check(held(w20, LEAD, "Dax Ironfoot") == "none", "no AllSet: no add-ons row")
 e20 = w20.g("Borin Stonehand").PR.CacheEntry(w20.guid("Cira Moonwhisper"), "addons")
 check(e20 is not None and e20.heard is not None and e20.fp == e20.heard and e20.value is not None,
       "players who didn't type /allset hold the rows too (they come to the whole group)")
-w20.post(LEAD)
-posted = [m for _, m, _ in w20.chat]
-check(posted == ["AllSet: Dax Ironfoot doesn't have AllSet yet. Get it on CurseForge: search AllSet, game version WoW Forever.",
-                 "AllSet: Cira Moonwhisper: turn on BugSack in the AddOns menu, install Details."],
-      "post tells each player what to do: %s" % posted)
 w20.run(121)
 check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "not ready stays like no AllSet does")
 
@@ -77,12 +69,11 @@ add_client(w20, "Cira Moonwhisper")
 w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
 w20.run(15)
 check(w20.look(LEAD, "Cira Moonwhisper") == "installed", "after her reload Cira is green")
-check(w20.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "chat: " + w20.prints(LEAD)[-1])
 check(len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD]) == q_before,
       "a changed row needs no new check from the leader")
 w20.check(LEAD)
-check(w20.prints(LEAD)[-1] == "|cffffcc00AllSet|r: 3 of 5 have AllSet and the required add-ons. Not installed: Dax Ironfoot. "
-      "Offline: Eli Dawnshade. " + LINK, "summary when everyone with AllSet is set up: " + w20.prints(LEAD)[-1])
+check(w20.last(LEAD)["notready"] == [] and w20.last(LEAD)["installed"] == 3,
+      "everyone with AllSet is set up: %r" % w20.last(LEAD))
 n_before = len(w20.sent)
 w20.check(LEAD)
 check(kinds_of(w20.sent[n_before:]) == {"Q": 1, "A": 2}, "rows the leader holds aren't sent again: %r" % kinds_of(w20.sent[n_before:]))
@@ -97,9 +88,7 @@ o = w22.open(LEAD, "Borin Stonehand")
 check(held(w22, LEAD, "Borin Stonehand") == "older", "older AllSet: " + held(w22, LEAD, "Borin Stonehand"))
 w22.require(LEAD, "BugSack")
 check(w22.look(LEAD, "Borin Stonehand") == "notready", "older AllSet with a required add-on: not ready")
-w22.post(LEAD)
-check(w22.chat[-2][1] == "AllSet: Borin Stonehand: update AllSet.", "older AllSet post: " + w22.chat[-2][1])
-check(w22.chat[-1][1] == "AllSet: Cira Moonwhisper: turn on BugSack in the AddOns menu.", "Cira post: " + w22.chat[-1][1])
+check(w22.look(LEAD, "Cira Moonwhisper") == "notready", "BugSack off with BugSack required: not ready")
 
 # 23. Every state the AddOns menu knows
 w23 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True,
@@ -113,9 +102,7 @@ o = w23.open(LEAD, "Borin Stonehand")
 check(held(w23, LEAD, "Borin Stonehand") == "2 of 6; AllSet L; Aa L; Bb V; "
       "Cc D; Dd B; Ee E",
       "labels in the game's words; load-on-demand counts as loaded: " + held(w23, LEAD, "Borin Stonehand"))
-w23.post(LEAD)
-check(w23.chat[-1][1] == "AllSet: Borin Stonehand: update Bb, install the add-ons Cc needs, "
-      "turn on the add-ons Dd needs in the AddOns menu, reinstall Ee, install Ff.", "post: " + w23.chat[-1][1])
+check(w23.look(LEAD, "Borin Stonehand") == "notready", "every state but loaded and load on demand: not ready")
 
 # An older client: no C_AddOns.GetAddOnEnableState, the global one takes the character first (review finding 16,
 # 5 Dec 2026: it was given the add-on first); the state is read by the game's index, not looked up again by name
@@ -157,9 +144,6 @@ check(nr == ["Raider %02d Longlastname" % i for i in range(3, 40, 3)], "raid: ev
 o = w24.open(L24, "Raider 03 Longlastname")
 check(held(w24, L24, "Raider 03 Longlastname").count(" O") == 5 and names[0] + " O" in held(w24, L24, "Raider 03 Longlastname"),
       "every add-on listed with its name in full")
-w24.post(L24)
-check(all(len(m) <= 255 for _, m, _ in w24.chat), "post lines at most 255")
-check(all(n in " ".join(m for _, m, _ in w24.chat) for n in names[0::2]), "every failing add-on posted")
 
 # 25. Changing the list sends nothing: the rule judges the rows the leader holds again
 w20.require(LEAD, "BugSack")
@@ -178,7 +162,7 @@ check(held(w20, LEAD, "Cira Moonwhisper") == "3 of 4; AllSet L; BugSack O; BugGr
       "Details L", "plain state: " + held(w20, LEAD, "Cira Moonwhisper"))
 w20.set_required(LEAD, [])
 w20.check(LEAD)
-check(w20.prints(LEAD)[-1].startswith("|cffffcc00AllSet|r: 3 of 5 have AllSet. Not installed"), "empty list: version 1 line")
+check(w20.last(LEAD)["installed"] == 3 and w20.last(LEAD)["notready"] == [], "empty list: nobody not ready for add-ons")
 
 # 26. Not ready, then offline
 w26 = World(addon_party()[:3])
@@ -220,7 +204,6 @@ w29.fire("Cira Moonwhisper", "ADDON_LOADED", "BugSack")
 w29.run(5)
 check(any(is_kind(m, "F") for _, m, _ in w29.sent), "the player announces the new fingerprint")
 check(w29.look(LEAD, "Cira Moonwhisper") == "installed", "the leader asks for the new row and turns Cira green")
-check(w29.prints(LEAD)[-1].endswith("Cira Moonwhisper has AllSet and the required add-ons."), "one chat line: " + w29.prints(LEAD)[-1])
 
 # ---------------------------------------------------------------------------
 # The AddOns list (Holger, 4 Dec 2026): each add-on once, its modules and libraries left out, grouped on the player's
