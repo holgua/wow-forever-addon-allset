@@ -8,6 +8,7 @@ local PR = ns.PR
 
 local ICON = "Interface\\AddOns\\AllSet\\Media\\AllSet"
 local button
+PR.PARTY_HINT = "Right-click: the party panel"
 
 -- Saved (Settings.lua: minimapAngle, minimapHidden) only once the player moves or hides the button. The angle is in
 -- degrees, counter-clockwise from the right: 225 by default, lower left, like most minimap buttons.
@@ -57,6 +58,8 @@ function PR.ShowTooltip(owner, anchor, minimap)
         else
             GameTooltip:SetText(PR.Grade and "Checking..." or "AllSet")
         end
+        -- the right-click, as the panel's click hints say theirs (Holger, 9 Dec 2026)
+        GameTooltip:AddLine(PR.PARTY_HINT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
     else
         GameTooltip:SetText("AllSet")
         GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
@@ -69,7 +72,7 @@ local function Make()
     b:SetSize(31, 31)
     b:SetFrameStrata("MEDIUM")
     b:SetFrameLevel(8)
-    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
@@ -93,7 +96,10 @@ local function Make()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
-    PR.Mouse(b, { click = function(self) PR.ShowOwnDetailsPanel(self, true) end,
+    -- left: your own details panel; right: the party panel (Holger, 9 Dec 2026)
+    PR.Mouse(b, { click = function(self, button)
+                      if button == "RightButton" then PR.TogglePartyPanel(self) else PR.ShowOwnDetailsPanel(self, true) end
+                  end,
                   enter = function(self) PR.ShowTooltip(self, "ANCHOR_LEFT", true) end,
                   leave = function() GameTooltip:Hide() end,
                   dragStart = function(self)

@@ -355,6 +355,7 @@ local function KindOf(f, spec)
     local ok, n = pcall(spec.name or function() return "" end, f)
     n = Plain(ok and n or "")
     n = n:gsub("%d+", "#"):gsub(" bar$", ""):gsub("^.+'s side tab$", "Side tab")
+    if f.who then n = n:gsub("^.-'s ", "", 1) end           -- the party panel: a kind of place, whoever's column
     return n
 end
 local function Clipped(f)
@@ -897,6 +898,30 @@ end
 HoverStep("Readiness hover", function(p) return Visible(p.sub3Hover) and p.sub3Hover end)
 HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") end)
 
+-- The party panel (right-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
+-- own column; its hovers and clicks, each place by whose column it is in; closed again once its screenshots are taken
+Step({ name = "Party panel",
+    prepare = function()
+        Windows.HideDetailsPanel()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+    end,
+    ready = function() return Visible(Windows.partyPanel) end,
+    timeout = function() Report(false, "Party panel: didn't open") end,
+    check = function()
+        local f = Windows.partyPanel
+        CheckFrame("Party panel", f)
+        local n = 0
+        for _, col in ipairs(f.columns) do if col.guid and col.head.name:IsShown() then n = n + 1 end end
+        local want = 0
+        for _ in Players.EachPlayer() do want = want + 1 end
+        want = math.min(want, 5)
+        Report(n == want, ("Party panel: %d of the party's %d players in a column"):format(n, want))
+        Screen("Party panel", f)
+        CheckMouse("Party panel", f)
+        MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column
+        Queue({ name = "Party panel", check = function() Windows.HidePartyPanel() end })
+    end })
+
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 Step({ name = "Changelog window",
     prepare = function()
@@ -1287,7 +1312,7 @@ function Tests.SelfTest()
     run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}),
             steps = {}, pairs = {}, met = {}, shotWatch = {} }
     for k, s in ipairs(steps) do run.steps[k] = s end
-    -- about 80 screenshots alone, 100 to 120 in a party, 1.1 s apart (Holger, 8 Dec 2026: "how will I know in-game when
+    -- about 85 screenshots alone, 125 in a party, 1.1 s apart (Holger, 8 Dec 2026: "how will I know in-game when
     -- a run is done?")
     Print("The self test takes about 2 to 3 minutes. Keep your hands off mouse and keyboard; its results window opens "
         .. "when it is done.")

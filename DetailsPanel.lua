@@ -1023,6 +1023,7 @@ local function QuestAgo(at)
     if m < 60 then return m .. " min ago" end
     return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
 end
+PR.QUEST_COLOR, PR.QuestAgo = QUEST_COLOR, QuestAgo      -- the party panel's quest lines and their tooltip too
 local function QuestsByLevel(a, b)
     if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
     return a.title < b.title
@@ -1051,7 +1052,27 @@ local function QuestTooltip(T, guid, list)
     Group("Open", { GREY, GREY, GREY }, list.open, true)
 end
 
-local function BarTooltip(tip, guid)
+-- The party panel's Others icons (Holger's pick A, 9 Dec 2026, round 15: like the potions tooltip): the class reagent's
+-- name, "Reagent for Reincarnation" in grey (the spell it is for, in this client's language, game.spellNames; none for
+-- Ammo), an empty line, then what the row says in its colour ("12 left", "None", "No spell uses it yet"); pet food the
+-- same without the spell. key: the row's key, text and color: its value as the details panel shows it.
+function PR.OthersTooltip(guid, key, text, color)
+    local T = GameTooltip
+    T:SetText(key, 1, 1, 1)
+    local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+    local spell = def and def.label == key and def.counts and def.counts[1].spells[1]
+    if spell then
+        local names = PR.Get(guid, "game.spellNames")
+        local info = names and names[spell]
+        T:AddLine("Reagent for " .. (info and info.name or ("Spell " .. spell)), GREY, GREY, GREY)
+    end
+    T:AddLine(" ")
+    local c = color or (text == NO_SPELL and { GREY, GREY, GREY }) or WHITE_TEXT
+    T:AddLine(text, c[1], c[2], c[3])
+end
+PR.NO_SPELL_TEXT = NO_SPELL
+
+local function BarTooltip(tip, guid, host)
     local T = GameTooltip
     T:SetText(tip.title, 1, 1, 1)
     if tip.item == "spells" then VisitLine(T, guid) end
@@ -1068,7 +1089,7 @@ local function BarTooltip(tip, guid)
     elseif POTION_WORDS[tip.kind] then PotionTooltip(T, guid, tip, list)
     else FoodTooltip(T, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
-        local open = PR.BagWindowShows(tip.bagKind or "")
+        local open = PR.BagWindowShows(tip.bagKind or "", host, guid)
         T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
     end
     if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
@@ -1126,20 +1147,21 @@ end
 
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
 -- in its quality colour, the item level, then Condition with Durability and Age under it, each in its colour, what
--- condition is in grey, then the scale.
-function PR.DetailsTooltip(tip, guid)
+-- condition is in grey, then the scale. host: the window the row is on (the party panel's rows have the same
+-- tooltips; the details panel when not given), for the click hints of the rows that open the bag and talent windows.
+function PR.DetailsTooltip(tip, guid, host)
     local T = GameTooltip
     if tip == REQUIRED_TIP then AddOnsTooltip(guid); return end
     if type(tip) == "table" and tip.perf then PERF.Tooltip(guid, tip); return end
     if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
         T:SetText(tip.title, 1, 1, 1)
-        local open = PR.TalentWindowShows()
+        local open = PR.TalentWindowShows(host, guid)
         T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
         return
     end
     if tip == WEAPON_TIP then WeaponTooltip(guid); return end
     if tip == READINESS_TIP then ReadinessTooltip(guid); return end
-    if type(tip) == "table" and tip.item then BarTooltip(tip, guid); return end
+    if type(tip) == "table" and tip.item then BarTooltip(tip, guid, host); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
         T:SetText(s.name, 0.6, 0.6, 0.6)
@@ -1602,9 +1624,9 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)
                             click = function(tip, guid)
                                 if type(tip) == "table" and tip.item == "bagList" and PR.ToggleBagWindow then
-                                    PR.ToggleBagWindow(tip.bagKind or "")
+                                    PR.ToggleBagWindow(tip.bagKind or "", PR.detailsPanel)
                                 elseif tip == TALENTS_TIP and PR.ToggleTalentWindow then
-                                    PR.ToggleTalentWindow()      -- the Talent trees row (TalentWindow.lua)
+                                    PR.ToggleTalentWindow(PR.detailsPanel)   -- the Talent trees row (TalentWindow.lua)
                                 end
                             end,
                             clickable = function(tip)
@@ -1636,13 +1658,13 @@ f.showingItems = {}       -- (on the frame: the file's main chunk is at Lua's 20
 function f.ReportShowing(now)
     if not PR.Showing then return end
     local open, items = f:IsShown(), f.showingItems
-    items.talents = open and PR.TalentWindowShows ~= nil and PR.TalentWindowShows() or nil
-    items.bagContents = open and PR.bagWindow ~= nil and PR.bagWindow:IsShown() or nil
+    items.talents = open and PR.TalentWindowShows ~= nil and PR.TalentWindowShows(f) or nil
+    items.bagContents = open and PR.bagWindow ~= nil and PR.bagWindow:IsShown() and PR.bagWindow.host == f or nil
     -- The Bags rows' list, fetched while the panel shows the player and pushed with each change (223-alpha in game:
     -- fetched only on a hover, the list held was an hour old when the next hover came)
     items.bagList = open or nil
     if open and f.guid then PR.AskOnDemand(f.guid, "bagList") end
-    PR.Showing(open and f.guid or nil, items, open and f:IsMouseOver() or false, now)
+    PR.Showing("details", open and f.guid or nil, items, open and f:IsMouseOver() or false, now)
 end
 
 function PR.RefreshDetailsPanel()
@@ -1653,8 +1675,7 @@ function PR.RefreshDetailsPanel()
 end
 function PR.HideDetailsPanel()
     f:Hide()
-    if PR.bagWindow then PR.bagWindow:Hide() end
-    if PR.talentWindow then PR.talentWindow:Hide() end
+    PR.HideWindowsOf(f)
     f.ReportShowing()
 end
 

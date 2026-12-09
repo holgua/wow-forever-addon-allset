@@ -59,7 +59,7 @@ check("no setting noSuchKey" in str(err), "settings: an undefined key is a mista
 
 # unit: a wrong value of every type for every key: loading never raises an error and every key gets its default
 BAD51 = ['"x"', "5", "-1", "1e300", "true", "false", "{}", "{ {} }", '{ x = "a" }', "{ { name = 5 } }", "0/0"]
-VALID51 = {"int": ["5"], "number": ["5"], "flag": ["true"]}     # not wrong for that kind
+VALID51 = {"int": ["5"], "number": ["5"], "flag": ["true"], "bool": ["true", "false"]}     # not wrong for that kind
 _wrong51 = []
 for key, d in DEFS51.items():
     for bad in BAD51:

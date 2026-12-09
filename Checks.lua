@@ -239,3 +239,60 @@ end
 
 -- The check by its id
 function PR.Check(id) return BY_ID[id] end
+
+-- The party panel's quest chains (Holger, 9 Dec 2026): for the players guids (in column order), each quest any of them
+-- has, by quest ID: the section it is in for each player whose quest list is known ("turnedIn", the last five turned in;
+-- "ready", ready to turn in; "open"), and whether its chain is fine (the panel dims it): every known player has it in
+-- the same section, and at least 2 players' lists are known. A player is known when they have AllSet, are online and
+-- their questList row is held; the others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true },
+-- nKnown, quests = { [id] = { sections = { [guid] = section }, count, fine } } }; one table, reused: read it before the
+-- next call.
+local chains = { known = {}, quests = {}, nKnown = 0 }
+local chainPool, chainUsed = {}, 0
+local CHAIN_LISTS = { { "turnedIn", "turnedIn" }, { "ready", "ready" }, { "open", "open" } }
+local NO_QUESTS = {}
+function PR.QuestChains(guids)
+    local known, quests = chains.known, chains.quests
+    for g in pairs(known) do known[g] = nil end
+    for id in pairs(quests) do quests[id] = nil end
+    chainUsed = 0
+    local nKnown = 0
+    for _, guid in ipairs(guids) do
+        local row = PR.Get(guid, "game.status") ~= "offline" and PR.Get(guid, "allset.state") == "yes"
+                    and PR.Row(guid, "questList")
+        if type(row) == "table" and row.known then
+            known[guid] = true
+            nKnown = nKnown + 1
+            for _, l in ipairs(CHAIN_LISTS) do
+                for _, q in ipairs(row[l[1]] or NO_QUESTS) do
+                    local c = quests[q.id]
+                    if not c then
+                        chainUsed = chainUsed + 1
+                        c = chainPool[chainUsed]
+                        if not c then c = { sections = {} }; chainPool[chainUsed] = c end
+                        for g in pairs(c.sections) do c.sections[g] = nil end
+                        c.count, c.fine = 0, false
+                        quests[q.id] = c
+                    end
+                    if not c.sections[guid] then
+                        c.sections[guid] = l[2]
+                        c.count = c.count + 1
+                    end
+                end
+            end
+        end
+    end
+    chains.nKnown = nKnown
+    for _, c in pairs(quests) do
+        local fine = nKnown >= 2 and c.count == nKnown
+        if fine then
+            local first
+            for _, section in pairs(c.sections) do
+                if first and section ~= first then fine = false; break end
+                first = section
+            end
+        end
+        c.fine = fine
+    end
+    return chains
+end

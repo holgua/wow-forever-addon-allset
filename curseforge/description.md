@@ -39,6 +39,10 @@ Click the AllSet button on the minimap, or the AllSet tab on your character wind
 - **Bags:** free slots in each kind of bag. Click to see what's inside.
 - **Quests:** how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your language, and the last quests they turned in: at the quest giver you see who still has to hand one in.
 
+## The whole party at once
+
+Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. What's fine is dimmed, so what needs doing stands out ("Dim what's fine" turns it off). Their quests line up in Recently turned in, Ready to turn in and Open, joined from player to player: at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest for where each player stands with it.
+
 ## Asked to install AllSet by your group leader?
 
 Install it and you're done; there's nothing to set up. AllSet answers your group's questions in the background, so your leader doesn't have to ask you. Open your own panel from the minimap button or the AllSet tab on your character window to see what to fix before you head out.

@@ -147,6 +147,9 @@ function PR.RefreshItemNames(guid)
     end
     local food = Held(guid, "foodList")
     for _, it in ipairs(food and food.items or NONE) do ids[it.itemID] = true; any = true end
+    -- the class reagent's first item (the party panel's Others icon, 9 Dec 2026)
+    local reagent = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+    if reagent and reagent.counts then ids[reagent.counts[1].item] = true; any = true end
     local items = PR.Get(guid, "game.items")
     if not any and not items then return end
     local missing, gone = false, false
@@ -228,6 +231,9 @@ function PR.RefreshSpellNames(guid)
     ClearIDs()
     local row = Held(guid, "spells")
     for _, sp in ipairs(row and row.known and row.spells or NONE) do if sp.id then ids[sp.id] = true end end
+    -- the spell the class reagent is for ("Reagent for Reincarnation": the party panel's Others tooltip, 9 Dec 2026)
+    local reagent = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+    if reagent and reagent.counts then ids[reagent.counts[1].spells[1]] = true end
     RefreshMap(guid, "game.spellNames", SpellInfo, LoadSpell)
 end
 

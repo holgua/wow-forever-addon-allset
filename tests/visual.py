@@ -458,6 +458,50 @@ def run(ns):
     mb.sc.OnLeave(mb)
     g.GameTooltip.Hide(g.GameTooltip)
 
+    # The party panel (Holger, 9 Dec 2026, refine/group-panel): right-click on the minimap button; one column per player
+    # in the order of the party frames, what's fine dimmed, the party's quests lined up with their chains
+    g.PR.HideDetailsPanel()
+    g.NOW = w.now
+    mb.sc.OnClick(mb, "RightButton")
+    w.run(4)
+    g.NOW = w.now
+    g.PR.RefreshPartyPanel()
+    pp = g.AllSetPartyPanel
+    add("party-panel", "Party panel: a party of 5 side by side, what's fine dimmed (on by default), the quests with their "
+        "chains; Dax without AllSet and Eli offline say it in the header", dump(w, LEAD, pp))
+    pp.dim.sc.OnClick(pp.dim, "LeftButton")
+    add("party-panel-no-dim", "Party panel: \"Dim what's fine\" off, every row at full", dump(w, LEAD, pp))
+    pp.dim.sc.OnClick(pp.dim, "LeftButton")
+    # A quest line's hover: every player in column order with their state for that quest
+    qline = None
+    for q_ in pp.columns[3].lines["ready"].values():
+        if q_.shown and q_.quest == 153:
+            qline = q_
+    ok(qline is not None, "party panel: Cira's ready quest Red Leather Bandanas drawn")
+    if qline is not None:
+        qline.sc.OnEnter(qline)
+        add("tooltip-party-quest", "Tooltip: a quest line on the party panel, every player in column order with their "
+            "state for it", tooltip(w, LEAD))
+        qline.sc.OnLeave(qline)
+    # An Others icon's hover (an item or spell named by its row)
+    other = None
+    for col_ in (pp.columns[1], pp.columns[2], pp.columns[3]):
+        for o_ in col_.others.values():
+            if other is None and o_.shown and o_.other:
+                other = o_
+    ok(other is not None, "party panel: an Others icon drawn")
+    if other is not None:
+        other.sc.OnEnter(other)
+        add("tooltip-party-others", "Tooltip: an Others icon on the party panel", tooltip(w, LEAD))
+        other.sc.OnLeave(other)
+    g.GameTooltip.Hide(g.GameTooltip)
+    rect = g.PR.ScreenRect(pp)
+    box_ = _box(rect) if rect is not None else None
+    # 1020 wide; its height follows the longest quest log (here 13 quests): at most 900
+    ok(box_ is not None and box_[2] - box_[0] <= 1020 and box_[3] - box_[1] <= 900,
+       "party panel: a party of 5 fits Holger's screen, at most 1020 x 900 with 13 quests in a log (%r)" % (box_,))
+    g.PR.HidePartyPanel()
+
     # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks
     def open_character():
         g.CharacterFrame.Show(g.CharacterFrame)
@@ -1297,6 +1341,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     settle(ws, [solo[0]["name"]])
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
         details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
+    gs_ = ws.g(solo[0]["name"])
+    gs_.PR.HideDetailsPanel()
+    gs_.PR.ShowPartyPanel()
+    ws.run(3)
+    gs_.NOW = ws.now
+    gs_.PR.RefreshPartyPanel()
+    add("solo-party-panel", "Party panel alone: one column, yours", dump(ws, solo[0]["name"], gs_.AllSetPartyPanel))
+    gs_.PR.HidePartyPanel()
 
     # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so

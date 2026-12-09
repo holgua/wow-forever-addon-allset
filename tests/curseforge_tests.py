@@ -190,6 +190,15 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "for every player in your party, and keeps it current. It works the same for a leveling group or a dungeon run.").replace(
     "<h2>Good to know</h2>\n<ul>\n",
     "<h2>Good to know</h2>\n<ul>\n<li>Made for parties of up to five players. Raids aren't supported for now.</li>\n")
+# The party panel (9 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "<h2>Asked to install AllSet by your group leader?</h2>",
+    "<h2>The whole party at once</h2>\n<p>Right-click the AllSet button on the minimap for the party panel: every player "
+    "of your party side by side, in the order of your party frames, with the same rows as the details panel. What's fine "
+    "is dimmed, so what needs doing stands out (\"Dim what's fine\" turns it off). Their quests line up in Recently "
+    "turned in, Ready to turn in and Open, joined from player to player: at a glance you see who lacks a quest or still "
+    "has one to hand in, and a turn-in lights up as it happens. Point at a quest for where each player stands with "
+    "it.</p>\n<h2>Asked to install AllSet by your group leader?</h2>")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

@@ -252,7 +252,7 @@ end
 -- is wider than the bag window: three trees side by side); with room on neither side, on the side with more room, its
 -- talents smaller to fit there (FitIcon)
 local function Room()
-    local panel = PR.detailsPanel
+    local panel = f.host or PR.detailsPanel
     local left, _, width = panel:GetRect()
     local screen = UIParent:GetWidth()
     if not (left and width and screen) then return nil end
@@ -267,7 +267,7 @@ local function FitIcon(m)
     return MIN_ICON
 end
 local function Place()
-    local panel = PR.detailsPanel
+    local panel = f.host or PR.detailsPanel
     f:ClearAllPoints()
     local right, left = Room()
     local need = f:GetWidth()
@@ -285,11 +285,13 @@ local function Stamp(guid)
            PR.UpdatedAt(guid, "game.talentNames")
 end
 
--- Drawn again with the details panel, twice a second, only when what it shows changed
+-- Drawn again with the window it was opened from (the details panel or the party panel, 9 Dec 2026), twice a second,
+-- only when what it shows changed; from the party panel, the player whose column was clicked
 function PR.RefreshTalentWindow()
     if not f:IsShown() then return end
-    local panel = PR.detailsPanel
-    local guid = panel and panel:IsShown() and panel.guid
+    local panel = f.host or PR.detailsPanel
+    local guid = panel and panel:IsShown() and (f.fixed or panel.guid)
+    if guid and not PR.HasPlayer(guid) then guid = nil end
     if not guid then f:Hide(); return end
     if not PR.BelowTalentLevel(guid) then PR.AskOnDemand(guid, "talents") end
     PR.RefreshSpellIcons(guid)
@@ -306,18 +308,26 @@ function PR.RefreshTalentWindow()
     Place()
 end
 
--- A click on one of those rows: the trees, or closed when they already show
-function PR.ToggleTalentWindow()
-    if f:IsShown() then f:Hide(); return end
+-- A click on one of those rows: the trees, or closed when they already show. host: the window clicked (the details
+-- panel when not given); guid: whose trees (the party panel's column; nil: the player the details panel shows)
+function PR.ToggleTalentWindow(host, guid)
+    host = host or PR.detailsPanel
+    if f:IsShown() and f.host == host and f.fixed == guid then f:Hide(); return end
     if PR.bagWindow then PR.bagWindow:Hide() end
+    local before = f:IsShown() and f.host
+    f.host, f.fixed = host, guid
     f.s1 = nil
     f:Show()
     PR.RefreshTalentWindow()
-    if PR.detailsPanel and PR.detailsPanel.Refresh then PR.detailsPanel.Refresh() end     -- the row's outline
+    if before and before ~= host and before.Refresh and before:IsShown() then before.Refresh() end
+    if host and host.Refresh then host.Refresh() end     -- the row's outline
 end
-function PR.TalentWindowShows() return f:IsShown() end
+-- Whether it shows, opened from that window (the details panel when not given), for that player (any when not given)
+function PR.TalentWindowShows(host, guid)
+    return f:IsShown() and f.host == (host or PR.detailsPanel) and (guid == nil or f.guid == guid)
+end
 f:SetScript("OnHide", function()
     f.s1 = nil
-    if PR.detailsPanel and PR.detailsPanel:IsShown() then PR.detailsPanel.Refresh() end
+    local host = f.host
+    if host and host:IsShown() and host.Refresh then host.Refresh() end
 end)
-if PR.detailsPanel then PR.detailsPanel:HookScript("OnHide", function() f:Hide() end) end

@@ -45,6 +45,7 @@ local groups = {
     -- AllSet's windows and buttons: open, close, refresh, the frame (made on first use)
     Windows = Group({ "ShowOwnDetailsPanel", "ShowDetailsPanel", "HideDetailsPanel", "RefreshDetailsPanel",
                       "detailsPanel", "ToggleBagWindow", "bagWindow", "ToggleTalentWindow", "talentWindow",
+                      "ShowPartyPanel", "HidePartyPanel", "TogglePartyPanel", "RefreshPartyPanel", "partyPanel",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
                       "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
                       "RefreshSpellIcons", "RefreshTalentNames" }),

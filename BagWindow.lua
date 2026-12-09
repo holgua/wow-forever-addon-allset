@@ -213,10 +213,11 @@ local function Draw(m)
     f:SetHeight(-y + PAD + 2)
 end
 
--- Beside the details panel, right of its side tabs; left of the panel when the screen has no room on the right and
--- more on the left (as the talent window does), so it never lands over the panel and its tabs
+-- Beside the window it was opened from (the details panel or the party panel, 9 Dec 2026), right of its side tabs; left
+-- of it when the screen has no room on the right and more on the left (as the talent window does), so it never lands
+-- over the window and its tabs
 local function Place()
-    local panel = PR.detailsPanel
+    local panel = f.host or PR.detailsPanel
     f:ClearAllPoints()
     local left, _, width = panel:GetRect()
     local screen = UIParent:GetWidth()
@@ -236,11 +237,14 @@ local function Stamp(guid, kind)
     return guid, kind, PR.RowStatus(guid, "bagContents"), PR.RowFp(guid, "bagContents"), PR.UpdatedAt(guid, "game.items"), name
 end
 
--- Drawn again with the details panel, twice a second, only when what it shows changed; asks for the row meanwhile
+-- Drawn again with the window it was opened from, twice a second, only when what it shows changed; asks for the row
+-- meanwhile. Opened from the details panel it follows the player the panel shows (its side tabs); from the party
+-- panel it stays on the player whose column was clicked.
 function PR.RefreshBagWindow()
     if not f:IsShown() then return end
-    local panel = PR.detailsPanel
-    local guid = panel and panel:IsShown() and panel.guid
+    local panel = f.host or PR.detailsPanel
+    local guid = panel and panel:IsShown() and (f.fixed or panel.guid)
+    if guid and not PR.HasPlayer(guid) then guid = nil end
     if not guid then f:Hide(); return end
     if guid == PR.myGUID then PR.Call("RefreshSelf") end
     PR.AskOnDemand(guid, "bagContents")
@@ -252,19 +256,33 @@ function PR.RefreshBagWindow()
     Draw(PR.BagWindowModel(guid, f.kind))
 end
 
--- A click on a Bags row: its bags, or closed when they already show
-function PR.ToggleBagWindow(kind)
-    if f:IsShown() and f.kind == kind then f:Hide(); return end
+-- A click on a Bags row: its bags, or closed when they already show. host: the window clicked (the details panel when
+-- not given); guid: the player whose bags (the party panel's column; nil: the player the details panel shows)
+function PR.ToggleBagWindow(kind, host, guid)
+    host = host or PR.detailsPanel
+    if f:IsShown() and f.kind == kind and f.host == host and f.fixed == guid then f:Hide(); return end
     if PR.talentWindow then PR.talentWindow:Hide() end      -- the two windows take turns beside the panel
-    f.kind = kind
+    local before = f:IsShown() and f.host
+    f.kind, f.host, f.fixed = kind, host, guid
     f.s1 = nil
     f:Show()
     PR.RefreshBagWindow()
-    if PR.detailsPanel and PR.detailsPanel.Refresh then PR.detailsPanel.Refresh() end     -- the row's outline
+    if before and before ~= host and before.Refresh and before:IsShown() then before.Refresh() end
+    if host and host.Refresh then host.Refresh() end     -- the row's outline
 end
-function PR.BagWindowShows(kind) return f:IsShown() and f.kind == kind end
+-- Whether it shows bags of that type, opened from that window (the details panel when not given), of that player (any
+-- when not given)
+function PR.BagWindowShows(kind, host, guid)
+    return f:IsShown() and f.kind == kind and f.host == (host or PR.detailsPanel) and (guid == nil or f.guid == guid)
+end
 f:SetScript("OnHide", function()
     f.s1 = nil
-    if PR.detailsPanel and PR.detailsPanel:IsShown() then PR.detailsPanel.Refresh() end
+    local host = f.host
+    if host and host:IsShown() and host.Refresh then host.Refresh() end
 end)
-if PR.detailsPanel then PR.detailsPanel:HookScript("OnHide", function() f:Hide() end) end
+-- Closing the window it was opened from closes it (PR.HideWindowsOf)
+function PR.HideWindowsOf(host)
+    if f.host == host then f:Hide() end
+    if PR.talentWindow and PR.talentWindow.host == host then PR.talentWindow:Hide() end
+end
+if PR.detailsPanel then PR.detailsPanel:HookScript("OnHide", function() PR.HideWindowsOf(PR.detailsPanel) end) end

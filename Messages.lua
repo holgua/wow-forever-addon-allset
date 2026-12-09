@@ -56,16 +56,16 @@ PR.MESSAGES = {
       fields = { { "protocol", "3" }, SENDER,
                  { "item", "the row's key in Items.lua" },
                  { "ids", "the players who should send it: the last 8 characters of each GUID, comma-separated" } } },
-    { type = "W", name = "Watch", from = "a client whose details panel shows another player", to = "group",
-      when = "the panel opens on a player, switches to another or closes, the windows it shows change, every 30 s while "
-          .. "it stays open, and when the player shown says hello (their AllSet restarted); not while this player is AFK "
-          .. "or 10 minutes after the mouse was last on the panel. The player shown sends changes quickly while watched: "
-          .. "for 75 s after the last W naming them (Watch.lua)",
+    { type = "W", name = "Watch", from = "a client whose details panel or party panel shows other players", to = "group",
+      when = "a panel opens, switches player or closes, the players or windows it shows change, every 30 s while one "
+          .. "stays open, and when a player shown says hello (their AllSet restarted); not while this player is AFK or "
+          .. "10 minutes after the mouse was last on a panel. A player shown sends changes quickly while watched: for "
+          .. "75 s after the last W naming them (Watch.lua)",
       fields = { { "protocol", "3" }, SENDER,
-                 { "ids", "the player the panel shows: the last 8 characters of their GUID; empty when it shows nobody "
-                   .. "else any more" },
-                 { "items", "the keys of the onDemand rows its windows show (1: the talent window, b: the details "
-                   .. "panel's Bags rows, c: the bag window), run together, like b1c; may be empty" } } },
+                 { "ids", "every player the panels show: the last 8 characters of each GUID, run together without a "
+                   .. "separator (an AllSet before 9 Dec 2026 names one); empty when they show nobody else any more" },
+                 { "items", "the keys of the onDemand rows its windows show (1: the talent window, b: the Bags rows, "
+                   .. "c: the bag window, z: the party panel's quests), run together, like b1c; may be empty" } } },
     { type = "I", name = "Row", from = "the row's owner", to = "group",
       when = "its id is in an ask, or right after its F message without one (the rows that changed); at most once every "
           .. "5 s per item and fingerprint",

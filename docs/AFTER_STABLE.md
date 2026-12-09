@@ -6,7 +6,6 @@ Work planned for after the first stable version. One line per item, with a short
   - Show if the mailbox is full: the player's mailbox has no free slots (mail waiting to be taken).
   - Show how far a player is from the next level (experience).
   - Show where each player's hearthstone is set.
-- [ ] Group overview window: players side by side, for example to sync quests.
 - [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
 - [ ] Changelog: a good AI-written summary instead of the full list of changes.
 - [ ] Improve the chat messages.

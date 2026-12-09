@@ -160,3 +160,29 @@ c = counts(wbr, RL)
 check(c.get("PaintMark", 0) <= 2 * 40,
       "budget: a later check in a raid of 40 (40 messages): at most 2 paints per badge, the query's Checking and the "
       "answer (%r)" % c)
+
+# P10. The party panel (PartyPanel.lua, 9 Dec 2026): a tick with nothing changed makes no widget calls and draws no
+# column; one player's level-up redraws that player's column and the quest chains, about one column's widget calls
+# (budget 360; measured 127 on 9 Dec 2026)
+wpp = World(details_party())
+for n in wpp.clients:
+    wpp.fire(n, "PLAYER_ENTERING_WORLD", True, False)
+wpp.check(LEAD); wpp.settle(); wpp.run(70)
+gpp = wpp.g(LEAD)
+fpp = gpp.AllSetPartyPanel
+gpp.PR.ShowPartyPanel(); play(wpp, LEAD, 10); wpp.run(40)
+fpp.Tick(); fpp.Tick()
+gpp.WIDGET_CALLS = 0
+d0 = fpp.columnDraws
+for _ in range(20):
+    fpp.Tick()
+check(gpp.WIDGET_CALLS == 0 and fpp.columnDraws == d0,
+      "budget: the party panel's tick with nothing changed: no widget calls, no column drawn (%d calls, %d columns)"
+      % (gpp.WIDGET_CALLS, fpp.columnDraws - d0))
+wpp.members[1]["level"] = 21; wpp.sync_roster(frames=False)
+gpp.WIDGET_CALLS = 0
+d0, r0 = fpp.columnDraws, fpp.redraws
+fpp.Tick()
+check(fpp.columnDraws - d0 == 1 and fpp.redraws - r0 == 1 and gpp.WIDGET_CALLS <= 360,
+      "budget: Borin's level-up redraws his column alone and the chains: %d column, %d widget calls (budget 360)"
+      % (fpp.columnDraws - d0, gpp.WIDGET_CALLS))

@@ -41,6 +41,10 @@ Tests.SCREENS = {
                  "tooltip-wear-total" } },
     { name = "Readiness hover", step = "Readiness hover", visual = { "tooltip-readiness" } },
     { name = "Quest log hover", step = "Quest log hover", visual = { "tooltip-quest-log" } },
+    { name = "Party panel", step = "Party panel", visual = { "party-panel", "party-panel-no-dim", "solo-party-panel" } },
+    { name = "Party panel hover", mouse = "hover", step = "Party panel",
+      visual = { "tooltip-party-quest", "tooltip-party-others" } },
+    { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Chat", step = "Chat line", needs = "party", visual = {} },
@@ -65,6 +69,6 @@ Tests.SCREEN_NEEDS = {
 -- The states a run can meet, in the words of its last lines: whose panel (the badge's look, Rules.lua's PR.Look) and
 -- each grade a row or slot is drawn in (Grades.lua)
 Tests.OWNER_STATES = { own = "yours", installed = "has AllSet", notready = "not ready", missing = "no AllSet",
-                       offline = "offline", checking = "not known yet" }
+                       offline = "offline", checking = "not known yet", party = "the party's" }
 Tests.OWNER_ORDER = { "own", "installed", "notready", "missing", "offline", "checking" }
 Tests.GRADE_STATES = { "good", "warn", "bad", "plain" }

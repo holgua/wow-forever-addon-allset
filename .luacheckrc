@@ -35,7 +35,7 @@ read_globals = {
     "TreeDataProviderConstants", "C_AddOns", "C_Container", "C_Item", "C_PetInfo", "C_SpellBook", "C_Spell", "C_TooltipInfo", "GameTooltipText", "GameTooltipTextSmall", "C_QuestLog", "GetServerTime", "MAX_QUESTLOG_QUESTS", "GetInventoryItemCount",
     "GetLocale", "GetUnitName", "IsShiftKeyDown", "time", "RETRIEVING_ITEM_INFO", "UnitPowerMax", "UnitHealthMax",
     "GetInventoryItemDurability", "GetInventoryItemID", "GetInventoryItemLink", "INVSLOT_AMMO", "NUM_BAG_SLOTS",
-    "NUM_REAGENTBAG_SLOTS", "C_ClassTalents", "C_Texture", "SetPortraitTexture", "GameTooltip_InsertFrame", "C_XMLUtil", "ButtonFrameTemplate_HideButtonBar", "GameFontNormal", "CLASS_ICON_TCOORDS", "C_Traits", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit", "TooltipDataProcessor", "UnitIsGroupLeader",
+    "NUM_REAGENTBAG_SLOTS", "C_ClassTalents", "C_Texture", "SetPortraitTexture", "GameTooltip_InsertFrame", "C_XMLUtil", "ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "GameFontNormal", "CLASS_ICON_TCOORDS", "C_Traits", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit", "TooltipDataProcessor", "UnitIsGroupLeader",
     "CreateFrame", "DEFAULT_CHAT_FRAME", "GetAddOnEnableState", "Enum", "EditModeManagerFrame", "C_EditMode", "EventRegistry", "GameTooltip", "GetAddOnMetadata",
     "GetNumGroupMembers", "GetNumSubgroupMembers", "GetTime", "InCombatLockdown", "IsInGroup", "IsInRaid",
     "LE_PARTY_CATEGORY_INSTANCE", "RAID_CLASS_COLORS", "SendChatMessage", "UIParent", "UISpecialFrames",
