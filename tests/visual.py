@@ -1342,8 +1342,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)
     details(w, LEAD, LEAD, "minimap")
-    model = c.eval("(function() for _, f in ipairs(AllSetDetailsPanel.content.frames or {}) do "
-                   "if rawget(f, \"character\") then return f.character end end end)()")
+    model = c.eval("(function() for _, row in ipairs(AllSetDetailsPanel.content.frames or {}) do "
+                   "for _, f in ipairs(row.frames or {}) do "      # the paper doll is in its row's frame (9 Dec 2026)
+                   "if rawget(f, \"character\") then return f.character end end end end)()")
     if model is None:
         ok(False, "the details panel shows your character in 3D")
     else:

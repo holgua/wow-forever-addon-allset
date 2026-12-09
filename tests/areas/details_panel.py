@@ -1085,7 +1085,7 @@ check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
       and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True]
       and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
-check(all(d.x == 10 for d in rows_), "details: keys start just inside the plate")
+check(all(d.obj.key.x == 10 for d in rows_), "details: keys start just inside the plate (10 px into their row)")
 # No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
 # CLASS_ICON_TCOORDS: no class crest between the slots
 wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None, new_rules=True)])
@@ -1162,6 +1162,7 @@ set_member("unseen", "false")
 check(dp.character.shown and not dp.figure.shown and dp.character.setUnits == 2,
       "details: back in sight, the character is drawn again: %r" % dp.character.setUnits)
 set_member("online", "false")
+play(wp, LEAD, 1.5)                 # the categories fade out (0.4 s, Motion.KINDS.leave), then are released
 check(not dp.shown, "details: offline, no paper doll and no character in 3D")
 # Offline (Holger's pick A1, 6 Dec 2026): no categories and no location, one picture in their place, the class
 # medallion greyed over how long they have been offline, the face and their side tab's crest greyed; the minutes count
@@ -2161,12 +2162,13 @@ PANEL_PICTURE = """function()
             local l = d.obj
             out[#out + 1] = table.concat({ d.path, l.key:GetText() or "", P(l.key), l.value:GetText() or "", P(l.value),
                                            l.bar and l.bar.shown and (tostring(l.bar.text:GetText()) .. P(l.bar)) or "",
-                                           P(l.stripe) }, ";")
+                                           P(l.stripe), P(l.frame), tostring(l.frame:GetAlpha()) }, ";")
         else
-            out[#out + 1] = d.kind .. ";" .. tostring(d.path) .. ";" .. P(d.obj)
+            out[#out + 1] = d.kind .. ";" .. tostring(d.path) .. ";" .. P(d.obj) .. ";" .. tostring(d.obj:GetAlpha())
         end
     end
-    out[#out + 1] = "size " .. tostring(f.w) .. " " .. tostring(f.h)
+    out[#out + 1] = "size " .. tostring(f.w) .. " " .. tostring(f.h) .. " " .. P(f.scroll)
+    for _, b in ipairs(f.tabs) do out[#out + 1] = "tab " .. tostring(b.name) .. P(b) .. tostring(b:GetAlpha()) end
     return table.concat(out, "\\n")
 end"""
 
@@ -2187,6 +2189,22 @@ def details_session(motion):
     sw.open(LEAD, BORIN)
     sw.run(3)
     sw.details(LEAD)
+    # (since the details panel moves, PR 4) he walks into another zone, goes offline and comes back; your own panel
+    # loses its reagent bag (a row that goes) and gets it back (a row that comes)
+    sw.members[1]["map"] = "Elwynn Forest"; sw.sync_roster(frames=False)
+    play(sw, LEAD, 3)
+    sw.members[1]["online"] = False; roster_update(sw)
+    play(sw, LEAD, 3)
+    sw.members[1]["online"] = True; roster_update(sw)
+    play(sw, LEAD, 3)
+    sw.open(LEAD, LEAD)
+    ga_ = sw.g(LEAD)
+    bag5_ = ga_.BAGS[5]
+    ga_.BAGS[5] = None; sw.fire(LEAD, "BAG_UPDATE_DELAYED")
+    play(sw, LEAD, 3)
+    ga_.BAGS[5] = bag5_; sw.fire(LEAD, "BAG_UPDATE_DELAYED")
+    play(sw, LEAD, 3)
+    sw.details(LEAD)
     return sw.clients[LEAD].eval(PANEL_PICTURE)()
 
 
@@ -2195,3 +2213,156 @@ check(dpic_on == dpic_off and dpic_on.count("\n") > 12,
       "motion on equals motion off: the same session draws the same details panel, widget by widget (%d drawn)"
       % (dpic_on.count("\n") + 1),
       "\n".join(a + "  |  " + b for a, b in zip(dpic_on.split("\n"), dpic_off.split("\n")) if a != b)[:600])
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The details panel moves (value change animations, PR 4 of 4; architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp,
+# groups D, F, H, J and K): opening and another player draw in place; a bar glides and its words count, frame by frame
+# never past its target; the header flips; a row that goes keeps its place while it fades out, takes no mouse, is
+# released and the rest closes up; a row that comes fades in; whatever reads the panel reads the target; motion off snaps
+# ---------------------------------------------------------------------------------------------------------------------
+dw = World(details_party())
+for n_ in dw.clients:
+    dw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+dw.check(LEAD); dw.settle(); dw.run(70)
+dg = dw.g(LEAD)
+DP, DF, DM = dg.PR, dg.AllSetDetailsPanel, dg.PR.Motion
+DB, DC = dw.guid(BORIN), dw.guid(CIRA)
+starts_ = DM.starts
+DP.ShowDetailsPanel(DB)
+check(DP.MotionIdle() and DM.starts == starts_ and DF.shown,
+      "details motion: opening the panel draws what it knows in place, nothing moves (%d started)" % (DM.starts - starts_))
+play(dw, LEAD, 3)
+
+
+def dframes(seconds, read, until=None):
+    """The details panel frame by frame (1/60 s): read() after each frame; stops early once until() holds"""
+    out = []
+    for _ in range(int(seconds * 60)):
+        play(dw, LEAD, 1 / 60, step=1 / 60)
+        out.append(read())
+        if until and until():
+            break
+    return out
+
+
+def dline(cat, key):
+    return DF.lineLists[cat].Get(DF.lineLists[cat], key)
+
+
+def dtoward(vals, target, tol=1e-9):
+    """Never moving away from the target, never past it (by more than tol: a place or size is drawn on whole screen
+    pixels, Motion.Pixel, so it may round half a pixel either way), landing on it"""
+    if not vals:
+        return False
+    first, up = vals[0], target >= vals[0]
+    ok = all((b >= a - 1e-9) if up else (b <= a + 1e-9) for a, b in zip(vals, vals[1:]))
+    within = all((first - tol <= v <= target + tol) if up else (target - tol <= v <= first + tol) for v in vals)
+    return ok and within and abs(vals[-1] - target) < 1e-6
+
+
+def drawn_rows():
+    return [(r.key, r.text) for r in DF.DrawnRows(DF).values()]
+
+
+# Borin's bags fill: the Bags bar glides, its words already say the new numbers and count to them (Counter)
+bl = dline("Bags", "Bags")
+dbar, dkey = bl.bar, bl.kBar
+dtext0 = dbar.text.GetText(dbar.text)
+gbd = dw.g(BORIN)
+gbd.BAGS[0].free = gbd.BAGS[0].free - 6; dw.fire(BORIN, "BAG_UPDATE_DELAYED")
+dframes(3, lambda: None, lambda: DM.Channel(DF, dkey, "fill") is not None)
+dch = DM.Channel(DF, dkey, "fill")
+check(dch is not None and dbar.text.GetText(dbar.text) != dtext0
+      and dbar.text.GetText(dbar.text) == DM.Target(DF, dkey, "text"),
+      "details motion: Borin's Bags bar glides to its new fill; its words already say the target (%r -> %r)"
+      % (dtext0, dbar.text.GetText(dbar.text)))
+check(DM.Channel(DF, dkey, "text") is not None and DM.Channel(DF, dkey, "text").mode == "count",
+      "details motion: the Bags bar's words count to the new numbers (Counter)")
+mid_rows = drawn_rows()
+_, dtotal = dbar.GetMinMaxValues(dbar)
+dfills = dframes(1.2, lambda: dbar.value, lambda: DM.Channel(DF, dkey, "fill") is None)
+check(len(dfills) <= 0.75 * 60 and DM.Channel(DF, dkey, "fill") is None,
+      "details motion: the bar lands within 0.65 s and a frame (%d frames)" % len(dfills))
+check(dtoward(dfills, DM.Target(DF, dkey, "fill") * dtotal),
+      "details motion: frame by frame the bar's fill only moves toward its target, never past it, and lands on it: %r"
+      % [round(v, 2) for v in dfills[:6]])
+dframes(1.5, lambda: None, lambda: DP.MotionIdle())
+check(mid_rows == drawn_rows() and DP.MotionIdle(),
+      "details readers: mid-glide the rows the tooltip checks read are the ones it lands on (the target)")
+
+# The header: Borin walks into another zone, his location flips (Flip-through), the font string holds the target
+dw.members[1]["map"] = "Elwynn Forest"; dw.sync_roster(frames=False)
+dframes(3, lambda: None, lambda: DM.Channel(DF, "sub2", "text") is not None)
+zch = DM.Channel(DF, "sub2", "text")
+check(zch is not None and zch.mode == "flip" and DF.sub2.GetText(DF.sub2) == "Elwynn Forest",
+      "details motion: the location flips to the new zone, the line already holding it (%r)" % DF.sub2.GetText(DF.sub2))
+dframes(2, lambda: None, lambda: DP.MotionIdle())
+
+# Another player (a side tab): drawn in place, nothing starts; and back
+starts_ = DM.starts
+ctab = next(t for t in DF.tabs.values() if t.shown and t.guid == DC)
+ctab.sc.OnClick(ctab, "LeftButton")
+check(DF.guid == DC and DP.MotionIdle() and DM.starts == starts_,
+      "details motion: another player's panel (a side tab) is drawn in place, nothing moves (%d started)"
+      % (DM.starts - starts_))
+btab = next(t for t in DF.tabs.values() if t.shown and t.guid == DB)
+btab.sc.OnClick(btab, "LeftButton")
+check(DF.guid == DB and DM.starts == starts_, "details motion: and back, in place")
+
+# A row that goes and comes: your own reagent bag taken off. Its row keeps its place while it fades out, takes no
+# mouse and is no longer one of the rows read; then it is released and the window closes up; put back, it fades in
+DP.ShowDetailsPanel(dw.guid(LEAD)); play(dw, LEAD, 2)
+rl = dline("Bags", "Reagent Bag")
+check(rl is not None and rl.frame.shown, "details motion: your Reagent Bag row is drawn")
+h0 = DF.h
+ga = dw.g(LEAD)
+bag5 = ga.BAGS[5]
+ga.BAGS[5] = None; dw.fire(LEAD, "BAG_UPDATE_DELAYED")
+dframes(3, lambda: None, lambda: DF.lineLists["Bags"].State(DF.lineLists["Bags"], "Reagent Bag") == "leaving")
+ghost_ok = (DF.lineLists["Bags"].State(DF.lineLists["Bags"], "Reagent Bag") == "leaving" and rl.frame.shown
+            and (rl.bar.tip is None) and not (rl.keyHover and rl.keyHover.shown)
+            and all(k != "Reagent Bag" for k, _ in drawn_rows()))
+check(ghost_ok, "details motion: a row that goes keeps its place, takes no mouse, and is no longer one of the rows read")
+ralpha = dframes(1, lambda: dg.rawget(rl.frame, "alpha") if dg.rawget(rl.frame, "alpha") is not None else 1,
+                 lambda: not rl.frame.shown)
+check(ralpha and min(ralpha) < 0.5 and dtoward([a for a in ralpha if a is not None and a > 0] or [0], 0) is not None
+      and all(b <= a + 1e-9 for a, b in zip(ralpha, ralpha[1:])),
+      "details motion: it fades out (%r)" % [round(a, 2) for a in ralpha[:5]])
+dframes(2, lambda: None, lambda: not rl.frame.shown)
+hs = dframes(2, lambda: DF.h, lambda: DP.MotionIdle() and DM.Channel(DF, "window", "h") is None)
+check(not rl.frame.shown and DF.h < h0 and dtoward([h0] + hs, DF.h),
+      "details motion: then it is released and the window glides shorter (%.0f -> %.0f)" % (h0, DF.h))
+ga.BAGS[5] = bag5; dw.fire(LEAD, "BAG_UPDATE_DELAYED")
+dframes(3, lambda: None, lambda: dline("Bags", "Reagent Bag") is not None)
+rn = dline("Bags", "Reagent Bag")
+fin = dframes(1, lambda: dg.rawget(rn.frame, "alpha") if dg.rawget(rn.frame, "alpha") is not None else 1,
+              lambda: DP.MotionIdle())
+check(rn is not None and fin and fin[0] < 0.5 and fin[-1] == 1 and dtoward(fin, 1),
+      "details motion: put back, the row fades in from nothing (%r)" % [round(a, 2) for a in fin[:4]])
+dframes(2, lambda: None, lambda: DP.MotionIdle())
+check(abs(DF.h - h0) < 1e-6, "details motion: and the window is as tall as before (%.0f, %.0f)" % (DF.h, h0))
+
+# Closed mid-way: everything lands at once
+DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
+bl = dline("Bags", "Bags")
+dbar, dkey = bl.bar, bl.kBar
+gbd.BAGS[0].free = gbd.BAGS[0].free + 3; dw.fire(BORIN, "BAG_UPDATE_DELAYED")
+dframes(3, lambda: None, lambda: DM.Channel(DF, dkey, "fill") is not None)
+dmoving = DM.Channel(DF, dkey, "fill") is not None
+DP.HideDetailsPanel()
+_, dtotal = dbar.GetMinMaxValues(dbar)
+check(dmoving and DM.Channel(DF, dkey, "fill") is None and abs(dbar.value - DM.Target(DF, dkey, "fill") * dtotal) < 1e-6,
+      "details motion: closing the panel mid-glide lands everything on its target")
+
+# Motion off: the same change snaps, through the same code
+DP.SetSetting("motion", False)
+DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
+starts_ = DM.starts
+dwas = dbar.text.GetText(dbar.text)
+gbd.BAGS[0].free = gbd.BAGS[0].free - 2; dw.fire(BORIN, "BAG_UPDATE_DELAYED")
+play(dw, LEAD, 4, step=1 / 30)
+_, dtotal = dbar.GetMinMaxValues(dbar)
+check(dbar.text.GetText(dbar.text) != dwas and DM.starts == starts_ and DP.MotionIdle()
+      and abs(dbar.value - DM.Target(DF, dkey, "fill") * dtotal) < 1e-6,
+      "details motion off: a change snaps, nothing starts (%d started)" % (DM.starts - starts_))
+DP.SetSetting("motion", True)
