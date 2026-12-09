@@ -976,6 +976,28 @@ check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumable
       and "Consumables/Drinks" not in db["rows"] and "Consumables/Mana potions" not in db["rows"],
       "details: no Drinks and no Mana potions row for a player without mana: %r" % db["groups"][2])
 check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "details: network equipment row")
+# "0 left" with no grade (Holger, 9 Dec 2026: a level 6 rogue's bars read as missing, their gun metal shade too dark):
+# below level 10 Borin's empty Buff food and Healing potions keep "0 left", their track in a visible grey (EMPTY_GREY);
+# from 10 the dark red shade again
+EMPTY_GREY = (0.3, 0.32, 0.35)
+w47.members[1]["level"] = 8; w47.sync_roster(frames=False)
+db = w47.details(LEAD)
+check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"][2] == NEUTRAL
+      and db["empties"]["Consumables/Buff food"] == EMPTY_GREY
+      and db["empties"]["Consumables/Healing potions"] == EMPTY_GREY,
+      "details: an ungraded 0 left (level 8) draws its track in a visible grey, not the gun metal's dark shade: %r"
+      % db["empties"])
+TT = g47.LOAD_TESTS()
+check(TT.EmptyTrackFault(w47.clients[LEAD].table_from([0.18, 0.2, 0.225])) is not None
+      and TT.EmptyTrackFault(w47.clients[LEAD].table_from(list(EMPTY_GREY))) is None
+      and TT.EmptyTrackFault(w47.clients[LEAD].table_from([0.27, 0.0765, 0.063])) is None,
+      "self test rule: an empty track as dark as the old gun metal shade is a fault, the grey and the dark red are not")
+w47.members[1]["level"] = 20; w47.sync_roster(frames=False)
+db = w47.details(LEAD)
+check(db["empties"]["Consumables/Buff food"] == tuple(round(x * 0.45, 4) for x in RED)
+      or tuple(round(x, 4) for x in db["empties"]["Consumables/Buff food"]) == tuple(round(x * 0.45, 4) for x in RED),
+      "details: back at level 20 the empty Buff food is graded again, its track the dark red shade: %r"
+      % (db["empties"]["Consumables/Buff food"],))
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
 dd = w47.details(LEAD)

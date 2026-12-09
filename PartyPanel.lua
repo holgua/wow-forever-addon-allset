@@ -585,6 +585,7 @@ local function Copy(col, key, e)
     local r = col.rows[key]
     if not r then r = {}; col.rows[key] = r end
     r.text, r.part, r.total, r.color, r.tcolor, r.tip, r.tail, r.tailColor = e[2], e[3], e[4], e[5], e[7], e[9], e[16], e[17]
+    r.emptyColor = e[18]
     r.key, r.pass = key, pass
 end
 local function Snapshot(col, guid)
@@ -680,7 +681,7 @@ local function PaintBarCell(col, c, r, guid, wide)
     c.full = nil
     if r.part then
         c.bar:Show()
-        PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k)
+        PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k, r.emptyColor)
         if c.text then c.text:Hide() end
         c:SetHeight(PR.BAR_H)                        -- snap: the hover's height, not drawn
         Fade(c, k, Alpha(Green(r.color)))

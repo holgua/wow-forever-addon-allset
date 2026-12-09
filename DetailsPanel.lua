@@ -310,17 +310,22 @@ local function Fit(guid, it)
     if PR.FoodItemFit then return PR.FoodItemFit(guid, it) end
     return nil, nil
 end
-local function Supply(rows, key, n, tip, color)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), tip)
+-- "0 left" with no grade (below level 10, PR.POTIONS_FROM): the track in EMPTY_GREY, as a red "0 left" shows its
+-- track in a dark red (Holger, 9 Dec 2026: the gun metal's dark shade was too dark to see, a rogue's bars read as
+-- missing; a red one works for a player who needs them)
+local EMPTY_GREY = { 0.3, 0.32, 0.35 }
+local function SupplyBar(rows, key, n, full, tip, color)
+    local e = Bar(rows, key, Text("left", "%d left", n), math.min(n, full), full, color)
+    if n <= 0 and color == NEUTRAL then pool.EmptyTrack(e, EMPTY_GREY) end
+    pool.KeyTip(e, tip)
 end
+local function Supply(rows, key, n, tip, color) SupplyBar(rows, key, n, SUPPLY_FULL, tip, color) end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
 -- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
 local POTIONS_FULL = PR.GradeFull("potions")
-local function Potions(rows, key, n, tip, color)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, color), tip)
-end
+local function Potions(rows, key, n, tip, color) SupplyBar(rows, key, n, POTIONS_FULL, tip, color) end
 
 -- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
 -- which part of it, and its colour scale. Made once.
