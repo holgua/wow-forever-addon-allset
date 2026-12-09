@@ -56,7 +56,6 @@ local NEUTRAL = { 0.4, 0.45, 0.5 }
 local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
 local ORANGE_TEXT = PR.GRADE_TEXT.warn
 local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
-local NONE_GREY = { 0.62, 0.62, 0.62 }       -- "None" on a bar with no grade: the party panel's grey for a state
 
 -- Colours come from grades (Grades.lua, the rules layer): the panel turns "good", "warn" and "bad" into a colour and
 -- decides nothing itself. Without grades a bar is neutral grey and a text white: plain state (the layer rule).
@@ -295,26 +294,17 @@ local function Fit(guid, it)
     if PR.FoodItemFit then return PR.FoodItemFit(guid, it) end
     return nil, nil
 end
--- None left (Holger's pick A, 9 Dec 2026: "0 left" on an empty track read as a missing bar): "None" in a dashed
--- outline, in the text colour of the bar's grade, grey without one (below level 10)
-local NONE_TEXT = "None"
-local function NoneColor(color)
-    return color == RED and RED_TEXT or color == YELLOW and ORANGE_TEXT or color == GREEN and GREEN_TEXT or NONE_GREY
+local function Supply(rows, key, n, tip, color)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), tip)
 end
-local function SupplyBar(rows, key, n, full, tip, color)
-    if n <= 0 then
-        pool.KeyTip(pool.None(Bar(rows, key, NONE_TEXT, 0, full, color), NoneColor(color)), tip)
-    else
-        pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, full), full, color), tip)
-    end
-end
-local function Supply(rows, key, n, tip, color) SupplyBar(rows, key, n, SUPPLY_FULL, tip, color) end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
 -- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
 local POTIONS_FULL = PR.GradeFull("potions")
-local function Potions(rows, key, n, tip, color) SupplyBar(rows, key, n, POTIONS_FULL, tip, color) end
+local function Potions(rows, key, n, tip, color)
+    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, color), tip)
+end
 
 -- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
 -- which part of it, and its colour scale. Made once.

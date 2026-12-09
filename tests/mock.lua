@@ -121,7 +121,7 @@ function SHARED.SetAllPoints(self, rel)
     end
 end
 function SHARED.SetBackdrop(self, b) if RECORD then self.backdrop = b end end
-function SHARED.SetBackdropColor(self, r, g, b, a) self.bdca = a or 1; if RECORD then self.backdropColor = { r, g, b, a or 1 } end end
+function SHARED.SetBackdropColor(self, r, g, b, a) if RECORD then self.backdropColor = { r, g, b, a or 1 } end end
 function SHARED.SetBackdropBorderColor(self, r, g, b, a) if RECORD then self.backdropBorder = { r, g, b, a or 1 } end end
 -- Where the game put a frame, and what a status bar holds (the visual tests: /allset-tests in the test client)
 function SHARED.GetRect(self) if RECORD then return VISUAL_RECT(self) end end
@@ -331,11 +331,16 @@ function CreateFrame(kind, name, parent, template)
     if template == "ButtonFrameTemplate" then
         o.NineSlice, o.Bg, o.Inset = Obj("Frame", o), Obj("Texture", o), Obj("Frame", o)
         -- the border over the whole window, as the game's template sets it (setAllPoints): a child of the window as big as it
-        o.frames = { o.NineSlice }
         o.NineSlice:SetAllPoints(o)
         o.PortraitContainer = Obj("Frame", o)
         o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
+        o.TitleContainer = Obj("Frame", o)
         o.CloseButton = Obj("Button", o); o.CloseButton.mouse = true
+        -- the levels the template sets its parts to, as the game drew them (the 251-alpha self test, 9 Dec 2026): the
+        -- border 500, the portrait 400, the title bar and the close button 510, whatever the window's own level
+        o.NineSlice.level, o.PortraitContainer.level, o.TitleContainer.level, o.CloseButton.level = 500, 400, 510, 510
+        -- the window's children (GetChildren): the border; the template's other parts are read by their keys
+        o.frames = { o.NineSlice }
     end
     -- UIPanelScrollFrameTemplate (SharedUIPanelTemplates.xml): the scroll bar, a Slider right of the scroll frame, with an
     -- 18 x 16 ScrollUpButton above it and ScrollDownButton below it, Buttons that take the mouse and scroll on a click
@@ -1758,13 +1763,7 @@ function DEBUG_PANEL(frameName)
                 bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
                                                   tail = rawget(bar, "tailPart"),
                                                   empty = bar.empty and bar.empty.shown
-                                                      and { bar.empty.r, bar.empty.g, bar.empty.b } or false,
-                                                  -- None (PR.PaintBar's noneColor): the dashed outline's colour, the
-                                                  -- dashes' count and the text's colour
-                                                  none = rawget(bar, "dashes") and bar.dashes[1].shown
-                                                      and { bar.dashes[1].r, bar.dashes[1].g, bar.dashes[1].b } or false,
-                                                  dashes = rawget(bar, "dashes") and #bar.dashes or 0,
-                                                  textColor = { bar.text.r, bar.text.g, bar.text.b } }
+                                                      and { bar.empty.r, bar.empty.g, bar.empty.b } or false }
             end
             local dl = rawget(l, "doll")
             if dl and dl.shown then

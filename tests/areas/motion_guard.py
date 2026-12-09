@@ -40,7 +40,7 @@ PARTY = {
 }
 TREE = {
     "builders": {"PR.NewBar", "Text", "NewPlate", "NewLine", "Bar", "KeyHover", "Round", "Cell", "Doll", "DressFrame",
-                 "NewTab", "NewNotice", "Dashes", "do"},
+                 "NewTab", "NewNotice", "do"},
     "exempt": {
         "PlaceAbove": "the game's tooltip, placed above the window or beside it (the header's hovers)",
         "TabEnter": "the game's tooltip's lines",

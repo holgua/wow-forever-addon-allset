@@ -190,8 +190,7 @@ local function CheckFrame(name, frame, report)
         local lo, hi = b:GetMinMaxValues()
         local v = b:GetValue()
         if text and text ~= "" and not Secret(v) then
-            local outlined = b.dashes and b.dashes[1]:IsShown() or false     -- None's dashed outline (TreePanel.lua)
-            local fault = Tests.BarFault(text, lo, hi, v, b.tailPart, outlined)
+            local fault = Tests.BarFault(text, lo, hi, v, b.tailPart)
             if fault then barFaults[#barFaults + 1] = fault end
         end
         -- drawn in the colour the panel gave it (its grade, Grades.lua)
@@ -651,6 +650,28 @@ Step({ name = "Details panel",
     check = function()
         local f = Windows.detailsPanel
         CheckFrame("Details panel", f)
+        -- The header above the window's own art (the 251-alpha run, 9 Dec 2026: the template's border, portrait and title
+        -- bar sit 400 to 510 levels up and hid the name, the level on the portrait and the envelope), the name in the
+        -- title bar (Holger's pick A)
+        if f.titleLayer and f.head then
+            local under = {}
+            local parts = { f:GetChildren() }
+            for _, k in ipairs({ "PortraitContainer", "TitleContainer", "CloseButton" }) do parts[#parts + 1] = rawget(f, k) end
+            for _, part in ipairs(parts) do
+                if part ~= f.titleLayer and part:IsShown() and part:GetFrameLevel() >= f.titleLayer:GetFrameLevel() then
+                    under[#under + 1] = ("%s %d"):format(part.GetDebugName and part:GetDebugName() or "a frame",
+                        part:GetFrameLevel())
+                end
+            end
+            Report(#under == 0, #under == 0
+                and ("Details panel header: above the window's art (level %d)"):format(f.titleLayer:GetFrameLevel())
+                or ("Details panel header: level %d, under %s"):format(f.titleLayer:GetFrameLevel(),
+                    table.concat(under, ", ")))
+            local name = Plain(f.title:GetText() or "")
+            Report(name ~= "" and f.head.titled == true or not f.window,
+                ("Details panel header: the name \"%s\" %s"):format(name, f.head.titled and "in the title bar"
+                    or "below the title bar"))
+        end
         -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
         -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's
         -- slot atlas (0.75 to 0.90-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)

@@ -253,7 +253,7 @@ function agree.counts(ctx, Fault)
             n = tonumber(n)
             local sum = Items(lines, i)
             if sum ~= n then Fault(("\"%s: %d\", the items under it add up to %d"):format(head, n, sum)) end
-            local shown = ctx.row and (ctx.row.text == "None" and 0 or Num(ctx.row.text))     -- None: nothing left
+            local shown = ctx.row and Num(ctx.row.text)
             local tail = ctx.row and ctx.row.tail or 0
             if head == "Counts" and shown and shown + tail ~= n then
                 Fault(("\"Counts: %d\", the row says %s%s"):format(n, ctx.row.text,

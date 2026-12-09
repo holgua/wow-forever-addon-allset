@@ -181,8 +181,8 @@ check(ABOUT.startswith("How ready this player is for a dungeon run: 100% when ev
 # By category (Holger, 9 Dec 2026): Consumables a heading over its four rows, indented; Fit alone in Equipment says it,
 # "Equipment Fit", its slots to fill as a sentence going on over the next line, three to a line
 improve = tc[8:-2]
-check(improve == ["Consumables", "    Buff food  None", "    Drinks  None", "    Healing potions  None",
-                  "    Mana potions  None", "Equipment Fit  Fill Finger 1, Finger 2, Back,", "   Off Hand."],
+check(improve == ["Consumables", "    Buff food  0 left", "    Drinks  0 left", "    Healing potions  0 left",
+                  "    Mana potions  0 left", "Equipment Fit  Fill Finger 1, Finger 2, Back,", "   Off Hand."],
       "tooltip: by category, Consumables over its rows, Fit alone as Equipment Fit with its slots to fill: %r" % improve)
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
 # panel colours yellow or red is a line
@@ -411,8 +411,6 @@ def red_or_not(who):
     dark_red = tuple(round(v * 0.45, 2) for v in RED_BAR)
     reds = [k for k, v in d["bars"].items() if tuple(round(x, 2) for x in v[2]) == RED_BAR and v[0] > 0]
     reds += [k for k, v in d["empties"].items() if tuple(round(x, 2) for x in v) == dark_red]
-    # a bar that says None in red: its dashed outline in red's text colour (Holger's pick A, 9 Dec 2026)
-    reds += [k for k, v in d["nones"].items() if v == tuple(round(x, 2) for x in RED_TEXT)]
     reds += [k for k, v in d["textColors"].items() if v and tuple(round(x, 2) for x in v) == RED_TEXT]
     reds += ["doll %d" % s for s, x in d["doll"].items()
              if tuple(round(v, 2) for v in (x.get("barColor") or ())) == RED_BAR]
@@ -444,11 +442,10 @@ for who in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper"):
 B_ = wr.guid("Borin Stonehand")
 gr.PR.ShowDetailsPanel(B_)
 _db = wr.details(LEAD)
-check(sorted(k for k, v in _db["nones"].items() if v == tuple(round(x, 2) for x in RED_TEXT))
+check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in v) == tuple(round(x * 0.45, 2) for x in RED_BAR))
       == ["Consumables/Buff food", "Consumables/Healing potions"]
-      and _db["bars"]["Consumables/Buff food"][0] == 0 and not _db["empties"].get("Consumables/Buff food"),
-      "red means not ready: an empty red bar says None in a red dashed outline (Holger's pick A, 9 Dec 2026), no "
-      "dark track: %r %r" % (_db["nones"], _db["empties"]))
+      and _db["bars"]["Consumables/Buff food"][0] == 0,
+      "red means not ready: an empty red bar (0 left) is drawn in a dark shade of red, not black: %r" % _db["empties"])
 # The new reasons as violations: the value and the limit it breaks
 _vb = [(v.rule, v.label, v.count, v.min) for v in gr.PR.Violations(B_).values() if v.rule != "items"]
 check(_vb == [("buff-food", "Buff food", 0, 5), ("healing-potions", "Healing potions", 0, 1)]
@@ -464,7 +461,7 @@ btip = [str(x) for x in gr.GameTooltip.lines.values()]
 hv.sc.OnLeave(hv)
 gr.GameTooltip.Hide(gr.GameTooltip)
 at = btip.index("Fix these") if "Fix these" in btip else -1
-check(at == 3 and btip[at + 1:at + 5] == ["Consumables", "    Buff food  None", "    Healing potions  None",
+check(at == 3 and btip[at + 1:at + 5] == ["Consumables", "    Buff food  0 left", "    Healing potions  0 left",
                                           "Equipment Fit  Fill Finger 1, Finger 2, Back."],
       "red means not ready: the hover names Borin's reasons, the empty slots to fill under Equipment Fit: %r" % btip)
 # One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red
@@ -551,7 +548,7 @@ for fixture_, name_, rows_, score_, fails_ in [
     # Rogue has no mana): the score held below 100 by the unknown row, never Born ready
     ("selftest-201-alpha-rogue.txt", "Mara Lowhill",
      {"Talents/Spells to learn": "No trainer visit seen", "Talents/Weapon skills": "3 / 9",
-      "Consumables/Buff food": "None", "Talents/Unspent talent points": "None before level 10"},
+      "Consumables/Buff food": "0 left", "Talents/Unspent talent points": "None before level 10"},
      96, [("items", "warn")]),
     # Level 8 Druid: 6 drinks (orange below 10), the visit at level 6 listed no spell for a later level
     ("selftest-201-alpha-druid.txt", "Elan Fernsap",

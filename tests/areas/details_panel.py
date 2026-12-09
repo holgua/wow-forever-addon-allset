@@ -50,7 +50,7 @@ check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 # No Plain food since 7 Dec 2026 (Holger: "we will, from now on, only count buff foods")
-check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = None; "
+check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
       "Healing potions = 2 left; Mana potions = 13 left",
       "details: Consumables: buff food, drinks, health and mana potions left, no plain food: " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)
@@ -970,9 +970,9 @@ w47.check(LEAD)
 borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
-check(db["rows"]["Consumables/Buff food"] == "None" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
+check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
       and "Consumables/Plain food" not in db["rows"]
-      and db["rows"]["Consumables/Healing potions"] == "None" and db["bars"]["Consumables/Healing potions"] == (0, 5, RED)
+      and db["rows"]["Consumables/Healing potions"] == "0 left" and db["bars"]["Consumables/Healing potions"] == (0, 5, RED)
       and "Consumables/Drinks" not in db["rows"] and "Consumables/Mana potions" not in db["rows"],
       "details: no Drinks and no Mana potions row for a player without mana: %r" % db["groups"][2])
 check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "details: network equipment row")
@@ -1028,6 +1028,40 @@ check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
 check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent.parent == AllSetDetailsPanel.titleLayer")
       and wf.titleLayer.level > wf.GetFrameLevel(wf),
       "details: the name on a layer above the template's title bar art, which covered it in game")
+# The 251-alpha self test (Holger's screenshot, 9 Dec 2026): the template sets its parts' levels itself (border 500,
+# portrait 400, title bar and close button 510); 20 over the window left the name, the level on the portrait and the
+# envelope under them, and only a ring and a tab of them showed
+parts_ = {k: wf[k].GetFrameLevel(wf[k]) for k in ("NineSlice", "PortraitContainer", "TitleContainer", "CloseButton")}
+hl_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelLayer:GetFrameLevel()")
+check(all(wf.titleLayer.level > v for v in parts_.values()) and all(hl_ > v for v in parts_.values()),
+      "details: the header (name, level, envelope) above every part of the template: %r, %r, %r"
+      % (wf.titleLayer.level, hl_, parts_))
+# Holger's pick A (9 Dec 2026): the name centred in the title bar, in the game's title font, right of the portrait and
+# clear of the close button; the class line starts under the title bar
+t_ = wf.title
+check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.titled")
+      and t_.point == "TOPLEFT" and t_.x == 70 and -t_.y >= 12 and -t_.y + 12 <= 32
+      and t_.x + t_.w <= 12 + wf.w - 28 + 1,
+      "details: the name centred in the title bar, clear of the portrait and the close button: %r"
+      % ((t_.x, t_.y, t_.w, wf.w),))
+lr_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelRing")
+check(lr_.point == "CENTER" and lr_.relPoint == "CENTER" and abs(lr_.x + 31 * 0.7071) < 0.01 and abs(lr_.y + 31 * 0.7071) < 0.01,
+      "details: the level centred on the portrait's rim at the lower left, not inside it: %r" % ((lr_.point, lr_.x, lr_.y),))
+c_ = wf.sub1
+check(-c_.y >= 12 + 20 + 4, "details: the class line below the title bar: %r" % c_.y)
+# The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), and 6 clear of the
+# inset below it (it touched the System box)
+hd_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head")
+if hd_.barShown:
+    tr_ = hd_.track
+    marks_ = [hd_.marks[k] for k in range(1, 10)]
+    check(all(m.shown and abs(m.x - round(tr_.w * k / 10)) <= 1 for k, m in zip(range(1, 10), marks_)),
+          "details: the experience bar marked every 10%%: %r" % [(m.x, tr_.w) for m in marks_])
+    bar_bottom = -tr_.y - 12 + tr_.h                       # in the window: the title layer starts 12 above it
+    inset_top = ww.clients[SOLO].eval('PR.Motion.Target(AllSetDetailsPanel, "window", "head")') - 6
+    check(inset_top - bar_bottom >= 6, "details: the inset 6 below the experience bar: %r" % ((bar_bottom, inset_top),))
+else:
+    check(False, "details: the own panel draws the experience bar")
 dpf0_ = g47.AllSetDetailsPanel
 bt_ = [d.obj.bar.text for d in list(dpf0_.drawn.values())[:dpf0_.drawnCount] if d.kind == "row" and d.obj.bar and d.obj.bar.shown]
 check(bt_ and all(t.fontFlags == "OUTLINE" for t in bt_), "details: the text on the bars outlined, readable over the fill")
@@ -2249,54 +2283,6 @@ zch = DM.Channel(DF, "head zone", "text")
 check(zch is not None and zch.mode == "flip" and DF.sub2.GetText(DF.sub2) == "Elwynn Forest",
       "details motion: the location flips to the new zone, the line already holding it (%r)" % DF.sub2.GetText(DF.sub2))
 dframes(2, lambda: None, lambda: DP.MotionIdle())
-
-# None left (Holger's pick A, 9 Dec 2026): Borin (a warrior, level 20) carries no healing potion: "None" in a red
-# dashed outline, no track. He picks up 3 Healing Potions: the outline fades out (kind fade) while the fill glides in
-# and the words turn white; he drinks them: the outline fades back in.
-pl = dline("Consumables", "Healing potions")
-pbar, pkey = pl.bar, pl.kBar
-RED_TEXT_ = tuple(dg.PR.GRADE_TEXT.bad.values())
-check(pbar.text.GetText(pbar.text) == "None" and pbar.value == 0 and pbar.drawnNone == 1
-      and pbar.dashes[1].shown and (pbar.dashes[1].r, pbar.dashes[1].g, pbar.dashes[1].b) == RED_TEXT_
-      and (pbar.text.r, pbar.text.g, pbar.text.b) == RED_TEXT_ and not pbar.empty.shown and pbar.bdca == 0,
-      "none: Borin's Healing potions say None in a red dashed outline, red words, no dark track and no backdrop")
-check(len(pbar.dashes) == 2 * len(range(0, 136, 7)) + 2 * len(range(3, 14 - 1 - 3 + 1, 7)),
-      "none: the outline is dashes of 4 with gaps of 3 along each side of the 136 wide bar (%d)" % len(pbar.dashes))
-dw.clients[BORIN].execute("CONTENTS[0][2] = { 929, 3 }"); dw.fire(BORIN, "BAG_UPDATE_DELAYED")
-dframes(5, lambda: None, lambda: DM.Channel(DF, pkey, "none") is not None)
-nones_ = dframes(1.2, lambda: pbar.drawnNone, lambda: DM.Channel(DF, pkey, "none") is None)
-check(len(nones_) > 3 and dtoward(nones_, 0) and pbar.value > 0 and pbar.text.GetText(pbar.text) == "3 left"
-      and not pbar.dashes[1].shown and pbar.bdca == 0.6 and (pbar.text.r, pbar.text.g, pbar.text.b) == (1, 1, 1),
-      "none motion: the outline fades out over %d frames as the potions come, the bar back, its words white" % len(nones_))
-dframes(2, lambda: None, lambda: DP.MotionIdle())
-dw.clients[BORIN].execute("CONTENTS[0][2] = nil"); dw.fire(BORIN, "BAG_UPDATE_DELAYED")
-dframes(5, lambda: None, lambda: DM.Channel(DF, pkey, "none") is not None)
-nones_ = dframes(1.2, lambda: pbar.drawnNone, lambda: DM.Channel(DF, pkey, "none") is None)
-check(len(nones_) > 3 and dtoward(nones_, 1) and pbar.text.GetText(pbar.text) == "None" and pbar.dashes[1].shown,
-      "none motion: drunk, the outline fades back in over %d frames, None" % len(nones_))
-dframes(2, lambda: None, lambda: DP.MotionIdle())
-
-# The self test's bar rule (ScreenChecks.lua) reads None on an empty bar as empty, and faults one without its outline
-TT = dg.LOAD_TESTS()
-check(TT.BarFault("None", 0, 5, 0, None, True) is None and TT.BarFault("None", 0, 5, 0) is None
-      and "without its dashed outline" in str(TT.BarFault("None", 0, 5, 0, None, False))
-      and TT.BarFault("None", 0, 5, 2, None, True) is not None and TT.BarShare("None", 5, 0) == 0,
-      "none: the self test reads None on an empty bar as empty, a None without its outline is a fault, None on a part "
-      "filled bar too")
-# Below level 10 nothing is graded (PR.POTIONS_FROM): None and its outline in grey, not red
-dw.clients[LEAD].execute("""
-    NB = PR.NewBar(UIParent, 62)
-    local f = AllSetDetailsPanel
-    PR.PaintBar(NB, "None", 0, 5, PR.GRADE_BAR.bad, nil, nil, f, "test none", PR.GRADE_TEXT.bad)
-    PR.Motion.Settle(f)
-    PR.PaintBar(NB, "None", 0, 5, { 0.4, 0.45, 0.5 }, nil, nil, f, "test none", { 0.62, 0.62, 0.62 })
-    PR.Motion.Settle(f)""")
-NB = dg.NB
-check(NB.dashes[1].shown and round(NB.dashes[1].r, 2) == 0.62 and round(NB.text.r, 2) == 0.62,
-      "none: an ungraded bar's None and outline are grey, also after it was red")
-dw.clients[LEAD].execute("""PR.PaintBar(NB, "3 left", 3, 5, { 0.4, 0.45, 0.5 }, nil, nil, AllSetDetailsPanel, "test none")
-    PR.Motion.Settle(AllSetDetailsPanel)""")
-check(not NB.dashes[1].shown and NB.text.r == 1, "none: painted with a count, the outline is gone and the words white")
 
 # Another player (a side tab): drawn in place, nothing starts; and back
 starts_ = DM.starts

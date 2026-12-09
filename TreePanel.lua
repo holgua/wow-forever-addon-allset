@@ -23,7 +23,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[7], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil
-        e[12], e[16], e[17], e[18] = nil, nil, nil, nil
+        e[12], e[16], e[17] = nil, nil, nil
         return e
     end
     function p.L()
@@ -46,11 +46,6 @@ function PR.ModelPool()
     function p.Bar(rows, k, text, part, total, color, tail, tailColor)
         local e = p.Add(rows, k, text)
         e[3], e[4], e[5], e[16], e[17] = part, total, color, tail, tailColor
-        return e
-    end
-    -- A bar row that holds none of its thing (PR.PaintBar's noneColor): a dashed outline and its text in color
-    function p.None(e, color)
-        e[18] = color
         return e
     end
     -- A row's value's text colour ({ r, g, b })
@@ -94,7 +89,6 @@ PR.BAR_H = 14
 -- edge were stretched over each fill's length: a short fill a squeezed stub, the Quest log's open quests dark
 -- again after the green, a full bar embossed and an empty one flat)
 local FLAT = "Interface\\Buttons\\WHITE8x8"
-local WHITE_BAR_TEXT = { 1, 1, 1 }           -- a bar's text, but "None" (PR.PaintBar's noneColor)
 function PR.NewBar(parent, width)
     local b = CreateFrame("StatusBar", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     b:SetSize(width, PR.BAR_H)
@@ -111,8 +105,6 @@ function PR.NewBar(parent, width)
     b.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
     b.empty:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
     b.empty:Hide()
-    -- an empty supply (PR.PaintBar's none): a dashed outline in place of the track, made on its first use
-    b.dashes = nil
     b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: the fill texture in the tail's colour
     b.tail:Hide()
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -140,52 +132,10 @@ end
 local function ApplyFill(b, v)
     b.drawnFill = v
     b:SetValue(v * b.total)
-    b.empty:SetShown(v <= 0 and not b.tailPart and (b.drawnNone or 0) < 1)
+    b.empty:SetShown(v <= 0 and not b.tailPart)
     ApplyTailPlace(b)
 end
 local function ApplyTail(b, v) b.drawnTail = v; ApplyTailPlace(b) end
--- "None" on a bar (Holger's pick A, 9 Dec 2026: an empty food or potion bar read as a missing bar, its dark grey
--- shade lost on the panel): the track and its dark shade give way to a dashed outline in the text's colour, a dash
--- of BAR_DASH and a gap of BAR_GAP along each side, made the first time a bar needs it. v: 0 a bar, 1 the outline.
-local BAR_DASH, BAR_GAP = 4, 3
-local function Dashes(b)
-    local d = {}
-    local w, h = b.width, PR.BAR_H
-    for _, side in ipairs({ "TOP", "BOTTOM" }) do
-        for x = 0, w - 1, BAR_DASH + BAR_GAP do
-            local t = b:CreateTexture(nil, "BORDER")
-            t:SetSize(math.min(BAR_DASH, w - x), 1)
-            t:SetPoint(side .. "LEFT", b, side .. "LEFT", x, 0)
-            d[#d + 1] = t
-        end
-    end
-    for _, side in ipairs({ "LEFT", "RIGHT" }) do
-        for y = BAR_GAP, h - 1 - BAR_GAP, BAR_DASH + BAR_GAP do
-            local t = b:CreateTexture(nil, "BORDER")
-            t:SetSize(1, math.min(BAR_DASH, h - 1 - y))
-            t:SetPoint("TOP" .. side, b, "TOP" .. side, 0, -y)
-            d[#d + 1] = t
-        end
-    end
-    return d
-end
-local function ApplyNone(b, v)
-    b.drawnNone = v
-    if v > 0 and not b.dashes then b.dashes = Dashes(b) end
-    if b.SetBackdropColor then
-        b:SetBackdropColor(0, 0, 0, 0.6 * (1 - v))
-        b:SetBackdropBorderColor(0, 0, 0, 1 - v)
-    end
-    b.empty:SetAlpha(1 - v)
-    b.empty:SetShown((b.drawnFill or 0) <= 0 and not b.tailPart and v < 1)
-    if b.dashes then
-        local c = b.noneColor or b.drawnColor
-        for _, t in ipairs(b.dashes) do
-            t:SetColorTexture(c[1], c[2], c[3], 0.8 * v)
-            t:SetShown(v > 0)
-        end
-    end
-end
 local function ApplyRed(b, v) b.drawnColor[1] = v; ApplyBarColor(b) end
 local function ApplyGreen(b, v) b.drawnColor[2] = v; ApplyBarColor(b) end
 local function ApplyBlue(b, v) b.drawnColor[3] = v; ApplyBarColor(b) end
@@ -193,10 +143,8 @@ local function ApplyBlue(b, v) b.drawnColor[3] = v; ApplyBarColor(b) end
 -- the window owner that moves (Motion.lua) under key: the fill and the tail glide (kind bar, as a share of the track,
 -- so a new total moves them too), the colour glides (kind color), the text counts or flips (kind text). The first
 -- paint of a key, a window opening or switching player, or motion off: all at once. (Since 9 Dec 2026 every bar moves:
--- the details panel's too, value change animations PR 4.) noneColor ({ r, g, b }): the bar holds none of its thing
--- (a food or potion bar at 0): no track, a dashed outline and the text ("None") in that colour, fading in and out
--- (kind fade) as the bar fills and empties.
-function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key, noneColor)
+-- the details panel's too, value change animations PR 4.)
+function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key)
     total = math.max(1, total)
     b:SetMinMaxValues(0, total)
     b.wantColor = color             -- the colour it should be drawn in (read through the interface)
@@ -214,11 +162,7 @@ function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key, n
     M.To(owner, key, "red", color[1], "color", ApplyRed, b)
     M.To(owner, key, "green", color[2], "color", ApplyGreen, b)
     M.To(owner, key, "blue", color[3], "color", ApplyBlue, b)
-    b.noneColor = noneColor or b.noneColor
-    if noneColor and b.drawnNone then ApplyNone(b, b.drawnNone) end    -- the outline in the new grade's colour, as drawn
-    M.To(owner, key, "none", noneColor and 1 or 0, "fade", ApplyNone, b)
-    local tc = noneColor or WHITE_BAR_TEXT
-    M.Text(owner, key, b.text, text, "text", tc[1], tc[2], tc[3])
+    M.Text(owner, key, b.text, text, "text")
 end
 
 local PAD = 12
@@ -335,11 +279,19 @@ function PR.NewTreePanel(o)
             f.portrait = Round("ARTWORK", PORTRAIT - 6, 2)
         end
         -- the header's widgets on a layer above the template's frame, whose title bar art covers the window's own text
-        -- (found in game)
+        -- (found in game, 3 Dec 2026), and above its portrait: the template sets its parts' levels itself (seen in game,
+        -- 9 Dec 2026: the border 500, the portrait 400, the title bar and the close button 510), so 20 over
+        -- the window left the name, the level and the envelope under them
         f.titleLayer = CreateFrame("Frame", nil, f)
         f.titleLayer:SetPoint("TOPLEFT", f, "TOPLEFT", -PORTRAIT_OUT, PORTRAIT_OUT)
         f.titleLayer:SetSize(WIDTH, 100)
-        f.titleLayer:SetFrameLevel(f:GetFrameLevel() + 20)
+        local top = f:GetFrameLevel() + 19
+        local parts = { f:GetChildren() }
+        for _, k in ipairs({ "PortraitContainer", "TitleContainer", "CloseButton" }) do parts[#parts + 1] = rawget(f, k) end
+        for _, part in ipairs(parts) do
+            if part ~= f.titleLayer and part.GetFrameLevel then top = math.max(top, part:GetFrameLevel()) end
+        end
+        f.titleLayer:SetFrameLevel(top + 1)
     end
 
     -- The tree sits below the header, the window as tall as the tree, no scroll bar (Holger, 3 Dec 2026)
@@ -1102,7 +1054,7 @@ function PR.NewTreePanel(o)
                 -- that hides forgets what it drew, so it comes back drawn in place
                 if row[3] then
                     local b, mk = Bar(l), l.kBar
-                    PR.PaintBar(b, row[2], row[3], row[4], row[5], row[16], row[17], f, mk, row[18])
+                    PR.PaintBar(b, row[2], row[3], row[4], row[5], row[16], row[17], f, mk)
                     b.tip = row[9]
                     b:Show()
                     if l.value:IsShown() then
@@ -1222,7 +1174,6 @@ function PR.NewTreePanel(o)
     local function ApplyWidth(_, w)
         f.content:SetWidth(w - 2 * PAD)
         f:SetWidth(w)
-        f.title:SetWidth(w - 2 * (PORTRAIT - PORTRAIT_OUT + 4))
     end
     local function ApplyHeight(_, h)
         f.content:SetHeight(math.max(1, h - (headDrawn or 0) - BOTTOM))
@@ -1284,9 +1235,18 @@ function PR.NewTreePanel(o)
             local hd = f.model and f.model.head
             if not hd then return 66 end
             hd.top, hd.barX, hd.barW = PORTRAIT_OUT + 6, PAD + PORTRAIT_OUT, contentW
+            -- the name in the template's title bar (Holger's pick A, 9 Dec 2026): right of the portrait, clear of the
+            -- close button, 20 tall at the window's top; none without the template
+            local winW = contentW + 2 * PAD
+            if window then
+                hd.titleX, hd.titleY, hd.titleW, hd.titleH = PORTRAIT_OUT + PORTRAIT - 6, PORTRAIT_OUT, winW - 86, 20
+            else
+                hd.titleX, hd.titleY, hd.titleW, hd.titleH = nil, nil, nil, nil
+            end
             -- through Motion as the rest of the panel: the level counts, the bar glides (another player: drawn in place)
             local hh = f.head.Draw(hd, f, "head ", contentW + 2 * PAD + PORTRAIT_OUT - 28)   -- clear of the close button
-            return math.max(66, hh - PORTRAIT_OUT + 8)
+            -- the inset's top edge 6 below the experience bar (in game, 9 Dec 2026, the bar touched it)
+            return math.max(66, hh - PORTRAIT_OUT + 14)
         end
         local headH = DrawHead(f.contentW or COL_W)
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
