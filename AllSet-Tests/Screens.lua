@@ -43,6 +43,8 @@ Tests.SCREENS = {
     { name = "Quest log hover", step = "Quest log hover", visual = { "tooltip-quest-log" } },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
+    { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },
+    { name = "Changelog window, every change", step = "Changelog every change", visual = { "changelog-every-change" } },
     { name = "Chat", step = "Chat line", needs = "party", visual = {} },
 }
 

@@ -5,12 +5,15 @@ changelog lines and, last, the line "Notes: reread" (it reread ## Notes in AllSe
 game's AddOns list). The Release workflow picks the next version, moves every fragment into CHANGELOG.md under it
 and deletes the fragments, so two pull requests never touch the same line.
 
-  python scripts/release_notes.py check               fails on a fragment that doesn't follow the format
+  python scripts/release_notes.py check               fails on a fragment or a summary (summaries/<version>.md) that
+                                                      doesn't follow the format
   python scripts/release_notes.py release <version> [<same as>]
                                                       writes the fragments into CHANGELOG.md and deletes them, then
                                                       Changelog.lua from it. <same as> is the alpha a stable version
                                                       was promoted from: with no fragment, the new version says
-                                                      it is the same as that one
+                                                      it is the same as that one. A stable version whose stage has
+                                                      more than 8 changes and no summaries/<version>.md is refused,
+                                                      and nothing is written
   python scripts/release_notes.py lua                 writes Changelog.lua from CHANGELOG.md
   python scripts/release_notes.py unship <version>    takes a promoted stable version that never shipped (its
                                                       release run failed, so it has no zip) out of CHANGELOG.md, then
@@ -19,6 +22,14 @@ and deletes the fragments, so two pull requests never touch the same line.
 
 Changelog.lua is the changelog for the changelog window in the game (PR.CHANGELOG, /allset changelog). The release writes it
 with CHANGELOG.md, so the zip of every version carries the notes up to that version.
+
+Summaries (Holger, 9 Dec 2026): each stable version with more than 8 changes has summaries/<version>.md, 5 to 8 lines
+"- **Headline.** Text.", written by Claude in the deploy run before the promotion. Changelog.lua carries it on the stable
+version's entry (summary = { { headline, text }, ... }); the changelog window opens that stage with it.
+
+CURSEFORGE_NOTES.md (the CurseForge file page's notes, .pkgmeta's manual-changelog, kept out of the zip): written with
+Changelog.lua. The newest version's summary, when it has one, then every change since the stable version before it;
+the code janitor's lines, "No change for players.", "The same as ..." and the self test's lines left out.
 """
 import os
 import re
@@ -113,6 +124,142 @@ def unship(changelog, version):
 
 
 LUA = "Changelog.lua"
+NOTES = "CURSEFORGE_NOTES.md"
+SUMMARIES = os.path.join(ROOT, "summaries")
+SUMMARY_NAME = re.compile(r"^(?:0\.)?\d+\.md$")
+SUMMARY_LINE = re.compile(r"^- \*\*([^*]+?)\*\* (\S.*)$")
+SUMMARY_MIN, SUMMARY_MAX, SUMMARY_TEXT = 5, 8, 150
+SAME_AS = re.compile(r"^The same as \S+, now as an? [a-z ]+\.$")
+
+
+def stable(version):
+    """A stable version's name: 229, 0.1; not 229-alpha"""
+    return re.match(r"^(?:0\.)?\d+$", version) is not None
+
+
+def summary_problems(name, text, versions=()):
+    """What is wrong with one summary file, as sentences; [] when it is fine. versions: the names in CHANGELOG.md, so a
+    number that is one of them ("229", "0.93", "229-alpha") is a version named"""
+    found = []
+    if not SUMMARY_NAME.match(name):
+        found.append("%s: name it <stable version>.md, such as 229.md" % name)
+    lines = [l.rstrip() for l in text.strip().splitlines() if l.strip()]
+    if not SUMMARY_MIN <= len(lines) <= SUMMARY_MAX:
+        found.append("%s: %d lines, write %d to %d" % (name, len(lines), SUMMARY_MIN, SUMMARY_MAX))
+    names = set(versions) | {v.split("-")[0] for v in versions}
+    for i, line in enumerate(lines, 1):
+        m = SUMMARY_LINE.match(line)
+        if not m:
+            found.append("%s, line %d: write it as - **Headline.** Text." % (name, i))
+            continue
+        if len(m.group(2)) > SUMMARY_TEXT:
+            found.append("%s, line %d: %d characters of text, at most %d" % (name, i, len(m.group(2)), SUMMARY_TEXT))
+        words = re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?:-[a-z]+)?(?![\w])", line)
+        if re.search(r"\d-(?:alpha|beta)\b", line) or any(w in names and ("." in w or "-" in w or len(w) >= 3)
+                                                           for w in words):
+            found.append("%s, line %d: no version number: the window says which version it is" % (name, i))
+        if SELF_TEST.search(line):
+            found.append("%s, line %d: no self test: players without AllSet-Tests never see it" % (name, i))
+    if "..." in text or "\u2026" in text:
+        found.append("%s: no ellipsis" % name)
+    return found
+
+
+def summary_items(text):
+    """A summary file's lines: [(headline, text)], Markdown taken out"""
+    out = []
+    for line in text.strip().splitlines():
+        m = SUMMARY_LINE.match(line.rstrip())
+        if m:
+            out.append((plain(m.group(1).strip()), plain(m.group(2).strip())))
+    return out
+
+
+def read_summaries():
+    """{version: text} of every summaries/<version>.md"""
+    if not os.path.isdir(SUMMARIES):
+        return {}
+    return {n[:-3]: open(os.path.join(SUMMARIES, n), encoding="utf-8").read()
+            for n in sorted(os.listdir(SUMMARIES)) if n.endswith(".md") and n != "README.md"}
+
+
+def stage_of(versions, version):
+    """The versions (names, newest first) of version's stage: itself and the alphas before it, back to the stable
+    version before (left out). For a stable version its stage in the changelog window; for an alpha the alphas since
+    the newest stable version up to it"""
+    names = [v for v, _ in versions]
+    if version not in names:
+        return []
+    out = [version]
+    for v in names[names.index(version) + 1:]:
+        if stable(v):
+            break
+        out.append(v)
+    return out
+
+
+def stage_changes(changelog, version):
+    """The changes of version's stage as the changelog window counts them (ChangelogWindow.lua's PR.ChangelogStages):
+    no self test, no "No change for players.", no "The same as ...", a line without a headline joined to the change above
+    it when that one has one"""
+    versions = entries(changelog)
+    mine = dict(versions)
+    changes = []
+    for v in stage_of(versions, version):
+        prev = None
+        for head, text in mine[v]:
+            if SELF_TEST.search(head + " " + text) or (head == "" and (text == NOTHING[2:] or SAME_AS.match(text))):
+                continue
+            if head == "" and prev and prev[0] != "":
+                prev[1].append(text)
+            else:
+                prev = (head, [text])
+                changes.append(prev)
+    return changes
+
+
+def refused(changelog, version, summaries):
+    """Why version can't be released from this changelog (one it is already in), or None: a stable version whose stage
+    has more than 8 changes needs its summary"""
+    if not stable(version) or version in summaries:
+        return None
+    n = len(stage_changes(changelog, version))
+    if n <= SUMMARY_MAX:
+        return None
+    return ("%s has %d changes since the stable version before it and no summary: write summaries/%s.md first "
+            "(.claude/skills/deploy/SKILL.md, step 7). Nothing was released." % (version, n, version))
+
+
+def curseforge_notes(changelog, summaries):
+    """CURSEFORGE_NOTES.md for the newest version in the changelog: its summary when it has one, then every change since
+    the stable version before it, as CHANGELOG.md words them"""
+    versions = entries(changelog)
+    if not versions:
+        return "# AllSet\n\n- No change for players.\n"
+    top = versions[0][0]
+    raw = {m.group(1): m.group(2) for m in re.finditer(r"^## (\S+)[ \t]*\n(.*?)(?=^## |\Z)", changelog, re.S | re.M)}
+    names = stage_of(versions, top)
+    rest = [v for v, _ in versions[len(names):]]
+    since = rest[0] if rest else None
+    lines = []
+    for v in names:
+        for line in raw[v].splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if not line.startswith("- "):
+                line = "- " + line
+            body = line[2:].strip()
+            if (body.startswith("**" + JANITOR) or plain(body) == NOTHING[2:] or SAME_AS.match(plain(body))
+                    or SELF_TEST.search(body)):
+                continue
+            lines.append(line)
+    out = ["# AllSet %s" % top, ""]
+    if stable(top) and top in summaries:
+        out += [l.rstrip() for l in summaries[top].strip().splitlines() if l.strip()] + [""]
+    out += ["## Every change since %s" % since if since else "## Every change", ""]
+    out += lines or [NOTHING]
+    return "\n".join(out) + "\n"
 
 
 def entries(changelog):
@@ -160,28 +307,37 @@ SELF_TEST = re.compile(r"self[- ]?test|selftest|AllSet-Tests|allset-tests", re.I
 NO_CHANGE = ("", NOTHING[2:])
 
 
-def lua(changelog):
+def lua(changelog, summaries=None):
     """Changelog.lua for the changelog window, without the changes that name the self test (a version left with none
-    says "No change for players.")"""
+    says "No change for players."); a stable version with a summary (summaries: {version: text}) carries it"""
     lines = ["-- Layer: presentation",
              "-- AllSet: the changelog, newest version first, for the changelog window. Written by",
              "-- scripts/release_notes.py from CHANGELOG.md with every release; don't edit it by hand.",
-             "-- PR.CHANGELOG = { { version, { { headline (\"\" without one), text }, ... } }, ... }",
+             "-- PR.CHANGELOG = { { version, { { headline (\"\" without one), text }, ... },",
+             "--                    summary = { { headline, text }, ... } (a stable version's, when it has one) }, ... }",
              "local _, ns = ...", "local PR = ns.PR", "", "PR.CHANGELOG = {"]
     for version, items in entries(changelog):
         items = [(h, t) for h, t in items if not SELF_TEST.search(h + " " + t)] or [NO_CHANGE]
         lines.append("    { %s, {" % quote(version))
         for head, text in items:
             lines.append("        { %s, %s }," % (quote(head), quote(text)))
+        if stable(version) and version in (summaries or {}):
+            lines.append("    }, summary = {")
+            for head, text in summary_items(summaries[version]):
+                lines.append("        { %s, %s }," % (quote(head), quote(text)))
         lines.append("    } },")
     lines.append("}")
     return "\n".join(lines) + "\n"
 
 
 def write_lua():
+    """Changelog.lua and CURSEFORGE_NOTES.md from CHANGELOG.md and the summaries"""
     changelog = open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read()
+    summaries = read_summaries()
     with open(os.path.join(ROOT, LUA), "w", encoding="utf-8", newline="\n") as f:
-        f.write(lua(changelog))
+        f.write(lua(changelog, summaries))
+    with open(os.path.join(ROOT, NOTES), "w", encoding="utf-8", newline="\n") as f:
+        f.write(curseforge_notes(changelog, summaries))
 
 
 def main(argv):
@@ -189,17 +345,25 @@ def main(argv):
     texts = [(n, open(os.path.join(CHANGES, n), encoding="utf-8").read()) for n in names]
     if argv[:1] == ["check"]:
         found = [p for n, t in texts for p in problems(n, t)]
-        print("\n".join(found) if found else "%d changelog fragments, all fine." % len(texts))
+        summaries = read_summaries()
+        versions = [v for v, _ in entries(open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read())]
+        found += [p for v, t in summaries.items() for p in summary_problems(v + ".md", t, versions)]
+        print("\n".join(found) if found else "%d changelog fragments and %d summaries, all fine."
+              % (len(texts), len(summaries)))
         return 1 if found else 0
     if argv[:1] == ["release"] and len(argv) in (2, 3):
         path = os.path.join(ROOT, "CHANGELOG.md")
-        changelog = open(path, encoding="utf-8").read()
+        changelog = release(open(path, encoding="utf-8").read(), texts, argv[1], argv[2] if len(argv) == 3 else None)
+        why = refused(changelog, argv[1], read_summaries())
+        if why:
+            print(why)
+            return 1
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(release(changelog, texts, argv[1], argv[2] if len(argv) == 3 else None))
+            f.write(changelog)
         for n in names:
             os.remove(os.path.join(CHANGES, n))
         write_lua()
-        print("%s: %d changelog fragments moved into CHANGELOG.md, %s written." % (argv[1], len(names), LUA))
+        print("%s: %d changelog fragments moved into CHANGELOG.md, %s and %s written." % (argv[1], len(names), LUA, NOTES))
         return 0
     if argv[:1] == ["unship"] and len(argv) == 2:
         path = os.path.join(ROOT, "CHANGELOG.md")
@@ -215,7 +379,7 @@ def main(argv):
         return 0
     if argv[:1] == ["lua"]:
         write_lua()
-        print("%s written from CHANGELOG.md." % LUA)
+        print("%s and %s written from CHANGELOG.md." % (LUA, NOTES))
         return 0
     print(__doc__)
     return 2
