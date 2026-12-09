@@ -1,11 +1,12 @@
 -- Layer: presentation
 -- AllSet: header A (Holger, 9 Dec 2026, refine/more-player-state/task.md), the player's header in the details panel and
 -- in each column of the party panel: the round portrait with the level on its rim and an envelope on its edge for
--- unread mail or a full inbox; the name; the class and the readiness phrase; the zone, then the Hearthstone's icon
--- (greyed while it cools down or isn't in the bags) and the town it is set to, moving whole to its own line when it
--- doesn't fit beside the zone; the experience bar along the header's bottom edge in the game's own bar art (purple,
--- blue while rested with the rested stretch lighter after the fill, full and golden at the maximum level), no text on
--- it. Experience, the Hearthstone and mail are information only: no check, no rule, they never move readiness. Only a
+-- unread mail or a full inbox; the name (in the details panel's title bar, centred); the class and the readiness
+-- phrase; the zone, then the Hearthstone's icon (greyed while it cools down or isn't in the bags) and the town it is set
+-- to (always, also when that is the zone: Holger, 9 Dec 2026), moving whole to its own line when it doesn't fit beside the zone; the
+-- experience bar along the header's bottom edge in the game's own bar art (purple, blue while rested with the rested
+-- stretch lighter after the fill, full and golden at the maximum level), a mark every 10%, no text on it. Experience,
+-- the Hearthstone and mail are information only: no check, no rule, they never move readiness. Only a
 -- player's own AllSet shares them; without AllSet, offline or not known yet, none of the three is drawn.
 --   PR.HeaderModel(guid, h)  what a header shows, from the cache (the details panel's model carries it as m.head)
 --   PR.NewHeader(parent, size, hover)  the widgets: size "large" (the details panel) or "small" (a party column); hover
@@ -29,6 +30,7 @@ local GOLD = { 1, 0.82, 0 }
 local WHITE = { 1, 1, 1 }
 local GREY = { 0.62, 0.62, 0.62 }
 local SEP = { 0.45, 0.4, 0.3 }
+local MARKS = 10                -- the experience bar's parts: a mark every 10% of the level
 
 -- The game's own art, read at runtime: its experience bar's texture (Classic's MainMenuExpBar, else the status bar
 -- texture it uses), the Hearthstone's icon, the minimap's envelope and a map pin; each with what is drawn without it.
@@ -167,7 +169,9 @@ end
 local SIZES = {
     -- portrait: its size; ring: the level's disc; textX: the lines' left edge from the portrait's left; bar: the
     -- experience bar's height, hover its hover area's
+    -- titleFont: the name in the window's title bar (the details panel), the game's title font
     large = { portrait = 64, ring = 22, mail = 18, name = "GameFontNormalLarge", line = "GameFontHighlight",
+              titleFont = "GameFontNormal",
               lineGap = 5, icon = 14, bar = 9, hover = 18, barGap = 8, levelFont = "GameFontNormalSmall" },
     small = { portrait = 36, ring = 15, mail = 12, name = "GameFontNormal", line = "GameFontHighlightSmall",
               lineGap = 1, icon = 11, bar = 6, hover = 14, barGap = 5, levelFont = "GameFontNormalSmall" },
@@ -310,12 +314,24 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.fill = fr:CreateTexture(nil, "ARTWORK", nil, 2)
     h.fill:SetTexture(BarArt())
     for _, t in ipairs({ h.stretch, h.fill }) do t:SetHeight(S.bar) end
+    -- a mark every tenth of the level across the bar, as the game's own experience bar has its marks (Holger's
+    -- screenshot, 9 Dec 2026: without them it was a bare band)
+    h.marks = {}
+    for k = 1, MARKS - 1 do
+        local t = fr:CreateTexture(nil, "ARTWORK", nil, 3)
+        t:SetColorTexture(0, 0, 0, 0.7)
+        t:SetSize(1, S.bar)
+        h.marks[k] = t
+    end
     h.xpHover = hover("Experience bar")
     h.xpHover.tip = TIPS.experience
     h.fillShare, h.stretchShare, h.barW = 0, 0, 100
     -- what sits at one place for good: the level on the portrait's rim, the envelope on its edge, the dot, what
     -- follows the Hearthstone's icon, the bar's fill and stretch on its track, the hovers over what they describe
-    h.levelRing:SetPoint("CENTER", h.portrait, "BOTTOMLEFT", S.ring * 0.55, S.ring * 0.55)
+    -- centred on the portrait's gold rim at the lower left (Holger, 9 Dec 2026: at the corner + 0.55 ring it sat inside
+    -- the small portrait)
+    local rim = (S.portrait / 2 - 1) * 0.7071
+    h.levelRing:SetPoint("CENTER", h.portrait, "CENTER", -rim, -rim)
     h.levelDisc:SetPoint("CENTER", h.levelRing, "CENTER", 0, 0)
     h.level:SetPoint("CENTER", h.levelRing, "CENTER", 0, 0)
     h.mail:SetPoint("CENTER", h.portrait, "TOPRIGHT", -S.mail * 0.35, -S.mail * 0.3)
@@ -341,6 +357,7 @@ function PR.NewHeader(parent, size, hover, portrait)
                  stretch = h.barShown and (h.stretchShare or 0) or nil,
                  xpColor = h.barShown and { h.color[1], h.color[2], h.color[3] } or nil,
                  town = h.town:IsShown() and PR.PlainText(h.town:GetText() or "") or nil,
+                 titled = h.titled or nil,
                  hearthGrey = h.hearthIcon:IsShown() and h.greyDrawn or nil,
                  level = PR.PlainText(h.level:GetText() or "") }
     end
@@ -364,11 +381,31 @@ function PR.DrawHeader(h, m, owner, key, width)
     h.mailHover:SetShown(m.mail == true)
     -- the lines, from m.top down (the details panel's portrait reaches above its window)
     local y = m.top or 0
-    h.name:SetWidth(textW)                                       -- snap: the header's width, the window's
+    -- the name: in the window's title bar, centred in the game's title font, as the game's own windows have it (Holger's
+    -- pick A, 9 Dec 2026; titleX, titleY, titleW, titleH: the details panel's title bar); a name that doesn't fit on
+    -- its one line, and a header without a title bar, the first line instead
+    local titled = inline and m.titleW ~= nil and m.name ~= nil   -- a party column copies the details panel's head
+    if titled then
+        h.name:SetFontObject(S.titleFont)
+        h.name:SetJustifyH("CENTER")
+        h.name:SetWidth(m.titleW)                                -- snap: the title bar's width, the window's
+        Say(owner, key .. "name", h.name, m.name, "text", GOLD)
+        titled = H(h.name) <= m.titleH
+    end
+    h.titled = titled
     h.name:ClearAllPoints()
-    h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", textX, -y)         -- snap: the header's top, the window's
-    Say(owner, key .. "name", h.name, m.name or "", "text", GOLD)
-    y = y + H(h.name) + S.lineGap
+    if titled then
+        local ty = m.titleY + math.floor((m.titleH - H(h.name)) / 2)
+        h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", m.titleX, -ty)    -- snap: the title bar, the window's
+        y = m.titleY + m.titleH + S.lineGap + 1
+    else
+        h.name:SetFontObject(S.name)
+        h.name:SetJustifyH("LEFT")
+        h.name:SetWidth(textW)                                   -- snap: the header's width, the window's
+        h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", textX, -y)     -- snap: the header's top, the window's
+        Say(owner, key .. "name", h.name, m.name or "", "text", GOLD)
+        y = y + H(h.name) + S.lineGap
+    end
     h.class:ClearAllPoints()
     h.class:SetPoint("TOPLEFT", fr, "TOPLEFT", textX, -y)        -- snap: below the name as it wraps
     Say(owner, key .. "class", h.class, m.classText or "", "text")
@@ -475,6 +512,11 @@ function PR.DrawHeader(h, m, owner, key, width)
         Num(h, owner, key .. "xp", "red", c[1], "color", ApplyRed)
         Num(h, owner, key .. "xp", "green", c[2], "color", ApplyGreen)
         Num(h, owner, key .. "xp", "blue", c[3], "color", ApplyBlue)
+        for k, t in ipairs(h.marks) do
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", h.track, "TOPLEFT", math.floor(barW * k / MARKS + 0.5), 0)   -- snap: the bar's width, the window's
+            t:Show()
+        end
         h.barEdge:Show(); h.track:Show()
         h.xpHover:SetSize(barW, S.hover)                                 -- snap: the hover's size, not drawn
         h.xpHover:Show()
@@ -482,6 +524,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         y = y + S.bar + 1
     else
         h.barEdge:Hide(); h.track:Hide(); h.fill:Hide(); h.stretch:Hide()
+        for _, t in ipairs(h.marks) do t:Hide() end
         h.xpHover:Hide()
         h.barShown = false
     end
