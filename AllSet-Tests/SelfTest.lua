@@ -233,6 +233,18 @@ local function CheckFrame(name, frame, report)
     local tr = {}
     for _, t in ipairs(texts) do
         local r = Rect(t)
+        -- the game's list clips what is scrolled out of it: only the part inside every clipping parent is drawn
+        local p = t.GetParent and t:GetParent()
+        while r and p do
+            if p.GetClipsChildren and p:GetClipsChildren() then
+                local rp = Rect(p)
+                if rp then
+                    r = { math.max(r[1], rp[1]), math.max(r[2], rp[2]), math.min(r[3], rp[3]), math.min(r[4], rp[4]) }
+                    if r[1] >= r[3] or r[2] >= r[4] then r = nil end
+                end
+            end
+            p = p.GetParent and p:GetParent()
+        end
         if r then tr[#tr + 1] = { t = t, r = r } end
     end
     table.sort(tr, function(x, y) return x.r[4] > y.r[4] end)
@@ -1217,7 +1229,9 @@ local function EveryLine(node) return ChangelogFrame(function(fr) return fr.alls
 local function ScrollTo(node, align)
     local _, box = ChangelogStages()
     if box and box.ScrollToElementDataByPredicate then
-        box:ScrollToElementDataByPredicate(function(n) return n == node end, align, ScrollBoxConstants.NoScrollInterpolation)
+        -- (predicate, alignment, offset, noInterpolation): the game's ScrollBox.lua adds the offset, so a boolean third
+        -- argument threw in 251-alpha's run
+        box:ScrollToElementDataByPredicate(function(n) return n == node end, align, 0, ScrollBoxConstants.NoScrollInterpolation)
     end
 end
 Step({ name = "Changelog summary",
