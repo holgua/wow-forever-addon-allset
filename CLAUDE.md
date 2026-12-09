@@ -32,6 +32,9 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `WeaponSkills.lua` | Reads and decodes the weapon skills row. |
 | `Quests.lua` | Reads and decodes the quests row (ready, in log, most) and the quest list row (each quest's ID and level, the last 5 turned in); keeps the turn-ins; quest difficulty. |
 | `Performance.lua` | Samples this client's framerate and network latency (skipping loading screens, AFK, secret values and a capped background), the `framerate` and `network` rows: Min, Avg, Max (5th, 50th, 95th percentile) over the last 15 min. |
+| `Experience.lua` | Reads and decodes the experience row (to the next level and rested, in steps of about 1% of the level, or the maximum level). |
+| `Hearthstone.lua` | Reads and decodes the hearthstone row: where it is set, when its cooldown ends in the realm's time, or not in the bags; the minutes left. |
+| `Mail.lua` | Reads and decodes the mail row: unread mail, the mails shown and waiting at the last mailbox visit (saved per character). |
 | `Cache.lua` | Every value the UI and rules use, for every player (`PR.Put`, `PR.Get`, `PR.Row`, `PR.RowStatus`, `PR.PutRow`); stores, decides nothing; the only file that touches `PR.players`; `PR.KEYS`; read and write counts. |
 | `RowSync.lua` | The group table's sync: which rows to ask for and keep, asks and retries, fingerprints heard, rows applied into the cache; rows that follow a change unasked. |
 | `Watch.lua` | The watch lease: while your details panel or party panel shows other players, their AllSet sends every change within 2 s (`W` messages naming every player shown, 75 s lease renewed every 30 s). |
@@ -50,6 +53,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `CharacterButton.lua` | The button on the character sheet that opens your own details panel. |
 | `CharacterTab.lua` | AllSet's side tab on the character window, below Forever's own. |
 | `TreePanel.lua` | The window the details panel is built from (`PR.NewTreePanel`, `PR.ModelPool`): categories, columns, bars, paper doll, side tabs, tooltips. |
+| `Header.lua` | Header A of the details panel and the party panel's columns: portrait with the level and the envelope, name, class, readiness phrase, zone and Hearthstone, the experience bar; its three overlays. |
 | `DetailsPanel.lua` | The details panel: header, System (AddOns, Framerate, Network), Talents, Bags, Consumables, Equipment with the paper doll, wear & tear, their tooltips. |
 | `PartyPanel.lua` | The party panel (right-click on the minimap button): every player of the party side by side in the order of the party frames, the details panel's rows per column, what's fine dimmed, the party's quests lined up with chains; it moves (bars glide, texts count or flip, quests fly, columns come and go) through `Motion.lua`. |
 | `BagWindow.lua` | The bag window opened from a Bags row of the details panel. |
