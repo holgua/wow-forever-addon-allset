@@ -268,7 +268,7 @@ local function Agree(self)
         local text = fs:GetText() or ""
         ctx.row = { key = "", text = PR.PlainText(text), color = PR.TextColor(text, fs:GetTextColor()) }
         ctx.name = (col.name or "a player") .. "'s Readiness"
-    elseif self.headName then              -- the envelope, the experience bar, the Hearthstone: the header as drawn
+    elseif self.headName then              -- the envelope, the experience bar, the Location: the header as drawn
         ctx.head = col.hd.Drawn()
         ctx.name = (col.name or "a player") .. "'s " .. self.headName
     elseif self.slot then
@@ -434,7 +434,7 @@ local function NewColumn()
         c.headName = name ~= "Readiness" and name or nil
         return c
     end)
-    col.head = { col.hd.phraseHover, col.hd.mailHover, col.hd.xpHover, col.hd.hearthHover }
+    col.head = { col.hd.phraseHover, col.hd.mailHover, col.hd.xpHover, col.hd.zoneHover }
     col.addons = Mark(BarCell("AddOns bar", 50, cf))
     col.fps = Mark(TextCell("Framerate", 50, nil, nil, cf))
     col.ms = Mark(TextCell("Network", 50, nil, nil, cf))
@@ -771,7 +771,7 @@ local function DrawColumn(col, now)
     local guid = col.guid
     for k in pairs(need) do need[k] = nil end
     local function Need(band, h) if h > (need[band] or 0) then need[band] = h end end
-    -- header A (Header.lua), through Motion: the level counts, the town flips, the bar glides
+    -- header A (Header.lua), through Motion: the level counts, the bar glides
     local hdr = col.hd
     for _, c in ipairs(col.head) do c.guid = guid end
     hdr.frame:Show()
@@ -1163,8 +1163,7 @@ end
 
 local function ColumnStamp(guid)
     local _, minutes = PR.OfflineText(guid)
-    -- the Hearthstone's minutes count down: its icon turns plain when it is ready
-    return (PR.PlayerStamp(guid) * 1000 + (minutes or 0)) * 10000 + math.min(9999, PR.HearthMinutes(guid) or 9999)
+    return PR.PlayerStamp(guid) * 1000 + (minutes or 0)
 end
 f.redraws, f.columnDraws = 0, 0
 local panel = {}

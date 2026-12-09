@@ -119,10 +119,10 @@
   "tooltip-health-potions": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
-  "tooltip-hearthstone-cooldown": {
+  "tooltip-location-cooldown": {
     "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
   },
-  "tooltip-hearthstone-ready": {
+  "tooltip-location-ready": {
     "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
   },
   "tooltip-mail-full": {

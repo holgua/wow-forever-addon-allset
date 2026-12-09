@@ -574,7 +574,7 @@ class World:
                 "bars": bars, "tails": tails, "empties": empties, "textColors": tcolors,
                 "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text if f.sub2.shown else "",
                 "sub3": f.sub3.text if f.sub3.shown else "", "titleColor": (f.title.r, f.title.g, f.title.b),
-                "level": f.head.level.text, "head": head_drawn(f.head)}
+                "level": f.head.Drawn().level, "head": head_drawn(f.head)}
 
     def hover(self, viewer, row, index):
         """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""
@@ -870,12 +870,12 @@ LEAD = "Arin Lightbringer"
 
 def head_drawn(h):
     """Header A as drawn (Header.lua, h.Drawn): the envelope, the experience bar's fill, rested stretch and colour, the
-    Hearthstone's town and whether its icon is greyed, the level"""
+    zone, the level ("Level 22 Paladin"'s number)"""
     d = h.Drawn()
     return {"mail": bool(d.mail), "xp": None if d.xp is None else round(d.xp, 3),
             "stretch": None if d.stretch is None else round(d.stretch, 3),
             "xpColor": tuple(round(x, 2) for x in d.xpColor.values()) if d.xpColor else None,
-            "town": d.town, "hearthGrey": d.hearthGrey, "level": d.level}
+            "zone": d.zone, "level": d.level}
 
 
 def V(o, path):

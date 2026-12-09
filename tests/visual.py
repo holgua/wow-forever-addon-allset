@@ -371,7 +371,8 @@ def run(ns):
         "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
     hov.sc.OnLeave(hov)
     g.GameTooltip.Hide(g.GameTooltip)
-    # Header A's overlays (9 Dec 2026): experience, the Hearthstone and mail, each on the panel's header hover
+    # Header A's overlays (9 Dec 2026): experience, the Location (the zone, with the Hearthstone) and mail, each on the
+    # panel's header hover
     def head_tip(sid, title, member, hover):
         details(w, LEAD, member)
         hv = g.AllSetDetailsPanel.head[hover]
@@ -382,9 +383,9 @@ def run(ns):
         g.GameTooltip.Hide(g.GameTooltip)
     head_tip("tooltip-experience", "Tooltip: your experience bar (to the next level and rested, rounded to the level's "
              "step)", LEAD, "xpHover")
-    head_tip("tooltip-hearthstone-ready", "Tooltip: your Hearthstone, ready", LEAD, "hearthHover")
-    head_tip("tooltip-hearthstone-cooldown", "Tooltip: Borin's Hearthstone on cooldown (the minutes left, counting "
-             "down)", "Borin Stonehand", "hearthHover")
+    head_tip("tooltip-location-ready", "Tooltip: your zone, with your Hearthstone, ready", LEAD, "zoneHover")
+    head_tip("tooltip-location-cooldown", "Tooltip: Borin's zone, with his Hearthstone on cooldown (the minutes left, "
+             "counting down)", "Borin Stonehand", "zoneHover")
     head_tip("tooltip-mail-unread", "Tooltip: your envelope (unread mail, the count at the last mailbox visit)", LEAD,
              "mailHover")
     head_tip("tooltip-mail-full", "Tooltip: Borin's envelope (a full inbox, how many more wait)", "Borin Stonehand",

@@ -17,7 +17,7 @@ SNAP = """function()
     for i = 1, #f.columns do
         local col = f.columns[i]
         if col.guid and col.hd.name.shown then
-            local c = { guid = col.guid, name = col.hd.name:GetText(), level = col.hd.level:GetText(),
+            local c = { guid = col.guid, name = col.hd.name:GetText(), level = col.hd.Drawn().level,
                         zone = col.hd.zone.shown and col.hd.zone:GetText() or nil,
                         state = col.hd.phrase.shown and col.hd.phrase:GetText() or "", content = col.content and true or false,
                         head = col.hd.Drawn(),
@@ -202,7 +202,7 @@ check([c["guid"] for c in s] == [A, B, C, D, E] == list(P.FrameOrder().values())
       "party panel: one column per player, in the order of the game's party frames: %r" % [c["name"] for c in s])
 check([c["name"] for c in s] == [LEAD, BORIN, CIRA, DAX, ELI], "party panel: each column's name in its header")
 check(s[0]["level"] == "21" and s[0]["zone"] == "Westfall" and s[0]["content"],
-      "party panel: the header's level on the portrait and its zone line: %r %r" % (s[0]["level"], s[0]["zone"]))
+      "party panel: the header's Level 21 line and its zone line: %r %r" % (s[0]["level"], s[0]["zone"]))
 check(s[3]["state"] == "No AllSet" and not s[3]["content"] and s[3]["addons"] is None and s[3]["bags"] is None,
       "party panel: a player without AllSet says it once in the header, the column below is empty: %r" % s[3]["state"])
 check(s[4]["state"].startswith("Offline") and s[4]["zone"] is None and not s[4]["content"],
@@ -794,8 +794,12 @@ def toward(vals, target):
     return ok and within and abs(vals[-1] - target) < 1e-6
 
 
-# Cira walks to Westfall: her zone and Hearthstone fit on one line, her header (the tallest) shrinks, and the inset's top
-# and the "Dim what's fine" box glide up with it (kind layout), landing 9 below the tallest header left
+# Cira walks from a zone whose long name wraps to Westfall: her zone fits on one line, her header (the tallest) shrinks,
+# and the inset's top and the "Dim what's fine" box glide up with it (kind layout), landing 9 below the tallest header
+# left (the Hearthstone beside the zone did this until header B, 9 Dec 2026: it is in the zone's tooltip now)
+mw.members[2]["map"] = "The Northern Stranglethorn Vale Highlands"; mw.sync_roster(frames=False)
+MP.RefreshPartyPanel()
+play(mw, LEAD, 3)
 top0 = MF.insetTop
 mw.members[2]["map"] = "Westfall"; mw.sync_roster(frames=False)
 MP.RefreshPartyPanel()
@@ -844,7 +848,8 @@ frames(1.5, lambda: None, lambda: MP.MotionIdle())
 check(MP.MotionIdle() and (mg.rawget(bar.text, "alpha") or 1) == 1 and bar.text.GetText(bar.text) == bc.rows.Bags.text,
       "motion: the count lands: the bar's own words shown again, nothing left moving")
 
-# Borin levels up: the level on his portrait's rim counts to 21 (Counter, like every number; header A, 9 Dec 2026)
+# Borin levels up: "Level 20 Warrior" counts to 21 (Counter, like every number; header B, 9 Dec 2026: no level on the
+# portrait any more)
 lvl = bc.hd.level
 lkey = bc.kc["head "] + "level"
 mw.members[1]["level"] = 21; mw.sync_roster(frames=False)
@@ -852,7 +857,7 @@ frames(3, lambda: None, lambda: M.Channel(MF, lkey, "text") is not None)
 check(M.Channel(MF, lkey, "text") is not None and M.Channel(MF, lkey, "text").mode == "count",
       "motion: a level-up's level counts (Counter)")
 frames(2, lambda: None, lambda: M.Channel(MF, lkey, "text") is None)
-check(lvl.GetText(lvl) == "21", "motion: the level lands on 21: %r" % lvl.GetText(lvl))
+check(lvl.GetText(lvl) == "Level 21", "motion: the level lands on 21: %r" % lvl.GetText(lvl))
 
 # Borin gains experience: the bar under his portrait glides to its new share, frame by frame toward it, never past it,
 # and lands; the rested stretch with it (header A, 9 Dec 2026)
