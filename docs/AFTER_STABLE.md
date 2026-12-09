@@ -9,3 +9,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Under "Fix these", say whether repairing or replacing the equipment is the way to go.
 - [ ] Value change animations: bars and values animate when they change.
 - [ ] Presentation website: AllSet needs its own site presenting the add-on (potentially hosted on GitHub Pages).
+- [ ] Proper switching between the details panel and the party (group) panel: today left-click on the minimap button opens your own details panel and right-click opens the party panel.
