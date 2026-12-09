@@ -26,7 +26,12 @@ SNAP = """function()
                         fitText = col.equip[2].shown and col.rows.Fit and col.rows.Fit.text or nil,
                         bagsText = col.bags.shown and col.rows.Bags and col.rows.Bags.text or nil,
                         quests = {}, glow = {}, alpha = {}, status = col.status.turnedIn.shown
-                            and col.status.turnedIn:GetText() or nil }
+                            and col.status.turnedIn.text:GetText() or nil, words = {},
+                        otherNone = col.otherNone.shown and col.otherNone.text:GetText() or nil }
+            for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                local st = col.status[sec]
+                c.words[sec] = st.shown and st.text:GetText() or false
+            end
             for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
                 local l = {}
                 for _, q in ipairs(col.lines[sec]) do
@@ -52,7 +57,8 @@ def snap(w, viewer):
         c = cols[i]
         res.append(dict(guid=c.guid, name=c.name, level=c.level, zone=c.zone, state=c.state, content=c.content,
                         addons=c.addons, bags=c.bags, durability=c.durability, fit=c.fit, durabilityText=c.durabilityText,
-                        fitText=c.fitText, bagsText=c.bagsText, status=c.status,
+                        fitText=c.fitText, bagsText=c.bagsText, status=c.status, otherNone=c.otherNone,
+                        words={k: (v or None) for k, v in c.words.items()},
                         quests={s: list(c.quests[s].values()) for s in ("turnedIn", "ready", "open")},
                         glow=list(c.glow.values()), alpha=dict(c.alpha.items())))
     return res
@@ -96,6 +102,11 @@ PICTURE = """function()
         out[#out + 1] = table.concat({ name, tostring(c.shown), tostring(c.point), tostring(c.x), tostring(c.y),
                                        tostring(c.w), tostring(c.h), tostring(rawget(c, "alpha") or 1), t }, ";")
     end
+    -- a word in place of a cell's values ("None", "None needed", "Checking..."): a font string of its own
+    local function PutWord(name, fs)
+        out[#out + 1] = table.concat({ name, tostring(fs.shown), tostring(fs.point), tostring(rawget(fs, "alpha") or 1),
+                                       fs.shown and tostring(fs.text:GetText()) or "" }, ";")
+    end
     for _, col in ipairs(f.columns) do
         local g = col.guid
         for id, c in pairs(col.head) do Put(g .. " head " .. id, c) end
@@ -105,6 +116,8 @@ PICTURE = """function()
         for k, c in ipairs(col.equip) do Put(g .. " equip " .. k, c) end
         for k, c in ipairs(col.food) do Put(g .. " food " .. k, c) end
         for _, c in ipairs(col.others) do Put(g .. " other " .. tostring(c.key), c) end
+        PutWord(g .. " others none", col.otherNone)
+        for sec, fs in pairs(col.status) do PutWord(g .. " status " .. sec, fs) end
         for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
             for _, q in ipairs(col.lines[sec]) do Put(g .. " quest " .. q.quest, q) end
         end
@@ -235,6 +248,31 @@ check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["al
 dim.sc.OnClick(dim, "LeftButton")
 play(w, LEAD, 1)
 check(P.Setting("dimFine") is True and snap(w, LEAD)[0]["alpha"][135] == 0.3, "dim: on again")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Empty cells (Holger's pick A, 9 Dec 2026, bug: a character with no quests showed the three quest keys with nothing
+# beside them): "None" in grey under a quest section with no quest, "None needed" under Others for a player with
+# neither a class reagent nor pet food; dimmed as fine; nothing for a player whose state the header says
+# ---------------------------------------------------------------------------------------------------------------------
+s = snap(w, LEAD)
+check(s[0]["words"] == {"turnedIn": "None", "ready": None, "open": None},
+      "empty: Arin's Recently turned in says None, his ready and open quests drawn: %r" % s[0]["words"])
+check(s[1]["words"] == {"turnedIn": "None", "ready": "None", "open": None} and not s[1]["quests"]["ready"],
+      "empty: Borin, no quest ready to turn in: None there: %r" % s[1]["words"])
+check(s[0]["otherNone"] == "None needed" and s[1]["otherNone"] == "None needed" and s[2]["otherNone"] is None,
+      "empty: Others says None needed for the Paladin and the Warrior, nothing in its place for the Druid's seeds: %r"
+      % [c["otherNone"] for c in s[:3]])
+check(all(c["otherNone"] is None and not any(c["words"].values()) for c in s[3:]),
+      "empty: no word in the columns of a player with no AllSet or offline (the header says it): %r" % s[3:])
+pf_ = g.AllSetPartyPanel
+bw_ = next(c for c in pf_.columns.values() if c.guid == B)
+nw_ = bw_.status["ready"]
+check(abs(g.rawget(nw_, "alpha") - 0.3) < 1e-6 and abs(g.rawget(bw_.otherNone, "alpha") - 0.3) < 1e-6
+      and tuple(round(x, 2) for x in nw_.text.GetTextColor(nw_.text)[:3]) == (0.62, 0.62, 0.62),
+      "empty: None and None needed in grey, dimmed at 30 %% as fine: %r" % g.rawget(nw_, "alpha"))
+dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
+check(g.rawget(nw_, "alpha") == 1 and g.rawget(bw_.otherNone, "alpha") == 1, "empty: dim off, at full")
+dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # A turn-in: the quest moves to Turned in within 3 s, lit for 3 s; the leader's panel follows with nobody asking
@@ -384,7 +422,8 @@ check(s[2]["content"] and s[2]["status"] == "Checking...",
       "stale: Cira's quest list on its way: her quests say \"Checking...\": %r" % s[2]["status"])
 fw.resume(CIRA); play(fw, LEAD, 4)
 s = snap(fw, LEAD)
-check(s[2]["status"] is None and s[2]["quests"]["ready"], "stale: the list here, her quests drawn")
+check(s[2]["status"] == (None if s[2]["quests"]["turnedIn"] else "None") and s[2]["quests"]["ready"],
+      "stale: the list here, her quests drawn (\"None\" under a section with none): %r" % s[2]["status"])
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Solo: one column, yours
@@ -394,6 +433,9 @@ sw.run(5)
 sw.g(SOLO).PR.ShowPartyPanel(); play(sw, SOLO, 2)
 s = snap(sw, SOLO)
 check(len(s) == 1 and s[0]["name"] == SOLO and s[0]["content"], "solo: one column, yours: %r" % [c["name"] for c in s])
+check(s[0]["words"] == {"turnedIn": "None", "ready": "None", "open": "None"} and s[0]["otherNone"] == "None needed",
+      "solo: no quest at all (Holger's bug, 9 Dec 2026): None beside each of the three quest keys, None needed under "
+      "Others: %r %r" % (s[0]["words"], s[0]["otherNone"]))
 
 # The minimap button: left-click your details panel, right-click the party panel; its tooltip says so
 mb = sw.g(SOLO).PR.MinimapButton()
@@ -798,6 +840,22 @@ check(q153.leaving and q153.shown and q153.guid is None and not any(q.quest == 1
       "motion: an abandoned quest's line fades out where it was, takes no mouse, and is no longer one of the lines")
 frames(1.5, lambda: None, lambda: not q153.shown)
 check(not q153.shown, "motion: then it is released (hidden, back to the pool)")
+
+# Her Ready to turn in is empty now: "None" there, grey, dimmed as fine (Holger's pick A, 9 Dec 2026); she accepts a
+# quest that is ready at once: "None" fades out frame by frame, then hides, while the quest's line comes
+skey = cc.kc["ready status"]
+st_ = cc.status["ready"]
+frames(1, lambda: None, lambda: M.Channel(MF, skey, "alpha") is None)
+check(st_.shown and st_.text.GetText(st_.text) == "None" and abs(mg.rawget(st_, "alpha") - 0.3) < 1e-6,
+      "motion: Cira's emptied Ready to turn in says None, dimmed: %r" % st_.text.GetText(st_.text))
+gcm.QUESTS = clm.table_from([clm.table_from({"id": q, "level": lv, "ready": r})
+                             for q, lv, r in ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False))])
+mw.fire(CIRA, "QUEST_ACCEPTED", 153); mw.fire(CIRA, "QUEST_LOG_UPDATE")
+frames(8, lambda: None, lambda: M.Channel(MF, skey, "alpha") is not None)
+na = frames(1, lambda: mg.rawget(st_, "alpha"), lambda: M.Channel(MF, skey, "alpha") is None)
+check(len(na) > 3 and toward([0.3] + na, 0) and not st_.shown
+      and any(q.quest == 153 for q in cc.lines["ready"].values()),
+      "motion: a quest comes: None fades out (%d frames), then hides; the quest's line is drawn" % len(na))
 
 # Closed mid-way: everything lands at once
 gbm.BAGS[0].free = gbm.BAGS[0].free - 2; mw.fire(BORIN, "BAG_UPDATE_DELAYED")

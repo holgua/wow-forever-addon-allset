@@ -28,7 +28,7 @@ ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on
 # function inside a factory (FACTORIES: the window's own maker, which makes the window and holds the window's functions)
 # is judged by its own name, and the factory's own lines are a builder's.
 PARTY = {
-    "builders": {"Text", "Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell",
+    "builders": {"Text", "Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell",
                  "QuestLine", "do"},
     "exempt": {
         "TipEnter": "the game's tooltip, placed beside what it describes",

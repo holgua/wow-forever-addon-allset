@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "258-alpha", {
+        { "Nothing left blank in the party panel.", "A quest section with no quest says \"None\", and Others says \"None needed\" for a player with no class reagent or pet food, in grey, dimmed with what's fine." },
+    } },
     { "257-alpha", {
         { "The details panel header shows the name again.", "The name sits centred in the window's title bar, and the level on the portrait and the mail envelope show again (the window's frame hid them). The experience bar has a mark every 10% and keeps clear of the box below." },
     } },

@@ -13,8 +13,10 @@
 -- player in column order with their state for that quest) and an Others icon (PR.OthersTooltip). Whether a quest chain
 -- is fine is the rules' (PR.QuestChains, Checks.lua); everything else that is "fine" is a green grade. A player's state
 -- is said once, in the header ("Checking...", "No AllSet", "Offline for 12 min"), and their column stays empty; a row
--- still on its way says "Checking..." in its cell alone. Every row is as tall as its tallest cell, so a key sits on the
--- same line for every player. Reads only the cache; draws again only the column whose player changed, and the chains.
+-- still on its way says "Checking..." in its cell alone; a quest section with no quest says "None" and Others with
+-- neither a reagent nor pet food "None needed", in grey, dimmed as fine (Holger's pick A, 9 Dec 2026). Every row is
+-- as tall as its tallest cell, so a key sits on the same line for every player. Reads only the cache; draws again
+-- only the column whose player changed, and the chains.
 -- Opened by a right-click on the minimap button (Minimap.lua); while open it watches every player in it (Watch.lua).
 -- It moves (Holger, 9 Dec 2026, value change animations, PR 3 of 4; Motion.lua): what changes while it is open goes
 -- to its new state instead of jumping there. A bar's fill and colour glide and its words count or flip; a text counts
@@ -38,6 +40,7 @@ local HIGHLIGHT, FADE = 3, 1             -- a moved quest: lit for 3 s, then fad
 local GOLD = { 1, 0.82, 0 }
 local WHITE = { 1, 1, 1 }
 local STATE_GREY = { 0.62, 0.62, 0.62 }
+local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Others for a player with neither
 local SEP = { 0.45, 0.4, 0.3 }
 
 -- The bars' and texts' green: what the grades call good (the details panel's colours)
@@ -287,6 +290,16 @@ local function BarCell(name, w, parent)
     c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
     return c
 end
+-- A word in place of a cell's values ("None", "None needed", a quest section's "Checking..."): a frame that takes no
+-- mouse (there is nothing more to say), its text inside, so the frame fades while the text flips
+local function WordCell(parent)
+    local w = CreateFrame("Frame", nil, parent)
+    w:SetSize(CELL_W, LINE_H)
+    w.text = Text(w, "GameFontHighlightSmall", CELL_W)
+    w.text:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
+    w:Hide()
+    return w
+end
 -- A bar cell's words where its bar would be ("Checking...", "Unknown"), made the first time they are needed
 local function Words(c)
     if not c.text then
@@ -437,7 +450,9 @@ local function NewColumn()
         c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
         col.food[k] = c
     end
-    -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place
+    -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
+    -- "None needed" for a player with neither (a class AllSet tracks no reagent for, or below its level)
+    col.otherNone = WordCell(cf)
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
     -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon before the bars
     col.equip = {}
@@ -452,9 +467,9 @@ local function NewColumn()
     col.doll = Doll(col)
     col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
                        col.food[2], col.food[3], col.food[4] }
-    col.status = {}            -- a quest section's "Checking..."
+    col.status = {}            -- a quest section's "Checking..." or "None"
     for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
-        col.status[sec] = Text(cf, "GameFontHighlightSmall", CELL_W)
+        col.status[sec] = WordCell(cf)
     end
     -- the quest lines, keyed by quest ID: a quest that changes section keeps its line
     col.questLines = Motion.List(f, "", function() return QuestLine(col) end, ReleaseLine, "enter", "leave")
@@ -494,6 +509,7 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.doll, "doll", x, 7, 2)
     for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, 4) end
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14, 4) end
+    ApplyAt(col.otherNone, "others", x, 0, 4)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
 end
 
@@ -604,6 +620,20 @@ end
 ---------------------------------------------------------------------------
 local dimOn = true
 local function Alpha(fine) return (dimOn and fine) and DIM or 1 end
+-- An empty word's alpha (its frame's: the text's own alpha is Motion.Text's while it flips): hidden once faded out
+local function ApplyWordAlpha(r, a) r:SetAlpha(a); r:SetShown(a > 0) end
+-- A word in place of a cell's values (Holger's pick A, 9 Dec 2026: "None" under an empty quest section, "None needed"
+-- under Others, a quest section's "Checking..."): it fades in where it shows (dimmed when fine), and when what it stood
+-- for comes it fades out, then hides; one hidden already stays hidden
+local function Word(w, key, text, c, fine)
+    if text then
+        w:Show()
+        Say(w.text, key, text, "text", c)
+        Motion.To(f, key, "alpha", Alpha(fine), "fade", ApplyWordAlpha, w)
+    else
+        Motion.To(f, key, "alpha", 0, w:IsShown() and "fade" or "snap", ApplyWordAlpha, w)
+    end
+end
 -- A text cell: its words count or flip in their row's kind (PR.ROW_MOTION), its dimming fades
 -- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when the details panel's
 -- would wrap, the full ones kept for the cell's hover
@@ -797,6 +827,9 @@ local function DrawColumn(col, now)
         end
     end
     col.otherList:End()
+    local noOthers = content and nOther == 0
+    Word(col.otherNone, Key(col, "Others none"), noOthers and NONE_NEEDED or nil, STATE_GREY, true)
+    if noOthers then Need("others", H(col.otherNone.text)) end
     -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Durability and Fit
     local dc = col.drawnCells
     for k = #dc, 1, -1 do dc[k] = nil end
@@ -904,13 +937,16 @@ local function DrawColumn(col, now)
             if not first and sections[e.id] and sections[e.id] ~= sec then moved[e.id] = now end
             y = y + h
         end
+        -- "Checking..." (the first section) while the list is on its way, "None" under a section with no quest
         local status = col.status[sec]
-        if content and why and sec == "turnedIn" then
-            Say(status, Key(col, "quest status"), why, "text")
-            status:Show(); y = H(status)
-        else
-            status:Hide()
+        local word, wc, fine
+        if content and why then
+            if sec == "turnedIn" then word, wc = why, WHITE end
+        elseif content and n == 0 then
+            word, wc, fine = NONE, STATE_GREY, true
         end
+        Word(status, Key(col, sec .. " status"), word, wc, fine)
+        if word then y = H(status.text) end
         Need(sec, y + 6)
     end
     lines:End()
@@ -1130,6 +1166,7 @@ local function ReleaseColumn(col)
         for k = #col.lines[sec], 1, -1 do col.lines[sec][k] = nil end
         col.status[sec]:Hide()
     end
+    col.otherNone:Hide()
     for k = #col.others, 1, -1 do col.others[k] = nil end
     for name, k in pairs(col.kc) do Motion.Forget(f, k); col.kc[name] = nil end
     col.guid, col.content, col.stamp, col.x, col.drewQuests = nil, nil, nil, nil, nil
