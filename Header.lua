@@ -5,7 +5,8 @@
 -- phrase; the zone, then the Hearthstone's icon (greyed while it cools down or isn't in the bags) and the town it is set
 -- to (always, also when that is the zone: Holger, 9 Dec 2026), moving whole to its own line when it doesn't fit beside the zone; the
 -- experience bar along the header's bottom edge in the game's own bar art (purple, blue while rested with the rested
--- stretch lighter after the fill, full and golden at the maximum level), a mark every 10%, no text on it. Experience, the Hearthstone and mail are information only: no check, no rule, they never move readiness. Only a
+-- stretch lighter after the fill, full and golden at the maximum level), a mark every 10%, no text on it. Experience,
+-- the Hearthstone and mail are information only: no check, no rule, they never move readiness. Only a
 -- player's own AllSet shares them; without AllSet, offline or not known yet, none of the three is drawn.
 --   PR.HeaderModel(guid, h)  what a header shows, from the cache (the details panel's model carries it as m.head)
 --   PR.NewHeader(parent, size, hover)  the widgets: size "large" (the details panel) or "small" (a party column); hover
@@ -391,7 +392,8 @@ function PR.DrawHeader(h, m, owner, key, width)
     h.titled = titled
     h.name:ClearAllPoints()
     if titled then
-        h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", m.titleX, -(m.titleY + math.floor((m.titleH - H(h.name)) / 2)))   -- snap: the title bar, the window's
+        local ty = m.titleY + math.floor((m.titleH - H(h.name)) / 2)
+        h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", m.titleX, -ty)    -- snap: the title bar, the window's
         y = m.titleY + m.titleH + S.lineGap + 1
     else
         h.name:SetFontObject(S.name)
