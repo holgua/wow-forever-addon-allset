@@ -279,11 +279,19 @@ function PR.NewTreePanel(o)
             f.portrait = Round("ARTWORK", PORTRAIT - 6, 2)
         end
         -- the header's widgets on a layer above the template's frame, whose title bar art covers the window's own text
-        -- (found in game)
+        -- (found in game, 3 Dec 2026), and above its portrait: the template sets its parts' levels itself (seen in game,
+        -- 9 Dec 2026: the border 500, the portrait 400, the title bar and the close button 510), so 20 over
+        -- the window left the name, the level and the envelope under them
         f.titleLayer = CreateFrame("Frame", nil, f)
         f.titleLayer:SetPoint("TOPLEFT", f, "TOPLEFT", -PORTRAIT_OUT, PORTRAIT_OUT)
         f.titleLayer:SetSize(WIDTH, 100)
-        f.titleLayer:SetFrameLevel(f:GetFrameLevel() + 20)
+        local top = f:GetFrameLevel() + 19
+        local parts = { f:GetChildren() }
+        for _, k in ipairs({ "PortraitContainer", "TitleContainer", "CloseButton" }) do parts[#parts + 1] = rawget(f, k) end
+        for _, part in ipairs(parts) do
+            if part ~= f.titleLayer and part.GetFrameLevel then top = math.max(top, part:GetFrameLevel()) end
+        end
+        f.titleLayer:SetFrameLevel(top + 1)
     end
 
     -- The tree sits below the header, the window as tall as the tree, no scroll bar (Holger, 3 Dec 2026)
@@ -1166,7 +1174,6 @@ function PR.NewTreePanel(o)
     local function ApplyWidth(_, w)
         f.content:SetWidth(w - 2 * PAD)
         f:SetWidth(w)
-        f.title:SetWidth(w - 2 * (PORTRAIT - PORTRAIT_OUT + 4))
     end
     local function ApplyHeight(_, h)
         f.content:SetHeight(math.max(1, h - (headDrawn or 0) - BOTTOM))
@@ -1228,9 +1235,18 @@ function PR.NewTreePanel(o)
             local hd = f.model and f.model.head
             if not hd then return 66 end
             hd.top, hd.barX, hd.barW = PORTRAIT_OUT + 6, PAD + PORTRAIT_OUT, contentW
+            -- the name in the template's title bar (Holger's pick A, 9 Dec 2026): right of the portrait, clear of the
+            -- close button, 20 tall at the window's top; none without the template
+            local winW = contentW + 2 * PAD
+            if window then
+                hd.titleX, hd.titleY, hd.titleW, hd.titleH = PORTRAIT_OUT + PORTRAIT - 6, PORTRAIT_OUT, winW - 86, 20
+            else
+                hd.titleX, hd.titleY, hd.titleW, hd.titleH = nil, nil, nil, nil
+            end
             -- through Motion as the rest of the panel: the level counts, the bar glides (another player: drawn in place)
             local hh = f.head.Draw(hd, f, "head ", contentW + 2 * PAD + PORTRAIT_OUT - 28)   -- clear of the close button
-            return math.max(66, hh - PORTRAIT_OUT + 8)
+            -- the inset's top edge 6 below the experience bar (in game, 9 Dec 2026, the bar touched it)
+            return math.max(66, hh - PORTRAIT_OUT + 14)
         end
         local headH = DrawHead(f.contentW or COL_W)
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
@@ -1520,7 +1536,7 @@ function PR.NewTreePanel(o)
 end
 
 -- A picture laid over empty lines at the bottom of GameTooltip (review PR 4, 5 Dec 2026: written once for the item
--- scale, the bars' scales, the Condition strip and the Shift charts, which each had their own copy). w: its width.
+-- scale, the bars' scales, the Condition strip, which each had their own copy). w: its width.
 -- It draws with lines, font strings, textures and framed icons it keeps and reuses (f.Line, f.Text, f.Rect, f.Icon;
 -- f.Reset hides them all before a new drawing), then f.Place(height, lines) makes the room: that many empty lines
 -- (by default one per 12 px), the tooltip at least w wide, the picture anchored 10 px in and 8 px up from its bottom

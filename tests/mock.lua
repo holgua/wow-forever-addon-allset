@@ -134,6 +134,8 @@ GLOBAL_NAMES = setmetatable({}, { __mode = "k" })
 function SHARED.GetName(self) return GLOBAL_NAMES[self] end
 function SHARED.GetObjectType(self) return self.kind end
 function SHARED.SetClampedToScreen(self, v) if RECORD then self.clamped = v end end
+function SHARED.SetClipsChildren(self, v) self.clips = v and true or false end
+function SHARED.GetClipsChildren(self) return self.clips end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
 function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end
 function SHARED.SetFontObject(self, font) if RECORD then self.fontObject = font end end
@@ -329,11 +331,16 @@ function CreateFrame(kind, name, parent, template)
     if template == "ButtonFrameTemplate" then
         o.NineSlice, o.Bg, o.Inset = Obj("Frame", o), Obj("Texture", o), Obj("Frame", o)
         -- the border over the whole window, as the game's template sets it (setAllPoints): a child of the window as big as it
-        o.frames = { o.NineSlice }
         o.NineSlice:SetAllPoints(o)
         o.PortraitContainer = Obj("Frame", o)
         o.PortraitContainer.portrait = Obj("Texture", o.PortraitContainer)
+        o.TitleContainer = Obj("Frame", o)
         o.CloseButton = Obj("Button", o); o.CloseButton.mouse = true
+        -- the levels the template sets its parts to, as the game drew them (the 251-alpha self test, 9 Dec 2026): the
+        -- border 500, the portrait 400, the title bar and the close button 510, whatever the window's own level
+        o.NineSlice.level, o.PortraitContainer.level, o.TitleContainer.level, o.CloseButton.level = 500, 400, 510, 510
+        -- the window's children (GetChildren): the border; the template's other parts are read by their keys
+        o.frames = { o.NineSlice }
     end
     -- UIPanelScrollFrameTemplate (SharedUIPanelTemplates.xml): the scroll bar, a Slider right of the scroll frame, with an
     -- 18 x 16 ScrollUpButton above it and ScrollDownButton below it, Buttons that take the mouse and scroll on a click
@@ -427,6 +434,7 @@ end }
 POOL_KEY = setmetatable({}, { __mode = "k" })     -- beside the frames, not in them (see GLOBAL_NAMES)
 GAME_TEMPLATES = {}
 function GAME_TEMPLATES.WowScrollBoxList(box)
+    box.clips = true                                        -- the game's ScrollBox clips what is scrolled out
     box.ScrollTarget = Obj("Frame", box)
     box.frames = { box.ScrollTarget }
     box.ScrollTarget:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
@@ -491,7 +499,11 @@ function GAME_TEMPLATES.WowScrollBoxList(box)
     end
     -- the game's ScrollToElementDataByPredicate on a tree list: the first open node the predicate takes, at the list's
     -- top (ScrollBoxConstants.AlignBegin) or bottom (AlignEnd)
-    function box.ScrollToElementDataByPredicate(self, pred, align)
+    -- (predicate, alignment, offset, noInterpolation) as the game's: its ScrollBox.lua does arithmetic on the offset, a
+    -- boolean there is an error in the game (251-alpha's self test run)
+    function box.ScrollToElementDataByPredicate(self, pred, align, offset)
+        offset = offset or 0
+        local _ = offset + 0
         local view, y = self.view, self.view.top
         for i, n in ipairs(self.dp:Visible()) do
             if i > 1 then y = y + view.spacing end
@@ -505,6 +517,7 @@ function GAME_TEMPLATES.WowScrollBoxList(box)
             y = y + e
         end
     end
+
     function box.ScrollToBegin(self) self:SetScrollPercentage(0) end
     function box.ScrollToEnd(self) self:SetScrollPercentage(1) end
     function box.HasScrollableExtent(self) return self.total > self:GetHeight() + 0.5 end
@@ -632,8 +645,6 @@ function DEBUG_NODES(box)
     end
     return out
 end
-SHIFT_DOWN = false
-function IsShiftKeyDown() return SHIFT_DOWN end
 UIParent = Obj("Frame")
 GLOBAL_NAMES[UIParent] = "UIParent"
 UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen

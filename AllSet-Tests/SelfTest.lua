@@ -233,6 +233,18 @@ local function CheckFrame(name, frame, report)
     local tr = {}
     for _, t in ipairs(texts) do
         local r = Rect(t)
+        -- the game's list clips what is scrolled out of it: only the part inside every clipping parent is drawn
+        local p = t.GetParent and t:GetParent()
+        while r and p do
+            if p.GetClipsChildren and p:GetClipsChildren() then
+                local rp = Rect(p)
+                if rp then
+                    r = { math.max(r[1], rp[1]), math.max(r[2], rp[2]), math.min(r[3], rp[3]), math.min(r[4], rp[4]) }
+                    if r[1] >= r[3] or r[2] >= r[4] then r = nil end
+                end
+            end
+            p = p.GetParent and p:GetParent()
+        end
         if r then tr[#tr + 1] = { t = t, r = r } end
     end
     table.sort(tr, function(x, y) return x.r[4] > y.r[4] end)
@@ -517,6 +529,18 @@ Step({ name = "Framerate and network", check = function()
         r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
 end })
 
+-- Live values (Holger, 9 Dec 2026: Framerate and Network on his own open panel moved every 30 s): with your own details
+-- panel open, AllSet works the two rows out every 2 s, not every 15 s
+Step({ name = "Framerate and network live",
+    prepare = function() Windows.ShowOwnDetailsPanel(); Windows.RefreshDetailsPanel() end,
+    check = function()
+        local r = Performance.PerfReport and Performance.PerfReport()
+        if not r then return Skip("Framerate and network live: not measured") end
+        Report(r.live == true and r.statsEvery == 2, ("Framerate and network live: own panel open, updated every %s s%s")
+            :format(tostring(r.statsEvery), r.live and "" or " (not live)"))
+    end,
+    after = function() Windows.HideDetailsPanel() end })
+
 Step({ name = "Minimap button", check = function()
     local b = Windows.MinimapButton and Windows.MinimapButton()
     if Session.Setting("minimapHidden") then return Skip("Minimap button: hidden") end
@@ -629,6 +653,28 @@ Step({ name = "Details panel",
     check = function()
         local f = Windows.detailsPanel
         CheckFrame("Details panel", f)
+        -- The header above the window's own art (the 251-alpha run, 9 Dec 2026: the template's border, portrait and title
+        -- bar sit 400 to 510 levels up and hid the name, the level on the portrait and the envelope), the name in the
+        -- title bar (Holger's pick A)
+        if f.titleLayer and f.head then
+            local under = {}
+            local parts = { f:GetChildren() }
+            for _, k in ipairs({ "PortraitContainer", "TitleContainer", "CloseButton" }) do parts[#parts + 1] = rawget(f, k) end
+            for _, part in ipairs(parts) do
+                if part ~= f.titleLayer and part:IsShown() and part:GetFrameLevel() >= f.titleLayer:GetFrameLevel() then
+                    under[#under + 1] = ("%s %d"):format(part.GetDebugName and part:GetDebugName() or "a frame",
+                        part:GetFrameLevel())
+                end
+            end
+            Report(#under == 0, #under == 0
+                and ("Details panel header: above the window's art (level %d)"):format(f.titleLayer:GetFrameLevel())
+                or ("Details panel header: level %d, under %s"):format(f.titleLayer:GetFrameLevel(),
+                    table.concat(under, ", ")))
+            local name = Plain(f.title:GetText() or "")
+            Report(name ~= "" and f.head.titled == true or not f.window,
+                ("Details panel header: the name \"%s\" %s"):format(name, f.head.titled and "in the title bar"
+                    or "below the title bar"))
+        end
         -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
         -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's
         -- slot atlas (0.75 to 0.90-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
@@ -1272,7 +1318,9 @@ local function EveryLine(node) return ChangelogFrame(function(fr) return fr.alls
 local function ScrollTo(node, align)
     local _, box = ChangelogStages()
     if box and box.ScrollToElementDataByPredicate then
-        box:ScrollToElementDataByPredicate(function(n) return n == node end, align, ScrollBoxConstants.NoScrollInterpolation)
+        -- (predicate, alignment, offset, noInterpolation): the game's ScrollBox.lua adds the offset, so a boolean third
+        -- argument threw in 251-alpha's run
+        box:ScrollToElementDataByPredicate(function(n) return n == node end, align, 0, ScrollBoxConstants.NoScrollInterpolation)
     end
 end
 Step({ name = "Changelog summary",

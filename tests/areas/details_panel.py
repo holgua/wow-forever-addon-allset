@@ -331,7 +331,7 @@ check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Fit  17
       "details: a slot's tooltip (Holger, 9 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
       "Durability (none for a ring), Fit with age in words indented under it, then what they are in grey: %r" % (tip,))
 sf = g47.PR.wearScale
-x = lambda left: 8 + left * 284 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
+x = lambda left: left * 300 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 def overlay(f):
     """What a tooltip overlay (PR.TooltipOverlay) shows: its textures and its font strings"""
     kids = [k for k in f.children.values() if k.shown]
@@ -353,6 +353,10 @@ check(sf.shown and marks == [(round(x(17), 2), -18)]
       and [t_ for t_, *_ in stext] == ["Old", "Worn", "New"],
       "details: the scale below the tooltip: red on the left, green on the right, like every Fit bar; Old, Worn, New "
       "in their colours on top; one mark at the item's Fit: %r %r %r" % (marks, sbands, stext))
+# Holger, 9 Dec 2026 (review of 229, row 6): the strip runs the overlay's whole width, from the tooltip text's left
+# edge to its right edge (it began 8 px in and stopped 8 px short)
+check(min(b[0] for b in sbands) == 0 and max(b[0] + b[1] for b in sbands) == 300 and sf.w == 300,
+      "details: the strip fills the overlay's width, 0 to 300, so it lines up with the text's edges: %r" % (sbands,))
 check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
@@ -416,16 +420,16 @@ check([t_ for t_, *_ in stext] == ["Repair", "Worn", "Fine"]
       and sorted(round(k.w, 2) for k in stex if k.h == 6) == sorted([round(x(30) - x(0), 2), round(x(50) - x(30), 2),
                                                                       round(x(100) - x(50), 2)]),
       "details: Durability's scale: Repair, Worn, Fine at the durability minimum and 50%%, marked at 20%%: %r" % (stext,))
-# Fit's tooltip: "Fit  12%" as its title line, then Fill, Replace and Equip with their slots or None, what it is, Shift
+# Fit's tooltip: "Fit  12%" as its title line, then Fill, Replace and Equip with their slots or None, what it is
 tip = w47.hover(LEAD, "Equipment/Fit", 0)
 FIT_TEXT = ("Fit is how well the gear suits the player now: each item's age (levels behind its wearer) or how much better "
             "a Pawn upgrade in the bags is, and empty slots at 0%.")
 SUMMARY = ["Fit  12%", " ", "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
            "Replace  Chest, Finger 1", "Equip  None", " ", FIT_TEXT]
-check(tip[0][:10] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][10:])
+check(tip[0] == SUMMARY
       and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREY] and g47.PR.FIT_TEXT == FIT_TEXT
-      and not g47.PR.wearCharts,
-      "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip None, what it is, Shift for more: %r" % (tip,))
+      and tip[0][-1] == FIT_TEXT,
+      "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip None, what it is, no Shift line: %r" % (tip,))
 # PR.TooltipOverlay (review PR 4): one helper for every picture laid over a tooltip's empty lines. It makes the tooltip
 # at least as wide as the picture, and gives that back when the tooltip hides or is cleared, so the next tooltip isn't
 # kept that wide; a hidden overlay gives back nothing
@@ -448,54 +452,6 @@ end)()""")
 check(ov == "123 0 123 0|true|false|0.5,0.5",
       "PR.TooltipOverlay: the minimum width set on Place, back to 0 once on hide and on clear; a font string reused "
       "without a colour gets its font's own again: %r" % ov)
-# With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
-c47 = w47.clients[LEAD]
-c47.execute("SHIFT_DOWN = true")
-t = g47.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
-lines = list(t.lines.values())
-cf = g47.PR.wearCharts
-kids = list(cf.children.values())
-shown = lambda kind: [k for k in kids if k.kind == kind and k.shown]
-texts = [k.text for k in shown("FontString")]
-dots = [k for k in shown("Texture") if k.layer == "OVERLAY" and k.w == 6]
-check(lines[:9] == SUMMARY and all(l == " " for l in lines[9:]) and len(lines) - 9 == -(-cf.h // 12)
-      and cf.shown and c47.eval("PR.wearCharts.parent == GameTooltip") and cf.w == 480
-      and (cf.point, cf.relPoint, cf.x, cf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8),
-      "details: Shift: the summary, then the charts over empty lines at the tooltip's bottom: %r" % (lines,))
-# (Holger, 9 Dec 2026: Fit's charts, Age and Pawn on one curve read on two lanes; durability's line went)
-check("Age and Pawn" in texts and "Age limit at level 21" in texts
-      and "What age or Pawn leaves of an item's Fit: 50% at a quarter of its age limit or 5% better in the bags, 30% at "
-          "half or 10% better, 15% from the limit or 20% better on. The lower one counts." in texts
-      and ["Poor x0.75", "Common x0.9", "Uncommon x1", "Rare x1.25", "Epic x1.5", "Legendary x1.75"] == [t_ for t_ in texts if " x" in t_][::-1]
-      and ["100%", "50%", "30%", "0%", "0%", "5%", "10%"] == [t_ for t_ in texts if t_.endswith("%")]
-      and "20% better" in texts and "Durability" not in texts
-      and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in texts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")][:4],
-      "details: Shift: the charts' headings, text, rarity labels, the age and Pawn lanes' ticks: %r" % texts)
-# a dot per aged item Fit counts (shoulders, chest, ring), in its quality colour, and one per rarity at level 21
-check(len(dots) == 3 + 6, "details: Shift: three item dots and six at the player's level: %d" % len(dots))
-check(any(texts[i:i + 6] == ["0", "10", "20", "30", "40", "1"] for i in range(len(texts))),
-      "details: Shift: the age limit axis goes to 40, room for Legendary's 35: %r" % texts)
-lns = shown("Line")
-gold_curve = [l for l in lns if (l.r, l.g, l.b) == (1, 0.82, 0)]
-ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
-check(len(gold_curve) == 3 and ys == sorted(ys),
-      "details: Shift: the age curve falls from 100%% left at the top to 15%% at the limit, like the bars: %r" % ys)
-g47.GameTooltip.sc.OnHide(g47.GameTooltip)
-check(not cf.shown, "details: Shift: the charts go with the tooltip")
-# Shift let go and pressed while the tooltip shows: filled again at once
-c47.execute("SHIFT_DOWN = false")
-t = g47.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
-g47.GameTooltip.shown = True
-c47.execute("SHIFT_DOWN = true")
-w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
-lines = list(g47.GameTooltip.lines.values())
-check(lines[:9] == SUMMARY and lines[9] == " " and g47.PR.wearCharts.shown,
-      "details: pressing Shift over the tooltip shows the charts at once: %r" % (lines,))
-c47.execute("SHIFT_DOWN = false")
-w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
-lines = list(g47.GameTooltip.lines.values())
-check(lines[9] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown,
-      "details: letting go of Shift brings the short tooltip back: %r" % (lines,))
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 # 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait. Each
 # column: with AddOns on top (4 Dec 2026) this panel is taller than a 900 px screen has room for, and flows into two
@@ -1072,6 +1028,40 @@ check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
 check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent.parent == AllSetDetailsPanel.titleLayer")
       and wf.titleLayer.level > wf.GetFrameLevel(wf),
       "details: the name on a layer above the template's title bar art, which covered it in game")
+# The 251-alpha self test (Holger's screenshot, 9 Dec 2026): the template sets its parts' levels itself (border 500,
+# portrait 400, title bar and close button 510); 20 over the window left the name, the level on the portrait and the
+# envelope under them, and only a ring and a tab of them showed
+parts_ = {k: wf[k].GetFrameLevel(wf[k]) for k in ("NineSlice", "PortraitContainer", "TitleContainer", "CloseButton")}
+hl_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelLayer:GetFrameLevel()")
+check(all(wf.titleLayer.level > v for v in parts_.values()) and all(hl_ > v for v in parts_.values()),
+      "details: the header (name, level, envelope) above every part of the template: %r, %r, %r"
+      % (wf.titleLayer.level, hl_, parts_))
+# Holger's pick A (9 Dec 2026): the name centred in the title bar, in the game's title font, right of the portrait and
+# clear of the close button; the class line starts under the title bar
+t_ = wf.title
+check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.titled")
+      and t_.point == "TOPLEFT" and t_.x == 70 and -t_.y >= 12 and -t_.y + 12 <= 32
+      and t_.x + t_.w <= 12 + wf.w - 28 + 1,
+      "details: the name centred in the title bar, clear of the portrait and the close button: %r"
+      % ((t_.x, t_.y, t_.w, wf.w),))
+lr_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelRing")
+check(lr_.point == "CENTER" and lr_.relPoint == "CENTER" and abs(lr_.x + 31 * 0.7071) < 0.01 and abs(lr_.y + 31 * 0.7071) < 0.01,
+      "details: the level centred on the portrait's rim at the lower left, not inside it: %r" % ((lr_.point, lr_.x, lr_.y),))
+c_ = wf.sub1
+check(-c_.y >= 12 + 20 + 4, "details: the class line below the title bar: %r" % c_.y)
+# The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), and 6 clear of the
+# inset below it (it touched the System box)
+hd_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head")
+if hd_.barShown:
+    tr_ = hd_.track
+    marks_ = [hd_.marks[k] for k in range(1, 10)]
+    check(all(m.shown and abs(m.x - round(tr_.w * k / 10)) <= 1 for k, m in zip(range(1, 10), marks_)),
+          "details: the experience bar marked every 10%%: %r" % [(m.x, tr_.w) for m in marks_])
+    bar_bottom = -tr_.y - 12 + tr_.h                       # in the window: the title layer starts 12 above it
+    inset_top = ww.clients[SOLO].eval('PR.Motion.Target(AllSetDetailsPanel, "window", "head")') - 6
+    check(inset_top - bar_bottom >= 6, "details: the inset 6 below the experience bar: %r" % ((bar_bottom, inset_top),))
+else:
+    check(False, "details: the own panel draws the experience bar")
 dpf0_ = g47.AllSetDetailsPanel
 bt_ = [d.obj.bar.text for d in list(dpf0_.drawn.values())[:dpf0_.drawnCount] if d.kind == "row" and d.obj.bar and d.obj.bar.shown]
 check(bt_ and all(t.fontFlags == "OUTLINE" for t in bt_), "details: the text on the bars outlined, readable over the fill")
@@ -1998,14 +1988,6 @@ check(redraws5() > n5 and wr5.details(LEAD)["bars"]["System/AddOns"][1] == req5 
 n5 = redraws5()
 wr5.rule(LEAD, "durability", True, min_=20); play(wr5, LEAD, 0.6)
 check(redraws5() > n5, "redraw on change: the durability minimum redraws the panel")
-# Shift over the Fit tooltip, without the key event: the tick fills the tooltip again
-gr5.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
-gr5.GameTooltip.shown = True
-cr5.execute("SHIFT_DOWN = true")
-n5 = redraws5(); play(wr5, LEAD, 0.6)
-check(gr5.PR.wearCharts.shown and redraws5() == n5,
-      "redraw on change: Shift shows the charts within one tick, without redrawing the panel")
-cr5.execute("SHIFT_DOWN = false"); gr5.GameTooltip.sc.OnHide(gr5.GameTooltip)
 # The side tabs: a player leaving takes their tab away
 tabs_before5 = tabs5()
 gone5 = wr5.members.pop(3)
