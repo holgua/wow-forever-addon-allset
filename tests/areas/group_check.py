@@ -256,6 +256,23 @@ check(gl.PR.phase == "loggedIn" and gl.PR.Reached("loaded") and not gl.PR.Reache
 wl.fire(LEAD, "PLAYER_ENTERING_WORLD", True, False); wl.run(4)
 check(gl.PR.phase == "announced" and gl.PR.Reached("loggedIn"), "phase: announced after the first hello: %s" % gl.PR.phase)
 
+# 12f. An automatic check asked for while a check runs (a join during /allset; test coverage audit, 9 Dec 2026): it waits
+# for the running check and then queries the whole group once; asked for at the moment the running check's query left,
+# that query covered it and nothing more goes out
+for delay, want, name in ((1, 2, "a second later"), (0, 1, "in the same moment")):
+    wa = World(party())
+    wa.run(5)
+    start = len(wa.sent)
+    wa.slash(LEAD, ""); wa.run(delay)
+    ga = wa.g(LEAD)
+    ga.PR.StartCheck(True)
+    held = ga.PR.autoAfterCheck is not None and not ga.PR.check.done
+    wa.run(60)
+    full = [m for s_, m, _ in wa.sent[start:] if s_ == LEAD and is_query(m) and wire(m)[1]["ids"] == ""]
+    check(held and ga.PR.autoAfterCheck is None and len(full) == want,
+          "automatic check during a check, %s: held until it is done, then %d query to the whole group in all %r"
+          % (name, want, [m[:24] for m in full]))
+
 # 13. Raid of 40 with 10 long-named players missing
 raid = [dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=(i < 30)) for i in range(40)]
 w13 = World(raid, raid=True)

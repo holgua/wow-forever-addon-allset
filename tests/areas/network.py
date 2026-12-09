@@ -495,3 +495,46 @@ q16 = [wire(m)[1] for s_, m, _ in c16.sent[start:] if is_query(m)]
 check(c16.look(LEAD, BORIN) != "missing" and q16 and q16[0]["ids"] == c16.guid(BORIN)[-8:],
       "no answer: his F message arrives, the leader asks him alone again, and he has AllSet %r %r"
       % (c16.look(LEAD, BORIN), q16))
+
+# C17. The send queue's rarer ways (test coverage audit, 9 Dec 2026: no test reached them)
+# A hello whose fingerprints don't fit in one message: the rest follow in F messages right after it, and the leader
+# holds every row (forced with a smaller message size for Borin's AllSet; real hellos are about 170 bytes)
+c17 = World(details_party()[:3])
+c17.check(LEAD); c17.settle(); c17.run(70)
+gb17 = c17.g(BORIN)
+gb17.PR.MSG_MAX = 90
+start = len(c17.sent)
+c17.fire(BORIN, "PLAYER_ENTERING_WORLD", False, True); c17.run(10)
+mine = [m for s_, m, _ in c17.sent[start:] if s_ == BORIN]
+h17 = [i for i, m in enumerate(mine) if is_hello(m)]
+check(h17 and len(mine) > h17[0] + 1 and is_kind(mine[h17[0] + 1], "F") and all(len(m) <= 90 for m in mine[h17[0]:h17[0] + 2])
+      and len(fps_of(mine[h17[0]])) + len(fps_of(mine[h17[0] + 1])) >= len(fps_of(gb17.PR.OwnFingerprints())),
+      "send queue: fingerprints that don't fit in the hello follow in an F message right after it %r" % mine[:3])
+c17.settle()
+check(mismatches(c17, LEAD) == [], "send queue: and the leader holds every row of Borin's %r" % mismatches(c17, LEAD))
+gb17.PR.MSG_MAX = 255
+
+# A message the game refuses for a reason that isn't the allowance or lockdown: dropped, counted, never sent again
+gl17 = c17.g(LEAD)
+c17.clients[LEAD].execute("""
+    _G.REAL_SEND = C_ChatInfo.SendAddonMessage
+    C_ChatInfo.SendAddonMessage = function() return Enum.SendAddonMessageResult.InvalidMessage end""")
+dropped = gl17.PR.net.dropped
+start = len(c17.sent)
+c17.slash(LEAD, ""); c17.run(3)
+check(gl17.PR.net.dropped == dropped + 1 and gl17.PR.QueueSize() == 0,
+      "send queue: a message the game refuses as invalid is dropped and counted, not retried (%d)"
+      % (gl17.PR.net.dropped - dropped))
+c17.clients[LEAD].execute("C_ChatInfo.SendAddonMessage = REAL_SEND")
+
+# Leaving the group with messages still in the queue: they go nowhere, the queue empties, nothing is sent alone
+c17.g(CIRA).LOCKDOWN = True
+gc17 = c17.g(CIRA)
+gc17.BAGS[0].free = gc17.BAGS[0].free - 1; c17.fire(CIRA, "BAG_UPDATE_DELAYED"); c17.run(3)
+queued = gc17.PR.QueueSize()
+cira17 = c17.members.pop(2); roster_update(c17)
+c17.g(CIRA).LOCKDOWN = False
+start = len(c17.sent)
+c17.run(10)
+check(queued > 0 and gc17.PR.QueueSize() == 0 and not [m for s_, m, _ in c17.sent[start:] if s_ == CIRA],
+      "send queue: out of the group, the messages waiting in it are let go, none sent (%d were waiting)" % queued)

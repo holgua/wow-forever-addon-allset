@@ -5,6 +5,8 @@ Run:  pip install lupa  &&  python tests/run_tests.py
       python tests/run_tests.py bags_equipment network     only these files (names from tests/areas/, or cache_tests ...)
       python tests/run_tests.py .release/AllSet            the add-on in another folder (the Release workflow's zip)
       python tests/run_tests.py --coverage                 instead of the checks: the add-on functions no test calls
+      python tests/run_tests.py --lines                    instead of the checks: the lines of code no test runs, by
+                                                           file, AllSet's and AllSet-Tests' (about 15 minutes)
       python tests/run_tests.py --all                      every file, the slow ones included (see SLOW)
       python tests/run_tests.py --shard 1/2                part 1 of 2 of the files chosen (GitHub's test jobs, see COST)
       python tests/run_tests.py --plan --shard 1/2         no tests: the files part 1 of this change needs, and lint
@@ -240,6 +242,57 @@ def coverage_lines(functions, called):
     return lines + ["Add-on functions the tests call: %d of %d" % (total_hit, total)]
 
 
+# A line of code the line hook can stop at: not blank, not only a comment, not only "end", "else", a closing bracket or a
+# local without a value, not a function's first line (the function report counts those) or a table's string field
+NOT_A_LINE = re.compile(r"^\s*(end[\s,);]*|else|\}[\s,);]*|\)[\s,);]*|\{|repeat|do|then|local [\w, ]+)\s*$")
+
+
+def code_lines(text):
+    """The line numbers of a Lua file's code, as --lines counts them (see NOT_A_LINE); long comments left out"""
+    out, in_comment = [], False
+    for n, line in enumerate(text.split("\n"), 1):
+        if in_comment:
+            if "]]" not in line:
+                continue
+            in_comment, line = False, line.split("]]", 1)[1]
+        if "--[[" in line:
+            in_comment, line = True, line.split("--[[")[0]
+        code = re.sub(r"--.*", "", line).strip()
+        if (not code or NOT_A_LINE.match(code) or re.search(r"\bfunction\b[\w.: ]*\(", code)
+                or re.match(r'^\w+ = "', code)):
+            continue
+        out.append(n)
+    return out
+
+
+def line_coverage_lines(addon_dir, called):
+    """The --lines report: for each file of AllSet and AllSet-Tests (their .toc order), the lines of code run out of
+    all, and the ones no test runs; then the totals. called holds "<source>:<line>" as the line hook records it."""
+    hit = {}
+    for k in called:
+        source, _, line = k.rpartition(":")
+        if line.isdigit() and len(source) < 300:
+            hit.setdefault(os.path.basename(source.lstrip("@")), set()).add(int(line))
+    files_ = []
+    for toc, sub in (("AllSet.toc", ""), (os.path.join("AllSet-Tests", "AllSet-Tests.toc"), "AllSet-Tests")):
+        for line in open(os.path.join(addon_dir, toc), encoding="utf-8"):
+            f = line.strip()
+            if f.endswith(".lua") and not f.startswith("#"):
+                files_.append(os.path.join(sub, f) if sub else f)
+    out, totals = [], {"": [0, 0], "AllSet-Tests": [0, 0]}
+    for f in files_:
+        lines = code_lines(open(os.path.join(addon_dir, f), encoding="utf-8").read())
+        miss = [n for n in lines if n not in hit.get(os.path.basename(f), set())]
+        t = totals["AllSet-Tests" if f.startswith("AllSet-Tests") else ""]
+        t[0], t[1] = t[0] + len(lines) - len(miss), t[1] + len(lines)
+        if miss:
+            out.append("%s: %d of %d lines run; not run: %s" % (f, len(lines) - len(miss), len(lines),
+                                                               ", ".join(str(n) for n in miss)))
+    for name, (h, n) in (("AllSet", totals[""]), ("AllSet-Tests", totals["AllSet-Tests"])):
+        out.append("Lines of %s the tests run: %d of %d (%.1f%%)" % (name, h, n, 100.0 * h / max(1, n)))
+    return out
+
+
 def check_messages(ALL_SENT):
     """Messages.lua is the one definition of every message: checked against every message every file sent"""
     from harness import World, party, LEAD, check, wire, fps_of, KEYS, PROTOCOL, WIRE_FIELDS, REPO
@@ -288,7 +341,8 @@ def main():
         run_one(*args[1:4])
         return
     verbose = any(a in ("-v", "--verbose") for a in args)
-    coverage = "--coverage" in args
+    lines_flag = "--lines" in args
+    coverage = "--coverage" in args or lines_flag
     all_flag = "--all" in args
     plan_flag = "--plan" in args
     part = parts = None
@@ -303,12 +357,12 @@ def main():
     if plan_flag:                             # GitHub's pull requests: which files this part runs, whether to lint
         print("\n".join(plan(changed_files(), part, parts)))
         return
-    args = [a for a in args if a not in ("-v", "--verbose", "--coverage", "--all")]
+    args = [a for a in args if a not in ("-v", "--verbose", "--coverage", "--lines", "--all")]
     folders = [a for a in args if os.path.isdir(a)]
     if folders:
         os.environ["ALLSET_ADDON_DIR"] = os.path.abspath(folders[0])
     if coverage:
-        os.environ["ALLSET_COVERAGE"] = "1"
+        os.environ["ALLSET_COVERAGE"] = "lines" if lines_flag else "1"
     names = [a for a in args if a not in folders]
     every = files()
     unknown = [n for n in names if n not in dict(every)]
@@ -333,7 +387,10 @@ def main():
     sys.path.insert(0, HERE)
     import harness
     if coverage:                              # a report, not a test run: the hook changes timing and garbage
-        print("\n".join(coverage_lines(addon_functions(harness.ADDON_DIR), called)))
+        if lines_flag:
+            print("\n".join(line_coverage_lines(harness.ADDON_DIR, called)))
+        else:
+            print("\n".join(coverage_lines(addon_functions(harness.ADDON_DIR), called)))
         return
     for line in dict.fromkeys(printed):       # a line every file prints (luacheck not installed) once
         print(line)

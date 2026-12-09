@@ -326,3 +326,93 @@ check(sw.g(SOLO).AllSetDetailsPanel.shown, "minimap: left-click still opens your
 mb.sc.OnEnter(mb)
 lines = tip(sw, SOLO)
 check(lines[-1] == "Right-click: the party panel", "minimap: the tooltip's last line names the right-click: %r" % lines)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Its tooltips say what its columns show (test coverage audit, 9 Dec 2026: the party panel's hovers were swept for how
+# they are drawn, never compared with the cells): the hover sweep of the self test and the visual tests
+# (Tests.MouseSweep, TooltipChecks.lua) compares each cell's tooltip with the cell and its column, as the details panel's
+# ---------------------------------------------------------------------------------------------------------------------
+pw_ = quest_world()
+pw_[0].update(record=True, window=True)     # frames placed on screen, as the visual tests do
+w = World(pw_)
+for n_ in w.clients:
+    w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w.check(LEAD); w.settle(); w.run(70)
+g = w.g(LEAD)
+P = g.PR
+P.ShowPartyPanel(); play(w, LEAD, 6)
+TS = w.tests(LEAD)
+sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
+check(sw.agreed >= 15 and len(list(sw.agreeFaults.values())) == 0,
+      "party panel tooltips: each player's readiness, AddOns, Framerate, Network, Bags, food, potions and slot tooltips "
+      "compared with the column they are in, all agree (%d compared) %r" % (sw.agreed, list(sw.agreeFaults.values())[:3]))
+# a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
+bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
+was = bcol.bags.bar.text.GetText(bcol.bags.bar.text)
+bcol.bags.bar.text.SetText(bcol.bags.bar.text, "0 / 99 free")
+sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
+faults = list(sw.agreeFaults.values())
+check(any("Bags bar tooltip: the bags add up to" in t and "the row says 0 / 99 free" in t and BORIN.split()[0] in t
+          for t in faults),
+      "party panel tooltips: a Bags bar that disagrees with its tooltip is a fault naming the player %r" % faults)
+bcol.bags.bar.text.SetText(bcol.bags.bar.text, was)
+# and a red row left out of the readiness tooltip: Borin's Framerate cell drawn red, his tooltip doesn't list it
+fps = bcol.fps.text
+fps_text, fps_col = fps.GetText(fps), list(fps.GetTextColor(fps))
+fps.SetText(fps, "9 fps"); fps.SetTextColor(fps, *list(P.GRADE_TEXT.bad.values()))
+sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
+faults = list(sw.agreeFaults.values())
+check(any("Readiness tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
+      "party panel tooltips: a red cell the readiness tooltip leaves out is a fault %r" % faults)
+fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What no test reached before the test coverage audit (9 Dec 2026): a row on its way in a bar's place, a player leaving,
+# dragging the panel, a tooltip filling again while the pointer stays
+# ---------------------------------------------------------------------------------------------------------------------
+# Borin's hello is here, his rows aren't: his Bags cell says "Checking..." where the bar goes, the bar hidden
+cw = World(party())
+for n_ in cw.clients:
+    cw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+cw.run(1); cw.suspend(BORIN)
+cg = cw.g(LEAD)
+cg.PR.ShowPartyPanel(); play(cw, LEAD, 3)
+bcol = next(c for c in cg.AllSetPartyPanel.columns.values() if c.guid == cw.guid(BORIN))
+check(bcol.content and bcol.bags.shown and not bcol.bags.bar.shown and bcol.bags.text.GetText(bcol.bags.text) == "Checking...",
+      "rows on their way: Borin's Bags cell says \"Checking...\" in the bar's place, no bar: %r"
+      % (bcol.bags.text and bcol.bags.text.GetText(bcol.bags.text)))
+cw.resume(BORIN); play(cw, LEAD, 5)
+check(bcol.bags.bar.shown and not bcol.bags.text.shown and "free" in bcol.bags.bar.text.GetText(bcol.bags.bar.text),
+      "rows on their way: once here, the bar in its place and the words gone")
+
+# A player leaves: the panel is one column narrower, the last column's cells all hidden, none of them hoverable
+ncol = len([c for c in snap(cw, LEAD)])
+cw.members.pop(3); roster_update(cw); play(cw, LEAD, 2)
+cols = list(cg.AllSetPartyPanel.columns.values())
+left_ = cols[4]
+check(len(snap(cw, LEAD)) == ncol - 1 == 4 and left_.guid is None and not left_.head.name.shown and not left_.bags.shown
+      and not left_.doll.shown and not any(c.shown for c in left_.food.values()),
+      "a player leaves: 4 columns, the fifth's cells hidden: %r" % [c["name"] for c in snap(cw, LEAD)])
+check(DAX not in [c["name"] for c in snap(cw, LEAD)], "a player leaves: Dax's column is gone, the others close up")
+
+# Dragged: its place is saved (whole pixels) and it opens there again
+pf = cg.AllSetPartyPanel
+pf.left, pf.top = 300.4, 700.6
+pf.sc.OnDragStart(pf); pf.sc.OnDragStop(pf)
+check(saved(cg, "partyPanelPos").x == 300 and saved(cg, "partyPanelPos").y == 701, "drag: the party panel's place is saved")
+cg.PR.HidePartyPanel(); cg.PR.ShowPartyPanel()
+check((pf.point, pf.x, pf.y) == ("TOPLEFT", 300, 701), "drag: it opens where it was left")
+
+# The pointer stays on Borin's Bags bar while his bags change: the tooltip fills again with the new numbers
+bags = bcol.bags
+bags.sc.OnEnter(bags)
+before = tip(cw, LEAD)
+gb_ = cw.g(BORIN)
+gb_.BAGS[0].free = gb_.BAGS[0].free - 3; cw.fire(BORIN, "BAG_UPDATE_DELAYED")
+play(cw, LEAD, 4)
+after = tip(cw, LEAD)
+free_ = gb_.BAGS[0].free
+check(cg.GameTooltip.IsShown(cg.GameTooltip) and any(l.startswith("Backpack") and "%d / " % (free_ + 3) in l for l in before)
+      and any(l.startswith("Backpack") and "%d / " % free_ in l for l in after),
+      "hover: the tooltip of a cell under the pointer fills again when its row changes %r -> %r" % (before[:3], after[:3]))
+bags.sc.OnLeave(bags)

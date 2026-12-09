@@ -176,6 +176,12 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
       "trainer: spells came in after the visit: \"3, 2 new\" in red, the words say it, not the colour alone "
       "(Holger's pick A, 6 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
+# Red means not ready (test coverage audit, 9 Dec 2026: no test reached the rule's own result): the spells-to-learn
+# rule breaks with the count the row says, and she is Not ready
+v48 = g48.PR.Violation(C, "spells-to-learn")
+check(v48 is not None and v48.new == 2 and w48.look(LEAD, C48) == "notready",
+      "trainer: spells new since the visit break the spells-to-learn rule, 2 new, and she is Not ready: %r"
+      % (v48 and v48.new))
 # An AllSet from before 6 Dec 2026 sends no count of the new spells: the words still say it
 g48.PR.PutRow(C, "trainer", "3_18_20", g48.PR.DecodeTrainer("3_18_20"), None, "network")
 g48.PR.ShowDetailsPanel(C)

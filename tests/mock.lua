@@ -770,7 +770,7 @@ date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or
 -- SHOT_FAILS: how many of the next ones fail (SCREENSHOT_FAILED)
 SHOTS, SHOT_FAILS, SHOT_TIMES = {}, 0, {}      -- SHOT_TIMES: when each Screenshot() was called
 local SHOWN_AT_SHOT = { "AllSetDetailsPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
-                        "AllSetDebugPanel", "CharacterFrame", "GameTooltip" }
+                        "AllSetPartyPanel", "CharacterFrame", "GameTooltip" }
 function Screenshot()
     SHOT_TIMES[#SHOT_TIMES + 1] = NOW
     C_Timer.After(0.2, function()

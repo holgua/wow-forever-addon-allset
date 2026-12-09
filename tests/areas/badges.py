@@ -122,6 +122,11 @@ w.run(28 * 60 + 5)
 check(badge(w, LEAD, "Borin Stonehand") == "installed", "Borin went offline: still green, he has AllSet")
 lines = tip(w, LEAD, "Borin Stonehand")
 check(lines == ["Borin Stonehand", "Offline for 28 min"], "tooltip: offline for how long: %r" % lines)
+# an hour and more: hours and minutes (test coverage audit, 9 Dec 2026: never reached before)
+w.run(37 * 60)
+lines = tip(w, LEAD, "Borin Stonehand")
+check(lines == ["Borin Stonehand", "Offline for 1 h 5 min"], "tooltip: offline for over an hour, in hours and minutes: %r"
+      % lines)
 
 # 6. Combat: the badges stay, nothing of them can be clicked
 w6 = World(party())
