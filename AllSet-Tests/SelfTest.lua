@@ -912,7 +912,7 @@ Step({ name = "Party panel",
         local f = Windows.partyPanel
         CheckFrame("Party panel", f)
         local n = 0
-        for _, col in ipairs(f.columns) do if col.guid and col.head.name:IsShown() then n = n + 1 end end
+        for _, col in ipairs(f.columns) do if col.guid and col.hd.name:IsShown() then n = n + 1 end end
         local want = 0
         for _ in Players.EachPlayer() do want = want + 1 end
         want = math.min(want, 5)
@@ -937,7 +937,7 @@ Step({ name = "Party panel",
         -- the columns in the order of the party frames (their Edit Mode Sort By), as the game says it this run
         local last, inOrder, known = -1, true, 0
         for _, col in ipairs(f.columns) do
-            local at = col.guid and col.head.name:IsShown() and Players.Get(col.guid, "game.frameOrder")
+            local at = col.guid and col.hd.name:IsShown() and Players.Get(col.guid, "game.frameOrder")
             if at then
                 known = known + 1
                 inOrder = inOrder and at > last

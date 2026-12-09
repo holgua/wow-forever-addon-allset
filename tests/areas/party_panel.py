@@ -16,10 +16,11 @@ SNAP = """function()
     local function A(c) return c.shown and (rawget(c, "alpha") or 1) or nil end
     for i = 1, #f.columns do
         local col = f.columns[i]
-        if col.guid and col.head.name.shown then
-            local c = { guid = col.guid, name = col.head.name.text:GetText(), level = col.head.level.text:GetText(),
-                        zone = col.head.zone.shown and col.head.zone.text:GetText() or nil,
-                        state = col.head.state.text:GetText(), content = col.content and true or false,
+        if col.guid and col.hd.name.shown then
+            local c = { guid = col.guid, name = col.hd.name:GetText(), level = col.hd.level:GetText(),
+                        zone = col.hd.zone.shown and col.hd.zone:GetText() or nil,
+                        state = col.hd.phrase.shown and col.hd.phrase:GetText() or "", content = col.content and true or false,
+                        head = col.hd.Drawn(),
                         addons = A(col.addons), bags = A(col.bags), condition = A(col.condition),
                         bagsText = col.bags.shown and col.rows.Bags and col.rows.Bags.text or nil,
                         quests = {}, glow = {}, alpha = {}, status = col.status.turnedIn.shown
@@ -183,8 +184,8 @@ s = snap(w, LEAD)
 check([c["guid"] for c in s] == [A, B, C, D, E] == list(P.FrameOrder().values()),
       "party panel: one column per player, in the order of the game's party frames: %r" % [c["name"] for c in s])
 check([c["name"] for c in s] == [LEAD, BORIN, CIRA, DAX, ELI], "party panel: each column's name in its header")
-check(s[0]["level"].startswith("Level 21") and s[0]["zone"] == "Westfall" and s[0]["content"],
-      "party panel: the header's level and zone lines: %r %r" % (s[0]["level"], s[0]["zone"]))
+check(s[0]["level"] == "21" and s[0]["zone"] == "Westfall" and s[0]["content"],
+      "party panel: the header's level on the portrait and its zone line: %r %r" % (s[0]["level"], s[0]["zone"]))
 check(s[3]["state"] == "No AllSet" and not s[3]["content"] and s[3]["addons"] is None and s[3]["bags"] is None,
       "party panel: a player without AllSet says it once in the header, the column below is empty: %r" % s[3]["state"])
 check(s[4]["state"].startswith("Offline") and s[4]["zone"] is None and not s[4]["content"],
@@ -466,7 +467,7 @@ check(bcol.bags.bar.shown and not bcol.bags.text.shown and "free" in bcol.bags.b
 ncol = len([c for c in snap(cw, LEAD)])
 left_ = next(c for c in cg.AllSetPartyPanel.columns.values() if c.guid == cw.members[3]["guid"])
 cw.members.pop(3); roster_update(cw); play(cw, LEAD, 2)
-check(len(snap(cw, LEAD)) == ncol - 1 == 4 and left_.guid is None and not left_.head.name.shown and not left_.bags.shown
+check(len(snap(cw, LEAD)) == ncol - 1 == 4 and left_.guid is None and not left_.hd.frame.shown and not left_.bags.shown
       and not left_.doll.shown and not any(c.shown for c in left_.food.values())
       and left_ not in list(cg.AllSetPartyPanel.columns.values()),
       "a player leaves: 4 columns, the leaver's column released, its cells hidden: %r"
@@ -633,14 +634,15 @@ frames(1.5, lambda: None, lambda: MP.MotionIdle())
 check(MP.MotionIdle() and (mg.rawget(bar.text, "alpha") or 1) == 1 and bar.text.GetText(bar.text) == bc.rows.Bags.text,
       "motion: the count lands: the bar's own words shown again, nothing left moving")
 
-# Borin levels up: the level line carries the class colour as a colour code, which Motion doesn't take apart: it snaps
-# to "Level 21 Warrior" (Motion.lua: a text with colour codes snaps)
-lvl = bc.head.level.text
-lkey = bc.kc["level"]
+# Borin levels up: the level on his portrait's rim counts to 21 (Counter, like every number; header A, 9 Dec 2026)
+lvl = bc.hd.level
+lkey = bc.kc["head "] + "level"
 mw.members[1]["level"] = 21; mw.sync_roster(frames=False)
-frames(3, lambda: None, lambda: lvl.GetText(lvl).startswith("Level 21"))
-check(lvl.GetText(lvl).startswith("Level 21") and M.Channel(MF, lkey, "text") is None,
-      "motion: a level-up's header line (a class colour code in it) snaps: %r" % lvl.GetText(lvl))
+frames(3, lambda: None, lambda: M.Channel(MF, lkey, "text") is not None)
+check(M.Channel(MF, lkey, "text") is not None and M.Channel(MF, lkey, "text").mode == "count",
+      "motion: a level-up's level counts (Counter)")
+frames(2, lambda: None, lambda: M.Channel(MF, lkey, "text") is None)
+check(lvl.GetText(lvl) == "21", "motion: the level lands on 21: %r" % lvl.GetText(lvl))
 
 # Cira turns in quest 65: its line (keyed by quest ID) flies from Ready to turn in to Recently turned in, frame by frame
 # toward its new place, the chains drawn on every frame from where the lines are; the gold light still on it
@@ -664,10 +666,10 @@ check(q65.glow.shown, "motion: the moved quest's gold light stays (Holger: the e
 
 # Borin goes offline: "Offline for 0 min" snaps (offline minutes count up every minute)
 mw.members[1]["online"] = False; roster_update(mw)
-frames(3, lambda: None, lambda: (bc.head.state.text.GetText(bc.head.state.text) or "").startswith("Offline"))
-check((bc.head.state.text.GetText(bc.head.state.text) or "").startswith("Offline")
-      and M.Channel(MF, bc.kc["state"], "text") is None,
-      "motion: \"Offline for 0 min\" snaps, no flip: %r" % bc.head.state.text.GetText(bc.head.state.text))
+frames(3, lambda: None, lambda: (bc.hd.phrase.GetText(bc.hd.phrase) or "").startswith("Offline"))
+check((bc.hd.phrase.GetText(bc.hd.phrase) or "").startswith("Offline")
+      and M.Channel(MF, bc.kc["head "] + "phrase", "text") is None,
+      "motion: \"Offline for 0 min\" snaps, no flip: %r" % bc.hd.phrase.GetText(bc.hd.phrase))
 mw.members[1]["online"] = True; roster_update(mw)
 play(mw, LEAD, 4)
 

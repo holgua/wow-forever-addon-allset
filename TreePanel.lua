@@ -172,7 +172,6 @@ end
 local PAD = 12
 local COL_GAP = 16
 local CAT_H = 24                             -- the smallest height of a header plate
-local WINDOW_TOP = 24                        -- the height of the title bar of the game's windows (ButtonFrameTemplate)
 
 -- A new panel. o:
 --   frameName     the global name of the frame ("AllSetDetailsPanel")
@@ -258,10 +257,9 @@ function PR.NewTreePanel(o)
     end
 
     local INNER = COL_W
-    -- The character window's header: the player's round portrait over the top left corner, the name centred in gold,
-    -- the model's sub1, sub2 and sub3 lines below it (sub3 only when the model has one), in the game's own window
-    -- (ButtonFrameTemplate) when it has it
-    f.title = Text(f, "GameFontNormalLarge", INNER - 24)
+    -- The character window's portrait over the top left corner (the template's, or a round one in a gold ring); header
+    -- A (Header.lua) beside it: the level on its rim, the envelope on its edge, the name, the class and readiness
+    -- phrase, the zone and the Hearthstone, the experience bar along the header's bottom edge
     local PORTRAIT, PORTRAIT_OUT, BOTTOM = 64, 12, PAD
     do
         local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -283,27 +281,12 @@ function PR.NewTreePanel(o)
             f.ring:SetColorTexture(0.62, 0.52, 0.30)
             f.portrait = Round("ARTWORK", PORTRAIT - 6, 2)
         end
-        f.title:SetJustifyH("CENTER")
-        local MID_W = WIDTH - 2 * (PORTRAIT - PORTRAIT_OUT + 4)   -- centred, clear of the portrait on both sides
-        f.title:SetWidth(MID_W)
-        f.sub1 = Text(f, "GameFontHighlight", MID_W, "CENTER")
-        if window then                          -- the name in the title bar, the two lines below it
-            -- on a layer above the template's frame, whose title bar art covers the window's own text (found in game)
-            f.titleLayer = CreateFrame("Frame", nil, f)
-            f.titleLayer:SetAllPoints()
-            f.titleLayer:SetFrameLevel(f:GetFrameLevel() + 20)
-            f.title:SetParent(f.titleLayer)
-            f.title:SetFontObject(GameFontNormal)
-            f.title:SetPoint("TOP", f, "TOP", 0, -5)
-            f.sub1:SetPoint("TOP", f, "TOP", 0, -WINDOW_TOP - 6)
-        else
-            f.title:SetPoint("TOP", f, "TOP", 0, -PAD - 2)
-            f.sub1:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
-        end
-        f.sub2 = Text(f, "GameFontDisable", MID_W, "CENTER")
-        f.sub2:SetPoint("TOP", f.sub1, "BOTTOM", 0, -2)
-        f.sub3 = Text(f, "GameFontDisable", MID_W, "CENTER")
-        f.sub3:SetPoint("TOP", f.sub2, "BOTTOM", 0, -2)
+        -- the header's widgets on a layer above the template's frame, whose title bar art covers the window's own text
+        -- (found in game)
+        f.titleLayer = CreateFrame("Frame", nil, f)
+        f.titleLayer:SetPoint("TOPLEFT", f, "TOPLEFT", -PORTRAIT_OUT, PORTRAIT_OUT)
+        f.titleLayer:SetSize(WIDTH, 100)
+        f.titleLayer:SetFrameLevel(f:GetFrameLevel() + 20)
     end
 
     -- The tree sits below the header, the window as tall as the tree, no scroll bar (Holger, 3 Dec 2026)
@@ -440,6 +423,9 @@ function PR.NewTreePanel(o)
             local text = f.sub3:GetText() or ""
             ctx.row = { key = "", text = PR.PlainText(text), color = PR.TextColor(text, f.sub3:GetTextColor()) }
             ctx.name = "Readiness"
+        elseif self.headName then              -- the envelope, the experience bar, the Hearthstone: the header as drawn
+            ctx.head = f.head.Drawn()
+            ctx.name = self.headName
         elseif self.line then
             ctx.row = DrawnRow(self.line)
         elseif self.barFill ~= nil then        -- a paper doll slot: its bar, as drawn
@@ -486,22 +472,19 @@ function PR.NewTreePanel(o)
         return l.keyHover
     end
 
-    -- The header's third line takes the mouse when the model gives it a tooltip (m.sub3Tip: the readiness phrase's,
-    -- Holger, 6 Dec 2026): an invisible frame over the words alone. Its tooltip goes above the whole window, clear of the
+    -- Header A (Header.lua). Its hovers: the readiness phrase (m.phraseTip: the readiness phrase's, Holger, 6 Dec 2026),
+    -- the envelope, the experience bar, the Hearthstone. The readiness tooltip goes above the whole window, clear of the
     -- portrait; beside it (the bag window's side) when the screen has no room above. Never over the header: the game's
     -- tooltip is see-through, and the name, level and location showed through it (Holger's screenshot, 7 Dec 2026).
-    f.sub3Hover = CreateFrame("Frame", nil, f)
-    f.sub3Hover:EnableMouse(true)
-    f.sub3Hover:SetFrameLevel(f:GetFrameLevel() + 21)       -- above the template's title layer
     local PORTRAIT_OVER = 8                                  -- the portrait's ring above the window's top edge
-    function f.sub3Hover.place(T)
+    local function PlaceAbove(self, T)
         T:ClearAllPoints()
         local left, bottom, width, height = f:GetRect()
         local screenH = UIParent:GetHeight()
         local h = T:GetHeight() or 0
         if not (bottom and height and screenH) or screenH - (bottom + height) >= h + PORTRAIT_OVER then
             T:SetPoint("BOTTOM", f, "TOP", 0, PORTRAIT_OVER)
-            f.sub3Hover.placed = "above"
+            self.placed = "above"
             return
         end
         local screenW, tipW = UIParent:GetWidth(), T:GetWidth() or 0
@@ -509,16 +492,31 @@ function PR.NewTreePanel(o)
             local right, before = screenW - (left + width + (f.tabsW or 0) + 4), left - 4
             if right < tipW and before > right then
                 T:SetPoint("TOPRIGHT", f, "TOPLEFT", -4, 0)
-                f.sub3Hover.placed = "left"
+                self.placed = "left"
                 return
             end
         end
         T:SetPoint("TOPLEFT", f, "TOPRIGHT", (f.tabsW or 0) + 4, 0)
-        f.sub3Hover.placed = "right"
+        self.placed = "right"
     end
-    f.sub3Hover.allsetPanel = f
-    f.sub3Hover:Hide()
-    PR.Mouse(f.sub3Hover, RowSpec(function() return f.sub3:GetText(), "" end))
+    local function HeadHover(name)
+        local h = CreateFrame("Frame", nil, f.titleLayer)
+        h:EnableMouse(true)
+        h:SetFrameLevel(f.titleLayer:GetFrameLevel() + 1)       -- above the template's title layer
+        h.allsetPanel = f
+        h.place = function(T) PlaceAbove(h, T) end
+        h:Hide()
+        if name == "Readiness" then                             -- named by its phrase
+            PR.Mouse(h, RowSpec(function() return f.sub3:GetText(), "" end))
+        else
+            h.headName = name
+            PR.Mouse(h, RowSpec(function() return name, "" end))
+        end
+        return h
+    end
+    f.head = PR.NewHeader(f.titleLayer, "large", HeadHover, f.portrait)
+    f.title, f.sub1, f.sub2, f.sub3, f.sub3Hover = f.head.name, f.head.class, f.head.zone, f.head.phrase,
+                                                   f.head.phraseHover
 
     -- The equipment slots as the game's character window places them and draws them (Holger, 3 Dec 2026: the game's
     -- own slot frames), around the class crest: left, right, then the weapons centred below. The sizes are the game's
@@ -1087,13 +1085,15 @@ function PR.NewTreePanel(o)
         for _, list in pairs(lineLists) do list:End() end
 
         -- As few columns as fit the screen's height, at most as many as fit its width
-        local headH
-        local sub3H = f.model and f.model.sub3 and (2 + H(f.sub3)) or 0
-        if window then
-            headH = math.max(66, WINDOW_TOP + 6 + H(f.sub1) + 2 + H(f.sub2) + sub3H + 14)
-        else
-            headH = math.max(PORTRAIT - PORTRAIT_OUT + 6, PAD + 2 + H(f.title) + 3 + H(f.sub1) + 2 + H(f.sub2) + sub3H + 10)
+        -- The header (Header.lua) at the width it had, then again at the width the columns take
+        local function DrawHead(contentW)
+            local hd = f.model and f.model.head
+            if not hd then return 66 end
+            hd.top, hd.barX, hd.barW = PORTRAIT_OUT + 6, PAD + PORTRAIT_OUT, contentW
+            local hh = f.head.Draw(hd, nil, "", contentW + 2 * PAD + PORTRAIT_OUT - 28)   -- clear of the close button
+            return math.max(66, hh - PORTRAIT_OUT + 8)
         end
+        local headH = DrawHead(f.contentW or COL_W)
         local screenH, screenW = UIParent:GetHeight() or 0, UIParent:GetWidth() or 0
         local maxH = screenH > 300 and (screenH - 40) or 800
         local room = maxH - headH - BOTTOM
@@ -1124,7 +1124,8 @@ function PR.NewTreePanel(o)
         f.content:SetWidth(contentW)
         f.content:SetHeight(tallest)
         f:SetWidth(contentW + 2 * PAD)
-        f.title:SetWidth(contentW + 2 * PAD - 2 * (PORTRAIT - PORTRAIT_OUT + 4))
+        f.contentW = contentW
+        headH = DrawHead(contentW)
         f.height = headH + tallest + BOTTOM
         f:SetHeight(f.height)
         f.scroll:ClearAllPoints()
@@ -1267,22 +1268,6 @@ function PR.NewTreePanel(o)
         f.model = m
         f.redraws = (f.redraws or 0) + 1
         do
-            f.title:SetText(m.name)
-            f.title:SetTextColor(1, 0.82, 0)
-            f.sub1:SetText(m.sub1 or "")
-            f.sub2:SetText(m.sub2 or "")
-            f.sub3:SetText(m.sub3 or "")
-            local h = f.sub3Hover
-            h.tip = m.sub3 and m.sub3Tip or nil
-            if h.tip ~= nil then
-                local w = f.sub3:GetStringWidth() or 0
-                h:ClearAllPoints()
-                h:SetPoint("TOP", f.sub3, "TOP", 0, 0)
-                h:SetSize(math.min(w, f.sub3:GetWidth() or w), math.max(H(f.sub3), 1))
-                h:Show()
-            else
-                h:Hide()
-            end
             -- The face only when the player changes (the game draws it), the class icon when there is no unit
             if f.portraitFor ~= f.guid then
                 f.portraitFor = f.guid

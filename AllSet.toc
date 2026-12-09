@@ -52,6 +52,7 @@ Minimap.lua
 CharacterButton.lua
 CharacterTab.lua
 TreePanel.lua
+Header.lua
 Changelog.lua
 ChangelogWindow.lua
 DetailsPanel.lua

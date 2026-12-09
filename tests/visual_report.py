@@ -185,7 +185,9 @@ class Canvas:
         if color is not None and not tex and not atlas:
             ca = color[3] if len(color) > 3 and color[3] is not None else 1
             fill = rgb(color) + (round(255 * float(ca)),)
-            if n.get("rotation"):                   # turned a quarter: a diamond (the changelog's)
+            if n.get("masked"):                     # a colour cut round (header A's level disc)
+                self.layer(lambda d: d.ellipse(b, fill=fill), a)
+            elif n.get("rotation"):                   # turned a quarter: a diamond (the changelog's)
                 cx, cy, r = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) * 0.7
                 self.layer(lambda d: d.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=fill), a)
             else:
@@ -249,6 +251,18 @@ class Canvas:
                 self.img.alpha_composite(lay)
             else:
                 self.layer(icon, a)
+        elif "waypoint-mappin" in low:             # header A's map pin: a gold drop
+            def pin(d):
+                cx, w = (b[0] + b[2]) / 2, (b[2] - b[0])
+                d.ellipse([cx - w * 0.4, b[1], cx + w * 0.4, b[1] + w * 0.8], fill=(230, 180, 60))
+                d.polygon([(cx - w * 0.3, b[1] + w * 0.6), (cx + w * 0.3, b[1] + w * 0.6), (cx, b[3])], fill=(230, 180, 60))
+                d.ellipse([cx - w * 0.15, b[1] + w * 0.25, cx + w * 0.15, b[1] + w * 0.55], fill=(40, 30, 20))
+            self.layer(pin, a)
+        elif "tracking\\mailbox" in low or "minimap-mail" in low:   # the envelope
+            def env(d):
+                d.rectangle(b, fill=(235, 225, 190), outline=(120, 100, 60), width=S)
+                d.line([b[0], b[1], (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2], b[1]], fill=(120, 100, 60), width=S)
+            self.layer(env, a)
         elif "questionmark" in low:
             self.layer(lambda d: (d.rectangle(b, fill=(40, 40, 40)), d.text(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), "?",
                                   fill=WHITE, font=font(14 * S), anchor="mm")), a)

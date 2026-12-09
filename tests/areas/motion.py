@@ -257,8 +257,11 @@ to("px", 37.3, "layout")
 per = 900 / 768
 pix = frames(70.64, 1 / 60, "px")
 tick(71)
-check_all("motion B: a pixel kind moves on whole screen pixels and lands exactly on its target",
-          pixels=all(abs(v * per - round(v * per)) < 1e-6 for v in pix), target=g.VALS["px"] == 37.3)
+# (never past the target: a target off the pixel grid is drawn as it is where the nearest pixel would pass it; the
+# party panel's quest lines went 0.2 px past theirs, 9 Dec 2026)
+check_all("motion B: a pixel kind moves on whole screen pixels, never past its target, and lands exactly on it",
+          pixels=all(abs(v * per - round(v * per)) < 1e-6 or v == 37.3 for v in pix),
+          never_past=all(v <= 37.3 for v in pix), target=g.VALS["px"] == 37.3)
 
 # ---------------------------------------------------------------------------
 # C. Clock and driver (unit)

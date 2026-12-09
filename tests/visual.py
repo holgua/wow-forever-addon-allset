@@ -56,6 +56,11 @@ def run(ns):
     p[0].update(record=True, window=True, slot_frames="forever")   # Forever's slot buttons
     p[0]["spells"] = [198, 199, 9116]       # a Paladin's maces and Shield: 2 of 7 weapons
     p[1]["spells"] = [201, 198, 202, 1180, 264, 9116]   # Borin: 5 of a Warrior's 14 weapons, and Shield
+    # Header A (9 Dec 2026): Arin rested with unread mail; Borin's Hearthstone cooling down and his inbox full; Cira's
+    # Hearthstone in Darnassus
+    p[0].update(xp=(21800, 25000, 1600), new_mail=True)
+    p[1].update(xp=(16000, 24000, 0), inbox=(100, 112))
+    p[2].update(xp=(3000, 18000, 0), bind="Darnassus")
     p[0]["required"] = None     # the required add-ons AllSet ships with, Pawn and Questie: green for Borin, missing for Cira
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10), 5: dict(total=6, free=4, **{"class": 1, "sub": 11})}
     p[0]["contents"] = {0: {1: [3220, 51], 2: [4542, 10], 3: [929, 2], 4: [2455, 7], 5: [3385, 6]}}
@@ -137,6 +142,12 @@ def run(ns):
             { name = "Thorns", rank = "Rank 3", level = 24, cost = 3000 } } } })""")
     settle(w, [LEAD, "Borin Stonehand", "Cira Moonwhisper"])
     w.run(150)          # framerate and latency samples over 2.5 min, and the hellos that bring them
+    # Borin used his Hearthstone 37 min ago (23 min left) and opened his full mailbox
+    gb_ = w.g("Borin Stonehand")
+    gb_.HEARTH_CD = w.clients["Borin Stonehand"].table_from([w.now - 37 * 60 + 30, 3600])
+    w.fire("Borin Stonehand", "BAG_UPDATE_COOLDOWN")
+    w.fire("Borin Stonehand", "MAIL_INBOX_UPDATE")
+    w.run(4)
     g = w.g(LEAD)
     c = w.clients[LEAD]
 

@@ -932,7 +932,13 @@ local function Step(c, now)
         if k.every then c.apply(c.ctx, c.p1); c.waiting = true else Land(c) end
         return
     end
-    c.apply(c.ctx, k.pixel and Pixel(v) or v)
+    if k.pixel then
+        -- on whole pixels, but never past the target: a target off the pixel grid would be passed by part of a pixel
+        local p = Pixel(v)
+        if (p - c.p1) * (v - c.p1) <= 0 then p = c.p1 end
+        v = p
+    end
+    c.apply(c.ctx, v)
 end
 
 Tick = function()
