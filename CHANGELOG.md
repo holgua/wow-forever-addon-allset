@@ -1,5 +1,13 @@
 # AllSet
 
+## 259-alpha
+
+- **Both panels open over each other.** The details panel and the party panel no longer cut through each other: the one you opened or clicked last is whole in front, and a click anywhere on the other brings it forward.
+
+## 258-alpha
+
+- **Nothing left blank in the party panel.** A quest section with no quest says "None", and Others says "None needed" for a player with no class reagent or pet food, in grey, dimmed with what's fine.
+
 ## 257-alpha
 
 - **The details panel header shows the name again.** The name sits centred in the window's title bar, and the level on the portrait and the mail envelope show again (the window's frame hid them). The experience bar has a mark every 10% and keeps clear of the box below.

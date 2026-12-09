@@ -915,3 +915,62 @@ check(bar.text.GetText(bar.text) != was_ and M.starts == starts and MP.MotionIdl
       "motion off: a change snaps, nothing starts (%d started): %r -> %r" % (M.starts - starts, was_,
                                                                           bar.text.GetText(bar.text)))
 MP.SetSetting("motion", True)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): one whole panel in
+# front (DIALOG, every layer of it), the other behind (HIGH); opening one or a press anywhere on it brings it to the
+# front; a window opened from a panel goes with it (Mouse.lua, PR.ToFront)
+# ---------------------------------------------------------------------------------------------------------------------
+zw = World(quest_world())
+for n_ in zw.clients:
+    zw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+zw.check(LEAD); zw.settle(); zw.run(10)
+zg = zw.g(LEAD)
+ZP, ZD = zg.AllSetPartyPanel, zg.AllSetDetailsPanel
+
+
+def strata():
+    # each panel's own and its deepest layers' (the title layer, the party panel's cells), as the game takes them
+    return (ZD.GetFrameStrata(ZD), ZD.titleLayer.GetFrameStrata(ZD.titleLayer),
+            ZP.GetFrameStrata(ZP), ZP.cellLayer.GetFrameStrata(ZP.cellLayer))
+
+
+check(strata() == ("DIALOG",) * 4, "panels: a panel alone is on DIALOG, as before: %r" % (strata(),))
+zg.PR.ShowOwnDetailsPanel()
+zg.PR.ShowPartyPanel()
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
+      "panels: the party panel opened last is in front, every layer of it; the details panel behind: %r" % (strata(),))
+zg.PR.ShowOwnDetailsPanel()
+check(strata() == ("DIALOG", "DIALOG", "HIGH", "HIGH"),
+      "panels: the details panel opened again comes to the front: %r" % (strata(),))
+# a press on the party panel's close button (a child that takes the press itself) brings the party panel forward
+zg.MOUSE_OVER = ZP.close
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
+      "panels: a press anywhere on the panel behind brings it to the front: %r" % (strata(),))
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press on the panel in front changes nothing")
+zg.MOUSE_OVER = None
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press beside both changes nothing")
+# a hidden panel under the pointer doesn't come forward
+zg.PR.HideDetailsPanel()
+zg.MOUSE_OVER = ZD.titleLayer
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(ZP.GetFrameStrata(ZP) == "DIALOG", "panels: a closed panel under the pointer stays behind")
+# the bag window goes with the panel it was opened from
+zg.PR.ShowOwnDetailsPanel()
+BW = zg.AllSetBagWindow
+zg.PR.ToggleBagWindow("", ZP, zw.guid(LEAD))
+check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
+      "panels: opening the party panel's bag window brings the party panel and it to the front: %r"
+      % ((BW.GetFrameStrata(BW), ZP.GetFrameStrata(ZP), ZD.GetFrameStrata(ZD)),))
+zg.MOUSE_OVER = ZD.titleLayer
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(BW.GetFrameStrata(BW) == "HIGH" and ZD.GetFrameStrata(ZD) == "DIALOG",
+      "panels: a press on the details panel sends the party panel's bag window behind with it")
+zg.MOUSE_OVER = BW
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
+      "panels: a press on the bag window brings it and the panel it was opened from to the front")
+zg.MOUSE_OVER = None
