@@ -238,6 +238,22 @@ end
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many; below
 -- level 10 "None before level 10" in white
 local BELOW_TALENTS = "None before level " .. PR.TALENT_LEVEL
+-- The party panel's short words (Holger's pick A, 9 Dec 2026): its System and Talents cells are 50 wide and its
+-- consumable and equipment bars 62, about ten letters, and the words above wrapped onto two or three lines there,
+-- pushing the row down for the whole party. There it shows these, in grey, and the cell's hover says the row's key and
+-- the details panel's words, which stay as they are. "Not yet" as the Others row says it. No locals: the file is at
+-- Lua's 200.
+PR.SHORT_TEXT = { [BELOW_TALENTS] = "Not yet", [NO_VISIT] = "No visit", ["Not measured yet"] = "Not yet",
+                  [ROW_STATUS.older] = "Unknown", [ROW_STATUS.newer] = "Unknown", [NOT_GIVEN] = "Unknown" }
+-- The short words for text, nil for words that fit; "7, new spells" (an AllSet that doesn't send how many) is "7, new"
+function PR.ShortText(text)
+    if not text then return nil end
+    local s = PR.SHORT_TEXT[text]
+    if s or not text:find(", new spells", 1, true) then return s end
+    s = text:gsub(", new spells$", ", new")
+    PR.SHORT_TEXT[text] = s                     -- made once per count
+    return s
+end
 local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
@@ -294,17 +310,22 @@ local function Fit(guid, it)
     if PR.FoodItemFit then return PR.FoodItemFit(guid, it) end
     return nil, nil
 end
-local function Supply(rows, key, n, tip, color)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, SUPPLY_FULL), SUPPLY_FULL, color), tip)
+-- "0 left" with no grade (below level 10, PR.POTIONS_FROM): the track in EMPTY_GREY, as a red "0 left" shows its
+-- track in a dark red (Holger, 9 Dec 2026: the gun metal's dark shade was too dark to see, a rogue's bars read as
+-- missing; a red one works for a player who needs them)
+local EMPTY_GREY = { 0.3, 0.32, 0.35 }
+local function SupplyBar(rows, key, n, full, tip, color)
+    local e = Bar(rows, key, Text("left", "%d left", n), math.min(n, full), full, color)
+    if n <= 0 and color == NEUTRAL then pool.EmptyTrack(e, EMPTY_GREY) end
+    pool.KeyTip(e, tip)
 end
+local function Supply(rows, key, n, tip, color) SupplyBar(rows, key, n, SUPPLY_FULL, tip, color) end
 
 -- Health and mana potions (Holger, 3 Dec 2026): filled by what is left up to POTIONS_FULL (full at 5 or more), "2 left";
 -- red at none, yellow at 1 or 2, green from 3 (the "potions" grade). Fewer than food: a potion is drunk at most once
 -- every 2 minutes. Below PR.POTIONS_FROM (level 10) grey: no grade (Holger, 7 Dec 2026).
 local POTIONS_FULL = PR.GradeFull("potions")
-local function Potions(rows, key, n, tip, color)
-    pool.KeyTip(Bar(rows, key, Text("left", "%d left", n), math.min(n, POTIONS_FULL), POTIONS_FULL, color), tip)
-end
+local function Potions(rows, key, n, tip, color) SupplyBar(rows, key, n, POTIONS_FULL, tip, color) end
 
 -- What each bar's tooltip shows (Holger, 3 Dec 2026): the row it lists (fetched only while the mouse is on the bar),
 -- which part of it, and its colour scale. Made once.

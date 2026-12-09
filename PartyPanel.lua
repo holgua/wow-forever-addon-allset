@@ -30,6 +30,14 @@ local _, ns = ...
 local PR = ns.PR
 
 local PAD, TOP = 12, 30                  -- the window's edge to the body; the title bar
+-- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
+-- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (TITLE_H) to
+-- the inset's top, as far below the header as the header is below the title bar (HEAD_BELOW), and System starts
+-- INSET_IN inside the inset
+local TITLE_H = 21
+local HEAD_BELOW = TOP - TITLE_H
+local INSET_IN = 5
+local CHECK = 18                         -- the "Dim what's fine" box, centred on the bright ground
 local KEY_X, KEY_W = 10, 110             -- the keys
 local COL0, COL_W, CELL_W = 120, 175, 165  -- where the first column starts, a column's width, what a cell may use
 local COL_IN = 5                         -- a cell's left edge inside its column
@@ -86,10 +94,12 @@ else
 end
 PR.MouseListed(f.close, { does = "closes", name = function() return "the close button" end })
 
--- The title, "Party", on a layer above the template's title bar art (TreePanel.lua: it covered the window's own text)
+-- The title, "Party", on a layer above the template's title bar art: the game draws its border (NineSlice) at a frame
+-- level of its own, far above the window's, so the layer goes above that (until 9 Dec 2026 it sat 20 above the window,
+-- under the border, and the game showed no title)
 f.titleLayer = CreateFrame("Frame", nil, f)
 f.titleLayer:SetAllPoints()
-f.titleLayer:SetFrameLevel(f:GetFrameLevel() + 20)
+f.titleLayer:SetFrameLevel(math.max(f:GetFrameLevel() + 20, f.NineSlice and f.NineSlice:GetFrameLevel() + 2 or 0))
 f.title = f.titleLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 f.title:SetPoint("TOP", f, "TOP", 0, -5)
 f.title:SetText("Party")
@@ -132,7 +142,7 @@ f.cellLayer:SetFrameLevel(f.chains:GetFrameLevel() + 2)
 -- only the bands below it
 ---------------------------------------------------------------------------
 local BANDS = {
-    { id = "head", head = true, gapAfter = 6 },        -- header A (Header.lua)
+    { id = "head", head = true, gapAfter = HEAD_BELOW + INSET_IN },        -- header A (Header.lua)
     { id = "system", key = "System", stripe = true }, { id = "talents", key = "Talents" },
     { id = "bags", key = "Bags", stripe = true },
     { id = "consumables", cat = "Consumables" },
@@ -152,11 +162,11 @@ for i, b in ipairs(BANDS) do
     b.frame:SetSize(1, 1)
     if b.key then
         b.label = Text(b.frame, "GameFontNormal", KEY_W)
-        b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -3)
+        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)      -- centred on its band (Layout gives the frame its height)
         b.label:SetText(b.key)
     elseif b.cat then
         b.label = Text(b.frame, "GameFontHighlight")
-        b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -8)
+        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)
         b.label:SetText(b.cat)
         b.line = b.frame:CreateTexture(nil, "ARTWORK")
         b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
@@ -172,19 +182,33 @@ for i, b in ipairs(BANDS) do
     b.motionKey = "band " .. b.id
 end
 
+f.bands = BANDS            -- the rows, for the tests (every text sits in the middle of its row)
+
 ---------------------------------------------------------------------------
 -- The hovers and clicks: every cell is a frame of its own on PR.Mouse's list
 ---------------------------------------------------------------------------
+-- A cell showing short words (PR.ShortText): its row's key, the details panel's words, and the click's hint for a cell
+-- that opens a window (Unspent talent points: the talent window)
+local function ShortTooltip(self)
+    local T = GameTooltip
+    T:SetText(self.key or "", 1, 1, 1)
+    T:AddLine(self.full, STATE_GREY[1], STATE_GREY[2], STATE_GREY[3], true)
+    if self.hint then
+        local hint = self.hint(self.guid)
+        T:AddLine(hint, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
+    end
+end
 local function TipFill(self)
     local T = GameTooltip
-    if self.quest then PR.PartyQuestTooltip(self.quest, self.questLevel, self.questColor)
+    if self.full then ShortTooltip(self)
+    elseif self.quest then PR.PartyQuestTooltip(self.quest, self.questLevel, self.questColor)
     elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor)
     else PR.DetailsTooltip(self.tip, self.guid, f) end
     T:Show()
     PR.FitTooltip()
 end
 local function TipEnter(self)
-    if not (GameTooltip and self.guid and (self.tip ~= nil or self.quest or self.other)) then return end
+    if not (GameTooltip and self.guid and (self.tip ~= nil or self.quest or self.other or self.full)) then return end
     if self.tip == PR.READINESS_TIP then
         -- the readiness hover above the window, never over the headers (TreePanel.lua: the game's tooltip is
         -- see-through); beside the phrase when the screen has no room above
@@ -211,7 +235,9 @@ local function Click(self, button)
     f.Refresh()
     if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end
 end
-local function HasTip(self) return self.guid ~= nil and (self.tip ~= nil or self.quest ~= nil or self.other ~= nil) end
+local function HasTip(self)
+    return self.guid ~= nil and (self.tip ~= nil or self.quest ~= nil or self.other ~= nil or self.full ~= nil)
+end
 -- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as the details panel gives its rows
 -- (TreePanel.lua): the cell as drawn (its row's key, text without colour codes, the bar's or the text's colour), every
 -- row of its column as drawn, a slot's bar; nil for a tooltip they don't read (PR.DetailsTipKind)
@@ -230,13 +256,13 @@ local function DrawnCell(c)
     return d
 end
 local function Agree(self)
-    local kind = self.tip ~= nil and PR.DetailsTipKind(self.tip)
+    local kind = self.full and "short" or self.tip ~= nil and PR.DetailsTipKind(self.tip)
     local col = self.col
     if not (kind and col) then return nil end
     local rows = {}
     for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c) end
     -- one check per player and tooltip: every column's rows have their own
-    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip) }
+    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip), full = self.full }
     if self == col.hd.phraseHover then
         local fs = col.hd.phrase
         local text = fs:GetText() or ""
@@ -415,6 +441,7 @@ local function NewColumn()
     col.unspent = Mark(TextCell("Unspent talent points", 50, nil, nil, cf))
     col.unspent.click = function(g) PR.ToggleTalentWindow(f, g) end
     col.unspent.selected = function(g) return PR.TalentWindowShows(f, g) end
+    col.unspent.hint = function(g) return PR.TalentWindowShows(f, g) and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT end
     col.spells = Mark(TextCell("Spells to learn", 50, nil, nil, cf))
     col.weapons = Mark(BarCell("Weapon skills bar", 50, cf))
     col.seps = {}
@@ -470,9 +497,17 @@ local function Key(col, name)
 end
 
 -- A widget at x (the column's left edge as drawn) plus dx in a band
+-- dy: its top below the band's top; nil: centred on the band (every row's cells and keys, so the text sits in the middle
+-- of its stripe whatever the tallest cell of the row is)
 local function ApplyAt(c, band, x, dx, dy)
     c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -(dy or 3))
+    if dy then c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -dy)
+    else c:SetPoint("LEFT", BAND[band].frame, "LEFT", x + dx, 0) end
+end
+-- A cell's words in the middle of the cell (its height is the tallest of the cell and its words)
+local function CenterWords(c, fs, h)
+    fs:ClearAllPoints()   -- snap: the place of the words inside the cell, not a value that moves
+    fs:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -math.floor((c:GetHeight() - h) / 2))   -- snap: same
 end
 -- A quest line at its place as drawn: its column's x, its y in the body (so a line that changes section flies)
 local function ApplyQuestPlace(q)
@@ -486,15 +521,15 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.hd.frame, "head", x, 0, 0)
     ApplyAt(col.addons, "system", x, 0); ApplyAt(col.fps, "system", x, 57); ApplyAt(col.ms, "system", x, 113)
     ApplyAt(col.unspent, "talents", x, 0); ApplyAt(col.spells, "talents", x, 57); ApplyAt(col.weapons, "talents", x, 113)
-    for k, t in ipairs(col.seps) do ApplyAt(t, k <= 2 and "system" or "talents", x, k % 2 == 1 and 54 or 110, 4) end
+    for k, t in ipairs(col.seps) do ApplyAt(t, k <= 2 and "system" or "talents", x, k % 2 == 1 and 54 or 110) end
     ApplyAt(col.bags, "bags", x, 5)
     ApplyAt(col.food[1], "food", x, 14); ApplyAt(col.food[2], "food", x, 98)
     ApplyAt(col.food[3], "potions", x, 14); ApplyAt(col.food[4], "potions", x, 98)
     ApplyAt(col.equip[1], "equip", x, 14); ApplyAt(col.equip[2], "equip", x, 98)
     ApplyAt(col.doll, "doll", x, 7, 2)
     for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, 4) end
-    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14, 4) end
-    ApplyAt(col.otherNone, "others", x, 0, 4)
+    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14) end
+    ApplyAt(col.otherNone, "others", x, 0)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
 end
 
@@ -550,6 +585,7 @@ local function Copy(col, key, e)
     local r = col.rows[key]
     if not r then r = {}; col.rows[key] = r end
     r.text, r.part, r.total, r.color, r.tcolor, r.tip, r.tail, r.tailColor = e[2], e[3], e[4], e[5], e[7], e[9], e[16], e[17]
+    r.emptyColor = e[18]
     r.key, r.pass = key, pass
 end
 local function Snapshot(col, guid)
@@ -620,22 +656,32 @@ local function Word(w, key, text, c, fine)
     end
 end
 -- A text cell: its words count or flip in their row's kind (PR.ROW_MOTION), its dimming fades
+-- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when the details panel's
+-- would wrap, the full ones kept for the cell's hover
+local function Words1(c, r)
+    local short = PR.ShortText(r.text)
+    c.full = short and r.text or nil
+    return short or r.text or "", r.tcolor or (short and STATE_GREY) or WHITE
+end
 local function PaintText(col, c, r, guid)
     if not r then c:Hide(); return 0 end
     local k = Key(col, r.key)
-    Say(c.text, k, r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
+    local text, color = Words1(c, r)
+    Say(c.text, k, text, PR.TextMotion(r.key, r.tip), color)
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c:SetHeight(math.max(LINE_H, H(c.text)))         -- snap: the hover's height, not drawn
+    CenterWords(c, c.text, H(c.text))
     Fade(c, k, Alpha(Green(r.tcolor)))
     c:Show()
     return H(c.text)
 end
-local function PaintBarCell(col, c, r, guid)
+local function PaintBarCell(col, c, r, guid, wide)
     if not r then c:Hide(); return 0 end
     local k = Key(col, r.key)
+    c.full = nil
     if r.part then
         c.bar:Show()
-        PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k)
+        PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k, r.emptyColor)
         if c.text then c.text:Hide() end
         c:SetHeight(PR.BAR_H)                        -- snap: the hover's height, not drawn
         Fade(c, k, Alpha(Green(r.color)))
@@ -646,9 +692,12 @@ local function PaintBarCell(col, c, r, guid)
     -- no bar: the row's words where the bar would be ("Checking...", "Unknown")
     c.bar:Hide()
     local words = Words(c)
-    Say(words, Key(col, r.key .. " words"), r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
+    local text, color = r.text or "", r.tcolor or WHITE
+    if not wide then text, color = Words1(c, r) end          -- Bags has the room for the details panel's words
+    Say(words, Key(col, r.key .. " words"), text, PR.TextMotion(r.key, r.tip), color)
     words:Show()
     c:SetHeight(math.max(PR.BAR_H, H(words)))       -- snap: the hover's height, not drawn
+    CenterWords(c, words, H(words))
     Fade(c, k, Alpha(Green(r.tcolor)))
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c:Show()
@@ -756,7 +805,7 @@ local function DrawColumn(col, now)
     for _, t in ipairs(col.seps) do t:SetShown(content) end
     -- Bags: the bar opens the bag window
     if Shown(col.bags) then
-        Need("bags", PaintBarCell(col, col.bags, Row(col, "Bags"), guid))
+        Need("bags", PaintBarCell(col, col.bags, Row(col, "Bags"), guid, true))
     end
     -- Food & Drinks, Potions: an icon before each bar
     for k, c in ipairs(col.food) do
@@ -783,7 +832,7 @@ local function DrawColumn(col, now)
                 local c = col.otherList:Use(key)
                 others[nOther] = c
                 c.dx = nOther == 1 and 14 or 98
-                ApplyAt(c, "others", col.drawX or col.x, c.dx, 4)
+                ApplyAt(c, "others", col.drawX or col.x, c.dx)
                 local text = r.text == PR.NO_SPELL_TEXT and "not yet" or r.text
                 local tc = r.tcolor or (r.part and r.color) or (r.text == PR.NO_SPELL_TEXT and STATE_GREY) or WHITE
                 if r.part then tc = r.color == PR.GRADE_BAR.good and PR.GRADE_TEXT.good
@@ -794,6 +843,7 @@ local function DrawColumn(col, now)
                 c.icon:SetTexture(OthersIcon(guid, key))
                 c.guid, c.other, c.otherText, c.otherColor, c.key = guid, key, r.text, tc ~= WHITE and tc or nil, key
                 c:SetHeight(math.max(LINE_H, H(c.text)))        -- snap: the hover's height, not drawn
+                CenterWords(c, c.text, H(c.text))
                 Fade(c, k, Alpha(Green(tc)))
                 c:Show()
                 Need("others", H(c.text))
@@ -952,7 +1002,7 @@ local nCols, nPlaced = 0, 0    -- the columns shown; and placed, with those that
 local bandTop = {}             -- each band's top, where it goes
 -- A band at its top as drawn (every cell in it follows), its stripe as tall as drawn
 local function ApplyBandY(b, y) b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y) end
-local function ApplyBandH(b, h) b.stripeTex:SetHeight(h) end
+local function ApplyBandH(b, h) b.frame:SetHeight(h); if b.stripeTex then b.stripeTex:SetHeight(h) end end
 -- The window as wide and as tall as drawn: the body, the stripes and the categories' lines with it
 local function ApplyWidth(_, w)
     f.body:SetWidth(w)
@@ -965,6 +1015,18 @@ end
 local function ApplyHeight(_, h)
     f.body:SetHeight(h)
     f:SetHeight(TOP + h + PAD)
+end
+-- The template's darker inset from below the header to the window's foot (the details panel does the same,
+-- TreePanel.lua), and the "Dim what's fine" box in the middle of the bright ground above it
+local function ApplyInset(_, top)
+    if f.window and f.Inset then
+        f.Inset:ClearAllPoints()
+        f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -top)
+        f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+    end
+    f.insetTop = top
+    f.dim:ClearAllPoints()
+    f.dim:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -math.floor((TITLE_H + top - CHECK) / 2 + 0.5))
 end
 local function Layout()
     local y = 0
@@ -980,12 +1042,13 @@ local function Layout()
         bandTop[b.id] = y
         Motion.To(f, b.motionKey, "y", y, "layout", ApplyBandY, b)
         b.height = h
-        if b.stripeTex then Motion.To(f, b.motionKey, "h", h, "layout", ApplyBandH, b) end
+        Motion.To(f, b.motionKey, "h", h, "layout", ApplyBandH, b)
         y = y + h + (b.gapAfter or 0)
     end
     local w, h = COL0 + nPlaced * COL_W, y
     Motion.To(f, "window", "w", w, "layout", ApplyWidth)
     Motion.To(f, "window", "h", h, "layout", ApplyHeight)
+    Motion.To(f, "window", "inset", TOP + BAND.head.height + HEAD_BELOW, "layout", ApplyInset)
     f.height = TOP + h + PAD
     -- the quest lines in their bands: a line whose band or place changed flies there
     for i = 1, nCols do
@@ -1323,8 +1386,8 @@ end)
 -- "Dim what's fine": a box with a check mark, its label beside it, top left (Holger, 9 Dec 2026: on by default)
 do
     local b = CreateFrame("Button", nil, f.cellLayer, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    b:SetSize(18, 18)
-    b:SetPoint("TOPLEFT", BAND.head.frame, "TOPLEFT", KEY_X - 2, -2)
+    b:SetSize(CHECK, CHECK)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -TOP)     -- snap: its first place; Layout centres it (ApplyInset)
     if b.SetBackdrop then
         b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
         b:SetBackdropColor(0.06, 0.05, 0.04, 1)
@@ -1340,7 +1403,8 @@ do
         b.check[k] = l
     end
     b.label = Text(b, "GameFontNormalSmall", KEY_W - 24)
-    b.label:SetPoint("TOPLEFT", b, "TOPRIGHT", 4, -3)
+    b.label:SetPoint("LEFT", b, "RIGHT", 4, 0)
+    b.label:SetJustifyV("MIDDLE")
     b.label:SetText("Dim what's fine")
     function b.Paint()
         local on = PR.Setting("dimFine") and true or false

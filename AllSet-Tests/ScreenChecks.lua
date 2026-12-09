@@ -48,6 +48,16 @@ function Tests.TextFault(t, names)
     if u:find("%.%.%.") or u:find("\226\128\166") then return "an ellipsis" end
 end
 
+-- Whether a text (or a bar) sits in the middle of the row it is on, or nil: its bottom and top and the row's, in screen
+-- pixels (Places.ScreenRect); more than 1 px off is a fault, says which way
+-- (Holger, 9 Dec 2026: "System" sat too high on its stripe in the party panel).
+function Tests.CenterFault(bottom, top, bandBottom, bandTop)
+    if not (bottom and top and bandBottom and bandTop) then return nil end
+    local off = (bottom + top) / 2 - (bandBottom + bandTop) / 2
+    if off > 1.01 then return ("%.1f px too high"):format(off) end
+    if off < -1.01 then return ("%.1f px too low"):format(-off) end
+end
+
 -- How full a bar must be for the text on it, as a share from 0 to 1: "8 / 54 free" (filled by what is used), "2 / 7"
 -- (filled by the first number; the Quest log's "12 / 35": the quests ready to turn in and the bar's tail, the rest of the
 -- log, together), "3 left" (by what is left, up to the bar's maximum), "76%", "Broken" (Durability at 0: empty), "less
@@ -68,6 +78,17 @@ function Tests.BarShare(text, hi, value)
     local left = t:match("^(%d+) left$")
     if left then return hi > 0 and math.min(left + 0, hi) / hi or 0 end
     if (t:match("^%d+$") or t == "None") and value and hi and value >= hi then return "label" end
+end
+
+-- What is wrong with an empty bar's track ({ r, g, b }, drawn while the fill is 0), or nil: too dark to tell from the
+-- black behind it (brightest channel below EMPTY_TRACK_MIN; the gun metal's dark shade, 0.23, was: Holger's screenshot,
+-- 9 Dec 2026; the dark red shade, 0.27, and the grey of an ungraded "0 left", 0.35, stand out)
+Tests.EMPTY_TRACK_MIN = 0.25
+function Tests.EmptyTrackFault(c)
+    local top = math.max(c[1], c[2], c[3])
+    if top < Tests.EMPTY_TRACK_MIN then
+        return ("an empty track too dark to see (%.2f %.2f %.2f)"):format(c[1], c[2], c[3])
+    end
 end
 
 -- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar)

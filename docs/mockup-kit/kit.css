@@ -23,6 +23,10 @@
   --wow-frame: #2b2118;          /* the window's title bar */
   --wow-frame-rim: #4a4540;      /* the window's metal border */
   --wow-ring: #9e844d;           /* portrait and badge rings: 0.62, 0.52, 0.30 in TreePanel.lua */
+  /* MEASURED, WoWScrnShot_120926_155827 (party panel, Stormwind, 9 Dec 2026, 251-alpha) */
+  --wow-ground: #312c29;         /* the window's brighter ground above its inset (ButtonFrameTemplate's Bg) */
+  --wow-inset: #111111;          /* the template's darker inset, where the rows sit */
+  --wow-inset-rim: #3a2a18;      /* the inset's thin rim */
   /* MEASURED, the 229 gallery card's readiness tooltip (from WoWScrnShot_120826, 8 Dec 2026) */
   --wow-tip: rgba(25, 23, 34, .95);   /* #191722 */
   --wow-tip-rim: #85786a;
@@ -68,6 +72,14 @@
   margin-top: calc(var(--u) * -1.1); background: #ffd94a; transform: rotate(45deg); box-shadow: 0 0 calc(var(--u) * .8) #000; }
 .wow-close::after { transform: rotate(-45deg); }
 .wow-close:hover { filter: brightness(1.25); }
+
+/* ---- The window's two grounds (ButtonFrameTemplate): .wow-window.grounded draws its brighter ground, and a
+   .wow-inset inside it the darker inset the rows sit on (position it: left 4, right 6, bottom 4, top where it starts) ---- */
+.wow-window.grounded { background: var(--wow-ground); }
+.wow-inset { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 6); bottom: calc(var(--u) * 4);
+  background: radial-gradient(140% 50% at 50% 0%, rgba(255,255,255,.02), transparent 60%), var(--wow-inset);
+  border: calc(var(--u) * 1.2) solid var(--wow-inset-rim); border-radius: calc(var(--u) * 3);
+  box-shadow: inset 0 calc(var(--u) * 1) calc(var(--u) * 2) #000; }
 
 /* ---- The details panel's header: portrait with the level, name, class, readiness phrase, zone ---- */
 .wow-head { display: grid; grid-template-columns: calc(var(--u) * 52) 1fr; gap: calc(var(--u) * 6); align-items: center;

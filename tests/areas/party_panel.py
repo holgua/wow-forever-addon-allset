@@ -210,6 +210,44 @@ check(s[4]["state"].startswith("Offline") and s[4]["zone"] is None and not s[4][
 check(all(c["content"] and c["addons"] is not None and c["bags"] is not None for c in s[:3]),
       "party panel: a player with AllSet has every row")
 
+# Rows: every key and every cell is centred on its row (Holger, 9 Dec 2026: "System" sat too high on its stripe): anchored
+# by its left middle to the row's frame, which is as tall as the row, so a tall row (Talents) centres a short cell too
+CENTRE = """function()
+    local f = AllSetPartyPanel
+    local bad, n = {}, 0
+    local function Mid(o, band)
+        return o.point == "LEFT" and o.rel == band.frame and o.relPoint == "LEFT" and o.y == 0
+    end
+    for _, b in ipairs(f.bands) do
+        if b.label and b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame height" end
+        if b.label then
+            n = n + 1
+            if not Mid(b.label, b) then bad[#bad + 1] = b.id .. " key" end
+        end
+    end
+    local at = {}
+    for _, b in ipairs(f.bands) do at[b.frame] = b end
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.content then
+            for _, c in ipairs(col.drawnCells) do
+                if c.shown then
+                    n = n + 1
+                    local band = at[c.rel]
+                    if not (band and band.key and Mid(c, band)) then bad[#bad + 1] = tostring(c.key) end
+                end
+            end
+        end
+    end
+    return { n = n, bad = table.concat(bad, ", ") }
+end"""
+r = w.clients[LEAD].eval(CENTRE)()
+check(r.n > 20 and r.bad == "", "party panel rows: every key and every cell centred on its row (%d checked): %s" % (r.n, r.bad))
+
+CF = g.LOAD_TESTS().CenterFault
+check(CF(10, 24, 0, 34) is None and CF(11, 25, 0, 34) is None and CF(9, 23, 0, 34) is None
+      and "high" in CF(12, 26, 0, 34) and "low" in CF(8, 22, 0, 34) and CF(None, None, 0, 1) is None,
+      "CenterFault: a text 1 px off the middle of its row passes, 2 px off fails, says which way")
+
 # Sort By Role: the columns follow the party frames
 k0 = keys(w, LEAD)
 g.SORT_BY = 0
@@ -469,6 +507,16 @@ sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": T
 check(sw.agreed >= 15 and len(list(sw.agreeFaults.values())) == 0,
       "party panel tooltips: each player's readiness, AddOns, Framerate, Network, Bags, food, potions and slot tooltips "
       "compared with the column they are in, all agree (%d compared) %r" % (sw.agreed, list(sw.agreeFaults.values())[:3]))
+# "0 left" with no grade (Holger, 9 Dec 2026, his screenshot: a low level rogue's bars read as missing): below level
+# 10 an empty food or potion cell keeps "0 left" on a track in a visible grey, the same bar as the details panel's
+w.members[1]["level"] = 8; w.sync_roster(frames=False); play(w, LEAD, 3)
+bcol_ = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
+greys_ = [(f_.bar.text.GetText(f_.bar.text), (f_.bar.empty.r, f_.bar.empty.g, f_.bar.empty.b))
+          for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0]
+check(greys_ and all(t == "0 left" and tuple(round(x, 2) for x in c) == (0.3, 0.32, 0.35) for t, c in greys_)
+      and all(f_.bar.empty.shown for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0),
+      "party panel: an ungraded 0 left cell shows its track in a visible grey: %r" % greys_)
+w.members[1]["level"] = 20; w.sync_roster(frames=False); play(w, LEAD, 3)
 # a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
 bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
 was = bcol.bags.bar.text.GetText(bcol.bags.bar.text)
@@ -488,6 +536,53 @@ faults = list(sw.agreeFaults.values())
 check(any("Readiness tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
       "party panel tooltips: a red cell the readiness tooltip leaves out is a fault %r" % faults)
 fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The header on the window's bright ground, the rows on the darker inset (Holger, 9 Dec 2026: the inset began at the
+# template's fixed place, above the Hearthstone and the experience bar; "Dim what's fine" sat at the header's top; the
+# title was under the border art). The self test's check (Tests.PartyHeaderGround) on the placed frames, and on a broken
+# panel
+# ---------------------------------------------------------------------------------------------------------------------
+pf = g.AllSetPartyPanel
+REPORT = w.clients[LEAD].eval("""function()
+    local out = {}
+    return out, function(ok, text) out[#out + 1] = (ok and "Pass " or "Fail ") .. text end
+end""")
+
+
+def ground(f):
+    out, rep = REPORT()
+    TS.PartyHeaderGround(f, rep)
+    return list(out.values())
+
+
+said = ground(pf)
+check(said[:1] == ["Pass Party panel: every header on the bright ground, above the inset"]
+      and re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?0\.\d off\)", said[1])
+      and said[2] == "Pass Party panel: its title above the window's border art" and len(said) == 3,
+      "party panel: every header above the inset, the box centred on the bright ground, the title above the border %r" % said)
+heads = [c.hd.height for c in pf.columns.values() if c.guid and c.hd.name.shown]
+check(pf.insetTop == 30 + max(heads) + 2 + 9 and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
+      "party panel: the inset starts 9 below the tallest header (%r, headers %r)" % (pf.insetTop, heads))
+d_ = list(P.ScreenRect(pf.dim).values())
+check(abs((d_[1] + d_[3]) / 2 - (P.ScreenRect(pf)[4] - (21 + pf.insetTop) / 2)) <= 0.5,
+      "party panel: \"Dim what's fine\" in the middle of the bright ground %r" % (d_,))
+# broken as in 251-alpha: the inset at the template's place, the box at the header's top: both faults said
+pf.Inset.ClearAllPoints(pf.Inset)
+pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -41)
+pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
+pf.dim.ClearAllPoints(pf.dim)
+pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -32)
+said = ground(pf)
+check(len(said) == 3 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
+      and said[1].startswith("Fail Party panel: \"Dim what's fine\" not centred on the bright ground"),
+      "party panel: an inset over the header and a box off the middle are faults %r" % said)
+pf.Inset.ClearAllPoints(pf.Inset)       # put back as drawn
+pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -pf.insetTop)
+pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
+pf.dim.ClearAllPoints(pf.dim)
+pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -int((21 + pf.insetTop - 18) / 2 + 0.5))
+check(ground(pf)[:1] == ["Pass Party panel: every header on the bright ground, above the inset"], "party panel: put back")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Durability & Fit (Holger, 9 Dec 2026, refine/condition-and-fit): one band of two cells, Durability at x 14 and Fit at
@@ -699,6 +794,18 @@ def toward(vals, target):
     return ok and within and abs(vals[-1] - target) < 1e-6
 
 
+# Cira walks to Westfall: her zone and Hearthstone fit on one line, her header (the tallest) shrinks, and the inset's top
+# and the "Dim what's fine" box glide up with it (kind layout), landing 9 below the tallest header left
+top0 = MF.insetTop
+mw.members[2]["map"] = "Westfall"; mw.sync_roster(frames=False)
+MP.RefreshPartyPanel()
+tops = frames(2, lambda: MF.insetTop, lambda: M.Channel(MF, "window", "inset") is None and MF.insetTop != top0)
+heads_ = [c.hd.height for c in MF.columns.values() if c.guid and c.hd.name.shown]
+check(MF.insetTop == 30 + max(heads_) + 2 + 9 and MF.insetTop < top0 and len(set(tops)) > 2
+      and toward([top0] + tops, MF.insetTop),
+      "motion: a header that shrinks takes the inset's top up with it, gliding (%r -> %r over %d frames)"
+      % (top0, MF.insetTop, len(tops)))
+
 # Borin's bags fill: the bar glides there over about 0.65 s, its words already say the new numbers (readers see the
 # target), frame by frame it only moves toward it
 bc = mcol(MB)
@@ -879,6 +986,75 @@ check(bar.text.GetText(bar.text) != was_ and M.starts == starts and MP.MotionIdl
 MP.SetSetting("motion", True)
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Short words (Holger's pick A, 9 Dec 2026): the narrow cells (System, Talents, the consumable and equipment bars) show
+# the details panel's long corner-case words short and grey, on one line; the hover says the key and the full words
+# ---------------------------------------------------------------------------------------------------------------------
+S_ = P.ShortText
+check((S_("None before level 10"), S_("No trainer visit seen"), S_("Not measured yet"), S_("Unknown, older AllSet"),
+       S_("Unknown, newer AllSet"), S_("Unknown, the game didn't say"), S_("7, new spells"), S_("12, new spells"))
+      == ("Not yet", "No visit", "Not yet", "Unknown", "Unknown", "Unknown", "7, new", "12, new"),
+      "short words: each long corner case has its short words")
+check(all(S_(t) is None for t in ("None", "2 unspent", "7, 2 new", "Checking...", "62 fps", "Unknown")),
+      "short words: words that fit have none")
+
+sp = party()
+sp[1]["level"] = 6                          # Borin below level 10: no talents yet
+sw = World(sp)
+for n_ in sw.clients:
+    sw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+sw.check(LEAD); sw.settle(); sw.run(70)
+sg = sw.g(LEAD)
+sg.PR.ShowPartyPanel(); play(sw, LEAD, 3)
+SHORT_SNAP = """function()
+    local out = {}
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        if col.guid then
+            for _, k in ipairs({ "fps", "ms", "unspent", "spells" }) do
+                local c = col[k]
+                if c.shown then
+                    out[#out + 1] = { guid = col.guid, k = k, text = c.text:GetText(), full = c.full,
+                                      h = c.text:GetStringHeight(), r = c.text.r, g = c.text.g, b = c.text.b }
+                end
+            end
+        end
+    end
+    return out
+end"""
+cells_ = [dict(guid=c.guid, k=c.k, text=c.text, full=c.full, h=c.h, color=(c.r, c.g, c.b))
+          for c in sw.clients[LEAD].eval(SHORT_SNAP)().values()]
+bguid = sw.guid(BORIN)
+b_un = next((c for c in cells_ if c["guid"] == bguid and c["k"] == "unspent"), None)
+check(b_un is not None and b_un["text"] == "Not yet" and b_un["full"] == "None before level 10"
+      and all(abs(x - 0.62) < 0.01 for x in b_un["color"]),
+      "short words: Borin at level 6, Unspent talent points says Not yet in grey, not None before level 10: %r" % b_un)
+b_sp = next((c for c in cells_ if c["guid"] == bguid and c["k"] == "spells"), None)
+check(b_sp is not None and b_sp["text"] == "No visit" and b_sp["full"] == "No trainer visit seen",
+      "short words: no class trainer visit seen, Spells to learn says No visit: %r" % b_sp)
+check(cells_ and all(c["h"] <= 12 for c in cells_),
+      "short words: every System and Talents cell on one line: %r" % [(c["text"], c["h"]) for c in cells_ if c["h"] > 12])
+check(all(c["full"] is None for c in cells_ if c["text"] not in ("Not yet", "No visit", "Unknown")),
+      "short words: a cell with its own words keeps no full words: %r" % [c for c in cells_ if c["full"]])
+# its hover: the row's key, the full words, the talent window's click hint
+bcol_ = next(col for col in sg.AllSetPartyPanel.columns.values() if col.guid == bguid)
+un_ = bcol_.unspent
+un_.sc.OnEnter(un_)
+t_ = tip(sw, LEAD)
+check(sg.GameTooltip.IsShown(sg.GameTooltip) and t_[:2] == ["Unspent talent points", "None before level 10"]
+      and t_[2] == sg.PR.TALENTS_CLICK_TEXT,
+      "short words: the hover says the key, the details panel's words, then the click's hint: %r" % t_)
+un_.sc.OnLeave(un_)
+sp_ = bcol_.spells
+sp_.sc.OnEnter(sp_)
+t_ = tip(sw, LEAD)
+check(t_ == ["Spells to learn", "No trainer visit seen"], "short words: Spells to learn's hover: %r" % t_)
+sp_.sc.OnLeave(sp_)
+# the details panel keeps its words
+sw.open(LEAD, BORIN)
+d_ = sw.details(LEAD)
+check(d_["rows"].get("Talents/Unspent talent points") == "None before level 10"
+      and d_["rows"].get("Talents/Spells to learn") == "No trainer visit seen",
+      "short words: the details panel keeps the full words: %r" % d_["rows"].get("Talents/Spells to learn"))
+
 # Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): one whole panel in
 # front (DIALOG, every layer of it), the other behind (HIGH); opening one or a press anywhere on it brings it to the
 # front; a window opened from a panel goes with it (Mouse.lua, PR.ToFront)
