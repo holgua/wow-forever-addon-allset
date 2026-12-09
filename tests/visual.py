@@ -5,6 +5,7 @@ tests/visual_report.py to draw and compare with the golden pictures.
 
 tests/areas/screens.py runs this with the harness's names: run(globals()). It needs nothing but lupa.
 """
+import importlib.util
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "visual", "out")
+REPO_ = os.path.dirname(HERE)
 
 # Textures AllSet ships: each must be a file in Media/
 MEDIA = "interface\\addons\\allset\\media\\"
@@ -1494,22 +1496,48 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
            for l in out),
        "/allset-tests: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
        % [l for l in out if "Equipment slots" in l])
-    ok("Skipped Screens not taken: Group frames, needs a party member with AllSet; Character window hover, nothing on it "
-       "with a tooltip this run; Character window click, nothing on it to click this run; Repair hammer, needs an item "
-       "of yours or your party's below 50% durability; Readiness repair line, needs an item of yours or your party's "
-       "below 50% durability; Bag window hover, nothing on "
-       "it with a tooltip this run; Other player's panel, needs a party member with AllSet; Other player's panel hover, "
-       "needs a party member with AllSet; Mail hover, needs unread mail or a full inbox" in out
+    # alone, the simulated party stands in for one (refine/simulate-group): only the game's group frames need a real group
+    ok("Skipped Screens not taken: Group frames, needs a real group; Character window hover, nothing on it with a "
+       "tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on it with "
+       "a tooltip this run; Mail hover, needs unread mail or a full inbox" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
     said_alone = [m for m in gb.PRINTS.values() if m.startswith("|cffffcc00AllSet-Tests|r: ")]
-    ok(said_alone[:2] == ["|cffffcc00AllSet-Tests|r: Self test started alone: 2 to 3 min. Keep your hands off mouse and "
-                          "keyboard; its results window opens when it is done.",
-                          "|cffffcc00AllSet-Tests|r: Alone: 3 screens need a party member and are skipped. Run it again in "
-                          "a group for them."],
+    ok(said_alone[:2] == ["|cffffcc00AllSet-Tests|r: Self test started alone, with a simulated party of 5: 2 to 3 min. "
+                          "Keep your hands off mouse and keyboard; its results window opens when it is done.",
+                          "|cffffcc00AllSet-Tests|r: Alone: 1 screen needs a real group and is skipped. Run it again in a "
+                          "group for it."],
        "/allset-tests: alone, chat says so at the start and how many screens it skips (Holger, 9 Dec 2026) %r" % said_alone)
     ok(any(l.startswith("Pass ") and "Equipment slots: 19 in the character window's frame" in l for l in lines0),
        "/allset-tests: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
+
+    # The simulated party (refine/simulate-group, Holger, 9 Dec 2026): alone, `/allset-tests simulate-group` fills the
+    # party with the four the tests build (scripts/simulated_party.py); the party panel and Maelwyn's panel as a tester
+    # sees them, 12 s in, before the recording's first change (at 20 s)
+    spec_ = importlib.util.spec_from_file_location("simulated_party", os.path.join(REPO_, "scripts", "simulated_party.py"))
+    sp_ = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(sp_)
+    wsim = World([dict(sp_.world_members()[0], record=True)])
+    settle(wsim, [sp_.YOU])
+    gsim = wsim.g(sp_.YOU)
+    wsim.tests(sp_.YOU)
+    gsim.NOW = wsim.now
+    gsim.SlashCmdList.ALLSETTESTS("simulate-group")
+    wsim.run(12)
+    gsim.NOW = wsim.now
+    gsim.PR.RefreshPartyPanel()
+    land(wsim, sp_.YOU)
+    add("simulated-party-panel", "Party panel, alone with the simulated party: Aldric all set, Maelwyn not ready and red "
+        "on most checks, Brakka in between, Tobin without AllSet and dead", dump(wsim, sp_.YOU, gsim.AllSetPartyPanel))
+    gsim.PR.HidePartyPanel()
+    gsim.PR.ShowDetailsPanel(sp_.GUIDS[sp_.MAELWYN])
+    wsim.run(3)
+    gsim.NOW = wsim.now
+    gsim.PR.RefreshDetailsPanel()
+    add("simulated-details-maelwyn", "Details panel: Maelwyn of the simulated party, not ready, red on most checks",
+        dump(wsim, sp_.YOU, gsim.AllSetDetailsPanel))
+    gsim.PR.HideDetailsPanel()
+    wsim.tests(sp_.YOU).SimulationEnd()
 
     # The screen list (AllSet-Tests/Screens.lua, Holger, 8 Dec 2026): every screen drawn here is on it, with the self
     # test's step that takes it, or left out with a reason; nothing on it that isn't drawn here

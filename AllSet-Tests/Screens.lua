@@ -9,13 +9,14 @@
 local _, ns = ...
 local Tests = ns.Tests
 
--- needs: nil (alone is enough), "party" (a party member with AllSet), "character" (you open the character window
+-- needs: nil (alone is enough), "party" (a party member with AllSet: alone, the simulated party is one), "groupFrames"
+-- (a real group: the game's group frames, which the simulated party doesn't have), "character" (you open the character window
 -- when the self test asks), "mail" (unread mail or a full inbox, so your envelope shows). mouse: "hover" or "click",
 -- a window's places as met (Holger, 8 Dec 2026: states are met, not staged): none met this run (empty bags, no
 -- clickable row) is said, not a Fail. visual: the screens of
 -- tests/visual.py (tests/visual/golden) this one shows in the game.
 Tests.SCREENS = {
-    { name = "Group frames", step = "Badges", needs = "party", visual = { "party-group-frames" } },
+    { name = "Group frames", step = "Badges", needs = "groupFrames", visual = { "party-group-frames" } },
     { name = "Minimap button", step = "Minimap button", visual = { "minimap-button" } },
     { name = "Minimap button hover", mouse = "hover", step = "Minimap button", visual = { "tooltip-minimap-button" } },
     { name = "Character window", step = "Character window", needs = "character", visual = { "character-window" } },
@@ -36,7 +37,8 @@ Tests.SCREENS = {
       visual = { "party-talent-window", "party-talent-window-low-level" } },
     { name = "Talent window hover", mouse = "hover", step = "Talent window", visual = {} },
     { name = "Other player's panel", step = "Other players' panels", needs = "party",
-      visual = { "party-details-borin", "party-details-cira", "party-details-dax", "party-details-eli" } },
+      visual = { "party-details-borin", "party-details-cira", "party-details-dax", "party-details-eli",
+                 "simulated-details-maelwyn" } },
     { name = "Other player's panel hover", mouse = "hover", step = "Other players' panels", needs = "party",
       visual = { "tooltip-addons", "tooltip-bags", "tooltip-bags-on-its-way", "tooltip-buff-food", "tooltip-framerate",
                  "tooltip-health-potions", "tooltip-network", "tooltip-reagent-bag", "tooltip-side-tab",
@@ -48,7 +50,8 @@ Tests.SCREENS = {
       visual = { "tooltip-hearthstone-ready", "tooltip-hearthstone-cooldown" } },
     { name = "Mail hover", step = "Mail hover", needs = "mail", visual = { "tooltip-mail-unread", "tooltip-mail-full" } },
     { name = "Quest log hover", step = "Quest log hover", visual = { "tooltip-quest-log" } },
-    { name = "Party panel", step = "Party panel", visual = { "party-panel", "party-panel-no-dim", "solo-party-panel" } },
+    { name = "Party panel", step = "Party panel", visual = { "party-panel", "party-panel-no-dim", "solo-party-panel",
+                                                                "simulated-party-panel" } },
     { name = "Party panel hover", mouse = "hover", step = "Party panel",
       visual = { "tooltip-party-quest", "tooltip-party-others" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
@@ -71,6 +74,7 @@ Tests.SCREENS_LEFT_OUT = {
 -- What a screen that wasn't taken needed, in the run's last lines
 Tests.SCREEN_NEEDS = {
     party = "needs a party member with AllSet",
+    groupFrames = "needs a real group",
     character = "needs the character window open (C) when the self test asks",
     mail = "needs unread mail or a full inbox",
     worn = "needs an item of yours or your party's below 50% durability",

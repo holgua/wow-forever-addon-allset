@@ -71,6 +71,12 @@
   "selftest-results": {
     "skip": "AllSet-Tests' window: the self test's add-on, for testers, never on CurseForge"
   },
+  "simulated-details-maelwyn": {
+    "skip": "the self test's simulated party (AllSet-Tests), made-up players for testing, not what a player sees in a group"
+  },
+  "simulated-party-panel": {
+    "skip": "the self test's simulated party (AllSet-Tests), made-up players for testing, not what a player sees in a group"
+  },
   "solo-details-plain": {
     "skip": "another state of a screen a card shows"
   },

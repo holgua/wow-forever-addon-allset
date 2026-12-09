@@ -786,7 +786,12 @@ function Screenshot()
         else FIRE("SCREENSHOT_SUCCEEDED") end
     end)
 end
-C_Timer = { After = function(d, fn) TIMERS[#TIMERS + 1] = { due = NOW + d, fn = fn } end }
+-- A timer of a moment's length runs a moment later, as the game runs it in a later frame (a wait worked out from times
+-- that aren't whole, as the simulated party's, can leave 1e-15 s: run now, it would ask for itself again for ever)
+C_Timer = { After = function(d, fn)
+    if d > 0 and d < 1e-6 then d = 1e-6 end
+    TIMERS[#TIMERS + 1] = { due = NOW + d, fn = fn }
+end }
 function NEXT_DUE()
     local m
     for _, t in ipairs(TIMERS) do if not m or t.due < m then m = t.due end end
@@ -936,7 +941,8 @@ C_Map = {
         if Hidden(u) then return SECRET end
         if not Field(u, "online") then return nil end; return Field(u, "map")
     end,
-    GetMapInfo = function(id) return { name = id } end,
+    -- a map's name: MAP_NAMES[id] for a real map ID (the simulated party's, Python sets it), else the map as given
+    GetMapInfo = function(id) return { name = MAP_NAMES and MAP_NAMES[id] or id } end,
 }
 InCombatLockdown = function() return COMBAT == true end
 
@@ -1196,10 +1202,12 @@ GetInventoryItemID = function(_, inv)
     if inv == 0 then return AMMO and AMMO.id or nil end
     if inv >= 1 and inv <= 19 then
         if EQUIPMENT_MISSING then return nil end
-        if EQUIPPED[inv] ~= nil or DURABILITY[inv] ~= nil then return 50000 + inv end
+        if EQUIPPED[inv] ~= nil or DURABILITY[inv] ~= nil then return GEAR_IDS and GEAR_IDS[inv] or (50000 + inv) end
         return nil
     end
-    local b = BAGS[inv - 30]; return b and b.class and (inv * 1000) or nil
+    local b = BAGS[inv - 30]
+    if b and BAG_IDS and BAG_IDS[inv - 30] then return BAG_IDS[inv - 30] end
+    return b and b.class and (inv * 1000) or nil
 end
 GetInventoryItemCount = function(_, inv) if inv == 0 then return AMMO and AMMO.count or 0 end return 0 end
 local SUBCLASS = { ["1.0"] = "Bag", ["1.1"] = "Soul Bag", ["1.2"] = "Herb Bag", ["1.11"] = "Reagent Bag",
@@ -1344,6 +1352,7 @@ C_Item = {
         local it = ITEM_DB[id]
         if it then return id, "", "", "", 0, it[1], it[2] end
         local b = BAGS[math.floor(id / 1000) - 30]
+        for bag, real in pairs(BAG_IDS or {}) do if real == id then b = BAGS[bag] end end
         if not b then return nil end
         return id, "Container", "", "INVTYPE_BAG", 0, b.class, b.sub
     end,
@@ -1368,17 +1377,22 @@ end
 -- item }, or ITEM_LEVEL_MISSING (no item level API), EQUIPMENT_MISSING (no API for equipped items at all). A slot in
 -- neither EQUIPPED nor DURABILITY is empty; one only in DURABILITY has item level 20. The item in slot n has item ID
 -- 50000 + n and is called "Gear n" on every client, unless Python puts its ID in NAME_LATE: this client's game hasn't
--- loaded its name yet.
+-- loaded its name yet. GEAR_IDS ({ [slot] = item ID }, the simulated party's real items, 9 Dec 2026): that slot's item
+-- has this ID instead, its facts in GEAR_DB; BAG_IDS ({ [bag] = item ID }) the same for a bag.
 EQUIPPED = EQUIPPED or { [1] = 24, [5] = 27, [16] = 30 }
 local function Equipped(slot) return EQUIPPED[slot] ~= nil or DURABILITY[slot] ~= nil end
 if not EQUIPMENT_MISSING then
     GetInventoryItemLink = function(_, slot)
-        if slot >= 1 and slot <= 19 and Equipped(slot) then return "|Hitem:" .. (50000 + slot) .. "|h[Item " .. slot .. "]|h" end
+        if slot >= 1 and slot <= 19 and Equipped(slot) then
+            return "|Hitem:" .. (GEAR_IDS and GEAR_IDS[slot] or (50000 + slot)) .. "|h[Item " .. slot .. "]|h"
+        end
     end
 end
 if not ITEM_LEVEL_MISSING then
     C_Item.GetDetailedItemLevelInfo = function(link)
-        local slot = tonumber(link:match("item:(%d+)")) - 50000
+        local id = tonumber(link:match("item:(%d+)"))
+        local slot = id - 50000
+        for s, real in pairs(GEAR_IDS or {}) do if real == id then slot = s end end
         if EQUIPPED[slot] == nil and DURABILITY[slot] then return 20 end
         return EQUIPPED[slot] or nil
     end
