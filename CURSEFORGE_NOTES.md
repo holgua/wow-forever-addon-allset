@@ -1,7 +1,8 @@
-# AllSet 248-alpha
+# AllSet 249-alpha
 
 ## Every change since 229
 
+- **The details panel moves.** While it is open, bars glide to their new values, numbers count, words such as the zone flip, and rows, categories and side tabs fade in and out as the panel grows or shrinks. Opening it or switching player draws in place.
 - **The party panel moves.** While it is open, what changes moves into place: bars glide, numbers count, words flip, a turned-in quest flies to its new section, a player who joins or leaves fades in or out.
 - **The whole party at once.** Right-click the minimap button for the party panel: every player of your party side by side, with what's fine dimmed and the party's quests lined up.
 - **No more chat lines.** `/allset` still checks the group, and the badges and details panels show the result; AllSet no longer writes a result line, a line per player or "now has AllSet" to your chat, and [Post to group] is gone. Only the commands answer in chat (`/allset help`, an unknown command, refused in combat or alone).
