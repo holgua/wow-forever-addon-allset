@@ -4,7 +4,7 @@
 -- vendor or new gear, and for which slots"). Durability: the most worn item's durability, fixed by Repair All Items.
 -- Fit: how well the gear suits the player now, from each item's age and Pawn's upgrades, and the empty slots to fill.
 -- Derived state: reads only the cache (PR.Row, PR.Get), no game API, and decides no colour. The details panel's
--- doll, its Durability and Fit bars and tooltips, the item tooltips, the hammers, the Shift charts and the party
+-- doll, its Durability and Fit bars and tooltips, the item tooltips, the hammers and the party
 -- panel all read PR.SlotWear or PR.WearTotals, so they agree by construction.
 local _, ns = ...
 local PR = ns.PR

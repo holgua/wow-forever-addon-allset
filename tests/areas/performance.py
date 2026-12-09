@@ -208,3 +208,29 @@ w.g("Cira Moonwhisper").FPS = 45
 w.run(18)
 t = w.hover(LEAD, "System/Framerate", 0)
 check(t is not None and t[0][3] == "Max  45 fps", "perf: the shown player's new framerate reaches the open panel: %r" % (t,))
+
+# ---------------------------------------------------------------------------
+# Live while a window shows you (Holger, 9 Dec 2026: fps and latency moved every 30 s on his own open panel)
+# ---------------------------------------------------------------------------
+p = party()[:2]
+p[0]["cvars"] = {"useMaxFPSBk": "0"}
+w = World(p)
+w.slash(LEAD, ""); w.run(40)
+gl = w.g(LEAD)
+check(not gl.PR.PerfLive(), "perf live: no window shows you, nobody watches: the 15-s pace")
+gl.FPS = 20
+w.run(3)
+check(gl.PR.Row(w.guid(LEAD), "framerate").min != 20 or gl.PR.Row(w.guid(LEAD), "framerate").avg == 60,
+      "perf live: panel closed: no update within 3 s")
+w.open(LEAD, LEAD); play(w, LEAD, 1)
+check(gl.PR.PerfLive(), "perf live: your own panel is open: live")
+gl.FPS = 5
+w.run(4)
+r = gl.PR.Row(w.guid(LEAD), "framerate")
+check(r.min == 5, "perf live: own panel open: a new framerate is in the row within 4 s: %r" % (r.min,))
+gl.LATENCY = 300
+w.run(7)
+check(gl.PR.Row(w.guid(LEAD), "network").max == 300,
+      "perf live: own panel open: a new latency is in the row within 7 s: %r" % (gl.PR.Row(w.guid(LEAD), "network").max,))
+w.open(LEAD, B); play(w, LEAD, 3)
+check(not gl.PR.PerfLive(), "perf live: the panel shows somebody else and nobody watches you: the 15-s pace")

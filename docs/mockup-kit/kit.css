@@ -79,6 +79,25 @@
   border-radius: 50%; background: #1f1710; border: calc(var(--u) * 1.5) solid var(--wow-ring); font: inherit; font-size: calc(var(--u) * 10 * var(--wow-font-scale));
   display: flex; align-items: center; justify-content: center; color: #fff; }
 
+/* ---- Header A's pieces (Header.lua, 9 Dec 2026): the level disc on the portrait's rim, the envelope on its edge, the
+   map pin, the Hearthstone icon after a separator, the experience bar with a mark every 10% ---- */
+.wow-lvl { position: absolute; width: calc(var(--u) * 22); height: calc(var(--u) * 22); border-radius: 50%; background: #1f1710;
+  border: calc(var(--u) * 1.6) solid var(--wow-ring); box-shadow: 0 0 0 calc(var(--u) * .7) #000; display: flex; align-items: center;
+  justify-content: center; color: var(--wow-gold); font-size: calc(var(--u) * 10 * var(--wow-font-scale)); }
+.wow-mail { position: absolute; width: calc(var(--u) * 18); height: calc(var(--u) * 13); border-radius: calc(var(--u) * 2);
+  background: linear-gradient(#fff8e6, #d8cfb8); border: calc(var(--u) * 1) solid var(--wow-plate-rim); box-shadow: 0 0 0 calc(var(--u) * .6) #000; }
+.wow-pin { display: inline-block; width: calc(var(--u) * 10); height: calc(var(--u) * 10); transform: rotate(45deg); margin: 0 calc(var(--u) * 5) 0 calc(var(--u) * 2);
+  background: radial-gradient(circle, #ffe28a 20%, #c08a2a 60%); border: calc(var(--u) * 1) solid #5a3a10; }
+.wow-sep { display: inline-block; width: calc(var(--u) * 1); height: calc(var(--u) * 13); background: #73664d; vertical-align: middle; margin: 0 calc(var(--u) * 7); }
+.wow-hs { display: inline-block; width: calc(var(--u) * 14); height: calc(var(--u) * 14); vertical-align: middle; margin-right: calc(var(--u) * 4);
+  border-radius: calc(var(--u) * 2); background: radial-gradient(circle at 45% 45%, #eef6ff, #8fb3d6 45%, #3d4c5c 75%); border: calc(var(--u) * 1) solid #000; }
+.wow-hs.grey { filter: grayscale(1) brightness(.6); }
+.wow-xp { position: relative; height: calc(var(--u) * 9); background: #080808; outline: calc(var(--u) * 1) solid #594d33; overflow: hidden;
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - var(--u)), rgba(0,0,0,.7) calc(10% - var(--u)) 10%); }
+.wow-xp > i { position: absolute; left: 0; top: 0; bottom: 0; z-index: -1; transition: width .6s cubic-bezier(.45,0,.55,1); }
+.wow-xp > i.fill { background: #940a8c; } .wow-xp.rested > i.fill { background: #0063e0; } .wow-xp.rested > i.stretch { background: #00316e; }
+.wow-xp.max > i.fill { background: #e6b326; }
+
 /* ---- A category: the brown header plate with ornamented ends, then its rows ---- */
 .wow-plate { position: relative; height: calc(var(--u) * 17);  /* MEASURED: 30 px on the screenshot */ margin: calc(var(--u) * 8) 0 calc(var(--u) * 4);
   display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 12 * var(--wow-font-scale)); color: #fff;
@@ -162,3 +181,8 @@
 .wow-button:hover { filter: brightness(1.2); color: #fff; }
 
 @media (prefers-reduced-motion: reduce) { .wow-bar > i, .wow-unit > i { transition: none; } }
+
+/* ---- The party panel's category: white title, a gold line to the window's edge (PartyPanel.lua) ---- */
+.wow-cat { display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 28); padding-left: calc(var(--u) * 10);
+  font-size: calc(var(--u) * 12 * var(--wow-font-scale)); color: #fff; }
+.wow-cat::after { content: ""; flex: 1; height: 1px; background: rgba(153, 128, 64, .8); }

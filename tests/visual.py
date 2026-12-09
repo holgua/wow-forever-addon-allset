@@ -404,13 +404,6 @@ def run(ns):
     add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
     bt.sc.OnLeave(bt)
     g.GameTooltip.Hide(g.GameTooltip)
-    # With Shift held: the age and Pawn shares and the age limit charts, every rarity Poor to Legendary
-    w.clients[LEAD].execute("SHIFT_DOWN = true")
-    g.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
-    add("tooltip-fit-charts", "Tooltip: Cira's Fit row with Shift held, the age and Pawn shares and the age limit charts",
-        tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
-    w.clients[LEAD].execute("SHIFT_DOWN = false")
     g.PR.RefreshDetailsPanel()
     doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
     cells = _cells(g)
