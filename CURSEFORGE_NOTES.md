@@ -1,7 +1,8 @@
-# AllSet 242-alpha
+# AllSet 243-alpha
 
 ## Every change since 229
 
+- **No more chat lines.** `/allset` still checks the group, and the badges and details panels show the result; AllSet no longer writes a result line, a line per player or "now has AllSet" to your chat, and [Post to group] is gone. Only the commands answer in chat (`/allset help`, an unknown command, refused in combat or alone).
 - **A summary first.** In the changelog window (/allset changelog), each stable version opens with a few lines on what it brought; every change is one click away under Every change.
 - The details panel's side tabs are in the same order as the game's party frames.
 - AllSet loads less code at login.
