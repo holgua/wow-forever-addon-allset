@@ -33,6 +33,11 @@ def run(ns):
         screens.append({"id": sid, "title": title, "nodes": nodes})
         return nodes
 
+    def land(w, viewer):
+        # The party panel moves (Motion.lua): frames pass as in the game (its OnUpdate redraws the chains while the
+        # lines glide), so the picture shows where everything lands, not a frame mid-way
+        ns["play"](w, viewer, 2, step=1 / 30)
+
     def tooltip(w, viewer):
         return json.loads(w.g(viewer).ENC(w.g(viewer).TOOLTIP_JSON()))
 
@@ -534,9 +539,11 @@ def run(ns):
     g.NOW = w.now
     g.PR.RefreshPartyPanel()
     pp = g.AllSetPartyPanel
+    land(w, LEAD)
     add("party-panel", "Party panel: a party of 5 side by side, what's fine dimmed (on by default), the quests with their "
         "chains; Dax without AllSet and Eli offline say it in the header", dump(w, LEAD, pp))
     pp.dim.sc.OnClick(pp.dim, "LeftButton")
+    land(w, LEAD)
     add("party-panel-no-dim", "Party panel: \"Dim what's fine\" off, every row at full", dump(w, LEAD, pp))
     pp.dim.sc.OnClick(pp.dim, "LeftButton")
     # A quest line's hover: every player in column order with their state for that quest
