@@ -1139,6 +1139,24 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "screen checks: texts over texts and same-size frames over each other are a Fail %r" % bad)
     res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Off", g.BUILT_OFF).values()]
     ok(("Off: not inside the screen" in [t for okk, t in res if not okk]), "screen checks: a window off the screen is a Fail")
+    # A text scrolled out of a clipping list is not drawn there: it doesn't overlap what is over the list (251-alpha's run:
+    # "AllSet Changelog" over a change scrolled under the title)
+    c.execute("""
+        local f = CreateFrame("Frame", nil, UIParent); f:SetSize(300, 200); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 10, -300)
+        local title = f:CreateFontString(nil, "OVERLAY"); title:SetPoint("TOPLEFT", 0, -4); title:SetWidth(100); title:SetText("Title")
+        local list = CreateFrame("Frame", nil, f); list:SetSize(280, 120); list:SetPoint("TOPLEFT", 0, -40)
+        list:SetClipsChildren(true)
+        local row = CreateFrame("Frame", nil, list); row:SetSize(200, 40); row:SetPoint("TOPLEFT", 0, 40)
+        local t = row:CreateFontString(nil, "OVERLAY"); t:SetPoint("TOPLEFT", 0, 0); t:SetWidth(100); t:SetText("Scrolled out")
+        BUILT_CLIP, BUILT_LIST = f, list
+    """)
+    res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Clip", g.BUILT_CLIP).values()]
+    ok(not any(not okk and "overlapping" in t for okk, t in res),
+       "screen checks: a text scrolled out of a clipping list isn't an overlap %r" % [t for okk, t in res if not okk])
+    c.execute("BUILT_LIST:SetClipsChildren(false)")
+    res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Clip", g.BUILT_CLIP).values()]
+    ok(any(not okk and "overlapping" in t for okk, t in res),
+       "screen checks: the same text with nothing clipping it is an overlap %r" % res)
 
     # Hovers and clicks (Mouse.lua): every frame that takes the mouse is on AllSet's list, reached at its centre, its
     # tooltip shown and readable, its click doing what it should; each way to fail, on frames built to fail it
