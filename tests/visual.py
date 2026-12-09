@@ -336,7 +336,7 @@ def run(ns):
         add("tooltip-weapon-skills", "Tooltip: Borin's Weapon skills bar (where to learn the missing ones)", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
-    # Every row's tooltip on the whole row (Holger, 4 Dec 2026, as Condition's already was): from the key's left edge
+    # Every row's tooltip on the whole row (Holger, 4 Dec 2026, as Condition's, now Fit's, already was): from the key's left edge
     # across the gap to the value's or bar's right edge, and as tall as the key and the value
     hovers = json.loads(g.ENC(g.ROW_HOVERS("AllSetDetailsPanel")))
     bad = []
@@ -345,7 +345,7 @@ def run(ns):
         if not h or not all(_inside(x, h) for x in parts) or not parts or abs(h[0] - r["keyRect"][0]) > 0.5:
             bad.append("%s/%s: %r over %r" % (r["path"], r["key"], h, parts))
     paths = {r["path"] + "/" + r["key"] for r in hovers}
-    ok(not bad and {"Talents/Spells to learn", "Talents/Unspent talent points", "Equipment/Condition"} <= paths,
+    ok(not bad and {"Talents/Spells to learn", "Talents/Unspent talent points", "Equipment/Durability", "Equipment/Fit"} <= paths,
        "every row's tooltip is on the whole row, key, gap and value (%d rows) %s" % (len(hovers), bad[:3]))
     g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
     w.run(2)
@@ -354,8 +354,13 @@ def run(ns):
         tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
-    g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
-    add("tooltip-wear-total", "Tooltip: Cira's Condition row", tooltip(w, LEAD))
+    g.DEBUG_HOVER("Equipment/Durability", 0, "AllSetDetailsPanel", True)
+    add("tooltip-durability", "Tooltip: Cira's Durability row (her items lowest first, the Repair, Worn, Fine scale)",
+        tooltip(w, LEAD))
+    g.GameTooltip.Hide(g.GameTooltip)
+    details(w, LEAD, "Cira Moonwhisper")
+    g.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
+    add("tooltip-fit", "Tooltip: Cira's Fit row (the slots to fill, replace and equip)", tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     details(w, LEAD, "Cira Moonwhisper")
     hov = g.AllSetDetailsPanel.sub3Hover
@@ -399,10 +404,10 @@ def run(ns):
     add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
     bt.sc.OnLeave(bt)
     g.GameTooltip.Hide(g.GameTooltip)
-    # With Shift held: the age share and age limit charts, every rarity Poor to Legendary
+    # With Shift held: the age and Pawn shares and the age limit charts, every rarity Poor to Legendary
     w.clients[LEAD].execute("SHIFT_DOWN = true")
-    g.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
-    add("tooltip-wear-charts", "Tooltip: Cira's Condition row with Shift held, the age share and age limit charts",
+    g.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
+    add("tooltip-fit-charts", "Tooltip: Cira's Fit row with Shift held, the age and Pawn shares and the age limit charts",
         tooltip(w, LEAD))
     g.GameTooltip.Hide(g.GameTooltip)
     w.clients[LEAD].execute("SHIFT_DOWN = false")
@@ -414,7 +419,7 @@ def run(ns):
         t = g.DEBUG_HOVER(doll_row, -i, "AllSetDetailsPanel", True)
         return list(t.lines.values()) if t else []
 
-    # Each slot's bar is as full as the wear & tear its tooltip says: both what is left, 100% new, 0% worn out
+    # Each slot's bar is as full as the Fit its tooltip says: 100% new, 0% to be replaced
     bad, n_slots = [], 0
     for i, cell in enumerate(cells, 1):
         if not cell.shown:
@@ -425,16 +430,16 @@ def run(ns):
         # another player's durability is a 5% step: "about 85%", "less than 5%" (1%), "more than 95%" (100%)
         edges = {"less than 5": 1, "more than 95": 100}
         wear = next((edges.get(m.group(1)) or int(m.group(1)) for l in lines
-                     for m in [re.match(r"Condition  (?:about )?(\d+|less than 5|more than 95)%$", l)] if m), None)
+                     for m in [re.match(r"Fit  (?:about )?(\d+|less than 5|more than 95)%$", l)] if m), None)
         track_w = (g.RAW(cell, "h") or 0) - 2           # the bar runs up the slot's side, as tall as the slot
         fill = (g.RAW(cell.fill, "h") or 0) if cell.fill.shown else 0
         slot = lines[0] if lines else "slot %d" % i
         if wear is None:
             if fill:
-                bad.append("%s: a bar, but no wear & tear in its tooltip" % slot)
+                bad.append("%s: a bar, but no Fit in its tooltip" % slot)
         elif abs(fill / track_w * 100 - wear) > 1.5:
-            bad.append("%s: bar %.0f%% full, tooltip says wear & tear %d%%" % (slot, fill / track_w * 100, wear))
-    ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is as full as the wear & tear in its tooltip %s" % bad)
+            bad.append("%s: bar %.0f%% full, tooltip says Fit %d%%" % (slot, fill / track_w * 100, wear))
+    ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is as full as the Fit in its tooltip %s" % bad)
     for i, cell in enumerate(cells, 1):
         lines = hover_cell(i)
         for name, sid, what in (("Chest", "chest", "worn chest"), ("Legs", "legs", "empty legs slot, counted as 0%")):
@@ -626,11 +631,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         if cell.shown and cell.arrow.shown and lines:
             arrows.append(lines[0])
         if lines and lines[0] == "Finger 1":
-            # Condition follows Pawn (Holger, 8 Dec 2026): its one scale finds the ring in the bags 10% better
-            add("tooltip-slot-finger-pawn", "Tooltip: your Finger 1 slot, a ring 10% better in the bags: Condition 30%, "
+            # Fit follows Pawn (Holger, 8 Dec 2026): its one scale finds the ring in the bags 10% better
+            add("tooltip-slot-finger-pawn", "Tooltip: your Finger 1 slot, a ring 10% better in the bags: Fit 30%, "
                 "its Pawn row", tooltip(wpw, LEAD))
-            ok("    Pawn  10% better in the bags" in lines and gp.PR.PAWN_TEXT in lines,
-               "the slot's tooltip has Condition's Pawn row and the Pawn explanation %s" % lines)
+            ok("    Pawn  10% better in the bags" in lines and gp.PR.AGE_ONLY_TEXT in lines,
+               "the slot's tooltip has Fit's Pawn row and the explanation of Fit (age and Pawn) %s" % lines)
         if lines and lines[0] == "Off Hand":
             add("tooltip-slot-off-hand-upgrade", "Tooltip: your empty Off Hand slot, with a Pawn upgrade in the bags",
                 tooltip(wpw, LEAD))
@@ -722,7 +727,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # windows by name; the group frames, the minimap and the character window are the game's own
     window_ = {"Details panel": "AllSetDetailsPanel", "Bag window": "AllSetBagWindow", "Talent window": "AllSetTalentWindow",
                "Other player's panel": "AllSetDetailsPanel", "Readiness hover": "AllSetDetailsPanel",
-               "Quest log hover": "AllSetDetailsPanel", "Changelog window": "AllSetChangelog",
+               "Quest log hover": "AllSetDetailsPanel", "Repair hammer": "AllSetDetailsPanel",
+               "Readiness repair line": "AllSetDetailsPanel", "Changelog window": "AllSetChangelog",
                "Changelog window, scrolled": "AllSetChangelog", "Changelog window, summary": "AllSetChangelog",
                "Changelog window, every change": "AllSetChangelog", "Party panel": "AllSetPartyPanel"}
     shut_ = [(x.name, shots[x.shot - 1]) for x in screens_ if x.shot and (x.group or x.name) in window_
@@ -941,8 +947,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     # every bar read: the AddOns Required "0 / 4", the Weapon skills "2 / 7" and the Others count were passed unread
     # until 6 Dec 2026; the Quest log "0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
-    # Plain food went (7 Dec 2026)
-    ok(any(l.startswith("Pass ") and "Details panel: 10 bars, each as full as its number says" in l for l in lines)
+    # Plain food went (7 Dec 2026); 11 since Condition split into Durability and Fit (9 Dec 2026)
+    ok(any(l.startswith("Pass ") and "Details panel: 11 bars, each as full as its number says" in l for l in lines)
        and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
        "/allset-tests: every bar of the details panel read and in its colour %r" % [l for l in lines if "bar" in l])
     ok(any(l.startswith("Pass ") and "3D character: on screen through 4 redraws, never hidden" in l for l in lines),
@@ -1297,9 +1303,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         AGREE_OUT = {
             readiness_ok = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
                 L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
-                L("Required AddOns", "1 / 3", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "), L("Improve these"),
-                L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn),
-                L("Pawn upgrades", "Chest, Legs", W, T.warn), L(" "),
+                L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
+                L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn), L(" "),
                 L("How set this player is for a dungeon run") } }),
             readiness_mixed = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
                 L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
@@ -1327,16 +1332,16 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 L("Network, last 4 min"), L("Min", "90 ms", W, T.good), L("Avg", "80 ms", W, T.warn),
                 L("Max", "310 ms", W, T.warn) } }),
             slot = AGREE({ kind = "slot", fill = 0.5, fillColor = G.bad, lines = {
-                L("Chest"), L("Gear 5"), L(" "), L("Condition", "about 15%", W, T.bad) } }),
+                L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             slot_colour = AGREE({ kind = "slot", fill = 0.15, fillColor = G.good, lines = {
-                L("Chest"), L("Gear 5"), L(" "), L("Condition", "about 15%", W, T.bad) } }),
+                L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             none = AGREE({ kind = "talents", lines = {} }),
         }
     """)
     A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
     ok(A["readiness_ok"] == [],
-       "tooltips agree: a readiness tooltip that lists every yellow and red row with its value and colour is no fault; "
-       "Pawn upgrades without a row are left alone %r" % A["readiness_ok"])
+       "tooltips agree: a readiness tooltip that lists every yellow and red row with its value and colour is no fault "
+       "(Required AddOns as how many are missing) %r" % A["readiness_ok"])
     ok('Built tooltip: the failing rows have no heading' in A["readiness_nohead"],
        "tooltips agree: failing rows without the heading over them are a fault (Holger, 7 Dec 2026) %r"
        % A["readiness_nohead"])
@@ -1372,10 +1377,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["perf"] == ["Built tooltip: Min 90, Avg 80, Max 310", "Built tooltip: Avg 80, the row says 85 ms",
                      "Built tooltip: Avg is yellow, the row green"],
        "tooltips agree: Framerate and Network: Min, Avg, Max in order, the row's number and colour Avg's %r" % A["perf"])
-    ok(A["slot"] == ["Built tooltip: its bar is 50% full, the tooltip says Condition about 15%"],
-       "tooltips agree: a slot's bar as full as the Condition its tooltip says %r" % A["slot"])
-    ok(A["slot_colour"] == ["Built tooltip: its bar is green, Condition in the tooltip red"],
-       "tooltips agree: a slot's bar in the colour of the Condition its tooltip says %r" % A["slot_colour"])
+    ok(A["slot"] == ["Built tooltip: its bar is 50% full, the tooltip says Fit 15%"],
+       "tooltips agree: a slot's bar as full as the Fit its tooltip says %r" % A["slot"])
+    ok(A["slot_colour"] == ["Built tooltip: its bar is green, Fit in the tooltip red"],
+       "tooltips agree: a slot's bar in the colour of the Fit its tooltip says %r" % A["slot_colour"])
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
@@ -1460,6 +1465,23 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     add("solo-party-panel", "Party panel alone: one column, yours", dump(ws, solo[0]["name"], gs_.AllSetPartyPanel))
     gs_.PR.HidePartyPanel()
 
+    # The repair hammer (Holger, 9 Dec 2026, variant C): a level 30 Warrior in new gear, her chest worn to 40% (an
+    # orange hammer) and her legs to 20%, below the durability minimum (a red one)
+    gear_ = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    worn = [dict(name="Lia Brightforge", cls="WARRIOR", addon=True, role="TANK", level=30, map="Westfall", record=True,
+                 equipped={s_: 30 for s_ in gear_}, req={50000 + s_: 30 for s_ in gear_},
+                 durability={1: [100, 100], 3: [100, 100], 5: [40, 100], 6: [100, 100], 7: [20, 100], 8: [100, 100],
+                             9: [100, 100], 10: [100, 100], 16: [100, 100], 17: [100, 100], 18: [100, 100]},
+                 contents={0: {1: [3220, 20], 2: [929, 5]}})]
+    wh = World(worn)
+    settle(wh, [worn[0]["name"]])
+    gh = wh.g(worn[0]["name"])
+    add("details-repair-hammers", "Details panel: a worn chest (40%, an orange repair hammer) and worn legs (20%, below "
+        "the minimum: a red one)", details(wh, worn[0]["name"], worn[0]["name"], "minimap"))
+    hammers = sorted(k for k, v in wh.details(worn[0]["name"])["doll"].items() if v.get("hammer"))
+    ok(hammers == [5, 7], "the hammer only on the chest and the legs %r" % hammers)
+    gh.PR.HideDetailsPanel()
+
     # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
@@ -1473,7 +1495,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
        % [l for l in out if "Equipment slots" in l])
     ok("Skipped Screens not taken: Group frames, needs a party member with AllSet; Character window hover, nothing on it "
-       "with a tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on "
+       "with a tooltip this run; Character window click, nothing on it to click this run; Repair hammer, needs an item "
+       "of yours or your party's below 50% durability; Readiness repair line, needs an item of yours or your party's "
+       "below 50% durability; Bag window hover, nothing on "
        "it with a tooltip this run; Other player's panel, needs a party member with AllSet; Other player's panel hover, "
        "needs a party member with AllSet; Mail hover, needs unread mail or a full inbox" in out
        and not any(l.startswith("Fail Screens") for l in out),
@@ -1625,14 +1649,14 @@ def _checks(screens, ok, TESTS):
                     bad.append("%s: the frame of %s reaches over %s" % (s["id"], owner.rsplit(".", 1)[-1], cell_b["name"].rsplit(".", 1)[-1]))
     ok(not bad, "no slot's frame art reaches over another slot %s" % sorted(set(bad))[:5])
 
-    # The paper doll's slot frames span the Condition row: the left ones' art starts at the key's left edge, the right
+    # The paper doll's slot frames span the Fit row above them: the left ones' art starts at the key's left edge, the right
     # ones' ends at the bar's right edge (Holger, 8 Dec 2026, the 229 design review: 7 px in and 9 px short)
     bad, n_dolls = [], 0
     for s in screens:
         nodes = s["nodes"]
         arts = [n["rect"] for n in nodes if n["t"] == "tex" and n.get("rect") and "paperdoll-parts" in str(n.get("tex")).lower()
                 and ".Frame" in n["name"]]
-        keys = [n for n in nodes if n["t"] == "text" and n.get("rect") and _plain(n.get("text") or "") == "Condition"
+        keys = [n for n in nodes if n["t"] == "text" and n.get("rect") and _plain(n.get("text") or "") == "Fit"
                 and "scrollChild" in n["name"]]
         if not arts or not keys:
             continue
@@ -1645,9 +1669,9 @@ def _checks(screens, ok, TESTS):
             n_dolls += 1
             left, right = min(a[0] for a in col), max(a[2] for a in arts if a[0] < bar[2] and a[2] > bar[0] - 40)
             if abs(left - key["rect"][0]) > 0.5 or abs(right - bar[2]) > 0.5:
-                bad.append("%s: slot frames %.1f to %.1f, Condition key at %.1f, its bar ends at %.1f"
+                bad.append("%s: slot frames %.1f to %.1f, Fit key at %.1f, its bar ends at %.1f"
                            % (s["id"], left, right, key["rect"][0], bar[2]))
-    ok(n_dolls > 0 and not bad, "the paper doll's slot frames run from the Condition key's left edge to its bar's right edge (%d panels) %s"
+    ok(n_dolls > 0 and not bad, "the paper doll's slot frames run from the Fit key's left edge to its bar's right edge (%d panels) %s"
        % (n_dolls, bad[:5]))
 
     # A tooltip's scale lies over its empty lines, not over its text

@@ -24,7 +24,7 @@ check(o is not None and dp is not None, "details: the minimap button opens your 
 check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.82, 0),
       "details: the name alone in gold: %r" % dp["title"])
 check(dp["level"] == "21" and dp["sub1"] == "|c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
-      and dp["sub2"] == "Westfall" and dp["sub3"] == "|cffff4d4dNot ready, but trying|r",
+      and dp["sub2"] == "Westfall" and dp["sub3"] == "|cffff4d4dReady to disappoint|r",
       "details: the level on the portrait, the class, the readiness phrase in its colour beside it, the location (a "
       "rule fails here: red): %r %r %r" % (dp["sub1"], dp["sub2"], dp["sub3"]))
 check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
@@ -99,7 +99,7 @@ _ws = [(k.text, k.r) for k in w47.g(LEAD).PR.wearScale.children.values()
        if k.shown and k.kind == "FontString" and k.text in ("Old", "Worn", "New")]
 _wb = sorted(set((k.r, k.g, k.b) for k in w47.g(LEAD).PR.wearScale.children.values()
                  if k.shown and k.kind == "Texture" and k.h == 6))
-check(_ws == [("New", None), ("Worn", None), ("Old", None)] and _wb == [NEUTRAL],
+check(_ws == [("Old", None), ("Worn", None), ("New", None)] and _wb == [NEUTRAL],
       "grades: without Grades.lua an item's wear strip is gun metal and its age words keep the font's colour: %r %r" % (_ws, _wb))
 _c47.execute("GameTooltip:Hide(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; PR.detailsPanel.Refresh()")
 _tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
@@ -129,9 +129,9 @@ for _k, _vals in (("bags", [(u, 100) for u in range(0, 101, 5)]), ("supply", [(n
     _bad = [v for v in _vals if g47.PR.Grade(_k, *v) != _band(v[0])]
     check(not _bad, "grades: %s: the grade of every value falls in its scale band: %r" % (_k, _bad))
 eq = dp["rows"]
-check(dp["groups"][5] == "Equipment: Condition = 11%;  = doll" and "Equipment/Durability" not in eq,
-      "details: Equipment: the whole character's wear & tear (three items, 9 empty slots he could fill) and the paper "
-      "doll, no Durability row (Holger, 3 Dec 2026), no text row per slot: %r" % dp["groups"][5])
+check(dp["groups"][5] == "Equipment: Durability = 20%; Fit = 12%;  = doll" and "Equipment/Condition" not in eq,
+      "details: Equipment: Durability (the most worn item, the chest at 20%%) and Fit (three items, 8 empty slots he could "
+      "fill), then the paper doll (Holger, 9 Dec 2026: Condition split in two), no text row per slot: %r" % dp["groups"][5])
 
 # The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it; an item's icon in a plain
 # grey frame, no number, a bar along the bottom that fills with what is left (100% minus wear & tear), coloured by wear
@@ -225,14 +225,19 @@ check(all(doll[s]["border"] == UNCOMMON and doll[s]["text"] == "" and doll[s]["i
       % {s: doll[s] for s in (3, 5, 11)})
 # at level 21 the age limit of an Uncommon item is 20 - 12 * 11 / 50 = 17.36 levels (a quarter 4.34):
 # shoulders (requires 20, 70 / 70): age 1 = 11.5%, durability lost 0%: the bar 88.5% full, green;
-# chest (requires 12, 20 / 100): age 9 = 71.1%, durability lost 80%: 80%, red; ring (requires 5, no durability): age 16 = 82.7%
-# (age alone stops at 85%, Condition 15%: Holger's pick A, 8 Dec 2026)
+# chest (requires 12, 20 / 100): age 9 = 71%, red (its durability is Durability's, the hammer's); ring (requires 5, no
+# durability): age 16 = 82.7% (age alone stops at 85%, Fit 15%: Holger's pick A, 8 Dec 2026). The bars show Fit only.
 AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(85, 70 + (a - 8.68) * 15 / 8.68)
 check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 2), GREEN)
-      and (doll[5]["bar"], doll[5]["barColor"]) == (round(35 * 0.2, 2), RED)
+      and (doll[5]["bar"], doll[5]["barColor"]) == (round(35 * (1 - AW21(9) / 100), 2), RED)
       and (doll[11]["bar"], doll[11]["barColor"]) == (round(35 * (1 - AW21(16) / 100), 2), RED),
-      "details: the bar fills with what is left: shoulders 88.5%% green, chest 20%% red, ring 17.3%% red: %r"
+      "details: the bar fills with the item's Fit: shoulders 88.5%% green, chest 29%% red, ring 17.3%% red: %r"
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
+# The repair hammer (Holger, 9 Dec 2026, variant C): only on an item below 50% durability, red below the minimum (the
+# chest at 20%), none on the sound shoulders, the ring without durability or an empty slot
+check(doll[5]["hammer"] == RED_TEXT and not any(doll[s]["hammer"] for s in range(1, 20) if s != 5),
+      "details: the chest at 20%% durability carries a red hammer, no other slot one: %r"
+      % {s: doll[s]["hammer"] for s in range(1, 20) if doll[s]["hammer"]})
 # Holger, 3 Dec 2026 (option B): the bar runs up the slot's inner side, outside the icon, as tall as the slot:
 # right of the left column, left of the right column and of the weapons
 # 7 px wide (Holger, 4 Dec 2026: 1 px wider than the 6 before, grown toward the character, so the edge by the icon stays)
@@ -276,17 +281,20 @@ aw = lambda a, red=None: g47.PR.AgeWear(a, red)
 check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 71.5, 79, 85, 85]
       and [aw(a, 60) for a in (5, 10, 15, 20, 30)] == [50, 60, 70, 80, 80],
       "details: age as wear & tear: 10%% a level up to 5, then to the red limit at 10, then to 85%% at 20 and never "
-      "more (Holger's pick A, 8 Dec 2026: an Old item keeps half of what the red limit leaves, Condition 15%%): %r"
+      "more (Holger's pick A, 8 Dec 2026: an Old item keeps half of what the red limit leaves, Fit 15%%): %r"
       % [aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)])
 wc = lambda w: g47.PR.Grade("wear", w)
 check([wc(w) for w in (0, 50, 50.5, 70, 70.5, 100)] == ["good", "good", "warn", "warn", "bad", "bad"],
       "grades: wear & tear good up to 50%, warn up to 70%, bad above")
 check([wc(aw(a)) for a in (0, 5, 6, 10, 11, 30)] == ["good", "good", "warn", "warn", "bad", "bad"],
       "grades: by age alone: 0 to 5 good, 6 to 10 warn, from 11 bad, as before")
-wt = lambda age, d: [round(x, 2) if x is not None else None for x in g47.PR.WearAndTear(age, d)]
-check(wt(9, w47.clients[LEAD].eval("{20, 100}")) == [80, 66, 80] and wt(16, None) == [79, 79, None]
-      and wt(None, w47.clients[LEAD].eval("{29, 100}")) == [71, None, 71] and wt(False, None) == [None, None, None],
-      "details: wear & tear: the worse of age and durability lost; one alone; neither")
+# Fit leaves durability out (Holger, 9 Dec 2026): the chest at 20% durability keeps its age's share alone, and its
+# durability is the slot's own number, which Durability reads
+cw = g47.PR.SlotWear(w47.guid(LEAD)).slots[5]
+check(round(cw.wear, 2) == round(AW21(9), 2) == round(cw.a, 2) and cw.dur == 20
+      and g47.PR.SlotWear(w47.guid(LEAD)).slots[11].dur is None,
+      "details: an item's Fit is its age's (and Pawn's) share alone, its durability apart; a ring has none: %r"
+      % ((cw.wear, cw.a, cw.dur),))
 # The age limit tightens with level and stretches with rarity (Holger, 3 Dec 2026)
 al = lambda lv, q=None: round(g47.PR.AgeLimit(lv, q), 2)
 check([al(lv) for lv in (None, 1, 10, 21, 35, 60, 70)] == [20, 20, 20, 17.36, 14, 8, 8],
@@ -300,7 +308,7 @@ check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 77.5, 85, 85]
       and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 85],
       "details: the curve scales with the limit: half at a quarter, the red limit at half, 85%% at the limit")
 check(g47.PR.AgeWearMax() == 85 and g47.PR.AgeWearMax(50) == 75,
-      "details: age alone leaves half of what the red limit leaves: Condition 15%% at the red limit 70, 25%% at 50")
+      "details: age alone leaves half of what the red limit leaves: Fit 15%% at the red limit 70, 25%% at 50")
 # Age in words (Holger's pick A, 4 Dec 2026): New up to a quarter of the age limit, Worn up to half, Old beyond, the
 # same bands as the scale's colours
 aw = lambda a, lim: g47.PR.AgeWord(g47.PR.AgeWear(a, None, lim))
@@ -308,23 +316,22 @@ check([aw(a, 20) for a in (0, 5, 5.1, 10, 10.1, 20, 30)] == ["New", "New", "Worn
       and [aw(a, 17.4) for a in (4.3, 4.4, 8.7, 8.8)] == ["New", "Worn", "Worn", "Old"],
       "details: age words: New to a quarter of the limit, Worn to half, Old beyond: %r"
       % [aw(a, 20) for a in (0, 5, 5.1, 10, 10.1, 20, 30)])
-WEAR_TEXT = ("Condition is the lower of two things: durability left, and what age leaves (levels the item is behind its wearer). "
-             "Age wears faster at higher levels; better items last longer.")
-AGE_ONLY_TEXT = ("Condition is what age leaves: the levels the item is behind its wearer. "
-                 "Age wears faster at higher levels; better items last longer.")
+WEAR_TEXT = ("Durability is durability left; Repair All Items restores it. Fit is what age and Pawn leave: the levels the item "
+             "is behind its wearer, or how much better an item in the bags is.")
+AGE_ONLY_TEXT = ("Fit is what age and Pawn leave: the levels the item is behind its wearer, or how much better an item in the "
+                 "bags is.")
+check(g47.PR.WEAR_TEXT == WEAR_TEXT and g47.PR.AGE_ONLY_TEXT == AGE_ONLY_TEXT, "details: the item tooltips' explanations")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
-SCALE_ROOM = [" "] * 4          # the empty lines the scale covers
-AGE_ROOM = [" "] * 2            # an age-only scale (a ring, a relic) is 28 px: two lines, not the four of 46 px (Holger, 8 Dec 2026: ended 36 px below its last line)
+AGE_ROOM = [" "] * 2            # Fit's scale is 28 px: two lines (Holger, 8 Dec 2026: ended 36 px below its last line)
 tip = w47.hover(LEAD, "Equipment/", -11)
 EXPLAIN = (0.66, 0.66, 0.66)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Condition  17%",
+check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Fit  17%",
                "    Age  Old", " ", AGE_ONLY_TEXT] + AGE_ROOM,
               [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
-      "details: a slot's tooltip (Holger, 4 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
-      "condition with durability (none for a ring) and age in words indented under it, then what condition is in "
-      "grey: %r" % (tip,))
+      "details: a slot's tooltip (Holger, 9 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
+      "Durability (none for a ring), Fit with age in words indented under it, then what they are in grey: %r" % (tip,))
 sf = g47.PR.wearScale
-x = lambda w: 62 + (100 - w) * 230 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
+x = lambda left: 8 + left * 284 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 def overlay(f):
     """What a tooltip overlay (PR.TooltipOverlay) shows: its textures and its font strings"""
     kids = [k for k in f.children.values() if k.shown]
@@ -334,27 +341,27 @@ def overlay(f):
 stex, stext = overlay(sf)
 marks = [(round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY"]
 sbands = sorted((round(k.x, 2), round(k.w, 2)) for k in stex if k.h == 6)
-# Age's bands named with the Age line's words, Old, Worn, New, each in its band's colour, centred over it (Holger's
-# pick C, 5 Dec 2026; levels "17.4 / 8.7 / 4.3 / 0 levels" until then)
+# Fit's bands named with the Age line's words, Old, Worn, New, each in its band's colour, centred over it (Holger's
+# pick C, 5 Dec 2026), one mark at the item's Fit (Holger, 9 Dec 2026: durability's mark and ticks went)
 words = [(t_, p_, x_, y_, c_) for t_, p_, x_, y_, c_ in stext if t_ in ("Old", "Worn", "New")]
-check(sf.shown and marks == [(round(x(AW21(16)), 2), -15)]
-      and sbands == [(x(100), 69), (x(70), 46), (x(50), 115)]
-      and words == [("New", "BOTTOM", round((x(0) + x(50)) / 2, 2), -18, (0.25, 0.9, 0.25)),
-                    ("Worn", "BOTTOM", round((x(50) + x(70)) / 2, 2), -18, (1, 0.6, 0.2)),
-                    ("Old", "BOTTOM", round((x(70) + x(100)) / 2, 2), -18, (1, 0.3, 0.3))]
-      and [t_ for t_, *_ in stext] == ["New", "Worn", "Old", "Age"],
-      "details: the scale below the tooltip: green on the right, red on the left, like every wear & tear bar; age's "
-      "bands Old, Worn, New in their colours on top; a ring has no durability, so only an age mark and no ticks: %r %r %r"
-      % (marks, sbands, stext))
+check(sf.shown and marks == [(round(x(17), 2), -18)]
+      and sbands == [(x(0), round(x(30) - x(0), 2)), (round(x(30), 2), round(x(50) - x(30), 2)),
+                     (round(x(50), 2), round(x(100) - x(50), 2))]
+      and words == [("Old", "BOTTOM", round((x(0) + x(30)) / 2, 2), -18, (1, 0.3, 0.3)),
+                    ("Worn", "BOTTOM", round((x(30) + x(50)) / 2, 2), -18, (1, 0.6, 0.2)),
+                    ("New", "BOTTOM", round((x(50) + x(100)) / 2, 2), -18, (0.25, 0.9, 0.25))]
+      and [t_ for t_, *_ in stext] == ["Old", "Worn", "New"],
+      "details: the scale below the tooltip: red on the left, green on the right, like every Fit bar; Old, Worn, New "
+      "in their colours on top; one mark at the item's Fit: %r %r %r" % (marks, sbands, stext))
 check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
 tip = w47.hover(LEAD, "Equipment/", -7)
-check(tip == (["Legs", "Not equipped", "Condition  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED_TEXT]),
-      "details: an empty slot he could fill: Not equipped in orange, Condition 0%% in red: %r" % (tip,))
+check(tip == (["Legs", "Not equipped", "Fit  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED_TEXT]),
+      "details: an empty slot he could fill: Not equipped in orange, Fit 0%% in red: %r" % (tip,))
 tip = w47.hover(LEAD, "Equipment/", -1)
 check(tip == (["Head", "Available from level 25"], [(0.6, 0.6, 0.6), WHITE]),
-      "details: an empty head slot at level 21: Available from level 25, no Condition: %r" % (tip,))
+      "details: an empty head slot at level 21: Available from level 25, no Fit: %r" % (tip,))
 
 # An item's durability in its tooltip: red below the durability rule's minimum, yellow below 50%, green
 dc = lambda c, m, mn=None: g47.PR.Grade("durability", c, m, mn)
@@ -362,35 +369,32 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == ["bad", "bad", "warn", "
       and dc(39, 100, 40) == "bad" and dc(40, 100, 40) == "warn",
       "grades: durability: bad below the rule's minimum (30%, or the leader's), warn below 50%, good from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
-check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", " ", "Condition  20%", "    Durability  20%",
-               "    Age  Old", " ", WEAR_TEXT] + SCALE_ROOM,
-              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 4),
-      "details: a worn item's tooltip: durability in red: %r" % (tip,))
+HAMMER = "|T%s:14|t " % g47.PR.REPAIR_ICON
+check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", " ", HAMMER + "Durability  20%", "Fit  29%",
+               "    Age  Old", " ", WEAR_TEXT] + AGE_ROOM,
+              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
+      "details: a worn item's tooltip: the hammer before Durability in red, then Fit and its Age: %r" % (tip,))
 stex, stext = overlay(g47.PR.wearScale)
 marks = sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY")
-check(marks == sorted([(round(x(AW21(9)), 2), -15), (round(x(80), 2), -22)])
-      and [(t_, p_, x_, y_) for t_, p_, x_, y_, _ in stext if t_.endswith("%")]
-      == [("100%", "TOPRIGHT", x(0), -28), ("50%", "TOP", x(50), -28), ("30%", "TOP", x(70), -28), ("0%", "TOPLEFT", x(100), -28)]
-      and "Durability" in [t_ for t_, *_ in stext],
-      "details: the scale marks the chest's age above the strip and its durability below, durability's ticks under it: "
-      "%r %r" % (marks, stext))
+check(marks == [(round(x(29), 2), -18)] and not [t_ for t_, *_ in stext if t_.endswith("%")],
+      "details: the chest's scale marks its Fit alone, no durability ticks: %r %r" % (marks, stext))
 tip = w47.hover(LEAD, "Equipment/", -3)
-check(tip[0][4:7] == ["Condition  88%", "    Durability  100%", "    Age  New"] and tip[1][4:7] == [GREEN_TEXT, GREEN_TEXT, GREEN_TEXT],
-      "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then): %r" % (tip,))
+check(tip[0][4:7] == ["Durability  100%", "Fit  88%", "    Age  New"] and tip[1][4:7] == [GREEN_TEXT, GREEN_TEXT, GREEN_TEXT],
+      "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then), no hammer: %r"
+      % (tip,))
 check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on rows without a bar")
-# The whole character's wear & tear (Holger, 3 Dec 2026): the weighted average of the items, a row above the paper doll
-# shoulders 0.75, chest 1, ring 0.55: (11.5 * 0.75 + 80 + 82.7 * 0.55) / 2.3 = 58.3%, yellow
-tot = (AW21(1) * 0.75 + 80 * 1 + AW21(16) * 0.55) / 2.3
-eqb = dp["bars"].get("Equipment/Condition")
-# and 8 empty slots he could fill at level 21, each an item at 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1;
-# hands, waist, feet 0.75; back, wrist, finger 2 0.55 (not the off hand: a paladin without Shield, 7 Dec 2026; not
-# shirt, tabard, ranged: a paladin's relic; not head, neck and trinkets: open from 25 and 30):
-# (58.3% * 2.3 + 100% * 5.9) / 8.2 = 88.3% wear & tear, 11% left, red
-check(eqb is not None and eqb[0] == 11 and eqb[1] == 100 and eqb[2] == RED
-      and dp["rows"]["Equipment/Condition"] == "11%"
-      and next(x for x in dp["groups"] if x.startswith("Equipment")).startswith("Equipment: Condition = 11%;"),
-      "details: Condition for the whole character, a bar of what is left with that number, above the paper doll: %r %r"
-      % (eqb, dp["rows"].get("Equipment/Condition")))
+# The whole character's Fit (Holger, 3 Dec 2026; Condition's until 9 Dec 2026): the weighted average of the items, a row
+# above the paper doll. shoulders 0.75, chest 1, ring 0.55 and 8 empty slots he could fill at level 21, each an item at
+# 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1; hands, waist, feet 0.75; back, wrist, finger 2 0.55 (not the off
+# hand: a paladin without Shield, 7 Dec 2026; not shirt, tabard, ranged: a paladin's relic; not head, neck and
+# trinkets: open from 25 and 40): (11.5 * 0.75 + 71 + 82.7 * 0.55 + 100 * 5.9) / 8.2 = 87.4%, 12% left, red.
+# Durability: the most worn item's, the chest's 20%, red
+eqb = dp["bars"].get("Equipment/Fit")
+eqd = dp["bars"].get("Equipment/Durability")
+check(eqb is not None and eqb[0] == 12 and eqb[1] == 100 and eqb[2] == RED and dp["rows"]["Equipment/Fit"] == "12%"
+      and eqd == (20, 100, RED) and dp["rows"]["Equipment/Durability"] == "20%",
+      "details: Durability and Fit for the whole character, bars of what is left with that number, above the paper "
+      "doll: %r %r" % (eqd, eqb))
 locs = w47.clients[LEAD].eval("""(function() local t = {}
     for id, it in pairs(PR.Get(UnitGUID('player'), 'game.items') or {}) do t[id] = it.equipLoc end
     return t end)()""")
@@ -398,53 +402,30 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
       == {50003: "INVTYPE_SLOT3", 50005: "INVTYPE_SLOT5", 50011: "INVTYPE_SLOT11"},
       "details: where each item of the row is worn, from C_Item.GetItemInfoInstant (an off hand next to a two-hander "
       "can't be filled): %r" % (locs and dict(locs.items()),))
-tip = w47.hover(LEAD, "Equipment/Condition", 0)
-SUMMARY = ["Equipment", "Condition  11%", "Worst item  |cff1eff00Gear 11|r |cffff4c4c17%|r", "Items in red  2 of 3",
-           "Empty slots  8"]
-check(tip[0][:6] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][6:])
-      and tip[1][:6] == [GREY, RED_TEXT, WHITE, (1, 0.3, 0.3), (1, 0.3, 0.3), (0.75, 0.75, 0.75)]
+# Durability's tooltip (Holger, 9 Dec 2026): every item with durability, lowest first, in its grade's colour; what
+# Durability is; the scale Repair, Worn, Fine, marked at the value
+tip = w47.hover(LEAD, "Equipment/Durability", 0)
+DUR_TEXT = ("Durability is durability left: the most worn item's. Repair All Items at any repair vendor restores every "
+            "item at once.")
+check(tip[0][:5] == ["Durability", "Chest  20%", "Shoulder  100%", " ", DUR_TEXT] and all(l == " " for l in tip[0][5:])
+      and tip[1][:3] == [GREY, RED_TEXT, GREEN_TEXT] and g47.PR.DURABILITY_TEXT == DUR_TEXT,
+      "details: Durability's tooltip: the items lowest first in their colours, what it is: %r" % (tip,))
+stex, stext = overlay(g47.PR.wearScale)
+check([t_ for t_, *_ in stext] == ["Repair", "Worn", "Fine"]
+      and sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY") == [(round(x(20), 2), -18)]
+      and sorted(round(k.w, 2) for k in stex if k.h == 6) == sorted([round(x(30) - x(0), 2), round(x(50) - x(30), 2),
+                                                                      round(x(100) - x(50), 2)]),
+      "details: Durability's scale: Repair, Worn, Fine at the durability minimum and 50%%, marked at 20%%: %r" % (stext,))
+# Fit's tooltip: "Fit  12%" as its title line, then Fill, Replace and Equip with their slots or None, what it is, Shift
+tip = w47.hover(LEAD, "Equipment/Fit", 0)
+FIT_TEXT = ("Fit is how well the gear suits the player now: each item's age (levels behind its wearer) or how much better "
+            "a Pawn upgrade in the bags is, and empty slots at 0%.")
+SUMMARY = ["Fit  12%", " ", "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
+           "Replace  Chest, Finger 1", "Equip  None", " ", FIT_TEXT]
+check(tip[0][:10] == SUMMARY + ["Shift: how it is worked out"] and all(l == " " for l in tip[0][10:])
+      and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREY] and g47.PR.FIT_TEXT == FIT_TEXT
       and not g47.PR.wearCharts,
-      "details: its tooltip: Condition, the worst item, how many are red, empty slots, Shift for more, then the condition bar: %r"
-      % (tip,))
-# Where every item sits (Holger's pick A, 5 Dec 2026, in place of the map): one strip like an item tooltip's scale over
-# empty lines at the tooltip's bottom, what is left from red on the left to green on the right; each counted item's
-# icon in a frame of its quality colour above it at its age and below it at its durability: shoulders (age 1, 70 / 70),
-# chest (age 9, 20 / 100) above and below, the ring (age 16, no durability) only above, in a white frame as the worst
-# item; the 8 empty slots are only the "Empty slots" line
-bf = g47.PR.wearBar
-bkids = [k for k in bf.children.values() if k.shown]
-btexs = [k for k in bkids if k.kind == "Texture"]
-btexts = [k.text for k in bkids if k.kind == "FontString"]
-CX = lambda w: 62 + (100 - min(100, w)) * 230 / 100
-def bcentre(k): return (round(k.x + k.w / 2, 2), round(k.y - k.h / 2, 2))
-bicons = [k for k in btexs if k.layer == "OVERLAY"]
-bframes = [k for k in btexs if k.layer == "ARTWORK" and k.w == 16]
-check(bf.shown and w47.clients[LEAD].eval("PR.wearBar.parent == GameTooltip") and bf.w == 300
-      and (bf.point, bf.relPoint, bf.x, bf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8)
-      and len(tip[0]) - 6 == -(-bf.h // 12) and bf.h == 78,
-      "details: the condition bar over empty lines at the tooltip's bottom, 300 px wide: %r" % ((bf.shown, bf.w, bf.h),))
-check(sorted(bcentre(k) for k in bicons) == sorted([(round(CX(AW21(1)), 2), -24), (round(CX(AW21(9)), 2), -24),
-                                                    (round(CX(AW21(16)), 2), -24), (round(CX(0), 2), -52),
-                                                    (round(CX(80), 2), -52)]),
-      "details: the condition bar: each item's icon above the strip at its age, below it at its durability, the ring "
-      "only above: %r" % sorted(bcentre(k) for k in bicons))
-check(len(bframes) == 5 and all((k.r, k.g, k.b) == tuple(g47.PR.QUALITY_RGB[2][i] for i in (1, 2, 3)) for k in bframes)
-      and all("PaperDoll" not in str(k.tex) for k in bicons),
-      "details: the condition bar: icons in a frame of their quality colour, no empty slots: %r"
-      % [(k.r, k.g, k.b) for k in bframes])
-bands = sorted((round(k.x, 2), round(k.w, 2), (k.r, k.g, k.b)) for k in btexs if k.h == 6 and k.y == -34)
-check(bands == [(62, round(CX(70) - 62, 2), RED), (round(CX(70), 2), round(CX(50) - CX(70), 2), YELLOW),
-                (round(CX(50), 2), round(CX(0) - CX(50), 2), GREEN)],
-      "details: the condition bar: red to the durability minimum, yellow to 50%%, green, like an item's scale: %r" % bands)
-white = [k for k in btexs if k.layer == "BORDER" and k.w == 20 and (k.r, k.g, k.b) == (1, 1, 1)]
-check(len(white) == 1 and bcentre(white[0]) == (round(CX(AW21(16)), 2), -24),
-      "details: the condition bar: the worst item, the ring, in a white frame: %r" % [bcentre(k) for k in white])
-check(btexts[:3] == ["New", "Worn", "Old"] and [t_ for t_ in btexts if t_.endswith("%")] == ["100%", "50%", "30%", "0%"]
-      and "Age" in btexts and "Durability" in btexts and len(btexts) == 9
-      and [w_ for w_ in overlay(bf)[1] if w_[0] in ("New", "Worn", "Old")] == [(w_[0], "TOP", w_[2], 0, w_[4]) for w_ in words]
-      and not any(t_ in btexts for t_ in ("0 levels", "1/4 limit", "1/2 limit", "limit")),
-      "details: the condition bar: Old, Worn, New on top like an item's scale (Holger's pick C, 5 Dec 2026: fractions "
-      "of the limit until then), durability's ticks below, its two labels: %r" % btexts)
+      "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip None, what it is, Shift for more: %r" % (tip,))
 # PR.TooltipOverlay (review PR 4): one helper for every picture laid over a tooltip's empty lines. It makes the tooltip
 # at least as wide as the picture, and gives that back when the tooltip hides or is cleared, so the next tooltip isn't
 # kept that wide; a hidden overlay gives back nothing
@@ -467,34 +448,30 @@ end)()""")
 check(ov == "123 0 123 0|true|false|0.5,0.5",
       "PR.TooltipOverlay: the minimum width set on Place, back to 0 once on hide and on clear; a font string reused "
       "without a colour gets its font's own again: %r" % ov)
-# PR.ConditionStack: icons that would touch go a row further from the strip, the others stay next to it
-st = w47.clients[LEAD].eval("(function() local l = { { x = 100, slot = 1 }, { x = 110, slot = 2 }, { x = 105, slot = 3 }, "
-                            "{ x = 140, slot = 4 } }; local n = PR.ConditionStack(l); local o = {}; "
-                            "for _, it in ipairs(l) do o[#o + 1] = it.slot .. ':' .. it.row end; "
-                            "return n .. ' ' .. table.concat(o, ' ') end)()")
-check(st == "3 1:0 3:1 2:2 4:0", "PR.ConditionStack: touching icons stack, the rest stay in the first row: %r" % st)
 # With Shift held (Holger, 3 Dec 2026): the summary, then two charts laid over empty lines, no gold text
 c47 = w47.clients[LEAD]
 c47.execute("SHIFT_DOWN = true")
-t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
+t = g47.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
 lines = list(t.lines.values())
 cf = g47.PR.wearCharts
 kids = list(cf.children.values())
 shown = lambda kind: [k for k in kids if k.kind == kind and k.shown]
 texts = [k.text for k in shown("FontString")]
 dots = [k for k in shown("Texture") if k.layer == "OVERLAY" and k.w == 6]
-check(lines[:5] == SUMMARY and all(l == " " for l in lines[5:]) and len(lines) - 5 == -(-cf.h // 12)
+check(lines[:9] == SUMMARY and all(l == " " for l in lines[9:]) and len(lines) - 9 == -(-cf.h // 12)
       and cf.shown and c47.eval("PR.wearCharts.parent == GameTooltip") and cf.w == 480
       and (cf.point, cf.relPoint, cf.x, cf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8),
       "details: Shift: the summary, then the charts over empty lines at the tooltip's bottom: %r" % (lines,))
-check("Age share" in texts and "Age limit at level 21" in texts
-      and "What age leaves of an item: 50% at a quarter of its age limit, 30% (the durability minimum) at half, 15% "
-          "from the limit on. Durability lost counts straight." in texts
+# (Holger, 9 Dec 2026: Fit's charts, Age and Pawn on one curve read on two lanes; durability's line went)
+check("Age and Pawn" in texts and "Age limit at level 21" in texts
+      and "What age or Pawn leaves of an item's Fit: 50% at a quarter of its age limit or 5% better in the bags, 30% at "
+          "half or 10% better, 15% from the limit or 20% better on. The lower one counts." in texts
       and ["Poor x0.75", "Common x0.9", "Uncommon x1", "Rare x1.25", "Epic x1.5", "Legendary x1.75"] == [t_ for t_ in texts if " x" in t_][::-1]
-      and ["100%", "50%", "30%", "0%"] == [t_ for t_ in texts if t_.endswith("%")]
+      and ["100%", "50%", "30%", "0%", "0%", "5%", "10%"] == [t_ for t_ in texts if t_.endswith("%")]
+      and "20% better" in texts and "Durability" not in texts
       and ["0", "1/4 limit", "1/2 limit", "limit"] == [t_ for t_ in texts if t_ in ("0", "1/4 limit", "1/2 limit", "limit")][:4],
-      "details: Shift: the charts' headings, text, rarity labels and ticks: %r" % texts)
-# a dot per aged item the total counts (shoulders, chest, ring), in its quality colour, and one per rarity at level 21
+      "details: Shift: the charts' headings, text, rarity labels, the age and Pawn lanes' ticks: %r" % texts)
+# a dot per aged item Fit counts (shoulders, chest, ring), in its quality colour, and one per rarity at level 21
 check(len(dots) == 3 + 6, "details: Shift: three item dots and six at the player's level: %d" % len(dots))
 check(any(texts[i:i + 6] == ["0", "10", "20", "30", "40", "1"] for i in range(len(texts))),
       "details: Shift: the age limit axis goes to 40, room for Legendary's 35: %r" % texts)
@@ -504,21 +481,21 @@ ys = [-l["from"][4] for l in gold_curve] + [-gold_curve[-1]["to"][4]]
 check(len(gold_curve) == 3 and ys == sorted(ys),
       "details: Shift: the age curve falls from 100%% left at the top to 15%% at the limit, like the bars: %r" % ys)
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
-check(not cf.shown and not g47.PR.wearBar.shown, "details: Shift: the charts go with the tooltip, the condition bar isn't shown")
+check(not cf.shown, "details: Shift: the charts go with the tooltip")
 # Shift let go and pressed while the tooltip shows: filled again at once
 c47.execute("SHIFT_DOWN = false")
-t = g47.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
+t = g47.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
 g47.GameTooltip.shown = True
 c47.execute("SHIFT_DOWN = true")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
 lines = list(g47.GameTooltip.lines.values())
-check(lines[:5] == SUMMARY and lines[5] == " " and g47.PR.wearCharts.shown,
+check(lines[:9] == SUMMARY and lines[9] == " " and g47.PR.wearCharts.shown,
       "details: pressing Shift over the tooltip shows the charts at once: %r" % (lines,))
 c47.execute("SHIFT_DOWN = false")
 w47.fire(LEAD, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
 lines = list(g47.GameTooltip.lines.values())
-check(lines[5] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown and g47.PR.wearBar.shown,
-      "details: letting go of Shift brings the short tooltip and the condition bar back: %r" % (lines,))
+check(lines[9] == "Shift: how it is worked out" and not g47.PR.wearCharts.shown,
+      "details: letting go of Shift brings the short tooltip back: %r" % (lines,))
 g47.GameTooltip.sc.OnHide(g47.GameTooltip)
 # 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait. Each
 # column: with AddOns on top (4 Dec 2026) this panel is taller than a 900 px screen has room for, and flows into two
@@ -653,7 +630,7 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 40, 14
         wl.g(SOLO).DURABILITY[16][1] = 105
         wl.fire(SOLO, "UPDATE_INVENTORY_DURABILITY"); wl.run(2)
         tip = wl.hover(SOLO, "Equipment/", -16)
-        check(tip[0][4:7] == ["Condition  100%", "    Durability  100%", "    Age  New"],
+        check(tip[0][4:7] == ["Durability  100%", "Fit  100%", "    Age  New"],
               "details: an item with no wear & tear shows 0%%, not -0%%: %r" % (tip,))
 
 check(not _not_yet, "details: slots not usable yet, dashed with the level they open at, at levels 2, 10, 22, 25, 30, 39 and 40 "
@@ -672,8 +649,8 @@ check(dq[16]["border"] is None and dq[5]["border"] == (0.0, 0.44, 0.87) and dq[1
 # level: the helm, item level 24, is 6 levels old at 30; a shirt has no age
 th = wq.hover(SOLO, "Equipment/", -1)[0]
 ts = wq.hover(SOLO, "Equipment/", -4)[0]
-check(th[6] == "    Age  Worn" and th[4].startswith("Condition  ") and th[4] != "Condition  Unknown"
-      and ts[4:6] == ["Condition  Unknown", "    Age  None"],
+check(th[6] == "    Age  Worn" and th[5].startswith("Fit  ") and th[5] != "Fit  Unknown"
+      and ts[4:6] == ["Fit  Unknown", "    Age  None"],
       "details: no required level: age from the item level; a shirt none: %r %r" % (th, ts))
 # An Heirloom scales with its wearer, so it is always new (Holger, 4 Dec 2026); a Legendary lasts 1.75 times the limit
 wh = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, map="Elwynn Forest",
@@ -681,7 +658,7 @@ wh = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, ma
 wh.clients[SOLO].execute("QUALITY_OF[50001] = 7")
 click_minimap(wh, SOLO)
 th = wh.hover(SOLO, "Equipment/", -1)[0]
-check(th[1].startswith("|cff00ccff") and th[4] == "Condition  100%" and th[6] == "    Age  New",
+check(th[1].startswith("|cff00ccff") and th[5] == "Fit  100%" and th[6] == "    Age  New",
       "details: an Heirloom is always new: %r" % (th,))
 check(round(wq.g(SOLO).PR.AgeLimit(30, 5), 2) == round(wq.g(SOLO).PR.AgeLimit(30, 4) * 1.75 / 1.5, 2),
       "details: Legendary's age limit is 1.75 times Uncommon's")
@@ -722,12 +699,12 @@ arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllS
                                "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
 check(sorted(arrows.values()) == [1, 11], "pawn: the arrow on Head and Finger 1 only: %r" % list(arrows.values()))
 tip = wp.hover(LEAD, "Equipment/", -11)
-# Its one scale finds the ring 10% better: Condition's Pawn row says so, and 10% better is the red limit, Condition 30%
+# Its one scale finds the ring 10% better: Fit's Pawn row says so, and 10% better is the red limit, Fit 30%
 # (Wear.lua, PR.PawnWear; Holger, 8 Dec 2026); no separate line above it
-check(tip[0][4] == "Condition  30%" and tip[0][6] == "    Pawn  10% better in the bags"
-      and g47.PR.UPGRADE_TEXT not in tip[0] and tip[0][8] == g47.PR.PAWN_TEXT
+check(tip[0][4] == "Fit  30%" and tip[0][6] == "    Pawn  10% better in the bags"
+      and g47.PR.UPGRADE_TEXT not in tip[0] and tip[0][8] == g47.PR.AGE_ONLY_TEXT
       and not any(l.startswith("    Pawn") for l in wp.hover(LEAD, "Equipment/", -3)[0]),
-      "pawn: the slot's tooltip has Condition's Pawn row, 10%% better, Condition 30%%, and the Pawn explanation: %r" % (tip,))
+      "pawn: the slot's tooltip has Fit's Pawn row, 10%% better, Fit 30%%, and what Fit is: %r" % (tip,))
 # A one-handed weapon with the off hand empty: Pawn names no item it replaces (it fills the empty off hand), so the
 # arrow goes on the empty Off Hand slot, which drew no arrow until 0.82-alpha (Holger, 4 Dec 2026: no arrow anywhere)
 wp.clients[LEAD].execute("CONTENTS[0][5] = { 60006, 1 }")
@@ -751,7 +728,7 @@ wp.clients[LEAD].execute("CONTENTS[0][5] = nil")
 wp.fire(LEAD, "BAG_UPDATE_DELAYED")
 wp.run(2)
 
-# Empty slots the player could fill (Holger's pick B, 4 Dec 2026): each counts in Condition as an item at 0%. Unit
+# Empty slots the player could fill (Holger's pick B, 4 Dec 2026): each counts in Fit as an item at 0%. Unit
 # checks of PR.FillableSlot on hand-built cache values: the slot counts for something (not Shirt or Tabard), is open at
 # the player's level (Head and Neck 25, Trinket 40, Shoulder 15, Finger 15, Back 3), the off hand only next to a one-handed main hand,
 # the ranged slot not for Paladins, Druids and Shamans; a Pawn upgrade in the bags makes any empty slot one
@@ -766,7 +743,7 @@ check([fill("WARRIOR", 14, 11), fill("WARRIOR", 15, 11), fill("WARRIOR", 2, 15),
        fill("WARRIOR", 10, 5), fill("WARRIOR", 10, 10)] == [False, True, False, True, True, True],
       "fill: a slot counts from the level it opens at: Finger 15; Back, chest and hands from 10")
 # No empty slot counts before level 10 (Holger, 7 Dec 2026: a level 6 Priest in starting gear was Not ready at
-# Condition 17%), not even the ones with items from level 1 or 3; a Pawn upgrade in the bags still makes it count
+# Fit 17%), not even the ones with items from level 1 or 3; a Pawn upgrade in the bags still makes it count
 check([fill("WARRIOR", 1, 5), fill("WARRIOR", 9, 10), fill("WARRIOR", 9, 15), fill("WARRIOR", 9, 5, None, True)]
       == [False, False, False, True],
       "fill: no empty slot counts below level 10, but one with a Pawn upgrade in the bags does")
@@ -791,27 +768,31 @@ check([fill(c, 30, 18) for c in ("HUNTER", "WARRIOR", "ROGUE", "MAGE", "PRIEST",
 check(not cp.eval("PR.FillableSlot('Player-0-FILL', 1, { known = true, slots = { [1] = { itemID = 1 } } }, false)")
       and not cp.eval("PR.FillableSlot('Player-0-FILL', 1, { known = false, slots = {} }, false)"),
       "fill: an equipped slot or an unknown row is never one to fill")
-# Condition with empty slots: Arin (paladin 21) with every slot filled but the off hand, next to a two-hander: the off
-# hand doesn't count; with a one-hander it counts as an item at 0%, with the off hand's weight
+# Fit with empty slots: Arin (paladin 21) with every slot filled (Heirlooms, always new) but the off hand, next to a
+# two-hander: the off hand doesn't count; with a one-hander it counts as an item at 0%, with the off hand's weight
 tw = cp.eval("""function(mainLoc)
     local g = "Player-0-FILL"
     PR.Put(g, "game.classFile", "PALADIN", "local"); PR.Put(g, "game.level", 21, "local")
-    PR.Put(g, "game.items", { [50016] = { equipLoc = mainLoc } }, "local")
-    local row = { known = true, slots = {} }
+    local items, row = {}, { known = true, slots = {} }
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-        if slot ~= 17 then row.slots[slot] = { itemID = 50000 + slot, durability = { 50, 100 } } end
+        if slot ~= 17 then
+            row.slots[slot] = { itemID = 50000 + slot, durability = { 50, 100 } }
+            items[50000 + slot] = { quality = 7 }
+        end
     end
-    local total, _, _, _, n, empty = PR.TotalWear(g, row)
+    items[50016].equipLoc = mainLoc
+    PR.Put(g, "game.items", items, "local")
+    local total, _, _, _, n, empty = PR.FitWear(g, row)
     return total, n, empty end""")
 t2, n2, e2 = tw("INVTYPE_2HWEAPON")
 t1, n1, e1 = tw("INVTYPE_WEAPON")
 SW = [1, .55, .75, 0, 1, .75, 1, .75, .55, .75, .55, .55, .7, .7, .55, 1, .55, .55, 0]   # PR.SLOT_WEIGHT
 W = sum(SW) - SW[16]                                                                  # every slot but the off hand
-check((round(t2, 3), e2) == (50, 0) and (round(t1, 3), e1) == (round((50 * W + 100 * .55) / (W + .55), 3), 1)
+check((round(t2, 3), e2) == (0, 0) and (round(t1, 3), e1) == (round(100 * .55 / (W + .55), 3), 1)
       and n1 == n2,
-      "fill: Condition counts an empty off hand at 0%% only next to a one-hander: %r %r" % ((t2, e2), (t1, e1)))
+      "fill: Fit counts an empty off hand at 0%% only next to a one-hander, durability never: %r %r" % ((t2, e2), (t1, e1)))
 # One wear & tear model (Wear.lua, review PR 2, 5 Dec 2026): PR.SlotWear(guid) works every slot out once from the
-# cache, and the doll, Condition and its tooltip read it. Unit checks on hand-built cache values.
+# cache, and the doll, Fit and its tooltip read it. Unit checks on hand-built cache values.
 sw_set = cp.eval("""function(class, level, slots, quals, reqs, locs, pawn, skills)
     local g = "Player-0-WEAR"
     PR.Put(g, "game.classFile", class, "local"); PR.Put(g, "game.level", level, "local")
@@ -846,18 +827,38 @@ sw_set("WARRIOR", 30, cp.eval("""{ [5] = { itemID = 5, durability = { 40, 100 } 
 r = sw()
 chest, ring, shirt = r.slots[5], r.slots[11], r.slots[4]
 lim30 = cp.eval("PR.AgeLimit(30, 2)")
-check(chest.age == 0 and chest.a == 0 and round(chest.w, 3) == 60 and round(chest.wear, 3) == 60 and chest.weight == 1,
-      "wear: an Heirloom is always new; its wear & tear is what its durability lost", lua_plain(chest))
-check(ring.age == 5 and ring.w is None and round(ring.wear, 3) == round(cp.eval("PR.AgeWear(5, nil, %r)" % lim30), 3)
+check(chest.age == 0 and chest.a == 0 and chest.wear == 0 and round(chest.dur, 3) == 40 and chest.weight == 1,
+      "wear: an Heirloom is always new, Fit 100%; its durability is kept apart (40%)", lua_plain(chest))
+check(ring.age == 5 and ring.dur is None and round(ring.wear, 3) == round(cp.eval("PR.AgeWear(5, nil, %r)" % lim30), 3)
       and ring.limit == lim30 and ring.weight == 0.55,
       "wear: a ring has no durability: its wear & tear is its age's share", lua_plain(ring))
 check(shirt.age is False and shirt.wear is None and shirt.weight == 0,
       "wear: a shirt that requires no level has no age and counts for nothing", lua_plain(shirt))
 fills = sum(r.slots[s].weight for s in range(1, 20) if r.slots[s].fill)
-check(r.n == 2 and r.empty == 13 and round(r.total, 3) == round((60 + ring.wear * 0.55 + 100 * fills) / (1.55 + fills), 3)
-      and r.worstSlot == 5
-      and round(r.worst, 3) == 60 and r.reds == 0,
+check(r.n == 2 and r.empty == 13 and round(r.wear, 3) == round((ring.wear * 0.55 + 100 * fills) / (1.55 + fills), 3)
+      and r.worstSlot == 11 and round(r.worst, 3) == round(ring.wear, 3) and r.reds == 0
+      and round(r.lowDur, 3) == 40 and r.lowDurSlot == 5,
       "wear: the total is the weighted average of the counted items, the worst one named", lua_plain(r))
+# Pawn's pick in the bags (Holger, 9 Dec 2026): a better item for the legs, 13% better by every scale, takes their Fit
+# down by Pawn's share, and the hover says Equip; equipping it (newer, Pawn's best now) never lowers Fit
+def legs(req, pct):
+    sw_set("WARRIOR", 30, cp.eval("{ [7] = { itemID = 7, durability = { 100, 100 } } }"), cp.eval("{ [7] = 2 }"),
+           cp.eval("{ [7] = %d }" % req))
+    if pct:
+        cp.execute("local e = PR.Entry('%s', 'pawn'); e.value = { known = true, slots = { [7] = true }, "
+                   "percent = { [7] = %d } }; e.fp = 'p%d'" % (SWG, pct, pct))
+    s7 = sw().slots[7]
+    return s7.wear, s7.a, s7.p, cp.eval("PR.ProblemSlots('%s')" % SWG)
+before_w, before_a, before_p, _ = legs(27, 13)
+after_w, after_a, after_p, _ = legs(30, 0)
+check(before_p is not None and before_p > before_a and round(before_w, 3) == round(before_p, 3)
+      and cp.eval("PR.Grade('wear', %r)" % before_w) != "good"
+      and after_p is None and after_w <= before_w,
+      "wear: Pawn's 13%% better legs set their Fit (its share the higher); equipped, their Fit never lower: %r"
+      % (((before_w, before_a, before_p), (after_w, after_a, after_p)),))
+legs(27, 13)
+_ps = [(x.slot, x.verb) for x in cp.eval("PR.ProblemSlots('%s')" % SWG).values() if x.slot == 7]
+check(_ps == [(7, "Equip")], "wear: and the legs' verb is Equip, not Replace: %r" % _ps)
 # Two-hander and an empty off hand: not one to fill; a one-hander: one to fill at 0%
 sw_set("WARRIOR", 30, cp.eval("{ [16] = { itemID = 16, durability = { 100, 100 } } }"), cp.eval("{ [16] = 2 }"),
        cp.eval("{ [16] = 30 }"), cp.eval("{ [16] = 'INVTYPE_2HWEAPON' }"))
@@ -903,10 +904,10 @@ def follows(what, change, test):
         _not_followed.append(what)
 follows("the durability row", "local e = PR.Entry(G, 'durability'); e.value = { known = true, slots = { [5] = "
         "{ 10, 100 } } }; e.fp = 'x2'",
-        lambda b, a: round(a.slots[5].w, 3) == 90)
+        lambda b, a: round(a.slots[5].dur, 3) == 10)
 follows("the equipment row", "local e = PR.Entry(G, 'equipment'); e.value = { known = true, slots = { [5] = "
         "{ slot = 5, itemID = 5, itemLevel = 30 }, [16] = { slot = 16, itemID = 16 } } }; e.fp = 'x3'",
-        lambda b, a: a.slots[5].item.itemLevel == 30 and round(a.slots[5].w, 3) == 90)
+        lambda b, a: a.slots[5].item.itemLevel == 30 and round(a.slots[5].dur, 3) == 10)
 follows("the level", "PR.Put(G, 'game.level', 40, 'local')", lambda b, a: a.slots[16].age == 20 and b.slots[16].age == 10)
 follows("the class", "PR.Put(G, 'game.classFile', 'HUNTER', 'local')", lambda b, a: a.slots[16].weight == 0.55)
 follows("an item's quality", "PR.Put(G, 'game.items', { [5] = { quality = 2, requiredLevel = 20 }, [16] = { quality = 4, "
@@ -922,10 +923,13 @@ follows("the Pawn row", "local e = PR.Entry(G, 'pawn'); e.value = { known = true
         lambda b, a: a.slots[17].fill)
 follows("the weapon skills", "local e = PR.Entry(G, 'weaponSkills'); e.value = { known = true, skills = { bow = true } }; "
         "e.fp = 's2'", lambda b, a: a.slots[18].unusable is None)
-follows("the durability minimum", "PR.SetDurabilityMin(40)", lambda b, a: a.red == 60 and b.red == 70)
-check(not _not_followed, "wear: worked out again when any of its 10 inputs changes (durability, equipment, level, class, "
-      "quality, required level, equip location, Pawn, weapon skills, durability minimum), and the value follows; not: %r"
+check(not _not_followed, "wear: worked out again when any of its 9 inputs changes (durability, equipment, level, class, "
+      "quality, required level, equip location, Pawn, weapon skills), and the value follows; not: %r"
       % _not_followed)
+_kept, _n = sw(), cp.eval("PR.slotWearComputes")
+cp.execute("PR.SetDurabilityMin(40)")
+check(same(sw(), _kept) and cp.eval("PR.slotWearComputes") == _n,
+      "wear: the durability minimum isn't an input of Fit (9 Dec 2026): nothing worked out again")
 cp.execute("PR.SetDurabilityMin(30)")
 cp.execute("PR.players['%s'] = nil" % SWG)
 bg = wp.guid(LEAD)
@@ -948,7 +952,7 @@ check(_own_pawn.pawn and sorted(_own_pawn.slots.keys()) == [1, 11]
       "pawn: your own row holds the slots (Head, Finger 1), a local value")
 check(not wp.row("Borin Stonehand", "Borin Stonehand", "pawn")[0].pawn, "pawn: without Pawn, the row says so")
 
-# Condition follows Pawn (Holger, 8 Dec 2026: a tester's Spectral Necklace, which Pawn scores 13% higher, carried an
+# Fit follows Pawn (Holger, 8 Dec 2026: a tester's Spectral Necklace, which Pawn scores 13% higher, carried an
 # arrow for the Thallium Choker, whose only claim was a higher item level, and the Choker would have rated New).
 # Pawn's share of wear & tear: the same bends as age's, on how much better the upgrade is (5% Worn, 10% red, 20% Old)
 pw = lambda pct, red=70: round(g47.PR.PawnWear(pct, red), 2)
@@ -960,7 +964,7 @@ d2 = dec("2_b10pc204")
 check(d2.scales == 2 and sorted(d2.slots.keys()) == [11, 12] and list(d2.percent.keys()) == [12] and d2.percent[12] == 4
       and d2.agree[11] == 1 and not dec("0_1105").known and not dec("2_").known,
       "pawn: decode two scales: Finger 1 only one agrees (no percent), Finger 2 both (4%%), no scales unknown")
-# Two scales turned on in Pawn. Only an upgrade both find counts in Condition, by the smaller share; one only one finds
+# Two scales turned on in Pawn. Only an upgrade both find counts in Fit, by the smaller share; one only one finds
 # is named in the tooltip. An item level upgrade (Pawn's option, no score upgrade) counts nowhere.
 wp.clients[LEAD].execute("""
 PawnCommon = { Scales = { Holy = {}, Protection = {}, Hidden = {} }, ShowItemLevelUpgrades = true }
@@ -992,17 +996,17 @@ check(leader_slot(11) == "4 40", "pawn: the leader works out Finger 1's Pawn sha
 wp.clients[LEAD].execute("PAWN_SCALES[60001].Protection = 0.13; PR.RefreshOwnRows('pawn')")
 wp.fire(LEAD, "BAG_UPDATE_DELAYED")
 wp.run(70)
-check(leader_slot(11) == "13 75", "pawn: 13%% better by both scales is red, Condition 25%% (the tester's necklace): %r"
+check(leader_slot(11) == "13 75", "pawn: 13%% better by both scales is red, Fit 25%% (the tester's necklace): %r"
       % leader_slot(11))
 check(wp.clients["Borin Stonehand"].eval("PR.ProblemSlots('%s')[1].slot" % bg) == 11,
       "pawn: the leader's readiness names Finger 1 as an item in red")
 dpp = click_minimap(wp, LEAD)
 tip = wp.hover(LEAD, "Equipment/", -1)[0]
 check(tip[3] == g47.PR.UPGRADE_SOME_TEXT % (1, 2) and not any(l.startswith("    Pawn") for l in tip),
-      "pawn: an upgrade only one of two scales finds is named under the item level, not in Condition: %r" % (tip,))
+      "pawn: an upgrade only one of two scales finds is named under the item level, not in Fit: %r" % (tip,))
 tip = wp.hover(LEAD, "Equipment/", -11)[0]
-check("    Pawn  13% better in the bags" in tip and "Condition  25%" in tip,
-      "pawn: Finger 1's tooltip: Condition 25%%, Pawn 13%% better: %r" % (tip,))
+check("    Pawn  13% better in the bags" in tip and "Fit  25%" in tip,
+      "pawn: Finger 1's tooltip: Fit 25%%, Pawn 13%% better: %r" % (tip,))
 
 
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
@@ -1026,7 +1030,7 @@ check(dd["groups"] == ["System: AddOns = Unknown; Framerate = Unknown; Network =
                            "Consumables: Buff food = Unknown; Drinks = Unknown; "
                            "Healing potions = Unknown; Mana potions = Unknown; Pet food = Unknown; Ammo = Unknown",
                            "Quests: Quest log = Unknown",
-                           "Equipment: Condition = Unknown"],      # Condition's key, where its value goes (5 Dec 2026)
+                           "Equipment: Durability = Unknown; Fit = Unknown"],   # their keys, where the values go
       "details: a player without AllSet (a Hunter: his Pet food and Ammo rows too): every key says Unknown: %r" % dd["groups"])
 check(not dd["textColors"], "details: unknown rows: no colour: %r" % dd["textColors"])
 # Unspent talent points: one is already too many
@@ -1083,7 +1087,7 @@ rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "ro
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
       and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True]
-      and [x[2] for x in stripes if x[0] == "Equipment"] == [False, False],
+      and [x[2] for x in stripes if x[0] == "Equipment"] == [False, True, False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
 check(all(d.obj.key.x == 10 for d in rows_), "details: keys start just inside the plate (10 px into their row)")
 # No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
@@ -1975,13 +1979,13 @@ n5 = redraws5(); play(wr5, LEAD, 0.6)
 check(redraws5() > n5 and fr5.head.level.text == "21",
       "redraw on change: Borin's level-up shows within one tick: %r" % fr5.head.level.text)
 # A row arriving: Borin's gear breaks, his AllSet sends the new equipment row
-before5 = wr5.details(LEAD)["rows"].get("Equipment/Condition")
+before5 = wr5.details(LEAD)["rows"].get("Equipment/Durability")
 wr5.g("Borin Stonehand").DURABILITY[1] = wr5.clients["Borin Stonehand"].table_from([0, 100])
 wr5.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
 n5 = redraws5(); play(wr5, LEAD, 31)
-after5 = wr5.details(LEAD)["rows"].get("Equipment/Condition")
-check(redraws5() > n5 and after5 != before5 and after5 == "%d%%" % (100 - math.ceil(gr5.PR.SlotWear(borin5).total - 1e-9)),
-      "redraw on change: a new equipment row shows its Condition: %r then %r" % (before5, after5))
+after5 = wr5.details(LEAD)["rows"].get("Equipment/Durability")
+check(redraws5() > n5 and after5 != before5 and after5 == "Broken",
+      "redraw on change: a new durability row shows on Durability: %r then %r" % (before5, after5))
 n5, wc5 = redraws5(), gr5.WIDGET_CALLS; play(wr5, LEAD, 5)
 check(redraws5() == n5 and gr5.WIDGET_CALLS == wc5, "redraw on change: and then rests (%d)" % (redraws5() - n5))
 # The required list: the AddOns bar counts one more
@@ -1990,12 +1994,12 @@ wr5.require(LEAD, "DBM-Core")
 n5 = redraws5(); play(wr5, LEAD, 0.6)
 check(redraws5() > n5 and wr5.details(LEAD)["bars"]["System/AddOns"][1] == req5 + 1,
       "redraw on change: a required add-on added shows on the AddOns bar at once")
-# A setting: the durability minimum moves the red limit the doll's bars are coloured by
+# A setting: the durability minimum moves where Durability turns red
 n5 = redraws5()
 wr5.rule(LEAD, "durability", True, min_=20); play(wr5, LEAD, 0.6)
-check(redraws5() > n5 and gr5.PR.SlotWear(borin5).red == 80, "redraw on change: the durability minimum redraws the panel")
-# Shift over the Condition tooltip, without the key event: the tick fills the tooltip again
-gr5.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True)
+check(redraws5() > n5, "redraw on change: the durability minimum redraws the panel")
+# Shift over the Fit tooltip, without the key event: the tick fills the tooltip again
+gr5.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
 gr5.GameTooltip.shown = True
 cr5.execute("SHIFT_DOWN = true")
 n5 = redraws5(); play(wr5, LEAD, 0.6)
@@ -2095,16 +2099,16 @@ check(t and not any("free" in x for x in t) and any(x.endswith("4 slots") for x 
       "stale bags: a special bag's tooltip says its size too while the new list is on its way", [mining, t])
 
 # Nothing equipped below level 10 (test coverage audit, 9 Dec 2026: never drawn before): no item and no empty slot counts,
-# so Condition has nothing to say: "Unknown", no bar and no tooltip; an empty slot's tooltip says from which level it
+# so Fit has nothing to say: "Unknown", no bar and no tooltip, and Durability has no item to judge: "None"; an empty slot's tooltip says from which level it
 # counts
 p_bare = party()[:2]
 p_bare[1].update(level=5, equipped={}, durability={})
 w_bare = World(p_bare); w_bare.check(LEAD)
 g_bare = w_bare.g(LEAD)
 o = w_bare.open(LEAD, BORIN)
-check(V(o, "Equipment/Condition") == "Unknown"
-      and g_bare.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True) is None,
-      "details: nothing equipped at level 5: Condition Unknown, no tooltip: %r" % G(o, "Equipment"))
+check(V(o, "Equipment/Fit") == "Unknown" and V(o, "Equipment/Durability") == "None"
+      and g_bare.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True) is None,
+      "details: nothing equipped at level 5: Fit Unknown, no tooltip, Durability None: %r" % G(o, "Equipment"))
 t = g_bare.DEBUG_HOVER("Equipment/", -9, "AllSetDetailsPanel", True)
 check(t is not None and list(t.lines.values()) == ["Wrist", "Not equipped, counts from level 10"],
       "details: an empty slot below level 10 says from which level it counts: %r" % (t and list(t.lines.values())))
@@ -2311,6 +2315,8 @@ check(DF.guid == DB and DM.starts == starts_, "details motion: and back, in plac
 
 # A row that goes and comes: your own reagent bag taken off. Its row keeps its place while it fades out, takes no
 # mouse and is no longer one of the rows read; then it is released and the window closes up; put back, it fades in
+# (a screen tall enough for one column: in two, the Equipment column is the taller one and sets the window's height)
+dg.UIParent.h = 2000
 DP.ShowDetailsPanel(dw.guid(LEAD)); play(dw, LEAD, 2)
 rl = dline("Bags", "Reagent Bag")
 check(rl is not None and rl.frame.shown, "details motion: your Reagent Bag row is drawn")
@@ -2341,6 +2347,31 @@ check(rn is not None and fin and fin[0] < 0.5 and fin[-1] == 1 and dtoward(fin, 
       "details motion: put back, the row fades in from nothing (%r)" % [round(a, 2) for a in fin[:4]])
 dframes(2, lambda: None, lambda: DP.MotionIdle())
 check(abs(DF.h - h0) < 1e-6, "details motion: and the window is as tall as before (%.0f, %.0f)" % (DF.h, h0))
+dg.UIParent.h = 900
+
+# The repair hammer (Holger, 9 Dec 2026): Borin's chest worn to 40% while his panel is open: its hammer fades in and
+# lands; repaired, it fades out
+HAM = """function()
+    local out = {}
+    for _, l in pairs(AllSetDetailsPanel.lineLists["Equipment"].items) do
+        for i, c in ipairs(l.dollCells or {}) do
+            if c.shown and c.hammer then out[#out + 1] = rawget(c.hammer, "alpha") or 1 end
+        end
+    end
+    return out
+end"""
+ham = dw.clients[LEAD].eval(HAM)
+DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
+h_before = list(ham().values())
+gbd.DURABILITY[5] = dw.clients[BORIN].table_from([40, 100]); dw.fire(BORIN, "UPDATE_INVENTORY_DURABILITY")
+dframes(5, lambda: None, lambda: max(list(ham().values()) or [0]) > 0)
+hin = dframes(2, lambda: max(list(ham().values()) or [0]), lambda: DP.MotionIdle())
+check(max(h_before or [0]) == 0 and hin and hin[0] < 1 and hin[-1] == 1 and dtoward(hin, 1),
+      "details motion: a worn chest's hammer fades in and lands (%r)" % [round(a, 2) for a in hin[:4]])
+gbd.DURABILITY[5] = dw.clients[BORIN].table_from([100, 100]); dw.fire(BORIN, "UPDATE_INVENTORY_DURABILITY")
+dframes(5, lambda: None, lambda: max(list(ham().values()) or [0]) < 1)
+hout = dframes(2, lambda: max(list(ham().values()) or [0]), lambda: DP.MotionIdle())
+check(hout and hout[-1] == 0 and dtoward(hout, 0), "details motion: repaired, it fades out (%r)" % [round(a, 2) for a in hout[:4]])
 
 # Closed mid-way: everything lands at once
 DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)

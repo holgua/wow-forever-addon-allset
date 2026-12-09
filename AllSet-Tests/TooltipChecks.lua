@@ -146,15 +146,29 @@ end
 local agree = {}
 -- The readiness phrase's tooltip (Holger, 7 Dec 2026, the case that started these checks: Buff food and Healing
 -- potions red on the panel, missing from the hover): the phrase as its title, the score in the phrase's colour; under
--- it, after an empty line and the heading (Checks.READINESS_TIP.heading), every row the panel draws yellow or red, by its
--- key (or the hover's longer label for it, Checks.READINESS_TIP.labels), with its value as the panel shows it and in its
--- colour, and nothing else. Since Holger's pick B (7 Dec 2026) in two blocks: every red row under the reasons heading
--- (Checks.READINESS_TIP.reasons), weight or not, and the orange ones under the heading; an orange row whose check counts
--- for nothing (weight 0 in Checks.CHECKS: Framerate and Network) is not listed. Listed without a row: Pawn upgrades and the
--- paper doll's items ("Equipment", the slots' names, Checks.lua).
+-- it, after an empty line and a heading, every row the panel draws yellow or red, by its key (or the hover's label for
+-- it, Checks.READINESS_TIP.labels and .alone), with its value as the panel shows it (Required AddOns how many are
+-- missing, Spells to learn how many are new, Fit the slots to Replace, Fill or Equip) and in its colour, and nothing
+-- else. Two blocks (Holger's pick B, 7 Dec 2026): every red row under the reasons heading (Checks.READINESS_TIP.reasons),
+-- weight or not, and the orange ones under the heading; an orange row whose check counts for nothing (weight 0 in
+-- Checks.CHECKS) is not listed. By category (Holger, 9 Dec 2026): a category's name on a line of its own, its rows
+-- indented under it. Fit's line holds the paper doll's items and Pawn's upgrades: as red or orange as the worst of
+-- them, never greener than the Fit row.
 local function Weightless(key)
     for _, c in ipairs(Checks.CHECKS or {}) do if c.key == key and c.weight == 0 then return true end end
     return false
+end
+local GRADE_RANK = { good = 0, warn = 1, bad = 2 }
+-- A hover value against its row's: AddOns "2 missing" for "1 / 3", Spells to learn "2 new" in "3, 2 new", Fit's slots
+-- (no value of the row's to compare)
+local function SameValue(key, value, text)
+    if key == "AddOns" then
+        local have, n = (text or ""):match("^(%d+) / (%d+)$")
+        if have then return value == (tonumber(n) - tonumber(have)) .. " missing" end
+    end
+    if key == "Spells to learn" then return (text or ""):find(value, 1, true) ~= nil end
+    if key == "Fit" then return true end
+    return value == text
 end
 function agree.readiness(ctx, Fault)
     local lines = ctx.lines
@@ -167,11 +181,14 @@ function agree.readiness(ctx, Fault)
         Fault(("the score is %s, the phrase \"%s\" %s"):format(Word(GradeOf(s.rc)), ctx.row.text, Word(GradeOf(ctx.row.color))))
     end
     local tip = Checks.READINESS_TIP or {}
-    local keyOf = {}            -- a hover label back to its panel row's key
-    for id, label in pairs(tip.labels or {}) do
-        local c = Checks.Check and Checks.Check(id)
-        if c and c.key then keyOf[label] = c.key end
+    local keyOf, cats = {}, {}  -- a hover label back to its panel row's key; the categories' names
+    for _, set in ipairs({ tip.labels or {}, tip.alone or {} }) do
+        for id, label in pairs(set) do
+            local c = Checks.Check and Checks.Check(id)
+            if c and c.key then keyOf[label] = c.key end
+        end
     end
+    for _, cat in pairs(tip.cats or {}) do cats[cat] = true end
     local listed = {}
     local from = at + 1
     -- the blocks after the score: an empty line, a heading, the rows (Holger's pick B, 7 Dec 2026: the reasons, red,
@@ -183,15 +200,18 @@ function agree.readiness(ctx, Fault)
         local block, last = Block(lines, from + 1), nil
         for _, ln in ipairs(block) do
             local g = GradeOf(ln.rc)
-            if not ln.left:find("%S") and last then          -- a long value goes on over the next lines (Equipment)
-                last.value = last.value .. ", " .. (ln.right or "")
+            local label = ln.left:gsub("^%s+", "")
+            if not ln.left:find("%S") and last then          -- a long value goes on over the next lines (Fit's slots)
+                last.value = last.value .. " " .. (ln.right or "")
                 if g ~= last.grade then Fault(("\"%s\" goes on in another colour"):format(last.text)) end
+            elseif not ln.right and cats[label] then          -- a category's heading
+                last = nil
             else
             if (head == tip.reasons) ~= (g == "bad") then
                 Fault(("\"%s\" is %s under \"%s\""):format(ln.left, Word(g), head))
             end
-            last = { grade = g, value = ln.right or "", text = ln.left }
-            listed[keyOf[ln.left] or ln.left] = last
+            last = { grade = g, value = ln.right or "", text = label }
+            listed[keyOf[label] or label] = last
             end
         end
         from = from + 2 + #block
@@ -204,22 +224,16 @@ function agree.readiness(ctx, Fault)
             Fault(("%s is %s on the panel (%s) but not in it"):format(row.key, Word(g), row.text))
         elseif l then
             l.row = true
-            if l.grade ~= g then
+            local fit = row.key == "Fit"
+            if (fit and (GRADE_RANK[l.grade] or 0) < (GRADE_RANK[g] or 0)) or (not fit and l.grade ~= g) then
                 Fault(("%s is %s on the panel (%s), %s in it"):format(row.key, Word(g), row.text, Word(l.grade)))
-            elseif l.value ~= row.text then
+            elseif not SameValue(row.key, l.value, row.text) then
                 Fault(("%s is \"%s\" on the panel, \"%s\" in it"):format(row.key, row.text, l.value))
             end
         end
     end
-    local items = Checks.Check and Checks.Check("items")
-    for key, l in pairs(listed) do
-        if not l.row and items and key == items.key then l.row = true end    -- the paper doll's slots: no row
-    end
-    local pawn = Checks.Check and Checks.Check("pawn")
-    for key, l in pairs(listed) do
-        if not l.row and not (pawn and key == pawn.key) then
-            Fault(("\"%s\" is in it but not a row on the panel"):format(l.text))
-        end
+    for _, l in pairs(listed) do
+        if not l.row then Fault(("\"%s\" is in it but not a row on the panel"):format(l.text)) end
     end
 end
 
@@ -293,20 +307,56 @@ function agree.perf(ctx, Fault)
     end
 end
 
--- An equipment slot: its bar beside the slot is as full as the Condition the tooltip says, in the same colour
-local EDGE = { ["less than 5"] = 1, ["more than 95"] = 100 }
+-- An equipment slot: its bar beside the slot is as full as the Fit the tooltip says, in the same colour (Holger,
+-- 9 Dec 2026: the slot bars show each item's Fit only)
 function agree.slot(ctx, Fault)
-    local _, ln = Find(ctx.lines, "Condition")
+    local _, ln = Find(ctx.lines, "Fit")
     local words = ln and ln.right
     if not (words and ctx.fill) then return end
-    local w = words:match("^about (%d+)%%$") or words:match("^(%d+)%%$")
-    local pct = w and tonumber(w) or EDGE[words:match("^(.-)%%$") or ""]
+    local pct = tonumber(words:match("^(%d+)%%$") or "")
     if not pct then return end
     if math.abs(ctx.fill * 100 - pct) > 1.5 then
-        Fault(("its bar is %d%% full, the tooltip says Condition %s"):format(math.floor(ctx.fill * 100 + 0.5), words))
+        Fault(("its bar is %d%% full, the tooltip says Fit %s"):format(math.floor(ctx.fill * 100 + 0.5), words))
     end
     if ctx.fillColor and GradeOf(ctx.fillColor) ~= GradeOf(ln.rc) then
-        Fault(("its bar is %s, Condition in the tooltip %s"):format(Word(GradeOf(ctx.fillColor)), Word(GradeOf(ln.rc))))
+        Fault(("its bar is %s, Fit in the tooltip %s"):format(Word(GradeOf(ctx.fillColor)), Word(GradeOf(ln.rc))))
+    end
+end
+
+-- Durability (Holger, 9 Dec 2026): the items listed lowest first, and the first one's durability is the row's ("10%"
+-- for "about 10%", "Broken" for 0%, "100%" for "more than 95%"), in the same colour
+local function DurPct(words)
+    if words == "Broken" then return 0 end
+    if words == "less than 5%" then return 1 end
+    if words == "more than 95%" then return 100 end
+    return tonumber((words or ""):match("^about (%d+)%%$") or (words or ""):match("^(%d+)%%$") or "")
+end
+function agree.durability(ctx, Fault)
+    local first, last
+    for i = 2, #ctx.lines do
+        local ln = ctx.lines[i]
+        local pct = ln.right and DurPct(ln.right)
+        if not pct then break end
+        if last and pct < last then Fault(("%s %s after a higher one: not lowest first"):format(ln.left, ln.right)) end
+        last = last and math.max(last, pct) or pct
+        first = first or ln
+    end
+    if not (first and ctx.row) then return end
+    local row = DurPct(ctx.row.text)
+    if row and row ~= DurPct(first.right) then
+        Fault(("the lowest item is %s %s, the row says %s"):format(first.left, first.right, ctx.row.text))
+    end
+    if GradeOf(first.rc) ~= GradeOf(ctx.row.color) then
+        Fault(("the lowest item is %s, the row %s"):format(Word(GradeOf(first.rc)), Word(GradeOf(ctx.row.color))))
+    end
+end
+-- Fit: its title line's value is the row's, in the same colour
+function agree.fit(ctx, Fault)
+    local _, ln = Find(ctx.lines, "Fit")
+    if not (ln and ctx.row) then return end
+    if ln.right ~= ctx.row.text then Fault(("says Fit %s, the row %s"):format(tostring(ln.right), ctx.row.text)) end
+    if GradeOf(ln.rc) ~= GradeOf(ctx.row.color) then
+        Fault(("Fit is %s in it, the row %s"):format(Word(GradeOf(ln.rc)), Word(GradeOf(ctx.row.color))))
     end
 end
 

@@ -556,7 +556,8 @@ class World:
                               "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
                               "barAt": list(c.barAt.values()) if c.barAt else None,
                               "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
-                              "fillW": c.fillW}
+                              "fillW": c.fillW,
+                              "hammer": tuple(round(x, 2) for x in c.hammer.values()) if c.hammer else None}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
                 "bars": bars, "tails": tails, "empties": empties, "textColors": tcolors,
                 "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text if f.sub2.shown else "",

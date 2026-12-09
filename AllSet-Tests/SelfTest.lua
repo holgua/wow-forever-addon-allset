@@ -854,6 +854,86 @@ Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
     check = OthersCheck,
     after = function() Windows.HideDetailsPanel() end })
 
+-- The repair hammer (Holger, 9 Dec 2026, refine/condition-and-fit): a worn item's hammer on the paper doll, yours or the
+-- first party member's with one (you first), orange below 50% durability, red below the leader's minimum; then that
+-- player's readiness hover, which says Repair All Items. Nobody's gear below 50%: Skipped, the screens not taken.
+local function Hammers(f)
+    local out = {}
+    Walk(f, function(c)
+        local h = DollSlot(c) and c.hammer
+        if h and Visible(c) and h:GetAlpha() > 0.5 then
+            local r, g, b = h.border:GetVertexColor()
+            local grade
+            for name, col in pairs(Checks.GRADE_TEXT) do
+                if math.abs(col[1] - r) < 0.02 and math.abs(col[2] - g) < 0.02 and math.abs(col[3] - b) < 0.02 then grade = name end
+            end
+            out[#out + 1] = { slot = c, grade = grade }
+        end
+    end, function() end)
+    return out
+end
+local function FindWorn()
+    run.wornGuid, run.wornMet = nil, false
+    local who = { Session.myGUID }
+    for _, guid in ipairs(Others()) do if WithAllSet(guid) then who[#who + 1] = guid end end
+    for _, guid in ipairs(who) do
+        if guid == Session.myGUID then Windows.ShowOwnDetailsPanel() else Windows.ShowDetailsPanel(guid) end
+        Windows.RefreshDetailsPanel()
+        if Visible(Windows.detailsPanel) and #Hammers(Windows.detailsPanel) > 0 then
+            run.wornGuid, run.wornMet = guid, true
+            return
+        end
+    end
+    Windows.HideDetailsPanel()
+end
+local function WornName() return Players.Get(run.wornGuid, "game.name") or "you" end
+Step({ name = "Repair hammer",
+    prepare = FindWorn,
+    ready = function() return run.wornGuid == nil or Visible(Windows.detailsPanel) end,
+    check = function()
+        if not run.wornGuid then return Skip("Repair hammer: no item of yours or your party's below 50% durability") end
+        local f = Windows.detailsPanel
+        local hs, bad = Hammers(f), 0
+        for _, h in ipairs(hs) do if h.grade ~= "warn" and h.grade ~= "bad" then bad = bad + 1 end end
+        Screen("Repair hammer", f)
+        Report(bad == 0, bad == 0 and ("Repair hammer: %d on %s's paper doll, each orange or red"):format(#hs, WornName())
+               or ("Repair hammer: %d of %d on %s's paper doll neither orange nor red"):format(bad, #hs, WornName()))
+    end,
+    after = function() Windows.HideDetailsPanel() end })
+Step({ name = "Readiness repair line",
+    prepare = function()
+        if not run.wornGuid then return end
+        if run.wornGuid == Session.myGUID then Windows.ShowOwnDetailsPanel() else Windows.ShowDetailsPanel(run.wornGuid) end
+        Windows.RefreshDetailsPanel()
+    end,
+    ready = function() return run.wornGuid == nil or Visible(Windows.detailsPanel) end,
+    check = function()
+        local p = Windows.detailsPanel
+        local hov = run.wornGuid and Visible(p.sub3Hover) and p.sub3Hover
+        local enter = hov and hov:GetScript("OnEnter")
+        if not (enter and GameTooltip) then return Skip("Readiness repair line: no worn item, or no readiness hover") end
+        GameTooltip:Hide()
+        enter(hov)
+        run.hovered = hov
+        local line
+        for _, ln in ipairs(Places.TooltipLines()) do
+            local l = Text.PlainText(ln.left or ""):gsub("^%s+", "")
+            if l:find("^Repair All Items") then line = l .. (ln.right and ("  " .. Text.PlainText(ln.right)) or "") end
+        end
+        Screen("Readiness repair line", p, { GameTooltip })
+        Report(line ~= nil, line and ("Readiness repair line: %s's readiness hover says \"%s\""):format(WornName(), line)
+               or ("Readiness repair line: a hammer on %s's paper doll, but no Repair All Items in the readiness hover")
+                   :format(WornName()))
+    end,
+    after = function()
+        local f = run.hovered
+        run.hovered = nil
+        local leave = f and f:GetScript("OnLeave")
+        if leave then pcall(leave, f) end
+        if GameTooltip then GameTooltip:Hide() end
+        Windows.HideDetailsPanel()
+    end })
+
 -- The details panel moving (value change animations, 9 Dec 2026, PR 4 of 4): it draws what it already knows in place
 -- when it opens and when a side tab shows another player (Holger: no animation on open or player switch), and closing it
 -- lands whatever moved. What arrives while it is open moves; the self test can't make a real value change on your own
@@ -1431,6 +1511,7 @@ local function NeedsMet(needs)
     end
     if needs == "character" then return run.characterOpen and true or false end
     if needs == "mail" then return run.mailMet and true or false end
+    if needs == "worn" then return run.wornMet and true or false end
     return true
 end
 local function ScreenLines()

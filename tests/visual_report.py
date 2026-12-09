@@ -304,9 +304,10 @@ class Canvas:
         elif "tempportraitalphamask" in low or "ui-minimap-background" in low:
             self.layer(lambda d: d.ellipse(b, fill=(20, 20, 20)), a)
         elif "minimap-trackingborder" in low:
-            def ring(d):
+            def ring(d):                        # gold, or its vertex colour (the repair hammer's, desaturated and tinted)
                 w = b[2] - b[0]
-                d.ellipse([b[0], b[1], b[0] + w * 0.6, b[1] + w * 0.6], outline=(200, 170, 80), width=2 * S)
+                d.ellipse([b[0], b[1], b[0] + w * 0.6, b[1] + w * 0.6], outline=vert if grey and vert else (200, 170, 80),
+                          width=2 * S)
             self.layer(ring, a)
         elif "ui-hud-unitframe" in low or "ui-statusbar" in low:
             if vert:        # a bar's solid tail (the Quest log's open quests): the fill's gradient, in its tint
