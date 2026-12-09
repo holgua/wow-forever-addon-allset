@@ -20,13 +20,13 @@ Google Fonts link from `sample.html` for the lookalike font. Put game pieces ins
 builders do it). A new piece a mock-up needs goes into the kit in the same thread's pull request, not into the page.
 
 Sizes are game units, the numbers AllSet's Lua uses (`KEY_W` 110, `VALUE_W` 136, `PR.BAR_H` 14): a mock-up can copy
-them from the code. `--u` is one unit in CSS pixels (1.5 by default; 1.86 is the size on Holger's screenshots).
+them from the code. `--u` is one unit in CSS pixels (1 by default, game units; 1.86 is the size on Holger's screenshots).
 
 ## What it doesn't do
 
 - **No game art, no game font.** The game's textures may not be extracted from its files and changed, and Friz
   Quadrata is a paid font licensed to Blizzard; a page carries everything it shows, so sharing one would spread them.
-  The font is a free lookalike (Quattrocento Sans, picked from six on 9 Dec 2026), drawn 15% larger because Friz
+  The font is a free lookalike (Quattrocento Sans, picked from six and kept by Holger on 9 Dec 2026), drawn 15% larger because Friz
   runs wider. Icons are stand-ins: an item is its quality colour, a portrait a grey disc.
 - **Screenshots of the game** may sit beside a mock-up to compare (Blizzard allows screenshots for non-commercial fan
   use), as files of the artifact only: never in this repository, never on a page shared outside the project.
