@@ -529,10 +529,12 @@ class World:
 
     def details(self, viewer):
         """The open details panel as drawn: {name, groups (one string per category), rows ("Category/Key" -> value),
-        colors, bars, ...}"""
+        colors, bars, ...}, as it lands: what moves (Motion.lua, since the details panel moves, 9 Dec 2026) is put at its
+        target first, which motion_guard.py and details_panel.py prove is what motion off draws"""
         g = self.g(viewer)
         g.NOW = self.now
         g.PR.RefreshDetailsPanel()
+        g.PR.Motion.Settle(g.AllSetDetailsPanel)
         d = g.DEBUG_PANEL("AllSetDetailsPanel")
         if d is None:
             return None

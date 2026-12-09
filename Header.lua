@@ -449,7 +449,12 @@ function PR.DrawHeader(h, m, owner, key, width)
     local barX = size == "large" and (m.barX or 0) or 0
     local barW = size == "large" and (m.barW or width) or width
     y = math.max(y, P + 2) + S.barGap
-    h.barW = barW
+    if h.barW ~= barW then
+        -- a new width (the window's columns): the fill and stretch drawn again at the share they show
+        h.barW = barW
+        ApplyFill(h, h.fillShare or 0)
+        ApplyStretch(h, h.stretchShare or 0)
+    end
     if m.xp then
         h.barEdge:ClearAllPoints()
         h.barEdge:SetPoint("TOPLEFT", fr, "TOPLEFT", barX - 1, -y + 1)   -- snap: below the lines as they wrap

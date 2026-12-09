@@ -3,15 +3,17 @@ about animation/motion"): a panel that moves draws every value through Motion.lu
 
 Run alone: python tests/run_tests.py motion_guard   (the harness: tests/harness.py)
 
-1. No direct sets (static, it reads the files): in a panel that moves (MOVING), a widget's text, colour, place, size,
-   alpha or bar value is set only where it is made (BUILDERS, the file's own lines outside a function), in an Apply
-   function (what Motion hands back, drawn), on a line that says why it snaps ("-- snap: <why>"), or in EXEMPT with its
-   reason. Anything else would jump while the rest moves. A bar is painted with its owner and key (PR.PaintBar(...,
+1. No direct sets (static, it reads the files): in a panel that moves (MOVING: the party panel, and since PR 4 the
+   details panel, TreePanel.lua and DetailsPanel.lua), a widget's text, colour, place, size, alpha or bar value is set
+   only where it is made (its builders, the file's own lines outside a function, a window maker's own lines), in an
+   Apply function (what Motion hands back, drawn), on a line that says why it snaps ("-- snap: <why>"), or in an
+   exempt function with its reason. Anything else would jump while the rest moves. A bar is painted with its owner and key (PR.PaintBar(...,
    f, key)), so it glides.
 2. A kind for every row (PR.ROW_MOTION, DetailsPanel.lua): every row key the details panel's model draws, in every
    party these worlds make (each class with a reagent, a pet, special bags), has a kind of motion, and every kind is
    one Motion knows; no entry is left that no model draws.
-3. Motion on equals motion off: party_panel.py runs one session twice and compares the panel widget by widget.
+3. Motion on equals motion off: party_panel.py and details_panel.py run one session twice and compare the panel
+   widget by widget.
 """
 import os
 import re
@@ -20,71 +22,109 @@ from harness import *  # noqa: F401,F403
 
 ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on a pull request)
 
-# The panels that move (PR 3 of 4: the party panel; PR 4 adds the details panel)
-MOVING = ["PartyPanel.lua", "Header.lua"]      # the header: the details panel's and every party column's
-# What draws without Motion: a widget being made, once
-BUILDERS = {"Text", "Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell",
-            "QuestLine", "do", "PR.NewHeader"}
-# Sets that aren't a value changing, each with why
-EXEMPT = {
-    "TipEnter": "the game's tooltip, placed beside what it describes",
-    "Lights": "the moved quest's gold light: its own 3 s light and 1 s fade, timed there",
-    "PR.ShowPartyPanel": "where the window opens",
-    "PR.PartyQuestTooltip": "the game's tooltip's lines",
-    "PR.HeaderTooltip": "the game's tooltip's lines",
+# The panels that move (PR 3 of 4: the party panel; PR 4: the details panel, drawn by TreePanel.lua from the model
+# DetailsPanel.lua builds), each with what draws without Motion: a widget being made, once (BUILDERS), and the sets that
+# aren't a value changing, each with why (EXEMPT). A function inside a builder or an exempt one is judged as it is; a
+# function inside a factory (FACTORIES: the window's own maker, which makes the window and holds the window's functions)
+# is judged by its own name, and the factory's own lines are a builder's.
+PARTY = {
+    "builders": {"Text", "Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell",
+                 "QuestLine", "do"},
+    "exempt": {
+        "TipEnter": "the game's tooltip, placed beside what it describes",
+        "Lights": "the moved quest's gold light: its own 3 s light and 1 s fade, timed there",
+        "PR.ShowPartyPanel": "where the window opens",
+        "PR.PartyQuestTooltip": "the game's tooltip's lines",
+    },
+    "factories": set(),
 }
+TREE = {
+    "builders": {"PR.NewBar", "Text", "NewPlate", "NewLine", "Bar", "KeyHover", "Round", "Cell", "Doll", "DressFrame",
+                 "NewTab", "NewNotice", "do"},
+    "exempt": {
+        "PlaceAbove": "the game's tooltip, placed above the window or beside it (the header's hovers)",
+        "TabEnter": "the game's tooltip's lines",
+        "f.ShowFor": "where the window opens",
+        "PR.TooltipOverlay": "a picture in the game's tooltip, drawn with it",
+    },
+    "factories": {"PR.NewTreePanel"},
+}
+DETAILS = {
+    "builders": set(),
+    "exempt": {
+        "ReadinessTooltip": "the game's tooltip's lines", "AddOnsTooltip": "the game's tooltip's lines",
+        "PERF.Tooltip": "the game's tooltip's lines", "WeaponTooltip": "the game's tooltip's lines",
+        "PR.OthersTooltip": "the game's tooltip's lines", "BarTooltip": "the game's tooltip's lines",
+        "PR.DetailsTooltip": "the game's tooltip's lines", "PR.ShowDetailsPanel": "where the window opens",
+    },
+    "factories": set(),
+}
+HEADER = {                     # header A (9 Dec 2026): the details panel's and every party column's
+    "builders": {"PR.NewHeader", "Text"},
+    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines"},
+    "factories": set(),
+}
+MOVING = {"PartyPanel.lua": PARTY, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"
                  r"^[\w.:]+\(\s*\"(\w+)\",\s*function\s*\(|^(do)\s*$")
 
 
-def offences(lines):
-    """Every direct set outside a builder, an Apply function, EXEMPT or a "-- snap:" line: (line number, function,
-    the line)"""
-    out, current = [], None
+def offences(lines, rules=None):
+    """Every direct set outside a builder, an Apply function, an exempt function or a "-- snap:" line: (line number,
+    function, the line). A function is the innermost one defined on its own lines (by its indent, closed by the "end"
+    at the same indent); "X = function(", a handler and a "do" block count only at the file's top level."""
+    rules = rules or PARTY
+    builders, exempt, factories = rules["builders"], rules["exempt"], rules["factories"]
+    out, stack = [], []          # stack: (name, indent) of the functions the line is in
     for n, line in enumerate(lines, 1):
         code = line.split("--")[0]
-        m = DEF.match(line)
-        one = False
-        if m:
-            current = next(g for g in m.groups() if g)
-            one = current != "do" and re.search(r"\bend\)?\s*$", code) is not None    # a function on one line
-        elif re.match(r"^end\b", line):
-            current = None
+        body = line.lstrip()
+        indent = len(line) - len(body)
+        m = DEF.match(body)
+        one = None
+        if m and (m.group(1) or indent == 0):            # inside a function, only "function X(" starts one
+            name = next(g for g in m.groups() if g)
+            if name != "do" and re.search(r"\bend\)?\s*$", code):
+                one = name                                   # a function on one line
+            else:
+                stack.append((name, indent))
+        elif re.match(r"^end\b", body) and stack and stack[-1][1] == indent:
+            stack.pop()
             continue
-        owner = current
-        if one:
-            current = None
+        chain = [s[0] for s in stack] + ([one] if one else [])
         if not SETS.search(code):
             continue
-        if owner is None or owner in BUILDERS or owner.split(".")[-1].startswith("Apply") or owner in EXEMPT:
+        if not chain:
+            continue
+        own = chain[-1]
+        judged = [c for c in chain if c not in factories]
+        if own in factories:
+            continue                                         # the window's maker's own lines: it makes the window
+        if any(c in builders or c.split(".")[-1].startswith("Apply") or c in exempt for c in judged):
             continue
         if re.search(r"--\s*snap:\s*\S", line):
             continue
-        out.append((n, owner, line.strip()))
+        out.append((n, own, line.strip()))
     return out
 
 
-for name in MOVING:
+for name, rules in MOVING.items():
     path = os.path.join(ROOT, name)
     with open(path, encoding="utf-8") as fh:
         src = fh.read().split("\n")
-    bad = offences(src)
+    bad = offences(src, rules)
     check(not bad, "motion guard: %s sets no text, colour, place, size, alpha or bar value outside Motion" % name,
           "\n".join("%s:%d in %s: %s" % (name, n, fn, l) for n, fn, l in bad[:10]))
-    bars = [(n, l.strip()) for n, l in enumerate(src, 1) if "PR.PaintBar(" in l]
+    bars = [(n, l.strip()) for n, l in enumerate(src, 1) if "PR.PaintBar(" in l and not l.lstrip().startswith("function")]
     plain = [(n, l) for n, l in bars if not re.search(r",\s*f,\s*\w+\)\s*$", l.split("--")[0].strip())]
     check((bars or name != "PartyPanel.lua") and not plain, "motion guard: %s paints every bar with its owner and key, so it glides (%d bars)"
           % (name, len(bars)), plain)
     snaps = [l for l in src if "-- snap:" in l]
     check(all(re.search(r"--\s*snap:\s*\w", l) for l in snaps), "motion guard: every snap in %s says why" % name)
-sources = {}
-for name in MOVING:
-    with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
-        sources[name] = fh.read().split("\n")
-for fn in EXEMPT:
-    check(any(re.match(r"^(?:local\s+)?function\s+%s\s*\(" % re.escape(fn), l) for src in sources.values() for l in src),
-          "motion guard: the exempt %s is still in a panel that moves (an exemption no code needs goes)" % fn)
+    for fn in rules["exempt"]:
+        check(any(re.match(r"^\s*(?:local\s+)?function\s+%s\s*\(" % re.escape(fn), l) for l in src),
+              "motion guard: the exempt %s is still in %s (an exemption no code needs goes)" % (fn, name))
 
 # The guard bites: a value set in a drawing function, a snap without a reason, a set in an Apply function
 bites = offences(["local function Draw(c, r)", "    c.text:SetText(r.text)", "    c:SetAlpha(0.3)  -- snap:",

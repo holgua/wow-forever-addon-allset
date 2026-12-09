@@ -29,7 +29,8 @@
 --                           new text from the start (hidden while the glyphs move), so whatever reads it reads the
 --                           target. A text with colour codes or textures snaps.
 --   Pixels                  positions and sizes of the pixel kinds are rounded to whole screen pixels as they are
---                           applied (the channel keeps the exact value; the target itself is applied as it is).
+--                           applied, the whole pixel short of an end rather than one past it (the channel keeps the exact value; the
+--                           target itself is applied as it is).
 --
 -- No table per frame: channels, glyph cells and glyphs come from pools. Reads no cache and no rules, sends nothing.
 local _, ns = ...
@@ -876,6 +877,8 @@ function List:Clear()
 end
 
 function List:Get(key) return self.items[key] end
+-- Whether the key was used in this pass (before End: a key not used yet will leave)
+function List:Used(key) return self.used[key] == self.pass end
 function List:State(key) return self.state[key] end
 
 -- How many items the list holds, how many wait in its pool, how many it ever made, and turned round (the tests)
@@ -933,10 +936,12 @@ local function Step(c, now)
         return
     end
     if k.pixel then
-        -- on whole pixels, but never past the target: a target off the pixel grid would be passed by part of a pixel
-        local p = Pixel(v)
-        if (p - c.p1) * (v - c.p1) <= 0 then p = c.p1 end
-        v = p
+        -- on a whole screen pixel, never past either end (a height rounded past its target grew, then shrank back)
+        local pv, lo, hi = Pixel(v), c.p0, c.p1
+        if lo > hi then lo, hi = hi, lo end
+        if pv > hi then pv = floor(hi * perUnit) / perUnit
+        elseif pv < lo then pv = math.ceil(lo * perUnit) / perUnit end
+        if pv >= lo and pv <= hi then v = pv end           -- else both ends within one pixel: as it is
     end
     c.apply(c.ctx, v)
 end

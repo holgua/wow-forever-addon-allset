@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "249-alpha", {
+        { "The details panel moves.", "While it is open, bars glide to their new values, numbers count, words such as the zone flip, and rows, categories and side tabs fade in and out as the panel grows or shrinks. Opening it or switching player draws in place." },
+    } },
     { "248-alpha", {
         { "The party panel moves.", "While it is open, what changes moves into place: bars glide, numbers count, words flip, a turned-in quest flies to its new section, a player who joins or leaves fades in or out." },
     } },
