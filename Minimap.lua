@@ -97,8 +97,8 @@ local function Make()
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
     -- left: your own details panel; right: the party panel (Holger, 9 Dec 2026)
-    PR.Mouse(b, { click = function(self, button)
-                      if button == "RightButton" then PR.TogglePartyPanel(self) else PR.ShowOwnDetailsPanel(self, true) end
+    PR.Mouse(b, { click = function(self, mouseButton)
+                      if mouseButton == "RightButton" then PR.TogglePartyPanel(self) else PR.ShowOwnDetailsPanel(self, true) end
                   end,
                   enter = function(self) PR.ShowTooltip(self, "ANCHOR_LEFT", true) end,
                   leave = function() GameTooltip:Hide() end,

@@ -163,7 +163,8 @@ function PR.Showing(window, guids, items, mouse, now)
     local s = shown[window]
     if not s then s = { guids = {}, keys = "" }; shown[window] = s end
     local list = s.guids
-    local before, changed = #list, false
+    local before = #list
+    local changed
     if type(guids) == "string" then
         changed = list[1] ~= guids or before ~= 1
         list[1] = guids

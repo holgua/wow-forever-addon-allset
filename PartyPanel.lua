@@ -887,9 +887,9 @@ local stamps = {}
 local panel = {}
 local function Redraw(force)
     local list = Players()
-    local a, b, c, d = PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, #list
-    if a ~= panel[1] or b ~= panel[2] or c ~= panel[3] or d ~= panel[4] then force = true end
-    panel[1], panel[2], panel[3], panel[4] = a, b, c, d
+    local tabsAt, settingsAt, requiredAt, count = PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, #list
+    if tabsAt ~= panel[1] or settingsAt ~= panel[2] or requiredAt ~= panel[3] or count ~= panel[4] then force = true end
+    panel[1], panel[2], panel[3], panel[4] = tabsAt, settingsAt, requiredAt, count
     dimOn = PR.Setting("dimFine") and true or false
     local changed = false
     local before = nCols
