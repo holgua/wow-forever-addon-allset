@@ -12,3 +12,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Improve the chat messages.
 - [ ] Monitoring.
 - [ ] Value change animations: bars and values animate when they change.
+- [ ] Presentation website: AllSet needs its own site presenting the add-on (potentially hosted on GitHub Pages).
