@@ -1076,6 +1076,37 @@ check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
 check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent.parent == AllSetDetailsPanel.titleLayer")
       and wf.titleLayer.level > wf.GetFrameLevel(wf),
       "details: the name on a layer above the template's title bar art, which covered it in game")
+# The 251-alpha self test (Holger's screenshot, 9 Dec 2026): the template sets its parts' levels itself (border 500,
+# portrait 400, title bar and close button 510); 20 over the window left the name, the level on the portrait and the
+# envelope under them, and only a ring and a tab of them showed
+parts_ = {k: wf[k].GetFrameLevel(wf[k]) for k in ("NineSlice", "PortraitContainer", "TitleContainer", "CloseButton")}
+hl_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelLayer:GetFrameLevel()")
+check(all(wf.titleLayer.level > v for v in parts_.values()) and all(hl_ > v for v in parts_.values()),
+      "details: the header (name, level, envelope) above every part of the template: %r, %r, %r"
+      % (wf.titleLayer.level, hl_, parts_))
+# Holger's pick A (9 Dec 2026): the name centred in the title bar, in the game's title font, right of the portrait and
+# clear of the close button; the class line starts under the title bar
+t_ = wf.title
+check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.titled")
+      and t_.point == "TOPLEFT" and t_.x == 70 and -t_.y >= 12 and -t_.y + 12 <= 32
+      and t_.x + t_.w <= 12 + wf.w - 28 + 1,
+      "details: the name centred in the title bar, clear of the portrait and the close button: %r"
+      % ((t_.x, t_.y, t_.w, wf.w),))
+c_ = wf.sub1
+check(-c_.y >= 12 + 20 + 4, "details: the class line below the title bar: %r" % c_.y)
+# The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), and 6 clear of the
+# inset below it (it touched the System box)
+hd_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head")
+if hd_.barShown:
+    tr_ = hd_.track
+    marks_ = [hd_.marks[k] for k in range(1, 10)]
+    check(all(m.shown and abs(m.x - round(tr_.w * k / 10)) <= 1 for k, m in zip(range(1, 10), marks_)),
+          "details: the experience bar marked every 10%%: %r" % [(m.x, tr_.w) for m in marks_])
+    bar_bottom = -tr_.y - 12 + tr_.h                       # in the window: the title layer starts 12 above it
+    inset_top = ww.clients[SOLO].eval('PR.Motion.Target(AllSetDetailsPanel, "window", "head")') - 6
+    check(inset_top - bar_bottom >= 6, "details: the inset 6 below the experience bar: %r" % ((bar_bottom, inset_top),))
+else:
+    check(False, "details: the own panel draws the experience bar")
 dpf0_ = g47.AllSetDetailsPanel
 bt_ = [d.obj.bar.text for d in list(dpf0_.drawn.values())[:dpf0_.drawnCount] if d.kind == "row" and d.obj.bar and d.obj.bar.shown]
 check(bt_ and all(t.fontFlags == "OUTLINE" for t in bt_), "details: the text on the bars outlined, readable over the fill")
