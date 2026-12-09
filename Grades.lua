@@ -94,6 +94,17 @@ function GRADE.network(ms)
     if ms >= MS_WARN then return "warn" end
     return "good"
 end
+-- The Hearthstone's cooldown, information only (no check, no rule: it never moves readiness; Holger, 9 Dec 2026):
+-- ready is good; cooling down or not in the bags is warn; unknown has no word. h is the decoded hearthstone row,
+-- minutes the whole minutes left (PR.HearthstoneMinutesLeft)
+function GRADE.hearthstone(h, minutes)
+    if not (h and h.known) then return nil end
+    if h.notInBags then return "warn" end
+    if minutes == 0 then return "good" end
+    if minutes then return "warn" end
+end
+-- The inbox at the last mailbox visit, information only: full (mails waiting beyond what it shows) is warn
+function GRADE.inbox(full) if full then return "warn" end end
 -- Something not yet within reach (a weapon skill below its level, an empty slot the player could fill): warn
 function GRADE.later() return "warn" end
 

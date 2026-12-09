@@ -159,7 +159,7 @@ PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "p": "pawn", "n": "trainer", "d": "spells",
         "k": "weaponSkills", "1": "talents", "j": "quests", "z": "questList", "v": "framerate", "m": "maxima",
-        "y": "network"}
+        "y": "network", "E": "experience", "H": "hearthstone", "M": "mail"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
@@ -393,6 +393,19 @@ class World:
         for key, glob in (("fps", "FPS"), ("latency", "LATENCY")):
             if key in m:
                 g[glob] = lua.table_from(m[key]) if isinstance(m[key], list) else m[key]
+        # Experience, the Hearthstone and mail: xp (xp, max, rested) or "max"; bind (the town); hearth_cd (start,
+        # duration on the game's clock) or "secret"; no_hearthstone; new_mail; inbox (shown, total)
+        if "xp" in m:
+            g.XP = lua.table_from(list(m["xp"])) if not isinstance(m["xp"], str) else m["xp"]
+        g.XP_MISSING = m.get("no_xp", False)
+        if "bind" in m:
+            g.BIND = m["bind"]
+        if "hearth_cd" in m:
+            g.HEARTH_CD = lua.table_from(list(m["hearth_cd"])) if not isinstance(m["hearth_cd"], str) else m["hearth_cd"]
+        g.NO_HEARTHSTONE = m.get("no_hearthstone", False)
+        g.NEW_MAIL = m.get("new_mail", False)
+        if "inbox" in m:
+            g.INBOX = lua.table_from(list(m["inbox"]))
         if "cvars" in m:                    # the game's options as this client has them (the background cap)
             g.CVARS = lua.table_from(m["cvars"])
         g.FPS_MISSING = m.get("no_fps", False)

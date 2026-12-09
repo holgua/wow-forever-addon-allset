@@ -1044,6 +1044,7 @@ if not BAGS_MISSING then
         GetContainerNumFreeSlots = function(bag) local b = BAGS[bag]; if not b then return 0, nil end
             return b.free, b.family or 0 end,
         ContainerIDToInventoryID = function(bag) return 30 + bag end,
+        GetItemCooldown = function(id) return GetItemCooldown(id) end,
         GetContainerItemInfo = function(bag, slot)
             local c = CONTENTS[bag] and CONTENTS[bag][slot]
             if c then      -- c[3]: a random suffix ID, in the link where the game puts it
@@ -1068,6 +1069,35 @@ if not SPELLBOOK_MISSING then C_SpellBook = { IsSpellKnown = function(id) return
 QUESTS, QUEST_TITLES, QUEST_LOADABLE, QUEST_LOADS = QUESTS or {}, QUEST_TITLES or {}, QUEST_LOADABLE or {}, {}
 QUEST_MAX = QUEST_MAX or 35
 GetServerTime = function() return EPOCH + math.floor(NOW) end
+-- Experience, the Hearthstone and mail (Experience.lua, Hearthstone.lua, Mail.lua). Python sets XP ({ xp, max, rested },
+-- each a number or "secret"; "max": the maximum level) or XP_MISSING (no UnitXP); BIND (where the Hearthstone is set,
+-- "" before binding) or BIND_MISSING; HEARTH_CD ({ start, duration } on the game's clock, GetTime) or "secret";
+-- NO_HEARTHSTONE (not in the bags); NEW_MAIL (unread mail), MAIL_MISSING (no HasNewMail) and INBOX ({ shown, total }:
+-- what GetInboxNumItems says while the mailbox is open)
+if XP == nil then XP = { 9000, 25000, 0 } end
+if BIND == nil then BIND = "Goldshire" end
+local function XPValue(v) if v == "secret" then return SECRET end return v end
+if not XP_MISSING then
+    UnitXP = function(u) if u == "player" and type(XP) == "table" then return XPValue(XP[1]) end return 0 end
+    UnitXPMax = function(u) if u == "player" and type(XP) == "table" then return XPValue(XP[2]) end return 0 end
+    GetXPExhaustion = function()
+        if type(XP) ~= "table" then return nil end
+        local r = XPValue(XP[3])
+        if r == 0 then return nil end      -- the game says nil without rest
+        return r
+    end
+    IsPlayerAtEffectiveMaxLevel = function() return XP == "max" end
+end
+GetMaxPlayerLevel = function() return 60 end
+if not BIND_MISSING then GetBindLocation = function() return BIND end end
+GetItemCooldown = function(id)
+    if id ~= 6948 then return 0, 0, 1 end
+    if HEARTH_CD == "secret" then return SECRET, SECRET, 1 end
+    if type(HEARTH_CD) == "table" then return HEARTH_CD[1], HEARTH_CD[2], 1 end
+    return 0, 0, 1
+end
+if not MAIL_MISSING then HasNewMail = function() return NEW_MAIL == true end end
+GetInboxNumItems = function() if type(INBOX) == "table" then return INBOX[1], INBOX[2] end return 0, 0 end
 if not QUESTLOG_MISSING then
     C_QuestLog = {
         GetNumQuestLogEntries = function()
@@ -1311,7 +1341,10 @@ C_Item = {
         return id, "Container", "", "INVTYPE_BAG", 0, b.class, b.sub
     end,
     GetItemSubClassInfo = function(c, sc) return SUBCLASS[c .. "." .. sc] end,
-    GetItemCount = function(id, bank) return ITEMS[id] or 0 end,
+    GetItemCount = function(id, bank)
+        if id == 6948 then return NO_HEARTHSTONE and 0 or 1 end        -- the Hearthstone, in the bags by default
+        return ITEMS[id] or 0
+    end,
 }
 -- Equipped items with durability: Python sets DURABILITY: { [slot] = { current, max } }, or DURABILITY_MISSING (no
 -- durability API). A slot in DURABILITY is equipped.

@@ -33,6 +33,9 @@ Trainer.lua
 WeaponSkills.lua
 Quests.lua
 Performance.lua
+Experience.lua
+Hearthstone.lua
+Mail.lua
 Items.lua
 Cache.lua
 RowSync.lua

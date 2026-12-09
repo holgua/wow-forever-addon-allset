@@ -490,11 +490,12 @@ end
 -- An item in the bags not loaded yet, or a row held while the game hides its values
 local function Pending() return PR.FoodPending() or PR.OwnRowsHeld() end
 local function FoodStillPending() if Pending() then QueueFrequent() end end
+local ownRowsQuick = {}         -- [row name] = true: announce at once (a level up), whichever read sees it first
 local function RefreshFrequent()
     local changed, quick = PR.RefreshFrequentRows()
     if changed then
         PR.StoreOwnRows()
-        PR.SendChangesSoon(quick or PR.Watched())
+        PR.SendChangesSoon(quick or PR.Watched() or next(ownRowsQuick) ~= nil)
         Changed()
     end
     if not Pending() then
@@ -524,6 +525,28 @@ pcall(f.RegisterEvent, f, "TRAINER_SHOW")
 pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
 pcall(f.RegisterEvent, f, "QUEST_DATA_LOAD_RESULT")
 pcall(f.RegisterEvent, f, "SPELL_DATA_LOAD_RESULT")
+-- Experience, the Hearthstone and mail (Holger, 9 Dec 2026, refine/more-player-state): each read again on its own
+-- events only, 1 s after the last (a fight's kills one after the other read once). Experience is frequent (announced
+-- at most every 30 s, Items.lua) but a level up goes out at once; the Hearthstone and mail are quick. A mailbox visit
+-- keeps the inbox's count first (Mail.lua).
+local OWN_ROW_EVENTS = { PLAYER_XP_UPDATE = "experience", UPDATE_EXHAUSTION = "experience",
+                         HEARTHSTONE_BOUND = "hearthstone", BAG_UPDATE_COOLDOWN = "hearthstone",
+                         UPDATE_PENDING_MAIL = "mail", MAIL_INBOX_UPDATE = "mail" }
+for e in pairs(OWN_ROW_EVENTS) do pcall(f.RegisterEvent, f, e) end
+local function RefreshOwnRow(name)
+    local quick = ownRowsQuick[name] or PR.ITEM_BY_NAME[name].quick
+    ownRowsQuick[name] = nil
+    if PR.RefreshOwnRows(name) then
+        PR.StoreOwnRows()
+        PR.SendChangesSoon(quick or PR.Watched())
+        Changed()
+    end
+end
+local function OwnRowSoon(name, quick)
+    if quick then ownRowsQuick[name] = true end
+    if PR.Reached("loggedIn") then PR.Later(name .. "Row", 1, function() RefreshOwnRow(name) end) end
+end
+
 local function TrainerSaved(saved)
     if not saved then return end
     local list = PR.RefreshOwnRows("spells")
@@ -539,6 +562,9 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
         PR.Later("trainer", 0, function() PR.SaveClassTrainer(TrainerSaved) end)
     elseif FREQUENT_EVENTS[event] then
         QueueFrequent()
+    elseif OWN_ROW_EVENTS[event] then
+        if event == "MAIL_INBOX_UPDATE" then PR.MailboxSeen() end
+        OwnRowSoon(OWN_ROW_EVENTS[event])
     elseif event == "QUEST_TURNED_IN" then
         PR.QuestTurnedIn(a1)
         QueueFrequent()
@@ -549,7 +575,10 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "ITEM_DATA_LOAD_RESULT" then
         if Pending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then
-        if event == "PLAYER_LEVEL_UP" then QueueFrequent() end   -- which food and drink fit the level
+        if event == "PLAYER_LEVEL_UP" then
+            QueueFrequent()                                      -- which food and drink fit the level
+            OwnRowSoon("experience", true)                       -- a level up goes out at once
+        end
         if PR.Reached("loggedIn") then PR.Later("talentRows", 1, RefreshTalents) end
     elseif event == "ADDON_LOADED" and a1 ~= ADDON then
         if PR.Reached("loggedIn") then PR.Later("addonRows", 2, RefreshOwnRows) end
