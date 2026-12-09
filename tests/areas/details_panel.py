@@ -25,8 +25,8 @@ check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.8
       "details: the name alone in gold: %r" % dp["title"])
 check(dp["level"] == "21" and dp["sub1"] == "|c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
       and dp["sub2"] == "Westfall" and dp["sub3"] == "|cffff4d4dReady to disappoint|r",
-      "details: the level on the portrait, the class, the readiness phrase in its colour beside it, the location (a "
-      "rule fails here: red): %r %r %r" % (dp["sub1"], dp["sub2"], dp["sub3"]))
+      "details: \"Level 21 Paladin\" (the level in gold, the class in its colour), the location, the readiness phrase "
+      "in its colour (a rule fails here: red): %r %r %r" % (dp["sub1"], dp["sub2"], dp["sub3"]))
 check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
       "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
 check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
@@ -161,6 +161,24 @@ for frames_ in (True, "outside"):
 # the button itself: the frame is the atlas UI-Character-Info-GearSlot on the button's child BorderFrame, 1 x 1 and
 # centred on it. 0.75 to 0.90-alpha looked only on the button and drew the grey retail frames in game (Holger's
 # screenshot, 4 Dec 2026)
+# The doll is as wide as the column lets the slot frames' art run from the keys' left edge to the bars' right edge,
+# whatever the art's size: the game's BorderFrame atlas (47 here, about 55 in the game: 233-alpha's fixed 4 px sat 5 px
+# outside on both sides there, found in the game on 9 Dec 2026), Forever's atlas drawn by AllSet, the retail parts
+DOLL_AT = ("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') and l.doll:IsShown() then "
+           "local _, _, _, x = l.doll:GetPoint(1); return x .. ',' .. l.doll:GetWidth() end end end)()")
+
+
+def doll_spans_column(world, doll, what):
+    def reach(frame, side):
+        w, point, x = frame[0][1], frame[0][3], frame[0][4]
+        return (w - 37) / 2 if point == "CENTER" else (-x if side == "left" else x)
+    left, right = reach(doll[1]["frame"], "left"), reach(doll[10]["frame"], "right")
+    x, width = (float(v) for v in world.clients[SOLO].eval(DOLL_AT).split(","))
+    check(abs(x - (10 + left)) < 0.01 and abs(width - (258 - left - right)) < 0.01,
+          "details: %s: the doll starts %.1f in and is %.1f wide, so its slot frames (%.1f and %.1f past the slots) "
+          "run from the key's left edge to the bar's right edge (10 in, 258 wide)" % (what, x, width, left, right))
+
+
 GEAR = ("UI-Character-Info-GearSlot", 47, 47, "CENTER", 0, 0, 0, 0, 1)
 wfv = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="forever")])
 click_minimap(wfv, SOLO)
@@ -169,6 +187,7 @@ check(all(dfv[s]["frame"] == [GEAR] for s in range(1, 20))
       and all(wfv.g(SOLO).PR.DollFrameSource(s) == "game" for s in range(1, 20)),
       "details: on Forever every slot takes the frame on its slot button's BorderFrame (UI-Character-Info-GearSlot), "
       "centred on the slot: %r" % {s: dfv[s]["frame"] for s in (1, 10, 16)})
+doll_spans_column(wfv, dfv, "the game's slot frames")
 # The same buttons with nothing found behind them (the in-game failure): Forever's atlas itself when the game knows
 # it, centred at the atlas's size; the retail frames only when it doesn't
 for knows in (True, False):
@@ -178,6 +197,7 @@ for knows in (True, False):
                                   "'UI-Character-Info-GearSlot' and { width = 50, height = 51 } or nil end }")
     click_minimap(wbr, SOLO)
     dbr = wbr.details(SOLO)["doll"]
+    doll_spans_column(wbr, dbr, "Forever's atlas" if knows else "the retail frames")
     src = {wbr.g(SOLO).PR.DollFrameSource(s) for s in range(1, 20)}
     if knows:
         check(all(dbr[s]["frame"] == [("UI-Character-Info-GearSlot", 50, 51, "CENTER", 0, 0, 0, 0, 1)] for s in range(1, 20))
@@ -1054,9 +1074,9 @@ check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent.parent == AllSetDet
 # portrait 400, title bar and close button 510); 20 over the window left the name, the level on the portrait and the
 # envelope under them, and only a ring and a tab of them showed
 parts_ = {k: wf[k].GetFrameLevel(wf[k]) for k in ("NineSlice", "PortraitContainer", "TitleContainer", "CloseButton")}
-hl_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelLayer:GetFrameLevel()")
+hl_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.mailLayer:GetFrameLevel()")
 check(all(wf.titleLayer.level > v for v in parts_.values()) and all(hl_ > v for v in parts_.values()),
-      "details: the header (name, level, envelope) above every part of the template: %r, %r, %r"
+      "details: the header (name, envelope) above every part of the template: %r, %r, %r"
       % (wf.titleLayer.level, hl_, parts_))
 # Holger's pick A (9 Dec 2026): the name centred in the title bar, in the game's title font, right of the portrait and
 # clear of the close button; the class line starts under the title bar
@@ -1066,22 +1086,27 @@ check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.titled")
       and t_.x + t_.w <= 12 + wf.w - 28 + 1,
       "details: the name centred in the title bar, clear of the portrait and the close button: %r"
       % ((t_.x, t_.y, t_.w, wf.w),))
-lr_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelRing")
-check(lr_.point == "CENTER" and lr_.relPoint == "CENTER" and abs(lr_.x + 31 * 0.7071) < 0.01 and abs(lr_.y + 31 * 0.7071) < 0.01,
-      "details: the level centred on the portrait's rim at the lower left, not inside it: %r" % ((lr_.point, lr_.x, lr_.y),))
+check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelRing == nil and AllSetDetailsPanel.head.levelDisc == nil"),
+      "details: no level on the portrait (Holger, 9 Dec 2026: \"remove the (22) from the avatar again\")")
 c_ = wf.sub1
-check(-c_.y >= 12 + 20 + 4, "details: the class line below the title bar: %r" % c_.y)
-# The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), and 6 clear of the
-# inset below it (it touched the System box)
+lv_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.level")
+check(-c_.y == 12 + 20 + 10 and lv_.y == c_.y and lv_.text.startswith("Level ") and lv_.r == 1 and lv_.g == 0.82
+      and abs((lv_.x + c_.x + c_.w) / 2 - (t_.x + t_.w / 2)) <= 1,
+      "details: \"Level 21 Paladin\" 10 below the title bar, the level gold, the pair centred under the name (Holger, 9 Dec 2026: padding above "
+      "the header's text): %r" % c_.y)
+# The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), its lowest pixel (its
+# frame's) the inset's top edge, where the bright ground ends (Holger, 9 Dec 2026, header B; 6 clear of it before), and
+# System 10 below that
 hd_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head")
 if hd_.barShown:
     tr_ = hd_.track
     marks_ = [hd_.marks[k] for k in range(1, 10)]
     check(all(m.shown and abs(m.x - round(tr_.w * k / 10)) <= 1 for k, m in zip(range(1, 10), marks_)),
           "details: the experience bar marked every 10%%: %r" % [(m.x, tr_.w) for m in marks_])
-    bar_bottom = -tr_.y - 12 + tr_.h                       # in the window: the title layer starts 12 above it
-    inset_top = ww.clients[SOLO].eval('PR.Motion.Target(AllSetDetailsPanel, "window", "head")') - 6
-    check(inset_top - bar_bottom >= 6, "details: the inset 6 below the experience bar: %r" % ((bar_bottom, inset_top),))
+    bar_bottom = -tr_.y - 12 + tr_.h + 1                   # in the window: the title layer starts 12 above it; its frame
+    head_ = ww.clients[SOLO].eval('PR.Motion.Target(AllSetDetailsPanel, "window", "head")')
+    check(bar_bottom == head_ - 10,     # TreePanel's ApplyHead: the inset's top at head - 10, System at head
+          "details: the experience bar's lowest pixel is the inset's top, System 10 below it: %r" % ((bar_bottom, head_),))
 else:
     check(False, "details: the own panel draws the experience bar")
 dpf0_ = g47.AllSetDetailsPanel
@@ -1988,7 +2013,7 @@ check(gr5.PR.Get(cira5, "game.zone") == "Elwynn Forest" and redraws5() == n5,
 # A level-up: read from the game on the next tick, shown
 wr5.members[1]["level"] = 21; wr5.sync_roster(frames=False)
 n5 = redraws5(); play(wr5, LEAD, 0.6)
-check(redraws5() > n5 and fr5.head.level.text == "21",
+check(redraws5() > n5 and fr5.head.level.text == "Level 21",
       "redraw on change: Borin's level-up shows within one tick: %r" % fr5.head.level.text)
 # A row arriving: Borin's gear breaks, his AllSet sends the new equipment row
 before5 = wr5.details(LEAD)["rows"].get("Equipment/Durability")

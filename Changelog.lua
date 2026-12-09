@@ -7,6 +7,12 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "267-alpha", {
+        { "A clearer header in the details panel.", "Under the name: \"Level 22 Paladin\", the zone and how ready the player is, centred, with more room around them. The level no longer sits on the portrait, in either panel. Point at the zone for where the player's Hearthstone is set and its cooldown. The experience bar now marks where the header ends." },
+    } },
+    { "266-alpha", {
+        { "The paper doll lines up with the panel in the game too.", "Its slot frames now run from the left edge of the Condition key to the right edge of its bar, whatever size Forever draws the frames at." },
+    } },
     { "265-alpha", {
         { "Long names stay in their party panel column.", "A name like Silverbrook-Featherstone breaks after its hyphen instead of running into the next player's portrait." },
     } },

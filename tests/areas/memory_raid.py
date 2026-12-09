@@ -52,7 +52,9 @@ ch_reads, ch_calls = reads6() - r6, g6.WIDGET_CALLS - wc6
 # Others row read none of its own (Holger, 7 Dec 2026), and the low-level rules of the same day, 102 measured.
 # 6 Dec 2026: 360 and 100 (300 and 60 before): the header's readiness phrase is worked out from every row the panel
 # shows and the rules (about 37 reads), and a new phrase can wrap the header's second line, which places the rows again
-check(fd6.redraws == n6 + 1 and ch_calls <= 360 and ch_reads <= 125,
+# 9 Dec 2026, header B: 370 widget calls (360 before): the level counts as "Level 30" in the header's first line, 8
+# characters for the Counter to draw where the portrait's disc drew 2 (365 measured; 360 with the number alone)
+check(fd6.redraws == n6 + 1 and ch_calls <= 370 and ch_reads <= 125,
       "performance: a level-up of the player shown in a raid of 40: one redraw, %d widget calls and %d cache reads "
-      "(budget 360 and 125; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
+      "(budget 370 and 125; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
 g6.PR.HideDetailsPanel()
