@@ -147,6 +147,8 @@ PR.SETTINGS = {
     { key = "changelogPos", part = "window", kind = "point" },
     { key = "partyPanelPos", part = "window", kind = "point" },
     { key = "dimFine", part = "window", kind = "bool", default = true },  -- the party panel's "Dim what's fine"
+    { key = "motion", part = "settings", kind = "bool", default = true },  -- values move to their new state (Motion.lua);
+                                                                            -- false: every change snaps
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID
     { key = "turnedIn", part = "memory", kind = "turnins" },          -- the last quests turned in, by character GUID
 }
