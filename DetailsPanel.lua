@@ -577,8 +577,7 @@ PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 PR.UPGRADE_SOME_TEXT = "Pawn: an upgrade for %d of %d scales is in the bags"
 -- Fit's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear)
 PR.PAWN_WORDS = "%d%% better in the bags"
-PR.SHIFT_TEXT = "Shift: how it is worked out"
--- A hint (Click, Shift): grey, never the green that means good on the rest of the panel (Holger, 8 Dec 2026)
+-- A hint (Click): grey, never the green that means good on the rest of the panel (Holger, 8 Dec 2026)
 PR.HINT_COLOR = { 0.75, 0.75, 0.75 }
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
@@ -841,11 +840,10 @@ end
 -- The Durability row's tooltip (Holger, 9 Dec 2026): "Durability" in grey; every item with durability, lowest first,
 -- "Feet  about 10%" in its grade's colour; what Durability is in grey; the scale, Repair, Worn, Fine, marked at the
 -- value. The Fit row's: "Fit  27%" as the title line; Fill, Replace, Equip each with its slots (three a line) or "None"
--- in grey; what Fit is in grey; "Shift: how it is worked out", the charts with Shift held.
+-- in grey; what Fit is in grey.
 local durList = {}
 function EQUIP_TIP.Show(which, guid)
     local T = GameTooltip
-    if PR.wearCharts then PR.wearCharts:Hide() end
     local t, gear, sw = PR.WearTotals(guid), PR.Gear(guid), PR.SlotWear(guid)
     if not (t and gear and gear.known and sw) then return end
     if which == "durability" then
@@ -891,8 +889,6 @@ function EQUIP_TIP.Show(which, guid)
     end
     T:AddLine(" ")
     T:AddLine(PR.FIT_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-    if IsShiftKeyDown and IsShiftKeyDown() then PR.ShowWearCharts(guid); return end
-    T:AddLine(PR.SHIFT_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
 end
 EQUIP_TIP.FIT_ORDER = { "Fill", "Replace", "Equip" }
 
@@ -1277,7 +1273,7 @@ end
 function PR.DetailsTipStamp(tip, guid)
     if tip == READINESS_TIP then return PR.Readiness(guid), PR.ReadinessStamp and PR.ReadinessStamp(guid) end
     if type(tip) == "table" and tip.equip then
-        return PR.PlayerStamp(guid), tip.equip == "fit" and IsShiftKeyDown and IsShiftKeyDown() or false
+        return PR.PlayerStamp(guid), nil
     end
     if tip == REQUIRED_TIP then
         return PR.RowFp(guid, "addons"), PR.requiredStamp
@@ -1473,134 +1469,6 @@ local function DollRow(rows, guid, row)
     end
 end
 
--- The Fit tooltip with Shift held (Holger, 3 Dec 2026: "all of the explainer in the tooltip on shift", then only its
--- two charts; Fit's since 9 Dec 2026, durability's line gone): side by side, what age and Pawn leave of an item (one
--- curve, worn out at the bottom in red like every Fit bar, read on two lanes below it: the age limit's fractions and
--- how much better Pawn's upgrade is; a dot per item of this player's at its age in its quality colour, a green-edged
--- one at its Pawn upgrade) and the age limit by level per rarity, marked at the player's level. Laid over empty lines
--- like the item scale.
-local CHART_COL_W, CHART_GAP, PLOT_H, LIMIT_PLOT_W = 230, 20, 110, 100
-local CHARTS_W = 2 * CHART_COL_W + CHART_GAP
-local RARITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-local charts
-local function ChartsFrame()
-    if charts then return charts end
-    charts = PR.TooltipOverlay(CHARTS_W)
-    PR.wearCharts = charts
-    return charts
-end
-local CHART_NOTE = { 0.6, 0.6, 0.6 }
-local GRID, AXIS, DOT_EDGE = { 1, 1, 1, 0.15 }, { 0.75, 0.75, 0.75 }, { 0, 0, 0 }
-local PAWN_EDGE = { 0.25, 0.9, 0.25 }
-local function Fraction(n)
-    if n == 0.25 then return "1/4 limit" elseif n == 0.5 then return "1/2 limit" elseif n == 1 then return "limit" end
-    return "0"
-end
--- Where Pawn's percent sits on the age limit's lane: 5% at a quarter, 10% at half, 20% at the limit (PR.PawnWear's bends)
-local function PawnX(pct)
-    if pct <= PR.PAWN_WARN then return pct / PR.PAWN_WARN * 0.25 end
-    if pct <= PR.PAWN_RED then return 0.25 + (pct - PR.PAWN_WARN) / (PR.PAWN_RED - PR.PAWN_WARN) * 0.25 end
-    return math.min(1, 0.5 + (pct - PR.PAWN_RED) / (PR.PAWN_MAX - PR.PAWN_RED) * 0.5)
-end
--- The items Fit counts with a known age: { x, share, quality, pawn }, and a second dot for each with a Pawn share;
--- only while the tooltip is built
-local function AgedItems(guid)
-    local sw, out = PR.SlotWear(guid), {}
-    if not sw then return out end
-    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
-        local it = sw.slots[slot]
-        if it.item and it.weight > 0 and it.age then
-            out[#out + 1] = { x = math.min(1, it.age / it.limit), share = it.a, quality = it.quality }
-        end
-        if it.item and it.weight > 0 and it.p then
-            out[#out + 1] = { x = PawnX(it.pct), share = it.p, quality = it.quality, pawn = true }
-        end
-    end
-    return out
-end
-function PR.ShowWearCharts(guid)
-    local f = ChartsFrame()
-    f.Reset()
-    local red, level, WEAR_YELLOW = PR.WEAR_RED, PR.GameState(guid).level, PR.WEAR_WARN
-    -- Left: what age leaves of an item
-    local head = 0
-    f.Text("GameFontNormal", 0, head, "Age and Pawn")
-    local t1 = f.Text("GameFontHighlightSmall", 0, head - 16, ("What age or Pawn leaves of an item's Fit: %d%% at a "
-        .. "quarter of its age limit or %d%% better in the bags, %d%% at half or %d%% better, %d%% from the limit or "
-        .. "%d%% better on. The lower one counts."):format(100 - WEAR_YELLOW, PR.PAWN_WARN, 100 - red, PR.PAWN_RED,
-        100 - PR.AgeWearMax(red), PR.PAWN_MAX), "TOPLEFT", CHART_COL_W, CHART_NOTE)
-    -- Right: the age limit by level, per rarity
-    local rx = CHART_COL_W + CHART_GAP
-    f.Text("GameFontNormal", rx, head, level and ("Age limit at level %d"):format(level) or "Age limit")
-    local t2 = f.Text("GameFontHighlightSmall", rx, head - 16,
-        "20 levels up to level 10, down to 8 at level 60, times the item's rarity.", "TOPLEFT", CHART_COL_W, CHART_NOTE)
-    local top = head - 16 - math.max(t1:GetStringHeight(), t2:GetStringHeight()) - 14
-    -- the left plot: x a share of the age limit, y what is left (100% at the top)
-    local lx, lw = 30, CHART_COL_W - 40
-    local function LX(share) return lx + share * lw end
-    local function LY(left) return top - (100 - left) * PLOT_H / 100 end
-    local sc = Scale("wear")
-    local c1, c2, c3 = sc and sc.colors[1] or NEUTRAL, sc and sc.colors[2] or NEUTRAL, sc and sc.colors[3] or NEUTRAL
-    local bands = { { 100, 100 - WEAR_YELLOW, c1 }, { 100 - WEAR_YELLOW, 100 - red, c2 }, { 100 - red, 0, c3 } }
-    for _, b in ipairs(bands) do
-        f.Rect(lx, LY(b[1]), lw, LY(b[1]) - LY(b[2]), { b[3][1], b[3][2], b[3][3], 0.22 }, "BACKGROUND")
-    end
-    for _, v in ipairs({ 100, 100 - WEAR_YELLOW, 100 - red, 0 }) do
-        f.Line(lx, LY(v), lx + lw, LY(v), GRID, 1)
-        f.Text("GameFontDisableSmall", lx - 3, LY(v) + 5, v .. "%", "TOPRIGHT")
-    end
-    local PAWN_TICK = { [0] = "0%", [0.25] = PR.PAWN_WARN .. "%", [0.5] = PR.PAWN_RED .. "%", [1] = PR.PAWN_MAX .. "% better" }
-    for _, x in ipairs({ 0, 0.25, 0.5, 1 }) do
-        local point = x == 1 and "TOPRIGHT" or x == 0 and "TOPLEFT" or "TOP"
-        f.Line(LX(x), top, LX(x), LY(0), GRID, 1)
-        f.Text("GameFontDisableSmall", LX(x), LY(0) - 3, Fraction(x), point)
-        f.Text("GameFontDisableSmall", LX(x), LY(0) - 15, PAWN_TICK[x], point, nil, PAWN_EDGE)
-    end
-    local curve = { { 0, 100 }, { 0.25, 100 - WEAR_YELLOW }, { 0.5, 100 - red }, { 1, 100 - PR.AgeWearMax(red) } }
-    local GOLD = { 1, 0.82, 0 }
-    for i = 1, 3 do
-        f.Line(LX(curve[i][1]), LY(curve[i][2]), LX(curve[i + 1][1]), LY(curve[i + 1][2]), GOLD, 2.5)
-    end
-    f.Text("GameFontNormalSmall", LX(0.74), LY(10), "Age, Pawn", "TOPRIGHT")
-    for _, it in ipairs(AgedItems(guid)) do
-        local x, y = LX(it.x), LY(100 - it.share)
-        local c = QUALITY_RGB[it.quality] or QUALITY_RGB[1]
-        f.Rect(x - 4, y + 4, 8, 8, it.pawn and PAWN_EDGE or DOT_EDGE, "OVERLAY")
-        f.Rect(x - 3, y + 3, 6, 6, c, "OVERLAY")
-    end
-    -- the right plot: wearer level 1 to 60 across, the age limit up to 40 levels (Legendary reaches 35)
-    local px = rx + 22
-    local function PX(lv) return px + (lv - 1) * LIMIT_PLOT_W / 59 end
-    local function PY(n) return top - (40 - n) * PLOT_H / 40 end
-    for _, n in ipairs({ 0, 10, 20, 30, 40 }) do
-        f.Line(px, PY(n), px + LIMIT_PLOT_W, PY(n), GRID, 1)
-        f.Text("GameFontDisableSmall", px - 3, PY(n) + 5, tostring(n), "TOPRIGHT")
-    end
-    for _, lv in ipairs({ 1, 10, 30, 60 }) do
-        f.Text("GameFontDisableSmall", PX(lv), PY(0) - 3, tostring(lv), "TOP")
-    end
-    if level then f.Line(PX(math.min(60, level)), top, PX(math.min(60, level)), PY(0), AXIS, 1) end
-    -- the rarity labels, one under the other, never on top of each other, the lowest no lower than the plot's bottom
-    local labelYs, labelY = {}, nil
-    for q = 5, 0, -1 do
-        labelY = math.min(PY(PR.AgeLimit(60, q)) + 6, labelY and labelY - 12 or 0)
-        labelYs[q] = labelY
-    end
-    local lift = math.max(0, PY(0) + 10 - labelYs[0])
-    for q = 5, 0, -1 do
-        local c = QUALITY_RGB[q]
-        f.Line(PX(1), PY(PR.AgeLimit(1, q)), PX(10), PY(PR.AgeLimit(10, q)), c, 2)
-        f.Line(PX(10), PY(PR.AgeLimit(10, q)), PX(60), PY(PR.AgeLimit(60, q)), c, 2)
-        if level then
-            local y = PY(PR.AgeLimit(level, q))
-            f.Rect(PX(math.min(60, level)) - 3, y + 3, 6, 6, c, "OVERLAY")
-        end
-        f.Text("GameFontHighlightSmall", PX(60) + 8, labelYs[q] + lift,
-            ("%s x%s"):format(RARITY_NAMES[q], ("%g"):format(PR.RARITY_LIFE[q])), "TOPLEFT", nil, c)
-    end
-    f.Place(-(PY(0)) + 28)
-end
-
 
 -- Equipment (Holger, 9 Dec 2026: Condition split in two): Durability, a bar of the most worn item's durability left,
 -- "10%" (the percentage only), its colour the durability check's; "Broken" at 0, red, the bar empty; "None" in grey
@@ -1761,7 +1629,7 @@ PR.detailsPanel = f
 -- Redrawn twice a second and on PR.Changed only when this moved (review PR 5, 5 Dec 2026): the shown player's cache
 -- (every key, and rows announced), the side tabs, the settings (the durability minimum, rules on or off) and the
 -- required list, and for an offline player the whole minutes they have been offline. Everything the model shows comes
--- from those; Shift and a row fetched on hover change only a tooltip (PR.DetailsTipStamp). Five numbers, compared one
+-- from those; a row fetched on hover change only a tooltip (PR.DetailsTipStamp). Five numbers, compared one
 -- by one: no string is made.
 function PR.DetailsPanelStamp(guid)
     local _, minutes = PR.OfflineText(guid)          -- "Offline for 28 min" counts up while nothing else changes
@@ -1815,13 +1683,3 @@ function PR.ShowOwnDetailsPanel(anchor, below)
     local me = PR.Call("RefreshSelf")
     if me then PR.ShowDetailsPanel(me, anchor, below) end
 end
-
--- Shift pressed or let go while the Fit tooltip shows: filled again at once, not only on the
--- panel's next redraw
-local shiftWatch = CreateFrame("Frame")
-shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
-shiftWatch:SetScript("OnEvent", function()
-    local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner()
-    local panel = owner and owner.tip == EQUIP_TIP.fit and owner.allsetPanel
-    if panel and panel.TipEnter and owner:IsShown() then panel.TipEnter(owner) end
-end)
