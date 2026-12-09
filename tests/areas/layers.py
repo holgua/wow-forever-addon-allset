@@ -261,7 +261,7 @@ def string_calls(fn):
 
 
 calls, handles = string_calls("Call"), string_calls("Handle")
-check(len(calls) >= 10, "layers: the calls up the layers are found", sorted(calls))
+check(len(calls) >= 9, "layers: the calls up the layers are found", sorted(calls))
 check_eq(sorted(n for n in calls if n not in handles), [], "layers: every PR.Call name has a handler (PR.Handle)")
 check_eq(sorted(n for n in handles if n not in calls), [], "layers: every handler is called (PR.Call)")
 check_eq(sorted("%s in %s" % (n, sorted(fs)) for n, fs in handles.items() if {layer[f] for f in fs} != {HANDLERS}), [],

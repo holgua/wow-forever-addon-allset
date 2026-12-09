@@ -97,7 +97,7 @@ end
 -- Something not yet within reach (a weapon skill below its level, an empty slot the player could fill): warn
 function GRADE.later() return "warn" end
 
--- Where a kind turns red, for the rules' chat words ("Buff food 0 (min. 5)", "Bags 3 / 36 free (min. 8 free)"):
+-- Where a kind turns red, for the rules' violations (a limit: "min. 5", "min. 8 free"):
 -- supply and potions the fewest that pass, bags the percent used that is red, framerate the fewest fps that pass,
 -- network the most ms that pass. nil for another kind.
 local RED_EDGE = { supply = SUPPLY_BAD, potions = POTIONS_BAD, bags = BAGS_BAD, framerate = FPS_BAD, network = MS_BAD }

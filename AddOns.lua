@@ -1,7 +1,7 @@
 -- Layer: game
 -- AllSet: add-ons. This client's state per add-on, the addons row (every add-on, grouped, read here and decoded on
 -- every other client; schema: Items.lua), and setting the required list (a setting of the required-addons rule,
--- Rules.lua; no command, a config UI will). What a chat line tells a player to do is Core.lua's.
+-- Rules.lua; no command, a config UI will).
 local _, ns = ...
 local PR = ns.PR
 

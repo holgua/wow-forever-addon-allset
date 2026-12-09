@@ -1,7 +1,8 @@
 -- Layer: tools
 -- /allset-tests (AllSet-Tests, the self test's own add-on for testers since 8 Dec 2026; AllSet knows nothing of it and
 -- it reaches AllSet only through AllSet's interface, _G.AllSet): AllSet's self test looks at AllSet's screens in the
--- real game and says what is wrong, in its own results window (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026).
+-- real game and says what is wrong, in its own results window (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026);
+-- chat says only that it started (alone: which screens it skips), stopped or ended, and how (Holger, 9 Dec 2026).
 -- It opens your details panel, your bag window and your talent window and the changelog window for a moment, asks you
 -- to open the character window (it never opens or closes the game's windows itself: that taints them), reads back where
 -- the game put each frame, and checks what the test client can't: the game's own frames (group frames, the character
@@ -1022,40 +1023,6 @@ local function Answer(v)
     if Secret(v) then return "secret" end
     return tostring(v)
 end
--- The /allset chat line, for the CurseForge gallery's "Who isn't ready?" card (Holger, 6 Dec 2026: the self test takes
--- every screenshot the cards need). A check of the group as /allset does it; the screenshot is taken once its line is
--- in the chat frame. Only in a group: alone it says so and takes none.
-Step({ name = "Chat line", limit = 10,
-    prepare = function()
-        if not (Session.GroupChannel and Session.GroupChannel()) then run.chatSkip = "you are alone, run it again in a group" return end
-        run.chatFrom = Tests.ChatCount()
-        Session.StartCheck(false)
-    end,
-    ready = function()
-        if run.chatSkip then return true end
-        local c = Session.check
-        return c and c.done and not c.auto and not c.shared and true or false
-    end,
-    timeout = function() Skip("Chat line: no /allset check finished within 10 s (another check was running?)") end,
-    check = function()
-        if run.chatSkip then
-            Skip("Chat line: no screenshot, " .. run.chatSkip)
-            run.chatSkip = nil
-            return
-        end
-        local last = Session.last
-        Report(last ~= nil, last and "Chat line: the /allset check is in the chat frame" or "Chat line: no result of the check")
-        -- shot in a window of its own over the chat frame that holds only AllSet's lines: no channel, no stranger's
-        -- message, each name's place known (Holger, 8 Dec 2026: no player name readable on a gallery card)
-        local lines = Tests.AllSetLines(run.chatFrom)
-        if not lines then return Skip("Chat line: no screenshot, the game gives the chat frame's lines back to no add-on") end
-        if #lines == 0 then return Report(false, "Chat line: no AllSet line in the chat frame after the check") end
-        local win, names = Tests.ChatWindow(lines)
-        Report(true, ("Chat line: %d of AllSet's lines in a window of their own, %d names placed"):format(#lines, #names))
-        Screen("Chat", win, nil, { names = names })
-    end,
-    after = function() Tests.HideChatWindow() run.chatFrom = nil end })
-
 Step({ name = "Probes", limit = 5,
     prepare = function()
         run.whisper = nil
@@ -1267,11 +1234,26 @@ local function Finish(stopped)
                     screens = run.screens, probes = run.probes, blocked = run.blocked, shots = run.shots or 0,
                     sync = Tests.SyncReport(), character = Tests.CharacterFingerprint() }
     saved.earlier = Tests.EarlierScreens(AllSetTests, saved)
+    saved.stoppedAt = stopped and (run.stepName or "the start") or nil
     saved.namesBefore = type(AllSetTests) == "table" and AllSetTests.namesBefore or nil    -- settings still waiting
     AllSetTests = saved
     Tests.selfTest = saved
+    local took = math.floor((GetTime and run.startedAt) and (GetTime() - run.startedAt) or 0)
     run = nil
+    -- One line in chat when it ends (Holger, 9 Dec 2026): the results stay in the window, chat says it ended and how
+    if stopped then
+        Print(("Self test stopped at %s: %s. The results so far are in its window."):format(saved.stoppedAt, stopped))
+    else
+        Print(("Self test done in %s: %d passed, %d failed, %d skipped. /reload or log out to write the run to "
+            .. "AllSet-Tests.lua."):format(Tests.Duration(took), counts.pass, counts.fail, counts.skip))
+    end
     if Tests.ShowSelfTestResults then Tests.ShowSelfTestResults(saved) end
+end
+
+-- "2 min 14 s", "48 s"
+function Tests.Duration(seconds)
+    if seconds < 60 then return seconds .. " s" end
+    return ("%d min %d s"):format(math.floor(seconds / 60), seconds % 60)
 end
 
 -- Stops the run in progress (a fight started), keeping what it found
@@ -1280,17 +1262,27 @@ function Tests.SelfTestStop(why) if run then Finish(why) end end
 local function Clock() return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0 end
 
 function Tests.SelfTest()
-    if run then return Print("The self-test is still running.") end
+    if run then return Print("The self test is still running.") end
     if InCombatLockdown and InCombatLockdown() then
-        return Print("No self-test in combat: it opens windows. Try again after the fight.")
+        return Print("No self test in combat: it opens windows. Try again after the fight.")
     end
     run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}),
             steps = {}, pairs = {}, met = {}, shotWatch = {} }
     for k, s in ipairs(steps) do run.steps[k] = s end
+    run.startedAt = GetTime and GetTime() or nil
     -- about 80 screenshots alone, 100 to 120 in a party, 1.1 s apart (Holger, 8 Dec 2026: "how will I know in-game when
-    -- a run is done?")
-    Print("The self test takes about 2 to 3 minutes. Keep your hands off mouse and keyboard; its results window opens "
-        .. "when it is done.")
+    -- a run is done?"); alone, the screens that need a party member are named (Holger, 9 Dec 2026)
+    local members = Session.Roster and #Session.Roster() or 1
+    Print(("Self test started %s: 2 to 3 min. Keep your hands off mouse and keyboard; its results window opens when "
+        .. "it is done."):format(members > 1 and ("in a party of " .. members) or "alone"))
+    if members <= 1 then
+        local party = 0
+        for _, screen in ipairs(Tests.SCREENS or {}) do if screen.needs == "party" then party = party + 1 end end
+        if party > 0 then
+            Print(("Alone: %d %s a party member and %s skipped. Run it again in a group for %s."):format(party,
+                party == 1 and "screen needs" or "screens need", party == 1 and "is" or "are", party == 1 and "it" or "them"))
+        end
+    end
     Tests.selfTestWatched = run.watched
     run.shots = 0
     run.header = Header()
@@ -1386,7 +1378,8 @@ Tests.VERSION = OwnVersion()
 SLASH_ALLSETTESTS1 = "/allset-tests"
 SlashCmdList.ALLSETTESTS = function()
     if Tests.VERSION ~= AllSet.Version then
-        return Print(("AllSet-Tests is %s and AllSet is %s. No self test."):format(Tests.VERSION, tostring(AllSet.Version)))
+        return Print(("AllSet-Tests is %s and AllSet is %s. No self test: install both from the same release.")
+            :format(Tests.VERSION, tostring(AllSet.Version)))
     end
     Tests.SelfTest()
 end

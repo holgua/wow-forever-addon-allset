@@ -5,7 +5,7 @@
 -- Not ready from their starting gear):
 --   has AllSet:  the AllSet icon, thumbs-up on green (offline too: their AllSet answered before)
 --   otherwise:   the grey background alone (no AllSet, or not known yet: just joined, the answer on its way)
--- Whether a player is ready is the details panel's and the chat lines' (Not ready, the reasons); the badge doesn't judge.
+-- Whether a player is ready is the details panel's (Not ready, the reasons); the badge doesn't judge.
 -- The badge takes no mouse input at all (Holger, 5 Dec 2026: "we will show the badge, but it will do nothing"): every
 -- click, hover, click-cast and mouseover macro goes to the group frame under it, as without AllSet (the badges were
 -- dropped on 5 Dec 2026 because a clickable one took healers' clicks). What it means is told in the game's own unit

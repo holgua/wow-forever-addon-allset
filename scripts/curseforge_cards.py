@@ -3,8 +3,8 @@
 
 Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
 screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
-(`/allset-tests`, cut to its screen by scripts/selftest_report.py; "Chat", the /allset line, only when the run was in a
-group). --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
+(`/allset-tests`, cut to its screen by scripts/selftest_report.py; "Group frames" with party members only when the
+run was in a group). --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
 
 Run:  python scripts/curseforge_cards.py --played AllSet-Tests.lua VERSION
           whether the last self test ran on VERSION's code (193-alpha's run counts for 193): exit 0 or 1
@@ -252,7 +252,7 @@ def screen_crops(where, out_dir, screens=None):
         raise SystemExit("%s holds no self test run: run /allset-tests, then /reload" % path)
     files = sr.shot_files(sr.shots_folder(path))
     names, marks = {}, {}
-    # the run and the screens it carries from earlier runs (a run alone keeps the group run's badges and chat line);
+    # the run and the screens it carries from earlier runs (a run alone keeps the group run's badges);
     # only the cards' screens are cut (a run takes 80 to 120 screenshots since 8 Dec 2026)
     for n, (sub, matched) in enumerate(sr.match_all(run, files)):
         matched = {i: f for i, f in matched.items() if screens is None or sub["screens"][i].get("name") in screens}

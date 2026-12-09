@@ -27,7 +27,7 @@ h2.run(65)
 check(h2.look(LEAD, CIRA) == "installed" and mismatches(h2, LEAD) == [], "dropped F: the heartbeat makes it good")
 
 # H3. An AllSet that goes silent while its player stays online (an error stopped it): after 2.5 min without a hello, the
-# leader asks again; no answer turns the state to No AllSet with one chat line. Nobody else is asked.
+# leader asks again; no answer turns the state to No AllSet. Nobody else is asked.
 h3 = World(addon_party()[:4])
 h3.check(LEAD)
 del h3.clients[BORIN]
@@ -37,8 +37,7 @@ check(looks(h3, LEAD)[BORIN] == "installed", "silent: still Has AllSet before 2.
 n_before = len(h3.sent)
 h3.run(60)
 check(h3.look(LEAD, BORIN) == "missing", "silent: then asked again, no answer: No AllSet")
-check(h3.prints(LEAD)[p_before:] == ["|cffffcc00AllSet|r: Borin Stonehand doesn't have AllSet. " + LINK],
-      "silent: one chat line %r" % h3.prints(LEAD)[p_before:])
+check(h3.prints(LEAD)[p_before:] == [], "silent: no chat line %r" % h3.prints(LEAD)[p_before:])
 qs = [m for _, m, _ in h3.sent[n_before:] if is_query(m)]
 check(qs and all(wire(m)[1]["ids"] == "00000002" for m in qs), "silent: only Borin is asked %r" % qs)
 check(not any(s_ != LEAD and is_query(m) for s_, m, _ in h3.sent[n_before:]),
@@ -46,7 +45,7 @@ check(not any(s_ != LEAD and is_query(m) for s_, m, _ in h3.sent[n_before:]),
 check(looks(h3, LEAD) == {LEAD: "installed", BORIN: "missing", CIRA: "installed", DAX: "missing"},
       "silent: the others stay as they were %r" % looks(h3, LEAD))
 add_client(h3, BORIN); h3.fire(BORIN, "PLAYER_ENTERING_WORLD"); h3.run(5)
-check(looks(h3, LEAD)[BORIN] == "installed" and h3.prints(LEAD)[-1].endswith("Borin Stonehand now has AllSet."),
+check(looks(h3, LEAD)[BORIN] == "installed" and h3.allset_lines(LEAD) == [],
       "silent: back after a reload, green again")
 # Restricted content blocks every message, the leader's too: nobody is taken for silent
 h3b = World(addon_party()[:3])
@@ -101,8 +100,7 @@ n3.slash(LEAD, ""); n3.run(3.2)
 check(n3.last(LEAD)["missing"] == [BORIN, CIRA], "slow network: after 3 s nobody has answered yet")
 n3.run(10)
 check(n3.last(LEAD)["missing"] == [] and n3.last(LEAD)["installed"] == 3, "slow network: the late answers correct it")
-check(sorted(n3.prints(LEAD)[-2:]) == ["|cffffcc00AllSet|r: " + BORIN + " has AllSet.", "|cffffcc00AllSet|r: " + CIRA + " has AllSet."],
-      "slow network: one line for each late answer %r" % n3.prints(LEAD)[-2:])
+check(n3.allset_lines(LEAD) == [], "slow network: no chat line for the late answers %r" % n3.allset_lines(LEAD))
 # The harness itself: the wire hands each client its messages in the order they arrive (a heap since 5 Dec 2026),
 # and every message on the wire is handed over or still waiting, none skipped
 nh = World(addon_party()[:3], net=dict(latency=(0.1, 3.0), seed=5))

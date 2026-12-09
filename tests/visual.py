@@ -575,10 +575,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(counts(lines) and counts(lines)[0] > 30 and counts(lines)[1] == 0 and not fails(lines),
        "/allset-tests: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
     said_ = list(g.PRINTS.values())[n_chat:]
-    ok(len(said_) == 2 and "about 2 to 3 minutes. Keep your hands off mouse and keyboard; its results window opens when "
-       "it is done." in said_[0] and "have AllSet" in said_[1],
-       "/allset-tests: in chat only its start line (how long, hands off, the results window) and the /allset line its "
-       "Chat step makes %r" % said_)
+    c_ = counts(lines)
+    ok(len(said_) == 2 and said_[0] == "|cffffcc00AllSet-Tests|r: Self test started in a party of 5: 2 to 3 min. Keep your "
+       "hands off mouse and keyboard; its results window opens when it is done."
+       and re.fullmatch(r"\|cffffcc00AllSet-Tests\|r: Self test done in (\d+ min )?\d+ s: %d passed, %d failed, %d skipped\. "
+                        r"/reload or log out to write the run to AllSet-Tests\.lua\." % (c_ or (0, 0, 0)), said_[1]),
+       "/allset-tests: in chat only its start line (the party, how long, hands off, the results window) and its done "
+       "line (how long, the counts, /reload) (Holger, 9 Dec 2026); AllSet itself writes nothing %r" % said_)
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset-tests: its results window opens with the whole run selected to copy")
@@ -591,7 +594,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     screens_ = list(g.AllSetTests.screens.values())
     steps_shot = sorted({x.shot for x in screens_ if x.shot})
     # each screen's window open when the game took its picture (the mock's SHOTS name what was shown then): AllSet's
-    # windows by name; the group frames, the minimap, the character window and the chat line are the game's own
+    # windows by name; the group frames, the minimap and the character window are the game's own
     window_ = {"Details panel": "AllSetDetailsPanel", "Bag window": "AllSetBagWindow", "Talent window": "AllSetTalentWindow",
                "Other player's panel": "AllSetDetailsPanel", "Readiness hover": "AllSetDetailsPanel",
                "Quest log hover": "AllSetDetailsPanel", "Changelog window": "AllSetChangelog",
@@ -599,11 +602,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     shut_ = [(x.name, shots[x.shot - 1]) for x in screens_ if x.shot and (x.group or x.name) in window_
              and window_[x.group or x.name] not in shots[x.shot - 1].split(",")]
     ok(len(shots) == len(steps_shot) == g.AllSetTests.shots and len(shots) >= 60 and not shut_
-       and all(x.seen for x in screens_ if x.shot) and screens_[-1].name == "Chat",
+       and all(x.seen for x in screens_ if x.shot) and not any(x.name == "Chat" for x in screens_),
        "/allset-tests: a screenshot of each screen, taken while its window is open (%d) %r %r"
        % (len(shots), shut_, [x.name for x in screens_ if x.shot and not x.seen]))
     # A later run keeps the screens an earlier run of the same version took and it lacks (Holger, 8 Dec 2026: a run
-    # alone replaced the group run's badges and chat line, whose screenshot files stayed unmatched)
+    # alone replaced the group run's badges, whose screenshot files stayed unmatched)
     w.clients[LEAD].execute("""
         local prev, v = AllSetTests, AllSetTests.header.allset
         local kept = LOAD_TESTS().EarlierScreens(prev, { header = { allset = v }, screens = {} })
@@ -689,34 +692,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and list(tips_[0].rect.values()) != list(panel_.rect.values()),
        "/allset-tests: a screenshot of your panel with its readiness and its Quest log tooltip up, each cut to the "
        "panel and its tooltip %r" % [(n, t and t.rect and list(t.rect.values())) for n, t in zip(("Readiness", "Quest log"), tips_)])
-    ok(screens_[-1].name == "Chat" and screens_[-1].rect,
-       "/allset-tests: the Chat screen, the /allset line for the gallery card, has its place %r" % (screens_[-1].rect,))
     # Player names (Holger, 8 Dec 2026: no player name readable on a gallery card): each screen saves where every
-    # member's name is drawn, the /allset line is shot in a window of its own with only AllSet's lines, and the game's
-    # names over players are off for the run and put back after
+    # member's name is drawn, and the game's names over players are off for the run and put back after
     roster_ = [m.name for m in g.ROSTER.values()]
     def names_of(screen):
         return list(screen.names.values()) if screen.names else []
-    chat_ = screens_[-1]
-    chat_names = names_of(chat_)
-    chat_texts = [p.split("|", 6)[6] for p in chat_.pieces.values() if p.startswith("FontString|")]
-    line_ = [m for m in g.PRINTS.values() if "have AllSet" in m][-1]
-    in_line = [n for n in roster_ if n in re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", line_)]
-    ok(in_line and sorted({n.who for n in chat_names}) == sorted(in_line)
-       and all(n.rect and n.rect[3] > n.rect[1] and n.rect[4] > n.rect[2] and n.size > 0 for n in chat_names)
-       and all(n.rect[1] >= chat_.rect[1] - 0.5 and n.rect[3] <= chat_.rect[3] + 0.5 and n.rect[2] >= chat_.rect[2] - 0.5
-               and n.rect[4] <= chat_.rect[4] + 0.5 for n in chat_names)
-       and not list(chat_.unplaced.values() if chat_.unplaced else [])
-       and all(sorted(n.kind for n in chat_names if n.who == w_) in (["whole"], ["first"], ["first", "last"])
-               for w_ in in_line),
-       "/allset-tests: the Chat screen saves the place of every name in the /allset line, inside the screen %r %r"
-       % (in_line, [(n.who, n.kind, list(n.rect.values())) for n in chat_names]))
-    ok(chat_texts and all(not any(r in t for r in roster_) for t in chat_texts)
-       and " ".join(chat_texts).count("AllSet") >= 1 and not any("AllSet-Tests" in t for t in chat_texts),
-       "/allset-tests: the chat window draws AllSet's line word by word, a name's parts words of their own, and no "
-       "other line %r" % chat_texts[:8])
-    ok(not g.TESTS.chatWindow.IsShown(g.TESTS.chatWindow),
-       "/allset-tests: the chat window is closed after its screenshot")
     gf_ = by_name.get("Group frames")
     gf_names = names_of(gf_) if gf_ else []
     ok(gf_ and sorted({next(r for r in roster_ if r.startswith(n.who)) for n in gf_names}) == sorted(roster_) and all(n.kind in ("whole", "short", "first") for n in gf_names),
@@ -910,7 +890,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     open_character()
     ok(any(l.startswith("Fail ") and "AllSet's side tab not below the last of 6 side tabs" in l for l in lines),
        "/allset-tests: AllSet's tab over a side tab is a failure %s" % fails(lines))
-    # The character window closed: it asks the player to open it (a line in chat after the start line) and waits; opened, it looks at it
+    # The character window closed: it asks the player to open it (a line in chat between the start and the done line) and
+    # waits; opened, it looks at it
     g.CharacterFrame.Hide(g.CharacterFrame)
     n = len(g.PRINTS)
     g.LOAD_TESTS().selfTest = None
@@ -920,7 +901,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     open_character()
     w.run(300)
     out = list(g.LOAD_TESTS().SelfTestText(g.LOAD_TESTS().selfTest).split("\n"))
-    ok(asked and len(g.PRINTS) == n + 3 and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
+    ok(asked and len(g.PRINTS) == n + 3 and list(g.PRINTS.values())[n + 2].startswith("|cffffcc00AllSet-Tests|r: Self test done in ") and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
        and counts(out)[1] == 0 and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset-tests: asks you to open the character window, waits, then checks it %r" % out[:1])
     # Borin's bags change after a run fetched his bag list: the next run waits for the new list before it opens and
@@ -953,22 +934,29 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     g.CharacterFrame.Show(g.CharacterFrame)
     c.execute("SlashCmdList.ALLSETTESTS('')")
     c.execute("SlashCmdList.ALLSETTESTS('')")
-    ok(list(g.PRINTS.values())[-1].endswith("The self-test is still running."), "/allset-tests: one at a time")
+    ok(list(g.PRINTS.values())[-1].endswith("The self test is still running."), "/allset-tests: one at a time")
     w.run(300)
     g.COMBAT = True
     n_ = len(g.PRINTS)
     w.selftest(LEAD)
-    ok(len(g.PRINTS) == n_ + 1 and "No self-test in combat" in list(g.PRINTS.values())[-1], "/allset-tests: none in combat")
+    ok(len(g.PRINTS) == n_ + 1 and "No self test in combat" in list(g.PRINTS.values())[-1], "/allset-tests: none in combat")
     g.COMBAT = False
     # A fight starting during the run stops it, with what it found so far
     g.LOAD_TESTS().selfTest = None
     w.selftest(LEAD)
     w.run(1)
+    n_ = len(g.PRINTS)
     g.FIRE("PLAYER_REGEN_DISABLED")
     w.run(300)
     out = list(g.LOAD_TESTS().SelfTestText(g.LOAD_TESTS().selfTest).split("\n")) if g.LOAD_TESTS().selfTest else []
-    ok(any(l.startswith("Fail Stopped at ") and "a fight started" in l for l in out) and counts(out)[0] < 30,
+    stop_ = [l for l in out if l.startswith("Fail Stopped at ")]
+    step_ = stop_[0][len("Fail Stopped at "):].split(":")[0] if stop_ else "?"
+    ok(stop_ and "a fight started" in stop_[0] and counts(out)[0] < 30,
        "/allset-tests: a fight during the run stops it, results so far kept %r" % fails(out))
+    ok(list(g.PRINTS.values())[n_:] == ["|cffffcc00AllSet-Tests|r: Self test stopped at %s: a fight started. The results "
+                                         "so far are in its window." % step_],
+       "/allset-tests: a fight's stop says so in chat, one line with the step (Holger, 9 Dec 2026) %r"
+       % list(g.PRINTS.values())[n_:])
     g.AllSetSelfTestWindow.Hide(g.AllSetSelfTestWindow)
     # The game blocking something of AllSet's during the run (taint) is a Fail that names it; another add-on's isn't
     g.LOAD_TESTS().selfTest = None
@@ -1313,9 +1301,15 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok("Skipped Screens not taken: Group frames, needs a party member with AllSet; Character window hover, nothing on it "
        "with a tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on "
        "it with a tooltip this run; Other player's panel, needs a party member with AllSet; Other player's panel hover, "
-       "needs a party member with AllSet; Chat, needs a party member with AllSet" in out
+       "needs a party member with AllSet" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
+    said_alone = [m for m in gb.PRINTS.values() if m.startswith("|cffffcc00AllSet-Tests|r: ")]
+    ok(said_alone[:2] == ["|cffffcc00AllSet-Tests|r: Self test started alone: 2 to 3 min. Keep your hands off mouse and "
+                          "keyboard; its results window opens when it is done.",
+                          "|cffffcc00AllSet-Tests|r: Alone: 3 screens need a party member and are skipped. Run it again in "
+                          "a group for them."],
+       "/allset-tests: alone, chat says so at the start and how many screens it skips (Holger, 9 Dec 2026) %r" % said_alone)
     ok(any(l.startswith("Pass ") and "Equipment slots: 19 in the character window's frame" in l for l in lines0),
        "/allset-tests: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
 

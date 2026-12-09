@@ -7,17 +7,6 @@
     "description": "Know who in your group isn't ready, and why, without asking. For leveling groups and dungeons in WoW Forever."
   },
   {
-    "file": "images/02-who.png",
-    "title": "Who isn't ready?",
-    "description": "One line in chat names them, and why.",
-    "card": {
-      "kicker": "Who",
-      "headline": "Who isn't ready?",
-      "lead": "Type /allset and one chat line names everyone who isn't ready, and why.",
-      "shot": "Chat"
-    }
-  },
-  {
     "file": "images/03-why.png",
     "liveId": 2358436,
     "liveFrom": "229-alpha",

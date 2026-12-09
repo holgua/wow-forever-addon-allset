@@ -6,7 +6,7 @@
 -- (Game.lua). State: everything is written into the cache (Cache.lua) and read only from there (PR.Get,
 -- PR.Row, PR.State). Rules: this file. A rule reads the cache and returns a violation or nothing, calculated
 -- on every call and never stored; it never reads the game, sends a message or decides how anything looks.
--- Display: chat lines show the state with the violations on top; the panel shows the state only.
+-- Display: the badge and the panel show the state.
 local _, ns = ...
 local PR = ns.PR
 
@@ -25,8 +25,8 @@ local PR = ns.PR
 -- and a check can only be red while a rule that is on belongs to it: Checks.lua takes this list as the one map between
 -- them and turns a red grade with no rule, or with its rule switched off, orange. So every red value on the details
 -- panel is a reason the player is not ready, and every reason is red there. Before, four rules broke and every other
--- red value only lowered the score. A rule here only says what the red value means for the chat lines (the
--- violation's numbers); without grades no check is red, and no rule breaks.
+-- red value only lowered the score. A rule here only says what the red value means (the violation's
+-- numbers); without grades no check is red, and no rule breaks.
 local function Red(guid, id) return PR.CheckGrade and PR.CheckGrade(guid, id) == "bad" end
 local function On(s) return s.enabled ~= false end
 
@@ -334,9 +334,8 @@ function PR.NotReady(guid)
 end
 
 -- Whether a rule that is on waits for a row of this player's that the cache doesn't hold yet: none held and one
--- announced (an answer carries the fingerprints, the row follows). Badges and chat lines show Checking until it is
--- here, never a pass on a row not seen (6 Dec 2026: a slow answer gave "all 3 have AllSet and the required add-ons"
--- for a player without Questie). The last row held counts while a newer one is on its way. Makes no garbage.
+-- announced (an answer carries the fingerprints, the row follows). The panel shows Checking until it is here,
+-- never a pass on a row not seen (6 Dec 2026: a slow answer passed a player without Questie). The last row held counts while a newer one is on its way. Makes no garbage.
 function PR.RuleRowPending(guid)
     for _, rule in ipairs(PR.DEFAULT_RULES) do
         local item = rule.uses
@@ -518,7 +517,7 @@ function PR.State(guid)
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
--- What badges and chat lines show: the state, with rule violations on top of it, calculated on
+-- What the badges and panels show: the state, with rule violations on top of it, calculated on
 -- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
 -- durability, no class reagent).
 function PR.Look(guid)

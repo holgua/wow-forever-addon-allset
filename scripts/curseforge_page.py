@@ -36,10 +36,8 @@ SUMMARY_MAX = 256           # the authors console's limit (6 Dec 2026)
 CARD = (1600, 900)          # gallery images
 LOGO = (400, 400)           # CurseForge's avatar size
 RELATION_TYPES = {"optionalDependency", "requiredDependency", "embeddedLibrary", "tool", "incompatible"}
-# Each self test screen a card can show, and the files that draw it: golden pictures of that screen, or for the chat
-# line the file that words it. A change to one since a card's madeFrom makes that card out of date; so does Media.
+# Each self test screen a card can show, and the files that draw it: golden pictures of that screen. A change to one since a card's madeFrom makes that card out of date; so does Media.
 SHOTS = {
-    "Chat": ["Chat.lua"],
     "Character window": ["tests/visual/golden/character-window"],
     "Details panel": ["tests/visual/golden/party-details-"],
     "Bag window": ["tests/visual/golden/party-bag-window-"],
@@ -70,7 +68,7 @@ NOT_LIVE = {5, 6, 7, 8}
 LEAVE_ALONE = ("name", "unlisted", "allowComments")
 VERSION_IN_FILE = re.compile(r"(?:^|AllSet-)((?:0\.)?\d+(?:-(?:alpha|beta))?)(?:-forever)?(?:\.zip)?$")
 # The files the gallery images are made from: a change here since the last deployment means new screenshots
-UI_PATHS = ["tests/visual/golden", "Media", "Chat.lua"]
+UI_PATHS = ["tests/visual/golden", "Media"]
 VERSION = re.compile(r"^(0\.)?\d+(-(alpha|beta))?$")
 
 

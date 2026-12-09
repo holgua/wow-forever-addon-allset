@@ -73,7 +73,7 @@ NOISE = {"work_pct": 0.5, "memory_pct": 0.5, "cpu_pct": 25.0}
 # Planted faults (a test run's yardstick): one small change each in the add-on, in a copy of it. A test run must leave
 # the tests catching every one the baseline caught, so tests can't be loosened without compare noticing. A fault whose
 # text is no longer in its file is left out of both snapshots (the note says so; give it a new text here)
-CANARIES = [("chat line", "Chat.lua", '"Not installed: "', '"Not installed:  "'),
+CANARIES = [("offline words", "Chat.lua", '"Offline for " .. m .. " min"', '"Offline for " .. m .. "  min"'),
             ("message separator", "Messages.lua", 'return table.concat(out, ";")', 'return table.concat(out, ",")'),
             ("check weight", "Checks.lua", 'key = "AddOns", weight = 15,', 'key = "AddOns", weight = 14,'),
             ("durability step", "Equipment.lua", "local STEP = 5", "local STEP = 10"),
