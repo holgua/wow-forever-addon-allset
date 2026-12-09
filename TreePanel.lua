@@ -577,7 +577,7 @@ function PR.NewTreePanel(o)
     -- The doll's slot frames (their art reaches past each item button: 4 px of the retail parts, 5 of the test client's
     -- atlas, about 9 of Forever's own) start at the keys' left edge and end at the bars' right edge (Holger, 8 and 9
     -- Dec 2026, the 229 design review: 7 px in and 9 px short in the test client; 233-alpha's fixed 4 px sat 5 px
-    -- outside on both sides in the game, found with AllSet-Tests). The reach is read from the frame parts the first
+    -- outside on both sides in the game). The reach is read from the frame parts the first
     -- time the doll is made (Layout, below)
     local DOLL_W, DOLL_X = COL_W - PLATE_X - 8, PLATE_X
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it

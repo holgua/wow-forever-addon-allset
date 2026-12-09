@@ -163,7 +163,7 @@ for frames_ in (True, "outside"):
 # screenshot, 4 Dec 2026)
 # The doll is as wide as the column lets the slot frames' art run from the keys' left edge to the bars' right edge,
 # whatever the art's size: the game's BorderFrame atlas (47 here, about 55 in the game: 233-alpha's fixed 4 px sat 5 px
-# outside on both sides there, found with AllSet-Tests on 9 Dec 2026), Forever's atlas drawn by AllSet, the retail parts
+# outside on both sides there, found in the game on 9 Dec 2026), Forever's atlas drawn by AllSet, the retail parts
 DOLL_AT = ("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') and l.doll:IsShown() then "
            "local _, _, _, x = l.doll:GetPoint(1); return x .. ',' .. l.doll:GetWidth() end end end)()")
 
