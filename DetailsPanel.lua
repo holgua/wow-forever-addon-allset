@@ -518,7 +518,10 @@ local EQUIP_TIP = { durability = { equip = "durability" }, fit = { equip = "fit"
 -- its bands named, each in its band's colour: Fit's Old, Worn, New (Holger's pick C, 5 Dec 2026), Durability's Repair,
 -- Worn, Fine (Holger, 9 Dec 2026). The bands' edges are the grade's (PR.GradeScale: Fit's "wear", Durability's
 -- "durability"). A white mark at the value, what is left. Without grades the strip is grey and the words the font's grey.
-local STRIP_H, STRIP_X, STRIP_W = 6, 8, 284
+-- The strip runs the overlay's whole width: it starts at the tooltip text's left edge and ends at its right edge, the
+-- same for the item's, Durability's and Fit's tooltip (Holger, 9 Dec 2026, review of 229 row 6: it began 8 px in and
+-- stopped 8 px short)
+local STRIP_H, STRIP_X, STRIP_W = 6, 0, 300
 local STRIP = {
     -- kind: the grade scale; names: low first; left: the bands' edges in percent left, low first, from the scale's
     fit = { kind = "wear", names = { "Old", "Worn", "New" } },
@@ -526,7 +529,7 @@ local STRIP = {
 }
 local function SX(left) return STRIP_X + math.max(0, math.min(100, left)) * STRIP_W / 100 end
 local MARK = { 1, 1, 1 }
-local SCALE_W, SCALE_TOP = 300, -20
+local SCALE_W, SCALE_TOP = STRIP_W, -20
 -- f: the overlay; which: STRIP's; value: what is left, in percent, or nil for no mark
 local function PercentStrip(f, which, value)
     local st = STRIP[which]
@@ -597,7 +600,7 @@ local function Ticks(kind, at)
     end
     return t
 end
-local BAR_SCALE_W, BAR_STRIP_W, BAR_SCALE_LINES = 240, 224, 2
+local BAR_SCALE_W, BAR_SCALE_LINES = 240, 2     -- the bars' strip runs the overlay's whole width, like the Fit strip
 local BAR_TICK_POINT = { "TOPLEFT", "TOP", "TOP", "TOPRIGHT" }
 local barScale
 local function ShowBarScale(kind, value)
@@ -606,7 +609,7 @@ local function ShowBarScale(kind, value)
     if not barScale then barScale = PR.TooltipOverlay(BAR_SCALE_W); barScale.ticks = {}; PR.barScale = barScale end
     local f, ticks = barScale, Ticks(kind, sc.at)
     f.Reset()
-    local function BX(v) return 8 + math.min(v, sc.max) * BAR_STRIP_W / sc.max end
+    local function BX(v) return math.min(v, sc.max) * BAR_SCALE_W / sc.max end
     for i = 1, 3 do f.Rect(BX(sc.at[i]), -2, BX(sc.at[i + 1]) - BX(sc.at[i]), STRIP_H, sc.colors[i], "ARTWORK") end
     for i = 1, 4 do
         f.ticks[i] = f.Text("GameFontDisableSmall", BX(sc.at[i]), -2 - STRIP_H - 2, ticks[i], BAR_TICK_POINT[i])
