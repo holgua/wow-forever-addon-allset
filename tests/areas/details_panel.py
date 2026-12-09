@@ -161,6 +161,24 @@ for frames_ in (True, "outside"):
 # the button itself: the frame is the atlas UI-Character-Info-GearSlot on the button's child BorderFrame, 1 x 1 and
 # centred on it. 0.75 to 0.90-alpha looked only on the button and drew the grey retail frames in game (Holger's
 # screenshot, 4 Dec 2026)
+# The doll is as wide as the column lets the slot frames' art run from the keys' left edge to the bars' right edge,
+# whatever the art's size: the game's BorderFrame atlas (47 here, about 55 in the game: 233-alpha's fixed 4 px sat 5 px
+# outside on both sides there, found with AllSet-Tests on 9 Dec 2026), Forever's atlas drawn by AllSet, the retail parts
+DOLL_AT = ("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') and l.doll:IsShown() then "
+           "local _, _, _, x = l.doll:GetPoint(1); return x .. ',' .. l.doll:GetWidth() end end end)()")
+
+
+def doll_spans_column(world, doll, what):
+    def reach(frame, side):
+        w, point, x = frame[0][1], frame[0][3], frame[0][4]
+        return (w - 37) / 2 if point == "CENTER" else (-x if side == "left" else x)
+    left, right = reach(doll[1]["frame"], "left"), reach(doll[10]["frame"], "right")
+    x, width = (float(v) for v in world.clients[SOLO].eval(DOLL_AT).split(","))
+    check(abs(x - (10 + left)) < 0.01 and abs(width - (258 - left - right)) < 0.01,
+          "details: %s: the doll starts %.1f in and is %.1f wide, so its slot frames (%.1f and %.1f past the slots) "
+          "run from the key's left edge to the bar's right edge (10 in, 258 wide)" % (what, x, width, left, right))
+
+
 GEAR = ("UI-Character-Info-GearSlot", 47, 47, "CENTER", 0, 0, 0, 0, 1)
 wfv = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="forever")])
 click_minimap(wfv, SOLO)
@@ -169,6 +187,7 @@ check(all(dfv[s]["frame"] == [GEAR] for s in range(1, 20))
       and all(wfv.g(SOLO).PR.DollFrameSource(s) == "game" for s in range(1, 20)),
       "details: on Forever every slot takes the frame on its slot button's BorderFrame (UI-Character-Info-GearSlot), "
       "centred on the slot: %r" % {s: dfv[s]["frame"] for s in (1, 10, 16)})
+doll_spans_column(wfv, dfv, "the game's slot frames")
 # The same buttons with nothing found behind them (the in-game failure): Forever's atlas itself when the game knows
 # it, centred at the atlas's size; the retail frames only when it doesn't
 for knows in (True, False):
@@ -178,6 +197,7 @@ for knows in (True, False):
                                   "'UI-Character-Info-GearSlot' and { width = 50, height = 51 } or nil end }")
     click_minimap(wbr, SOLO)
     dbr = wbr.details(SOLO)["doll"]
+    doll_spans_column(wbr, dbr, "Forever's atlas" if knows else "the retail frames")
     src = {wbr.g(SOLO).PR.DollFrameSource(s) for s in range(1, 20)}
     if knows:
         check(all(dbr[s]["frame"] == [("UI-Character-Info-GearSlot", 50, 51, "CENTER", 0, 0, 0, 0, 1)] for s in range(1, 20))
