@@ -577,11 +577,12 @@ function PR.NewTreePanel(o)
     -- Char-Paperdoll-Parts (left 49 x 44, right 50 x 44, the weapons 42 x 53 with end pieces left and right).
     local CELL, CELL_GAP, WEAPON_GAP, FIG_SIZE = 37, 4, 7, o.crestSize or 128
     local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
-    -- The doll's slot frames (the art reaches FRAME_OVER past each item button) start at the keys' left edge and end at
-    -- the bars' right edge (Holger, 8 Dec 2026, the 229 design review: they began 7 px right of the Condition key and
-    -- ended 9 px left of its bar)
-    local FRAME_OVER = 4
-    local DOLL_W = COL_W - PLATE_X - 8 - 2 * FRAME_OVER
+    -- The doll's slot frames (their art reaches past each item button: 4 px of the retail parts, 5 of the test client's
+    -- atlas, about 9 of Forever's own) start at the keys' left edge and end at the bars' right edge (Holger, 8 and 9
+    -- Dec 2026, the 229 design review: 7 px in and 9 px short in the test client; 233-alpha's fixed 4 px sat 5 px
+    -- outside on both sides in the game). The reach is read from the frame parts the first
+    -- time the doll is made (Layout, below)
+    local DOLL_W, DOLL_X = COL_W - PLATE_X - 8, PLATE_X
     local WEAPONS_Y = 8 * (CELL + CELL_GAP) + 8   -- clear of the left and right frames: a weapon's frame starts 8 px above it
     local DOLL_H = WEAPONS_Y + CELL + 8
     -- room between the row above (Fit) and the slots' frames (Holger, 9 Dec 2026: "proper padding between gear slots
@@ -590,13 +591,39 @@ function PR.NewTreePanel(o)
     local FIG_Y = (8 * (CELL + CELL_GAP) - CELL_GAP) / 2     -- the middle of the two columns
     local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
     local CELL_AT, CELL_SIDE = {}, {}
-    for i, slot in ipairs(DOLL_LEFT) do CELL_AT[slot], CELL_SIDE[slot] = { 0, (i - 1) * (CELL + CELL_GAP) }, "left" end
-    for i, slot in ipairs(DOLL_RIGHT) do
-        CELL_AT[slot], CELL_SIDE[slot] = { DOLL_W - CELL, (i - 1) * (CELL + CELL_GAP) }, "right"
+    for _, slot in ipairs(DOLL_LEFT) do CELL_SIDE[slot] = "left" end
+    for _, slot in ipairs(DOLL_RIGHT) do CELL_SIDE[slot] = "right" end
+    for _, slot in ipairs(DOLL_BOTTOM) do CELL_SIDE[slot] = "bottom" end
+    -- How far a slot's frame parts reach past the item button on the doll's outer side (parts placed on the button
+    -- only; one placed on another part is left out)
+    local FrameParts                  -- below
+    local function Fraction(point)
+        return point:find("LEFT", 1, true) and 0 or point:find("RIGHT", 1, true) and 1 or 0.5
     end
-    local bottomX = math.floor((DOLL_W - (3 * CELL + 2 * WEAPON_GAP)) / 2)
-    for i, slot in ipairs(DOLL_BOTTOM) do
-        CELL_AT[slot], CELL_SIDE[slot] = { bottomX + (i - 1) * (CELL + WEAPON_GAP), WEAPONS_Y }, "bottom"
+    local function Reach(parts, side)
+        local over = 0
+        for _, part in ipairs(parts or {}) do
+            for _, pt in ipairs(part.points or {}) do
+                if pt[2] == 0 and part.w then
+                    local left = Fraction(pt[3]) * CELL + (pt[4] or 0) - Fraction(pt[1]) * part.w
+                    over = math.max(over, side == "left" and -left or left + part.w - CELL)
+                end
+            end
+        end
+        return over
+    end
+    local laidOut = false
+    local function Layout()
+        if laidOut then return end
+        laidOut = true
+        local overL, overR = Reach(FrameParts(DOLL_LEFT[1], "left"), "left"), Reach(FrameParts(DOLL_RIGHT[1], "right"), "right")
+        DOLL_X, DOLL_W = PLATE_X + overL, COL_W - PLATE_X - 8 - overL - overR
+        for i, slot in ipairs(DOLL_LEFT) do CELL_AT[slot] = { 0, (i - 1) * (CELL + CELL_GAP) } end
+        for i, slot in ipairs(DOLL_RIGHT) do CELL_AT[slot] = { DOLL_W - CELL, (i - 1) * (CELL + CELL_GAP) } end
+        local bottomX = math.floor((DOLL_W - (3 * CELL + 2 * WEAPON_GAP)) / 2)
+        for i, slot in ipairs(DOLL_BOTTOM) do
+            CELL_AT[slot] = { bottomX + (i - 1) * (CELL + WEAPON_GAP), WEAPONS_Y }
+        end
     end
     -- Each slot's frame is the one the game's own character window draws around that slot (Holger, 3 Dec 2026: Forever's
     -- are bronze with gold studs, not the grey stone of the retail texture AllSet drew before, found in game): its
@@ -723,7 +750,7 @@ function PR.NewTreePanel(o)
     end
     -- A slot's frame parts and where they came from: "game" (read from the game's slot button), "atlas" (Forever's
     -- atlas), "retail" (Char-Paperdoll-Parts)
-    local function FrameParts(slot, side)
+    function FrameParts(slot, side)
         local parts = gameFrames[slot]
         if parts == nil then parts = ReadGameFrame(slot) or false; gameFrames[slot] = parts end   -- read once
         if parts then return parts, "game" end
@@ -798,9 +825,10 @@ function PR.NewTreePanel(o)
     end
     local function Doll(l)
         if not l.doll then
+            Layout()
             local d = CreateFrame("Frame", nil, l.frame)
             d:SetSize(DOLL_W, DOLL_H)
-            d:SetPoint("TOPLEFT", l.frame, "TOPLEFT", PLATE_X + FRAME_OVER, -4 - DOLL_TOP)
+            d:SetPoint("TOPLEFT", l.frame, "TOPLEFT", DOLL_X, -4 - DOLL_TOP)
             d.figure = d:CreateTexture(nil, "BACKGROUND")      -- the player's class crest, centred between the slots
             d.figure:SetSize(FIG_SIZE, FIG_SIZE)
             d.figure:SetPoint("CENTER", d, "TOP", 0, -FIG_Y)
