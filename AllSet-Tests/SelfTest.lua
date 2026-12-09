@@ -942,6 +942,70 @@ local function ShowsClosed(node)
     return b ~= nil and not (first and ChangeOf(first)) and (icon == nil or icon == "common-button-list-plus")
 end
 
+-- A stable version's summary (Holger, 9 Dec 2026): its stage opens with the summary's lines and the "Every change" line,
+-- closed, with the count; a click opens every change right under it. The stage with a summary is opened alone and
+-- scrolled to the line; afterwards the list is as on opening again, for the stage steps below.
+local function EveryNode()
+    for _, stage in ipairs((ChangelogStages())) do
+        for _, n in ipairs(stage:GetNodes()) do
+            if n:GetData().every then return stage, n end
+        end
+    end
+end
+local function EveryLine(node) return ChangelogFrame(function(fr) return fr.allsetEvery and fr.treeNode == node end) end
+local function ScrollTo(node, align)
+    local _, box = ChangelogStages()
+    if box and box.ScrollToElementDataByPredicate then
+        box:ScrollToElementDataByPredicate(function(n) return n == node end, align, ScrollBoxConstants.NoScrollInterpolation)
+    end
+end
+Step({ name = "Changelog summary",
+    prepare = function()
+        run.clSumStage, run.clEvery = EveryNode()
+        if not run.clEvery then return end
+        for _, stage in ipairs((ChangelogStages())) do stage:SetCollapsed(stage ~= run.clSumStage) end
+        run.clEvery:SetCollapsed(true)
+        ScrollTo(run.clEvery, ScrollBoxConstants.AlignEnd)
+    end,
+    ready = function() return not run.clEvery or EveryLine(run.clEvery) ~= nil end,
+    timeout = function() Report(false, "Changelog summary: the Every change line didn't come into view") end,
+    check = function()
+        if not run.clEvery then return Skip("Changelog summary: no stable version with a summary in the changelog") end
+        local f, line = Windows.changelogWindow, EveryLine(run.clEvery)
+        local count = line.allsetEveryCount and line.allsetEveryCount:GetText() or ""
+        local summary = #run.clSumStage:GetNodes() - 1
+        local first = run.clEvery:GetNodes()[1]
+        local ok = count:match("^%d+ changes?$") ~= nil and not (first and ChangeOf(first))
+        Report(ok, ok and ("Changelog summary: %d summary lines, then Every change closed with \"%s\""):format(summary, count)
+            or ("Changelog summary: Every change says \"%s\" and is %s"):format(count,
+                (first and ChangeOf(first)) and "open" or "closed"))
+        CheckFrame("Changelog window, summary", f)
+        Screen("Changelog window, summary", f)
+        CheckMouse("Changelog window, Every change line", line)     -- the line alone: the list is scrolled, its thumb on the track
+        line = EveryLine(run.clEvery)
+        if line then line:Click() end
+    end })
+Step({ name = "Changelog every change",
+    prepare = function() if run.clEvery then ScrollTo(run.clEvery, ScrollBoxConstants.AlignBegin) end end,
+    ready = function()
+        if not run.clEvery then return true end
+        local first = run.clEvery:GetNodes()[1]
+        return first ~= nil and ChangeOf(first) ~= nil
+    end,
+    timeout = function() Report(false, "Changelog every change: a click on Every change didn't open the changes under it") end,
+    check = function()
+        if not run.clEvery then return end
+        Report(true, ("Changelog every change: a click on Every change opens the %d changes under it"):format(
+            #run.clEvery:GetNodes()))
+        local f = Windows.changelogWindow
+        CheckFrame("Changelog window, every change", f)
+        Screen("Changelog window, every change", f)
+    end,
+    after = function()
+        run.clSumStage, run.clEvery = nil, nil
+        Windows.RefreshChangelog()
+    end })
+
 Step({ name = "Changelog stages",
     check = function()
         local f = Windows.changelogWindow

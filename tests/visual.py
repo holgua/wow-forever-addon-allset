@@ -447,6 +447,34 @@ def run(ns):
         ok(r is not None and _inside(_box(r), _box(win)),
            "changelog window: its %s inside the window %r in %r" % (name, r and _box(r), _box(win)))
         ok(g.PR.mouseListed[part] is not None, "changelog window: its %s on AllSet's mouse list" % name)
+    # A stable version with a summary (Holger, 9 Dec 2026, variant 2): its summary first, then "Every change" closed
+    # with the count; opened, every change right under it, scrolled to the line
+    c.execute("""PR.CHANGELOG = {
+        { "163", { { "", "The same as 163-alpha, now as a stable version." } }, summary = {
+            { "Condition for every item.", "Durability, age and Pawn upgrades in one value per slot and for the whole character, on a paper doll." },
+            { "Windows behind the rows.", "Click Bags for what is in them, Unspent talent points for the talent trees." },
+            { "Up to date by itself.", "AllSet checks the group on a join, a login or a reload; another player's panel follows them within seconds." },
+            { "Food and potions grouped.", "Their tooltips list what counts and what doesn't, strongest first." },
+            { "What changed, in the game.", "/allset changelog lists the changes for players, newest first." } } },
+        { "163-alpha", { { "Bags tooltips agree with the Bags row.", "Another player's bag list comes when you open their panel and follows their bags while it is open." } } },
+        { "162-alpha", { { "Food and drink tooltips grouped.", "Plain food, Buff food and Drinks now show the rule, then \\"Counts\\" and \\"Doesn't count\\", highest level first." } } },
+        { "161-alpha", { { "Potion tooltips grouped.", "Healing potions and Mana potions now list \\"Counts\\" and \\"Doesn't count\\", strongest first." } } },
+        { "160-alpha", { { "Changelog window.", "Its scroll bar sits inside the window instead of over its right edge." } } },
+        { "158-alpha", { { "Potion rows use the game's words.", "In the details panel they are now Healing potions and Mana potions." } } },
+        { "156-alpha", { { "What changed, in the game.", "/allset changelog opens a window with every version that changed something for players." } } },
+        { "155", { { "", "The same as 155-alpha, now as a stable version." } } },
+        { "154-alpha", { { "Self test in a window.", "Its results in a window you can copy from." } } },
+        { "145", { { "Bag window.", "Click a Bags row in the details panel: a bag window opens beside it." } } },
+        { "0.1", { { "", "First release, for WoW Forever." } } } }""")
+    w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+    add("changelog-summary", "Changelog window: a stable version opens with its summary, Every change closed with its count",
+        dump(w, LEAD, g.AllSetChangelog))
+    box = g.AllSetChangelog.ScrollBox
+    every = next(e for e in g.DEBUG_LIST(box).values() if e.kind == "every")
+    every.button.sc.OnClick(every.button)
+    box.ScrollToElementDataByPredicate(box, lambda n: bool(n.data.every), g.ScrollBoxConstants.AlignBegin)
+    add("changelog-every-change", "Changelog window: Every change opened, its changes right under it",
+        dump(w, LEAD, g.AllSetChangelog))
     g.PR.CHANGELOG = real_changelog
     g.AllSetChangelog.Hide(g.AllSetChangelog)
     add("minimap-button", "Minimap button", dump(w, LEAD, g.AllSetMinimapButton))
@@ -598,7 +626,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     window_ = {"Details panel": "AllSetDetailsPanel", "Bag window": "AllSetBagWindow", "Talent window": "AllSetTalentWindow",
                "Other player's panel": "AllSetDetailsPanel", "Readiness hover": "AllSetDetailsPanel",
                "Quest log hover": "AllSetDetailsPanel", "Changelog window": "AllSetChangelog",
-               "Changelog window, scrolled": "AllSetChangelog"}
+               "Changelog window, scrolled": "AllSetChangelog", "Changelog window, summary": "AllSetChangelog",
+               "Changelog window, every change": "AllSetChangelog"}
     shut_ = [(x.name, shots[x.shot - 1]) for x in screens_ if x.shot and (x.group or x.name) in window_
              and window_[x.group or x.name] not in shots[x.shot - 1].split(",")]
     ok(len(shots) == len(steps_shot) == g.AllSetTests.shots and len(shots) >= 60 and not shut_

@@ -551,9 +551,38 @@ check(g47.GameTooltip.lines[1] == "Cira Moonwhisper", "details: a tab's tooltip 
 tb[2].sc.OnLeave(tb[2])
 tb[0].sc.OnClick(tb[0], "LeftButton")
 check(w47.details(LEAD)["name"] == LEAD, "details: and back")
+# The tabs follow the game's party frames (Holger, 9 Dec 2026): Edit Mode's Sort By, Role (tanks, healers, damage) or
+# Group (the game's party order, you first); a client that doesn't say the setting keeps the party order
+tab_names = lambda: [t.name for t in tabs_(w47, LEAD)]
+party_order = [m["name"] for m in details_party()]
+by_role = [LEAD, CIRA, ELI, BORIN, DAX]                  # Arin tank, Cira and Eli healers, Borin and Dax damage
+check(tab_names() == party_order, "details: the setting unsaid: party order")
+g47.SORT_BY = 0
+roster_update(w47); w47.run(1)
+check(tab_names() == by_role, "details: Sort By Role: tanks, healers, then damage in party order: %r" % tab_names())
+check(w47.details(LEAD)["name"] == LEAD and [t.open for t in tabs_(w47, LEAD)][0], "details: your own tab stays the open one")
+w47.members[1]["role"] = "TANK"                          # Borin takes a tank's place: he is second now
+roster_update(w47); w47.run(1)
+check(tab_names() == [LEAD, BORIN, CIRA, ELI, DAX], "details: a role change reorders the tabs: %r" % tab_names())
+w47.members[1]["role"] = "DAMAGER"
+g47.SORT_BY = 1
+roster_update(w47); w47.run(1)
+check(tab_names() == party_order, "details: Sort By Group: the game's party order, you first: %r" % tab_names())
+g47.SORT_BY = None
+g47.SORT_BY_MISSING = True
+roster_update(w47); w47.run(1)
+check(tab_names() == party_order, "details: no Edit Mode: party order, nothing breaks")
+g47.SORT_BY_MISSING = False
 ws_ = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
 click_minimap(ws_, SOLO)
 check(tabs_(ws_, SOLO) == [], "details: no tabs for a player alone")
+check(ws_.clients[SOLO].eval("#PR.FrameOrder() == 1 and PR.FrameOrder()[1] == UnitGUID('player')"), "frame order: alone, just you")
+g47.SORT_BY = 0
+check(w47.clients[LEAD].eval("PR.FrameSortBy()") == "role", "frame order: Sort By Role read from Edit Mode")
+g47.SORT_BY = 1
+check(w47.clients[LEAD].eval("PR.FrameSortBy()") == "group", "frame order: Sort By Group read from Edit Mode")
+g47.SORT_BY = None
+check(w47.clients[LEAD].eval("PR.FrameSortBy()") is None, "frame order: a layout without the setting says nothing")
 wr_ = World([dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True) for i in range(40)], raid=True)
 wr_.run(4)
 click_minimap(wr_, "Raider 00 Longlastname")

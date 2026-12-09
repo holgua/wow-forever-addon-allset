@@ -62,7 +62,7 @@ jobs:
           next=$(git tag -l | python scripts/version.py next alpha)
           python scripts/release_notes.py check
           python scripts/release_notes.py release "$next"
-          git add -A CHANGELOG.md changes Changelog.lua
+          git add -A CHANGELOG.md changes Changelog.lua CURSEFORGE_NOTES.md
           git -c user.name=allset-ci -c user.email=allset-ci@localhost commit -q --allow-empty -m "Release $next (not pushed)"
           git tag "$next"
           echo "version=$next" >> "$GITHUB_OUTPUT"
