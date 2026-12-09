@@ -328,6 +328,18 @@ gd44.PET.level = 46
 w44.fire("Dax Ironfoot", "UNIT_LEVEL", "pet"); w44.run(2)
 check(gd44.PR.OwnRow("petFood").value == "46_25:10" and _own_pet() == 0,
       "pet level 46: item level 25 is too far below (%s)" % gd44.PR.OwnRow("petFood").value)
+# Red means not ready (test coverage audit, 9 Dec 2026: no test reached the pet-food rule's own result): none his pet
+# still likes, with the rule on, breaks it with the count and the edge, and he is Not ready; off, he isn't
+w44.run(3)
+_dax = w44.guid("Dax Ironfoot")
+w44.rule(LEAD, "pet-food", True)
+_v = w44.g(LEAD).PR.Violation(_dax, "pet-food")
+check(_v is not None and _v.count == 0 and _v.min == 5 and _v.label == "Pet food"
+      and w44.look(LEAD, "Dax Ironfoot") == "notready",
+      "pet food: none the pet still likes breaks the pet-food rule (Pet food 0, min. 5): Not ready %r"
+      % ((_v and (_v.count, _v.min), w44.look(LEAD, "Dax Ironfoot")),))
+w44.rule(LEAD, "pet-food", False)
+check(w44.g(LEAD).PR.Violation(_dax, "pet-food") is None, "pet food: the rule off, no violation")
 # Other units' pets and levels change nothing
 start = len(w44.sent)
 w44.now += 40; w44.run(0)

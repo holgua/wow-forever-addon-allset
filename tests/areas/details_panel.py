@@ -583,6 +583,19 @@ g47.SORT_BY = 1
 check(w47.clients[LEAD].eval("PR.FrameSortBy()") == "group", "frame order: Sort By Group read from Edit Mode")
 g47.SORT_BY = None
 check(w47.clients[LEAD].eval("PR.FrameSortBy()") is None, "frame order: a layout without the setting says nothing")
+# Without EditModeManagerFrame:GetActiveLayoutInfo, the account's layouts: the active one counts after the game's two
+# presets (test coverage audit, 9 Dec 2026: never reached before; whether Forever needs it is on the in-game list)
+w47.clients[LEAD].execute("""
+    _G.SAVED_EMMF = EditModeManagerFrame; EditModeManagerFrame = nil
+    C_EditMode = { GetLayouts = function()
+        local function L(v) return { systems = { { system = 7, systemIndex = 2, settings = { { setting = 9, value = v } } } } } end
+        return { activeLayout = 4, layouts = { L(1), L(0) } }
+    end }""")
+check(w47.clients[LEAD].eval("PR.FrameSortBy()") == "role",
+      "frame order: without Edit Mode's active layout, the account's layouts: the active one is the second after the presets")
+w47.clients[LEAD].execute("C_EditMode = nil")
+check(w47.clients[LEAD].eval("PR.FrameSortBy()") is None, "frame order: neither way to ask: says nothing")
+w47.clients[LEAD].execute("EditModeManagerFrame = SAVED_EMMF")
 wr_ = World([dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True) for i in range(40)], raid=True)
 wr_.run(4)
 click_minimap(wr_, "Raider 00 Longlastname")
@@ -1372,7 +1385,7 @@ gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
 check(gl_pot.PR.Get(_B, "game.manaMax") is None, "potions: a warrior has no maximum mana")
 # Mana potions: restores, of full mana; only Healthstones not counted: no Not counted heading
 p_mana = party()[:3]
-p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1], 4: [1205, 3]}}
+p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1], 4: [1205, 3], 5: [159, 5]}}   # 159: water, level 1
 w_mana = World(p_mana)
 _cira = p_mana[2]["name"]
 w_mana.g(_cira).UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
@@ -1389,10 +1402,12 @@ spacing(t, False, "Mana potions")
 gm.GameTooltip.Hide(gm.GameTooltip)
 tip_lines(w_mana, LEAD, "Consumables/Drinks"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Drinks")
-check(t[0] == "Drinks" and t[1].startswith("Each must be level ") and any(x.startswith("Counts: ") for x in t)
-      and any("Item 1205" in x or "Melon" in x for x in t),
-      "drinks: the rule, then Counts and Doesn't count as the potions' tooltips have them: %r" % t)
-spacing(t, False, "Drinks")
+check(t[0] == "Drinks" and t[1] == "Each must be level 4 to 19" and "Counts: 3" in t
+      and any("Item 1205" in x and x.endswith("level 15") for x in t)
+      and t[t.index("Doesn't count: 5") + 1] == "Item 159 ×5  level 1, too low",
+      "drinks: the rule, then Counts and Doesn't count as the potions' tooltips have them, a drink 15 levels below the "
+      "player too low (test coverage audit, 9 Dec 2026: no food tooltip had shown Doesn't count since Plain food went): %r" % t)
+spacing(t, True, "Drinks")
 gm.GameTooltip.Hide(gm.GameTooltip)
 t = tip_lines(w_mana, LEAD, "Consumables/Healing potions")
 check(t[1].startswith("Each must heal at least 10% of full health") and "Counts: 0" in t and not any(x.startswith("Doesn't count") for x in t) and "Item 5512" not in " ".join(t),
@@ -2077,3 +2092,19 @@ mining = next((k for k in rows if k.startswith("Bags/") and "Mining" in k), None
 t = tip_lines(wbg, LEAD, mining) if mining else None
 check(t and not any("free" in x for x in t) and any(x.endswith("4 slots") for x in t),
       "stale bags: a special bag's tooltip says its size too while the new list is on its way", [mining, t])
+
+# Nothing equipped below level 10 (test coverage audit, 9 Dec 2026: never drawn before): no item and no empty slot counts,
+# so Condition has nothing to say: "Unknown", no bar and no tooltip; an empty slot's tooltip says from which level it
+# counts
+p_bare = party()[:2]
+p_bare[1].update(level=5, equipped={}, durability={})
+w_bare = World(p_bare); w_bare.check(LEAD)
+g_bare = w_bare.g(LEAD)
+o = w_bare.open(LEAD, BORIN)
+check(V(o, "Equipment/Condition") == "Unknown"
+      and g_bare.DEBUG_HOVER("Equipment/Condition", 0, "AllSetDetailsPanel", True) is None,
+      "details: nothing equipped at level 5: Condition Unknown, no tooltip: %r" % G(o, "Equipment"))
+t = g_bare.DEBUG_HOVER("Equipment/", -9, "AllSetDetailsPanel", True)
+check(t is not None and list(t.lines.values()) == ["Wrist", "Not equipped, counts from level 10"],
+      "details: an empty slot below level 10 says from which level it counts: %r" % (t and list(t.lines.values())))
+g_bare.GameTooltip.Hide(g_bare.GameTooltip)

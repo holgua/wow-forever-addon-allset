@@ -654,6 +654,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                         r"/reload or log out to write the run to AllSet-Tests\.lua\." % (c_ or (0, 0, 0)), said_[1]),
        "/allset-tests: in chat only its start line (the party, how long, hands off, the results window) and its done "
        "line (how long, the counts, /reload) (Holger, 9 Dec 2026); AllSet itself writes nothing %r" % said_)
+    # the party panel (test coverage audit, 9 Dec 2026): its columns in the party frames' order, its tooltips compared
+    # with its columns as the details panel's are
+    pp_ = [l for l in lines if l.startswith(("Pass Party panel", "Fail Party panel"))]
+    ok("Pass Party panel: its columns in the order of the party frames" in pp_
+       and any(re.fullmatch(r"Pass Party panel: (\d+) tooltips say what the window shows", l)
+               and int(re.fullmatch(r"Pass Party panel: (\d+) .*", l).group(1)) >= 15 for l in pp_),
+       "/allset-tests: the party panel's step checks its columns' order and compares its tooltips with its columns %r" % pp_)
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset-tests: its results window opens with the whole run selected to copy")
@@ -671,7 +678,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                "Other player's panel": "AllSetDetailsPanel", "Readiness hover": "AllSetDetailsPanel",
                "Quest log hover": "AllSetDetailsPanel", "Changelog window": "AllSetChangelog",
                "Changelog window, scrolled": "AllSetChangelog", "Changelog window, summary": "AllSetChangelog",
-               "Changelog window, every change": "AllSetChangelog"}
+               "Changelog window, every change": "AllSetChangelog", "Party panel": "AllSetPartyPanel"}
     shut_ = [(x.name, shots[x.shot - 1]) for x in screens_ if x.shot and (x.group or x.name) in window_
              and window_[x.group or x.name] not in shots[x.shot - 1].split(",")]
     ok(len(shots) == len(steps_shot) == g.AllSetTests.shots and len(shots) >= 60 and not shut_
@@ -1122,6 +1129,20 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             thumb:EnableMouse(true); thumb:SetFrameLevel(track:GetFrameLevel() + 2)
             PR.Mouse(thumb, { does = "drag", tip = function() return false end, name = function() return "Thumb " .. i end })
         end
+        -- each way the sweep's own hover and click can fail (test coverage audit, 9 Dec 2026: none was ever planted)
+        local nowhere = CreateFrame("Frame", nil, f); nowhere:SetSize(40, 20); nowhere:EnableMouse(true)
+        PR.Mouse(nowhere, { enter = function() end, tip = function() return false end, name = function() return "Nowhere" end })
+        local broken = CreateFrame("Frame", nil, f); broken:SetSize(40, 20); broken:SetPoint("TOPLEFT", 150, -160)
+        broken:EnableMouse(true)
+        PR.Mouse(broken, { enter = function() error("planted") end, leave = function() end,
+                           name = function() return "Broken" end })
+        local crash = CreateFrame("Button", nil, f); crash:SetSize(40, 20); crash:SetPoint("TOPLEFT", 200, -160)
+        PR.Mouse(crash, { click = function() error("planted") end, does = "toggle", tip = function() return false end,
+                          state = function() return false end, name = function() return "Crash" end })
+        local sticky, stuck = CreateFrame("Button", nil, f), false
+        sticky:SetSize(40, 20); sticky:SetPoint("TOPLEFT", 250, -160)
+        PR.Mouse(sticky, { click = function() stuck = true end, does = "toggle", tip = function() return false end,
+                           state = function() return stuck end, name = function() return "Sticky" end })
         BUILT_MOUSE = f
     """)
     sw = g.LOAD_TESTS().MouseSweep(g.BUILT_MOUSE)
@@ -1138,6 +1159,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "hovers and clicks: a tooltip line the text rules fail, and a tooltip that stays, are faults %r" % faults)
     ok(any("Dead: its click changed nothing" in t for t in faults), "hovers and clicks: a click that changes nothing is a fault")
     ok(any("Tiny is 2 x 2, too small to point at" in t for t in faults), "hovers and clicks: a 2 x 2 place is a fault")
+    ok(any(t == "Nowhere has no place on screen" for t in faults),
+       "hovers and clicks: a place on the list with no place on screen is a fault %r" % faults)
+    ok(any(t.startswith("Broken: its hover stopped,") and "planted" in t for t in faults),
+       "hovers and clicks: a hover that stops with an error is a fault naming the error %r" % faults)
+    ok(any(t.startswith("Crash: its click stopped,") and "planted" in t for t in faults),
+       "hovers and clicks: a click that stops with an error is a fault naming the error %r" % faults)
+    ok(any(t == "Sticky: a second click didn't undo the first" for t in faults),
+       "hovers and clicks: a toggle a second click doesn't undo is a fault %r" % faults)
 
     # Tooltips drawn (TooltipChecks.lua, Holger, 7 Dec 2026): every tooltip the sweep shows is measured where the game
     # puts it; each way to fail, on a tooltip built to fail it
@@ -1253,6 +1282,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 L("Max", "310 ms", W, T.warn) } }),
             slot = AGREE({ kind = "slot", fill = 0.5, fillColor = G.bad, lines = {
                 L("Chest"), L("Gear 5"), L(" "), L("Condition", "about 15%", W, T.bad) } }),
+            slot_colour = AGREE({ kind = "slot", fill = 0.15, fillColor = G.good, lines = {
+                L("Chest"), L("Gear 5"), L(" "), L("Condition", "about 15%", W, T.bad) } }),
             none = AGREE({ kind = "talents", lines = {} }),
         }
     """)
@@ -1297,6 +1328,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips agree: Framerate and Network: Min, Avg, Max in order, the row's number and colour Avg's %r" % A["perf"])
     ok(A["slot"] == ["Built tooltip: its bar is 50% full, the tooltip says Condition about 15%"],
        "tooltips agree: a slot's bar as full as the Condition its tooltip says %r" % A["slot"])
+    ok(A["slot_colour"] == ["Built tooltip: its bar is green, Condition in the tooltip red"],
+       "tooltips agree: a slot's bar in the colour of the Condition its tooltip says %r" % A["slot_colour"])
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model

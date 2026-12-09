@@ -186,13 +186,49 @@ local function Click(self, button)
     if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end
 end
 local function HasTip(self) return self.guid ~= nil and (self.tip ~= nil or self.quest ~= nil or self.other ~= nil) end
+-- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as the details panel gives its rows
+-- (TreePanel.lua): the cell as drawn (its row's key, text without colour codes, the bar's or the text's colour), every
+-- row of its column as drawn, a slot's bar; nil for a tooltip they don't read (PR.DetailsTipKind)
+local function DrawnCell(c)
+    if not (c.key and c:IsShown()) then return nil end
+    local d = { key = c.key }
+    if c.bar and c.bar:IsShown() then
+        d.text, d.tail = c.bar.text:GetText() or "", c.bar.tailPart
+        local r, g, b = c.bar:GetStatusBarColor()
+        d.color = { r, g, b }
+    else
+        d.text = c.text:GetText() or ""
+        d.color = PR.TextColor(d.text, c.text:GetTextColor())
+    end
+    d.text = PR.PlainText(d.text)
+    return d
+end
+local function Agree(self)
+    local kind = self.tip ~= nil and PR.DetailsTipKind(self.tip)
+    local col = self.col
+    if not (kind and col) then return nil end
+    local rows = {}
+    for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c) end
+    -- one check per player and tooltip: every column's rows have their own
+    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip) }
+    if self == col.head.state then
+        local text = self.text:GetText() or ""
+        ctx.row = { key = "", text = PR.PlainText(text), color = PR.TextColor(text, self.text:GetTextColor()) }
+        ctx.name = (col.name or "a player") .. "'s Readiness"
+    elseif self.slot then
+        ctx.fill, ctx.fillColor = self.barFill, self.barColor
+    else
+        ctx.row = DrawnCell(self)
+    end
+    return ctx
+end
 -- A cell: a frame in its column's place in a band, mouse on for its tooltip (and click)
 local function Cell(name, w, h)
     local c = CreateFrame("Frame", nil, f.cellLayer)
     c:SetSize(w, h or PR.BAR_H)
     c:EnableMouse(true)
     c.allsetPanel = f
-    PR.Mouse(c, { enter = TipEnter, leave = TipLeave, up = Click, tip = HasTip, does = "toggle",
+    PR.Mouse(c, { enter = TipEnter, leave = TipLeave, up = Click, tip = HasTip, does = "toggle", agree = Agree,
                   clickable = function(self) return self.click ~= nil and self.guid ~= nil end,
                   state = function(self) return self.selected ~= nil and self.selected(self.guid) or false end,
                   name = function(self) return (self.who and self.who() or "") .. name end })
@@ -289,7 +325,7 @@ local function Doll(col)
     d.slots = {}
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         d.slots[slot] = Slot(d, slot)
-        d.slots[slot].who = col.who
+        d.slots[slot].who, d.slots[slot].col = col.who, col
     end
     return d
 end
@@ -305,7 +341,7 @@ local function NewColumn(i)
     local col = { index = i, rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {} },
                   sections = {}, moved = {} }
     col.who = Who(col)
-    local function Mark(c) c.who = col.who; return c end
+    local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
     col.head = {}
     for _, id in ipairs({ "name", "level", "zone", "state" }) do
@@ -349,6 +385,8 @@ local function NewColumn(i)
     end
     col.condition = Mark(BarCell("Condition bar", 155))
     col.doll = Doll(col)
+    col.drawnCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
+                       col.food[2], col.food[3], col.food[4], col.others[1], col.others[2], col.condition }
     col.status = {}            -- a quest section's "Checking..."
     for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
         col.status[sec] = Text(f.cellLayer, "GameFontHighlightSmall", CELL_W)
@@ -400,7 +438,7 @@ local function Copy(col, key, e)
     local r = col.rows[key]
     if not r then r = {}; col.rows[key] = r end
     r.text, r.part, r.total, r.color, r.tcolor, r.tip, r.tail, r.tailColor = e[2], e[3], e[4], e[5], e[7], e[9], e[16], e[17]
-    r.pass = pass
+    r.key, r.pass = key, pass
 end
 local function Snapshot(col, guid)
     pass = pass + 1
@@ -449,7 +487,7 @@ local function PaintText(c, r, guid)
     c.text:SetText(r.text or "")
     local tc = r.tcolor or WHITE
     c.text:SetTextColor(tc[1], tc[2], tc[3])
-    c.tip, c.guid = r.tip, guid
+    c.tip, c.guid, c.key = r.tip, guid, r.key
     c:SetHeight(math.max(LINE_H, H(c.text)))
     c:SetAlpha(Alpha(Green(r.tcolor)))
     c:Show()
@@ -463,7 +501,7 @@ local function PaintBarCell(c, r, guid)
         if c.text then c.text:Hide() end
         c:SetHeight(PR.BAR_H)
         c:SetAlpha(Alpha(Green(r.color)))
-        c.tip, c.guid = r.tip, guid
+        c.tip, c.guid, c.key = r.tip, guid, r.key
         c:Show()
         return PR.BAR_H
     end
@@ -479,7 +517,7 @@ local function PaintBarCell(c, r, guid)
     c.text:Show()
     c:SetHeight(math.max(PR.BAR_H, H(c.text)))
     c:SetAlpha(Alpha(Green(r.tcolor)))
-    c.tip, c.guid = r.tip, guid
+    c.tip, c.guid, c.key = r.tip, guid, r.key
     c:Show()
     return H(c.text)
 end
@@ -624,7 +662,7 @@ local function DrawColumn(col, now)
                     or r.color == PR.GRADE_BAR.warn and PR.GRADE_TEXT.warn or WHITE end
                 c.text:SetTextColor(tc[1], tc[2], tc[3])
                 c.icon:SetTexture(OthersIcon(guid, key))
-                c.guid, c.other, c.otherText, c.otherColor = guid, key, r.text, tc ~= WHITE and tc or nil
+                c.guid, c.other, c.otherText, c.otherColor, c.key = guid, key, r.text, tc ~= WHITE and tc or nil, key
                 c:SetHeight(math.max(LINE_H, H(c.text)))
                 c:SetAlpha(Alpha(Green(tc)))
                 c:Show()

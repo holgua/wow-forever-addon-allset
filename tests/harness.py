@@ -40,9 +40,10 @@ LOAD_CHARACTER = open(os.path.join(HERE, "load_character.lua")).read()   # a pas
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
 # python tests/run_tests.py --coverage: every client records each add-on function it calls ("@<path>:<line where the
-# function is defined>"), for the report of functions no test calls. The hook slows the run and makes garbage, so the
+# function is defined>"), for the report of functions no test calls; --lines (ALLSET_COVERAGE "lines") every line it
+# runs ("@<path>:<line>"), for the report of lines no test runs. The hook slows the run and makes garbage, so the
 # checks of that run aren't judged.
-COVERAGE = os.environ.get("ALLSET_COVERAGE") == "1"
+COVERAGE = os.environ.get("ALLSET_COVERAGE") in ("1", "lines")
 CALLED = set()
 COVERAGE_HOOK = """
     local seen, add, getinfo = {}, COV_ADD, debug.getinfo
@@ -51,6 +52,12 @@ COVERAGE_HOOK = """
         local k = i.source .. ":" .. i.linedefined
         if not seen[k] then seen[k] = true; add(k) end
     end, "c")"""
+LINE_HOOK = """
+    local seen, add, getinfo = {}, COV_ADD, debug.getinfo
+    debug.sethook(function(_, line)
+        local k = getinfo(2, "S").source .. ":" .. line
+        if not seen[k] then seen[k] = true; add(k) end
+    end, "l")"""
 
 
 def check(cond, name, detail=None):
@@ -419,7 +426,7 @@ class World:
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         if COVERAGE:
             g.COV_ADD = CALLED.add
-            lua.execute(COVERAGE_HOOK)
+            lua.execute(LINE_HOOK if os.environ.get("ALLSET_COVERAGE") == "lines" else COVERAGE_HOOK)
         if not COVERAGE:                    # --coverage parses the source, so its line numbers stay exact
             g.BYTECODE = lua.table_from(bytecode())
         lua.execute(MOCK)

@@ -227,6 +227,21 @@ check_eq(run_tests.coverage_lines(_fns, {"@/x/B.lua:1", "@/x/A.lua:1", "@/x/A.lu
          ["A.lua: 2 of 4 called; not called: PR.Two (line 3), unnamed (line 5)",
           "Add-on functions the tests call: 3 of 5"],
          "coverage: the report names each function no test called, by file, then the total")
+# `--lines` (test coverage audit, 9 Dec 2026): the lines of code, and the report of the ones no test ran, AllSet's and
+# AllSet-Tests' files apart
+check_eq(run_tests.code_lines('local x = 1\n\n-- a comment\nif x then\n    y()\nend\n--[[ long\nstill ]]\n'
+                              'local function f(a)\n    return a\nend)\nlocal a, b\nT = { k = "v" }\nelse\n'),
+         [1, 4, 5, 10, 13],
+         "lines: code lines are the ones that run something: no blank, comment, end, else, bare local or function line")
+os.makedirs(os.path.join(_cov, "AllSet-Tests"))
+with open(os.path.join(_cov, "AllSet-Tests", "AllSet-Tests.toc"), "w") as _f:
+    _f.write("## Title: AllSet-Tests\nC.lua\n")
+with open(os.path.join(_cov, "AllSet-Tests", "C.lua"), "w") as _f:
+    _f.write("x = 1\ny = 2\n")
+check_eq(run_tests.line_coverage_lines(_cov, {"@/x/A.lua:5", "@/x/C.lua:1", "@/x/C.lua:2", "=[C]:-1"}),
+         ["A.lua: 0 of 1 lines run; not run: 6", "Lines of AllSet the tests run: 0 of 1 (0.0%)",
+          "Lines of AllSet-Tests the tests run: 2 of 2 (100.0%)"],
+         "lines: the report names each line no test ran, by file, then AllSet's and AllSet-Tests' totals")
 shutil.rmtree(_dir, ignore_errors=True)
 
 # visual_report.py: --update takes every picture, --update <screen> ... only those; the report names each changed screen

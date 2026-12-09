@@ -917,6 +917,20 @@ Step({ name = "Party panel",
         for _ in Players.EachPlayer() do want = want + 1 end
         want = math.min(want, 5)
         Report(n == want, ("Party panel: %d of the party's %d players in a column"):format(n, want))
+        -- the columns in the order of the party frames (their Edit Mode Sort By), as the game says it this run
+        local last, inOrder, known = -1, true, 0
+        for _, col in ipairs(f.columns) do
+            local at = col.guid and col.head.name:IsShown() and Players.Get(col.guid, "game.frameOrder")
+            if at then
+                known = known + 1
+                inOrder = inOrder and at > last
+                last = at
+            end
+        end
+        if known > 1 then
+            Report(inOrder, inOrder and "Party panel: its columns in the order of the party frames"
+                   or "Party panel: its columns not in the order of the party frames")
+        end
         Screen("Party panel", f)
         CheckMouse("Party panel", f)
         MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column
