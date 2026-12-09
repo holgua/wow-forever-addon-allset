@@ -1133,7 +1133,7 @@ Step({ name = "Party panel",
                 if cols[col.guid] then twice = "a player in two columns" end
                 cols[col.guid] = true
                 local lines = {}
-                for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                     for _, q in ipairs(col.lines[sec]) do
                         if lines[q.quest] then twice = "a quest twice in one column" end
                         lines[q.quest] = true
@@ -1152,7 +1152,7 @@ Step({ name = "Party panel",
                 local name = col.hd.name:GetText() or "?"
                 local first = col.status.turnedIn
                 local checking = first:IsShown() and first.text:GetText() ~= "None"   -- the list on its way
-                for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                     local word = col.status[sec]
                     local said = word:IsShown() and (word.text:GetText() or "") ~= ""
                     if #col.lines[sec] == 0 and not said and not checking then bare = name .. "'s " .. sec end
@@ -1198,7 +1198,37 @@ Step({ name = "Party panel",
                    or "Party panel: its columns not in the order of the party frames")
         end
         Tests.PartyHeaderGround(f, Report)
-        -- every key and every cell in the middle of its row's stripe (the tall Talents row too)
+        -- the headers' lines on one line across the columns, however a name or a zone wraps (Holger, 9 Dec 2026): the
+        -- level, the phrase and the experience bar at the same height in every column
+        local uneven
+        for _, part in ipairs({ "class", "phrase", "track" }) do
+            local top
+            for _, col in ipairs(f.columns) do
+                local o = col.guid and col.hd.name:IsShown() and col.hd[part]
+                local r = o and o:IsVisible() and Rect(o)
+                if r then
+                    if top and math.abs(r[4] - top) > 1 then uneven = part end
+                    top = top or r[4]
+                end
+            end
+        end
+        Report(uneven == nil, uneven and ("Party panel: the headers' " .. uneven .. " lines not on one line")
+               or "Party panel: the headers' level, phrase and experience bar on one line across the columns")
+        -- a quest section's key at the top of its band, on its first quest (Holger, 9 Dec 2026)
+        local keyOff
+        for _, b in ipairs(f.bands) do
+            if b.quests then
+                local kr = Rect(b.label)
+                for _, col in ipairs(f.columns) do
+                    local q = col.guid and col.lines[b.id] and col.lines[b.id][1]
+                    local qr = q and q:IsVisible() and Rect(q.text)
+                    if kr and qr and math.abs(kr[4] - qr[4]) > 3 then keyOff = b.key end
+                end
+            end
+        end
+        Report(keyOff == nil, keyOff and ("Party panel: the key " .. keyOff .. " not on its first quest")
+               or "Party panel: every quest section's key on its first quest")
+        -- every key and every cell in the middle of its row (the tall Talents row too); a quest section's key at its top
         local rects, off, checked = {}, {}, 0
         for _, b in ipairs(f.bands) do rects[b] = b.frame:IsVisible() and Rect(b.frame) end
         local function Band(r)
@@ -1217,7 +1247,7 @@ Step({ name = "Party panel",
             if fault then off[#off + 1] = ("%s in %s: %s"):format(what, b.key, fault) end
         end
         for _, b in ipairs(f.bands) do
-            if b.key and rects[b] then
+            if b.key and not b.quests and rects[b] then
                 local r = Rect(b.label)
                 if r then   -- the key is centred in its own row: its middle is the row's
                     checked = checked + 1
@@ -1262,9 +1292,70 @@ Step({ name = "Party panel",
         Queue({ name = "Party panel", check = function() Windows.HidePartyPanel() end })
     end })
 
+-- Pointing at a quest on the party panel (Holger's pick F, 9 Dec 2026): the quest lit in every column that shows it,
+-- every player's stage for it on the Quests category's line, no tooltip; the pointer off, all gone again
+local function FirstQuestLine(f)
+    for _, col in ipairs(f.columns) do
+        for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
+            for _, q in ipairs(col.guid and col.lines[sec] or {}) do
+                if q:IsVisible() and q.quest then return q end
+            end
+        end
+    end
+end
+Step({ name = "Party panel quest pointed",
+    prepare = function()
+        Windows.HideDetailsPanel()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+    end,
+    ready = function() return Visible(Windows.partyPanel) end,
+    timeout = function() Report(false, "Party panel quest pointed: the party panel didn't open") end,
+    check = function()
+        local f = Windows.partyPanel
+        local q = FirstQuestLine(f)
+        if not q then return Report(true, "Party panel quest pointed: no quest in the party, nothing to point at") end
+        GameTooltip:Hide()
+        q:GetScript("OnEnter")(q)
+        run.pointed = { at = GetTime(), line = q, quest = q.quest }
+        Queue({ name = "Party panel quest lit",
+            ready = function() return GetTime() - run.pointed.at >= 0.6 and Windows.MotionIdle() end,
+            check = function()
+                local id = run.pointed.quest
+                Report(not (GameTooltip:IsShown() and GameTooltip:GetOwner() == run.pointed.line),
+                       "Party panel quest pointed: no tooltip on a quest line")
+                local unlit, said, players = 0, 0, 0
+                for _, col in ipairs(f.columns) do
+                    if col.guid and col.hd.name:IsShown() then
+                        players = players + 1
+                        for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
+                            for _, l in ipairs(col.lines[sec]) do
+                                if l.quest == id and l:IsVisible() and not l.pointLight:IsShown() then
+                                    unlit = unlit + 1
+                                end
+                            end
+                        end
+                        if col.stage:IsVisible() and col.stage:GetAlpha() > 0.99 and (col.stage:GetText() or "") ~= ""
+                        then said = said + 1 end
+                    end
+                end
+                Report(unlit == 0, unlit == 0 and "Party panel quest pointed: the quest lit in every column"
+                       or ("Party panel quest pointed: %d of its lines not lit"):format(unlit))
+                Report(said == players, ("Party panel quest pointed: %d of %d players' stages on the Quests line")
+                       :format(said, players))
+                CheckFrame("Party panel quest pointed", f)
+                Screen("Party panel, a quest pointed", f)
+                q:GetScript("OnLeave")(q)
+            end })
+    end,
+    after = function()
+        local p = run and run.pointed
+        if p and p.line and p.line:GetScript("OnLeave") then p.line:GetScript("OnLeave")(p.line) end
+        Windows.HidePartyPanel()
+    end })
+
 -- The party panel's header on the window's bright ground and its rows on the darker inset (Holger, 9 Dec 2026: the
 -- ground ended above the Hearthstone and the experience bar, and the title was under the window's border art): every
--- part of every column's header above the inset's top, "Dim what's fine" in the middle of the bright ground (from the
+-- part of every column's header above the inset's top, "Highlight problems" in the middle of the bright ground (from the
 -- title bar's foot, 21 below the window's top, to the inset), the title "Party" above the border
 function Tests.PartyHeaderGround(f, report)
     local inset = f.window and f.Inset
@@ -1272,7 +1363,7 @@ function Tests.PartyHeaderGround(f, report)
     if not (fr and ir) then return end                 -- no template window (the game always has one): nothing to check
     local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
     local insetTop, low, lowName = ir[4], nil, nil
-    local PARTS = { "portrait", "ring", "name", "class", "phrase", "zone", "barEdge", "track" }
+    local PARTS = { "name", "class", "phrase", "zone", "barEdge", "track" }
     for _, col in ipairs(f.columns) do
         if col.guid and col.hd and col.hd.name:IsShown() then
             for _, k in ipairs(PARTS) do
@@ -1289,7 +1380,7 @@ function Tests.PartyHeaderGround(f, report)
     local dr = f.dim and Rect(f.dim)
     if dr then
         local off = ((dr[2] + dr[4]) / 2 - (fr[4] - 21 * s + insetTop) / 2) / s
-        report(math.abs(off) <= 1, ("Party panel: \"Dim what's fine\" %s the bright ground (%.1f off)")
+        report(math.abs(off) <= 1, ("Party panel: \"Highlight problems\" %s the bright ground (%.1f off)")
                :format(math.abs(off) <= 1 and "centred on" or "not centred on", off))
     end
     local over = f.NineSlice and f.titleLayer and f.titleLayer:GetFrameLevel() > f.NineSlice:GetFrameLevel()
@@ -1299,7 +1390,7 @@ function Tests.PartyHeaderGround(f, report)
 end
 
 -- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
--- same code as any other: "Dim what's fine" turned off, every dimmed cell brightens over 0.4 s. A screenshot mid-way,
+-- same code as any other: "Highlight problems" turned off, every dimmed cell brightens over 0.4 s. A screenshot mid-way,
 -- one settled; the frames it took, and the longest of them, as a probe (how it feels at a real framerate is the
 -- player's to see). Every other screenshot waits until nothing moves.
 local motionFrames = CreateFrame("Frame")
@@ -1319,7 +1410,7 @@ Step({ name = "Party panel motion",
         local f = Windows.partyPanel
         local dimmed = Session.Setting("dimFine") and true or false
         run.motion = { frames = 0, longest = 0, dimmed = dimmed }
-        if not ClickDim(f) then return Report(false, "Party panel motion: no \"Dim what's fine\" box to click") end
+        if not ClickDim(f) then return Report(false, "Party panel motion: no \"Highlight problems\" box to click") end
         run.motion.at = GetTime()
         motionFrames:SetScript("OnUpdate", function(_, elapsed)
             local m = run and run.motion
@@ -1328,8 +1419,8 @@ Step({ name = "Party panel motion",
             if elapsed > m.longest then m.longest = elapsed end
         end)
         Report(not Windows.MotionIdle(), Windows.MotionIdle()
-               and "Party panel motion: \"Dim what's fine\" clicked, but nothing moves"
-               or "Party panel motion: \"Dim what's fine\" clicked, the cells fade to their new alpha")
+               and "Party panel motion: \"Highlight problems\" clicked, but nothing moves"
+               or "Party panel motion: \"Highlight problems\" clicked, the cells fade to their new alpha")
         Queue({ name = "Party panel moving", moving = true,
             ready = function() return GetTime() - run.motion.at >= 0.15 end,
             check = function()

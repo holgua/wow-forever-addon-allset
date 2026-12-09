@@ -172,7 +172,9 @@ local SIZES = {
     large = { portrait = 64, mail = 18, name = "GameFontNormalLarge", line = "GameFontHighlight",
               titleFont = "GameFontNormal",
               top = 10, lineGap = 4, bar = 9, hover = 18, barGap = 10 },
-    small = { portrait = 36, mail = 12, name = "GameFontNormal", line = "GameFontHighlightSmall",
+    -- a party column: no portrait (Holger, 9 Dec 2026: "drop the portraits on this panel"), every line centred on the
+    -- column, the envelope right after the name
+    small = { portrait = 0, mail = 12, name = "GameFontNormal", line = "GameFontHighlightSmall",
               top = 0, lineGap = 1, bar = 6, hover = 14, barGap = 5 },
 }
 
@@ -253,10 +255,10 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     h.frame:SetSize(1, 1)
     local fr = h.frame
-    -- the portrait: round, in a gold ring
+    -- the portrait: round, in a gold ring (none in a party column)
     if portrait then
         h.portrait = portrait
-    else
+    elseif S.portrait > 0 then
         local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
         local function Round(layer, sz, sub)
             local t = fr:CreateTexture(nil, layer, nil, sub)
@@ -317,9 +319,10 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.xpHover = hover("Experience bar")
     h.xpHover.tip = TIPS.experience
     h.fillShare, h.stretchShare, h.barW = 0, 0, 100
+    h.lineH = { name = 0, level = 0, zone = 0, phrase = 0 }
     -- what sits at one place for good: the envelope on the portrait's edge, the bar's fill and stretch on its track,
     -- the hovers over what they describe
-    h.mail:SetPoint("CENTER", h.portrait, "TOPRIGHT", -S.mail * 0.35, -S.mail * 0.3)
+    if h.portrait then h.mail:SetPoint("CENTER", h.portrait, "TOPRIGHT", -S.mail * 0.35, -S.mail * 0.3) end
     h.mailHover:SetPoint("CENTER", h.mail, "CENTER", 0, 0)
     h.mailHover:SetSize(S.mail + 6, S.mail + 4)
     h.fill:SetPoint("TOPLEFT", h.track, "TOPLEFT", 0, 0)
@@ -371,13 +374,16 @@ end
 -- keys' start (one per player). The texts go through Motion (the level counts), the bar's fill, stretch and colour
 -- glide; what is placed after a text (the next line, a hover over its words) follows the text as it is drawn: it snaps.
 -- The details panel: the lines centred under the name in the title bar (Holger's pick B, 9 Dec 2026); a party
--- column: beside the portrait, from the left.
+-- column: no portrait, every line centred on the column, the envelope after the name. m.rowH (a party column): each
+-- line's height at least the party's tallest of it (name, level, zone, phrase), so the level, the zone, the phrase
+-- and the bar sit on one line across the columns however a name or a zone wraps; h.lineH: each line's own height
+-- as drawn (0 for a line not shown), which the party panel takes the tallest of.
 function PR.DrawHeader(h, m, owner, key, width)
     key = key or ""
     local S, size, fr = h.S, h.size, h.frame
     local P = S.portrait
     local large = size == "large"
-    local textX = P + (large and 10 or 6)
+    local textX = P > 0 and P + (large and 10 or 6) or 0
     local textW = math.max(40, width - textX)
     h.mail:SetShown(m.mail == true)
     h.mailHover:SetShown(m.mail == true)
@@ -396,21 +402,36 @@ function PR.DrawHeader(h, m, owner, key, width)
     h.titled = titled
     -- the lines' column: under the title bar's name, centred, in the details panel; beside the portrait otherwise
     local lineX, lineW, centred = textX, textW, false
-    if large and m.titleW then lineX, lineW, centred = m.titleX, m.titleW, true end
+    if large and m.titleW then lineX, lineW, centred = m.titleX, m.titleW, true
+    elseif P == 0 then lineX, lineW, centred = 0, width, true end
+    local R, LH = m.rowH, h.lineH
+    local function Tall(line, height)                     -- a line's height: its own, or the party's tallest of it
+        LH[line] = height
+        return math.max(height, R and R[line] or 0)
+    end
     h.name:ClearAllPoints()
     if titled then
         local ty = m.titleY + math.floor((m.titleH - H(h.name)) / 2)
         h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", m.titleX, -ty)    -- snap: the title bar, the window's
         y = m.titleY + m.titleH + S.top
     else
+        -- without a portrait the name keeps room for the envelope on both sides, so it stays centred
+        local nameW = P == 0 and math.max(40, lineW - 2 * (S.mail + 3)) or lineW
+        local nameX = lineX + math.floor((lineW - nameW) / 2)
         h.name:SetFontObject(S.name)
         h.name:SetJustifyH(centred and "CENTER" or "LEFT")
-        h.name:SetWidth(lineW)                                   -- snap: the header's width, the window's
-        h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", lineX, -y)     -- snap: the header's top, the window's
-        local text, inside = FitName(h, m.name or "", lineW)
+        h.name:SetWidth(nameW)                                   -- snap: the header's width, the window's
+        h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", nameX, -y)     -- snap: the header's top, the window's
+        local text, inside = FitName(h, m.name or "", nameW)
         h.name:SetNonSpaceWrap(inside)                           -- snap: whether a word may break, with the text
         Say(owner, key .. "name", h.name, text, "text", GOLD)
-        y = y + H(h.name) + S.lineGap
+        if P == 0 then
+            -- the envelope right after the name's words (its widest line)
+            local mx = nameX + math.floor((nameW + math.min(W(h.name), nameW)) / 2) + 3
+            h.mail:ClearAllPoints()
+            h.mail:SetPoint("TOPLEFT", fr, "TOPLEFT", mx, -(y + 2))   -- snap: after the name, as it is drawn
+        end
+        y = y + Tall("name", H(h.name)) + S.lineGap
     end
     -- "Level 22 Paladin": the level (it counts) and the class side by side, the pair centred or from the left; the
     -- class alone while the level isn't known
@@ -422,16 +443,18 @@ function PR.DrawHeader(h, m, owner, key, width)
     local x0 = centred and lineX + math.floor((lineW - lw - cw) / 2) or lineX
     PlaceLine(h.level, fr, x0, y, math.max(1, lw), false)
     PlaceLine(h.class, fr, x0 + lw, y, math.max(20, cw), false)
-    y = y + math.max(H(h.class), H(h.level), 1)
+    y = y + Tall("level", math.max(H(h.class), H(h.level), 1))
     -- the zone, its Location overlay over its words (the Hearthstone is in it)
     if m.zone then
         y = y + S.lineGap
         Say(owner, key .. "zone", h.zone, m.zone, "text")
         PlaceLine(h.zone, fr, lineX, y, lineW, centred, h.zoneHover)
         h.zone:Show(); h.zoneHover:Show()
-        y = y + H(h.zone)
+        y = y + Tall("zone", H(h.zone))
     else
         h.zone:Hide(); h.zoneHover:Hide()
+        local keep = Tall("zone", 0)                     -- another column's zone: its line kept empty here
+        if keep > 0 then y = y + S.lineGap + keep end
     end
     -- the readiness phrase (or what stands in its place: "Offline for 28 min"), its hover over its words
     local phrase = m.stateText or m.phrase
@@ -443,7 +466,10 @@ function PR.DrawHeader(h, m, owner, key, width)
     if phrase then
         y = y + S.lineGap
         PlaceLine(h.phrase, fr, lineX, y, lineW, centred, ph)
-        y = y + H(h.phrase)
+        y = y + Tall("phrase", H(h.phrase))
+    else
+        local keep = Tall("phrase", 0)
+        if keep > 0 then y = y + S.lineGap + keep end
     end
     ph:SetShown(ph.tip ~= nil)
     -- the experience bar along the bottom edge, below the portrait too; its place kept without it, so the header

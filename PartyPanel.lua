@@ -1,60 +1,64 @@
 -- Layer: presentation
 -- AllSet: the party panel (Holger, 9 Dec 2026, mockup rounds 13 to 16; task: refine/group-panel/task.md in the
--- project files). Every player of the party side by side, one column each in the order of the game's party frames
--- (game.frameOrder, Roster.lua), one row per check: the header (name, level and class, zone, the readiness phrase or the
--- player's state), System (AddOns, Framerate, Network), Talents (Unspent talent points, Spells to learn, Weapon skills),
--- Bags, Consumables (Food & Drinks, Potions, Others: the class reagent and pet food as icons), Quests (Recently turned in,
--- Ready to turn in, Open: each player's, the quests the party shares joined by a line from player to player, dotted
--- where it passes behind a player who doesn't have it), Equipment (Durability & Fit, two cells like Food & Drinks, and
--- a small paper doll). "Dim what's fine" draws every green value, green slot, slot with no bar and quest chain that is
--- fine at 30%. A quest that moves while the panel is open is lit gold for 3 s, then fades.
+-- project files; reworked the same evening, party-panel-rework in the project files). Every player of the party side by
+-- side, one column each in the order of the game's party frames (game.frameOrder, Roster.lua), one row per check: the
+-- header (name with the envelope after it, level and class, zone, the readiness phrase or the player's state, the
+-- experience bar; no portrait, every line centred and on one line across the columns), System (AddOns, Framerate,
+-- Network), Talents (Unspent talent points, Spells to learn, Weapon skills), Bags, Consumables (Food & Drinks, Potions,
+-- Others: the class reagent and pet food, each a bar with its icon), Quests (Recently turned in, Ready to turn in,
+-- Open: each player's, by level; Not on: the quests the party is on that this player isn't), Equipment (Durability &
+-- Fit, two cells like Food & Drinks, and a small paper doll with the details panel's slots and crest). "Highlight
+-- problems" draws every green value, green slot, slot with no bar and quest every known player has in the same section
+-- at 30%. Pointing at a quest lights it in every column and says each player's stage for it on the Quests line; a
+-- quest that moves while the panel is open is lit gold for 3 s, then fades.
 -- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
--- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with two of its own: a quest line (each
--- player in column order with their state for that quest) and an Others icon (PR.OthersTooltip). Whether a quest chain
--- is fine is the rules' (PR.QuestChains, Checks.lua); everything else that is "fine" is a green grade. A player's state
--- is said once, in the header ("Checking...", "No AllSet", "Offline for 12 min"), and their column stays empty; a row
--- still on its way says "Checking..." in its cell alone; a quest section with no quest says "None" and Others with
--- neither a reagent nor pet food "None needed", in grey, dimmed as fine (Holger's pick A, 9 Dec 2026). Every row is
--- as tall as its tallest cell, so a key sits on the same line for every player. Reads only the cache; draws again
--- only the column whose player changed, and the chains.
+-- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with one of its own: an Others bar
+-- (PR.OthersTooltip); a quest line has none. Which quests are fine and which the party is on is the rules'
+-- (PR.PartyQuests, Checks.lua); everything else that is "fine" is a green grade. A player's state is said once, in the
+-- header ("Checking...", "No AllSet", "Offline for 12 min"), and their column stays empty; a row still on its way says
+-- "Checking..." in its cell alone; a quest section with no quest says "None" and Others with neither a reagent nor pet
+-- food "None needed", in grey, dimmed as fine (Holger's pick A, 9 Dec 2026). Every row is as tall as its tallest cell,
+-- so a key sits on the same line for every player. Reads only the cache; draws again only the column whose player (or
+-- Not on list) changed.
 -- Opened by a right-click on the minimap button (Minimap.lua); while open it watches every player in it (Watch.lua).
 -- It moves (Holger, 9 Dec 2026, value change animations, PR 3 of 4; Motion.lua): what changes while it is open goes
 -- to its new state instead of jumping there. A bar's fill and colour glide and its words count or flip; a text counts
 -- (only its numbers differ) or flips, in the kind PR.ROW_MOTION gives its row (Framerate and Network at most once
 -- every 2 s; "Offline for 28 min" snaps); a row that grows moves the rows below it; a quest that changes section flies
 -- there, one that comes fades in, one that goes fades out; a column that comes fades in while the others make room,
--- one that goes empties, then closes; what turns fine dims, what stops being fine brightens; the chains follow the
--- lines. Opening it draws what it knows at once (Motion.Hold). Every text, place, size, alpha and bar value goes
--- through Motion (the Apply functions draw what it hands back): tests/areas/motion_guard.py fails on any other.
+-- one that goes empties, then closes; what turns fine dims, what stops being fine brightens. Opening it draws what it
+-- knows at once (Motion.Hold). Every text, place, size, alpha and bar value goes through Motion (the Apply functions
+-- draw what it hands back): tests/areas/motion_guard.py fails on any other.
 local _, ns = ...
 local PR = ns.PR
 
 local PAD, TOP = 12, 30                  -- the window's edge to the body; the title bar
 -- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
 -- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (TITLE_H) to
--- the inset's top, as far below the header as the header is below the title bar (HEAD_BELOW), and System starts
--- INSET_IN inside the inset
+-- the inset's top, which is the experience bar's lowest pixel, as in the details panel; the names HEAD_TOP below the
+-- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"), and System starts INSET_IN inside the inset
 local TITLE_H = 21
-local HEAD_BELOW = TOP - TITLE_H
-local INSET_IN = 5
-local CHECK = 18                         -- the "Dim what's fine" box, centred on the bright ground
+local HEAD_TOP = 7
+local INSET_IN = 10
+local CHECK = 18                         -- the "Highlight problems" box, centred on the bright ground
 local KEY_X, KEY_W = 10, 110             -- the keys
 local COL0, COL_W, CELL_W = 120, 175, 165  -- where the first column starts, a column's width, what a cell may use
 local COL_IN = 5                         -- a cell's left edge inside its column
 local LINE_H = 12                        -- a quest line (the small font)
-local DIM = 0.3                          -- "Dim what's fine"
+local DIM = 0.3                          -- "Highlight problems": what's fine at 30%
 local MAX_COLUMNS = 5                    -- a party (raids are not supported)
 local HIGHLIGHT, FADE = 3, 1             -- a moved quest: lit for 3 s, then fading for 1 s
 local GOLD = { 1, 0.82, 0 }
 local WHITE = { 1, 1, 1 }
 local STATE_GREY = { 0.62, 0.62, 0.62 }
 local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Others for a player with neither
+local NOT_ON = "Not on it"               -- the pointed quest's stage for a player who doesn't have it
 local SEP = { 0.45, 0.4, 0.3 }
 
 -- The bars' and texts' green: what the grades call good (the details panel's colours)
 local function Green(c) return c ~= nil and (c == PR.GRADE_BAR.good or c == PR.GRADE_TEXT.good) end
 
--- The window: the game's own (ButtonFrameTemplate) when it has it, like the details panel, without a portrait
+-- The window: the game's own (ButtonFrameTemplate) when it has it, like the details panel, without the template's portrait
 local window = C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("ButtonFrameTemplate") and true or false
 local f = CreateFrame("Frame", "AllSetPartyPanel", UIParent,
                       window and "ButtonFrameTemplate" or (BackdropTemplateMixin and "BackdropTemplate" or nil))
@@ -128,30 +132,32 @@ local function Say(fs, key, text, kind, c)
     if c then Motion.Text(f, key, fs, text, kind, c[1], c[2], c[3]) else Motion.Text(f, key, fs, text, kind) end
 end
 
--- The body: below the title bar; the chains on a layer under the cells, so a line passes behind the text
+-- The body: below the title bar, every cell on one layer of it
 f.body = CreateFrame("Frame", nil, f)
 f.body:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TOP)
-f.chains = CreateFrame("Frame", nil, f.body)
-f.chains:SetAllPoints()
 f.cellLayer = CreateFrame("Frame", nil, f.body)
 f.cellLayer:SetAllPoints()
-f.cellLayer:SetFrameLevel(f.chains:GetFrameLevel() + 2)
+f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 
 ---------------------------------------------------------------------------
 -- The rows (bands): each as tall as its tallest cell, every column's cells anchored to it, so a row that grows moves
--- only the bands below it
+-- only the bands below it. One ground for every row (Holger, 9 Dec 2026: "drop the row-by-row background
+-- alternation"). The quest sections' keys sit at the top of their band, on the first quest's line (Holger, 9 Dec 2026);
+-- every other key in the middle of its row
 ---------------------------------------------------------------------------
+local QUEST_Y = 4                        -- a quest section's first line (and its key) below the band's top
 local BANDS = {
-    { id = "head", head = true, gapAfter = HEAD_BELOW + INSET_IN },        -- header A (Header.lua)
-    { id = "system", key = "System", stripe = true }, { id = "talents", key = "Talents" },
-    { id = "bags", key = "Bags", stripe = true },
+    { id = "head", head = true, gapAfter = INSET_IN },        -- header A (Header.lua)
+    { id = "system", key = "System" }, { id = "talents", key = "Talents" },
+    { id = "bags", key = "Bags" },
     { id = "consumables", cat = "Consumables" },
-    { id = "food", key = "Food & Drinks" }, { id = "potions", key = "Potions", stripe = true },
+    { id = "food", key = "Food & Drinks" }, { id = "potions", key = "Potions" },
     { id = "others", key = "Others" },
     { id = "quests", cat = "Quests" },
     { id = "turnedIn", key = "Recently turned in", quests = true },
-    { id = "ready", key = "Ready to turn in", quests = true, stripe = true },
+    { id = "ready", key = "Ready to turn in", quests = true },
     { id = "open", key = "Open", quests = true },
+    { id = "noton", key = "Not on", quests = true },
     { id = "equipment", cat = "Equipment" },
     { id = "equip", key = "Durability & Fit" }, { id = "doll", doll = true },
 }
@@ -162,7 +168,8 @@ for i, b in ipairs(BANDS) do
     b.frame:SetSize(1, 1)
     if b.key then
         b.label = Text(b.frame, "GameFontNormal", KEY_W)
-        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)      -- centred on its band (Layout gives the frame its height)
+        if b.quests then b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -(QUEST_Y - 1))   -- on the first quest
+        else b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0) end   -- centred on its band (Layout: its height)
         b.label:SetText(b.key)
     elseif b.cat then
         b.label = Text(b.frame, "GameFontHighlight")
@@ -172,11 +179,6 @@ for i, b in ipairs(BANDS) do
         b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
         b.line:SetHeight(1)
         b.line:SetPoint("LEFT", b.label, "RIGHT", 8, 0)
-    end
-    if b.stripe then
-        b.stripeTex = f.chains:CreateTexture(nil, "BACKGROUND")
-        b.stripeTex:SetColorTexture(1, 1, 1, 0.05)
-        b.stripeTex:SetPoint("TOPLEFT", b.frame, "TOPLEFT", 0, 0)
     end
     b.index = i
     b.motionKey = "band " .. b.id
@@ -201,14 +203,13 @@ end
 local function TipFill(self)
     local T = GameTooltip
     if self.full then ShortTooltip(self)
-    elseif self.quest then PR.PartyQuestTooltip(self.quest, self.questLevel, self.questColor)
     elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor)
     else PR.DetailsTooltip(self.tip, self.guid, f) end
     T:Show()
     PR.FitTooltip()
 end
 local function TipEnter(self)
-    if not (GameTooltip and self.guid and (self.tip ~= nil or self.quest or self.other or self.full)) then return end
+    if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.full)) then return end
     if self.tip == PR.READINESS_TIP then
         -- the readiness hover above the window, never over the headers (TreePanel.lua: the game's tooltip is
         -- see-through); beside the phrase when the screen has no room above
@@ -237,12 +238,14 @@ local function Click(self, button)
     if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end
 end
 local function HasTip(self)
-    return self.guid ~= nil and (self.tip ~= nil or self.quest ~= nil or self.other ~= nil or self.full ~= nil)
+    return self.guid ~= nil and (self.tip ~= nil or self.other ~= nil or self.full ~= nil)
 end
 -- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as the details panel gives its rows
 -- (TreePanel.lua): the cell as drawn (its row's key, text without colour codes, the bar's or the text's colour), every
 -- row of its column as drawn, a slot's bar; nil for a tooltip they don't read (PR.DetailsTipKind)
-local function DrawnCell(c)
+-- whole: a cell showing short words gives the words it stands for (c.full: "2 unspent" for "2"), so its column's rows
+-- read as the details panel's in another cell's tooltip (the readiness hover)
+local function DrawnCell(c, whole)
     if not (c.key and c:IsShown()) then return nil end
     local d = { key = c.key }
     if c.bar and c.bar:IsShown() then
@@ -253,7 +256,7 @@ local function DrawnCell(c)
         d.text = c.text:GetText() or ""
         d.color = PR.TextColor(d.text, c.text:GetTextColor())
     end
-    d.text = PR.PlainText(d.text)
+    d.text = PR.PlainText(whole and c.full or d.text)
     return d
 end
 local function Agree(self)
@@ -261,7 +264,7 @@ local function Agree(self)
     local col = self.col
     if not (kind and col) then return nil end
     local rows = {}
-    for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c) end
+    for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c, true) end
     -- one check per player and tooltip: every column's rows have their own
     local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip), full = self.full }
     if self == col.hd.phraseHover then
@@ -338,8 +341,10 @@ local function Outline(c)
 end
 
 ---------------------------------------------------------------------------
--- The small paper doll: the details panel's slots (its cells: icon, quality frame, the bar up the inner side, the level
--- a slot opens at), 22 px, around the 3D character or the class crest
+-- The small paper doll: the details panel's slots (its cells: icon, the item button's own frame, the quality colour as
+-- the character window draws it, dashes round an empty slot to fill, the bar up the inner side, the level a slot opens
+-- at), 22 px, around the 3D character or the details panel's class crest (Holger, 9 Dec 2026: the flat colour squares
+-- looked like neither the character window nor the details panel)
 ---------------------------------------------------------------------------
 local SLOT, SLOT_GAP, DOLL_W = 22, 2, 150
 local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
@@ -355,16 +360,36 @@ for i, slot in ipairs(DOLL_BOTTOM) do
                                      "bottom"
 end
 local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
+local CREST = 80                                   -- the class crest: the details panel's Class Trial ring, smaller
+local DASH, DASHES = 4, { 2, 9, 16 }               -- an empty slot to fill: three dashes on each side
 local function Slot(doll, slot)
     local c = Cell(PR.SlotName(slot) .. " slot", SLOT, SLOT)
     c:SetParent(doll)
     c:SetFrameLevel(doll:GetFrameLevel() + 3)
     c:SetPoint("TOPLEFT", doll, "TOPLEFT", SLOT_AT[slot][1], -SLOT_AT[slot][2])
-    c.edge = c:CreateTexture(nil, "BACKGROUND")
-    c.edge:SetAllPoints()
     c.icon = c:CreateTexture(nil, "ARTWORK")
-    c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
-    c.icon:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
+    c.icon:SetAllPoints()
+    c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1)   -- the item button's own frame (the details panel's, 64 for 37)
+    c.ring:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    c.ring:SetSize(math.floor(64 * SLOT / 37 + 0.5), math.floor(64 * SLOT / 37 + 0.5))
+    c.ring:SetPoint("CENTER", c, "CENTER", 0, -1)
+    c.quality = c:CreateTexture(nil, "OVERLAY")         -- the item's quality colour, as in the character window
+    c.quality:SetTexture("Interface\\Common\\WhiteIconFrame")
+    c.quality:SetAllPoints()
+    c.dashes = {}
+    for side = 1, 4 do
+        for _, at in ipairs(DASHES) do
+            local t = c:CreateTexture(nil, "OVERLAY")
+            if side <= 2 then
+                t:SetSize(DASH, 1)
+                t:SetPoint(side == 1 and "TOPLEFT" or "BOTTOMLEFT", c, side == 1 and "TOPLEFT" or "BOTTOMLEFT", at, 0)
+            else
+                t:SetSize(1, DASH)
+                t:SetPoint(side == 3 and "TOPLEFT" or "TOPRIGHT", c, side == 3 and "TOPLEFT" or "TOPRIGHT", 0, -at)
+            end
+            c.dashes[#c.dashes + 1] = t
+        end
+    end
     c.corner = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     c.corner:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
     c.track = c:CreateTexture(nil, "OVERLAY")
@@ -392,7 +417,7 @@ local function Doll(col)
     local d = CreateFrame("Frame", nil, col.frame)
     d:SetSize(DOLL_W, DOLL_H)
     d.crest = d:CreateTexture(nil, "ARTWORK")
-    d.crest:SetSize(64, 64)
+    d.crest:SetSize(CREST, CREST)
     d.crest:SetPoint("CENTER", d, "TOP", 0, -(8 * (SLOT + SLOT_GAP)) / 2)
     d.figure = CreateFrame("PlayerModel", nil, d)
     d.figure:SetSize(DOLL_W - 2 * (SLOT + 6), 8 * (SLOT + SLOT_GAP))
@@ -418,10 +443,11 @@ local function Who(col) return function() return (col.name or "a player") .. "'s
 local EQUIP_KEY = { "Durability", "Fit" }
 local EQUIP_ICON = { "Interface\\Icons\\Trade_BlackSmithing", "Interface\\Icons\\INV_Chest_Chain" }
 local QuestLine, ReleaseLine, OtherCell, ReleaseOther
-local SECTIONS = { "turnedIn", "ready", "open" }
+local LISTS = { "turnedIn", "ready", "open" }              -- the player's own quest lists (the questList row)
+local SECTIONS = { "turnedIn", "ready", "open", "noton" }  -- and the quests the party is on that the player isn't
 local function NewColumn()
-    local col = { rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {} },
-                  sections = {}, moved = {}, others = {}, drawnCells = {}, kc = {} }
+    local col = { rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {}, noton = {} },
+                  sections = {}, moved = {}, others = {}, drawnCells = {}, kc = {}, byQuest = {} }
     col.who = Who(col)
     -- every widget of a column on one frame, so the column comes and goes as one (its alpha)
     col.frame = CreateFrame("Frame", nil, f.cellLayer)
@@ -466,6 +492,9 @@ local function NewColumn()
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
     -- "None needed" for a player with neither (a class AllSet tracks no reagent for, or below its level)
     col.otherNone = WordCell(cf)
+    -- the pointed quest's stage for this player, on the Quests category's line (Holger's pick F, 9 Dec 2026)
+    col.stage = Text(cf, "GameFontHighlightSmall", CELL_W)
+    col.stage:SetAlpha(0)
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
     -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon before the bars
     col.equip = {}
@@ -481,7 +510,7 @@ local function NewColumn()
     col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
                        col.food[2], col.food[3], col.food[4] }
     col.status = {}            -- a quest section's "Checking..." or "None"
-    for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+    for _, sec in ipairs(SECTIONS) do
         col.status[sec] = WordCell(cf)
     end
     -- the quest lines, keyed by quest ID: a quest that changes section keeps its line
@@ -499,7 +528,7 @@ end
 
 -- A widget at x (the column's left edge as drawn) plus dx in a band
 -- dy: its top below the band's top; nil: centred on the band (every row's cells and keys, so the text sits in the middle
--- of its stripe whatever the tallest cell of the row is)
+-- of its row whatever the tallest cell of the row is)
 local function ApplyAt(c, band, x, dx, dy)
     c:ClearAllPoints()
     if dy then c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -dy)
@@ -528,7 +557,8 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.food[3], "potions", x, 14); ApplyAt(col.food[4], "potions", x, 98)
     ApplyAt(col.equip[1], "equip", x, 14); ApplyAt(col.equip[2], "equip", x, 98)
     ApplyAt(col.doll, "doll", x, 7, 2)
-    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, 4) end
+    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y) end
+    ApplyAt(col.stage, "quests", x, 0)
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14) end
     ApplyAt(col.otherNone, "others", x, 0)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
@@ -543,13 +573,14 @@ local function PlaceColumn(col, i)
     return true
 end
 
--- An Others cell: its text and icon
+-- An Others cell: a bar with its icon before it, as Food & Drinks (Holger, 9 Dec 2026: the rebirth seeds aligned
+-- like the ammo, the same component)
 OtherCell = function(col)
-    local c = TextCell("Others icon", 66, "GameFontHighlightSmall", "LEFT", col.frame)
+    local c = BarCell("Others bar", 62, col.frame)
     c.who, c.col = col.who, col
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(12, 12)
-    c.icon:SetPoint("TOPRIGHT", c, "TOPLEFT", -2, 1)
+    c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
     return c
 end
 ReleaseOther = function(c)
@@ -557,10 +588,22 @@ ReleaseOther = function(c)
     c.other, c.key, c.guid = nil, nil, nil
 end
 
--- A quest line of a column: the text, its hover, and the gold light of a quest that moved
+-- A quest line of a column: the text, the soft light while the pointer is on that quest anywhere (no tooltip: Holger,
+-- 9 Dec 2026, "drop the hover overlays"), and the gold light of a quest that moved
+local Point
+local NO_TIP = function() return false end
+local function PointEnter(self) if self.quest and not self.leaving then Point(self.quest) end end
+local function PointLeave(self) if f.pointed == self.quest then Point(nil) end end
 QuestLine = function(col)
     local q = TextCell("quest line", CELL_W, "GameFontHighlightSmall", "LEFT", col.frame)
     q.who, q.column = col.who, col
+    PR.Mouse(q, { enter = PointEnter, leave = PointLeave, tip = NO_TIP, does = "points",
+                  name = function(self) return (self.who and self.who() or "") .. "quest line" end })
+    q.pointLight = q:CreateTexture(nil, "BACKGROUND")
+    q.pointLight:SetColorTexture(1, 0.82, 0, 0.16)
+    q.pointLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 1)
+    q.pointLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, -1)
+    q.pointLight:Hide()
     q.glow = CreateFrame("Frame", nil, q, BackdropTemplateMixin and "BackdropTemplate" or nil)
     if q.glow.SetBackdrop then
         q.glow:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
@@ -575,7 +618,8 @@ end
 ReleaseLine = function(q)
     q:Hide()
     q.glow:Hide()
-    q.quest, q.lit, q.sec, q.leaving, q.drawY = nil, nil, nil, nil, nil
+    q.pointLight:Hide()
+    q.quest, q.lit, q.sec, q.leaving, q.drawY, q.fine = nil, nil, nil, nil, nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -602,7 +646,8 @@ local function Snapshot(col, guid)
     col.headModel = hm
     for k in pairs(hm) do hm[k] = nil end
     for k, v in pairs(m.head) do hm[k] = v end
-    hm.top, hm.barX, hm.barW = nil, nil, nil          -- the details panel's own places
+    hm.barX, hm.barW = nil, nil                       -- the details panel's own places
+    hm.top, hm.rowH = HEAD_TOP, col.rowH              -- the padding above the names; the party's tallest lines
     col.unit = m.unit
     col.figureUnit, col.figureGear = m.figureUnit, m.figureGear
     local state = PR.State(guid)
@@ -719,12 +764,34 @@ local function OthersIcon(guid, key)
     return it and it.icon or UNKNOWN_ICON
 end
 
--- The quest sections of one player: the last turned in (the latest first), then ready and open, each by level, then
--- title (as the Quest log's tooltip)
+-- The quest sections of one player (Holger, 9 Dec 2026: the details panel's quest overlay, its three lists, each by
+-- level, the turned in too): Recently turned in, Ready to turn in, Open; then Not on, the quests the party is on
+-- (PR.PartyQuests: at least two known players, more than half of them) that this player isn't. By level, then title
 local function ByLevel(a, b)
     if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
     if a.title ~= b.title then return a.title < b.title end
     return a.id < b.id
+end
+local party                    -- PR.PartyQuests for the columns shown, once per redraw (Redraw)
+-- A quest's title as a player who has it sees it (the game's quest log, game.questTitles)
+local function TitleOf(id, c)
+    for g in pairs(c.sections) do
+        local titles = PR.Get(g, "game.questTitles")
+        if titles and titles[id] then return titles[id] end
+    end
+    return "Quest " .. id
+end
+-- The quests a known player isn't on, as one text (a column is drawn again when it changes: another player's quest
+-- log moves this one's Not on list)
+local notOnIds = {}
+local function NotOnStamp(guid)
+    if not (party and party.known[guid]) then return "" end
+    for k = #notOnIds, 1, -1 do notOnIds[k] = nil end
+    for id, c in pairs(party.quests) do
+        if c.usual and not c.sections[guid] then notOnIds[#notOnIds + 1] = id end
+    end
+    table.sort(notOnIds)
+    return table.concat(notOnIds, ",")
 end
 local function QuestEntries(col, guid)
     local row = PR.Row(guid, "questList")
@@ -733,24 +800,34 @@ local function QuestEntries(col, guid)
         if not out then out = {}; col.quests[sec] = out end
         for k = #out, 1, -1 do out[k] = nil end
     end
+    local byQuest = col.byQuest
+    for id in pairs(byQuest) do byQuest[id] = nil end
     if not (type(row) == "table" and row.known) then
         return row and PR.NOT_GIVEN or (PR.ROW_STATUS[PR.RowStatus(guid, "questList")] or "Unknown")
     end
     local titles = PR.Get(guid, "game.questTitles")
     col.qpool = col.qpool or {}
     local n = 0
-    for _, sec in ipairs(SECTIONS) do
+    local function Entry(id, level, at, sec, title)
+        n = n + 1
+        local e = col.qpool[n]
+        if not e then e = {}; col.qpool[n] = e end
+        e.id, e.level, e.at, e.sec, e.title = id, level, at, sec, title
+        byQuest[id] = byQuest[id] or e
         local out = col.quests[sec]
-        for _, q in ipairs(row[sec]) do
-            n = n + 1
-            local e = col.qpool[n]
-            if not e then e = {}; col.qpool[n] = e end
-            e.id, e.level, e.at, e.sec = q.id, q.level, q.at, sec
-            e.title = titles and titles[q.id] or ("Quest " .. q.id)
-            out[#out + 1] = e
-        end
-        if sec ~= "turnedIn" then table.sort(out, ByLevel) end
+        out[#out + 1] = e
     end
+    for _, sec in ipairs(LISTS) do
+        for _, q in ipairs(row[sec]) do
+            Entry(q.id, q.level, q.at, sec, titles and titles[q.id] or ("Quest " .. q.id))
+        end
+    end
+    if party and party.known[guid] then
+        for id, c in pairs(party.quests) do
+            if c.usual and not c.sections[guid] then Entry(id, c.level, nil, "noton", TitleOf(id, c)) end
+        end
+    end
+    for _, sec in ipairs(SECTIONS) do table.sort(col.quests[sec], ByLevel) end
     return nil
 end
 
@@ -777,19 +854,6 @@ local function DrawColumn(col, now)
     for _, c in ipairs(col.head) do c.guid = guid end
     hdr.frame:Show()
     Need("head", hdr.Draw(col.headModel, f, Key(col, "head "), CELL_W))
-    -- the face only when the player changes (the game draws it), the class icon without a unit; greyed offline
-    if col.portraitFor ~= guid then
-        col.portraitFor = guid
-        if col.unit and PR.GameAPI.SetPortraitTexture then
-            hdr.portrait:SetTexCoord(0, 1, 0, 1)
-            PR.GameAPI.SetPortraitTexture(hdr.portrait, col.unit)
-        else
-            local tc = CLASS_ICON_TCOORDS and col.class and CLASS_ICON_TCOORDS[col.class]
-            hdr.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-            if tc then hdr.portrait:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
-        end
-    end
-    hdr.portrait:SetDesaturated(col.state == "offline")
 
     local content = not col.stateText
     local function Shown(c) if content then return true end; c:Hide(); return false end
@@ -819,7 +883,8 @@ local function DrawColumn(col, now)
             end
         end
     end
-    -- Others: the class reagent, pet food
+    -- Others: the class reagent, pet food, each a bar with its icon, as Food & Drinks; "not yet" (a reagent no spell
+    -- uses yet) where the bar would be
     local nOther = 0
     local others = col.others
     for k = #others, 1, -1 do others[k] = nil end
@@ -834,20 +899,16 @@ local function DrawColumn(col, now)
                 others[nOther] = c
                 c.dx = nOther == 1 and 14 or 98
                 ApplyAt(c, "others", col.drawX or col.x, c.dx)
-                local text = r.text == PR.NO_SPELL_TEXT and "not yet" or r.text
                 local tc = r.tcolor or (r.part and r.color) or (r.text == PR.NO_SPELL_TEXT and STATE_GREY) or WHITE
                 if r.part then tc = r.color == PR.GRADE_BAR.good and PR.GRADE_TEXT.good
                     or r.color == PR.GRADE_BAR.bad and PR.GRADE_TEXT.bad
                     or r.color == PR.GRADE_BAR.warn and PR.GRADE_TEXT.warn or WHITE end
-                local k = Key(col, key)
-                Say(c.text, k, text or "", PR.TextMotion(key, r.tip), tc)
+                local h = PaintBarCell(col, c, r, guid)
                 c.icon:SetTexture(OthersIcon(guid, key))
+                -- its hover is the Others tooltip (PR.OthersTooltip), not the row's short words
+                c.full, c.tip = nil, nil
                 c.guid, c.other, c.otherText, c.otherColor, c.key = guid, key, r.text, tc ~= WHITE and tc or nil, key
-                c:SetHeight(math.max(LINE_H, H(c.text)))        -- snap: the hover's height, not drawn
-                CenterWords(c, c.text, H(c.text))
-                Fade(c, k, Alpha(Green(tc)))
-                c:Show()
-                Need("others", H(c.text))
+                Need("others", h)
             end
         end
     end
@@ -878,11 +939,20 @@ local function DrawColumn(col, now)
             ch:Show()
             d.crest:Hide()
         else
+            -- the details panel's crest: the Class Trial ring when the game has it, else the class circle
             ch:Hide()
-            local tc = CLASS_ICON_TCOORDS and col.class and CLASS_ICON_TCOORDS[col.class]
-            d.crest:SetTexture(CIRCLES)
-            if tc then d.crest:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
-            d.crest:SetShown(tc ~= nil)
+            local class = col.class
+            local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
+            local tc = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
+            if ring and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ring) then
+                if d.crest.atlas ~= ring then d.crest:SetAtlas(ring); d.crest.atlas = ring end
+                d.crest:Show()
+            else
+                d.crest:SetTexture(CIRCLES); d.crest.atlas = nil
+                if tc then d.crest:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
+                d.crest:SetShown(tc ~= nil)
+            end
+            d.crest:SetDesaturated(col.state == "offline")
         end
         for slot, c in pairs(d.slots) do
             local s = col.cells[slot]
@@ -892,8 +962,12 @@ local function DrawColumn(col, now)
                 c.icon:SetDesaturated(s.empty and true or false)
                 c.icon:SetAlpha(s.empty and 0.35 or 1)             -- snap: an empty slot's icon, as the item changes
                 local b = s.border
-                if b then c.edge:SetColorTexture(b[1], b[2], b[3], s.dashed and 0.6 or 1)
-                else c.edge:SetColorTexture(0.25, 0.22, 0.18, 1) end
+                c.quality:SetShown(b ~= nil and not s.dashed)
+                if b then c.quality:SetVertexColor(b[1], b[2], b[3]) end
+                for _, t in ipairs(c.dashes) do
+                    if b then t:SetColorTexture(b[1], b[2], b[3]) end
+                    t:SetShown(s.dashed and true or false)
+                end
                 Say(c.corner, sk, s.text or "", "text")
                 local fill, fc = s.bar, s.barColor
                 c.track:SetShown(fill ~= nil)
@@ -944,19 +1018,19 @@ local function DrawColumn(col, now)
             local q = lines:Use(e.id)
             drawn[k] = q
             local qk = q.motionKey
-            -- a quest that comes while the panel shows the column fades in (its first alpha 0; the chains' dimming
+            -- a quest that comes while the panel shows the column fades in (its first alpha 0; the quests' dimming
             -- below gives it its target); one that turns round goes on from what it shows
             if not first and Motion.Target(f, qk, "alpha") == nil then Motion.To(f, qk, "alpha", 0, "enter", ApplyAlpha, q) end
             q.leaving = nil
+            -- turned in white, the others in their difficulty's colour (the details panel's), Not on too (Holger,
+            -- 9 Dec 2026: "follow the other quests coloring")
             local c = e.sec == "turnedIn" and WHITE
                 or PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
             Say(q.text, qk, LineText(e), "text", c)
-            q.guid, q.quest, q.questLevel, q.questColor, q.sec = guid, e.id, e.level, c, sec
-            q.textW = math.min(q.text:GetStringWidth() or 0, CELL_W)
+            q.guid, q.quest, q.sec = guid, e.id, sec
             local h = math.max(LINE_H, H(q.text))
             q:SetHeight(h)                                          -- snap: the hover's height, not drawn
-            q.dy = y + 4                                            -- its place in its section (Layout: the band's)
-            q.mid = math.min(h, LINE_H) / 2
+            q.dy = y + QUEST_Y                                      -- its place in its section (Layout: the band's)
             q:Show()
             -- a quest that moved to another section while the panel was open: lit
             if not first and sections[e.id] and sections[e.id] ~= sec then moved[e.id] = now end
@@ -972,7 +1046,7 @@ local function DrawColumn(col, now)
         end
         Word(status, Key(col, sec .. " status"), word, wc, fine)
         if word then y = H(status.text) end
-        Need(sec, y + 6)
+        Need(sec, y + QUEST_Y)
     end
     lines:End()
     -- a quest that went: fades out where it was, takes no mouse, and is released when its time is up (List:Step)
@@ -984,6 +1058,7 @@ local function DrawColumn(col, now)
         end
     end
     for id in pairs(sections) do sections[id] = nil end
+    col.notOnStamp = content and NotOnStamp(guid) or ""
     if content and not why then
         for _, sec in ipairs(SECTIONS) do
             for _, e in ipairs(col.quests[sec]) do sections[e.id] = sections[e.id] or sec end
@@ -997,19 +1072,19 @@ local function DrawColumn(col, now)
 end
 
 ---------------------------------------------------------------------------
--- Placing the bands, the chains, the dimming of quests
+-- Placing the bands, the headers' lines across the columns, the dimming and the pointing of quests
 ---------------------------------------------------------------------------
 local nCols, nPlaced = 0, 0    -- the columns shown; and placed, with those that leave
 local bandTop = {}             -- each band's top, where it goes
--- A band at its top as drawn (every cell in it follows), its stripe as tall as drawn
+local guids = {}               -- the players shown, in column order
+-- A band at its top and its height as drawn (every cell in it follows)
 local function ApplyBandY(b, y) b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y) end
-local function ApplyBandH(b, h) b.frame:SetHeight(h); if b.stripeTex then b.stripeTex:SetHeight(h) end end
--- The window as wide and as tall as drawn: the body, the stripes and the categories' lines with it
+local function ApplyBandH(b, h) b.frame:SetHeight(h) end
+-- The window as wide and as tall as drawn: the body and the categories' lines with it
 local function ApplyWidth(_, w)
     f.body:SetWidth(w)
     f:SetWidth(w + 2 * PAD)
     for _, b in ipairs(BANDS) do
-        if b.stripeTex then b.stripeTex:SetWidth(w) end
         if b.line then b.line:SetWidth(math.max(10, w - KEY_X - (b.label:GetStringWidth() or 0) - 8)) end
     end
 end
@@ -1017,8 +1092,8 @@ local function ApplyHeight(_, h)
     f.body:SetHeight(h)
     f:SetHeight(TOP + h + PAD)
 end
--- The template's darker inset from below the header to the window's foot (the details panel does the same,
--- TreePanel.lua), and the "Dim what's fine" box in the middle of the bright ground above it
+-- The template's darker inset from the experience bars' lowest pixel to the window's foot (the details panel does the
+-- same, TreePanel.lua), and the "Highlight problems" box in the middle of the bright ground above it
 local function ApplyInset(_, top)
     if f.window and f.Inset then
         f.Inset:ClearAllPoints()
@@ -1029,6 +1104,37 @@ local function ApplyInset(_, top)
     f.dim:ClearAllPoints()
     f.dim:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -math.floor((TITLE_H + top - CHECK) / 2 + 0.5))
 end
+
+-- The headers' lines on one line across the columns (Holger, 9 Dec 2026: "align ... so that text wrap still makes for
+-- proper alignment"): each line (the name, level and class, the zone, the phrase) as tall as the party's tallest of it
+-- (Header.lua's rowH), so the level, the zone, the phrase and the experience bar line up however a name or a zone
+-- wraps. A header is drawn again only when the party's tallest lines changed.
+local LINES = { "name", "level", "zone", "phrase" }
+local tallest = { name = 0, level = 0, zone = 0, phrase = 0 }
+local function AlignHeads()
+    for _, line in ipairs(LINES) do tallest[line] = 0 end
+    for i = 1, nCols do
+        local lh = columns[i].hd.lineH
+        for _, line in ipairs(LINES) do
+            if (lh[line] or 0) > tallest[line] then tallest[line] = lh[line] end
+        end
+    end
+    for i = 1, nCols do
+        local col = columns[i]
+        local r = col.rowH
+        if not r then r = {}; col.rowH = r end
+        local same = true
+        for _, line in ipairs(LINES) do
+            if r[line] ~= tallest[line] then same = false; r[line] = tallest[line] end
+        end
+        if not same and col.headModel then
+            col.headModel.rowH = r
+            col.need = col.need or {}
+            col.need.head = col.hd.Draw(col.headModel, f, Key(col, "head "), CELL_W)
+        end
+    end
+end
+
 local function Layout()
     local y = 0
     for _, b in ipairs(BANDS) do
@@ -1039,7 +1145,7 @@ local function Layout()
         end
         if b.key then h = math.max(h + 7, H(b.label) + 12)
         elseif b.cat then h = H(b.label) + 16
-        elseif b.head then h = math.max(h, 1) + 2 end
+        elseif b.head then h = math.max(h, 1) end
         bandTop[b.id] = y
         Motion.To(f, b.motionKey, "y", y, "layout", ApplyBandY, b)
         b.height = h
@@ -1049,7 +1155,7 @@ local function Layout()
     local w, h = COL0 + nPlaced * COL_W, y
     Motion.To(f, "window", "w", w, "layout", ApplyWidth)
     Motion.To(f, "window", "h", h, "layout", ApplyHeight)
-    Motion.To(f, "window", "inset", TOP + BAND.head.height + HEAD_BELOW, "layout", ApplyInset)
+    Motion.To(f, "window", "inset", TOP + BAND.head.height, "layout", ApplyInset)
     f.height = TOP + h + PAD
     -- the quest lines in their bands: a line whose band or place changed flies there
     for i = 1, nCols do
@@ -1061,85 +1167,57 @@ local function Layout()
     end
 end
 
--- The chains: from a quest's line in one column to the same quest in the next column that has it, curved; dotted where
--- it passes behind a column that doesn't; in the colour of the quest on the left; dimmed when fine. Drawn from where
--- the lines are drawn, on every frame while anything moves.
-local linePool, usedLines = {}, 0
-local function Segment(x1, y1, x2, y2, c, a)
-    usedLines = usedLines + 1
-    local l = linePool[usedLines]
-    if not l then l = f.chains:CreateLine(nil, "ARTWORK"); linePool[usedLines] = l end
-    l:SetThickness(1)
-    l:SetColorTexture(c[1], c[2], c[3], a)
-    l:SetStartPoint("TOPLEFT", f.body, x1, -y1)
-    l:SetEndPoint("TOPLEFT", f.body, x2, -y2)
-    l:Show()
-end
-local function Curve(x1, y1, x2, y2, c, a, dotted)
-    local n = dotted and 16 or 8
-    local px, py = x1, y1
-    for k = 1, n do
-        local t = k / n
-        local s = t * t * (3 - 2 * t)
-        local x, y = x1 + (x2 - x1) * t, y1 + (y2 - y1) * s
-        if not dotted or k % 2 == 1 then Segment(px, py, x, y, c, a) end
-        px, py = x, y
+-- The quests' dimming (the rules', PR.PartyQuests: a quest every known player has in the same section is fine) and the
+-- pointed quest (Holger's pick F, 9 Dec 2026): pointing at a quest lights it in every column, at full brightness, and
+-- says on the Quests category's line, for every player, where they are with it: "Turned in 4 min ago", "Ready to turn
+-- in", "Open", "Not on it", or why their list isn't known ("Offline for 12 min", "Checking...")
+local function QuestAlphas()
+    local pointed = f.pointed
+    for i = 1, nCols do
+        for _, sec in ipairs(SECTIONS) do
+            for _, q in ipairs(columns[i].lines[sec]) do
+                if q.quest then
+                    local c = party and party.quests[q.quest]
+                    q.fine = c and c.fine or false
+                    Fade(q, q.motionKey, pointed == q.quest and 1 or Alpha(q.fine))
+                    if pointed ~= nil and pointed == q.quest then q.pointLight:Show() else q.pointLight:Hide() end
+                end
+            end
+        end
     end
 end
-local where = {}             -- [quest ID] = { [column] = its line } while the chains are drawn
-local guids = {}
-local function Where()
-    for id in pairs(where) do for k in pairs(where[id]) do where[id][k] = nil end end
+local function StageOf(col, id)
+    if col.stateText then return col.stateText, STATE_GREY end
+    local row = PR.Row(col.guid, "questList")
+    if not (type(row) == "table" and row.known) then
+        return row and PR.NOT_GIVEN or (PR.ROW_STATUS[PR.RowStatus(col.guid, "questList")] or "Unknown"), STATE_GREY
+    end
+    local e = col.byQuest[id]
+    if not e or e.sec == "noton" then return NOT_ON, WHITE end
+    if e.sec == "turnedIn" then return "Turned in " .. PR.QuestAgo(e.at), GOLD end
+    if e.sec == "ready" then return "Ready to turn in", PR.GRADE_TEXT.good end
+    return "Open", WHITE
+end
+local function Stages()
+    local pointed = f.pointed
+    local line = BAND.quests.line
+    Fade(line, "quests line", pointed and 0 or 1)
     for i = 1, nCols do
         local col = columns[i]
-        if col.content then
-            for _, sec in ipairs(SECTIONS) do
-                for _, q in ipairs(col.lines[sec]) do
-                    if q:IsShown() and q.quest then
-                        local w = where[q.quest]
-                        if not w then w = {}; where[q.quest] = w end
-                        w[i] = q
-                    end
-                end
-            end
+        local k = Key(col, "stage")
+        if pointed then
+            local text, c = StageOf(col, pointed)
+            Say(col.stage, k, text, "snap", c)
         end
+        Fade(col.stage, k, pointed and 1 or 0)
     end
 end
--- Which chains are fine (the rules', PR.QuestChains): each line's dimming goes there
-local function ChainsFine()
-    Where()
-    local chains = PR.QuestChains(guids)
-    for id, w in pairs(where) do
-        local c = chains.quests[id]
-        local fine = c and c.fine or false
-        for i = 1, nCols do
-            local q = w[i]
-            if q then
-                q.fine = fine
-                Fade(q, q.motionKey, Alpha(fine))
-            end
-        end
-    end
-end
-local function DrawChains()
-    usedLines = 0
-    Where()
-    for _, w in pairs(where) do
-        local prev, prevI
-        for i = 1, nCols do
-            local q = w[i]
-            if q then
-                if prev then
-                    local x1 = (columns[prevI].drawX or 0) + prev.textW + 3
-                    local x2 = (columns[i].drawX or 0) - 3
-                    Curve(x1, (prev.drawY or 0) + prev.mid, x2, (q.drawY or 0) + q.mid, prev.questColor or WHITE,
-                          q.fine and dimOn and 0.25 or 0.8, i - prevI > 1)
-                end
-                prev, prevI = q, i
-            end
-        end
-    end
-    for k = usedLines + 1, #linePool do linePool[k]:Hide() end
+-- The pointer on a quest line (id), or off it (nil)
+Point = function(id)
+    if f.pointed == id then return end
+    f.pointed = id
+    QuestAlphas()
+    Stages()
 end
 
 ---------------------------------------------------------------------------
@@ -1190,7 +1268,8 @@ end
 local function ReleaseColumn(col)
     for _, c in ipairs(col.head) do c:Hide() end
     col.hd.frame:Hide()
-    col.portraitFor = nil
+    col.stage:SetAlpha(0)                          -- snap: a released column says no stage
+    col.rowH = nil
     for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.doll }) do
         c:Hide()
     end
@@ -1198,6 +1277,7 @@ local function ReleaseColumn(col)
     for _, c in ipairs(col.equip) do c:Hide() end
     for _, t in ipairs(col.seps) do t:Hide() end
     col.questLines:Clear()
+    col.notOnStamp = nil
     col.otherList:Clear()
     for _, sec in ipairs(SECTIONS) do
         for k = #col.lines[sec], 1, -1 do col.lines[sec][k] = nil end
@@ -1260,10 +1340,13 @@ local function Redraw(force)
         if PlaceColumn(col, i) then moved = true end
         if not col.leaving then col.at = i end
     end
+    -- the party's quests first: a column's Not on list follows the others' quest logs
+    party = PR.PartyQuests(guids)
     for i, col in ipairs(columns) do
         local guid = guids[i]
         local s = ColumnStamp(guid)
-        if force or col.guid ~= guid or col.stamp ~= s then
+        if force or col.guid ~= guid or col.stamp ~= s
+           or (col.content and col.notOnStamp ~= NotOnStamp(guid)) then
             Snapshot(col, guid)
             DrawColumn(col, now)
             col.stamp = s
@@ -1279,9 +1362,12 @@ local function Redraw(force)
         if dp and dp:IsShown() and dp.guid then PR.DetailsPanelModel(dp.guid) end
     end
     if changed or moved or before ~= nPlaced then
+        AlignHeads()
         Layout()
-        ChainsFine()
-        DrawChains()
+        -- the pointed quest's line may have gone: the pointer is on nothing then
+        if f.pointed and not (party.quests[f.pointed]) then f.pointed = nil end
+        QuestAlphas()
+        Stages()
         f.redraws = f.redraws + 1
     end
 end
@@ -1373,17 +1459,15 @@ function f.Refresh()
 end
 PR.RefreshPartyPanel = f.Tick
 
-local acc, chainsMoved = 0, false
+local acc = 0
 f:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + (elapsed or 0)
     if acc >= 0.5 then acc = 0; f.Tick()
     elseif f.lighting then Lights() end            -- a moved quest's light fades between the ticks
-    -- the chains follow the lines on every frame while anything moves, and once more when it has landed
-    if not PR.MotionIdle() then DrawChains(); chainsMoved = true
-    elseif chainsMoved then DrawChains(); chainsMoved = false end
 end)
 
--- "Dim what's fine": a box with a check mark, its label beside it, top left (Holger, 9 Dec 2026: on by default)
+-- "Highlight problems" (Holger, 9 Dec 2026, renamed from "Dim what's fine"; the setting is still dimFine): a box with
+-- a check mark, its label beside it, top left, on by default; on, what's fine is drawn at 30%
 do
     local b = CreateFrame("Button", nil, f.cellLayer, BackdropTemplateMixin and "BackdropTemplate" or nil)
     b:SetSize(CHECK, CHECK)
@@ -1405,7 +1489,7 @@ do
     b.label = Text(b, "GameFontNormalSmall", KEY_W - 24)
     b.label:SetPoint("LEFT", b, "RIGHT", 4, 0)
     b.label:SetJustifyV("MIDDLE")
-    b.label:SetText("Dim what's fine")
+    b.label:SetText("Highlight problems")
     function b.Paint()
         local on = PR.Setting("dimFine") and true or false
         for _, l in ipairs(b.check) do l:SetShown(on) end
@@ -1417,48 +1501,8 @@ do
                   end,
                   does = "toggle", tip = function() return false end,
                   state = function() return PR.Setting("dimFine") and true or false end,
-                  name = function() return "Dim what's fine" end })
+                  name = function() return "Highlight problems" end })
     f.dim = b
-end
-
--- The quest line's tooltip (Holger's pick A, 9 Dec 2026, round 15): "[15] Elmore's Task" in its colour, then every player
--- in column order with their state for that quest: "Turned in 4 min ago", "Ready to turn in", "Open", "Not in quest
--- log"; a player whose list isn't known says why ("No AllSet", "Offline for 12 min", "Checking...")
-function PR.PartyQuestTooltip(id, level, color)
-    local T = GameTooltip
-    local title
-    for i = 1, nCols do
-        local titles = PR.Get(columns[i].guid, "game.questTitles")
-        title = title or (titles and titles[id])
-    end
-    local c = color or WHITE
-    T:SetText((level and ("[" .. level .. "] ") or "") .. (title or ("Quest " .. id)), c[1], c[2], c[3])
-    for i = 1, nCols do
-        local col = columns[i]
-        local guid = col.guid
-        local state
-        if col.stateText then state = col.stateText
-        else
-            local row = PR.Row(guid, "questList")
-            if not (type(row) == "table" and row.known) then
-                state = row and PR.NOT_GIVEN or (PR.ROW_STATUS[PR.RowStatus(guid, "questList")] or "Unknown")
-            else
-                state = "Not in quest log"
-                for _, q in ipairs(row.turnedIn) do
-                    if q.id == id then state = "Turned in " .. PR.QuestAgo(q.at); break end
-                end
-                if state == "Not in quest log" then
-                    for _, q in ipairs(row.ready) do if q.id == id then state = "Ready to turn in"; break end end
-                end
-                if state == "Not in quest log" then
-                    for _, q in ipairs(row.open) do if q.id == id then state = "Open"; break end end
-                end
-            end
-        end
-        local grey = state == "Not in quest log" or col.stateText ~= nil
-        local v = grey and 0.62 or 1
-        T:AddDoubleLine(col.name or "Unknown", state, 1, 1, 1, v, v, v)
-    end
 end
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
