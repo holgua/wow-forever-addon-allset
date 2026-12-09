@@ -54,6 +54,8 @@ read_globals = {
 
 -- Written by scripts/release_notes.py from CHANGELOG.md: one changelog line per Lua line
 files["Changelog.lua"] = { max_line_length = false }
+-- Written by scripts/simulated_party.py, never by hand: a row is one string, as long as AllSet sends it
+files["AllSet-Tests/SimulatedParty.lua"] = { max_line_length = false }
 
 -- AllSet-Tests, the self test's add-on for testers (its own folder, 8 Dec 2026): its saved run and its command
 files["AllSet-Tests/"] = { globals = { "AllSetTests", "SLASH_ALLSETTESTS1" } }
