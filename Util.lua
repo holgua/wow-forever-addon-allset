@@ -1,8 +1,8 @@
 -- Layer: shared
 -- AllSet: the add-on's table and the helpers every layer uses: the version, secret values, base 36, shares, work
--- that waits, chat output (the commands' answers); the session's facts (who you are, whether you typed /allset, whether you checked); and the
--- calls up the layers (PR.Call, PR.Handle). Loaded first. Moved here from Core.lua and Comm.lua (layers review F2,
--- 7 Dec 2026).
+-- that waits, chat output (the commands' answers); the session's facts (who you are, whether you typed /allset,
+-- whether you checked); and the calls up the layers (PR.Call, PR.Handle). Loaded first. Moved here from Core.lua
+-- and Comm.lua (layers review F2, 7 Dec 2026).
 local ADDON, ns = ...
 local PR = {}
 ns.PR = PR
