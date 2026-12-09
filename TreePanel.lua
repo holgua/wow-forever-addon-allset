@@ -1536,7 +1536,7 @@ function PR.NewTreePanel(o)
 end
 
 -- A picture laid over empty lines at the bottom of GameTooltip (review PR 4, 5 Dec 2026: written once for the item
--- scale, the bars' scales, the Condition strip and the Shift charts, which each had their own copy). w: its width.
+-- scale, the bars' scales, the Condition strip, which each had their own copy). w: its width.
 -- It draws with lines, font strings, textures and framed icons it keeps and reuses (f.Line, f.Text, f.Rect, f.Icon;
 -- f.Reset hides them all before a new drawing), then f.Place(height, lines) makes the room: that many empty lines
 -- (by default one per 12 px), the tooltip at least w wide, the picture anchored 10 px in and 8 px up from its bottom
