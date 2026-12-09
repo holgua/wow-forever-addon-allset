@@ -63,6 +63,14 @@ check(all(_g.ITEM_DB[i] is not None or _g.GEAR_DB[i] is not None for i in _ids["
       and all(_g.QUEST_TITLES[i] is not None for i in _ids["quests"]) and all(_g.MAP_NAMES[i] for i in _ids["maps"]),
       "simulated party: kept or not, the fake client then names every item, spell, quest and map the self test asks for")
 
+# Only spells and quests WoW Forever names (Holger's run on 265-alpha: the game named none of the talents 12300, 12303,
+# 19386, 19559 and 19575); the arrows of the talent trees point at talents of the same list
+check(not set(_ids["spells"]) & {12300, 12303, 19386, 19559, 19575} and 386 in _ids["quests"]
+      and all(0 < t <= len(nodes) for nodes in (sp.WARRIOR_NODES, sp.DRUID_NODES, sp.HUNTER_NODES)
+              for n in nodes for t in (n[6] if len(n) > 6 else [])),
+      "simulated party: no talent the game doesn't know, Aldric's What Comes Around... (a title with its own ellipsis), "
+      "every arrow on a talent of its tree")
+
 # The file: Lua that sets Tests.SIMULATED_PARTY, the four with their facts, rows for the three with AllSet, changes in
 # time order within one cycle
 with open(sp.OUT, encoding="utf-8") as _f:

@@ -159,6 +159,7 @@ local function CheckFrame(name, frame, report)
     local texts, bars, atlases, frames = {}, {}, {}, {}
     local textFaults, cut, barFaults, colourFaults, atlasFaults, overlaps = {}, {}, {}, {}, {}, {}
     local canCut = false
+    local names = Tests.GameNames()     -- a quest's title as the game gave it keeps its "...": "[25] What Comes Around..."
     Walk(frame, function(f)
         if f.IsObjectType and f:IsObjectType("StatusBar") then bars[#bars + 1] = f end
         frames[#frames + 1] = f
@@ -168,7 +169,7 @@ local function CheckFrame(name, frame, report)
             if t and not Secret(t) and t ~= "" then
                 texts[#texts + 1] = r
                 -- prose (a changelog paragraph) may quote "-0%" or "nil" on purpose: only cut short counts there
-                local fault = not r.prose and Tests.TextFault(t)
+                local fault = not r.prose and Tests.TextFault(t, names)
                 if fault then textFaults[#textFaults + 1] = ("%s in \"%s\""):format(fault, Plain(t)) end
                 if r.IsTruncated then
                     canCut = true
@@ -239,10 +240,12 @@ local function CheckFrame(name, frame, report)
     local tr = {}
     for _, t in ipairs(texts) do
         local r = Rect(t)
-        -- the game's list clips what is scrolled out of it: only the part inside every clipping parent is drawn
+        -- the game's list clips what is scrolled out of it: only the part inside every clipping parent is drawn (the
+        -- game asks DoesClipChildren; a GetClipsChildren it doesn't have left the changelog's scrolled-out lines
+        -- unclipped, "AllSet Changelog" over "A details panel for every player.", Holger's run on 265-alpha)
         local p = t.GetParent and t:GetParent()
         while r and p do
-            if p.GetClipsChildren and p:GetClipsChildren() then
+            if p.DoesClipChildren and p:DoesClipChildren() then
                 local rp = Rect(p)
                 if rp then
                     r = { math.max(r[1], rp[1]), math.max(r[2], rp[2]), math.min(r[3], rp[3]), math.min(r[4], rp[4]) }
@@ -1160,12 +1163,22 @@ Step({ name = "Party panel",
         Report(bare == nil, bare and ("Party panel: nothing beside " .. bare)
                or "Party panel: every quest section and Others says something in each column")
         -- a long name stays inside its column (Holger, 9 Dec 2026: Maelwyn Silverbrook-Featherstone ran into the next
-        -- column's portrait): the widest line the game draws is no wider than the width the name has
+        -- column's portrait): the game wraps a name between its words and at its line breaks, so only a word wider than
+        -- the name's width runs past it, unless the name may break inside a word. Each word measured alone in the name's
+        -- font: the game's GetStringWidth strings a wrapped text's lines end to end (Holger's run on 265-alpha: it called
+        -- "Maelwyn Silverbrook-" and "Featherstone", each inside, too wide)
         local over
         for _, col in ipairs(f.columns) do
             if col.guid and col.hd.name:IsShown() then
                 local name = col.hd.name
-                if (name:GetStringWidth() or 0) > (name:GetWidth() or 0) + 1 then over = name:GetText() end
+                local width = (name:GetWidth() or 0) + 1
+                if not (name.CanNonSpaceWrap and name:CanNonSpaceWrap()) then
+                    for word in Plain(name:GetText() or ""):gmatch("%S+") do
+                        if Tests.TextWidth(name, word) > width then
+                            over = Plain(name:GetText()):gsub("%-\n", "-"):gsub("\n", " ")
+                        end
+                    end
+                end
             end
         end
         Report(over == nil, over and ("Party panel: the name " .. over .. " runs past its column")

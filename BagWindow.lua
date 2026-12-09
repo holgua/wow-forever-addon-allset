@@ -120,13 +120,13 @@ local function Head(i)
 end
 
 -- The game's item tooltip for the item in a slot: with its random suffix when it has one
-local function SlotEnter(self)
-    if not (self.itemID and GameTooltip) then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+local function SlotFill(self)
     if self.suffix then GameTooltip:SetHyperlink(("item:%d:0:0:0:0:0:%d"):format(self.itemID, self.suffix))
     else GameTooltip:SetItemByID(self.itemID) end
-    GameTooltip:Show()
-    PR.FitTooltip()
+end
+local function SlotEnter(self)
+    if not (self.itemID and GameTooltip) then return end
+    PR.TooltipBeside(self, SlotFill)        -- left of the slot where the screen has no room right of it
 end
 local function SlotLeave() if GameTooltip then GameTooltip:Hide() end end
 local function Slot(i)

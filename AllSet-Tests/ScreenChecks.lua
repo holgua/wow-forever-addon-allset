@@ -48,6 +48,19 @@ function Tests.TextFault(t, names)
     if u:find("%.%.%.") or u:find("\226\128\166") then return "an ellipsis" end
 end
 
+-- How wide text is on one line in a font string's font, in its units: a hidden text of the self test's own measures it
+local measure
+function Tests.TextWidth(fs, text)
+    if not measure then
+        measure = UIParent:CreateFontString(nil, "BACKGROUND")
+        measure:Hide()
+    end
+    local file, size, flags = fs:GetFont()
+    if file then measure:SetFont(file, size, flags) end
+    measure:SetText(text)
+    return measure.GetUnboundedStringWidth and measure:GetUnboundedStringWidth() or measure:GetStringWidth() or 0
+end
+
 -- Whether a text (or a bar) sits in the middle of the row it is on, or nil: its bottom and top and the row's, in screen
 -- pixels (Places.ScreenRect); more than 1 px off is a fault, says which way
 -- (Holger, 9 Dec 2026: "System" sat too high on its stripe in the party panel).

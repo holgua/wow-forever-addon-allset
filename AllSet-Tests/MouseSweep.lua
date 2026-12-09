@@ -86,8 +86,9 @@ local function TooltipTexts()
     return out
 end
 
--- The names the game gave that the cache holds (quest titles), AllSet's texts show them as they are
-local function GameNames()
+-- The names the game gave that the cache holds (quest titles), AllSet's texts show them as they are; the self test's
+-- screen checks (SelfTest.lua) pass them to Tests.TextFault too
+function Tests.GameNames()
     local names = {}
     for guid in Players.EachPlayer() do
         local titles = Players.Get(guid, "game.questTitles")
@@ -167,7 +168,7 @@ function Tests.MouseSweep(root, opts)
                             res.tips = res.tips + 1
                             local texts = TooltipTexts()
                             if #texts == 0 then Fault(("%s: an empty tooltip"):format(name)) end
-                            local names = GameNames()
+                            local names = Tests.GameNames()
                             for _, t in ipairs(texts) do
                                 local bad = Tests.TextFault(t, names)
                                 if bad then Fault(("%s's tooltip: %s in \"%s\""):format(name, bad, Text.PlainText(t))) end

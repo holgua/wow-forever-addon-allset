@@ -135,7 +135,9 @@ function SHARED.GetName(self) return GLOBAL_NAMES[self] end
 function SHARED.GetObjectType(self) return self.kind end
 function SHARED.SetClampedToScreen(self, v) if RECORD then self.clamped = v end end
 function SHARED.SetClipsChildren(self, v) self.clips = v and true or false end
-function SHARED.GetClipsChildren(self) return self.clips end
+-- the game's getter is DoesClipChildren; it has no GetClipsChildren (the self test asked for that one, so the game's
+-- list never clipped in its checks: Holger's run on 265-alpha)
+function SHARED.DoesClipChildren(self) return self.clips end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
 function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end
 function SHARED.SetFontObject(self, font) if RECORD then self.fontObject = font end end
@@ -295,6 +297,7 @@ local function Obj(kind, parent)
         self.tcL, self.tcR, self.tcT, self.tcB = l, r, t, b
     end
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
+    function o:CanNonSpaceWrap() return rawget(self, "nonSpaceWrap") and true or false end
     function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
     function o:SetValue(v) self.value = v end
     function o:SetStatusBarColor(r, g, b) self.r, self.g, self.b = r, g, b end

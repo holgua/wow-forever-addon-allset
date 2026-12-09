@@ -49,7 +49,8 @@ QUEST_TITLES = {65: "The Defias Brotherhood", 132: "The Defias Brotherhood", 135
                 38: "Westfall Stew", 12: "The People's Militia", 102: "Patrolling Westfall",
                 151: "Poor Old Blanchy", 36: "Westfall Stew", 176: "Wanted: \"Hogger\"", 88: "Princess Must Die!",
                 60: "Kobold Candles", 47: "Gold Dust Exchange", 106: "Young Lovers", 111: "Speak with Gramma",
-                5545: "A Bundle of Trouble", 83: "Red Linen Goods", 147: "The Collector", 4182: "Dragonkin Menace"}
+                5545: "A Bundle of Trouble", 83: "Red Linen Goods", 147: "The Collector", 4182: "Dragonkin Menace",
+                386: "What Comes Around..."}
 
 # What the fake client knows of the party's items (every client: the viewer names them, the owners read them).
 # GEAR_DB[id] = { equip location, required level }; ITEM_DB[id] = { class, subclass, required level, "Use:" line }
@@ -133,17 +134,20 @@ function PawnIsItemAnUpgrade(item)
 end
 """
 
-# The talent trees (tab group ID, name, icon) and talents (tab, tier, column, max ranks, rank, spell ID, arrows)
+# The talent trees (tab group ID, name, icon) and talents (tab, tier, column, max ranks, rank, spell ID, arrows: the
+# index in the list, from 1, of the talent an arrow points to). Only talents whose spell WoW Forever knows: its own trees
+# differ from these, and Iron Will (12300), Defiance (12303), Wyvern Sting (19386), 19559 and 19575 have no spell there
+# (Holger's run on 265-alpha: the game named none of them, so their tooltips said nothing)
 WARRIOR_TABS = [(11750, "Arms", 132355), (11757, "Fury", 132347), (11770, "Protection", 134952)]
 WARRIOR_NODES = [
     (1, 0, 0, 3, 0, 12282), (1, 0, 1, 5, 0, 16462), (1, 0, 2, 3, 0, 12286), (1, 1, 0, 2, 0, 12285),
-    (1, 1, 1, 5, 0, 12300), (1, 1, 2, 3, 0, 12295), (1, 2, 0, 2, 0, 12290), (1, 2, 1, 1, 0, 12296),
+    (1, 1, 2, 3, 0, 12295), (1, 2, 0, 2, 0, 12290), (1, 2, 1, 1, 0, 12296),
     (1, 2, 2, 2, 0, 12834), (1, 3, 1, 5, 0, 12163), (1, 4, 1, 1, 0, 12292), (1, 6, 1, 1, 0, 12294),
     (2, 0, 1, 5, 0, 12321), (2, 0, 2, 5, 0, 12320), (2, 1, 0, 5, 0, 12324), (2, 1, 1, 3, 0, 12318),
     (2, 1, 2, 5, 0, 12317), (2, 2, 0, 1, 0, 12862), (2, 2, 2, 5, 0, 12322), (2, 3, 1, 5, 0, 12319),
     (2, 4, 1, 1, 0, 12328), (2, 6, 1, 1, 0, 23881),
     (3, 0, 0, 5, 5, 12297), (3, 0, 1, 5, 5, 12301), (3, 1, 0, 3, 1, 12298), (3, 1, 1, 2, 0, 12299),
-    (3, 1, 2, 5, 0, 12302), (3, 2, 0, 2, 0, 12303, [8]), (3, 3, 0, 3, 0, 12308), (3, 3, 2, 3, 0, 12312),
+    (3, 1, 2, 5, 0, 12302), (3, 3, 0, 3, 0, 12308), (3, 3, 2, 3, 0, 12312),
     (3, 4, 1, 1, 0, 12809), (3, 6, 1, 1, 0, 23922)]
 DRUID_TABS = [(11790, "Balance", 136096), (11791, "Feral Combat", 132276), (11792, "Restoration", 136041)]
 DRUID_NODES = [
@@ -159,14 +163,14 @@ DRUID_NODES = [
 HUNTER_TABS = [(11780, "Beast Mastery", 132164), (11781, "Marksmanship", 132222), (11782, "Survival", 132215)]
 HUNTER_NODES = [
     (1, 0, 1, 5, 0, 19552), (1, 0, 2, 5, 0, 19583), (1, 1, 0, 2, 0, 19557), (1, 1, 1, 3, 0, 19549),
-    (1, 1, 2, 2, 0, 19609), (1, 2, 0, 2, 0, 19575), (1, 2, 1, 2, 0, 19559), (1, 2, 2, 1, 0, 19596),
+    (1, 1, 2, 2, 0, 19609), (1, 2, 2, 1, 0, 19596),
     (1, 3, 1, 5, 0, 19616), (1, 4, 1, 1, 0, 19577), (1, 5, 2, 5, 0, 19621), (1, 6, 1, 1, 0, 19574),
     (2, 0, 1, 5, 0, 19407), (2, 0, 2, 5, 5, 19416), (2, 1, 1, 5, 5, 19421), (2, 1, 2, 5, 5, 19426),
-    (2, 2, 0, 1, 1, 19434, [8]), (2, 2, 1, 5, 2, 19454), (2, 2, 3, 3, 3, 19498), (2, 3, 1, 5, 5, 19485),
+    (2, 2, 0, 1, 1, 19434, [6]), (2, 2, 1, 5, 2, 19454), (2, 2, 3, 3, 3, 19498), (2, 3, 1, 5, 5, 19485),
     (2, 4, 0, 1, 1, 19503), (2, 4, 1, 3, 3, 19461), (2, 5, 1, 5, 0, 19507), (2, 6, 1, 1, 1, 19506),
     (3, 0, 0, 3, 3, 24293), (3, 0, 1, 3, 3, 19151), (3, 0, 2, 5, 5, 19295), (3, 1, 0, 5, 0, 19184),
     (3, 1, 2, 2, 2, 19159), (3, 2, 0, 3, 0, 19228), (3, 2, 1, 5, 5, 19255), (3, 2, 2, 1, 1, 19263),
-    (3, 3, 1, 2, 1, 19376), (3, 4, 2, 1, 0, 19306), (3, 6, 1, 1, 0, 19386)]
+    (3, 3, 1, 2, 1, 19376), (3, 4, 2, 1, 0, 19306)]
 
 
 TRAINER_SPELLS = [("Heroic Strike", "Rank 3", 16, 600, 1608), ("Rend", "Rank 3", 20, 1000, 6547),
@@ -210,7 +214,7 @@ def members():
                                                     "Execute Rank 2")),
         talent_tree=791, talent_tabs=WARRIOR_TABS, talent_nodes=WARRIOR_NODES,
         quests=["Westfall", (135, 18, False), (153, 18, False), (103, 19, False), (9, 14, True), (116, 16, False),
-                "Elwynn Forest", (88, 12, False)],
+                "Elwynn Forest", (88, 12, False), "Stormwind City", (386, 25, False)],
         turned_in=[(132, 17, -70), (65, 17, -420), (12, 16, -1500)],
         fps=60, latency=45)
     maelwyn = dict(
