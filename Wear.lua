@@ -295,7 +295,7 @@ end
 -- PR.SlotWear(guid): the table above for a player's equipment row as the cache holds it, and PR.WearTotals(guid): the
 -- same without slots. Each is worked out again only when one of its inputs changed: the equipment row with its
 -- durability (PR.Gear), the pawn and weaponSkills rows, the class, the level, the item data the game gave (qualities,
--- required levels, equip locations) and whether durability is known. Not the durability minimum (9 Dec 2026): Fit no
+-- required levels, equip locations); whether durability is known comes with PR.Gear's row. Not the durability minimum (9 Dec 2026): Fit no
 -- longer reads it, and Durability's grade reads it when it judges. The cache puts a new table in whenever a row or item data changes
 -- (a row is decoded anew per fingerprint, the item data is made anew when an item is added or gone), so comparing them
 -- by identity is comparing their fingerprints and updatedAt. The panel redraws twice a second and the rule runs for
@@ -304,7 +304,7 @@ end
 -- weakly: when a player leaves and the cache lets go of their row, it goes with it.
 -- (WearTotals' tables are found by the row, and never hold it: in the game's Lua 5.1 a weak key that its own value holds
 -- is never let go)
-local KEYS = { "class", "level", "items", "upgrades", "percent", "skills", "durKnown" }
+local KEYS = { "class", "level", "items", "upgrades", "percent", "skills" }
 -- Whether this player's durability is known: their own exact values, or the durability row, here and known
 local function DurKnown(guid)
     if PR.Get(guid, "game.durability") then return true end
@@ -316,7 +316,7 @@ local function Inputs(guid, into)
     local up = PR.Row(guid, "pawn")
     into.items, into.upgrades = PR.Get(guid, "game.items"), Upgrades(guid, up)
     into.percent = up and up.known and up.percent or false
-    into.skills, into.durKnown = PR.Row(guid, "weaponSkills"), DurKnown(guid)
+    into.skills = PR.Row(guid, "weaponSkills")
     return type(into.row) == "table" and into.row.known
 end
 local function Same(m, inputs)
@@ -328,7 +328,7 @@ end
 local function Keep(m, inputs, detail)
     for _, k in ipairs(KEYS) do m[k] = inputs[k] end
     m.out = Compute(inputs.row, inputs.class, inputs.level, inputs.items, inputs.upgrades,
-                    inputs.skills, detail, inputs.percent, inputs.durKnown)
+                    inputs.skills, detail, inputs.percent, inputs.row.durKnown)
     return m.out
 end
 local inputs = {}               -- reused
@@ -359,7 +359,7 @@ function PR.FitWear(guid, row)
         local up = PR.Row(guid, "pawn")
         t = Compute(row, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"), PR.Get(guid, "game.items"),
                     Upgrades(guid, up), PR.Row(guid, "weaponSkills"), false,
-                    up and up.known and up.percent or false, DurKnown(guid))
+                    up and up.known and up.percent or false, row.durKnown == nil and DurKnown(guid) or row.durKnown)
     else
         t = PR.WearTotals(guid)
     end

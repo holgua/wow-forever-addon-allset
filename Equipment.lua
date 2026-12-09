@@ -178,7 +178,8 @@ function PR.Gear(guid)
     if m and m.dur == dur and m.exact == exact then return m.out end
     local values = exact and DecodeExact(exact) or (type(dur) == "table" and dur.slots) or nil
     local unknown = not exact and type(dur) == "table" and not dur.known      -- the game has no durability API
-    local out = { known = true, slots = {} }
+    -- durKnown: this player's durability is known (their own exact values, or the durability row here and known)
+    local out = { known = true, slots = {}, durKnown = exact and true or (type(dur) == "table" and dur.known == true) }
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         if s then

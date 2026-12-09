@@ -627,6 +627,7 @@ p40e = party()[:3]
 p40e[1].update(full_gear(20)); p40e[1]["level"] = 40
 p40e[2].update(full_gear(20)); p40e[2]["durability"][5] = [0, 50]
 w40e = World(p40e)
+w40e.rule(LEAD, "fit", True)              # off in the scenarios (harness.NEW_RULES), on as AllSet ships it
 w40e.check(LEAD)
 gl40e = w40e.g(LEAD)
 b40e, c40e = w40e.guid("Borin Stonehand"), w40e.guid("Cira Moonwhisper")
