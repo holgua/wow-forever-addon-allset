@@ -193,6 +193,12 @@ local function CheckFrame(name, frame, report)
             local fault = Tests.BarFault(text, lo, hi, v, b.tailPart)
             if fault then barFaults[#barFaults + 1] = fault end
         end
+        -- an empty supply bar's ("0 left") track stands out from the black behind it (Holger's screenshot, 9 Dec 2026: a rogue's "0 left"
+        -- on a gun metal shade too dark to see read as a missing bar)
+        local es = b.emptyShade
+        if es and b.empty and b.empty:IsShown() and Plain(text or ""):find(" left$") and Tests.EmptyTrackFault(es) then
+            colourFaults[#colourFaults + 1] = ("\"%s\": %s"):format(Plain(text or ""), Tests.EmptyTrackFault(es))
+        end
         -- drawn in the colour the panel gave it (its grade, Grades.lua)
         local want = b.wantColor
         if want and b.GetStatusBarColor then

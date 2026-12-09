@@ -67,6 +67,17 @@ function Tests.BarShare(text, hi, value)
     if (t:match("^%d+$") or t == "None") and value and hi and value >= hi then return "label" end
 end
 
+-- What is wrong with an empty bar's track ({ r, g, b }, drawn while the fill is 0), or nil: too dark to tell from the
+-- black behind it (brightest channel below EMPTY_TRACK_MIN; the gun metal's dark shade, 0.23, was: Holger's screenshot,
+-- 9 Dec 2026; the dark red shade, 0.27, and the grey of an ungraded "0 left", 0.35, stand out)
+Tests.EMPTY_TRACK_MIN = 0.25
+function Tests.EmptyTrackFault(c)
+    local top = math.max(c[1], c[2], c[3])
+    if top < Tests.EMPTY_TRACK_MIN then
+        return ("an empty track too dark to see (%.2f %.2f %.2f)"):format(c[1], c[2], c[3])
+    end
+end
+
 -- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar)
 function Tests.BarFault(text, lo, hi, value, tail)
     if not (text and lo and hi and value) or hi <= lo then return nil end

@@ -427,6 +427,16 @@ sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": T
 check(sw.agreed >= 15 and len(list(sw.agreeFaults.values())) == 0,
       "party panel tooltips: each player's readiness, AddOns, Framerate, Network, Bags, food, potions and slot tooltips "
       "compared with the column they are in, all agree (%d compared) %r" % (sw.agreed, list(sw.agreeFaults.values())[:3]))
+# "0 left" with no grade (Holger, 9 Dec 2026, his screenshot: a low level rogue's bars read as missing): below level
+# 10 an empty food or potion cell keeps "0 left" on a track in a visible grey, the same bar as the details panel's
+w.members[1]["level"] = 8; w.sync_roster(frames=False); play(w, LEAD, 3)
+bcol_ = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
+greys_ = [(f_.bar.text.GetText(f_.bar.text), (f_.bar.empty.r, f_.bar.empty.g, f_.bar.empty.b))
+          for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0]
+check(greys_ and all(t == "0 left" and tuple(round(x, 2) for x in c) == (0.3, 0.32, 0.35) for t, c in greys_)
+      and all(f_.bar.empty.shown for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0),
+      "party panel: an ungraded 0 left cell shows its track in a visible grey: %r" % greys_)
+w.members[1]["level"] = 20; w.sync_roster(frames=False); play(w, LEAD, 3)
 # a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
 bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
 was = bcol.bags.bar.text.GetText(bcol.bags.bar.text)

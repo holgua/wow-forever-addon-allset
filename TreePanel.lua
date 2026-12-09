@@ -23,7 +23,7 @@ function PR.ModelPool()
         local e = entries[usedE]
         if not e then e = {}; entries[usedE] = e end
         e[1], e[2], e[3], e[4], e[5], e[7], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil
-        e[12], e[16], e[17] = nil, nil, nil
+        e[12], e[16], e[17], e[18] = nil, nil, nil, nil
         return e
     end
     function p.L()
@@ -46,6 +46,11 @@ function PR.ModelPool()
     function p.Bar(rows, k, text, part, total, color, tail, tailColor)
         local e = p.Add(rows, k, text)
         e[3], e[4], e[5], e[16], e[17] = part, total, color, tail, tailColor
+        return e
+    end
+    -- A bar row's track colour while it is empty (PR.PaintBar's emptyColor)
+    function p.EmptyTrack(e, color)
+        e[18] = color
         return e
     end
     -- A row's value's text colour ({ r, g, b })
@@ -127,7 +132,12 @@ end
 local function ApplyBarColor(b)
     local c = b.drawnColor
     b:SetStatusBarColor(c[1], c[2], c[3])
-    b.empty:SetColorTexture(c[1] * 0.45, c[2] * 0.45, c[3] * 0.45)
+    local e = b.emptyColor
+    local s = b.emptyShade or {}       -- the empty track's colour as drawn (read through the interface)
+    b.emptyShade = s
+    if e then s[1], s[2], s[3] = e[1], e[2], e[3]
+    else s[1], s[2], s[3] = c[1] * 0.45, c[2] * 0.45, c[3] * 0.45 end
+    b.empty:SetColorTexture(s[1], s[2], s[3])
 end
 local function ApplyFill(b, v)
     b.drawnFill = v
@@ -143,8 +153,10 @@ local function ApplyBlue(b, v) b.drawnColor[3] = v; ApplyBarColor(b) end
 -- the window owner that moves (Motion.lua) under key: the fill and the tail glide (kind bar, as a share of the track,
 -- so a new total moves them too), the colour glides (kind color), the text counts or flips (kind text). The first
 -- paint of a key, a window opening or switching player, or motion off: all at once. (Since 9 Dec 2026 every bar moves:
--- the details panel's too, value change animations PR 4.)
-function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key)
+-- the details panel's too, value change animations PR 4.) emptyColor ({ r, g, b }, optional): the track's colour while
+-- the bar is empty, in place of the dark shade of its colour (a food or potion bar with no grade: Holger, 9 Dec 2026,
+-- "0 left" on a gun metal shade too dark to see read as a missing bar).
+function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key, emptyColor)
     total = math.max(1, total)
     b:SetMinMaxValues(0, total)
     b.wantColor = color             -- the colour it should be drawn in (read through the interface)
@@ -156,6 +168,10 @@ function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key)
     if tailColor then b.tail:SetColorTexture(tailColor[1], tailColor[2], tailColor[3]) end
     if b.drawnFill then ApplyFill(b, b.drawnFill) end          -- the fill as drawn, on the new scale
     b.drawnColor = b.drawnColor or { color[1], color[2], color[3] }
+    if b.emptyColor ~= emptyColor then
+        b.emptyColor = emptyColor
+        ApplyBarColor(b)                -- the empty track's colour, as drawn: it shows only while the fill drawn is 0
+    end
     local M = PR.Motion
     M.To(owner, key, "fill", math.max(0, from) / total, "bar", ApplyFill, b)
     M.To(owner, key, "tail", math.max(0, n) / total, "bar", ApplyTail, b)
@@ -1054,7 +1070,7 @@ function PR.NewTreePanel(o)
                 -- that hides forgets what it drew, so it comes back drawn in place
                 if row[3] then
                     local b, mk = Bar(l), l.kBar
-                    PR.PaintBar(b, row[2], row[3], row[4], row[5], row[16], row[17], f, mk)
+                    PR.PaintBar(b, row[2], row[3], row[4], row[5], row[16], row[17], f, mk, row[18])
                     b.tip = row[9]
                     b:Show()
                     if l.value:IsShown() then
