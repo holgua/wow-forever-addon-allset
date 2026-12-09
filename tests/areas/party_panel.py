@@ -210,6 +210,44 @@ check(s[4]["state"].startswith("Offline") and s[4]["zone"] is None and not s[4][
 check(all(c["content"] and c["addons"] is not None and c["bags"] is not None for c in s[:3]),
       "party panel: a player with AllSet has every row")
 
+# Rows: every key and every cell is centred on its row (Holger, 9 Dec 2026: "System" sat too high on its stripe): anchored
+# by its left middle to the row's frame, which is as tall as the row, so a tall row (Talents) centres a short cell too
+CENTRE = """function()
+    local f = AllSetPartyPanel
+    local bad, n = {}, 0
+    local function Mid(o, band)
+        return o.point == "LEFT" and o.rel == band.frame and o.relPoint == "LEFT" and o.y == 0
+    end
+    for _, b in ipairs(f.bands) do
+        if b.label and b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame height" end
+        if b.label then
+            n = n + 1
+            if not Mid(b.label, b) then bad[#bad + 1] = b.id .. " key" end
+        end
+    end
+    local at = {}
+    for _, b in ipairs(f.bands) do at[b.frame] = b end
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.content then
+            for _, c in ipairs(col.drawnCells) do
+                if c.shown then
+                    n = n + 1
+                    local band = at[c.rel]
+                    if not (band and band.key and Mid(c, band)) then bad[#bad + 1] = tostring(c.key) end
+                end
+            end
+        end
+    end
+    return { n = n, bad = table.concat(bad, ", ") }
+end"""
+r = w.clients[LEAD].eval(CENTRE)()
+check(r.n > 20 and r.bad == "", "party panel rows: every key and every cell centred on its row (%d checked): %s" % (r.n, r.bad))
+
+CF = g.LOAD_TESTS().CenterFault
+check(CF(10, 24, 0, 34) is None and CF(11, 25, 0, 34) is None and CF(9, 23, 0, 34) is None
+      and "high" in CF(12, 26, 0, 34) and "low" in CF(8, 22, 0, 34) and CF(None, None, 0, 1) is None,
+      "CenterFault: a text 1 px off the middle of its row passes, 2 px off fails, says which way")
+
 # Sort By Role: the columns follow the party frames
 k0 = keys(w, LEAD)
 g.SORT_BY = 0
@@ -490,6 +528,53 @@ check(any("Readiness tooltip: Framerate is red on the panel (9 fps) but not in i
 fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The header on the window's bright ground, the rows on the darker inset (Holger, 9 Dec 2026: the inset began at the
+# template's fixed place, above the Hearthstone and the experience bar; "Dim what's fine" sat at the header's top; the
+# title was under the border art). The self test's check (Tests.PartyHeaderGround) on the placed frames, and on a broken
+# panel
+# ---------------------------------------------------------------------------------------------------------------------
+pf = g.AllSetPartyPanel
+REPORT = w.clients[LEAD].eval("""function()
+    local out = {}
+    return out, function(ok, text) out[#out + 1] = (ok and "Pass " or "Fail ") .. text end
+end""")
+
+
+def ground(f):
+    out, rep = REPORT()
+    TS.PartyHeaderGround(f, rep)
+    return list(out.values())
+
+
+said = ground(pf)
+check(said[:1] == ["Pass Party panel: every header on the bright ground, above the inset"]
+      and re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?0\.\d off\)", said[1])
+      and said[2] == "Pass Party panel: its title above the window's border art" and len(said) == 3,
+      "party panel: every header above the inset, the box centred on the bright ground, the title above the border %r" % said)
+heads = [c.hd.height for c in pf.columns.values() if c.guid and c.hd.name.shown]
+check(pf.insetTop == 30 + max(heads) + 2 + 9 and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
+      "party panel: the inset starts 9 below the tallest header (%r, headers %r)" % (pf.insetTop, heads))
+d_ = list(P.ScreenRect(pf.dim).values())
+check(abs((d_[1] + d_[3]) / 2 - (P.ScreenRect(pf)[4] - (21 + pf.insetTop) / 2)) <= 0.5,
+      "party panel: \"Dim what's fine\" in the middle of the bright ground %r" % (d_,))
+# broken as in 251-alpha: the inset at the template's place, the box at the header's top: both faults said
+pf.Inset.ClearAllPoints(pf.Inset)
+pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -41)
+pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
+pf.dim.ClearAllPoints(pf.dim)
+pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -32)
+said = ground(pf)
+check(len(said) == 3 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
+      and said[1].startswith("Fail Party panel: \"Dim what's fine\" not centred on the bright ground"),
+      "party panel: an inset over the header and a box off the middle are faults %r" % said)
+pf.Inset.ClearAllPoints(pf.Inset)       # put back as drawn
+pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -pf.insetTop)
+pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
+pf.dim.ClearAllPoints(pf.dim)
+pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -int((21 + pf.insetTop - 18) / 2 + 0.5))
+check(ground(pf)[:1] == ["Pass Party panel: every header on the bright ground, above the inset"], "party panel: put back")
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Durability & Fit (Holger, 9 Dec 2026, refine/condition-and-fit): one band of two cells, Durability at x 14 and Fit at
 # x 98, 62 wide, each after its 12 px icon (the repair hammer, a chest), saying what the details panel's rows say; on
 # the doll the repair hammer marks a worn item (orange below 50%, red below the durability minimum), fades in and out
@@ -698,6 +783,18 @@ def toward(vals, target):
     within = all((first - 1e-9 <= v <= target + 1e-9) if up else (target - 1e-9 <= v <= first + 1e-9) for v in vals)
     return ok and within and abs(vals[-1] - target) < 1e-6
 
+
+# Cira walks to Westfall: her zone and Hearthstone fit on one line, her header (the tallest) shrinks, and the inset's top
+# and the "Dim what's fine" box glide up with it (kind layout), landing 9 below the tallest header left
+top0 = MF.insetTop
+mw.members[2]["map"] = "Westfall"; mw.sync_roster(frames=False)
+MP.RefreshPartyPanel()
+tops = frames(2, lambda: MF.insetTop, lambda: M.Channel(MF, "window", "inset") is None and MF.insetTop != top0)
+heads_ = [c.hd.height for c in MF.columns.values() if c.guid and c.hd.name.shown]
+check(MF.insetTop == 30 + max(heads_) + 2 + 9 and MF.insetTop < top0 and len(set(tops)) > 2
+      and toward([top0] + tops, MF.insetTop),
+      "motion: a header that shrinks takes the inset's top up with it, gliding (%r -> %r over %d frames)"
+      % (top0, MF.insetTop, len(tops)))
 
 # Borin's bags fill: the bar glides there over about 0.65 s, its words already say the new numbers (readers see the
 # target), frame by frame it only moves toward it
@@ -947,3 +1044,61 @@ d_ = sw.details(LEAD)
 check(d_["rows"].get("Talents/Unspent talent points") == "None before level 10"
       and d_["rows"].get("Talents/Spells to learn") == "No trainer visit seen",
       "short words: the details panel keeps the full words: %r" % d_["rows"].get("Talents/Spells to learn"))
+
+# Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): one whole panel in
+# front (DIALOG, every layer of it), the other behind (HIGH); opening one or a press anywhere on it brings it to the
+# front; a window opened from a panel goes with it (Mouse.lua, PR.ToFront)
+# ---------------------------------------------------------------------------------------------------------------------
+zw = World(quest_world())
+for n_ in zw.clients:
+    zw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+zw.check(LEAD); zw.settle(); zw.run(10)
+zg = zw.g(LEAD)
+ZP, ZD = zg.AllSetPartyPanel, zg.AllSetDetailsPanel
+
+
+def strata():
+    # each panel's own and its deepest layers' (the title layer, the party panel's cells), as the game takes them
+    return (ZD.GetFrameStrata(ZD), ZD.titleLayer.GetFrameStrata(ZD.titleLayer),
+            ZP.GetFrameStrata(ZP), ZP.cellLayer.GetFrameStrata(ZP.cellLayer))
+
+
+check(strata() == ("DIALOG",) * 4, "panels: a panel alone is on DIALOG, as before: %r" % (strata(),))
+zg.PR.ShowOwnDetailsPanel()
+zg.PR.ShowPartyPanel()
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
+      "panels: the party panel opened last is in front, every layer of it; the details panel behind: %r" % (strata(),))
+zg.PR.ShowOwnDetailsPanel()
+check(strata() == ("DIALOG", "DIALOG", "HIGH", "HIGH"),
+      "panels: the details panel opened again comes to the front: %r" % (strata(),))
+# a press on the party panel's close button (a child that takes the press itself) brings the party panel forward
+zg.MOUSE_OVER = ZP.close
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
+      "panels: a press anywhere on the panel behind brings it to the front: %r" % (strata(),))
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press on the panel in front changes nothing")
+zg.MOUSE_OVER = None
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press beside both changes nothing")
+# a hidden panel under the pointer doesn't come forward
+zg.PR.HideDetailsPanel()
+zg.MOUSE_OVER = ZD.titleLayer
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(ZP.GetFrameStrata(ZP) == "DIALOG", "panels: a closed panel under the pointer stays behind")
+# the bag window goes with the panel it was opened from
+zg.PR.ShowOwnDetailsPanel()
+BW = zg.AllSetBagWindow
+zg.PR.ToggleBagWindow("", ZP, zw.guid(LEAD))
+check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
+      "panels: opening the party panel's bag window brings the party panel and it to the front: %r"
+      % ((BW.GetFrameStrata(BW), ZP.GetFrameStrata(ZP), ZD.GetFrameStrata(ZD)),))
+zg.MOUSE_OVER = ZD.titleLayer
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(BW.GetFrameStrata(BW) == "HIGH" and ZD.GetFrameStrata(ZD) == "DIALOG",
+      "panels: a press on the details panel sends the party panel's bag window behind with it")
+zg.MOUSE_OVER = BW
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
+      "panels: a press on the bag window brings it and the panel it was opened from to the front")
+zg.MOUSE_OVER = None

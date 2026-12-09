@@ -544,6 +544,34 @@ def run(ns):
     land(w, LEAD)
     add("party-panel-no-dim", "Party panel: \"Dim what's fine\" off, every row at full", dump(w, LEAD, pp))
     pp.dim.sc.OnClick(pp.dim, "LeftButton")
+    # Both panels over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
+    # on DIALOG, drawn whole over the other on HIGH (the game draws one strata whole before the next)
+    strata_order = {"HIGH": 1, "DIALOG": 2}
+    dp = g.AllSetDetailsPanel
+
+    def overlap_panels():
+        dp.ClearAllPoints(dp)
+        dp.SetPoint(dp, "TOPLEFT", pp, "TOPLEFT", 160, -60)
+        land(w, LEAD)
+        back, front = (dump(w, LEAD, p_) for p_ in sorted((pp, dp), key=lambda p_: strata_order[p_.GetFrameStrata(p_)]))
+        # what the panel in front covers of the one behind is drawn under it: hidden, for the checks on what shows
+        fr = front[0]["rect"]
+        for n in back:
+            if n.get("rect") and _overlap(n["rect"], fr, 0):
+                n["covered"] = True
+        return back + front
+
+    g.PR.ShowOwnDetailsPanel()
+    ok(dp.GetFrameStrata(dp) == "DIALOG" and pp.GetFrameStrata(pp) == "HIGH",
+       "panels overlapping: the details panel opened last in front of the party panel")
+    add("panels-overlap", "Both panels over each other: the details panel, opened last, whole in front of the party panel",
+        overlap_panels())
+    g.PR.ShowPartyPanel()
+    ok(dp.GetFrameStrata(dp) == "HIGH" and pp.GetFrameStrata(pp) == "DIALOG",
+       "panels overlapping: the party panel opened again comes to the front")
+    add("panels-overlap-party-front", "Both panels over each other: the party panel, opened again, whole in front of "
+        "the details panel", overlap_panels())
+    g.PR.HideDetailsPanel()
     # A quest line's hover: every player in column order with their state for that quest
     qline = None
     for q_ in pp.columns[3].lines["ready"].values():
@@ -705,6 +733,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and any(re.fullmatch(r"Pass Party panel: (\d+) tooltips say what the window shows", l)
                and int(re.fullmatch(r"Pass Party panel: (\d+) .*", l).group(1)) >= 15 for l in pp_),
        "/allset-tests: the party panel's step checks its columns' order and compares its tooltips with its columns %r" % pp_)
+    # the party panel's header on the bright ground (Holger, 9 Dec 2026: the inset began above the Hearthstone and the
+    # experience bar, "Dim what's fine" sat at the top, the title under the border art)
+    ok(all(("Pass Party panel: " + t) in pp_ for t in (
+           "every header on the bright ground, above the inset", "its title above the window's border art"))
+       and any(re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?\d+\.\d off\)", l)
+               for l in pp_),
+       "/allset-tests: the party panel's step checks its header's ground, the box's place and the title %r" % pp_)
     win = g.AllSetSelfTestWindow
     ok(win is not None and win.IsShown(win) and win.box.highlighted and win.box.GetText(win.box) == "\n".join(lines),
        "/allset-tests: its results window opens with the whole run selected to copy")
@@ -1630,7 +1665,8 @@ def _checks(screens, ok, TESTS):
     # No text over another text
     bad = []
     for s in screens:
-        ts = [n for n in s["nodes"] if n["t"] == "text" and n.get("rect") and _plain(n["text"]).strip()]
+        ts = [n for n in s["nodes"] if n["t"] == "text" and n.get("rect") and _plain(n["text"]).strip()
+              and not n.get("covered")]
         for i, a in enumerate(ts):
             for b in ts[i + 1:]:
                 if _overlap(a["rect"], b["rect"], 1):

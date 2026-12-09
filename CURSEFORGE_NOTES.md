@@ -1,7 +1,10 @@
-# AllSet 258-alpha
+# AllSet 261-alpha
 
 ## Every change since 229
 
+- The party panel's header sits on the window's bright ground down to below the experience bar, the rows on the darker ground under it; "Dim what's fine" is centred on the bright part, and the "Party" title shows again.
+- **Party panel rows are centred.** Keys such as "System", and every value and bar, sit in the middle of their row's stripe, the tall Talents row too.
+- **Both panels open over each other.** The details panel and the party panel no longer cut through each other: the one you opened or clicked last is whole in front, and a click anywhere on the other brings it forward.
 - **Nothing left blank in the party panel.** A quest section with no quest says "None", and Others says "None needed" for a player with no class reagent or pet food, in grey, dimmed with what's fine.
 - **The details panel header shows the name again.** The name sits centred in the window's title bar, and the level on the portrait and the mail envelope show again (the window's frame hid them). The experience bar has a mark every 10% and keeps clear of the box below.
 - **Framerate and Network move live on your own panel.** With your details panel open, the two rows update every 2 seconds, not every 15 to 30.

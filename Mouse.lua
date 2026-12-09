@@ -77,3 +77,33 @@ function PR.ScreenRect(o)
     local s = o.GetEffectiveScale and o:GetEffectiveScale() or 1
     return { l * s, b * s, (l + w) * s, (b + h) * s }
 end
+
+-- Windows that overlap (Holger, 9 Dec 2026: the details panel and the party panel open over each other, "the z-axis is
+-- entirely unclear and a mess"). The game draws one strata whole before the next, but within a strata by frame level,
+-- and each window's own layers (its title bar, header, paper doll) sit on levels of their own, so two windows on one
+-- strata cut through each other. The window in front is on DIALOG, every other on HIGH; a window opened from another
+-- (the bag and talent windows, host(window) gives the one it was opened from) goes with that one. Opening a window,
+-- or pressing a mouse button anywhere on it, brings it to the front.
+local FRONT, BACK = "DIALOG", "HIGH"
+local stacked, hostOf, front = {}, {}, nil
+local function Top(w) return hostOf[w] and hostOf[w](w) or w end
+function PR.Stacked(window, host)
+    stacked[#stacked + 1], hostOf[window] = window, host
+    window:SetFrameStrata(FRONT)
+end
+function PR.ToFront(window)
+    front = Top(window)
+    for _, w in ipairs(stacked) do w:SetFrameStrata(Top(w) == front and FRONT or BACK) end
+end
+-- A press anywhere (the game's GLOBAL_MOUSE_DOWN, Core.lua: a press on a window's row or button never reaches the
+-- window itself): the window under the pointer comes to the front, unless the one in front is under it too
+function PR.WindowPressed()
+    local hit
+    for _, w in ipairs(stacked) do
+        if w:IsVisible() and w:IsMouseOver() then
+            if Top(w) == front then return end
+            hit = hit or Top(w)
+        end
+    end
+    if hit then PR.ToFront(hit) end
+end

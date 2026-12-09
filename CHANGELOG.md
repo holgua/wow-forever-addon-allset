@@ -1,5 +1,17 @@
 # AllSet
 
+## 261-alpha
+
+- The party panel's header sits on the window's bright ground down to below the experience bar, the rows on the darker ground under it; "Dim what's fine" is centred on the bright part, and the "Party" title shows again.
+
+## 260-alpha
+
+- **Party panel rows are centred.** Keys such as "System", and every value and bar, sit in the middle of their row's stripe, the tall Talents row too.
+
+## 259-alpha
+
+- **Both panels open over each other.** The details panel and the party panel no longer cut through each other: the one you opened or clicked last is whole in front, and a click anywhere on the other brings it forward.
+
 ## 258-alpha
 
 - **Nothing left blank in the party panel.** A quest section with no quest says "None", and Others says "None needed" for a player with no class reagent or pet food, in grey, dimmed with what's fine.
