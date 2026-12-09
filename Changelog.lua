@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "262-alpha", {
+        { "Short words in the party panel.", "Long words such as \"None before level 10\", \"No trainer visit seen\" and \"Unknown, older AllSet\" no longer wrap onto two or three lines in the party panel's narrow cells: they say Not yet, No visit or Unknown in grey on one line, and hovering the cell shows the full words." },
+    } },
     { "261-alpha", {
         { "", "The party panel's header sits on the window's bright ground down to below the experience bar, the rows on the darker ground under it; \"Dim what's fine\" is centred on the bright part, and the \"Party\" title shows again." },
     } },

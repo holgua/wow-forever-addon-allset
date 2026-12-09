@@ -1,7 +1,8 @@
-# AllSet 261-alpha
+# AllSet 262-alpha
 
 ## Every change since 229
 
+- **Short words in the party panel.** Long words such as "None before level 10", "No trainer visit seen" and "Unknown, older AllSet" no longer wrap onto two or three lines in the party panel's narrow cells: they say Not yet, No visit or Unknown in grey on one line, and hovering the cell shows the full words.
 - The party panel's header sits on the window's bright ground down to below the experience bar, the rows on the darker ground under it; "Dim what's fine" is centred on the bright part, and the "Party" title shows again.
 - **Party panel rows are centred.** Keys such as "System", and every value and bar, sit in the middle of their row's stripe, the tall Talents row too.
 - **Both panels open over each other.** The details panel and the party panel no longer cut through each other: the one you opened or clicked last is whole in front, and a click anywhere on the other brings it forward.
