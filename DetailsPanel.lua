@@ -1508,9 +1508,7 @@ local function EquipmentGroup(guid)
 end
 
 -- The group's members as side tabs (Holger, 3 Dec 2026), in group order, from the cache; none for a player alone
-local UNIT_ORDER = { player = 0 }
-for i = 1, 4 do UNIT_ORDER["party" .. i] = i end
-for i = 1, 40 do UNIT_ORDER["raid" .. i] = i end
+-- in the order of the game's party frames (PR.FrameOrder, read into the cache as game.frameOrder)
 local tabs, tabPool = {}, {}
 local function ByUnit(a, b)
     if a.order ~= b.order then return a.order < b.order end
@@ -1518,7 +1516,7 @@ local function ByUnit(a, b)
 end
 -- What the side tabs show changes only with these keys or a player leaving (review PR 5: 40 players' tabs were read
 -- and sorted on every redraw)
-local TAB_KEYS = { "game.unit", "game.classFile", "game.displayName", "game.name", "game.status" }
+local TAB_KEYS = { "game.unit", "game.frameOrder", "game.classFile", "game.displayName", "game.name", "game.status" }
 function PR.DetailsTabsStamp()
     local n = PR.dropStamp
     for i = 1, #TAB_KEYS do n = math.max(n, PR.KeyStamp(TAB_KEYS[i])) end
@@ -1536,7 +1534,7 @@ local function Tabs(open)
             n = n + 1
             local t = tabPool[n] or {}
             tabPool[n] = t
-            t.guid, t.order, t.open = guid, UNIT_ORDER[unit] or 99, guid == open
+            t.guid, t.order, t.open = guid, PR.Get(guid, "game.frameOrder") or 99, guid == open
             t.class = PR.Get(guid, "game.classFile")
             t.name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
             t.offline = PR.Get(guid, "game.status") == "offline"          -- its crest greyed
