@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "261-alpha", {
+        { "", "The party panel's header sits on the window's bright ground down to below the experience bar, the rows on the darker ground under it; \"Dim what's fine\" is centred on the bright part, and the \"Party\" title shows again." },
+    } },
     { "260-alpha", {
         { "Party panel rows are centred.", "Keys such as \"System\", and every value and bar, sit in the middle of their row's stripe, the tall Talents row too." },
     } },
