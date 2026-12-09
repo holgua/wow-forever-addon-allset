@@ -1059,6 +1059,25 @@ Step({ name = "Party panel",
         end
         Report(twice == nil, twice and ("Party panel: " .. twice)
                or "Party panel: one column per player, one line per quest in each column")
+        -- no key with nothing beside it (Holger, 9 Dec 2026: a character with no quests showed the three quest keys
+        -- bare): every quest section of a column with content has its quests or a word ("None", "Checking..." in the
+        -- first), Others its cells or "None needed"
+        local bare
+        for _, col in ipairs(f.columns) do
+            if col.guid and col.content then
+                local name = col.hd.name:GetText() or "?"
+                local first = col.status.turnedIn
+                local checking = first:IsShown() and first.text:GetText() ~= "None"   -- the list on its way
+                for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                    local word = col.status[sec]
+                    local said = word:IsShown() and (word.text:GetText() or "") ~= ""
+                    if #col.lines[sec] == 0 and not said and not checking then bare = name .. "'s " .. sec end
+                end
+                if #col.others == 0 and not col.otherNone:IsShown() then bare = name .. "'s Others" end
+            end
+        end
+        Report(bare == nil, bare and ("Party panel: nothing beside " .. bare)
+               or "Party panel: every quest section and Others says something in each column")
         -- the columns in the order of the party frames (their Edit Mode Sort By), as the game says it this run
         local last, inOrder, known = -1, true, 0
         for _, col in ipairs(f.columns) do

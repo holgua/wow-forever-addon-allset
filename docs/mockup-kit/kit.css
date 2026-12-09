@@ -162,3 +162,8 @@
 .wow-button:hover { filter: brightness(1.2); color: #fff; }
 
 @media (prefers-reduced-motion: reduce) { .wow-bar > i, .wow-unit > i { transition: none; } }
+
+/* ---- The party panel's category: white title, a gold line to the window's edge (PartyPanel.lua) ---- */
+.wow-cat { display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 28); padding-left: calc(var(--u) * 10);
+  font-size: calc(var(--u) * 12 * var(--wow-font-scale)); color: #fff; }
+.wow-cat::after { content: ""; flex: 1; height: 1px; background: rgba(153, 128, 64, .8); }
