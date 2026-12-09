@@ -219,12 +219,13 @@ local function TipEnter(self)
         GameTooltip:ClearAllPoints()
         if not (bottom and height and screenH) or screenH - (bottom + height) >= (GameTooltip:GetHeight() or 0) + 4 then
             GameTooltip:SetPoint("BOTTOM", self, "TOP", 0, (f:GetTop() or 0) - (self:GetTop() or 0) + 4)
-        else
+        elseif PR.TooltipFitsRight(self, 4) then
             GameTooltip:SetPoint("TOPLEFT", self, "TOPRIGHT", 4, 0)
+        else            -- left of it where the screen has no room on the right (the last column, Holger's run on 265-alpha)
+            GameTooltip:SetPoint("TOPRIGHT", self, "TOPLEFT", -4, 0)
         end
     else
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        TipFill(self)
+        PR.TooltipBeside(self, TipFill)         -- left of the cell where the screen has no room right of it
     end
     if self.tip ~= nil then self.stampA, self.stampB = PR.DetailsTipStamp(self.tip, self.guid) end
 end

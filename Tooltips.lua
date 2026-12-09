@@ -68,3 +68,31 @@ function PR.FitTooltip()
     GameTooltip:SetMinimumWidth(GameTooltip:GetWidth() + (over + pad) / scale)
     GameTooltip:Show()
 end
+
+-- Whether the game's tooltip, as wide as it is now, goes right of its owner (gap: UI units between them): it does where
+-- the screen has the room, or where it has more room on the right than on the left; in screen pixels (the tooltip has a
+-- scale of its own)
+function PR.TooltipFitsRight(owner, gap)
+    local o, s = PR.ScreenRect(owner), PR.ScreenRect(UIParent)
+    local w = GameTooltip.GetWidth and GameTooltip:GetWidth()        -- its size, also while it has no place yet
+    if not (o and s and w) or PR.Secret(w) then return true end
+    local tipScale = GameTooltip.GetEffectiveScale and GameTooltip:GetEffectiveScale() or 1
+    local scale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+    return o[3] + (gap or 0) * scale + w * tipScale <= s[3] + 1 or s[3] - o[3] >= o[1] - s[1]
+end
+
+-- Shows the game's tooltip beside its owner: right of it, or left of it when the screen has no room on the right (the
+-- side with more room when neither has enough). The game keeps a tooltip on the screen by pushing it back over its owner
+-- (Holger's run on 265-alpha: the bag window's last slot at the screen's right, and the party panel's last column, had
+-- tooltips over what they describe). fill(owner) fills it, again after the second SetOwner, which clears it.
+function PR.TooltipBeside(owner, fill)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    fill(owner)
+    GameTooltip:Show()
+    PR.FitTooltip()
+    if PR.TooltipFitsRight(owner) then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+    fill(owner)
+    GameTooltip:Show()
+    PR.FitTooltip()
+end

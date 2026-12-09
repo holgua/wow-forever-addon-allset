@@ -250,6 +250,27 @@ def run(ns):
         ok(bags.shown and bags.status is False, "the bag window shows Borin's %s once they are here" % what)
         add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
             dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
+        if sid != "bags":
+            continue
+        # A bag slot's tooltip stands left of it where it would not fit right of it (Holger's run on 265-alpha: the game
+        # pushed Bag slot 8's back over the slot at the screen's right)
+        tip = w.clients[LEAD].eval("""(function()
+            local s
+            for _, x in ipairs(AllSetBagWindow.slots) do if x.itemID and x:IsShown() then s = x; break end end
+            if not s then return "no slot" end
+            local out = {}
+            for _, where in ipairs({ 200, UIParent:GetWidth() - 40 }) do
+                s:ClearAllPoints(); s:SetPoint("TOPLEFT", UIParent, "TOPLEFT", where, -200)
+                s:GetScript("OnEnter")(s)
+                local t, o = AllSet.Places.ScreenRect(GameTooltip), AllSet.Places.ScreenRect(s)
+                out[#out + 1] = rawget(GameTooltip, "anchor") .. ((t and o and math.min(t[3], o[3]) - math.max(t[1], o[1]) > 2
+                    and math.min(t[4], o[4]) - math.max(t[2], o[2]) > 2) and " over it" or "")
+                GameTooltip:Hide()
+            end
+            return table.concat(out, ",")
+        end)()""")
+        ok(tip == "ANCHOR_RIGHT,ANCHOR_LEFT", "a bag slot's tooltip: right of it with room, left of it at the screen's edge, "
+           "never over it %r" % tip)
     g.PR.bagWindow.Hide(g.PR.bagWindow)
     # The talent window (Holger's pick A, 4 Dec 2026): a click on Borin's Unspent talent points row
     details(w, LEAD, "Borin Stonehand")
@@ -546,6 +567,44 @@ def run(ns):
     land(w, LEAD)
     add("party-panel-no-dim", "Party panel: \"Dim what's fine\" off, every row at full", dump(w, LEAD, pp))
     pp.dim.sc.OnClick(pp.dim, "LeftButton")
+    # The last answering column's tooltips at the screen's right stand left of what they describe (Holger's run on 265-alpha: the
+    # game pushed the Readiness, AddOns bar and Spells to learn tooltips back over their cells); the panel set against
+    # the screen's right and its top, so the Readiness hover has no room above the window either
+    side = w.clients[LEAD].eval("""(function()
+        local f = AllSetPartyPanel
+        local p = { f:GetPoint() }
+        f:ClearAllPoints(); f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0, 0)
+        local col, first
+        for _, c in ipairs(f.columns) do
+            if c.guid and c.addons.tip ~= nil and c.spells.tip ~= nil then      -- a player whose AllSet answered
+                if not col or (c.drawX or 0) > (col.drawX or 0) then col = c end
+                if not first or (c.drawX or 0) < (first.drawX or 0) then first = c end
+            end
+        end
+        local R = AllSet.Places.ScreenRect
+        -- the panel moved right until that column ends at the screen's right (the columns after it past the edge)
+        local clamped = rawget(f, "clamped")
+        f:SetClampedToScreen(false)
+        local out = {}
+        -- that column ending at the screen's right, the columns after it past the edge
+        f:ClearAllPoints(); f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", f:GetWidth() - (col.drawX or 0) - 185, 0)
+        for _, c in ipairs({ col.hd.phraseHover, col.addons, col.spells, first.addons }) do
+            GameTooltip:Hide(); GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+            c:GetScript("OnEnter")(c)
+            local t, o = R(GameTooltip), R(c)
+            local over = t and o and math.min(t[3], o[3]) - math.max(t[1], o[1]) > 2
+                and math.min(t[4], o[4]) - math.max(t[2], o[2]) > 2
+            out[#out + 1] = (GameTooltip:GetOwner() ~= c and "no tooltip" or t and o
+                and (t[1] >= o[3] - 1 and "right" or t[3] <= o[1] + 1 and "left" or "on it") or "none")
+                .. (over and " over it" or "")
+            GameTooltip:Hide()
+        end
+        f:SetClampedToScreen(clamped)
+        f:ClearAllPoints(); f:SetPoint(unpack(p))
+        return table.concat(out, ",")
+    end)()""")
+    ok(side == "left,left,left,right", "party panel at the screen's right: the last answering column's Readiness, AddOns "
+       "bar and Spells to learn tooltips left of what they describe, never over it; the first column's right of it %r" % side)
     # Both panels over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
     # on DIALOG, drawn whole over the other on HIGH (the game draws one strata whole before the next)
     strata_order = {"HIGH": 1, "DIALOG": 2}
@@ -1563,6 +1622,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "a tooltip this run; Mail hover, needs unread mail or a full inbox" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
+    # with the simulated party: Aldric's "What Comes Around..." is the game's title, and Maelwyn
+    # Silverbrook-Featherstone's name breaks after its hyphen, each word inside its column (Holger's run on 265-alpha:
+    # both were Fails, the checks' own faults)
+    ok(not any(l.startswith("Fail ") and ("an ellipsis" in l or "runs past its column" in l) for l in out)
+       and any(l == "Pass Party panel: every name inside its column" for l in out),
+       "/allset-tests: a quest title the game gave with its ellipsis and a long name on two lines pass %r"
+       % [l for l in out if "ellipsis" in l or "column" in l])
     said_alone = [m for m in gb.PRINTS.values() if m.startswith("|cffffcc00AllSet-Tests|r: ")]
     ok(said_alone[:2] == ["|cffffcc00AllSet-Tests|r: Self test started alone, with a simulated party of 5: 2 to 3 min. "
                           "Keep your hands off mouse and keyboard; its results window opens when it is done.",
@@ -1615,7 +1681,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "or left out with a reason; not on it: %r, twice: %r, not drawn here: %r, steps: %r"
        % (sorted(set(drawn_) - set(on_list) - set(left)), sorted(x for x in on_list if on_list.count(x) > 1),
           sorted((set(on_list) | set(left)) - set(drawn_)), sorted({x.step for x in T.SCREENS.values()} - steps_)))
-    _checks(screens, ok, g.LOAD_TESTS())
+    # the quest titles the game gives with their own ellipsis ("What Comes Around...") are names, not AllSet's words
+    titles_ = "{ %s }" % ", ".join('["%s"] = true' % t.replace('"', '\\"') for t in sp_.QUEST_TITLES.values() if "..." in t)
+    _checks(screens, ok, g.LOAD_TESTS(), w.clients[LEAD].eval(titles_))
     os.makedirs(OUT, exist_ok=True)
     try:
         commit = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h %s"], capture_output=True, text=True).stdout.strip()
@@ -1658,14 +1726,14 @@ def _inside(a, b, slack=0.5):
     return a[0] >= b[0] - slack and a[1] >= b[1] - slack and a[2] <= b[2] + slack and a[3] <= b[3] + slack
 
 
-def _checks(screens, ok, TESTS):
+def _checks(screens, ok, TESTS, names=None):
     texts = sum(1 for s in screens for n in s["nodes"] if n["t"] == "text")
     bad = []
     for s in screens:
         for n in s["nodes"]:
             if n["t"] != "text":
                 continue
-            what = TESTS.TextFault(n["text"])
+            what = TESTS.TextFault(n["text"], names)
             if what:
                 bad.append("%s: %s in %r" % (s["id"], what, _plain(n["text"])))
             if n["text"].count("|c") < n["text"].count("|r"):
