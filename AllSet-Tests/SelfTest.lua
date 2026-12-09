@@ -854,6 +854,43 @@ Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
     check = OthersCheck,
     after = function() Windows.HideDetailsPanel() end })
 
+-- The details panel moving (value change animations, 9 Dec 2026, PR 4 of 4): it draws what it already knows in place
+-- when it opens and when a side tab shows another player (Holger: no animation on open or player switch), and closing it
+-- lands whatever moved. What arrives while it is open moves; the self test can't make a real value change on your own
+-- panel, so how that looks at a real framerate is on the "Not covered" list (docs/TESTING.md).
+Step({ name = "Details panel motion",
+    prepare = function()
+        Windows.HideDetailsPanel()
+        Windows.ShowOwnDetailsPanel()
+    end,
+    ready = function() return Visible(Windows.detailsPanel) end,
+    timeout = function() Report(false, "Details panel motion: the details panel didn't open") end,
+    check = function()
+        local f = Windows.detailsPanel
+        Report(Windows.MotionIdle(), Windows.MotionIdle() and "Details panel motion: opened in place, nothing moves"
+               or "Details panel motion: something moves as it opens")
+        local other
+        for _, b in ipairs(f.tabs or {}) do
+            if not other and b:IsShown() and b.guid and b.guid ~= f.guid then other = b end
+        end
+        local click = other and other:GetScript("OnClick")
+        if click then
+            local me = f.guid
+            click(other, "LeftButton")
+            Report(Windows.MotionIdle() and f.guid == other.guid, Windows.MotionIdle()
+                   and ("Details panel motion: %s's panel drawn in place, nothing moves"):format(other.name or "a player")
+                   or "Details panel motion: something moves as a side tab shows another player")
+            for _, b in ipairs(f.tabs or {}) do
+                if b:IsShown() and b.guid == me and b:GetScript("OnClick") then b:GetScript("OnClick")(b, "LeftButton") end
+            end
+        else
+            Skip("Details panel motion: alone, no side tab to show another player")
+        end
+        Windows.HideDetailsPanel()
+        Report(Windows.MotionIdle(), Windows.MotionIdle() and "Details panel motion: closed, nothing left moving"
+               or "Details panel motion: closed, but something still moves")
+    end })
+
 -- The hovers the CurseForge gallery shows (Holger, 8 Dec 2026: every card's screenshot comes from the self test, and a
 -- card that names a screen no step takes fails curseforge_tests): your details panel with one tooltip up, the screenshot
 -- cut to the panel and the tooltip together. Nothing to point at on your panel (no quests): Skipped, no screenshot.

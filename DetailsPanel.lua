@@ -1641,6 +1641,8 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
                             tipKind = function(tip) return PR.DetailsTipKind(tip) end,
+                            -- how a row's words move when they change (PR.ROW_MOTION)
+                            textKind = function(key, tip) return PR.TextMotion(key, tip) end,
                             -- the side tabs' hover: that player's readiness under their name
                             tabTip = { show = function(guid) PR.DetailsTabTooltip(guid) end,
                                        stamp = function(guid) return PR.DetailsTabTipStamp(guid) end,
@@ -1699,6 +1701,7 @@ function PR.RefreshDetailsPanel()
 end
 function PR.HideDetailsPanel()
     f:Hide()
+    PR.Motion.Settle(f)                               -- closed mid-way: everything at its target (OnHide does it too)
     PR.HideWindowsOf(f)
     f.ReportShowing()
 end

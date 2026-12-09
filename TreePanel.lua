@@ -9,6 +9,8 @@
 -- paragraphs, a column cap and the scroll bar, the changelog window's, which is the game's tree list now.)
 local _, ns = ...
 local PR = ns.PR
+local Motion = PR.Motion
+local WHITE = { 1, 1, 1 }
 
 -- The model is rebuilt twice a second while a panel is open, so its tables are reused instead of made new: E makes a
 -- row, L a list, Grp a category. Everything taken is given back when the next model starts (Reuse). Each panel has a
@@ -115,20 +117,17 @@ function PR.NewBar(parent, width)
     b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
     return b
 end
--- A tail (the Quest log's open quests): the same flat fill in the tail's colour, right after the fill, as long as it is
-local function Tail(b, part, total, tail, solid)
-    local from = math.min(part, total)
-    local n = tail and math.min(tail, total - from) or 0
-    b.tailPart = n > 0 and tail or nil
-    if n <= 0 or not solid then b.tail:Hide(); return end
+-- What Motion draws on a bar (PR.PaintBar): its fill as a share of the track, its tail (the Quest log's open quests:
+-- the same flat fill in the tail's colour, right after the fill as drawn, as long as its share of the track), and its
+-- colour, a part at a time; the empty shade only once the fill drawn is 0
+local function ApplyTailPlace(b)
+    local n = b.drawnTail or 0
+    if n <= 0 or not b.tailColor then b.tail:Hide(); return end
     b.tail:ClearAllPoints()
-    b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", b.width * from / total, 0)
-    b.tail:SetSize(b.width * n / total, PR.BAR_H)
-    b.tail:SetColorTexture(solid[1], solid[2], solid[3])
+    b.tail:SetPoint("TOPLEFT", b, "TOPLEFT", b.width * math.min(b.drawnFill or 0, 1), 0)
+    b.tail:SetSize(b.width * n, PR.BAR_H)
     b.tail:Show()
 end
--- What Motion draws on a moving bar (owner and key given to PR.PaintBar): its fill as a share of the track, and its
--- colour, a part at a time; the empty shade only once the fill drawn is 0
 local function ApplyBarColor(b)
     local c = b.drawnColor
     b:SetStatusBarColor(c[1], c[2], c[3])
@@ -138,31 +137,32 @@ local function ApplyFill(b, v)
     b.drawnFill = v
     b:SetValue(v * b.total)
     b.empty:SetShown(v <= 0 and not b.tailPart)
+    ApplyTailPlace(b)
 end
+local function ApplyTail(b, v) b.drawnTail = v; ApplyTailPlace(b) end
 local function ApplyRed(b, v) b.drawnColor[1] = v; ApplyBarColor(b) end
 local function ApplyGreen(b, v) b.drawnColor[2] = v; ApplyBarColor(b) end
 local function ApplyBlue(b, v) b.drawnColor[3] = v; ApplyBarColor(b) end
--- What a bar shows: text on it, part of total filled in color ({ r, g, b }), and an optional tail. With owner and key
--- (a window that moves, Motion.lua): the fill glides (kind bar, as a share of the track, so a new total moves it too),
--- the colour glides (kind color), the text counts or flips (kind text); without, all at once. The tail snaps.
+-- What a bar shows: text on it, part of total filled in color ({ r, g, b }), and an optional tail (in tailColor), in
+-- the window owner that moves (Motion.lua) under key: the fill and the tail glide (kind bar, as a share of the track,
+-- so a new total moves them too), the colour glides (kind color), the text counts or flips (kind text). The first
+-- paint of a key, a window opening or switching player, or motion off: all at once. (Since 9 Dec 2026 every bar moves:
+-- the details panel's too, value change animations PR 4.)
 function PR.PaintBar(b, text, part, total, color, tail, tailColor, owner, key)
     total = math.max(1, total)
     b:SetMinMaxValues(0, total)
     b.wantColor = color             -- the colour it should be drawn in (read through the interface)
-    Tail(b, part, total, tail, tailColor)
-    if not owner then
-        b:SetValue(part)
-        b:SetStatusBarColor(color[1], color[2], color[3])
-        b.empty:SetShown(part <= 0 and not (tail and tail > 0))
-        b.empty:SetColorTexture(color[1] * 0.45, color[2] * 0.45, color[3] * 0.45)
-        b.text:SetText(text)
-        return
-    end
     b.total = total
-    if b.drawnFill then b:SetValue(b.drawnFill * total) end     -- the fill as drawn, on the new scale
+    local from = math.min(part, total)
+    local n = tail and math.min(tail, total - from) or 0
+    b.tailPart = n > 0 and tail or nil
+    b.tailColor = tailColor
+    if tailColor then b.tail:SetColorTexture(tailColor[1], tailColor[2], tailColor[3]) end
+    if b.drawnFill then ApplyFill(b, b.drawnFill) end          -- the fill as drawn, on the new scale
     b.drawnColor = b.drawnColor or { color[1], color[2], color[3] }
     local M = PR.Motion
-    M.To(owner, key, "fill", math.max(0, math.min(part, total)) / total, "bar", ApplyFill, b)
+    M.To(owner, key, "fill", math.max(0, from) / total, "bar", ApplyFill, b)
+    M.To(owner, key, "tail", math.max(0, n) / total, "bar", ApplyTail, b)
     M.To(owner, key, "red", color[1], "color", ApplyRed, b)
     M.To(owner, key, "green", color[2], "color", ApplyGreen, b)
     M.To(owner, key, "blue", color[3], "color", ApplyBlue, b)
@@ -194,6 +194,7 @@ local WINDOW_TOP = 24                        -- the height of the title bar of t
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
 --   click         function(tip, guid) for a left click on a row with a tooltip (its key, or its bar on a bar row)
 --   selected      function(tip, guid) -> true for the row to show as open (a gold outline): what a click opened
+--   textKind      function(key, tip) -> how a row's words move when they change (Motion.KINDS: text, perf, snap)
 -- Returns the frame, with f.Refresh() (always redraws), f.Tick() (redraws when the stamp moved) and f:ShowFor(guid,
 -- place).
 function PR.NewTreePanel(o)
@@ -337,22 +338,45 @@ function PR.NewTreePanel(o)
         end
         b.label = Text(b, "GameFontHighlight", INNER - 44, "CENTER")
         b.label:SetPoint("CENTER", 0, 0)
+        b.frame = b
         return b
     end
-    local catList = PR.Motion.List(f, "cat:", NewPlate, function(b) b:Hide() end)
+    -- A plate or a row comes in from nothing and goes out to nothing (Motion.KINDS enter and leave, 0.4 s): one that
+    -- goes takes no mouse, fades out where it is (a row keeps its place among its category's rows), then is released
+    local catList = PR.Motion.List(f, "cat:", NewPlate, function(b) b:Hide() end, "enter", "leave")
     f.catList = catList
 
+    -- A row: its own frame, at its place in the tree (where Motion moves it, and what fades it), holding the key, the
+    -- value or bar, the stripe, the hover, the outline and the paper doll in their places inside the row
     local function NewLine()
-        local l = { key = Text(f.content, "GameFontNormalSmall", KEY_W),
-                    value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
-        local t = f.content:CreateTexture(nil, "BACKGROUND")      -- the faint stripe behind every other row
+        local fr = CreateFrame("Frame", nil, f.content)
+        fr:SetSize(COL_W, 1)
+        local l = { frame = fr, key = Text(fr, "GameFontNormalSmall", KEY_W),
+                    value = Text(fr, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
+        l.value:SetPoint("TOPRIGHT", fr, "TOPLEFT", COL_W - 8, 0)
+        local t = fr:CreateTexture(nil, "BACKGROUND")      -- the faint stripe behind every other row
         if Atlas(STRIPE) then t:SetAtlas(STRIPE); t:SetAlpha(0.3) else t:SetColorTexture(1, 1, 1, 0.05) end
+        t:SetPoint("TOPLEFT", fr, "TOPLEFT", 0, 4)
+        t:SetWidth(COL_W)
         t:Hide()
         l.stripe = t
         return l
     end
-    -- A row whose key is gone: every part hidden, the paper doll too
+    -- A row whose key is gone: every part hidden, the paper doll too, and Motion forgets what its parts drew (the
+    -- line goes back to the pool; its key's next widget is drawn in place)
     local function ReleaseLine(l)
+        if l.kValue then
+            PR.Motion.Forget(f, l.kValue); PR.Motion.Forget(f, l.kBar)
+            l.keysFor, l.kValue, l.kBar = nil, nil, nil
+        end
+        if l.dollCells then
+            for _, c in ipairs(l.dollCells) do
+                if c.slotKey then PR.Motion.Forget(f, c.slotKey) end
+                c.slot, c.slotKey = nil, nil
+            end
+        end
+        l.keyText = nil
+        l.frame:Hide()
         l.key:Hide(); l.value:Hide(); l.stripe:Hide()
         if l.bar then l.bar:Hide(); l.bar.tip = nil end
         if l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
@@ -366,7 +390,7 @@ function PR.NewTreePanel(o)
     local function LineList(name)
         local list = lineLists[name]
         if not list then
-            list = PR.Motion.List(f, "row:" .. name .. "/", NewLine, ReleaseLine)
+            list = PR.Motion.List(f, "row:" .. name .. "/", NewLine, ReleaseLine, "enter", "leave")
             lineLists[name] = list
         end
         return list
@@ -462,7 +486,8 @@ function PR.NewTreePanel(o)
     local BAR_H = PR.BAR_H
     local function Bar(l)
         if not l.bar then
-            local b = PR.NewBar(f.content, VALUE_W)
+            local b = PR.NewBar(l.frame, VALUE_W)
+            b:SetPoint("TOPRIGHT", l.frame, "TOPLEFT", COL_W - 8, 0)
             b:EnableMouse(true)                          -- the row's tooltip (p.KeyTip), when it has one
             PR.Mouse(b, RowSpec(function() return l.key:GetText(), " bar" end))
             b.allsetPanel = f
@@ -473,10 +498,14 @@ function PR.NewTreePanel(o)
     end
 
 
-    -- An invisible frame over a key, for its tooltip
+    -- An invisible frame over the whole row, for its tooltip (Holger, 4 Dec 2026: "all tooltips to work on the
+    -- complete row"; before, a text row's only on its key): the key, the gap and the value or bar, as tall as the row
+    -- (ApplyRowH). Over the bar too, where it does what the bar does.
     local function KeyHover(l)
         if not l.keyHover then
-            local h = CreateFrame("Frame", nil, f.content)
+            local h = CreateFrame("Frame", nil, l.frame)
+            h:SetPoint("TOPLEFT", l.frame, "TOPLEFT", PLATE_X, 0)
+            h:SetSize(COL_W - 8 - PLATE_X, l.rowH or BAR_H)
             h:EnableMouse(true)
             PR.Mouse(h, RowSpec(function() return l.key:GetText(), "" end))
             h.allsetPanel = f
@@ -743,8 +772,9 @@ function PR.NewTreePanel(o)
     end
     local function Doll(l)
         if not l.doll then
-            local d = CreateFrame("Frame", nil, f.content)
+            local d = CreateFrame("Frame", nil, l.frame)
             d:SetSize(DOLL_W, DOLL_H)
+            d:SetPoint("TOPLEFT", l.frame, "TOPLEFT", PLATE_X + FRAME_OVER, -4)
             d.figure = d:CreateTexture(nil, "BACKGROUND")      -- the player's class crest, centred between the slots
             d.figure:SetSize(FIG_SIZE, FIG_SIZE)
             d.figure:SetPoint("CENTER", d, "TOP", 0, -FIG_Y)
@@ -786,6 +816,13 @@ function PR.NewTreePanel(o)
         end
         c.frameParts = parts
     end
+    -- A slot's bar as Motion draws it: the fill's height, hidden at 0 (each slot's channels go by SLOT_KEY)
+    local SLOT_KEY = {}
+    for slot = 1, 19 do SLOT_KEY[slot] = "slot " .. slot end
+    local function ApplySlotFill(c, h)
+        c.drawnFill = h
+        if h >= 0.5 and c.fillOn then c.fill:SetHeight(h); c.fill:Show() else c.fill:Hide() end
+    end
     local function DrawDoll(l, cells)
         local d = Doll(l)
         -- the Class Trial ring (188 px, Holger, 3 Dec 2026: sharp at 128) when the game has it, else the 64 px circle
@@ -820,14 +857,17 @@ function PR.NewTreePanel(o)
         for i, cell in ipairs(cells) do
             local c = Cell(l, i)
             local at = CELL_AT[cell[1]]
-            c.slot = cell[1]
-            c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", d, "TOPLEFT", at[1], -at[2])
+            local sk = SLOT_KEY[cell[1]]
+            if c.slot ~= cell[1] then
+                c.slot, c.slotKey = cell[1], sk
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", d, "TOPLEFT", at[1], -at[2])      -- snap: each slot has its one place
+            end
             local parts = FrameParts(cell[1], CELL_SIDE[cell[1]])
             if c.frameParts ~= parts then DressFrame(c, parts) end
             c.icon:SetTexture(cell[3])
             c.icon:SetDesaturated(cell[7] and true or false)
-            c.icon:SetAlpha(cell[7] and 0.35 or 1)
+            c.icon:SetAlpha(cell[7] and 0.35 or 1)              -- snap: an empty slot's icon, as the item changes
             local b = cell[4]
             c.quality:SetShown(b and not cell[6] and true or false)
             if b then c.quality:SetVertexColor(b[1], b[2], b[3]) end
@@ -835,36 +875,33 @@ function PR.NewTreePanel(o)
                 if b then t:SetColorTexture(b[1], b[2], b[3]) end
                 t:SetShown(cell[6] and true or false)
             end
-            c.text:SetText(cell[2] or "")
-            local tc = cell[5]
-            if tc then c.text:SetTextColor(tc[1], tc[2], tc[3]) else c.text:SetTextColor(1, 1, 1) end
+            local tc = cell[5] or WHITE
+            Motion.Text(f, sk, c.text, cell[2] or "", "text", tc[1], tc[2], tc[3])
             local fill, fc = cell[8], cell[9]
             c.track:SetShown(fill ~= nil)
             local side = CELL_SIDE[cell[1]]
             if fill ~= nil and c.barSide ~= side then
                 local bw, gap = CELL_BAR[side][1], CELL_BAR[side][2]
                 c.track:ClearAllPoints()
-                c.track:SetSize(bw, CELL)
-                if side == "left" then c.track:SetPoint("TOPLEFT", c, "TOPRIGHT", gap, 0)
-                else c.track:SetPoint("TOPRIGHT", c, "TOPLEFT", -gap, 0) end
+                c.track:SetSize(bw, CELL)                                    -- snap: the bar's side, once per slot
+                if side == "left" then c.track:SetPoint("TOPLEFT", c, "TOPRIGHT", gap, 0)   -- snap: once per slot
+                else c.track:SetPoint("TOPRIGHT", c, "TOPLEFT", -gap, 0) end              -- snap: once per slot
                 c.fill:ClearAllPoints()
-                c.fill:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 1, 1)
-                c.fill:SetWidth(bw - 2)
+                c.fill:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 1, 1)  -- snap: the bar's side, once per slot
+                c.fill:SetWidth(bw - 2)                                      -- snap: the bar's side, once per slot
                 c.dark:ClearAllPoints()
-                c.dark:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 1, 1)
-                c.dark:SetSize(bw - 2, CELL - 2)
+                c.dark:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 1, 1)  -- snap: the bar's side, once per slot
+                c.dark:SetSize(bw - 2, CELL - 2)                             -- snap: the bar's side, once per slot
                 c.barSide = side
             end
             -- nothing left (an item at 0%, an empty slot the player could fill): the whole bar in a dark shade of the
-            -- bar's colour, inside the same black border as a filled bar, so it is as wide as the others
+            -- bar's colour, inside the same black border as a filled bar, so it is as wide as the others. The fill
+            -- glides to its height (kind bar), its colour at once
             c.track:SetColorTexture(0, 0, 0, 0.9)
-            if fill and fill > 0 then
-                c.fill:SetHeight((CELL - 2) * math.min(fill, 1))
-                c.fill:SetColorTexture(fc[1], fc[2], fc[3])
-                c.fill:Show()
-            else
-                c.fill:Hide()
-            end
+            c.fillOn = fill ~= nil and fc ~= nil
+            if fc then c.fill:SetColorTexture(fc[1], fc[2], fc[3]) end
+            Motion.To(f, sk, "fill", (fill and fc and fill > 0) and (CELL - 2) * math.min(fill, 1) or 0, "bar",
+                      ApplySlotFill, c)
             c.dark:SetShown(fill == 0 and fc ~= nil)
             if fill == 0 and fc then c.dark:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45) end
             c.arrow:SetShown(cell[12] and true or false)
@@ -878,75 +915,170 @@ function PR.NewTreePanel(o)
 
     local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
-    -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
-    -- going down), then the blocks are placed in columns
-    local y, nCat, nLine
-    local function Mark(kind, obj, path, x)
-        f.drawnCount = f.drawnCount + 1
-        local d = f.drawn[f.drawnCount] or {}
-        f.drawn[f.drawnCount] = d
-        d.kind, d.obj, d.path, d.x, d.y = kind, obj, path, x, y
+    -- What Motion draws (Holger, 9 Dec 2026, value change animations PR 4): a row's, plate's or notice's place in the
+    -- tree (x and y, kind layout), a row's height (its stripe, its key centred on it, its hover), an alpha (a row or
+    -- plate coming in from nothing, going out to nothing: kinds enter and leave)
+    local function ApplyAnchor(o)
+        o.frame:ClearAllPoints()
+        o.frame:SetPoint("TOPLEFT", f.content, "TOPLEFT", o.drawX or 0, o.drawY or 0)
     end
-
-    local function DrawRows(rows, path)
-        local list = LineList(path)
-        for k in pairs(seenKey) do seenKey[k] = nil end
-        for n, row in ipairs(rows) do
-            nLine = nLine + 1
-            local l = list:Use(RowKey(row[1]))
-            lines[nLine] = l
-            l.key:SetText(row[1])
-            l.key:Show()
-            local c = row[7]
-            if c then l.value:SetTextColor(c[1], c[2], c[3]) else l.value:SetTextColor(1, 1, 1) end
-            if row[9] ~= nil then            -- placed over the whole row (Place)
-                local h = KeyHover(l)
-                h.tip = row[9]
-                h:Show()
-            elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
-            -- What a click on the row opened: a gold outline around the row (o.selected)
-            local sel = o.selected and row[9] ~= nil and o.selected(row[9], f.guid)
-            if sel then
-                if not l.sel then
-                    l.sel = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
-                    if l.sel.SetBackdrop then
-                        l.sel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8",
-                                            edgeSize = 1 })
-                        l.sel:SetBackdropColor(1, 0.82, 0, 0.12)
-                        l.sel:SetBackdropBorderColor(1, 0.82, 0, 1)
-                    end
-                end
-                l.sel:ClearAllPoints()
-                -- the row's own width, the stripe's edges (6 px inside its left and 4 px short of its right before
-                -- 8 Dec 2026, anchored to the key and the bar)
-                l.sel:SetPoint("TOPLEFT", l.stripe, "TOPLEFT", 0, 0)
-                l.sel:SetPoint("BOTTOMRIGHT", l.stripe, "BOTTOMRIGHT", 0, 0)
-                l.sel:Show()
-            elseif l.sel then l.sel:Hide() end
-            if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
-            if row[3] then
-                local b = Bar(l)
-                PR.PaintBar(b, row[2], row[3], row[4], row[5], row[16], row[17])
-                b.tip = row[9]
-                b:Show()
-                l.value:SetText(""); l.value:Hide()
-            else
-                if l.bar then l.bar:Hide(); l.bar.tip = nil end
-                l.value:SetText(row[2])
-                l.value:Show()
-            end
-            Mark("row", l, path, PLATE_X)
-            local bar = row[3]
-            local rowH = math.max(H(l.key), bar and BAR_H or 0, bar and 0 or H(l.value))
-            l.rowH = rowH
-            l.stripe:SetShown(n % 2 == 0 and not row[11]); l.stripe:SetHeight(rowH + 7)
-            if row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
-            else y = y - rowH - 8 end                 -- a little more room, for the stripes (8: the details panel with
-            -- the class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
+    local function ApplyX(o, x) o.drawX = x; ApplyAnchor(o) end
+    local function ApplyY(o, v) o.drawY = v; ApplyAnchor(o) end
+    local function ApplyAlpha(o, a) o.frame:SetAlpha(a) end
+    local function ApplyNoticeAlpha(n, a)
+        n:SetAlpha(a)
+        if a <= 0 and n.going then n:Hide() end
+    end
+    local function ApplyRowH(l, h)
+        l.drawH = h
+        l.frame:SetHeight(math.max(1, h))
+        l.stripe:SetHeight(h + 7)
+        -- the key centred on the row: next to a bar taller than the text it sat at the top, 1 px above the bar's centre
+        -- (Holger's screenshot, 8 Dec 2026)
+        l.key:ClearAllPoints()
+        l.key:SetPoint("TOPLEFT", l.frame, "TOPLEFT", PLATE_X, -math.floor((h - H(l.key)) / 2))
+        if l.keyHover then l.keyHover:SetHeight(math.max(1, h)) end
+    end
+    -- An alpha to a, from nothing the first time (held, hidden or motion off: at once)
+    local function FadeTo(o, a, kind, apply)
+        local k = o.motionKey
+        if Motion.Target(f, k, "alpha") == nil then Motion.To(f, k, "alpha", 0, kind, apply or ApplyAlpha, o) end
+        Motion.To(f, k, "alpha", a, kind, apply or ApplyAlpha, o)
+    end
+    -- What goes takes no mouse while it fades out
+    local function NoMouse(l)
+        if l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+        if l.bar then l.bar.tip = nil end
+        if l.dollCells then for _, c in ipairs(l.dollCells) do c.tip = nil end end
+    end
+    -- A row's parts' keys for Motion: its value's text, its bar (its own place, height and alpha go by its motionKey)
+    local function PartKeys(l)
+        if l.keysFor ~= l.motionKey then
+            l.keysFor, l.kValue, l.kBar = l.motionKey, l.motionKey .. " value", l.motionKey .. " bar"
         end
     end
 
-    -- The blocks' heights and where each starts in f.drawn; reused, so a redraw makes no tables
+    -- Each category, and each of its subcategories after the first, is drawn as a block from its own top (y = 0,
+    -- going down), then the blocks are placed in columns. placed: what is placed, in order, the rows that go among
+    -- them; f.drawn: what the model shows (the rows that go left out: whatever reads the panel reads its target)
+    local y, nCat, nLine
+    local placed, nPlaced = {}, 0
+    local function Mark(kind, obj, path, x, ghost)
+        nPlaced = nPlaced + 1
+        local d = placed[nPlaced] or {}
+        placed[nPlaced] = d
+        d.kind, d.obj, d.path, d.x, d.y, d.ghost = kind, obj, path, x, y, ghost
+        if not ghost then
+            f.drawnCount = f.drawnCount + 1
+            f.drawn[f.drawnCount] = d
+        end
+    end
+
+    -- A category's rows: the model's, and those that go (a row that goes keeps its place among them while it fades
+    -- out; none while nothing moves), in order
+    local seq, ghosts = {}, {}
+    local function ByOrder(a, b) return (a.order or 0) < (b.order or 0) end
+    local function DrawRows(rows, path)
+        local list = LineList(path)
+        for k in pairs(seenKey) do seenKey[k] = nil end
+        local n = 0
+        for _, row in ipairs(rows) do
+            local l = list:Use(RowKey(row[1]))
+            n = n + 1
+            seq[n] = l
+            l.row, l.live = row, true
+        end
+        for i = #seq, n + 1, -1 do seq[i] = nil end
+        local ng = 0
+        if list:Time("leave") > 0 then
+            for key, l in pairs(list.items) do
+                if not list:Used(key) then ng = ng + 1; ghosts[ng] = l; l.live = false end
+            end
+        end
+        for i = #ghosts, ng + 1, -1 do ghosts[i] = nil end
+        if ng > 0 then
+            table.sort(ghosts, ByOrder)
+            for i = 1, ng do table.insert(seq, math.min(ghosts[i].order or #seq + 1, #seq + 1), ghosts[i]) end
+        end
+        local stripes = 0
+        for i = 1, #seq do
+            local l = seq[i]
+            l.order = i
+            l.frame:Show()
+            if not l.live then
+                NoMouse(l)
+                Mark("row", l, path, 0, true)
+                y = y - (l.hadDoll and DOLL_H + 4 or (l.rowH or BAR_H) + 8)
+            else
+                local row = l.row
+                stripes = stripes + 1
+                nLine = nLine + 1
+                lines[nLine] = l
+                PartKeys(l)
+                if l.keyText ~= row[1] then l.keyText = row[1]; l.key:SetText(row[1]) end   -- snap: a row's key is its own
+                l.key:Show()
+                if row[9] ~= nil then            -- over the whole row
+                    local h = KeyHover(l)
+                    h.tip = row[9]
+                    h:Show()
+                elseif l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+                -- What a click on the row opened: a gold outline around the row (o.selected), the row's own width, the
+                -- stripe's edges (6 px inside its left and 4 px short of its right before 8 Dec 2026, anchored to the
+                -- key and the bar)
+                local sel = o.selected and row[9] ~= nil and o.selected(row[9], f.guid)
+                if sel then
+                    if not l.sel then
+                        l.sel = CreateFrame("Frame", nil, l.frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+                        if l.sel.SetBackdrop then
+                            l.sel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8",
+                                                edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+                            l.sel:SetBackdropColor(1, 0.82, 0, 0.12)
+                            l.sel:SetBackdropBorderColor(1, 0.82, 0, 1)
+                        end
+                        l.sel:SetPoint("TOPLEFT", l.stripe, "TOPLEFT", 0, 0)            -- snap: made once, on the stripe
+                        l.sel:SetPoint("BOTTOMRIGHT", l.stripe, "BOTTOMRIGHT", 0, 0)    -- snap: made once, on the stripe
+                    end
+                    l.sel:Show()
+                elseif l.sel then l.sel:Hide() end
+                l.hadDoll = row[11] ~= nil
+                if row[11] then DrawDoll(l, row[11]) elseif l.doll then l.doll:Hide() end
+                -- the value: a bar that glides, or words that count or flip, in their row's kind (o.textKind); a part
+                -- that hides forgets what it drew, so it comes back drawn in place
+                if row[3] then
+                    local b, mk = Bar(l), l.kBar
+                    PR.PaintBar(b, row[2], row[3], row[4], row[5], row[16], row[17], f, mk)
+                    b.tip = row[9]
+                    b:Show()
+                    if l.value:IsShown() then
+                        Motion.Forget(f, l.kValue)
+                        l.value:SetText("")                  -- snap: the words give way to the bar, hidden
+                        l.value:Hide()
+                    end
+                else
+                    if l.bar and l.bar:IsShown() then
+                        Motion.Forget(f, l.kBar)
+                        l.bar:Hide()
+                    end
+                    if l.bar then l.bar.tip = nil end
+                    local c = row[7] or WHITE
+                    Motion.Text(f, l.kValue, l.value, row[2],
+                                o.textKind and o.textKind(row[1], row[9]) or "text", c[1], c[2], c[3])
+                    l.value:Show()
+                end
+                Mark("row", l, path, 0)
+                local bar = row[3]
+                local rowH = math.max(H(l.key), bar and BAR_H or 0, bar and 0 or H(l.value))
+                l.rowH = rowH
+                Motion.To(f, l.motionKey, "h", rowH, "layout", ApplyRowH, l)
+                l.stripe:SetShown(stripes % 2 == 0 and not row[11])
+                if row[11] then y = y - DOLL_H - 4      -- 8 before 4 Dec 2026: room for the class trainer rows
+                else y = y - rowH - 8 end                 -- a little more room, for the stripes (8: the details panel
+                -- with the class trainer rows still fits a 900 px high screen in one column, 4 Dec 2026; 9 before)
+            end
+        end
+    end
+
+    -- The blocks' heights and where each starts in placed; reused, so a redraw makes no tables
     local blockH, blockFirst = {}, {}
     local nBlocks = 0
 
@@ -970,54 +1102,33 @@ function PR.NewTreePanel(o)
         end
     end
 
+    -- A row, plate or notice goes to its place: it glides there (its first place: at once)
     local function Place(d, colX, top)
-        local yy = d.y - top
-        if d.kind == "row" then
-            local l = d.obj
-            -- the key centred on the row: next to a bar taller than the text it sat at the top, 1 px above the bar's centre
-            -- (Holger's screenshot, 8 Dec 2026)
-            l.key:ClearAllPoints(); l.key:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x,
-                                                   yy - math.floor(((l.rowH or 0) - H(l.key)) / 2))
-            l.value:ClearAllPoints(); l.value:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy)
-            if l.bar then l.bar:ClearAllPoints(); l.bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", colX + COL_W - 8, yy) end
-            -- A row's tooltip on the whole row: the key, the gap and the value or bar, as tall as the row (Holger,
-            -- 4 Dec 2026: "all tooltips to work on the complete row"; before, a text row's only on its key). Over the
-            -- bar too, where it does what the bar does.
-            if l.keyHover and l.keyHover:IsShown() then
-                local h = l.keyHover
-                h:ClearAllPoints()
-                h:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
-                h:SetSize(COL_W - 8 - d.x, l.rowH or BAR_H)
-            end
-            if l.doll and l.doll:IsShown() then
-                l.doll:ClearAllPoints()
-                l.doll:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + PLATE_X + FRAME_OVER, yy - 4)
-            end
-            l.stripe:ClearAllPoints()
-            l.stripe:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX, yy + 4)
-            l.stripe:SetWidth(COL_W)
-        else
-            d.obj:ClearAllPoints(); d.obj:SetPoint("TOPLEFT", f.content, "TOPLEFT", colX + d.x, yy)
-        end
+        local obj = d.obj
+        Motion.To(f, obj.motionKey, "x", colX + d.x, "layout", ApplyX, obj)
+        Motion.To(f, obj.motionKey, "y", d.y - top, "layout", ApplyY, obj)
         d.col = colX
     end
 
     -- The model's notice in place of the categories (the details panel's offline player, Holger's pick A1,
     -- 6 Dec 2026): the class medallion as the paper doll draws it (the Class Trial ring when the game has it, else
-    -- the 64 px circle), greyed, and the notice's text in grey below it
+    -- the 64 px circle), greyed, and the notice's text in grey below it. It comes in and goes out as a row does, but
+    -- takes no place while it goes (the categories come in where it was)
     local NOTICE_CREST, NOTICE_TOP = 112, 20
+    local function NewNotice()
+        local n = CreateFrame("Frame", nil, f.content)
+        n:SetWidth(COL_W)
+        n.crest = n:CreateTexture(nil, "ARTWORK")
+        n.crest:SetSize(NOTICE_CREST, NOTICE_CREST)
+        n.crest:SetPoint("TOP", n, "TOP", 0, -NOTICE_TOP)
+        n.text = Text(n, "GameFontHighlightLarge", COL_W - 32, "CENTER")
+        n.text:SetPoint("TOP", n.crest, "BOTTOM", 0, -12)
+        n.frame, n.motionKey = n, "notice"
+        f.notice = n
+        return n
+    end
     local function Notice(m)
-        local n = f.notice
-        if not n then
-            n = CreateFrame("Frame", nil, f.content)
-            n:SetWidth(COL_W)
-            n.crest = n:CreateTexture(nil, "ARTWORK")
-            n.crest:SetSize(NOTICE_CREST, NOTICE_CREST)
-            n.crest:SetPoint("TOP", n, "TOP", 0, -NOTICE_TOP)
-            n.text = Text(n, "GameFontHighlightLarge", COL_W - 32, "CENTER")
-            n.text:SetPoint("TOP", n.crest, "BOTTOM", 0, -12)
-            f.notice = n
-        end
+        local n = f.notice or NewNotice()
         local class = m.class
         local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
         local crest = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
@@ -1030,42 +1141,57 @@ function PR.NewTreePanel(o)
             n.crest:SetShown(crest ~= nil)
         end
         n.crest:SetDesaturated(true)
-        n.text:SetText(m.notice)
-        n.text:SetTextColor(0.5, 0.5, 0.5)
-        n:SetHeight(NOTICE_TOP + NOTICE_CREST + 12 + H(n.text) + 22)
+        -- "Offline for 28 min" counts up every minute: it snaps (Motion.KINDS.offline)
+        Motion.Text(f, "notice", n.text, m.notice, "offline", 0.5, 0.5, 0.5)
+        n:SetHeight(NOTICE_TOP + NOTICE_CREST + 12 + H(n.text) + 22)   -- snap: its block's height, not drawn
+        n.going = false
         n:Show()
+        FadeTo(n, 1, "enter", ApplyNoticeAlpha)
         return n
     end
 
-    local function Draw(m)
-        for _, b in ipairs(cats) do b:Hide() end
-        for _, l in ipairs(lines) do
-            l.key:Hide(); l.value:Hide(); l.stripe:Hide()
-            if l.bar then l.bar:Hide() end
-            if l.keyHover then l.keyHover:Hide() end
-            if l.sel then l.sel:Hide() end
-            -- not the paper doll: hiding it for a moment makes the game reload the 3D character, a black frame on
-            -- every redraw (Holger in game, 3 Dec 2026); a line drawn without one hides it, and so does an unused line
+    -- The window as wide, as tall and with a header as tall as drawn (kind layout): the tree, the title, the inset
+    local headDrawn
+    local function ApplyHead(_, hh)
+        headDrawn = hh
+        f.scroll:ClearAllPoints()
+        f.scroll:SetPoint("TOPLEFT", PAD, -hh)
+        f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
+        if window and f.Inset then              -- the template's darker inset holds the tree
+            f.Inset:ClearAllPoints()
+            f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -hh + 6)
+            f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
         end
-        nCat, nLine, nBlocks = 0, 0, 0
+    end
+    local function ApplyWidth(_, w)
+        f.content:SetWidth(w - 2 * PAD)
+        f:SetWidth(w)
+        f.title:SetWidth(w - 2 * (PORTRAIT - PORTRAIT_OUT + 4))
+    end
+    local function ApplyHeight(_, h)
+        f.content:SetHeight(math.max(1, h - (headDrawn or 0) - BOTTOM))
+        f:SetHeight(h)
+    end
+
+    local function Draw(m)
+        nCat, nLine, nBlocks, nPlaced = 0, 0, 0, 0
         f.drawnCount = 0
         catList:Begin()
         for _, list in pairs(lineLists) do list:Begin() end
         for _, group in ipairs(m.groups) do
             y = 0
             nBlocks = nBlocks + 1
-            blockFirst[nBlocks] = f.drawnCount + 1
+            blockFirst[nBlocks] = nPlaced + 1
             nCat = nCat + 1
             local c = catList:Use(group.name)
             cats[nCat] = c
             c.path = group.name
-            c.label:SetText(group.name)
+            Motion.Text(f, c.motionKey, c.label, group.name, "snap")
             local h = math.max(CAT_H, H(c.label) + 10)
-            c:SetHeight(h)
+            c:SetHeight(h)                      -- snap: a plate as tall as its name, which is its key
             c:Show()
             Mark("cat", c, group.name, 0)
             y = y - h - 6
-            c:SetWidth(INNER)
             DrawRows(group.rows, group.name)
             y = y - 4
             blockH[nBlocks] = -y
@@ -1073,18 +1199,28 @@ function PR.NewTreePanel(o)
         if m.notice then
             y = 0
             nBlocks = nBlocks + 1
-            blockFirst[nBlocks] = f.drawnCount + 1
+            blockFirst[nBlocks] = nPlaced + 1
             local n = Notice(m)
             Mark("notice", n, "notice", 0)
             blockH[nBlocks] = n:GetHeight()
-        elseif f.notice then
-            f.notice:Hide()
+        elseif f.notice and f.notice:IsShown() and not f.notice.going then
+            f.notice.going = true
+            FadeTo(f.notice, 0, "leave", ApplyNoticeAlpha)
         end
-        blockFirst[nBlocks + 1] = f.drawnCount + 1
+        blockFirst[nBlocks + 1] = nPlaced + 1
         for i = nCat + 1, #cats do cats[i] = nil end
         for i = nLine + 1, #lines do lines[i] = nil end
         catList:End()
         for _, list in pairs(lineLists) do list:End() end
+        -- what comes fades in from nothing, what goes fades out where it is and takes no mouse
+        for key, c in pairs(catList.items) do
+            if catList:State(key) == "leaving" then FadeTo(c, 0, "leave") else FadeTo(c, 1, "enter") end
+        end
+        for _, list in pairs(lineLists) do
+            for key, l in pairs(list.items) do
+                if list:State(key) == "leaving" then NoMouse(l); FadeTo(l, 0, "leave") else FadeTo(l, 1, "enter") end
+            end
+        end
 
         -- As few columns as fit the screen's height, at most as many as fit its width
         local headH
@@ -1112,7 +1248,7 @@ function PR.NewTreePanel(o)
             for k = 1, nBlocks do
                 if top > 0 and top + blockH[k] > limit then col, top = col + 1, 0 end
                 local colX = col * (COL_W + COL_GAP)
-                for j = blockFirst[k], blockFirst[k + 1] - 1 do Place(f.drawn[j], colX, top) end
+                for j = blockFirst[k], blockFirst[k + 1] - 1 do Place(placed[j], colX, top) end
                 top = top + blockH[k]
                 tallest = math.max(tallest, top)
             end
@@ -1121,20 +1257,10 @@ function PR.NewTreePanel(o)
         f.columns = used
 
         local contentW = f.columns * COL_W + (f.columns - 1) * COL_GAP
-        f.content:SetWidth(contentW)
-        f.content:SetHeight(tallest)
-        f:SetWidth(contentW + 2 * PAD)
-        f.title:SetWidth(contentW + 2 * PAD - 2 * (PORTRAIT - PORTRAIT_OUT + 4))
         f.height = headH + tallest + BOTTOM
-        f:SetHeight(f.height)
-        f.scroll:ClearAllPoints()
-        f.scroll:SetPoint("TOPLEFT", PAD, -headH)
-        f.scroll:SetPoint("BOTTOMRIGHT", -PAD, BOTTOM)
-        if window and f.Inset then              -- the template's darker inset holds the tree
-            f.Inset:ClearAllPoints()
-            f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -headH + 6)
-            f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
-        end
+        Motion.To(f, "window", "head", headH, "layout", ApplyHead)
+        Motion.To(f, "window", "w", contentW + 2 * PAD, "layout", ApplyWidth)
+        Motion.To(f, "window", "h", f.height, "layout", ApplyHeight)
     end
 
     -- Side tabs (the model's tabs: guid, class, name, open, offline: its crest greyed), one per group member down the
@@ -1142,8 +1268,13 @@ function PR.NewTreePanel(o)
     -- clicking one shows that player in the same place. As many columns as the window's height needs (two in a raid of 40).
     local TAB, TAB_GAP, TAB_TOP = 32, 3, 40
     f.tabs = {}
+    -- Another player: drawn in place, nothing moves (Motion.Hold), as when the panel opens
+    local function TabSwitch(guid)
+        f.guid, f.portraitFor = guid, nil
+        f.RefreshInPlace()
+    end
     local function TabClick(b)
-        if b.guid and b.guid ~= f.guid then f.guid, f.portraitFor = b.guid, nil; f.Refresh() end
+        if b.guid and b.guid ~= f.guid then TabSwitch(b.guid) end
     end
     -- The hover: the name in its class colour; with o.tabTip (the details panel: Holger's pick A, 8 Dec 2026) what
     -- o.tabTip.show adds under it for that player, filled again when o.tabTip.stamp(guid) moves (CheckTip)
@@ -1168,10 +1299,10 @@ function PR.NewTreePanel(o)
     end
     local TAB_EDGE = { { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
                        { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }
-    local function Tab(i)
-        local b = f.tabs[i]
-        if b then return b end
-        b = CreateFrame("Button", nil, f)
+    -- One tab per player, keyed by their GUID (Motion.List): a player who joins gets a tab that fades in, one who
+    -- leaves keeps its place while it fades out (no mouse), and the tabs below glide to their new places
+    local function NewTab()
+        local b = CreateFrame("Button", nil, f)
         b:SetSize(TAB, TAB)
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetAllPoints()
@@ -1187,6 +1318,7 @@ function PR.NewTreePanel(o)
         b.crest:SetPoint("TOPLEFT", 4, -4); b.crest:SetPoint("BOTTOMRIGHT", -5, 4)
         b.crest:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
         b.allsetTabOf = f
+        b.frame = b
         PR.Mouse(b, { click = TabClick, enter = TabEnter, leave = TipLeave, does = "select", agree = TabAgree,
                       tip = function(self) return self.name ~= nil end,
                       name = function(self) return (self.name or "a player") .. "'s side tab" end,
@@ -1194,20 +1326,30 @@ function PR.NewTreePanel(o)
                       clickable = function(self) return self.guid ~= nil and self.guid ~= f.guid end,
                       remember = function() return f.guid end,
                       undo = function(_, guid)
-                          if guid and guid ~= f.guid then f.guid, f.portraitFor = guid, nil; f.Refresh() end
+                          if guid and guid ~= f.guid then TabSwitch(guid) end
                       end })
-        f.tabs[i] = b
         return b
     end
+    local function ReleaseTab(b) b:Hide(); b.guid, b.name = nil, nil end
+    local tabList = PR.Motion.List(f, "tab:", NewTab, ReleaseTab, "enter", "leave")
+    f.tabList = tabList
+    local function ApplyTabAnchor(b)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPRIGHT", b.drawX or 0, b.drawY or 0)
+    end
+    local function ApplyTabX(b, x) b.drawX = x; ApplyTabAnchor(b) end
+    local function ApplyTabY(b, v) b.drawY = v; ApplyTabAnchor(b) end
+    local tabGhosts = {}
     local function DrawTabs(m)
         local list = m.tabs
         local n = list and #list or 0
         local perCol = math.max(1, math.floor(((f.height or 0) - TAB_TOP + TAB_GAP) / (TAB + TAB_GAP)))
+        local tabs = f.tabs
+        tabList:Begin()
         for i = 1, n do
-            local t, b = list[i], Tab(i)
-            local col, row = math.floor((i - 1) / perCol), (i - 1) % perCol
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", f, "TOPRIGHT", -2 + col * (TAB + TAB_GAP), -TAB_TOP - row * (TAB + TAB_GAP))
+            local t = list[i]
+            local b = tabList:Use(t.guid)
+            tabs[i] = b
             b.guid, b.name = t.guid, t.name
             if b.class ~= t.class then
                 b.class = t.class
@@ -1227,7 +1369,28 @@ function PR.NewTreePanel(o)
             end
             b:Show()
         end
-        for i = n + 1, #f.tabs do f.tabs[i]:Hide() end
+        for i = #tabs, n + 1, -1 do tabs[i] = nil end
+        -- a tab that goes keeps its place among the others while it fades out (none while nothing moves)
+        local ng = 0
+        if tabList:Time("leave") > 0 then
+            for key, b in pairs(tabList.items) do
+                if not tabList:Used(key) then ng = ng + 1; tabGhosts[ng] = b; b.guid, b.name = nil, nil end
+            end
+        end
+        for i = #tabGhosts, ng + 1, -1 do tabGhosts[i] = nil end
+        if ng > 0 then
+            table.sort(tabGhosts, ByOrder)
+            for i = 1, ng do table.insert(tabs, math.min(tabGhosts[i].order or #tabs + 1, #tabs + 1), tabGhosts[i]) end
+        end
+        tabList:End()
+        for i, b in ipairs(tabs) do
+            b.order = i
+            local col, row = math.floor((i - 1) / perCol), (i - 1) % perCol
+            Motion.To(f, b.motionKey, "x", -2 + col * (TAB + TAB_GAP), "layout", ApplyTabX, b)
+            Motion.To(f, b.motionKey, "y", -TAB_TOP - row * (TAB + TAB_GAP), "layout", ApplyTabY, b)
+        end
+        for key, b in pairs(tabList.items) do FadeTo(b, tabList:State(key) == "leaving" and 0 or 1,
+                                                    tabList:State(key) == "leaving" and "leave" or "enter") end
         -- how far the side tabs stick out right of the window (what opens beside it goes beyond them)
         f.tabsW = n > 0 and (math.floor((n - 1) / perCol) + 1) * (TAB + TAB_GAP) - 2 or 0
     end
@@ -1267,18 +1430,19 @@ function PR.NewTreePanel(o)
         f.model = m
         f.redraws = (f.redraws or 0) + 1
         do
-            f.title:SetText(m.name)
-            f.title:SetTextColor(1, 0.82, 0)
-            f.sub1:SetText(m.sub1 or "")
-            f.sub2:SetText(m.sub2 or "")
-            f.sub3:SetText(m.sub3 or "")
+            -- the header's lines count or flip (a line with a colour code in it, the class's or the readiness
+            -- phrase's, snaps: Motion.lua)
+            Motion.Text(f, "title", f.title, m.name, "text", 1, 0.82, 0)
+            Motion.Text(f, "sub1", f.sub1, m.sub1 or "", "text")
+            Motion.Text(f, "sub2", f.sub2, m.sub2 or "", "text")
+            Motion.Text(f, "sub3", f.sub3, m.sub3 or "", "text")
             local h = f.sub3Hover
             h.tip = m.sub3 and m.sub3Tip or nil
             if h.tip ~= nil then
                 local w = f.sub3:GetStringWidth() or 0
                 h:ClearAllPoints()
-                h:SetPoint("TOP", f.sub3, "TOP", 0, 0)
-                h:SetSize(math.min(w, f.sub3:GetWidth() or w), math.max(H(f.sub3), 1))
+                h:SetPoint("TOP", f.sub3, "TOP", 0, 0)                                -- snap: the hover, not drawn
+                h:SetSize(math.min(w, f.sub3:GetWidth() or w), math.max(H(f.sub3), 1))   -- snap: the hover, not drawn
                 h:Show()
             else
                 h:Hide()
@@ -1316,6 +1480,11 @@ function PR.NewTreePanel(o)
     -- changed; otherwise nothing is built or drawn (review PR 5: an idle panel did all its work every 0.5 s).
     function f.Tick()
         if not Update() then return end
+        -- what went and has faded out is released between the redraws, and the rest closes the gap
+        local freed = catList:Step()
+        for _, list in pairs(lineLists) do if list:Step() then freed = true end end
+        if tabList:Step() then freed = true; f.tabsDrawn = nil end
+        if freed then Redraw(); return end
         if o.stamp and f.stampFor == f.guid then
             local a, b, c, d, e = o.stamp(f.guid)
             if a == f.stamp1 and b == f.stamp2 and c == f.stamp3 and d == f.stamp4 and e == f.stamp5 then
@@ -1337,8 +1506,21 @@ function PR.NewTreePanel(o)
         elseif place then place(f)
         else f:SetPoint("CENTER") end
         f:Show()
-        f.Refresh()
+        f.RefreshInPlace()
     end
+
+    -- Drawn in place, nothing moving (Holger, 9 Dec 2026: no animation on open or player switch): what the panel
+    -- already knows when it opens or shows another player; what arrives after moves
+    function f.RefreshInPlace()
+        Motion.Hold(f, true)
+        f.Refresh()
+        catList:Settle()
+        for _, list in pairs(lineLists) do list:Settle() end
+        tabList:Settle()
+        Motion.Hold(f, false)
+    end
+    -- Closed mid-way (Esc, X, a function of ours): everything at its target
+    f:HookScript("OnHide", function() Motion.Settle(f) end)
 
     -- Times and the game's view change without events: look twice a second
     local acc = 0
