@@ -59,6 +59,9 @@
   "party-panel-no-dim": {
     "skip": "another state of the party panel, whose card comes with the next deploy"
   },
+  "party-panel-pointed": {
+    "skip": "another state of the party panel, whose card comes with the next deploy"
+  },
   "party-talent-window": {
     "card": "images/04-talents.png"
   },
@@ -138,9 +141,6 @@
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
   "tooltip-party-others": {
-    "skip": "a tooltip inside the party panel"
-  },
-  "tooltip-party-quest": {
     "skip": "a tooltip inside the party panel"
   },
   "tooltip-quest-log": {

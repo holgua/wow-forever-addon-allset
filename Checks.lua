@@ -250,18 +250,20 @@ end
 -- The check by its id
 function PR.Check(id) return BY_ID[id] end
 
--- The party panel's quest chains (Holger, 9 Dec 2026): for the players guids (in column order), each quest any of them
+-- The party panel's quests (Holger, 9 Dec 2026): for the players guids (in column order), each quest any of them
 -- has, by quest ID: the section it is in for each player whose quest list is known ("turnedIn", the last five turned in;
--- "ready", ready to turn in; "open"), and whether its chain is fine (the panel dims it): every known player has it in
--- the same section, and at least 2 players' lists are known. A player is known when they have AllSet, are online and
--- their questList row is held; the others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true },
--- nKnown, quests = { [id] = { sections = { [guid] = section }, count, fine } } }; one table, reused: read it before the
+-- "ready", ready to turn in; "open"), its level, whether it is fine (the panel dims it with Highlight problems on):
+-- every known player has it in the same section, and at least 2 players' lists are known; and whether the party is
+-- on it (usual): at least 2 known players have it, more than half of them, so a known player without it is "Not on"
+-- it (Holger's pick B, 9 Dec 2026). A player is known when they have AllSet, are online and their questList row is
+-- held; the others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true }, nKnown, quests =
+-- { [id] = { sections = { [guid] = section }, count, level, fine, usual } } }; one table, reused: read it before the
 -- next call.
 local chains = { known = {}, quests = {}, nKnown = 0 }
 local chainPool, chainUsed = {}, 0
 local CHAIN_LISTS = { { "turnedIn", "turnedIn" }, { "ready", "ready" }, { "open", "open" } }
 local NO_QUESTS = {}
-function PR.QuestChains(guids)
+function PR.PartyQuests(guids)
     local known, quests = chains.known, chains.quests
     for g in pairs(known) do known[g] = nil end
     for id in pairs(quests) do quests[id] = nil end
@@ -281,9 +283,10 @@ function PR.QuestChains(guids)
                         c = chainPool[chainUsed]
                         if not c then c = { sections = {} }; chainPool[chainUsed] = c end
                         for g in pairs(c.sections) do c.sections[g] = nil end
-                        c.count, c.fine = 0, false
+                        c.count, c.fine, c.usual, c.level = 0, false, false, nil
                         quests[q.id] = c
                     end
+                    c.level = c.level or q.level
                     if not c.sections[guid] then
                         c.sections[guid] = l[2]
                         c.count = c.count + 1
@@ -303,6 +306,7 @@ function PR.QuestChains(guids)
             end
         end
         c.fine = fine
+        c.usual = c.count >= 2 and c.count * 2 > nKnown
     end
     return chains
 end

@@ -245,12 +245,19 @@ local BELOW_TALENTS = "None before level " .. PR.TALENT_LEVEL
 -- Lua's 200.
 PR.SHORT_TEXT = { [BELOW_TALENTS] = "Not yet", [NO_VISIT] = "No visit", ["Not measured yet"] = "Not yet",
                   [ROW_STATUS.older] = "Unknown", [ROW_STATUS.newer] = "Unknown", [NOT_GIVEN] = "Unknown" }
--- The short words for text, nil for words that fit; "7, new spells" (an AllSet that doesn't send how many) is "7, new"
+-- The short words for text, nil for words that fit; "7, new spells" (an AllSet that doesn't send how many) is "7, new";
+-- "2 unspent" is "2" (Holger, 9 Dec 2026: "2 unspent" wrapped badly in the party panel)
 function PR.ShortText(text)
     if not text then return nil end
     local s = PR.SHORT_TEXT[text]
-    if s or not text:find(", new spells", 1, true) then return s end
-    s = text:gsub(", new spells$", ", new")
+    if s then return s end
+    if text:find("^%d+ unspent$") then
+        s = text:match("^(%d+)")
+    elseif text:find(", new spells", 1, true) then
+        s = text:gsub(", new spells$", ", new")
+    else
+        return nil
+    end
     PR.SHORT_TEXT[text] = s                     -- made once per count
     return s
 end
@@ -367,6 +374,7 @@ end
 -- "12 left" in green, "None" in red (the "reagent" grade), "No spell uses it yet" before the class learned a spell
 -- that needs it (a Shaman below Reincarnation), else the row's status or "Unknown, the game didn't say".
 local NO_SPELL = "No spell uses it yet"
+PR.SHORT_TEXT[NO_SPELL] = "Not yet"                  -- the party panel's Others bar
 local function ReagentRow(rows, guid, classFile)
     local def = PR.REAGENTS[classFile or ""]
     if not def or PR.ReagentBelowLevel(guid, def) then return end      -- Soul Shards: no row before level 18

@@ -1,14 +1,15 @@
 """The party panel (PartyPanel.lua): every player of the party side by side, in the order of the game's party frames,
-what's fine dimmed, the party's quests lined up; the watch list that keeps it live (Watch.lua); PR.QuestChains
-(Checks.lua)
+what's fine dimmed ("Highlight problems"), the party's quests by level with the Not on list and the pointed quest's
+stages; the watch list that keeps it live (Watch.lua); PR.PartyQuests (Checks.lua)
 
 Run alone: python tests/run_tests.py party_panel   (the harness: tests/harness.py)
 """
 from harness import *  # noqa: F401,F403
 
 # Holger, 9 Dec 2026 (refine/group-panel/task.md): right-click on the minimap button opens it; one column per player,
-# at most 5; the header says a player's state once; "Dim what's fine" on by default; a turn-in moves the quest and lights
-# it for 3 s; a quest line's tooltip names every player in column order.
+# at most 5; the header says a player's state once; "Highlight problems" (until the rework "Dim what's fine") on by
+# default; a turn-in moves the quest and lights it for 3 s; pointing at a quest lights it in every column and says
+# every player's stage for it on the Quests line (Holger's pick F; the quest line's tooltip went).
 
 SNAP = """function()
     local f = AllSetPartyPanel
@@ -27,18 +28,20 @@ SNAP = """function()
                         bagsText = col.bags.shown and col.rows.Bags and col.rows.Bags.text or nil,
                         quests = {}, glow = {}, alpha = {}, status = col.status.turnedIn.shown
                             and col.status.turnedIn.text:GetText() or nil, words = {},
-                        otherNone = col.otherNone.shown and col.otherNone.text:GetText() or nil }
-            for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                        otherNone = col.otherNone.shown and col.otherNone.text:GetText() or nil,
+                        stage = col.stage:GetText(), stageAlpha = rawget(col.stage, "alpha") or 1, lit = {} }
+            for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                 local st = col.status[sec]
                 c.words[sec] = st.shown and st.text:GetText() or false
             end
-            for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+            for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                 local l = {}
                 for _, q in ipairs(col.lines[sec]) do
                     if q.shown and q.quest then
                         l[#l + 1] = q.quest
                         c.alpha[q.quest] = rawget(q, "alpha") or 1
                         if q.glow.shown then c.glow[#c.glow + 1] = q.quest end
+                        if q.pointLight.shown then c.lit[#c.lit + 1] = q.quest end
                     end
                 end
                 c.quests[sec] = l
@@ -59,8 +62,9 @@ def snap(w, viewer):
                         addons=c.addons, bags=c.bags, durability=c.durability, fit=c.fit, durabilityText=c.durabilityText,
                         fitText=c.fitText, bagsText=c.bagsText, status=c.status, otherNone=c.otherNone,
                         words={k: (v or None) for k, v in c.words.items()},
-                        quests={s: list(c.quests[s].values()) for s in ("turnedIn", "ready", "open")},
-                        glow=list(c.glow.values()), alpha=dict(c.alpha.items())))
+                        quests={s: list(c.quests[s].values()) for s in ("turnedIn", "ready", "open", "noton")},
+                        glow=list(c.glow.values()), alpha=dict(c.alpha.items()), stage=c.stage,
+                        stageAlpha=c.stageAlpha, lit=list(c.lit.values())))
     return res
 
 
@@ -179,20 +183,23 @@ for ids, name in ((C[-8:] + E[-8:], "a list without it"), (C[-8:] + me[:4], "hal
     gb.PR.OnWatch(A, "", "")
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Unit: PR.QuestChains (Checks.lua): who's known, each quest's sections, the chains that are fine
+# Unit: PR.PartyQuests (Checks.lua): who's known, each quest's sections and level, the quests that are fine, the quests
+# the party is on (usual: at least two known players, more than half of them)
 # ---------------------------------------------------------------------------------------------------------------------
 P.ShowPartyPanel()                         # the lists are fetched while the panel shows them
 play(w, LEAD, 6)
-ch = P.QuestChains(w.clients[LEAD].table_from([A, B, C, D, E]))
+ch = P.PartyQuests(w.clients[LEAD].table_from([A, B, C, D, E]))
 check(ch.nKnown == 3 and ch.known[A] and ch.known[B] and ch.known[C] and not ch.known[D] and not ch.known[E],
-      "chains: known are the players with AllSet whose quest list is here; Dax (no AllSet), Eli (offline) aren't: %r"
-      % [k for k in ch.known.keys()])
+      "party quests: known are the players with AllSet whose quest list is here; Dax (no AllSet), Eli (offline) "
+      "aren't: %r" % [k for k in ch.known.keys()])
 q = ch.quests
-check(q[135].count == 3 and q[135].fine and q[103].fine and q[9].fine,
-      "chains: a quest open for all three known players is fine")
-check(q[153].count == 2 and not q[153].fine and q[153].sections[A] == "ready" and q[153].sections[C] == "ready",
-      "chains: a quest Borin doesn't have isn't fine, though ready for the other two")
-check(q[65].count == 1 and not q[65].fine, "chains: a quest only Cira has isn't fine")
+check(q[135].count == 3 and q[135].fine and q[103].fine and q[9].fine and q[135].usual,
+      "party quests: a quest open for all three known players is fine, and the party is on it")
+check(q[153].count == 2 and not q[153].fine and q[153].sections[A] == "ready" and q[153].sections[C] == "ready"
+      and q[153].usual and q[153].level == 18,
+      "party quests: a quest Borin doesn't have isn't fine, though ready for the other two; two of three: usual")
+check(q[65].count == 1 and not q[65].fine and not q[65].usual,
+      "party quests: a quest only Cira has isn't fine, and the party isn't on it")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Integration: the columns, their order, the header states
@@ -220,7 +227,12 @@ CENTRE = """function()
     end
     for _, b in ipairs(f.bands) do
         if b.label and b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame height" end
-        if b.label then
+        if b.label and b.quests then
+            -- a quest section's key at the top of its band, on its first quest (Holger, 9 Dec 2026)
+            n = n + 1
+            local l = b.label
+            if not (l.point == "TOPLEFT" and l.rel == b.frame and l.y == -3) then bad[#bad + 1] = b.id .. " key" end
+        elseif b.label then
             n = n + 1
             if not Mid(b.label, b) then bad[#bad + 1] = b.id .. " key" end
         end
@@ -241,7 +253,8 @@ CENTRE = """function()
     return { n = n, bad = table.concat(bad, ", ") }
 end"""
 r = w.clients[LEAD].eval(CENTRE)()
-check(r.n > 20 and r.bad == "", "party panel rows: every key and every cell centred on its row (%d checked): %s" % (r.n, r.bad))
+check(r.n > 20 and r.bad == "", "party panel rows: every key and every cell centred on its row, a quest section's key "
+      "at its top (%d checked): %s" % (r.n, r.bad))
 
 CF = g.LOAD_TESTS().CenterFault
 check(CF(10, 24, 0, 34) is None and CF(11, 25, 0, 34) is None and CF(9, 23, 0, 34) is None
@@ -268,7 +281,7 @@ g.SORT_BY = None
 roster_update(w); play(w, LEAD, 1)
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Dimming: what's fine at 30 % while "Dim what's fine" is on (the default), everything at full when off
+# Dimming: what's fine at 30 % while "Highlight problems" is on (the default), everything at full when off
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
 check(P.Setting("dimFine") is True, "dim: on by default")
@@ -293,9 +306,9 @@ check(P.Setting("dimFine") is True and snap(w, LEAD)[0]["alpha"][135] == 0.3, "d
 # neither a class reagent nor pet food; dimmed as fine; nothing for a player whose state the header says
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
-check(s[0]["words"] == {"turnedIn": "None", "ready": None, "open": None},
+check(s[0]["words"] == {"turnedIn": "None", "ready": None, "open": None, "noton": "None"},
       "empty: Arin's Recently turned in says None, his ready and open quests drawn: %r" % s[0]["words"])
-check(s[1]["words"] == {"turnedIn": "None", "ready": "None", "open": None} and not s[1]["quests"]["ready"],
+check(s[1]["words"] == {"turnedIn": "None", "ready": "None", "open": None, "noton": None} and not s[1]["quests"]["ready"],
       "empty: Borin, no quest ready to turn in: None there: %r" % s[1]["words"])
 check(s[0]["otherNone"] == "None needed" and s[1]["otherNone"] == "None needed" and s[2]["otherNone"] is None,
       "empty: Others says None needed for the Paladin and the Warrior, nothing in its place for the Druid's seeds: %r"
@@ -344,23 +357,50 @@ check(not k, "turn-in: the list came right after its F message, nobody asked for
 play(w, LEAD, 4.5)
 check(65 not in snap(w, LEAD)[2]["glow"], "turn-in: the light is gone after 3 s and the fade")
 
-# The quest line's tooltip: every player in column order with their state for that quest
+# Not on (Holger's pick B, 9 Dec 2026): Borin lacks quest 153, which the leader and Cira have: it's in his Not on list,
+# in its difficulty's colour like every other quest (Holger, 9 Dec 2026: "not on quests shouldn't automatically be
+# red"); quest 65, which only Cira has, is in nobody's; nothing for Dax and Eli (their lists aren't known)
+s = snap(w, LEAD)
+check(s[1]["quests"]["noton"] == [153] and s[0]["quests"]["noton"] == [] and s[2]["quests"]["noton"] == [],
+      "not on: Borin's Not on list has the quest the others are on, nobody else's has one: %r"
+      % [c["quests"]["noton"] for c in s[:3]])
+check(s[0]["words"]["noton"] == "None" and s[1]["words"]["noton"] is None and s[3]["quests"]["noton"] == [],
+      "not on: None under it for the leader, nothing for a player without AllSet: %r" % [c["words"] for c in s[:2]])
 pf = g.AllSetPartyPanel
+bcol = next(c for c in pf.columns.values() if c.guid == B)
+nl = next((q_ for q_ in bcol.lines["noton"].values() if q_.quest == 153), None)
+check(nl is not None and nl.text.GetText(nl.text) == "[18] Red Leather Bandanas"
+      and tuple(round(x, 2) for x in nl.text.GetTextColor(nl.text)[:3]) != (1.0, 0.1, 0.1)
+      and abs(g.rawget(nl, "alpha") - 1) < 1e-6,
+      "not on: the line \"[18] Red Leather Bandanas\" in the quest's colour, at full (never fine)")
+
+# Pointing at a quest (Holger's pick F, 9 Dec 2026): it lights in every column, and the Quests line says every player's
+# stage for it; no tooltip; the pointer off, the stages fade out
 line = None
 for q_ in pf.columns[1].lines["ready"].values():
     if q_.shown and q_.quest == 153:
         line = q_
-check(line is not None, "tooltip: the leader's ready quest 153 drawn")
+check(line is not None, "point: the leader's ready quest 153 drawn")
+qband = next(b for b in pf.bands.values() if b.id == "quests")
 if line is not None:
-    line.sc.OnEnter(line)
-    lines = tip(w, LEAD)
     g.GameTooltip.Hide(g.GameTooltip)
-    check(lines[0] == "[18] Red Leather Bandanas", "tooltip: the quest's level and name first: %r" % lines[:1])
-    names = [x.split("  ")[0] for x in lines[1:]]
-    check(names[:5] == [LEAD, BORIN, CIRA, DAX, ELI], "tooltip: every player in column order: %r" % lines)
-    check(lines[1].endswith("Ready to turn in") and lines[2].endswith("Not in quest log") and lines[4].endswith("No AllSet")
-          and "Offline" in lines[5],
-          "tooltip: each player's state for the quest: %r" % lines)
+    line.sc.OnEnter(line)
+    play(w, LEAD, 1)
+    s = snap(w, LEAD)
+    check(not g.GameTooltip.IsShown(g.GameTooltip), "point: a quest line shows no tooltip")
+    check(s[0]["lit"] == [153] and s[1]["lit"] == [153] and s[2]["lit"] == [153],
+          "point: quest 153 lit in every column that shows it, Borin's Not on line too: %r" % [c["lit"] for c in s])
+    stages = [c["stage"] for c in s]
+    check(stages[0] == "Ready to turn in" and stages[1] == "Not on it" and stages[2] == "Ready to turn in"
+          and stages[3] == "No AllSet" and stages[4].startswith("Offline")
+          and all(abs(c["stageAlpha"] - 1) < 1e-6 for c in s),
+          "point: every player's stage on the Quests line: %r" % stages)
+    check(abs(g.rawget(qband.line, "alpha") - 0) < 1e-6, "point: the Quests category's line gives way")
+    line.sc.OnLeave(line)
+    play(w, LEAD, 1)
+    s = snap(w, LEAD)
+    check(all(not c["lit"] and c["stageAlpha"] == 0 for c in s) and abs(g.rawget(qband.line, "alpha") - 1) < 1e-6,
+          "point: the pointer off, no light and no stage, the line back")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The watch: one W per 30 s naming every player shown; a change reaches the panel within 3 s, nobody asks
@@ -471,7 +511,8 @@ sw.run(5)
 sw.g(SOLO).PR.ShowPartyPanel(); play(sw, SOLO, 2)
 s = snap(sw, SOLO)
 check(len(s) == 1 and s[0]["name"] == SOLO and s[0]["content"], "solo: one column, yours: %r" % [c["name"] for c in s])
-check(s[0]["words"] == {"turnedIn": "None", "ready": "None", "open": "None"} and s[0]["otherNone"] == "None needed",
+check(s[0]["words"] == {"turnedIn": "None", "ready": "None", "open": "None", "noton": "None"}
+      and s[0]["otherNone"] == "None needed",
       "solo: no quest at all (Holger's bug, 9 Dec 2026): None beside each of the three quest keys, None needed under "
       "Others: %r %r" % (s[0]["words"], s[0]["otherNone"]))
 
@@ -558,15 +599,15 @@ def ground(f):
 
 said = ground(pf)
 check(said[:1] == ["Pass Party panel: every header on the bright ground, above the inset"]
-      and re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?0\.\d off\)", said[1])
+      and re.fullmatch(r"Pass Party panel: \"Highlight problems\" centred on the bright ground \(-?0\.\d off\)", said[1])
       and said[2] == "Pass Party panel: its title above the window's border art" and len(said) == 3,
       "party panel: every header above the inset, the box centred on the bright ground, the title above the border %r" % said)
 heads = [c.hd.height for c in pf.columns.values() if c.guid and c.hd.name.shown]
-check(pf.insetTop == 30 + max(heads) + 2 + 9 and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
-      "party panel: the inset starts 9 below the tallest header (%r, headers %r)" % (pf.insetTop, heads))
+check(pf.insetTop == 30 + max(heads) and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
+      "party panel: the inset starts at the experience bars' lowest pixel (%r, headers %r)" % (pf.insetTop, heads))
 d_ = list(P.ScreenRect(pf.dim).values())
 check(abs((d_[1] + d_[3]) / 2 - (P.ScreenRect(pf)[4] - (21 + pf.insetTop) / 2)) <= 0.5,
-      "party panel: \"Dim what's fine\" in the middle of the bright ground %r" % (d_,))
+      "party panel: \"Highlight problems\" in the middle of the bright ground %r" % (d_,))
 # broken as in 251-alpha: the inset at the template's place, the box at the header's top: both faults said
 pf.Inset.ClearAllPoints(pf.Inset)
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -41)
@@ -575,7 +616,7 @@ pf.dim.ClearAllPoints(pf.dim)
 pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -32)
 said = ground(pf)
 check(len(said) == 3 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
-      and said[1].startswith("Fail Party panel: \"Dim what's fine\" not centred on the bright ground"),
+      and said[1].startswith("Fail Party panel: \"Highlight problems\" not centred on the bright ground"),
       "party panel: an inset over the header and a box off the middle are faults %r" % said)
 pf.Inset.ClearAllPoints(pf.Inset)       # put back as drawn
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -pf.insetTop)
@@ -795,7 +836,7 @@ def toward(vals, target):
 
 
 # Cira walks from a zone whose long name wraps to Westfall: her zone fits on one line, her header (the tallest) shrinks,
-# and the inset's top and the "Dim what's fine" box glide up with it (kind layout), landing 9 below the tallest header
+# and the inset's top and the "Highlight problems" box glide up with it (kind layout), landing at the experience bars
 # left (the Hearthstone beside the zone did this until header B, 9 Dec 2026: it is in the zone's tooltip now)
 mw.members[2]["map"] = "The Northern Stranglethorn Vale Highlands"; mw.sync_roster(frames=False)
 MP.RefreshPartyPanel()
@@ -805,7 +846,7 @@ mw.members[2]["map"] = "Westfall"; mw.sync_roster(frames=False)
 MP.RefreshPartyPanel()
 tops = frames(2, lambda: MF.insetTop, lambda: M.Channel(MF, "window", "inset") is None and MF.insetTop != top0)
 heads_ = [c.hd.height for c in MF.columns.values() if c.guid and c.hd.name.shown]
-check(MF.insetTop == 30 + max(heads_) + 2 + 9 and MF.insetTop < top0 and len(set(tops)) > 2
+check(MF.insetTop == 30 + max(heads_) and MF.insetTop < top0 and len(set(tops)) > 2
       and toward([top0] + tops, MF.insetTop),
       "motion: a header that shrinks takes the inset's top up with it, gliding (%r -> %r over %d frames)"
       % (top0, MF.insetTop, len(tops)))
@@ -1020,10 +1061,11 @@ for name_, text_, lines_, inside_ in (
 # ---------------------------------------------------------------------------------------------------------------------
 S_ = P.ShortText
 check((S_("None before level 10"), S_("No trainer visit seen"), S_("Not measured yet"), S_("Unknown, older AllSet"),
-       S_("Unknown, newer AllSet"), S_("Unknown, the game didn't say"), S_("7, new spells"), S_("12, new spells"))
-      == ("Not yet", "No visit", "Not yet", "Unknown", "Unknown", "Unknown", "7, new", "12, new"),
+       S_("Unknown, newer AllSet"), S_("Unknown, the game didn't say"), S_("7, new spells"), S_("12, new spells"),
+       S_("2 unspent"), S_("12 unspent"), S_("No spell uses it yet"))
+      == ("Not yet", "No visit", "Not yet", "Unknown", "Unknown", "Unknown", "7, new", "12, new", "2", "12", "Not yet"),
       "short words: each long corner case has its short words")
-check(all(S_(t) is None for t in ("None", "2 unspent", "7, 2 new", "Checking...", "62 fps", "Unknown")),
+check(all(S_(t) is None for t in ("None", "7, 2 new", "Checking...", "62 fps", "Unknown")),
       "short words: words that fit have none")
 
 sp = party()

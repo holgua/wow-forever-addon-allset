@@ -553,7 +553,7 @@ def run(ns):
     g.GameTooltip.Hide(g.GameTooltip)
 
     # The party panel (Holger, 9 Dec 2026, refine/group-panel): right-click on the minimap button; one column per player
-    # in the order of the party frames, what's fine dimmed, the party's quests lined up with their chains
+    # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
     g.PR.HideDetailsPanel()
     g.NOW = w.now
     mb.sc.OnClick(mb, "RightButton")
@@ -562,11 +562,11 @@ def run(ns):
     g.PR.RefreshPartyPanel()
     pp = g.AllSetPartyPanel
     land(w, LEAD)
-    add("party-panel", "Party panel: a party of 5 side by side, what's fine dimmed (on by default), the quests with their "
-        "chains; Dax without AllSet and Eli offline say it in the header", dump(w, LEAD, pp))
+    add("party-panel", "Party panel: a party of 5 side by side, what's fine dimmed (on by default), the quests by level "
+        "with Borin's Not on list; Dax without AllSet and Eli offline say it in the header", dump(w, LEAD, pp))
     pp.dim.sc.OnClick(pp.dim, "LeftButton")
     land(w, LEAD)
-    add("party-panel-no-dim", "Party panel: \"Dim what's fine\" off, every row at full", dump(w, LEAD, pp))
+    add("party-panel-no-dim", "Party panel: \"Highlight problems\" off, every row at full", dump(w, LEAD, pp))
     pp.dim.sc.OnClick(pp.dim, "LeftButton")
     # The last answering column's tooltips at the screen's right stand left of what they describe (Holger's run on 265-alpha: the
     # game pushed the Readiness, AddOns bar and Spells to learn tooltips back over their cells); the panel set against
@@ -634,17 +634,22 @@ def run(ns):
     add("panels-overlap-party-front", "Both panels over each other: the party panel, opened again, whole in front of "
         "the details panel", overlap_panels())
     g.PR.HideDetailsPanel()
-    # A quest line's hover: every player in column order with their state for that quest
+    # Pointing at a quest (Holger's pick F, 9 Dec 2026): it lights in every column, Borin's Not on line too, and the
+    # Quests line says every player's stage for it; no tooltip
     qline = None
     for q_ in pp.columns[3].lines["ready"].values():
         if q_.shown and q_.quest == 153:
             qline = q_
     ok(qline is not None, "party panel: Cira's ready quest Red Leather Bandanas drawn")
     if qline is not None:
+        g.GameTooltip.Hide(g.GameTooltip)
         qline.sc.OnEnter(qline)
-        add("tooltip-party-quest", "Tooltip: a quest line on the party panel, every player in column order with their "
-            "state for it", tooltip(w, LEAD))
+        land(w, LEAD)
+        ok(not g.GameTooltip.IsShown(g.GameTooltip), "party panel: a quest line shows no tooltip")
+        add("party-panel-pointed", "Party panel: the pointer on Red Leather Bandanas, lit in every column (Borin's Not on "
+            "line too), every player's stage for it on the Quests line", dump(w, LEAD, pp))
         qline.sc.OnLeave(qline)
+        land(w, LEAD)
     # An Others icon's hover (an item or spell named by its row)
     other = None
     for col_ in (pp.columns[1], pp.columns[2], pp.columns[3]):
@@ -799,7 +804,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # experience bar, "Dim what's fine" sat at the top, the title under the border art)
     ok(all(("Pass Party panel: " + t) in pp_ for t in (
            "every header on the bright ground, above the inset", "its title above the window's border art"))
-       and any(re.fullmatch(r"Pass Party panel: \"Dim what's fine\" centred on the bright ground \(-?\d+\.\d off\)", l)
+       and any(re.fullmatch(r"Pass Party panel: \"Highlight problems\" centred on the bright ground \(-?\d+\.\d off\)", l)
                for l in pp_),
        "/allset-tests: the party panel's step checks its header's ground, the box's place and the title %r" % pp_)
     win = g.AllSetSelfTestWindow
@@ -899,8 +904,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     t_ = list(g.SHOT_TIMES.values())
     size_ = len(ns["saved_variables_text"]({"AllSetTests": ns["lua_plain"](g.AllSetTests, 12)}))
     # 185 s since 9 Dec 2026: the party panel's short words got a hover (one kind, "Short words"), its screenshot took
-    # the run from 178 to 180 s
-    ok(t_[-1] - t_[0] < 185 and size_ < 1500000,
+    # the run from 178 to 180 s. 190 s and 1.6 MB since the party panel rework (9 Dec 2026): its pointed quest is a
+    # step and a screenshot of its own, and the Not on list and its words add to every party panel screenshot's run
+    ok(t_[-1] - t_[0] < 190 and size_ < 1600000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1655,6 +1661,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gsim.NOW = wsim.now
     gsim.PR.RefreshPartyPanel()
     land(wsim, sp_.YOU)
+    land(wsim, sp_.YOU)             # the quest lists come in the first 2 s: the rows below them glide down after
     add("simulated-party-panel", "Party panel, alone with the simulated party: Aldric all set, Maelwyn not ready and red "
         "on most checks, Brakka in between, Tobin without AllSet and dead", dump(wsim, sp_.YOU, gsim.AllSetPartyPanel))
     gsim.PR.HidePartyPanel()

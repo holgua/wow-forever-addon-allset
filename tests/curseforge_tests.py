@@ -234,6 +234,15 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "their gear's Durability is below 30% (Repair All Items fixes it), or its Fit is below 30%: outleveled, or Pawn "
     "finds a clearly better item in the bags (empty slots count from level 10); or a single item's Fit is in the red, "
     "or a slot they could fill is empty")
+# The party panel rework (9 Dec 2026): Highlight problems, the quests by level with Not on, the pointed quest
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "(\"Dim what's fine\" turns it off). Their quests line up in Recently turned in, Ready to turn in and Open, "
+    "joined from player to player: at a glance",
+    "(\"Highlight problems\" turns it off). Each player's quests are listed by level under Recently turned in, "
+    "Ready to turn in and Open, and under Not on the quests most of the party has that this player doesn't: at a glance"
+    ).replace(
+    "Point at a quest for where each player stands with it.",
+    "Point at a quest to light it in every column and see where each player stands with it.")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",
