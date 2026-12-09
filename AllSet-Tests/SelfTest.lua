@@ -954,6 +954,74 @@ Step({ name = "Party panel",
         Queue({ name = "Party panel", check = function() Windows.HidePartyPanel() end })
     end })
 
+-- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
+-- same code as any other: "Dim what's fine" turned off, every dimmed cell brightens over 0.4 s. A screenshot mid-way,
+-- one settled; the frames it took, and the longest of them, as a probe (how it feels at a real framerate is the
+-- player's to see). Every other screenshot waits until nothing moves.
+local motionFrames = CreateFrame("Frame")
+local function ClickDim(f)
+    local click = f.dim and f.dim:GetScript("OnClick")
+    if click then click(f.dim, "LeftButton") end
+    return click ~= nil
+end
+Step({ name = "Party panel motion",
+    prepare = function()
+        Windows.HideDetailsPanel()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+    end,
+    ready = function() return Visible(Windows.partyPanel) end,
+    timeout = function() Report(false, "Party panel motion: the party panel didn't open") end,
+    check = function()
+        local f = Windows.partyPanel
+        local dimmed = Session.Setting("dimFine") and true or false
+        run.motion = { frames = 0, longest = 0, dimmed = dimmed }
+        if not ClickDim(f) then return Report(false, "Party panel motion: no \"Dim what's fine\" box to click") end
+        run.motion.at = GetTime()
+        motionFrames:SetScript("OnUpdate", function(_, elapsed)
+            local m = run and run.motion
+            if not m or Windows.MotionIdle() then motionFrames:SetScript("OnUpdate", nil); return end
+            m.frames = m.frames + 1
+            if elapsed > m.longest then m.longest = elapsed end
+        end)
+        Report(not Windows.MotionIdle(), Windows.MotionIdle()
+               and "Party panel motion: \"Dim what's fine\" clicked, but nothing moves"
+               or "Party panel motion: \"Dim what's fine\" clicked, the cells fade to their new alpha")
+        Queue({ name = "Party panel moving", moving = true,
+            ready = function() return GetTime() - run.motion.at >= 0.15 end,
+            check = function()
+                Report(not Windows.MotionIdle(), Windows.MotionIdle()
+                       and "Party panel moving: landed before its screenshot (the screenshot shows it settled)"
+                       or "Party panel moving: its screenshot taken mid-way")
+                Screen("Party panel moving", Windows.partyPanel)
+            end })
+        Queue({ name = "Party panel settled",
+            ready = function() return Windows.MotionIdle() end,
+            check = function()
+                local m = run.motion
+                CheckFrame("Party panel settled", Windows.partyPanel)
+                -- landed where the setting says: nothing left half dimmed
+                local half = 0
+                for _, col in ipairs(Windows.partyPanel.columns) do
+                    for _, c in ipairs(col.fixedCells or {}) do
+                        local a = c:IsShown() and c:GetAlpha()
+                        if a and not Secret(a) and a > 0.31 and a < 0.99 then half = half + 1 end
+                    end
+                end
+                Report(half == 0, half == 0 and "Party panel settled: every cell at its alpha, none half way"
+                       or ("Party panel settled: %d cells half way"):format(half))
+                Report(true, ("Party panel motion: %d frames moving, the longest %d ms"):format(m.frames,
+                       Round(m.longest * 1000)))
+                Screen("Party panel settled", Windows.partyPanel)
+            end })
+    end,
+    after = function()
+        motionFrames:SetScript("OnUpdate", nil)
+        if run and run.motion and (Session.Setting("dimFine") and true or false) ~= run.motion.dimmed then
+            ClickDim(Windows.partyPanel)
+        end
+        Windows.HidePartyPanel()
+    end })
+
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 Step({ name = "Changelog window",
     prepare = function()
@@ -1432,6 +1500,9 @@ function Tests.SelfTest()
             s = run.steps[i]
         end
         local okReady, ready = pcall(s.ready or function() return true end)
+        -- a screenshot waits until nothing moves (value change animations, Motion.lua), but for a step that
+        -- photographs the motion itself (moving)
+        if okReady and ready and not s.moving and Windows.MotionIdle and not Windows.MotionIdle() then ready = false end
         if okReady and not ready and waited < (s.limit or STEP_LIMIT) then
             waited = waited + TICK
             return C_Timer.After(TICK, Next)

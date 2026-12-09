@@ -16,6 +16,14 @@
 -- still on its way says "Checking..." in its cell alone. Every row is as tall as its tallest cell, so a key sits on the
 -- same line for every player. Reads only the cache; draws again only the column whose player changed, and the chains.
 -- Opened by a right-click on the minimap button (Minimap.lua); while open it watches every player in it (Watch.lua).
+-- It moves (Holger, 9 Dec 2026, value change animations, PR 3 of 4; Motion.lua): what changes while it is open goes
+-- to its new state instead of jumping there. A bar's fill and colour glide and its words count or flip; a text counts
+-- (only its numbers differ) or flips, in the kind PR.ROW_MOTION gives its row (Framerate and Network at most once
+-- every 2 s; "Offline for 28 min" snaps); a row that grows moves the rows below it; a quest that changes section flies
+-- there, one that comes fades in, one that goes fades out; a column that comes fades in while the others make room,
+-- one that goes empties, then closes; what turns fine dims, what stops being fine brightens; the chains follow the
+-- lines. Opening it draws what it knows at once (Motion.Hold). Every text, place, size, alpha and bar value goes
+-- through Motion (the Apply functions draw what it hands back): tests/areas/motion_guard.py fails on any other.
 local _, ns = ...
 local PR = ns.PR
 
@@ -94,6 +102,19 @@ local function Text(parent, font, width, justify)
 end
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
+-- Motion: an alpha (a cell's dimming, a column coming and going, a quest line), a text and its colour
+local Motion = PR.Motion
+local function ApplyAlpha(r, a) r:SetAlpha(a) end
+local function Fade(r, key, a, kind) Motion.To(f, key, "alpha", a, kind or "fade", ApplyAlpha, r) end
+-- from nothing: a key's first alpha is 0, then it goes to a (held, hidden or motion off: at once)
+local function FadeIn(r, key, a, kind)
+    if Motion.Target(f, key, "alpha") == nil then Motion.To(f, key, "alpha", 0, kind, ApplyAlpha, r) end
+    Motion.To(f, key, "alpha", a, kind, ApplyAlpha, r)
+end
+local function Say(fs, key, text, kind, c)
+    if c then Motion.Text(f, key, fs, text, kind, c[1], c[2], c[3]) else Motion.Text(f, key, fs, text, kind) end
+end
+
 -- The body: below the title bar; the chains on a layer under the cells, so a line passes behind the text
 f.body = CreateFrame("Frame", nil, f)
 f.body:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TOP)
@@ -138,12 +159,15 @@ for i, b in ipairs(BANDS) do
         b.line = b.frame:CreateTexture(nil, "ARTWORK")
         b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
         b.line:SetHeight(1)
+        b.line:SetPoint("LEFT", b.label, "RIGHT", 8, 0)
     end
     if b.stripe then
         b.stripeTex = f.chains:CreateTexture(nil, "BACKGROUND")
         b.stripeTex:SetColorTexture(1, 1, 1, 0.05)
+        b.stripeTex:SetPoint("TOPLEFT", b.frame, "TOPLEFT", 0, 0)
     end
     b.index = i
+    b.motionKey = "band " .. b.id
 end
 
 ---------------------------------------------------------------------------
@@ -222,9 +246,9 @@ local function Agree(self)
     end
     return ctx
 end
--- A cell: a frame in its column's place in a band, mouse on for its tooltip (and click)
-local function Cell(name, w, h)
-    local c = CreateFrame("Frame", nil, f.cellLayer)
+-- A cell: a frame in its column's place in a band, mouse on for its tooltip (and click); parent: its column's frame
+local function Cell(name, w, h, parent)
+    local c = CreateFrame("Frame", nil, parent or f.cellLayer)
     c:SetSize(w, h or PR.BAR_H)
     c:EnableMouse(true)
     c.allsetPanel = f
@@ -234,17 +258,25 @@ local function Cell(name, w, h)
                   name = function(self) return (self.who and self.who() or "") .. name end })
     return c
 end
-local function TextCell(name, w, font, justify)
-    local c = Cell(name, w, LINE_H)
+local function TextCell(name, w, font, justify, parent)
+    local c = Cell(name, w, LINE_H, parent)
     c.text = Text(c, font or "GameFontHighlightSmall", w, justify or "CENTER")
     c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
     return c
 end
-local function BarCell(name, w)
-    local c = Cell(name, w, PR.BAR_H)
+local function BarCell(name, w, parent)
+    local c = Cell(name, w, PR.BAR_H, parent)
     c.bar = PR.NewBar(c, w)
     c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
     return c
+end
+-- A bar cell's words where its bar would be ("Checking...", "Unknown"), made the first time they are needed
+local function Words(c)
+    if not c.text then
+        c.text = Text(c, "GameFontHighlightSmall", c:GetWidth(), "CENTER")
+        c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    end
+    return c.text
 end
 -- The gold outline of what a click opened (the bag window, the talent window)
 local function Outline(c)
@@ -312,7 +344,7 @@ local function Slot(doll, slot)
     return c
 end
 local function Doll(col)
-    local d = CreateFrame("Frame", nil, f.cellLayer)
+    local d = CreateFrame("Frame", nil, col.frame)
     d:SetSize(DOLL_W, DOLL_H)
     d.crest = d:CreateTexture(nil, "ARTWORK")
     d.crest:SetSize(64, 64)
@@ -336,42 +368,50 @@ end
 ---------------------------------------------------------------------------
 local columns = {}             -- the columns shown, in the order of the party frames
 f.columns = columns
-local Motion = PR.Motion
 local function Who(col) return function() return (col.name or "a player") .. "'s " end end
 local QuestLine, ReleaseLine, OtherCell, ReleaseOther
+local HEAD = { "name", "level", "zone", "state" }
+local SECTIONS = { "turnedIn", "ready", "open" }
 local function NewColumn()
     local col = { rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {} },
-                  sections = {}, moved = {}, others = {}, drawnCells = {} }
+                  sections = {}, moved = {}, others = {}, drawnCells = {}, kc = {} }
     col.who = Who(col)
+    -- every widget of a column on one frame, so the column comes and goes as one (its alpha)
+    col.frame = CreateFrame("Frame", nil, f.cellLayer)
+    col.frame:SetAllPoints()
+    local cf = col.frame
     local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
     col.head = {}
-    for _, id in ipairs({ "name", "level", "zone", "state" }) do
+    for _, id in ipairs(HEAD) do
         local c = Mark(TextCell(" " .. id, CELL_W, id == "name" and "GameFontNormal"
-                                  or id == "zone" and "GameFontDisable" or "GameFontHighlight"))
+                                  or id == "zone" and "GameFontDisable" or "GameFontHighlight", nil, cf))
         col.head[id] = c
     end
-    col.addons = Mark(BarCell("AddOns bar", 50))
-    col.fps = Mark(TextCell("Framerate", 50))
-    col.ms = Mark(TextCell("Network", 50))
-    col.unspent = Mark(TextCell("Unspent talent points", 50))
+    -- the readiness phrase centred on its column, its hover over its words alone
+    col.head.state.text:ClearAllPoints()
+    col.head.state.text:SetPoint("TOP", col.head.state, "TOP", 0, 0)
+    col.addons = Mark(BarCell("AddOns bar", 50, cf))
+    col.fps = Mark(TextCell("Framerate", 50, nil, nil, cf))
+    col.ms = Mark(TextCell("Network", 50, nil, nil, cf))
+    col.unspent = Mark(TextCell("Unspent talent points", 50, nil, nil, cf))
     col.unspent.click = function(g) PR.ToggleTalentWindow(f, g) end
     col.unspent.selected = function(g) return PR.TalentWindowShows(f, g) end
-    col.spells = Mark(TextCell("Spells to learn", 50))
-    col.weapons = Mark(BarCell("Weapon skills bar", 50))
+    col.spells = Mark(TextCell("Spells to learn", 50, nil, nil, cf))
+    col.weapons = Mark(BarCell("Weapon skills bar", 50, cf))
     col.seps = {}
     for k = 1, 4 do
-        local t = f.cellLayer:CreateTexture(nil, "ARTWORK")
+        local t = cf:CreateTexture(nil, "ARTWORK")
         t:SetColorTexture(SEP[1], SEP[2], SEP[3], 0.8)
         t:SetSize(1, 12)
         col.seps[k] = t
     end
-    col.bags = Mark(BarCell("Bags bar", 155))
+    col.bags = Mark(BarCell("Bags bar", 155, cf))
     col.bags.click = function(g) PR.ToggleBagWindow("", f, g) end
     col.bags.selected = function(g) return PR.BagWindowShows("", f, g) end
     col.food = {}
     for k, key in ipairs({ "Buff food", "Drinks", "Healing potions", "Mana potions" }) do
-        local c = Mark(BarCell(key .. " bar", 62))
+        local c = Mark(BarCell(key .. " bar", 62, cf))
         c.icon = c:CreateTexture(nil, "ARTWORK")
         c.icon:SetSize(12, 12)
         c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
@@ -379,44 +419,72 @@ local function NewColumn()
     end
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
-    col.condition = Mark(BarCell("Condition bar", 155))
+    col.condition = Mark(BarCell("Condition bar", 155, cf))
     col.doll = Doll(col)
     col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
                        col.food[2], col.food[3], col.food[4] }
     col.status = {}            -- a quest section's "Checking..."
     for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
-        col.status[sec] = Text(f.cellLayer, "GameFontHighlightSmall", CELL_W)
+        col.status[sec] = Text(cf, "GameFontHighlightSmall", CELL_W)
     end
     -- the quest lines, keyed by quest ID: a quest that changes section keeps its line
-    col.questLines = Motion.List(f, "", function() return QuestLine(col) end, ReleaseLine)
+    col.questLines = Motion.List(f, "", function() return QuestLine(col) end, ReleaseLine, "enter", "leave")
     return col
 end
 
--- A column in its place (the i-th column), placed again only when its place changes
+-- A key of a column's motion: its player's GUID and what it moves ("<GUID>:Bags"); made once per player, and every one
+-- forgotten when the column is released (a column handed to another player starts from nothing)
+local function Key(col, name)
+    local k = col.kc[name]
+    if not k then k = col.motionKey .. ":" .. name; col.kc[name] = k end
+    return k
+end
+
+-- A widget at x (the column's left edge as drawn) plus dx in a band
+local function ApplyAt(c, band, x, dx, dy)
+    c:ClearAllPoints()
+    c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -(dy or 3))
+end
+-- A quest line at its place as drawn: its column's x, its y in the body (so a line that changes section flies)
+local function ApplyQuestPlace(q)
+    q:ClearAllPoints()
+    q:SetPoint("TOPLEFT", f.body, "TOPLEFT", q.column.drawX or 0, -(q.drawY or 0))
+end
+local function ApplyQuestY(q, y) q.drawY = y; ApplyQuestPlace(q) end
+-- A column at x as drawn: every widget of it follows
+local function ApplyColumnX(col, x)
+    col.drawX = x
+    for _, id in ipairs(HEAD) do
+        if id ~= "state" then ApplyAt(col.head[id], id, x, 0, 0) end
+    end
+    local st = col.head.state
+    st:ClearAllPoints()
+    st:SetPoint("TOP", BAND.state.frame, "TOPLEFT", x + CELL_W / 2, 0)
+    ApplyAt(col.addons, "system", x, 0); ApplyAt(col.fps, "system", x, 57); ApplyAt(col.ms, "system", x, 113)
+    ApplyAt(col.unspent, "talents", x, 0); ApplyAt(col.spells, "talents", x, 57); ApplyAt(col.weapons, "talents", x, 113)
+    for k, t in ipairs(col.seps) do ApplyAt(t, k <= 2 and "system" or "talents", x, k % 2 == 1 and 54 or 110, 4) end
+    ApplyAt(col.bags, "bags", x, 5)
+    ApplyAt(col.food[1], "food", x, 14); ApplyAt(col.food[2], "food", x, 98)
+    ApplyAt(col.food[3], "potions", x, 14); ApplyAt(col.food[4], "potions", x, 98)
+    ApplyAt(col.condition, "condition", x, 5)
+    ApplyAt(col.doll, "doll", x, 7, 2)
+    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, 4) end
+    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14, 4) end
+    for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
+end
+
+-- A column in its place (the i-th column): it glides there when its place changes; true when it changed
 local function PlaceColumn(col, i)
     local x = COL0 + (i - 1) * COL_W + COL_IN
     if col.x == x then return false end
     col.x = x
-    local function At(c, band, dx, dy)
-        c:ClearAllPoints()
-        c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -(dy or 3))
-    end
-    for _, id in ipairs({ "name", "level", "zone", "state" }) do At(col.head[id], id, 0, 0) end
-    At(col.addons, "system", 0); At(col.fps, "system", 57); At(col.ms, "system", 113)
-    At(col.unspent, "talents", 0); At(col.spells, "talents", 57); At(col.weapons, "talents", 113)
-    for k, t in ipairs(col.seps) do At(t, k <= 2 and "system" or "talents", k % 2 == 1 and 54 or 110, 4) end
-    At(col.bags, "bags", 5)
-    At(col.food[1], "food", 14); At(col.food[2], "food", 98)
-    At(col.food[3], "potions", 14); At(col.food[4], "potions", 98)
-    At(col.condition, "condition", 5)
-    At(col.doll, "doll", 7, 2)
-    for _, sec in ipairs({ "turnedIn", "ready", "open" }) do At(col.status[sec], sec, 0, 4) end
+    Motion.To(f, Key(col, "x"), "x", x, "layout", ApplyColumnX, col)
     return true
 end
 
 -- An Others cell: its text and icon
 OtherCell = function(col)
-    local c = TextCell("Others icon", 66, "GameFontHighlightSmall", "LEFT")
+    local c = TextCell("Others icon", 66, "GameFontHighlightSmall", "LEFT", col.frame)
     c.who, c.col = col.who, col
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(12, 12)
@@ -430,8 +498,8 @@ end
 
 -- A quest line of a column: the text, its hover, and the gold light of a quest that moved
 QuestLine = function(col)
-    local q = TextCell("quest line", CELL_W, "GameFontHighlightSmall", "LEFT")
-    q.who = col.who
+    local q = TextCell("quest line", CELL_W, "GameFontHighlightSmall", "LEFT", col.frame)
+    q.who, q.column = col.who, col
     q.glow = CreateFrame("Frame", nil, q, BackdropTemplateMixin and "BackdropTemplate" or nil)
     if q.glow.SetBackdrop then
         q.glow:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
@@ -446,7 +514,7 @@ end
 ReleaseLine = function(q)
     q:Hide()
     q.glow:Hide()
-    q.quest, q.lit, q.sec = nil, nil, nil
+    q.quest, q.lit, q.sec, q.leaving, q.drawY = nil, nil, nil, nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -501,44 +569,40 @@ end
 ---------------------------------------------------------------------------
 local dimOn = true
 local function Alpha(fine) return (dimOn and fine) and DIM or 1 end
-local function PaintText(c, r, guid)
+-- A text cell: its words count or flip in their row's kind (PR.ROW_MOTION), its dimming fades
+local function PaintText(col, c, r, guid)
     if not r then c:Hide(); return 0 end
-    c.text:SetText(r.text or "")
-    local tc = r.tcolor or WHITE
-    c.text:SetTextColor(tc[1], tc[2], tc[3])
+    local k = Key(col, r.key)
+    Say(c.text, k, r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
     c.tip, c.guid, c.key = r.tip, guid, r.key
-    c:SetHeight(math.max(LINE_H, H(c.text)))
-    c:SetAlpha(Alpha(Green(r.tcolor)))
+    c:SetHeight(math.max(LINE_H, H(c.text)))         -- snap: the hover's height, not drawn
+    Fade(c, k, Alpha(Green(r.tcolor)))
     c:Show()
     return H(c.text)
 end
-local function PaintBarCell(c, r, guid)
+local function PaintBarCell(col, c, r, guid)
     if not r then c:Hide(); return 0 end
+    local k = Key(col, r.key)
     if r.part then
         c.bar:Show()
-        PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor)
+        PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k)
         if c.text then c.text:Hide() end
-        c:SetHeight(PR.BAR_H)
-        c:SetAlpha(Alpha(Green(r.color)))
+        c:SetHeight(PR.BAR_H)                        -- snap: the hover's height, not drawn
+        Fade(c, k, Alpha(Green(r.color)))
         c.tip, c.guid, c.key = r.tip, guid, r.key
         c:Show()
         return PR.BAR_H
     end
     -- no bar: the row's words where the bar would be ("Checking...", "Unknown")
     c.bar:Hide()
-    if not c.text then
-        c.text = Text(c, "GameFontHighlightSmall", c:GetWidth(), "CENTER")
-        c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-    end
-    c.text:SetText(r.text or "")
-    local tc = r.tcolor or WHITE
-    c.text:SetTextColor(tc[1], tc[2], tc[3])
-    c.text:Show()
-    c:SetHeight(math.max(PR.BAR_H, H(c.text)))
-    c:SetAlpha(Alpha(Green(r.tcolor)))
+    local words = Words(c)
+    Say(words, Key(col, r.key .. " words"), r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
+    words:Show()
+    c:SetHeight(math.max(PR.BAR_H, H(words)))       -- snap: the hover's height, not drawn
+    Fade(c, k, Alpha(Green(r.tcolor)))
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c:Show()
-    return H(c.text)
+    return H(words)
 end
 
 local FOOD_ICON = { "Interface\\Icons\\INV_Misc_Food_15", "Interface\\Icons\\INV_Drink_07",
@@ -562,7 +626,6 @@ local function ByLevel(a, b)
     if a.title ~= b.title then return a.title < b.title end
     return a.id < b.id
 end
-local SECTIONS = { "turnedIn", "ready", "open" }
 local function QuestEntries(col, guid)
     local row = PR.Row(guid, "questList")
     for _, sec in ipairs(SECTIONS) do
@@ -599,6 +662,9 @@ local function LineText(e)
     return t
 end
 
+-- A paper doll slot's bar up its inner side, as drawn
+local function ApplySlotFill(c, h) c.fill:SetHeight(h) end
+
 -- One column, drawn from what Snapshot copied; returns the heights its cells need in each band
 local need = {}
 local function DrawColumn(col, now)
@@ -606,32 +672,32 @@ local function DrawColumn(col, now)
     for k in pairs(need) do need[k] = nil end
     local function Need(band, h) if h > (need[band] or 0) then need[band] = h end end
     local hd = col.head
-    hd.name.text:SetText(col.name or "")
-    hd.name.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    hd.name:SetHeight(H(hd.name.text)); hd.name:Show()
+    Say(hd.name.text, Key(col, "name"), col.name or "", "text", GOLD)
+    hd.name:SetHeight(H(hd.name.text)); hd.name:Show()          -- snap: the hover's height, not drawn
     Need("name", H(hd.name.text))
-    hd.level.text:SetText(col.sub1 or ""); hd.level:SetHeight(H(hd.level.text)); hd.level:Show()
+    Say(hd.level.text, Key(col, "level"), col.sub1 or "", "text")
+    hd.level:SetHeight(H(hd.level.text)); hd.level:Show()       -- snap: the hover's height, not drawn
     Need("level", H(hd.level.text))
     if col.zone then
-        hd.zone.text:SetText(col.zone); hd.zone:SetHeight(H(hd.zone.text)); hd.zone:Show()
+        Say(hd.zone.text, Key(col, "zone"), col.zone, "text")
+        hd.zone:SetHeight(H(hd.zone.text)); hd.zone:Show()      -- snap: the hover's height, not drawn
         Need("zone", H(hd.zone.text))
     else
         hd.zone:Hide()
     end
     local st = hd.state
     if col.stateText then
-        st.text:SetText(col.stateText)
-        st.text:SetTextColor(STATE_GREY[1], STATE_GREY[2], STATE_GREY[3])
+        -- "Offline for 28 min" counts up every minute: it snaps (Motion.KINDS.offline)
+        Say(st.text, Key(col, "state"), col.stateText, col.state == "offline" and "offline" or "text", STATE_GREY)
         st.tip, st.guid = nil, guid
     else
-        st.text:SetText(col.phrase or "")
-        st.text:SetTextColor(1, 1, 1)
+        Say(st.text, Key(col, "state"), col.phrase or "", "text", WHITE)
         st.tip, st.guid = col.phrase and col.phraseTip or nil, guid
     end
-    -- the phrase's hover on its words alone
+    -- the phrase's hover on its words alone (the words it goes to)
     local w = math.min(st.text:GetStringWidth() or 0, CELL_W)
-    st:SetWidth(CELL_W)
-    st:SetHeight(H(st.text))
+    st:SetWidth(CELL_W)                                         -- snap: the hover's width, not drawn
+    st:SetHeight(H(st.text))                                    -- snap: the hover's height, not drawn
     st.hoverW = w
     st:Show()
     Need("state", H(st.text))
@@ -639,25 +705,25 @@ local function DrawColumn(col, now)
     local content = not col.stateText
     local function Shown(c) if content then return true end; c:Hide(); return false end
     -- System
-    if Shown(col.addons) then Need("system", PaintBarCell(col.addons, Row(col, "AddOns"), guid)) end
-    if Shown(col.fps) then Need("system", PaintText(col.fps, Row(col, "Framerate"), guid)) end
-    if Shown(col.ms) then Need("system", PaintText(col.ms, Row(col, "Network"), guid)) end
+    if Shown(col.addons) then Need("system", PaintBarCell(col, col.addons, Row(col, "AddOns"), guid)) end
+    if Shown(col.fps) then Need("system", PaintText(col, col.fps, Row(col, "Framerate"), guid)) end
+    if Shown(col.ms) then Need("system", PaintText(col, col.ms, Row(col, "Network"), guid)) end
     -- Talents: Unspent talent points opens the talent window
     if Shown(col.unspent) then
-        Need("talents", PaintText(col.unspent, Row(col, "Unspent talent points"), guid))
+        Need("talents", PaintText(col, col.unspent, Row(col, "Unspent talent points"), guid))
     end
-    if Shown(col.spells) then Need("talents", PaintText(col.spells, Row(col, "Spells to learn"), guid)) end
-    if Shown(col.weapons) then Need("talents", PaintBarCell(col.weapons, Row(col, "Weapon skills"), guid)) end
+    if Shown(col.spells) then Need("talents", PaintText(col, col.spells, Row(col, "Spells to learn"), guid)) end
+    if Shown(col.weapons) then Need("talents", PaintBarCell(col, col.weapons, Row(col, "Weapon skills"), guid)) end
     for _, t in ipairs(col.seps) do t:SetShown(content) end
     -- Bags: the bar opens the bag window
     if Shown(col.bags) then
-        Need("bags", PaintBarCell(col.bags, Row(col, "Bags"), guid))
+        Need("bags", PaintBarCell(col, col.bags, Row(col, "Bags"), guid))
     end
     -- Food & Drinks, Potions: an icon before each bar
     for k, c in ipairs(col.food) do
         if Shown(c) then
             local r = Row(col, FOOD_KEY[k])
-            local h = PaintBarCell(c, r, guid)
+            local h = PaintBarCell(col, c, r, guid)
             if r then
                 c.icon:SetTexture(FOOD_ICON[k])
                 Need(k <= 2 and "food" or "potions", h)
@@ -677,19 +743,19 @@ local function DrawColumn(col, now)
                 nOther = nOther + 1
                 local c = col.otherList:Use(key)
                 others[nOther] = c
-                c:ClearAllPoints()
-                c:SetPoint("TOPLEFT", BAND.others.frame, "TOPLEFT", col.x + (nOther == 1 and 14 or 98), -4)
+                c.dx = nOther == 1 and 14 or 98
+                ApplyAt(c, "others", col.drawX or col.x, c.dx, 4)
                 local text = r.text == PR.NO_SPELL_TEXT and "not yet" or r.text
-                c.text:SetText(text or "")
                 local tc = r.tcolor or (r.part and r.color) or (r.text == PR.NO_SPELL_TEXT and STATE_GREY) or WHITE
                 if r.part then tc = r.color == PR.GRADE_BAR.good and PR.GRADE_TEXT.good
                     or r.color == PR.GRADE_BAR.bad and PR.GRADE_TEXT.bad
                     or r.color == PR.GRADE_BAR.warn and PR.GRADE_TEXT.warn or WHITE end
-                c.text:SetTextColor(tc[1], tc[2], tc[3])
+                local k = Key(col, key)
+                Say(c.text, k, text or "", PR.TextMotion(key, r.tip), tc)
                 c.icon:SetTexture(OthersIcon(guid, key))
                 c.guid, c.other, c.otherText, c.otherColor, c.key = guid, key, r.text, tc ~= WHITE and tc or nil, key
-                c:SetHeight(math.max(LINE_H, H(c.text)))
-                c:SetAlpha(Alpha(Green(tc)))
+                c:SetHeight(math.max(LINE_H, H(c.text)))        -- snap: the hover's height, not drawn
+                Fade(c, k, Alpha(Green(tc)))
                 c:Show()
                 Need("others", H(c.text))
             end
@@ -703,7 +769,7 @@ local function DrawColumn(col, now)
     for _, c in ipairs(others) do dc[#dc + 1] = c end
     dc[#dc + 1] = col.condition
     -- Condition and the paper doll
-    if Shown(col.condition) then Need("condition", PaintBarCell(col.condition, Row(col, "Condition"), guid)) end
+    if Shown(col.condition) then Need("condition", PaintBarCell(col, col.condition, Row(col, "Condition"), guid)) end
     local d = col.doll
     if content and col.dollPass == pass then
         local unit = col.figureUnit
@@ -726,21 +792,22 @@ local function DrawColumn(col, now)
         for slot, c in pairs(d.slots) do
             local s = col.cells[slot]
             if s then
+                local sk = Key(col, "slot " .. slot)
                 c.icon:SetTexture(s.icon)
                 c.icon:SetDesaturated(s.empty and true or false)
-                c.icon:SetAlpha(s.empty and 0.35 or 1)
+                c.icon:SetAlpha(s.empty and 0.35 or 1)             -- snap: an empty slot's icon, as the item changes
                 local b = s.border
                 if b then c.edge:SetColorTexture(b[1], b[2], b[3], s.dashed and 0.6 or 1)
                 else c.edge:SetColorTexture(0.25, 0.22, 0.18, 1) end
-                c.corner:SetText(s.text or "")
+                Say(c.corner, sk, s.text or "", "text")
                 local fill, fc = s.bar, s.barColor
                 c.track:SetShown(fill ~= nil)
                 if fill and fill > 0 and fc then
-                    c.fill:SetHeight(SLOT * math.min(fill, 1))
+                    Motion.To(f, sk, "fill", SLOT * math.min(fill, 1), "bar", ApplySlotFill, c)
                     c.fill:SetColorTexture(fc[1], fc[2], fc[3])
                     c.fill:Show()
                 elseif fill == 0 and fc then
-                    c.fill:SetHeight(SLOT)
+                    Motion.To(f, sk, "fill", SLOT, "bar", ApplySlotFill, c)
                     c.fill:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45)
                     c.fill:Show()
                 else
@@ -750,7 +817,7 @@ local function DrawColumn(col, now)
                 c.tip, c.guid = s.tip, guid
                 c.barFill, c.barColor = fill, fc
                 -- dimmed: a green slot, and a slot with no bar
-                c:SetAlpha(Alpha(fill == nil or Green(fc)))
+                Fade(c, sk, Alpha(fill == nil or Green(fc)))
                 c:Show()
             else
                 c:Hide()
@@ -767,7 +834,8 @@ local function DrawColumn(col, now)
     local why = content and QuestEntries(col, guid) or nil
     local moved, sections = col.moved, col.sections
     local first = col.drewQuests == nil
-    col.questLines:Begin()
+    local lines = col.questLines
+    lines:Begin()
     for _, sec in ipairs(SECTIONS) do
         local list = content and not why and col.quests[sec] or nil
         local y = 0
@@ -776,20 +844,22 @@ local function DrawColumn(col, now)
         for k = #drawn, 1, -1 do drawn[k] = nil end
         for k = 1, n do
             local e = list[k]
-            local q = col.questLines:Use(e.id)
+            local q = lines:Use(e.id)
             drawn[k] = q
-            q:ClearAllPoints()
-            q:SetPoint("TOPLEFT", BAND[sec].frame, "TOPLEFT", col.x, -(4 + y))
-            q.text:SetText(LineText(e))
+            local qk = q.motionKey
+            -- a quest that comes while the panel shows the column fades in (its first alpha 0; the chains' dimming
+            -- below gives it its target); one that turns round goes on from what it shows
+            if not first and Motion.Target(f, qk, "alpha") == nil then Motion.To(f, qk, "alpha", 0, "enter", ApplyAlpha, q) end
+            q.leaving = nil
             local c = e.sec == "turnedIn" and WHITE
                 or PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
-            q.text:SetTextColor(c[1], c[2], c[3])
+            Say(q.text, qk, LineText(e), "text", c)
             q.guid, q.quest, q.questLevel, q.questColor, q.sec = guid, e.id, e.level, c, sec
             q.textW = math.min(q.text:GetStringWidth() or 0, CELL_W)
             local h = math.max(LINE_H, H(q.text))
-            q:SetHeight(h)
-            q.y = y + 4
-            q.mid = y + 4 + math.min(h, LINE_H) / 2
+            q:SetHeight(h)                                          -- snap: the hover's height, not drawn
+            q.dy = y + 4                                            -- its place in its section (Layout: the band's)
+            q.mid = math.min(h, LINE_H) / 2
             q:Show()
             -- a quest that moved to another section while the panel was open: lit
             if not first and sections[e.id] and sections[e.id] ~= sec then moved[e.id] = now end
@@ -797,13 +867,22 @@ local function DrawColumn(col, now)
         end
         local status = col.status[sec]
         if content and why and sec == "turnedIn" then
-            status:SetText(why); status:Show(); y = H(status)
+            Say(status, Key(col, "quest status"), why, "text")
+            status:Show(); y = H(status)
         else
             status:Hide()
         end
         Need(sec, y + 6)
     end
-    col.questLines:End()
+    lines:End()
+    -- a quest that went: fades out where it was, takes no mouse, and is released when its time is up (List:Step)
+    for key, q in pairs(lines.items) do
+        if lines:State(key) == "leaving" and not q.leaving then
+            q.leaving, q.guid = true, nil
+            q.glow:Hide(); q.lit = nil
+            Fade(q, q.motionKey, 0, "leave")
+        end
+    end
     for id in pairs(sections) do sections[id] = nil end
     if content and not why then
         for _, sec in ipairs(SECTIONS) do
@@ -820,8 +899,24 @@ end
 ---------------------------------------------------------------------------
 -- Placing the bands, the chains, the dimming of quests
 ---------------------------------------------------------------------------
-local nCols = 0
-local bandTop = {}
+local nCols, nPlaced = 0, 0    -- the columns shown; and placed, with those that leave
+local bandTop = {}             -- each band's top, where it goes
+-- A band at its top as drawn (every cell in it follows), its stripe as tall as drawn
+local function ApplyBandY(b, y) b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y) end
+local function ApplyBandH(b, h) b.stripeTex:SetHeight(h) end
+-- The window as wide and as tall as drawn: the body, the stripes and the categories' lines with it
+local function ApplyWidth(_, w)
+    f.body:SetWidth(w)
+    f:SetWidth(w + 2 * PAD)
+    for _, b in ipairs(BANDS) do
+        if b.stripeTex then b.stripeTex:SetWidth(w) end
+        if b.line then b.line:SetWidth(math.max(10, w - KEY_X - (b.label:GetStringWidth() or 0) - 8)) end
+    end
+end
+local function ApplyHeight(_, h)
+    f.body:SetHeight(h)
+    f:SetHeight(TOP + h + PAD)
+end
 local function Layout()
     local y = 0
     for _, b in ipairs(BANDS) do
@@ -834,38 +929,33 @@ local function Layout()
         elseif b.cat then h = H(b.label) + 16
         elseif b.head then h = math.max(h, 1) + 2 end
         bandTop[b.id] = y
-        b.frame:ClearAllPoints()
-        b.frame:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y)
+        Motion.To(f, b.motionKey, "y", y, "layout", ApplyBandY, b)
         b.height = h
-        if b.stripeTex then
-            b.stripeTex:ClearAllPoints()
-            b.stripeTex:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y)
-            b.stripeTex:SetSize(COL0 + nCols * COL_W, h)
-        end
-        if b.line then
-            b.line:ClearAllPoints()
-            b.line:SetPoint("LEFT", b.label, "RIGHT", 8, 0)
-            b.line:SetWidth(math.max(10, COL0 + nCols * COL_W - KEY_X - (b.label:GetStringWidth() or 0) - 8))
-        end
+        if b.stripeTex then Motion.To(f, b.motionKey, "h", h, "layout", ApplyBandH, b) end
         y = y + h + (b.gapAfter or 0)
     end
-    local w, h = COL0 + nCols * COL_W, y
-    f.body:SetSize(w, h)
-    f:SetSize(w + 2 * PAD, TOP + h + PAD)
+    local w, h = COL0 + nPlaced * COL_W, y
+    Motion.To(f, "window", "w", w, "layout", ApplyWidth)
+    Motion.To(f, "window", "h", h, "layout", ApplyHeight)
     f.height = TOP + h + PAD
     -- the readiness phrase's hover over its words alone
     for i = 1, nCols do
         local st = columns[i].head.state
-        if st.hoverW then st:SetWidth(math.max(1, st.hoverW)) end
-        st:ClearAllPoints()
-        st:SetPoint("TOP", BAND.state.frame, "TOPLEFT", columns[i].x + CELL_W / 2, 0)
-        st.text:ClearAllPoints()
-        st.text:SetPoint("TOP", st, "TOP", 0, 0)
+        if st.hoverW then st:SetWidth(math.max(1, st.hoverW)) end   -- snap: the hover's width, not drawn
+    end
+    -- the quest lines in their bands: a line whose band or place changed flies there
+    for i = 1, nCols do
+        for _, sec in ipairs(SECTIONS) do
+            for _, q in ipairs(columns[i].lines[sec]) do
+                Motion.To(f, q.motionKey, "y", bandTop[sec] + q.dy, "layout", ApplyQuestY, q)
+            end
+        end
     end
 end
 
 -- The chains: from a quest's line in one column to the same quest in the next column that has it, curved; dotted where
--- it passes behind a column that doesn't; in the colour of the quest on the left; dimmed when fine
+-- it passes behind a column that doesn't; in the colour of the quest on the left; dimmed when fine. Drawn from where
+-- the lines are drawn, on every frame while anything moves.
 local linePool, usedLines = {}, 0
 local function Segment(x1, y1, x2, y2, c, a)
     usedLines = usedLines + 1
@@ -890,8 +980,7 @@ local function Curve(x1, y1, x2, y2, c, a, dotted)
 end
 local where = {}             -- [quest ID] = { [column] = its line } while the chains are drawn
 local guids = {}
-local function DrawChains()
-    usedLines = 0
+local function Where()
     for id in pairs(where) do for k in pairs(where[id]) do where[id][k] = nil end end
     for i = 1, nCols do
         local col = columns[i]
@@ -907,22 +996,36 @@ local function DrawChains()
             end
         end
     end
+end
+-- Which chains are fine (the rules', PR.QuestChains): each line's dimming goes there
+local function ChainsFine()
+    Where()
     local chains = PR.QuestChains(guids)
     for id, w in pairs(where) do
         local c = chains.quests[id]
         local fine = c and c.fine or false
+        for i = 1, nCols do
+            local q = w[i]
+            if q then
+                q.fine = fine
+                Fade(q, q.motionKey, Alpha(fine))
+            end
+        end
+    end
+end
+local function DrawChains()
+    usedLines = 0
+    Where()
+    for _, w in pairs(where) do
         local prev, prevI
         for i = 1, nCols do
             local q = w[i]
             if q then
-                q:SetAlpha(Alpha(fine))
                 if prev then
-                    local x1 = columns[prevI].x + prev.textW + 3
-                    local x2 = columns[i].x - 3
-                    local y1 = bandTop[prev.sec or ""] or 0
-                    local y2 = bandTop[q.sec or ""] or 0
-                    Curve(x1, y1 + prev.mid, x2, y2 + q.mid, prev.questColor or WHITE, fine and dimOn and 0.25 or 0.8,
-                          i - prevI > 1)
+                    local x1 = (columns[prevI].drawX or 0) + prev.textW + 3
+                    local x2 = (columns[i].drawX or 0) - 3
+                    Curve(x1, (prev.drawY or 0) + prev.mid, x2, (q.drawY or 0) + q.mid, prev.questColor or WHITE,
+                          q.fine and dimOn and 0.25 or 0.8, i - prevI > 1)
                 end
                 prev, prevI = q, i
             end
@@ -957,7 +1060,25 @@ local function ColumnStamp(guid)
 end
 f.redraws, f.columnDraws = 0, 0
 local panel = {}
--- A column whose player left: hidden, its quest lines and Others released, back to the pool for the next player
+-- Every cell of a column that takes the mouse
+local function EachCell(col, fn)
+    for _, c in pairs(col.head) do fn(c) end
+    for _, c in ipairs(col.fixedCells) do fn(c) end
+    fn(col.condition)
+    for _, c in pairs(col.otherList.items) do fn(c) end
+    for _, q in pairs(col.questLines.items) do fn(q) end
+    for _, c in pairs(col.doll.slots) do fn(c) end
+end
+local function NoMouse(c) c.guid = nil end
+-- A column whose player left: it empties (fades out, takes no mouse) in its place, then is released and the others
+-- close up
+local function LeaveColumn(col)
+    col.leaving = true
+    EachCell(col, NoMouse)
+    Fade(col.frame, Key(col, "column"), 0, "leave")
+end
+-- A column released: hidden, its quest lines and Others released, its motion forgotten, back to the pool for the next
+-- player
 local function ReleaseColumn(col)
     for _, c in pairs(col.head) do c:Hide() end
     for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.condition,
@@ -971,12 +1092,16 @@ local function ReleaseColumn(col)
         col.status[sec]:Hide()
     end
     for k = #col.others, 1, -1 do col.others[k] = nil end
+    for name, k in pairs(col.kc) do Motion.Forget(f, k); col.kc[name] = nil end
     col.guid, col.content, col.stamp, col.x, col.drewQuests = nil, nil, nil, nil, nil
+    col.leaving, col.motionFor, col.at, col.drawX = nil, nil, nil, nil
     for id in pairs(col.moved) do col.moved[id] = nil end
     for id in pairs(col.sections) do col.sections[id] = nil end
 end
-local colList = Motion.List(f, "", NewColumn, ReleaseColumn)
+local colList = Motion.List(f, "", NewColumn, ReleaseColumn, "enter", "leave")
 f.columnList = colList
+local placed, leavingCols = {}, {}
+local function ByAt(a, b) return (a.at or 0) < (b.at or 0) end
 local function Redraw(force)
     local list = Players()
     local tabsAt, settingsAt, requiredAt, count = PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, #list
@@ -984,8 +1109,6 @@ local function Redraw(force)
     panel[1], panel[2], panel[3], panel[4] = tabsAt, settingsAt, requiredAt, count
     dimOn = PR.Setting("dimFine") and true or false
     local changed = false
-    local before = nCols
-    nCols = #list
     for i = 1, #guids do guids[i] = nil end
     for i = #columns, 1, -1 do columns[i] = nil end
     local now = GetTime()
@@ -994,24 +1117,57 @@ local function Redraw(force)
         guids[i] = guid
         local col = colList:Use(guid)
         columns[i] = col
-        local moved = PlaceColumn(col, i)
+        if col.motionFor ~= guid then
+            -- the column's lists go by its player's keys
+            col.questLines.prefix, col.otherList.prefix, col.motionFor = guid .. ":quest ", guid .. ":other ", guid
+        end
+        if col.leaving then
+            -- back while it left: it turns round from what it shows, and is drawn again
+            col.leaving, col.stamp = nil, nil
+        end
+    end
+    nCols = #list
+    colList:End()
+    -- the places: every column shown, and one that leaves keeps its place until it is gone (it empties, then closes)
+    for k = #placed, 1, -1 do placed[k] = nil end
+    for k = #leavingCols, 1, -1 do leavingCols[k] = nil end
+    for i = 1, nCols do placed[i] = columns[i] end
+    for key, col in pairs(colList.items) do
+        if colList:State(key) == "leaving" then
+            leavingCols[#leavingCols + 1] = col
+            if not col.leaving then LeaveColumn(col) end
+        end
+    end
+    table.sort(leavingCols, ByAt)
+    for _, col in ipairs(leavingCols) do table.insert(placed, math.min(col.at or #placed + 1, #placed + 1), col) end
+    local before = nPlaced
+    nPlaced = #placed
+    local moved = false
+    for i, col in ipairs(placed) do
+        if PlaceColumn(col, i) then moved = true end
+        if not col.leaving then col.at = i end
+    end
+    for i, col in ipairs(columns) do
+        local guid = guids[i]
         local s = ColumnStamp(guid)
-        if force or moved or col.guid ~= guid or col.stamp ~= s then
+        if force or col.guid ~= guid or col.stamp ~= s then
             Snapshot(col, guid)
             DrawColumn(col, now)
             col.stamp = s
             changed = true
             f.columnDraws = f.columnDraws + 1
         end
+        -- a new column comes in from nothing, one that turned round goes back
+        FadeIn(col.frame, Key(col, "column"), 1, "enter")
     end
     -- the details panel's own model back as it was: the model is one pooled table
     if changed then
         local dp = PR.detailsPanel
         if dp and dp:IsShown() and dp.guid then PR.DetailsPanelModel(dp.guid) end
     end
-    colList:End()
-    if changed or before ~= nCols then
+    if changed or moved or before ~= nPlaced then
         Layout()
+        ChainsFine()
         DrawChains()
         f.redraws = f.redraws + 1
     end
@@ -1086,6 +1242,8 @@ end
 function f.Tick()
     if not f:IsShown() then return end
     Update()
+    -- quest lines that went: released once faded out, between the columns' redraws
+    for _, col in pairs(colList.items) do col.questLines:Step() end
     Redraw(false)
     Lights()
     CheckTip()
@@ -1102,11 +1260,14 @@ function f.Refresh()
 end
 PR.RefreshPartyPanel = f.Tick
 
-local acc = 0
+local acc, chainsMoved = 0, false
 f:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + (elapsed or 0)
     if acc >= 0.5 then acc = 0; f.Tick()
     elseif f.lighting then Lights() end            -- a moved quest's light fades between the ticks
+    -- the chains follow the lines on every frame while anything moves, and once more when it has landed
+    if not PR.MotionIdle() then DrawChains(); chainsMoved = true
+    elseif chainsMoved then DrawChains(); chainsMoved = false end
 end)
 
 -- "Dim what's fine": a box with a check mark, its label beside it, top left (Holger, 9 Dec 2026: on by default)
@@ -1197,12 +1358,18 @@ function PR.ShowPartyPanel(anchor)
     f:Show()
     f.dim.Paint()
     panel[1] = nil
+    -- what it already knows is drawn in place: nothing moves while it opens
+    Motion.Hold(f, true)
     f.Refresh()
+    for _, col in pairs(colList.items) do col.questLines:Settle() end
+    colList:Settle()
+    Motion.Hold(f, false)
     f.ReportShowing(true)
 end
 -- Closed: the windows opened from it close too, and the watch hears it at once (OnHide does the same for Esc and X)
 function PR.HidePartyPanel()
     f:Hide()
+    Motion.Settle(f)
     PR.HideWindowsOf(f)
     f.ReportShowing()
 end
@@ -1211,6 +1378,7 @@ function PR.TogglePartyPanel(anchor)
     if f:IsShown() then PR.HidePartyPanel() else PR.ShowPartyPanel(anchor) end
 end
 f:HookScript("OnHide", function()
+    Motion.Settle(f)                               -- closed mid-way: everything at its target
     f.ReportShowing()
     PR.HideWindowsOf(f)
 end)
