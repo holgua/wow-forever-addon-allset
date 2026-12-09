@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "256-alpha", {
+        { "Framerate and Network move live on your own panel.", "With your details panel open, the two rows update every 2 seconds, not every 15 to 30." },
+    } },
     { "255-alpha", {
         { "No more Shift on the Fit tooltip.", "The Fit row's tooltip no longer has the \"Shift: how it is worked out\" line and its two charts; its slots to Fill, Replace and Equip and what Fit is stay." },
     } },
