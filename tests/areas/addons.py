@@ -41,7 +41,7 @@ r = w20.last(LEAD)
 check(r["notready"] == ["Cira Moonwhisper"] and r["installed"] == 3, "summary: Cira not ready")
 check(r["missing"] == ["Dax Ironfoot"] and r["offline"] == ["Eli Dawnshade"], "summary: Dax no AllSet, Eli offline: %r" % r)
 k20 = kinds_of(w20.sent)
-check(k20 == {"Q": 1, "A": 2, "K": 8, "I": 12},
+check(k20 == {"Q": 1, "A": 2, "K": 10, "I": 15},  # the hearthstone row since 9 Dec 2026: 2 asks, 3 rows
       "a first check: query, answers, one ask per item for the others' rows and one for the leader's, one row each: %r" % k20)
 check(all(ch == "PARTY" for _, m, ch in w20.sent if m[0] == "I"), "rows go to the whole group")
 check(not any(";BugSack" in m or "Details" in m for _, m, _ in w20.sent if m[0] in "QHK"),

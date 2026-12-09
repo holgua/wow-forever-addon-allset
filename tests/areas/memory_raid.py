@@ -37,17 +37,20 @@ def reads6():
 n6, r6, wc6 = fd6.redraws, reads6(), g6.WIDGET_CALLS
 play(wp6, RL, 5)
 idle_reads, idle_calls = (reads6() - r6) / 10, (g6.WIDGET_CALLS - wc6) / 10
-check(fd6.redraws == n6 and idle_calls == 0 and idle_reads <= 10,
-      "performance: an idle details panel in a raid of 40: no redraw, %.0f widget calls and %.0f cache reads a tick "
-      "(budget 0 and 10; before: 339 and 344)" % (idle_calls, idle_reads))
+# 9 Dec 2026, header A: 11 reads (10 before): the stamp counts the Hearthstone's minutes down, one read of its row
+check(fd6.redraws == n6 and idle_calls == 0 and idle_reads <= 11,
+      "performance: an idle details panel in a raid of 40: no redraw, %.0f widget calls and %.1f cache reads a tick "
+      "(budget 0 and 11; before: 339 and 344)" % (idle_calls, idle_reads))
 n6, r6, wc6 = fd6.redraws, reads6(), g6.WIDGET_CALLS
 wp6.members[5]["level"] = 30; wp6.sync_roster(frames=False); play(wp6, RL, 0.5)
 ch_reads, ch_calls = reads6() - r6, g6.WIDGET_CALLS - wc6
+# 9 Dec 2026, header A: 115 reads (104 before): the header's model reads the experience, hearthstone and mail rows and
+# the class file, and the stamp the Hearthstone's minutes, 113 measured.
 # 7 Dec 2026: 104 reads (100 before): the System category's Framerate and Network rows, one read each, where the
 # Others row read none of its own (Holger, 7 Dec 2026), and the low-level rules of the same day, 102 measured.
 # 6 Dec 2026: 360 and 100 (300 and 60 before): the header's readiness phrase is worked out from every row the panel
 # shows and the rules (about 37 reads), and a new phrase can wrap the header's second line, which places the rows again
-check(fd6.redraws == n6 + 1 and ch_calls <= 360 and ch_reads <= 104,
+check(fd6.redraws == n6 + 1 and ch_calls <= 360 and ch_reads <= 115,
       "performance: a level-up of the player shown in a raid of 40: one redraw, %d widget calls and %d cache reads "
-      "(budget 360 and 104; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
+      "(budget 360 and 115; the side tabs aren't read or placed again)" % (ch_calls, ch_reads))
 g6.PR.HideDetailsPanel()
