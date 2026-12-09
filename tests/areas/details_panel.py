@@ -2108,3 +2108,90 @@ t = g_bare.DEBUG_HOVER("Equipment/", -9, "AllSetDetailsPanel", True)
 check(t is not None and list(t.lines.values()) == ["Wrist", "Not equipped, counts from level 10"],
       "details: an empty slot below level 10 says from which level it counts: %r" % (t and list(t.lines.values())))
 g_bare.GameTooltip.Hide(g_bare.GameTooltip)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Keys (architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp, groups F and G of pull request 2): every plate
+# and row is keyed by what it shows (a plate by its category, a row by its key in its category), so another player or
+# a row coming or going above never hands one row's widgets to another; and motion on draws what motion off draws
+# ---------------------------------------------------------------------------------------------------------------------
+ROW_KEYS = """function()
+    local f = AllSetDetailsPanel
+    local out, seen = {}, {}
+    for i, d in ipairs(f.drawn) do
+        if i <= f.drawnCount then
+            local name = d.kind == "cat" and ("cat " .. d.path) or (d.path .. "/" .. (d.obj.key:GetText() or ""))
+            local id = tostring(d.obj)
+            if seen[id] then out.twice = (out.twice or "") .. " " .. name end
+            seen[id] = true
+            out[name] = id
+        end
+    end
+    return out
+end"""
+
+
+def row_keys(w):
+    k = w.clients[LEAD].eval(ROW_KEYS)()
+    return dict(k.items())
+
+
+wk = World(details_party())
+wk.check(LEAD)
+wk.open(LEAD, BORIN)
+kb1 = row_keys(wk)
+wk.open(LEAD, CIRA)
+kc = row_keys(wk)
+wk.open(LEAD, BORIN)
+kb2 = row_keys(wk)
+both = [k for k in kb1 if k in kc and k != "twice"]
+check(not kb1.get("twice") and not kc.get("twice") and len(kb1) > 12,
+      "keys: one widget per plate and row on the details panel (%d drawn)" % len(kb1))
+check(kb1 == kb2 and len(both) > 10 and all(kb1[k] == kc[k] for k in both),
+      "keys: another player's panel draws each row on the widget of its key, and back again on the same ones: %r"
+      % [k for k in both if kb1[k] != kc[k]][:5])
+
+PANEL_PICTURE = """function()
+    local f = AllSetDetailsPanel
+    local out = {}
+    local function P(o) return o and table.concat({ tostring(o.shown), tostring(o.point), tostring(o.x), tostring(o.y),
+                                                    tostring(o.w), tostring(o.h) }, ",") or "-" end
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" then
+            local l = d.obj
+            out[#out + 1] = table.concat({ d.path, l.key:GetText() or "", P(l.key), l.value:GetText() or "", P(l.value),
+                                           l.bar and l.bar.shown and (tostring(l.bar.text:GetText()) .. P(l.bar)) or "",
+                                           P(l.stripe) }, ";")
+        else
+            out[#out + 1] = d.kind .. ";" .. tostring(d.path) .. ";" .. P(d.obj)
+        end
+    end
+    out[#out + 1] = "size " .. tostring(f.w) .. " " .. tostring(f.h)
+    return table.concat(out, "\\n")
+end"""
+
+
+def details_session(motion):
+    sw = World(details_party())
+    sg = sw.g(LEAD)
+    sg.PR.SetSetting("motion", motion)
+    sw.check(LEAD)
+    sw.open(LEAD, BORIN)
+    # Borin's bags fill while his panel shows, then Cira's panel, then his again
+    gb_ = sw.g(BORIN)
+    gb_.BAGS[0].free = gb_.BAGS[0].free - 3; sw.fire(BORIN, "BAG_UPDATE_DELAYED")
+    sw.run(5)
+    sw.details(LEAD)
+    sw.open(LEAD, CIRA)
+    sw.run(3)
+    sw.open(LEAD, BORIN)
+    sw.run(3)
+    sw.details(LEAD)
+    return sw.clients[LEAD].eval(PANEL_PICTURE)()
+
+
+dpic_on, dpic_off = details_session(True), details_session(False)
+check(dpic_on == dpic_off and dpic_on.count("\n") > 12,
+      "motion on equals motion off: the same session draws the same details panel, widget by widget (%d drawn)"
+      % (dpic_on.count("\n") + 1),
+      "\n".join(a + "  |  " + b for a, b in zip(dpic_on.split("\n"), dpic_off.split("\n")) if a != b)[:600])

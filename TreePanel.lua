@@ -283,7 +283,9 @@ function PR.NewTreePanel(o)
     f.content:SetWidth(INNER)
     f.scroll:SetScrollChild(f.content)
 
-    local cats, lines = {}, {}
+    -- The plates and the rows, keyed by what they show (a plate by its category's name, a row by its key in its
+    -- category): another player, or a row coming or going above, never hands one row's widgets to another
+    local cats, lines = {}, {}        -- what the last redraw drew, in order
     f.cats, f.lines = cats, lines
     f.drawn = {}        -- what the last redraw showed, in order: { kind = "cat" | "row", obj, path }
     f.drawnCount = 0
@@ -292,36 +294,63 @@ function PR.NewTreePanel(o)
     -- has it, a plate drawn like it when it doesn't)
     local PLATE, STRIPE = "UI-Character-Info-Title", "UI-Character-Info-Line-Bounce"
     local function Atlas(name) return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) and true end
-    local function Plate(i)
-        if not cats[i] then
-            local b = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
-            b:SetWidth(INNER)
-            if Atlas(PLATE) then
-                b.plate = b:CreateTexture(nil, "BACKGROUND")
-                b.plate:SetAtlas(PLATE)
-                b.plate:SetAllPoints()
-            elseif b.SetBackdrop then
-                b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
-                b:SetBackdropColor(0.17, 0.13, 0.08, 0.98)
-                b:SetBackdropBorderColor(0.43, 0.34, 0.20, 1)
-            end
-            b.label = Text(b, "GameFontHighlight", INNER - 44, "CENTER")
-            b.label:SetPoint("CENTER", 0, 0)
-            cats[i] = b
+    local function NewPlate()
+        local b = CreateFrame("Frame", nil, f.content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        b:SetWidth(INNER)
+        if Atlas(PLATE) then
+            b.plate = b:CreateTexture(nil, "BACKGROUND")
+            b.plate:SetAtlas(PLATE)
+            b.plate:SetAllPoints()
+        elseif b.SetBackdrop then
+            b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
+            b:SetBackdropColor(0.17, 0.13, 0.08, 0.98)
+            b:SetBackdropBorderColor(0.43, 0.34, 0.20, 1)
         end
-        return cats[i]
+        b.label = Text(b, "GameFontHighlight", INNER - 44, "CENTER")
+        b.label:SetPoint("CENTER", 0, 0)
+        return b
     end
+    local catList = PR.Motion.List(f, "cat:", NewPlate, function(b) b:Hide() end)
+    f.catList = catList
 
-    local function Line(i)
-        if not lines[i] then
-            lines[i] = { key = Text(f.content, "GameFontNormalSmall", KEY_W),
-                         value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
-            local t = f.content:CreateTexture(nil, "BACKGROUND")      -- the faint stripe behind every other row
-            if Atlas(STRIPE) then t:SetAtlas(STRIPE); t:SetAlpha(0.3) else t:SetColorTexture(1, 1, 1, 0.05) end
-            t:Hide()
-            lines[i].stripe = t
+    local function NewLine()
+        local l = { key = Text(f.content, "GameFontNormalSmall", KEY_W),
+                    value = Text(f.content, "GameFontHighlightSmall", VALUE_W, "RIGHT") }
+        local t = f.content:CreateTexture(nil, "BACKGROUND")      -- the faint stripe behind every other row
+        if Atlas(STRIPE) then t:SetAtlas(STRIPE); t:SetAlpha(0.3) else t:SetColorTexture(1, 1, 1, 0.05) end
+        t:Hide()
+        l.stripe = t
+        return l
+    end
+    -- A row whose key is gone: every part hidden, the paper doll too
+    local function ReleaseLine(l)
+        l.key:Hide(); l.value:Hide(); l.stripe:Hide()
+        if l.bar then l.bar:Hide(); l.bar.tip = nil end
+        if l.keyHover then l.keyHover.tip = nil; l.keyHover:Hide() end
+        if l.sel then l.sel:Hide() end
+        if l.doll then l.doll:Hide() end
+    end
+    -- One list of rows per category (f.lineLists[name]), each row keyed by its key; a key that comes twice in one
+    -- category is the same key with "#2", "#3" after it
+    local lineLists = {}
+    f.lineLists = lineLists
+    local function LineList(name)
+        local list = lineLists[name]
+        if not list then
+            list = PR.Motion.List(f, "row:" .. name .. "/", NewLine, ReleaseLine)
+            lineLists[name] = list
         end
-        return lines[i]
+        return list
+    end
+    local seenKey, dupKey = {}, {}
+    local function RowKey(k)
+        local n = (seenKey[k] or 0) + 1
+        seenKey[k] = n
+        if n == 1 then return k end
+        local d = dupKey[k]
+        if not d then d = {}; dupKey[k] = d end
+        if not d[n] then d[n] = k .. "#" .. n end
+        return d[n]
     end
 
     -- Tooltips: the game's GameTooltip, filled by o.tooltip with what the model handed over (self.tip)
@@ -831,9 +860,12 @@ function PR.NewTreePanel(o)
     end
 
     local function DrawRows(rows, path)
+        local list = LineList(path)
+        for k in pairs(seenKey) do seenKey[k] = nil end
         for n, row in ipairs(rows) do
             nLine = nLine + 1
-            local l = Line(nLine)
+            local l = list:Use(RowKey(row[1]))
+            lines[nLine] = l
             l.key:SetText(row[1])
             l.key:Show()
             local c = row[7]
@@ -988,12 +1020,15 @@ function PR.NewTreePanel(o)
         end
         nCat, nLine, nBlocks = 0, 0, 0
         f.drawnCount = 0
+        catList:Begin()
+        for _, list in pairs(lineLists) do list:Begin() end
         for _, group in ipairs(m.groups) do
             y = 0
             nBlocks = nBlocks + 1
             blockFirst[nBlocks] = f.drawnCount + 1
             nCat = nCat + 1
-            local c = Plate(nCat)
+            local c = catList:Use(group.name)
+            cats[nCat] = c
             c.path = group.name
             c.label:SetText(group.name)
             local h = math.max(CAT_H, H(c.label) + 10)
@@ -1017,7 +1052,10 @@ function PR.NewTreePanel(o)
             f.notice:Hide()
         end
         blockFirst[nBlocks + 1] = f.drawnCount + 1
-        for i = nLine + 1, #lines do if lines[i].doll then lines[i].doll:Hide() end end
+        for i = nCat + 1, #cats do cats[i] = nil end
+        for i = nLine + 1, #lines do lines[i] = nil end
+        catList:End()
+        for _, list in pairs(lineLists) do list:End() end
 
         -- As few columns as fit the screen's height, at most as many as fit its width
         local headH

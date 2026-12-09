@@ -917,6 +917,23 @@ Step({ name = "Party panel",
         for _ in Players.EachPlayer() do want = want + 1 end
         want = math.min(want, 5)
         Report(n == want, ("Party panel: %d of the party's %d players in a column"):format(n, want))
+        -- keyed (value change animations, 9 Dec 2026): one column per player, one line per quest in each column
+        local cols, twice = {}, nil
+        for _, col in ipairs(f.columns) do
+            if col.guid then
+                if cols[col.guid] then twice = "a player in two columns" end
+                cols[col.guid] = true
+                local lines = {}
+                for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                    for _, q in ipairs(col.lines[sec]) do
+                        if lines[q.quest] then twice = "a quest twice in one column" end
+                        lines[q.quest] = true
+                    end
+                end
+            end
+        end
+        Report(twice == nil, twice and ("Party panel: " .. twice)
+               or "Party panel: one column per player, one line per quest in each column")
         -- the columns in the order of the party frames (their Edit Mode Sort By), as the game says it this run
         local last, inOrder, known = -1, true, 0
         for _, col in ipairs(f.columns) do

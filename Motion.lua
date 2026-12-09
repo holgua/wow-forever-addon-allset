@@ -715,6 +715,119 @@ function Motion.Counts()
 end
 
 ---------------------------------------------------------------------------
+-- Keyed items: one item per key, never two (a column by player GUID, a row by its key, a quest line by quest ID)
+---------------------------------------------------------------------------
+-- A window's keyed list. Each redraw: list:Begin(), list:Use(key) for every key it shows, in any order, then list:End().
+-- Use hands back the key's item: the one it already has, else one from the list's pool, else make(key). An item's
+-- state: "entering" (a new key), "shown", "leaving" (a key not used in a pass), then released: release(item, key)
+-- hides it, it goes back to the pool (never handed out while it still leaves) and Motion forgets item.motionKey. A key
+-- used again while leaving turns round with the same item; a key that comes back after its release gets its old
+-- item again while it waits in the pool. enter and leave are the kinds that time the two states
+-- (Motion.KINDS, with the same gates as every channel); nil: they pass in the same pass, as while nothing moves yet.
+-- item.motionKey (prefix .. key) is the key its channels go by, so two lists of one owner never share a channel.
+local List = {}
+List.__index = List
+
+function Motion.List(owner, prefix, make, release, enter, leave)
+    return setmetatable({ owner = owner, prefix = prefix or "", make = make, release = release, enter = enter,
+                          leave = leave, items = {}, state = {}, since = {}, used = {}, pool = {}, pass = 0, made = 0,
+                          turned = 0 }, List)
+end
+
+-- A state's time for this list's owner now (0: it passes at once)
+function List:Time(which)
+    local kind = self[which]
+    if not kind then return 0 end
+    return (TimeFor(self.owner, kind))
+end
+
+function List:Begin() self.pass = self.pass + 1 end
+
+-- The key's item and its state
+function List:Use(key)
+    local it = self.items[key]
+    local s = self.state[key]
+    if it then
+        if s == "leaving" then
+            s = "entering"
+            self.since[key] = Now()
+            self.turned = self.turned + 1
+        end
+    else
+        -- from the pool: the item this key had last, when it is still there (a paper doll keeps its 3D model), else
+        -- the last one in
+        local pool = self.pool
+        local n = #pool
+        local at = n
+        for i = n, 1, -1 do if pool[i].lastKey == key then at = i; break end end
+        it = pool[at]
+        if it then pool[at] = pool[n]; pool[n] = nil end
+        if not it then
+            it = self.make(key)
+            self.made = self.made + 1
+        end
+        self.items[key] = it
+        s = "entering"
+        self.since[key] = Now()
+    end
+    if it.keyOf ~= key then it.keyOf, it.motionKey = key, self.prefix .. tostring(key) end
+    self.state[key] = s
+    self.used[key] = self.pass
+    return it, s
+end
+
+local function Free(self, key)
+    local it = self.items[key]
+    self.release(it, key)
+    Motion.Forget(self.owner, it.motionKey)
+    it.keyOf, it.motionKey, it.lastKey = nil, nil, key
+    self.items[key], self.state[key], self.since[key], self.used[key] = nil, nil, nil, nil
+    self.pool[#self.pool + 1] = it
+end
+
+-- The pass ends: a key not used leaves; states whose time is up pass on (leaving: released)
+function List:End()
+    local now = Now()
+    local enterT, leaveT = self:Time("enter"), self:Time("leave")
+    for key in pairs(self.items) do
+        local s = self.state[key]
+        if self.used[key] ~= self.pass and s ~= "leaving" then
+            s = "leaving"
+            self.state[key], self.since[key] = s, now
+        end
+        if s == "leaving" then
+            if now - self.since[key] >= leaveT then Free(self, key) end
+        elseif s == "entering" and now - self.since[key] >= enterT then
+            self.state[key] = "shown"
+        end
+    end
+end
+
+-- Every item at its end state now: entering ones shown, leaving ones released (a window closing)
+function List:Settle()
+    for key in pairs(self.items) do
+        if self.state[key] == "leaving" then Free(self, key) else self.state[key] = "shown" end
+    end
+end
+
+-- Every key gone at once (nothing to show)
+function List:Clear()
+    self:Begin()
+    self:End()
+    self:Settle()
+end
+
+function List:Get(key) return self.items[key] end
+function List:State(key) return self.state[key] end
+
+-- How many items the list holds, how many wait in its pool, how many it ever made, and turned round (the tests)
+function List:Counts()
+    local n = 0
+    for _ in pairs(self.items) do n = n + 1 end
+    return n, #self.pool, self.made, self.turned
+end
+
+---------------------------------------------------------------------------
 -- The driver's frame
 ---------------------------------------------------------------------------
 local function Step(c, now)

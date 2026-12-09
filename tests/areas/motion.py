@@ -1,9 +1,10 @@
 """Motion (Motion.lua): the curve, channels, the clock and driver, the gates, Counter and Flip-through, random
 sessions, budgets and the switch (architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp, test groups A to E,
-I, L and M of pull request 1; O, the proof that these checks bite, is tests/areas/motion_mutations.py)
+I, L and M of pull request 1; O, the proof that these checks bite, is tests/areas/motion_mutations.py), and the keyed
+lists (group F of pull request 2: Motion.List here; the panels' keys in party_panel.py and details_panel.py)
 
 Run alone: python tests/run_tests.py motion   (the harness: tests/harness.py)
-Nothing in AllSet uses Motion.lua yet: every check drives it by hand, on one client, with the fake clock (NOW) and the
+Nothing in AllSet moves with Motion.lua yet (the panels use only its keyed lists): every check drives it by hand, on one client, with the fake clock (NOW) and the
 driver's OnUpdate called as the game would call it each frame.
 """
 import math
@@ -510,6 +511,168 @@ M.Text(g.OWNER, "color", fs, "Ready |cffff0000now|r")
 M.Text(g.OWNER, "color", fs, "Ready |cff00ff00soon|r")
 check(M.Channel(g.OWNER, "color", "text") is None and fs.text == "Ready |cff00ff00soon|r",
       "motion E: a text with colour codes snaps")
+
+# ---------------------------------------------------------------------------
+# F. Keyed items (unit): Motion.List, every state against every event
+# ---------------------------------------------------------------------------
+settle_all()
+M.Hold(g.OWNER, False)
+P.SetSetting("motion", True)
+lua.execute(r"""
+MADE, RELEASED = 0, {}
+function KLIST(enter, leave)
+    RELEASED = {}
+    return PR.Motion.List(OWNER, "k:", function(key) MADE = MADE + 1; return { id = MADE, shown = true } end,
+                          function(it, key) it.shown = false; RELEASED[#RELEASED + 1] = key end, enter, leave)
+end
+-- one pass: the keys used, in order; the items and states after it
+function KPASS(list, keys)
+    list:Begin()
+    for _, k in ipairs(keys) do list:Use(k) end
+    list:End()
+end
+""")
+at(400)
+
+
+def kpass(lst, keys):
+    g.KPASS(lst, lua.table_from(keys))
+
+
+def kstate(lst, key):
+    return lst.State(lst, key)
+
+
+def kitem(lst, key):
+    it = lst.Get(lst, key)
+    return it.id if it is not None else None
+
+
+def kcounts(lst):
+    return tuple(lst.Counts(lst))
+
+
+# Timed (enter and leave 0.4 s): every state against every event
+L1 = g.KLIST("enter", "leave")
+faultsF = []
+
+
+def expect(what, got, want):
+    if got != want:
+        faultsF.append("%s: %r, expected %r" % (what, got, want))
+
+
+kpass(L1, ["a"])
+expect("absent + use: entering", kstate(L1, "a"), "entering")
+ida = kitem(L1, "a")
+at(400.2); kpass(L1, ["a"])
+expect("entering + use before its time: still entering", kstate(L1, "a"), "entering")
+at(400.41); kpass(L1, ["a"])
+expect("entering + its time up: shown", kstate(L1, "a"), "shown")
+kpass(L1, ["a"])
+expect("shown + use: shown", kstate(L1, "a"), "shown")
+kpass(L1, [])
+expect("shown + not used: leaving", kstate(L1, "a"), "leaving")
+expect("leaving keeps its item", kitem(L1, "a"), ida)
+at(400.6); kpass(L1, ["a"])
+expect("leaving + use: turns round, entering", kstate(L1, "a"), "entering")
+expect("leaving + use: the same item", kitem(L1, "a"), ida)
+expect("turned round once", kcounts(L1)[3], 1)
+kpass(L1, [])
+expect("entering + not used: leaving", kstate(L1, "a"), "leaving")
+at(400.9); kpass(L1, [])
+expect("leaving + before its time: still leaving", kstate(L1, "a"), "leaving")
+at(401.01); kpass(L1, [])
+expect("leaving + its time up: released", (kstate(L1, "a"), kitem(L1, "a"), list(g.RELEASED.values())), (None, None, ["a"]))
+expect("released: hidden and back in the pool", kcounts(L1)[:2], (0, 1))
+kpass(L1, ["b"])
+expect("the pool hands its item to a new key", kitem(L1, "b"), ida)
+kpass(L1, ["b", "a"])
+expect("a key with no free item gets a new one", kcounts(L1)[2], 2)
+check_eq(faultsF, [], "motion F: keyed items, timed: absent, entering, shown, leaving, released against use, no use and "
+         "time; a key used while leaving turns round with its own item")
+
+# A pool never hands out an item still leaving
+L2 = g.KLIST("enter", "leave")
+at(410)
+kpass(L2, ["x"]); at(410.5); kpass(L2, ["x"])
+idx = kitem(L2, "x")
+kpass(L2, ["y"])
+check(kstate(L2, "x") == "leaving" and kitem(L2, "y") != idx and kitem(L2, "x") == idx,
+      "motion F: an item that is still leaving is never handed to another key: %r" % ((kitem(L2, "y"), idx),))
+
+# No time (as both panels use it until they move): a new key is shown in the pass that brings it, a gone key released
+# in the pass that drops it
+L3 = g.KLIST(None, None)
+at(420)
+kpass(L3, ["a", "b"])
+r1 = (kstate(L3, "a"), kstate(L3, "b"))
+kpass(L3, ["b"])
+check(r1 == ("shown", "shown") and kstate(L3, "a") is None and list(g.RELEASED.values()) == ["a"] and kcounts(L3)[:2] == (1, 1),
+      "motion F: with no time a key passes entering and leaving in one pass: %r" % (r1,))
+
+# Gates: motion off, a held owner, a hidden owner: timed lists pass at once too
+for name, on, off in (("motion off", lambda: P.SetSetting("motion", False), lambda: P.SetSetting("motion", True)),
+                      ("held", lambda: M.Hold(g.OWNER, True), lambda: M.Hold(g.OWNER, False)),
+                      ("hidden", lambda: g.OWNER.Hide(g.OWNER), lambda: g.OWNER.Show(g.OWNER))):
+    L4 = g.KLIST("enter", "leave")
+    on()
+    kpass(L4, ["a"]); s1 = kstate(L4, "a")
+    kpass(L4, []); s2 = kstate(L4, "a")
+    off()
+    check(s1 == "shown" and s2 is None, "motion F: %s: a timed list enters and leaves at once: %r" % (name, (s1, s2)))
+
+# A key that comes back after its release gets its own item again while it waits in the pool (the paper doll keeps
+# its 3D model)
+L5 = g.KLIST(None, None)
+kpass(L5, ["a", "b", "c"])
+ids5 = {k: kitem(L5, k) for k in "abc"}
+kpass(L5, [])
+kpass(L5, ["b"])
+kpass(L5, ["b", "c", "a"])
+check({k: kitem(L5, k) for k in "abc"} == ids5 and kcounts(L5)[2] == 3,
+      "motion F: keys back after their release get their own items again: %r" % ({k: kitem(L5, k) for k in "abc"},))
+
+# Release forgets the key's channels: a key back later starts at its first target, nothing moves from before
+L6 = g.KLIST(None, None)
+kpass(L6, ["q"])
+mk = L6.Get(L6, "q").motionKey
+M.To(g.OWNER, mk, "v", 5, "bar", g.APPLY, "kq")
+M.To(g.OWNER, mk, "v", 9, "bar", g.APPLY, "kq")
+moving = M.Channel(g.OWNER, mk, "v") is not None
+kpass(L6, [])
+check(mk == "k:q" and moving and M.Channel(g.OWNER, mk, "v") is None and M.Target(g.OWNER, mk, "v") is None,
+      "motion F: a released key's channels land and are forgotten (motion key %r)" % mk)
+
+# Never two items for one key, 1,000 joins and leaves: no item leaked, the pool bounded by the most keys at once
+rng = random.Random(7)
+L7 = g.KLIST("enter", "leave")
+faults7, most = [], 0
+t = 430.0
+keys = list(range(1, 13))
+for step in range(1000):
+    t += rng.choice((0.05, 0.2, 0.5))
+    at(t)
+    used = [k for k in keys if rng.random() < 0.4]
+    kpass(L7, used)
+    seen = {}
+    for k in keys:
+        it = kitem(L7, k)
+        if it is not None:
+            if it in seen:
+                faults7.append("step %d: keys %r and %r share item %r" % (step, seen[it], k, it))
+            seen[it] = k
+        if k in used and kstate(L7, k) not in ("entering", "shown"):
+            faults7.append("step %d: key %r used but %r" % (step, k, kstate(L7, k)))
+    n, pool, made, _ = kcounts(L7)
+    most = max(most, n)
+    if n + pool != made:
+        faults7.append("step %d: %d held + %d pooled != %d made" % (step, n, pool, made))
+check_eq(faults7[:5], [], "motion F: 1,000 random passes: never two keys on one item, every item held or pooled")
+check(kcounts(L7)[2] <= most, "motion F: no more items made than keys held at once (%d made, at most %d held)"
+      % (kcounts(L7)[2], most))
+at(t + 10); kpass(L7, []); at(t + 11); kpass(L7, [])
+check(kcounts(L7)[0] == 0 and kcounts(L7)[1] == kcounts(L7)[2], "motion F: every key gone, every item back in the pool")
 
 # ---------------------------------------------------------------------------
 # I. Random sessions (property)

@@ -331,15 +331,17 @@ local function Doll(col)
 end
 
 ---------------------------------------------------------------------------
--- A column: its cells, made the first time a party has that many players, and what it shows (copied from the details
--- panel's model, which is one pooled table)
+-- A column: its cells, one column per player (keyed by GUID: a column re-sorted to another place is the same column,
+-- never another player's cells), and what it shows (copied from the details panel's model, which is one pooled table)
 ---------------------------------------------------------------------------
-local columns = {}
+local columns = {}             -- the columns shown, in the order of the party frames
 f.columns = columns
+local Motion = PR.Motion
 local function Who(col) return function() return (col.name or "a player") .. "'s " end end
-local function NewColumn(i)
-    local col = { index = i, rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {} },
-                  sections = {}, moved = {} }
+local QuestLine, ReleaseLine, OtherCell, ReleaseOther
+local function NewColumn()
+    local col = { rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {} },
+                  sections = {}, moved = {}, others = {}, drawnCells = {} }
     col.who = Who(col)
     local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
@@ -375,25 +377,30 @@ local function NewColumn(i)
         c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
         col.food[k] = c
     end
-    col.others = {}
-    for k = 1, 2 do
-        local c = Mark(TextCell("Others icon", 66, "GameFontHighlightSmall", "LEFT"))
-        c.icon = c:CreateTexture(nil, "ARTWORK")
-        c.icon:SetSize(12, 12)
-        c.icon:SetPoint("TOPRIGHT", c, "TOPLEFT", -2, 1)
-        col.others[k] = c
-    end
+    -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place
+    col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
     col.condition = Mark(BarCell("Condition bar", 155))
     col.doll = Doll(col)
-    col.drawnCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
-                       col.food[2], col.food[3], col.food[4], col.others[1], col.others[2], col.condition }
+    col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
+                       col.food[2], col.food[3], col.food[4] }
     col.status = {}            -- a quest section's "Checking..."
     for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
         col.status[sec] = Text(f.cellLayer, "GameFontHighlightSmall", CELL_W)
     end
-    -- placed in their band once: a column's place doesn't move
+    -- the quest lines, keyed by quest ID: a quest that changes section keeps its line
+    col.questLines = Motion.List(f, "", function() return QuestLine(col) end, ReleaseLine)
+    return col
+end
+
+-- A column in its place (the i-th column), placed again only when its place changes
+local function PlaceColumn(col, i)
     local x = COL0 + (i - 1) * COL_W + COL_IN
-    local function At(c, band, dx, dy) c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -(dy or 3)) end
+    if col.x == x then return false end
+    col.x = x
+    local function At(c, band, dx, dy)
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -(dy or 3))
+    end
     for _, id in ipairs({ "name", "level", "zone", "state" }) do At(col.head[id], id, 0, 0) end
     At(col.addons, "system", 0); At(col.fps, "system", 57); At(col.ms, "system", 113)
     At(col.unspent, "talents", 0); At(col.spells, "talents", 57); At(col.weapons, "talents", 113)
@@ -401,21 +408,29 @@ local function NewColumn(i)
     At(col.bags, "bags", 5)
     At(col.food[1], "food", 14); At(col.food[2], "food", 98)
     At(col.food[3], "potions", 14); At(col.food[4], "potions", 98)
-    At(col.others[1], "others", 14, 4); At(col.others[2], "others", 98, 4)
     At(col.condition, "condition", 5)
     At(col.doll, "doll", 7, 2)
     for _, sec in ipairs({ "turnedIn", "ready", "open" }) do At(col.status[sec], sec, 0, 4) end
-    col.x = x
-    columns[i] = col
-    return col
+    return true
+end
+
+-- An Others cell: its text and icon
+OtherCell = function(col)
+    local c = TextCell("Others icon", 66, "GameFontHighlightSmall", "LEFT")
+    c.who, c.col = col.who, col
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetSize(12, 12)
+    c.icon:SetPoint("TOPRIGHT", c, "TOPLEFT", -2, 1)
+    return c
+end
+ReleaseOther = function(c)
+    c:Hide()
+    c.other, c.key, c.guid = nil, nil, nil
 end
 
 -- A quest line of a column: the text, its hover, and the gold light of a quest that moved
-local function QuestLine(col, sec, k)
-    local list = col.lines[sec]
-    local q = list[k]
-    if q then return q end
-    q = TextCell("quest line", CELL_W, "GameFontHighlightSmall", "LEFT")
+QuestLine = function(col)
+    local q = TextCell("quest line", CELL_W, "GameFontHighlightSmall", "LEFT")
     q.who = col.who
     q.glow = CreateFrame("Frame", nil, q, BackdropTemplateMixin and "BackdropTemplate" or nil)
     if q.glow.SetBackdrop then
@@ -426,8 +441,12 @@ local function QuestLine(col, sec, k)
     q.glow:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 1)
     q.glow:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, -1)
     q.glow:Hide()
-    list[k] = q
     return q
+end
+ReleaseLine = function(q)
+    q:Hide()
+    q.glow:Hide()
+    q.quest, q.lit, q.sec = nil, nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -647,13 +666,19 @@ local function DrawColumn(col, now)
     end
     -- Others: the class reagent, pet food
     local nOther = 0
+    local others = col.others
+    for k = #others, 1, -1 do others[k] = nil end
+    col.otherList:Begin()
     if content then
         local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
         for _, key in ipairs({ def and def.label or false, "Pet food" }) do
             local r = key and Row(col, key)
             if r and nOther < 2 then
                 nOther = nOther + 1
-                local c = col.others[nOther]
+                local c = col.otherList:Use(key)
+                others[nOther] = c
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", BAND.others.frame, "TOPLEFT", col.x + (nOther == 1 and 14 or 98), -4)
                 local text = r.text == PR.NO_SPELL_TEXT and "not yet" or r.text
                 c.text:SetText(text or "")
                 local tc = r.tcolor or (r.part and r.color) or (r.text == PR.NO_SPELL_TEXT and STATE_GREY) or WHITE
@@ -670,7 +695,13 @@ local function DrawColumn(col, now)
             end
         end
     end
-    for k = nOther + 1, 2 do col.others[k]:Hide(); col.others[k].other = nil end
+    col.otherList:End()
+    -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Condition
+    local dc = col.drawnCells
+    for k = #dc, 1, -1 do dc[k] = nil end
+    for k, c in ipairs(col.fixedCells) do dc[k] = c end
+    for _, c in ipairs(others) do dc[#dc + 1] = c end
+    dc[#dc + 1] = col.condition
     -- Condition and the paper doll
     if Shown(col.condition) then Need("condition", PaintBarCell(col.condition, Row(col, "Condition"), guid)) end
     local d = col.doll
@@ -736,13 +767,17 @@ local function DrawColumn(col, now)
     local why = content and QuestEntries(col, guid) or nil
     local moved, sections = col.moved, col.sections
     local first = col.drewQuests == nil
+    col.questLines:Begin()
     for _, sec in ipairs(SECTIONS) do
         local list = content and not why and col.quests[sec] or nil
         local y = 0
         local n = list and #list or 0
+        local drawn = col.lines[sec]
+        for k = #drawn, 1, -1 do drawn[k] = nil end
         for k = 1, n do
             local e = list[k]
-            local q = QuestLine(col, sec, k)
+            local q = col.questLines:Use(e.id)
+            drawn[k] = q
             q:ClearAllPoints()
             q:SetPoint("TOPLEFT", BAND[sec].frame, "TOPLEFT", col.x, -(4 + y))
             q.text:SetText(LineText(e))
@@ -760,7 +795,6 @@ local function DrawColumn(col, now)
             if not first and sections[e.id] and sections[e.id] ~= sec then moved[e.id] = now end
             y = y + h
         end
-        for k = n + 1, #col.lines[sec] do col.lines[sec][k]:Hide(); col.lines[sec][k].quest = nil end
         local status = col.status[sec]
         if content and why and sec == "turnedIn" then
             status:SetText(why); status:Show(); y = H(status)
@@ -769,6 +803,7 @@ local function DrawColumn(col, now)
         end
         Need(sec, y + 6)
     end
+    col.questLines:End()
     for id in pairs(sections) do sections[id] = nil end
     if content and not why then
         for _, sec in ipairs(SECTIONS) do
@@ -921,8 +956,27 @@ local function ColumnStamp(guid)
     return PR.PlayerStamp(guid) * 1000 + (minutes or 0)
 end
 f.redraws, f.columnDraws = 0, 0
-local stamps = {}
 local panel = {}
+-- A column whose player left: hidden, its quest lines and Others released, back to the pool for the next player
+local function ReleaseColumn(col)
+    for _, c in pairs(col.head) do c:Hide() end
+    for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.condition,
+                         col.doll }) do c:Hide() end
+    for _, c in ipairs(col.food) do c:Hide() end
+    for _, t in ipairs(col.seps) do t:Hide() end
+    col.questLines:Clear()
+    col.otherList:Clear()
+    for _, sec in ipairs(SECTIONS) do
+        for k = #col.lines[sec], 1, -1 do col.lines[sec][k] = nil end
+        col.status[sec]:Hide()
+    end
+    for k = #col.others, 1, -1 do col.others[k] = nil end
+    col.guid, col.content, col.stamp, col.x, col.drewQuests = nil, nil, nil, nil, nil
+    for id in pairs(col.moved) do col.moved[id] = nil end
+    for id in pairs(col.sections) do col.sections[id] = nil end
+end
+local colList = Motion.List(f, "", NewColumn, ReleaseColumn)
+f.columnList = colList
 local function Redraw(force)
     local list = Players()
     local tabsAt, settingsAt, requiredAt, count = PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, #list
@@ -933,19 +987,19 @@ local function Redraw(force)
     local before = nCols
     nCols = #list
     for i = 1, #guids do guids[i] = nil end
+    for i = #columns, 1, -1 do columns[i] = nil end
     local now = GetTime()
+    colList:Begin()
     for i, guid in ipairs(list) do
         guids[i] = guid
-        local col = columns[i] or NewColumn(i)
+        local col = colList:Use(guid)
+        columns[i] = col
+        local moved = PlaceColumn(col, i)
         local s = ColumnStamp(guid)
-        if force or col.guid ~= guid or stamps[i] ~= s then
-            if col.guid ~= guid then
-                col.drewQuests = nil
-                for id in pairs(col.moved) do col.moved[id] = nil end
-            end
+        if force or moved or col.guid ~= guid or col.stamp ~= s then
             Snapshot(col, guid)
             DrawColumn(col, now)
-            stamps[i] = s
+            col.stamp = s
             changed = true
             f.columnDraws = f.columnDraws + 1
         end
@@ -955,20 +1009,7 @@ local function Redraw(force)
         local dp = PR.detailsPanel
         if dp and dp:IsShown() and dp.guid then PR.DetailsPanelModel(dp.guid) end
     end
-    for i = nCols + 1, #columns do
-        local col = columns[i]
-        for _, c in pairs(col.head) do c:Hide() end
-        for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.condition,
-                             col.doll }) do c:Hide() end
-        for _, c in ipairs(col.food) do c:Hide() end
-        for _, c in ipairs(col.others) do c:Hide() end
-        for _, t in ipairs(col.seps) do t:Hide() end
-        for _, sec in ipairs(SECTIONS) do
-            for _, q in ipairs(col.lines[sec]) do q:Hide() end
-            col.status[sec]:Hide()
-        end
-        col.guid, col.content, stamps[i] = nil, nil, nil
-    end
+    colList:End()
     if changed or before ~= nCols then
         Layout()
         DrawChains()
