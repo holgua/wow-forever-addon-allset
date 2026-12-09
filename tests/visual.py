@@ -836,7 +836,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # what it costs a tester (Holger, 8 Dec 2026: 2 to 3 min, about 1 MB saved); AllSet's own budgets don't move
     t_ = list(g.SHOT_TIMES.values())
     size_ = len(ns["saved_variables_text"]({"AllSetTests": ns["lua_plain"](g.AllSetTests, 12)}))
-    ok(t_[-1] - t_[0] < 180 and size_ < 1500000,
+    # 185 s since 9 Dec 2026: the party panel's short words got a hover (one kind, "Short words"), its screenshot took
+    # the run from 178 to 180 s
+    ok(t_[-1] - t_[0] < 185 and size_ < 1500000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1382,6 +1384,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             slot_colour = AGREE({ kind = "slot", fill = 0.15, fillColor = G.good, lines = {
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             none = AGREE({ kind = "talents", lines = {} }),
+            short_ok = AGREE({ kind = "short", full = "No trainer visit seen",
+                row = { key = "Spells to learn", text = "No visit" },
+                lines = { L("Spells to learn"), L("No trainer visit seen") } }),
+            short_bad = AGREE({ kind = "short", full = "No trainer visit seen",
+                row = { key = "Spells to learn", text = "No trainer visit seen" },
+                lines = { L("Talent trees"), L("Not yet") } }),
         }
     """)
     A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
@@ -1428,6 +1436,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["slot_colour"] == ["Built tooltip: its bar is green, Fit in the tooltip red"],
        "tooltips agree: a slot's bar in the colour of the Fit its tooltip says %r" % A["slot_colour"])
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
+    ok(A["short_ok"] == [], "tooltips agree: a party panel cell's short words, its tooltip the key and the full words %r"
+       % A["short_ok"])
+    ok(A["short_bad"] == ['Built tooltip: the first line is "Talent trees", not the row\'s key "Spells to learn"',
+                          'Built tooltip: doesn\'t say "No trainer visit seen"',
+                          'Built tooltip: the cell says "No trainer visit seen", not shorter than "No trainer visit seen"'],
+       "tooltips agree: short words whose tooltip lacks the key or the full words, or that aren't short, are faults %r"
+       % A["short_bad"])
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)

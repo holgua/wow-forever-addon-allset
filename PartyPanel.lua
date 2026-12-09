@@ -187,16 +187,28 @@ f.bands = BANDS            -- the rows, for the tests (every text sits in the mi
 ---------------------------------------------------------------------------
 -- The hovers and clicks: every cell is a frame of its own on PR.Mouse's list
 ---------------------------------------------------------------------------
+-- A cell showing short words (PR.ShortText): its row's key, the details panel's words, and the click's hint for a cell
+-- that opens a window (Unspent talent points: the talent window)
+local function ShortTooltip(self)
+    local T = GameTooltip
+    T:SetText(self.key or "", 1, 1, 1)
+    T:AddLine(self.full, STATE_GREY[1], STATE_GREY[2], STATE_GREY[3], true)
+    if self.hint then
+        local hint = self.hint(self.guid)
+        T:AddLine(hint, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
+    end
+end
 local function TipFill(self)
     local T = GameTooltip
-    if self.quest then PR.PartyQuestTooltip(self.quest, self.questLevel, self.questColor)
+    if self.full then ShortTooltip(self)
+    elseif self.quest then PR.PartyQuestTooltip(self.quest, self.questLevel, self.questColor)
     elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor)
     else PR.DetailsTooltip(self.tip, self.guid, f) end
     T:Show()
     PR.FitTooltip()
 end
 local function TipEnter(self)
-    if not (GameTooltip and self.guid and (self.tip ~= nil or self.quest or self.other)) then return end
+    if not (GameTooltip and self.guid and (self.tip ~= nil or self.quest or self.other or self.full)) then return end
     if self.tip == PR.READINESS_TIP then
         -- the readiness hover above the window, never over the headers (TreePanel.lua: the game's tooltip is
         -- see-through); beside the phrase when the screen has no room above
@@ -223,7 +235,9 @@ local function Click(self, button)
     f.Refresh()
     if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end
 end
-local function HasTip(self) return self.guid ~= nil and (self.tip ~= nil or self.quest ~= nil or self.other ~= nil) end
+local function HasTip(self)
+    return self.guid ~= nil and (self.tip ~= nil or self.quest ~= nil or self.other ~= nil or self.full ~= nil)
+end
 -- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as the details panel gives its rows
 -- (TreePanel.lua): the cell as drawn (its row's key, text without colour codes, the bar's or the text's colour), every
 -- row of its column as drawn, a slot's bar; nil for a tooltip they don't read (PR.DetailsTipKind)
@@ -242,13 +256,13 @@ local function DrawnCell(c)
     return d
 end
 local function Agree(self)
-    local kind = self.tip ~= nil and PR.DetailsTipKind(self.tip)
+    local kind = self.full and "short" or self.tip ~= nil and PR.DetailsTipKind(self.tip)
     local col = self.col
     if not (kind and col) then return nil end
     local rows = {}
     for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c) end
     -- one check per player and tooltip: every column's rows have their own
-    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip) }
+    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip), full = self.full }
     if self == col.hd.phraseHover then
         local fs = col.hd.phrase
         local text = fs:GetText() or ""
@@ -427,6 +441,7 @@ local function NewColumn()
     col.unspent = Mark(TextCell("Unspent talent points", 50, nil, nil, cf))
     col.unspent.click = function(g) PR.ToggleTalentWindow(f, g) end
     col.unspent.selected = function(g) return PR.TalentWindowShows(f, g) end
+    col.unspent.hint = function(g) return PR.TalentWindowShows(f, g) and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT end
     col.spells = Mark(TextCell("Spells to learn", 50, nil, nil, cf))
     col.weapons = Mark(BarCell("Weapon skills bar", 50, cf))
     col.seps = {}
@@ -640,10 +655,18 @@ local function Word(w, key, text, c, fine)
     end
 end
 -- A text cell: its words count or flip in their row's kind (PR.ROW_MOTION), its dimming fades
+-- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when the details panel's
+-- would wrap, the full ones kept for the cell's hover
+local function Words1(c, r)
+    local short = PR.ShortText(r.text)
+    c.full = short and r.text or nil
+    return short or r.text or "", r.tcolor or (short and STATE_GREY) or WHITE
+end
 local function PaintText(col, c, r, guid)
     if not r then c:Hide(); return 0 end
     local k = Key(col, r.key)
-    Say(c.text, k, r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
+    local text, color = Words1(c, r)
+    Say(c.text, k, text, PR.TextMotion(r.key, r.tip), color)
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c:SetHeight(math.max(LINE_H, H(c.text)))         -- snap: the hover's height, not drawn
     CenterWords(c, c.text, H(c.text))
@@ -651,9 +674,10 @@ local function PaintText(col, c, r, guid)
     c:Show()
     return H(c.text)
 end
-local function PaintBarCell(col, c, r, guid)
+local function PaintBarCell(col, c, r, guid, wide)
     if not r then c:Hide(); return 0 end
     local k = Key(col, r.key)
+    c.full = nil
     if r.part then
         c.bar:Show()
         PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k)
@@ -667,7 +691,9 @@ local function PaintBarCell(col, c, r, guid)
     -- no bar: the row's words where the bar would be ("Checking...", "Unknown")
     c.bar:Hide()
     local words = Words(c)
-    Say(words, Key(col, r.key .. " words"), r.text or "", PR.TextMotion(r.key, r.tip), r.tcolor or WHITE)
+    local text, color = r.text or "", r.tcolor or WHITE
+    if not wide then text, color = Words1(c, r) end          -- Bags has the room for the details panel's words
+    Say(words, Key(col, r.key .. " words"), text, PR.TextMotion(r.key, r.tip), color)
     words:Show()
     c:SetHeight(math.max(PR.BAR_H, H(words)))       -- snap: the hover's height, not drawn
     CenterWords(c, words, H(words))
@@ -778,7 +804,7 @@ local function DrawColumn(col, now)
     for _, t in ipairs(col.seps) do t:SetShown(content) end
     -- Bags: the bar opens the bag window
     if Shown(col.bags) then
-        Need("bags", PaintBarCell(col, col.bags, Row(col, "Bags"), guid))
+        Need("bags", PaintBarCell(col, col.bags, Row(col, "Bags"), guid, true))
     end
     -- Food & Drinks, Potions: an icon before each bar
     for k, c in ipairs(col.food) do
