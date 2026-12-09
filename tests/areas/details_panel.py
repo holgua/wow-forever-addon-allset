@@ -331,7 +331,7 @@ check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Fit  17
       "details: a slot's tooltip (Holger, 9 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
       "Durability (none for a ring), Fit with age in words indented under it, then what they are in grey: %r" % (tip,))
 sf = g47.PR.wearScale
-x = lambda left: 8 + left * 284 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
+x = lambda left: left * 300 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 def overlay(f):
     """What a tooltip overlay (PR.TooltipOverlay) shows: its textures and its font strings"""
     kids = [k for k in f.children.values() if k.shown]
@@ -353,6 +353,10 @@ check(sf.shown and marks == [(round(x(17), 2), -18)]
       and [t_ for t_, *_ in stext] == ["Old", "Worn", "New"],
       "details: the scale below the tooltip: red on the left, green on the right, like every Fit bar; Old, Worn, New "
       "in their colours on top; one mark at the item's Fit: %r %r %r" % (marks, sbands, stext))
+# Holger, 9 Dec 2026 (review of 229, row 6): the strip runs the overlay's whole width, from the tooltip text's left
+# edge to its right edge (it began 8 px in and stopped 8 px short)
+check(min(b[0] for b in sbands) == 0 and max(b[0] + b[1] for b in sbands) == 300 and sf.w == 300,
+      "details: the strip fills the overlay's width, 0 to 300, so it lines up with the text's edges: %r" % (sbands,))
 check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
       and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
       "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
