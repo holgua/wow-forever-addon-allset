@@ -371,6 +371,7 @@ local function DollSlot(f) return f.track ~= nil and f.dark ~= nil and f.arrow ~
 local function KindOf(f, spec)
     if DollSlot(f) then return "Equipment slot" end
     if f.allsetPanel and f == f.allsetPanel.sub3Hover then return "Readiness" end      -- named by its phrase
+    if f.full then return "Short words" end      -- the party panel's short words, one kind whichever row (9 Dec 2026)
     local ok, n = pcall(spec.name or function() return "" end, f)
     n = Plain(ok and n or "")
     n = n:gsub("%d+", "#"):gsub(" bar$", ""):gsub("^.+'s side tab$", "Side tab")
@@ -1144,11 +1145,107 @@ Step({ name = "Party panel",
             Report(inOrder, inOrder and "Party panel: its columns in the order of the party frames"
                    or "Party panel: its columns not in the order of the party frames")
         end
+        Tests.PartyHeaderGround(f, Report)
+        -- every key and every cell in the middle of its row's stripe (the tall Talents row too)
+        local rects, off, checked = {}, {}, 0
+        for _, b in ipairs(f.bands) do rects[b] = b.frame:IsVisible() and Rect(b.frame) end
+        local function Band(r)
+            local mid = (r[2] + r[4]) / 2
+            for _, b in ipairs(f.bands) do
+                local br = rects[b]
+                if b.key and br and mid >= br[2] and mid <= br[4] then return br, b end
+            end
+        end
+        local function Test(what, r)
+            if not r then return end
+            local br, b = Band(r)
+            if not br then return end
+            checked = checked + 1
+            local fault = Tests.CenterFault(r[2], r[4], br[2], br[4])
+            if fault then off[#off + 1] = ("%s in %s: %s"):format(what, b.key, fault) end
+        end
+        for _, b in ipairs(f.bands) do
+            if b.key and rects[b] then
+                local r = Rect(b.label)
+                if r then   -- the key is centred in its own row: its middle is the row's
+                    checked = checked + 1
+                    local fault = Tests.CenterFault(r[2], r[4], rects[b][2], rects[b][4])
+                    if fault then off[#off + 1] = ("the key %s: %s"):format(b.key, fault) end
+                end
+            end
+        end
+        for _, col in ipairs(f.columns) do
+            if col.guid and col.content then
+                for _, c in ipairs(col.drawnCells) do
+                    if c.IsVisible and c:IsVisible() then
+                        local shown = c.bar and c.bar:IsShown() and c.bar or c.text
+                        Test(tostring(c.key), shown and shown.IsVisible and shown:IsVisible() and Rect(shown) or nil)
+                    end
+                end
+            end
+        end
+        Report(#off == 0, #off == 0 and ("Party panel: every key and cell centred on its row (%d checked)"):format(checked)
+               or ("Party panel: off the middle of its row: " .. table.concat(off, "; ")))
+        -- the narrow cells (System, Talents, Food & Drinks, Potions, Durability & Fit) on one line each: the details
+        -- panel's long words ("None before level 10") wrapped there and pushed rows down (Holger, 9 Dec 2026, pick A:
+        -- short grey words, the full ones in the hover)
+        local tall, cells = nil, 0
+        for _, col in ipairs(f.columns) do
+            if col.guid then
+                for _, list in ipairs({ col.fixedCells, col.equip }) do
+                    for _, c in ipairs(list) do
+                        if c:IsShown() and c.text and c.text:IsShown() and c:GetWidth() < 100 then
+                            cells = cells + 1
+                            if (c.text:GetStringHeight() or 0) >= 18 then tall = tall or (c.text:GetText() or "") end
+                        end
+                    end
+                end
+            end
+        end
+        Report(tall == nil, tall and ("Party panel: \"%s\" wraps in its narrow cell"):format(tall)
+               or ("Party panel: %d narrow cells with words, each on one line"):format(cells))
         Screen("Party panel", f)
         CheckMouse("Party panel", f)
         MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column
         Queue({ name = "Party panel", check = function() Windows.HidePartyPanel() end })
     end })
+
+-- The party panel's header on the window's bright ground and its rows on the darker inset (Holger, 9 Dec 2026: the
+-- ground ended above the Hearthstone and the experience bar, and the title was under the window's border art): every
+-- part of every column's header above the inset's top, "Dim what's fine" in the middle of the bright ground (from the
+-- title bar's foot, 21 below the window's top, to the inset), the title "Party" above the border
+function Tests.PartyHeaderGround(f, report)
+    local inset = f.window and f.Inset
+    local fr, ir = Rect(f), inset and Rect(inset)
+    if not (fr and ir) then return end                 -- no template window (the game always has one): nothing to check
+    local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+    local insetTop, low, lowName = ir[4], nil, nil
+    local PARTS = { "portrait", "ring", "levelRing", "name", "class", "phrase", "zone", "pin", "hearthIcon", "town",
+                    "barEdge", "track" }
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.hd and col.hd.name:IsShown() then
+            for _, k in ipairs(PARTS) do
+                local r = col.hd[k]
+                local rr = r and r.IsVisible and r:IsVisible() and Rect(r)
+                if rr and (low == nil or rr[2] < low) then low, lowName = rr[2], k end
+            end
+        end
+    end
+    local above = low ~= nil and low >= insetTop
+    report(above, above and "Party panel: every header on the bright ground, above the inset"
+           or ("Party panel: a header's %s on the inset, %.1f below its top"):format(lowName or "?",
+                                                                                    (insetTop - (low or insetTop)) / s))
+    local dr = f.dim and Rect(f.dim)
+    if dr then
+        local off = ((dr[2] + dr[4]) / 2 - (fr[4] - 21 * s + insetTop) / 2) / s
+        report(math.abs(off) <= 1, ("Party panel: \"Dim what's fine\" %s the bright ground (%.1f off)")
+               :format(math.abs(off) <= 1 and "centred on" or "not centred on", off))
+    end
+    local over = f.NineSlice and f.titleLayer and f.titleLayer:GetFrameLevel() > f.NineSlice:GetFrameLevel()
+    report(over and f.title:IsVisible() and true or false,
+           over and "Party panel: its title above the window's border art"
+           or "Party panel: its title under the window's border art")
+end
 
 -- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
 -- same code as any other: "Dim what's fine" turned off, every dimmed cell brightens over 0.4 s. A screenshot mid-way,
@@ -1215,6 +1312,54 @@ Step({ name = "Party panel motion",
         if run and run.motion and (Session.Setting("dimFine") and true or false) ~= run.motion.dimmed then
             ClickDim(Windows.partyPanel)
         end
+        Windows.HidePartyPanel()
+    end })
+
+-- Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the details
+-- panel set over the party panel's left side for this step only (it opens where it was left again next time); every
+-- frame of the panel in front on DIALOG, every frame of the one behind on HIGH, so no layer of one cuts through the
+-- other; opening the party panel again brings it forward. An add-on can't press the mouse, so a press on the panel
+-- behind is the tests' (party_panel.py) and the player's to see.
+local function Stacking(name, front, back)
+    local strata, wrong = { front = "DIALOG", back = "HIGH" }, {}
+    for side, panel in pairs({ front = front, back = back }) do
+        Walk(panel, function(f)
+            local s = f.GetFrameStrata and f:GetFrameStrata()
+            if s ~= strata[side] then wrong[#wrong + 1] = ("a frame of the panel %s on %s"):format(
+                side == "front" and "in front" or "behind", tostring(s)) end
+        end, function() end)
+    end
+    local a, b = Rect(front), Rect(back)
+    local over = a and b and Overlap(a, b, 20)
+    Report(#wrong == 0 and over, not over and (name .. ": the panels don't overlap")
+        or #wrong == 0 and (name .. ": every frame of the panel in front on DIALOG, every frame of the one behind on HIGH")
+        or (name .. ": " .. List(wrong)))
+end
+local function OverlapParty()
+    local d, p = Windows.detailsPanel, Windows.partyPanel
+    d:ClearAllPoints()
+    d:SetPoint("TOPLEFT", p, "TOPLEFT", 160, -60)       -- for this step only: the next opening puts it back
+end
+Step({ name = "Panels overlapping",
+    prepare = function()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+        Windows.ShowOwnDetailsPanel()
+        OverlapParty()
+    end,
+    ready = function() return Visible(Windows.partyPanel) and Visible(Windows.detailsPanel) end,
+    timeout = function() Report(false, "Panels overlapping: the two panels didn't open") end,
+    check = function()
+        Stacking("Panels overlapping, details panel in front", Windows.detailsPanel, Windows.partyPanel)
+        Screen("Panels overlapping", Windows.detailsPanel, { Windows.partyPanel })
+        Queue({ name = "Panels overlapping, party panel in front",
+            prepare = function() Windows.ShowPartyPanel(); OverlapParty() end,
+            check = function()
+                Stacking("Panels overlapping, party panel in front", Windows.partyPanel, Windows.detailsPanel)
+                Screen("Panels overlapping, party panel in front", Windows.partyPanel, { Windows.detailsPanel })
+            end })
+    end,
+    after = function()
+        Windows.HideDetailsPanel()
         Windows.HidePartyPanel()
     end })
 

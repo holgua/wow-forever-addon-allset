@@ -238,6 +238,22 @@ end
 -- Unspent talent points as coloured text: "None" in green, "2 unspent" in red: one point is already too many; below
 -- level 10 "None before level 10" in white
 local BELOW_TALENTS = "None before level " .. PR.TALENT_LEVEL
+-- The party panel's short words (Holger's pick A, 9 Dec 2026): its System and Talents cells are 50 wide and its
+-- consumable and equipment bars 62, about ten letters, and the words above wrapped onto two or three lines there,
+-- pushing the row down for the whole party. There it shows these, in grey, and the cell's hover says the row's key and
+-- the details panel's words, which stay as they are. "Not yet" as the Others row says it. No locals: the file is at
+-- Lua's 200.
+PR.SHORT_TEXT = { [BELOW_TALENTS] = "Not yet", [NO_VISIT] = "No visit", ["Not measured yet"] = "Not yet",
+                  [ROW_STATUS.older] = "Unknown", [ROW_STATUS.newer] = "Unknown", [NOT_GIVEN] = "Unknown" }
+-- The short words for text, nil for words that fit; "7, new spells" (an AllSet that doesn't send how many) is "7, new"
+function PR.ShortText(text)
+    if not text then return nil end
+    local s = PR.SHORT_TEXT[text]
+    if s or not text:find(", new spells", 1, true) then return s end
+    s = text:gsub(", new spells$", ", new")
+    PR.SHORT_TEXT[text] = s                     -- made once per count
+    return s
+end
 local unspentText = {}
 local function TalentsGroup(guid)
     local rows = L()
@@ -1662,6 +1678,7 @@ function PR.ShowDetailsPanel(guid, anchor, below)
         if below then panel:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
         else panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0) end
     end)
+    PR.ToFront(f)
     f.ReportShowing(true)
 end
 -- Closed any way (Esc too, which calls no function of ours): the watch hears it at once
