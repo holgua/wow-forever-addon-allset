@@ -918,13 +918,13 @@ function PR.NewTreePanel(o)
     -- What Motion draws (Holger, 9 Dec 2026, value change animations PR 4): a row's, plate's or notice's place in the
     -- tree (x and y, kind layout), a row's height (its stripe, its key centred on it, its hover), an alpha (a row or
     -- plate coming in from nothing, going out to nothing: kinds enter and leave)
-    local function ApplyAnchor(o)
-        o.frame:ClearAllPoints()
-        o.frame:SetPoint("TOPLEFT", f.content, "TOPLEFT", o.drawX or 0, o.drawY or 0)
+    local function ApplyAnchor(item)
+        item.frame:ClearAllPoints()
+        item.frame:SetPoint("TOPLEFT", f.content, "TOPLEFT", item.drawX or 0, item.drawY or 0)
     end
-    local function ApplyX(o, x) o.drawX = x; ApplyAnchor(o) end
-    local function ApplyY(o, v) o.drawY = v; ApplyAnchor(o) end
-    local function ApplyAlpha(o, a) o.frame:SetAlpha(a) end
+    local function ApplyX(item, x) item.drawX = x; ApplyAnchor(item) end
+    local function ApplyY(item, v) item.drawY = v; ApplyAnchor(item) end
+    local function ApplyAlpha(item, a) item.frame:SetAlpha(a) end
     local function ApplyNoticeAlpha(n, a)
         n:SetAlpha(a)
         if a <= 0 and n.going then n:Hide() end
@@ -940,10 +940,10 @@ function PR.NewTreePanel(o)
         if l.keyHover then l.keyHover:SetHeight(math.max(1, h)) end
     end
     -- An alpha to a, from nothing the first time (held, hidden or motion off: at once)
-    local function FadeTo(o, a, kind, apply)
-        local k = o.motionKey
-        if Motion.Target(f, k, "alpha") == nil then Motion.To(f, k, "alpha", 0, kind, apply or ApplyAlpha, o) end
-        Motion.To(f, k, "alpha", a, kind, apply or ApplyAlpha, o)
+    local function FadeTo(item, a, kind, apply)
+        local k = item.motionKey
+        if Motion.Target(f, k, "alpha") == nil then Motion.To(f, k, "alpha", 0, kind, apply or ApplyAlpha, item) end
+        Motion.To(f, k, "alpha", a, kind, apply or ApplyAlpha, item)
     end
     -- What goes takes no mouse while it fades out
     local function NoMouse(l)
