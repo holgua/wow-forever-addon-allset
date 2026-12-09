@@ -188,6 +188,28 @@ end
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 local function W(fs) return math.ceil(fs:GetStringWidth() or 0) end
 
+-- A name that doesn't fit its width on one line wraps between words, as everything does, and a word that alone is wider
+-- than the line (a hyphenated last name: "Silverbrook-Featherstone") breaks after its hyphen, so it never runs into the
+-- next column (Holger, 9 Dec 2026). h.measure, a hidden text in the name's font, measures it. A word with no hyphen that
+-- is still too wide may break inside, the one place AllSet allows it, because the game would draw it past its column.
+-- Returns the name to draw and whether the text may break inside a word.
+local function FitName(h, name, width)
+    local m = h.measure
+    local function Wide(text) m:SetText(text); return W(m) > width end      -- snap: the measuring text, never shown
+    if not Wide(name) then return name, false end
+    local out = {}
+    for word in name:gmatch("%S+") do
+        if Wide(word) and word:find("-", 1, true) then word = word:gsub("%-", "-\n"):gsub("\n$", "") end
+        out[#out + 1] = word
+    end
+    name = table.concat(out, " ")
+    local inside = false
+    for line in (name .. "\n"):gmatch("([^\n]*)\n") do
+        if Wide(line) then inside = true end
+    end
+    return name, inside
+end
+
 -- What Motion hands back, drawn (and what draws at once without an owner)
 local function ApplyFill(h, v)
     local w = math.max(0, math.min(1, v)) * h.barW
@@ -286,6 +308,9 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.mailHover.tip = TIPS.mail
     -- the lines
     h.name = Text(fr, S.name)
+    h.measure = Text(fr, S.name)
+    h.measure:SetWidth(10000)                               -- snap: one line
+    h.measure:Hide()
     h.class = Text(fr, S.line)
     h.phrase = Text(fr, S.line)
     h.dot = Text(fr, S.line)
@@ -403,7 +428,9 @@ function PR.DrawHeader(h, m, owner, key, width)
         h.name:SetJustifyH("LEFT")
         h.name:SetWidth(textW)                                   -- snap: the header's width, the window's
         h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", textX, -y)     -- snap: the header's top, the window's
-        Say(owner, key .. "name", h.name, m.name or "", "text", GOLD)
+        local text, inside = FitName(h, m.name or "", textW)
+        h.name:SetNonSpaceWrap(inside)                           -- snap: whether a word may break, with the text
+        Say(owner, key .. "name", h.name, text, "text", GOLD)
         y = y + H(h.name) + S.lineGap
     end
     h.class:ClearAllPoints()
