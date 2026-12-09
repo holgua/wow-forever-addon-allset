@@ -215,7 +215,7 @@ local function Chars(s, out)
         n = n + 1; out[n] = s:sub(i, e)
         i = e + 1
     end
-    for i = #out, n + 1, -1 do out[i] = nil end
+    for k = #out, n + 1, -1 do out[k] = nil end
     return n
 end
 
