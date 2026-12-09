@@ -1,7 +1,8 @@
-# AllSet 267-alpha
+# AllSet 268-alpha
 
 ## Every change since 229
 
+- **Tooltips beside what they describe at the screen's edge.** A bag slot's tooltip and the party panel's tooltips go left of the slot or cell when the screen has no room on the right, instead of covering it.
 - **A clearer header in the details panel.** Under the name: "Level 22 Paladin", the zone and how ready the player is, centred, with more room around them. The level no longer sits on the portrait, in either panel. Point at the zone for where the player's Hearthstone is set and its cooldown. The experience bar now marks where the header ends.
 - **The paper doll lines up with the panel in the game too.** Its slot frames now run from the left edge of the Condition key to the right edge of its bar, whatever size Forever draws the frames at.
 - **Long names stay in their party panel column.** A name like Silverbrook-Featherstone breaks after its hyphen instead of running into the next player's portrait.

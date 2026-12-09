@@ -1,5 +1,9 @@
 # AllSet
 
+## 268-alpha
+
+- **Tooltips beside what they describe at the screen's edge.** A bag slot's tooltip and the party panel's tooltips go left of the slot or cell when the screen has no room on the right, instead of covering it.
+
 ## 267-alpha
 
 - **A clearer header in the details panel.** Under the name: "Level 22 Paladin", the zone and how ready the player is, centred, with more room around them. The level no longer sits on the portrait, in either panel. Point at the zone for where the player's Hearthstone is set and its cooldown. The experience bar now marks where the header ends.
