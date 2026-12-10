@@ -1,5 +1,9 @@
 # AllSet
 
+## 275-alpha
+
+- **AllSet keeps going after an error.** A panel, the framerate sampler or a moving bar that hits an error no longer stops the others, and `/allset errors` shows what AllSet caught, for a bug report.
+
 ## 274-alpha
 
 - **The details panel stays open in a fight.** When the game hid the group's identities in an encounter, an open details panel closed itself; it now stays and shows what changed once the fight is over.

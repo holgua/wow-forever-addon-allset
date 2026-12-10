@@ -1,7 +1,8 @@
-# AllSet 274-alpha
+# AllSet 275-alpha
 
 ## Every change since 229
 
+- **AllSet keeps going after an error.** A panel, the framerate sampler or a moving bar that hits an error no longer stops the others, and `/allset errors` shows what AllSet caught, for a bug report.
 - **The details panel stays open in a fight.** When the game hid the group's identities in an encounter, an open details panel closed itself; it now stays and shows what changed once the fight is over.
 - **A quest you turn in is no longer also listed as ready to turn in.** The party panel's Quests section showed it under Recently turned in and Ready to turn in at once.
 - The party panel shows only quests your whole party could take: the filter on the Quests line hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides.
