@@ -1,7 +1,9 @@
-# AllSet 271-alpha
+# AllSet 272-alpha
 
 ## Every change since 229
 
+- The party panel shows only quests your whole party could take: the filter on the Quests line hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides.
+- Every quest in the party panel is in the game's difficulty colour, turned in too.
 - **Every bar one shape.** "0 left" and "Broken" bars are as tall as every other bar, edge to edge, with no black frame.
 - **Details and party panels.** The name sits in the middle of the title bar and the experience bar lines up with the panel below it; Recently turned in shows the last 24 hours; the Fit tooltip says "All good"; pointing at a quest in the party panel lights it without extra text, and Not on shows only while someone lacks a quest.
 - **A clearer party panel.** No portraits: each player's name, level, zone and readiness sit centred and on one line across the columns. "Dim what's fine" is now "Highlight problems". One background, Talents says "2", Others are bars like Food & Drinks, and the paper dolls look like the details panel's.

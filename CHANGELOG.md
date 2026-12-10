@@ -1,5 +1,10 @@
 # AllSet
 
+## 272-alpha
+
+- The party panel shows only quests your whole party could take: the filter on the Quests line hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides.
+- Every quest in the party panel is in the game's difficulty colour, turned in too.
+
 ## 271-alpha
 
 - **Every bar one shape.** "0 left" and "Broken" bars are as tall as every other bar, edge to edge, with no black frame.
