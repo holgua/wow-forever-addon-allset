@@ -92,8 +92,8 @@ function PR.RefreshGameRows(guid, unit)
         if Secret(mapID) then
             Put(guid, "game.mapID", KEEP); Put(guid, "game.continent", KEEP)
         else
-            local zone, continent = PR.MapPlace(mapID)
-            Put(guid, "game.mapID", zone)
+            local here, continent = PR.MapPlace(mapID)
+            Put(guid, "game.mapID", here)
             Put(guid, "game.continent", continent)
         end
     end

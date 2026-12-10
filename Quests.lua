@@ -90,10 +90,10 @@ local function Place(header)
     if type(header) ~= "string" or PR.Secret(header) or header == "" then return "" end
     local p = placed[header]
     if p then return p end
-    local class, prof = ClassOf(header), nil
+    local class = ClassOf(header)
     if class then p = ":c" .. class
     else
-        prof = ProfessionOf(header)
+        local prof = ProfessionOf(header)
         if prof then p = ":p" .. (prof > 0 and prof or "")
         else
             local map = MapNames()[header]

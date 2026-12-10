@@ -1517,7 +1517,8 @@ Step({ name = "Party panel quest filter",
             check = function()
                 local off = FilterAlignFaults(f)
                 Report(#off == 0, #off == 0
-                       and "Party panel quest filter: keys on their first quests, lines in the middle of their bands, the funnel on Quests, ticks on their labels, hidden quests on one line with why"
+                       and ("Party panel quest filter: keys on their first quests, lines in the middle of their bands, "
+                            .. "the funnel on Quests, ticks on their labels, hidden quests on one line with why")
                        or ("Party panel quest filter: %s"):format(List(off)))
                 CheckFrame("Party panel quest filter", menu)
                 Screen("Party panel, quest filter", f)
