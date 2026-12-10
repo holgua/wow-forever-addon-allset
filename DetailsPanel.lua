@@ -1202,7 +1202,8 @@ end
 -- The Quest log bar's tooltip (Holger, 7 Dec 2026): Recently turned in (the last PR.RECENT_TURN_INS within 24 hours,
 -- PR.QuestRecent, the latest first, each with how long ago), Ready to turn in, Open (each by quest level, lowest
 -- first, then by title), an empty line between them; "None" under an empty group. Each quest "[18] The Defias
--- Brotherhood" in its difficulty colour for this player's level, the title in this client's language (Game.lua), "Quest 176" while the game loads it.
+-- Brotherhood" in its difficulty colour for this player's level, the title in this client's language (Game.lua),
+-- "Quest 176" while the game loads it.
 local QUEST_COLOR = { trivial = { 0.5, 0.5, 0.5 }, standard = { 0.25, 0.75, 0.25 }, difficult = { 1, 1, 0 },
                       verydifficult = { 1, 0.5, 0.25 }, impossible = { 1, 0.1, 0.1 } }
 local function QuestAgo(at)
