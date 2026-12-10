@@ -113,6 +113,10 @@ end
 -- objectives (they take no place in the log), each with its header's place (above); nil, why when the game has no quest
 -- log API. Each quest's level is kept for a turn-in (the game removes the quest from the log as it is turned in).
 local levels = {}               -- [quest ID] = level, from the last read
+-- Quests turned in whose entry the game's log may still show: QUEST_TURNED_IN comes before the log drops the quest, and
+-- a read in between listed it as ready as well as turned in (Holger, 10 Dec 2026). Kept out of the log's quests until
+-- a read finds the quest gone from the log.
+local justTurnedIn = {}
 local function ReadLog()
     local Q = C_QuestLog
     if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo) then return nil, "unknown-api" end
@@ -120,6 +124,7 @@ local function ReadLog()
     local out = {}
     local n = Number(Q.GetNumQuestLogEntries()) or 0
     local header
+    local seen = {}
     for i = 1, n do
         local info = Q.GetInfo(i)
         local id = info and Number(info.questID)
@@ -129,9 +134,13 @@ local function ReadLog()
             local level = Number(info.level)
             if level and level <= 0 then level = nil end
             levels[id] = level
-            out[#out + 1] = { id = id, level = level, ready = ready and ready(id) == true or false, place = Place(header) }
+            seen[id] = true
+            if not justTurnedIn[id] then
+                out[#out + 1] = { id = id, level = level, ready = ready and ready(id) == true or false, place = Place(header) }
+            end
         end
     end
+    for id in pairs(justTurnedIn) do if not seen[id] then justTurnedIn[id] = nil end end
     return out
 end
 
@@ -170,6 +179,7 @@ end
 function PR.QuestTurnedIn(id)
     id = Number(id)
     if not (id and PR.myGUID) then return false end
+    justTurnedIn[id] = true
     local list = { { id = id, level = levels[id], at = ServerTime() } }
     for _, q in ipairs(TurnIns()) do
         if #list >= PR.RECENT_TURN_INS then break end

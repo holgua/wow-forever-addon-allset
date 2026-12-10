@@ -163,6 +163,21 @@ check(lines[:5] == ["Quest log", " ", "Recently turned in", "[17] The Defias Bro
       "quests: the turned-in quest under Recently turned in, gone from Ready to turn in: %r" % lines)
 g.GameTooltip.Hide(g.GameTooltip)
 
+# The game fires QUEST_TURNED_IN before the log drops the quest: a read in between must not list it as ready as well as
+# turned in (Holger, 10 Dec 2026); once the log has dropped it, it is just turned in
+w.fire(C, "QUEST_TURNED_IN", 153, 500, 0)
+w.run(3)
+ql_ = gc.PR.OwnRow("questList").value
+check(",t153." in ql_ and "r153." not in ql_ and "o153." not in ql_ and gc.PR.OwnRow("quests").value == "1-6-35",
+      "quests: a quest turned in but still in the log is only turned in, not ready or open: %s" % ql_)
+check(gc.PR.DecodeQuestList(ql_).turnedIn[1].id == 153 and all(q.id != 153 for q in gc.PR.DecodeQuestList(ql_).ready.values()),
+      "quests: the decoded list has it turned in only")
+gc.QUESTS = w.clients[C].table_from([q for q in gc.QUESTS.values() if q.id != 153])
+w.fire(C, "QUEST_LOG_UPDATE")
+w.run(3)
+check(",t153." in gc.PR.OwnRow("questList").value and "153." not in gc.PR.OwnRow("questList").value.split(",t153.")[0],
+      "quests: after the log drops it, still only turned in")
+
 # Only the last 5 turn-ins, the latest first, the same quest once
 for i, qid in enumerate((12, 22, 38, 9, 116, 22)):
     w.run(60)
