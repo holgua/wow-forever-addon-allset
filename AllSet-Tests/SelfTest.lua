@@ -1169,7 +1169,7 @@ Step({ name = "Party panel",
                 local lines = {}
                 for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                     for _, q in ipairs(col.lines[sec]) do
-                        if lines[q.quest] then twice = "a quest twice in one column" end
+                        if lines[q.quest] then twice = "a quest twice in one column (turned in and ready, 10 Dec 2026)" end
                         lines[q.quest] = true
                     end
                 end
