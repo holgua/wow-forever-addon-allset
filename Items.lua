@@ -163,10 +163,7 @@ end
 -- new value, and announcing it would replace a good row on every other client with Unknown. Such a row is held
 -- (PR.OwnRowsHeld) and read again after combat and with the items still loading.
 local held = {}          -- [name] = true: the last read was secret, the row before it is kept
--- All in one bag snapshot (PR.WithBagSnapshot): the bags are read once however many rows need them.
-local RefreshOwnRows
-function PR.RefreshOwnRows(only) return PR.WithBagSnapshot(function() return RefreshOwnRows(only) end) end
-function RefreshOwnRows(only)
+local function RefreshOwnRows(only)
     local changed = false
     for _, item in ipairs(PR.ITEMS) do
         if not only or only == item.name then
@@ -184,6 +181,9 @@ function RefreshOwnRows(only)
     end
     return changed
 end
+
+-- All in one bag snapshot (PR.WithBagSnapshot): the bags are read once however many rows need them.
+function PR.RefreshOwnRows(only) return PR.WithBagSnapshot(function() return RefreshOwnRows(only) end) end
 
 -- True while a row is held because the game hid its values at the last read
 function PR.OwnRowsHeld() return next(held) ~= nil end

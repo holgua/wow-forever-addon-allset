@@ -158,25 +158,23 @@ end
 -- mouse, true while the mouse is on it; now, true when it was opened or switched by the mouse or a command. It is
 -- looked at SETTLE seconds later, so that clicking through the side tabs sends one W, not one per tab. Every window's
 -- players go into one W (9 Dec 2026). The watch never looks at a window itself.
+local ONE = {}              -- a single GUID as a list of one, reused
 function PR.Showing(window, guids, items, mouse, now)
     if mouse or now then mouseAt = GetTime() end
     local s = shown[window]
     if not s then s = { guids = {}, keys = "" }; shown[window] = s end
+    if type(guids) == "string" then
+        ONE[1] = guids
+        guids = ONE
+    end
     local list = s.guids
     local before = #list
-    local changed
-    if type(guids) == "string" then
-        changed = list[1] ~= guids or before ~= 1
-        list[1] = guids
-        for i = before, 2, -1 do list[i] = nil end
-    else
-        local n = guids and #guids or 0
-        changed = n ~= before
-        for i = 1, n do
-            if list[i] ~= guids[i] then changed = true; list[i] = guids[i] end
-        end
-        for i = before, n + 1, -1 do list[i] = nil end
+    local n = guids and #guids or 0
+    local changed = n ~= before
+    for i = 1, n do
+        if list[i] ~= guids[i] then changed = true; list[i] = guids[i] end
     end
+    for i = before, n + 1, -1 do list[i] = nil end
     local keys = ""
     if items then
         for _, item in ipairs(PR.ITEMS) do
