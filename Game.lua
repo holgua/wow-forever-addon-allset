@@ -54,7 +54,16 @@ local function Known(v) if Secret(v) then return KEEP end return v end
 
 function PR.RefreshGameRows(guid, unit)
     unit = unit or UnitOf(guid)
-    if not unit then return false end
+    if not unit then
+        -- The game hides some members' GUIDs in a fight (an encounter): this one can't be found, which isn't gone. A
+        -- player the cache holds stays, as the roster scan keeps them (Core.lua); the panels showing them stay open
+        -- and go on when the GUIDs are readable again (10 Dec 2026: an open details panel closed itself in a fight).
+        if PR.HasPlayer(guid) then
+            local _, complete = PR.Roster()
+            if not complete then return true end
+        end
+        return false
+    end
     Put(guid, "game.unit", unit)
     Put(guid, "game.name", PR.FullName(unit) or KEEP)
     Put(guid, "game.displayName", PR.DisplayName(unit) or KEEP)
