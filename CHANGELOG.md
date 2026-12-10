@@ -1,5 +1,9 @@
 # AllSet
 
+## 274-alpha
+
+- **The details panel stays open in a fight.** When the game hid the group's identities in an encounter, an open details panel closed itself; it now stays and shows what changed once the fight is over.
+
 ## 273-alpha
 
 - **A quest you turn in is no longer also listed as ready to turn in.** The party panel's Quests section showed it under Recently turned in and Ready to turn in at once.
