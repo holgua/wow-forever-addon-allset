@@ -243,6 +243,12 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     ).replace(
     "Point at a quest for where each player stands with it.",
     "Point at a quest to light it in every column and see where each player stands with it.")
+# Recently turned in the last 24 hours, Not on only while someone lacks a quest (10 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "Each player's quests are listed by level under Recently turned in, Ready to turn in and Open, and under Not on the "
+    "quests most of the party has that this player doesn't:",
+    "Each player's quests are listed by level under Recently turned in (the last 24 hours), Ready to turn in and Open, "
+    "and under Not on, while someone lacks one, the quests most of the party has that this player doesn't:")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",
