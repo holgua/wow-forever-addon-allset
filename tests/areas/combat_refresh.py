@@ -90,7 +90,6 @@ play(wq, LEAD, 40)
 mid_q = dur()
 chest(20); play(wq, LEAD, 40)
 after_q = dur()
-print("DUR", before_q, mid_q, after_q)
 check(mid_q != before_q and after_q != mid_q, "party after an encounter: %r -> %r -> %r" % (before_q, mid_q, after_q))
 
 
@@ -154,3 +153,50 @@ wq.fire(LEAD, "PLAYER_REGEN_ENABLED")
 play(wq, LEAD, 5)
 lv = wq.clients[LEAD].eval("function(guid) for _, c in pairs(AllSetPartyPanel.columns) do if c.guid == guid then return c.hd.Drawn().level end end end")(bq)
 check(str(lv).endswith("25"), "everything secret, then readable: the party panel shows the new level: %r" % lv)
+
+
+# ---------------------------------------------------------------------------
+# One error in a panel's look, the motion driver or the sampler stops nothing (PR.Guard, Util.lua) and `/allset errors`
+# says what it was (Holger, 10 Dec 2026: panels frozen after a fight, no error seen)
+# ---------------------------------------------------------------------------
+cl = wq.clients[LEAD]
+check(cl.eval("PR.Guard('t', function() error('boom') end)") is False
+      and cl.eval("PR.Guard('t', function() end)") is True, "guard: false after an error, true without one")
+cl.execute("PR.Guard('t', function() error('boom') end); PR.Guard('t', function() error('boom') end)")
+check(cl.eval("#PR.errors") == 1 and cl.eval("PR.errors[1].count") == 3,
+      "guard: the same error counts, it isn't listed again")
+# a panel's tick that errors: the next one still runs
+cl.execute("""
+TICKED = 0
+local f = AllSetDetailsPanel
+SAVED_TICK = f.Tick
+f.Tick = function() TICKED = TICKED + 1; error('tick failed') end
+""")
+dpf = gq.AllSetDetailsPanel
+gq.PR.ShowDetailsPanel(bq)
+cl.execute("AllSetDetailsPanel.Tick = function() TICKED = TICKED + 1; error('tick failed') end")
+play(wq, LEAD, 3)
+check(cl.eval("TICKED") >= 4, "an error in the details panel's tick doesn't stop the next ones: %r" % cl.eval("TICKED"))
+check(cl.eval("PR.errors[#PR.errors].text:find('tick failed') ~= nil"), "the tick's error is kept")
+# the motion driver: a channel that errors is dropped, the others land
+cl.execute("""
+local M = PR.Motion
+local owner = {}
+local a = CreateFrame("Frame"); local b = CreateFrame("Frame")
+a:SetAlpha(1); b:SetAlpha(1)
+local fail = false
+local function Bad() if fail then error("apply failed") end end
+M.To(owner, "bad", "alpha", 1, "fade", Bad, a)
+M.To(owner, "ok", "alpha", 1, "fade", function(f, v) f:SetAlpha(v) end, b)
+fail = true
+M.To(owner, "bad", "alpha", 0, "fade", Bad, a)
+M.To(owner, "ok", "alpha", 0, "fade", function(f, v) f:SetAlpha(v) end, b)
+OK_FRAME = b
+""")
+play(wq, LEAD, 2)
+check(cl.eval("OK_FRAME:GetAlpha()") == 0, "a motion channel that errors doesn't stop the others")
+out = []
+wq.clients[LEAD].execute("PRINTED = {}; local add = DEFAULT_CHAT_FRAME.AddMessage; DEFAULT_CHAT_FRAME.AddMessage = function(self, m) table.insert(PRINTED, m) end")
+wq.slash(LEAD, "errors")
+check(cl.eval("#PRINTED") >= 2 and "boom" in str(cl.eval("table.concat(PRINTED, '|')")),
+      "/allset errors lists what was caught")

@@ -23,7 +23,17 @@ end
 local HELP = {
     { "/allset", "check the group now: the badges and details panels show the result" },
     { "/allset changelog", "what changed for players in each version" },
+    { "/allset errors", "the errors AllSet caught while it ran by itself (for a bug report)" },
 }
+
+-- The errors AllSet caught (PR.Guard, Util.lua): each one's place, how often and its text, newest last
+function PR.PrintErrors()
+    if #PR.errors == 0 then PR.Print("no errors caught"); return end
+    PR.Print(("%d errors caught, %d different"):format(PR.errorCount, #PR.errors))
+    for _, e in ipairs(PR.errors) do
+        DEFAULT_CHAT_FRAME:AddMessage(("%s (%dx): %s"):format(e.name, e.count, e.text))
+    end
+end
 
 function PR.PrintHelp()
     PR.Print("commands")

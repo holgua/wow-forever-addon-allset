@@ -946,6 +946,10 @@ local function Step(c, now)
     c.apply(c.ctx, v)
 end
 
+local function StepOne(c, now, off)
+    if off or held[c.owner] or Hidden(c.owner) then Land(c) else Step(c, now) end
+end
+
 Tick = function()
     local now = Now()
     Motion.ticks = Motion.ticks + 1
@@ -953,8 +957,9 @@ Tick = function()
     local off = not PR.Setting("motion")
     for i = #moving, 1, -1 do
         local c = moving[i]
-        if c then
-            if off or held[c.owner] or Hidden(c.owner) then Land(c) else Step(c, now) end
+        if c and not PR.Guard("motion", StepOne, c, now, off) then
+            -- a channel that fails is dropped: one stuck channel stopped every other one, every frame (10 Dec 2026)
+            Untrack(c)
         end
     end
     if not moving[1] then driver:SetScript("OnUpdate", nil) end

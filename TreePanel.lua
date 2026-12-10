@@ -1589,7 +1589,7 @@ function PR.NewTreePanel(o)
     local acc = 0
     f:SetScript("OnUpdate", function(_, elapsed)
         acc = acc + (elapsed or 0)
-        if acc >= 0.5 then acc = 0; (o.refresh or f.Tick)() end
+        if acc >= 0.5 then acc = 0; PR.Guard("panel", o.refresh or f.Tick) end
     end)
     return f
 end
