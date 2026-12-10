@@ -1504,7 +1504,7 @@ PR.RefreshPartyPanel = f.Tick
 local acc = 0
 f:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + (elapsed or 0)
-    if acc >= 0.5 then acc = 0; f.Tick()
+    if acc >= 0.5 then acc = 0; PR.Guard("party panel", f.Tick)
     elseif f.lighting then Lights() end            -- a moved quest's light fades between the ticks
 end)
 

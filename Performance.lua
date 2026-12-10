@@ -179,11 +179,11 @@ end
 local sinceStats = 0
 local function Tick()
     C_Timer.After(SAMPLE_EVERY, Tick)
-    Sample()
+    PR.Guard("framerate", Sample)
     sinceStats = sinceStats + SAMPLE_EVERY
     if sinceStats >= (Live() and LIVE_STATS or STATS_EVERY) then
         sinceStats = 0
-        Update()
+        PR.Guard("framerate", Update)
     end
 end
 

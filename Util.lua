@@ -106,6 +106,27 @@ function PR.Later(key, delay, fn)
     return true
 end
 
+-- Work that runs by itself, every frame or tick (a panel's twice-a-second look, the motion driver, the samplers): one
+-- error in it must not stop what follows (Holger, 10 Dec 2026: panels frozen after a fight, Framerate and Network
+-- too, no error seen). PR.Guard(name, fn, ...) runs fn; an error is kept in PR.errors (the last ERRORS_KEPT, with
+-- how often each came) for `/allset errors`, and the call goes on. Returns true when fn ran without one.
+PR.errors, PR.errorCount = {}, 0
+local ERRORS_KEPT = 8
+local function Remember(name, err)
+    err = tostring(err)
+    PR.errorCount = PR.errorCount + 1
+    for _, e in ipairs(PR.errors) do
+        if e.name == name and e.text == err then e.count, e.at = e.count + 1, GetTime(); return end
+    end
+    table.insert(PR.errors, { name = name, text = err, count = 1, at = GetTime() })
+    if #PR.errors > ERRORS_KEPT then table.remove(PR.errors, 1) end
+end
+function PR.Guard(name, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then Remember(name, err) end
+    return ok
+end
+
 -- The session's facts, written only here (Core.lua sets them): PR.myGUID, this player's GUID once the game knows it;
 -- PR.typed, this player typed /allset (or chose AllSet in the add-on menu) this session, so its asks go first;
 -- PR.hasChecked, this client checked the group (its own check or one it took part in) and so keeps the rows.

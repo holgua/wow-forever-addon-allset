@@ -236,6 +236,8 @@ function PR.Slash(msg)
         PR.StartCheck(false)
     elseif cmd == "changelog" then
         PR.ShowChangelog()
+    elseif cmd == "errors" then
+        PR.PrintErrors()
     elseif cmd == "help" then
         PR.PrintHelp()
     else
