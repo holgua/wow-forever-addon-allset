@@ -83,8 +83,44 @@ function PR.RefreshGameRows(guid, unit)
     Put(guid, "game.manaMax", mana == KEEP and KEEP or (type(mana) == "number" and mana > 0 and mana or nil))
     -- this player's own durability, exact (the group gets it in 5% steps: the durability row, Equipment.lua); text, so
     -- that an unchanged one is no change
-    if unit == "player" then Put(guid, "game.durability", PR.OwnDurabilityText() or nil) end
+    if unit == "player" then
+        Put(guid, "game.durability", PR.OwnDurabilityText() or nil)
+        -- where you stand, for the party panel's place filters (Holger, 10 Dec 2026: "other continent" and "other
+        -- zones" are seen from the player looking at the panel): your zone's map (a dungeon's: the zone of its
+        -- entrance) and its continent; kept while the game keeps them secret
+        local mapID = status ~= "offline" and PR.GameAPI.GetBestMapForUnit and PR.GameAPI.GetBestMapForUnit(unit)
+        if Secret(mapID) then
+            Put(guid, "game.mapID", KEEP); Put(guid, "game.continent", KEEP)
+        else
+            local zone, continent = PR.MapPlace(mapID)
+            Put(guid, "game.mapID", zone)
+            Put(guid, "game.continent", continent)
+        end
+    end
     return true
+end
+
+-- A map's place: its zone (the map itself, or the zone above it: a dungeon's entrance zone, a city's floor's city) and
+-- its continent, map IDs from C_Map's parents; nil for what the game doesn't say
+local CONTINENT_MAP, ZONE_MAP = 2, 3      -- Enum.UIMapType.Continent and .Zone
+local function MapInfo(id)
+    local info = type(id) == "number" and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+    if type(info) ~= "table" or Secret(info.mapType) then return nil end
+    return info
+end
+function PR.MapPlace(mapID)
+    local info = MapInfo(mapID)
+    if not info then return nil, nil end
+    local zone, continent
+    local id, steps = mapID, 0
+    while info and steps < 10 do
+        if not zone and info.mapType == ZONE_MAP then zone = id end
+        if info.mapType == CONTINENT_MAP then continent = id; break end
+        id = info.parentMapID
+        info = MapInfo(id)
+        steps = steps + 1
+    end
+    return zone or mapID, continent
 end
 
 -- Where the game's party frames put every member (PR.FrameOrder, Roster.lua): 1 first. Read at a roster scan, which
@@ -291,6 +327,24 @@ end
 local function LoadQuest(id)
     if C_QuestLog and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(id) end
 end
+-- The places of the maps its quests' headers name (the party panel's place filters, Holger, 10 Dec 2026):
+-- game.questPlaces = { [map ID] = { name, zone, continent, zoneName, continentName } }, the zone a dungeon's entrance zone
+-- (PR.MapPlace), the names in this client's language; and the professions they name: game.professionNames =
+-- { [skill line] = name }. Read with the titles.
+local function MapName(id)
+    local info = MapInfo(id)
+    return info and Name(info.name) or nil
+end
+local function QuestPlace(mapID)
+    local zone, continent = PR.MapPlace(mapID)
+    if not zone then return nil end
+    return { name = MapName(mapID), zone = zone, continent = continent, zoneName = MapName(zone),
+             continentName = continent and MapName(continent) }
+end
+local function ProfessionName(id)
+    local get = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
+    return get and Name(get(id)) or nil
+end
 function PR.RefreshQuestTitles(guid)
     ClearIDs()
     local row = Held(guid, "questList")
@@ -300,6 +354,20 @@ function PR.RefreshQuestTitles(guid)
         end
     end
     RefreshMap(guid, "game.questTitles", QuestTitle, LoadQuest)
+    ClearIDs()
+    if row and row.known then
+        for _, list in ipairs({ row.ready, row.open }) do
+            for _, q in ipairs(list) do if q.map then ids[q.map] = true end end
+        end
+    end
+    RefreshMap(guid, "game.questPlaces", QuestPlace)
+    ClearIDs()
+    if row and row.known then
+        for _, list in ipairs({ row.ready, row.open }) do
+            for _, q in ipairs(list) do if q.prof and q.prof > 0 then ids[q.prof] = true end end
+        end
+    end
+    RefreshMap(guid, "game.professionNames", ProfessionName)
 end
 
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status

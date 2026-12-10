@@ -56,6 +56,12 @@
   "party-panel": {
     "skip": "a card of its own is for the next deploy Holger names: the self test's Party panel screenshot from a real party"
   },
+  "party-panel-filter-menu": {
+    "skip": "the party panel's quest filter, whose card comes with the party panel's at the next deploy"
+  },
+  "party-panel-filter-more": {
+    "skip": "another state of the quest filter's menu"
+  },
   "party-panel-no-dim": {
     "skip": "another state of the party panel, whose card comes with the next deploy"
   },

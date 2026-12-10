@@ -62,6 +62,19 @@ function CHECK.names(v, def)
     end
     return out
 end
+-- { [name] = true | false } of names def.known accepts, each switched on or off (unknown names dropped): unlike a names
+-- setting, all off is a value of its own, kept
+function CHECK.switches(v, def)
+    if type(v) ~= "table" then return nil end
+    local out
+    for k, x in pairs(v) do
+        if type(k) == "string" and (x == true or x == false) and (not def.known or def.known(k)) then
+            out = out or {}
+            out[k] = x
+        end
+    end
+    return out
+end
 -- a list of add-on folder names, without repeats
 function CHECK.list(v)
     if type(v) ~= "table" then return nil end
@@ -163,6 +176,8 @@ PR.SETTINGS = {
     { key = "changelogPos", part = "window", kind = "point" },
     { key = "partyPanelPos", part = "window", kind = "point" },
     { key = "dimFine", part = "window", kind = "bool", default = true },  -- the party panel's "Dim what's fine"
+    { key = "questFilters", part = "settings", kind = "switches" },    -- the party panel's quest filters, each on or
+                                                                       -- off (known and default: Checks.lua)
     { key = "motion", part = "settings", kind = "bool", default = true },  -- values move to their new state (Motion.lua);
                                                                             -- false: every change snaps
     { key = "trainer", part = "memory", kind = "visits", now = Now },  -- class trainer visits by character GUID

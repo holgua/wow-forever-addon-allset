@@ -320,6 +320,7 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
     end
     for name, fp in pairs(pushed or {}) do Covered(guid, name, fp) end
     PR.AskMissing(guid)
+    PR.AskNeeded()
     if arrived then PR.Call("OnRowArrived", guid) end
     PR.Call("Changed")
 end
@@ -350,6 +351,6 @@ function PR.OnRow(guid, item, fp, value)
         r.askStartFp, r.askStartAt = nil, nil
     end
     PutRow(guid, PR.ITEM_BY_NAME[item], fp, value, "network")
-    PR.Call("OnRowArrived", guid)
+    PR.Call("OnRowArrived", guid, item)
     PR.Call("Changed")
 end

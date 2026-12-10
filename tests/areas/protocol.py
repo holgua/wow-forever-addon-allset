@@ -39,7 +39,7 @@ check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
       "protocol 3: the sender is the last 8 characters of its GUID, not the whole GUID: " + ans3["Borin Stonehand"])
 check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "durability", "food", "maxima",
                                             "bagList", "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
-                                            "talents", "quests", "questList", "framerate", "network",
+                                            "talents", "quests", "questList", "questsDone", "framerate", "network",
                                             "experience", "hearthstone", "mail"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.look(LEAD, "Borin Stonehand") == "installed" and mismatches(w3a, LEAD) == [],
@@ -125,11 +125,11 @@ def extra_items(w, names, n, inline):
 w3d = World(pet_party(), version="0.104-alpha")
 w3d.clients[DAXW].execute("""
     for _, it in ipairs(PR.ITEMS) do if it.inline then it.read = function() return "unknown-secret" end end end""")
-extra_items(w3d, list(w3d.clients), 6, False)
+extra_items(w3d, list(w3d.clients), 5, False)     # 6 until 10 Dec 2026: questsDone took one
 w3d.check(LEAD)
 mine = [m for s_, m, _ in w3d.sent if s_ == DAXW and (is_answer(m) or is_kind(m, "F"))]
 check(len(mine) == 1 and is_answer(mine[0]) and len(mine[0]) <= 255,
-      "protocol 3: room for 6 more items: the longest answer is still one message (%r)" % [len(m) for m in mine])
+      "protocol 3: room for 5 more items: the longest answer is still one message (%r)" % [len(m) for m in mine])
 w3e = World(pet_party(), version="0.104-alpha")
 extra_items(w3e, list(w3e.clients), 30, False)
 try:

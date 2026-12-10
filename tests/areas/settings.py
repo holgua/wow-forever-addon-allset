@@ -149,6 +149,27 @@ check(sorted(dict(t51.items())) == ["Player-1-B"] and len(sp51) == 2 and sp51[0]
       "settings: a visit after 90 days and one without a time are dropped, a spell that isn't one too; a spell's ID "
       "is kept, one that isn't a number dropped")
 
+# the party panel's quest filters (Holger, 10 Dec 2026): each on or off by name, the first four on by default; an unknown
+# name or a value that isn't true or false dropped; every filter off is a value of its own, kept
+load51("nil")
+FILTERS51 = ("classrace", "profession", "red", "grey", "continent", "zone")
+check([P51.QuestFilterOn(i) for i in FILTERS51] == [True] * 4 + [False] * 2 and setting51("questFilters") is None,
+      "settings: the quest filters default to the first four ticked")
+check(P51.SetSetting("questFilters", c51.eval('{ red = false, zone = true, ["no-such"] = true, grey = 1 }'))
+      and dict(setting51("questFilters").items()) == {"red": False, "zone": True}
+      and [P51.QuestFilterOn(i) for i in FILTERS51] == [True, True, False, True, False, True],
+      "settings: a quest filter is true or false by its name; an unknown name or another value is dropped")
+check(not P51.SetSetting("questFilters", c51.eval('{ ["no-such"] = true }')) and setting51("questFilters").zone,
+      "settings: quest filters with no name AllSet knows change nothing")
+for i in FILTERS51:
+    P51.SetQuestFilter(i, False)
+c51.execute("PR.LoadSettings()")
+check(not any(P51.QuestFilterOn(i) for i in FILTERS51) and P51.SettingSource("questFilters") == "saved",
+      "settings: every quest filter unticked is kept, after a reload too")
+load51('{ format = 1, settings = { questFilters = "all" } }')
+check(P51.settingsDropped["questFilters"] and P51.QuestFilterOn("red"), "settings: quest filters that aren't a table are "
+      "dropped, the defaults apply")
+
 # integration: change settings, reload: they come back the same
 load51("nil")
 P51.SetDurabilityMin(15)

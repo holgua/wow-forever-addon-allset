@@ -158,7 +158,7 @@ QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red L
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "p": "pawn", "n": "trainer", "d": "spells",
-        "k": "weaponSkills", "1": "talents", "j": "quests", "z": "questList", "v": "framerate", "m": "maxima",
+        "k": "weaponSkills", "1": "talents", "j": "quests", "Q": "questList", "D": "questsDone", "v": "framerate", "m": "maxima",
         "y": "network", "E": "experience", "H": "hearthstone", "M": "mail"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
@@ -389,6 +389,8 @@ class World:
         g.QUEST_LOADABLE = lua.table_from(m.get("quest_loadable", {}))
         g.QUEST_MAX = m.get("quest_max", 35)
         g.QUESTLOG_MISSING = m.get("no_questlog", False)
+        # the quests this character finished at any time (the game's completed flag)
+        g.QUESTS_DONE = lua.table_from({q: True for q in m.get("quests_done", [])})
         # Framerate and world latency (Performance.lua): a number, or a list taken in turn, one value per read
         for key, glob in (("fps", "FPS"), ("latency", "LATENCY")):
             if key in m:

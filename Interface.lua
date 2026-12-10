@@ -39,7 +39,7 @@ local groups = {
                       "lastWriteGUID", "lastWriteKey" }),
     -- The checks and readiness as the panel shows them, and the colours of the grades
     Checks = Group({ "State", "Look", "Check", "CHECKS", "WeaponSkillCounts", "READINESS_TIP", "GRADE_BAR", "GRADE_TEXT",
-                     "BadgeTooltipLines" }),
+                     "BadgeTooltipLines", "PartyQuests", "QuestFilterOn", "SetQuestFilter", "QUEST_FILTERS" }),
     -- The group table on the wire: the send queue and its allowance, rows on their way, asks, watch leases, the counts,
     -- the messages' prefix, encoder and decoder
     Network = Group({ "Allowance", "EachRowArriving", "NetLoad", "NetSeconds", "PartsArriving", "QueueOldest",

@@ -83,9 +83,12 @@ function PR.OnSeen(guid, version, checkId)
     Changed()
 end
 
--- A row arrived
-function PR.OnRowArrived(guid)
+-- A row arrived (item: its name, when one whole row came)
+local QuestListArrived
+function PR.OnRowArrived(guid, item)
     PR.RefreshItemNames(guid)               -- a new equipment row: the levels and qualities Fit's age needs
+    -- another player's quest list: which of its quests this player finished long ago (the questsDone row, Quests.lua)
+    if item == "questList" and QuestListArrived then QuestListArrived() end
 end
 
 ---------------------------------------------------------------------------
@@ -509,6 +512,7 @@ end
 function QueueFrequent()
     if PR.Reached("loggedIn") then PR.Later("frequentRows", 1, RefreshFrequent) end
 end
+QuestListArrived = QueueFrequent
 -- An item in the bags the game hadn't loaded yet (its food and drink kind is unknown until then)
 pcall(f.RegisterEvent, f, "ITEM_DATA_LOAD_RESULT")
 -- A hunter's pet comes out, goes away or levels up: what it eats and likes changes (UNIT_PET for "player", UNIT_LEVEL

@@ -105,3 +105,15 @@ for _, id in ipairs({ 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009
                       19013 }) do
     PR.HEALTHSTONES[id] = true
 end
+
+-- The classes by the game's class ID (a quest list row names a class quest's class by it, Quests.lua; the same IDs in
+-- every language and on every client): Classic's, with the later classes WoW Forever may know
+PR.CLASS_BY_ID = { [1] = "WARRIOR", [2] = "PALADIN", [3] = "HUNTER", [4] = "ROGUE", [5] = "PRIEST", [6] = "DEATHKNIGHT",
+                   [7] = "SHAMAN", [8] = "MAGE", [9] = "WARLOCK", [10] = "MONK", [11] = "DRUID", [12] = "DEMONHUNTER",
+                   [13] = "EVOKER" }
+PR.CLASS_ID = {}
+for id, file in pairs(PR.CLASS_BY_ID) do PR.CLASS_ID[file] = id end
+
+-- The professions by skill line ID (a quest list row names a profession quest's profession by it, Quests.lua; each
+-- client names it in its own language, Game.lua): Classic's, Cooking, First Aid and Fishing too
+PR.PROFESSION_SKILL_LINES = { 171, 164, 185, 333, 202, 129, 356, 182, 165, 186, 393, 197, 755, 773 }

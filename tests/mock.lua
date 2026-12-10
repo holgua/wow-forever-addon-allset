@@ -950,14 +950,57 @@ UnitDistanceSquared = function(u)
     if DISTANCE_UNCHECKED or UnitIsUnit(u, "player") then return 0, false end
     return Field(u, "near") and 400 or 6400, true
 end
+-- The maps as the game keeps them (Classic's UI map IDs, the party quest filter's, 10 Dec 2026): [map ID] = { name, type
+-- (Enum.UIMapType: 0 cosmic, 1 world, 2 continent, 3 zone, 4 dungeon), parent }. A map named by a string (the tests'
+-- "Westfall") is its own name, with no type and no parent.
+MAP_INFO = MAP_INFO or {
+    [946] = { "Cosmic", 0 }, [947] = { "Azeroth", 1, 946 },
+    [1415] = { "Eastern Kingdoms", 2, 947 }, [1414] = { "Kalimdor", 2, 947 },
+    [1429] = { "Elwynn Forest", 3, 1415 }, [1436] = { "Westfall", 3, 1415 }, [1431] = { "Duskwood", 3, 1415 },
+    [1453] = { "Stormwind City", 3, 1415 }, [1455] = { "Ironforge", 3, 1415 }, [1428] = { "Burning Steppes", 3, 1415 },
+    [1422] = { "Western Plaguelands", 3, 1415 }, [1433] = { "Redridge Mountains", 3, 1415 },
+    [1439] = { "Darkshore", 3, 1414 }, [1452] = { "Winterspring", 3, 1414 }, [1438] = { "Teldrassil", 3, 1414 },
+    [291] = { "The Deadmines", 4, 1436 }, [292] = { "The Deadmines", 4, 1436 },
+}
 C_Map = {
     GetBestMapForUnit = function(u)
         if Hidden(u) then return SECRET end
         if not Field(u, "online") then return nil end; return Field(u, "map")
     end,
-    -- a map's name: MAP_NAMES[id] for a real map ID (the simulated party's, Python sets it), else the map as given
-    GetMapInfo = function(id) return { name = MAP_NAMES and MAP_NAMES[id] or id } end,
+    -- a map's name: MAP_NAMES[id] for a real map ID (the simulated party's, Python sets it), else MAP_INFO's, else the
+    -- map as given; its type and parent from MAP_INFO
+    GetMapInfo = function(id)
+        local m = type(id) == "number" and MAP_INFO[id]
+        if m then return { mapID = id, name = MAP_NAMES and MAP_NAMES[id] or m[1], mapType = m[2], parentMapID = m[3] or 0 } end
+        return { name = MAP_NAMES and MAP_NAMES[id] or id }
+    end,
+    -- every map below id (allDescendants) or right below it, as the game lists them: { mapID, name, mapType, parentMapID }
+    GetMapChildrenInfo = function(id, _, all)
+        local out = {}
+        local function Below(p)
+            local ids = {}
+            for k, m in pairs(MAP_INFO) do if m[3] == p then ids[#ids + 1] = k end end
+            table.sort(ids)
+            for _, k in ipairs(ids) do
+                local m = MAP_INFO[k]
+                out[#out + 1] = { mapID = k, name = MAP_NAMES and MAP_NAMES[k] or m[1], mapType = m[2], parentMapID = p }
+                if all then Below(k) end
+            end
+        end
+        Below(id)
+        return out
+    end,
 }
+-- The class names in the client's language (English here; a test sets others), and the professions' (by skill line)
+LOCALIZED_CLASS_NAMES_MALE = LOCALIZED_CLASS_NAMES_MALE or { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter",
+    ROGUE = "Rogue", PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
+LOCALIZED_CLASS_NAMES_FEMALE = LOCALIZED_CLASS_NAMES_FEMALE or LOCALIZED_CLASS_NAMES_MALE
+PROFESSION_NAMES = PROFESSION_NAMES or { [171] = "Alchemy", [164] = "Blacksmithing", [185] = "Cooking",
+    [333] = "Enchanting", [202] = "Engineering", [129] = "First Aid", [356] = "Fishing", [182] = "Herbalism",
+    [165] = "Leatherworking", [186] = "Mining", [393] = "Skinning", [197] = "Tailoring" }
+if not TRADESKILL_MISSING then
+    C_TradeSkillUI = { GetTradeSkillDisplayName = function(id) return PROFESSION_NAMES[id] end }
+end
 InCombatLockdown = function() return COMBAT == true end
 
 -- The talent system as WoW Forever has it (checked in game): one tree, one currency, quantity = unspent.
@@ -1094,6 +1137,7 @@ if not SPELLBOOK_MISSING then C_SpellBook = { IsSpellKnown = function(id) return
 -- by RequestLoadQuestByID: its title from QUEST_LOADABLE comes with QUEST_DATA_LOAD_RESULT a second later) and
 -- QUESTLOG_MISSING (no C_QuestLog). GetServerTime is the realm's clock, the same on every client.
 QUESTS, QUEST_TITLES, QUEST_LOADABLE, QUEST_LOADS = QUESTS or {}, QUEST_TITLES or {}, QUEST_LOADABLE or {}, {}
+QUESTS_DONE = QUESTS_DONE or {}
 QUEST_MAX = QUEST_MAX or 35
 GetServerTime = function() return EPOCH + math.floor(NOW) end
 -- Experience, the Hearthstone and mail (Experience.lua, Hearthstone.lua, Mail.lua). Python sets XP ({ xp, max, rested },
@@ -1145,6 +1189,8 @@ if not QUESTLOG_MISSING then
         end,
         GetMaxNumQuestsCanAccept = function() return QUEST_MAX end,
         GetTitleForQuestID = function(id) return QUEST_TITLES[id] end,
+        -- the game's completed flag: QUESTS_DONE[id] (Python sets it: the quests this character finished at any time)
+        IsQuestFlaggedCompleted = function(id) return QUESTS_DONE[id] == true end,
         RequestLoadQuestByID = function(id)
             QUEST_LOADS[#QUEST_LOADS + 1] = id
             if QUEST_LOADABLE[id] then

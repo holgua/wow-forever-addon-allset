@@ -97,7 +97,13 @@ function PR.ToFront(window)
 end
 -- A press anywhere (the game's GLOBAL_MOUSE_DOWN, Core.lua: a press on a window's row or button never reaches the
 -- window itself): the window under the pointer comes to the front, unless the one in front is under it too
+-- A popup (a window's menu, the party panel's quest filter): a press anywhere but on it or on what opens it closes it
+local popups = {}
+function PR.Popup(menu, opener) popups[menu] = opener end
 function PR.WindowPressed()
+    for menu, opener in pairs(popups) do
+        if menu:IsVisible() and not menu:IsMouseOver() and not opener:IsMouseOver() then menu:Hide() end
+    end
     local hit
     for _, w in ipairs(stacked) do
         if w:IsVisible() and w:IsMouseOver() then
