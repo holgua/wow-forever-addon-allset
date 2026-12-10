@@ -370,7 +370,7 @@ local function PlaceLine(fs, fr, x, y, w, centred, hov)
 end
 
 -- Draw a head (PR.HeaderModel, with name, phrase, phraseTip, zone, offline, stateText; top, barX, barW, titleX, titleY,
--- titleW, titleH: the details panel's places) at width; returns its height, to the bar's lowest pixel. key: the motion
+-- titleW, titleH, barDrop, titleDrop: the details panel's places) at width; returns its height, to the bar's lowest pixel. key: the motion
 -- keys' start (one per player). The texts go through Motion (the level counts), the bar's fill, stretch and colour
 -- glide; what is placed after a text (the next line, a hover over its words) follows the text as it is drawn: it snaps.
 -- The details panel: the lines centred under the name in the title bar (Holger's pick B, 9 Dec 2026); a party
@@ -411,7 +411,7 @@ function PR.DrawHeader(h, m, owner, key, width)
     end
     h.name:ClearAllPoints()
     if titled then
-        local ty = m.titleY + math.floor((m.titleH - H(h.name)) / 2)
+        local ty = m.titleY + math.floor((m.titleH - H(h.name)) / 2) + (m.titleDrop or 0)
         h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", m.titleX, -ty)    -- snap: the title bar, the window's
         y = m.titleY + m.titleH + S.top
     else
@@ -483,12 +483,15 @@ function PR.DrawHeader(h, m, owner, key, width)
         ApplyFill(h, h.fillShare or 0)
         ApplyStretch(h, h.stretchShare or 0)
     end
+    -- the bar barDrop below the header's foot (the details panel: on the inset's rim), the height kept: the inset's
+    -- top stays where the height puts it
+    local by = y + (large and m.barDrop or 0)
     if m.xp then
         h.barEdge:ClearAllPoints()
-        h.barEdge:SetPoint("TOPLEFT", fr, "TOPLEFT", barX - 1, -y + 1)   -- snap: below the lines as they wrap
+        h.barEdge:SetPoint("TOPLEFT", fr, "TOPLEFT", barX - 1, -by + 1)  -- snap: below the lines as they wrap
         h.barEdge:SetSize(barW + 2, S.bar + 2)                           -- snap: the header's width, the window's
         h.track:ClearAllPoints()
-        h.track:SetPoint("TOPLEFT", fr, "TOPLEFT", barX, -y)             -- snap: below the lines as they wrap
+        h.track:SetPoint("TOPLEFT", fr, "TOPLEFT", barX, -by)            -- snap: below the lines as they wrap
         h.track:SetSize(barW, S.bar)                                     -- snap: the header's width, the window's
         local c = m.xpMax and XP_COLOR.max or m.xpRested and XP_COLOR.rested or XP_COLOR.normal
         -- a level up (experience never goes down otherwise): the bar empties at once, never backwards, then glides

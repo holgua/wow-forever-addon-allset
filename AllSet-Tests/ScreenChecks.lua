@@ -104,6 +104,39 @@ function Tests.EmptyTrackFault(c)
     end
 end
 
+-- What is wrong with a bar's shape, or nil (Holger, 10 Dec 2026: "all horizontal bar charts need to use the same
+-- component and same design, whether they show a value, or 0 left, or broken"; an empty bar's layer sat 1 unit inside
+-- the rim until then, 12 high in a black frame beside 14-high fills). bar: the bar's screen rect { left, bottom, right,
+-- top }; height: the height every bar has (AllSet's BAR_H, times the scale); parts: { { name, rect, whole } } the
+-- parts shown: a whole part (the empty layer) covers the bar edge to edge, the others (fill, tail) its full height.
+Tests.BAR_SLACK = 0.5
+function Tests.BarShapeFault(text, bar, height, parts)
+    if not bar then return nil end
+    local function Off(a, b) return math.abs(a - b) > Tests.BAR_SLACK end
+    if height and Off(bar[4] - bar[2], height) then
+        return ("\"%s\": a bar %.1f high, every bar %.1f"):format(Plain(text or ""), bar[4] - bar[2], height)
+    end
+    for _, p in ipairs(parts) do
+        local r = p.rect
+        if r and (Off(r[2], bar[2]) or Off(r[4], bar[4]) or (p.whole and (Off(r[1], bar[1]) or Off(r[3], bar[3])))) then
+            return ("\"%s\": its %s %.1f x %.1f, %.1f in from the bar's left, %.1f down from its top; the bar %.1f x %.1f")
+                :format(Plain(text or ""), p.name, r[3] - r[1], r[4] - r[2], r[1] - bar[1], bar[4] - r[4],
+                        bar[3] - bar[1], bar[4] - bar[2])
+        end
+    end
+end
+
+-- What is wrong with a light behind a line of text (the party panel's pointed quest), or nil: the text not in its
+-- middle, more than 1 more room above it than below or the other way (Holger, 10 Dec 2026: the names sat high, 1
+-- above and 3 below). light, text: screen rects { left, bottom, right, top }.
+function Tests.LightFault(light, text)
+    if not (light and text) then return nil end
+    local above, below = light[4] - text[4], text[2] - light[2]
+    if math.abs(above - below) > 1 + Tests.BAR_SLACK then
+        return ("a name %.1f below its light's top, %.1f above its foot"):format(above, below)
+    end
+end
+
 -- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar)
 function Tests.BarFault(text, lo, hi, value, tail)
     if not (text and lo and hi and value) or hi <= lo then return nil end

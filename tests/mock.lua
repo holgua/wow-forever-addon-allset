@@ -139,7 +139,7 @@ function SHARED.SetClipsChildren(self, v) self.clips = v and true or false end
 -- list never clipped in its checks: Holger's run on 265-alpha)
 function SHARED.DoesClipChildren(self) return self.clips end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
-function SHARED.SetJustifyH(self, j) if RECORD then self.justifyH = j end end
+function SHARED.SetJustifyH(self, j) self.justifyH = j end
 function SHARED.SetFontObject(self, font) if RECORD then self.fontObject = font end end
 function SHARED.SetDesaturated(self, v) self.desaturated = v end
 function SHARED.GetTexCoord(self)

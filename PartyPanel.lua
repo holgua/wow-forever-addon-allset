@@ -6,11 +6,11 @@
 -- experience bar; no portrait, every line centred and on one line across the columns), System (AddOns, Framerate,
 -- Network), Talents (Unspent talent points, Spells to learn, Weapon skills), Bags, Consumables (Food & Drinks, Potions,
 -- Others: the class reagent and pet food, each a bar with its icon), Quests (Recently turned in, Ready to turn in,
--- Open: each player's, by level; Not on: the quests the party is on that this player isn't), Equipment (Durability &
+-- Open: each player's, by level, Recently turned in the last 24 hours; Not on: the quests the party is on that this player
+-- isn't, a row only while a player misses one, "-" for one who doesn't), Equipment (Durability &
 -- Fit, two cells like Food & Drinks, and a small paper doll with the details panel's slots and crest). "Highlight
 -- problems" draws every green value, green slot, slot with no bar and quest every known player has in the same section
--- at 30%. Pointing at a quest lights it in every column and says each player's stage for it on the Quests line; a
--- quest that moves while the panel is open is lit gold for 3 s, then fades.
+-- at 30%. Pointing at a quest lights it in every column; a quest that moves while the panel is open is lit gold for 3 s, then fades.
 -- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
 -- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with one of its own: an Others bar
 -- (PR.OthersTooltip); a quest line has none. Which quests are fine and which the party is on is the rules'
@@ -49,10 +49,13 @@ local DIM = 0.3                          -- "Highlight problems": what's fine at
 local MAX_COLUMNS = 5                    -- a party (raids are not supported)
 local HIGHLIGHT, FADE = 3, 1             -- a moved quest: lit for 3 s, then fading for 1 s
 local GOLD = { 1, 0.82, 0 }
+local QUEST_LIGHT_UP = 2                 -- a quest line's light and glow: this much above the line, 2 taller than it
 local WHITE = { 1, 1, 1 }
 local STATE_GREY = { 0.62, 0.62, 0.62 }
 local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Others for a player with neither
-local NOT_ON = "Not on it"               -- the pointed quest's stage for a player who doesn't have it
+-- Not on for a player who is on every quest the party is on, while another isn't (Holger, 10 Dec 2026); with no player
+-- missing one, the Not on row doesn't show (f.notOnShown)
+local NOT_ON_NONE = "-"
 local SEP = { 0.45, 0.4, 0.3 }
 
 -- The bars' and texts' green: what the grades call good (the details panel's colours)
@@ -317,9 +320,12 @@ local function WordCell(parent)
     return w
 end
 -- A bar cell's words where its bar would be ("Checking...", "Unknown"), made the first time they are needed
+-- A cell with an icon before its bar (Food & Drinks, Potions, Others, Durability & Fit) starts its words where its bar
+-- starts, under the bars above it (Holger, 10 Dec 2026: Rebirth seeds' "Not yet", centred until then, sat 12 right
+-- of them); the others centre theirs on the cell
 local function Words(c)
     if not c.text then
-        c.text = Text(c, "GameFontHighlightSmall", c:GetWidth(), "CENTER")
+        c.text = Text(c, "GameFontHighlightSmall", c:GetWidth(), c.icon and "LEFT" or "CENTER")
         c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
     end
     return c.text
@@ -492,9 +498,6 @@ local function NewColumn()
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
     -- "None needed" for a player with neither (a class AllSet tracks no reagent for, or below its level)
     col.otherNone = WordCell(cf)
-    -- the pointed quest's stage for this player, on the Quests category's line (Holger's pick F, 9 Dec 2026)
-    col.stage = Text(cf, "GameFontHighlightSmall", CELL_W)
-    col.stage:SetAlpha(0)
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
     -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon before the bars
     col.equip = {}
@@ -558,7 +561,6 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.equip[1], "equip", x, 14); ApplyAt(col.equip[2], "equip", x, 98)
     ApplyAt(col.doll, "doll", x, 7, 2)
     for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y) end
-    ApplyAt(col.stage, "quests", x, 0)
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14) end
     ApplyAt(col.otherNone, "others", x, 0)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
@@ -601,8 +603,10 @@ QuestLine = function(col)
                   name = function(self) return (self.who and self.who() or "") .. "quest line" end })
     q.pointLight = q:CreateTexture(nil, "BACKGROUND")
     q.pointLight:SetColorTexture(1, 0.82, 0, 0.16)
-    q.pointLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 1)
-    q.pointLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, -1)
+    -- the light 2 above the line's top and on its foot: the line's height holds the font's descent below the letters,
+    -- so a box 1 above and 1 below sat the name high in it (Holger, 10 Dec 2026)
+    q.pointLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, QUEST_LIGHT_UP)
+    q.pointLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, QUEST_LIGHT_UP - 2)
     q.pointLight:Hide()
     q.glow = CreateFrame("Frame", nil, q, BackdropTemplateMixin and "BackdropTemplate" or nil)
     if q.glow.SetBackdrop then
@@ -610,8 +614,8 @@ QuestLine = function(col)
         q.glow:SetBackdropColor(1, 0.82, 0, 0.18)
         q.glow:SetBackdropBorderColor(1, 0.82, 0, 1)
     end
-    q.glow:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 1)
-    q.glow:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, -1)
+    q.glow:SetPoint("TOPLEFT", q, "TOPLEFT", -2, QUEST_LIGHT_UP)
+    q.glow:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, QUEST_LIGHT_UP - 2)
     q.glow:Hide()
     return q
 end
@@ -646,7 +650,7 @@ local function Snapshot(col, guid)
     col.headModel = hm
     for k in pairs(hm) do hm[k] = nil end
     for k, v in pairs(m.head) do hm[k] = v end
-    hm.barX, hm.barW = nil, nil                       -- the details panel's own places
+    hm.barX, hm.barW, hm.barDrop, hm.titleDrop = nil, nil, nil, nil   -- the details panel's own places
     hm.top, hm.rowH = HEAD_TOP, col.rowH              -- the padding above the names; the party's tallest lines
     col.unit = m.unit
     col.figureUnit, col.figureGear = m.figureUnit, m.figureGear
@@ -793,6 +797,18 @@ local function NotOnStamp(guid)
     table.sort(notOnIds)
     return table.concat(notOnIds, ",")
 end
+-- Whether any player in the panel (guids) misses a quest the party is on: the Not on row shows only then
+local function NotOnShown(guids)
+    if not party then return false end
+    for _, guid in ipairs(guids) do
+        if party.known[guid] then
+            for _, c in pairs(party.quests) do
+                if c.usual and not c.sections[guid] then return true end
+            end
+        end
+    end
+    return false
+end
 local function QuestEntries(col, guid)
     local row = PR.Row(guid, "questList")
     for _, sec in ipairs(SECTIONS) do
@@ -819,7 +835,10 @@ local function QuestEntries(col, guid)
     end
     for _, sec in ipairs(LISTS) do
         for _, q in ipairs(row[sec]) do
-            Entry(q.id, q.level, q.at, sec, titles and titles[q.id] or ("Quest " .. q.id))
+            -- Recently turned in: the last 24 hours (PR.QuestRecent)
+            if sec ~= "turnedIn" or PR.QuestRecent(q.at) then
+                Entry(q.id, q.level, q.at, sec, titles and titles[q.id] or ("Quest " .. q.id))
+            end
         end
     end
     if party and party.known[guid] then
@@ -1041,8 +1060,10 @@ local function DrawColumn(col, now)
         local word, wc, fine
         if content and why then
             if sec == "turnedIn" then word, wc = why, WHITE end
-        elseif content and n == 0 then
+        elseif content and n == 0 and sec ~= "noton" then
             word, wc, fine = NONE, STATE_GREY, true
+        elseif content and n == 0 and f.notOnShown then
+            word, wc, fine = NOT_ON_NONE, STATE_GREY, true
         end
         Word(status, Key(col, sec .. " status"), word, wc, fine)
         if word then y = H(status.text) end
@@ -1146,6 +1167,11 @@ local function Layout()
         if b.key then h = math.max(h + 7, H(b.label) + 12)
         elseif b.cat then h = H(b.label) + 16
         elseif b.head then h = math.max(h, 1) end
+        -- Not on: no row while no player in the panel misses a quest the party is on; it closes, its key fades
+        if b.id == "noton" then
+            if not f.notOnShown then h = 0 end
+            Motion.To(f, b.motionKey, "alpha", f.notOnShown and 1 or 0, "fade", ApplyWordAlpha, b.label)
+        end
         bandTop[b.id] = y
         Motion.To(f, b.motionKey, "y", y, "layout", ApplyBandY, b)
         b.height = h
@@ -1168,9 +1194,9 @@ local function Layout()
 end
 
 -- The quests' dimming (the rules', PR.PartyQuests: a quest every known player has in the same section is fine) and the
--- pointed quest (Holger's pick F, 9 Dec 2026): pointing at a quest lights it in every column, at full brightness, and
--- says on the Quests category's line, for every player, where they are with it: "Turned in 4 min ago", "Ready to turn
--- in", "Open", "Not on it", or why their list isn't known ("Offline for 12 min", "Checking...")
+-- pointed quest (Holger's pick F, 9 Dec 2026): pointing at a quest lights it in every column, at full brightness (each
+-- player's stage written on the Quests line went, Holger, 10 Dec 2026: "the text that appears on hover over a quest
+-- is weird")
 local function QuestAlphas()
     local pointed = f.pointed
     for i = 1, nCols do
@@ -1186,38 +1212,11 @@ local function QuestAlphas()
         end
     end
 end
-local function StageOf(col, id)
-    if col.stateText then return col.stateText, STATE_GREY end
-    local row = PR.Row(col.guid, "questList")
-    if not (type(row) == "table" and row.known) then
-        return row and PR.NOT_GIVEN or (PR.ROW_STATUS[PR.RowStatus(col.guid, "questList")] or "Unknown"), STATE_GREY
-    end
-    local e = col.byQuest[id]
-    if not e or e.sec == "noton" then return NOT_ON, WHITE end
-    if e.sec == "turnedIn" then return "Turned in " .. PR.QuestAgo(e.at), GOLD end
-    if e.sec == "ready" then return "Ready to turn in", PR.GRADE_TEXT.good end
-    return "Open", WHITE
-end
-local function Stages()
-    local pointed = f.pointed
-    local line = BAND.quests.line
-    Fade(line, "quests line", pointed and 0 or 1)
-    for i = 1, nCols do
-        local col = columns[i]
-        local k = Key(col, "stage")
-        if pointed then
-            local text, c = StageOf(col, pointed)
-            Say(col.stage, k, text, "snap", c)
-        end
-        Fade(col.stage, k, pointed and 1 or 0)
-    end
-end
 -- The pointer on a quest line (id), or off it (nil)
 Point = function(id)
     if f.pointed == id then return end
     f.pointed = id
     QuestAlphas()
-    Stages()
 end
 
 ---------------------------------------------------------------------------
@@ -1240,9 +1239,11 @@ local function Players()
     return order
 end
 
+-- What a column shows changes with: the player's cache, their offline minutes, and their recent turn-ins (one leaves
+-- Recently turned in 24 hours after it, with nothing else changing)
 local function ColumnStamp(guid)
     local _, minutes = PR.OfflineText(guid)
-    return PR.PlayerStamp(guid) * 1000 + (minutes or 0)
+    return (PR.PlayerStamp(guid) * 1000 + (minutes or 0)) * 8 + PR.RecentTurnIns(PR.Row(guid, "questList"))
 end
 f.redraws, f.columnDraws = 0, 0
 local panel = {}
@@ -1268,7 +1269,6 @@ end
 local function ReleaseColumn(col)
     for _, c in ipairs(col.head) do c:Hide() end
     col.hd.frame:Hide()
-    col.stage:SetAlpha(0)                          -- snap: a released column says no stage
     col.rowH = nil
     for _, c in ipairs({ col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.doll }) do
         c:Hide()
@@ -1342,10 +1342,14 @@ local function Redraw(force)
     end
     -- the party's quests first: a column's Not on list follows the others' quest logs
     party = PR.PartyQuests(guids)
+    -- whether the Not on row shows: every column draws its "-" again when that changes
+    local notOn = NotOnShown(guids)
+    local flip = notOn ~= f.notOnShown
+    f.notOnShown = notOn
     for i, col in ipairs(columns) do
         local guid = guids[i]
         local s = ColumnStamp(guid)
-        if force or col.guid ~= guid or col.stamp ~= s
+        if force or flip or col.guid ~= guid or col.stamp ~= s
            or (col.content and col.notOnStamp ~= NotOnStamp(guid)) then
             Snapshot(col, guid)
             DrawColumn(col, now)
@@ -1367,7 +1371,6 @@ local function Redraw(force)
         -- the pointed quest's line may have gone: the pointer is on nothing then
         if f.pointed and not (party.quests[f.pointed]) then f.pointed = nil end
         QuestAlphas()
-        Stages()
         f.redraws = f.redraws + 1
     end
 end

@@ -158,6 +158,7 @@ local function CheckFrame(name, frame, report)
     report = report or Report
     local texts, bars, atlases, frames = {}, {}, {}, {}
     local textFaults, cut, barFaults, colourFaults, atlasFaults, overlaps = {}, {}, {}, {}, {}, {}
+    local shapeFaults = {}
     local canCut = false
     local names = Tests.GameNames()     -- a quest's title as the game gave it keeps its "...": "[25] What Comes Around..."
     Walk(frame, function(f)
@@ -193,6 +194,18 @@ local function CheckFrame(name, frame, report)
         if text and text ~= "" and not Secret(v) then
             local fault = Tests.BarFault(text, lo, hi, v, b.tailPart)
             if fault then barFaults[#barFaults + 1] = fault end
+        end
+        -- every bar the same shape, full, part, empty ("0 left", "Broken") or with a tail: its height AllSet's BAR_H,
+        -- the empty layer over the whole bar, the fill and the tail its whole height (Tests.BarShapeFault)
+        local br = Rect(b)
+        if br then
+            local s = b.GetEffectiveScale and b:GetEffectiveScale() or 1
+            local fillTex = b.GetStatusBarTexture and b:GetStatusBarTexture()
+            local shape = Tests.BarShapeFault(text, br, Windows.BAR_H and Windows.BAR_H * s, {
+                { name = "empty layer", rect = Visible(b.empty) and Rect(b.empty) or nil, whole = true },
+                { name = "fill", rect = (v or 0) > (lo or 0) and Visible(fillTex) and Rect(fillTex) or nil },
+                { name = "tail", rect = Visible(b.tail) and Rect(b.tail) or nil } })
+            if shape then shapeFaults[#shapeFaults + 1] = shape end
         end
         -- an empty supply bar's ("0 left") track stands out from the black behind it (Holger's screenshot, 9 Dec 2026: a rogue's "0 left"
         -- on a gun metal shade too dark to see read as a missing bar)
@@ -278,6 +291,8 @@ local function CheckFrame(name, frame, report)
             or ("%s: %s"):format(name, List(barFaults)))
         report(#colourFaults == 0, #colourFaults == 0 and ("%s: every bar in its grade's colour"):format(name)
             or ("%s: %s"):format(name, List(colourFaults)))
+        report(#shapeFaults == 0, #shapeFaults == 0 and ("%s: every bar the same shape, empty ones too"):format(name)
+            or ("%s: %s"):format(name, List(shapeFaults)))
     end
     report(#overlaps == 0, #overlaps == 0 and ("%s: nothing overlaps"):format(name)
         or ("%s: overlapping, %s"):format(name, List(overlaps)))
@@ -289,6 +304,25 @@ local function CheckFrame(name, frame, report)
     if r and screen then
         report(Inside(r, screen, 1), ("%s: %s the screen"):format(name, Inside(r, screen, 1) and "inside" or "not inside"))
     end
+end
+
+-- How often each of the words a quest's stage was said in (until 10 Dec 2026) shows under a frame: { [word] = n },
+-- "Turned in" for any "Turned in 4 min ago"; what the pointed quest's step compares before and after it points
+Tests.STAGE_WORDS = { "Ready to turn in", "Open", "Not on it", "Turned in", "No AllSet", "Checking..." }
+function Tests.StageWords(frame)
+    local out = {}
+    for _, w in ipairs(Tests.STAGE_WORDS) do out[w] = 0 end
+    Walk(frame, function() end, function(r)
+        if r.IsObjectType and r:IsObjectType("FontString") and r:GetAlpha() > 0 then
+            local t = r:GetText()
+            if t and not Secret(t) then
+                t = Plain(t)
+                if t:find("^Turned in ") then t = "Turned in" end
+                if out[t] then out[t] = out[t] + 1 end
+            end
+        end
+    end)
+    return out
 end
 
 -- The same checks on any frame, for the tests: { { ok = true or false, text = ... } }
@@ -1315,6 +1349,7 @@ Step({ name = "Party panel quest pointed",
         local q = FirstQuestLine(f)
         if not q then return Report(true, "Party panel quest pointed: no quest in the party, nothing to point at") end
         GameTooltip:Hide()
+        run.pointedWords = Tests.StageWords(f)
         q:GetScript("OnEnter")(q)
         run.pointed = { at = GetTime(), line = q, quest = q.quest }
         Queue({ name = "Party panel quest lit",
@@ -1323,25 +1358,33 @@ Step({ name = "Party panel quest pointed",
                 local id = run.pointed.quest
                 Report(not (GameTooltip:IsShown() and GameTooltip:GetOwner() == run.pointed.line),
                        "Party panel quest pointed: no tooltip on a quest line")
-                local unlit, said, players = 0, 0, 0
+                local unlit, offCentre = 0, {}
                 for _, col in ipairs(f.columns) do
                     if col.guid and col.hd.name:IsShown() then
-                        players = players + 1
                         for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                             for _, l in ipairs(col.lines[sec]) do
                                 if l.quest == id and l:IsVisible() and not l.pointLight:IsShown() then
                                     unlit = unlit + 1
+                                elseif l.quest == id and l:IsVisible() then
+                                    -- the name in the middle of its light (Holger, 10 Dec 2026: "too high")
+                                    local fault = Tests.LightFault(Rect(l.pointLight), Rect(l.text))
+                                    if fault then offCentre[#offCentre + 1] = fault end
                                 end
                             end
                         end
-                        if col.stage:IsVisible() and col.stage:GetAlpha() > 0.99 and (col.stage:GetText() or "") ~= ""
-                        then said = said + 1 end
                     end
                 end
                 Report(unlit == 0, unlit == 0 and "Party panel quest pointed: the quest lit in every column"
                        or ("Party panel quest pointed: %d of its lines not lit"):format(unlit))
-                Report(said == players, ("Party panel quest pointed: %d of %d players' stages on the Quests line")
-                       :format(said, players))
+                Report(#offCentre == 0, #offCentre == 0 and "Party panel quest pointed: each name in the middle of its light"
+                       or ("Party panel quest pointed: %s"):format(List(offCentre)))
+                -- pointing writes nothing (Holger, 10 Dec 2026: each player's stage on the Quests line went)
+                local now, said = Tests.StageWords(f), {}
+                for _, w in ipairs(Tests.STAGE_WORDS) do
+                    if now[w] > run.pointedWords[w] then said[#said + 1] = ("\"%s\""):format(w) end
+                end
+                Report(#said == 0, #said == 0 and "Party panel quest pointed: no text written"
+                       or ("Party panel quest pointed: written on pointing, %s"):format(List(said)))
                 CheckFrame("Party panel quest pointed", f)
                 Screen("Party panel, a quest pointed", f)
                 q:GetScript("OnLeave")(q)

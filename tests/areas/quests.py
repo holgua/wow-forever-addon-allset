@@ -171,6 +171,26 @@ check(kept == [22, 116, 9, 38, 12], "quests: the last 5 turn-ins kept, the lates
 w.run(3)
 check(gc.PR.OwnRow("questList").value.count(",t") == 5, "quests: the list sends the 5")
 
+# Recently turned in is the last 24 hours (Holger, 10 Dec 2026: "a quest that has been turned in more than 24h ago, is
+# not recently turned in anymore"): PR.QuestRecent by the realm's clock; the leader's clock 24 h less 150 s later, the
+# three turn-ins of the last 2 min still recent, the two before them gone from the tooltip; all five still sent
+now_ = g.GetServerTime()
+check(P.QuestRecent(now_ - 24 * 3600 + 1) and not P.QuestRecent(now_ - 24 * 3600) and not P.QuestRecent(None),
+      "quests: recent is less than 24 hours ago by the realm's clock")
+w.run(3)
+g.EPOCH = g.EPOCH + 24 * 3600 - 150
+lines = tip(w, LEAD)
+recent_ = lines[lines.index("Recently turned in") + 1:lines.index("Ready to turn in") - 1]
+check(len(recent_) == 3 and all("23 h 5" in l_ for l_ in recent_)
+      and P.RecentTurnIns(P.Row(w.guid(C), "questList")) == 3,
+      "quests: turn-ins older than 24 hours leave Recently turned in, the last 3 stay with their times: %r" % recent_)
+g.EPOCH = g.EPOCH + 3600
+lines = tip(w, LEAD)
+check(lines[lines.index("Recently turned in") + 1] == "None" and gc.PR.OwnRow("questList").value.count(",t") == 5,
+      "quests: none within 24 hours says None; the row still sends the 5: %r" % lines[:5])
+g.EPOCH = g.EPOCH - 24 * 3600 + 150 - 3600
+g.GameTooltip.Hide(g.GameTooltip)
+
 # A saved list that isn't what AllSet wrote is checked like any setting
 cs = w.clients[C]
 cs.execute("""AllSetDB = { format = 1, memory = { turnedIn = { ["Player-1"] = { { id = 5, at = 10, level = "x" },

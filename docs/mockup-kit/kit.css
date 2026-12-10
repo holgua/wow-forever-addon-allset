@@ -132,12 +132,14 @@
 .wow-row[data-tip] { cursor: default; }
 
 /* ---- A bar (PR.BAR_H 14): black track, flat fill in a grade's colour, white number centred; the fill glides ---- */
-.wow-bar { position: relative; height: calc(var(--u) * 14); background: rgba(0,0,0,.9); border: calc(var(--u) * .8) solid #000;
+/* the rim is drawn under the fill (an inset shadow): the fill, the tail and an empty bar's shade run edge to edge over
+   it, 14 high, as in the game (Holger, 10 Dec 2026: every bar one shape, "0 left" and "Broken" too) */
+.wow-bar { position: relative; height: calc(var(--u) * 14); background: rgba(0,0,0,.9); box-shadow: inset 0 0 0 calc(var(--u) * 1) #000;
   font-size: calc(var(--u) * 10 * var(--wow-font-scale)); overflow: hidden; }
 .wow-bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--grade-bar-none);
   transition: width .45s cubic-bezier(.45,0,.55,1), background-color .45s; }
-.wow-bar.empty { background: color-mix(in srgb, var(--fill, var(--grade-bar-none)) 45%, #000); }  /* a bar at 0: its colour at 45% */
-.wow-bar > span { position: relative; display: block; text-align: center; line-height: calc(var(--u) * 12.4); color: #fff; white-space: nowrap; }
+.wow-bar.empty { background: color-mix(in srgb, var(--fill, var(--grade-bar-none)) 45%, #000); box-shadow: none; }  /* a bar at 0: its colour at 45%, edge to edge */
+.wow-bar > span { position: relative; display: block; text-align: center; line-height: calc(var(--u) * 14); color: #fff; white-space: nowrap; }
 .wow-bar.good > i { background: var(--grade-bar-good); } .wow-bar.warn > i { background: var(--grade-bar-warn); }
 .wow-bar.bad > i { background: var(--grade-bar-bad); }
 .wow-bar.good { --fill: var(--grade-bar-good); } .wow-bar.warn { --fill: var(--grade-bar-warn); } .wow-bar.bad { --fill: var(--grade-bar-bad); }

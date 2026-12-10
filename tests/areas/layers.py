@@ -37,7 +37,7 @@ DATA = {
     "Equipment.lua": {"Gear", "EQUIPMENT_SLOTS", "SlotName"},
     "AddOns.lua": {"ADDON_STATES", "AddOnStateInfo"},
     "Talents.lua": {"TALENT_LEVEL"},
-    "Quests.lua": {"QuestServerTime"},
+    "Quests.lua": {"QuestServerTime", "QuestRecent", "RecentTurnIns"},     # the realm's clock, and a turn-in's age by it
     "Bags.lua": {"BagTypeName"},          # the game's own name for a bag type, static
     # the minutes left on a decoded Hearthstone, by the realm's clock (like QuestServerTime), and its item ID
     "Hearthstone.lua": {"HearthstoneMinutesLeft", "HEARTHSTONE_ID"},

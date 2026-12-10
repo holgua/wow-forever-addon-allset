@@ -8,8 +8,8 @@ from harness import *  # noqa: F401,F403
 
 # Holger, 9 Dec 2026 (refine/group-panel/task.md): right-click on the minimap button opens it; one column per player,
 # at most 5; the header says a player's state once; "Highlight problems" (until the rework "Dim what's fine") on by
-# default; a turn-in moves the quest and lights it for 3 s; pointing at a quest lights it in every column and says
-# every player's stage for it on the Quests line (Holger's pick F; the quest line's tooltip went).
+# default; a turn-in moves the quest and lights it for 3 s; pointing at a quest lights it in every column (Holger's pick
+# F; the quest line's tooltip went; each player's stage on the Quests line went 10 Dec 2026).
 
 SNAP = """function()
     local f = AllSetPartyPanel
@@ -29,7 +29,7 @@ SNAP = """function()
                         quests = {}, glow = {}, alpha = {}, status = col.status.turnedIn.shown
                             and col.status.turnedIn.text:GetText() or nil, words = {},
                         otherNone = col.otherNone.shown and col.otherNone.text:GetText() or nil,
-                        stage = col.stage:GetText(), stageAlpha = rawget(col.stage, "alpha") or 1, lit = {} }
+                        stage = col.stage, lit = {} }
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                 local st = col.status[sec]
                 c.words[sec] = st.shown and st.text:GetText() or false
@@ -64,7 +64,7 @@ def snap(w, viewer):
                         words={k: (v or None) for k, v in c.words.items()},
                         quests={s: list(c.quests[s].values()) for s in ("turnedIn", "ready", "open", "noton")},
                         glow=list(c.glow.values()), alpha=dict(c.alpha.items()), stage=c.stage,
-                        stageAlpha=c.stageAlpha, lit=list(c.lit.values())))
+                        lit=list(c.lit.values())))
     return res
 
 
@@ -306,7 +306,7 @@ check(P.Setting("dimFine") is True and snap(w, LEAD)[0]["alpha"][135] == 0.3, "d
 # neither a class reagent nor pet food; dimmed as fine; nothing for a player whose state the header says
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
-check(s[0]["words"] == {"turnedIn": "None", "ready": None, "open": None, "noton": "None"},
+check(s[0]["words"] == {"turnedIn": "None", "ready": None, "open": None, "noton": "-"},
       "empty: Arin's Recently turned in says None, his ready and open quests drawn: %r" % s[0]["words"])
 check(s[1]["words"] == {"turnedIn": "None", "ready": "None", "open": None, "noton": None} and not s[1]["quests"]["ready"],
       "empty: Borin, no quest ready to turn in: None there: %r" % s[1]["words"])
@@ -324,6 +324,15 @@ check(abs(g.rawget(nw_, "alpha") - 0.3) < 1e-6 and abs(g.rawget(bw_.otherNone, "
 dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
 check(g.rawget(nw_, "alpha") == 1 and g.rawget(bw_.otherNone, "alpha") == 1, "empty: dim off, at full")
 dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
+
+# Others' words start where its bar would (Holger, 10 Dec 2026: Cira's Rebirth seeds "Not yet", centred in the cell, sat
+# 12 right of the bars above it), as every cell with an icon before its bar; the others' words stay centred
+ccol_ = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == C)
+ny_ = [c_ for c_ in ccol_.otherList["items"].values() if c_.shown and g.rawget(c_, "text") and c_.text.shown]
+check(ny_ and all(c_.text.GetText(c_.text) == "Not yet" and g.rawget(c_.text, "justifyH") == "LEFT"
+                  and c_.text.point == "TOPLEFT" and c_.text.x == 0 for c_ in ny_),
+      "others: Cira's \"Not yet\" from the cell's left edge, where the bars start: %r"
+      % [(c_.text.GetText(c_.text), g.rawget(c_.text, "justifyH")) for c_ in ny_])
 
 # ---------------------------------------------------------------------------------------------------------------------
 # A turn-in: the quest moves to Turned in within 3 s, lit for 3 s; the leader's panel follows with nobody asking
@@ -356,6 +365,17 @@ k = [m for s_, m, _ in w.sent[start:] if is_kind(m, "K", "questList")]
 check(not k, "turn-in: the list came right after its F message, nobody asked for it", k)
 play(w, LEAD, 4.5)
 check(65 not in snap(w, LEAD)[2]["glow"], "turn-in: the light is gone after 3 s and the fade")
+# 24 hours on by the realm's clock, Cira's turn-in leaves her Recently turned in, with nothing else changing (Holger,
+# 10 Dec 2026: "not recently turned in anymore"); her Not on list is the same (the party still counts it as done)
+before_ = snap(w, LEAD)[2]["quests"]["noton"]
+g.EPOCH = g.EPOCH + 24 * 3600
+play(w, LEAD, 1)
+s = snap(w, LEAD)
+check(65 not in s[2]["quests"]["turnedIn"] and s[2]["words"]["turnedIn"] == "None" and s[2]["quests"]["noton"] == before_,
+      "turn-in: 24 hours on, out of Recently turned in, None there, Not on the same: %r" % s[2]["quests"])
+g.EPOCH = g.EPOCH - 24 * 3600
+play(w, LEAD, 1)
+check(65 in snap(w, LEAD)[2]["quests"]["turnedIn"], "turn-in: the clock back, recent again")
 
 # Not on (Holger's pick B, 9 Dec 2026): Borin lacks quest 153, which the leader and Cira have: it's in his Not on list,
 # in its difficulty's colour like every other quest (Holger, 9 Dec 2026: "not on quests shouldn't automatically be
@@ -364,8 +384,9 @@ s = snap(w, LEAD)
 check(s[1]["quests"]["noton"] == [153] and s[0]["quests"]["noton"] == [] and s[2]["quests"]["noton"] == [],
       "not on: Borin's Not on list has the quest the others are on, nobody else's has one: %r"
       % [c["quests"]["noton"] for c in s[:3]])
-check(s[0]["words"]["noton"] == "None" and s[1]["words"]["noton"] is None and s[3]["quests"]["noton"] == [],
-      "not on: None under it for the leader, nothing for a player without AllSet: %r" % [c["words"] for c in s[:2]])
+check(s[0]["words"]["noton"] == "-" and s[1]["words"]["noton"] is None and s[3]["quests"]["noton"] == [],
+      "not on: \"-\" under it for the leader (Holger, 10 Dec 2026: \"None\" before), nothing for a player without "
+      "AllSet: %r" % [c["words"] for c in s[:2]])
 pf = g.AllSetPartyPanel
 bcol = next(c for c in pf.columns.values() if c.guid == B)
 nl = next((q_ for q_ in bcol.lines["noton"].values() if q_.quest == 153), None)
@@ -374,8 +395,9 @@ check(nl is not None and nl.text.GetText(nl.text) == "[18] Red Leather Bandanas"
       and abs(g.rawget(nl, "alpha") - 1) < 1e-6,
       "not on: the line \"[18] Red Leather Bandanas\" in the quest's colour, at full (never fine)")
 
-# Pointing at a quest (Holger's pick F, 9 Dec 2026): it lights in every column, and the Quests line says every player's
-# stage for it; no tooltip; the pointer off, the stages fade out
+# Pointing at a quest (Holger's pick F, 9 Dec 2026): it lights in every column; no tooltip, and no text on the Quests
+# line (Holger, 10 Dec 2026: each player's stage written there went, "the text that appears on hover over a quest is
+# weird"); the light 2 above the line and on its foot, so the name sits in its middle (it sat high: 1 above, 1 below)
 line = None
 for q_ in pf.columns[1].lines["ready"].values():
     if q_.shown and q_.quest == 153:
@@ -384,23 +406,68 @@ check(line is not None, "point: the leader's ready quest 153 drawn")
 qband = next(b for b in pf.bands.values() if b.id == "quests")
 if line is not None:
     g.GameTooltip.Hide(g.GameTooltip)
+    texts_before = sorted(t for t in w.clients[LEAD].eval("""function()
+        local out = {}
+        for _, c in ipairs(AllSetPartyPanel.columns) do
+            for _, r in ipairs(c.frame and c.frame.children or {}) do
+                if r.kind == "FontString" and r.shown and (rawget(r, "alpha") or 1) > 0 and r.text then out[#out + 1] = r.text end
+            end
+        end
+        return out end""")().values())
     line.sc.OnEnter(line)
     play(w, LEAD, 1)
     s = snap(w, LEAD)
     check(not g.GameTooltip.IsShown(g.GameTooltip), "point: a quest line shows no tooltip")
     check(s[0]["lit"] == [153] and s[1]["lit"] == [153] and s[2]["lit"] == [153],
           "point: quest 153 lit in every column that shows it, Borin's Not on line too: %r" % [c["lit"] for c in s])
-    stages = [c["stage"] for c in s]
-    check(stages[0] == "Ready to turn in" and stages[1] == "Not on it" and stages[2] == "Ready to turn in"
-          and stages[3] == "No AllSet" and stages[4].startswith("Offline")
-          and all(abs(c["stageAlpha"] - 1) < 1e-6 for c in s),
-          "point: every player's stage on the Quests line: %r" % stages)
-    check(abs(g.rawget(qband.line, "alpha") - 0) < 1e-6, "point: the Quests category's line gives way")
+    texts_after = sorted(t for t in w.clients[LEAD].eval("""function()
+        local out = {}
+        for _, c in ipairs(AllSetPartyPanel.columns) do
+            for _, r in ipairs(c.frame and c.frame.children or {}) do
+                if r.kind == "FontString" and r.shown and (rawget(r, "alpha") or 1) > 0 and r.text then out[#out + 1] = r.text end
+            end
+        end
+        return out end""")().values())
+    check(all(c["stage"] is None for c in s) and texts_after == texts_before
+          and not any(t in ("Ready to turn in", "Not on it", "Open", "No AllSet") or t.startswith("Turned in ")
+                      for t in texts_after),
+          "point: no stage written anywhere, the columns' texts the same: %r" % sorted(set(texts_after) ^ set(texts_before)))
+    check(abs((g.rawget(qband.line, "alpha") or 1) - 1) < 1e-6, "point: the Quests category's line stays")
+    pl_ = line.pointLight
+    check(pl_.shown and pl_.point == "BOTTOMRIGHT" and pl_.x == 2 and pl_.y == 0,
+          "point: the light ends on the line's foot, 2 above its top (the name in its middle): %r"
+          % ((pl_.point, pl_.x, pl_.y),))
     line.sc.OnLeave(line)
     play(w, LEAD, 1)
     s = snap(w, LEAD)
-    check(all(not c["lit"] and c["stageAlpha"] == 0 for c in s) and abs(g.rawget(qband.line, "alpha") - 1) < 1e-6,
-          "point: the pointer off, no light and no stage, the line back")
+    check(all(not c["lit"] for c in s) and abs((g.rawget(qband.line, "alpha") or 1) - 1) < 1e-6,
+          "point: the pointer off, no light, the line as it was")
+
+# Not on only while a player misses a quest the party is on (Holger, 10 Dec 2026): Borin takes quest 153, nobody misses
+# one, and the row closes, its key and every column's "-" gone; he drops it again and the row comes back
+def noton_band():
+    b_ = next(b for b in pf.bands.values() if b.id == "noton")
+    a = g.rawget(b_.label, "alpha")
+    return b_.height, 1 if a is None else a
+
+
+gbq, clb = w.g(BORIN), w.clients[BORIN]
+gbq.QUESTS = clb.table_from([clb.table_from({"id": q_, "level": lv_, "ready": r_})
+                             for q_, lv_, r_ in ((135, 18, False), (153, 18, False), (103, 19, False), (9, 14, False))])
+w.fire(BORIN, "QUEST_ACCEPTED", 153)
+play(w, LEAD, 5)
+s = snap(w, LEAD)
+h_, a_ = noton_band()
+check(h_ == 0 and a_ == 0 and all(c["quests"]["noton"] == [] and c["words"]["noton"] is None for c in s),
+      "not on: nobody misses a quest, the row closes, no key and no \"-\": %r" % ((h_, a_, [c["words"] for c in s[:3]]),))
+gbq.QUESTS = clb.table_from([clb.table_from({"id": q_, "level": lv_, "ready": r_})
+                             for q_, lv_, r_ in ((135, 18, False), (103, 19, False), (9, 14, False))])
+w.fire(BORIN, "QUEST_REMOVED", 153)
+play(w, LEAD, 5)
+s = snap(w, LEAD)
+h_, a_ = noton_band()
+check(h_ > 0 and a_ == 1 and s[1]["quests"]["noton"] == [153] and s[0]["words"]["noton"] == "-",
+      "not on: Borin misses quest 153 again, the row is back with \"-\" for the others: %r" % ((h_, a_),))
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The watch: one W per 30 s naming every player shown; a change reaches the panel within 3 s, nobody asks
@@ -511,10 +578,12 @@ sw.run(5)
 sw.g(SOLO).PR.ShowPartyPanel(); play(sw, SOLO, 2)
 s = snap(sw, SOLO)
 check(len(s) == 1 and s[0]["name"] == SOLO and s[0]["content"], "solo: one column, yours: %r" % [c["name"] for c in s])
-check(s[0]["words"] == {"turnedIn": "None", "ready": "None", "open": "None", "noton": "None"}
-      and s[0]["otherNone"] == "None needed",
-      "solo: no quest at all (Holger's bug, 9 Dec 2026): None beside each of the three quest keys, None needed under "
-      "Others: %r %r" % (s[0]["words"], s[0]["otherNone"]))
+spf_ = sw.g(SOLO).AllSetPartyPanel
+snb_ = next(b for b in spf_.bands.values() if b.id == "noton")
+check(s[0]["words"] == {"turnedIn": "None", "ready": "None", "open": "None", "noton": None}
+      and s[0]["otherNone"] == "None needed" and snb_.height == 0 and sw.g(SOLO).rawget(snb_.label, "alpha") == 0,
+      "solo: no quest at all (Holger's bug, 9 Dec 2026): None beside each of the three quest keys, no Not on row "
+      "(Holger, 10 Dec 2026), None needed under Others: %r %r" % (s[0]["words"], s[0]["otherNone"]))
 
 # The minimap button: left-click your details panel, right-click the party panel; its tooltip says so
 mb = sw.g(SOLO).PR.MinimapButton()

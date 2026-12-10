@@ -852,8 +852,8 @@ function EQUIP_TIP.Hammer(dur)
 end
 -- The Durability row's tooltip (Holger, 9 Dec 2026): "Durability" in grey; every item with durability, lowest first,
 -- "Feet  about 10%" in its grade's colour; what Durability is in grey; the scale, Repair, Worn, Fine, marked at the
--- value. The Fit row's: "Fit  27%" as the title line; Fill, Replace, Equip each with its slots (three a line) or "None"
--- in grey; what Fit is in grey.
+-- value. The Fit row's: "Fit  27%" as the title line; Fill, Replace, Equip each with its slots (three a line) or "All
+-- good" in green; what Fit is in grey.
 local durList = {}
 function EQUIP_TIP.Show(which, guid)
     local T = GameTooltip
@@ -896,8 +896,8 @@ function EQUIP_TIP.Show(which, guid)
             for i, text in ipairs(lines) do
                 T:AddDoubleLine(i == 1 and verb or " ", text, 1, 1, 1, vc[1], vc[2], vc[3])
             end
-        else
-            T:AddDoubleLine(verb, "None", 1, 1, 1, 0.6, 0.6, 0.6)
+        else       -- nothing to do there (Holger, 10 Dec 2026: "All good" in place of "None")
+            T:AddDoubleLine(verb, "All good", 1, 1, 1, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
         end
     end
     T:AddLine(" ")
@@ -1199,10 +1199,11 @@ local function WeaponTooltip(guid)
     end
     if #missing > 0 then T:AddDoubleLine("Training cost", PR.Money(cost), 1, 1, 1, 1, 1, 1) end
 end
--- The Quest log bar's tooltip (Holger, 7 Dec 2026): Recently turned in (the last PR.RECENT_TURN_INS, the latest first,
--- each with how long ago), Ready to turn in, Open (each by quest level, lowest first, then by title), an empty line
--- between them; "None" under an empty group. Each quest "[18] The Defias Brotherhood" in its difficulty colour for this
--- player's level, the title in this client's language (Game.lua), "Quest 176" while the game loads it.
+-- The Quest log bar's tooltip (Holger, 7 Dec 2026): Recently turned in (the last PR.RECENT_TURN_INS within 24 hours,
+-- PR.QuestRecent, the latest first, each with how long ago), Ready to turn in, Open (each by quest level, lowest
+-- first, then by title), an empty line between them; "None" under an empty group. Each quest "[18] The Defias
+-- Brotherhood" in its difficulty colour for this player's level, the title in this client's language (Game.lua),
+-- "Quest 176" while the game loads it.
 local QUEST_COLOR = { trivial = { 0.5, 0.5, 0.5 }, standard = { 0.25, 0.75, 0.25 }, difficult = { 1, 1, 0 },
                       verydifficult = { 1, 0.5, 0.25 }, impossible = { 1, 0.1, 0.1 } }
 local function QuestAgo(at)
@@ -1211,7 +1212,7 @@ local function QuestAgo(at)
     if m < 60 then return m .. " min ago" end
     return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
 end
-PR.QUEST_COLOR, PR.QuestAgo = QUEST_COLOR, QuestAgo      -- the party panel's quest lines and their tooltip too
+PR.QUEST_COLOR = QUEST_COLOR      -- the party panel's quest lines too
 local function QuestsByLevel(a, b)
     if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
     return a.title < b.title
@@ -1229,9 +1230,13 @@ local function QuestTooltip(T, guid, list)
         T:AddLine(head, color[1], color[2], color[3])
         if #quests == 0 then T:AddLine("None", GREY, GREY, GREY); return end
         local out = {}
-        for i, q in ipairs(quests) do
-            out[i] = { id = q.id, level = q.level, at = q.at, title = titles and titles[q.id] or ("Quest " .. q.id) }
+        for _, q in ipairs(quests) do
+            if not q.at or PR.QuestRecent(q.at) then          -- a turn-in older than 24 hours isn't recent
+                out[#out + 1] = { id = q.id, level = q.level, at = q.at,
+                                  title = titles and titles[q.id] or ("Quest " .. q.id) }
+            end
         end
+        if #out == 0 then T:AddLine("None", GREY, GREY, GREY); return end
         if sorted then table.sort(out, QuestsByLevel) end
         for _, q in ipairs(out) do Line(q, q.at and QuestAgo(q.at)) end
     end
