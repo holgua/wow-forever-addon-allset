@@ -11,3 +11,10 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Presentation website: AllSet needs its own site presenting the add-on (potentially hosted on GitHub Pages).
 - [ ] Proper switching between the details panel and the party (group) panel: today left-click on the minimap button opens your own details panel and right-click opens the party panel.
 - [ ] AllSet-Tests can simulate a group of players: `/allset-tests` should be able to run with simulated group members (as the tests do with `World`), so the self test and its screenshots no longer need real players in the party.
+- [ ] Find out why vertical alignment is such a challenge.
+- [ ] Find a better solution for "highlight problems".
+- [ ] Party panel: potentially make sections collapsible, and potentially add more filtering options.
+- [ ] Make the header one big hover area with one overlay containing all information (instead of many different ones).
+- [ ] Party panel: potentially replace the avatar picture on the top left with the class icon.
+- [ ] Party panel: reformat of/of values from "2 / 2" to "2/2".
+- [ ] Party panel: drop the "|" between the values.
