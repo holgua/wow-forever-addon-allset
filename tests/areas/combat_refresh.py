@@ -44,3 +44,113 @@ def scenario(secret, panel):
 for secret_ in (True, "names"):
     for panel_ in ("details", "party"):
         scenario(secret_, panel_)
+
+
+# ---------------------------------------------------------------------------
+# The whole party in an encounter: messages blocked (lockdown), values secret, everybody in combat. After it the open
+# party panel shows what the others change, within seconds (Holger, 10 Dec 2026: "stays open but frozen")
+# ---------------------------------------------------------------------------
+pq = details_party()
+wq = World(pq)
+for n_ in wq.clients:
+    wq.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wq.check(LEAD); wq.settle(); wq.run(70)
+gq = wq.g(LEAD)
+BQ = "Borin Stonehand"
+bq = wq.guid(BQ)
+gq.PR.ShowPartyPanel(); play(wq, LEAD, 6)
+DUR = """function(guid)
+    for _, col in pairs(AllSetPartyPanel.columns) do
+        if col.guid == guid then return col.rows.Durability and col.rows.Durability.text end
+    end
+end"""
+
+
+def dur():
+    return wq.clients[LEAD].eval(DUR)(bq)
+
+
+def chest(cur):
+    wq.g(BQ).DURABILITY[5] = wq.clients[BQ].table_from([cur, 100])
+    wq.fire(BQ, "UPDATE_INVENTORY_DURABILITY")
+
+
+chest(60); play(wq, LEAD, 10)
+before_q = dur()
+for n_ in wq.clients:
+    wq.g(n_).COMBAT = True; wq.g(n_).LOCKDOWN = True
+    wq.fire(n_, "PLAYER_REGEN_DISABLED")
+wq.g(LEAD).SECRET_UNITS = True
+chest(40); play(wq, LEAD, 120)
+for n_ in wq.clients:
+    wq.g(n_).COMBAT = False; wq.g(n_).LOCKDOWN = False
+    wq.fire(n_, "PLAYER_REGEN_ENABLED")
+wq.g(LEAD).SECRET_UNITS = None
+play(wq, LEAD, 40)
+mid_q = dur()
+chest(20); play(wq, LEAD, 40)
+after_q = dur()
+print("DUR", before_q, mid_q, after_q)
+check(mid_q != before_q and after_q != mid_q, "party after an encounter: %r -> %r -> %r" % (before_q, mid_q, after_q))
+
+
+# ---------------------------------------------------------------------------
+# Rows announced in a fight that never arrived: the asks run out (RowSync.lua: 6 tries, then given up) and the row would
+# stay as it was until the player's next change. After the fight everything open is asked for again.
+# ---------------------------------------------------------------------------
+BAGS = """function(guid)
+    for _, col in pairs(AllSetPartyPanel.columns) do
+        if col.guid == guid then return col.rows.Bags and col.rows.Bags.text end
+    end
+end"""
+wq.clients[BQ].execute("""
+local send = PR.GameAPI.SendAddonMessage
+SWALLOW_ROWS = false
+PR.GameAPI.SendAddonMessage = function(p, m, ch, t)
+    if SWALLOW_ROWS and m:sub(1, 1) == "I" then return Enum.SendAddonMessageResult.Success end
+    return send(p, m, ch, t)
+end""")
+bags0 = wq.clients[LEAD].eval(BAGS)(bq)
+wq.clients[BQ].execute("SWALLOW_ROWS = true")
+wq.g(BQ).BAGS[0].free = wq.g(BQ).BAGS[0].free - 5
+wq.fire(BQ, "BAG_UPDATE_DELAYED")
+play(wq, LEAD, 120)
+check(wq.clients[LEAD].eval(BAGS)(bq) == bags0, "rows lost in the fight: Borin's bags are as they were: %r" % bags0)
+wq.clients[BQ].execute("SWALLOW_ROWS = false")
+for n_ in wq.clients:
+    wq.g(n_).COMBAT = False
+    wq.fire(n_, "PLAYER_REGEN_ENABLED")
+play(wq, LEAD, 20)
+bags1 = wq.clients[LEAD].eval(BAGS)(bq)
+check(bags1 != bags0, "after the fight the party panel asks again and shows Borin's bags: %r -> %r" % (bags0, bags1))
+
+
+# ---------------------------------------------------------------------------
+# Every value the game gives about the others secret at once, in a fight: no error in either panel's tick, and the
+# panels draw the new state when the values are readable again
+# ---------------------------------------------------------------------------
+SECRETS = """
+local api = PR.GameAPI
+HIDE_SAVED = HIDE_SAVED or {}
+for _, name in ipairs({ "UnitClass", "UnitLevel", "UnitGroupRolesAssigned", "UnitIsConnected", "UnitIsGhost", "UnitIsDead",
+                        "UnitIsAFK", "UnitIsDND", "UnitIsVisible", "UnitHealthMax", "UnitPowerMax", "UnitFactionGroup",
+                        "GetUnitName", "UnitName" }) do
+    if api[name] then
+        HIDE_SAVED[name] = HIDE_SAVED[name] or api[name]
+        api[name] = function(u, ...) if u ~= "player" then return SECRET, SECRET end return HIDE_SAVED[name](u, ...) end
+    end
+end
+api.C_Map = nil
+"""
+UNSECRET = """for name, fn in pairs(HIDE_SAVED) do PR.GameAPI[name] = fn end"""
+gq.COMBAT = True
+wq.clients[LEAD].execute(SECRETS)
+wq.members[1]["level"] = 25; wq.sync_roster(frames=False)
+play(wq, LEAD, 30)
+check(gq.AllSetPartyPanel.shown, "everything secret: the party panel is open")
+gq.COMBAT = False
+wq.clients[LEAD].execute(UNSECRET)
+wq.fire(LEAD, "PLAYER_REGEN_ENABLED")
+play(wq, LEAD, 5)
+lv = wq.clients[LEAD].eval("function(guid) for _, c in pairs(AllSetPartyPanel.columns) do if c.guid == guid then return c.hd.Drawn().level end end end")(bq)
+check(str(lv).endswith("25"), "everything secret, then readable: the party panel shows the new level: %r" % lv)
