@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "273-alpha", {
+        { "A quest you turn in is no longer also listed as ready to turn in.", "The party panel's Quests section showed it under Recently turned in and Ready to turn in at once." },
+    } },
     { "272-alpha", {
         { "", "The party panel shows only quests your whole party could take: the filter on the Quests line hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides." },
         { "", "Every quest in the party panel is in the game's difficulty colour, turned in too." },

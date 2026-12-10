@@ -1,7 +1,8 @@
-# AllSet 272-alpha
+# AllSet 273-alpha
 
 ## Every change since 229
 
+- **A quest you turn in is no longer also listed as ready to turn in.** The party panel's Quests section showed it under Recently turned in and Ready to turn in at once.
 - The party panel shows only quests your whole party could take: the filter on the Quests line hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides.
 - Every quest in the party panel is in the game's difficulty colour, turned in too.
 - **Every bar one shape.** "0 left" and "Broken" bars are as tall as every other bar, edge to edge, with no black frame.
