@@ -8,8 +8,8 @@
 -- last is applied: a late copy of an older one is dropped.
 --
 -- What it keeps for itself, per player and item (PR.SyncRecord): the fingerprint asked for (askedFp, askedAt), how
--- often (tries for this fingerprint, asks in all), when the wait for it began (askStartFp, askStartAt: the debug
--- panel's response time) and when another player's ask or the row's parts counted as asked (coveredAt). Parts
+-- often (tries for this fingerprint, asks in all), when the wait for it began (askStartFp, askStartAt: the sync
+-- report's response time) and when another player's ask or the row's parts counted as asked (coveredAt). Parts
 -- arriving are Comm.lua's (PR.PartsArriving).
 local _, ns = ...
 local PR = ns.PR
@@ -19,7 +19,7 @@ local ASK_LATER = 1.5       -- the asks of a client that didn't send the query: 
 local ASK_SPREAD = 1
 local ASK_AGAIN = 8         -- a row asked for that isn't here 8 s later is asked for again (the ask or a part got lost),
 local ASK_TRIES = 6         -- up to 6 times per fingerprint
-PR.ASK_TRIES = ASK_TRIES    -- the debug panel: a row asked for this often that isn't here is given up
+PR.ASK_TRIES = ASK_TRIES    -- the tests: a row asked for this often that isn't here is given up
 
 local wanted = {}           -- [item] = { [guid] = true }: rows to ask for in the next batch
 local askQueued = false
@@ -36,7 +36,7 @@ local function Record(guid, item)
     return r
 end
 
--- What this client keeps about asking for one player's row, or nil when it never asked (the debug panel, the tests)
+-- What this client keeps about asking for one player's row, or nil when it never asked (the sync report, the tests)
 function PR.SyncRecord(guid, item)
     return records[guid] and records[guid][item]
 end
@@ -188,15 +188,18 @@ function PR.WantsRow(guid, item, fp)
     return true
 end
 
--- Ask for every row this player announced that we don't hold yet, once per fingerprint (asked again if it doesn't come)
+-- Ask for a row this player announced that we don't hold yet, once per fingerprint (asked again if it doesn't come)
+local function AskIfMissing(guid, item)
+    local e, r = PR.Peek(guid, item), PR.SyncRecord(guid, item)
+    local fp = e and e.heard
+    if fp and e.fp ~= fp and not (r and r.askedFp == fp) then Ask(guid, item, fp) end
+end
+
+-- Ask for every row this player announced that we don't hold yet, but the inline and onDemand ones
 function PR.AskMissing(guid)
     if not (PR.HasPlayer(guid) and PR.hasChecked) or guid == PR.myGUID then return end
     for _, item in ipairs(PR.ITEMS) do
-        local e, r = PR.Peek(guid, item.name), PR.SyncRecord(guid, item.name)
-        local fp = e and e.heard
-        if fp and not item.inline and not item.onDemand and e.fp ~= fp and not (r and r.askedFp == fp) then
-            Ask(guid, item.name, fp)
-        end
+        if not item.inline and not item.onDemand then AskIfMissing(guid, item.name) end
     end
 end
 
@@ -204,9 +207,7 @@ end
 -- tooltips, Holger, 3 Dec 2026), once per fingerprint, asked again like any row if it doesn't come
 function PR.AskOnDemand(guid, item)
     if not (PR.HasPlayer(guid) and PR.hasChecked) or guid == PR.myGUID then return end
-    local e, r = PR.Peek(guid, item), PR.SyncRecord(guid, item)
-    local fp = e and e.heard
-    if fp and e.fp ~= fp and not (r and r.askedFp == fp) then Ask(guid, item, fp) end
+    AskIfMissing(guid, item)
 end
 
 -- A new check may ask again for rows that never arrived
@@ -277,24 +278,23 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
     local arrived, pushed = false, nil
     for _, item in ipairs(PR.ITEMS) do
         local fp = fps[item.name]
+        local was = PR.Peek(guid, item.name)
+        local changed = fp and was and was.heard and was.heard ~= fp
         -- A hello or F message that changes a fingerprint we heard before is followed by that row, unasked (Comm.lua;
         -- an onDemand one only if our watch asked for it): no ask for it, only if it doesn't come (ASK_AGAIN)
-        local before = announce and fp and not item.inline and PR.Peek(guid, item.name)
-        if before and before.heard and before.heard ~= fp
-           and (not item.onDemand or PR.WatchingRow(guid, item.name)) then
+        if changed and announce and not item.inline and (not item.onDemand or PR.WatchingRow(guid, item.name)) then
             pushed = pushed or {}
             pushed[item.name] = fp
         end
         -- The fingerprint announced before this one: its rows still passing by are older, not worth keeping
-        local was = PR.Peek(guid, item.name)
-        if fp and was and was.heard and was.heard ~= fp then
+        if changed then
             local r = Record(guid, item.name)
             r.older = r.older or {}
             table.insert(r.older, 1, was.heard)
             r.older[5] = nil
         end
         -- An F message names only the items that changed (protocol 3): the others stay as they were
-        if fp or (PR.Peek(guid, item.name) and not partial) then
+        if fp or (was and not partial) then
             PR.SetHeard(guid, item.name, fp)
             -- A hello: the player may have missed our ask (a loading screen), ask again; not for a row on its way
             -- (pushed after an F message, or asked for by someone else, in the last ASK_AGAIN seconds)

@@ -31,17 +31,17 @@ end
 ---------------------------------------------------------------------------
 local BUCKETS = 60
 local bucketAt, sentN, recvN, sentB, recvB, rowsSent, rowsRecv, rowBytes = {}, {}, {}, {}, {}, {}, {}, {}
-for i = 1, BUCKETS do
-    bucketAt[i], sentN[i], recvN[i], sentB[i], recvB[i], rowsSent[i], rowsRecv[i], rowBytes[i] = -1, 0, 0, 0, 0, 0, 0, 0
+-- Bucket i emptied for second s (-1: none yet)
+local function Reset(i, s)
+    bucketAt[i], sentN[i], recvN[i], sentB[i], recvB[i], rowsSent[i], rowsRecv[i], rowBytes[i] = s, 0, 0, 0, 0, 0, 0, 0
 end
+for i = 1, BUCKETS do Reset(i, -1) end
 local netStart = GetTime()
 
 local function Bucket()
     local s = math.floor(GetTime())
     local i = s % BUCKETS + 1
-    if bucketAt[i] ~= s then
-        bucketAt[i], sentN[i], recvN[i], sentB[i], recvB[i], rowsSent[i], rowsRecv[i], rowBytes[i] = s, 0, 0, 0, 0, 0, 0, 0
-    end
+    if bucketAt[i] ~= s then Reset(i, s) end
     return i
 end
 
@@ -71,7 +71,7 @@ local function Note(stat, seconds, guid, item)
     end
 end
 
--- A row this client asked for is whole: seconds since it was first asked for (Cache.lua)
+-- A row this client asked for is whole: seconds since it was first asked for (RowSync.lua)
 function PR.NoteRowTime(guid, item, seconds) Note(PR.net.row, seconds, guid, item) end
 
 -- The last minute (or the time since the add-on loaded, if shorter): { seconds, sent, received, sentBytes,
@@ -93,7 +93,7 @@ function PR.NetLoad(t)
 end
 
 -- The last minute second by second, oldest first, now last: messages sent into up and received into down (lists
--- of BUCKETS numbers, 0 for a second with none or before the add-on loaded), for the debug panel's graph
+-- of BUCKETS numbers, 0 for a second with none or before the add-on loaded), for the sync report
 function PR.NetSeconds(up, down)
     local now = math.floor(GetTime())
     for k = 1, BUCKETS do
@@ -122,7 +122,6 @@ local MAX_AGE = 60
 local ALLOWANCE, REGEN = 10, 1
 local allowance, allowanceAt = ALLOWANCE, nil
 
-local Enqueue
 local function MyGUID() return PR.GameAPI.UnitGUID("player") or "" end
 local function MyId() return PR.ShortId(MyGUID()) end
 local function KeyOf(name) local item = PR.ITEM_BY_NAME[name]; return item and item.key or name end
@@ -189,7 +188,7 @@ end
 -- unless a group member's window shows it (the watch, Watch.lua). Only while another AllSet is in the group. A client
 -- that hears a fingerprint change from one it heard before asks for none of them (RowSync.lua), only for one that
 -- doesn't come within ASK_AGAIN seconds.
-local PushRow
+local SendRow
 -- Whether another AllSet is in the group (moved from Core.lua, review F2)
 local function OtherAllSet()
     for guid in PR.EachPlayer() do
@@ -210,7 +209,14 @@ local function PushList(list)
     return out
 end
 
-local function Pump()
+-- Take the first message off the queue, and look at the next one in wait seconds
+local Pump
+local function Skip(wait)
+    table.remove(queue, 1)
+    C_Timer.After(wait, Pump)
+end
+
+Pump = function()
     while queue[1] and not queue[1].announce and GetTime() - queue[1].at > MAX_AGE do
         table.remove(queue, 1)
         PR.net.dropped, PR.net.droppedAt = PR.net.dropped + 1, GetTime()
@@ -227,11 +233,7 @@ local function Pump()
     if item.announce and item.dirty then         -- a hello or F message is built as it leaves: the newest fingerprints
         item.dirty = nil
         local list = OwnList(item.announce == "F")
-        if #list == 0 then                       -- nothing changed since the last one went out
-            table.remove(queue, 1)
-            C_Timer.After(0, Pump)
-            return
-        end
+        if #list == 0 then return Skip(0) end    -- nothing changed since the last one went out
         -- The rows that changed since their fingerprint was last sent follow the message (an F message holds only
         -- those; a hello may carry some): read before WithFingerprints marks them sent. A message built before but
         -- not sent (refused, then rebuilt as a hello) keeps its rows.
@@ -251,20 +253,12 @@ local function Pump()
         -- Someone else asked for these rows meanwhile, or they started arriving: they come to the whole group
         local head = PR.Encode("K", { id = MyId(), item = KeyOf(item.ask), ids = "" })
         local ids = PR.StillToAsk(item.ask, item.msg:sub(#head + 1), item.at)
-        if not ids then
-            table.remove(queue, 1)
-            C_Timer.After(0, Pump)
-            return
-        end
+        if not ids then return Skip(0) end
         item.msg = head .. ids
     end
     local channel = item.channel
     if channel == PR.GROUP then channel = PR.GroupChannel() end
-    if not channel then                          -- no longer in a group: nobody to send it to
-        table.remove(queue, 1)
-        C_Timer.After(SEND_GAP, Pump)
-        return
-    end
+    if not channel then return Skip(SEND_GAP) end   -- no longer in a group: nobody to send it to
     local outcome = Outcome(PR.GameAPI.SendAddonMessage(PR.PREFIX, item.msg, channel, item.target))
     if outcome == "throttle" then PR.net.throttled, PR.net.throttledAt = PR.net.throttled + 1, now end
     if outcome == "retry" or outcome == "throttle" then
@@ -284,7 +278,7 @@ local function Pump()
         for i = #(item.rest or {}), 1, -1 do     -- fingerprints that didn't fit: right after it
             table.insert(queue, 1, { msg = item.rest[i], channel = PR.GROUP, at = item.at })
         end
-        for _, name in ipairs(item.push or {}) do PushRow(name) end   -- the rows that changed: after the fingerprints
+        for _, name in ipairs(item.push or {}) do SendRow(nil, name) end   -- the rows that changed: after the fingerprints
         local kind = item.msg:byte(1)
         local l = PR.net.largest[kind]
         if not l or bytes > l.bytes then
@@ -295,12 +289,16 @@ local function Pump()
     C_Timer.After(SEND_GAP, Pump)
 end
 
--- rowSize: on the last part of a row, the bytes of all its parts; query: on a query, its check's id
-Enqueue = function(msg, channel, target, ask, rowSize, query)
-    if not channel then return end
-    queue[#queue + 1] = { msg = msg, channel = channel, target = target, at = GetTime(), ask = ask, rowBytes = rowSize,
-                          query = query }
+-- A message at the end of the queue; sending starts if it had stopped
+local function Queue(entry)
+    queue[#queue + 1] = entry
     if not sending then sending = true; Pump() end
+end
+
+-- rowSize: on the last part of a row, the bytes of all its parts; query: on a query, its check's id
+local function Enqueue(msg, channel, target, ask, rowSize, query)
+    if not channel then return end
+    Queue({ msg = msg, channel = channel, target = target, at = GetTime(), ask = ask, rowBytes = rowSize, query = query })
 end
 
 function PR.Send(msg, channel, target, ask) Enqueue(msg, channel, target, ask) end
@@ -316,8 +314,7 @@ local function Announce(kind)
             return
         end
     end
-    queue[#queue + 1] = { msg = kind, channel = PR.GROUP, at = GetTime(), announce = kind, dirty = true }
-    if not sending then sending = true; Pump() end
+    Queue({ msg = kind, channel = PR.GROUP, at = GetTime(), announce = kind, dirty = true })
 end
 
 function PR.Allowance()
@@ -390,9 +387,8 @@ function PR.SendWatch(ids, keys)
         if queue[i].watch then table.remove(queue, i) end
     end
     if not PR.GroupChannel() then return end
-    queue[#queue + 1] = { msg = PR.Encode("W", { id = MyId(), ids = ids, items = keys }), channel = PR.GROUP,
-                          at = GetTime(), watch = true }
-    if not sending then sending = true; Pump() end
+    Queue({ msg = PR.Encode("W", { id = MyId(), ids = ids, items = keys }), channel = PR.GROUP, at = GetTime(),
+            watch = true })
 end
 
 -- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each. An ask for the same row
@@ -427,13 +423,9 @@ function PR.RowMessages(item, row)
         return PR.Encode("I", { id = MyId(), item = KeyOf(item), fp = row.fp, part = part .. "/" .. parts, value = "" })
     end
     local room = PR.MSG_MAX - #head(99, 99)
-    local chunks, value = {}, row.value
-    repeat
-        chunks[#chunks + 1] = value:sub(1, room)
-        value = value:sub(room + 1)
-    until value == ""
+    local parts = math.max(1, math.ceil(#row.value / room))     -- an empty value is one empty part
     local msgs = {}
-    for i, c in ipairs(chunks) do msgs[i] = head(i, #chunks) .. c end
+    for i = 1, parts do msgs[i] = head(i, parts) .. row.value:sub((i - 1) * room + 1, i * room) end
     return msgs
 end
 
@@ -442,7 +434,6 @@ local lastRowSent = {}     -- ["<item>|<fp>"] = time: a row goes to the group at
 -- the bag window, watched, would ask for every loot): one asked for sooner goes out when the time is over, as it is then
 local ON_DEMAND_EVERY = 6
 local onDemandAt = {}
-local SendRow
 SendRow = function(askerGUID, item)
     local def = PR.ITEM_BY_NAME[item]
     if (askerGUID and not PR.UnitForGUID(askerGUID)) or not def then return end
@@ -465,8 +456,6 @@ SendRow = function(askerGUID, item)
     end
 end
 
-PushRow = function(item) SendRow(nil, item) end
-
 -- ["<guid>|<item>|<fp>"] = { parts = { [i] = text }, total, at, firstAt }: one per fingerprint, so that parts of an older and a
 -- newer value arriving mixed up (the row changed while it was on its way) both complete instead of undoing each other.
 -- A row that stops arriving (a part lost) is forgotten after INCOMING_MAX seconds; an ask sent again brings it whole.
@@ -479,31 +468,34 @@ local function Expire(key, r)
     end)
 end
 
--- Rows half received right now, for the debug panel
+-- How many of a row's parts are here
+local function PartsHere(r)
+    local got = 0
+    for i = 1, r.total do if r.parts[i] then got = got + 1 end end
+    return got
+end
+
+-- Rows half received right now, for the tests
 function PR.RowsArriving()
     local n = 0
     for _ in pairs(incoming) do n = n + 1 end
     return n
 end
 
--- Each row half received right now: fn(guid, item, parts here, parts in all), for the debug panel
+-- Each row half received right now: fn(guid, item, parts here, parts in all), for the sync report
 function PR.EachRowArriving(fn)
     for key, r in pairs(incoming) do
         local guid, item = key:match("^(.-)|(.-)|")
-        local got = 0
-        for i = 1, r.total do if r.parts[i] then got = got + 1 end end
-        fn(guid, item, got, r.total)
+        fn(guid, item, PartsHere(r), r.total)
     end
 end
 
 -- The parts of one version of a row arriving right now: parts here, parts in all and when the first came; nil when
--- none are (the debug panel, for the fingerprint announced)
+-- none are (the sync report, for the fingerprint announced)
 function PR.PartsArriving(guid, item, fp)
     local r = fp and incoming[guid .. "|" .. item .. "|" .. fp]
     if not r then return nil end
-    local got = 0
-    for i = 1, r.total do if r.parts[i] then got = got + 1 end end
-    return got, r.total, r.firstAt
+    return PartsHere(r), r.total, r.firstAt
 end
 
 -- When the oldest message waiting to be sent was queued (nil when none is waiting)
@@ -520,10 +512,11 @@ function PR.ForgetIncoming(inGroup)
     end
 end
 
--- Whether a query is for this player: to everyone, or naming this player (asked again, the answer didn't arrive)
+-- Whether a query or an ask is for this player: a query to everyone, or one naming this player (asked again, the
+-- answer didn't arrive); an ask naming this player
 local function ForMe(ids)
     if not ids or ids == "" then return true end
-    return ("," .. ids .. ","):find("," .. PR.ShortId(MyGUID()) .. ",", 1, true) ~= nil
+    return ("," .. ids .. ","):find("," .. MyId() .. ",", 1, true) ~= nil
 end
 
 -- Incoming. sender: the name the game gives with the message (CHAT_MSG_ADDON), to tell apart two members whose GUIDs
@@ -586,10 +579,7 @@ function PR.OnAddonMessage(text, _, sender)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, false, true)
     elseif kind == "K" then
         if not item or not m.ids then return end
-        local me = PR.ShortId(MyGUID())
-        for id in m.ids:gmatch("[^,]+") do
-            if id == me then SendRow(guid, item.name); break end
-        end
+        if m.ids ~= "" and ForMe(m.ids) then SendRow(guid, item.name) end
         PR.OnAskHeard(item.name, m.ids)   -- the rows come to the group: no need to ask too
     elseif kind == "I" then
         local fp, value = m.fp, m.value
@@ -607,8 +597,7 @@ function PR.OnAddonMessage(text, _, sender)
             Expire(key, r)
         end
         r.parts[part], r.sizes[part], r.at = value, #text, GetTime()
-        local got = 0
-        for i = 1, r.total do if r.parts[i] then got = got + 1 end end
+        local got = PartsHere(r)
         PR.OnRowPart(guid, name, fp)
         if got < r.total then return end
         incoming[key] = nil
