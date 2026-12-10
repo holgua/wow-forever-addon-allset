@@ -19,3 +19,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Party panel: reformat of/of values from "2 / 2" to "2/2".
 - [ ] Party panel: drop the "|" between the values.
 - [ ] Show item details on hover as well: the party panel's and the details panel's item displays (equipment slots) also show WoW's default item tooltip (the game's hover overlay).
+- [ ] Quests: on click on a quest, show the quest log next to the group (party) panel or the details panel.
