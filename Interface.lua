@@ -54,7 +54,7 @@ local groups = {
                       "ShowPartyPanel", "HidePartyPanel", "TogglePartyPanel", "RefreshPartyPanel", "partyPanel",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
                       "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
-                      "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt" }),
+                      "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt", "BAR_H" }),
     -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
     -- game's tooltip as drawn
     Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "ScreenRect", "TooltipLines", "TooltipTextRect" }),

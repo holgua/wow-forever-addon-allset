@@ -440,16 +440,17 @@ check([t_ for t_, *_ in stext] == ["Repair", "Worn", "Fine"]
       and sorted(round(k.w, 2) for k in stex if k.h == 6) == sorted([round(x(30) - x(0), 2), round(x(50) - x(30), 2),
                                                                       round(x(100) - x(50), 2)]),
       "details: Durability's scale: Repair, Worn, Fine at the durability minimum and 50%%, marked at 20%%: %r" % (stext,))
-# Fit's tooltip: "Fit  12%" as its title line, then Fill, Replace and Equip with their slots or None, what it is
+# Fit's tooltip: "Fit  12%" as its title line, then Fill, Replace and Equip with their slots or "All good" in green
+# (Holger, 10 Dec 2026; "None" in grey before), what it is
 tip = w47.hover(LEAD, "Equipment/Fit", 0)
 FIT_TEXT = ("Fit is how well the gear suits the player now: each item's age (levels behind its wearer) or how much better "
             "a Pawn upgrade in the bags is, and empty slots at 0%.")
 SUMMARY = ["Fit  12%", " ", "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
-           "Replace  Chest, Finger 1", "Equip  None", " ", FIT_TEXT]
+           "Replace  Chest, Finger 1", "Equip  All good", " ", FIT_TEXT]
 check(tip[0] == SUMMARY
-      and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREY] and g47.PR.FIT_TEXT == FIT_TEXT
+      and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREEN_TEXT] and g47.PR.FIT_TEXT == FIT_TEXT
       and tip[0][-1] == FIT_TEXT,
-      "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip None, what it is, no Shift line: %r" % (tip,))
+      "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip All good, what it is, no Shift line: %r" % (tip,))
 # PR.TooltipOverlay (review PR 4): one helper for every picture laid over a tooltip's empty lines. It makes the tooltip
 # at least as wide as the picture, and gives that back when the tooltip hides or is cleared, so the next tooltip isn't
 # kept that wide; a hidden overlay gives back nothing
@@ -1086,6 +1087,10 @@ check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.titled")
       and t_.x + t_.w <= 12 + wf.w - 28 + 1,
       "details: the name centred in the title bar, clear of the portrait and the close button: %r"
       % ((t_.x, t_.y, t_.w, wf.w),))
+# the name's letters on the middle of the title bar's dark band, 2 below its box's middle (Holger's screenshot, 10 Dec
+# 2026: the capitals 2 above the band's middle, the band below the bar's top rim)
+th_ = ww.clients[SOLO].eval("math.ceil(AllSetDetailsPanel.head.name:GetStringHeight())")
+check(-t_.y == 12 + (20 - th_) // 2 + 2, "details: the name 2 below the middle of the title bar's box: %r" % ((t_.y, th_),))
 check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelRing == nil and AllSetDetailsPanel.head.levelDisc == nil"),
       "details: no level on the portrait (Holger, 9 Dec 2026: \"remove the (22) from the avatar again\")")
 c_ = wf.sub1
@@ -1095,8 +1100,9 @@ check(-c_.y == 12 + 20 + 10 and lv_.y == c_.y and lv_.text.startswith("Level ") 
       "details: \"Level 21 Paladin\" 10 below the title bar, the level gold, the pair centred under the name (Holger, 9 Dec 2026: padding above "
       "the header's text): %r" % c_.y)
 # The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), its lowest pixel (its
-# frame's) the inset's top edge, where the bright ground ends (Holger, 9 Dec 2026, header B; 6 clear of it before), and
-# System 10 below that
+# frame's) 1 below the inset's top edge, on its rim (Holger, 10 Dec 2026: 1 too high on it before; 9 Dec 2026, header
+# B: on the edge; 6 clear of it before that), and System 10 below that edge; as wide as the inset inside its rim, 6
+# and 8 in from the window's edges with its frame (Holger, 10 Dec 2026: the inset's outer edge, 4 and 6, too wide)
 hd_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head")
 if hd_.barShown:
     tr_ = hd_.track
@@ -1105,8 +1111,12 @@ if hd_.barShown:
           "details: the experience bar marked every 10%%: %r" % [(m.x, tr_.w) for m in marks_])
     bar_bottom = -tr_.y - 12 + tr_.h + 1                   # in the window: the title layer starts 12 above it; its frame
     head_ = ww.clients[SOLO].eval('PR.Motion.Target(AllSetDetailsPanel, "window", "head")')
-    check(bar_bottom == head_ - 10,     # TreePanel's ApplyHead: the inset's top at head - 10, System at head
-          "details: the experience bar's lowest pixel is the inset's top, System 10 below it: %r" % ((bar_bottom, head_),))
+    check(bar_bottom == head_ - 10 + 1,     # TreePanel's ApplyHead: the inset's top at head - 10, System at head
+          "details: the experience bar's lowest pixel 1 below the inset's top, System 10 below that: %r"
+          % ((bar_bottom, head_),))
+    win_w_ = ww.clients[SOLO].eval("AllSetDetailsPanel:GetWidth()")
+    check(tr_.w == win_w_ - 16, "details: the experience bar 16 narrower than the window (its frame 6 and 8 in): %r"
+          % ((tr_.w, win_w_),))
 else:
     check(False, "details: the own panel draws the experience bar")
 dpf0_ = g47.AllSetDetailsPanel

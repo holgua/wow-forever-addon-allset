@@ -104,11 +104,12 @@ function PR.NewBar(parent, width)
         b:SetBackdropColor(0, 0, 0, 0.6)
         b:SetBackdropBorderColor(0, 0, 0, 1)
     end
-    -- an empty bar (0 left): the whole track in a dark shade of its colour, as the paper doll's empty slots, so
-    -- a red 0 shows red (Holger's screenshot, 7 Dec 2026: Plain food "0 left" red in the hover, black on the panel)
-    b.empty = b:CreateTexture(nil, "BORDER")
-    b.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-    b.empty:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    -- an empty bar (0 left, Broken): the whole track in a dark shade of its colour, as the paper doll's empty slots, so
+    -- a red 0 shows red (Holger's screenshot, 7 Dec 2026: Plain food "0 left" red in the hover, black on the panel).
+    -- The fill's own rectangle, edge to edge over the rim as the fill and the tail are (Holger's pick A, 10 Dec 2026:
+    -- 1 unit inside the rim until then, an empty bar 12 high in a black frame beside 14-high fills)
+    b.empty = b:CreateTexture(nil, "ARTWORK", nil, -1)
+    b.empty:SetAllPoints(b)
     b.empty:Hide()
     b.tail = b:CreateTexture(nil, "ARTWORK")     -- p.Bar's tail: the fill texture in the tail's colour
     b.tail:Hide()
@@ -1285,16 +1286,20 @@ function PR.NewTreePanel(o)
         local function DrawHead(contentW)
             local hd = f.model and f.model.head
             if not hd then return 66 end
-            -- the experience bar as wide as the inset below it (4 to 6 from the window's edges, its 1 pixel frame
-            -- included): it is the edge between the bright ground and the dark inset (Holger, 9 Dec 2026)
+            -- the experience bar inside the inset's rim below it (6 to 8 from the window's edges, its 1 pixel frame
+            -- included; Holger, 10 Dec 2026: as wide as the inset's outer edge, 4 to 6, it ran past the rim's bright
+            -- line), and 1 below the header's foot, its lowest pixel on the inset's top rim (it sat 1 too high)
             local winW = contentW + 2 * PAD
-            hd.top, hd.barX, hd.barW = PORTRAIT_OUT + 6, PORTRAIT_OUT + 5, winW - 12
+            hd.top, hd.barX, hd.barW, hd.barDrop = PORTRAIT_OUT + 6, PORTRAIT_OUT + 7, winW - 16, 1
             -- the name in the template's title bar (Holger's pick A, 9 Dec 2026): right of the portrait, clear of the
             -- close button, 20 tall at the window's top; none without the template
             if window then
+                -- titleDrop: the letters' middle on the bar's dark band, which starts below its top rim (Holger's
+                -- screenshot, 10 Dec 2026: the name's capitals 2 above the band's middle)
                 hd.titleX, hd.titleY, hd.titleW, hd.titleH = PORTRAIT_OUT + PORTRAIT - 6, PORTRAIT_OUT, winW - 86, 20
+                hd.titleDrop = 2
             else
-                hd.titleX, hd.titleY, hd.titleW, hd.titleH = nil, nil, nil, nil
+                hd.titleX, hd.titleY, hd.titleW, hd.titleH, hd.titleDrop = nil, nil, nil, nil, nil
             end
             -- through Motion as the rest of the panel: the level counts, the bar glides (another player: drawn in place)
             local hh = f.head.Draw(hd, f, "head ", contentW + 2 * PAD + PORTRAIT_OUT - 28)   -- clear of the close button

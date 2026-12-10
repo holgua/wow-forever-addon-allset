@@ -14,6 +14,19 @@ local function ServerTime()
     return time and time() or 0
 end
 PR.QuestServerTime = ServerTime
+-- Recently turned in: within the last 24 hours (Holger, 10 Dec 2026: "a quest that has been turned in more than 24h
+-- ago, is not recently turned in anymore"); the row keeps the last PR.RECENT_TURN_INS all the same, and the party's
+-- quests (PR.PartyQuests) still count an older one as done, so it never shows under Not on
+PR.RECENT_TURN_IN_SECONDS = 24 * 60 * 60
+function PR.QuestRecent(at) return at ~= nil and ServerTime() - at < PR.RECENT_TURN_IN_SECONDS end
+-- How many of a decoded questList row's turn-ins are recent (0 without a row): what a panel's stamp follows
+function PR.RecentTurnIns(row)
+    local n = 0
+    if type(row) == "table" and row.turnedIn then
+        for _, q in ipairs(row.turnedIn) do if PR.QuestRecent(q.at) then n = n + 1 end end
+    end
+    return n
+end
 
 local function Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
 

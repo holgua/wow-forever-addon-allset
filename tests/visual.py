@@ -634,8 +634,8 @@ def run(ns):
     add("panels-overlap-party-front", "Both panels over each other: the party panel, opened again, whole in front of "
         "the details panel", overlap_panels())
     g.PR.HideDetailsPanel()
-    # Pointing at a quest (Holger's pick F, 9 Dec 2026): it lights in every column, Borin's Not on line too, and the
-    # Quests line says every player's stage for it; no tooltip
+    # Pointing at a quest (Holger's pick F, 9 Dec 2026): it lights in every column, Borin's Not on line too; no tooltip,
+    # no text (each player's stage on the Quests line went 10 Dec 2026)
     qline = None
     for q_ in pp.columns[3].lines["ready"].values():
         if q_.shown and q_.quest == 153:
@@ -647,7 +647,7 @@ def run(ns):
         land(w, LEAD)
         ok(not g.GameTooltip.IsShown(g.GameTooltip), "party panel: a quest line shows no tooltip")
         add("party-panel-pointed", "Party panel: the pointer on Red Leather Bandanas, lit in every column (Borin's Not on "
-            "line too), every player's stage for it on the Quests line", dump(w, LEAD, pp))
+            "line too), the name in the middle of its light", dump(w, LEAD, pp))
         qline.sc.OnLeave(qline)
         land(w, LEAD)
     # An Others icon's hover (an item or spell named by its row)
@@ -1224,6 +1224,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local b = CreateFrame("StatusBar", nil, f); b:SetSize(100, 14); b:SetPoint("TOPLEFT", 0, -60)
         b:SetMinMaxValues(0, 10); b:SetValue(2); b.text = b:CreateFontString(nil, "OVERLAY"); b.text:SetText("8 / 10")
         b:SetStatusBarColor(1, 0, 0); b.wantColor = { 0, 1, 0 }
+        -- an empty bar drawn as AllSet did until 10 Dec 2026: its layer 1 inside the rim, 12 high
+        local e = CreateFrame("StatusBar", nil, f); e:SetSize(100, 14); e:SetPoint("TOPLEFT", 0, -120)
+        e:SetMinMaxValues(0, 10); e:SetValue(0); e.text = e:CreateFontString(nil, "OVERLAY"); e.text:SetText("0 left")
+        e.empty = e:CreateTexture(nil, "BORDER"); e.empty:SetPoint("TOPLEFT", e, "TOPLEFT", 1, -1)
+        e.empty:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", -1, 1)
+        -- a bar taller than every other
+        local t = CreateFrame("StatusBar", nil, f); t:SetSize(100, 18); t:SetPoint("TOPLEFT", 0, -150)
+        t:SetMinMaxValues(0, 10); t:SetValue(10); t.text = t:CreateFontString(nil, "OVERLAY"); t.text:SetText("10 / 10")
         local u = CreateFrame("StatusBar", nil, f); u:SetSize(100, 14); u:SetPoint("TOPLEFT", 0, -90)
         u:SetMinMaxValues(0, 10); u:SetValue(2); u.text = u:CreateFontString(nil, "OVERLAY"); u.text:SetText("about half")
         local s1 = CreateFrame("Frame", nil, f); s1:SetSize(30, 30); s1:SetPoint("TOPLEFT", 150, -20)
@@ -1240,6 +1248,21 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "screen checks: a bar the rules can't read is a Fail, not a Pass %r" % bad)
     ok(any("\"8 / 10\" drawn 1.00 0.00 0.00, its grade 0.00 1.00 0.00" in t for t in bad),
        "screen checks: a bar not in its grade's colour is a Fail %r" % bad)
+    ok(any("\"0 left\": its empty layer 98.0 x 12.0, 1.0 in from the bar's left, 1.0 down from its top; the bar 100.0 x 14.0"
+           in t for t in bad), "screen checks: an empty bar's layer inside its rim is a Fail (Holger, 10 Dec 2026) %r" % bad)
+    ok(any("\"10 / 10\": a bar 18.0 high, every bar 14.0" in t for t in bad),
+       "screen checks: a bar of another height is a Fail %r" % bad)
+    # the shape rule alone: AllSet's empty bar (its layer the bar's own rect) passes, a fill short of the bar fails, a
+    # light with a name in its middle passes, one 1 above and 3 below (the party panel's quest light before) fails
+    T_ = g.LOAD_TESTS()
+    tb_ = lambda *v: c.table_from(list(v))
+    ok(T_.BarShapeFault("0 left", tb_(0, 0, 100, 14), 14, c.table_from([c.table_from(
+           {"name": "empty layer", "rect": tb_(0, 0, 100, 14), "whole": True})])) is None
+       and T_.BarShapeFault("3 left", tb_(0, 0, 100, 14), 14, c.table_from([c.table_from(
+           {"name": "fill", "rect": tb_(0, 1, 30, 13)})])) is not None
+       and T_.LightFault(tb_(0, 0, 100, 14), tb_(0, 2, 100, 12)) is None
+       and T_.LightFault(tb_(0, 0, 100, 14), tb_(0, 3, 100, 13)) is not None,
+       "screen checks: BarShapeFault and LightFault on rects built by hand")
     ok(any("overlapping" in t and "\"Speed -0.0\" over \"Over it\"" in t and "two 30x30 frames" in t for t in bad),
        "screen checks: texts over texts and same-size frames over each other are a Fail %r" % bad)
     res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Off", g.BUILT_OFF).values()]
