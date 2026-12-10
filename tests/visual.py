@@ -906,7 +906,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # 185 s since 9 Dec 2026: the party panel's short words got a hover (one kind, "Short words"), its screenshot took
     # the run from 178 to 180 s. 190 s and 1.6 MB since the party panel rework (9 Dec 2026): its pointed quest is a
     # step and a screenshot of its own, and the Not on list and its words add to every party panel screenshot's run
-    ok(t_[-1] - t_[0] < 190 and size_ < 1600000,
+    # 195 s and 1.75 MB since the quest filter (10 Dec 2026): its step's screenshot of the menu, and the click and hover
+    # sweeps' shots of the funnel and the menu's ticks (186 s and 1533 KB before)
+    ok(t_[-1] - t_[0] < 195 and size_ < 1750000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1616,6 +1618,71 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gs_.PR.RefreshPartyPanel()
     add("solo-party-panel", "Party panel alone: one column, yours", dump(ws, solo[0]["name"], gs_.AllSetPartyPanel))
     gs_.PR.HidePartyPanel()
+
+    # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the design page's party, the menu
+    # open on the funnel, 8 quests hidden with why; then Brakka with 14 quests of Burning Steppes: the 10 lowest,
+    # "And 12 more"
+    fq_ = {101: "Red Leather Bandanas", 102: "Red Silk Bandanas", 103: "The Defias Brotherhood", 104: "Oh Brother. . .",
+           105: "The Unsent Letter", 106: "Aquatic Form", 107: "Seasoned Wolf Kabobs", 108: "Winterfall Activity",
+           109: "A Plague Upon Thee", 110: "Bounty on Murlocs", 111: "The Tower of Althalaxx", 112: "The Coastal Menace",
+           113: "Dwarven Heritage", 114: "Collecting Memories", 115: "The Forgotten Heirloom"}
+    fal, fma, fbr, fto = "Aldric Thornwood", "Maelwyn Silverbrook", "Brakka Ironhide", "Tobin Ashgrove"
+    fparty_ = [dict(name=fal, cls="WARRIOR", addon=True, role="TANK", level=20, map=1436, quest_titles=fq_, record=True,
+                    window=True, quests=["Westfall", (101, 17, True), (102, 22, False), (103, 22, False),
+                                         (105, 28, False), "The Deadmines", (104, 26, False), "Stormwind City",
+                                         (114, 20, False)]),
+               dict(name=fma, cls="DRUID", addon=True, role="HEALER", level=19, map=1436, quest_titles=fq_,
+                    quests=["Westfall", (101, 17, False), (102, 22, False), (112, 18, False), "Druid", (106, 16, False),
+                            "Darkshore", (111, 19, False), "Stormwind City", (114, 20, False)]),
+               dict(name=fbr, cls="HUNTER", addon=True, role="DAMAGER", level=60, map=1453, quest_titles=fq_,
+                    quests=["Western Plaguelands", (109, 55, True), "Ironforge", (113, 24, False)],
+                    quests_done=[101, 102, 112, 114, 115]),
+               dict(name=fto, cls="PRIEST", addon=True, role="HEALER", level=18, map=1436, quest_titles=fq_,
+                    quests=["Westfall", (112, 18, True), (101, 17, False), (102, 22, False), (103, 22, False),
+                            "Cooking", (107, 26, False), "Elwynn Forest", (110, 11, False), "Stormwind City",
+                            (114, 20, False)])]
+    wf = World(fparty_)
+    for who_, done_ in ((fal, "{ id = 112, level = 18, at = GetServerTime() - 600 }"),
+                        (fbr, "{ id = 108, level = 58, at = GetServerTime() - 7200 }")):
+        wf.clients[who_].execute('PR.SetSetting("turnedIn", { [UnitGUID("player")] = { %s } })' % done_)
+    settle(wf, [n_["name"] for n_ in fparty_])
+    gf = wf.g(fal)
+    gf.PR.ShowPartyPanel()
+    for _ in range(4):
+        land(wf, fal)
+    ppf = gf.AllSetPartyPanel
+
+    def menu_dump():
+        # the menu is drawn over the panel: what it covers of the panel is under it, hidden for the checks on what shows
+        nodes = dump(wf, fal, ppf)
+        mine = [n for n in nodes if n["name"].startswith("AllSetQuestFilterMenu")]
+        rect = next(n["rect"] for n in mine if n["name"] == "AllSetQuestFilterMenu")
+        rest = [n for n in nodes if not n["name"].startswith("AllSetQuestFilterMenu")]
+        for n in rest:
+            if n.get("rect") and _overlap(n["rect"], rect, 0):
+                n["covered"] = True
+        return rest + mine
+
+    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
+    land(wf, fal)
+    add("party-panel-filter-menu", "Party panel: the quest filter's menu open on the funnel, the first four filters "
+        "ticked, 8 quests hidden with why", menu_dump())
+    ok(ppf.menu.IsShown(ppf.menu), "the quest filter's menu is open for its screen")
+    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
+    gbf = wf.g(fbr)
+    cbf = wf.clients[fbr]
+    gbf.QUESTS = cbf.table_from(list(gbf.QUESTS.values()) + [cbf.table_from({"header": "Burning Steppes"})]
+                                + [cbf.table_from({"id": 4000 + k, "level": 50 + k % 8, "ready": False})
+                                   for k in range(14)])
+    wf.fire(fbr, "QUEST_ACCEPTED", 4000)
+    for _ in range(4):
+        land(wf, fal)
+    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
+    land(wf, fal)
+    add("party-panel-filter-more", "Party panel: the quest filter's menu with 22 quests hidden, the 10 lowest, then "
+        "And 12 more", menu_dump())
+    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
+    gf.PR.HidePartyPanel()
 
     # The repair hammer (Holger, 9 Dec 2026, variant C): a level 30 Warrior in new gear, her chest worn to 40% (an
     # orange hammer) and her legs to 20%, below the durability minimum (a red one)

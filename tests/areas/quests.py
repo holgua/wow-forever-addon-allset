@@ -51,8 +51,10 @@ w.run(4)
 gc = w.g(C)
 check(gc.PR.OwnRow("quests").value == "3-8-35", "quests: Cira's inline value: 3 ready, 8 in her log, 35 at most: %s"
       % gc.PR.OwnRow("quests").value)
-check(gc.PR.OwnRow("questList").value == "r65.17,o135.18,r153.18,o103.19,o151.15,r102.15,o9.14,o176.24",
-      "quests: the list: each quest's ID and level in the log's order, r ready, o open, no headers: %s"
+check(gc.PR.OwnRow("questList").value == "r65.17@1436,o135.18@1436,r153.18@1436,o103.19@1436,o151.15@1436,r102.15@1436,"
+                                        "o9.14@1436,o176.24@1429",
+      "quests: the list: each quest's ID and level in the log's order, r ready, o open, then its header's map (Westfall "
+      "1436, Elwynn Forest 1429): %s"
       % gc.PR.OwnRow("questList").value)
 w.check(LEAD)
 ans = [m for s_, m, _ in w.sent if is_answer(m) and s_ == C][-1]
@@ -241,3 +243,78 @@ wn.g(LEAD).PR.ShowDetailsPanel(wn.guid(C))
 wn.run(1)
 check(wn.details(LEAD)["rows"]["Quests/Quest log"] == "Unknown, the game didn't say",
       "quests: the leader's panel says the game didn't say")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The quest log's headers (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): each quest goes out with the place
+# of the header above it, read in the owner's language: a class name (male or female) as its class ID, a profession
+# as its skill line (Cooking, First Aid, Fishing too), a zone or a dungeon as its map ID, any other header as nothing;
+# the quest list row moved to key Q (z without the headers until then)
+# ---------------------------------------------------------------------------------------------------------------------
+check(P.ITEM_BY_NAME["questList"].key == "Q" and P.ITEM_BY_KEY["z"] is None,
+      "headers: the quest list's key is Q (a new format, a new key), z retired")
+ph = party()
+ph[2]["quests"] = ["Westfall", (65, 17, True), "Druid", (5921, 16, False), "Cooking", (1102, 26, False),
+                   "First Aid", (6624, 15, False), "Fishing", (1141, 10, False), "The Deadmines", (214, 22, False),
+                   "Seasonal", (7045, 10, False), "Elwynn Forest", (176, 24, False)]
+ph[2]["quests_done"] = [12, 135, 9999]
+ph[1]["quests"] = [(135, 18, False), (65, 17, False), (12, 16, False), (5921, 16, False), (9999, 30, False)]
+wh = World(ph)
+for n_ in wh.clients:
+    wh.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+wh.run(4)
+gh = wh.g(C)
+check(gh.PR.OwnRow("questList").value == "r65.17@1436,o5921.16:c11,o1102.26:p185,o6624.15:p129,o1141.10:p356,"
+                                        "o214.22@291,o7045.10,o176.24@1429",
+      "headers: a zone and a dungeon as their map, a class (Druid) as its ID, a profession (Cooking, First Aid, Fishing) "
+      "as its skill line, Seasonal as nothing: %s" % gh.PR.OwnRow("questList").value)
+# a German druid: the female class name is a class header too
+gh.LOCALIZED_CLASS_NAMES_FEMALE = wh.clients[C].table_from({"DRUID": "Druidin"})
+gh.QUESTS = wh.clients[C].table_from([wh.clients[C].table_from({"header": "Druidin"}),
+                                      wh.clients[C].table_from({"id": 5921, "level": 16, "ready": False})])
+gh.PR.ForgetQuestHeaders()
+gh.PR.RefreshOwnRows("questList")
+check(gh.PR.OwnRow("questList").value == "o5921.16:c11", "headers: a female class name (Druidin) places a class quest too: %s"
+      % gh.PR.OwnRow("questList").value)
+# a profession only the player's own skill window names (no C_TradeSkillUI): ":p", no skill line
+gh.C_TradeSkillUI = None
+gh.GetNumSkillLines = wh.clients[C].eval("function() return 2 end")
+gh.GetSkillLineInfo = wh.clients[C].eval("""function(i)
+    if i == 1 then return "Professions", true end
+    return "Kochkunst", false, false, 1, 0, 0, 75, true end""")
+gh.QUESTS = wh.clients[C].table_from([wh.clients[C].table_from({"header": "Kochkunst"}),
+                                      wh.clients[C].table_from({"id": 1102, "level": 26, "ready": False})])
+gh.PR.ForgetQuestHeaders()
+gh.PR.RefreshOwnRows("questList")
+check(gh.PR.OwnRow("questList").value == "o1102.26:p", "headers: a profession only the skill window names: \":p\": %s"
+      % gh.PR.OwnRow("questList").value)
+
+dq = P.DecodeQuestList("o176.18@1436,r5921.16:c11,o1102.26:p185,o12.?:p,o7.3,t65.17.1796428860,o8.4:x9")
+o_ = {e.id: e for e in dq.open.values()}
+r_ = {e.id: e for e in dq.ready.values()}
+check(o_[176].map == 1436 and o_[176]["class"] is None and o_[176].prof is None and r_[5921]["class"] == "DRUID" and o_[1102].prof == 185
+      and o_[12].prof == 0 and o_[12].level is None and o_[7].map is None and o_[7].prof is None
+      and o_[8].map is None and list(e.at for e in dq.turnedIn.values()) == [1796428860],
+      "headers: Q decoded: a map, a class (by its ID), a profession (its skill line, 0 when not known), a quest under no "
+      "header, a place a newer AllSet writes (nothing), the turn-ins as before")
+check(not P.DecodeQuestList("o1.2:c99").open[1]["class"], "headers: a class ID AllSet doesn't know places nothing")
+
+# The done row (key D): which of the party's quests this player finished at any time (the game's completed flag), only
+# for quests in the other players' quest lists this client holds, never one it is on itself
+gb_ = wh.g("Borin Stonehand")
+check(P.ITEM_BY_NAME["questsDone"].key == "D" and P.ITEM_BY_NAME["questsDone"].onDemand,
+      "done: the done row is key D, on demand like the quest list")
+check(gh.PR.OwnRow("questsDone").value == "", "done: Cira holds nobody's quest list yet: nothing to say")
+wh.check(LEAD)
+gl_ = wh.g(LEAD)
+gl_.PR.ShowPartyPanel()
+wh.run(8)
+check(gh.PR.Row(wh.guid("Borin Stonehand"), "questList") is not None,
+      "done: Borin's quest list, asked for by the leader's party panel, came to the whole group: Cira holds it too")
+check(gh.PR.OwnRow("questsDone").value == "12,135,9999",
+      "done: Cira finished 12, 135 and 9999 of Borin's (65 and 5921 she is on herself): %s" % gh.PR.OwnRow("questsDone").value)
+dd = P.DecodeQuestsDone("65,176,214")
+check(dd.known and sorted(dd.ids.keys()) == [65, 176, 214] and P.DecodeQuestsDone("").known
+      and not P.DecodeQuestsDone("unknown").known, "done: decoded as a set of quest IDs, empty known, unknown not")
+dr_ = gl_.PR.Row(wh.guid(C), "questsDone")
+check(dr_ is not None and sorted(dr_.ids.keys()) == [12, 135, 9999],
+      "done: the leader's panel holds Cira's done row: %r" % (sorted(dr_.ids.keys()) if dr_ else None))

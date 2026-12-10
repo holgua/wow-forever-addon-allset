@@ -12,9 +12,10 @@ The party (picture: still-party.png in the project files): you stay yourself, th
   Aldric Thornwood, Warrior 20, Tank, has AllSet: everything green, same zone, far, Pawn without upgrades, rested,
       unread mail, Hearthstone ready.
   Maelwyn Silverbrook-Featherstone, Druid 19, Healer, has AllSet: every check red at once, Hearthstone on cooldown,
-      inbox full, quests ready to turn in, another zone, far. The long name tests wrapping.
+      inbox full, quests ready to turn in, a Druid class quest, another zone, far. The long name tests wrapping.
   Brakka Ironhide, Hunter at the maximum level, Damage, has AllSet: in between, golden experience bar, pet food and
-      ammo, a quiver, a Pawn upgrade in the bags, AFK, shares a quest chain with Aldric.
+      ammo, a quiver, a Pawn upgrade in the bags, AFK, shares a quest chain with Aldric, finished most of the
+      party's other quests long ago (his done row).
   Tobin Ashgrove, Priest 18, Healer, no AllSet, dead.
 Times inside rows (the Hearthstone's cooldown end, quests turned in) are the realm's: the file marks each as an offset
 from the moment AllSet-Tests puts the row in ({t:-75}, decimal seconds; {t36:+2700}, base 36 tens of seconds, rounded
@@ -50,7 +51,7 @@ QUEST_TITLES = {65: "The Defias Brotherhood", 132: "The Defias Brotherhood", 135
                 151: "Poor Old Blanchy", 36: "Westfall Stew", 176: "Wanted: \"Hogger\"", 88: "Princess Must Die!",
                 60: "Kobold Candles", 47: "Gold Dust Exchange", 106: "Young Lovers", 111: "Speak with Gramma",
                 5545: "A Bundle of Trouble", 83: "Red Linen Goods", 147: "The Collector", 4182: "Dragonkin Menace",
-                386: "What Comes Around..."}
+                386: "What Comes Around...", 5921: "Moonglade"}
 
 # What the fake client knows of the party's items (every client: the viewer names them, the owners read them).
 # GEAR_DB[id] = { equip location, required level }; ITEM_DB[id] = { class, subclass, required level, "Use:" line }
@@ -236,7 +237,7 @@ def members():
                                                     "Entangling Roots Rank 2", "Thorns Rank 3")),
         talent_tree=798, talent_tabs=DRUID_TABS, talent_nodes=DRUID_NODES,
         quests=["Elwynn Forest", (88, 12, True), (60, 11, True), (47, 7, False), (106, 10, True), (111, 10, False),
-                (5545, 7, False), (83, 9, False)],
+                (5545, 7, False), (83, 9, False), "Druid", (5921, 16, False)],
         turned_in=[(176, 10, -2400)],
         fps=11, latency=520)
     brakka = dict(
@@ -264,6 +265,8 @@ def members():
         trainer_visit=dict(level=60, spells=trainer("Arcane Shot Rank 8", "Multi-Shot Rank 5", "Serpent Sting Rank 8")),
         talent_tree=793, talent_tabs=HUNTER_TABS, talent_nodes=HUNTER_NODES,
         quests=["Westfall", (135, 18, False), (142, 20, False), "Burning Steppes", (4182, 59, True)],
+        # the party's quests a player at the maximum level finished long ago (the game's completed flag)
+        quests_done=[153, 103, 9, 116, 88, 60, 47, 106, 111, 5545, 83, 386],
         turned_in=[(132, 17, -90), (65, 17, -430)],
         fps=40, latency=160)
     tobin = dict(name=TOBIN, guid=GUIDS[TOBIN], cls="PRIEST", role="HEALER", level=18, map=DUSKWOOD, unseen=True,
@@ -437,6 +440,11 @@ def build(h=None):
         if m.get("hearth_left"):
             w.g(m["name"]).HEARTH_CD = w.clients[m["name"]].table_from([w.now - (3600 - m["hearth_left"]), 3600])
             w.fire(m["name"], "BAG_UPDATE_COOLDOWN")
+    w.run(5)
+    # the party panel open a while: every player holds the others' quest lists, so each one's done row is read
+    w.g(YOU).PR.ShowPartyPanel()
+    w.run(12)
+    w.g(YOU).PR.HidePartyPanel()
     w.run(5)
     now = realm_now(w)
     start = {name: [(item, tokens(v, now, item)) for item, v in own_rows(h, w, name)] for name in (ALDRIC, MAELWYN, BRAKKA)}

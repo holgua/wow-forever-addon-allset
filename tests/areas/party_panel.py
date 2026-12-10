@@ -228,10 +228,11 @@ CENTRE = """function()
     for _, b in ipairs(f.bands) do
         if b.label and b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame height" end
         if b.label and b.quests then
-            -- a quest section's key at the top of its band, on its first quest (Holger, 9 Dec 2026)
+            -- a quest section's key at the top of its band, on its first quest (Holger, 9 Dec 2026), the same top as
+            -- the first line (Holger, 10 Dec 2026)
             n = n + 1
             local l = b.label
-            if not (l.point == "TOPLEFT" and l.rel == b.frame and l.y == -3) then bad[#bad + 1] = b.id .. " key" end
+            if not (l.point == "TOPLEFT" and l.rel == b.frame and l.y == -4) then bad[#bad + 1] = b.id .. " key" end
         elseif b.label then
             n = n + 1
             if not Mid(b.label, b) then bad[#bad + 1] = b.id .. " key" end
@@ -479,7 +480,8 @@ check(3 <= len(ws) <= 4, "watch: at most one W per 30 s with the panel open (%d 
 check(all(x["ids"] == B[-8:] + C[-8:] for x in ws) and gb.PR.Watched() and gc.PR.Watched()
       and not w.g(LEAD).PR.Watched(),
       "watch: the W names every player shown with AllSet, run together, not the leader himself: %r" % ws[:1])
-check(all("z" in x["items"] and "b" in x["items"] for x in ws), "watch: the quests' and bags' lists named: %r" % ws[:1])
+check(all("Q" in x["items"] and "D" in x["items"] and "b" in x["items"] for x in ws),
+      "watch: the quests' lists (the quest list and the done quests) and bags' lists named: %r" % ws[:1])
 # The details panel open too: one W still, both panels' players in it
 P.ShowDetailsPanel(B); play(w, LEAD, 2)
 start = len(w.sent)
@@ -1252,3 +1254,316 @@ zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
 check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
       "panels: a press on the bag window brings it and the panel it was opened from to the front")
 zg.MOUSE_OVER = None
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the design page's last round
+# (https://claude.ai/artifact/V75psFEqUUsvzKr5UXk913) on four players: Aldric (warrior 20, the leader, in Westfall),
+# Maelwyn (druid 19), Brakka (hunter 60, in Stormwind City, who finished most of the party's quests long ago) and Tobin
+# (priest 18). Each quest's header comes from its owner's quest log; the first four filters are on by default.
+# ---------------------------------------------------------------------------------------------------------------------
+FQ = {101: "Red Leather Bandanas", 102: "Red Silk Bandanas", 103: "The Defias Brotherhood", 104: "Oh Brother. . .",
+      105: "The Unsent Letter", 106: "Aquatic Form", 107: "Seasoned Wolf Kabobs", 108: "Winterfall Activity",
+      109: "A Plague Upon Thee", 110: "Bounty on Murlocs", 111: "The Tower of Althalaxx", 112: "The Coastal Menace",
+      113: "Dwarven Heritage", 114: "Collecting Memories", 115: "The Forgotten Heirloom"}
+AL, MA, BR, TO = "Aldric Thornwood", "Maelwyn Silverbrook", "Brakka Ironhide", "Tobin Ashgrove"
+WESTFALL, STORMWIND, DEADMINES = 1436, 1453, 291
+
+
+def filter_party():
+    return [dict(name=AL, cls="WARRIOR", addon=True, role="TANK", level=20, map=WESTFALL, quest_titles=FQ,
+                 quests=["Westfall", (101, 17, True), (102, 22, False), (103, 22, False), (105, 28, False),
+                         "The Deadmines", (104, 26, False), "Stormwind City", (114, 20, False)]),
+            dict(name=MA, cls="DRUID", addon=True, role="HEALER", level=19, map=WESTFALL, quest_titles=FQ,
+                 quests=["Westfall", (101, 17, False), (102, 22, False), (112, 18, False), "Druid", (106, 16, False),
+                         "Darkshore", (111, 19, False), "Stormwind City", (114, 20, False)]),
+            dict(name=BR, cls="HUNTER", addon=True, role="DAMAGER", level=60, map=STORMWIND, quest_titles=FQ,
+                 quests=["Western Plaguelands", (109, 55, True), "Ironforge", (113, 24, False)],
+                 quests_done=[101, 102, 112, 114, 115]),
+            dict(name=TO, cls="PRIEST", addon=True, role="HEALER", level=18, map=WESTFALL, quest_titles=FQ,
+                 quests=["Westfall", (112, 18, True), (101, 17, False), (102, 22, False), (103, 22, False),
+                         "Cooking", (107, 26, False), "Elwynn Forest", (110, 11, False), "Stormwind City",
+                         (114, 20, False)])]
+
+
+fw = World(filter_party())
+for who_, done_ in ((AL, "{ id = 112, level = 18, at = GetServerTime() - 600 }"),
+                    (BR, "{ id = 108, level = 58, at = GetServerTime() - 7200 }")):
+    fw.clients[who_].execute('PR.SetSetting("turnedIn", { [UnitGUID("player")] = { %s } })' % done_)
+for n_ in fw.clients:
+    fw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+fw.check(AL); fw.settle(); fw.run(10)
+fg = fw.g(AL)
+FP = fg.PR
+FA, FM, FB, FT = (fw.guid(n) for n in (AL, MA, BR, TO))
+FP.ShowPartyPanel()
+play(fw, AL, 8)
+FPF = fg.AllSetPartyPanel
+fguids = fw.clients[AL].table_from([FA, FM, FB, FT])
+
+
+def fparty():
+    play(fw, AL, 1)
+    return FP.PartyQuests(fguids)
+
+
+# Unit: PR.PartyQuests' filters, on the rows as they came. Each filter hides and gives its reason; the first filter in the
+# menu's order wins; a filter asks only the players without the quest
+fq = fparty().quests
+check({i: fq[i].hidden for i in FQ if fq[i]} == {101: None, 102: None, 103: None, 104: "red", 105: "red",
+                                                106: "classrace", 107: "profession", 108: "red", 109: "red",
+                                                110: "grey", 111: None, 112: None, 113: "red", 114: None},
+      "filter: the default filters hide class, profession, red-for-someone and grey-for-everyone quests: %r"
+      % {i: fq[i].hidden for i in FQ if fq[i]})
+check(fq[104].why == FM and fq[108].why == FA and fq[113].why == FM and fq[106]["class"] == "DRUID"
+      and fq[107].prof == 185 and fq[104].map == DEADMINES and fq[103].map == WESTFALL,
+      "filter: red names the first player in the column order for whom it is red and who doesn't have it (Maelwyn for "
+      "Oh Brother, not Aldric, who has it); the headers' class, profession and map")
+check(fq[103].hidden is None and fq[103].sections[FT] == "open",
+      "filter: The Defias Brotherhood (22) is orange, not red, for Maelwyn (19): shown")
+check(sorted(fparty().hidden.values()) == [104, 105, 106, 107, 108, 109, 110, 113],
+      "filter: 8 quests hidden, as the design page's last round: %r" % sorted(fparty().hidden.values()))
+check(fq[101].done[FB] and not FP.PartyNotOn(fq[101], FB) and fq[101].usual and not fq[104].usual,
+      "filter: a quest Brakka finished long ago counts as his (not Not on); a hidden quest isn't one the party is on")
+
+# The panel: hidden quests in no column, every quest line in its column's player's difficulty colour, turned in too
+fs = {c["guid"]: c for c in snap(fw, AL)}
+shown_ = {g_: sorted(set(sum((c["quests"][s_] for s_ in ("turnedIn", "ready", "open", "noton")), []))) for g_, c in fs.items()}
+check(shown_ == {FA: [101, 102, 103, 112, 114], FM: [101, 102, 111, 112, 114], FB: [], FT: [101, 102, 103, 112, 114]},
+      "filter: the columns leave the hidden quests out (Brakka's three are all hidden): %r" % shown_)
+check(all(not c["quests"]["noton"] for c in fs.values()) and FPF.notOnShown is False,
+      "filter: Brakka finished the party's quests long ago: no Not on for him, and so no Not on row")
+COLORS = """function()
+    local out = {}
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
+            for _, q in ipairs(col.lines[sec]) do
+                if q.shown and q.quest then
+                    local r, g, b = q.text:GetTextColor()
+                    local want = PR.QUEST_COLOR[PR.QuestDifficulty(PR.PartyQuests({ col.guid }).quests[q.quest].level,
+                                                                  PR.Get(col.guid, "game.level"))]
+                    out[#out + 1] = sec .. " " .. q.quest .. " " .. tostring(want and math.abs(want[1] - r) < 1e-6
+                                    and math.abs(want[2] - g) < 1e-6 and math.abs(want[3] - b) < 1e-6)
+                end
+            end
+        end
+    end
+    return table.concat(out, ",")
+end"""
+cols_ = fw.clients[AL].eval(COLORS)()
+check(cols_ and "false" not in cols_ and "nil" not in cols_ and "turnedIn 112 true" in cols_,
+      "filter: every quest line in its column's player's difficulty colour, turned in too (no white): %s" % cols_)
+FP.PartyQuests(fguids)
+
+# The funnel: gold with a filter ticked; its tooltip says how many are hidden
+fn_ = FPF.funnel
+check(fn_.gold == 1 and fn_.rows[1].r == 1 and abs(fn_.rows[1].g - 0.82) < 1e-6,
+      "funnel: gold with the default filters ticked")
+fg.GameTooltip.Hide(fg.GameTooltip)
+fn_.sc.OnEnter(fn_)
+check(tip(fw, AL) == ["Filter quests", "8 quests hidden"], "funnel: its tooltip: Filter quests, 8 quests hidden: %r"
+      % tip(fw, AL))
+fn_.sc.OnLeave(fn_)
+
+# The menu: a click on the funnel opens it, the ticks, then the hidden quests by level with why
+MENU = """function()
+    local m = AllSetPartyPanel.menu
+    local out = { shown = m:IsShown(), ticks = {}, lines = {} }
+    for i, b in ipairs(m.items) do out.ticks[i] = b.label:GetText() .. "=" .. tostring(b.check[1].shown) end
+    out.count = m.count:GetText()
+    for _, l in ipairs(m.lines) do
+        if l.shown then out.lines[#out.lines + 1] = l.title:GetText() .. "|" .. (l.reason:GetText() or "") end
+    end
+    return out
+end"""
+
+
+def menu_():
+    play(fw, AL, 1.5)
+    r = fw.clients[AL].eval(MENU)()
+    return dict(shown=r.shown, ticks=list(r.ticks.values()), count=r.count, lines=list(r.lines.values()))
+
+
+fn_.sc.OnClick(fn_, "LeftButton")
+m_ = menu_()
+check(m_["shown"] and m_["ticks"] == ["Hide Class/Race Quests=true", "Hide Profession Quests=true",
+                                      "Hide Red for Someone=true", "Hide Grey for Everyone=true",
+                                      "Hide Other Continent=false", "Hide Other Zones=false"],
+      "menu: the six filters in their order, the first four ticked: %r" % m_["ticks"])
+check(m_["count"] == "Hidden: 8 quests"
+      and m_["lines"] == ["[11] Bounty on Murlocs|Grey for everyone", "[16] Aquatic Form|Druid quest",
+                          "[24] Dwarven Heritage|Red for " + MA, "[26] Oh Brother. . .|Red for " + MA,
+                          "[26] Seasoned Wolf Kabobs|Cooking quest", "[28] The Unsent Letter|Red for " + MA,
+                          "[55] A Plague Upon Thee|Red for " + AL, "[58] Winterfall Activity|Red for " + AL],
+      "menu: Hidden: 8 quests, each by level with why: %r" % m_)
+fn_.sc.OnEnter(fn_)
+check(not fg.GameTooltip.IsShown(fg.GameTooltip), "funnel: no tooltip while the menu is open")
+fn_.sc.OnLeave(fn_)
+
+# A tick: the quests it hid come back in their columns, the menu stays open; the funnel stays gold
+item_ = {b.id: b for b in FPF.menu["items"].values()}
+item_["classrace"].sc.OnClick(item_["classrace"], "LeftButton")
+m_ = menu_()
+fs = {c["guid"]: c for c in snap(fw, AL)}
+check(m_["shown"] and 106 in fs[FM]["quests"]["open"] and m_["count"] == "Hidden: 7 quests"
+      and "[16] Aquatic Form|Druid quest" not in m_["lines"],
+      "menu: unticked, Aquatic Form back in Maelwyn's Open, the menu still open, 7 hidden: %r" % m_["count"])
+# the place filters, seen from where you stand: Darkshore is on Kalimdor, Collecting Memories in Stormwind City
+item_["continent"].sc.OnClick(item_["continent"], "LeftButton")
+item_["zone"].sc.OnClick(item_["zone"], "LeftButton")
+m_ = menu_()
+check("[19] The Tower of Althalaxx|Kalimdor" in m_["lines"] and "[20] Collecting Memories|Stormwind City" in m_["lines"]
+      and fparty().quests[101].hidden is None,
+      "menu: Hide Other Continent hides Darkshore's quest (Kalimdor), Hide Other Zones Stormwind's; Westfall's stay: %r"
+      % m_["lines"])
+# a dungeon and the zone of its entrance are one place, both ways: the Deadmines' quest shows from Westfall, and
+# Westfall's from the Deadmines
+item_["red"].sc.OnClick(item_["red"], "LeftButton")
+check(fparty().quests[104].hidden is None, "place: from Westfall the Deadmines' quest is your zone's")
+fg.ROSTER[1].map = DEADMINES
+check(fparty().quests[101].hidden is None and fparty().quests[104].hidden is None
+      and FP.Get(FA, "game.mapID") == WESTFALL and FP.Get(FA, "game.continent") == 1415,
+      "place: in the Deadmines your zone is Westfall, your continent the Eastern Kingdoms: Westfall's quests stay")
+fg.ROSTER[1].map = WESTFALL
+item_["red"].sc.OnClick(item_["red"], "LeftButton")
+# a click outside closes it; the ticks are the same after a /reload
+fg.MOUSE_OVER = FPF.columns[1].addons
+fw.fire(AL, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(not FPF.menu.IsShown(FPF.menu), "menu: a press outside it closes it")
+fg.MOUSE_OVER = None
+ticks_ = [FP.QuestFilterOn(i_) for i_ in ("classrace", "profession", "red", "grey", "continent", "zone")]
+fw.clients[AL].execute("PR.LoadSettings()")
+check(ticks_ == [False, True, True, True, True, True]
+      and [FP.QuestFilterOn(i_) for i_ in ("classrace", "profession", "red", "grey", "continent", "zone")] == ticks_,
+      "filter: the ticks saved, the same after a reload: %r" % ticks_)
+# every filter off: nothing hidden, the funnel grey, its tooltip says so
+for i_ in ("profession", "red", "grey", "continent", "zone"):
+    FP.SetQuestFilter(i_, False)
+FPF.Refresh(); play(fw, AL, 1.5)
+fn_.sc.OnEnter(fn_)
+check(fn_.gold == 0 and len(fparty().hidden) == 0 and tip(fw, AL) == ["Filter quests", "No quests hidden"],
+      "funnel: grey with no filter ticked, its tooltip says No quests hidden")
+fn_.sc.OnLeave(fn_)
+fw.clients[AL].execute("PR.LoadSettings()")
+check(not any(FP.QuestFilterOn(i_) for i_ in ("classrace", "profession", "red", "grey", "continent", "zone")),
+      "filter: every filter unticked is kept after a reload")
+for i_, on_ in (("classrace", True), ("profession", True), ("red", True), ("grey", True)):
+    FP.SetQuestFilter(i_, on_)
+check(FP.SettingSource("questFilters") == "default", "filter: the default ticks again: nothing saved")
+FPF.Refresh(); play(fw, AL, 1.5)
+
+# Done long ago follows a new quest list within the watch's 2 s: Aldric takes The Forgotten Heirloom (115), which
+# Brakka finished long ago; Brakka's AllSet hears the list and his done row comes to the panel, so 115 is no Not on
+fca = fw.clients[AL]
+fg.QUESTS = fca.table_from(list(fg.QUESTS.values()) + [fca.table_from({"id": 115, "level": 21, "ready": False})])
+fw.fire(AL, "QUEST_ACCEPTED", 115)
+gbr0_ = fw.g(BR)
+
+
+def brakka_has_115():
+    r_ = gbr0_.PR.Row(FA, "questList")
+    return r_ is not None and any(q_.id == 115 for q_ in r_.open.values())
+
+
+for _ in range(40):
+    play(fw, AL, 0.25)
+    if brakka_has_115():
+        break
+check(brakka_has_115(), "done: Brakka's AllSet, watched for its done row, asked for Aldric's new quest list and holds it")
+t0_ = fw.now
+for _ in range(40):
+    play(fw, AL, 0.25)
+    d_ = FP.Row(FB, "questsDone")
+    if d_ and d_.ids[115]:
+        break
+check(FP.Row(FB, "questsDone").ids[115] and fw.now - t0_ <= 3.01,
+      "done: Brakka's done row names 115 on the leader's client %.1f s after the list reached him (his read 1 s, the "
+      "watch's 2 s)" % (fw.now - t0_))
+check(not FP.PartyNotOn(fparty().quests[115], FB), "done: 115 is no Not on for Brakka")
+
+# Vertical alignment (Holger, 10 Dec 2026: "make sure that vertical alignment for all elements is good this time"): in
+# every quest band the key and the first line of every cell share one top and one line height, the lines sit in the
+# middle of the band; the funnel's middle on the word Quests' middle; each tick box's middle on its label's middle;
+# a hidden quest and its reason on one baseline
+fn_.sc.OnClick(fn_, "LeftButton")
+play(fw, AL, 1.5)
+ALIGN = """function()
+    local f = AllSetPartyPanel
+    local bad = {}
+    local function Top(o) return o.y end
+    for _, b in ipairs(f.bands) do
+        if b.quests and b.height > 0 then
+            -- the line's top in its band: its place in the body less the band's top
+            local bandTop, foot = -b.frame.y, nil
+            for _, col in ipairs(f.columns) do
+                local lines = col.lines[b.id]
+                local first = lines[1]
+                if first then
+                    if math.abs((first.drawY - bandTop) - (-b.label.y)) > 0.01 then bad[#bad + 1] = b.id .. " top" end
+                    if math.abs(first.h - math.ceil(b.label:GetStringHeight())) > 0.01 then bad[#bad + 1] = b.id .. " height" end
+                    local last = lines[#lines]
+                    local bottom = (last.drawY - bandTop) + last.h
+                    if not foot or bottom > foot then foot = bottom end
+                end
+            end
+            -- the tallest cell's lines in the middle of the band: as much space above the first as below the last
+            if foot and math.abs(-b.label.y - (b.height - foot)) > 1 then
+                bad[#bad + 1] = b.id .. " middle " .. (-b.label.y) .. "/" .. (b.height - foot)
+            end
+        end
+    end
+    local q = f.bands[9]
+    local fn = q.funnel
+    if not (fn.point == "LEFT" and fn.rel == q.label and fn.relPoint == "RIGHT" and fn.y == 0) then bad[#bad + 1] = "funnel" end
+    for _, it in ipairs(f.menu.items) do
+        if not (it.box.point == "LEFT" and it.box.rel == it and it.box.y == 0) then bad[#bad + 1] = "box" end
+        if not (it.label.point == "LEFT" and it.label.rel == it.box and it.label.relPoint == "RIGHT" and it.label.y == 0) then
+            bad[#bad + 1] = "label"
+        end
+    end
+    for _, l in ipairs(f.menu.lines) do
+        if l.shown and not (l.title.point == "TOPLEFT" and l.reason.point == "TOPRIGHT" and l.title.rel == l
+                            and l.reason.rel == l and l.title.y == 0 and l.reason.y == 0) then
+            bad[#bad + 1] = "baseline"
+        end
+    end
+    return table.concat(bad, ", ")
+end"""
+check(fw.clients[AL].eval(ALIGN)() == "", "alignment: quest keys and first lines on one top and line height, the lines "
+      "in the middle of their band, the funnel on the word's middle, tick boxes on their labels', a hidden quest and "
+      "why on one baseline: %s" % fw.clients[AL].eval(ALIGN)())
+fn_.sc.OnClick(fn_, "LeftButton")
+check(not FPF.menu.IsShown(FPF.menu), "menu: a click on the funnel again closes it")
+
+# More than 10 hidden: the 10 lowest, then "And N more"; the count is the whole number. Brakka takes 14 quests of
+# Burning Steppes, red for everyone else
+fcb = fw.clients[BR]
+gbr_ = fw.g(BR)
+gbr_.QUESTS = fcb.table_from(list(gbr_.QUESTS.values()) + [fcb.table_from({"header": "Burning Steppes"})]
+                             + [fcb.table_from({"id": 4000 + k, "level": 50 + k % 8, "ready": False}) for k in range(14)])
+fw.fire(BR, "QUEST_ACCEPTED", 4000)
+play(fw, AL, 6)
+fn_.sc.OnClick(fn_, "LeftButton")
+m_ = menu_()
+check(m_["count"] == "Hidden: 22 quests" and len(m_["lines"]) == 11 and m_["lines"][-1] == "And 12 more|"
+      and m_["lines"][0].startswith("[11] "),
+      "menu: 22 hidden, the 10 lowest listed, then And 12 more: %r" % m_)
+fn_.sc.OnClick(fn_, "LeftButton")
+
+# An AllSet from before the filter (the quest list on key z, no done row) in the party: its quests are Unknown, nothing
+# errors
+ow = World(filter_party())
+ow.clients[TO].execute("""
+    for k = #PR.ITEMS, 1, -1 do
+        local it = PR.ITEMS[k]
+        if it.name == "questList" then it.key = "z" elseif it.name == "questsDone" then table.remove(PR.ITEMS, k) end
+    end
+    PR.IndexItems()""")
+for n_ in ow.clients:
+    ow.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+ow.check(AL); ow.settle(); ow.run(10)
+ow.g(AL).PR.ShowPartyPanel()
+play(ow, AL, 8)
+os_ = {c["guid"]: c for c in snap(ow, AL)}
+check(os_[ow.guid(TO)]["words"]["turnedIn"].startswith("Unknown") and os_[ow.guid(MA)]["quests"]["open"]
+      and not ow.g(AL).PR.Row(ow.guid(TO), "questList"),
+      "older AllSet: Tobin's quests (key z) say Unknown, the others' show: %r" % os_[ow.guid(TO)]["words"])

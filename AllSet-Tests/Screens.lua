@@ -54,6 +54,8 @@ Tests.SCREENS = {
                                                                 "simulated-party-panel" } },
     { name = "Party panel hover", mouse = "hover", step = "Party panel", visual = { "tooltip-party-others" } },
     { name = "Party panel, a quest pointed", step = "Party panel quest pointed", visual = { "party-panel-pointed" } },
+    { name = "Party panel, quest filter", step = "Party panel quest filter",
+      visual = { "party-panel-filter-menu", "party-panel-filter-more" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
     { name = "Panels overlapping", step = "Panels overlapping", visual = { "panels-overlap" } },
     { name = "Panels overlapping, party panel in front", step = "Panels overlapping",

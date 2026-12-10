@@ -145,10 +145,33 @@ f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 ---------------------------------------------------------------------------
 -- The rows (bands): each as tall as its tallest cell, every column's cells anchored to it, so a row that grows moves
 -- only the bands below it. One ground for every row (Holger, 9 Dec 2026: "drop the row-by-row background
--- alternation"). The quest sections' keys sit at the top of their band, on the first quest's line (Holger, 9 Dec 2026);
--- every other key in the middle of its row
+-- alternation"). The quest sections' keys sit at the top of their band, on the first quest's line (Holger, 9 Dec 2026):
+-- the key and the first line of every cell share one top and one line height, and the lines sit in the middle of their
+-- band, QUEST_Y above and below them (Holger, 10 Dec 2026: "make sure that vertical alignment for all elements is good
+-- this time"); every other key in the middle of its row
 ---------------------------------------------------------------------------
-local QUEST_Y = 4                        -- a quest section's first line (and its key) below the band's top
+local QUEST_Y = 4                        -- a quest section's first line (and its key) below the band's top, and below
+                                         -- its last line the band's foot
+local FUNNEL = 14                        -- the quest filter's funnel on the Quests line, square
+local FUNNEL_GAP = 4                     -- between the word Quests and the funnel, and the funnel and the line
+local FUNNEL_GREY, FUNNEL_GOLD = { 0.69, 0.65, 0.54 }, GOLD   -- no filter ticked; any
+-- The funnel, drawn in rows of one unit (no game art): the cone narrows from the full width to its stem, the stem
+-- runs to the foot; each row's colour is the funnel's (ApplyFunnel)
+local FUNNEL_ROWS = { 12, 12, 10, 8, 6, 4, 2, 2, 2, 2, 2, 2 }   -- each row's width, top to foot, 1 below the top
+local function Funnel(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(FUNNEL, FUNNEL)
+    b.rows = {}
+    for i, w in ipairs(FUNNEL_ROWS) do
+        i = i - 1
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetSize(w, 1)
+        t:SetPoint("TOP", b, "TOP", 0, -(i + 1))
+        b.rows[#b.rows + 1] = t
+    end
+    return b
+end
 local BANDS = {
     { id = "head", head = true, gapAfter = INSET_IN },        -- header A (Header.lua)
     { id = "system", key = "System" }, { id = "talents", key = "Talents" },
@@ -171,7 +194,7 @@ for i, b in ipairs(BANDS) do
     b.frame:SetSize(1, 1)
     if b.key then
         b.label = Text(b.frame, "GameFontNormal", KEY_W)
-        if b.quests then b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -(QUEST_Y - 1))   -- on the first quest
+        if b.quests then b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -QUEST_Y)   -- on the first quest
         else b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0) end   -- centred on its band (Layout: its height)
         b.label:SetText(b.key)
     elseif b.cat then
@@ -182,6 +205,14 @@ for i, b in ipairs(BANDS) do
         b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
         b.line:SetHeight(1)
         b.line:SetPoint("LEFT", b.label, "RIGHT", 8, 0)
+        b.lineGap = 8
+        if b.id == "quests" then
+            -- the quest filter's funnel right after the word, its middle on the word's middle; the line after it
+            b.funnel = Funnel(b.frame)
+            b.funnel:SetPoint("LEFT", b.label, "RIGHT", FUNNEL_GAP, 0)
+            b.line:SetPoint("LEFT", b.funnel, "RIGHT", FUNNEL_GAP, 0)
+            b.lineGap = 2 * FUNNEL_GAP + FUNNEL
+        end
     end
     b.index = i
     b.motionKey = "band " .. b.id
@@ -792,7 +823,7 @@ local function NotOnStamp(guid)
     if not (party and party.known[guid]) then return "" end
     for k = #notOnIds, 1, -1 do notOnIds[k] = nil end
     for id, c in pairs(party.quests) do
-        if c.usual and not c.sections[guid] then notOnIds[#notOnIds + 1] = id end
+        if PR.PartyNotOn(c, guid) then notOnIds[#notOnIds + 1] = id end
     end
     table.sort(notOnIds)
     return table.concat(notOnIds, ",")
@@ -803,7 +834,7 @@ local function NotOnShown(guids)
     for _, guid in ipairs(guids) do
         if party.known[guid] then
             for _, c in pairs(party.quests) do
-                if c.usual and not c.sections[guid] then return true end
+                if PR.PartyNotOn(c, guid) then return true end
             end
         end
     end
@@ -835,15 +866,16 @@ local function QuestEntries(col, guid)
     end
     for _, sec in ipairs(LISTS) do
         for _, q in ipairs(row[sec]) do
-            -- Recently turned in: the last 24 hours (PR.QuestRecent)
-            if sec ~= "turnedIn" or PR.QuestRecent(q.at) then
+            -- Recently turned in: the last 24 hours (PR.QuestRecent); a quest the ticked filters hide in no section
+            local c = party and party.quests[q.id]
+            if (sec ~= "turnedIn" or PR.QuestRecent(q.at)) and not (c and c.hidden) then
                 Entry(q.id, q.level, q.at, sec, titles and titles[q.id] or ("Quest " .. q.id))
             end
         end
     end
     if party and party.known[guid] then
         for id, c in pairs(party.quests) do
-            if c.usual and not c.sections[guid] then Entry(id, c.level, nil, "noton", TitleOf(id, c)) end
+            if PR.PartyNotOn(c, guid) then Entry(id, c.level, nil, "noton", TitleOf(id, c)) end
         end
     end
     for _, sec in ipairs(SECTIONS) do table.sort(col.quests[sec], ByLevel) end
@@ -1041,10 +1073,10 @@ local function DrawColumn(col, now)
             -- below gives it its target); one that turns round goes on from what it shows
             if not first and Motion.Target(f, qk, "alpha") == nil then Motion.To(f, qk, "alpha", 0, "enter", ApplyAlpha, q) end
             q.leaving = nil
-            -- turned in white, the others in their difficulty's colour (the details panel's), Not on too (Holger,
-            -- 9 Dec 2026: "follow the other quests coloring")
-            local c = e.sec == "turnedIn" and WHITE
-                or PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
+            -- every quest in its difficulty's colour for this player (the details panel's), Not on and turned in too
+            -- (Holger, 9 Dec 2026: "follow the other quests coloring"; 10 Dec 2026: turned in too, no white); white
+            -- only for a level not known
+            local c = PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
             Say(q.text, qk, LineText(e), "text", c)
             q.guid, q.quest, q.sec = guid, e.id, sec
             local h = math.max(LINE_H, H(q.text))
@@ -1106,7 +1138,7 @@ local function ApplyWidth(_, w)
     f.body:SetWidth(w)
     f:SetWidth(w + 2 * PAD)
     for _, b in ipairs(BANDS) do
-        if b.line then b.line:SetWidth(math.max(10, w - KEY_X - (b.label:GetStringWidth() or 0) - 8)) end
+        if b.line then b.line:SetWidth(math.max(10, w - KEY_X - (b.label:GetStringWidth() or 0) - b.lineGap)) end
     end
 end
 local function ApplyHeight(_, h)
@@ -1164,7 +1196,8 @@ local function Layout()
             local n = columns[i].need and columns[i].need[b.id] or 0
             if n > h then h = n end
         end
-        if b.key then h = math.max(h + 7, H(b.label) + 12)
+        if b.quests then h = math.max(h + QUEST_Y, H(b.label) + 2 * QUEST_Y)
+        elseif b.key then h = math.max(h + 7, H(b.label) + 12)
         elseif b.cat then h = H(b.label) + 16
         elseif b.head then h = math.max(h, 1) end
         -- Not on: no row while no player in the panel misses a quest the party is on; it closes, its key fades
@@ -1340,8 +1373,11 @@ local function Redraw(force)
         if PlaceColumn(col, i) then moved = true end
         if not col.leaving then col.at = i end
     end
-    -- the party's quests first: a column's Not on list follows the others' quest logs
+    -- the party's quests first: a column's Not on list follows the others' quest logs; which quests the filters hide
+    -- follows every player's level, class and quests, and where you stand: every column is drawn again when it changes
     party = PR.PartyQuests(guids)
+    local hiddenNow = table.concat(party.hidden, ",")
+    if hiddenNow ~= f.hiddenKey then force, f.hiddenKey = true, hiddenNow end
     -- whether the Not on row shows: every column draws its "-" again when that changes
     local notOn = NotOnShown(guids)
     local flip = notOn ~= f.notOnShown
@@ -1373,6 +1409,7 @@ local function Redraw(force)
         QuestAlphas()
         f.redraws = f.redraws + 1
     end
+    if f.PaintFilter then f.PaintFilter() end
 end
 
 -- The outline of what a click opened, and the light of quests that moved: looked at on every tick (and every frame
@@ -1426,6 +1463,7 @@ function f.ReportShowing(now)
     local open = f:IsShown()
     showing.bagList = open or nil
     showing.questList = open or nil
+    showing.questsDone = open or nil
     showing.talents = open and PR.TalentWindowShows(f) or nil
     showing.bagContents = open and PR.bagWindow ~= nil and PR.bagWindow:IsShown() and PR.bagWindow.host == f or nil
     PR.Showing("party", open and guids or nil, showing, open and f:IsMouseOver() or false, now)
@@ -1437,6 +1475,7 @@ local function Update()
         PR.RefreshMember(guid)
         PR.RefreshQuestTitles(guid)
         PR.AskOnDemand(guid, "questList")
+        PR.AskOnDemand(guid, "questsDone")
         PR.AskOnDemand(guid, "bagList")
     end
 end
@@ -1507,6 +1546,247 @@ do
                   name = function() return "Highlight problems" end })
     f.dim = b
 end
+
+---------------------------------------------------------------------------
+-- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; the design page's last round): the funnel on
+-- the Quests line, grey with no filter ticked, gold with any; pointing at it the game's tooltip, "Filter quests" and how
+-- many quests are hidden (none while the menu is open); a click opens the menu below it, a click again, a press
+-- anywhere else or Esc (closing the panel) closes it. The menu: the six filters with their ticks (a click ticks or
+-- unticks and the menu stays open), a line, then "Hidden: 8 quests" (or "No quests hidden") and one line per hidden
+-- quest by level, "[16] Aquatic Form" on the left, why on the right in grey, at most MAX_HIDDEN, then "And 30 more".
+-- What the filters hide is the rules' (PR.PartyQuests, Checks.lua); the words are the menu's.
+---------------------------------------------------------------------------
+local FILTER_LABEL = { classrace = "Hide Class/Race Quests", profession = "Hide Profession Quests",
+                       red = "Hide Red for Someone", grey = "Hide Grey for Everyone",
+                       continent = "Hide Other Continent", zone = "Hide Other Zones" }
+local MENU_PAD, ITEM_H, BOX, BOX_GAP = 10, 16, 12, 6  -- the menu's edge (its border inside); a filter's line; its tick box; box to label
+local MENU_MIN, MENU_MAX = 190, 340                   -- the menu's width
+local REASON_GAP = 12                                 -- between a hidden quest and why
+local MAX_HIDDEN = 10                                 -- hidden quests listed (Holger, 10 Dec 2026), then how many more
+local MENU_GREY = { 0.62, 0.62, 0.62 }
+f.funnel = BAND.quests.funnel
+
+-- Why the filters hide a quest of PR.PartyQuests (c), in words: "Druid quest", "Cooking quest", "Red for Tobin
+-- Ashgrove", "Grey for everyone", "Kalimdor" (the quest's continent), "Duskwood" (the quest's zone or dungeon)
+local function ClassName(file)
+    local names = LOCALIZED_CLASS_NAMES_MALE
+    return names and names[file] or (file:sub(1, 1) .. file:sub(2):lower())
+end
+local function Reason(c)
+    local h = c.hidden
+    if h == "classrace" then return ClassName(c.class) .. " quest" end
+    if h == "profession" then
+        local names = c.owner and PR.Get(c.owner, "game.professionNames")
+        return ((names and names[c.prof]) or "Profession") .. " quest"
+    end
+    if h == "red" then
+        return "Red for " .. (PR.Get(c.why, "game.displayName") or PR.Get(c.why, "game.name") or "a player")
+    end
+    if h == "grey" then return "Grey for everyone" end
+    if h == "continent" then return c.place.continentName or "Another continent" end
+    if h == "zone" then return c.place.name or c.place.zoneName or "Another zone" end
+    return ""
+end
+-- "8 quests", "1 quest"
+local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
+-- The funnel's tooltip line, the menu's count line
+local function HiddenText(n) return n > 0 and (Quests(n) .. " hidden") or "No quests hidden" end
+local function CountText(n) return n > 0 and ("Hidden: " .. Quests(n)) or "No quests hidden" end
+local function AnyFilter()
+    for _, id in ipairs(PR.QUEST_FILTERS) do if PR.QuestFilterOn(id) then return true end end
+    return false
+end
+-- The funnel's colour: grey to gold (t from 0 to 1)
+local function ApplyFunnel(b, t)
+    local r = FUNNEL_GREY[1] + (FUNNEL_GOLD[1] - FUNNEL_GREY[1]) * t
+    local g = FUNNEL_GREY[2] + (FUNNEL_GOLD[2] - FUNNEL_GREY[2]) * t
+    local bl = FUNNEL_GREY[3] + (FUNNEL_GOLD[3] - FUNNEL_GREY[3]) * t
+    for _, row in ipairs(b.rows) do row:SetColorTexture(r, g, bl, 1) end
+    b.gold = t
+end
+
+local menu = CreateFrame("Frame", "AllSetQuestFilterMenu", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+f.menu = menu
+menu:SetFrameLevel(f.titleLayer:GetFrameLevel() + 10)    -- above every layer of the panel
+menu:SetClampedToScreen(true)
+menu:EnableMouse(true)
+menu:Hide()
+if menu.SetBackdrop then
+    menu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                       edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    menu:SetBackdropColor(0.05, 0.05, 0.07, 1)        -- opaque: the quests under it don't show through
+    menu:SetBackdropBorderColor(0.62, 0.62, 0.62)
+end
+menu:SetPoint("TOPLEFT", f.funnel, "BOTTOMLEFT", -MENU_PAD, -2)
+local NO_MENU_TIP = function() return false end
+PR.Mouse(menu, { does = "press", tip = NO_MENU_TIP, name = function() return "the quest filter menu" end })
+PR.Popup(menu, f.funnel)
+
+-- A filter's line: a tick box (the "Highlight problems" box, smaller) and its label, both on the line's middle
+local function MenuItem(id)
+    local b = CreateFrame("Button", nil, menu)
+    b:SetHeight(ITEM_H)
+    b.light = b:CreateTexture(nil, "HIGHLIGHT")
+    b.light:SetAllPoints()
+    b.light:SetColorTexture(0.31, 0.47, 0.78, 0.35)
+    b.box = CreateFrame("Frame", nil, b, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    b.box:SetSize(BOX, BOX)
+    b.box:SetPoint("LEFT", b, "LEFT", 4, 0)
+    if b.box.SetBackdrop then
+        b.box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        b.box:SetBackdropColor(0.07, 0.07, 0.07, 1)
+        b.box:SetBackdropBorderColor(0.53, 0.53, 0.53, 1)
+    end
+    b.check = {}
+    for k, pts in ipairs({ { 2, -6, 5, -9 }, { 5, -9, 10, -3 } }) do
+        local l = b.box:CreateLine(nil, "OVERLAY")
+        l:SetThickness(1.5)
+        l:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        l:SetStartPoint("TOPLEFT", b.box, pts[1], pts[2])
+        l:SetEndPoint("TOPLEFT", b.box, pts[3], pts[4])
+        b.check[k] = l
+    end
+    b.label = Text(b, "GameFontHighlightSmall")
+    b.label:SetPoint("LEFT", b.box, "RIGHT", BOX_GAP, 0)
+    b.label:SetJustifyV("MIDDLE")
+    b.label:SetText(FILTER_LABEL[id])
+    b.id = id
+    PR.Mouse(b, { click = function(self)
+                      PR.SetQuestFilter(self.id, not PR.QuestFilterOn(self.id))
+                      f.Refresh()
+                  end,
+                  does = "toggle", tip = NO_MENU_TIP,
+                  state = function(self) return PR.QuestFilterOn(self.id) end,
+                  name = function(self) return FILTER_LABEL[self.id] end })
+    return b
+end
+menu.items = {}
+for i, id in ipairs(PR.QUEST_FILTERS) do
+    local b = MenuItem(id)
+    b:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD, -(MENU_PAD + (i - 1) * ITEM_H))
+    menu.items[i] = b
+end
+menu.sep = menu:CreateTexture(nil, "ARTWORK")
+menu.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
+menu.sep:SetHeight(1)
+menu.count = Text(menu, "GameFontNormalSmall")
+-- A hidden quest's line: the quest on the left, why on the right, on one baseline (both from the line's top, one font)
+local function MenuLine()
+    local l = CreateFrame("Frame", nil, menu)
+    l:SetSize(10, LINE_H)
+    l.title = Text(l, "GameFontHighlightSmall")
+    l.title:SetPoint("TOPLEFT", l, "TOPLEFT", 0, 0)
+    l.reason = Text(l, "GameFontHighlightSmall", nil, "RIGHT")
+    l.reason:SetPoint("TOPRIGHT", l, "TOPRIGHT", 0, 0)
+    l:Hide()
+    return l
+end
+menu.lines = {}
+for k = 1, MAX_HIDDEN + 1 do menu.lines[k] = MenuLine() end
+
+-- The hidden quests, by level, then title
+local hiddenList = {}
+local function ByHidden(a, b)
+    if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+    if a.title ~= b.title then return a.title < b.title end
+    return a.id < b.id
+end
+local hiddenPool, NO_HIDDEN = {}, {}
+-- The menu drawn again: its ticks, its count and its list (what changes moves in place: the texts flip, Motion.lua);
+-- its size follows its words
+local function PaintMenu()
+    for _, b in ipairs(menu.items) do
+        local on = PR.QuestFilterOn(b.id)
+        for _, l in ipairs(b.check) do l:SetShown(on) end
+    end
+    for k = #hiddenList, 1, -1 do hiddenList[k] = nil end
+    for k, id in ipairs(party and party.hidden or NO_HIDDEN) do
+        local c = party.quests[id]
+        local e = hiddenPool[k] or {}
+        hiddenPool[k] = e
+        e.id, e.level, e.title, e.reason = id, c.level, TitleOf(id, c), Reason(c)
+        hiddenList[k] = e
+    end
+    table.sort(hiddenList, ByHidden)
+    local n = #hiddenList
+    -- the width: the widest label, and the widest quest beside the widest reason, within MENU_MIN and MENU_MAX
+    local w = 0
+    for _, b in ipairs(menu.items) do w = math.max(w, 4 + BOX + BOX_GAP + (b.label:GetStringWidth() or 0) + 4) end
+    local titleW, reasonW = 0, 0
+    local shown = math.min(n, MAX_HIDDEN)
+    for k = 1, shown do
+        local e = hiddenList[k]
+        local l = menu.lines[k]
+        l.title:SetWidth(MENU_MAX)                                  -- snap: measured on one line first
+        Say(l.title, "menu line " .. k, LineText(e), "text", WHITE)
+        Say(l.reason, "menu reason " .. k, e.reason, "text", MENU_GREY)
+        titleW = math.max(titleW, l.title:GetStringWidth() or 0)
+        reasonW = math.max(reasonW, l.reason:GetStringWidth() or 0)
+    end
+    Say(menu.count, "menu count", CountText(n), "text", GOLD)
+    w = math.max(w, 4 + (menu.count:GetStringWidth() or 0) + 4, titleW + REASON_GAP + reasonW + 8)
+    w = math.min(MENU_MAX, math.max(MENU_MIN, math.ceil(w)))
+    local inner = w - 8
+    reasonW = math.min(math.ceil(reasonW), math.floor(inner / 2))
+    local y = MENU_PAD + #menu.items * ITEM_H
+    for _, b in ipairs(menu.items) do b:SetWidth(w) end            -- snap: the menu's lines as wide as the menu
+    menu.sep:ClearAllPoints()
+    menu.sep:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD + 4, -(y + 5))       -- snap: below the ticks
+    menu.sep:SetWidth(inner)                                                    -- snap: as wide as the menu's lines
+    y = y + 11
+    menu.count:ClearAllPoints()
+    menu.count:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD + 4, -y)            -- snap: below the line
+    y = y + H(menu.count) + 4
+    for k, l in ipairs(menu.lines) do
+        local more = k == shown + 1 and n > MAX_HIDDEN
+        if k <= shown or more then
+            if more then
+                Say(l.title, "menu line " .. k, "And " .. (n - MAX_HIDDEN) .. " more", "text", WHITE)
+                Say(l.reason, "menu reason " .. k, "", "text", MENU_GREY)
+            end
+            l.reason:SetWidth(reasonW)                                          -- snap: the reasons' column
+            l.title:SetWidth(inner - REASON_GAP - reasonW)                      -- snap: the quests' column, wrapping
+            local h = math.max(LINE_H, H(l.title), H(l.reason))
+            l:ClearAllPoints()
+            l:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD + 4, -y)            -- snap: the list's lines, one below the other
+            l:SetSize(inner, h)                                                 -- snap: as tall as its words
+            l:Show()
+            y = y + h + 2
+        else
+            l:Hide()
+        end
+    end
+    menu:SetSize(w + 2 * MENU_PAD, y + MENU_PAD)                                -- snap: as large as what it lists
+end
+-- The funnel's colour and the menu, after every redraw
+function f.PaintFilter()
+    Motion.To(f, "funnel", "gold", AnyFilter() and 1 or 0, "color", ApplyFunnel, f.funnel)
+    if menu:IsShown() then PaintMenu() end
+end
+local function FunnelTip(self)
+    if menu:IsShown() or not GameTooltip then return end
+    PR.TooltipBeside(self, function()
+        GameTooltip:SetText("Filter quests", 1, 1, 1)
+        GameTooltip:AddLine(HiddenText(party and #party.hidden or 0), 1, 1, 1)
+    end)
+end
+PR.Mouse(f.funnel, { click = function(self)
+                         if menu:IsShown() then menu:Hide()
+                         else
+                             if GameTooltip and GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+                             menu:Show()
+                             PaintMenu()
+                         end
+                     end,
+                     enter = FunnelTip, leave = function() if GameTooltip then GameTooltip:Hide() end end,
+                     does = "toggle", tip = function() return not menu:IsShown() end,
+                     state = function() return menu:IsShown() end,
+                     agree = function()
+                         return { kind = "filter", hidden = party and #party.hidden or 0,
+                                  name = "the quest filter" }
+                     end,
+                     name = function() return "the quest filter" end })
+f:HookScript("OnHide", function() menu:Hide() end)
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
 function PR.ShowPartyPanel(anchor)

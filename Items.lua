@@ -29,6 +29,8 @@
 --           fingerprint travels like any other, but a client asks for the row only while the mouse is on a bar that
 --           shows it, or while the bag window shows it (PR.AskOnDemand), never in a check: a raid of 40 would otherwise
 --           send twice as much while playing
+--   needs   the name of another onDemand item whose rows of every other player this item's reader reads: while a
+--           watcher shows this item, this client asks for them (PR.AskNeeded, Watch.lua)
 local _, ns = ...
 local PR = ns.PR
 
@@ -85,9 +87,13 @@ PR.ITEMS = {
     { name = "talents", key = "1", onDemand = true, read = PR.ReadTalents, decode = PR.DecodeTalents },
     -- The quest log: how many quests are ready to turn in, how many it holds, and the most it can hold
     { name = "quests", key = "j", inline = true, frequent = true, quick = true, read = PR.ReadQuests, decode = PR.DecodeQuests },
-    -- Each quest in the log (ID, level, ready to turn in or not) and the last quests turned in (ID, level, when)
-    { name = "questList", key = "z",
+    -- Each quest in the log (ID, level, ready to turn in or not, its log header's place: a map, a class or a
+    -- profession) and the last quests turned in (ID, level, when) (key z, without the headers, until 10 Dec 2026)
+    { name = "questList", key = "Q",
       frequent = true, quick = true, onDemand = true, read = PR.ReadQuestList, decode = PR.DecodeQuestList },
+    -- Which of the party's quests (the other players' quest lists this client holds) this player finished at any time
+    { name = "questsDone", key = "D", needs = "questList",
+      frequent = true, quick = true, onDemand = true, read = PR.ReadQuestsDone, decode = PR.DecodeQuestsDone },
     -- Framerate over the last 15 minutes: Min, Avg and Max (the 5th, 50th and 95th percentile) and the minutes sampled
     { name = "framerate", key = "v", inline = true, beat = true, read = PR.ReadFramerate, decode = PR.DecodeFramerate },
     -- World latency over the last 15 minutes, the same way

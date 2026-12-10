@@ -41,6 +41,20 @@ function PR.WatchedItems()
     return out or NONE
 end
 
+-- An onDemand row whose reader needs a row of every other player (Items.lua, needs: the done quests read the party's
+-- quest lists, Holger, 10 Dec 2026): while a watcher's window shows it, this client asks for those rows as a window of
+-- its own would (once per fingerprint, RowSync.lua); called when a W comes and when a player announces new fingerprints
+function PR.AskNeeded()
+    for name in pairs(PR.WatchedItems()) do
+        local need = PR.ITEM_BY_NAME[name] and PR.ITEM_BY_NAME[name].needs
+        if need then
+            for guid in PR.EachPlayer() do
+                if guid ~= PR.myGUID then PR.AskOnDemand(guid, need) end
+            end
+        end
+    end
+end
+
 -- Whether a W message's ids name this player: every player the watcher's windows show, their short ids run together
 -- (8 characters each, 9 Dec 2026: the party panel watches the whole party); a list of one is an older AllSet's W
 local function Names(ids, me)
@@ -67,6 +81,7 @@ function PR.OnWatch(guid, ids, keys)
     watchers[guid] = { till = GetTime() + LEASE, items = items }
     -- a change that was waiting for the 30 s goes out now
     if not before then PR.Call("SendChangesSoon", true) end
+    PR.AskNeeded()
 end
 
 -- The roster scan (Core.lua): online[guid] is true for a member online. Leases of anyone else end now.

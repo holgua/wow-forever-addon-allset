@@ -39,7 +39,7 @@ Click the AllSet button on the minimap, or the AllSet tab on your character wind
 
 ## The whole party at once
 
-Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. What's fine is dimmed, so what needs doing stands out ("Highlight problems" turns it off). Each player's quests are listed by level under Recently turned in (the last 24 hours), Ready to turn in and Open, and under Not on, while someone lacks one, the quests most of the party has that this player doesn't: at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest to light it in every column and see where each player stands with it.
+Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. What's fine is dimmed, so what needs doing stands out ("Highlight problems" turns it off). Each player's quests are listed by level under Recently turned in (the last 24 hours), Ready to turn in and Open, and under Not on, while someone lacks one, the quests most of the party has that this player doesn't: at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest to light it in every column and see where each player stands with it. The funnel on the Quests line filters the list down to quests your whole party could take: it hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides and why.
 
 ## Asked to install AllSet by your group leader?
 

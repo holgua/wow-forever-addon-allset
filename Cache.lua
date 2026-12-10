@@ -41,6 +41,8 @@ PR.KEYS = {
     ["game.spellIcons"] = "Game.lua", ["game.questTitles"] = "Game.lua",
     ["game.spellNames"] = "Game.lua", ["game.talentNames"] = "Game.lua",
     ["game.durability"] = "Game.lua",       -- this player's own durability, exact (others': the durability row)
+    ["game.mapID"] = "Game.lua", ["game.continent"] = "Game.lua",   -- your own zone (a dungeon's entrance zone), continent
+    ["game.questPlaces"] = "Game.lua", ["game.professionNames"] = "Game.lua",
     ["allset.state"] = "Core.lua",          -- "yes" | "no"
     ["allset.version"] = "Core.lua",
     ["allset.protocol"] = "RowSync.lua",      -- 3 | "older" | "newer"

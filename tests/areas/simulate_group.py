@@ -101,7 +101,7 @@ fa, fb = fingerprint(wa), fingerprint(wb)
 check(fa == fb, "AllSet can't tell: the cache holds the same values for the four simulated as for four real players",
       "only real: %r; only simulated: %r" % ([l[:160] for l in fa if l not in fb][:6], [l[:160] for l in fb if l not in fa][:6]))
 pa, pb = wa.clients[YOU].eval(PICTURE)(), wb.clients[YOU].eval(PICTURE)()
-check(pa == pb and len(pa.split("\n")) > 100,
+check(pa == pb and len(pa.split("\n")) > 80,      # a whole panel (100 widgets; over 100 before the quest filter hid some)
       "AllSet can't tell: the party panel draws the same widgets with the same texts",
       "only simulated %r; only real %r" % ([x for x in pb.split("\n") if x not in pa.split("\n")][:4],
                                            [x for x in pa.split("\n") if x not in pb.split("\n")][:4]))

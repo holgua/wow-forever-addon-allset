@@ -30,9 +30,88 @@ end
 
 local function Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
 
--- The quests in the log: { { id, level, ready } } in the log's order, without headers, hidden quests and bonus
--- objectives (they take no place in the log); nil, why when the game has no quest log API. Each quest's level is kept
--- for a turn-in (the game removes the quest from the log as it is turned in).
+-- The quest log's headers (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the header above a quest says what
+-- kind of quest it is, in this client's language. A class name (the game's class names, male and female) gives the
+-- class ID, ":c11"; a profession's name (every profession the game names, and this player's own skill lines) gives its
+-- skill line, ":p185" (":p" when only the skill window names it); a zone's or a dungeon's name gives its map ID,
+-- "@1436" (a name-to-ID table from C_Map, built once); any other header (Seasonal, Special ...) places nothing, "".
+-- Each header's place is worked out once a session.
+local ZONE_MAP, DUNGEON_MAP = 3, 4      -- Enum.UIMapType.Zone and .Dungeon
+local placed = {}                       -- [header] = its suffix
+local mapNames, preferred               -- [map name] = map ID; [map name] = true for a zone's or a dungeon's
+local function MapNames()
+    if mapNames then return mapNames end
+    mapNames, preferred = {}, {}
+    local get = C_Map and C_Map.GetMapChildrenInfo
+    if not get then return mapNames end
+    for _, root in ipairs({ 946, 947 }) do                  -- the Cosmic map, else Azeroth: every map below it
+        local ok, list = pcall(get, root, nil, true)
+        if ok and type(list) == "table" and list[1] then
+            for _, m in ipairs(list) do
+                local name, id = m.name, m.mapID
+                if type(name) == "string" and not PR.Secret(name) and type(id) == "number" then
+                    local zone = m.mapType == ZONE_MAP or m.mapType == DUNGEON_MAP
+                    if not mapNames[name] or (zone and not preferred[name]) then
+                        mapNames[name], preferred[name] = id, zone or nil
+                    end
+                end
+            end
+            break
+        end
+    end
+    return mapNames
+end
+local function ClassOf(header)
+    for _, names in ipairs({ LOCALIZED_CLASS_NAMES_MALE, LOCALIZED_CLASS_NAMES_FEMALE }) do
+        if type(names) == "table" then
+            for file, name in pairs(names) do
+                if name == header and PR.CLASS_ID[file] then return PR.CLASS_ID[file] end
+            end
+        end
+    end
+end
+local function ProfessionOf(header)
+    local get = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
+    if get then
+        for _, id in ipairs(PR.PROFESSION_SKILL_LINES) do
+            local ok, name = pcall(get, id)
+            if ok and name == header then return id end
+        end
+    end
+    -- this player's own skill window: a profession is a skill line the player can unlearn
+    if GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, Number(GetNumSkillLines()) or 0 do
+            local name, isHeader, _, _, _, _, _, abandon = GetSkillLineInfo(i)
+            if name == header and not isHeader and abandon then return 0 end
+        end
+    end
+end
+local function Place(header)
+    if type(header) ~= "string" or PR.Secret(header) or header == "" then return "" end
+    local p = placed[header]
+    if p then return p end
+    local class = ClassOf(header)
+    if class then p = ":c" .. class
+    else
+        local prof = ProfessionOf(header)
+        if prof then p = ":p" .. (prof > 0 and prof or "")
+        else
+            local map = MapNames()[header]
+            p = map and ("@" .. map) or ""
+        end
+    end
+    placed[header] = p
+    return p
+end
+-- A test changes the game's names: work them out again
+function PR.ForgetQuestHeaders()
+    for k in pairs(placed) do placed[k] = nil end
+    mapNames, preferred = nil, nil
+end
+
+-- The quests in the log: { { id, level, ready, place } } in the log's order, without headers, hidden quests and bonus
+-- objectives (they take no place in the log), each with its header's place (above); nil, why when the game has no quest
+-- log API. Each quest's level is kept for a turn-in (the game removes the quest from the log as it is turned in).
 local levels = {}               -- [quest ID] = level, from the last read
 local function ReadLog()
     local Q = C_QuestLog
@@ -40,15 +119,17 @@ local function ReadLog()
     local ready = Q.ReadyForTurnIn or Q.IsComplete
     local out = {}
     local n = Number(Q.GetNumQuestLogEntries()) or 0
+    local header
     for i = 1, n do
         local info = Q.GetInfo(i)
         local id = info and Number(info.questID)
         if info and PR.Secret(info.questID) then return nil, "unknown-secret" end
+        if info and info.isHeader then header = info.title end
         if id and id > 0 and not info.isHeader and not info.isHidden and not info.isTask and not info.isBounty then
             local level = Number(info.level)
             if level and level <= 0 then level = nil end
             levels[id] = level
-            out[#out + 1] = { id = id, level = level, ready = ready and ready(id) == true or false }
+            out[#out + 1] = { id = id, level = level, ready = ready and ready(id) == true or false, place = Place(header) }
         end
     end
     return out
@@ -100,33 +181,40 @@ function PR.QuestTurnedIn(id)
     return PR.SetSetting("turnedIn", all)
 end
 
--- The questList row (onDemand: only the Quest log bar's tooltip shows it): every quest in the log, in the log's order,
--- "r<ID>.<level>" when ready to turn in, else "o<ID>.<level>", then the quests turned in, the latest first,
--- "t<ID>.<level>.<server time>"; "?" for a level the game didn't give. Comma-separated:
--- "o176.18,r214.17,t65.17.1796428860"
+-- The questList row (onDemand: the Quest log bar's tooltip and the party panel show it; key Q since 10 Dec 2026, z
+-- without the headers until then): every quest in the log, in the log's order, "r<ID>.<level>" when ready to turn in,
+-- else "o<ID>.<level>", each followed by its header's place ("@<map ID>", ":c<class ID>", ":p<skill line>" or nothing);
+-- then the quests turned in, the latest first, "t<ID>.<level>.<server time>"; "?" for a level the game didn't give.
+-- Comma-separated: "o176.18@1436,r214.17:c11,t65.17.1796428860"
 local function ReadQuestList()
     local log, why = ReadLog()
     if not log then return why end
     local out = {}
-    for _, q in ipairs(log) do out[#out + 1] = (q.ready and "r" or "o") .. q.id .. "." .. (q.level or "?") end
+    for _, q in ipairs(log) do out[#out + 1] = (q.ready and "r" or "o") .. q.id .. "." .. (q.level or "?") .. q.place end
     for _, q in ipairs(TurnIns()) do
         out[#out + 1] = "t" .. q.id .. "." .. (q.level or "?") .. "." .. math.floor(q.at)
     end
     return table.concat(out, ",")
 end
--- { known = false } when the game didn't say, else { known = true, ready = { { id, level } }, open = { ... },
--- turnedIn = { { id, level, at } } }, each list in the row's order (a level nil when unknown)
+-- { known = false } when the game didn't say, else { known = true, ready = { { id, level, map, class, prof } },
+-- open = { ... }, turnedIn = { { id, level, at } } }, each list in the row's order (a level nil when unknown; map the
+-- header's map ID, class its class file, prof its skill line, 0 when not known: at most one of the three, none for a
+-- quest under no header AllSet places, or a place a newer AllSet writes)
 local function DecodeQuestList(value)
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local out = { known = true, ready = {}, open = {}, turnedIn = {} }
     for e in value:gmatch("[^,]+") do
-        local kind, id, level, at = e:match("^([rot])(%d+)%.([%d?]+)%.?(%d*)$")
+        local kind, id, level, rest = e:match("^([rot])(%d+)%.([%d?]+)(.*)$")
         if kind then
             local q = { id = id + 0, level = tonumber(level) }
             if kind == "t" then
-                q.at = tonumber(at)
+                q.at = tonumber(rest:match("^%.(%d+)$"))
                 if q.at then out.turnedIn[#out.turnedIn + 1] = q end
             else
+                local map, class, prof = rest:match("^@(%d+)$"), rest:match("^:c(%d+)$"), rest:match("^:p(%d*)$")
+                q.map = tonumber(map)
+                q.class = class and PR.CLASS_BY_ID[class + 0] or nil
+                q.prof = prof and (tonumber(prof) or 0) or nil
                 local list = kind == "r" and out.ready or out.open
                 list[#list + 1] = q
             end
@@ -135,6 +223,47 @@ local function DecodeQuestList(value)
     return out
 end
 
+-- The questsDone row (key D, onDemand like the quest list; Holger, 10 Dec 2026: "done long ago"): which of the party's
+-- quests this player finished at any time, by the game's completed flag (C_QuestLog.IsQuestFlaggedCompleted). The
+-- party's quests are the ones in the quest list rows this client holds for the other players (they come while a party
+-- panel shows them); a quest in this player's own log or turn-ins isn't asked. Sorted quest IDs, comma-separated:
+-- "65,176,214"; "" when none.
+local others, done = {}, {}       -- reused: the party's quest IDs, the finished ones
+local function ReadQuestsDone()
+    local Q = C_QuestLog
+    if not (Q and Q.IsQuestFlaggedCompleted) then return "unknown-api" end
+    for k in pairs(others) do others[k] = nil end
+    local any = false
+    for guid in PR.EachPlayer() do
+        local row = guid ~= PR.myGUID and PR.Row(guid, "questList")
+        if type(row) == "table" and row.known then
+            for _, list in ipairs({ row.ready, row.open, row.turnedIn }) do
+                for _, q in ipairs(list) do others[q.id] = true; any = true end
+            end
+        end
+    end
+    if not any then return "" end
+    local log, why = ReadLog()
+    if not log then return why end
+    for _, q in ipairs(log) do others[q.id] = nil end
+    for _, q in ipairs(TurnIns()) do others[q.id] = nil end
+    for k = #done, 1, -1 do done[k] = nil end
+    for id in pairs(others) do
+        local flag = Q.IsQuestFlaggedCompleted(id)
+        if not PR.Secret(flag) and flag == true then done[#done + 1] = id end
+    end
+    table.sort(done)
+    return table.concat(done, ",")
+end
+-- { known = false } when the game didn't say, else { known = true, ids = { [quest ID] = true } }
+local function DecodeQuestsDone(value)
+    if type(value) ~= "string" or value == "unknown" then return { known = false } end
+    local out = { known = true, ids = {} }
+    for id in value:gmatch("%d+") do out.ids[id + 0] = true end
+    return out
+end
+
 -- The rows this file reads and decodes (PR.ITEMS, Items.lua)
 PR.ReadQuests, PR.DecodeQuests = ReadQuests, DecodeQuests
 PR.ReadQuestList, PR.DecodeQuestList = ReadQuestList, DecodeQuestList
+PR.ReadQuestsDone, PR.DecodeQuestsDone = ReadQuestsDone, DecodeQuestsDone

@@ -431,6 +431,17 @@ function agree.short(ctx, Fault)
     end
 end
 
+-- The party panel's quest filter (Holger, 10 Dec 2026): "Filter quests", then how many quests the filters hide, the
+-- number the menu's "Hidden: N quests" says (ctx.hidden)
+function agree.filter(ctx, Fault)
+    local lines, n = ctx.lines, ctx.hidden or 0
+    if not (lines[1] and lines[1].left == "Filter quests") then Fault("the first line isn't \"Filter quests\"") end
+    local want = n == 0 and "No quests hidden" or n == 1 and "1 quest hidden" or (n .. " quests hidden")
+    if not (lines[2] and lines[2].left == want) then
+        Fault(("says \"%s\", the menu %d hidden"):format(lines[2] and lines[2].left or "", n))
+    end
+end
+
 -- The tooltip shown now against its window: ctx = { kind, lines (Places.TooltipLines), row (the row hovered, as drawn:
 -- key, text, color), rows (every row of the window, as drawn), fill, fillColor (a slot's bar), name (what to call it,
 -- else name) }. Returns how many

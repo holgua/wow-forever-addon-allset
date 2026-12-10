@@ -129,6 +129,15 @@ end
 -- What is wrong with a light behind a line of text (the party panel's pointed quest), or nil: the text not in its
 -- middle, more than 1 more room above it than below or the other way (Holger, 10 Dec 2026: the names sat high, 1
 -- above and 3 below). light, text: screen rects { left, bottom, right, top }.
+-- Vertical alignment (Holger, 10 Dec 2026: "make sure that vertical alignment for all elements is good this time"):
+-- what is wrong with two things that should share their middle, a and b (screen rects { left, bottom, right, top }),
+-- or nil; within 1 unit of the frame's scale (scale: screen pixels per unit, 1 when not given)
+function Tests.AlignFault(a, b, scale)
+    if not (a and b) then return nil end
+    local off = ((a[2] + a[4]) - (b[2] + b[4])) / 2 / (scale or 1)
+    if math.abs(off) > 1.01 then return ("%.1f %s"):format(math.abs(off), off > 0 and "above" or "below") end
+end
+
 function Tests.LightFault(light, text)
     if not (light and text) then return nil end
     local above, below = light[4] - text[4], text[2] - light[2]

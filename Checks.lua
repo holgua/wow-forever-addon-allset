@@ -250,23 +250,97 @@ end
 -- The check by its id
 function PR.Check(id) return BY_ID[id] end
 
+-- The party panel's quest filters (Holger, 10 Dec 2026, refine/party-quest-filter/task.md), in the menu's order: each
+-- hides a quest the whole party couldn't take together. Class/Race: under a class header, and a player without it is
+-- another class; Profession: under a profession header; Red for Someone: red (5 or more levels above) for a player
+-- without it; Grey for Everyone: grey for every player whose level is known; Other Continent and Other Zones: its zone
+-- (a dungeon's: the zone of its entrance) on another continent, or another zone, than the one the player looking at the
+-- panel stands in (a dungeon counts as the zone of its entrance). A filter asks only the players without the quest (one
+-- that has it, turned it in or finished it long ago takes it whatever their class or level); a player AllSet can't read
+-- (offline, no AllSet) counts with the game's level and class; what isn't known hides nothing. The first four are on by
+-- default; the leader's ticks are saved (questFilters, Settings.lua).
+PR.QUEST_FILTERS = { "classrace", "profession", "red", "grey", "continent", "zone" }
+local FILTER_DEFAULT = { classrace = true, profession = true, red = true, grey = true, continent = false, zone = false }
+PR.SettingFrom("questFilters", { known = function(name) return FILTER_DEFAULT[name] ~= nil end })
+-- Whether a filter is ticked
+function PR.QuestFilterOn(id)
+    local saved = PR.Setting("questFilters")
+    local v = saved and saved[id]
+    if v == nil then return FILTER_DEFAULT[id] or false end
+    return v
+end
+-- Tick or untick a filter (the party panel's menu): saved, nothing saved while every tick is the default
+function PR.SetQuestFilter(id, on)
+    if FILTER_DEFAULT[id] == nil then return false end
+    local all, same = {}, true
+    for _, f in ipairs(PR.QUEST_FILTERS) do
+        if f == id then all[f] = on and true or false else all[f] = PR.QuestFilterOn(f) end
+        if all[f] ~= FILTER_DEFAULT[f] then same = false end
+    end
+    return PR.SetSetting("questFilters", not same and all or nil)
+end
+
 -- The party panel's quests (Holger, 9 Dec 2026): for the players guids (in column order), each quest any of them
 -- has, by quest ID: the section it is in for each player whose quest list is known ("turnedIn", the last five turned in;
--- "ready", ready to turn in; "open"), its level, whether it is fine (the panel dims it with Highlight problems on):
--- every known player has it in the same section, and at least 2 players' lists are known; and whether the party is
--- on it (usual): at least 2 known players have it, more than half of them, so a known player without it is "Not on"
--- it (Holger's pick B, 9 Dec 2026). A player is known when they have AllSet, are online and their questList row is
--- held; the others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true }, nKnown, quests =
--- { [id] = { sections = { [guid] = section }, count, level, fine, usual } } }; one table, reused: read it before the
+-- "ready", ready to turn in; "open"), its level, its header's place (map, class or prof, from the first list that names
+-- one, owner: whose list), the players who finished it long ago (done, their questsDone row), whether the ticked
+-- filters hide it (hidden: the first filter's id, why: its player for red, place: the place's map for continent and
+-- zone, from game.questPlaces), whether a column would draw it (listed: ready, open or recently turned in for someone),
+-- whether it is fine (the panel dims it with Highlight problems on): every known player has it in the same section, and
+-- at least 2 players' lists are known; and whether the party is on it (usual): not hidden, at least 2 known players have
+-- it, more than half of them, so a known player without it who didn't finish it is "Not on" it (Holger's pick B,
+-- 9 Dec 2026; PR.PartyNotOn). A player is known when they have AllSet, are online and their questList row is held; the
+-- others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true }, nKnown, quests = { [id] =
+-- { sections = { [guid] = section }, done = { [guid] = true }, count, level, map, class, prof, owner, hidden, why,
+-- place, listed, fine, usual } }, hidden = { quest IDs listed and hidden } }; one table, reused: read it before the
 -- next call.
-local chains = { known = {}, quests = {}, nKnown = 0 }
+local chains = { known = {}, quests = {}, nKnown = 0, hidden = {} }
 local chainPool, chainUsed = {}, 0
 local CHAIN_LISTS = { { "turnedIn", "turnedIn" }, { "ready", "ready" }, { "open", "open" } }
 local NO_QUESTS = {}
+local filterOn = {}
+local function Has(c, guid) return c.sections[guid] ~= nil or c.done[guid] == true end
+-- The first ticked filter that hides quest c from the players guids (nil: none); sets c.why and c.place
+local function Hide(c, guids, myZone, myContinent)
+    if filterOn.classrace and c.class then
+        for _, g in ipairs(guids) do
+            local file = not Has(c, g) and PR.Get(g, "game.classFile")
+            if file and file ~= c.class then return "classrace" end
+        end
+    end
+    if filterOn.profession and c.prof then return "profession" end
+    local level = c.level
+    if filterOn.red and level then
+        for _, g in ipairs(guids) do
+            local l = not Has(c, g) and PR.Get(g, "game.level")
+            if l and PR.QuestDifficulty(level, l) == "impossible" then c.why = g; return "red" end
+        end
+    end
+    if filterOn.grey and level then
+        local any = false
+        for _, g in ipairs(guids) do
+            local l = PR.Get(g, "game.level")
+            if l then
+                if PR.QuestDifficulty(level, l) ~= "trivial" then any = false; break end
+                any = true
+            end
+        end
+        if any then return "grey" end
+    end
+    local places = c.map and c.owner and PR.Get(c.owner, "game.questPlaces")
+    local place = places and places[c.map]
+    if place then
+        if filterOn.continent and place.continent and myContinent and place.continent ~= myContinent then
+            c.place = place; return "continent"
+        end
+        if filterOn.zone and place.zone and myZone and place.zone ~= myZone then c.place = place; return "zone" end
+    end
+end
 function PR.PartyQuests(guids)
-    local known, quests = chains.known, chains.quests
+    local known, quests, hidden = chains.known, chains.quests, chains.hidden
     for g in pairs(known) do known[g] = nil end
     for id in pairs(quests) do quests[id] = nil end
+    for k = #hidden, 1, -1 do hidden[k] = nil end
     chainUsed = 0
     local nKnown = 0
     for _, guid in ipairs(guids) do
@@ -281,12 +355,18 @@ function PR.PartyQuests(guids)
                     if not c then
                         chainUsed = chainUsed + 1
                         c = chainPool[chainUsed]
-                        if not c then c = { sections = {} }; chainPool[chainUsed] = c end
+                        if not c then c = { sections = {}, done = {} }; chainPool[chainUsed] = c end
                         for g in pairs(c.sections) do c.sections[g] = nil end
-                        c.count, c.fine, c.usual, c.level = 0, false, false, nil
+                        for g in pairs(c.done) do c.done[g] = nil end
+                        c.count, c.fine, c.usual, c.level, c.listed = 0, false, false, nil, false
+                        c.map, c.class, c.prof, c.owner, c.hidden, c.why, c.place = nil, nil, nil, nil, nil, nil, nil
                         quests[q.id] = c
                     end
                     c.level = c.level or q.level
+                    if not (c.map or c.class or c.prof) and (q.map or q.class or q.prof) then
+                        c.map, c.class, c.prof, c.owner = q.map, q.class, q.prof, guid
+                    end
+                    if l[1] ~= "turnedIn" or PR.QuestRecent(q.at) then c.listed = true end
                     if not c.sections[guid] then
                         c.sections[guid] = l[2]
                         c.count = c.count + 1
@@ -296,7 +376,23 @@ function PR.PartyQuests(guids)
         end
     end
     chains.nKnown = nKnown
-    for _, c in pairs(quests) do
+    -- the quests a player finished long ago (their questsDone row): theirs, as one they have
+    for _, guid in ipairs(guids) do
+        local row = PR.Get(guid, "game.status") ~= "offline" and PR.Get(guid, "allset.state") == "yes"
+                    and PR.Row(guid, "questsDone")
+        if type(row) == "table" and row.known then
+            for id in pairs(row.ids) do
+                local c = quests[id]
+                if c and not c.sections[guid] then c.done[guid] = true end
+            end
+        end
+    end
+    for _, f in ipairs(PR.QUEST_FILTERS) do filterOn[f] = PR.QuestFilterOn(f) end
+    local me = PR.myGUID
+    local myZone, myContinent = me and PR.Get(me, "game.mapID"), me and PR.Get(me, "game.continent")
+    for id, c in pairs(quests) do
+        c.hidden = Hide(c, guids, myZone, myContinent)
+        if c.hidden and c.listed then hidden[#hidden + 1] = id end
         local fine = nKnown >= 2 and c.count == nKnown
         if fine then
             local first
@@ -306,7 +402,11 @@ function PR.PartyQuests(guids)
             end
         end
         c.fine = fine
-        c.usual = c.count >= 2 and c.count * 2 > nKnown
+        c.usual = not c.hidden and c.count >= 2 and c.count * 2 > nKnown
     end
+    table.sort(hidden)
     return chains
 end
+-- Whether a known player is Not on a quest of PR.PartyQuests (c): the party is on it, and they neither have it nor
+-- finished it long ago
+function PR.PartyNotOn(c, guid) return c.usual and not c.sections[guid] and not c.done[guid] end
