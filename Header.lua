@@ -334,7 +334,7 @@ function PR.NewHeader(parent, size, hover, portrait)
     -- What the hovers' tooltip checks compare the overlays with: the header as drawn
     function h.Drawn()
         -- the fill and stretch as they show: a hidden one is 0, whatever share it holds (the simulated players' empty
-        -- bars, 11 Dec 2026, held their share while hidden, so the self test's hover check saw a full bar)
+        -- bars, 11 Dec 2026, held their share while hidden, so a check of the hover against the bar saw a full one)
         return { mail = h.mail:IsShown(), xp = h.barShown and (h.fill:IsShown() and h.fillShare or 0) or nil,
                  stretch = h.barShown and (h.stretch:IsShown() and h.stretchShare or 0) or nil,
                  xpColor = h.barShown and { h.color[1], h.color[2], h.color[3] } or nil,
