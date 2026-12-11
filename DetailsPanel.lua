@@ -3,14 +3,14 @@
 -- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
---   System     AddOns: a bar "1 / 3", the required add-ons loaded out of all of them, green or red; hovering lists them,
+--   System     AddOns: a bar "1/3", the required add-ons loaded out of all of them, green or red; hovering lists them,
 --              then every other add-on, with their versions or why not loaded. Framerate "41 fps" and Network
 --              "85 ms": the Avg of the last 15 minutes, green, orange or red; hovering shows Min, Avg and Max
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Spells to learn: "None" in green, the
 --              number, or "7, 2 new" in red when spells came in after the last class trainer visit; a tooltip lists them;
---              Weapon skills: a bar "5 / 14", always green, a tooltip with where to learn the rest
---   Bags       Bags: a bar "8 / 54 free" (free slots of the backpack and every normal bag together), one per type of
---              special bag ("Reagent Bag: 4 / 6 free"), filled by used slots: green, yellow, red.
+--              Weapon skills: a bar "5/14", always green, a tooltip with where to learn the rest
+--   Bags       Bags: a bar "8/54 free" (free slots of the backpack and every normal bag together), one per type of
+--              special bag ("Reagent Bag: 4/6 free"), filled by used slots: green, yellow, red.
 --   Consumables  Buff food, Drinks, Healing potions and Mana potions each a bar "3 left" (Drinks
 --              and Mana potions only with mana), filled by what is left: green, yellow, red; the class reagent
 --              (Ammo, Soul Shard, Ankh, Rebirth seeds) for a class that has one: "12 left" in green, "None" in red.
@@ -79,7 +79,7 @@ local function Scale(kind)
 end
 
 -- System (Holger, 7 Dec 2026; the AddOns category with two rows, Required and Others, until then). AddOns: a bar of the
--- required add-ons the player has loaded out of all of them, "1 / 3", green when all are, red otherwise (one is
+-- required add-ons the player has loaded out of all of them, "1/3", green when all are, red otherwise (one is
 -- enough for Not ready); the required ones are AllSet and the add-ons this client requires (PR.Required: Pawn and
 -- Questie until the leader changes the list). Hovering it lists each required one, AllSet first, then the list's
 -- order, with its version in green, or in orange its state, "Disabled", "Missing"; then, under "Other AddOns", every
@@ -119,7 +119,7 @@ local function AddOnsCounts(guid, row)
     local req = RequiredOf(guid, row)
     addonsRow, addonsStamp = row, PR.requiredStamp        -- only the latest: a row is replaced, never edited
     addonsLast.have, addonsLast.total = req.have, req.n
-    addonsLast.text = ("%d / %d"):format(req.have, req.n)
+    addonsLast.text = ("%d/%d"):format(req.have, req.n)
     return addonsLast
 end
 -- The other add-ons in the tooltip's order: loaded first, then the others
@@ -139,7 +139,7 @@ PR.ROW_MOTION = {
     ["Unspent talent points"] = "text", ["Spells to learn"] = "text", ["Weapon skills"] = "bar",
     Bags = "bar",
     ["Buff food"] = "bar", Drinks = "bar", ["Healing potions"] = "bar", ["Mana potions"] = "bar", ["Pet food"] = "bar",
-    Ammo = "text", ["Soul Shard"] = "text", Ankh = "text", ["Rebirth seeds"] = "text",
+    Ammo = "bar", ["Soul Shard"] = "bar", Ankh = "bar", ["Rebirth seeds"] = "bar",
     ["Quest log"] = "bar", Durability = "bar", Fit = "bar",
 }
 -- A row's kind of motion (nil: none said, which the guard test fails); tip: the row's tooltip (a special bag's names
@@ -220,7 +220,7 @@ end
 
 -- Weapon skills (Holger's pick B, 4 Dec 2026; always green, Holger 5 Dec 2026: a missing weapon is something to do,
 -- not a fault): a bar of
--- the weapons the player knows out of all their class can use (PR.WEAPON_CLASSES), "5 / 14"; its tooltip lists the
+-- the weapons the player knows out of all their class can use (PR.WEAPON_CLASSES), "5/14"; its tooltip lists the
 -- missing ones by weapon master. "Unknown" for a class AllSet has no list for.
 local WEAPON_TIP, WEAPON_KEY = "weaponSkills", "Weapon skills"
 local weaponText = {}       -- made once per count, not on every redraw
@@ -231,7 +231,7 @@ local function WeaponRow(rows, guid)
     local have, total = PR.WeaponSkillCounts(PR.Get(guid, "game.classFile"), row)
     if not have then Add(rows, WEAPON_KEY, "Unknown"); return end
     local key = have * 100 + total
-    weaponText[key] = weaponText[key] or ("%d / %d"):format(have, total)
+    weaponText[key] = weaponText[key] or ("%d/%d"):format(have, total)
     pool.KeyTip(Bar(rows, WEAPON_KEY, weaponText[key], have, total, GREEN), WEAPON_TIP)
 end
 
@@ -246,13 +246,16 @@ local BELOW_TALENTS = "None before level " .. PR.TALENT_LEVEL
 PR.SHORT_TEXT = { [BELOW_TALENTS] = "Not yet", [NO_VISIT] = "No visit", ["Not measured yet"] = "Not yet",
                   [ROW_STATUS.older] = "Unknown", [ROW_STATUS.newer] = "Unknown", [NOT_GIVEN] = "Unknown" }
 -- The short words for text, nil for words that fit; "7, new spells" (an AllSet that doesn't send how many) is "7, new";
--- "2 unspent" is "2" (Holger, 9 Dec 2026: "2 unspent" wrapped badly in the party panel)
+-- "2 unspent" is "2" (Holger, 9 Dec 2026: "2 unspent" wrapped badly in the party panel); "12, 5 new" is "5 new", the
+-- part to act on (Holger's pick A, 11 Dec 2026, design review finding 5: "12, 5" / "new" on two lines)
 function PR.ShortText(text)
     if not text then return nil end
     local s = PR.SHORT_TEXT[text]
     if s then return s end
     if text:find("^%d+ unspent$") then
         s = text:match("^(%d+)")
+    elseif text:find("^%d+, %d+ new$") then
+        s = text:match("(%d+ new)$")
     elseif text:find(", new spells", 1, true) then
         s = text:gsub(", new spells$", ", new")
     else
@@ -284,7 +287,7 @@ local function TalentsGroup(guid)
 end
 
 -- A fuller bar is more of the thing: a fuller bag, or more food left (Holger's user test, 3 Dec 2026: players read a
--- short bag bar as an empty bag). Bags: filled by used slots, the text the free ones, "8 / 54 free"; green up to 60%
+-- short bag bar as an empty bag). Bags: filled by used slots, the text the free ones, "8/54 free"; green up to 60%
 -- full, yellow below 80%, red from 80% (the "bags" grade).
 local texts = {}            -- [kind][number(s)] = text: made once, not on every redraw
 function Text(kind, fmt, a, b)
@@ -297,7 +300,7 @@ function Text(kind, fmt, a, b)
 end
 local function Fullness(rows, key, free, total, tip, color)
     local used = math.max(0, total - free)
-    pool.KeyTip(Bar(rows, key, Text("free", "%d / %d free", free, total), used, total, color), tip)  -- filled by what is used
+    pool.KeyTip(Bar(rows, key, Text("free", "%d/%d free", free, total), used, total, color), tip)  -- filled by what is used
 end
 
 -- Buff food and drinks: filled by what is left up to SUPPLY_FULL (full at 20 or more), "3 left"; red below 5, yellow
@@ -371,8 +374,11 @@ end
 
 -- The class reagent (6 Dec 2026: the reagents rule made a player Not ready, and the badge thumbs-down, while nothing in
 -- the panel said why), only for a class that has one (PR.REAGENTS: Hunter, Warlock, Shaman, Druid), keyed by its name:
--- "12 left" in green, "None" in red (the "reagent" grade), "No spell uses it yet" before the class learned a spell
--- that needs it (a Shaman below Reincarnation), else the row's status or "Unknown, the game didn't say".
+-- a bar like Pet food's, full and green while any is left, "1200 left", empty and red at none, "0 left" (the "reagent"
+-- grade drawn as a bar: it has no "full" number; Holger's pick B, 11 Dec 2026, design review finding 4: "1200 left" as
+-- bare text beside Pet food's bar; "12 left" in green text and "None" in red until then), "No spell uses it yet"
+-- before the class learned a spell that needs it (a Shaman below Reincarnation), else the row's status or "Unknown,
+-- the game didn't say".
 local NO_SPELL = "No spell uses it yet"
 PR.SHORT_TEXT[NO_SPELL] = "Not yet"                  -- the party panel's Others bar
 local function ReagentRow(rows, guid, classFile)
@@ -383,8 +389,7 @@ local function ReagentRow(rows, guid, classFile)
     elseif not (type(r) == "table" and r.known) then Add(rows, key, NOT_GIVEN)
     elseif r.newer then Add(rows, key, ROW_STATUS.newer)
     elseif not r.learned then Add(rows, key, NO_SPELL)
-    elseif r.count == 0 then Look(Add(rows, key, "None"), CheckText(guid, "reagents"))
-    else Look(Add(rows, key, Text("left", "%d left", r.count)), CheckText(guid, "reagents")) end
+    else SupplyBar(rows, key, r.count, 1, nil, CheckBar(guid, "reagents")) end
 end
 
 -- Consumables, the game's word for them (Holger, 3 Dec 2026): Buff food, Drinks, Healing potions and
@@ -424,13 +429,13 @@ local function ConsumablesGroup(guid)
 end
 
 -- Quests (Holger's pick C1, 7 Dec 2026), after Consumables: one Quest log bar out of the most the log holds, the quests
--- ready to turn in filled green, the rest of the log after them in light gun metal, "12 / 35" (quests in the log of
+-- ready to turn in filled green, the rest of the log after them in light gun metal, "12/35" (quests in the log of
 -- the most it holds; Holger, 8 Dec 2026: no "ready" in it); its tooltip names them (QuestTooltip).
-local questText = {}        -- [ready, in log, most] = "12 / 35": made once
+local questText = {}        -- [ready, in log, most] = "12/35": made once
 local function QuestText(q)
     local k = (q.ready * 256 + q.log) * 256 + q.max
     local t = questText[k]
-    if not t then t = ("%d / %d"):format(q.log, q.max); questText[k] = t end
+    if not t then t = ("%d/%d"):format(q.log, q.max); questText[k] = t end
     return t
 end
 local function QuestsGroup(guid)
@@ -649,7 +654,7 @@ end
 
 -- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026; this layout, his pick A
 -- with description 2, 7 Dec 2026): the phrase in its colour as the title, the score in the same colour, then every
--- counted check that isn't green as the panel shows it: its value in its grade's colour ("Bags  1 / 36 free"), its
+-- counted check that isn't green as the panel shows it: its value in its grade's colour ("Bags  1/36 free"), its
 -- key as the panel's row says it, or as the hover says it (labels: "Required AddOns  2 missing", "Talent points
 -- 2 unspent", "Spells to learn  2 new", "Repair All Items  10%"). Last, in small grey type, what Readiness is. Above
 -- or beside the window, never over its header (TreePanel.lua).
@@ -916,13 +921,13 @@ local function Level(req) return req and req > 0 and ("Level " .. req) or (req =
 local WHY = { l = "too low", h = "too high", w = "too little" }
 local DIM = 0.72
 -- While a newer bag list is on its way (TIP.stale), each bag says its size, not its free slots: those are the last
--- list's and would not add up to the row (223-alpha in game: "23 / 42 free" in the tooltip, "7 / 42 free" on the row)
+-- list's and would not add up to the row (223-alpha in game: "23/42 free" in the tooltip, "7/42 free" on the row)
 local function BagsTooltip(T, guid, tip, list)
     local any = false
     for _, b in ipairs(list.bags) do
         if b.kind == tip.bagKind then
             local name = b.itemID and b.itemID > 0 and ItemName(guid, b) or b.label
-            local right = TIP.stale and ("%d slots"):format(b.total) or ("%d / %d free"):format(b.free, b.total)
+            local right = TIP.stale and ("%d slots"):format(b.total) or ("%d/%d free"):format(b.free, b.total)
             T:AddDoubleLine(name, right, 1, 1, 1, 1, 1, 1)
             any = true
         end

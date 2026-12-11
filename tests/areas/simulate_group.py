@@ -105,6 +105,33 @@ check(pa == pb and len(pa.split("\n")) > 80,      # a whole panel (100 widgets; 
       "AllSet can't tell: the party panel draws the same widgets with the same texts",
       "only simulated %r; only real %r" % ([x for x in pb.split("\n") if x not in pa.split("\n")][:4],
                                            [x for x in pa.split("\n") if x not in pb.split("\n")][:4]))
+# The party panel's value formats (design review, 11 Dec 2026, Holger's picks): Maelwyn's spells with new ones say only
+# the new, "2 new", in red, the hover keeping "3, 2 new" (finding 5); Brakka's one spell to learn, no grade, in grey
+# (finding 9); his Ammo a bar like his Pet food, full and green while any is left (finding 4)
+CELLS = """function()
+    local out = {}
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        if col.guid then
+            local s, o = col.spells, {}
+            for _, c in ipairs(col.others) do
+                o[c.key] = { shown = c.bar.shown, text = c.bar.text:GetText(), value = c.bar.value, r = c.bar.r, g = c.bar.g }
+            end
+            out[col.guid] = { text = s.text:GetText(), full = s.full, r = s.text.r, g = s.text.g, b = s.text.b, others = o }
+        end
+    end
+    return out
+end"""
+cells = wb.clients[YOU].eval(CELLS)()
+mae, bra = cells[sp.GUIDS[sp.MAELWYN]], cells[sp.GUIDS[sp.BRAKKA]]
+check(mae.text == "2 new" and mae.full == "3, 2 new" and mae.r == 1 and abs(mae.g - 0.3) < 0.01,
+      "party panel: spells with new ones say only the new, \"2 new\" in red, the hover the details panel's words: %r"
+      % ((mae.text, mae.full, mae.r, mae.g),))
+check(bra.text == "1" and bra.full is None and all(abs(x - 0.62) < 0.01 for x in (bra.r, bra.g, bra.b)),
+      "party panel: a spell to learn with no grade in grey, not white: %r" % ((bra.text, bra.r, bra.g, bra.b),))
+am = bra.others["Ammo"]
+check(am and am.shown and am.text == "1200 left" and am.value == 1 and abs(am.g - 0.56) < 0.01,
+      "party panel: Ammo a bar like Pet food, full and green while any is left: %r"
+      % (am and (am.shown, am.text, am.value, am.r, am.g),))
 for name in sp.FOUR:
     ra, rb = details_rows(wa, sp.GUIDS[name]), details_rows(wb, sp.GUIDS[name])
     check(ra == rb and ra is not None, "AllSet can't tell: %s's details panel is the same" % name,

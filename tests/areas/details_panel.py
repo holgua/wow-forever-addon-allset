@@ -33,11 +33,11 @@ check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the po
 DETAILS = ["System", "Talents", "Bags", "Consumables", "Quests", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categories in order, System (AddOns until 7 Dec "
       "2026) on top (Holger, 4 Dec 2026), Quests after Consumables (Holger, 7 Dec 2026): %r" % dp["groups"])
-check(dp["groups"][0] == "System: AddOns = 1 / 1; Framerate = Not measured yet; Network = Not measured yet",
-      "details: AllSet alone, nothing else required: AddOns 1 / 1; framerate and network before their first 15 s: %r"
+check(dp["groups"][0] == "System: AddOns = 1/1; Framerate = Not measured yet; Network = Not measured yet",
+      "details: AllSet alone, nothing else required: AddOns 1/1; framerate and network before their first 15 s: %r"
       % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
-      "Weapon skills = 0 / 7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
+      "Weapon skills = 0/7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
       "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
 # No empty band under Unspent talent points (Holger, 8 Dec 2026, 229 look fix 13): the test client measured the key at
 # 5.5 px a character, so "Unspent talent points" (21 characters, 110 px wide) wrapped into two lines and the row ran 12 px
@@ -46,7 +46,7 @@ tall_ = w47.clients[LEAD].eval("(function() local n = 0; for _, l in ipairs(AllS
                                "if l.key:IsShown() and (l.rowH or 0) > 12 and not l.bar and not l.doll "
                                "then n = n + 1 end end; return n end)()")
 check(tall_ == 0, "details: every text row of the panel is one line tall, Unspent talent points too: %r rows" % tall_)
-check(dp["groups"][2] == "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free",
+check(dp["groups"][2] == "Bags: Bags = 12/36 free; Reagent Bag = 4/6 free",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 # No Plain food since 7 Dec 2026 (Holger: "we will, from now on, only count buff foods")
@@ -57,7 +57,7 @@ GREEN, YELLOW, RED = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)
 NEUTRAL = (0.4, 0.45, 0.5)      # blue-tinted gun metal #66737f (Holger, 8 Dec 2026; light gun metal #8a99a4, gun metal, then 45% grey before)
 # a grade in a tooltip's words: the text colours (PR.GRADE_TEXT; the bars' colours, too dark for words since 8 Dec 2026)
 GREEN_TEXT, RED_TEXT = (0.25, 0.9, 0.25), (1, 0.3, 0.3)
-check(dp["groups"][4] == "Quests: Quest log = 0 / 35",
+check(dp["groups"][4] == "Quests: Quest log = 0/35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
 check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),
                      "Consumables/Buff food": (20, 20, GREEN),
@@ -1475,7 +1475,7 @@ start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Bags/Bags")
 w47b.run(2)
 t = tip_now(w47b, LEAD)
-check(t == ["Bags", "Backpack  2 / 16 free", "Bag 1  10 / 20 free", "Click: what is in them", " ", " "],
+check(t == ["Bags", "Backpack  2/16 free", "Bag 1  10/20 free", "Click: what is in them", " ", " "],
       "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag: %r" % t)
 check(abs(g47b.PR.barScale.value - 24 * 100 / 36) < 0.01 and g47b.PR.barScale.ticks[1].text == "0% used",
       "tooltips: the bag scale marks the share used")
@@ -1483,7 +1483,7 @@ check(kinds_sent(w47b, start) == [], "tooltips: the bag list, here since the pan
       kinds_sent(w47b, start))
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 t = tip_lines(w47b, LEAD, "Bags/Reagent Bag")
-check(t == ["Reagent Bag", "Item ID 35000  4 / 6 free", "Click: what is in them"],
+check(t == ["Reagent Bag", "Item ID 35000  4/6 free", "Click: what is in them"],
       "tooltips: a special bag lists its bags only, no colour scale (it has no grade, Holger, 7 Dec 2026): %r" % t)
 g47b.GameTooltip.Hide(g47b.GameTooltip)
 
@@ -1577,7 +1577,7 @@ sent = kinds_sent(w47d, start, "bagContents")
 check([kind_letter(m) for m in sent] == ["K", "I"] and B[-8:] in sent[0],
       "bag window: the click asks for that player's bags alone, and they come: %r" % sent)
 d = g47d.DEBUG_BAGS()
-check(d.status is False and list(d.bags.values()) == ["Backpack  7 / 16 free", "Bag 1  19 / 20 free"],
+check(d.status is False and list(d.bags.values()) == ["Backpack  7/16 free", "Bag 1  19/20 free"],
       "bag window: Bags shows the normal bags only, each with its name and free slots: %r" % list(d.bags.values()))
 slots = list(d.slots.values())
 check(len(slots) == 36 and slots[:10] == ["3220 x3", "4542 x10", "1205 x5", "4540 x20", "118 x5", "1251 x10",
@@ -1600,7 +1600,7 @@ check(g47d.DEBUG_CLICK("Bags/Reagent Bag", 0), "bag window: the Reagent Bag key 
 w47d.details(LEAD)
 d = g47d.DEBUG_BAGS()
 check(d.shown and d.title == "Borin Stonehand: Reagent Bag" and len(list(d.bags.values())) == 1
-      and list(d.bags.values())[0].endswith("6 / 6 free") and list(d.slots.values()) == [""] * 6,
+      and list(d.bags.values())[0].endswith("6/6 free") and list(d.slots.values()) == [""] * 6,
       "bag window: a special bag's row shows its bags only: %r" % [d.title, list(d.bags.values())])
 check(g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag") and not g47d.DEBUG_ROW_SELECTED("Bags/Bags"),
       "bag window: the outline moves to the row clicked")
@@ -2098,8 +2098,8 @@ tip_lines(w223, LEAD, "Consumables/Buff food")
 check(w223.clients[LEAD].eval("FIT_CALLS") == 1, "tooltip fit: a hover on the panel fits the game's box to its text")
 
 
-# Holger's third self test on 223-alpha (8 Dec 2026), party of 5, while looting: the Bags tooltips said "11 / 42 free" under
-# a row that said "5 / 42 free" (the bag list was fetched on an earlier hover, the bags changed since). The tooltip keeps
+# Holger's third self test on 223-alpha (8 Dec 2026), party of 5, while looting: the Bags tooltips said "11/42 free" under
+# a row that said "5/42 free" (the bag list was fetched on an earlier hover, the bags changed since). The tooltip keeps
 # the list held but says each bag's size, not its free slots, until the new list is here. Rebuilt from the fingerprints.
 with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "selftest-223-alpha-bags.txt"),
           encoding="utf-8") as fh_:
@@ -2113,13 +2113,13 @@ load_character(wbg, LEAD, textbags, GON)
 gbg, eru, gon = wbg.g(LEAD), wbg.guid(ERU), wbg.guid(GON)
 wbg.open(LEAD, ERU)
 t = tip_lines(wbg, LEAD, "Bags/Bags")
-check(wbg.details(LEAD)["rows"]["Bags/Bags"] == "5 / 42 free"
-      and t[:5] == ["Bags", "Backpack  0 / 20 free", "|cffffffffWhite Leather Bag|r  0 / 8 free",
-                    "|cffffffffWoolen Bag|r  0 / 8 free", "|cffffffffBook Bag|r  5 / 6 free"],
-      "stale bags: the list held and the row agree, 5 / 42 free", [wbg.details(LEAD)["rows"]["Bags/Bags"], t])
+check(wbg.details(LEAD)["rows"]["Bags/Bags"] == "5/42 free"
+      and t[:5] == ["Bags", "Backpack  0/20 free", "|cffffffffWhite Leather Bag|r  0/8 free",
+                    "|cffffffffWoolen Bag|r  0/8 free", "|cffffffffBook Bag|r  5/6 free"],
+      "stale bags: the list held and the row agree, 5/42 free", [wbg.details(LEAD)["rows"]["Bags/Bags"], t])
 frees = [x for x in t if x.endswith(" free")]
-check(sum(int(x.split()[-4]) for x in frees) == 5 and sum(int(x.split()[-2]) for x in frees) == 42,
-      "stale bags: the list held adds up to the row's 5 / 42 free", t)
+check(sum(int(x.split()[-2].split("/")[0]) for x in frees) == 5 and sum(int(x.split()[-2].split("/")[1]) for x in frees) == 42,
+      "stale bags: the list held adds up to the row's 5/42 free", t)
 gbg.GameTooltip.Hide(gbg.GameTooltip)
 # their bags changed: a newer bag list is announced, the one held is the old one
 gbg.PR.SetHeard(eru, "bagList", "newer-fp")

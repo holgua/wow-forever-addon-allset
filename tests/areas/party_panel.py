@@ -711,10 +711,10 @@ w.members[1]["level"] = 20; w.sync_roster(frames=False); play(w, LEAD, 3)
 # a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
 bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
 was = bcol.bags.bar.text.GetText(bcol.bags.bar.text)
-bcol.bags.bar.text.SetText(bcol.bags.bar.text, "0 / 99 free")
+bcol.bags.bar.text.SetText(bcol.bags.bar.text, "0/99 free")
 sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
 faults = list(sw.agreeFaults.values())
-check(any("Bags bar tooltip: the bags add up to" in t and "the row says 0 / 99 free" in t and BORIN.split()[0] in t
+check(any("Bags bar tooltip: the bags add up to" in t and "the row says 0/99 free" in t and BORIN.split()[0] in t
           for t in faults),
       "party panel tooltips: a Bags bar that disagrees with its tooltip is a fault naming the player %r" % faults)
 bcol.bags.bar.text.SetText(bcol.bags.bar.text, was)
@@ -987,8 +987,8 @@ gb_.BAGS[0].free = gb_.BAGS[0].free - 3; cw.fire(BORIN, "BAG_UPDATE_DELAYED")
 play(cw, LEAD, 4)
 after = tip(cw, LEAD)
 free_ = gb_.BAGS[0].free
-check(cg.GameTooltip.IsShown(cg.GameTooltip) and any(l.startswith("Backpack") and "%d / " % (free_ + 3) in l for l in before)
-      and any(l.startswith("Backpack") and "%d / " % free_ in l for l in after),
+check(cg.GameTooltip.IsShown(cg.GameTooltip) and any(l.startswith("Backpack") and "%d/" % (free_ + 3) in l for l in before)
+      and any(l.startswith("Backpack") and "%d/" % free_ in l for l in after),
       "hover: the tooltip of a cell under the pointer fills again when its row changes %r -> %r" % (before[:3], after[:3]))
 bags.sc.OnLeave(bags)
 
@@ -1139,9 +1139,16 @@ check(M.Channel(MF, bkey, "fill") is not None and bar.text.GetText(bar.text) == 
       and bar.text.GetText(bar.text) == bc.rows.Bags.text,
       "readers: mid-glide the bar's words are what the model says, not a number on the way: %r"
       % bar.text.GetText(bar.text))
-# its words count (Counter): only the numbers differ, "7 / 16 free" to "10 / 16 free"
+# its words count (Counter): only the numbers differ, "7/16 free" to "10/16 free"
 check(M.Channel(MF, bkey, "text") is not None and M.Channel(MF, bkey, "text").mode == "count",
       "motion: the Bags bar's words count to the new numbers (Counter)")
+# every bar's words in the game's outlined font, also the numbers while they count (design review, 11 Dec 2026, T2:
+# "1 / 3" read "| / 3" where the fill's edge cut the 1; now "1/3", outlined)
+pbars = [c.bar for c in list(bc.fixedCells.values()) + list(bc.others.values()) if mg.rawget(c, "bar") and c.shown]
+check(len(pbars) >= 4 and all(b.text.fontFlags == "OUTLINE" for b in pbars)
+      and all("/ " not in (b.text.GetText(b.text) or "") for b in pbars),
+      "party panel: every bar's words outlined and written without spaces round the slash: %r"
+      % [(b.text.GetText(b.text), b.text.fontFlags) for b in pbars])
 frames(1.5, lambda: None, lambda: MP.MotionIdle())
 check(MP.MotionIdle() and (mg.rawget(bar.text, "alpha") or 1) == 1 and bar.text.GetText(bar.text) == bc.rows.Bags.text,
       "motion: the count lands: the bar's own words shown again, nothing left moving")
@@ -1210,6 +1217,19 @@ check((bc.hd.phrase.GetText(bc.hd.phrase) or "").startswith("Offline")
       "motion: \"Offline for 0 min\" snaps, no flip: %r" % bc.hd.phrase.GetText(bc.hd.phrase))
 mw.members[1]["online"] = True; roster_update(mw)
 play(mw, LEAD, 4)
+# back online, his experience bar has its fill again (design review 11 Dec 2026, finding 11: the simulated players'
+# bars stayed empty in game; the bar hidden while offline came back at the same share, which Motion had already, so
+# nothing drew the fill again)
+frames(2, lambda: None, lambda: M.Channel(MF, xkey, "fill") is None)
+check(hd.barShown and hd.fill.shown and abs(hd.fill.w - hd.fillShare * hd.barW) < 0.5 and hd.fillShare > 0.1,
+      "motion: back online, the experience bar is drawn filled at its share again (%r, %s, %.2f)"
+      % (hd.barShown, hd.fill.shown, hd.fillShare or -1))
+check(abs(hd.Drawn().xp - hd.fillShare) < 1e-9,
+      "self test: the header as drawn reports the fill it shows, so the Experience hover check sees an empty bar (%r)"
+      % hd.Drawn().xp)
+hd.fill.Hide(hd.fill)
+check(hd.Drawn().xp == 0, "self test: a hidden fill is drawn as 0, whatever share it holds (%r)" % hd.Drawn().xp)
+hd.fill.Show(hd.fill)
 
 # Dax leaves: his column empties in its place (fades out, takes no mouse), then is released and the columns right of it
 # glide left as the window narrows; he joins again: his column fades in from nothing as the others make room
@@ -1319,10 +1339,11 @@ for name_, text_, lines_, inside_ in (
 S_ = P.ShortText
 check((S_("None before level 10"), S_("No trainer visit seen"), S_("Not measured yet"), S_("Unknown, older AllSet"),
        S_("Unknown, newer AllSet"), S_("Unknown, the game didn't say"), S_("7, new spells"), S_("12, new spells"),
-       S_("2 unspent"), S_("12 unspent"), S_("No spell uses it yet"))
-      == ("Not yet", "No visit", "Not yet", "Unknown", "Unknown", "Unknown", "7, new", "12, new", "2", "12", "Not yet"),
-      "short words: each long corner case has its short words")
-check(all(S_(t) is None for t in ("None", "7, 2 new", "Checking...", "62 fps", "Unknown")),
+       S_("2 unspent"), S_("12 unspent"), S_("No spell uses it yet"), S_("12, 5 new"), S_("3, 2 new"))
+      == ("Not yet", "No visit", "Not yet", "Unknown", "Unknown", "Unknown", "7, new", "12, new", "2", "12", "Not yet",
+          "5 new", "2 new"),
+      "short words: each long corner case has its short words; spells with new ones only the new (finding 5)")
+check(all(S_(t) is None for t in ("None", "7", "Checking...", "62 fps", "Unknown", "5 new")),
       "short words: words that fit have none")
 
 sp = party()

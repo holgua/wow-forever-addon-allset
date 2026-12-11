@@ -1,7 +1,7 @@
 -- Layer: presentation
 -- AllSet: the bag window (Holger, 4 Dec 2026). A click on a row in the details panel's Bags group opens it beside the
 -- panel, right of its side tabs: that player's bags of that row's type, the normal bags for "Bags", the bags of one
--- special type for its row ("Reagent Bag"), each bag with its name in its quality colour, "2 / 16 free" and its slots
+-- special type for its row ("Reagent Bag"), each bag with its name in its quality colour, "2/16 free" and its slots
 -- in order, 8 to a line: the item's icon framed in its quality colour, the stack count, the game's item tooltip on
 -- hover. What is in the bags is the bagContents row (Items.lua), asked for only while this window shows it
 -- (PR.AskOnDemand): "Checking..." until the first one is here, then the last one held while a newer one is on its
@@ -34,7 +34,7 @@ local bagPool = {}
 local freeText = {}
 local function FreeText(free, total)
     local key = free * 1000 + total
-    freeText[key] = freeText[key] or ("%d / %d free"):format(free, total)
+    freeText[key] = freeText[key] or ("%d/%d free"):format(free, total)
     return freeText[key]
 end
 local titles = {}
