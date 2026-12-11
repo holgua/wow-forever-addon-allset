@@ -323,7 +323,15 @@ local function SheetLine()
     r.fill:Hide()
     return r
 end
-local function ReleaseLine(r) r:Hide() end
+-- A line released: its name's and count's channels go too (they are keyed under the line's own, and Motion forgets only
+-- that one), else the next text this line shows is drawn over by the player it was
+local function ReleaseLine(r)
+    if r.motionKey then
+        Motion.Forget(f, r.motionKey .. ":name")
+        Motion.Forget(f, r.motionKey .. ":count")
+    end
+    r:Hide()
+end
 -- A box of the Rewards plate: an icon and a name (an item, the experience, the money), or a line of words
 local function PlateBox()
     local r = CreateFrame("Frame", nil, f.plate)
@@ -474,6 +482,12 @@ local function Draw(m)
     end
     if m.from then y = y + 8 + Put("from", y + 8, SMALL_FONT, "Text from " .. m.from .. "'s game", FROM_GREY) end
     f.lines:End()
+    for key, st in pairs(f.lines.state) do        -- a line that goes fades out where it was
+        if st == "leaving" then
+            local r = f.lines.items[key]
+            Motion.To(f, r.motionKey, "alpha", 0, "fade", ApplyAlpha, r)
+        end
+    end
     local sheetH = math.max(80, y + 14)
     Motion.To(f, "sheet", "h", sheetH, "layout", ApplyHeight, f.sheet)
     -- the Rewards plate

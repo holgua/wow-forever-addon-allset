@@ -1,7 +1,8 @@
-# AllSet 282-alpha
+# AllSet 283-alpha
 
 ## Every change since 229
 
+- **Quest panel text no longer overlaps.** After a player turned in a quest, the lines below the objectives showed old names, bars and counts over the Turned in list and the Description; lines that go now fade out and leave nothing behind.
 - Click a quest in the party panel to read it beside the panel: its objectives with every player's progress, the description and the rewards; Abandon, Share and Track for your own quests.
 - **The game's item tooltip on the equipment slots.** Hover a slot in the details panel or the party panel: the item as the game describes it, with the wearer's enchant and random suffix, then AllSet's Durability, Fit, Age and Pawn below it.
 - **One hover over each player's header in the party panel.** Point anywhere on a header: one overlay beside the column gives the player's score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail.

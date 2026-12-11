@@ -216,6 +216,17 @@ play(w, LEAD, 4)
 check(CIRA in (states(w, 214).get("turnedIn") or "") and counts(w, 214, CIRA) is None,
       "a turn-in: Cira in Turned in, no longer under the objective %r" % states(w, 214))
 
+# Bug (Holger's game, 11 Dec 2026, 282-alpha): lines freed after a turn-in kept their name's and count's channels, so the
+# line reused for "Turned in: ..." drew a player's name, a bar and "1/1" over it, wrapped at the name column's width
+pool_names = g.PR.Motion.Target
+leaked = [k for k in ("q:obj:1:" + gc.PR.myGUID + ":name", "q:obj:1:" + gc.PR.myGUID + ":count")
+          if pool_names(g.AllSetQuestPanel, k, "text") is not None]
+check(not leaked, "a turn-in: the leaving player's name and count channels are forgotten %r" % leaked)
+for key, r in g.AllSetQuestPanel.lines["items"].items():
+    if str(key).startswith("state:") and r.shown:
+        check(not r.track.shown and not r.fill.shown and not r.count.shown and (r.text.w or 0) > 200,
+              "a state line (%s) is a text line: no bar, no count, the sheet's width (%r)" % (key, r.text.w))
+
 # Clicking the same quest again closes it; the watch stops naming a page
 g.PR.ToggleQuestPanel(214)
 start = len(w.sent)
