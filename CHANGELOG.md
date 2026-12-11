@@ -1,5 +1,9 @@
 # AllSet
 
+## 283-alpha
+
+- **Quest panel text no longer overlaps.** After a player turned in a quest, the lines below the objectives showed old names, bars and counts over the Turned in list and the Description; lines that go now fade out and leave nothing behind.
+
 ## 282-alpha
 
 - Click a quest in the party panel to read it beside the panel: its objectives with every player's progress, the description and the rewards; Abandon, Share and Track for your own quests.
