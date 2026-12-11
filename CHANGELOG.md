@@ -1,5 +1,9 @@
 # AllSet
 
+## 281-alpha
+
+- **The game's item tooltip on the equipment slots.** Hover a slot in the details panel or the party panel: the item as the game describes it, with the wearer's enchant and random suffix, then AllSet's Durability, Fit, Age and Pawn below it.
+
 ## 280-alpha
 
 - **One hover over each player's header in the party panel.** Point anywhere on a header: one overlay beside the column gives the player's score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail.
