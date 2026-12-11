@@ -20,3 +20,5 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Party panel: drop the "|" between the values.
 - [ ] Show item details on hover as well: the party panel's and the details panel's item displays (equipment slots) also show WoW's default item tooltip (the game's hover overlay).
 - [ ] Quests: on click on a quest, show the quest log next to the group (party) panel or the details panel.
+- [ ] AllSet-Tests: in the simulated group of `/allset-tests simulate-group`, several players show the same quest in different states (ready, in the log, not started).
+- [ ] AllSet-Tests: `/allset-tests` with no or an unknown parameter (a typo) prints a parameter overview instead of starting the screenshots; the screenshots start only with `/allset-tests screenshots`.
