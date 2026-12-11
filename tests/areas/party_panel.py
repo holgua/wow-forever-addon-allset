@@ -515,8 +515,27 @@ if line is not None:
     check(abs((g.rawget(qband.line, "alpha") or 1) - 1) < 1e-6, "point: the Quests category's line stays")
     pl_ = line.pointLight
     check(pl_.shown and pl_.point == "BOTTOMRIGHT" and pl_.x == 2 and pl_.y == 0,
-          "point: the light ends on the line's foot, 2 above its top (the name in its middle): %r"
-          % ((pl_.point, pl_.x, pl_.y),))
+          "point: the light ends on the line's foot: %r" % ((pl_.point, pl_.x, pl_.y),))
+    # the light, the selected light and the moved quest's glow are exactly their line's cell, top and foot (Holger,
+    # 11 Dec 2026: a wrapped title's light reached into the line above), and consecutive lines' cells meet
+    src = open(os.path.join(ADDON_DIR, "PartyPanel.lua"), encoding="utf-8").read()
+    for name in ("pointLight", "selLight", "glow"):
+        check(('q.%s:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 0)' % name) in src
+              and ('q.%s:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, 0)' % name) in src,
+              "point: %s covers exactly its line's cell, reaching no neighbour" % name)
+    cells = w.clients[LEAD].eval("""function()
+        local out = {}
+        for _, c in ipairs(AllSetPartyPanel.columns) do
+            for sec, list in pairs(c.lines) do
+                for k = 2, #list do
+                    local a, b = list[k - 1], list[k]
+                    out[#out + 1] = { b.drawY - a.drawY - a:GetHeight() }
+                end
+            end
+        end
+        return out end""")()
+    check(len(cells) > 0 and all(v[1] == 0 for v in cells.values()),
+          "point: each quest line's cell ends where the next one starts, so no two lights overlap: %r" % list(cells.values()))
     line.sc.OnLeave(line)
     play(w, LEAD, 1)
     s = snap(w, LEAD)

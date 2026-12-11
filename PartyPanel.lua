@@ -76,7 +76,7 @@ local DIM = 0.3                          -- "Highlight problems": what's fine at
 local MAX_COLUMNS = 5                    -- a party (raids are not supported)
 local HIGHLIGHT, FADE = 3, 1             -- a moved quest: lit for 3 s, then fading for 1 s
 local GOLD = { 1, 0.82, 0 }
-local QUEST_LIGHT_UP = 2                 -- a quest line's light and glow: this much above the line, 2 taller than it
+local QUEST_TEXT_DOWN = 1                -- a quest line's name sits this far below its cell's top, so the light and glow, exactly the cell, hold it in the middle and never reach a neighbour
 local WHITE = { 1, 1, 1 }
 local STATE_GREY = { 0.62, 0.62, 0.62 }
 local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Others for a player with neither
@@ -640,6 +640,8 @@ end
 QuestLine = function(col)
     local q = TextCell("quest line", CELL_W, "GameFontHighlightSmall", "LEFT", col.frame)
     q.who, q.column = col.who, col
+    q.text:ClearAllPoints()
+    q.text:SetPoint("TOPLEFT", q, "TOPLEFT", 0, -QUEST_TEXT_DOWN)
     PR.Mouse(q, { enter = PointEnter, leave = PointLeave, up = QuestClick, tip = NO_TIP, does = "opens",
                   clickable = function(self) return self.quest ~= nil end,
                   name = function(self) return (self.who and self.who() or "") .. "quest line" end })
@@ -647,8 +649,8 @@ QuestLine = function(col)
     -- not the gold frame of a quest that moved)
     q.selLight = q:CreateTexture(nil, "BACKGROUND", nil, 1)
     q.selLight:SetColorTexture(1, 0.82, 0, 0.30)
-    q.selLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, QUEST_LIGHT_UP)
-    q.selLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, QUEST_LIGHT_UP - 2)
+    q.selLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 0)
+    q.selLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, 0)
     q.selLight:Hide()
     q.selEdge = q:CreateTexture(nil, "ARTWORK")
     q.selEdge:SetColorTexture(1, 0.82, 0, 1)
@@ -658,10 +660,10 @@ QuestLine = function(col)
     q.selEdge:Hide()
     q.pointLight = q:CreateTexture(nil, "BACKGROUND")
     q.pointLight:SetColorTexture(1, 0.82, 0, 0.16)
-    -- the light 2 above the line's top and on its foot: the line's height holds the font's descent below the letters,
-    -- so a box 1 above and 1 below sat the name high in it (Holger, 10 Dec 2026)
-    q.pointLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, QUEST_LIGHT_UP)
-    q.pointLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, QUEST_LIGHT_UP - 2)
+    -- the light is exactly the line's cell (the name 1 below its top, the font's descent below the letters), so two
+    -- neighbours' lights meet and never overlap (Holger, 11 Dec 2026, after 10 Dec's light 2 above the top)
+    q.pointLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 0)
+    q.pointLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, 0)
     q.pointLight:Hide()
     q.glow = CreateFrame("Frame", nil, q, BackdropTemplateMixin and "BackdropTemplate" or nil)
     if q.glow.SetBackdrop then
@@ -669,8 +671,8 @@ QuestLine = function(col)
         q.glow:SetBackdropColor(1, 0.82, 0, 0.18)
         q.glow:SetBackdropBorderColor(1, 0.82, 0, 1)
     end
-    q.glow:SetPoint("TOPLEFT", q, "TOPLEFT", -2, QUEST_LIGHT_UP)
-    q.glow:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, QUEST_LIGHT_UP - 2)
+    q.glow:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 0)
+    q.glow:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, 0)
     q.glow:Hide()
     return q
 end

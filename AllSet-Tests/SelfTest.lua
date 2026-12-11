@@ -1392,6 +1392,11 @@ Step({ name = "Party panel quest pointed",
                                     -- the name in the middle of its light (Holger, 10 Dec 2026: "too high")
                                     local fault = Tests.LightFault(Rect(l.pointLight), Rect(l.text))
                                     if fault then offCentre[#offCentre + 1] = fault end
+                                    -- and inside its own line's cell: no neighbour's line under it (Holger, 11 Dec 2026)
+                                    local lr, cr = Rect(l.pointLight), Rect(l)
+                                    if lr and cr and (lr[4] > cr[4] + 0.5 or lr[2] < cr[2] - 0.5) then
+                                        offCentre[#offCentre + 1] = "its light reaches past its line's cell"
+                                    end
                                 end
                             end
                         end
