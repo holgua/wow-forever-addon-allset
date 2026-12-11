@@ -724,8 +724,8 @@ fps_text, fps_col = fps.GetText(fps), list(fps.GetTextColor(fps))
 fps.SetText(fps, "9 fps"); fps.SetTextColor(fps, *list(P.GRADE_TEXT.bad.values()))
 sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
 faults = list(sw.agreeFaults.values())
-check(any("Readiness tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
-      "party panel tooltips: a red cell the readiness tooltip leaves out is a fault %r" % faults)
+check(any("header tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
+      "party panel tooltips: a red cell the header's readiness leaves out is a fault %r" % faults)
 fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
 # and a phrase drawn in another colour than its score's (Holger's pick C, 11 Dec 2026): every phrase painted green
 w.clients[LEAD].execute("_G.SAVED_RP = PR.ReadinessPhrase; PR.ReadinessPhrase = function(g) local p = _G.SAVED_RP(g) "
@@ -733,8 +733,79 @@ w.clients[LEAD].execute("_G.SAVED_RP = PR.ReadinessPhrase; PR.ReadinessPhrase = 
 sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
 faults = list(sw.agreeFaults.values())
 w.clients[LEAD].execute("PR.ReadinessPhrase = _G.SAVED_RP")
-check(any("Readiness tooltip: the phrase" in t and "its score's colour is" in t for t in faults),
+check(any("header tooltip: the score" in t and "its colour is" in t for t in faults),
       "party panel tooltips: a phrase not in its score's colour is a fault %r" % faults[:3])
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The header: one hover, one overlay (Holger's pick C, 11 Dec 2026, header-hover/decision.md): each column's header is
+# one hover area from above the name to below the experience bar, no highlight; its overlay says only what the header
+# doesn't: the name in its class colour, the Score and its reasons, the Hearthstone, the experience in numbers, the mail
+# ---------------------------------------------------------------------------------------------------------------------
+pp_ = g.AllSetPartyPanel
+cols_ = {c.guid: c for c in pp_.columns.values() if c.guid}
+heads_ = [len(list(c.head.values())) for c in cols_.values()]
+check(all(n == 1 for n in heads_) and all(c.hd.phraseHover is None and c.hd.mailHover is None and c.hd.xpHover is None
+                                          and c.hd.zoneHover is None for c in cols_.values()),
+      "header hover: one hover per column, none over the phrase, the zone, the envelope or the bar %r" % heads_)
+bh_ = cols_[B].hd
+hv_ = bh_.hover
+same_ = w.clients[LEAD].eval("function(a, b) return rawequal(a, b) end")
+check(hv_.shown and hv_.point == "TOPLEFT" and same_(hv_.rel, bh_.frame) and hv_.x == 0 and hv_.y == 0 and hv_.w > 100,
+      "header hover: from the header's top left, the column wide (%r, %r)" % (hv_.point, hv_.w))
+check(hv_.h == bh_.height and bh_.height > 40,
+      "header hover: as tall as the header, from above the name to below the experience bar (%r of %r)"
+      % (hv_.h, bh_.height))
+check(hv_.tip.head == "header", "header hover: its tooltip is the header's overlay")
+
+
+def head_lines(guid):
+    c_ = cols_[guid].hd.hover
+    g.GameTooltip.Hide(g.GameTooltip)
+    c_.sc.OnEnter(c_)
+    out_ = list(g.GameTooltip.lines.values())
+    owner_ok = same_(g.GameTooltip.GetOwner(g.GameTooltip), c_)
+    c_.sc.OnLeave(c_)
+    return out_, owner_ok
+
+
+bl_, owned_ = head_lines(B)
+keys_ = [ln.split("  ")[0] for ln in bl_]
+check(owned_ and bl_[0] == BORIN and keys_[1] == "Score" and bl_[1].endswith("%"),
+      "header overlay: the name first, then the Score %r" % bl_[:2])
+cc_ = g.RAID_CLASS_COLORS[P.Get(B, "game.classFile")]
+c1_ = g.GameTooltip.colors[1]
+check(abs(c1_[1] - cc_.r) < 0.01 and abs(c1_[2] - cc_.g) < 0.01 and abs(c1_[3] - cc_.b) < 0.01,
+      "header overlay: the name in its class colour %r" % list(c1_.values()))
+at_ = {k: i for i, k in enumerate(keys_)}
+need_ = ["Hearthstone", "Cooldown", "Rested", "Unread mail", "At the last mailbox visit"]
+check(all(k in at_ for k in need_)
+      and at_["Hearthstone"] < at_["Cooldown"] < at_["Rested"] < at_["Unread mail"] < at_["At the last mailbox visit"]
+      and any(k.startswith("To level ") for k in keys_),
+      "header overlay: the Hearthstone, its Cooldown, To level N, Rested, Unread mail and the last mailbox visit, in "
+      "that order %r" % keys_)
+check(keys_[at_["Hearthstone"] - 1] == " " and keys_[at_["Rested"] - 2] == " " and keys_[at_["Unread mail"] - 1] == " ",
+      "header overlay: a gap before the Hearthstone, the experience and the mail %r" % keys_)
+check(not any(k in ("Zone", "Location", "Experience", "Mail", "Readiness", "Set to") for k in keys_)
+      and P.READINESS_TIP.about.text not in bl_ and cols_[B].hd.phrase.GetText(cols_[B].hd.phrase) not in bl_,
+      "header overlay: no zone, no section titles, no phrase and no explanation %r" % bl_)
+check(P.Readiness(B) is not None and bl_[1] == "Score  %d%%" % P.Readiness(B),
+      "header overlay: the Score is the readiness score %r" % bl_[1])
+# without AllSet, and offline: the name and the state only
+dl_, _ = head_lines(D)
+check(dl_ == [DAX, "No AllSet"], "header overlay: a player without AllSet, the name and No AllSet only %r" % dl_)
+# the overlay fills again while open: Borin's mail arrives while the pointer stays on his header
+c_ = cols_[B].hd.hover
+c_.sc.OnEnter(c_)
+before_ = list(g.GameTooltip.lines.values())
+gb_ = w.g(BORIN)
+gb_.NEW_MAIL = not gb_.NEW_MAIL
+w.fire(BORIN, "UPDATE_PENDING_MAIL"); play(w, LEAD, 4)
+after_ = list(g.GameTooltip.lines.values())
+mail_ = [ln for ln in after_ if ln.startswith("Unread mail")]
+check(g.GameTooltip.IsShown(g.GameTooltip) and same_(g.GameTooltip.GetOwner(g.GameTooltip), c_) and mail_
+      and mail_ != [ln for ln in before_ if ln.startswith("Unread mail")],
+      "header overlay: filled again while open when the mail row changes %r -> %r" % (before_[-3:], after_[-3:]))
+c_.sc.OnLeave(c_)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The header on the window's bright ground, the rows on the darker inset (Holger, 9 Dec 2026: the inset began at the

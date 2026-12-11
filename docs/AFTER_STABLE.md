@@ -13,7 +13,6 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] AllSet-Tests can simulate a group of players: `/allset-tests` should be able to run with simulated group members (as the tests do with `World`), so the self test and its screenshots no longer need real players in the party.
 - [ ] Find a better solution for "highlight problems".
 - [ ] Party panel: potentially make sections collapsible, and potentially add more filtering options.
-- [ ] Make the header one big hover area with one overlay containing all information (instead of many different ones).
 - [ ] Party panel: potentially replace the avatar picture on the top left with the class icon.
 - [ ] Show item details on hover as well: the party panel's and the details panel's item displays (equipment slots) also show WoW's default item tooltip (the game's hover overlay).
 - [ ] Quests: on click on a quest, show the quest log next to the group (party) panel or the details panel.

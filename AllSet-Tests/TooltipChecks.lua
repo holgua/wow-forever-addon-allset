@@ -175,7 +175,7 @@ function agree.readiness(ctx, Fault)
     local lines = ctx.lines
     local at, s = Find(lines, "Score")
     if not (s and s.right and Num(s.right)) then return Fault("no score") end
-    if ctx.row and lines[1] and lines[1].left ~= ctx.row.text then
+    if ctx.row and not ctx.named and lines[1] and lines[1].left ~= ctx.row.text then
         Fault(("its title is \"%s\", the phrase \"%s\""):format(lines[1].left, ctx.row.text))
     end
     if ctx.row and GradeOf(s.rc) ~= GradeOf(ctx.row.color) then
@@ -184,7 +184,9 @@ function agree.readiness(ctx, Fault)
     -- the phrase's colour is its score's (Holger's pick C, 11 Dec 2026: green from 80, orange from 50, red below), on
     -- the title and the Score alike, whatever the checks under it say
     local want = Checks.ReadinessGradeFor and Checks.ReadinessGradeFor(Num(s.right))
-    local title = lines[at - 1]          -- the line above the Score (under the player's name on a side tab's hover)
+    -- the line above the Score (under the player's name on a side tab's hover); none in a party column's header
+    -- overlay, whose title is the name (the header draws the phrase)
+    local title = not ctx.head and lines[at - 1]
     if want and title and GradeOf(title.lc) ~= want then
         Fault(("the phrase \"%s\" is %s at %s, its score's colour is %s"):format(title.left, Word(GradeOf(title.lc)),
             s.right, Word(want)))
@@ -207,7 +209,8 @@ function agree.readiness(ctx, Fault)
     -- under tip.reasons, then the orange rows under tip.heading)
     while lines[from] and not lines[from].left:find("%S") and lines[from + 1] do
         local head = lines[from + 1].left
-        if lines[from + 1].right then Fault("the failing rows have no heading"); break end
+        -- the header's one overlay goes on with the Hearthstone after a gap: no failing rows there
+        if lines[from + 1].right and not ctx.named then Fault("the failing rows have no heading"); break end
         if head ~= tip.reasons and head ~= tip.heading then break end
         local block, last = Block(lines, from + 1), nil
         for _, ln in ipairs(block) do
@@ -427,6 +430,69 @@ function agree.mail(ctx, Fault)
     local _, at = Find(ctx.lines, "At the last mailbox visit")
     if not at then Fault("no line for the last mailbox visit") end
     if at and full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
+end
+
+-- A party column's header, its one overlay (Holger's pick C, 11 Dec 2026) against the header as drawn: its title the
+-- name the header draws; without AllSet, offline or not known yet only the state the header says under it. Else the
+-- Score and its reasons as the readiness hover (agree.readiness, the phrase the header draws), the Hearthstone with its
+-- Cooldown (orange while it isn't ready), "Experience  Maximum level" exactly when the bar is full and golden, else To
+-- level N one more than the header's level and Rested "None" exactly when the bar draws no rested stretch; Unread mail
+-- and the last mailbox visit always listed, the envelope drawn exactly when there is unread mail or a full inbox
+local function Squash(s) return ((s or ""):gsub("%s", "")) end
+function agree.header(ctx, Fault)
+    local h, lines = ctx.head, ctx.lines
+    if not h then Fault("no header to compare"); return end
+    if not (lines[1] and Squash(lines[1].left) == Squash(h.name)) then
+        Fault(("its title is \"%s\", the header's name \"%s\""):format(lines[1] and lines[1].left or "", h.name or ""))
+    end
+    if h.state then
+        if #lines ~= 2 or lines[2].left ~= h.state then
+            Fault(("the header says \"%s\", the overlay should say only that under the name"):format(h.state))
+        end
+        return
+    end
+    for _, gone in ipairs({ "Zone", "Location", "Readiness", "Mail", h.phrase or "" }) do
+        if gone ~= "" and Find(lines, gone) then Fault(("says \"%s\", which the header shows or leaves out"):format(gone)) end
+    end
+    if Find(lines, "Score") then agree.readiness(ctx, Fault)
+    elseif h.phrase then Fault("the header draws a readiness phrase, no Score") end
+    local _, hs = Find(lines, "Hearthstone")
+    local _, cd = Find(lines, "Cooldown")
+    if not (hs and cd) then Fault("no Hearthstone and Cooldown lines")
+    elseif cd.right ~= "Ready" and cd.right ~= "Unknown" and GradeOf(cd.rc) ~= "warn" then
+        Fault(("Cooldown %s isn't orange"):format(cd.right))
+    end
+    local _, ex = Find(lines, "Experience")
+    local golden = h.xpColor and h.xpColor[1] > 0.8 and h.xpColor[2] > 0.6 and (h.xp or 0) >= 0.999 or false
+    if (ex ~= nil and ex.right == "Maximum level") ~= golden then
+        Fault(golden and "the bar is full and golden, no Experience  Maximum level" or "says Maximum level, the bar isn't full and golden")
+    end
+    if not ex then
+        local to
+        for _, ln in ipairs(lines) do
+            local n = ln.left:match("^To level (%d+)$")
+            if n then to = true end
+            if n and h.level ~= "" and tonumber(n) ~= (tonumber(h.level) or -1) + 1 then
+                Fault(("says %s, the header's level %s"):format(ln.left, tostring(h.level)))
+            end
+        end
+        local _, rested = Find(lines, "Rested")
+        if not (to and rested) then Fault("no To level and Rested lines")
+        elseif h.xp and rested.right ~= "Unknown" and (rested.right == "None") == ((h.stretch or 0) > h.xp + 1e-6) then
+            Fault(rested.right == "None" and "Rested None, the bar draws a rested stretch"
+                  or "a rested amount, the bar draws no stretch")
+        end
+    end
+    local _, unread = Find(lines, "Unread mail")
+    local _, at = Find(lines, "At the last mailbox visit")
+    if not (unread and at) then Fault("no Unread mail and last mailbox visit lines"); return end
+    local full = false
+    for _, ln in ipairs(lines) do if ln.left:find("^Inbox full") then full = true end end
+    if (unread.right == "Yes" or full) ~= (h.mail == true) then
+        Fault(h.mail and "an envelope, the overlay says neither unread mail nor a full inbox"
+              or "unread mail or a full inbox, the header draws no envelope")
+    end
+    if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
 -- A party panel cell showing short words (Holger's pick A, 9 Dec 2026): its tooltip names the row's key first, then

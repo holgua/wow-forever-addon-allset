@@ -589,7 +589,7 @@ def run(ns):
         local out = {}
         -- that column ending at the screen's right, the columns after it past the edge
         f:ClearAllPoints(); f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", f:GetWidth() - (col.drawX or 0) - 185, 0)
-        for _, c in ipairs({ col.hd.phraseHover, col.addons, col.spells, first.addons }) do
+        for _, c in ipairs({ col.hd.hover, col.addons, col.spells, first.addons }) do
             GameTooltip:Hide(); GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
             c:GetScript("OnEnter")(c)
             local t, o = R(GameTooltip), R(c)
@@ -604,8 +604,15 @@ def run(ns):
         f:ClearAllPoints(); f:SetPoint(unpack(p))
         return table.concat(out, ",")
     end)()""")
-    ok(side == "left,left,left,right", "party panel at the screen's right: the last answering column's Readiness, AddOns "
+    ok(side == "left,left,left,right", "party panel at the screen's right: the last answering column's header, AddOns "
        "bar and Spells to learn tooltips left of what they describe, never over it; the first column's right of it %r" % side)
+    # The header's one overlay (Holger's pick C, 11 Dec 2026): Borin's, beside his column
+    bh = next(c_.hd.hover for c_ in pp.columns.values() if c_.guid == w.guid("Borin Stonehand"))
+    bh.sc.OnEnter(bh)
+    add("tooltip-party-header", "Tooltip: a party column's header (Borin): his name, Score and what to fix or improve, "
+        "the Hearthstone, the experience in numbers, the mail", tooltip(w, LEAD))
+    bh.sc.OnLeave(bh)
+    g.GameTooltip.Hide(g.GameTooltip)
     # Both panels over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
     # on DIALOG, drawn whole over the other on HIGH (the game draws one strata whole before the next)
     strata_order = {"HIGH": 1, "DIALOG": 2}

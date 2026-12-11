@@ -255,6 +255,12 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "Point at a quest to light it in every column and see where each player stands with it. The funnel on the Quests "
     "line filters the list down to quests your whole party could take: it hides class and race, profession, red and "
     "grey quests, and on request other continents and zones, and lists what it hides and why.")
+# The party panel's header, one hover (Holger's pick C, 11 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "with the same rows as the details panel. What's fine",
+    "with the same rows as the details panel. Point at a player's header for everything it doesn't show: their score "
+    "and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and "
+    "rested, and their mail. What's fine")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

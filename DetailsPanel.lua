@@ -802,6 +802,20 @@ local function ReadinessTooltip(guid, named)
     local c = PR.GRADE_TEXT[phrase.grade]
     if named then T:AddLine(phrase.text, c[1], c[2], c[3]) else T:SetText(phrase.text, c[1], c[2], c[3]) end
     T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
+    PR.ReadinessReasons(guid)
+    T:AddLine(" ")
+    T:AddLine(ABOUT.text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+    local line = _G["GameTooltipTextLeft" .. T:NumLines()]
+    if line and line.SetFontObject and GameTooltipTextSmall then
+        line:SetFontObject(GameTooltipTextSmall)
+        ABOUT.line = line
+    end
+    if T.SetMinimumWidth then T:SetMinimumWidth(ABOUT.w); ABOUT.widened = true end
+end
+-- The readiness hover's Fix these and Improve these, each after a gap (none for a player with nothing to fix): also a
+-- party column's header overlay (Header.lua)
+function PR.ReadinessReasons(guid)
+    local T = GameTooltip
     local fails = PR.ReadinessFails(guid)
     local m = fails and fails[1] and READINESS_TIP.Model(guid)
     -- the reasons (red) first, then what only lowers the score (orange)
@@ -838,14 +852,6 @@ local function ReadinessTooltip(guid, named)
             end
         end
     end
-    T:AddLine(" ")
-    T:AddLine(ABOUT.text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-    local line = _G["GameTooltipTextLeft" .. T:NumLines()]
-    if line and line.SetFontObject and GameTooltipTextSmall then
-        line:SetFontObject(GameTooltipTextSmall)
-        ABOUT.line = line
-    end
-    if T.SetMinimumWidth then T:SetMinimumWidth(ABOUT.w); ABOUT.widened = true end
 end
 
 -- The repair hammer (Holger, 9 Dec 2026, variant C): on an item below 50% durability, orange, red below the durability

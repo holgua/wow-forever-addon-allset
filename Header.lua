@@ -13,16 +13,22 @@
 -- or not known yet, none of the three is drawn (the bar's place stays, so the header keeps its height).
 --   PR.HeaderModel(guid, h)  what a header shows, from the cache (the details panel's model carries it as m.head)
 --   PR.NewHeader(parent, size, hover)  the widgets: size "large" (the details panel) or "small" (a party column); hover
---                            makes the frame that takes the mouse for one of the hovers (the host's tooltips)
+--                            makes the frame that takes the mouse for one of the hovers (the host's tooltips): the
+--                            details panel's four (envelope, zone, phrase, experience bar), a party column's one over
+--                            the whole header (Holger's pick C, 11 Dec 2026, header-hover/decision.md)
 --   h.Draw(head, owner, key, width)  draws a model's head, through Motion when an owner is given; returns the height
---   PR.HeaderTooltip(kind, guid)  the three overlays: "experience", "location", "mail"
+--   PR.HeaderTooltip(kind, guid)  the overlays: "experience", "location", "mail" (the details panel), "header" (a party
+--                            column's one overlay: only what the header doesn't show)
+--   PR.HeaderStateText(guid)  what stands in a party column's phrase's place: "No AllSet", "Checking...", "Offline for
+--                            28 min" (nil for a player with AllSet), and whether the player is offline
 local _, ns = ...
 local PR = ns.PR
 
 local Motion = PR.Motion
 
 -- The tooltips' kinds (PR.DetailsTooltip and PR.DetailsTipKind dispatch on them; the hovers carry them as their tip)
-PR.HEAD_TIPS = { experience = { head = "experience" }, location = { head = "location" }, mail = { head = "mail" } }
+PR.HEAD_TIPS = { experience = { head = "experience" }, location = { head = "location" }, mail = { head = "mail" },
+                 header = { head = "header" } }
 local TIPS = PR.HEAD_TIPS
 
 -- The experience bar's colours: the game's own (its experience bar: purple, blue while rested; the rested stretch the
@@ -100,6 +106,16 @@ function PR.HearthMinutes(guid)
     return hs and PR.HearthstoneMinutesLeft(hs) or nil
 end
 
+-- What stands in a party column's phrase's place while the player has no AllSet, is offline or not known yet (nil for
+-- one with AllSet); the second value: offline
+function PR.HeaderStateText(guid)
+    local state = PR.State(guid)
+    if state == "offline" then return PR.OfflineText(guid) or "Offline", true end
+    if state == "missing" then return "No AllSet", false end
+    if state == "checking" then return PR.ROW_STATUS.pending, false end
+    return nil, false
+end
+
 ---------------------------------------------------------------------------
 -- The overlays (AllSet's tooltip style: keys left, values right)
 ---------------------------------------------------------------------------
@@ -108,10 +124,78 @@ local function Line(T, key, value, c)
     T:AddDoubleLine(key, value, 1, 1, 1, c[1], c[2], c[3])
 end
 local function Count(n, one, many) return n == 1 and (n .. " " .. one) or (Thousands(n) .. " " .. many) end
+-- The Hearthstone's cooldown, graded as the grades say (orange while it isn't ready)
+local function CooldownLine(T, hs)
+    local minutes = PR.HearthstoneMinutesLeft(hs)
+    local c = PR.GRADE_TEXT[PR.Grade("hearthstone", hs, minutes) or ""] or GREY
+    if hs.notInBags then Line(T, "Cooldown", "Not in the bags", c)
+    elseif minutes == 0 then Line(T, "Cooldown", "Ready", c)
+    elseif minutes then Line(T, "Cooldown", minutes .. " min left", c)
+    else Line(T, "Cooldown", "Unknown", GREY) end
+end
+-- A party column's one overlay (Holger's pick C, 11 Dec 2026): only what the header doesn't show. The name in its class
+-- colour; without AllSet, offline or not known yet only the state under it. Else the Score in the phrase's colour and
+-- the readiness hover's Fix these and Improve these (PR.ReadinessReasons, DetailsPanel.lua); then, each after a gap,
+-- the Hearthstone, the experience in numbers and the mail, each always listed (Unknown, None), so their keys never move.
+-- No zone, level, class or phrase (the header shows them), no section titles, no explanation.
+local function WholeHeader(T, guid)
+    local name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "Unknown"
+    local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[PR.Get(guid, "game.classFile") or ""]
+    T:SetText(name, cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
+    local state = PR.HeaderStateText(guid)
+    if state then T:AddLine(state, GREY[1], GREY[2], GREY[3]); return end
+    local score = PR.Readiness(guid)
+    if score then
+        local phrase = PR.ReadinessPhrase(guid)
+        local c = phrase and PR.GRADE_TEXT[phrase.grade] or WHITE
+        Line(T, "Score", score .. "%", c)
+        PR.ReadinessReasons(guid)
+    end
+    T:AddLine(" ")
+    local hs = PR.Row(guid, "hearthstone")
+    if hs and hs.known then
+        Line(T, "Hearthstone", hs.town or "Unknown", hs.town and WHITE or GREY)
+        CooldownLine(T, hs)
+    else
+        Line(T, "Hearthstone", "Unknown", GREY)
+        Line(T, "Cooldown", "Unknown", GREY)
+    end
+    T:AddLine(" ")
+    local xp = PR.Row(guid, "experience")
+    if xp and xp.known and xp.max then
+        Line(T, "Experience", "Maximum level")
+    else
+        local level = PR.GameState(guid).level
+        local key = level and ("To level " .. (level + 1)) or "To the next level"
+        if xp and xp.known then
+            Line(T, key, Thousands(xp.toGo) .. " XP")
+            Line(T, "Rested", xp.rested > 0 and (Thousands(xp.rested) .. " XP") or "None")
+        else
+            Line(T, key, "Unknown", GREY)
+            Line(T, "Rested", "Unknown", GREY)
+        end
+    end
+    T:AddLine(" ")
+    local m = PR.Row(guid, "mail")
+    if not (m and m.known) then
+        Line(T, "Unread mail", "Unknown", GREY)
+        Line(T, "At the last mailbox visit", "Unknown", GREY)
+        return
+    end
+    Line(T, "Unread mail", m.unread and "Yes" or "None")
+    if m.visited then Line(T, "At the last mailbox visit", Count(m.shown, "mail", "mails"))
+    else Line(T, "At the last mailbox visit", "Not opened yet", GREY) end
+    if m.full then
+        local c = PR.GRADE_TEXT[PR.Grade("inbox", true) or ""] or GREY
+        T:AddLine("Inbox full, " .. Thousands(m.waiting) .. " more waiting", c[1], c[2], c[3])
+    end
+end
 function PR.HeaderTooltip(tip, guid)
     local T = GameTooltip
     local kind = tip and tip.head
-    if kind == "experience" then
+    if kind == "header" then
+        WholeHeader(T, guid)
+    elseif kind == "experience" then
         T:SetText("Experience", 1, 1, 1)
         local xp = PR.Row(guid, "experience")
         if not (xp and xp.known) then Line(T, "Experience", "Unknown", GREY); return end
@@ -131,12 +215,7 @@ function PR.HeaderTooltip(tip, guid)
         T:AddLine("Hearthstone", 1, 1, 1)
         if not hs.known then Line(T, "Set to", "Unknown", GREY); Line(T, "Cooldown", "Unknown", GREY); return end
         Line(T, "Set to", hs.town or "Unknown", hs.town and WHITE or GREY)
-        local minutes = PR.HearthstoneMinutesLeft(hs)
-        local c = PR.GRADE_TEXT[PR.Grade("hearthstone", hs, minutes) or ""] or GREY
-        if hs.notInBags then Line(T, "Cooldown", "Not in the bags", c)
-        elseif minutes == 0 then Line(T, "Cooldown", "Ready", c)
-        elseif minutes then Line(T, "Cooldown", minutes .. " min left", c)
-        else Line(T, "Cooldown", "Unknown", GREY) end
+        CooldownLine(T, hs)
     elseif kind == "mail" then
         T:SetText("Mail", 1, 1, 1)
         local m = PR.Row(guid, "mail")
@@ -151,9 +230,12 @@ function PR.HeaderTooltip(tip, guid)
     end
 end
 -- What the overlay's lines depend on: its row, and for the Location the zone and the minutes left for the Hearthstone
--- (counting down while open)
+-- (counting down while open); a party column's one overlay: the player's cache, the settings, the required list and
+-- the offline minutes (the side tab's stamp, PR.DetailsTabTipStamp: the readiness, every row and the level), and the
+-- Hearthstone's minutes left
 function PR.HeaderTipStamp(tip, guid)
     local kind = tip and tip.head
+    if kind == "header" then return PR.DetailsTabTipStamp(guid), PR.HearthMinutes(guid) or -1 end
     if kind == "location" then
         return PR.RowFp(guid, "hearthstone"), (PR.HearthMinutes(guid) or -1) .. (PR.Get(guid, "game.zone") or "")
     end
@@ -282,8 +364,16 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.mail:SetSize(S.mail, S.mail * 0.75)
     if Atlas(MAIL_ATLAS) then h.mail:SetAtlas(MAIL_ATLAS); art.mailFound = true
     else h.mail:SetTexture(MAIL_FILE); art.mailFound = C_Texture == nil and nil or false end
-    h.mailHover = hover("Mail")
-    h.mailHover.tip = TIPS.mail
+    -- the hovers: a party column's one over the whole header, from above the name to below the experience bar, no
+    -- highlight (Holger's pick C, 11 Dec 2026); the details panel's four over what each describes
+    local one = size == "small"
+    if one then
+        h.hover = hover("Header")
+        h.hover.tip = TIPS.header
+    else
+        h.mailHover = hover("Mail")
+        h.mailHover.tip = TIPS.mail
+    end
     -- the lines: the name, "Level 22 Paladin" (the level and the class, two texts on one line), the zone, the
     -- readiness phrase
     h.name = Text(fr, S.name)
@@ -293,10 +383,12 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.level = Text(fr, S.line)
     h.class = Text(fr, S.line)
     h.zone = Text(fr, S.line)
-    h.zoneHover = hover("Location")
-    h.zoneHover.tip = TIPS.location
+    if not one then
+        h.zoneHover = hover("Location")
+        h.zoneHover.tip = TIPS.location
+    end
     h.phrase = Text(fr, S.line)
-    h.phraseHover = hover("Readiness")
+    if not one then h.phraseHover = hover("Readiness") end
     -- the experience bar: a dark track in a thin frame, the rested stretch, the fill
     h.barEdge = fr:CreateTexture(nil, "BORDER")
     h.barEdge:SetColorTexture(0.35, 0.3, 0.2, 1)
@@ -316,18 +408,22 @@ function PR.NewHeader(parent, size, hover, portrait)
         t:SetSize(1, S.bar)
         h.marks[k] = t
     end
-    h.xpHover = hover("Experience bar")
-    h.xpHover.tip = TIPS.experience
+    if not one then
+        h.xpHover = hover("Experience bar")
+        h.xpHover.tip = TIPS.experience
+    end
     h.fillShare, h.stretchShare, h.barW = 0, 0, 100
     h.lineH = { name = 0, level = 0, zone = 0, phrase = 0 }
     -- what sits at one place for good: the envelope on the portrait's edge, the bar's fill and stretch on its track,
     -- the hovers over what they describe
     if h.portrait then h.mail:SetPoint("CENTER", h.portrait, "TOPRIGHT", -S.mail * 0.35, -S.mail * 0.3) end
-    h.mailHover:SetPoint("CENTER", h.mail, "CENTER", 0, 0)
-    h.mailHover:SetSize(S.mail + 6, S.mail + 4)
     h.fill:SetPoint("TOPLEFT", h.track, "TOPLEFT", 0, 0)
     h.stretch:SetPoint("TOPLEFT", h.track, "TOPLEFT", 0, 0)
-    h.xpHover:SetPoint("TOPLEFT", h.track, "TOPLEFT", 0, (S.hover - S.bar) / 2)
+    if not one then
+        h.mailHover:SetPoint("CENTER", h.mail, "CENTER", 0, 0)
+        h.mailHover:SetSize(S.mail + 6, S.mail + 4)
+        h.xpHover:SetPoint("TOPLEFT", h.track, "TOPLEFT", 0, (S.hover - S.bar) / 2)
+    end
 
     h.Draw = function(m, owner, key, width) return PR.DrawHeader(h, m, owner, key, width) end
 
@@ -340,6 +436,10 @@ function PR.NewHeader(parent, size, hover, portrait)
                  xpColor = h.barShown and { h.color[1], h.color[2], h.color[3] } or nil,
                  zone = h.zone:IsShown() and PR.PlainText(h.zone:GetText() or "") or nil,
                  titled = h.titled or nil,
+                 name = PR.PlainText(h.name:GetText() or ""), state = h.stateText,
+                 phrase = h.phrase:IsShown() and PR.PlainText(h.phrase:GetText() or "") or nil,
+                 phraseColor = h.phrase:IsShown() and PR.TextColor(h.phrase:GetText() or "", h.phrase:GetTextColor())
+                     or nil,
                  level = h.level:IsShown() and (PR.PlainText(h.level:GetText() or ""):match("(%d+)$")) or "" }
     end
     return h
@@ -388,7 +488,7 @@ function PR.DrawHeader(h, m, owner, key, width)
     local textX = P > 0 and P + (large and 10 or 6) or 0
     local textW = math.max(40, width - textX)
     h.mail:SetShown(m.mail == true)
-    h.mailHover:SetShown(m.mail == true)
+    if h.mailHover then h.mailHover:SetShown(m.mail == true) end
     local y = m.top or 0
     -- the name: in the window's title bar, centred in the game's title font, as the game's own windows have it (Holger's
     -- pick A, 9 Dec 2026; titleX, titleY, titleW, titleH: the details panel's title bar); a name that doesn't fit on
@@ -451,17 +551,20 @@ function PR.DrawHeader(h, m, owner, key, width)
         y = y + S.lineGap
         Say(owner, key .. "zone", h.zone, m.zone, "text")
         PlaceLine(h.zone, fr, lineX, y, lineW, centred, h.zoneHover)
-        h.zone:Show(); h.zoneHover:Show()
+        h.zone:Show()
+        if h.zoneHover then h.zoneHover:Show() end
         y = y + Tall("zone", H(h.zone))
     else
-        h.zone:Hide(); h.zoneHover:Hide()
+        h.zone:Hide()
+        if h.zoneHover then h.zoneHover:Hide() end
         local keep = Tall("zone", 0)                     -- another column's zone: its line kept empty here
         if keep > 0 then y = y + S.lineGap + keep end
     end
     -- the readiness phrase (or what stands in its place: "Offline for 28 min"), its hover over its words
     local phrase = m.stateText or m.phrase
     local ph = h.phraseHover
-    ph.tip = phrase and not m.stateText and m.phraseTip or nil
+    if ph then ph.tip = phrase and not m.stateText and m.phraseTip or nil end
+    h.stateText = m.stateText
     Say(owner, key .. "phrase", h.phrase, phrase or "", m.stateText and m.offline and "offline" or "text",
         m.stateText and GREY or nil)
     h.phrase:SetShown(phrase ~= nil)
@@ -473,7 +576,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         local keep = Tall("phrase", 0)
         if keep > 0 then y = y + S.lineGap + keep end
     end
-    ph:SetShown(ph.tip ~= nil)
+    if ph then ph:SetShown(ph.tip ~= nil) end
     -- the experience bar along the bottom edge, below the portrait too; its place kept without it, so the header
     -- keeps its height (the details panel's bright ground ends at its lowest pixel)
     local barX = large and (m.barX or 0) or 0
@@ -521,16 +624,32 @@ function PR.DrawHeader(h, m, owner, key, width)
             t:Show()
         end
         h.barEdge:Show(); h.track:Show()
-        h.xpHover:SetSize(barW, S.hover)                                 -- snap: the hover's size, not drawn
-        h.xpHover:Show()
+        if h.xpHover then
+            h.xpHover:SetSize(barW, S.hover)                             -- snap: the hover's size, not drawn
+            h.xpHover:Show()
+        end
         h.barShown = true
     else
         h.barEdge:Hide(); h.track:Hide(); h.fill:Hide(); h.stretch:Hide()
         for _, t in ipairs(h.marks) do t:Hide() end
-        h.xpHover:Hide()
+        if h.xpHover then h.xpHover:Hide() end
         h.barShown = false
     end
     y = y + S.bar + 1
     h.height = y
+    -- a party column's one hover: the whole header, from its top to below the experience bar (its place kept without
+    -- the bar)
+    local hv = h.hover
+    if hv then
+        local at = hv.allsetAt
+        if not at then at = {}; hv.allsetAt = at end
+        if at[1] ~= width or at[2] ~= y then
+            at[1], at[2] = width, y
+            hv:ClearAllPoints()
+            hv:SetPoint("TOPLEFT", fr, "TOPLEFT", 0, 0)                  -- snap: the header's place, the hover not drawn
+            hv:SetSize(width, y)                                         -- snap: the header's size, the hover not drawn
+        end
+        hv:Show()
+    end
     return y
 end

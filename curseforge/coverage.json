@@ -146,6 +146,9 @@
   "tooltip-network": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-party-header": {
+    "skip": "a tooltip inside the party panel; the Readiness card shows its Score and reasons"
+  },
   "tooltip-party-others": {
     "skip": "a tooltip inside the party panel"
   },
