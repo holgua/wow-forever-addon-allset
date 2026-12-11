@@ -69,7 +69,7 @@ PR.MESSAGES = {
                    .. "run together, like b1c; may be empty" },
                  { "page", "the quest the quest panel shows and the player named to send its page (questPage row): "
                    .. "<quest ID>:<the last 8 characters of their GUID>; left out when it asks for no page (an AllSet "
-                   .. "before 11 Dec 2026 ignores it)" } } },
+                   .. "before 11 Dec 2026 ignores it)", optional = true } } },
     { type = "I", name = "Row", from = "the row's owner", to = "group",
       when = "its id is in an ask, or right after its F message without one (the rows that changed); at most once every "
           .. "5 s per item and fingerprint",
@@ -92,6 +92,9 @@ function PR.Encode(kind, t)
         if v == nil and field[1] == "protocol" then v = PR.PROTOCOL end
         out[i + 1] = tostring(v == nil and "" or v)
     end
+    -- a last field marked optional is left out, with its ";", when it is empty: the message of before it was added
+    local last = def.fields[#def.fields]
+    if last.optional and out[#out] == "" then out[#out] = nil end
     return table.concat(out, ";")
 end
 

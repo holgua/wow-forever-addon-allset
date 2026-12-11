@@ -306,8 +306,11 @@ def check_messages(ALL_SENT):
     for m, ch, sender_guid in ALL_SENT:
         kind = m.split(";", 1)[0]
         d = defs.get(kind)
-        nfields = len(list(d["fields"].values())) if d else 0
-        ok = d is not None and len(m.encode()) <= 255 and m.count(";") == nfields
+        fl = [dict(x.items()) for x in d["fields"].values()] if d else []
+        nfields = len(fl)
+        # a last field marked optional may be left out with its ";" (W's page, 11 Dec 2026)
+        ok = d is not None and len(m.encode()) <= 255 and (m.count(";") == nfields
+                                                           or (fl[-1].get("optional") and m.count(";") == nfields - 1))
         if ok:
             _, fields = gm.PR.Decode(m)
             ok = (gm.PR.Encode(kind, fields) == m                    # decoding and encoding again gives the same bytes

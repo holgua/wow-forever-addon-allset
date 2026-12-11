@@ -406,8 +406,10 @@ local function ReadQuestPage(id)
     Q.SetSelectedQuest(id)
     local ok, desc, summary = pcall(GetQuestLogQuestText, index)
     local objs = Objectives(id)
-    local choices = GetNumQuestLogChoices and GetQuestLogChoiceInfo and RewardItems(Number(GetNumQuestLogChoices(id)) or 0, "choice", id) or ""
-    local rewards = GetNumQuestLogRewards and GetQuestLogRewardInfo and RewardItems(Number(GetNumQuestLogRewards(id)) or 0, "reward", id) or ""
+    local choices = GetNumQuestLogChoices and GetQuestLogChoiceInfo
+        and RewardItems(Number(GetNumQuestLogChoices(id)) or 0, "choice", id) or ""
+    local rewards = GetNumQuestLogRewards and GetQuestLogRewardInfo
+        and RewardItems(Number(GetNumQuestLogRewards(id)) or 0, "reward", id) or ""
     local xp = GetQuestLogRewardXP and Number(GetQuestLogRewardXP(id)) or 0
     local money = GetQuestLogRewardMoney and Number(GetQuestLogRewardMoney(id)) or 0
     Q.SetSelectedQuest(Number(before) or 0)            -- the game's selection as it was

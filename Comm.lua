@@ -387,9 +387,8 @@ function PR.SendWatch(ids, keys, page)
         if queue[i].watch then table.remove(queue, i) end
     end
     if not PR.GroupChannel() then return end
-    -- the page field only when it names a quest: a W without one is the W of before (11 Dec 2026), byte for byte
+    -- the page field only when it names a quest (optional): a W without one is the W of before, byte for byte
     local msg = PR.Encode("W", { id = MyId(), ids = ids, items = keys, page = page })
-    if not page or page == "" then msg = msg:gsub(";$", "") end
     Queue({ msg = msg, channel = PR.GROUP, at = GetTime(), watch = true })
 end
 

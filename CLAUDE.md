@@ -30,7 +30,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Pawn.lua` | Reads (through Pawn) and decodes the Pawn upgrades row. |
 | `Trainer.lua` | The class trainer: saves each visit, reads and decodes the trainer and spells rows. |
 | `WeaponSkills.lua` | Reads and decodes the weapon skills row. |
-| `Quests.lua` | Reads and decodes the quests row (ready, in log, most) and the quest list row (each quest's ID and level, the last 5 turned in); keeps the turn-ins; quest difficulty. |
+| `Quests.lua` | Reads and decodes the quests row (ready, in log, most) and the quest list row (each quest's ID and level, the last 5 turned in); keeps the turn-ins; quest difficulty; the quest panel's language, quest counts and quest page rows and its buttons (abandon, share, track). |
 | `Performance.lua` | Samples this client's framerate and network latency (skipping loading screens, AFK, secret values and a capped background), the `framerate` and `network` rows: Min, Avg, Max (5th, 50th, 95th percentile) over the last 15 min. |
 | `Experience.lua` | Reads and decodes the experience row (to the next level and rested, in steps of about 1% of the level, or the maximum level). |
 | `Hearthstone.lua` | Reads and decodes the hearthstone row: where it is set, when its cooldown ends in the realm's time, or not in the bags; the minutes left. |
@@ -56,6 +56,7 @@ One line per file here; **`docs/CODEMAP.md` has each file in full** (every rule,
 | `Header.lua` | The header of the details panel and the party panel's columns: portrait with the envelope, name, "Level 22 Paladin", zone (the Hearthstone in its overlay), readiness phrase, the experience bar; its three overlays. |
 | `DetailsPanel.lua` | The details panel: header, System (AddOns, Framerate, Network), Talents, Bags, Consumables, Equipment with the paper doll, wear & tear, their tooltips. |
 | `PartyPanel.lua` | The party panel (right-click on the minimap button): every player of the party side by side in the order of the party frames, the details panel's rows per column, what's fine dimmed, the party's quests lined up with chains; it moves (bars glide, texts count or flip, quests fly, columns come and go) through `Motion.lua`. |
+| `QuestPanel.lua` | The quest panel (a click on a party panel quest line): beside the party panel, the quest's objectives with every player's progress, who turned it in, isn't on it, is offline or has no AllSet, its description and rewards (your own from your game, another's page from the one player named), Abandon, Share and Track for your own quests; it moves through `Motion.lua`. |
 | `BagWindow.lua` | The bag window opened from a Bags row of the details panel. |
 | `TalentWindow.lua` | The talent window opened from the Unspent talent points row of the details panel: the player's three trees as the game draws them. |
 | `Changelog.lua` | Written by `scripts/release_notes.py` from `CHANGELOG.md` and `summaries/` with every release: `PR.CHANGELOG` for the changelog window, a stable version's summary on its entry. Never edit by hand. |

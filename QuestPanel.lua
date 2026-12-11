@@ -41,7 +41,6 @@ local INK = { 0.16, 0.10, 0.04 }    -- the parchment's text
 local INK_TITLE = { 0.10, 0.05, 0 }
 local INK_SOFT = { 0.29, 0.23, 0.16 }
 local PLATE_TEXT = { 0.85, 0.82, 0.75 }
-local GOLD = { 1, 0.82, 0 }
 local CHECKING = PR.ROW_STATUS.pending
 -- The kinds of motion of what it draws (PR.ROW_MOTION, DetailsPanel.lua): the page's texts snap (a new sender's text
 -- changes in place), an objective's line and the states flip, a player's bar glides and their count counts, the reward
