@@ -117,11 +117,14 @@ local function WithFingerprints(p, kind, fields, list)
 end
 
 -- Every fingerprint (changedOnly: those changed since last announced; a heartbeat item only while watched)
+-- The rows AllSet reads only while a watcher asks for them (the quest panel's counts and page): announced only then
+local ASKED = { questCounts = true, questPage = true }
 local function List(p, changedOnly)
     local list = {}
     local watched = (p.watchedUntil or 0) > Now()
     for _, item in ipairs(Data.ITEMS) do
         local row = p.rows[item.name]
+        if ASKED[item.name] and not (watched and p.watchedItems[item.key]) then row = nil end
         if row and (not changedOnly or p.announced[item.name] ~= row.fp)
            and not (changedOnly and item.beat and not watched) then
             list[#list + 1] = { item.name, row.fp }
@@ -187,6 +190,10 @@ local function Hear(p, msg)
         if named then
             p.watchedUntil, p.watchedItems = Now() + LEASE, {}
             for k in (m.items or ""):gmatch(".") do p.watchedItems[k] = true end
+            -- the quest panel names this one to send a quest's page: that page becomes its questPage row
+            local quest, sender = (m.page or ""):match("^(%d+):(%w+)$")
+            local page = sender == p.id and p.pages and p.pages[tonumber(quest)]
+            if page then PutRow(p, "questPage", page) end
             if #List(p, true) > 0 then AnnounceSoon(p, true) end
         elseif p.watchedUntil then
             p.watchedUntil = nil

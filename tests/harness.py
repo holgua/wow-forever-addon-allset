@@ -159,14 +159,15 @@ PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "G": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "p": "pawn", "n": "trainer", "d": "spells",
         "k": "weaponSkills", "1": "talents", "j": "quests", "Q": "questList", "D": "questsDone", "v": "framerate", "m": "maxima",
-        "y": "network", "E": "experience", "H": "hearthstone", "M": "mail"}
+        "y": "network", "E": "experience", "H": "hearthstone", "M": "mail", "L": "language", "C": "questCounts",
+        "P": "questPage"}
 KEY_OF = {v: k for k, v in KEYS.items()}
 WIRE_FIELDS = {"Q": ("protocol", "id", "checkId", "ids", "fingerprints"),
                "H": ("protocol", "id", "checkId", "version", "fingerprints"),
                "F": ("protocol", "id", "fingerprints"),
                "K": ("protocol", "id", "item", "ids"),
                "I": ("protocol", "id", "item", "fp", "part", "value"),
-               "W": ("protocol", "id", "ids", "items")}
+               "W": ("protocol", "id", "ids", "items", "page")}
 UNKNOWN_WIRE = {"?": "unknown", "?a": "unknown-api", "?s": "unknown-secret", "?l": "unknown-locale"}
 
 
@@ -391,6 +392,16 @@ class World:
         g.QUESTLOG_MISSING = m.get("no_questlog", False)
         # the quests this character finished at any time (the game's completed flag)
         g.QUESTS_DONE = lua.table_from({q: True for q in m.get("quests_done", [])})
+        # The quest panel (11 Dec 2026): each quest's objectives in this client's language, {id: [(name, have, need)]}
+        # (need 0: an objective the game doesn't count, have 1 when finished); its page, {id: dict(summary, text,
+        # choices=[(item, n)], rewards=[(item, n)], xp, money)}; quests that can't be shared; tracked quests
+        g.QUEST_OBJS = lua.table_from({q: lua.table_from([lua.table_from(list(o)) for o in objs])
+                                       for q, objs in m.get("quest_objs", {}).items()})
+        g.QUEST_PAGES = lua.table_from({q: lua.table_from({k: (lua.table_from([lua.table_from(list(x)) for x in v])
+                                                               if isinstance(v, list) else v) for k, v in page.items()})
+                                        for q, page in m.get("quest_pages", {}).items()})
+        g.QUEST_NO_SHARE = lua.table_from({q: True for q in m.get("quest_no_share", [])})
+        g.QUEST_WATCHED = lua.table_from({q: True for q in m.get("quest_tracked", [])})
         # Framerate and world latency (Performance.lua): a number, or a list taken in turn, one value per read
         for key, glob in (("fps", "FPS"), ("latency", "LATENCY")):
             if key in m:

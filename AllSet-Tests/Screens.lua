@@ -55,6 +55,12 @@ Tests.SCREENS = {
     { name = "Party panel hover", mouse = "hover", step = "Party panel", visual = { "tooltip-party-others",
                                                                                        "tooltip-party-header" } },
     { name = "Party panel, a quest pointed", step = "Party panel quest pointed", visual = { "party-panel-pointed" } },
+    -- the quest panel (11 Dec 2026): a quest line clicked, your own quest and a party member's
+    { name = "Quest panel, your quest", step = "Quest panel", needs = "quest",
+      visual = { "quest-panel-own", "party-panel-quest-lit" } },
+    { name = "Quest panel, another's quest", step = "Quest panel", needs = "questOther",
+      visual = { "quest-panel-other", "quest-panel-checking" } },
+    { name = "Quest panel click", mouse = "click", step = "Quest panel", visual = {} },
     { name = "Party panel, quest filter", step = "Party panel quest filter",
       visual = { "party-panel-filter-menu", "party-panel-filter-more" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
@@ -83,6 +89,8 @@ Tests.SCREEN_NEEDS = {
     character = "needs the character window open (C) when the self test asks",
     mail = "needs unread mail or a full inbox",
     worn = "needs an item of yours or your party's below 50% durability",
+    quest = "needs a quest in your log",
+    questOther = "needs a quest in a party member's log and not in yours",
     hover = "nothing on it with a tooltip this run",
     click = "nothing on it to click this run",
 }

@@ -43,6 +43,8 @@ PR.KEYS = {
     ["game.durability"] = "Game.lua",       -- this player's own durability, exact (others': the durability row)
     ["game.mapID"] = "Game.lua", ["game.continent"] = "Game.lua",   -- your own zone (a dungeon's entrance zone), continent
     ["game.questPlaces"] = "Game.lua", ["game.professionNames"] = "Game.lua",
+    ["game.questPage"] = "Game.lua", ["game.questCounts"] = "Game.lua",   -- the quest panel: your own page and counts
+    ["game.rewardItems"] = "Game.lua",      -- the quest panel's reward items, named in this client's language
     ["allset.state"] = "Core.lua",          -- "yes" | "no"
     ["allset.version"] = "Core.lua",
     ["allset.protocol"] = "RowSync.lua",      -- 3 | "older" | "newer"
@@ -284,3 +286,25 @@ function PR.GameState(guid)
     game.role = get(guid, "game.role")
     return game
 end
+
+---------------------------------------------------------------------------
+-- Quest pages by quest ID (the quest panel, Holger, 11 Dec 2026): the last QUEST_PAGES_KEPT pages that arrived this
+-- session, each with whose game it came from, so clicking back to a quest shows it at once. Only the text: counts and
+-- states are always the latest rows.
+---------------------------------------------------------------------------
+PR.QUEST_PAGES_KEPT = 20
+local pages, pageOrder, pagesStamp = {}, {}, 0
+-- page: a decoded questPage row; guid and name: whose game it came from
+function PR.KeepQuestPage(page, guid, name)
+    local id = page.id
+    local old = pages[id]
+    if old and old.page == page then return end
+    for i = #pageOrder, 1, -1 do if pageOrder[i] == id then table.remove(pageOrder, i) end end
+    pageOrder[#pageOrder + 1] = id
+    while #pageOrder > PR.QUEST_PAGES_KEPT do pages[table.remove(pageOrder, 1)] = nil end
+    pages[id] = { page = page, guid = guid, name = name }
+    pagesStamp = pagesStamp + 1
+end
+-- The page kept for a quest: { page, guid, name } or nil; and a number that changes with every page kept
+function PR.KeptQuestPage(id) return pages[id] end
+function PR.QuestPagesStamp() return pagesStamp end

@@ -66,7 +66,14 @@ HEADER = {                     # header A (9 Dec 2026): the details panel's and 
     "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines"},
     "factories": set(),
 }
-MOVING = {"PartyPanel.lua": PARTY, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER}
+QUEST = {                      # the quest panel (11 Dec 2026), beside the party panel
+    "builders": {"Text", "SheetLine", "PlateBox", "Button"},
+    "exempt": {"Place": "where the window sits: beside the party panel, anchored to it",
+               "H": "measures a text's height on a hidden font string of its own; draws nothing"},
+    "factories": set(),
+}
+MOVING = {"PartyPanel.lua": PARTY, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER,
+          "QuestPanel.lua": QUEST}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"
                  r"^[\w.:]+\(\s*\"(\w+)\",\s*function\s*\(|^(do)\s*$")
@@ -152,6 +159,10 @@ ROWS = """function()
                 end
             end
         end
+    end
+    -- the quest panel's (QuestPanel.lua): the kinds its lines move by
+    for _, key in ipairs(PR.QUEST_PANEL_ROWS) do
+        out[#out + 1] = { key = key, kind = PR.RowMotion(key) or false, text = PR.TextMotion(key) }
     end
     return out
 end"""

@@ -630,11 +630,32 @@ local Point
 local NO_TIP = function() return false end
 local function PointEnter(self) if self.quest and not self.leaving then Point(self.quest) end end
 local function PointLeave(self) if f.pointed == self.quest then Point(nil) end end
+-- A click on a quest line (Holger, 11 Dec 2026): that quest in the quest panel beside this one (QuestPanel.lua), or the
+-- panel closed when it already shows it
+local function QuestClick(self, button)
+    if button == "LeftButton" and self.quest and not self.leaving then
+        PR.ToggleQuestPanel(self.quest)
+    end
+end
 QuestLine = function(col)
     local q = TextCell("quest line", CELL_W, "GameFontHighlightSmall", "LEFT", col.frame)
     q.who, q.column = col.who, col
-    PR.Mouse(q, { enter = PointEnter, leave = PointLeave, tip = NO_TIP, does = "points",
+    PR.Mouse(q, { enter = PointEnter, leave = PointLeave, up = QuestClick, tip = NO_TIP, does = "opens",
+                  clickable = function(self) return self.quest ~= nil end,
                   name = function(self) return (self.who and self.who() or "") .. "quest line" end })
+    -- the quest the quest panel shows: a gold edge on its left and a light, in every column (not the pointing light,
+    -- not the gold frame of a quest that moved)
+    q.selLight = q:CreateTexture(nil, "BACKGROUND", nil, 1)
+    q.selLight:SetColorTexture(1, 0.82, 0, 0.30)
+    q.selLight:SetPoint("TOPLEFT", q, "TOPLEFT", -2, QUEST_LIGHT_UP)
+    q.selLight:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, QUEST_LIGHT_UP - 2)
+    q.selLight:Hide()
+    q.selEdge = q:CreateTexture(nil, "ARTWORK")
+    q.selEdge:SetColorTexture(1, 0.82, 0, 1)
+    q.selEdge:SetPoint("TOPLEFT", q.selLight, "TOPLEFT", 0, 0)
+    q.selEdge:SetPoint("BOTTOMLEFT", q.selLight, "BOTTOMLEFT", 0, 0)
+    q.selEdge:SetWidth(2)
+    q.selEdge:Hide()
     q.pointLight = q:CreateTexture(nil, "BACKGROUND")
     q.pointLight:SetColorTexture(1, 0.82, 0, 0.16)
     -- the light 2 above the line's top and on its foot: the line's height holds the font's descent below the letters,
@@ -657,6 +678,8 @@ ReleaseLine = function(q)
     q:Hide()
     q.glow:Hide()
     q.pointLight:Hide()
+    q.selLight:Hide()
+    q.selEdge:Hide()
     q.quest, q.lit, q.sec, q.leaving, q.drawY, q.fine = nil, nil, nil, nil, nil, nil
 end
 
@@ -1240,14 +1263,18 @@ end
 -- is weird")
 local function QuestAlphas()
     local pointed = f.pointed
+    local selected = PR.QuestPanelShows()
     for i = 1, nCols do
         for _, sec in ipairs(SECTIONS) do
             for _, q in ipairs(columns[i].lines[sec]) do
                 if q.quest then
                     local c = party and party.quests[q.quest]
                     q.fine = c and c.fine or false
-                    Fade(q, q.motionKey, pointed == q.quest and 1 or Alpha(q.fine))
+                    local lit = selected ~= nil and selected == q.quest
+                    Fade(q, q.motionKey, (pointed == q.quest or lit) and 1 or Alpha(q.fine))
                     if pointed ~= nil and pointed == q.quest then q.pointLight:Show() else q.pointLight:Hide() end
+                    q.selLight:SetShown(lit)
+                    q.selEdge:SetShown(lit)
                 end
             end
         end
@@ -1471,9 +1498,12 @@ function f.ReportShowing(now)
     showing.bagList = open or nil
     showing.questList = open or nil
     showing.questsDone = open or nil
+    -- the quest panel beside it: every player's counts, and the page of the quest it shows (Watch.lua names who sends it)
+    local quest = open and PR.QuestPanelShows() or nil
+    showing.questCounts = quest and true or nil
     showing.talents = open and PR.TalentWindowShows(f) or nil
     showing.bagContents = open and PR.bagWindow ~= nil and PR.bagWindow:IsShown() and PR.bagWindow.host == f or nil
-    PR.Showing("party", open and guids or nil, showing, open and f:IsMouseOver() or false, now)
+    PR.Showing("party", open and guids or nil, showing, open and f:IsMouseOver() or false, now, quest)
 end
 
 -- The game's view of every player read into the cache first (zone, level, items' names, quest titles), the lists asked for
@@ -1498,14 +1528,18 @@ function f.Tick()
     f.ReportShowing()
     PR.RefreshBagWindow()
     PR.RefreshTalentWindow()
+    PR.RefreshQuestPanel()
 end
 -- Always redrawn: opening, the checkbox, a click
 function f.Refresh()
     if not f:IsShown() then return end
     Update()
     Redraw(true)
+    QuestAlphas()                                  -- the quest the quest panel shows, lit
     Lights()
 end
+-- The players it shows, in column order (the quest panel's order)
+function PR.PartyPanelPlayers() return guids end
 PR.RefreshPartyPanel = f.Tick
 
 local acc = 0

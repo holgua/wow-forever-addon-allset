@@ -379,6 +379,54 @@ function PR.RefreshQuestTitles(guid)
     RefreshMap(guid, "game.professionNames", ProfessionName)
 end
 
+-- The quest panel (Holger, 11 Dec 2026): what it shows of a quest from this client's own game, read right before it
+-- looks, for the quest it shows (id) and the page it draws (page: a decoded questPage row, this player's own or one that
+-- came from another player's game). On this player's entry:
+--   game.questPage   { id, page, tracked, shareable }: this player's own page of the quest (nil when it isn't in their
+--                    log), read once per quest (the game's selection is moved for its text and put back); whether it is
+--                    tracked and can be shared, read every time
+--   game.questCounts { id, counts = "6/10.2/8", objs = { { have, need } } }: this player's own counts of it, every
+--                    time
+--   game.rewardItems { [item ID] = { name, quality, icon } }: the page's reward items, named in this client's language
+-- A value is written only when it changed.
+local function OwnPage(me, id)
+    local held = PR.Get(me, "game.questPage")
+    local page = held and held.id == id and held.page or nil
+    if not PR.QuestInLog(id) then page = nil
+    elseif not page then                                  -- read once while the quest is in the log
+        local raw = PR.ReadQuestPage(id)
+        page = raw and PR.DecodeQuestPage(raw) or nil
+        if page and not page.known then page = nil end
+    end
+    local tracked, shareable = page and PR.QuestTracked(id) or nil, page and PR.QuestShareable(id) or false
+    if not (held and held.id == id and held.page == page and held.tracked == tracked and held.shareable == shareable) then
+        Put(me, "game.questPage", { id = id, page = page, tracked = tracked, shareable = shareable })
+    end
+    return page
+end
+function PR.RefreshQuestPage(id, page)
+    local me = PR.myGUID
+    if not (me and id) then return end
+    local own = OwnPage(me, id)
+    local counts = own and PR.OwnQuestCounts(id) or nil
+    local held = PR.Get(me, "game.questCounts")
+    if not (held and held.id == id and held.counts == counts) then
+        local decoded = counts and PR.DecodeQuestCounts(id .. ":" .. counts .. ",") or nil
+        Put(me, "game.questCounts", { id = id, counts = counts,
+                                      objs = decoded and decoded.known and decoded.quests[id] or nil })
+    end
+    page = own or page
+    ClearIDs()
+    if page then
+        for _, list in ipairs({ page.choices, page.rewards }) do
+            for _, it in ipairs(list) do ids[it.id] = true end
+        end
+    end
+    RefreshMap(me, "game.rewardItems", ReadItem, function(item)
+        if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(item) end
+    end)
+end
+
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status
 function PR.RefreshGameStatus(unit)
     local guid = unit and PR.GameAPI.UnitGUID(unit)

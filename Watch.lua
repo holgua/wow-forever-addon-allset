@@ -65,11 +65,48 @@ local function Names(ids, me)
     return false
 end
 
--- A W message from a group member: watching this player (their id is in ids) or others, or nobody
-function PR.OnWatch(guid, ids, keys)
+-- The quest a watcher's quest panel shows when its W names this player to send that quest's page (the questPage row,
+-- Items.lua): the newest such W's, nil when none
+function PR.PageAsked()
+    if not PR.Watched() then return nil end
+    local id, at
+    for _, w in pairs(watchers) do
+        if w.page and (not at or w.at > at) then id, at = w.page, w.at end
+    end
+    return id
+end
+
+-- The quest panel's rows (Items.lua: questCounts and questPage) exist only while a watcher asks for them: read again
+-- when that changes. A watcher that asks anew hears their fingerprints in the next F message even when they are the
+-- ones it heard before, and the rows follow it (Comm.lua)
+local QUEST_ROWS = { "questCounts", "questPage" }
+local function QuestAsks()
+    local items = PR.WatchedItems()
+    return (items.questCounts and "C" or "") .. (PR.PageAsked() or "")
+end
+local function QuestRowsAsked(before, fresh)
+    local changed = false
+    for _, name in ipairs(QUEST_ROWS) do
+        if PR.RefreshOwnRows(name) then changed = true end
+        if fresh[name] then PR.Unannounce(name); changed = true end
+    end
+    if changed or QuestAsks() ~= before then
+        PR.StoreOwnRows()
+        PR.Call("SendChangesSoon", true)
+    end
+end
+
+-- A W message from a group member: watching this player (their id is in ids) or others, or nobody; page: the quest
+-- its quest panel shows and the player it names to send that quest's page, "<quest ID>:<short id>" (an AllSet before
+-- the quest panel sends none, one before 11 Dec 2026 ignores it)
+function PR.OnWatch(guid, ids, keys, page)
     if not PR.HasPlayer(guid) then return end
-    if not Names(ids or "", PR.ShortId(PR.myGUID)) then
+    local asks = QuestAsks()
+    local was = watchers[guid]
+    local me = PR.ShortId(PR.myGUID)
+    if not Names(ids or "", me) then
         watchers[guid] = nil
+        if was and asks ~= QuestAsks() then QuestRowsAsked(asks, {}) end
         return
     end
     local before = PR.Watched()
@@ -78,7 +115,15 @@ function PR.OnWatch(guid, ids, keys)
         local item = PR.ITEM_BY_KEY[key]
         if item and item.onDemand then items[item.name] = true end
     end
-    watchers[guid] = { till = GetTime() + LEASE, items = items }
+    local qid, sender = (page or ""):match("^(%d+):(%w+)$")
+    local pageID = sender == me and tonumber(qid) or nil
+    watchers[guid] = { till = GetTime() + LEASE, items = items, page = pageID, at = GetTime() }
+    -- what this watcher asks for anew: its rows go out even when the fingerprint is one sent before
+    local fresh = {}
+    local wasLive = was and GetTime() < was.till
+    if items.questCounts and not (wasLive and was.items.questCounts) then fresh.questCounts = true end
+    if pageID and not (wasLive and was.page == pageID) then fresh.questPage = true end
+    if next(fresh) or asks ~= QuestAsks() then QuestRowsAsked(asks, fresh) end
     -- a change that was waiting for the 30 s goes out now
     if not before then PR.Call("SendChangesSoon", true) end
     PR.AskNeeded()
@@ -103,20 +148,52 @@ end
 ---------------------------------------------------------------------------
 -- The watcher's side: the players this client's windows show
 ---------------------------------------------------------------------------
-local sent = { ids = "", items = "", at = -1000, set = {} }  -- the last W sent; set: [guid] = true for each player in it
+local sent = { ids = "", items = "", page = "", at = -1000, set = {} }  -- the last W sent; set: [guid] = true for each
+                                                                       -- player in it
 local mouseAt = -1000                                          -- when the mouse was last on a window
 
 -- What each window says it shows (PR.Showing): [window] = { guids = { guid, ... }, keys = "" }
 local shown = {}
 local WINDOWS = { "details", "party" }     -- the order their players go into the W
 
+-- Who sends a quest's page to the quest panel (Holger, 11 Dec 2026): among the players shown (guids, in the party
+-- panel's order) who have the quest in their log (their questList row), are online and have an AllSet that knows the
+-- page (its language row is here), first those whose game language is this client's, then the first of them in that
+-- order. Each client orders its party frames its own way, so the players can't agree on "first" by themselves: the
+-- watcher names the one. nil when nobody can send it.
+local function InLog(guid, id)
+    local row = PR.Row(guid, "questList")
+    if not (type(row) == "table" and row.known) then return false end
+    for _, list in ipairs({ row.ready, row.open }) do
+        for _, q in ipairs(list) do if q.id == id then return true end end
+    end
+    return false
+end
+function PR.QuestPageSender(id, guids)
+    local own = PR.myGUID and PR.Row(PR.myGUID, "language")
+    local mine = type(own) == "table" and own.lang
+    local first
+    for _, guid in ipairs(guids or {}) do
+        local row = PR.Row(guid, "language")
+        local lang = type(row) == "table" and row.known and row.lang
+        if guid ~= PR.myGUID and lang and PR.HasPlayer(guid) and PR.Get(guid, "game.status") ~= "offline"
+           and PR.Get(guid, "allset.state") == "yes" and InLog(guid, id) then
+            if lang == mine then return guid end
+            first = first or guid
+        end
+    end
+    return first
+end
+-- Whether a quest is in this player's own log: its page comes from this client's game, nobody sends it
+function PR.QuestInOwnLog(id) return PR.myGUID ~= nil and InLog(PR.myGUID, id) end
+
 -- The players to say this client watches, run together as short ids, the keys of the onDemand rows the windows show,
--- and the set of those players; "" when nobody
+-- the set of those players, and the quest page asked for ("<quest ID>:<short id>"); "" when nobody
 local target = { set = {} }
 local function Target()
     local set = target.set
     for g in pairs(set) do set[g] = nil end
-    local ids, keys = "", ""
+    local ids, keys, page = "", "", ""
     local idle = GetTime() - mouseAt >= IDLE or (PR.GameAPI.UnitIsAFK and PR.GameAPI.UnitIsAFK("player"))
     if not idle then
         local want = {}
@@ -131,6 +208,12 @@ local function Target()
                     end
                 end
                 for k in s.keys:gmatch("%w") do want[k] = true end
+                -- the quest panel beside it: the page of a quest not in this player's own log, from one player
+                local sender = s.quest and not PR.QuestInOwnLog(s.quest) and PR.QuestPageSender(s.quest, s.guids)
+                if sender and set[sender] then
+                    page = s.quest .. ":" .. PR.ShortId(sender)
+                    want[PR.ITEM_BY_NAME.questPage.key] = true
+                end
             end
         end
         if ids ~= "" then
@@ -139,20 +222,21 @@ local function Target()
             end
         end
     end
-    return ids, keys, set
+    if ids == "" then page = "" end
+    return ids, keys, set, page
 end
 
 local looping = false
 local Loop
 local function Check()
-    local ids, keys, set = Target()
+    local ids, keys, set, page = Target()
     local now = GetTime()
     if not PR.GroupChannel() then
-        sent.ids, sent.items = "", ""
+        sent.ids, sent.items, sent.page = "", "", ""
         for g in pairs(sent.set) do sent.set[g] = nil end
-    elseif ids ~= sent.ids or keys ~= sent.items or (ids ~= "" and now - sent.at >= RENEW) then
-        PR.SendWatch(ids, keys)
-        sent.ids, sent.items, sent.at = ids, keys, now
+    elseif ids ~= sent.ids or keys ~= sent.items or page ~= sent.page or (ids ~= "" and now - sent.at >= RENEW) then
+        PR.SendWatch(ids, keys, page)
+        sent.ids, sent.items, sent.page, sent.at = ids, keys, page, now
         for g in pairs(sent.set) do sent.set[g] = nil end
         for g in pairs(set) do sent.set[g] = true end
     end
@@ -172,12 +256,16 @@ end
 -- closed); items, { [item name] = true } for the onDemand rows it and the windows opened from it show (nil: none);
 -- mouse, true while the mouse is on it; now, true when it was opened or switched by the mouse or a command. It is
 -- looked at SETTLE seconds later, so that clicking through the side tabs sends one W, not one per tab. Every window's
--- players go into one W (9 Dec 2026). The watch never looks at a window itself.
+-- players go into one W (9 Dec 2026). quest: the quest the quest panel beside the window shows (the party panel's,
+-- 11 Dec 2026), nil when none: its page is asked of one player (PR.QuestPageSender). The watch never looks at a window
+-- itself.
 local ONE = {}              -- a single GUID as a list of one, reused
-function PR.Showing(window, guids, items, mouse, now)
+function PR.Showing(window, guids, items, mouse, now, quest)
     if mouse or now then mouseAt = GetTime() end
     local s = shown[window]
     if not s then s = { guids = {}, keys = "" }; shown[window] = s end
+    local questChanged = s.quest ~= quest
+    s.quest = quest
     if type(guids) == "string" then
         ONE[1] = guids
         guids = ONE
@@ -196,7 +284,7 @@ function PR.Showing(window, guids, items, mouse, now)
             if items[item.name] then keys = keys .. item.key end
         end
     end
-    changed = changed or keys ~= s.keys
+    changed = changed or keys ~= s.keys or questChanged
     s.keys = keys
     if list[1] or sent.ids ~= "" or changed then PR.Later("watch", SETTLE, Check) end
 end

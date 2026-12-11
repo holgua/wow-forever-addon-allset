@@ -59,4 +59,5 @@ DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
 PartyPanel.lua
+QuestPanel.lua
 Interface.lua

@@ -95,6 +95,20 @@ PR.ITEMS = {
     -- Which of the party's quests (the other players' quest lists this client holds) this player finished at any time
     { name = "questsDone", key = "D", needs = "questList",
       frequent = true, quick = true, onDemand = true, read = PR.ReadQuestsDone, decode = PR.DecodeQuestsDone },
+    -- The quest panel (Holger, 11 Dec 2026): this client's game language (GetLocale, "deDE"), in every hello, so the
+    -- leader's AllSet asks a player of its own language for a quest's page first (Watch.lua)
+    { name = "language", key = "L", inline = true, read = PR.ReadLanguage, decode = PR.DecodeLanguage },
+    -- Every quest in the log with its objectives' counts: read only while a group member's quest panel is open (their
+    -- W names this row), no row otherwise, so nothing about it travels while no quest panel shows this player
+    { name = "questCounts", key = "C", frequent = true, quick = true, onDemand = true,
+      read = function() return PR.WatchedItems().questCounts and PR.ReadQuestCounts() or nil end,
+      decode = PR.DecodeQuestCounts },
+    -- One quest's page (summary, description, objectives' names, rewards, experience, money) in this client's language:
+    -- the quest a group member's quest panel shows, when their W names this player to send it (PR.PageAsked); no row
+    -- otherwise
+    { name = "questPage", key = "P", onDemand = true,
+      read = function() local id = PR.PageAsked(); return id and PR.ReadQuestPage(id) or nil end,
+      decode = PR.DecodeQuestPage },
     -- Framerate over the last 15 minutes: Min, Avg and Max (the 5th, 50th and 95th percentile) and the minutes sampled
     { name = "framerate", key = "v", inline = true, beat = true, read = PR.ReadFramerate, decode = PR.DecodeFramerate },
     -- World latency over the last 15 minutes, the same way

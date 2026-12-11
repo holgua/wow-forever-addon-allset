@@ -65,7 +65,11 @@ PR.MESSAGES = {
                  { "ids", "every player the panels show: the last 8 characters of each GUID, run together without a "
                    .. "separator (an AllSet before 9 Dec 2026 names one); empty when they show nobody else any more" },
                  { "items", "the keys of the onDemand rows its windows show (1: the talent window, b: the Bags rows, "
-                   .. "c: the bag window, z: the party panel's quests), run together, like b1c; may be empty" } } },
+                   .. "c: the bag window, Q and D: the party panel's quests, C: the quest panel's counts, P: its page), "
+                   .. "run together, like b1c; may be empty" },
+                 { "page", "the quest the quest panel shows and the player named to send its page (questPage row): "
+                   .. "<quest ID>:<the last 8 characters of their GUID>; left out when it asks for no page (an AllSet "
+                   .. "before 11 Dec 2026 ignores it)" } } },
     { type = "I", name = "Row", from = "the row's owner", to = "group",
       when = "its id is in an ask, or right after its F message without one (the rows that changed); at most once every "
           .. "5 s per item and fingerprint",

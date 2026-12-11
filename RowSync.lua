@@ -235,10 +235,15 @@ function PR.OwnRowsChanged(...)
 end
 
 -- Hand a row to the cache, decoded (the cache knows no item): decoded only when its fingerprint is new to the cache
+-- A quest's page that arrives is also kept by its quest ID for the session (PR.KeepQuestPage, the last 20), with
+-- whose game it came from: clicking back to that quest shows it at once (Holger, 11 Dec 2026)
 local function PutRow(guid, def, fp, raw, source)
     local value, unknown
     local e = PR.Peek(guid, def.name)
     if not (e and e.fp == fp) then value, unknown = PR.DecodeRow(def, raw) end
+    if def.name == "questPage" and type(value) == "table" and value.known and guid ~= PR.myGUID then
+        PR.KeepQuestPage(value, guid, PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name"))
+    end
     return PR.PutRow(guid, def.name, fp, value, unknown, source)
 end
 
@@ -280,9 +285,12 @@ function PR.OnFingerprints(guid, fps, announce, hello, partial)
         local fp = fps[item.name]
         local was = PR.Peek(guid, item.name)
         local changed = fp and was and was.heard and was.heard ~= fp
+        -- An onDemand row our watch asked for, heard for the first time (the quest panel's rows: none until a watch
+        -- asks for them) is followed by its row too
+        local first = fp and item.onDemand and not (was and was.heard)
         -- A hello or F message that changes a fingerprint we heard before is followed by that row, unasked (Comm.lua;
         -- an onDemand one only if our watch asked for it): no ask for it, only if it doesn't come (ASK_AGAIN)
-        if changed and announce and not item.inline and (not item.onDemand or PR.WatchingRow(guid, item.name)) then
+        if (changed or first) and announce and not item.inline and (not item.onDemand or PR.WatchingRow(guid, item.name)) then
             pushed = pushed or {}
             pushed[item.name] = fp
         end

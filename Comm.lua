@@ -382,14 +382,20 @@ function PR.ChangedSinceAnnounced() return #OwnList(true) > 0 end
 
 -- A W message (Watch.lua): ids the player this client's details panel shows, or ""; keys its windows' onDemand rows.
 -- One still waiting in the queue (messages blocked, or the allowance spent) is replaced: only the newest says anything.
-function PR.SendWatch(ids, keys)
+function PR.SendWatch(ids, keys, page)
     for i = #queue, 1, -1 do
         if queue[i].watch then table.remove(queue, i) end
     end
     if not PR.GroupChannel() then return end
-    Queue({ msg = PR.Encode("W", { id = MyId(), ids = ids, items = keys }), channel = PR.GROUP, at = GetTime(),
-            watch = true })
+    -- the page field only when it names a quest: a W without one is the W of before (11 Dec 2026), byte for byte
+    local msg = PR.Encode("W", { id = MyId(), ids = ids, items = keys, page = page })
+    if not page or page == "" then msg = msg:gsub(";$", "") end
+    Queue({ msg = msg, channel = PR.GROUP, at = GetTime(), watch = true })
 end
+
+-- A row a watcher asks for anew (Watch.lua: the quest panel's rows) goes into the next F message even when its
+-- fingerprint is the one sent last, and the row follows it
+function PR.Unannounce(name) announced[name] = nil end
 
 -- Ask the players with these GUIDs for a row: as few messages as fit 255 bytes each. An ask for the same row
 -- that is still waiting in the queue takes in as many of them as fit.
@@ -423,9 +429,21 @@ function PR.RowMessages(item, row)
         return PR.Encode("I", { id = MyId(), item = KeyOf(item), fp = row.fp, part = part .. "/" .. parts, value = "" })
     end
     local room = PR.MSG_MAX - #head(99, 99)
-    local parts = math.max(1, math.ceil(#row.value / room))     -- an empty value is one empty part
+    -- the parts' ends: never inside a letter of more than one byte (a German quest's page: a message cut there is no
+    -- text the game takes), else room bytes each
+    local value, cuts, at = row.value, {}, 1
+    repeat
+        local stop = math.min(#value, at + room - 1)
+        while stop > at and stop < #value do
+            local b = value:byte(stop + 1)
+            if not (b >= 128 and b < 192) then break end      -- the next byte starts a letter: cut here
+            stop = stop - 1
+        end
+        cuts[#cuts + 1] = { at, stop }
+        at = stop + 1
+    until at > #value
     local msgs = {}
-    for i = 1, parts do msgs[i] = head(i, parts) .. row.value:sub((i - 1) * room + 1, i * room) end
+    for i, c in ipairs(cuts) do msgs[i] = head(i, #cuts) .. value:sub(c[1], c[2]) end
     return msgs
 end
 
@@ -574,7 +592,7 @@ function PR.OnAddonMessage(text, _, sender)
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, true)
         PR.OnWatchedHello(guid)       -- it may have forgotten who watches it
     elseif kind == "W" then
-        PR.OnWatch(guid, m.ids or "", m.items)
+        PR.OnWatch(guid, m.ids or "", m.items, m.page)
     elseif kind == "F" then                                    -- only the items that changed
         PR.OnFingerprints(guid, PR.DecodeFingerprints(m.fingerprints), true, false, true)
     elseif kind == "K" then

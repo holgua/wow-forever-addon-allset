@@ -180,10 +180,21 @@ local FRAME_METHODS = { RegisterForDrag = NOOP, SetFrameStrata = SetFrameStrata,
                         SetMovable = NOOP, StartMoving = NOOP, StopMovingOrSizing = NOOP, GetEffectiveScale = Scale,
                         GetStatusBarColor = function(self) return rawget(self, "r"), rawget(self, "g"), rawget(self, "b") end }
 local BUTTON_METHODS = { RegisterForClicks = NOOP,
+    -- greyed out: the game neither runs its click nor lights it (the quest panel's buttons, 11 Dec 2026)
+    -- greyed out, the template's words turn grey as the game's disabled font does
+    SetEnabled = function(self, on)
+        self.disabled = not on
+        local fs = rawget(self, "Text")
+        if fs then fs:SetTextColor(on and 1 or 0.5, on and 0.82 or 0.5, on and 0 or 0.5) end
+    end,
+    Enable = function(self) self:SetEnabled(true) end,
+    Disable = function(self) self:SetEnabled(false) end,
+    IsEnabled = function(self) return not rawget(self, "disabled") end,
+    GetFontString = function(self) return rawget(self, "Text") end,
     -- as the game's: runs the button's click script, as a left click would
     Click = function(self, button)
         local fn = self.sc and self.sc.OnClick
-        if fn then fn(self, button or "LeftButton", false) end
+        if fn and not rawget(self, "disabled") then fn(self, button or "LeftButton", false) end
     end }
 GAME_METHODS = {
     Frame = FRAME_METHODS,
@@ -257,6 +268,13 @@ local function Obj(kind, parent)
     -- colour codes left out, as the game draws none of them
     function o:GetStringHeight()
         local text, w = rawget(self, "text") or "", rawget(self, "w")
+        -- the pictures (tests/visual.lua) measure a font over 10 by its size: the same height here, so a window
+        -- that stacks wrapped 12 and 16 point texts by their heights draws them apart as the pictures do
+        local size = RECORD and TEXT_LINES and (rawget(self, "fontSize") or FONT_SIZE[rawget(self, "fontObject") or ""])
+        if size and size > 10 then
+            local lines = TEXT_LINES(text, size, w ~= 0 and w or nil)
+            return lines * size + (lines - 1) * 2
+        end
         if text:find("|", 1, true) then text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
         local per = w and math.max(1, math.floor(w / 5)) or 30
         if not text:find("\n", 1, true) then return 12 * WrapLines(text, 1, #text, per) end   -- no garbage
@@ -348,6 +366,14 @@ function CreateFrame(kind, name, parent, template)
     -- UIPanelScrollFrameTemplate (SharedUIPanelTemplates.xml): the scroll bar, a Slider right of the scroll frame, with an
     -- 18 x 16 ScrollUpButton above it and ScrollDownButton below it, Buttons that take the mouse and scroll on a click
     -- (until 6 Dec 2026 the fake client made none, and only the game's self test saw them take the mouse)
+    -- UIPanelButtonTemplate: the game's button, its words on a font string of its own (Text), which SetText fills
+    if template == "UIPanelButtonTemplate" then
+        local fs = o:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        fs:SetPoint("CENTER", o, "CENTER", 0, 0)
+        o.Text = fs
+        function o:SetText(t) fs:SetText(t) end
+        function o:GetText() return fs:GetText() end
+    end
     if template == "UIPanelScrollFrameTemplate" then
         local bar = Obj("Slider", o)
         o.ScrollBar, o.frames = bar, { bar }
@@ -1217,6 +1243,36 @@ if not QUESTLOG_MISSING then
         GetTitleForQuestID = function(id) return QUEST_TITLES[id] end,
         -- the game's completed flag: QUESTS_DONE[id] (Python sets it: the quests this character finished at any time)
         IsQuestFlaggedCompleted = function(id) return QUESTS_DONE[id] == true end,
+        -- The quest panel (11 Dec 2026): QUEST_OBJS[id] = { { name, have, need } } (need 0: an objective the game
+        -- doesn't count; the text as the game writes it, "Name: 3/10"), QUEST_PAGES[id] = { summary, text, choices,
+        -- rewards, xp, money }, QUEST_WATCHED[id] (tracked), QUEST_NO_SHARE[id]; QUEST_SELECTED, the quest log's
+        -- selection (QUEST_SELECTS counts how often it moved), QUEST_ACTIONS the buttons' calls, "abandon 176"
+        GetLogIndexForQuestID = function(id)
+            local n = 0
+            for _, q in ipairs(QUESTS) do
+                if not q.header then n = n + 1 end
+                if q.id == id and not q.hidden then return n end
+            end
+            return nil
+        end,
+        GetSelectedQuest = function() return QUEST_SELECTED or 0 end,
+        SetSelectedQuest = function(id) QUEST_SELECTED = id; QUEST_SELECTS = (QUEST_SELECTS or 0) + 1 end,
+        GetQuestObjectives = function(id)
+            local out = {}
+            for i, o in ipairs(QUEST_OBJS[id] or {}) do
+                local have, need = o[2], o[3]
+                if have == "secret" then have = SECRET end
+                out[i] = { text = need > 0 and (o[1] .. ": " .. tostring(o[2]) .. "/" .. need) or o[1], type = "monster",
+                           finished = need > 0 and o[2] == need or (need == 0 and o[2] == 1),
+                           numFulfilled = need > 0 and have or 0, numRequired = need }
+            end
+            return out
+        end,
+        GetQuestWatchType = function(id) return QUEST_WATCHED[id] and 0 or nil end,
+        AddQuestWatch = function(id) QUEST_WATCHED[id] = true; QUEST_ACTIONS[#QUEST_ACTIONS + 1] = "track " .. id end,
+        RemoveQuestWatch = function(id) QUEST_WATCHED[id] = nil; QUEST_ACTIONS[#QUEST_ACTIONS + 1] = "untrack " .. id end,
+        SetAbandonQuest = function() QUEST_ACTIONS[#QUEST_ACTIONS + 1] = "abandon " .. tostring(QUEST_SELECTED) end,
+        IsPushableQuest = function(id) return not QUEST_NO_SHARE[id] end,
         RequestLoadQuestByID = function(id)
             QUEST_LOADS[#QUEST_LOADS + 1] = id
             if QUEST_LOADABLE[id] then
@@ -1227,6 +1283,32 @@ if not QUESTLOG_MISSING then
             end
         end,
     }
+end
+QUEST_OBJS, QUEST_PAGES, QUEST_WATCHED = QUEST_OBJS or {}, QUEST_PAGES or {}, QUEST_WATCHED or {}
+QUEST_NO_SHARE, QUEST_ACTIONS = QUEST_NO_SHARE or {}, {}
+local function SelectedPage() return QUEST_PAGES[QUEST_SELECTED or 0] or {} end
+local function PageOf(id) return QUEST_PAGES[id or QUEST_SELECTED or 0] or {} end
+if not QUESTLOG_MISSING then
+    GetQuestLogQuestText = function()
+        local p = SelectedPage()
+        return p.text or "", p.summary or ""
+    end
+    GetNumQuestLogChoices = function(id) return #(PageOf(id).choices or {}) end
+    GetQuestLogChoiceInfo = function(i)
+        local c = (SelectedPage().choices or {})[i]
+        if not c then return nil end
+        return "item " .. c[1], 134400, c[2], 2, true, c[1]
+    end
+    GetNumQuestLogRewards = function(id) return #(PageOf(id).rewards or {}) end
+    GetQuestLogRewardInfo = function(i, id)
+        local c = (PageOf(id).rewards or {})[i]
+        if not c then return nil end
+        return "item " .. c[1], 134400, c[2], 2, true, c[1]
+    end
+    GetQuestLogRewardXP = function(id) return PageOf(id).xp or 0 end
+    GetQuestLogRewardMoney = function(id) return PageOf(id).money or 0 end
+    QuestLogPushQuest = function() QUEST_ACTIONS[#QUEST_ACTIONS + 1] = "share " .. tostring(QUEST_SELECTED) end
+    StaticPopup_Show = function(which, text) QUEST_ACTIONS[#QUEST_ACTIONS + 1] = "popup " .. which .. " " .. tostring(text) end
 end
 -- The spellbook by name, as the game's spellbook window shows it: Python sets BOOK, { { name, rank, future } } (rank the
 -- subtext, "Rank 3" or ""; future: shown in the spellbook, not learned), in one skill line.

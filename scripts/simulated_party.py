@@ -53,6 +53,37 @@ QUEST_TITLES = {65: "The Defias Brotherhood", 132: "The Defias Brotherhood", 135
                 5545: "A Bundle of Trouble", 83: "Red Linen Goods", 147: "The Collector", 4182: "Dragonkin Menace",
                 386: "What Comes Around...", 5921: "Moonglade"}
 
+# The quest panel (Holger, 11 Dec 2026): each one's objectives as their game counts them, and the pages of their quests
+# in their game's language (Maelwyn's game is German: a leader's English game asks Aldric for a quest both have)
+DEFIAS = dict(summary="Kill 15 Defias Trappers and 15 Defias Smugglers, then return to Gryan Stoutmantle.",
+              text="The Defias Brotherhood has moved into the farmsteads of Westfall. Thin out their numbers and "
+                   "report back to me.", choices=[(2000, 1), (2001, 1)], rewards=[], xp=1450, money=1200)
+QUEST_DATA = {
+    ALDRIC: dict(objs={135: [("Defias Trapper slain", 9, 15), ("Defias Smuggler slain", 15, 15)],
+                       153: [("Red Leather Bandana", 6, 15)], 88: [("Princess slain", 0, 1)]},
+                 pages={135: DEFIAS,
+                        153: dict(summary="Bring 15 Red Leather Bandanas to Scout Riell at the Sentinel Hill tower.",
+                                  text="The Defias wear red bandanas as a mark of their brotherhood. Take them.",
+                                  choices=[], rewards=[(3000, 1)], xp=780, money=50),
+                        88: dict(summary="Kill Princess and bring her collar to Ma Stonefield.",
+                                 text="That pig has eaten our crops for the last time!", choices=[], rewards=[],
+                                 xp=500, money=0)}),
+    MAELWYN: dict(objs={88: [("Prinzessin getötet", 1, 1)], 60: [("Kerze der Kobolde", 8, 8)],
+                        5921: [("Mit Loganaar sprechen", 0, 0)]},
+                  pages={88: dict(summary="Tötet Prinzessin und bringt ihr Halsband zu Ma Steinfeld.",
+                                  text="Dieses Schwein hat zum letzten Mal unsere Ernte gefressen!", choices=[],
+                                  rewards=[], xp=500, money=0),
+                         60: dict(summary="Bringt 8 Kerzen der Kobolde zu William Pestle in Goldhain.",
+                                  text="Die Kobolde in der Mine tragen Kerzen auf dem Kopf. Bringt mir welche.",
+                                  choices=[], rewards=[], xp=420, money=75),
+                         5921: dict(summary="Sprecht mit Loganaar auf der Mondlichtung.",
+                                    text="Euer Weg als Druide führt Euch zur Mondlichtung.", choices=[], rewards=[],
+                                    xp=650, money=0)}),
+    BRAKKA: dict(objs={135: [("Defias Trapper slain", 15, 15), ("Defias Smuggler slain", 11, 15)],
+                       142: [("Defias Pathstalker slain", 4, 10)]},
+                 pages={135: DEFIAS}),
+}
+
 # What the fake client knows of the party's items (every client: the viewer names them, the owners read them).
 # GEAR_DB[id] = { equip location, required level }; ITEM_DB[id] = { class, subclass, required level, "Use:" line }
 GEAR = {
@@ -216,6 +247,7 @@ def members():
         talent_tree=791, talent_tabs=WARRIOR_TABS, talent_nodes=WARRIOR_NODES,
         quests=["Westfall", (135, 18, False), (153, 18, False), (103, 19, False), (9, 14, True), (116, 16, False),
                 "Elwynn Forest", (88, 12, False), "Stormwind City", (386, 25, False)],
+        quest_objs=QUEST_DATA[ALDRIC]["objs"], quest_pages=QUEST_DATA[ALDRIC]["pages"],
         turned_in=[(132, 17, -70), (65, 17, -420), (12, 16, -1500)],
         fps=60, latency=45)
     maelwyn = dict(
@@ -238,6 +270,7 @@ def members():
         talent_tree=798, talent_tabs=DRUID_TABS, talent_nodes=DRUID_NODES,
         quests=["Elwynn Forest", (88, 12, True), (60, 11, True), (47, 7, False), (106, 10, True), (111, 10, False),
                 (5545, 7, False), (83, 9, False), "Druid", (5921, 16, False)],
+        quest_objs=QUEST_DATA[MAELWYN]["objs"], quest_pages=QUEST_DATA[MAELWYN]["pages"], german=True,
         turned_in=[(176, 10, -2400)],
         fps=11, latency=520)
     brakka = dict(
@@ -265,13 +298,31 @@ def members():
         trainer_visit=dict(level=60, spells=trainer("Arcane Shot Rank 8", "Multi-Shot Rank 5", "Serpent Sting Rank 8")),
         talent_tree=793, talent_tabs=HUNTER_TABS, talent_nodes=HUNTER_NODES,
         quests=["Westfall", (135, 18, False), (142, 20, False), "Burning Steppes", (4182, 59, True)],
+        quest_objs=QUEST_DATA[BRAKKA]["objs"], quest_pages=QUEST_DATA[BRAKKA]["pages"],
         # the party's quests a player at the maximum level finished long ago (the game's completed flag)
         quests_done=[153, 103, 9, 116, 88, 60, 47, 106, 111, 5545, 83, 386],
         turned_in=[(132, 17, -90), (65, 17, -430)],
         fps=40, latency=160)
     tobin = dict(name=TOBIN, guid=GUIDS[TOBIN], cls="PRIEST", role="HEALER", level=18, map=DUSKWOOD, unseen=True,
                  addon=False, dead=True, splitName=True)
+    for m in (aldric, maelwyn, brakka):
+        m["quest_pages"] = every_page(m["quests"], m["quest_pages"], m.get("german"))
     return [you, aldric, maelwyn, brakka, tobin]
+
+
+def every_page(quests, written, german=False):
+    """A page for every quest in a log: the pages written out above, a short one for the rest (whichever quest the self
+    test clicks, its page comes)"""
+    import harness
+    out = dict(written)
+    for q in quests:
+        if isinstance(q, tuple) and q[0] not in out:
+            title = harness.QUEST_DB.get(q[0], "Quest %d" % q[0])
+            out[q[0]] = (dict(summary="Schließt „%s“ ab." % title, text="%s, wie der Questgeber es erzählt." % title,
+                              choices=[], rewards=[], xp=300, money=0) if german else
+                         dict(summary="Finish %s." % title, text="%s, as the quest giver tells it." % title,
+                              choices=[], rewards=[], xp=300, money=0))
+    return out
 
 
 def _member_lua(m):
@@ -322,6 +373,11 @@ def world_members():
 def _setup(h, w):
     """What the World's fields can't say: the class trainer's last visit, the quests turned in, the Hearthstone's
     cooldown (on the game's clock, from now)"""
+    # Maelwyn's game is German (her language row, her quests' pages): the fake client's item texts are English only, so
+    # her client reads them as an English one would and only the language row says German
+    for m in members():
+        if m.get("german"):
+            w.clients[m["name"]].execute('PR.ITEM_BY_NAME.language.read = function() return "deDE" end')
     for m in members():
         if not m["addon"]:
             continue
@@ -371,8 +427,22 @@ def own_rows(h, w, name):
     out = []
     for item in g.PR.ITEMS.values():
         v = g.PR.OwnRow(item.name).value
+        if v is None and item.name == "questCounts":      # read only while a quest panel watches: the party always has it
+            v = g.PR.ReadQuestCounts()
         if v is not None:
             out.append((item.name, v))
+    return out
+
+
+def pages(h, w, name):
+    """The pages of a player's quests, as their own AllSet reads one when a quest panel asks: {quest ID: value}"""
+    g = w.g(name)
+    out = {}
+    member = next((m for m in members() if m["name"] == name), {})
+    for q in sorted(member.get("quest_pages", {})):
+        v = g.PR.ReadQuestPage(q)
+        if v:
+            out[q] = v
     return out
 
 
@@ -488,6 +558,10 @@ def _script(h, w):
         g(name).AMMO.count = count
         w.fire(name, "BAG_UPDATE_DELAYED")
 
+    def kill(name, quest, objective, have):
+        g(name).QUEST_OBJS[quest][objective][2] = have
+        w.fire(name, "QUEST_LOG_UPDATE")
+
     start = {name: {k: v[1] for k, v in g(name).DURABILITY.items()} for name in (ALDRIC, MAELWYN, BRAKKA)}
     return [
         (20, lambda: loot(ALDRIC, 1, [2592, 3])),                            # Aldric loots Wool Cloth
@@ -507,6 +581,9 @@ def _script(h, w):
         (330, lambda: wear(MAELWYN, 16, 40)),
         (360, lambda: flag(BRAKKA, "afk", True)),                            # Brakka goes AFK again
         (420, lambda: wear(ALDRIC, 16, 70)),
+        (170, lambda: kill(ALDRIC, 135, 1, 10)),                             # Aldric kills a Defias Trapper
+        (250, lambda: kill(BRAKKA, 135, 2, 12)),                             # Brakka a Defias Smuggler
+        (560, lambda: [kill(ALDRIC, 135, 1, 9), kill(BRAKKA, 135, 2, 11)]),  # the cycle ends where it starts
         (540, lambda: [wear(n, s, cur) for n in (ALDRIC, MAELWYN, BRAKKA) for s, cur in start[n].items()]),  # repair
         (555, lambda: [sell(ALDRIC, 1), sell(ALDRIC, 0), stack(ALDRIC, 0, 2, 20), stack(ALDRIC, 0, 3, 5),
                        sell(BRAKKA, 0), ammo(BRAKKA, 1200)]),                # loot sold, food and arrows bought
@@ -571,14 +648,15 @@ def lua_value(v):
     return lua_string(v)
 
 
-def lua_text(players, start, changes):
+def lua_text(players, start, changes, pages_of=None):
     """AllSet-Tests/SimulatedParty.lua: the four, their rows at the start, the recording"""
     out = ["-- Layer: tools",
            "-- The simulated party (AllSet-Tests' simulate-group, Holger, 9 Dec 2026): written by scripts/simulated_party.py",
            "-- from the party the Python tests build on the fake client; never edit by hand (python scripts/simulated_party.py",
            "-- writes it again, and a test fails when it differs from what the tests build now). players: the four as the game",
            "-- shows them (map \"same\": your own zone), with the rows their own AllSet read (Items.lua's order; {t:...} and",
-           "-- {t36:...} are realm times, offsets from the moment a row goes in); changes: ten minutes of them living, a cycle.",
+           "-- {t36:...} are realm times, offsets from the moment a row goes in) and the pages of their quests by quest ID (sent",
+           "-- when a quest panel's W names them); changes: ten minutes of them living, a cycle.",
            "local _, ns = ...",
            "local Tests = ns.Tests",
            "",
@@ -594,6 +672,11 @@ def lua_text(players, start, changes):
             out.append("            %s = %s," % (k, lua_value(v)))
         rows = start.get(name)
         out.append("            allset = %s," % lua_value(rows is not None))
+        if pages_of and pages_of.get(name):
+            out.append("            pages = {")
+            for q, v in sorted(pages_of[name].items()):
+                out.append("                [%d] = %s," % (q, lua_string(v)))
+            out.append("            },")
         if rows is not None:
             out.append("            rows = {")
             for item, v in rows:
@@ -617,8 +700,9 @@ def generate():
     """The file's text as the tests build the party now"""
     h, w, start = build()
     players = facts(h, w)
+    pages_of = {name: pages(h, w, name) for name in (ALDRIC, MAELWYN, BRAKKA)}
     changes = record(h, w)
-    return lua_text(players, start, changes)
+    return lua_text(players, start, changes, pages_of)
 
 
 def main(argv):

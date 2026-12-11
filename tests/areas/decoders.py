@@ -58,6 +58,10 @@ return tried, table.concat(failures, "\n")
 SEEDS = {
     "addons": ["DBM-Core:L=10.2.21:Deadly Boss Mods,DBM-StatusBarTimers:L>1,Ace3:L!,Questie:L=9.5.1"],
     "space": ["8/30,1.1:4/24,1.11:18/18", "8/30,?:4/24"],
+    "language": ["deDE", "enUS"],
+    "questCounts": ["176:6/10.2/8,214:0/1,9:"],
+    "questPage": ["153^Bring 10~s bandanas.^The Defias~nwear them.^10.Red Leather Bandana*8.Defias slain^2000.1*2001.1^3000.2^1450^120",
+                  "153^^^^^^0^0"],
     "equipment": ["1:16846:24:45/50,11:9533:22:-,16:12345:31:80/80", "1:?:?:?"],
     "reagents": ["1_14", "1_-", "2_5"],
     "food": ["5,20,40,3,2", "10,30,-,2,-"],

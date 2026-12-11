@@ -56,6 +56,12 @@ DOORS = {
     ("Game.lua", "RefreshSpellIcons"): {"presentation"},
     ("Game.lua", "RefreshSpellNames"): {"presentation"},
     ("Game.lua", "RefreshTalentNames"): {"presentation"},
+    # the quest panel (11 Dec 2026): your own quest's page, counts and reward items read into the cache; and its three
+    # buttons, which act on your own quest log
+    ("Game.lua", "RefreshQuestPage"): {"presentation"},
+    ("Quests.lua", "AbandonQuest"): {"presentation"},
+    ("Quests.lua", "ShareQuest"): {"presentation"},
+    ("Quests.lua", "TrackQuest"): {"presentation"},
     # a reader with a timer of its own (Performance.lua) says its rows may have changed; the network layer reads,
     # stores and announces them
     ("RowSync.lua", "OwnRowsChanged"): {"game"},
