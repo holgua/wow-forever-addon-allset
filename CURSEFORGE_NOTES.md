@@ -1,7 +1,8 @@
-# AllSet 283-alpha
+# AllSet 284-alpha
 
 ## Every change since 229
 
+- **A quest chain's steps are one line.** The party panel no longer lists the same quest twice when a chain's steps share a name, such as "Call of Fire".
 - **Quest panel text no longer overlaps.** After a player turned in a quest, the lines below the objectives showed old names, bars and counts over the Turned in list and the Description; lines that go now fade out and leave nothing behind.
 - Click a quest in the party panel to read it beside the panel: its objectives with every player's progress, the description and the rewards; Abandon, Share and Track for your own quests.
 - **The game's item tooltip on the equipment slots.** Hover a slot in the details panel or the party panel: the item as the game describes it, with the wearer's enchant and random suffix, then AllSet's Durability, Fit, Age and Pawn below it.

@@ -1,5 +1,9 @@
 # AllSet
 
+## 284-alpha
+
+- **A quest chain's steps are one line.** The party panel no longer lists the same quest twice when a chain's steps share a name, such as "Call of Fire".
+
 ## 283-alpha
 
 - **Quest panel text no longer overlaps.** After a player turned in a quest, the lines below the objectives showed old names, bars and counts over the Turned in list and the Description; lines that go now fade out and leave nothing behind.
