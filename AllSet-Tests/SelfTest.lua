@@ -1471,8 +1471,8 @@ end
 local function QuestLinesFault(qp)
     local rows = {}
     for key, r in pairs(qp.lines.items) do
-        if r:IsShown() and (r:GetAlpha() or 1) > 0.05 and not (qp.lines.state[key] == "leaving") then
-            local l, b, w, h = r:GetRect()
+        if r:IsShown() and (r:GetAlpha() or 1) > 0.05 and qp.lines.state[key] ~= "leaving" then
+            local l, b, _, h = r:GetRect()
             if l then rows[#rows + 1] = { key = tostring(key), b = b, t = b + h } end
             if not tostring(key):find("^obj:%d+:") and (r.track:IsShown() or r.count:IsShown()) then
                 return ("%s shows a bar or a count"):format(tostring(key))
