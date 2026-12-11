@@ -15,7 +15,6 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Party panel: potentially make sections collapsible, and potentially add more filtering options.
 - [ ] Make the header one big hover area with one overlay containing all information (instead of many different ones).
 - [ ] Party panel: potentially replace the avatar picture on the top left with the class icon.
-- [ ] Party panel: reformat of/of values from "2 / 2" to "2/2".
 - [ ] Show item details on hover as well: the party panel's and the details panel's item displays (equipment slots) also show WoW's default item tooltip (the game's hover overlay).
 - [ ] Quests: on click on a quest, show the quest log next to the group (party) panel or the details panel.
 - [ ] AllSet-Tests: in the simulated group of `/allset-tests simulate-group`, several players show the same quest in different states (ready, in the log, not started).

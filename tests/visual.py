@@ -1045,8 +1045,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: reads your weapon skills %r" % [l for l in lines if "Weapon" in l])
     ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
        "/allset-tests: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
-    # every bar read: the AddOns Required "0 / 4", the Weapon skills "2 / 7" and the Others count were passed unread
-    # until 6 Dec 2026; the Quest log "0 / 35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
+    # every bar read: the AddOns Required "0/4", the Weapon skills "2/7" and the Others count were passed unread
+    # until 6 Dec 2026; the Quest log "0/35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
     # Plain food went (7 Dec 2026); 11 since Condition split into Durability and Fit (9 Dec 2026)
     ok(any(l.startswith("Pass ") and "Details panel: 11 bars, each as full as its number says" in l for l in lines)
        and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
@@ -1224,7 +1224,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local t2 = f:CreateFontString(nil, "OVERLAY"); t2:SetPoint("TOPLEFT", 0, 0); t2:SetWidth(100); t2:SetText("Over it")
         t2.truncated = true
         local b = CreateFrame("StatusBar", nil, f); b:SetSize(100, 14); b:SetPoint("TOPLEFT", 0, -60)
-        b:SetMinMaxValues(0, 10); b:SetValue(2); b.text = b:CreateFontString(nil, "OVERLAY"); b.text:SetText("8 / 10")
+        b:SetMinMaxValues(0, 10); b:SetValue(2); b.text = b:CreateFontString(nil, "OVERLAY"); b.text:SetText("8/10")
         b:SetStatusBarColor(1, 0, 0); b.wantColor = { 0, 1, 0 }
         -- an empty bar drawn as AllSet did until 10 Dec 2026: its layer 1 inside the rim, 12 high
         local e = CreateFrame("StatusBar", nil, f); e:SetSize(100, 14); e:SetPoint("TOPLEFT", 0, -120)
@@ -1233,7 +1233,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         e.empty:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", -1, 1)
         -- a bar taller than every other
         local t = CreateFrame("StatusBar", nil, f); t:SetSize(100, 18); t:SetPoint("TOPLEFT", 0, -150)
-        t:SetMinMaxValues(0, 10); t:SetValue(10); t.text = t:CreateFontString(nil, "OVERLAY"); t.text:SetText("10 / 10")
+        t:SetMinMaxValues(0, 10); t:SetValue(10); t.text = t:CreateFontString(nil, "OVERLAY"); t.text:SetText("10/10")
         local u = CreateFrame("StatusBar", nil, f); u:SetSize(100, 14); u:SetPoint("TOPLEFT", 0, -90)
         u:SetMinMaxValues(0, 10); u:SetValue(2); u.text = u:CreateFontString(nil, "OVERLAY"); u.text:SetText("about half")
         local s1 = CreateFrame("Frame", nil, f); s1:SetSize(30, 30); s1:SetPoint("TOPLEFT", 150, -20)
@@ -1245,14 +1245,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     bad = [t for okk, t in res if not okk]
     ok(any("minus zero in \"Speed -0.0\"" in t for t in bad), "screen checks: a minus zero is a Fail %r" % bad)
     ok(any("cut short, \"Over it\"" in t for t in bad), "screen checks: a text cut short is a Fail %r" % bad)
-    ok(any("\"8 / 10\" on a bar 20% full" in t for t in bad), "screen checks: a bar fuller or emptier than its number is a Fail")
+    ok(any("\"8/10\" on a bar 20% full" in t for t in bad), "screen checks: a bar fuller or emptier than its number is a Fail")
     ok(any("\"about half\": a bar the self test can't read" in t for t in bad),
        "screen checks: a bar the rules can't read is a Fail, not a Pass %r" % bad)
-    ok(any("\"8 / 10\" drawn 1.00 0.00 0.00, its grade 0.00 1.00 0.00" in t for t in bad),
+    ok(any("\"8/10\" drawn 1.00 0.00 0.00, its grade 0.00 1.00 0.00" in t for t in bad),
        "screen checks: a bar not in its grade's colour is a Fail %r" % bad)
     ok(any("\"0 left\": its empty layer 98.0 x 12.0, 1.0 in from the bar's left, 1.0 down from its top; the bar 100.0 x 14.0"
            in t for t in bad), "screen checks: an empty bar's layer inside its rim is a Fail (Holger, 10 Dec 2026) %r" % bad)
-    ok(any("\"10 / 10\": a bar 18.0 high, every bar 14.0" in t for t in bad),
+    ok(any("\"10/10\": a bar 18.0 high, every bar 14.0" in t for t in bad),
        "screen checks: a bar of another height is a Fail %r" % bad)
     # the shape rule alone: AllSet's empty bar (its layer the bar's own rect) passes, a fill short of the bar fails, a
     # light with a name in its middle passes, one 1 above and 3 below (the party panel's quest light before) fails
@@ -1437,8 +1437,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local function L(left, right, lc, rc) return { left = left, right = right, lc = lc, rc = rc } end
         local W = { 1, 1, 1 }
         function AGREE(ctx) local out = {}; LOAD_TESTS().TooltipAgreeFaults(ctx, "Built", out); return out end
-        local rows = { { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Buff food", text = "0 left", color = G.bad },
-                       { key = "Bags", text = "12 / 36 free", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
+        local rows = { { key = "AddOns", text = "1/3", color = G.bad }, { key = "Buff food", text = "0 left", color = G.bad },
+                       { key = "Bags", text = "12/36 free", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
                        { key = "Healing potions", text = "2 left", color = G.warn } }
         local phrase = { key = "", text = "Almost set", color = T.warn }
         AGREE_OUT = {
@@ -1449,26 +1449,26 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 L("How set this player is for a dungeon run") } }),
             readiness_mixed = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
                 L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
-                L("Required AddOns", "1 / 3", W, T.bad), L("Healing potions", "2 left", W, T.warn), L(" "),
+                L("Required AddOns", "1/3", W, T.bad), L("Healing potions", "2 left", W, T.warn), L(" "),
                 L("Improve these"), L("Buff food", "0 left", W, T.bad), L("Network", "220 ms", W, T.warn) } }),
             readiness_weightless = AGREE({ kind = "readiness", row = phrase, rows = {
-                    { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Framerate", text = "9 fps", color = T.bad } },
+                    { key = "AddOns", text = "1/3", color = G.bad }, { key = "Framerate", text = "9 fps", color = T.bad } },
                 lines = { L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
-                L("Required AddOns", "1 / 3", W, T.bad) } }),
+                L("Required AddOns", "1/3", W, T.bad) } }),
             readiness_nohead = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Required AddOns", "1 / 3", W, T.bad),
+                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Required AddOns", "1/3", W, T.bad),
                 L("Buff food", "0 left", W, T.bad), L("Healing potions", "2 left", W, T.warn) } }),
             readiness_bad = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Readiness"), L("Score", "80%", W, T.bad), L(" "), L("Improve these"), L("AddOns", "2 / 3", W, T.bad),
+                L("Readiness"), L("Score", "80%", W, T.bad), L(" "), L("Improve these"), L("AddOns", "2/3", W, T.bad),
                 L("Healing potions", "2 left", W, T.bad), L("Drinks", "0 left", W, T.bad) } }),
             readiness_colour = AGREE({ kind = "readiness", row = { key = "", text = "Almost set", color = T.good },
                 rows = {}, lines = { L("Almost set", nil, T.good), L("Score", "69%", W, T.good) } }),
             counts = AGREE({ kind = "counts", row = { key = "Plain food", text = "14 left", color = G.good }, lines = {
                 L("Plain food"), L(" "), L("Counts: 17"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
                 L(" "), L("Doesn't count: 20"), L("Apple ×20", "level 1, too low") } }),
-            bags = AGREE({ kind = "bags", row = { key = "Bags", text = "12 / 36 free" }, lines = {
-                L("Bags"), L("Backpack", "2 / 16 free"), L("Bag 1", "3 / 20 free") } }),
-            addons = AGREE({ kind = "addons", row = { key = "AddOns", text = "2 / 3" }, lines = {
+            bags = AGREE({ kind = "bags", row = { key = "Bags", text = "12/36 free" }, lines = {
+                L("Bags"), L("Backpack", "2/16 free"), L("Bag 1", "3/20 free") } }),
+            addons = AGREE({ kind = "addons", row = { key = "AddOns", text = "2/3" }, lines = {
                 L("Required AddOns"), L("AllSet", "1", T.good, T.good), L("Pawn", "Missing", T.warn, T.warn),
                 L("Questie", "Disabled", T.warn, T.warn), L(" "), L("Other AddOns") } }),
             perf = AGREE({ kind = "perf", row = { key = "Network", text = "85 ms", color = T.good }, lines = {
@@ -1510,7 +1510,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips agree: a red row missing from the readiness tooltip is a fault (Buff food, 7 Dec 2026) %r" % r)
     ok('Built tooltip: Healing potions is yellow on the panel (2 left), red in it' in r,
        "tooltips agree: a check in another colour than its row is a fault %r" % r)
-    ok('Built tooltip: AddOns is "1 / 3" on the panel, "2 / 3" in it' in r,
+    ok('Built tooltip: AddOns is "1/3" on the panel, "2/3" in it' in r,
        "tooltips agree: a check with another value than its row is a fault %r" % r)
     ok('Built tooltip: "Drinks" is in it but not a row on the panel' in r,
        "tooltips agree: a failing check with no such row on the panel is a fault %r" % r)
@@ -1524,9 +1524,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["counts"] == ['Built tooltip: "Counts: 17", the items under it add up to 15',
                        'Built tooltip: "Counts: 17", the row says 14 left'],
        "tooltips agree: food and potions: Counts is the row's number and the items under it add up to it %r" % A["counts"])
-    ok(A["bags"] == ["Built tooltip: the bags add up to 5 / 36 free, the row says 12 / 36 free"],
+    ok(A["bags"] == ["Built tooltip: the bags add up to 5/36 free, the row says 12/36 free"],
        "tooltips agree: the bags add up to the Bags row %r" % A["bags"])
-    ok(A["addons"] == ["Built tooltip: 1 of 3 required add-ons green in it, the row says 2 / 3"],
+    ok(A["addons"] == ["Built tooltip: 1 of 3 required add-ons green in it, the row says 2/3"],
        "tooltips agree: the AddOns row counts the green required add-ons of its tooltip %r" % A["addons"])
     ok(A["perf"] == ["Built tooltip: Min 90, Avg 80, Max 310", "Built tooltip: Avg 80, the row says 85 ms",
                      "Built tooltip: Avg is yellow, the row green"],

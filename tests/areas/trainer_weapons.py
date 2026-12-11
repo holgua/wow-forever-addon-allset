@@ -50,7 +50,7 @@ C = w48.guid(C48)
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
-      "Weapon skills = 0 / 4"
+      "Weapon skills = 0/4"
       and "Talents/Spells to learn" not in dp["textColors"],
       "trainer: not seen at a class trainer yet: one row, Spells to learn, says so, no colour (Holger's pick A, 6 Dec "
       "2026: no Last class trainer visit row; 7 Dec 2026: the words instead of Unknown): %r" % dp["groups"][1])
@@ -150,7 +150,7 @@ check(gc48.PR.OwnRow("spells").value == "10:400:0:122,18:1800:4:7322",
 check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-_0" for s_, m, _ in w48.sent[start:] if s_ == C48),
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 2; Weapon skills = 0 / 4"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 2; Weapon skills = 0/4"
       and "Talents/Spells to learn" not in dp["textColors"],
       "trainer: 2 to learn in white (left on purpose), none new: %r %r" % (dp["groups"][1], dp["textColors"]))
 
@@ -171,7 +171,7 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20_2",
       "trainer: 3 available, the lowest level after the visit 20, 2 came in after it: %s" % gc48.PR.OwnRow("trainer").value)
 w48.check(LEAD)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, 2 new; Weapon skills = 0 / 4"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, 2 new; Weapon skills = 0/4"
       and dp["textColors"].get("Talents/Spells to learn") == (1, 0.3, 0.3),
       "trainer: spells came in after the visit: \"3, 2 new\" in red, the words say it, not the colour alone "
       "(Holger's pick A, 6 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
@@ -186,7 +186,7 @@ check(v48 is not None and v48.new == 2 and w48.look(LEAD, C48) == "notready",
 g48.PR.PutRow(C, "trainer", "3_18_20", g48.PR.DecodeTrainer("3_18_20"), None, "network")
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
-check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, new spells; Weapon skills = 0 / 4"
+check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, new spells; Weapon skills = 0/4"
       and dp["textColors"].get("Talents/Spells to learn") == (1, 0.3, 0.3),
       "trainer: from an older AllSet without the count: \"3, new spells\" in red: %r" % dp["groups"][1])
 g48.PR.PutRow(C, "trainer", "3_18_20_2", g48.PR.DecodeTrainer("3_18_20_2"), None, "network")
@@ -394,7 +394,7 @@ check(w49.clients[LEAD].eval("""(function() local a = PR.DecodeRow(PR.ITEM_BY_NA
       "weapons: unknown, none known, and a value that doesn't parse")
 w49.open(LEAD, B49)
 dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "5 / 14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.38, 0.56, 0.22)),
+check(dp49["rows"]["Talents/Weapon skills"] == "5/14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.38, 0.56, 0.22)),
       "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
       % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
@@ -407,7 +407,7 @@ check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironfo
       "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
 w49.open(LEAD, LEAD)
 dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "7 / 7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.38, 0.56, 0.22)),
+check(dp49["rows"]["Talents/Weapon skills"] == "7/7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.38, 0.56, 0.22)),
       "weapons: every weapon of the class learned: a full green bar: %r" % dp49["rows"].get("Talents/Weapon skills"))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
 check(t49 is not None and t49[0] == ["Weapon skills", "Learned", "    One-Handed Axes", "    Two-Handed Axes",
@@ -416,7 +416,7 @@ check(t49 is not None and t49[0] == ["Weapon skills", "Learned", "    One-Handed
       "weapons: all learned: the tooltip lists them, no cost: %r" % (t49 and t49[0],))
 w49.open(LEAD, "Cira Moonwhisper")
 dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "2 / 5",
+check(dp49["rows"]["Talents/Weapon skills"] == "2/5",
       "weapons: a skill the class's list doesn't have (Druid Polearms) isn't counted: %r" % dp49["rows"].get("Talents/Weapon skills"))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
 check(t49 is not None and "    Polearms  1g" not in t49[0], "weapons: and isn't offered either: %r" % (t49 and t49[0],))

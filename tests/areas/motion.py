@@ -510,8 +510,8 @@ def baseline_faults(seen, lh=12):
 
 
 _, s1 = run_text("base1", "Kind of ready", "Ready enough, I suppose", 260, width=60)
-_, s2 = run_text("base2", "1 / 3", "3 / 3", 262)
-_, s3 = run_text("base3", "Checking...", "12 / 36 free", 264)
+_, s2 = run_text("base2", "1/3", "3/3", 262)
+_, s3 = run_text("base3", "Checking...", "12/36 free", 264)
 check_eq(baseline_faults(s1) + baseline_faults(s2) + baseline_faults(s3), [],
          "motion E: every glyph at rest keeps its baseline on every frame, a flipping one moves only by its own travel")
 check(all(c["ay"] == M.Pixel(-(c["line"] + 1) * 12) and c["f"] == 0 for c in s3[-2]) and g.LOOSE() == 0,
@@ -687,8 +687,8 @@ check(kcounts(L7)[0] == 0 and kcounts(L7)[1] == kcounts(L7)[2], "motion F: every
 # ---------------------------------------------------------------------------
 # I. Random sessions (property)
 # ---------------------------------------------------------------------------
-TEXTS = ["Checking...", "57 fps", "61 fps", "None", "2 unspent", "12 / 36 free", "9 / 36 free", "Ready enough, I suppose",
-         "Kind of ready", "Forêt d'Elwynn", "Marché de l'Ouest", "1 / 3", "3 / 3", "Offline for 28 min", ""]
+TEXTS = ["Checking...", "57 fps", "61 fps", "None", "2 unspent", "12/36 free", "9/36 free", "Ready enough, I suppose",
+         "Kind of ready", "Forêt d'Elwynn", "Marché de l'Ouest", "1/3", "3/3", "Offline for 28 min", ""]
 KINDS = ["bar", "layout", "fade", "color", "enter", "leave"]
 
 
@@ -800,7 +800,7 @@ for i in range(30):
 for i in range(6):
     fs = g.TEXTFS("L%d" % i)
     M.Text(g.OWNER, "Lt%d" % i, fs, "Checking...")
-    M.Text(g.OWNER, "Lt%d" % i, fs, "%d / 36 free" % (i + 3))
+    M.Text(g.OWNER, "Lt%d" % i, fs, "%d/36 free" % (i + 3))
 tick(5000.01)
 work = lua.execute(r"""
 local before = WIDGET_CALLS

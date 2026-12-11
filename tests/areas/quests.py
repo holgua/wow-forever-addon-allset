@@ -40,8 +40,8 @@ check([D(lv, 19) for lv in (24, 23, 22, 21, 17, 16, 14, 13, 5)] == ["impossible"
       and D(1, 5) == "standard" and D(51, 60) == "trivial" and D(52, 60) == "standard" and D(None, 19) is None,
       "quests: difficulty as the game colours it: red from 5 levels above, orange 3 or 4, yellow within 2, green, grey "
       "at the grey level (19: 13 and below; 60: 51 and below)")
-check(g.LOAD_TESTS().BarFault("12 / 35", 0, 35, 3, 9) is None and g.LOAD_TESTS().BarFault("12 / 35", 0, 35, 3) is not None
-      and g.LOAD_TESTS().BarFault("12 / 35", 0, 35, 12) is None,
+check(g.LOAD_TESTS().BarFault("12/35", 0, 35, 3, 9) is None and g.LOAD_TESTS().BarFault("12/35", 0, 35, 3) is not None
+      and g.LOAD_TESTS().BarFault("12/35", 0, 35, 12) is None,
       "quests: the self test reads the Quest log bar: the ready quests and the tail after them fill it as far as the log")
 
 # The rows on Cira's client: the log without headers, hidden quests and the quests of the most it holds
@@ -68,7 +68,7 @@ g.PR.ShowDetailsPanel(cira)
 w.run(1)
 dp = w.details(LEAD)
 check([x.split(":")[0] for x in dp["groups"]][-2:] == ["Quests", "Equipment"]
-      and dp["rows"]["Quests/Quest log"] == "8 / 35",
+      and dp["rows"]["Quests/Quest log"] == "8/35",
       "quests: the Quests category after Consumables, before Equipment: %r" % dp["groups"])
 check(dp["bars"]["Quests/Quest log"] == (3, 35, GREEN) and dp["tails"].get("Quests/Quest log") == 5,
       "quests: the bar filled green by the 3 ready of 35, the 5 open after them: %r %r"
@@ -154,7 +154,7 @@ check([(k.id, k.level, k.at) for k in kept] == [(65, 17, gc.GetServerTime())],
       "quests: a turn-in kept by character, with its level and the realm's time")
 w.run(3)
 dp = w.details(LEAD)
-check(dp["rows"]["Quests/Quest log"] == "7 / 35",
+check(dp["rows"]["Quests/Quest log"] == "7/35",
       "quests: the leader's panel follows the turn-in within 3 s (quick): %s" % dp["rows"]["Quests/Quest log"])
 w.run(125)
 lines = tip(w, LEAD)

@@ -1950,7 +1950,7 @@ function DEBUG_ROW_SELECTED_END(rowPath, frameName)
     end
     return nil
 end
--- The bag window as drawn: { shown, title, status, bags = { "name  2 / 16 free" }, slots = { "id xN" or "" per slot } }
+-- The bag window as drawn: { shown, title, status, bags = { "name  2/16 free" }, slots = { "id xN" or "" per slot } }
 function DEBUG_BAGS()
     local f = AllSetBagWindow
     local out = { shown = f.shown, title = f.title.text, status = rawget(f.status, "shown") and f.status.text or false,

@@ -174,11 +174,11 @@ w = World(p)
 w.slash(LEAD, ""); w.run(3)
 w.open(LEAD, B)
 d = w.details(LEAD)
-check(d["groups"][0] == "System: AddOns = 1 / 1; Framerate = Not measured yet; Network = Not measured yet",
+check(d["groups"][0] == "System: AddOns = 1/1; Framerate = Not measured yet; Network = Not measured yet",
       "perf: before the first 15 s: Not measured yet, where the value goes: %r" % d["groups"][0])
 w.run(160)
 d = w.details(LEAD)
-check(d["groups"][0] == "System: AddOns = 1 / 1; Framerate = 57 fps; Network = 85 ms"
+check(d["groups"][0] == "System: AddOns = 1/1; Framerate = 57 fps; Network = 85 ms"
       and d["textColors"]["System/Framerate"] == GREEN_T and d["textColors"]["System/Network"] == GREEN_T,
       "perf: the Avg in its grade's colour: %r %r" % (d["groups"][0], d["textColors"].get("System/Framerate")))
 t = w.hover(LEAD, "System/Framerate", 0)
