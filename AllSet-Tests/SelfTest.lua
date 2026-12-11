@@ -2074,6 +2074,29 @@ Step({ name = "Probes", limit = 5,
             end
         end
         Probe("equipped items with an item level", tostring(levels))
+        -- 11 Dec 2026: the slots' tooltip is the game's item tooltip for the item's link with its enchant and random
+        -- suffix (C_TooltipInfo.GetHyperlink), without the game's Durability line, AllSet's item level only when the
+        -- game's has none. How many equipped items carry an enchant or a suffix, and what the game's tooltip shows
+        local extras, durLine, levelLine = 0, "no", "no"
+        for slot = 1, 19 do
+            local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+            local e, sfx = type(link) == "string" and link:match("item:%-?%d+:(%-?%d*):%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)")
+            if (tonumber(e) or 0) ~= 0 or (tonumber(sfx) or 0) ~= 0 then extras = extras + 1 end
+            local data = link and C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
+            for _, ln in ipairs(data and data.lines or {}) do
+                local t = ln.leftText
+                if type(t) == "string" and not Secret(t) then
+                    if t:find("%d+ / %d+$") then durLine = "yes" end
+                    if type(ITEM_LEVEL) == "string" and t:find((ITEM_LEVEL:gsub("%%d", "%%d+"))) then levelLine = "yes" end
+                end
+            end
+        end
+        Probe("equipped items with an enchant or random suffix", tostring(extras))
+        Probe("C_TooltipInfo.GetHyperlink", C_TooltipInfo and C_TooltipInfo.GetHyperlink and "yes" or "no")
+        Probe("DURABILITY_TEMPLATE", Answer(DURABILITY_TEMPLATE))
+        Probe("ITEM_LEVEL", Answer(ITEM_LEVEL))
+        Probe("an item link's tooltip shows a durability line", durLine)
+        Probe("an item link's tooltip shows the item level", levelLine)
         Probe("UnitHealthMax(\"player\")", Answer(UnitHealthMax and UnitHealthMax("player")))
         Probe("UnitPowerMax(\"player\", mana)", Answer(UnitPowerMax and UnitPowerMax("player", 0)))
         -- 8 Dec 2026: 216-alpha's run held no game.healthMax for party1 out of combat (a secret, the maxima row since)

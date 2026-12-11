@@ -721,7 +721,33 @@ end
 -- The game fills it with the item's or spell's own lines; here its name stands in for them
 function GameTooltip:SetItemByID(id) self.item = "id:" .. id; self.lines = { "Item " .. id }; self.colors = { { 1, 1, 1 } } end
 function GameTooltip:SetSpellByID(id) self.spell = "id:" .. id; self.lines = { "Spell " .. id }; self.colors = { { 1, 1, 1 } } end
-function GameTooltip:SetHyperlink(link) self.item = link; self.lines = { "Item " .. link }; self.colors = { { 1, 1, 1 } } end
+-- An item link's tooltip as the game gives it (C_TooltipInfo.GetHyperlink): the item's name in its quality colour
+-- (C_Item.GetItemInfo), "Item <link>" for one it doesn't know, "Binds when equipped", then for an equipped item of the
+-- tests (50000 + slot) in a slot with durability the game's "Durability 50 / 50" (a link carries no durability, so the
+-- game shows it full); ITEM_LINK_LEVEL adds the game's "Item Level N" line (a client that shows it)
+local TIP_QUALITY = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 },
+                      [7] = { 0, 0.8, 1 } }
+local NO_DURABILITY = { [2] = true, [4] = true, [11] = true, [12] = true, [13] = true, [14] = true, [19] = true }
+function ITEM_LINK_LINES(link)
+    LAST_ITEM_LINK = link            -- the last item tooltip the game was asked for (the tests read it)
+    local name, _, quality, level = C_Item.GetItemInfo(link)
+    local lines = { { leftText = name or ("Item " .. link), leftColor = TIP_QUALITY[quality or 1] or TIP_QUALITY[1] } }
+    if ITEM_LINK_LEVEL and level then lines[#lines + 1] = { leftText = ITEM_LEVEL:format(level), leftColor = { 1, 0.82, 0 } } end
+    lines[#lines + 1] = { leftText = "Binds when equipped" }
+    local slot = (tonumber(link:match("item:(%d+)")) or 0) - 50000
+    if slot >= 1 and slot <= 18 and not NO_DURABILITY[slot] then
+        lines[#lines + 1] = { leftText = DURABILITY_TEMPLATE:format(50, 50) }
+    end
+    return lines
+end
+function GameTooltip:SetHyperlink(link)
+    self.item = link; self.lines = {}; self.colors = {}
+    ClearDoubles(self)
+    for i, ln in ipairs(ITEM_LINK_LINES(link)) do
+        local c = ln.leftColor or { 1, 1, 1 }
+        self.lines[i], self.colors[i] = ln.leftText, { c[1], c[2], c[3] }
+    end
+end
 function GameTooltip:SetMinimumWidth(w) if RECORD then self.minWidth = w end end
 -- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
 -- 3 Dec 2026), so it must never be called
@@ -1357,6 +1383,14 @@ C_TooltipInfo = {
         local s = TrainerList()[i]
         if s and s.id then return { type = 1, id = s.id, lines = { { leftText = s.name } } } end
     end or nil,
+    GetHyperlink = not ITEM_LINK_NO_API and function(link)
+        local lines = ITEM_LINK_LINES(link)
+        for _, ln in ipairs(lines) do
+            local c = ln.leftColor
+            if c then ln.leftColor = { r = c[1], g = c[2], b = c[3] } end
+        end
+        return { lines = lines }
+    end or nil,
     GetItemByID = function(id)
         local it = ITEM_DB[id]
         if not it then return nil end
@@ -1444,7 +1478,9 @@ local function Equipped(slot) return EQUIPPED[slot] ~= nil or DURABILITY[slot] ~
 if not EQUIPMENT_MISSING then
     GetInventoryItemLink = function(_, slot)
         if slot >= 1 and slot <= 19 and Equipped(slot) then
-            return "|Hitem:" .. (GEAR_IDS and GEAR_IDS[slot] or (50000 + slot)) .. "|h[Item " .. slot .. "]|h"
+            -- EQUIP_LINK_EXTRA[slot] (Python): the link's fields after the ID, ":15:0:0:0:0:-1203" an enchant and suffix
+            return "|Hitem:" .. (GEAR_IDS and GEAR_IDS[slot] or (50000 + slot)) .. (EQUIP_LINK_EXTRA and EQUIP_LINK_EXTRA[slot] or "")
+                .. "|h[Item " .. slot .. "]|h"
         end
     end
 end
@@ -1483,6 +1519,8 @@ C_Item.GetItemInfoInstant = function(id)
     end
     return getItemInfoInstant(id)
 end
+-- the game's item tooltip lines AllSet looks for (DetailsPanel.lua's slot tooltip)
+DURABILITY_TEMPLATE, ITEM_LEVEL = "Durability %d / %d", "Item Level %d"
 HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state
 -- loaded | disabled | outdated | dep_missing | dep_disabled | ondemand | corrupt

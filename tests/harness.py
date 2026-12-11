@@ -156,7 +156,7 @@ QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red L
             36: "Westfall Stew", 116: "Dry Times", 214: "Red Leather Bandanas"}
 
 PROTOCOL = "3"
-KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "q": "equipment", "u": "durability", "r": "reagents", "o": "food",
+KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "G": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "p": "pawn", "n": "trainer", "d": "spells",
         "k": "weaponSkills", "1": "talents", "j": "quests", "Q": "questList", "D": "questsDone", "v": "framerate", "m": "maxima",
         "y": "network", "E": "experience", "H": "hearthstone", "M": "mail"}
