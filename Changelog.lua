@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "286-alpha", {
+        { "Quest panel: player names stay on one line.", "The progress bars sit further right, so a first and last name no longer wrap." },
+    } },
     { "285-alpha", {
         { "Quest panel: no old lines after clicking another quest.", "The lines of the quest you looked at before no longer stay drawn over the new quest." },
     } },
