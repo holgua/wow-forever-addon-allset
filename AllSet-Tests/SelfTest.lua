@@ -2080,7 +2080,10 @@ Step({ name = "Probes", limit = 5,
         local extras, durLine, levelLine = 0, "no", "no"
         for slot = 1, 19 do
             local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
-            local e, sfx = type(link) == "string" and link:match("item:%-?%d+:(%-?%d*):%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)")
+            local e, sfx
+            if type(link) == "string" then
+                e, sfx = link:match("item:%-?%d+:(%-?%d*):%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)")
+            end
             if (tonumber(e) or 0) ~= 0 or (tonumber(sfx) or 0) ~= 0 then extras = extras + 1 end
             local data = link and C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
             for _, ln in ipairs(data and data.lines or {}) do
