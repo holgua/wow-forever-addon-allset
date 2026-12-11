@@ -222,8 +222,8 @@ check(all(c["content"] and c["addons"] is not None and c["bags"] is not None for
 CENTRE = """function()
     local f = AllSetPartyPanel
     local bad, n = {}, 0
-    local function Mid(o, band)
-        return o.point == "LEFT" and o.rel == band.frame and o.relPoint == "LEFT" and o.y == 0
+    local function Mid(o, band, drop)
+        return o.point == "LEFT" and o.rel == band.frame and o.relPoint == "LEFT" and o.y == (drop and -f.grid.drop or 0)
     end
     for _, b in ipairs(f.bands) do
         if b.label and b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame height" end
@@ -232,10 +232,11 @@ CENTRE = """function()
             -- the first line (Holger, 10 Dec 2026)
             n = n + 1
             local l = b.label
-            if not (l.point == "TOPLEFT" and l.rel == b.frame and l.y == -4) then bad[#bad + 1] = b.id .. " key" end
+            if not (l.point == "TOPLEFT" and l.rel == b.frame and l.y == -f.grid.pad) then bad[#bad + 1] = b.id .. " key" end
         elseif b.label then
+            -- a key's words on their letters (the 12-unit grid, Holger's pick B, 11 Dec 2026): GRID.drop below the middle
             n = n + 1
-            if not Mid(b.label, b) then bad[#bad + 1] = b.id .. " key" end
+            if not Mid(b.label, b, true) then bad[#bad + 1] = b.id .. " key" end
         end
     end
     local at = {}
@@ -261,6 +262,84 @@ CF = g.LOAD_TESTS().CenterFault
 check(CF(10, 24, 0, 34) is None and CF(11, 25, 0, 34) is None and CF(9, 23, 0, 34) is None
       and "high" in CF(12, 26, 0, 34) and "low" in CF(8, 22, 0, 34) and CF(None, None, 0, 1) is None,
       "CenterFault: a text 1 px off the middle of its row passes, 2 px off fails, says which way")
+
+# The grid (Holger's pick B, 11 Dec 2026, the design review's findings 2, 3, 7, 8, todos T1 and T3): every cell inside
+# its column's content box, 0 to 160, its left edge (an icon's, before a bar) at 0, 55, 84 or 110; every band's top and
+# height a whole number of 12-unit steps from System's top; no "|" between the values. With five columns, and again
+# with a value that wraps in one column: that row one step taller (36), every row below one step lower, still on the beat
+GRID_CHECK = """function()
+    local f = AllSetPartyPanel
+    local G, bad, n, out = f.grid, {}, 0, { tops = {}, heights = {} }
+    local sys
+    for _, b in ipairs(f.bands) do if b.id == "system" then sys = -b.frame.y end end
+    for _, b in ipairs(f.bands) do
+        out.tops[b.id], out.heights[b.id] = -b.frame.y - sys, b.height
+        if not b.head then
+            local top = -b.frame.y - sys
+            if top % G.unit ~= 0 or b.height % G.unit ~= 0 then bad[#bad + 1] = b.id .. " at " .. top .. ", " .. b.height end
+            if b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame" end
+        end
+    end
+    local left = { [0] = true, [55] = true, [84] = true, [110] = true }
+    local function In(what, c, x0, w, icon)
+        n = n + 1
+        local l = x0 - (icon and (G.icon + G.iconGap) or 0)
+        if not left[l] then bad[#bad + 1] = what .. " starts at " .. l end
+        if x0 + w > G.box then bad[#bad + 1] = what .. " ends at " .. (x0 + w) end
+    end
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.content then
+            local x = col.drawX
+            for _, c in ipairs(col.drawnCells) do
+                if c.shown then In(tostring(c.key), c, c.x - x, c:GetWidth(), c.icon ~= nil) end
+            end
+            for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
+                for _, q in ipairs(col.lines[sec]) do In("quest line", q, q.x - x, q:GetWidth()) end
+                local st = col.status[sec]
+                if st.shown then In(sec .. " word", st, st.x - x, st:GetWidth()) end
+            end
+            if col.otherNone.shown then In("None needed", col.otherNone, col.otherNone.x - x, col.otherNone:GetWidth()) end
+            In("experience bar", col.hd.track, col.hd.track.x, col.hd.track:GetWidth())
+            if col.seps then bad[#bad + 1] = "separators" end
+        end
+    end
+    out.n, out.bad = n, table.concat(bad, ", ")
+    return out
+end"""
+gr = w.clients[LEAD].eval(GRID_CHECK)()
+check(gr.n > 60 and gr.bad == "" and gr.heights["system"] == 24 and gr.heights["talents"] == 24
+      and gr.heights["consumables"] == 24 and gr.heights["food"] == 24,
+      "grid: five columns, every cell inside 0 to 160 of its column, left edges at 0, 55, 84 or 110, every band on the "
+      "12-unit beat (%d cells): %s" % (gr.n, gr.bad))
+most_ = max(len(c["quests"]["open"]) for c in snap(w, LEAD))
+check(most_ > 1 and gr.heights["open"] == 12 * most_ + 12,
+      "grid: a quest section is 12 per line plus 12 (6 above, 6 below): %d lines, %r" % (most_, gr.heights["open"]))
+# Cira's "Spells to learn" says "12, 5 new spells": two lines in its 50-wide cell
+w.clients[LEAD].execute("""
+    local model = PR.DetailsPanelModel
+    WRAP_GUID = %r
+    PR.DetailsPanelModel = function(guid)
+        local m = model(guid)
+        if m and guid == WRAP_GUID then
+            for _, gr in ipairs(m.groups) do
+                for _, e in ipairs(gr.rows) do if e[1] == "Spells to learn" then e[2] = "12, 5 new spells" end end
+            end
+        end
+        return m
+    end
+    WRAP_MODEL = model""" % C)
+g.AllSetPartyPanel.Refresh()
+play(w, LEAD, 2)
+gw = w.clients[LEAD].eval(GRID_CHECK)()
+check(gw.bad == "" and gw.heights["talents"] == 36 and gw.tops["bags"] == gr.tops["bags"] + 12
+      and gw.tops["doll"] == gr.tops["doll"] + 12 and gw.heights["system"] == 24,
+      "grid: a two-line value (Cira's 12, 5 new spells) makes Talents 36, one step taller, every row below one step lower, "
+      "all on the beat: talents %r, bags %r to %r: %s" % (gw.heights["talents"], gr.tops["bags"], gw.tops["bags"], gw.bad))
+check(w.clients[LEAD].eval(CENTRE)().bad == "", "grid: with the wrap, every key and cell still centred on its row")
+w.clients[LEAD].execute("PR.DetailsPanelModel = WRAP_MODEL")
+g.AllSetPartyPanel.Refresh()
+play(w, LEAD, 2)
+check(w.clients[LEAD].eval(GRID_CHECK)().heights["talents"] == 24, "grid: the wrap gone, Talents 24 again")
 
 # Sort By Role: the columns follow the party frames
 k0 = keys(w, LEAD)
@@ -681,6 +760,34 @@ check(said[:1] == ["Pass Party panel: every header on the bright ground, above t
       and re.fullmatch(r"Pass Party panel: \"Highlight problems\" centred on the bright ground \(-?0\.\d off\)", said[1])
       and said[2] == "Pass Party panel: its title above the window's border art" and len(said) == 3,
       "party panel: every header above the inset, the box centred on the bright ground, the title above the border %r" % said)
+# The grid on the placed frames, in pixels (Tests.PartyGrid): rows on the beat, cells in their boxes, the words' drop
+# measured on the font; and a band moved off the beat, a cell moved out of its box, are faults
+
+
+def grid_said(f):
+    out, rep = REPORT()
+    TS.PartyGrid(f, rep)
+    return list(out.values())
+
+
+said = grid_said(pf)
+check(len(said) == 3 and re.fullmatch(r"Pass Party panel: \d+ rows on the 12-unit grid, their middles equal steps apart", said[0])
+      and re.fullmatch(r"Pass Party panel: \d+ cells inside their columns' 160 units, on 0, 55, 84 or 110", said[1])
+      and said[2].startswith("Pass Party panel: the words' drop fits the font"),
+      "self test grid: rows on the beat, cells on the grid, the drop fits the font: %r" % said)
+bags_ = next(b for b in pf.bands.values() if b.id == "bags")
+was_y = bags_.frame.y
+bags_.frame.SetPoint(bags_.frame, "TOPLEFT", pf.body, "TOPLEFT", 0, was_y - 5)
+cols_ = [c for c in pf.columns.values() if c.guid and c.content]
+cb_ = cols_[0].bags
+was_x = cb_.x
+cb_.SetPoint(cb_, "LEFT", bags_.frame, "LEFT", was_x + 5, 0)
+said = grid_said(pf)
+check(said[0].startswith("Fail Party panel: off the 12-unit grid: bags's top") and "Bags starts at 5.0" in said[1]
+      and "Bags ends at 165.0" in said[1],
+      "self test grid: a band 5 off the beat and a bar 5 right of its box are faults: %r" % said[:2])
+bags_.frame.SetPoint(bags_.frame, "TOPLEFT", pf.body, "TOPLEFT", 0, was_y)
+cb_.SetPoint(cb_, "LEFT", bags_.frame, "LEFT", was_x, 0)
 heads = [c.hd.height for c in pf.columns.values() if c.guid and c.hd.name.shown]
 check(pf.insetTop == 30 + max(heads) and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
       "party panel: the inset starts at the experience bars' lowest pixel (%r, headers %r)" % (pf.insetTop, heads))
