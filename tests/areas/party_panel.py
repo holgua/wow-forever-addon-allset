@@ -1477,7 +1477,8 @@ WESTFALL, STORMWIND, DEADMINES = 1436, 1453, 291
 
 
 def filter_party():
-    return [dict(name=AL, cls="WARRIOR", addon=True, role="TANK", level=20, map=WESTFALL, quest_titles=FQ,
+    return [dict(name=AL, cls="WARRIOR", addon=True, role="TANK", level=20, map=WESTFALL,
+                 quest_titles={**FQ, 116: FQ[112]},
                  quests=["Westfall", (101, 17, True), (102, 22, False), (103, 22, False), (105, 28, False),
                          "The Deadmines", (104, 26, False), "Stormwind City", (114, 20, False)]),
             dict(name=MA, cls="DRUID", addon=True, role="HEALER", level=19, map=WESTFALL, quest_titles=FQ,
@@ -1493,7 +1494,7 @@ def filter_party():
 
 
 fw = World(filter_party())
-for who_, done_ in ((AL, "{ id = 112, level = 18, at = GetServerTime() - 600 }"),
+for who_, done_ in ((AL, "{ id = 116, level = 18, at = GetServerTime() - 300 }, { id = 112, level = 18, at = GetServerTime() - 600 }"),
                     (BR, "{ id = 108, level = 58, at = GetServerTime() - 7200 }")):
     fw.clients[who_].execute('PR.SetSetting("turnedIn", { [UnitGUID("player")] = { %s } })' % done_)
 for n_ in fw.clients:
@@ -1535,10 +1536,14 @@ check(fq[101].done[FB] and not FP.PartyNotOn(fq[101], FB) and fq[101].usual and 
 # The panel: hidden quests in no column, every quest line in its column's player's difficulty colour, turned in too
 fs = {c["guid"]: c for c in snap(fw, AL)}
 shown_ = {g_: sorted(set(sum((c["quests"][s_] for s_ in ("turnedIn", "ready", "open", "noton")), []))) for g_, c in fs.items()}
-check(shown_ == {FA: [101, 102, 103, 112, 114], FM: [101, 102, 111, 112, 114], FB: [], FT: [101, 102, 103, 112, 114]},
+check(shown_ == {FA: [101, 102, 103, 114, 116], FM: [101, 102, 111, 112, 114], FB: [], FT: [101, 102, 103, 112, 114]},
       "filter: the columns leave the hidden quests out (Brakka's three are all hidden): %r" % shown_)
 check(all(not c["quests"]["noton"] for c in fs.values()) and FPF.notOnShown is False,
       "filter: Brakka finished the party's quests long ago: no Not on for him, and so no Not on row")
+# A chain's steps share a title and level (Holger, 11 Dec 2026: Ronock showed "[14] Call of Fire" twice): Aldric turned in
+# 116 and 112, both "The Coastal Menace" at 18; one line, the latest
+check(116 in shown_[FA] and 112 not in shown_[FA],
+      "chain: two turn-ins of one title and level are one line in the column: %r" % shown_[FA])
 COLORS = """function()
     local out = {}
     for _, col in ipairs(AllSetPartyPanel.columns) do
@@ -1557,7 +1562,7 @@ COLORS = """function()
     return table.concat(out, ",")
 end"""
 cols_ = fw.clients[AL].eval(COLORS)()
-check(cols_ and "false" not in cols_ and "nil" not in cols_ and "turnedIn 112 true" in cols_,
+check(cols_ and "false" not in cols_ and "nil" not in cols_ and "turnedIn 116 true" in cols_,
       "filter: every quest line in its column's player's difficulty colour, turned in too (no white): %s" % cols_)
 FP.PartyQuests(fguids)
 

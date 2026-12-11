@@ -883,6 +883,14 @@ local function QuestEntries(col, guid)
     col.qpool = col.qpool or {}
     local n = 0
     local function Entry(id, level, at, sec, title)
+        -- A chain's steps share one title and level ("Call of Fire" turned in twice): one line per section, the first
+        -- (for turned in, the latest) standing for them (Holger, 11 Dec 2026)
+        for _, o in ipairs(col.quests[sec]) do
+            if o.title == title and o.level == level then
+                byQuest[id] = byQuest[id] or o
+                return
+            end
+        end
         n = n + 1
         local e = col.qpool[n]
         if not e then e = {}; col.qpool[n] = e end
