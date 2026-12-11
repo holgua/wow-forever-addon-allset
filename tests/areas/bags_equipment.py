@@ -888,3 +888,25 @@ w41.fire("Hana Swiftwind", "UNIT_PET", "player")
 w41.run(35)
 d41, c41 = consumables41("Hana Swiftwind")
 check(c41.get("Pet food") == "No pet out", "details: a Hunter without a pet out: %r" % c41.get("Pet food"))
+
+# The game's item tooltip on the slots (Holger's pick A, 11 Dec 2026) is for the item as its wearer has it: the equipment
+# row carries each item's enchant and random suffix from its link (":e15:s-1203"), and the leader's tooltip asks the
+# game for that link
+w36.now += 40; w36.run(0)
+gb36.EQUIP_LINK_EXTRA = w36.clients["Borin Stonehand"].eval("{ [1] = ':15:0:0:0:0:-1203' }")
+gb36.EQUIPPED[1] = 25
+w36.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED")
+for _ in range(40):
+    w36.run(0.5); w36.details(LEAD)
+own36 = gb36.PR.OwnRow("equipment").value
+s36 = gl36.PR.Gear(B36).slots[1]
+check(own36.startswith("1:50001:25:e15:s-1203,") and s36.enchant == 15 and s36.suffix == -1203
+      and gl36.PR.GearLink(s36) == "item:50001:15:0:0:0:0:-1203",
+      "equipment: the row carries an item's enchant and random suffix, the leader's gear has them: %s" % own36)
+gl36.PR.ShowDetailsPanel(B36)
+w36.run(1)
+tip36 = w36.hover(LEAD, "Equipment/", -1)[0]
+check(gl36.LAST_ITEM_LINK == "item:50001:15:0:0:0:0:-1203" and tip36[0] == "Gear 1"
+      and not any(l.startswith("Durability 50") for l in tip36) and "Durability  more than 95%" in tip36,
+      "details: the leader's tooltip on Borin's head is the game's for his enchanted item with its suffix, the game's "
+      "own Durability line left out, AllSet's in its block: %r %r" % (gl36.LAST_ITEM_LINK, tip36))

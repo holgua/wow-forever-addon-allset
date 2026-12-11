@@ -325,6 +325,16 @@ end
 -- An equipment slot: its bar beside the slot is as full as the Fit the tooltip says, in the same colour (Holger,
 -- 9 Dec 2026: the slot bars show each item's Fit only)
 function agree.slot(ctx, Fault)
+    -- the game's item tooltip on top without the game's own Durability line (Holger, 11 Dec 2026: it shows a linked
+    -- item's durability full; AllSet's block says what is left)
+    if C_TooltipInfo and C_TooltipInfo.GetHyperlink and type(DURABILITY_TEMPLATE) == "string" then
+        local word = DURABILITY_TEMPLATE:match("^(.-)%s*%%d")
+        for _, l in ipairs(ctx.lines) do
+            if word and type(l.left) == "string" and l.left:find(word .. " %d+ / %d+$") then
+                Fault(("the game's own %s line shows: %s"):format(word, l.left))
+            end
+        end
+    end
     local _, ln = Find(ctx.lines, "Fit")
     local words = ln and ln.right
     if not (words and ctx.fill) then return end

@@ -19,6 +19,20 @@ REPO_ = os.path.dirname(HERE)
 MEDIA = "interface\\addons\\allset\\media\\"
 
 
+
+# The slot a paper doll tooltip is for: an empty slot's tooltip starts with the slot's name, an item's with the game's
+# item tooltip, whose first line is the item's name (the tests' items: "Gear <slot>")
+SLOT_TITLES = ["Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrist", "Hands", "Finger 1",
+               "Finger 2", "Trinket 1", "Trinket 2", "Back", "Main Hand", "Off Hand", "Ranged", "Tabard"]
+
+
+def slot_title(lines):
+    if not lines:
+        return None
+    m = re.match(r"^Gear (\d+)$", lines[0])
+    return SLOT_TITLES[int(m.group(1)) - 1] if m else lines[0]
+
+
 def run(ns):
     World, party, LEAD, check = ns["World"], ns["party"], ns["LEAD"], ns["check"]
     screens, results = [], []
@@ -460,7 +474,7 @@ def run(ns):
     for i, cell in enumerate(cells, 1):
         lines = hover_cell(i)
         for name, sid, what in (("Chest", "chest", "worn chest"), ("Legs", "legs", "empty legs slot, counted as 0%")):
-            if lines and lines[0] == name:
+            if slot_title(lines) == name:
                 add("tooltip-slot-" + sid, "Tooltip: Cira's %s" % what, tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
 
@@ -469,12 +483,12 @@ def run(ns):
     doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
     for i, cell in enumerate(_cells(g), 1):
         lines = hover_cell(i)
-        if lines and lines[0] == "Head":
+        if slot_title(lines) == "Head":
             add("tooltip-slot-head-new", "Tooltip: your head slot, a new item at full durability", tooltip(w, LEAD))
-        if lines and lines[0] == "Ranged":
+        if slot_title(lines) == "Ranged":
             add("tooltip-slot-ranged-cant-use", "Tooltip: your Ranged slot: a Paladin has no ranged weapon to learn",
                 tooltip(w, LEAD))
-        if lines and lines[0] == "Finger 1":
+        if slot_title(lines) == "Finger 1":
             add("tooltip-slot-finger-no-durability", "Tooltip: your Finger 1, a ring: no durability, so age only",
                 tooltip(w, LEAD))
         g.GameTooltip.Hide(g.GameTooltip)
@@ -724,14 +738,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         t = gp.DEBUG_HOVER(pawn_doll, -i, "AllSetDetailsPanel", True)
         lines = list(t.lines.values()) if t else []
         if cell.shown and cell.arrow.shown and lines:
-            arrows.append(lines[0])
-        if lines and lines[0] == "Finger 1":
+            arrows.append(slot_title(lines))
+        if slot_title(lines) == "Finger 1":
             # Fit follows Pawn (Holger, 8 Dec 2026): its one scale finds the ring in the bags 10% better
             add("tooltip-slot-finger-pawn", "Tooltip: your Finger 1 slot, a ring 10% better in the bags: Fit 30%, "
                 "its Pawn row", tooltip(wpw, LEAD))
             ok("    Pawn  10% better in the bags" in lines and gp.PR.AGE_ONLY_TEXT in lines,
                "the slot's tooltip has Fit's Pawn row and the explanation of Fit (age and Pawn) %s" % lines)
-        if lines and lines[0] == "Off Hand":
+        if slot_title(lines) == "Off Hand":
             add("tooltip-slot-off-hand-upgrade", "Tooltip: your empty Off Hand slot, with a Pawn upgrade in the bags",
                 tooltip(wpw, LEAD))
         gp.GameTooltip.Hide(gp.GameTooltip)
@@ -753,7 +767,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     for i, cell in enumerate(_cells(gr), 1):
         t = gr.DEBUG_HOVER(relic_doll, -i, "AllSetDetailsPanel", True)
         lines = list(t.lines.values()) if t else []
-        if lines and lines[0] == "Ranged":
+        if slot_title(lines) == "Ranged":
             relic_lines = lines
             add("tooltip-slot-ranged-relic", "Tooltip: your Ranged slot, a libram 24 levels behind: Worn, not red",
                 tooltip(wrl, LEAD))

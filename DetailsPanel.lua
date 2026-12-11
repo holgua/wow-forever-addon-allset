@@ -1312,6 +1312,8 @@ function PR.DetailsTipStamp(tip, guid)
     if tip == WEAPON_TIP then
         return PR.RowFp(guid, "weaponSkills"), PR.Get(guid, "game.level")
     end
+    -- an item's slot: the game's item tooltip filled again once the item has loaded (Game.lua reads its name then)
+    if type(tip) == "table" and tip.slot and tip.itemID then return PR.PlayerStamp(guid), PR.UpdatedAt(guid, "game.items") end
     if type(tip) ~= "table" or not tip.item then return nil, nil end
     PR.AskOnDemand(guid, tip.item)
     if tip.item == "spells" then            -- the names in this client's language as they load
@@ -1354,6 +1356,52 @@ function PR.DetailsTipKind(tip)
     if tip.slot and not tip.item then return "slot" end
 end
 
+-- The game's item tooltip for a link, copied line by line into T with its colours (C_TooltipInfo.GetHyperlink), without
+-- its Durability line (Holger, 11 Dec 2026: Durability is AllSet's, in its own block below; for an item it knows by its
+-- link alone the game shows full durability). Returns whether it shows the item level. The patterns come from the
+-- game's own strings (DURABILITY_TEMPLATE "Durability %d / %d", ITEM_LEVEL "Item Level %d"), made once. Without the
+-- API: the game's own tooltip, its Durability line too
+-- The link the game's item tooltip is shown for (the paper doll's slots, PR.Gear's slot): the item with the enchant and random suffix
+-- its wearer has, "item:6473:15:0:0:0:0:-1203"; nil without an item ID
+function PR.GearLink(s)
+    if not (s and s.itemID) then return nil end
+    return ("item:%d:%d:0:0:0:0:%d"):format(s.itemID, s.enchant or 0, s.suffix or 0)
+end
+local DUR_PATTERN, LEVEL_PATTERN
+local function TemplatePattern(template, fallback)
+    template = type(template) == "string" and template or fallback
+    local p = template:gsub("%%d", "\1"):gsub("[%%%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("\1", "%%d+")
+    return "^" .. p .. "$"
+end
+local function Rgb(c)
+    if type(c) == "table" and c.GetRGB then return c:GetRGB() end
+    if type(c) == "table" and c.r then return c.r, c.g, c.b end
+    return 1, 1, 1
+end
+local function GameItemTooltip(T, link)
+    if not DUR_PATTERN then
+        DUR_PATTERN = TemplatePattern(DURABILITY_TEMPLATE, "Durability %d / %d")
+        LEVEL_PATTERN = TemplatePattern(ITEM_LEVEL, "Item Level %d")
+    end
+    local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
+    if not (data and data.lines) then T:SetHyperlink(link); return false end
+    local level, first = false, true
+    for _, ln in ipairs(data.lines) do
+        local left, right = ln.leftText, ln.rightText
+        if type(left) == "string" and not PR.Secret(left) and not left:match(DUR_PATTERN) then
+            if left:match(LEVEL_PATTERN) then level = true end
+            local lr, lg, lb = Rgb(ln.leftColor)
+            if first then T:SetText(left, lr, lg, lb); first = false
+            elseif type(right) == "string" and right ~= "" and not PR.Secret(right) then
+                local rr, rg, rb = Rgb(ln.rightColor)
+                T:AddDoubleLine(left, right, lr, lg, lb, rr, rg, rb)
+            else T:AddLine(left, lr, lg, lb, ln.wrapText and true or false) end
+        end
+    end
+    if first then T:SetHyperlink(link); return false end
+    return level
+end
+
 -- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
 -- in its quality colour, the item level, then Durability, Fit with Age and Pawn under it, each in its colour, what
 -- they are in grey, then Fit's scale. host: the window the row is on (the party panel's rows have the same
@@ -1375,24 +1423,35 @@ function PR.DetailsTooltip(tip, guid, host)
     if type(tip) == "table" and tip.equip then EQUIP_TIP.Show(tip.equip, guid); return end
     if type(tip) == "table" then
         local s, d = tip, tip.durability
-        T:SetText(s.name, 0.6, 0.6, 0.6)
-        T:AddLine(ItemName(guid, s), 1, 1, 1)
-        T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
-        local up = PR.Row(guid, "pawn")
+        local sw = SlotWear(guid, s.slot) or NO_WEAR
+        local hammer = d and EQUIP_TIP.Hammer(sw.dur)
+        local icon = hammer and ("|T" .. PR.REPAIR_ICON .. ":14|t ") or ""
+        -- The game's own item tooltip first (Holger's pick A, 11 Dec 2026), for the item as its wearer has it (enchant,
+        -- random suffix); the slot in grey and the item's name without an item ID
+        local link = PR.GearLink(s)
+        local levelShown
+        if link then levelShown = GameItemTooltip(T, link)
+        else
+            T:SetText(s.name, 0.6, 0.6, 0.6)
+            T:AddLine(ItemName(guid, s), 1, 1, 1)
+        end
+        -- the item level once: the game's line, or AllSet's when the game's tooltip has none
+        if not levelShown then
+            T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
+        end
+        local up = PR.Row(guid, "pawn")       -- an upgrade for some of the player's Pawn scales, under the item
         if up and up.known and PR.UpgradeSlots(guid, up)[s.slot] and not up.percent[s.slot] then
             T:AddLine(PR.UPGRADE_SOME_TEXT:format(up.agree[s.slot] or 1, up.scales or 1), 0.25, 0.9, 0.25)
         end
-        local sw = SlotWear(guid, s.slot) or NO_WEAR
         local age, wear, a = sw.age, sw.wear, sw.a
-        -- Durability, then Fit with Age and Pawn indented under it (Holger, 9 Dec 2026), an empty line before and
-        -- after; then the explanation in grey; then Fit's scale. The hammer before Durability while the slot has one
+        -- AllSet's block, an empty line apart from the game's (Holger, 11 Dec 2026): Durability, then Fit with Age and
+        -- Pawn indented under it (Holger, 9 Dec 2026), then an empty line, the explanation in grey and Fit's scale. The
+        -- hammer before Durability while the slot has one
         T:AddLine(" ")
         -- an item without durability (d nil: a ring, an idol) has no Durability line
         if d then
             local c = TextColor("durability", d[1], d[2]) or WHITE_TEXT
-            local hammer = EQUIP_TIP.Hammer(sw.dur)
-            T:AddDoubleLine((hammer and ("|T" .. PR.REPAIR_ICON .. ":14|t ") or "") .. "Durability",
-                            PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
+            T:AddDoubleLine(icon .. "Durability", PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
         elseif d == false then
             T:AddDoubleLine("Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
         end

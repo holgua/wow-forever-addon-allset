@@ -345,11 +345,19 @@ GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
 AGE_ROOM = [" "] * 2            # Fit's scale is 28 px: two lines (Holger, 8 Dec 2026: ended 36 px below its last line)
 tip = w47.hover(LEAD, "Equipment/", -11)
 EXPLAIN = (0.66, 0.66, 0.66)
-check(tip == (["Finger 1", "|cff1eff00Gear 11|r", "Item level 22", " ", "Fit  17%",
+UNCOMMON = (0.12, 1, 0)
+check(tip == (["Gear 11", "Binds when equipped", "Item level 22", " ", "Fit  17%",
                "    Age  Old", " ", AGE_ONLY_TEXT] + AGE_ROOM,
-              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
-      "details: a slot's tooltip (Holger, 9 Dec 2026): slot, item, item level, then one block set apart by empty lines, "
+              [UNCOMMON, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
+      "details: a slot's tooltip (Holger's pick A, 11 Dec 2026): the game's item tooltip (its name in its quality "
+      "colour), AllSet's item level where the game shows none, then AllSet's block set apart by an empty line, "
       "Durability (none for a ring), Fit with age in words indented under it, then what they are in grey: %r" % (tip,))
+# The game's tooltip is for the item as its wearer has it: the link carries the enchant and random suffix from the
+# equipment row (PR.GearLink)
+gl = lambda t: w47.clients[LEAD].eval("PR.GearLink(%s)" % t)
+check(gl("{ itemID = 6473, enchant = 15, suffix = -1203 }") == "item:6473:15:0:0:0:0:-1203"
+      and gl("{ itemID = 6473 }") == "item:6473:0:0:0:0:0:0" and gl("{ itemID = false }") is None,
+      "details: the slot tooltip's link: item ID, enchant and random suffix")
 sf = g47.PR.wearScale
 x = lambda left: left * 300 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
 def overlay(f):
@@ -394,10 +402,25 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == ["bad", "bad", "warn", "
       "grades: durability: bad below the rule's minimum (30%, or the leader's), warn below 50%, good from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
 HAMMER = "|T%s:14|t " % g47.PR.REPAIR_ICON
-check(tip == (["Chest", "|cff1eff00Gear 5|r", "Item level 25", " ", HAMMER + "Durability  20%", "Fit  29%",
+check(tip == (["Gear 5", "Binds when equipped", "Item level 25", " ", HAMMER + "Durability  20%", "Fit  29%",
                "    Age  Old", " ", WEAR_TEXT] + AGE_ROOM,
-              [GREY, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
-      "details: a worn item's tooltip: the hammer before Durability in red, then Fit and its Age: %r" % (tip,))
+              [UNCOMMON, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
+      "details: a worn item's tooltip: the game's own Durability line left out (Holger, 11 Dec 2026: the game shows "
+      "a linked item's durability full), the hammer before AllSet's Durability in red, then Fit and its Age: %r"
+      % (tip,))
+# A game whose item tooltip shows the item level: AllSet's own line goes, the item level shows once
+w47.clients[LEAD].execute("ITEM_LINK_LEVEL = true")
+tl = w47.hover(LEAD, "Equipment/", -5)[0]
+w47.clients[LEAD].execute("ITEM_LINK_LEVEL = nil")
+check(tl[:3] == ["Gear 5", "Item Level 20", "Binds when equipped"] and not any(l.startswith("Item level") for l in tl),
+      "details: the game's item level line, then none of AllSet's: %r" % (tl,))
+# Without C_TooltipInfo.GetHyperlink: the game's own item tooltip, its Durability line too, AllSet's block under it
+w47.clients[LEAD].execute("SAVED_GET_HYPERLINK = C_TooltipInfo.GetHyperlink; C_TooltipInfo.GetHyperlink = nil")
+tn = w47.hover(LEAD, "Equipment/", -5)[0]
+w47.clients[LEAD].execute("C_TooltipInfo.GetHyperlink = SAVED_GET_HYPERLINK")
+check(tn[:5] == ["Gear 5", "Binds when equipped", "Durability 50 / 50", "Item level 25", " "]
+      and tn[5] == HAMMER + "Durability  20%",
+      "details: without the tooltip data API, the game's own item tooltip with AllSet's block under it: %r" % (tn,))
 stex, stext = overlay(g47.PR.wearScale)
 marks = sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY")
 check(marks == [(round(x(29), 2), -18)] and not [t_ for t_, *_ in stext if t_.endswith("%")],
@@ -635,7 +658,7 @@ wh = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=30, ma
 wh.clients[SOLO].execute("QUALITY_OF[50001] = 7")
 click_minimap(wh, SOLO)
 th = wh.hover(SOLO, "Equipment/", -1)[0]
-check(th[1].startswith("|cff00ccff") and th[5] == "Fit  100%" and th[6] == "    Age  New",
+check(wh.hover(SOLO, "Equipment/", -1)[1][0] == (0, 0.8, 1) and th[5] == "Fit  100%" and th[6] == "    Age  New",
       "details: an Heirloom is always new: %r" % (th,))
 check(round(wq.g(SOLO).PR.AgeLimit(30, 5), 2) == round(wq.g(SOLO).PR.AgeLimit(30, 4) * 1.75 / 1.5, 2),
       "details: Legendary's age limit is 1.75 times Uncommon's")

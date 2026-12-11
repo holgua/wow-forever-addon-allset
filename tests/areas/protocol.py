@@ -105,7 +105,7 @@ check(re.search(r"Dax Ironfoot = [^;]*· secret value", w3c.sync(LEAD)) is not N
 # W5. Room to grow: with 6 more items (the town and door checks to come; 8 until 9 Dec 2026, when experience,
 # the Hearthstone and mail took the room of two), a hunter's longest answer still fits in one message; with 30 more, nothing goes over 255 bytes and the leader still hears every fingerprint
 # Keys no item has (E, H and M are experience, hearthstone and mail since 9 Dec 2026; 1 the talent trees)
-EXTRA_KEYS = "ABCDFGIJKLNOPQRSTUVWXYZ0256789"
+EXTRA_KEYS = "ABCDFqIJKLNOPQRSTUVWXYZ0256789"   # q: retired (equipment until 11 Dec 2026), G taken
 
 
 def extra_items(w, names, n, inline):
