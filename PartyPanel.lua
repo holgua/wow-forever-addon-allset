@@ -244,24 +244,9 @@ local function TipFill(self)
 end
 local function TipEnter(self)
     if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.full)) then return end
-    if self.tip == PR.READINESS_TIP then
-        -- the readiness hover above the window, never over the headers (TreePanel.lua: the game's tooltip is
-        -- see-through); beside the phrase when the screen has no room above
-        GameTooltip:SetOwner(self, "ANCHOR_NONE")
-        TipFill(self)
-        local _, bottom, _, height = f:GetRect()
-        local screenH = UIParent:GetHeight()
-        GameTooltip:ClearAllPoints()
-        if not (bottom and height and screenH) or screenH - (bottom + height) >= (GameTooltip:GetHeight() or 0) + 4 then
-            GameTooltip:SetPoint("BOTTOM", self, "TOP", 0, (f:GetTop() or 0) - (self:GetTop() or 0) + 4)
-        elseif PR.TooltipFitsRight(self, 4) then
-            GameTooltip:SetPoint("TOPLEFT", self, "TOPRIGHT", 4, 0)
-        else            -- left of it where the screen has no room on the right (the last column, Holger's run on 265-alpha)
-            GameTooltip:SetPoint("TOPRIGHT", self, "TOPLEFT", -4, 0)
-        end
-    else
-        PR.TooltipBeside(self, TipFill)         -- left of the cell where the screen has no room right of it
-    end
+    -- beside the cell, left of it where the screen has no room right of it (the header's one overlay too, Holger's
+    -- pick C, 11 Dec 2026)
+    PR.TooltipBeside(self, TipFill)
     if self.tip ~= nil then self.stampA, self.stampB = PR.DetailsTipStamp(self.tip, self.guid) end
 end
 local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
@@ -301,14 +286,13 @@ local function Agree(self)
     for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c, true) end
     -- one check per player and tooltip: every column's rows have their own
     local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip), full = self.full }
-    if self == col.hd.phraseHover then
-        local fs = col.hd.phrase
-        local text = fs:GetText() or ""
-        ctx.row = { key = "", text = PR.PlainText(text), color = PR.TextColor(text, fs:GetTextColor()) }
-        ctx.name = (col.name or "a player") .. "'s Readiness"
-    elseif self.headName then              -- the envelope, the experience bar, the Location: the header as drawn
-        ctx.head = col.hd.Drawn()
-        ctx.name = (col.name or "a player") .. "'s " .. self.headName
+    if self == col.hd.hover then            -- the header's one hover: the header as drawn, its phrase the score's row
+        local head = col.hd.Drawn()
+        ctx.head, ctx.named = head, true
+        if head.phrase and not head.state then
+            ctx.row = { key = "", text = head.phrase, color = head.phraseColor }
+        end
+        ctx.name = (col.name or "a player") .. "'s header"
     elseif self.slot then
         ctx.fill, ctx.fillColor = self.barFill, self.barColor
     else
@@ -493,12 +477,9 @@ local function NewColumn()
     local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
     -- header A (Header.lua): its hovers are cells of the column, as every other
-    col.hd = PR.NewHeader(cf, "small", function(name)
-        local c = Mark(Cell(" " .. name, 10, 10, cf))
-        c.headName = name ~= "Readiness" and name or nil
-        return c
-    end)
-    col.head = { col.hd.phraseHover, col.hd.mailHover, col.hd.xpHover, col.hd.zoneHover }
+    -- its one hover (Holger's pick C, 11 Dec 2026) is a cell of the column, as every other
+    col.hd = PR.NewHeader(cf, "small", function(name) return Mark(Cell(" " .. name, 10, 10, cf)) end)
+    col.head = { col.hd.hover }
     col.addons = Mark(BarCell("AddOns bar", 50, cf))
     col.fps = Mark(TextCell("Framerate", 50, nil, nil, cf))
     col.ms = Mark(TextCell("Network", 50, nil, nil, cf))
@@ -687,10 +668,8 @@ local function Snapshot(col, guid)
     col.figureUnit, col.figureGear = m.figureUnit, m.figureGear
     local state = PR.State(guid)
     col.state = state
-    if state == "offline" then col.stateText, col.zone = PR.OfflineText(guid) or "Offline", nil
-    elseif state == "missing" then col.stateText = "No AllSet"
-    elseif state == "checking" then col.stateText = PR.ROW_STATUS.pending
-    else col.stateText = nil end
+    col.stateText = PR.HeaderStateText(guid)
+    if state == "offline" then col.zone = nil end
     if state ~= "installed" then                       -- no AllSet, offline, not known yet: none of the three
         hm.xp, hm.hearth, hm.mail = nil, nil, nil
     end

@@ -14,7 +14,6 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Find out why vertical alignment is such a challenge.
 - [ ] Find a better solution for "highlight problems".
 - [ ] Party panel: potentially make sections collapsible, and potentially add more filtering options.
-- [ ] Make the header one big hover area with one overlay containing all information (instead of many different ones).
 - [ ] Party panel: potentially replace the avatar picture on the top left with the class icon.
 - [ ] Party panel: reformat of/of values from "2 / 2" to "2/2".
 - [ ] Party panel: drop the "|" between the values.

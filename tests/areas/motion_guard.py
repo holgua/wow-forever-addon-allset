@@ -63,7 +63,7 @@ DETAILS = {
 }
 HEADER = {                     # header A (9 Dec 2026): the details panel's and every party column's
     "builders": {"PR.NewHeader", "Text"},
-    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines"},
+    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines"},
     "factories": set(),
 }
 MOVING = {"PartyPanel.lua": PARTY, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER}

@@ -1160,6 +1160,21 @@ Step({ name = "Party panel",
         for _ in Players.EachPlayer() do want = want + 1 end
         want = math.min(want, 5)
         Report(n == want, ("Party panel: %d of the party's %d players in a column"):format(n, want))
+        -- the header: one hover per column over the whole of it, from above the name to below the experience bar
+        -- (Holger's pick C, 11 Dec 2026); its overlay is compared with the header by the sweep (TooltipChecks.lua)
+        local badHead
+        for _, col in ipairs(f.columns) do
+            if col.guid and col.hd.name:IsShown() then
+                local hv, name = col.hd.hover, col.hd.name:GetText() or "?"
+                local hr, nr = hv and Rect(hv), Rect(col.hd.name)
+                local br = col.hd.track:IsShown() and Rect(col.hd.track)
+                if #col.head ~= 1 or not (hv and hv:IsShown() and hr) then badHead = name .. " has no one header hover"
+                elseif nr and not Inside(nr, hr, 1) then badHead = name .. "'s name outside the header hover"
+                elseif br and not Inside(br, hr, 1) then badHead = name .. "'s experience bar outside the header hover" end
+            end
+        end
+        Report(badHead == nil, badHead and ("Party panel: " .. badHead)
+               or "Party panel: one hover over each column's whole header, its name to its experience bar")
         -- keyed (value change animations, 9 Dec 2026): one column per player, one line per quest in each column
         local cols, twice = {}, nil
         for _, col in ipairs(f.columns) do
