@@ -1,5 +1,9 @@
 # AllSet
 
+## 278-alpha
+
+- **The readiness phrase's colour follows its score.** Green from "As ready as it gets" up, orange from "Kind of ready" to "Acceptably ready", red from "Ready-adjacent" down, in the header, its hover, the minimap button's tooltip and the badge's line. "Fix these" still names what makes a player not ready, in red.
+
 ## 277-alpha
 
 - **The party panel lines up.** Every column's values sit in one box, Bags from the column's edge and no bar past it, without the separator lines between values; every row is the same height (one step taller when a value wraps), and words sit level with the bars beside them.
