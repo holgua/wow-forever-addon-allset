@@ -87,7 +87,7 @@ check("space" in fps_of(answer), "bag space: its fingerprint travels in the answ
 rows = [m for s_, m, _ in w34.sent if is_kind(m, "I", "space") and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows), "bag space: one row in one part per player, asked for: %r" % rows)
 o = w34.open(LEAD, "Borin Stonehand")
-check(G(o, "Bags") == "Bags: Bags = 12 / 36 free; Soul Bag = 10 / 36 free; Quiver = 18 / 18 free; Reagent Bag = 29 / 30 free",
+check(G(o, "Bags") == "Bags: Bags = 12/36 free; Soul Bag = 10/36 free; Quiver = 18/18 free; Reagent Bag = 29/30 free",
       "panel: one row per kind of bag, two soul bags added up, no row per bag: " + G(o, "Bags"))
 check(rows[0].endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") or any(m.endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") for m in rows),
       "bag space: added up on the sender, one total per kind of bag: %r" % rows)
@@ -96,7 +96,7 @@ check(G(o, "Bags") == "Bags: Bags = Unknown, the game didn't say", "panel: a cli
 o = w34.open(LEAD, "Dax Ironfoot")
 check(G(o, "Bags") == "Bags: Bags = Unknown", "panel: no AllSet: Unknown: %r" % G(o, "Bags"))
 o = w34.open(LEAD, LEAD)
-check(G(o, "Bags") == "Bags: Bags = 14 / 30 free", "panel: yourself, no special bags: %r" % G(o, "Bags"))
+check(G(o, "Bags") == "Bags: Bags = 14/30 free", "panel: yourself, no special bags: %r" % G(o, "Bags"))
 # An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
 w34b = World(party()[:2])
 w34b.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'space' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
@@ -531,24 +531,27 @@ check(w40.look(LEAD, "Borin Stonehand") == "notready" and w40.look(LEAD, "Dax Ir
 # The details panel says why (6 Dec 2026, Holger: "one person in the group always has the thumbs down, although
 # everything seems to be alright"): the reagents rule made the badge thumbs-down while the panel had no reagent row
 # (only the debug panel, removed that morning, showed the count). Its own row in Consumables, keyed by the reagent.
-RED_T, GREEN_T = (1, 0.3, 0.3), (0.25, 0.9, 0.25)
+RED_B, GREEN_B = (0.6, 0.17, 0.14), (0.38, 0.56, 0.22)
 check([w40.g(LEAD).PR.Grade("reagent", n) for n in (0, 1, 20)] == ["bad", "good", "good"],
       "grades: the class reagent: bad at none, good with any")
 reagent_rows = {}
 for who_ in ("Borin Stonehand", "Dax Ironfoot", "Cira Moonwhisper", "Eli Dawnshade", LEAD):
     w40.open(LEAD, who_)
     dp40 = w40.details(LEAD)
-    reagent_rows[who_] = {k.split("/", 1)[1]: (v, dp40["textColors"].get(k)) for k, v in dp40["rows"].items()
+    reagent_rows[who_] = {k.split("/", 1)[1]: (v, dp40["bars"].get(k)) for k, v in dp40["rows"].items()
                           if k.split("/", 1)[1] in ("Ankh", "Ammo", "Rebirth seeds", "Soul Shard")}
     if who_ == "Borin Stonehand":
-        check(dp40["groups"][3].endswith("; Ankh = None") and dp40["sub3"].startswith("|cffff4d4d"),
-              "details: a Shaman without an Ankh: the panel's red phrase and its reason, Ankh None: %r %r"
+        check(dp40["groups"][3].endswith("; Ankh = 0 left") and dp40["sub3"].startswith("|cffff4d4d"),
+              "details: a Shaman without an Ankh: the panel's red phrase and its reason, Ankh 0 left: %r %r"
               % (dp40["groups"][3], dp40["sub3"]))
-check(reagent_rows == {"Borin Stonehand": {"Ankh": ("None", RED_T)}, "Dax Ironfoot": {"Ammo": ("None", RED_T)},
-                       "Cira Moonwhisper": {"Rebirth seeds": ("5 left", GREEN_T)},
-                       "Eli Dawnshade": {"Soul Shard": ("14 left", GREEN_T)}, LEAD: {}},
-      "details: the class reagent in Consumables, None in red, the count left in green, no row for a Warrior: %r"
-      % reagent_rows)
+# a bar like Pet food's (Holger's pick B, 11 Dec 2026, design review finding 4): full and green while any is left,
+# empty and red at none; "None" in red text and "5 left" in green text until then
+check(reagent_rows == {"Borin Stonehand": {"Ankh": ("0 left", (0, 1, RED_B))},
+                       "Dax Ironfoot": {"Ammo": ("0 left", (0, 1, RED_B))},
+                       "Cira Moonwhisper": {"Rebirth seeds": ("5 left", (1, 1, GREEN_B))},
+                       "Eli Dawnshade": {"Soul Shard": ("14 left", (1, 1, GREEN_B))}, LEAD: {}},
+      "details: the class reagent in Consumables, a bar full and green while any is left, empty and red at none, no "
+      "row for a Warrior: %r" % reagent_rows)
 o = w40.open(LEAD, "Dax Ironfoot")
 check((reagent_label(w40, LEAD, "Dax Ironfoot"), reagent_count(w40, LEAD, "Dax Ironfoot")) == ("Ammo", "0"), "held: an empty ammo slot is Ammo 0")
 o = w40.open(LEAD, LEAD)
@@ -869,8 +872,8 @@ for m in w41.members:
 w41.sync_roster(frames=False)
 w41.run(2)
 d41, c41 = consumables41("Wren Duskmantle")
-check(w41.look(LEAD, "Wren Duskmantle") == "notready" and c41.get("Soul Shard") == "None",
-      "low level: a Warlock at 18 without Soul Shards is Not ready, his row None: %r" % c41.get("Soul Shard"))
+check(w41.look(LEAD, "Wren Duskmantle") == "notready" and c41.get("Soul Shard") == "0 left",
+      "low level: a Warlock at 18 without Soul Shards is Not ready, his row 0 left: %r" % c41.get("Soul Shard"))
 check(g41.PR.FitWear(pip41)[5] > 0, "low level: at 10 the empty slots count")
 d41, c41 = consumables41("Pip Ashwick")
 check(d41["bars"]["Consumables/Healing potions"][2] != NEUTRAL41

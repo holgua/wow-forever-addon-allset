@@ -333,8 +333,10 @@ function PR.NewHeader(parent, size, hover, portrait)
 
     -- What the hovers' tooltip checks compare the overlays with: the header as drawn
     function h.Drawn()
-        return { mail = h.mail:IsShown(), xp = h.barShown and (h.fillShare or 0) or nil,
-                 stretch = h.barShown and (h.stretchShare or 0) or nil,
+        -- the fill and stretch as they show: a hidden one is 0, whatever share it holds (the simulated players' empty
+        -- bars, 11 Dec 2026, held their share while hidden, so the self test's hover check saw a full bar)
+        return { mail = h.mail:IsShown(), xp = h.barShown and (h.fill:IsShown() and h.fillShare or 0) or nil,
+                 stretch = h.barShown and (h.stretch:IsShown() and h.stretchShare or 0) or nil,
                  xpColor = h.barShown and { h.color[1], h.color[2], h.color[3] } or nil,
                  zone = h.zone:IsShown() and PR.PlainText(h.zone:GetText() or "") or nil,
                  titled = h.titled or nil,
@@ -493,6 +495,13 @@ function PR.DrawHeader(h, m, owner, key, width)
         h.track:ClearAllPoints()
         h.track:SetPoint("TOPLEFT", fr, "TOPLEFT", barX, -by)            -- snap: below the lines as they wrap
         h.track:SetSize(barW, S.bar)                                     -- snap: the header's width, the window's
+        -- a bar hidden until now (offline, no AllSet, not known yet) shows its fill and stretch as Motion has them: the
+        -- same share again starts nothing there, and its fill stayed hidden (design review, 11 Dec 2026: the simulated
+        -- players' bars empty in game, Brakka's golden one too)
+        if not h.barShown then
+            ApplyFill(h, h.fillShare or 0)
+            ApplyStretch(h, h.stretchShare or 0)
+        end
         local c = m.xpMax and XP_COLOR.max or m.xpRested and XP_COLOR.rested or XP_COLOR.normal
         -- a level up (experience never goes down otherwise): the bar empties at once, never backwards, then glides
         -- to the new share; whether the level or the row reaches this client first

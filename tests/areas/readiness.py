@@ -168,7 +168,7 @@ phr = g.PR.ReadinessPhraseFor(score(C)).text
 # Holger's pick B (7 Dec 2026): the reasons, red, under "Fix these" (Holger, 7 Dec 2026; "Not ready because of" before),
 # then the orange rows under "Improve these"; a long value (the paper doll's slots) goes on over the next lines
 n_red = len([1 for _, gr in fc if gr == "bad"])
-have_, all_ = dc["rows"]["System/AddOns"].split(" / ")
+have_, all_ = dc["rows"]["System/AddOns"].split("/")
 check(TIP.reasons == "Fix these" and tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Fix these"]
       and tc[4:6] == ["Required AddOns  %d missing" % (int(all_) - int(have_)),
                       "Talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
@@ -540,19 +540,19 @@ for fixture_, name_, rows_, score_, fails_ in [
     # Level 22 Paladin: Shield is a weapon skill but not a weapon, so 4 of the class's 7 weapons (the self test's words);
     # 7 trainer spells left at a visit at this level: white, none new; 2 mana potions and items aging: orange
     ("selftest-201-alpha-paladin.txt", "Thorlas Verringtan",
-     {"Talents/Weapon skills": "4 / 7", "Talents/Spells to learn": "7", "Consumables/Mana potions": "2 left",
+     {"Talents/Weapon skills": "4/7", "Talents/Spells to learn": "7", "Consumables/Mana potions": "2 left",
       "Consumables/Drinks": "10 left", "Equipment/Durability": "100%", "Equipment/Fit": "89%",
-      "Bags/Bags": "26 / 54 free"},
+      "Bags/Bags": "26/54 free"},
      93, [("items", "warn"), ("manaPotions", "warn")]),
     # Level 6 Rogue: no trainer visit seen (unknown), no food at all (buff food and potions count from level 10, a
     # Rogue has no mana): the score held below 100 by the unknown row, never Born ready
     ("selftest-201-alpha-rogue.txt", "Mara Lowhill",
-     {"Talents/Spells to learn": "No trainer visit seen", "Talents/Weapon skills": "3 / 9",
+     {"Talents/Spells to learn": "No trainer visit seen", "Talents/Weapon skills": "3/9",
       "Consumables/Buff food": "0 left", "Talents/Unspent talent points": "None before level 10"},
      96, [("items", "warn")]),
     # Level 8 Druid: 6 drinks (orange below 10), the visit at level 6 listed no spell for a later level
     ("selftest-201-alpha-druid.txt", "Elan Fernsap",
-     {"Talents/Spells to learn": "None", "Talents/Weapon skills": "2 / 5", "Consumables/Drinks": "6 left",
+     {"Talents/Spells to learn": "None", "Talents/Weapon skills": "2/5", "Consumables/Drinks": "6 left",
       "Consumables/Rebirth seeds": "No spell uses it yet"},
      90, [("drinks", "warn"), ("items", "warn")]),
 ]:

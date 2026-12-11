@@ -159,11 +159,11 @@ local function Weightless(key)
     return false
 end
 local GRADE_RANK = { good = 0, warn = 1, bad = 2 }
--- A hover value against its row's: AddOns "2 missing" for "1 / 3", Spells to learn "2 new" in "3, 2 new", Fit's slots
+-- A hover value against its row's: AddOns "2 missing" for "1/3", Spells to learn "2 new" in "3, 2 new", Fit's slots
 -- (no value of the row's to compare)
 local function SameValue(key, value, text)
     if key == "AddOns" then
-        local have, n = (text or ""):match("^(%d+) / (%d+)$")
+        local have, n = (text or ""):match("^(%d+)/(%d+)$")
         if have then return value == (tonumber(n) - tonumber(have)) .. " missing" end
     end
     if key == "Spells to learn" then return (text or ""):find(value, 1, true) ~= nil end
@@ -267,18 +267,18 @@ end
 function agree.bags(ctx, Fault)
     local free, total, any = 0, 0, false
     for _, ln in ipairs(ctx.lines) do
-        local a, b = (ln.right or ""):match("^(%d+) / (%d+) free$")
+        local a, b = (ln.right or ""):match("^(%d+)/(%d+) free$")
         if a then free, total, any = free + tonumber(a), total + tonumber(b), true end
     end
-    local rf, rt = (ctx.row and ctx.row.text or ""):match("(%d+) / (%d+) free")
+    local rf, rt = (ctx.row and ctx.row.text or ""):match("(%d+)/(%d+) free")
     if any and rf and (tonumber(rf) ~= free or tonumber(rt) ~= total) then
-        Fault(("the bags add up to %d / %d free, the row says %s"):format(free, total, ctx.row.text))
+        Fault(("the bags add up to %d/%d free, the row says %s"):format(free, total, ctx.row.text))
     end
 end
 
 -- AddOns: the row's "a / b" is the required add-ons listed (b) and the green ones among them (a)
 function agree.addons(ctx, Fault)
-    local have, want = (ctx.row and ctx.row.text or ""):match("^(%d+) / (%d+)$")
+    local have, want = (ctx.row and ctx.row.text or ""):match("^(%d+)/(%d+)$")
     if not have then return end
     local n, green = 0, 0
     for _, ln in ipairs(Block(ctx.lines, 1)) do

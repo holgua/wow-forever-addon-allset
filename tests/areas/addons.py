@@ -248,7 +248,7 @@ da_ = wa_.details(LEAD)
 # required add-ons loaded out of all of them (AllSet and the leader's list); its tooltip lists them, then every other
 # main add-on under "Other AddOns"
 OTHERS_AT = 3       # the tooltip's lines: the title, AllSet, an empty line, "Other AddOns" (none required here)
-check(da_["rows"]["System/AddOns"] == "1 / 1" and "AddOns/Others" not in da_["rows"] and "System/Others" not in da_["rows"],
+check(da_["rows"]["System/AddOns"] == "1/1" and "AddOns/Others" not in da_["rows"] and "System/Others" not in da_["rows"],
       "addons: one AddOns row, no Others row: %r" % da_["rows"].get("System/AddOns"))
 t_ = wa_.hover(LEAD, "System/AddOns", 0)
 check(t_ is not None and t_[0][:OTHERS_AT + 1] == ["Required AddOns", "AllSet  1", " ", "Other AddOns"]
@@ -286,7 +286,7 @@ check(wr_.look(LEAD, "Borin Stonehand") == "notready" and wr_.look(LEAD, "Cira M
 GREEN_BAR, RED_BAR = (0.38, 0.56, 0.22), (0.6, 0.17, 0.14)
 wr_.open(LEAD, "Borin Stonehand")
 d_ = wr_.details(LEAD)
-check(d_["rows"]["System/AddOns"] == "2 / 3" and d_["bars"]["System/AddOns"] == (2, 3, RED_BAR),
+check(d_["rows"]["System/AddOns"] == "2/3" and d_["bars"]["System/AddOns"] == (2, 3, RED_BAR),
       "required: 2 of 3 loaded, a red bar two thirds full: %r %r"
       % (d_["rows"].get("System/AddOns"), d_["bars"].get("System/AddOns")))
 t_ = wr_.hover(LEAD, "System/AddOns", 0)
@@ -297,19 +297,19 @@ check(t_ is not None and t_[0] == ["Required AddOns", "AllSet  %s" % gr_.PR.Get(
       % (t_ and (t_[0], t_[1]),))
 wr_.open(LEAD, "Arin Lightbringer")
 d_ = wr_.details(LEAD)
-check(d_["rows"]["System/AddOns"] == "1 / 3" and d_["bars"]["System/AddOns"] == (1, 3, RED_BAR),
-      "required and missing: 1 / 3: %r" % (d_["rows"],))
+check(d_["rows"]["System/AddOns"] == "1/3" and d_["bars"]["System/AddOns"] == (1, 3, RED_BAR),
+      "required and missing: 1/3: %r" % (d_["rows"],))
 t_ = wr_.hover(LEAD, "System/AddOns", 0)
 check(t_ is not None and t_[0][2:4] == ["Pawn  Missing", "Questie  Missing"] and t_[1][3] == (1, 0.6, 0.2)
       and t_[0][-2:] == ["Other AddOns", "None"],
       "required and missing in the tooltip, orange; no others: None: %r" % (t_ and (t_[0], t_[1]),))
 wr_.set_required(LEAD, ["Questie"]); wr_.run(1)
 d_ = wr_.details(LEAD)
-check(d_["rows"]["System/AddOns"] == "1 / 2", "the bar follows the leader's list at once: %r" % (d_["rows"],))
+check(d_["rows"]["System/AddOns"] == "1/2", "the bar follows the leader's list at once: %r" % (d_["rows"],))
 wr_.open(LEAD, "Cira Moonwhisper")
 d_ = wr_.details(LEAD)
 t_ = wr_.hover(LEAD, "System/AddOns", 0)
-check(d_["rows"]["System/AddOns"] == "2 / 2" and d_["bars"]["System/AddOns"] == (2, 2, GREEN_BAR)
+check(d_["rows"]["System/AddOns"] == "2/2" and d_["bars"]["System/AddOns"] == (2, 2, GREEN_BAR)
       and t_ is not None and t_[0][-1] == "Pawn  Unknown",
       "all required loaded: a full green bar; an add-on no longer required is listed with the others: %r" % (t_ and t_[0],))
 check(lua_list(saved(gr_, "requiredRemoved")) == ["Pawn"] and saved(gr_, "requiredAdded") is None,

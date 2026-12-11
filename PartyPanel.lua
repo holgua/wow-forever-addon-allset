@@ -738,11 +738,14 @@ local function Word(w, key, text, c, fine)
 end
 -- A text cell: its words count or flip in their row's kind (PR.ROW_MOTION), its dimming fades
 -- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when the details panel's
--- would wrap, the full ones kept for the cell's hover
+-- would wrap, the full ones kept for the cell's hover. Spells to learn without a grade (some to learn, none new: the
+-- player's choice) in grey too, as the panel's other words without a judgement (Holger's pick A, 11 Dec 2026, design
+-- review finding 9: Brakka's "1" the only white value in its row); still no grade
+local UNGRADED_GREY = { ["Spells to learn"] = true }
 local function Words1(c, r)
     local short = PR.ShortText(r.text)
     c.full = short and r.text or nil
-    return short or r.text or "", r.tcolor or (short and STATE_GREY) or WHITE
+    return short or r.text or "", r.tcolor or ((short or UNGRADED_GREY[r.key]) and STATE_GREY) or WHITE
 end
 local function PaintText(col, c, r, guid)
     if not r then c:Hide(); return 0 end
