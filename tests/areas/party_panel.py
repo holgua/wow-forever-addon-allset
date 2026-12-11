@@ -733,7 +733,7 @@ w.clients[LEAD].execute("_G.SAVED_RP = PR.ReadinessPhrase; PR.ReadinessPhrase = 
 sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
 faults = list(sw.agreeFaults.values())
 w.clients[LEAD].execute("PR.ReadinessPhrase = _G.SAVED_RP")
-check(any("Readiness tooltip: the phrase" in t and "its score's colour is" in t for t in faults),
+check(any("header tooltip: the score" in t and "its colour is" in t for t in faults),
       "party panel tooltips: a phrase not in its score's colour is a fault %r" % faults[:3])
 
 # ---------------------------------------------------------------------------------------------------------------------

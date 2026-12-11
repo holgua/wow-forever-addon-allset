@@ -184,7 +184,9 @@ function agree.readiness(ctx, Fault)
     -- the phrase's colour is its score's (Holger's pick C, 11 Dec 2026: green from 80, orange from 50, red below), on
     -- the title and the Score alike, whatever the checks under it say
     local want = Checks.ReadinessGradeFor and Checks.ReadinessGradeFor(Num(s.right))
-    local title = lines[at - 1]          -- the line above the Score (under the player's name on a side tab's hover)
+    -- the line above the Score (under the player's name on a side tab's hover); none in a party column's header
+    -- overlay, whose title is the name (the header draws the phrase)
+    local title = not ctx.head and lines[at - 1]
     if want and title and GradeOf(title.lc) ~= want then
         Fault(("the phrase \"%s\" is %s at %s, its score's colour is %s"):format(title.left, Word(GradeOf(title.lc)),
             s.right, Word(want)))
