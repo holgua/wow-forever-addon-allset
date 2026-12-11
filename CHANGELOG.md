@@ -1,5 +1,9 @@
 # AllSet
 
+## 280-alpha
+
+- **One hover over each player's header in the party panel.** Point anywhere on a header: one overlay beside the column gives the player's score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail.
+
 ## 279-alpha
 
 - **Party panel values read cleaner.** Bar numbers have no spaces ("3/3", "29/60 free", in the details panel too); Spells to learn says only the new ones, "5 new" in red, its hover the whole count; a count with no grade is grey; the class reagent (Ammo, Soul Shard, Ankh, Rebirth seeds) is a bar like Pet food in both panels, full and green while any is left, empty and red at "0 left".

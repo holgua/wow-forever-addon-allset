@@ -1,7 +1,8 @@
-# AllSet 279-alpha
+# AllSet 280-alpha
 
 ## Every change since 229
 
+- **One hover over each player's header in the party panel.** Point anywhere on a header: one overlay beside the column gives the player's score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail.
 - **Party panel values read cleaner.** Bar numbers have no spaces ("3/3", "29/60 free", in the details panel too); Spells to learn says only the new ones, "5 new" in red, its hover the whole count; a count with no grade is grey; the class reagent (Ammo, Soul Shard, Ankh, Rebirth seeds) is a bar like Pet food in both panels, full and green while any is left, empty and red at "0 left".
 - **Experience bars fill again.** A party member's experience bar stayed empty after they came back online or AllSet first heard from them.
 - **The readiness phrase's colour follows its score.** Green from "As ready as it gets" up, orange from "Kind of ready" to "Acceptably ready", red from "Ready-adjacent" down, in the header, its hover, the minimap button's tooltip and the badge's line. "Fix these" still names what makes a player not ready, in red.
