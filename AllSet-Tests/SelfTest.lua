@@ -1466,6 +1466,28 @@ local function QuestLit(f, id)
     end
     return unlit
 end
+-- No two lines of the sheet overlap (Holger's game, 11 Dec 2026: a wrapped name and the Turned in list wrote over the
+-- lines below them), and no line that is not a player's shows a bar or a count; returns what is wrong, or nil
+local function QuestLinesFault(qp)
+    local rows = {}
+    for key, r in pairs(qp.lines.items) do
+        if r:IsShown() and (r:GetAlpha() or 1) > 0.05 and qp.lines.state[key] ~= "leaving" then
+            local l, b, _, h = r:GetRect()
+            if l then rows[#rows + 1] = { key = tostring(key), b = b, t = b + h } end
+            if not tostring(key):find("^obj:%d+:") and (r.track:IsShown() or r.count:IsShown()) then
+                return ("%s shows a bar or a count"):format(tostring(key))
+            end
+        end
+    end
+    for i = 1, #rows do
+        for j = i + 1, #rows do
+            local a, c = rows[i], rows[j]
+            if math.min(a.t, c.t) - math.max(a.b, c.b) > 2 then
+                return ("%s and %s overlap"):format(a.key, c.key)
+            end
+        end
+    end
+end
 local function QuestButtons(qp, on)
     return qp.abandon:IsEnabled() == on and qp.track:IsEnabled() == on and (on or not qp.share:IsEnabled())
 end
@@ -1496,6 +1518,8 @@ Step({ name = "Quest panel",
                     local m = Windows.QuestPanelModel(q.quest, Windows.PartyPanelPlayers())
                     Report(m.page ~= nil and m.from == nil, "Quest panel: your quest from your own game, at once")
                     Report(QuestButtons(qp, true), "Quest panel: Abandon and Track on for your quest")
+                    local lines = QuestLinesFault(qp)
+                    Report(not lines, "Quest panel: " .. (lines or "no line over another, bars only on a player's line"))
                     CheckFrame("Quest panel", qp)
                     Screen("Quest panel, your quest", qp, { pp })
                     MouseShots("Quest panel", { qp }, qp, "own")
