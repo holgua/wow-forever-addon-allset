@@ -28,10 +28,11 @@ local offHandNames = {}         -- [classFile] = the names of those skills: made
 -- An item's wear (Holger, 3 Dec 2026; durability taken out, 9 Dec 2026): one share, 0 to 100%, for how much an item
 -- wants replacing, the higher of its age's and Pawn's; its Fit is 100% minus it. A quarter of the item's age limit is
 -- 50% (Fit 50%, where yellow starts), half of it is where red starts (Fit 30%), the limit itself as far as age goes.
--- Where the shares bend: Fit's edges (Grades.lua, PR.WEAR_WARN and PR.WEAR_RED, fixed), read, never copied
+-- Where the shares bend: Fit's edges (Grades.lua, PR.WEAR_WARN and PR.WEAR_RED, fixed), read from there when this
+-- file loads, never copied as numbers
 -- (review F10). The durability minimum moves Durability only.
 local WEAR_YELLOW = PR.WEAR_WARN
-local function RedLimit() return PR.WEAR_RED end
+local WEAR_RED = PR.WEAR_RED
 
 -- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
@@ -48,11 +49,11 @@ end
 -- item that is only old keeps half of what the red limit leaves (Holger's pick A, 8 Dec 2026: anything equipped counts
 -- more than an empty slot; Fit 15%, 0% until then). Only an empty slot reaches 100%.
 function PR.AgeWearMax(red)
-    red = red or RedLimit()
+    red = red or WEAR_RED
     return (100 + red) / 2
 end
 function PR.AgeWear(age, red, limit)
-    red, limit = red or RedLimit(), limit or 20
+    red, limit = red or WEAR_RED, limit or 20
     local q = limit / 4
     if age <= q then return age * WEAR_YELLOW / q end
     if age <= 2 * q then return WEAR_YELLOW + (age - q) * (red - WEAR_YELLOW) / q end
@@ -68,7 +69,7 @@ end
 -- item worn now rate lower than the older, better one would.
 PR.PAWN_WARN, PR.PAWN_RED, PR.PAWN_MAX = 5, 10, 20
 function PR.PawnWear(pct, red)
-    red = red or RedLimit()
+    red = red or WEAR_RED
     if not pct or pct <= 0 then return 0 end
     if pct <= PR.PAWN_WARN then return pct * WEAR_YELLOW / PR.PAWN_WARN end
     if pct <= PR.PAWN_RED then
@@ -246,7 +247,7 @@ end
 -- slots' tables are about 14 KB a player). durKnown: the durability row (or this player's own) is here and known.
 local function Compute(row, class, level, items, upgrades, skills, detail, percent, durKnown)
     if not (row and row.known) then return nil end
-    local red = RedLimit()
+    local red = WEAR_RED
     local out = { slots = detail and {} or nil, reds = 0, warns = 0, n = 0, empty = 0 }
     local sum, weights, durAny = 0, 0, false
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do

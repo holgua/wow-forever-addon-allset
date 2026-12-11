@@ -30,13 +30,21 @@ local PR = ns.PR
 local function Red(guid, id) return PR.CheckGrade and PR.CheckGrade(guid, id) == "bad" end
 local function On(s) return s.enabled ~= false end
 
+-- A rule that can be switched off and breaks while it is on and its check (grade) is red; violation(guid, settings)
+-- says what the red value means. settings: the defaults, { enabled = true } unless given
+local function OnRed(name, grade, uses, violation, settings)
+    return { name = name, grade = grade, uses = uses, settings = settings or { enabled = true },
+      check = function(guid, s)
+          if not (On(s) and Red(guid, grade)) then return nil end
+          return violation(guid, s)
+      end }
+end
+
 -- A count below the red edge of its kind (Grades.lua): food, drinks and pet food below 5, potions at none
 local function Supply(name, grade, label, kind, count)
-    return { name = name, grade = grade, uses = "food", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, grade)) then return nil end
-          return { rule = name, label = label, count = count(guid), min = PR.GradeEdge(kind) }
-      end }
+    return OnRed(name, grade, "food", function(guid)
+        return { rule = name, label = label, count = count(guid), min = PR.GradeEdge(kind) }
+    end)
 end
 local function Food(guid) return PR.FoodCounts(guid) or {} end
 
@@ -58,88 +66,63 @@ PR.DEFAULT_RULES = {
           return { rule = "required-addons", problems = { { name = "Required add-ons", letter = newer and "N" or "U" } } }
       end },
     -- Framerate and Network (Holger, 7 Dec 2026: red is not ready, these too): the average over the last 15 minutes
-    { name = "framerate", grade = "framerate", uses = "framerate", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "framerate")) then return nil end
-          local r = PR.Row(guid, "framerate")
-          return { rule = "framerate", value = r.avg, min = PR.GradeEdge("framerate") }
-      end },
-    { name = "network", grade = "network", uses = "network", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "network")) then return nil end
-          local r = PR.Row(guid, "network")
-          return { rule = "network", value = r.avg, max = PR.GradeEdge("network") }
-      end },
-    { name = "unspent-talent-points", grade = "talents", uses = "unspentTalentPoints",
-      settings = { enabled = true },     -- on: any unspent talent point makes a player not ready
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "talents")) then return nil end
-          local points = PR.Row(guid, "unspentTalentPoints")
-          if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
-      end },
+    OnRed("framerate", "framerate", "framerate", function(guid)
+        return { rule = "framerate", value = PR.Row(guid, "framerate").avg, min = PR.GradeEdge("framerate") }
+    end),
+    OnRed("network", "network", "network", function(guid)
+        return { rule = "network", value = PR.Row(guid, "network").avg, max = PR.GradeEdge("network") }
+    end),
+    -- on: any unspent talent point makes a player not ready
+    OnRed("unspent-talent-points", "talents", "unspentTalentPoints", function(guid)
+        local points = PR.Row(guid, "unspentTalentPoints")
+        if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
+    end),
     -- Spells that came in after the last class trainer visit
-    { name = "spells-to-learn", grade = "spells", uses = "trainer", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "spells")) then return nil end
-          local t = PR.Row(guid, "trainer")
-          return { rule = "spells-to-learn", new = t.newCount }
-      end },
+    OnRed("spells-to-learn", "spells", "trainer", function(guid)
+        return { rule = "spells-to-learn", new = PR.Row(guid, "trainer").newCount }
+    end),
     -- The normal bags at 80% used or more: the fewest free slots that pass
-    { name = "bags", grade = "bags", uses = "space", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "bags")) then return nil end
-          local space = PR.Row(guid, "space")
-          return { rule = "bags", free = space.free, total = space.total,
-                   minFree = math.floor(space.total * (100 - PR.GradeEdge("bags")) / 100) + 1 }
-      end },
+    OnRed("bags", "bags", "space", function(guid)
+        local space = PR.Row(guid, "space")
+        return { rule = "bags", free = space.free, total = space.total,
+                 minFree = math.floor(space.total * (100 - PR.GradeEdge("bags")) / 100) + 1 }
+    end),
     Supply("buff-food", "buffFood", "Buff food", "supply", function(guid) return Food(guid).buff end),
     Supply("drinks", "drinks", "Drinks", "supply", function(guid) return Food(guid).drinks end),
     Supply("healing-potions", "healthPotions", "Healing potions", "potions",
            function(guid) return Food(guid).healthPotions end),
     Supply("mana-potions", "manaPotions", "Mana potions", "potions", function(guid) return Food(guid).manaPotions end),
-    { name = "pet-food", grade = "petFood", uses = "petFood", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "petFood")) then return nil end
-          return { rule = "pet-food", label = "Pet food", count = PR.PetFoodCount(PR.Row(guid, "petFood")),
-                   min = PR.GradeEdge("supply") }
-      end },
-    { name = "reagents", grade = "reagents", uses = "reagents",
-      settings = { enabled = true },     -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "reagents")) then return nil end
-          local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-          return { rule = "reagents", label = def.label }
-      end },
+    OnRed("pet-food", "petFood", "petFood", function(guid)
+        return { rule = "pet-food", label = "Pet food", count = PR.PetFoodCount(PR.Row(guid, "petFood")),
+                 min = PR.GradeEdge("supply") }
+    end),
+    -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
+    OnRed("reagents", "reagents", "reagents", function(guid)
+        return { rule = "reagents", label = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""].label }
+    end),
     -- Durability (Holger, 9 Dec 2026: Condition split into Durability and Fit): a player is not ready when the most worn
     -- item's durability is below min (30% unless the leader set another), the Durability the details panel shows
     -- (PR.WearTotals, Wear.lua). durability: the percent left, whole, rounded down
-    { name = "durability", grade = "durability", uses = "equipment",
-      settings = { enabled = true, min = 30 },   -- on: Durability below 30% makes a player not ready
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "durability")) then return nil end
-          local t = PR.WearTotals and PR.WearTotals(guid)
-          if t and t.lowDur then
-              return { rule = "durability", durability = math.floor(t.lowDur), min = settings.min }
-          end
-      end },
+    OnRed("durability", "durability", "equipment", function(guid, settings)
+        local t = PR.WearTotals and PR.WearTotals(guid)
+        if t and t.lowDur then
+            return { rule = "durability", durability = math.floor(t.lowDur), min = settings.min }
+        end
+    end, { enabled = true, min = 30 }),   -- on: Durability below 30% makes a player not ready
     -- Fit (Holger, 9 Dec 2026): a player is not ready when the whole character's Fit is red, below 30% (fixed, Grades.lua):
     -- gear outleveled, Pawn's clearly better items in the bags, empty slots to fill. fit: what is left, whole
-    { name = "fit", grade = "fit", uses = "equipment", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "fit")) then return nil end
-          local t = PR.WearTotals and PR.WearTotals(guid)
-          if t and t.wear then
-              local left = 100 - math.ceil(t.wear - PR.WEAR_EPSILON)
-              return { rule = "fit", fit = left > 0 and left or 0 }
-          end
-      end },
+    OnRed("fit", "fit", "equipment", function(guid)
+        local t = PR.WearTotals and PR.WearTotals(guid)
+        if t and t.wear then
+            local left = 100 - math.ceil(t.wear - PR.WEAR_EPSILON)
+            return { rule = "fit", fit = left > 0 and left or 0 }
+        end
+    end),
     -- The paper doll (Holger, 7 Dec 2026): an item whose own Fit is red, or an empty slot the player could fill (its bar
     -- is dark red), even while the whole character's Fit passes. slots: PR.ProblemSlots' list
-    { name = "items", grade = "items", uses = "equipment", settings = { enabled = true },
-      check = function(guid, settings)
-          if not (On(settings) and Red(guid, "items")) then return nil end
-          return { rule = "items", slots = PR.ProblemSlots(guid) }
-      end },
+    OnRed("items", "items", "equipment", function(guid)
+        return { rule = "items", slots = PR.ProblemSlots(guid) }
+    end),
 }
 
 -- The paper doll's problem slots, in the slots' order: { { slot, fit, verb, grade } }: fit what is left of the item

@@ -28,6 +28,14 @@ local POTIONS_BAD, POTIONS_WARN, POTIONS_FULL = 1, 3, 5
 local DURABILITY_WARN = 50
 
 local GRADE = {}
+-- A grade for a count where more is better: bad below the first edge, warn below the second, good from it
+local function Below(bad, warn)
+    return function(n)
+        if n < bad then return "bad" end
+        if n < warn then return "warn" end
+        return "good"
+    end
+end
 -- used, total slots
 function GRADE.bags(used, total)
     if total <= 0 or used * 100 <= BAGS_WARN * total then return "good" end
@@ -35,16 +43,8 @@ function GRADE.bags(used, total)
     return "bad"
 end
 -- n left
-function GRADE.supply(n)
-    if n < SUPPLY_BAD then return "bad" end
-    if n < SUPPLY_WARN then return "warn" end
-    return "good"
-end
-function GRADE.potions(n)
-    if n < POTIONS_BAD then return "bad" end
-    if n < POTIONS_WARN then return "warn" end
-    return "good"
-end
+GRADE.supply = Below(SUPPLY_BAD, SUPPLY_WARN)
+GRADE.potions = Below(POTIONS_BAD, POTIONS_WARN)
 -- cur, max durability points; min (optional) the minimum in percent, the rule's by default
 function GRADE.durability(cur, max, min)
     if cur * 100 < (min or PR.DurabilityMin()) * max then return "bad" end
@@ -82,11 +82,7 @@ function GRADE.problems(n, warns) return n > 0 and "bad" or (warns or 0) > 0 and
 function GRADE.questsReady(ready) if (tonumber(ready) or 0) > 0 then return "good" end end
 -- Framerate, the frames per second (Holger, 7 Dec 2026): bad below 15, warn below 30, good from 30
 local FPS_BAD, FPS_WARN = 15, 30
-function GRADE.framerate(n)
-    if n < FPS_BAD then return "bad" end
-    if n < FPS_WARN then return "warn" end
-    return "good"
-end
+GRADE.framerate = Below(FPS_BAD, FPS_WARN)
 -- Network, the world latency in ms: good below 150, warn up to 400, bad above
 local MS_WARN, MS_BAD = 150, 400
 function GRADE.network(ms)
