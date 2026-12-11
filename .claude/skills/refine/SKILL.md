@@ -94,7 +94,7 @@ Don't ask "ready" to find out what's missing. First read the task file from the 
 - Nothing in it breaks a rule in `CLAUDE.md`, or the break is Holger's dated decision.
 - Holger says "ready" in this thread (ask with a `request_decision` card, "Ready to build" / "One more round", only after the list above is all done and in its own reply, never in the reply that changes the task).
 
-When he says ready: mark the task "Ready to build", and ask the coordinator (`message_coordinator`) for the build thread with the task file's path and the model from step 6. Building happens there, never in the refinement thread.
+When he says ready: mark the task "Ready to build", write `/mnt/project-files/refine/<slug>/brief.md` from `docs/BRIEF_TEMPLATE.md` (decision, files with line ranges you checked, tests, model and effort with a reason, `Follows: #N`), and ask the coordinator (`message_coordinator`) for the build thread with the brief's path and the task file's path. Building happens there, never in the refinement thread.
 
 ## The refined task file
 
