@@ -330,6 +330,10 @@ local function ReleaseLine(r)
         Motion.Forget(f, r.motionKey .. ":name")
         Motion.Forget(f, r.motionKey .. ":count")
     end
+    r.text:SetText("")           -- snap: a released line shows nothing, whatever still draws it
+    r.count:SetText("")          -- snap: the same
+    r.track:Hide()
+    r.fill:Hide()
     r:Hide()
 end
 -- A box of the Rewards plate: an icon and a name (an item, the experience, the money), or a line of words
