@@ -1479,6 +1479,9 @@ local function QuestLinesFault(qp)
             end
         end
     end
+    for _, r in ipairs(qp.lines.pool) do         -- a line put away (the quest before) draws nothing
+        if r:IsShown() or (r.text:GetText() or "") ~= "" then return "a line of the quest before is still drawn" end
+    end
     for i = 1, #rows do
         for j = i + 1, #rows do
             local a, c = rows[i], rows[j]
