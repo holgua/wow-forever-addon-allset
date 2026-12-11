@@ -1,7 +1,8 @@
-# AllSet 276-alpha
+# AllSet 277-alpha
 
 ## Every change since 229
 
+- **The party panel lines up.** Every column's values sit in one box, Bags from the column's edge and no bar past it, without the separator lines between values; every row is the same height (one step taller when a value wraps), and words sit level with the bars beside them.
 - **AllSet keeps going after an error.** A panel, the framerate sampler or a moving bar that hits an error no longer stops the others, and `/allset errors` shows what AllSet caught, for a bug report.
 - **The details panel stays open in a fight.** When the game hid the group's identities in an encounter, an open details panel closed itself; it now stays and shows what changed once the fight is over.
 - **A quest you turn in is no longer also listed as ready to turn in.** The party panel's Quests section showed it under Recently turned in and Ready to turn in at once.
