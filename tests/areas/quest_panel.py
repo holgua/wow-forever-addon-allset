@@ -235,6 +235,16 @@ check(not g.PR.QuestPanelShows() and not [1 for _, k, t in sent_by(w, start, LEA
       "closed: no page named any more")
 g.PR.HidePartyPanel()
 
+# Switching quests (Holger's game, 11 Dec 2026): a line of the quest before never stays drawn: every line in the pool is
+# hidden and holds no text
+w3 = world(); g3 = w3.g(LEAD)
+g3.PR.ShowPartyPanel(); play(w3, LEAD, 2)
+g3.PR.ToggleQuestPanel(214); play(w3, LEAD, 0.4)
+g3.PR.ToggleQuestPanel(135); play(w3, LEAD, 0.5)
+g3.PR.ToggleQuestPanel(214)
+stale = [str(r.lastKey) for r in g3.AllSetQuestPanel.lines["pool"].values() if r.shown or (r.text.GetText(r.text) or "") != ""]
+check(not stale and g3.AllSetQuestPanel.lines["pool"], "switching quests: no line of the quest before stays drawn %r" % stale)
+
 # A German leader: Cira (German) sends, though Borin comes first in the frames
 w2 = world(lead_locale="deDE")
 g2 = w2.g(LEAD)

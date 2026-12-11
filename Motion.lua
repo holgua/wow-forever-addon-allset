@@ -823,8 +823,8 @@ end
 
 local function Free(self, key)
     local it = self.items[key]
+    Motion.Forget(self.owner, it.motionKey)       -- first: landing a fade in flight draws the item shown, the release hides it
     self.release(it, key)
-    Motion.Forget(self.owner, it.motionKey)
     it.keyOf, it.motionKey, it.lastKey = nil, nil, key
     self.items[key], self.state[key], self.since[key], self.used[key] = nil, nil, nil, nil
     self.pool[#self.pool + 1] = it
