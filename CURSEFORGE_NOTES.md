@@ -1,7 +1,8 @@
-# AllSet 286-alpha
+# AllSet 287-alpha
 
 ## Every change since 229
 
+- **Quest lines in the party panel.** The light on a quest line, wrapped titles too, covers exactly its own line and no longer reaches into the one above.
 - **Quest panel: player names stay on one line.** The progress bars sit further right, so a first and last name no longer wrap.
 - **Quest panel: no old lines after clicking another quest.** The lines of the quest you looked at before no longer stay drawn over the new quest.
 - **A quest chain's steps are one line.** The party panel no longer lists the same quest twice when a chain's steps share a name, such as "Call of Fire".

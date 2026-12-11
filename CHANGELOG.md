@@ -1,5 +1,9 @@
 # AllSet
 
+## 287-alpha
+
+- **Quest lines in the party panel.** The light on a quest line, wrapped titles too, covers exactly its own line and no longer reaches into the one above.
+
 ## 286-alpha
 
 - **Quest panel: player names stay on one line.** The progress bars sit further right, so a first and last name no longer wrap.
