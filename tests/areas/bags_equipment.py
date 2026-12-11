@@ -541,8 +541,12 @@ for who_ in ("Borin Stonehand", "Dax Ironfoot", "Cira Moonwhisper", "Eli Dawnsha
     reagent_rows[who_] = {k.split("/", 1)[1]: (v, dp40["bars"].get(k)) for k, v in dp40["rows"].items()
                           if k.split("/", 1)[1] in ("Ankh", "Ammo", "Rebirth seeds", "Soul Shard")}
     if who_ == "Borin Stonehand":
-        check(dp40["groups"][3].endswith("; Ankh = 0 left") and dp40["sub3"].startswith("|cffff4d4d"),
-              "details: a Shaman without an Ankh: the panel's red phrase and its reason, Ankh 0 left: %r %r"
+        # Not ready, yet the phrase in its score's colour (Holger's pick C, 11 Dec 2026): his reason is the red Ankh row
+        p40 = w40.g(LEAD).PR
+        bg_ = w40.guid(who_)
+        hex_ = w40.clients[LEAD].eval("PR.ColorText('', PR.GRADE_TEXT.%s)" % p40.ReadinessGradeFor(p40.Readiness(bg_)))[:10]
+        check(dp40["groups"][3].endswith("; Ankh = 0 left") and p40.NotReady(bg_) and dp40["sub3"].startswith(hex_),
+              "details: a Shaman without an Ankh: Not ready, the phrase in its score's colour, the reason Ankh 0 left: %r %r"
               % (dp40["groups"][3], dp40["sub3"]))
 # a bar like Pet food's (Holger's pick B, 11 Dec 2026, design review finding 4): full and green while any is left,
 # empty and red at none; "None" in red text and "5 left" in green text until then

@@ -10,14 +10,22 @@ from harness import *  # noqa: F401,F403
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# 1. Unit: the eleven phrases, best first, "Born ready" only at 100, then each band 10 wide, one table; no colour of
-# their own (the colour comes from the checks, Holger, 7 Dec 2026)
+# 1. Unit: the eleven phrases, best first, "Born ready" only at 100, then each band 10 wide, one table; their colour
+# from the score by thirds of the list, in its own table beside them (Holger's pick C, 11 Dec 2026)
 w = World(talent_party())
 w.require(LEAD, "BugSack")
 c = w.clients[LEAD]
 g = w.g(LEAD)
 phrases = [(p.min, p.text, p.grade) for p in g.PR.READINESS_PHRASES.values()]
-check(all(gr is None for _, _, gr in phrases), "phrases: no grade of their own")
+check(all(gr is None for _, _, gr in phrases), "phrases: the grade isn't on the phrases (PR.READINESS_GRADES has it)")
+gf = lambda n: c.eval("PR.ReadinessGradeFor(%d)" % n)
+check([gf(n) for n in (100, 99, 80, 79, 50, 49, 1, 0)] == ["good", "good", "good", "warn", "warn", "bad", "bad", "bad"],
+      "phrase colour: green from 80, orange from 50, red below: %r" % [gf(n) for n in (100, 99, 80, 79, 50, 49, 1, 0)])
+# every phrase one colour: the first three green, the next three orange, the rest red
+by_phrase = [gf(mn) for mn, _, _ in phrases]
+check(by_phrase == ["good"] * 3 + ["warn"] * 3 + ["bad"] * 5, "phrase colour: by thirds of the list: %r" % by_phrase)
+check(all(gf(mn) == gf(phrases[i - 1][0] - 1) if i > 0 else True for i, (mn, _, _) in enumerate(phrases)),
+      "phrase colour: one colour across each phrase's band")
 pf = lambda n: c.eval("PR.ReadinessPhraseFor(%d).text" % n)
 check([pf(n) for n in (100, 99, 90, 89, 50, 49, 40, 39, 9, 0)]
       == ["Born ready", "Properly ready", "Properly ready", "As ready as it gets", "Kind of ready", "Ready-adjacent",
@@ -74,8 +82,7 @@ for grades in ({"required": "bad"}, {"talents": "bad"}, {"bags": "bad"}, {"durab
     want = expected(grades)
     got, colour = score_with(grades)
     check(got == want, "score: %r: %r (want %r)" % (grades, got, want))
-    check(colour == ("bad" if "bad" in grades.values() else "warn"), "score: %r: the colour from the worst check: %r"
-          % (grades, colour))
+    check(colour == gf(want), "score: %r: the colour from the score, not the checks: %r" % (grades, colour))
 check(score_with({"required": "bad"})[0] == 57 and score_with({"durability": "warn"})[0] == 89
       and score_with({"fit": "warn"})[0] == 89 and score_with({"bags": "bad"})[0] == 86,
       "score: weight 15 red keeps 57, weight 15 orange 89 (Durability, Fit), weight 5 red 86")
@@ -85,11 +92,14 @@ check(score_with({"durability": "bad", "fit": "bad"})[0] == 33 < score_with({"du
 # Every check red is far down the scale, never 0
 allbad = score_with({k: "bad" for k in weights})[0]
 check(1 <= allbad <= 5, "score: every check red: near 0, not 0 (%r)" % allbad)
-# The badge's Not ready makes the phrase red even when no counted check is: the colour follows the badge
+# The badge's Not ready no longer makes the phrase red (Holger's pick C, 11 Dec 2026): the colour follows the score
 c.execute("_G.SAVED_LOOK1 = PR.Look; PR.Look = function() return 'notready' end")
-nr = c.eval("PR.ReadinessPhrase(%r).grade" % B)
+nr, nrs = c.eval("PR.ReadinessPhrase(%r).grade" % B), score(B)
 c.execute("PR.Look = _G.SAVED_LOOK1")
-check(nr == "bad", "colour: Not ready on the badge: red (%r)" % nr)
+check(nr == gf(nrs), "colour: Not ready on the badge: the score's colour (%r at %r)" % (nr, nrs))
+# One red check at weight 15 keeps 57: Kind of ready, orange, though Not ready (the brief's example)
+check(score_with({"required": "bad"}) == (57, "warn") and pf(57) == "Kind of ready",
+      "colour: one red check, 57: Kind of ready in orange: %r" % (score_with({"required": "bad"}),))
 
 # 4. Where it shows: the details panel's header leads with the phrase in its grade's colour
 hexc = lambda grade: c.eval("PR.ColorText('', PR.GRADE_TEXT.%s)" % grade)[:10]
@@ -225,7 +235,9 @@ g.PR.RefreshDetailsPanel()
 # the badge's line: the phrase alone, in the same colour
 lines = [(l[1], tuple(round(x, 2) for x in l[2].values())) for l in g.PR.BadgeTooltipLines(C).values()]
 pc = g.PR.ReadinessPhrase(C)
-check(lines == [(pc.text, (1, 0.3, 0.3))], "badge: Cira's line is her phrase in red: %r" % lines)
+check(pc.grade == g.PR.ReadinessGradeFor(score(C))
+      and lines == [(pc.text, tuple(round(x, 2) for x in g.PR.GRADE_TEXT[pc.grade].values()))],
+      "badge: Cira's line is her phrase in her score's colour: %r" % lines)
 check([l[1] for l in g.PR.BadgeTooltipLines(D).values()] == ["No AllSet"], "badge: no AllSet")
 g.PR.HideDetailsPanel()
 
@@ -259,6 +271,40 @@ panel_tip = list(g.GameTooltip.lines.values())
 g.PR.HideDetailsPanel()
 check(mm and mm == panel_tip + ["Right-click: the party panel"],
       "minimap: the hover is the panel's readiness hover, then \"Right-click: the party panel\": %r vs %r" % (mm, panel_tip))
+
+# 6a. Integration (Holger's pick C, 11 Dec 2026): Not ready with one red check (AddOns, weight 15) scores 57, "Kind of
+# ready", orange in all four places: the header, the phrase's hover (title and Score), the minimap button's tooltip and
+# the badge's line; "Fix these" keeps the check's red
+ME = w.guid(LEAD)
+c.execute("_G.SAVED_CG6 = PR.CheckGrade; PR.CheckGrade = function(g, id) return id == 'required' and 'bad' or 'good' end; "
+          "_G.SAVED_NR6 = PR.NotReady; PR.NotReady = function() return true end")
+ORANGE = tuple(g.PR.GRADE_TEXT.warn.values())
+rgb = lambda i: tuple(round(x, 2) for x in g.GameTooltip.colors[i].values())[:3]
+check(score(ME) == 57 and g.PR.ReadinessPhrase(ME).text == "Kind of ready", "one red check: 57, Kind of ready")
+g.PR.ShowDetailsPanel(ME)
+g.NOW = w.now
+g.PR.RefreshDetailsPanel()
+check(w.details(LEAD)["sub3"] == "%sKind of ready|r" % hexc("warn"),
+      "one red check: the header's phrase in orange: %r" % w.details(LEAD)["sub3"])
+c.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+hov.sc.OnEnter(hov)
+ht = [str(x) for x in g.GameTooltip.lines.values()]
+hc = [rgb(i) for i in range(1, len(ht) + 1)]
+hov.sc.OnLeave(hov)
+fix = ht.index("Fix these") if "Fix these" in ht else -1
+check(ht[:2] == ["Kind of ready", "Score  57%"] and hc[0] == ORANGE and hc[1] == ORANGE
+      and fix > 0 and hc[fix] == tuple(g.PR.GRADE_TEXT.bad.values()),
+      "one red check: the hover's title and Score in orange, Fix these in red: %r %r" % (ht, hc))
+g.PR.HideDetailsPanel()
+g.GameTooltip.Hide(g.GameTooltip)
+c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
+mt = [str(x) for x in g.GameTooltip.lines.values()]
+check(mt[:2] == ["Kind of ready", "Score  57%"] and rgb(1) == ORANGE and rgb(2) == ORANGE,
+      "one red check: the minimap button's tooltip in orange: %r" % mt)
+g.GameTooltip.Hide(g.GameTooltip)
+bl = [(l[1], tuple(l[2].values())) for l in g.PR.BadgeTooltipLines(ME).values()]
+check(bl == [("Kind of ready", ORANGE)], "one red check: the badge's line in orange: %r" % bl)
+c.execute("PR.CheckGrade, PR.NotReady = _G.SAVED_CG6, _G.SAVED_NR6")
 
 # 6b. The details panel's side tabs (Holger's pick A, 8 Dec 2026): under the player's name, their readiness hover as it
 # is, the same lines as their panel's phrase; a player without a score, the badge's line; filled again when their
@@ -388,8 +434,8 @@ check(pv == ["Fill Finger 1, Finger 2, Back,", "Off Hand. Equip Legs, Main Hand.
 
 # 10. Red means not ready, and not ready means red (Holger, 7 Dec 2026: "red means not ready, and not ready has to mean
 # red"; "combine red and not ready at the rules layer, so that they don't drift apart again"). With AllSet's own rules,
-# for every player the details panel shows: a value drawn red anywhere on the panel (a bar, a text, a paper doll bar,
-# the phrase) exactly when the player is Not ready, and then the badge is the red Not ready one. The fixtures carry
+# for every player the details panel shows: a value drawn red anywhere on the panel (a bar, a text, a paper doll bar;
+# not the phrase, coloured by its score since 11 Dec 2026) exactly when the player is Not ready, and then the badge is the red Not ready one. The fixtures carry
 # little, so everyone starts with red values; the leader then switches Borin's reasons off one by one until he has none
 RED_BAR, RED_TEXT = BAR_RGB["bad"], TEXT_RGB["bad"]
 _pr = details_party()                                # Arin (you, AllSet's own rules), Borin, Cira
@@ -429,7 +475,10 @@ def red_or_not(who):
     tip_ = [str(x) for x in gr.GameTooltip.lines.values()]
     hv_.sc.OnLeave(hv_); gr.GameTooltip.Hide(gr.GameTooltip)
     named = tip_[4:tip_.index(" ", 4)] if "Fix these" in tip_ and " " in tip_[4:] else []
-    ok = bool(reds) == notready == phrase_red == bool(violations) == bool(named) and (look == "notready") == notready
+    # the phrase is the exception (Holger's pick C, 11 Dec 2026): red exactly when its score is below 50, Not ready or not
+    sc_ = gr.PR.Readiness(guid)
+    phrase_ok = phrase_red == (sc_ is not None and gr.PR.ReadinessGradeFor(sc_) == "bad")
+    ok = bool(reds) == notready == bool(violations) == bool(named) and (look == "notready") == notready and phrase_ok
     if ok and who != LEAD:
         gr.TICK()
         ok = gr.BADGE_OF(guid) == "installed"        # the badge says only "has AllSet" (8 Dec 2026), ready or not

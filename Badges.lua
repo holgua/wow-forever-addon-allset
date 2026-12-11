@@ -208,7 +208,7 @@ function PR.ColorText(text, c)
 end
 
 -- The line for one player (Holger, 6 Dec 2026): { { text, colour } }, one line, no name (the game's lines above have
--- it). With AllSet: the readiness phrase in its grade's colour (Readiness.lua), "As ready as it gets"; why a player is
+-- it). With AllSet: the readiness phrase in its score's colour (Readiness.lua), "As ready as it gets"; why a player is
 -- not ready is in the details panel. Without a phrase: "No AllSet", "Checking...", "Offline for 28 min" (only when
 -- this client saw them go offline; offline since before that, how long is unknown: "Offline").
 function PR.BadgeTooltipLines(guid)

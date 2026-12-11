@@ -42,8 +42,35 @@ local HEAD_TOP = 7
 local INSET_IN = 10
 local CHECK = 18                         -- the "Highlight problems" box, centred on the bright ground
 local KEY_X, KEY_W = 10, 110             -- the keys
-local COL0, COL_W, CELL_W = 120, 175, 165  -- where the first column starts, a column's width, what a cell may use
-local COL_IN = 5                         -- a cell's left edge inside its column
+local COL0, COL_W = 120, 175             -- where the first column starts, a column's width
+local COL_IN = 5                         -- a column's content box: its left edge inside the column
+-- The grid (Holger's pick B, 11 Dec 2026, the 11 Dec design review's findings 2, 3, 7, 8 and todos T1, T3; mock-up
+-- party-panel-alignment/ in the project files): every place in a column comes from here, none typed where it is used.
+-- Across: one content box per column, 0 to 160 from its left edge; halves and thirds of it. Down: every band's top and
+-- height a whole number of 12-unit steps, counted from System's top (Layout), so the rows share one beat with the quest
+-- lines and a value that wraps moves the rows below by exactly one step. Why it kept breaking until then: each row was
+-- as tall as its contents (max(tallest cell + 7, key + 12)), so one wrap in one column moved every column's rows;
+-- words were centred on their box, about a unit above a bar centred the same way; 1.86 px per unit rounds any slip
+-- to 1 or 2 px; and the fake client sees neither the font nor pixels (checked in the game)
+local GRID = {
+    box = 160,                           -- a column's content box: 0 to 160 (Bags, quest lines, words, the header)
+    thirds = { 0, 55, 110 }, third = 50, -- System, Talents: three cells of 50, 5 apart (no "|" between them)
+    halves = { 0, 84 }, icon = 12, iconGap = 2, halfBar = 62,   -- two of 76: an icon, 2, a bar of 62 (Food & Drinks,
+                                                                -- Potions, Others, Durability & Fit)
+    unit = 12,                           -- the beat down the rows: a key row 24, one with a two-line value 36, a
+                                         -- category line 24, a quest section 12 per line plus 12
+    pad = 6,                             -- a quest section's first line (and its key) below its top; its foot below the
+                                         -- last line
+    drop = 1,                            -- words on their letters: a text's box this much below a row's middle, where a
+                                         -- bar sits; a text box holds the descenders below the letters (measured on
+                                         -- the game's font in the game)
+}
+local CELL_W = GRID.box
+-- A bar after its icon in a half: where the bar starts
+local function HalfBar(k) return GRID.halves[k] + GRID.icon + GRID.iconGap end
+-- Whole steps of the grid for something h tall: a line of words (12, 13 in the game's font) or a bar (14) is one, two
+-- lines (24 to 27) two
+local function Steps(h) return math.max(1, math.ceil((h - 3) / GRID.unit)) end
 local LINE_H = 12                        -- a quest line (the small font)
 local DIM = 0.3                          -- "Highlight problems": what's fine at 30%
 local MAX_COLUMNS = 5                    -- a party (raids are not supported)
@@ -56,7 +83,6 @@ local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Oth
 -- Not on for a player who is on every quest the party is on, while another isn't (Holger, 10 Dec 2026); with no player
 -- missing one, the Not on row doesn't show (f.notOnShown)
 local NOT_ON_NONE = "-"
-local SEP = { 0.45, 0.4, 0.3 }
 
 -- The bars' and texts' green: what the grades call good (the details panel's colours)
 local function Green(c) return c ~= nil and (c == PR.GRADE_BAR.good or c == PR.GRADE_TEXT.good) end
@@ -150,7 +176,7 @@ f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 -- band, QUEST_Y above and below them (Holger, 10 Dec 2026: "make sure that vertical alignment for all elements is good
 -- this time"); every other key in the middle of its row
 ---------------------------------------------------------------------------
-local QUEST_Y = 4                        -- a quest section's first line (and its key) below the band's top, and below
+local QUEST_Y = GRID.pad                 -- a quest section's first line (and its key) below the band's top, and below
                                          -- its last line the band's foot
 local FUNNEL = 14                        -- the quest filter's funnel on the Quests line, square
 local FUNNEL_GAP = 4                     -- between the word Quests and the funnel, and the funnel and the line
@@ -195,11 +221,11 @@ for i, b in ipairs(BANDS) do
     if b.key then
         b.label = Text(b.frame, "GameFontNormal", KEY_W)
         if b.quests then b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -QUEST_Y)   -- on the first quest
-        else b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0) end   -- centred on its band (Layout: its height)
+        else b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, -GRID.drop) end   -- on its band's middle by its letters
         b.label:SetText(b.key)
     elseif b.cat then
         b.label = Text(b.frame, "GameFontHighlight")
-        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)
+        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, -GRID.drop)
         b.label:SetText(b.cat)
         b.line = b.frame:CreateTexture(nil, "ARTWORK")
         b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
@@ -219,6 +245,7 @@ for i, b in ipairs(BANDS) do
 end
 
 f.bands = BANDS            -- the rows, for the tests (every text sits in the middle of its row)
+f.grid = GRID              -- the grid, for the tests (every cell on it)
 
 ---------------------------------------------------------------------------
 -- The hovers and clicks: every cell is a frame of its own on PR.Mouse's list
@@ -499,31 +526,25 @@ local function NewColumn()
         return c
     end)
     col.head = { col.hd.phraseHover, col.hd.mailHover, col.hd.xpHover, col.hd.zoneHover }
-    col.addons = Mark(BarCell("AddOns bar", 50, cf))
-    col.fps = Mark(TextCell("Framerate", 50, nil, nil, cf))
-    col.ms = Mark(TextCell("Network", 50, nil, nil, cf))
-    col.unspent = Mark(TextCell("Unspent talent points", 50, nil, nil, cf))
+    local third = GRID.third
+    col.addons = Mark(BarCell("AddOns bar", third, cf))
+    col.fps = Mark(TextCell("Framerate", third, nil, nil, cf))
+    col.ms = Mark(TextCell("Network", third, nil, nil, cf))
+    col.unspent = Mark(TextCell("Unspent talent points", third, nil, nil, cf))
     col.unspent.click = function(g) PR.ToggleTalentWindow(f, g) end
     col.unspent.selected = function(g) return PR.TalentWindowShows(f, g) end
     col.unspent.hint = function(g) return PR.TalentWindowShows(f, g) and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT end
-    col.spells = Mark(TextCell("Spells to learn", 50, nil, nil, cf))
-    col.weapons = Mark(BarCell("Weapon skills bar", 50, cf))
-    col.seps = {}
-    for k = 1, 4 do
-        local t = cf:CreateTexture(nil, "ARTWORK")
-        t:SetColorTexture(SEP[1], SEP[2], SEP[3], 0.8)
-        t:SetSize(1, 12)
-        col.seps[k] = t
-    end
-    col.bags = Mark(BarCell("Bags bar", 155, cf))
+    col.spells = Mark(TextCell("Spells to learn", third, nil, nil, cf))
+    col.weapons = Mark(BarCell("Weapon skills bar", third, cf))
+    col.bags = Mark(BarCell("Bags bar", GRID.box, cf))
     col.bags.click = function(g) PR.ToggleBagWindow("", f, g) end
     col.bags.selected = function(g) return PR.BagWindowShows("", f, g) end
     col.food = {}
     for k, key in ipairs({ "Buff food", "Drinks", "Healing potions", "Mana potions" }) do
-        local c = Mark(BarCell(key .. " bar", 62, cf))
+        local c = Mark(BarCell(key .. " bar", GRID.halfBar, cf))
         c.icon = c:CreateTexture(nil, "ARTWORK")
-        c.icon:SetSize(12, 12)
-        c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
+        c.icon:SetSize(GRID.icon, GRID.icon)
+        c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
         col.food[k] = c
     end
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
@@ -533,10 +554,10 @@ local function NewColumn()
     -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon before the bars
     col.equip = {}
     for k, key in ipairs(EQUIP_KEY) do
-        local c = Mark(BarCell(key .. " bar", 62, cf))
+        local c = Mark(BarCell(key .. " bar", GRID.halfBar, cf))
         c.icon = c:CreateTexture(nil, "ARTWORK")
-        c.icon:SetSize(12, 12)
-        c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
+        c.icon:SetSize(GRID.icon, GRID.icon)
+        c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
         c.icon:SetTexture(EQUIP_ICON[k])
         col.equip[k] = c
     end
@@ -562,16 +583,17 @@ end
 
 -- A widget at x (the column's left edge as drawn) plus dx in a band
 -- dy: its top below the band's top; nil: centred on the band (every row's cells and keys, so the text sits in the middle
--- of its row whatever the tallest cell of the row is)
-local function ApplyAt(c, band, x, dx, dy)
+-- of its row whatever the tallest cell of the row is); drop: words, GRID.drop lower, on their letters
+local function ApplyAt(c, band, x, dx, dy, drop)
     c:ClearAllPoints()
     if dy then c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -dy)
-    else c:SetPoint("LEFT", BAND[band].frame, "LEFT", x + dx, 0) end
+    else c:SetPoint("LEFT", BAND[band].frame, "LEFT", x + dx, drop and -GRID.drop or 0) end
 end
--- A cell's words in the middle of the cell (its height is the tallest of the cell and its words)
+-- A cell's words in the middle of the cell (its height is the tallest of the cell and its words), on their letters:
+-- GRID.drop below the box's middle, where a bar's middle is
 local function CenterWords(c, fs, h)
     fs:ClearAllPoints()   -- snap: the place of the words inside the cell, not a value that moves
-    fs:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -math.floor((c:GetHeight() - h) / 2))   -- snap: same
+    fs:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -(math.floor((c:GetHeight() - h) / 2) + GRID.drop))   -- snap: same
 end
 -- A quest line at its place as drawn: its column's x, its y in the body (so a line that changes section flies)
 local function ApplyQuestPlace(q)
@@ -583,17 +605,18 @@ local function ApplyQuestY(q, y) q.drawY = y; ApplyQuestPlace(q) end
 local function ApplyColumnX(col, x)
     col.drawX = x
     ApplyAt(col.hd.frame, "head", x, 0, 0)
-    ApplyAt(col.addons, "system", x, 0); ApplyAt(col.fps, "system", x, 57); ApplyAt(col.ms, "system", x, 113)
-    ApplyAt(col.unspent, "talents", x, 0); ApplyAt(col.spells, "talents", x, 57); ApplyAt(col.weapons, "talents", x, 113)
-    for k, t in ipairs(col.seps) do ApplyAt(t, k <= 2 and "system" or "talents", x, k % 2 == 1 and 54 or 110) end
-    ApplyAt(col.bags, "bags", x, 5)
-    ApplyAt(col.food[1], "food", x, 14); ApplyAt(col.food[2], "food", x, 98)
-    ApplyAt(col.food[3], "potions", x, 14); ApplyAt(col.food[4], "potions", x, 98)
-    ApplyAt(col.equip[1], "equip", x, 14); ApplyAt(col.equip[2], "equip", x, 98)
+    local t3 = GRID.thirds
+    ApplyAt(col.addons, "system", x, t3[1]); ApplyAt(col.fps, "system", x, t3[2]); ApplyAt(col.ms, "system", x, t3[3])
+    ApplyAt(col.unspent, "talents", x, t3[1]); ApplyAt(col.spells, "talents", x, t3[2])
+    ApplyAt(col.weapons, "talents", x, t3[3])
+    ApplyAt(col.bags, "bags", x, 0)
+    ApplyAt(col.food[1], "food", x, HalfBar(1)); ApplyAt(col.food[2], "food", x, HalfBar(2))
+    ApplyAt(col.food[3], "potions", x, HalfBar(1)); ApplyAt(col.food[4], "potions", x, HalfBar(2))
+    ApplyAt(col.equip[1], "equip", x, HalfBar(1)); ApplyAt(col.equip[2], "equip", x, HalfBar(2))
     ApplyAt(col.doll, "doll", x, 7, 2)
     for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y) end
-    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or 14) end
-    ApplyAt(col.otherNone, "others", x, 0)
+    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or HalfBar(1)) end
+    ApplyAt(col.otherNone, "others", x, 0, nil, true)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
 end
 
@@ -609,11 +632,11 @@ end
 -- An Others cell: a bar with its icon before it, as Food & Drinks (Holger, 9 Dec 2026: the rebirth seeds aligned
 -- like the ammo, the same component)
 OtherCell = function(col)
-    local c = BarCell("Others bar", 62, col.frame)
+    local c = BarCell("Others bar", GRID.halfBar, col.frame)
     c.who, c.col = col.who, col
     c.icon = c:CreateTexture(nil, "ARTWORK")
-    c.icon:SetSize(12, 12)
-    c.icon:SetPoint("RIGHT", c, "LEFT", -2, 0)
+    c.icon:SetSize(GRID.icon, GRID.icon)
+    c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
     return c
 end
 ReleaseOther = function(c)
@@ -921,7 +944,6 @@ local function DrawColumn(col, now)
     end
     if Shown(col.spells) then Need("talents", PaintText(col, col.spells, Row(col, "Spells to learn"), guid)) end
     if Shown(col.weapons) then Need("talents", PaintBarCell(col, col.weapons, Row(col, "Weapon skills"), guid)) end
-    for _, t in ipairs(col.seps) do t:SetShown(content) end
     -- Bags: the bar opens the bag window
     if Shown(col.bags) then
         Need("bags", PaintBarCell(col, col.bags, Row(col, "Bags"), guid, true))
@@ -951,7 +973,7 @@ local function DrawColumn(col, now)
                 nOther = nOther + 1
                 local c = col.otherList:Use(key)
                 others[nOther] = c
-                c.dx = nOther == 1 and 14 or 98
+                c.dx = HalfBar(nOther)
                 ApplyAt(c, "others", col.drawX or col.x, c.dx)
                 local tc = r.tcolor or (r.part and r.color) or (r.text == PR.NO_SPELL_TEXT and STATE_GREY) or WHITE
                 if r.part then tc = r.color == PR.GRADE_BAR.good and PR.GRADE_TEXT.good
@@ -1082,7 +1104,7 @@ local function DrawColumn(col, now)
             local c = PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
             Say(q.text, qk, LineText(e), "text", c)
             q.guid, q.quest, q.sec = guid, e.id, sec
-            local h = math.max(LINE_H, H(q.text))
+            local h = Steps(H(q.text)) * GRID.unit                  -- whole steps of the grid
             q:SetHeight(h)                                          -- snap: the hover's height, not drawn
             q.dy = y + QUEST_Y                                      -- its place in its section (Layout: the band's)
             q:Show()
@@ -1101,8 +1123,8 @@ local function DrawColumn(col, now)
             word, wc, fine = NOT_ON_NONE, STATE_GREY, true
         end
         Word(status, Key(col, sec .. " status"), word, wc, fine)
-        if word then y = H(status.text) end
-        Need(sec, y + QUEST_Y)
+        if word then y = Steps(H(status.text)) * GRID.unit end
+        Need(sec, y)
     end
     lines:End()
     -- a quest that went: fades out where it was, takes no mouse, and is released when its time is up (List:Step)
@@ -1199,9 +1221,14 @@ local function Layout()
             local n = columns[i].need and columns[i].need[b.id] or 0
             if n > h then h = n end
         end
-        if b.quests then h = math.max(h + QUEST_Y, H(b.label) + 2 * QUEST_Y)
-        elseif b.key then h = math.max(h + 7, H(b.label) + 12)
-        elseif b.cat then h = H(b.label) + 16
+        -- the 12-unit grid (Holger's pick B, 11 Dec 2026): a quest section its lines' steps and one more (half above,
+        -- half below); a key row its tallest cell's steps and one more (24, 36 with a two-line value); a category line
+        -- two steps; the paper doll whole steps; the header (above System, where the grid starts) as tall as it is
+        local U = GRID.unit
+        if b.quests then h = math.max(h, U) + 2 * QUEST_Y
+        elseif b.key then h = (Steps(math.max(h, H(b.label))) + 1) * U
+        elseif b.cat then h = 2 * U
+        elseif b.doll then h = math.ceil(h / U) * U
         elseif b.head then h = math.max(h, 1) end
         -- Not on: no row while no player in the panel misses a quest the party is on; it closes, its key fades
         if b.id == "noton" then
@@ -1311,7 +1338,6 @@ local function ReleaseColumn(col)
     end
     for _, c in ipairs(col.food) do c:Hide() end
     for _, c in ipairs(col.equip) do c:Hide() end
-    for _, t in ipairs(col.seps) do t:Hide() end
     col.questLines:Clear()
     col.notOnStamp = nil
     col.otherList:Clear()
