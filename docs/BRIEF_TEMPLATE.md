@@ -1,0 +1,38 @@
+# Brief template
+
+The handover from a proposal, a refinement or a thread that is full to a fresh build thread (`CLAUDE.md`, "Working within budget"). The brief holds decisions and pointers, never code. It lives at `/mnt/project-files/refine/<slug>/brief.md`; the coordinator starts the build with that path.
+
+```
+# <Goal, verb first>
+Follows: #N  (the merged pull request this fixes or continues; "none" if new)
+
+## Decision
+What was decided, by whom and when, in 3 to 8 lines. The picked variant and its states, if a UI change.
+
+## Files
+- `File.lua` lines a-b: `PR.Function`, what changes
+(only what the proposal already found; the build checks each pointer first)
+
+## Tests
+Unit, integration, visual (goldens, screen list, self test step), motion, in game only, as CLAUDE.md asks.
+
+## Model and effort
+<model>, <effort>: <one-line reason from the table>.
+
+## Not in it
+What stays as it is.
+```
+
+## Model and effort, the starting guess
+
+| Change looks like | Guess |
+| --- | --- |
+| Todo lines, docs wording, changelog | Sonnet, low |
+| One-file fix with a failing test that shows it | Sonnet, medium |
+| Small UI tweak (spacing, colour, wording on screen) | Sonnet, medium |
+| Design proposal (about 3 variants) | Opus, medium |
+| Feature build across several files, UI with Motion | Opus, medium |
+| Protocol, cache, sync, layer guard, performance budgets | Opus, high |
+| Code janitor, design review, cost analysis | Opus, medium |
+
+Unclear: take the more expensive row. A class that needed follow-ups moves up a step; the weekly token report changes the table, by pull request.

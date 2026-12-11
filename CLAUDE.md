@@ -152,6 +152,20 @@ Checked on every pull request: its template (`.github/pull_request_template.md`)
 
 Performance budgets (messages, work per frame, memory) are the tests in `tests/areas/budgets_check.py`, `budgets_reload.py`, `budgets_events.py`, `memory.py` and `memory_raid.py`, listed with their history in `docs/TESTING.md`. A change that breaks one needs a reason, not a higher number, and the reason goes into that list.
 
+## Working within budget (Holger, 11 Dec 2026, token report: `token-usage/index.html` in the project files)
+
+Every tool call sends the whole conversation again, so a thread's cost is calls times context. Rules for every thread:
+
+- **Batch, never blind.** Several reads or greps in one command or one response; read whole function bodies, never a whole big file (use `offset`/`limit` or the line ranges in the brief). Check each pointer in a brief before relying on it.
+- **Test output stays out.** Read the summary line and the FAIL lines only (see Tests).
+- **Checklist only on a step change**, not between calls. Every step still moves.
+- **Report only results, blockers and merge-queue messages** to the coordinator and the person; progress goes on the checklist.
+- **Stay or split.** The next step stays in the same thread when it reuses most of what is loaded and the thread is under 250,000 tokens. Over 250,000 with work left, or a step that touches other files after a merge: write a brief (`docs/BRIEF_TEMPLATE.md`) and ask the coordinator for a fresh thread.
+- **A build starts from a brief**: its path comes with the start. No brief, ask the coordinator, not the person.
+- **A fix names what it fixes**: a pull request that fixes an earlier one has `Follows: #N` on the line after the attribution lines.
+- **Pace by the plan's limit** (coordinator): seven-day use over 75%, no parallel builds and the janitor skips; over 90%, only fixes and merges.
+- A thread can't change its own model. If the work is bigger than the brief's guess (a layer test fails twice, the protocol turns out to be involved), write a brief and ask for a fresh thread one step up.
+
 ## Git and releases
 
 - Branch from `main` and open a pull request. Don't push to `main` directly.
