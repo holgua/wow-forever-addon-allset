@@ -1450,24 +1450,26 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local phrase = { key = "", text = "Almost set", color = T.warn }
         AGREE_OUT = {
             readiness_ok = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
+                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
                 L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn), L(" "),
                 L("How set this player is for a dungeon run") } }),
             readiness_mixed = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
+                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "1 / 3", W, T.bad), L("Healing potions", "2 left", W, T.warn), L(" "),
                 L("Improve these"), L("Buff food", "0 left", W, T.bad), L("Network", "220 ms", W, T.warn) } }),
             readiness_weightless = AGREE({ kind = "readiness", row = phrase, rows = {
                     { key = "AddOns", text = "1 / 3", color = G.bad }, { key = "Framerate", text = "9 fps", color = T.bad } },
-                lines = { L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
+                lines = { L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "1 / 3", W, T.bad) } }),
             readiness_nohead = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set"), L("Score", "69%", W, T.warn), L(" "), L("Required AddOns", "1 / 3", W, T.bad),
+                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Required AddOns", "1 / 3", W, T.bad),
                 L("Buff food", "0 left", W, T.bad), L("Healing potions", "2 left", W, T.warn) } }),
             readiness_bad = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
                 L("Readiness"), L("Score", "80%", W, T.bad), L(" "), L("Improve these"), L("AddOns", "2 / 3", W, T.bad),
                 L("Healing potions", "2 left", W, T.bad), L("Drinks", "0 left", W, T.bad) } }),
+            readiness_colour = AGREE({ kind = "readiness", row = { key = "", text = "Almost set", color = T.good },
+                rows = {}, lines = { L("Almost set", nil, T.good), L("Score", "69%", W, T.good) } }),
             counts = AGREE({ kind = "counts", row = { key = "Plain food", text = "14 left", color = G.good }, lines = {
                 L("Plain food"), L(" "), L("Counts: 17"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
                 L(" "), L("Doesn't count: 20"), L("Apple ×20", "level 1, too low") } }),
@@ -1521,6 +1523,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips agree: a failing check with no such row on the panel is a fault %r" % r)
     ok('Built tooltip: the score is red, the phrase "Almost set" yellow' in r,
        "tooltips agree: a score in another colour than the phrase is a fault %r" % r)
+    r = A["readiness_colour"]
+    ok('Built tooltip: the phrase "Almost set" is green at 69%, its score\'s colour is yellow' in r
+       and "Built tooltip: the score 69% is green, its colour is yellow" in r,
+       "tooltips agree: a phrase and score not in the score's colour (orange from 50, Holger's pick C, 11 Dec 2026) "
+       "are a fault %r" % r)
     ok(A["counts"] == ['Built tooltip: "Counts: 17", the items under it add up to 15',
                        'Built tooltip: "Counts: 17", the row says 14 left'],
        "tooltips agree: food and potions: Counts is the row's number and the items under it add up to it %r" % A["counts"])

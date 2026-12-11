@@ -145,7 +145,8 @@ end
 
 local agree = {}
 -- The readiness phrase's tooltip (Holger, 7 Dec 2026, the case that started these checks: Buff food and Healing
--- potions red on the panel, missing from the hover): the phrase as its title, the score in the phrase's colour; under
+-- potions red on the panel, missing from the hover): the phrase as its title, it and the score in the score's colour
+-- (Checks.ReadinessGradeFor, Holger's pick C, 11 Dec 2026); under
 -- it, after an empty line and a heading, every row the panel draws yellow or red, by its key (or the hover's label for
 -- it, Checks.READINESS_TIP.labels and .alone), with its value as the panel shows it (Required AddOns how many are
 -- missing, Spells to learn how many are new, Fit the slots to Replace, Fill or Equip) and in its colour, and nothing
@@ -179,6 +180,17 @@ function agree.readiness(ctx, Fault)
     end
     if ctx.row and GradeOf(s.rc) ~= GradeOf(ctx.row.color) then
         Fault(("the score is %s, the phrase \"%s\" %s"):format(Word(GradeOf(s.rc)), ctx.row.text, Word(GradeOf(ctx.row.color))))
+    end
+    -- the phrase's colour is its score's (Holger's pick C, 11 Dec 2026: green from 80, orange from 50, red below), on
+    -- the title and the Score alike, whatever the checks under it say
+    local want = Checks.ReadinessGradeFor and Checks.ReadinessGradeFor(Num(s.right))
+    local title = lines[at - 1]          -- the line above the Score (under the player's name on a side tab's hover)
+    if want and title and GradeOf(title.lc) ~= want then
+        Fault(("the phrase \"%s\" is %s at %s, its score's colour is %s"):format(title.left, Word(GradeOf(title.lc)),
+            s.right, Word(want)))
+    end
+    if want and GradeOf(s.rc) ~= want then
+        Fault(("the score %s is %s, its colour is %s"):format(s.right, Word(GradeOf(s.rc)), Word(want)))
     end
     local tip = Checks.READINESS_TIP or {}
     local keyOf, cats = {}, {}  -- a hover label back to its panel row's key; the categories' names

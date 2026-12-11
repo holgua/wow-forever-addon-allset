@@ -1277,7 +1277,12 @@ Step({ name = "Party panel",
         end
         Report(keyOff == nil, keyOff and ("Party panel: the key " .. keyOff .. " not on its first quest")
                or "Party panel: every quest section's key on its first quest")
-        -- every key and every cell in the middle of its row (the tall Talents row too); a quest section's key at its top
+        -- every key and every cell in the middle of its row (the tall Talents row too); a quest section's key at its top.
+        -- Words by their letters (the 12-unit grid, Holger's pick B, 11 Dec 2026): a text's box sits GRID.drop below the
+        -- row's middle, as the letters sit that much above the box's middle; a bar by its box
+        local G = f.grid
+        local ppu = f:GetEffectiveScale()                    -- screen pixels per unit (Places.ScreenRect's)
+        local lift = G.drop * ppu
         local rects, off, checked = {}, {}, 0
         for _, b in ipairs(f.bands) do rects[b] = b.frame:IsVisible() and Rect(b.frame) end
         local function Band(r)
@@ -1287,12 +1292,13 @@ Step({ name = "Party panel",
                 if b.key and br and mid >= br[2] and mid <= br[4] then return br, b end
             end
         end
-        local function Test(what, r)
+        local function Test(what, r, words)
             if not r then return end
             local br, b = Band(r)
             if not br then return end
             checked = checked + 1
-            local fault = Tests.CenterFault(r[2], r[4], br[2], br[4])
+            local up = words and lift or 0
+            local fault = Tests.CenterFault(r[2] + up, r[4] + up, br[2], br[4])
             if fault then off[#off + 1] = ("%s in %s: %s"):format(what, b.key, fault) end
         end
         for _, b in ipairs(f.bands) do
@@ -1300,7 +1306,7 @@ Step({ name = "Party panel",
                 local r = Rect(b.label)
                 if r then   -- the key is centred in its own row: its middle is the row's
                     checked = checked + 1
-                    local fault = Tests.CenterFault(r[2], r[4], rects[b][2], rects[b][4])
+                    local fault = Tests.CenterFault(r[2] + lift, r[4] + lift, rects[b][2], rects[b][4])
                     if fault then off[#off + 1] = ("the key %s: %s"):format(b.key, fault) end
                 end
             end
@@ -1309,14 +1315,16 @@ Step({ name = "Party panel",
             if col.guid and col.content then
                 for _, c in ipairs(col.drawnCells) do
                     if c.IsVisible and c:IsVisible() then
-                        local shown = c.bar and c.bar:IsShown() and c.bar or c.text
-                        Test(tostring(c.key), shown and shown.IsVisible and shown:IsVisible() and Rect(shown) or nil)
+                        local bar = c.bar and c.bar:IsShown()
+                        local shown = bar and c.bar or c.text
+                        Test(tostring(c.key), shown and shown.IsVisible and shown:IsVisible() and Rect(shown) or nil, not bar)
                     end
                 end
             end
         end
         Report(#off == 0, #off == 0 and ("Party panel: every key and cell centred on its row (%d checked)"):format(checked)
                or ("Party panel: off the middle of its row: " .. table.concat(off, "; ")))
+        Tests.PartyGrid(f, Report)
         -- the narrow cells (System, Talents, Food & Drinks, Potions, Durability & Fit) on one line each: the details
         -- panel's long words ("None before level 10") wrapped there and pushed rows down (Holger, 9 Dec 2026, pick A:
         -- short grey words, the full ones in the hover)
@@ -1579,6 +1587,73 @@ function Tests.PartyHeaderGround(f, report)
     report(over and f.title:IsVisible() and true or false,
            over and "Party panel: its title above the window's border art"
            or "Party panel: its title under the window's border art")
+end
+
+-- The party panel's grid on the real frames, in screen pixels (Holger's pick B, 11 Dec 2026, the 11 Dec design review's
+-- findings 2, 3, 7, 8 and todo T1): every band's top and height a whole number of 12-unit steps from System's top and
+-- every row's middle on the half step, so the steps between rows are equal (within 1 px); every cell inside its
+-- column's content box (0 to 160 units), its left edge (an icon's, before a bar) at 0, 55, 84 or 110; and the words'
+-- drop measured on the game's font: its box as much taller than its letters' size below as above, GRID.drop each side
+function Tests.PartyGrid(f, report)
+    local G, br = f.grid, f.body and Rect(f.body)
+    if not (G and br) then return end
+    local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+    local sys, off = nil, {}
+    for _, b in ipairs(f.bands) do
+        if b.id == "system" then sys = b.frame:IsVisible() and Rect(b.frame) end
+    end
+    if not sys then return end
+    local function OnBeat(px, step) return math.abs(px - math.floor(px / step + 0.5) * step) <= 1 end
+    local bands = 0
+    for _, b in ipairs(f.bands) do
+        local r = not b.head and (b.height or 0) > 0 and b.frame:IsVisible() and Rect(b.frame)
+        if r then
+            bands = bands + 1
+            local top, h = sys[4] - r[4], r[4] - r[2]
+            if not OnBeat(top, G.unit * s) then off[#off + 1] = ("%s's top %.1f units below System"):format(b.id, top / s) end
+            if not OnBeat(h, G.unit * s) then off[#off + 1] = ("%s %.1f units tall"):format(b.id, h / s) end
+            if b.key and not b.quests and not OnBeat(sys[4] - (r[2] + r[4]) / 2, G.unit / 2 * s) then
+                off[#off + 1] = ("%s's middle off the beat"):format(b.id)
+            end
+        end
+    end
+    report(#off == 0, #off == 0 and ("Party panel: %d rows on the 12-unit grid, their middles equal steps apart"):format(bands)
+           or ("Party panel: off the 12-unit grid: " .. table.concat(off, "; ")))
+    off = {}
+    local left, cells = { 0, 55, 84, 110 }, 0
+    local function In(what, o, icon, x0)
+        local r = o and o.IsVisible and o:IsVisible() and Rect(icon or o)
+        local rr = r and icon and Rect(o) or r
+        if not r then return end
+        cells = cells + 1
+        local l, e = (r[1] - x0) / s, (rr[3] - x0) / s
+        local on = false
+        for _, x in ipairs(left) do if math.abs(l - x) <= 1 / s then on = true end end
+        if not on then off[#off + 1] = ("%s starts at %.1f"):format(what, l) end
+        if e > G.box + 1 / s then off[#off + 1] = ("%s ends at %.1f"):format(what, e) end
+    end
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.content and col.drawX then
+            local x0 = br[1] + col.drawX * s
+            for _, c in ipairs(col.drawnCells) do In(tostring(c.key), c, c.icon, x0) end
+            for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
+                for _, q in ipairs(col.lines[sec]) do In("a quest line", q, nil, x0) end
+            end
+            In("the experience bar", col.hd.track, nil, x0)
+        end
+    end
+    report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' 160 units, on 0, 55, 84 or 110"):format(cells)
+           or ("Party panel: off the columns' grid: " .. table.concat(off, "; ")))
+    local m = Tests.gridMeasure or UIParent:CreateFontString(nil, "BACKGROUND", "GameFontHighlightSmall")
+    Tests.gridMeasure = m
+    m:Hide()
+    m:SetText("Ag")
+    local _, size = m:GetFont()
+    local box = m:GetStringHeight() or 0
+    local drop = size and (box - size) / 2
+    report(drop ~= nil and math.abs(drop - G.drop) <= 0.5,
+           ("Party panel: the words' drop %s the font (its box %.1f for %s-unit letters, %.1f each side; the grid's %d)")
+           :format(drop and math.abs(drop - G.drop) <= 0.5 and "fits" or "doesn't fit", box, tostring(size), drop or 0, G.drop))
 end
 
 -- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
