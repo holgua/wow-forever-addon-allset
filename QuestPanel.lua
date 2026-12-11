@@ -29,7 +29,7 @@ local SIDE = 10                     -- the window's edge to the sheet and the pl
 local SHEET_W = W - 2 * SIDE
 local IN = 12                       -- the sheet's edge to its text
 local TEXT_W = SHEET_W - 2 * IN
-local NAME_W, COUNT_W, BAR_H = 100, 58, 6   -- a player's line: the name (a first and a last name), the bar, the count
+local NAME_W, COUNT_W, BAR_H = 140, 50, 6   -- a player's line: the name (a first and a last name), the bar, the count
                                             -- ("Checking..." fits)
 local LINE_H = 13                   -- a player's line
 local GAP = 2                       -- the party panel's edge to this window
