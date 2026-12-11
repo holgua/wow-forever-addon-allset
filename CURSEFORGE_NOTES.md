@@ -1,7 +1,8 @@
-# AllSet 277-alpha
+# AllSet 278-alpha
 
 ## Every change since 229
 
+- **The readiness phrase's colour follows its score.** Green from "As ready as it gets" up, orange from "Kind of ready" to "Acceptably ready", red from "Ready-adjacent" down, in the header, its hover, the minimap button's tooltip and the badge's line. "Fix these" still names what makes a player not ready, in red.
 - **The party panel lines up.** Every column's values sit in one box, Bags from the column's edge and no bar past it, without the separator lines between values; every row is the same height (one step taller when a value wraps), and words sit level with the bars beside them.
 - **AllSet keeps going after an error.** A panel, the framerate sampler or a moving bar that hits an error no longer stops the others, and `/allset errors` shows what AllSet caught, for a bug report.
 - **The details panel stays open in a fight.** When the game hid the group's identities in an encounter, an open details panel closed itself; it now stays and shows what changed once the fight is over.
