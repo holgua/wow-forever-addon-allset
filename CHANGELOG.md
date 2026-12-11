@@ -1,5 +1,9 @@
 # AllSet
 
+## 285-alpha
+
+- **Quest panel: no old lines after clicking another quest.** The lines of the quest you looked at before no longer stay drawn over the new quest.
+
 ## 284-alpha
 
 - **A quest chain's steps are one line.** The party panel no longer lists the same quest twice when a chain's steps share a name, such as "Call of Fire".
