@@ -76,7 +76,9 @@ local DIM = 0.3                          -- "Highlight problems": what's fine at
 local MAX_COLUMNS = 5                    -- a party (raids are not supported)
 local HIGHLIGHT, FADE = 3, 1             -- a moved quest: lit for 3 s, then fading for 1 s
 local GOLD = { 1, 0.82, 0 }
-local QUEST_TEXT_DOWN = 1                -- a quest line's name sits this far below its cell's top, so the light and glow, exactly the cell, hold it in the middle and never reach a neighbour
+-- a quest line's name sits this far below its cell's top, so the light and glow (exactly the cell) hold it in the
+-- middle and never reach a neighbour
+local QUEST_TEXT_DOWN = 1
 local WHITE = { 1, 1, 1 }
 local STATE_GREY = { 0.62, 0.62, 0.62 }
 local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Others for a player with neither
