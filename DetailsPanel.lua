@@ -1562,7 +1562,7 @@ local function Tabs(open)
     return tabs, stamp
 end
 
--- The header's third line, under the location: the readiness phrase in its grade's colour (Holger's option A, 6 Dec
+-- The header's third line, under the location: the readiness phrase in its score's colour (Holger's option A, 6 Dec
 -- 2026; option D, leading the location, until then: "Ready enough, I suppose in Teldrassil" didn't read), "Properly
 -- ready"; nil without a phrase (Checking, no AllSet, Offline, no grades): no third line
 local function Phrase(guid)

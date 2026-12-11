@@ -648,6 +648,14 @@ faults = list(sw.agreeFaults.values())
 check(any("Readiness tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
       "party panel tooltips: a red cell the readiness tooltip leaves out is a fault %r" % faults)
 fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
+# and a phrase drawn in another colour than its score's (Holger's pick C, 11 Dec 2026): every phrase painted green
+w.clients[LEAD].execute("_G.SAVED_RP = PR.ReadinessPhrase; PR.ReadinessPhrase = function(g) local p = _G.SAVED_RP(g) "
+                        "if p then p.grade = 'good' end return p end")
+sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
+faults = list(sw.agreeFaults.values())
+w.clients[LEAD].execute("PR.ReadinessPhrase = _G.SAVED_RP")
+check(any("Readiness tooltip: the phrase" in t and "its score's colour is" in t for t in faults),
+      "party panel tooltips: a phrase not in its score's colour is a fault %r" % faults[:3])
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The header on the window's bright ground, the rows on the darker inset (Holger, 9 Dec 2026: the inset began at the
