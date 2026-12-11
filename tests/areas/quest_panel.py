@@ -189,6 +189,10 @@ end_w = round(line.barW * 11 / 15, 2)
 check(widths[-1] == end_w and any(round(line.barW * 5 / 15, 2) < x < end_w for x in widths)
       and widths == sorted(widths), "motion: Borin's bar glides from 5/15 to 11/15 and lands %r" % widths)
 
+# Holger, 11 Dec 2026: the bars sit right so a first and last name stay on one line, the count column holds 999/999
+check(line.text.w >= 130 and line.count.w >= 48 and line.barW >= 80,
+      "a player's line: name %r, count %r wide, bar %r long" % (line.text.w, line.count.w, line.barW))
+
 # Messages: about 24 a minute or fewer while it is open, a kill every 10 s
 start, t0 = len(w.sent), w.now
 for i in range(6):
