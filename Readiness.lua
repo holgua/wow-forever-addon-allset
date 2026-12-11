@@ -9,8 +9,10 @@
 -- 100 and every check that isn't green multiplies it down by its weight, a red one by 1 - weight/35 (15: 0.57, 10:
 -- 0.71, 5: 0.86), an orange one by 1 - weight/140 (15: 0.89, 10: 0.93, 5: 0.96). How many checks a class has changes
 -- nothing, and a few red checks spread players over the whole scale. Rounded, never 100 while anything isn't green or
--- is unknown, never 0 while something is kept. No hold: the phrase comes from the score alone, its colour from the
--- checks alone (PR.ReadinessPhrase's grade: red while one is red, the badge's Not ready; orange while one is orange; green).
+-- is unknown, never 0 while something is kept. No hold: the phrase and its colour come from the score alone (Holger's
+-- pick C, 11 Dec 2026, reversing 7 Dec's "the colour comes from the checks": PR.READINESS_GRADES, green from 80, orange
+-- from 50, red below), so a Not ready player can read orange or green; red means not ready still holds for the checks,
+-- the panel's rows and the badge's rule, not for the phrase. Mock-up: https://claude.ai/artifact/LjMNYRzKyd3M6WFWZvss1B
 -- No score (nil) for a player the badge shows as Checking, No AllSet or Offline (never yourself), and without grades
 -- (the UI works with no rules: the layer rule, CLAUDE.md). Reads only the cache (through the rules' own helpers) and
 -- the grades; decides no colour (the display turns the grade into one).
@@ -33,6 +35,15 @@ PR.READINESS_PHRASES = {
     { min = 20, text = "Ready if you squint" },
     { min = 10, text = "Ready to disappoint" },
     { min = 0, text = "Technically present" },
+}
+
+-- The phrase's colour, by thirds of the list above (Holger's pick C, 11 Dec 2026): the one place the edges sit, each
+-- the lowest score of its grade, best first. Green: Born ready to As ready as it gets; orange: Acceptably ready to Kind
+-- of ready; red: Ready-adjacent and down.
+PR.READINESS_GRADES = {
+    { min = 80, grade = "good" },
+    { min = 50, grade = "warn" },
+    { min = 0, grade = "bad" },
 }
 
 -- The checks and their weights are Checks.lua's (PR.CHECKS, the one place that judges, Holger, 7 Dec 2026): a check
@@ -81,12 +92,19 @@ function PR.ReadinessPhraseFor(n)
     return list[#list]
 end
 
+-- The phrase's grade for a score: "good", "warn" or "bad" (PR.READINESS_GRADES)
+function PR.ReadinessGradeFor(n)
+    local list = PR.READINESS_GRADES
+    for _, g in ipairs(list) do if n >= g.min then return g.grade end end
+    return list[#list].grade
+end
+
 -- This player's phrase and its colour, { text, grade }, or nil without a score; one table, filled again on each call
 local phrase = {}
 function PR.ReadinessPhrase(guid)
     local n = Run(guid)
     if not n then return nil end
-    phrase.text, phrase.grade = PR.ReadinessPhraseFor(n).text, worst or "good"
+    phrase.text, phrase.grade = PR.ReadinessPhraseFor(n).text, PR.ReadinessGradeFor(n)
     return phrase
 end
 
