@@ -52,6 +52,8 @@ local groups = {
     Windows = Group({ "ShowOwnDetailsPanel", "ShowDetailsPanel", "HideDetailsPanel", "RefreshDetailsPanel",
                       "detailsPanel", "ToggleBagWindow", "bagWindow", "ToggleTalentWindow", "talentWindow",
                       "ShowPartyPanel", "HidePartyPanel", "TogglePartyPanel", "RefreshPartyPanel", "partyPanel",
+                      "ToggleQuestPanel", "QuestPanelShows", "QuestPanelModel", "RefreshQuestPanel", "questPanel",
+                      "PartyPanelPlayers",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
                       "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
                       "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt", "BAR_H" }),

@@ -256,7 +256,7 @@ function DUMP(root)
             Node(o, { t = "frame", level = fr.level, template = rawget(o, "template") or nil, checked = rawget(o, "checked"),
                       backdrop = rawget(o, "backdrop") and true or nil, bg = rawget(o, "backdropColor"),
                       border = rawget(o, "backdropBorder"), edge = rawget(o, "backdrop") and rawget(o, "backdrop").edgeSize,
-                      modelUnit = rawget(o, "modelUnit"),
+                      modelUnit = rawget(o, "modelUnit"), disabled = rawget(o, "disabled") or nil,
                       bgFile = rawget(o, "backdrop") and rawget(o, "backdrop").bgFile or nil,
                       edgeFile = rawget(o, "backdrop") and rawget(o, "backdrop").edgeFile or nil })
             -- an edit box's text (the self test's results window), as many lines as its scroll frame shows

@@ -68,6 +68,9 @@
   "party-panel-pointed": {
     "skip": "another state of the party panel, whose card comes with the next deploy"
   },
+  "party-panel-quest-lit": {
+    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
+  },
   "party-talent-window": {
     "card": "images/04-talents.png"
   },
@@ -76,6 +79,15 @@
   },
   "pawn-details-own": {
     "skip": "Pawn's arrows, inside the panel the Why card shows"
+  },
+  "quest-panel-checking": {
+    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
+  },
+  "quest-panel-other": {
+    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
+  },
+  "quest-panel-own": {
+    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
   },
   "raid-details-own": {
     "skip": "another state of a screen a card shows"

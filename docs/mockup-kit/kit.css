@@ -219,3 +219,28 @@
 .wow-iconbtn.on { color: var(--wow-gold); }
 .wow-iconbtn:hover { filter: brightness(1.35); }
 .wow-iconbtn svg { width: 80%; height: 80%; }
+
+/* ---- The quest panel (QuestPanel.lua, 11 Dec 2026): the parchment sheet, a player's quest bar, the dark Rewards plate
+   and its boxes, the game's red buttons. Colours as QuestPanel.lua sets them (QuestBG's parchment stands in flat). ---- */
+.wow-quest-sheet { position: relative; background: #e8d6b0; border: calc(var(--u) * 1) solid #7a5935; padding: calc(var(--u) * 10) calc(var(--u) * 12) calc(var(--u) * 14);
+  color: #291a0a; text-shadow: none; }
+.wow-quest-sheet .q-title { font-size: calc(var(--u) * 16 * var(--wow-font-scale)); color: #1a0d00; }
+.wow-quest-sheet .q-soft { color: #4a3b29; font-size: calc(var(--u) * 10 * var(--wow-font-scale)); }
+.wow-quest-sheet .q-from { color: #6e5a3d; font-size: calc(var(--u) * 10 * var(--wow-font-scale)); }
+/* a player's line under an objective: name (100), bar (6 tall), count right; .done dims it (0.55) */
+.wow-quest-player { display: grid; grid-template-columns: calc(var(--u) * 100) 1fr calc(var(--u) * 58); align-items: center; min-height: calc(var(--u) * 13);
+  font-size: calc(var(--u) * 10 * var(--wow-font-scale)); color: #4a3b29; }
+.wow-quest-player.done { opacity: .55; }
+.wow-quest-player .q-count { text-align: right; }
+.wow-quest-bar { position: relative; height: calc(var(--u) * 6); background: rgba(61, 41, 15, .18); }
+.wow-quest-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #7a5929; transition: width .4s ease-in-out; }
+.wow-quest-plate { position: relative; background: #261a0f; border: calc(var(--u) * 1) solid #5c4530; padding: 0 calc(var(--u) * 6) calc(var(--u) * 6);
+  color: #d9d1bf; font-size: calc(var(--u) * 10 * var(--wow-font-scale)); }
+.wow-quest-plate .q-band { margin: 0 calc(var(--u) * -6) calc(var(--u) * 6); height: calc(var(--u) * 24); background: #3b2919; text-align: center;
+  font-size: calc(var(--u) * 16 * var(--wow-font-scale)); line-height: calc(var(--u) * 24); color: #f0e3c4; }
+.wow-quest-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 4); margin: calc(var(--u) * 3) 0 calc(var(--u) * 6); }
+.wow-quest-box { display: flex; align-items: center; gap: calc(var(--u) * 7); height: calc(var(--u) * 26); background: rgba(0, 0, 0, .45); }
+.wow-quest-box > b { width: calc(var(--u) * 26); height: calc(var(--u) * 26); flex: none; border: calc(var(--u) * 1) solid currentColor; background: #333; }
+.wow-redbutton { height: calc(var(--u) * 22); border-radius: calc(var(--u) * 3); background: linear-gradient(#9a1a10, #6e0f08); border: calc(var(--u) * 1) solid #c8a040;
+  color: var(--wow-gold); font-family: var(--wow-font); font-size: calc(var(--u) * 12 * var(--wow-font-scale)); cursor: pointer; }
+.wow-redbutton:disabled { background: #46423e; border-color: #787064; color: #808080; cursor: default; }

@@ -117,6 +117,10 @@ class Canvas:
                 d.line([b[0] + 3 * S, b[1] + 3 * S, b[2] - 3 * S, b[3] - 3 * S], fill=WHITE, width=S)
                 d.line([b[0] + 3 * S, b[3] - 3 * S, b[2] - 3 * S, b[1] + 3 * S], fill=WHITE, width=S)
             self.layer(x, a)
+        elif tpl == "UIPanelButtonTemplate":          # the game's red button with a gold rim (grey when off)
+            on = not n.get("disabled")
+            self.layer(lambda d: d.rounded_rectangle(b, 3 * S, fill=(128, 18, 12) if on else (70, 66, 62),
+                                                     outline=(200, 160, 60) if on else (120, 112, 100), width=S), a)
         elif n["name"].endswith(".ScrollBar"):          # the game's scroll bar (UIPanelScrollFrameTemplate): its track
             self.layer(lambda d: d.rectangle(b, fill=(20, 18, 16, 230), outline=(70, 60, 45), width=S // 2 or 1), a)
         elif n["name"].endswith((".ScrollUpButton", ".ScrollDownButton")):     # its buttons: a gold arrow

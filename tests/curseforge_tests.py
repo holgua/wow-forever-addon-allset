@@ -261,6 +261,13 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "with the same rows as the details panel. Point at a player's header for everything it doesn't show: their score "
     "and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and "
     "rested, and their mail. What's fine")
+# The quest panel (11 Dec 2026)
+_same["descriptionHtml"] = _same["descriptionHtml"].replace(
+    "Point at a quest to light it in every column and see where each player stands with it.",
+    "Point at a quest to light it in every column and see where each player stands with it. Click a quest to read it "
+    "beside the panel: its objectives with every player's progress, who turned it in, isn't on it or is offline, the "
+    "description and the rewards, in the words of a player's game in your language where one has it; for your own "
+    "quests, Abandon, Share and Track are right there.")
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

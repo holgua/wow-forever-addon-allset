@@ -40,7 +40,7 @@ check(wire(ans3["Borin Stonehand"])[1]["id"] == w3a.guid("Borin Stonehand")[-8:]
 check(set(fps_of(ans3["Borin Stonehand"])) == {"addons", "unspentTalentPoints", "space", "equipment", "durability", "food", "maxima",
                                             "bagList", "bagContents", "foodList", "pawn", "trainer", "spells", "weaponSkills",
                                             "talents", "quests", "questList", "questsDone", "framerate", "network",
-                                            "experience", "hearthstone", "mail"},
+                                            "experience", "hearthstone", "mail", "language"},
       "protocol 3: a warrior's answer has every item but the hunter's and the reagent classes' %r" % fps_of(ans3["Borin Stonehand"]))
 check(w3a.look(LEAD, "Borin Stonehand") == "installed" and mismatches(w3a, LEAD) == [],
       "protocol 3: the leader holds every row after the check")

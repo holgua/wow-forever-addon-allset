@@ -22,6 +22,8 @@ builders do it). A new piece a mock-up needs goes into the kit in the same threa
 Sizes are game units, the numbers AllSet's Lua uses (`KEY_W` 110, `VALUE_W` 136, `PR.BAR_H` 14): a mock-up can copy
 them from the code. `--u` is one unit in CSS pixels (1 by default, game units; 1.86 is the size on Holger's screenshots).
 
+The quest panel's pieces (11 Dec 2026): `.wow-quest-sheet` (the parchment, with `.q-title`, `.q-soft`, `.q-from`), `.wow-quest-player` (name, `.wow-quest-bar` with an `<i>` fill, `.q-count`; `.done` dims it), `.wow-quest-plate` (the dark Rewards plate, its `.q-band` header, `.wow-quest-boxes` of `.wow-quest-box`, the icon a `<b>` in the item's quality colour) and `.wow-redbutton` (the game's button, `disabled` greyed out).
+
 ## What it doesn't do
 
 - **No game art, no game font.** The game's textures may not be extracted from its files and changed, and Friz

@@ -141,6 +141,9 @@ PR.ROW_MOTION = {
     ["Buff food"] = "bar", Drinks = "bar", ["Healing potions"] = "bar", ["Mana potions"] = "bar", ["Pet food"] = "bar",
     Ammo = "bar", ["Soul Shard"] = "bar", Ankh = "bar", ["Rebirth seeds"] = "bar",
     ["Quest log"] = "bar", Durability = "bar", Fit = "bar",
+    -- the quest panel's (QuestPanel.lua, PR.QUEST_PANEL_ROWS)
+    ["Quest page"] = "snap", ["Quest objective"] = "text", ["Quest progress"] = "bar", ["Quest states"] = "text",
+    ["Quest rewards"] = "text",
 }
 -- A row's kind of motion (nil: none said, which the guard test fails); tip: the row's tooltip (a special bag's names
 -- its bag type)

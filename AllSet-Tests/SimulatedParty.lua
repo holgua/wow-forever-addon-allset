@@ -3,7 +3,8 @@
 -- from the party the Python tests build on the fake client; never edit by hand (python scripts/simulated_party.py
 -- writes it again, and a test fails when it differs from what the tests build now). players: the four as the game
 -- shows them (map "same": your own zone), with the rows their own AllSet read (Items.lua's order; {t:...} and
--- {t36:...} are realm times, offsets from the moment a row goes in); changes: ten minutes of them living, a cycle.
+-- {t36:...} are realm times, offsets from the moment a row goes in) and the pages of their quests by quest ID (sent
+-- when a quest panel's W names them); changes: ten minutes of them living, a cycle.
 local _, ns = ...
 local Tests = ns.Tests
 
@@ -30,6 +31,15 @@ Tests.SIMULATED_PARTY = {
             manaMax = 0,
             map = "same",
             allset = true,
+            pages = {
+                [9] = "9^Finish The Killing Fields.^The Killing Fields, as the quest giver tells it.^^^^300^0",
+                [88] = "88^Kill Princess and bring her collar to Ma Stonefield.^That pig has eaten our crops for the last time!^1.Princess slain^^^500^0",
+                [103] = "103^Finish Keeper of the Flame.^Keeper of the Flame, as the quest giver tells it.^^^^300^0",
+                [116] = "116^Finish Dry Times.^Dry Times, as the quest giver tells it.^^^^300^0",
+                [135] = "135^Kill 15 Defias Trappers and 15 Defias Smugglers, then return to Gryan Stoutmantle.^The Defias Brotherhood has moved into the farmsteads of Westfall. Thin out their numbers and report back to me.^15.Defias Trapper slain*15.Defias Smuggler slain^2000.1*2001.1^^1450^1200",
+                [153] = "153^Bring 15 Red Leather Bandanas to Scout Riell at the Sentinel Hill tower.^The Defias wear red bandanas as a mark of their brotherhood. Take them.^15.Red Leather Bandana^^3000.1^780^50",
+                [386] = "386^Finish Quest 386.^Quest 386, as the quest giver tells it.^^^^300^0",
+            },
             rows = {
                 { "addons", "AllSet:L,Pawn:L=2.9.2,Questie:L=9.5.1,Ace3:L!,Details:L:Details! Damage Meter" },
                 { "unspentTalentPoints", "0" },
@@ -49,6 +59,8 @@ Tests.SIMULATED_PARTY = {
                 { "quests", "1-7-35" },
                 { "questList", "o135.18@1436,o153.18@1436,o103.19@1436,r9.14@1436,o116.16@1436,o88.12@1429,o386.25@1453,t132.17.{t:-1052},t65.17.{t:-1402},t12.16.{t:-2482}" },
                 { "questsDone", "" },
+                { "language", "enUS" },
+                { "questCounts", "135:9/15.15/15,153:6/15,103:,9:,116:,88:0/1,386:" },
                 { "framerate", "1o_1o_1o_f" },
                 { "network", "19_19_19_f" },
                 { "experience", "1552t1o" },
@@ -76,6 +88,16 @@ Tests.SIMULATED_PARTY = {
             manaMax = 1000,
             map = 1453,
             allset = true,
+            pages = {
+                [47] = "47^Schließt „Quest 47“ ab.^Quest 47, wie der Questgeber es erzählt.^^^^300^0",
+                [60] = "60^Bringt 8 Kerzen der Kobolde zu William Pestle in Goldhain.^Die Kobolde in der Mine tragen Kerzen auf dem Kopf. Bringt mir welche.^8.Kerze der Kobolde^^^420^75",
+                [83] = "83^Schließt „Quest 83“ ab.^Quest 83, wie der Questgeber es erzählt.^^^^300^0",
+                [88] = "88^Tötet Prinzessin und bringt ihr Halsband zu Ma Steinfeld.^Dieses Schwein hat zum letzten Mal unsere Ernte gefressen!^1.Prinzessin getötet^^^500^0",
+                [106] = "106^Schließt „Quest 106“ ab.^Quest 106, wie der Questgeber es erzählt.^^^^300^0",
+                [111] = "111^Schließt „Quest 111“ ab.^Quest 111, wie der Questgeber es erzählt.^^^^300^0",
+                [5545] = "5545^Schließt „Quest 5545“ ab.^Quest 5545, wie der Questgeber es erzählt.^^^^300^0",
+                [5921] = "5921^Sprecht mit Loganaar auf der Mondlichtung.^Euer Weg als Druide führt Euch zur Mondlichtung.^1.Mit Loganaar sprechen^^^650^0",
+            },
             rows = {
                 { "addons", "AllSet:L,Pawn:O=2.9.2,Details:L:Details! Damage Meter,Bagnon:L=10.2.4" },
                 { "unspentTalentPoints", "2" },
@@ -96,6 +118,8 @@ Tests.SIMULATED_PARTY = {
                 { "quests", "3-8-35" },
                 { "questList", "r88.12@1429,r60.11@1429,o47.7@1429,r106.10@1429,o111.10@1429,o5545.7@1429,o83.9@1429,o5921.16:c11,t176.10.{t:-3382}" },
                 { "questsDone", "" },
+                { "language", "deDE" },
+                { "questCounts", "88:1/1,60:8/8,47:,106:,111:,5545:,83:,5921:0/1" },
                 { "framerate", "b_b_b_f" },
                 { "network", "eg_eg_eg_f" },
                 { "experience", "14x1l00" },
@@ -123,6 +147,11 @@ Tests.SIMULATED_PARTY = {
             manaMax = 1000,
             map = "same",
             allset = true,
+            pages = {
+                [135] = "135^Kill 15 Defias Trappers and 15 Defias Smugglers, then return to Gryan Stoutmantle.^The Defias Brotherhood has moved into the farmsteads of Westfall. Thin out their numbers and report back to me.^15.Defias Trapper slain*15.Defias Smuggler slain^2000.1*2001.1^^1450^1200",
+                [142] = "142^Finish Quest 142.^Quest 142, as the quest giver tells it.^10.Defias Pathstalker slain^^^300^0",
+                [4182] = "4182^Finish Quest 4182.^Quest 4182, as the quest giver tells it.^^^^300^0",
+            },
             rows = {
                 { "addons", "AllSet:L,Pawn:L=2.9.2,Questie:L=9.5.1,Ace3:L!,Details:L:Details! Damage Meter,WeakAuras:L=5.12.0,Auctionator:O=10.2.5" },
                 { "unspentTalentPoints", "0" },
@@ -144,6 +173,8 @@ Tests.SIMULATED_PARTY = {
                 { "quests", "1-3-35" },
                 { "questList", "o135.18@1436,o142.20@1436,r4182.59@1428,t132.17.{t:-1072},t65.17.{t:-1412}" },
                 { "questsDone", "9,47,60,83,88,103,106,111,116,153,386,5545" },
+                { "language", "enUS" },
+                { "questCounts", "135:15/15.11/15,142:4/10,4182:" },
                 { "framerate", "14_14_14_f" },
                 { "network", "4g_4g_4g_f" },
                 { "experience", "M" },
@@ -194,12 +225,14 @@ Tests.SIMULATED_PARTY = {
         { at = 150, who = 3, row = "space", value = "15/62,11.2:6/18" },
         { at = 150, who = 3, row = "bagList", value = "0:0:2/16,1:14046:5/16,2:14046:4/16,3:4245:4/14,4:18714:6/18:11.2" },
         { at = 150, who = 3, row = "bagContents", value = "0:0:16=12218x6,8952x12,8957x10,8766x7,13446x2,13444x4,12587,2589x20,4306x14,2592x20,2589x9,4306x6,2592x11,4306x6/1:14046:16=4306x14,2592x20,2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20,2589x9,4306x6/2:14046:16=2592x20,2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20,2589x9,4306x6,2592x11,2672x5/3:4245:14=2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20,2589x9,4306x6,2592x11/4:18714:18:11.2=11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200" },
+        { at = 170, who = 1, row = "questCounts", value = "135:10/15.15/15,153:6/15,103:,9:,116:,88:0/1,386:" },
         { at = 200, who = 1, row = "food", value = "0_b:15:20,f:15:19,h:12:5:320" },
         { at = 200, who = 1, row = "bagContents", value = "0:0:16=3220x20,4542x19,929x5,4537x6,2589x20,4306x14,2592x20,2589x9,4306x6/1:4245:14=2592x8,4306x14,2592x20,2589x9,4306x6,2592x11,2672x5,2589x20,2592x3/2:4245:14=2592x20,2589x9,4306x6,2592x11,2672x5,2589x20/3:4500:16=2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20" },
         { at = 200, who = 1, row = "foodList", value = "3220:20:b:15,4542:19:f:15,929:5:h:12:320" },
         { at = 230, who = 1, row = "food", value = "0_b:15:20,f:15:19,h:12:4:320" },
         { at = 230, who = 1, row = "bagContents", value = "0:0:16=3220x20,4542x19,929x4,4537x6,2589x20,4306x14,2592x20,2589x9,4306x6/1:4245:14=2592x8,4306x14,2592x20,2589x9,4306x6,2592x11,2672x5,2589x20,2592x3/2:4245:14=2592x20,2589x9,4306x6,2592x11,2672x5,2589x20/3:4500:16=2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20" },
         { at = 230, who = 1, row = "foodList", value = "3220:20:b:15,4542:19:f:15,929:4:h:12:320" },
+        { at = 250, who = 3, row = "questCounts", value = "135:15/15.12/15,142:4/10,4182:" },
         { at = 260, who = 3, row = "reagents", value = "1_960" },
         { at = 300, who = 1, row = "space", value = "28/60" },
         { at = 300, who = 1, row = "bagList", value = "0:0:6/16,1:4245:5/14,2:4245:8/14,3:4500:9/16" },
@@ -219,5 +252,7 @@ Tests.SIMULATED_PARTY = {
         { at = 555, who = 3, row = "reagents", value = "1_1200" },
         { at = 555, who = 3, row = "bagList", value = "0:0:3/16,1:14046:5/16,2:14046:4/16,3:4245:4/14,4:18714:6/18:11.2" },
         { at = 555, who = 3, row = "bagContents", value = "0:0:16=12218x6,8952x12,8957x10,8766x7,13446x2,13444x4,12587,2589x20,4306x14,2592x20,2589x9,4306x6,2592x11/1:14046:16=4306x14,2592x20,2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20,2589x9,4306x6/2:14046:16=2592x20,2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20,2589x9,4306x6,2592x11,2672x5/3:4245:14=2589x9,4306x6,2592x11,2672x5,2589x20,4306x14,2592x20,2589x9,4306x6,2592x11/4:18714:18:11.2=11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200,11285x200" },
+        { at = 560, who = 1, row = "questCounts", value = "135:9/15.15/15,153:6/15,103:,9:,116:,88:0/1,386:" },
+        { at = 560, who = 3, row = "questCounts", value = "135:15/15.11/15,142:4/10,4182:" },
     },
 }

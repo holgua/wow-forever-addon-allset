@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: See who in your party is dungeon-ready: hover each group frame's badge (green: AllSet). Red means not ready: add-ons, talents, Durability, Fit, food, potions, bags. Minimap button: each player's gear, bags, quests, experience, Hearthstone, mail; right-click: the party. Everyone needs AllSet.
+## Notes: See who in your party is dungeon-ready on each group frame's badge (green: AllSet). Red means not ready: add-ons, talents, Durability, Fit, food, potions, bags. Minimap button: each player's gear, bags, quests, experience, Hearthstone, mail; right-click: the party, its quests. Everyone needs AllSet.
 ## Author: AllSet contributors
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
@@ -59,4 +59,5 @@ DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
 PartyPanel.lua
+QuestPanel.lua
 Interface.lua

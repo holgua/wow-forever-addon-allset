@@ -1419,6 +1419,121 @@ Step({ name = "Party panel quest pointed",
         Windows.HidePartyPanel()
     end })
 
+-- The quest panel (11 Dec 2026, refine/quest-panel/task.md): a click on a quest line opens it beside the party panel
+-- (2 apart, top edges level, or left of it), the quest lit in every column; your own quest at once with its buttons
+-- on; another player's quest "Checking..." and then that player's page, "Text from X's game", the buttons greyed
+-- out; a click on the same line closes it
+-- A quest line in your column (own), or in another player's for a quest not in your log
+local function QuestLineOf(f, own)
+    local mine, first = {}, nil
+    for _, col in ipairs(f.columns) do
+        for _, sec in ipairs(col.guid == Session.myGUID and { "ready", "open" } or {}) do
+            for _, q in ipairs(col.lines[sec] or {}) do
+                if q:IsVisible() and q.quest then mine[q.quest], first = true, first or q end
+            end
+        end
+    end
+    if own then return first end
+    for _, col in ipairs(f.columns) do
+        for _, sec in ipairs(col.guid and col.guid ~= Session.myGUID and { "ready", "open" } or {}) do
+            for _, q in ipairs(col.lines[sec] or {}) do
+                if q:IsVisible() and q.quest and not mine[q.quest] then return q end
+            end
+        end
+    end
+end
+local function QuestPanelPlaced(qp, pp)
+    local a, b = Rect(qp), Rect(pp)
+    if not (a and b) then return "not on screen" end
+    -- { left, bottom, right, top } in screen pixels; 2 units apart at the panel's scale
+    local gap = 2 * (qp:GetEffectiveScale() or 1)
+    local right, left = math.abs(a[1] - b[3] - gap) <= 1, math.abs(b[1] - a[3] - gap) <= 1
+    local screen = UIParent:GetWidth() * UIParent:GetEffectiveScale()
+    if not (right or left) and screen - b[3] - gap < a[3] - a[1] and b[1] - gap < a[3] - a[1] then
+        return nil, "no room beside the party panel, on screen over its edge"
+    end
+    if not (right or left) then return ("%.0f from the party panel, not 2"):format(a[1] - b[3]) end
+    if math.abs(a[4] - b[4]) > 1 then return ("top edge %.0f off the party panel's"):format(a[4] - b[4]) end
+end
+local function QuestLit(f, id)
+    local unlit = 0
+    for _, col in ipairs(f.columns) do
+        for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
+            for _, l in ipairs(col.guid and col.lines[sec] or {}) do
+                if l.quest == id and l:IsVisible() and not l.selLight:IsShown() then unlit = unlit + 1 end
+            end
+        end
+    end
+    return unlit
+end
+local function QuestButtons(qp, on)
+    return qp.abandon:IsEnabled() == on and qp.track:IsEnabled() == on and (on or not qp.share:IsEnabled())
+end
+Step({ name = "Quest panel",
+    prepare = function()
+        Windows.HideDetailsPanel()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+    end,
+    ready = function() return Visible(Windows.partyPanel) end,
+    timeout = function() Report(false, "Quest panel: the party panel didn't open") end,
+    check = function()
+        local pp, qp = Windows.partyPanel, Windows.questPanel
+        local q, other = QuestLineOf(pp, true), QuestLineOf(pp, false)
+        run.questMet, run.questOtherMet = q ~= nil, other ~= nil
+        if not (q or other) then return end           -- the screens list says it: "needs a quest in your log"
+        -- each screenshot its own step: the window stays as it is until the game has taken it
+        if q then
+            Queue({ name = "Quest panel, your quest",
+                prepare = function() q:GetScript("OnMouseUp")(q, "LeftButton") end,
+                ready = function() return Windows.QuestPanelShows() == q.quest and Windows.MotionIdle() end,
+                timeout = function() Report(false, "Quest panel: a click on your quest didn't open it") end,
+                check = function()
+                    local fault, note = QuestPanelPlaced(qp, pp)
+                    Report(not fault, ("Quest panel: %s"):format(fault or note or "beside the party panel"))
+                    local unlit = QuestLit(pp, q.quest)
+                    Report(unlit == 0, unlit == 0 and "Quest panel: the quest lit in every column"
+                           or ("Quest panel: %d of its lines not lit"):format(unlit))
+                    local m = Windows.QuestPanelModel(q.quest, Windows.PartyPanelPlayers())
+                    Report(m.page ~= nil and m.from == nil, "Quest panel: your quest from your own game, at once")
+                    Report(QuestButtons(qp, true), "Quest panel: Abandon and Track on for your quest")
+                    CheckFrame("Quest panel", qp)
+                    Screen("Quest panel, your quest", qp, { pp })
+                    MouseShots("Quest panel", { qp }, qp, "own")
+                end })
+        end
+        if other then
+            Queue({ name = "Quest panel, another's quest", limit = 10,
+                prepare = function() other:GetScript("OnMouseUp")(other, "LeftButton") end,
+                ready = function()
+                    local mo = Windows.QuestPanelModel(other.quest, Windows.PartyPanelPlayers())
+                    return Windows.QuestPanelShows() == other.quest and mo.page ~= nil and Windows.MotionIdle()
+                end,
+                timeout = function()
+                    local mo = Windows.QuestPanelModel(other.quest, Windows.PartyPanelPlayers())
+                    Report(false, ("Quest panel: no page of quest %d in 10 s (%s)"):format(other.quest, tostring(mo.status)))
+                end,
+                check = function()
+                    local mo = Windows.QuestPanelModel(other.quest, Windows.PartyPanelPlayers())
+                    Report(mo.from ~= nil, mo.from and ("Quest panel: text from %s's game"):format(mo.from)
+                           or "Quest panel: another player's page says nobody's game")
+                    Report(QuestButtons(qp, false), "Quest panel: the buttons greyed out on another's quest")
+                    CheckFrame("Quest panel, another's quest", qp)
+                    Screen("Quest panel, another's quest", qp, { pp })
+                    MouseShots("Quest panel", { qp }, qp, "party")
+                end })
+        end
+        local last = other or q
+        Queue({ name = "Quest panel closed",
+            prepare = function() last:GetScript("OnMouseUp")(last, "LeftButton") end,
+            check = function()
+                Report(not Windows.QuestPanelShows(), "Quest panel: a click on the same line closes it")
+            end })
+    end,
+    after = function()
+        if Windows.QuestPanelShows() then Windows.questPanel:Hide() end
+        Windows.HidePartyPanel()
+    end })
+
 -- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the funnel's tooltip says the menu's count;
 -- a click opens the menu; each filter ticked and unticked, the menu's count and lines against the quests the columns
 -- leave out; the vertical alignment on the game's fonts (the quest keys on their first lines, the lines in the middle of
@@ -2234,6 +2349,8 @@ local function NeedsMet(needs)
     if needs == "character" then return run.characterOpen and true or false end
     if needs == "mail" then return run.mailMet and true or false end
     if needs == "worn" then return run.wornMet and true or false end
+    if needs == "quest" then return run.questMet and true or false end
+    if needs == "questOther" then return run.questOtherMet and true or false end
     return true
 end
 local function ScreenLines()

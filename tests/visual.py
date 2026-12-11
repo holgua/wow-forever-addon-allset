@@ -136,6 +136,27 @@ def run(ns):
     p[0]["quests"] = [(135, 18, False), (153, 18, True), (103, 19, False), (151, 15, False), (9, 14, False),
                       (147, 21, False), (116, 16, False), (176, 24, False), (38, 13, False), (36, 12, False),
                       (22, 12, False)]
+    # The quest panel (Holger, 11 Dec 2026): each player's objectives and the pages of their quests; Cira's game is German,
+    # Borin's English (Arin's language: his page is the one asked for a quest both have)
+    p[0]["quest_objs"] = {135: [("Defias Pillager slain", 3, 10), ("Defias Looter slain", 6, 6)], 153: [("Red Leather Bandana", 15, 15)]}
+    p[0]["quest_pages"] = {135: dict(summary="Kill 10 Defias Pillagers and 6 Defias Looters, then return to Gryan Stoutmantle.",
+                                     text="The Defias Brotherhood has moved into the hills. Thin their ranks before they reach "
+                                          "the farms.",
+                                     choices=[(2000, 1), (2001, 1)], rewards=[], xp=1450, money=1250),
+                           153: dict(summary="Bring 15 Red Leather Bandanas to Scout Riell.", text="The Defias wear them.",
+                                     choices=[], rewards=[(3000, 1)], xp=780, money=50)}
+    p[0]["quest_tracked"] = [135]
+    p[1]["quest_objs"] = {135: [("Defias Pillager slain", 7, 10), ("Defias Looter slain", 2, 6)]}
+    p[2]["quest_objs"] = {135: [("Getöteter Defiasplünderer", 10, 10), ("Getöteter Defiasräuber", 6, 6)],
+                          214: [("Rotes Lederkopftuch", 15, 15), ("Getöteter Defiasbandit", 5, 5)],
+                          102: [("Patrouille gelaufen", 1, 0)]}
+    p[2]["quest_pages"] = {214: dict(summary="Bringt 15 rote Lederkopftücher zu Späher Riell.",
+                                     text="Die Defias tragen rote Kopftücher. Nehmt sie ihnen ab.",
+                                     choices=[(2002, 1)], rewards=[], xp=900, money=200),
+                           102: dict(summary="Lauft die Patrouille ab und meldet Euch dann bei Hauptmann Danuvin.",
+                                     text="Die Straßen von Westfalle sind nicht mehr sicher. Zeigt den Defias, dass die "
+                                          "Volkswehr wacht.", choices=[], rewards=[], xp=600, money=0)}
+    p[2]["locale"] = "deDE"
     # Framerate and network (Holger, 7 Dec 2026): Borin's framerate drops in a fight and his latency spikes once, Cira's
     # machine is slow and far away; yours is the fake client's steady 60 fps and 80 ms. One value per read: a framerate
     # each second, a latency each 30 s.
@@ -671,6 +692,66 @@ def run(ns):
             "line too), the name in the middle of its light", dump(w, LEAD, pp))
         qline.sc.OnLeave(qline)
         land(w, LEAD)
+    # The quest panel (Holger, 11 Dec 2026, refine/quest-panel): a click on a quest line opens it beside the party panel
+    def quest_line(qid):
+        for col_ in pp.columns.values():
+            for sec_ in ("ready", "open", "turnedIn", "noton"):
+                for q_ in col_.lines[sec_].values():
+                    if q_.shown and q_.quest == qid:
+                        return q_
+        return None
+
+    def quest_click(qid):
+        q_ = quest_line(qid)
+        if q_ is not None:
+            q_.sc.OnMouseUp(q_, "LeftButton")
+        return q_ is not None
+
+    qp = g.AllSetQuestPanel
+    # centred, five columns leave no room on either side: it stays on screen, over the party panel's edge
+    ok(quest_click(135), "quest panel: a click on Defias Brotherhood (yours) opens it")
+    land(w, LEAD)
+    ql, _, qw, _ = qp.GetRect(qp)
+    ok(ql >= 0 and ql + qw <= g.UIParent.GetWidth(g.UIParent), "quest panel: no room beside the party panel, on screen")
+    quest_click(135)
+    land(w, LEAD)
+    # dragged to the screen's left edge, as a leader would: right of it, top edges level, 2 apart
+    pp.ClearAllPoints(pp)
+    pp.SetPoint(pp, "TOPLEFT", g.UIParent, "TOPLEFT", 20, -20)
+    ok(quest_click(135), "quest panel: a click on Defias Brotherhood (yours) opens it")
+    land(w, LEAD)
+    pl, pb, pw, ph = pp.GetRect(pp)
+    ql, qb, qw, qh = qp.GetRect(qp)
+    ok(abs(ql - (pl + pw) - 2) < 0.01 and abs((qb + qh) - (pb + ph)) < 0.01,
+       "quest panel: right of the party panel, 2 apart, top edges level (%r, %r)" % ((pl, pb, pw, ph), (ql, qb, qw, qh)))
+    ok(g.PR.QuestPanelShows() == 135 and qp.IsShown(qp), "quest panel: it shows the quest clicked")
+    add("quest-panel-own", "Quest panel: your own quest (Defias Brotherhood) beside the party panel, your page at once, "
+        "every player's progress per objective (Cira done, dimmed), the rewards, Abandon, Share and Untrack",
+        dump(w, LEAD, qp))
+    add("party-panel-quest-lit", "Party panel with the quest panel: the quest it shows lit in every column, a gold edge "
+        "on its left", dump(w, LEAD, pp) + dump(w, LEAD, qp))
+    # Another player's quest: Checking... until Cira's page is here (nobody else has it in their log), then her German text
+    ok(quest_click(102), "quest panel: a click on Patrolling Westfall (Cira's) switches it")
+    g.PR.RefreshQuestPanel()
+    add("quest-panel-checking", "Quest panel: Cira's quest, Checking... until her page is here, the buttons greyed out",
+        dump(w, LEAD, qp))
+    land(w, LEAD)
+    w.run(8)
+    land(w, LEAD)
+    ok(quest_click(214), "quest panel: a click on Red Leather Bandanas (Cira's) switches it")
+    w.run(8)
+    land(w, LEAD)
+    m_ = g.PR.QuestPanelModel(214, g.PR.PartyPanelPlayers())
+    ok(m_["from"] == "Cira Moonwhisper" and not m_.buttons.on,
+       "quest panel: Cira's quest from Cira's game, the buttons greyed out (%r)" % (m_["from"],))
+    add("quest-panel-other", "Quest panel: Cira's quest in her German text (Text from Cira's game), her bars full and "
+        "dimmed, Turned in, Not on quest, Offline and No AllSet below, the buttons greyed out", dump(w, LEAD, qp))
+    quest_click(214)
+    land(w, LEAD)
+    ok(not qp.IsShown(qp), "quest panel: a click on the same quest line closes it")
+    pp.ClearAllPoints(pp)
+    pp.SetPoint(pp, "CENTER")
+    land(w, LEAD)
     # An Others icon's hover (an item or spell named by its row)
     other = None
     for col_ in (pp.columns[1], pp.columns[2], pp.columns[3]):
@@ -929,7 +1010,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # step and a screenshot of its own, and the Not on list and its words add to every party panel screenshot's run
     # 195 s and 1.75 MB since the quest filter (10 Dec 2026): its step's screenshot of the menu, and the click and hover
     # sweeps' shots of the funnel and the menu's ticks (186 s and 1533 KB before)
-    ok(t_[-1] - t_[0] < 195 and size_ < 1750000,
+    # 200 s since the quest panel (11 Dec 2026): its step's two screenshots, your quest and another's, and its click
+    # sweep's (197 s and 1712 KB with them)
+    ok(t_[-1] - t_[0] < 200 and size_ < 1750000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1744,7 +1827,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # alone, the simulated party stands in for one (refine/simulate-group): only the game's group frames need a real group
     ok("Skipped Screens not taken: Group frames, needs a real group; Character window hover, nothing on it with a "
        "tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on it with "
-       "a tooltip this run; Mail hover, needs unread mail or a full inbox" in out
+       "a tooltip this run; Mail hover, needs unread mail or a full inbox; Quest panel, your quest, needs a quest in your "
+       "log; Quest panel click, nothing on it to click this run" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
     # with the simulated party: Aldric's "What Comes Around..." is the game's title, and Maelwyn
