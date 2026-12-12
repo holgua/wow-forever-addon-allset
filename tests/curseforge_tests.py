@@ -268,6 +268,46 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "beside the panel: its objectives with every player's progress, who turned it in, isn't on it or is offline, the "
     "description and the rewards, in the words of a player's game in your language where one has it; for your own "
     "quests, Abandon, Share and Track are right there.")
+# The description reordered by the highlights of the 291 deployment (12 Dec 2026): too much moved for one more
+# replace, so the live copy is the repo's text as CurseForge renders Markdown (blocks, bold, code, links)
+def _cf_html(md):
+    import html as _h, re as _re
+
+    def inline(t):
+        t = _h.escape(t, quote=False)
+        t = _re.sub(r"`([^`]*)`", r"<code>\1</code>", t)
+        t = _re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", t)
+        return _re.sub(r"\[([^\]]*)\]\((https?://[^)]+)\)", r'<a href="\2" target="_blank" rel="nofollow">\1</a>', t)
+    out, para, items = [], [], []
+
+    def end():
+        if para:
+            out.append("<p>%s</p>" % inline(" ".join(para)))
+            para.clear()
+        if items:
+            out.append("<ul>\n%s\n</ul>" % "\n".join("<li>%s</li>" % inline(i) for i in items))
+            items.clear()
+    for line in md.splitlines():
+        t = line.strip()
+        if not t or _re.match(r"^\|?\s*:?-{3,}", t):
+            end()
+        elif t.startswith("## "):
+            end()
+            out.append("<h2>%s</h2>" % inline(t[3:]))
+        elif t.startswith("- "):
+            if para:
+                end()
+            items.append(t[2:])
+        elif t.startswith("|"):
+            end()
+            out.append("<tr>%s</tr>" % "".join("<td>%s</td>" % inline(c.strip()) for c in t.strip("|").split("|")))
+        else:
+            para.append(t)
+    end()
+    return "\n".join(out)
+
+
+_same["descriptionHtml"] = _cf_html(DESCRIPTION)
 _left = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, _same)
 check(_left == [], "curseforge: a live page that matches the repo gives no changes: %s" % _left)
 check(cp.diff_markdown([]) == "The live page matches the repo.",

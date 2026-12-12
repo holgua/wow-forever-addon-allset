@@ -54,22 +54,22 @@
     "card": "images/07-badges.png"
   },
   "party-panel": {
-    "skip": "a card of its own is for the next deploy Holger names: the self test's Party panel screenshot from a real party"
+    "card": "images/09-party.png"
   },
   "party-panel-filter-menu": {
-    "skip": "the party panel's quest filter, whose card comes with the party panel's at the next deploy"
+    "skip": "the party panel's quest filter: a detail of the party quests card"
   },
   "party-panel-filter-more": {
     "skip": "another state of the quest filter's menu"
   },
   "party-panel-no-dim": {
-    "skip": "another state of the party panel, whose card comes with the next deploy"
+    "skip": "another state of a screen a card shows"
   },
   "party-panel-pointed": {
-    "skip": "another state of the party panel, whose card comes with the next deploy"
+    "card": "images/10-party-quests.png"
   },
   "party-panel-quest-lit": {
-    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
+    "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
   "party-talent-window": {
     "card": "images/04-talents.png"
@@ -81,13 +81,13 @@
     "skip": "Pawn's arrows, inside the panel the Why card shows"
   },
   "quest-panel-checking": {
-    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
+    "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
   "quest-panel-other": {
-    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
+    "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
   "quest-panel-own": {
-    "skip": "the quest panel (11 Dec 2026): a gallery card for it comes with the next deploy Holger asks for, from his in-game screenshots"
+    "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
   "raid-details-own": {
     "skip": "another state of a screen a card shows"
@@ -108,7 +108,7 @@
     "skip": "another state of a screen a card shows"
   },
   "solo-party-panel": {
-    "skip": "another state of the party panel, whose card comes with the next deploy"
+    "skip": "another state of a screen a card shows"
   },
   "tooltip-addons": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"

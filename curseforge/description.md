@@ -6,15 +6,19 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 
 ## At a glance
 
-- **Who:** point at a player's badge on the group frames, or at their tab on the details panel, for how ready they are.
-- **Why:** open any player's panel for their gear, bags, food, potions, talents and add-ons.
+- **The whole party at once:** every player side by side, the same rows for each, so you see who needs what.
+- **How ready, and why not:** point at a player's readiness for their score and every reason they aren't ready.
+- **The party's quests lined up:** who lacks a quest, who still has one to hand in, and where each player stands with it.
 - **Without asking:** "Everyone repaired? Anyone need drinks?" Each player's AllSet already shares the answer with the group.
-- **A checklist for every player:** your own panel shows what to sort out before you head out. New and returning players see what they forgot.
 - **No setup:** everyone in the group installs it, and that's it.
 
-## Who isn't ready?
+## The whole party at once
 
-On the game's group frames, a round badge under each player's role icon shows who has AllSet: green with AllSet, grey without. Point at it and the game's tooltip for that player says how ready they are, in one of eleven phrases from "Born ready" down to "Technically present"; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
+Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. "Highlight problems" dims what's fine, so what needs doing stands out (off until you tick it).
+
+## How ready, and why not
+
+Every player's readiness is one of eleven phrases, from "Born ready" down to "Technically present". Point at it for the score, what makes them not ready, then the rows to improve, each as the panel shows it ("Buff food 0 left"), and a line on what Readiness means.
 
 A player isn't ready when anything on their panel is red, and anything red makes them not ready:
 
@@ -26,20 +30,24 @@ A player isn't ready when anything on their panel is red, and anything red makes
 - their bags are 80% full
 - their framerate is below 15 fps or their latency above 400 ms
 
-## Why isn't someone ready?
+## The party's quests lined up
 
-Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header gives the player's level and class, where they are and how ready they are ("Kind of ready"), and an envelope when they have unread mail or a full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the details: experience to go, where their Hearthstone is set and its minutes left, the mail waiting. Point at that phrase for the score, what makes them not ready, then the rows to improve, each as the panel shows it ("Buff food 0 left"), and a line on what Readiness means. Tabs down its side switch to each player in your group; point at one for that player's readiness. Point at the minimap button for the same hover on your own readiness.
+The party panel lists each player's quests by level under Recently turned in (the last 24 hours), Ready to turn in and Open, and under Not on, while someone lacks one, the quests most of the party has that this player doesn't: at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest to light it in every column and see where each player stands with it. Click a quest to read it beside the panel: its objectives with every player's progress, who turned it in, isn't on it or is offline, the description and the rewards, in the words of a player's game in your language where one has it; for your own quests, Abandon, Share and Track are right there. The funnel on the Quests line filters the list down to quests your whole party could take: it hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides and why.
+
+## Any player's gear, food, bags and talents
+
+Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header gives the player's level and class, where they are and how ready they are ("Kind of ready"), and an envelope when they have unread mail or a full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the details: experience to go, where their Hearthstone is set and its minutes left, the mail waiting. Tabs down its side switch to each player in your group; point at one for that player's readiness. Point at the minimap button for the same hover on your own readiness.
 
 - **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability, age and Pawn all count: gear they've long outleveled is worn out too, and so is an item when Pawn scores one in their bags clearly higher (by every Pawn scale they use; the bigger the upgrade, the lower). A green arrow shows a Pawn upgrade waiting in their bags.
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.
 - **System:** whether Pawn and Questie are running and what else they use, and their framerate and network latency over the last 15 minutes: lowest, typical and highest.
 - **Consumables:** food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.
 - **Bags:** free slots in each kind of bag. Click to see what's inside.
-- **Quests:** how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your language, and the last quests they turned in: at the quest giver you see who still has to hand one in.
+- **Quests:** how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your language, and the last quests they turned in.
 
-## The whole party at once
+## A badge on every group frame
 
-Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. "Highlight problems" dims what's fine, so what needs doing stands out (off until you tick it). Each player's quests are listed by level under Recently turned in (the last 24 hours), Ready to turn in and Open, and under Not on, while someone lacks one, the quests most of the party has that this player doesn't: at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest to light it in every column and see where each player stands with it. Click a quest to read it beside the panel: its objectives with every player's progress, who turned it in, isn't on it or is offline, the description and the rewards, in the words of a player's game in your language where one has it; for your own quests, Abandon, Share and Track are right there. The funnel on the Quests line filters the list down to quests your whole party could take: it hides class and race, profession, red and grey quests, and on request other continents and zones, and lists what it hides and why.
+On the game's group frames, a round badge under each player's role icon shows who has AllSet: green with AllSet, grey without. Point at it and the game's tooltip for that player says how ready they are; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
 
 ## Asked to install AllSet by your group leader?
 

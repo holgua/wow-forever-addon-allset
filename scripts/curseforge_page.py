@@ -46,6 +46,8 @@ SHOTS = {
     "Group frames": ["tests/visual/golden/party-group-frames", "tests/visual/golden/raid-group-frames"],
     "Readiness hover": ["tests/visual/golden/tooltip-readiness"],
     "Quest log hover": ["tests/visual/golden/tooltip-quest-log"],
+    "Party panel": ["tests/visual/golden/party-panel", "tests/visual/golden/solo-party-panel"],
+    "Party panel, a quest pointed": ["tests/visual/golden/party-panel-pointed"],
 }
 # Every golden picture, and so every screen and tooltip AllSet has, is either shown by a gallery card or left off the
 # page with a reason (Holger, 8 Dec 2026: a new feature gets a card or a decision not to, in its own pull request)
