@@ -121,11 +121,14 @@ check(g.AllSetChangelog.title.text == "AllSet Changelog" and len(real) >= 1
       and (real[0][1] is not None or "|cffc8c8c8" not in heads[0][1]),
       "changelog: today, the newest stage open, its range in grey when it is the alphas after a stable version: %r" % (heads,))
 first = real[0]
-check(heads[0][2] == changes(len(first[2])) and heads[0][4] == "common-button-list-minus",
-      "changelog: the header says how many changes, the game's minus on the open one: %r" % (heads[0],))
+# A stable version with a summary on top (291, 12 Dec 2026) opens with the summary and no count on its header
+summary = rn.summary_items(_sums[first[0]]) if first[0] in _sums else []
+check(heads[0][2] == ("" if summary else changes(len(first[2]))) and heads[0][4] == "common-button-list-minus",
+      "changelog: the header says how many changes (none with a summary), the game's minus on the open one: %r"
+      % (heads[0],))
 shown = [x for x in d if x[0] == "change"]
-check(len(shown) > 0 and shown[0][1:] == (first[2][0][0], "\n".join(first[2][0][1])),
-      "changelog: the open stage's changes, newest first, headline and text: %r" % (shown[:1],))
+check(len(shown) > 0 and shown[0][1:] == (summary[0] if summary else (first[2][0][0], "\n".join(first[2][0][1]))),
+      "changelog: the open stage's summary or changes, newest first, headline and text: %r" % (shown[:1],))
 check(all("**" not in x[1] + x[2] and "`" not in x[1] + x[2] for x in shown), "changelog: no Markdown marks left")
 box = g.AllSetChangelog.ScrollBox
 row = next(e for e in g.DEBUG_LIST(box).values() if e.kind == "change")

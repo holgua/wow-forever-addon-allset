@@ -1,5 +1,9 @@
 # AllSet
 
+## 291
+
+- The same as 291-alpha, now as a stable version.
+
 ## 291-alpha
 
 - No change for players.
