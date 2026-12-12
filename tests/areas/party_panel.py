@@ -871,8 +871,8 @@ def grid_said(f):
 said = grid_said(pf)
 check(len(said) == 3 and re.fullmatch(r"Pass Party panel: \d+ rows on the 12-unit grid, their middles equal steps apart", said[0])
       and re.fullmatch(r"Pass Party panel: \d+ cells inside their columns' 160 units, on 0, 55, 84 or 110", said[1])
-      and said[2].startswith("Pass Party panel: the words' drop fits the font"),
-      "self test grid: rows on the beat, cells on the grid, the drop fits the font: %r" % said)
+      and said[2].startswith("Pass Party panel: the words' box fits the font"),
+      "self test grid: rows on the beat, cells on the grid, the words' box fits the font: %r" % said)
 bags_ = next(b for b in pf.bands.values() if b.id == "bags")
 was_y = bags_.frame.y
 bags_.frame.SetPoint(bags_.frame, "TOPLEFT", pf.body, "TOPLEFT", 0, was_y - 5)
