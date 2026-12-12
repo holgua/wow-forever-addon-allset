@@ -1086,6 +1086,36 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(nt.fight and nt.waits and nt.after,
        "/allset-tests: in a fight the names stay on; the nameplate settings the game refuses in a fight are put back "
        "when it ends")
+    # A last name is covered too (291's cards, 12 Dec 2026): on Forever UnitName gives the last name as its second
+    # value, so game.name is "Thorlas-Verringtan" while the windows draw "Thorlas Verringtan"; the place saved must be
+    # the whole drawn name, never the first name alone (the card's stripe left "Verringtan" readable)
+    wsn = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, splitName=True, role="TANK", record=True),
+                 dict(name="Borin Stonehand", cls="WARRIOR", addon=True, splitName=True, record=True)])
+    wsn.slash("Thorlas Verringtan", ""); wsn.run(3.5)
+    wsn.open("Thorlas Verringtan", "Borin Stonehand")
+    wsn.clients["Thorlas Verringtan"].execute("""
+        local T = LOAD_TESTS()
+        local function Walk(f, onFrame, onRegion)
+            if not f then return end
+            onFrame(f)
+            for _, r in ipairs({ f:GetRegions() }) do onRegion(r) end
+            for _, c in ipairs({ f:GetChildren() }) do Walk(c, onFrame, onRegion) end
+        end
+        SPLIT_NAMES = { roster = {}, found = {}, unplaced = 0 }
+        for _, p in ipairs(T.RosterNames()) do SPLIT_NAMES.roster[#SPLIT_NAMES.roster + 1] = p.name .. "|" .. table.concat(p.forms, "/") end
+        local found, unplaced = T.ScreenNames({ AllSetDetailsPanel }, Walk)
+        for _, n in ipairs(found) do SPLIT_NAMES.found[#SPLIT_NAMES.found + 1] = n.who .. "|" .. n.kind end
+        SPLIT_NAMES.unplaced = #unplaced
+    """)
+    sn = wsn.g("Thorlas Verringtan").SPLIT_NAMES
+    sn_found = list(sn.found.values())
+    ok(sorted(sn.roster.values()) == ["Borin Stonehand|Borin Stonehand/Borin-Stonehand/Borin",
+                                      "Thorlas Verringtan|Thorlas Verringtan/Thorlas-Verringtan/Thorlas"]
+       and sn_found and all(f.split("|")[0] in ("Thorlas Verringtan", "Borin Stonehand") and f.endswith("|whole")
+                            for f in sn_found)
+       and "Borin Stonehand|whole" in sn_found and sn.unplaced == 0,
+       "/allset-tests: a name the game splits into first and last is placed whole, as the panel draws it %r %r"
+       % (list(sn.roster.values()), sn_found))
     times_ = list(g.SHOT_TIMES.values())
     ok(len(times_) >= len(shots) and all(b - a >= 1.1 for a, b in zip(times_, times_[1:])),
        "/allset-tests: two screenshots at least 1.1 s apart, the game names them by the second %r" % times_)

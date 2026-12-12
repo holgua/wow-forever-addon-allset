@@ -91,18 +91,26 @@ local function UIScale()
 end
 local function Round(x) return math.floor(x * 10 + 0.5) / 10 end
 
--- The group: each member's GUID, name (and its forms: without a realm) and role
+local function Plain(v) return type(v) == "string" and v ~= "" and not Text.Secret(v) and v or nil end
+
+-- The group: each member's GUID, name (and its forms, longest first) and role. The windows draw game.displayName,
+-- "Thorlas Verringtan" on Forever, while game.name is the whisper name, "Thorlas-Verringtan" (UnitName gives the last
+-- name as its second value): every form is tried, so the place covers the first and the last name, never the first
+-- alone (291's gallery cards showed a last name the self test had missed, 12 Dec 2026).
 function Tests.RosterNames()
     local out = {}
     for guid in Players.EachPlayer() do
-        local name = Players.Get(guid, "game.name")
-        if type(name) == "string" and not Text.Secret(name) and name ~= "" then
-            -- the whole name, without a realm, and the first name alone (group frames may show only that)
-            local forms = { name }
-            local short = name:match("^([^%-]+)%-")
-            if short then forms[#forms + 1] = short end
-            local first = (short or name):match("^(%S+) ")
-            if first then forms[#forms + 1] = first end
+        local whisper, shown = Plain(Players.Get(guid, "game.name")), Plain(Players.Get(guid, "game.displayName"))
+        local name = shown or whisper
+        if name then
+            local forms, seen = {}, {}
+            local function Add(f) if f and not seen[f] then seen[f], forms[#forms + 1] = true, f end end
+            Add(shown); Add(whisper)
+            Add(whisper and whisper:gsub("%-", " ", 1))        -- "Thorlas Verringtan" from "Thorlas-Verringtan"
+            Add(whisper and whisper:match("^([^%-]+)%-"))      -- without a realm or a last name
+            local first = name:match("^([^%s%-]+)[%s%-]")
+            Add(first)                                         -- the first name alone (group frames may show only that)
+            table.sort(forms, function(a, b) return #a > #b end)
             out[#out + 1] = { guid = guid, name = name, forms = forms, first = first, role = Players.Get(guid, "game.role") }
         end
     end
@@ -172,7 +180,7 @@ local function NamesIn(fs, roster, out, unplaced)
                         elseif v == "BOTTOM" then t = b + line * 1.2
                         else local mid = (b + t) / 2; b, t = mid - line * 0.6, mid + line * 0.6 end
                     end
-                    local kind = shortened and "short" or (form == p.first and "first" or "whole")
+                    local kind = shortened and "short" or ((form == p.first and form ~= p.name) and "first" or "whole")
                     out[#out + 1] = Entry(p, { x1, b, x2, t }, line, kind, form)
                 end
                 break
