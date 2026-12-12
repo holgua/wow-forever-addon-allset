@@ -26,8 +26,11 @@ same scale, so the first single number is one higher than the last of them (0.13
 
 Promoting (Holger, 7 Dec 2026; alpha straight to stable since 8 Dec 2026): the alpha Holger played becomes a stable
 version under the same number, with only the label changed: 198-alpha, then 198, the same code twice. A new number
-always means new code. Only the newest version can be promoted, so nobody is ever "updated" to older code. Two
-versions with one number are ordered alpha, beta, stable: 198 is newer than 198-alpha.
+always means new code. Any alpha can be promoted, whatever came after it, as long as its stable version isn't out yet
+(Holger, 12 Dec 2026: "i want to be able to select any version to go to stable"; until then only the newest): 291
+from 291-alpha while 292-alpha is out. The stable version is always the played alpha's code, never main's (the
+Release workflow tags it on that alpha's code when main has moved on). Two versions with one number are ordered
+alpha, beta, stable: 198 is newer than 198-alpha, older than 199-alpha.
 """
 import re
 import subprocess
@@ -107,8 +110,8 @@ def tagged(commit, cwd=None):
 
 def promote(tags, played, label):
     """The alpha played becomes a stable version: the same number, no label (198-alpha becomes 198). Raises
-    ValueError, with the reason in Holger's words, when it can't: not an alpha, not the newest version, or already out
-    as a stable version."""
+    ValueError, with the reason in Holger's words, when it can't: not an alpha, no such version, or already out as a
+    stable version. A newer version doesn't stop it (Holger, 12 Dec 2026), and neither does a newer stable version."""
     p = parse(played)
     if not p or p[1] != "alpha":
         raise ValueError("%s is not an alpha such as 198-alpha." % played)
@@ -117,12 +120,9 @@ def promote(tags, played, label):
     tags = [t for t in tags if parse(t)]
     if played not in tags:
         raise ValueError("There is no version %s." % played)
-    top = newest(tags)
-    if parse(top)[0] != p[0]:
-        raise ValueError("%s is newer than %s: play %s and promote that one." % (top, played, top))
     target = name(p[0], label)
-    if key(top) >= key(target):
-        raise ValueError("%s is already out, so %s can't become %s." % (top, played, target))
+    if target in tags:
+        raise ValueError("%s is already out, so %s can't become %s." % (target, played, target))
     return target
 
 

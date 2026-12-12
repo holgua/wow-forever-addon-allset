@@ -79,8 +79,10 @@ def _refused(tags, played, label):
         return str(e)
 
 
-check(_refused(TAGS, "197-alpha", "stable") == "198-alpha is newer than 197-alpha: play 198-alpha and promote that one.",
-      "version: only the newest version can be promoted, so nobody gets older code")
+check(ver.promote(TAGS, "197-alpha", "stable") == "197" and ver.promote(TAGS + ["198"], "196-alpha", "stable") == "196",
+      "version: any alpha can be promoted, with newer alphas out and with a newer stable version out (Holger, 12 Dec 2026)")
+check(_refused(TAGS + ["197", "198"], "197-alpha", "stable") == "197 is already out, so 197-alpha can't become 197.",
+      "version: an older alpha whose stable version is out isn't made again")
 check(_refused(TAGS, "198-alpha", "beta") == "An alpha is promoted to stable, not beta: there are no betas (Holger, 8 Dec 2026).",
       "version: a promotion to beta is refused (Holger, 8 Dec 2026: the beta stage was dropped)")
 check(_refused(TAGS + ["204-beta"], "204-beta", "stable") == "204-beta is not an alpha such as 198-alpha."
@@ -92,7 +94,8 @@ check(_refused(TAGS, "200-alpha", "stable") == "There is no version 200-alpha." 
       and _refused(TAGS, "198-alpha", "alpha") is not None,
       "version: an unknown version or label is refused")
 check(_cli("promote", "198-alpha", "stable", stdin="197-alpha\n198-alpha\n") == (0, "198")
-      and _cli("promote", "197-alpha", "stable", stdin="197-alpha\n198-alpha\n") == (1, "")
+      and _cli("promote", "197-alpha", "stable", stdin="197-alpha\n198-alpha\n") == (0, "197")
+      and _cli("promote", "197-alpha", "stable", stdin="197-alpha\n197\n198-alpha\n") == (1, "")
       and _cli("newest", stdin="198-alpha\n198\nv2\n") == (0, "198"),
       "version: python scripts/version.py promote and newest read the tags on stdin; a refused promotion fails")
 check(ver.first(["198", "198-alpha"]) == "198-alpha",

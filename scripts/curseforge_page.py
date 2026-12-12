@@ -581,7 +581,8 @@ def _version_module():
 def start_version(tags, number, stage):
     """(played, target, problem) for Holger's "deploy <number> as <stage>": played is the alpha he played, target what
     the run releases (the alpha itself, or <number> promoted from it). problem is a line for Holger, None when the run
-    can go on. A target that is tagged already (an earlier run promoted it) is no problem: the run skips the promotion."""
+    can go on. A target that is tagged already (an earlier run promoted it) is no problem: the run skips the promotion.
+    A newer version out is no problem either (Holger, 12 Dec 2026: any alpha can go to stable)."""
     v = _version_module()
     tags = [t for t in tags if v.parse(t)]
     p = v.parse(str(number))
@@ -591,9 +592,6 @@ def start_version(tags, number, stage):
     target = played if stage == "alpha" else v.name(p[0], "stable")
     if played not in tags:
         return played, target, "There is no version %s." % played
-    top = v.newest(tags)
-    if v.parse(top)[0] != p[0]:
-        return played, target, "%s is newer than %s: play %s and name that one." % (top, played, top)
     return played, target, None
 
 

@@ -21,9 +21,12 @@
 # A stable version is an alpha Holger played, promoted (Holger, 7 Dec 2026; straight from the alpha since 8 Dec 2026):
 # Actions → Release → Run workflow on main, phase "stable", and the version played (198-alpha). It keeps the number
 # and drops the label: 198-alpha becomes 198, the same code twice.
-# It is refused when a newer version is out (play that one: nobody is ever "updated" to older code) and when main's
-# add-on files differ from the version played (an alpha still on its way). Its changelog says it is the same as the
-# version played.
+# Any alpha can be promoted, whatever came after it (Holger, 12 Dec 2026: "i want to be able to select any version to
+# go to stable"); it is refused only when it isn't an alpha, has no tag or its stable version is out already. The
+# stable version is always the played alpha's code: while main's add-on files are exactly that version's and it is the
+# newest, the Release commit on main is tagged, as for an alpha; otherwise the tag goes on a commit of its own, the
+# played alpha's tag plus its release notes, its summary and main's release-notes tools with their tests (no add-on
+# file), and main gets only the heading, placed by number (291 below 292-alpha). Its changelog says it is the same as the version played.
 #
 # Manual fallback (Actions → Release → Run workflow, phase "alpha", no version):
 #   on main: releases main (makes the next version first if it has none yet, otherwise re-uploads that version);
@@ -99,19 +102,38 @@ jobs:
           phase="${PHASE:-alpha}"   # a merge is always an alpha
           promoted=""
           if [ "$phase" != "alpha" ]; then
-            # Promoting the version Holger played (Holger, 7 Dec 2026): the same number, the new label. Only the newest
-            # version, and only while main's add-on files are exactly that version's (Changelog.lua aside, which the
-            # release writes): a merge whose alpha is still on its way can't slip into it.
+            # Promoting the version Holger played (Holger, 7 Dec 2026): the same number, the new label, the same code.
+            # Any alpha whose stable version isn't out (Holger, 12 Dec 2026).
             if ! next=$(git tag -l | python scripts/version.py promote "$PLAYED" "$phase" 2>&1); then
               echo "::error::$next"
               exit 1
             fi
-            changed=$(python scripts/version.py changed "$PLAYED")
-            if [ -n "$changed" ]; then
-              echo "::error::main has add-on changes since $PLAYED ($(echo $changed)): their alpha is on its way. Play that one and promote it."
-              exit 1
-            fi
             promoted="$PLAYED"
+            changed=$(python scripts/version.py changed "$PLAYED")
+            top=$(git tag -l | python scripts/version.py newest)
+            if [ -n "$changed" ] || [ "$top" != "$PLAYED" ]; then
+              # main has moved on since the played alpha (add-on changes, or a newer version): the stable version is
+              # tagged on the played alpha's own code plus its release notes, never on main (Changelog.lua aside,
+              # which the release writes). main's waiting fragments belong to its next alpha and stay where they are.
+              echo "main differs from $PLAYED (newest $top; add-on files changed: $(echo $changed)): tagging $next on $PLAYED's code."
+              stable="$RUNNER_TEMP/stable"
+              git worktree add --detach "$stable" "refs/tags/$PLAYED"
+              # The release notes are written by main's scripts, so main's release-notes tools and their tests come
+              # along; every add-on file stays the played alpha's
+              for f in scripts/release_notes.py tests/release_notes_tests.py tests/areas/changelog.py; do
+                cp "$f" "$stable/$f"
+              done
+              if [ -f "summaries/$next.md" ]; then
+                mkdir -p "$stable/summaries"
+                cp "summaries/$next.md" "$stable/summaries/"
+              fi
+              python scripts/release_notes.py --root "$stable" check
+              python scripts/release_notes.py --root "$stable" release "$next" "$PLAYED"
+              python scripts/release_notes.py place "$next" "$stable/CHANGELOG.md"
+              echo "next=$next" >> "$GITHUB_OUTPUT"
+              echo "stable=$stable" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           else
             existing=$(git tag --points-at HEAD | versions | head -1)
             if [ -n "$existing" ]; then
@@ -141,14 +163,21 @@ jobs:
           echo "next=$next" >> "$GITHUB_OUTPUT"
 
       - name: Run tests
+        env:
+          STABLE: ${{ steps.notes.outputs.stable }}
         run: |
           pip install lupa==2.8
           python tests/run_tests.py
+          # A stable version tagged on an older alpha's code: its own tests on exactly what the tag will hold
+          if [ -n "$STABLE" ]; then (cd "$STABLE" && python tests/run_tests.py); fi
 
       - name: Lint (luacheck, as the Tests workflow)
+        env:
+          STABLE: ${{ steps.notes.outputs.stable }}
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q lua-check
           luacheck . --codes
+          if [ -n "$STABLE" ]; then (cd "$STABLE" && luacheck . --codes); fi
 
       - name: Tag the next version
         id: tag
@@ -157,6 +186,7 @@ jobs:
           PLAYED: ${{ inputs.version }}
           NEXT: ${{ steps.notes.outputs.next }}
           EXISTING: ${{ steps.notes.outputs.existing }}
+          STABLE: ${{ steps.notes.outputs.stable }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "$EXISTING" ]; then echo "version=$EXISTING" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -165,15 +195,25 @@ jobs:
           phase="${PHASE:-alpha}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A CHANGELOG.md changes Changelog.lua CURSEFORGE_NOTES.md
-          if git diff --cached --quiet; then
-            # CHANGELOG.md already has $next on top and no fragment is waiting: an earlier run committed
-            # "Release $next" but its tag never reached GitHub (0.95-alpha, 4 Dec 2026). Tag main as it is now.
-            echo "::notice::CHANGELOG.md already has $next and no new fragment: tagging main as $next."
+          if [ -n "$STABLE" ]; then
+            # The stable version's own commit: the played alpha's code, its release notes and its summary. main gets
+            # the heading (placed by number) in a commit of its own; both and the tag go in the one atomic push below.
+            git -C "$STABLE" add -A -- $(cd "$STABLE" && ls -d CHANGELOG.md changes Changelog.lua CURSEFORGE_NOTES.md summaries scripts/release_notes.py tests/release_notes_tests.py tests/areas/changelog.py 2>/dev/null)
+            git -C "$STABLE" commit -m "Release $next (the code of $PLAYED)"
+            git -C "$STABLE" tag "$next"
+            git add -A CHANGELOG.md Changelog.lua CURSEFORGE_NOTES.md
+            git commit -m "Release $next: its changelog heading (tagged on the code of $PLAYED)"
           else
-            git commit -m "Release $next"
+            git add -A CHANGELOG.md changes Changelog.lua CURSEFORGE_NOTES.md
+            if git diff --cached --quiet; then
+              # CHANGELOG.md already has $next on top and no fragment is waiting: an earlier run committed
+              # "Release $next" but its tag never reached GitHub (0.95-alpha, 4 Dec 2026). Tag main as it is now.
+              echo "::notice::CHANGELOG.md already has $next and no new fragment: tagging main as $next."
+            else
+              git commit -m "Release $next"
+            fi
+            git tag "$next"
           fi
-          git tag "$next"
           # The Release commit and its tag go in one atomic push: both land or neither. Pushed one after the other,
           # 0.95-alpha's tag (0.5 s after its commit, 4 Dec 2026) reached a GitHub server that didn't have the
           # commit yet and was refused ("missing necessary objects"), leaving a Release commit without a tag.

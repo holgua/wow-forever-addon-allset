@@ -39,17 +39,21 @@ newest alpha ──> Holger plays it ──> good? ──yes──> Release: sta
      └──────── a fix is merged <───────┴─────────────────────────┘
 ```
 
-1. Play the newest alpha in game (`/allset-tests screenshot` passes, at least 2 players).
-2. Actions → **Release** → Run workflow on `main`: phase **stable**, and the alpha you played (`198-alpha`). The release gets the same number without the label, and its changelog says "The same as 198-alpha, now as a stable version."
+1. Play an alpha in game (`/allset-tests screenshot` passes, at least 2 players), usually the newest.
+2. Actions → **Release** → Run workflow on `main`: phase **stable**, and the alpha you played (`198-alpha`). The release gets the same number without the label, and its changelog says "The same as 198-alpha, now as a stable version." **Any alpha can be promoted** (Holger, 12 Dec 2026: "i want to be able to select any version to go to stable"; until then only the newest): 291-alpha while 292-alpha is out, or an alpha older than the newest stable version. The stable version is always exactly the played alpha's code:
+   - `main`'s add-on files are the played alpha's and it is the newest version: the "Release 198" commit on `main` is tagged, as for an alpha.
+   - Otherwise (`main` has moved on): the run checks out the played alpha's tag beside `main`, writes the release notes there with `main`'s `scripts/release_notes.py` (`--root`), takes `summaries/<version>.md` and `main`'s release-notes tools and their tests (`scripts/release_notes.py`, `tests/release_notes_tests.py`, `tests/areas/changelog.py`; no add-on file) along, runs every test and luacheck on that tree too, and tags a commit of its own on top of the played alpha's tag ("Release 291 (the code of 291-alpha)"), not on `main`. `main` gets a commit with only the heading, placed by number (`release_notes.py place`: `## 291` below `## 292-alpha`, so the changelog window ends 291's stage there and 292-alpha starts the next one); its waiting fragments stay for its next alpha. Both commits and the tag go in one atomic push.
+   - The install scripts take the highest number, so testers keep the newest alpha (292-alpha over 291). CurseForge app players get the stable file.
 3. The Release run writes the new version's changelog first and runs every test on it before it commits, tags or pushes anything (since 7 Dec 2026), so a promotion whose tests fail is refused with nothing tagged. If a promotion's own release run fails all the same (as 204-beta's did, 7 Dec 2026: its commit and tag were pushed, then the tests of the tagged code failed, so it has no zip and never reached a player), its tag stays (never re-tag) but its heading comes out of `CHANGELOG.md` in the pull request that fixes the failure: `python scripts/release_notes.py unship 204` (only a stable version whose one line is "The same as ..."; it writes `Changelog.lua` too). Otherwise the changelog window would show a stage named after a version nobody got, and the next stable version would hold only the alphas since it. Then promote the fix's alpha.
 4. If something is wrong, in your test or later in a stable version that's out: the fix is merged like any change, its alpha comes out by itself, and the loop starts again with that alpha. On CurseForge, archive the bad file.
 
 The Release workflow refuses, with the reason, when:
-- a newer version is out ("199-alpha is newer than 198-alpha: play 199-alpha and promote that one"), so nobody is ever "updated" to older code;
-- `main`'s add-on files (Lua outside `tests/`, the `.toc`, `.pkgmeta`, `Media/`; `Changelog.lua` aside, which the release writes) differ from the version played: a merge whose alpha is still on its way (`scripts/version.py changed`);
-- the version is already out with that label or a later one.
+- the version isn't an alpha, or there is no such tag;
+- its stable version is already out ("198 is already out, so 198-alpha can't become 198").
 
-Nothing is held back, picked or reverted: every merge is a finished change, so everything goes forward, and the button ships only code Holger played. Two promotions and a merge at once can't mix: the release pushes its commit and tag together and starts again on `main` as it is now when `main` moved on, where the checks above run again. From a Claude thread, only when Holger names the phase and the version:
+A newer version no longer stops it (12 Dec 2026), and neither do add-on changes on `main` since the version played: they are simply not in the stable version, which is tagged on the played alpha's code (`scripts/version.py changed` decides which of the two ways above it takes).
+
+Nothing is held back or reverted, and the button ships only code Holger played. Two promotions and a merge at once can't mix: the release pushes its commits and tag together and starts again on `main` as it is now when `main` moved on, where the checks above run again. From a Claude thread, only when Holger names the phase and the version:
 
 ```
 gh api -X POST repos/holgua/wow-forever-addon-allset/actions/workflows/release.yml/dispatches \

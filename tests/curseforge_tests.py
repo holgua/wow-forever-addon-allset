@@ -687,11 +687,12 @@ check(cp.start_version(_tags, "229", "stable") == ("229-alpha", "229", None)
       and cp.start_version(_tags + ["229"], "229", "stable") == ("229-alpha", "229", None),
       "curseforge: deploy 229 as stable releases 229 from 229-alpha, as alpha 229-alpha itself, and a 229 tagged "
       "already is no problem")
-_bad = [cp.start_version(_tags, "228", "stable")[2], cp.start_version(_tags, "231", "alpha")[2],
+check(cp.start_version(_tags, "228", "stable") == ("228-alpha", "228", None),
+      "curseforge: deploy 228 as stable goes on with 229-alpha out (Holger, 12 Dec 2026: any alpha can go to stable)")
+_bad = [cp.start_version(_tags, "231", "alpha")[2],
         cp.start_version(_tags, "229", "beta")[2], cp.start_version(_tags, "latest", "stable")[2]]
-check("229-alpha is newer" in _bad[0] and "no version 231-alpha" in _bad[1] and "Which version" in _bad[2]
-      and "Which version" in _bad[3],
-      "curseforge: a version with a newer one out, one without a tag, a beta and no number are each refused: %s" % _bad)
+check("no version 231-alpha" in _bad[0] and "Which version" in _bad[1] and "Which version" in _bad[2],
+      "curseforge: a version without a tag, a beta and no number are each refused: %s" % _bad)
 with open(os.path.join(REPO, ".claude", "settings.json"), encoding="utf-8") as _f:
     _settings = _f.read()
 check(cp.merge_rule_problem(_settings) is None,
