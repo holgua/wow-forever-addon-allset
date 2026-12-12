@@ -175,7 +175,7 @@ PR.SETTINGS = {
     { key = "detailsPos", part = "window", kind = "point" },
     { key = "changelogPos", part = "window", kind = "point" },
     { key = "partyPanelPos", part = "window", kind = "point" },
-    { key = "dimFine", part = "window", kind = "bool", default = false },  -- the party panel's "Highlight problems", off at first (12 Dec 2026)
+    { key = "dimFine", part = "window", kind = "bool", default = false },  -- "Highlight problems": off at first
     { key = "questFilters", part = "settings", kind = "switches" },    -- the party panel's quest filters, each on or
                                                                        -- off (known and default: Checks.lua)
     { key = "motion", part = "settings", kind = "bool", default = true },  -- values move to their new state (Motion.lua);
