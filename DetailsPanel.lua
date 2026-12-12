@@ -1,6 +1,6 @@
 -- Layer: presentation
--- AllSet: the details panel, what a player needs to know about one player, without the debug panel's sources, ages,
--- versions and network. For now the minimap button opens it for yourself, left of your debug panel. The header is
+-- AllSet: the details panel, what a player needs to know about one player, without sources, ages, versions and
+-- network. The minimap button opens it for yourself, the side tabs for the other players. The header is
 -- the game's character window's (Holger, 3 Dec 2026): the round portrait over the top left corner, the name in gold,
 -- "Level 22 Paladin" (the class in its class colour) and the location in grey below it. Categories:
 --   System     AddOns: a bar "1/3", the required add-ons loaded out of all of them, green or red; hovering lists them,
@@ -16,8 +16,8 @@
 --              (Ammo, Soul Shard, Ankh, Rebirth seeds) for a class that has one: "12 left" in green, "None" in red.
 --   Equipment  The paper doll: every slot where the game's character window has it, the item's icon and age
 -- Reads only the cache, formats only: no rule results. Where a row says whether something needs attention, a bar's
--- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The same window as the debug
--- panel (TreePanel.lua): collapsible categories, columns, dragged anywhere and opened there from then on.
+-- colour or a coloured text says so (Holger, 3 Dec 2026: no icons, the colours say it). The window is TreePanel.lua's:
+-- categories, columns, dragged anywhere and opened there from then on.
 local _, ns = ...
 local PR = ns.PR
 
@@ -321,7 +321,6 @@ end
 -- Why a food list entry doesn't count (nil when it does) and a potion's share, from the rules; without rules all count
 local function Fit(guid, it)
     if PR.FoodItemFit then return PR.FoodItemFit(guid, it) end
-    return nil, nil
 end
 -- "0 left" with no grade (below level 10, PR.POTIONS_FROM): the track in EMPTY_GREY, as a red "0 left" shows its
 -- track in a dark red (Holger, 9 Dec 2026: the gun metal's dark shade was too dark to see, a rogue's bars read as
@@ -1044,7 +1043,8 @@ local function PotionTooltip(T, guid, tip, list)
         elseif why == "h" then text = "not yet usable"
         else text = LevelText(it.level) .. ", " .. WHY[why] end
         T:AddDoubleLine(name .. " ×" .. it.count, text, GREY, GREY, GREY, GREY, GREY, GREY)
-    end    T:AddLine(" ")
+    end
+    T:AddLine(" ")
 end
 -- Money with the game's coin icons, as the trainer shows it (Holger's pick A, 5 Dec 2026; "1g 29s 60c" until then):
 -- "1|Tgold|t 29|Tsilver|t 60|Tcopper|t", a coin left out at 0, "0|Tcopper|t" for nothing
@@ -1567,14 +1567,13 @@ end
 -- fit check's. Then the paper doll. Without the row: Durability says why, where its value would be.
 local function EquipmentGroup(guid)
     local row = PR.Gear(guid)
+    local rows = L()
     if not (row and row.known) then        -- both keys, in their places, with the one reason
         local why = row and NOT_GIVEN or Status(guid, "equipment")
-        local rows = L()
         Add(rows, "Durability", why)
         Add(rows, "Fit", why)
         return Grp("Equipment", rows)
     end
-    local rows = L()
     local t = PR.WearTotals(guid)
     if t and t.lowDur then
         local d = row.slots[t.lowDurSlot] and row.slots[t.lowDurSlot].durability
