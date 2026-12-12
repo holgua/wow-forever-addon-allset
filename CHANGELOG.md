@@ -1,5 +1,10 @@
 # AllSet
 
+## 289-alpha
+
+- **One hover for the minimap button and the add-on menu.** It shows "AllSet" with its version, then Left-click: Your details and Right-click: Party panel. In the add-on menu, a left-click opens or closes your details panel and a right-click the party panel; the click that checked the group is gone (`/allset` stays).
+- **"Highlight problems" starts off** in the party panel; it keeps the state you left it in.
+
 ## 288-alpha
 
 - **Code janitor: details panel.** No change for players. Add-on 19,368 to 19,328 lines of code (-40), tests' Lua work 6,262.9 million instructions before and after, 2,904 checks; PR.TooltipOverlay's f.Line and f.Icon removed (nothing called them), TreePanel.lua's class crest and its rows and side tabs that fade out each drawn by one function instead of two copies.

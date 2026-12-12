@@ -1,7 +1,9 @@
-# AllSet 288-alpha
+# AllSet 289-alpha
 
 ## Every change since 229
 
+- **One hover for the minimap button and the add-on menu.** It shows "AllSet" with its version, then Left-click: Your details and Right-click: Party panel. In the add-on menu, a left-click opens or closes your details panel and a right-click the party panel; the click that checked the group is gone (`/allset` stays).
+- **"Highlight problems" starts off** in the party panel; it keeps the state you left it in.
 - **Quest lines in the party panel.** The light on a quest line, wrapped titles too, covers exactly its own line and no longer reaches into the one above.
 - **Quest panel: player names stay on one line.** The progress bars sit further right, so a first and last name no longer wrap.
 - **Quest panel: no old lines after clicking another quest.** The lines of the quest you looked at before no longer stay drawn over the new quest.
