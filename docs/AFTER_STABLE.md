@@ -8,3 +8,4 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Party panel: potentially replace the avatar picture on the top left with the class icon.
 - [ ] Quest chains from QuestieDB: when the leader has QuestieDB installed, read its quest links at run time (`LibQuestieDB.Quest.nextQuestInChain`, `preQuestSingle`, `exclusiveTo`, contract 6; never copied in, it is GPL) to show a chain as one line in the party panel and who is a step behind; without it, keep merging by title and level. The game has no chain data (`C_QuestLine` is empty on Forever, 12 Dec 2026). Research: https://claude.ai/artifact/DinY5B6vxpPfDSYbtuCGq8
 
+- [ ] Macros: research what AllSet can do with the player's macros: collect them, review them, improve them, etc. (Holger, 12 Dec 2026; research first, no design yet).
