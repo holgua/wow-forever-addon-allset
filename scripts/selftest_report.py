@@ -12,7 +12,7 @@ screen; a hover or click a second copy with its place outlined (the game's scree
 rows), from the saved boxes, and the screenshots taken at the wrong moment (nothing of AllSet's shown).
 
 Run:  python scripts/selftest_report.py <WoW Forever folder, or AllSet-Tests.lua>  [--out DIR] [--fake FILE] [--zip]
-                                                                                    [--tidy [--delete]]
+                                                                                    [--tidy [--delete]] [--purge]
       --out     where the report goes (default: selftest-report/ here)
       --fake    the fake client's run, written by `python tests/run_tests.py screens` (default:
                 tests/visual/out/selftest.json); left out of the report when it isn't there
@@ -21,6 +21,9 @@ Run:  python scripts/selftest_report.py <WoW Forever folder, or AllSet-Tests.lua
                 Screenshots folder lists them) the run took, to copy only those from Holger's computer
       --tidy    move the run's screenshots into Screenshots/AllSet-Tests/<date of the run>/ and list the older runs' folders
                 beyond the last two; with --delete, delete those (only once Holger allowed deletion on his computer)
+      --purge   delete every screenshot the self test runs took: Screenshots/AllSet-Tests/ and the loose ones the saved
+                run, the earlier runs it carries and the runs `/allset-tests purge` removed (their screenshot times,
+                `shotTimes`) match by time; an add-on can't delete files (Holger, 12 Dec 2026: his go for deletion)
 Needs pillow for the screenshots (pip install pillow); without it the report has no cut screenshots.
 """
 import argparse
@@ -612,6 +615,39 @@ def tidy(run, shots_dir, delete=False, keep=KEEP):
     return home, old
 
 
+def purged_runs(run):
+    """The runs `/allset-tests purge` removed, as runs match_shots reads: each one's date and start, and a screenshot
+    for every time in its `at` list, numbered in order"""
+    out = []
+    for r in (run or {}).get("shotTimes") or []:
+        if isinstance(r, dict):
+            out.append({"header": {"date": r.get("date", ""), "started": r.get("started")},
+                        "screens": [{"shot": i + 1, "at": at} for i, at in enumerate(r.get("at") or [])]})
+    return out
+
+
+def purge(run, shots_dir):
+    """Deletes every screenshot the self test runs took (Holger, 12 Dec 2026): Screenshots/AllSet-Tests/ (--tidy's
+    folders) whole, and the loose ones the saved run, the earlier runs it carries and the purged runs' times match.
+    `run` may be None or hold only the purged runs' times. Returns the deleted files."""
+    import shutil
+    if not shots_dir:
+        return []
+    files = shot_files(shots_dir)
+    gone = set()
+    for r in ([run] if isinstance(run, dict) and run.get("header") else []) + purged_runs(run):
+        for _, m in match_all(r, files):
+            gone.update(m.values())
+    tidied = os.path.join(shots_dir, TIDY)
+    gone.update(f for f in files if os.path.abspath(f).startswith(os.path.abspath(tidied) + os.sep))
+    for f in sorted(gone):
+        if os.path.exists(f):
+            os.remove(f)
+    if os.path.isdir(tidied):
+        shutil.rmtree(tidied)
+    return sorted(gone)
+
+
 def pack(saved_path, run, shots_dir, out_dir):
     """AllSet-Tests.lua and the run's screenshots in one zip, to upload"""
     os.makedirs(out_dir, exist_ok=True)
@@ -633,12 +669,18 @@ def main(argv=None):
     ap.add_argument("--names")
     ap.add_argument("--tidy", action="store_true")
     ap.add_argument("--delete", action="store_true")
+    ap.add_argument("--purge", action="store_true")
     a = ap.parse_args(argv)
     path = find_saved(a.where)
     if not path:
         print("No AllSet-Tests.lua under %s (WTF/Account/<account>/SavedVariables)" % a.where)
         return 1
     run = read_saved(path).get("AllSetTests")
+    if a.purge:
+        shots_dir = shots_folder(path)
+        gone = purge(run if isinstance(run, dict) else None, shots_dir)
+        print("Deleted %d screenshots of the self test runs from %s" % (len(gone), shots_dir or "no Screenshots folder"))
+        return 0
     if not isinstance(run, dict):
         print("%s holds no self test run: run /allset-tests, then /reload" % path)
         return 1

@@ -14,7 +14,7 @@ Every change becomes a test version (an alpha) on [GitHub Releases](https://gith
 
 Open an [issue](https://github.com/holgua/wow-forever-addon-allset/issues). For anything on screen, add a screenshot.
 
-Testers who install with the script also get AllSet-Tests, AllSet's self test as an add-on of its own (never on CurseForge): `/allset-tests` looks at AllSet's own buttons, windows, hovers and clicks, takes a screenshot of each window, and opens a window with the results, ready to copy. The last run is kept in AllSet-Tests' saved variables. Alone, `/allset-tests simulate-group` fills your party with four simulated players (all set, not ready, in between, no AllSet) until no AllSet window has shown for 10 s, so you can look at the party panel and the details panels without a group; the self test uses them when you run it alone.
+Testers who install with the script also get AllSet-Tests, AllSet's self test as an add-on of its own (never on CurseForge): `/allset-tests` lists its commands and what it keeps; `/allset-tests screenshot` looks at AllSet's own buttons, windows, hovers and clicks, takes a screenshot of each window, and opens a window with the results, ready to copy. The last run is kept in AllSet-Tests' saved variables until `/allset-tests purge` removes it (`python scripts/selftest_report.py <WoW Forever folder> --purge` deletes the screenshots). Alone, `/allset-tests simulate` fills your party with four simulated players (all set, not ready, in between, no AllSet) until no AllSet window has shown for 10 s, so you can look at the party panel and the details panels without a group; the self test uses them when you run it alone.
 
 ## Commands
 

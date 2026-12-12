@@ -276,3 +276,40 @@ with tempfile.TemporaryDirectory() as tmp:
         rc = sr.main([_sv, "--names", os.path.join(tmp, "names.txt")])
     check(rc == 0 and out.getvalue() == "WoWScrnShot_120626_201504.jpg\n",
           "selftest report: --names prints the run's screenshots, one per line %r" % out.getvalue())
+
+# --purge (Holger, 12 Dec 2026, `/allset-tests purge`): every screenshot the self test runs took is deleted: the tidied
+# folders whole, the loose ones of the saved run and of the runs purged in game (their times, shotTimes); the player's
+# own screenshots stay. It works with no run saved, after the purge's /reload.
+with tempfile.TemporaryDirectory() as tmp:
+    sv = os.path.join(tmp, "WTF", "Account", "ACC", "SavedVariables")
+    shots_dir = os.path.join(tmp, "Screenshots")
+    os.makedirs(sv)
+    os.makedirs(os.path.join(shots_dir, sr.TIDY, "2026-1201_100000"))
+    tidied = os.path.join(shots_dir, sr.TIDY, "2026-1201_100000", "WoWScrnShot_120126_100005.jpg")
+    names = ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120726_090012.jpg", "WoWScrnShot_010126_101010.jpg"]
+    for p in [tidied] + [os.path.join(shots_dir, n) for n in names]:
+        open(p, "w").close()
+    purged = {"shotTimes": [{"date": "2026-12-07 09:00:00", "started": 2000000, "at": [2000012]}]}
+    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
+        f.write(saved_variables_text({"AllSetTests": purged}))
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = sr.main([tmp, "--purge"])
+    check(rc == 0 and sorted(os.listdir(shots_dir)) == ["WoWScrnShot_010126_101010.jpg", "WoWScrnShot_120626_201504.jpg"]
+          and out.getvalue().startswith("Deleted 2 screenshots"),
+          "selftest report: --purge with only the purged runs' times deletes theirs and the tidied folders %r"
+          % [os.listdir(shots_dir), out.getvalue()])
+    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
+        f.write(saved_variables_text({"AllSetTests": dict(RUN)}))
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = sr.main([tmp, "--purge"])
+    check(rc == 0 and os.listdir(shots_dir) == ["WoWScrnShot_010126_101010.jpg"],
+          "selftest report: --purge deletes the saved run's screenshots, not the player's own %r" % os.listdir(shots_dir))
+    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
+        f.write(saved_variables_text({"AllSetDB": {"format": 3}}))
+    with contextlib.redirect_stdout(io.StringIO()):
+        check(sr.main([tmp, "--purge"]) == 0 and os.listdir(shots_dir) == ["WoWScrnShot_010126_101010.jpg"],
+              "selftest report: --purge with nothing saved deletes nothing of the player's")
+check(sr.purged_runs({"shotTimes": [{"date": "d", "started": 5, "at": [7, 9]}]})
+      == [{"header": {"date": "d", "started": 5}, "screens": [{"shot": 1, "at": 7}, {"shot": 2, "at": 9}]}],
+      "selftest report: the purged runs' times read as runs")

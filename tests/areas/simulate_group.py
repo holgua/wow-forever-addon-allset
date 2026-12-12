@@ -1,5 +1,5 @@
-"""`/allset-tests simulate-group` (AllSet-Tests' SimulateGroup.lua, refine/simulate-group, Holger, 9 Dec 2026): alone, four
-simulated players stand in for a party through AllSet's game seam, built by scripts/simulated_party.py.
+"""`/allset-tests simulate` (AllSet-Tests' SimulateGroup.lua, refine/simulate-group, Holger, 9 Dec 2026; `simulate-group`
+until 12 Dec 2026): alone, four simulated players stand in for a party through AllSet's game seam, built by scripts/simulated_party.py.
 
 What it must prove: AllSet can't tell. The same party built in the harness as five real clients (world A) and replayed
 to you alone (world B) leaves the same cache and draws the same party panel and details panels. Then: the four answer
@@ -81,7 +81,7 @@ def alone(data=None, at=None):
     if data is not None:
         w.clients[YOU].eval("function(t) assert(loadstring(t))('AllSet-Tests', { Tests = TESTS }) end")(data)
     g.NOW = w.now
-    g.SlashCmdList.ALLSETTESTS("simulate-group")
+    g.SlashCmdList.ALLSETTESTS("simulate")
     return w, g, T
 
 
@@ -94,7 +94,12 @@ ga = wa.g(YOU)
 ga.NOW = wa.now
 ga.PR.ShowPartyPanel()
 check(Tb.Simulating() and gb.AllSetPartyPanel.IsShown(gb.AllSetPartyPanel),
-      "simulate-group: alone, the party comes and the party panel opens")
+      "simulate: alone, the party comes and the party panel opens")
+check_eq(chat_plain(list(gb.PRINTS.values()))[-10:],
+         ["AllSet-Tests: simulated party joined", " ", "party:", "  Aldric Thornwood ... Warrior 20",
+          "  Maelwyn Silverbrook-Featherstone ... Druid 19", "  Brakka Ironhide ... Hunter 60",
+          "  Tobin Ashgrove ... Priest 18, no AllSet", " ", "leaves:", "  after ... 10 s with no AllSet window"],
+         "simulate: says who joined, their class and level, and when they leave (Holger, 12 Dec 2026)")
 play(wa, YOU, 40)
 play(wb, YOU, 40)
 fa, fb = fingerprint(wa), fingerprint(wb)
@@ -105,6 +110,30 @@ check(pa == pb and len(pa.split("\n")) > 80,      # a whole panel (100 widgets; 
       "AllSet can't tell: the party panel draws the same widgets with the same texts",
       "only simulated %r; only real %r" % ([x for x in pb.split("\n") if x not in pa.split("\n")][:4],
                                            [x for x in pa.split("\n") if x not in pb.split("\n")][:4]))
+# One quest in three states (Holger, 12 Dec 2026): The Defias Brotherhood [18] (135) ready to turn in for Aldric, in
+# Brakka's log, not started by Maelwyn; the party panel's lines and the quest panel's list say so
+THREE = """function(guids)
+    local list, out = {}, {}
+    for i = 1, #guids do list[i] = guids[i] end
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        if col.guid then
+            local secs = {}
+            for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                for _, q in ipairs(col.lines[sec]) do if q.quest == 135 and q.shown then secs[#secs + 1] = sec end end
+            end
+            out[col.guid] = table.concat(secs, ",")
+        end
+    end
+    local states = {}
+    for _, s in ipairs(PR.QuestPanelModel(135, list).states) do states[#states + 1] = s.text end
+    out.states = table.concat(states, "; ")
+    return out
+end"""
+three = wb.clients[YOU].eval(THREE)(wb.clients[YOU].table_from(FOUR_GUIDS))
+check_eq(dict(three), {sp.GUIDS[sp.ALDRIC]: "ready", sp.GUIDS[sp.BRAKKA]: "open", sp.GUIDS[sp.MAELWYN]: "",
+                       sp.GUIDS[sp.TOBIN]: "", wb.guid(YOU): "",
+                       "states": "Not on quest: Maelwyn Silverbrook-Featherstone; No AllSet: Tobin Ashgrove"},
+         "simulated party: The Defias Brotherhood [18] ready for Aldric, in Brakka's log, Maelwyn not on it")
 # The party panel's value formats (design review, 11 Dec 2026, Holger's picks): Maelwyn's spells with new ones say only
 # the new, "2 new", in red, the hover keeping "3, 2 new" (finding 5); Brakka's one spell to learn, no grade, in grey
 # (finding 9); his Ammo a bar like his Pet food, full and green while any is left (finding 4)
@@ -211,10 +240,10 @@ gg = wg.g("Arin Lightbringer")
 Tg = wg.tests("Arin Lightbringer")
 n0 = len(gg.PRINTS)
 gg.NOW = wg.now
-gg.SlashCmdList.ALLSETTESTS("simulate-group")
+gg.SlashCmdList.ALLSETTESTS("simulate")
 said_g = list(gg.PRINTS.values())[n0:]
-check(said_g == ["|cffffcc00AllSet-Tests|r: simulate-group works only when you're alone."] and not Tg.Simulating(),
-      "simulate-group: refused in a group, in one line %r" % said_g)
+check(chat_plain(said_g) == ["AllSet-Tests: simulate works only alone", " ", "party:", "  yours ... 2 players, a real group"]
+      and not Tg.Simulating(), "simulate: refused in a group, in the answers' shape %r" % said_g)
 
 # 5. A real group forms while the party is there: the stand-ins answer with the game's own at once, the party ends,
 # and AllSet's messages go out to the real group (nothing lost)
@@ -226,7 +255,7 @@ w5.run(5)
 g5, T5 = w5.g(YOU), w5.tests(YOU)
 w5.knows_simulated_party(YOU)
 g5.NOW = w5.now
-g5.SlashCmdList.ALLSETTESTS("simulate-group")
+g5.SlashCmdList.ALLSETTESTS("simulate")
 play(w5, YOU, 5)
 check(T5.Simulating() and g5.PR.GameAPI.GetNumGroupMembers() == 5, "a real group: before, the simulated party of 5")
 w5.members.append(joiner)

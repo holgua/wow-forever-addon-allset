@@ -37,6 +37,10 @@ def run(ns):
     World, party, LEAD, check = ns["World"], ns["party"], ns["LEAD"], ns["check"]
     screens, results = [], []
 
+    def plain_chat(lines):
+        """Chat lines without their colour codes, as a player reads AllSet-Tests' answers"""
+        return [re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", l) for l in lines]
+
     def ok(cond, name):
         results.append({"ok": bool(cond), "name": name})
         check(cond, "visual: " + name)
@@ -893,14 +897,16 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: its header says your level and class from a cold cache %r" % lines[1:2])
     ok(counts(lines) and counts(lines)[0] > 30 and counts(lines)[1] == 0 and not fails(lines),
        "/allset-tests: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
-    said_ = list(g.PRINTS.values())[n_chat:]
-    c_ = counts(lines)
-    ok(len(said_) == 2 and said_[0] == "|cffffcc00AllSet-Tests|r: Self test started in a party of 5: 2 to 3 min. Keep your "
-       "hands off mouse and keyboard; its results window opens when it is done."
-       and re.fullmatch(r"\|cffffcc00AllSet-Tests\|r: Self test done in (\d+ min )?\d+ s: %d passed, %d failed, %d skipped\. "
-                        r"/reload or log out to write the run to AllSet-Tests\.lua\." % (c_ or (0, 0, 0)), said_[1]),
-       "/allset-tests: in chat only its start line (the party, how long, hands off, the results window) and its done "
-       "line (how long, the counts, /reload) (Holger, 9 Dec 2026); AllSet itself writes nothing %r" % said_)
+    said_ = plain_chat(list(g.PRINTS.values())[n_chat:])
+    c_ = counts(lines) or (0, 0, 0)
+    took_ = said_[9] if len(said_) > 9 else ""
+    ok(said_[:8] == ["AllSet-Tests: self test started", " ", "run:", "  party ... a party of 5", "  takes ... 2 to 3 min, hands off",
+                     "  results ... a window opens at the end", "AllSet-Tests: self test done", " "]
+       and said_[8:] == ["result:", took_, "  passed ... %d" % c_[0], "  failed ... %d" % c_[1], "  skipped ... %d" % c_[2],
+                         "  written ... at your next /reload"]
+       and re.fullmatch(r"  took \.\.\. (\d+ min )?\d+ s", took_),
+       "/allset-tests: in chat only its start answer (the party, how long, hands off, the results window) and its done "
+       "answer (how long, the counts, /reload) (Holger, 9 and 12 Dec 2026); AllSet itself writes nothing %r" % said_)
     # the party panel (test coverage audit, 9 Dec 2026): its columns in the party frames' order, its tooltips compared
     # with its columns as the details panel's are
     pp_ = [l for l in lines if l.startswith(("Pass Party panel", "Fail Party panel"))]
@@ -1239,11 +1245,15 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     g.LOAD_TESTS().selfTest = None
     w.selftest(LEAD)
     w.run(8)           # the add-on menu hover's screenshot comes first (12 Dec 2026)
-    asked = [l for l in list(g.PRINTS.values())[n:] if "Open your character window (C)" in l]
+    asked = plain_chat(list(g.PRINTS.values())[n:])
+    asked = asked[asked.index("AllSet-Tests: open your character window (C)"):] if "AllSet-Tests: open your character window (C)" in asked else []
     open_character()
     w.run(300)
     out = list(g.LOAD_TESTS().SelfTestText(g.LOAD_TESTS().selfTest).split("\n"))
-    ok(asked and len(g.PRINTS) == n + 3 and list(g.PRINTS.values())[n + 2].startswith("|cffffcc00AllSet-Tests|r: Self test done in ") and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
+    done_ = plain_chat(list(g.PRINTS.values())[n:])
+    ok(asked[:5] == ["AllSet-Tests: open your character window (C)", " ", "run:", "  checks ... AllSet's tab on it",
+                     "  goes on ... without it in 20 s"]
+       and "AllSet-Tests: self test done" in done_ and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
        and counts(out)[1] == 0 and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset-tests: asks you to open the character window, waits, then checks it %r" % out[:1])
     # Borin's bags change after a run fetched his bag list: the next run waits for the new list before it opens and
@@ -1274,14 +1284,16 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and counts(out)[2] >= 1 and not any("side tab" in l for l in out),
        "/allset-tests: the character window not opened: Skipped, the rest goes on %r" % out[:1])
     g.CharacterFrame.Show(g.CharacterFrame)
-    c.execute("SlashCmdList.ALLSETTESTS('')")
-    c.execute("SlashCmdList.ALLSETTESTS('')")
-    ok(list(g.PRINTS.values())[-1].endswith("The self test is still running."), "/allset-tests: one at a time")
+    c.execute("SlashCmdList.ALLSETTESTS('screenshot')")
+    c.execute("SlashCmdList.ALLSETTESTS('screenshot')")
+    ok(plain_chat(list(g.PRINTS.values())[-4:]) == ["AllSet-Tests: self test still running", " ", "run:",
+                                                    "  results ... a window opens at the end"], "/allset-tests: one at a time")
     w.run(300)
     g.COMBAT = True
     n_ = len(g.PRINTS)
     w.selftest(LEAD)
-    ok(len(g.PRINTS) == n_ + 1 and "No self test in combat" in list(g.PRINTS.values())[-1], "/allset-tests: none in combat")
+    ok(plain_chat(list(g.PRINTS.values())[n_:]) == ["AllSet-Tests: no self test in combat", " ", "run:", "  opens ... windows",
+                                                    "  again ... after the fight"], "/allset-tests: none in combat")
     g.COMBAT = False
     # A fight starting during the run stops it, with what it found so far
     g.LOAD_TESTS().selfTest = None
@@ -1295,10 +1307,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     step_ = stop_[0][len("Fail Stopped at "):].split(":")[0] if stop_ else "?"
     ok(stop_ and "a fight started" in stop_[0] and counts(out)[0] < 30,
        "/allset-tests: a fight during the run stops it, results so far kept %r" % fails(out))
-    ok(list(g.PRINTS.values())[n_:] == ["|cffffcc00AllSet-Tests|r: Self test stopped at %s: a fight started. The results "
-                                         "so far are in its window." % step_],
-       "/allset-tests: a fight's stop says so in chat, one line with the step (Holger, 9 Dec 2026) %r"
-       % list(g.PRINTS.values())[n_:])
+    stopped_ = plain_chat(list(g.PRINTS.values())[n_:])
+    ok(stopped_[:4] == ["AllSet-Tests: self test stopped", " ", "result:", stopped_[3] if len(stopped_) > 3 else "?"]
+       and stopped_[4:6] == ["  at ... %s" % step_, "  why ... a fight started"]
+       and stopped_[-1] == "  written ... at your next /reload" and len(stopped_) == 10,
+       "/allset-tests: a fight's stop says so in chat, with the step (Holger, 9 and 12 Dec 2026) %r" % stopped_)
     g.AllSetSelfTestWindow.Hide(g.AllSetSelfTestWindow)
     # The game blocking something of AllSet's during the run (taint) is a Fail that names it; another add-on's isn't
     g.LOAD_TESTS().selfTest = None
@@ -1844,16 +1857,19 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and any(l == "Pass Party panel: every name inside its column" for l in out),
        "/allset-tests: a quest title the game gave with its ellipsis and a long name on two lines pass %r"
        % [l for l in out if "ellipsis" in l or "column" in l])
-    said_alone = [m for m in gb.PRINTS.values() if m.startswith("|cffffcc00AllSet-Tests|r: ")]
-    ok(said_alone[:2] == ["|cffffcc00AllSet-Tests|r: Self test started alone, with a simulated party of 5: 2 to 3 min. "
-                          "Keep your hands off mouse and keyboard; its results window opens when it is done.",
-                          "|cffffcc00AllSet-Tests|r: Alone: 1 screen needs a real group and is skipped. Run it again in a "
-                          "group for it."],
+    # one quest in three states on the simulated party (Holger, 12 Dec 2026)
+    ok("Pass Simulated party's quest: The Defias Brotherhood ready for Aldric, in Brakka's log, Maelwyn not on it" in out,
+       "/allset-tests: alone, the simulated party's quest in three states %r" % [l for l in out if "quest:" in l])
+    said_alone = plain_chat(list(gb.PRINTS.values()))
+    said_alone = said_alone[said_alone.index("AllSet-Tests: self test started"):] if "AllSet-Tests: self test started" in said_alone else []
+    ok(said_alone[:7] == ["AllSet-Tests: self test started", " ", "run:", "  party ... alone, 4 simulated players",
+                          "  takes ... 2 to 3 min, hands off", "  skipped ... 1 screen needs a group",
+                          "  results ... a window opens at the end"],
        "/allset-tests: alone, chat says so at the start and how many screens it skips (Holger, 9 Dec 2026) %r" % said_alone)
     ok(any(l.startswith("Pass ") and "Equipment slots: 19 in the character window's frame" in l for l in lines0),
        "/allset-tests: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
 
-    # The simulated party (refine/simulate-group, Holger, 9 Dec 2026): alone, `/allset-tests simulate-group` fills the
+    # The simulated party (refine/simulate-group, Holger, 9 Dec 2026): alone, `/allset-tests simulate` fills the
     # party with the four the tests build (scripts/simulated_party.py); the party panel and Maelwyn's panel as a tester
     # sees them, 12 s in, before the recording's first change (at 20 s)
     spec_ = importlib.util.spec_from_file_location("simulated_party", os.path.join(REPO_, "scripts", "simulated_party.py"))
@@ -1864,7 +1880,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gsim = wsim.g(sp_.YOU)
     wsim.tests(sp_.YOU)
     gsim.NOW = wsim.now
-    gsim.SlashCmdList.ALLSETTESTS("simulate-group")
+    gsim.SlashCmdList.ALLSETTESTS("simulate")
     wsim.run(12)
     gsim.NOW = wsim.now
     gsim.PR.RefreshPartyPanel()

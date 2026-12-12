@@ -123,9 +123,10 @@ T3 = w3.tests(LEAD)
 n3 = len(w3.prints(LEAD))
 w3.selftest(LEAD)
 w3.run(3)
-check_eq(w3.prints(LEAD)[n3:], ["|cffffcc00AllSet-Tests|r: AllSet-Tests is 240-alpha and AllSet is 241-alpha. No self test: install both "
-                               "from the same release."],
-         "AllSet-Tests of another version: one line, no run")
+check_eq(chat_plain(w3.prints(LEAD)[n3:]), ["AllSet-Tests: no screenshot: versions differ", " ", "versions:",
+                                           "  AllSet-Tests ... 240-alpha", "  AllSet ... 241-alpha",
+                                           "  install ... both from the same release"],
+         "AllSet-Tests of another version: says so, no run")
 check(T3.selfTest is None and w3.g(LEAD).AllSetTests is None, "AllSet-Tests of another version: nothing run or saved")
 
 # The game seam (Util.lua, Holger, 9 Dec 2026, way B): PR.GameAPI holds the game's own functions after load, filled from
