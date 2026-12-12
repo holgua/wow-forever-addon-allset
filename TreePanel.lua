@@ -5,8 +5,8 @@
 -- categories flow, in order, into as few columns as it takes to fit the screen's height, as many as the screen is
 -- wide; the window is as tall as the tree. Dragged anywhere, it opens there from then on. It only formats: a model
 -- says what to show, and text is never cut short. (On 6 Dec 2026 went what only others used: collapsible category
--- bars, subcategories, row icons, rows of small bars and comma lists, the debug panel's; the class-coloured headline,
--- paragraphs, a column cap and the scroll bar, the changelog window's, which is the game's tree list now.)
+-- bars, subcategories, row icons, rows of small bars and comma lists, the removed debug panel's; the class-coloured
+-- headline, paragraphs, a column cap and the scroll bar, the changelog window's, which is the game's tree list now.)
 local _, ns = ...
 local PR = ns.PR
 local Motion = PR.Motion
@@ -880,12 +880,22 @@ function PR.NewTreePanel(o)
         c.drawnFill = h
         if h >= 0.5 and c.fillOn then c.fill:SetHeight(h); c.fill:Show() else c.fill:Hide() end
     end
+    -- The class crest as the paper doll and the offline notice draw it on texture t: the Class Trial ring (188 px,
+    -- Holger, 3 Dec 2026: sharp at 128) when the game has it, else the 64 px circle
+    local function DrawCrest(t, class)
+        local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
+        if ring and Atlas(ring) then
+            if t.atlas ~= ring then t:SetAtlas(ring); t.atlas = ring end
+            t:Show()
+            return
+        end
+        if t.atlas then t:SetTexture(CIRCLES); t.atlas = nil end
+        local crest = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
+        t:SetShown(crest ~= nil)
+        if crest then t:SetTexCoord(crest[1], crest[2], crest[3], crest[4]) end
+    end
     local function DrawDoll(l, cells)
         local d = Doll(l)
-        -- the Class Trial ring (188 px, Holger, 3 Dec 2026: sharp at 128) when the game has it, else the 64 px circle
-        local class = f.model and f.model.class
-        local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
-        local crest = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
         -- The character in 3D while the game draws them (the model's figureUnit), the crest otherwise (out of range,
         -- another zone, offline). The game is given the unit again only when the player, their unit or their
         -- equipment changes, or the character comes back into view: not on every redraw
@@ -901,16 +911,7 @@ function PR.NewTreePanel(o)
         elseif ch then
             ch:Hide()
         end
-        if ch and unit then
-            d.figure:Hide()
-        elseif ring and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ring) then
-            if d.figure.atlas ~= ring then d.figure:SetAtlas(ring); d.figure.atlas = ring end
-            d.figure:Show()
-        else
-            if d.figure.atlas then d.figure:SetTexture(CIRCLES); d.figure.atlas = nil end
-            d.figure:SetShown(crest ~= nil)
-            if crest then d.figure:SetTexCoord(crest[1], crest[2], crest[3], crest[4]) end
-        end
+        if ch and unit then d.figure:Hide() else DrawCrest(d.figure, f.model and f.model.class) end
         for i, cell in ipairs(cells) do
             local c = Cell(l, i)
             local at = CELL_AT[cell[1]]
@@ -1038,6 +1039,22 @@ function PR.NewTreePanel(o)
     -- out; none while nothing moves), in order
     local seq, ghosts = {}, {}
     local function ByOrder(a, b) return (a.order or 0) < (b.order or 0) end
+    -- What goes keeps its place among the rest while it fades out (none while nothing moves): the list's items this
+    -- redraw didn't use, each handed to goneFn, put back into `into` at their last places (goneItems: reused)
+    local function KeepGoing(list, into, goneItems, goneFn)
+        local ng = 0
+        if list:Time("leave") > 0 then
+            for key, item in pairs(list.items) do
+                if not list:Used(key) then ng = ng + 1; goneItems[ng] = item; goneFn(item) end
+            end
+        end
+        for i = #goneItems, ng + 1, -1 do goneItems[i] = nil end
+        if ng > 0 then
+            table.sort(goneItems, ByOrder)
+            for i = 1, ng do table.insert(into, math.min(goneItems[i].order or #into + 1, #into + 1), goneItems[i]) end
+        end
+    end
+    local function NotLive(l) l.live = false end
     local function DrawRows(rows, path)
         local list = LineList(path)
         for k in pairs(seenKey) do seenKey[k] = nil end
@@ -1049,17 +1066,7 @@ function PR.NewTreePanel(o)
             l.row, l.live = row, true
         end
         for i = #seq, n + 1, -1 do seq[i] = nil end
-        local ng = 0
-        if list:Time("leave") > 0 then
-            for key, l in pairs(list.items) do
-                if not list:Used(key) then ng = ng + 1; ghosts[ng] = l; l.live = false end
-            end
-        end
-        for i = #ghosts, ng + 1, -1 do ghosts[i] = nil end
-        if ng > 0 then
-            table.sort(ghosts, ByOrder)
-            for i = 1, ng do table.insert(seq, math.min(ghosts[i].order or #seq + 1, #seq + 1), ghosts[i]) end
-        end
+        KeepGoing(list, seq, ghosts, NotLive)
         local stripes = 0
         for i = 1, #seq do
             local l = seq[i]
@@ -1181,6 +1188,7 @@ function PR.NewTreePanel(o)
         n.crest = n:CreateTexture(nil, "ARTWORK")
         n.crest:SetSize(NOTICE_CREST, NOTICE_CREST)
         n.crest:SetPoint("TOP", n, "TOP", 0, -NOTICE_TOP)
+        n.crest:SetTexture(CIRCLES)
         n.text = Text(n, "GameFontHighlightLarge", COL_W - 32, "CENTER")
         n.text:SetPoint("TOP", n.crest, "BOTTOM", 0, -12)
         n.frame, n.motionKey = n, "notice"
@@ -1189,17 +1197,7 @@ function PR.NewTreePanel(o)
     end
     local function Notice(m)
         local n = f.notice or NewNotice()
-        local class = m.class
-        local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
-        local crest = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
-        if ring and Atlas(ring) then
-            if n.crest.atlas ~= ring then n.crest:SetAtlas(ring); n.crest.atlas = ring end
-            n.crest:Show()
-        else
-            n.crest:SetTexture(CIRCLES); n.crest.atlas = nil
-            if crest then n.crest:SetTexCoord(crest[1], crest[2], crest[3], crest[4]) end
-            n.crest:SetShown(crest ~= nil)
-        end
+        DrawCrest(n.crest, m.class)
         n.crest:SetDesaturated(true)
         -- "Offline for 28 min" counts up every minute: it snaps (Motion.KINDS.offline)
         Motion.Text(f, "notice", n.text, m.notice, "offline", 0.5, 0.5, 0.5)
@@ -1420,6 +1418,7 @@ function PR.NewTreePanel(o)
     local function ApplyTabX(b, x) b.drawX = x; ApplyTabAnchor(b) end
     local function ApplyTabY(b, v) b.drawY = v; ApplyTabAnchor(b) end
     local tabGhosts = {}
+    local function Untab(b) b.guid, b.name = nil, nil end
     local function DrawTabs(m)
         local list = m.tabs
         local n = list and #list or 0
@@ -1450,18 +1449,7 @@ function PR.NewTreePanel(o)
             b:Show()
         end
         for i = #tabs, n + 1, -1 do tabs[i] = nil end
-        -- a tab that goes keeps its place among the others while it fades out (none while nothing moves)
-        local ng = 0
-        if tabList:Time("leave") > 0 then
-            for key, b in pairs(tabList.items) do
-                if not tabList:Used(key) then ng = ng + 1; tabGhosts[ng] = b; b.guid, b.name = nil, nil end
-            end
-        end
-        for i = #tabGhosts, ng + 1, -1 do tabGhosts[i] = nil end
-        if ng > 0 then
-            table.sort(tabGhosts, ByOrder)
-            for i = 1, ng do table.insert(tabs, math.min(tabGhosts[i].order or #tabs + 1, #tabs + 1), tabGhosts[i]) end
-        end
+        KeepGoing(tabList, tabs, tabGhosts, Untab)          -- a tab that goes keeps its place while it fades out
         tabList:End()
         for i, b in ipairs(tabs) do
             b.order = i
@@ -1596,8 +1584,8 @@ end
 
 -- A picture laid over empty lines at the bottom of GameTooltip (review PR 4, 5 Dec 2026: written once for the item
 -- scale, the bars' scales, the Condition strip, which each had their own copy). w: its width.
--- It draws with lines, font strings, textures and framed icons it keeps and reuses (f.Line, f.Text, f.Rect, f.Icon;
--- f.Reset hides them all before a new drawing), then f.Place(height, lines) makes the room: that many empty lines
+-- It draws with font strings and textures it keeps and reuses (f.Text, f.Rect; f.Reset hides them all before a new
+-- drawing), then f.Place(height, lines) makes the room: that many empty lines
 -- (by default one per 12 px), the tooltip at least w wide, the picture anchored 10 px in and 8 px up from its bottom
 -- left corner. Not GameTooltip_InsertFrame: the game's code does arithmetic on the tooltip's lines, which can be secret
 -- values, and errors once AllSet called it (Holger, in game, 3 Dec 2026). Nothing is written to GameTooltip itself, so
@@ -1610,16 +1598,6 @@ function PR.TooltipOverlay(w)
     local f = CreateFrame("Frame", nil, GameTooltip)
     f:SetSize(w, 20)
     f.allsetOverlay = true             -- AllSet's drawing in the tooltip: the tooltip checks find it
-    local lines, used = {}, 0
-    function f.Line(x1, y1, x2, y2, c, thick)
-        used = used + 1
-        local l = lines[used]
-        if not l then l = f:CreateLine(nil, "ARTWORK"); lines[used] = l end
-        l:SetThickness(thick or 2)
-        l:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
-        l:SetStartPoint("TOPLEFT", f, x1, y1); l:SetEndPoint("TOPLEFT", f, x2, y2)
-        l:Show()
-    end
     -- c: the text's colour; without, the font's own (also for a font string that had another colour last time)
     local labels, tused = {}, 0
     function f.Text(font, x, y, text, point, width, c)
@@ -1649,26 +1627,10 @@ function PR.TooltipOverlay(w)
         t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y); t:SetSize(rw, rh); t:Show()
         return t
     end
-    -- an icon centred on x, y, size px, in a 1 px frame of colour c
-    local icons, iused = {}, 0
-    function f.Icon(x, y, size, texture, c)
-        local h = size / 2
-        f.Rect(x - h, y + h, size, size, c, "ARTWORK")
-        iused = iused + 1
-        local t = icons[iused]
-        if not t then t = f:CreateTexture(nil, "OVERLAY"); icons[iused] = t end
-        t:SetTexture(texture)
-        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x - h + 1, y + h - 1); t:SetSize(size - 2, size - 2)
-        t:Show()
-        return t
-    end
     function f.Reset()
-        for i = 1, used do lines[i]:Hide() end
         for i = 1, tused do labels[i]:Hide() end
         for i = 1, rused do rects[i]:Hide() end
-        for i = 1, iused do icons[i]:Hide() end
-        used, tused, rused, iused = 0, 0, 0, 0
+        tused, rused = 0, 0
     end
     function f.Place(height, n)
         f:SetSize(w, height)
