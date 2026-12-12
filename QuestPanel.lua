@@ -369,6 +369,9 @@ local function Button(word, spec)
     b:SetSize(BUTTON_W, BUTTON_H)
     b:SetText(word)
     spec.name = spec.name or function() return "the " .. word .. " button" end
+    -- no tooltip: the word on the game's button says it (the game's template has an OnEnter of its own that shows
+    -- nothing, which the sweep took for a hover that should draw one; Holger's run on 290-alpha)
+    spec.tip = spec.tip or function() return false end
     PR.Mouse(b, spec)
     f.buttons[#f.buttons + 1] = b
     return b

@@ -210,7 +210,7 @@ TRAINER_SPELLS = [("Heroic Strike", "Rank 3", 16, 600, 1608), ("Rend", "Rank 3",
                   ("Cleave", "Rank 1", 20, 1000, 845), ("Execute", "Rank 2", 24, 3000, 20658),
                   ("Rejuvenation", "Rank 3", 16, 1800, 1430), ("Healing Touch", "Rank 4", 18, 2000, 5188),
                   ("Entangling Roots", "Rank 2", 18, 2000, 1062), ("Thorns", "Rank 3", 24, 3000, 1075),
-                  ("Arcane Shot", "Rank 8", 60, 0, 14287), ("Multi-Shot", "Rank 5", 60, 46000, 25294),
+                  ("Arcane Shot", "Rank 8", 60, 0, 14287), ("Multi-Shot", "Rank 5", 60, 46000, 2643),
                   ("Serpent Sting", "Rank 8", 58, 0, 13555)]
 TALENT_SPELLS = sorted({n[5] for n in WARRIOR_NODES + DRUID_NODES + HUNTER_NODES})
 
