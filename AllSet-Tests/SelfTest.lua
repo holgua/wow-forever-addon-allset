@@ -1860,7 +1860,7 @@ function Tests.PartyGrid(f, report)
     local lead = size and (box - size) / 2
     local fits = lead ~= nil and lead >= -0.5 and lead <= G.drop + 0.5
     report(fits,
-           ("Party panel: the words' box %s the font (%.1f for %s-unit letters, %.1f each side; the grid's drop %d, -0.5 to +0.5 around it)")
+           ("Party panel: the words' box %s the font (%.1f for %s-unit letters, %.1f each side; the grid's drop %d, give or take 0.5)")
            :format(fits and "fits" or "doesn't fit", box, tostring(size), lead or 0, G.drop))
 end
 
