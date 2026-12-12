@@ -13,25 +13,40 @@ mb = g37.PR.MinimapButton()
 check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
 check(saved(g37, "minimapAngle") is None and saved(g37, "minimapHidden") is None, "minimap: nothing saved until the button is moved or hidden")
 mb.sc.OnEnter(mb)
-# The readiness hover of your own panel, as it is (Holger, 8 Dec 2026): the phrase, Score, the closing explanation
+# The minimap button's hover is the add-on menu's (Holger, 12 Dec 2026): AllSet and the version, the two clicks
 tl = list(g37.GameTooltip.lines.values())
-me37 = g37.PR.ReadinessPhrase(w37.guid(LEAD))
-check(tl and tl[0] == me37.text and any(l.startswith("Score") or l == "Score" for l in tl)
-      and any(l.startswith("How ready this player is") for l in tl),
-      "minimap: tooltip: the readiness hover (phrase, Score, what Readiness is): %r" % tl)
-check(not any("Click" in l or "drag" in l.lower() for l in tl), "minimap: tooltip: no click or drag line")
+check(len(tl) == 4 and tl[2].startswith("Left-click") and tl[3].startswith("Right-click")
+      and not any("Score" in l or "Click" in l.replace("-click", "") or "drag" in l.lower() for l in tl),
+      "minimap: tooltip: the one hover, no readiness lines, no drag line: %r" % tl)
+mb.sc.OnLeave(mb)
 g37.AllSet_OnAddonCompartmentEnter(None, None)
-check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: check who in the group has AllSet"],
-      "minimap: the add-on menu's tooltip has no drag line: %r" % list(g37.GameTooltip.lines.values()))
+am = [g37.GameTooltip.doubles[i] for i in sorted(g37.GameTooltip.doubles)]
+check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", "Your details"),
+                                      ("Right-click", "Party panel")],
+      "minimap: the add-on menu's tooltip: AllSet and the version, the two clicks: %r" % (am,))
+check((am[1][3], am[1][4], am[1][5]) == (0.25, 0.75, 0.94) and not any("check" in l.lower() for l in g37.GameTooltip.lines.values()),
+      "minimap: the add-on menu's click keys in light blue, no check the group line")
 sent37 = len(w37.sent)
 mb.sc.OnClick(mb, "LeftButton")
 w37.deliver(); w37.run(4)
 check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37
       and w37.last(LEAD) is None, "minimap: a click opens your own details panel only and checks nothing")
-g37.AllSet_OnAddonCompartmentClick()
+# The add-on menu's clicks (Holger, 12 Dec 2026): left your details, right the party panel, each again closes
+mb.sc.OnClick(mb, "LeftButton")                 # closes it, the minimap button's click only opens
+g37.PR.HideDetailsPanel()
+sent37 = len(w37.sent)
+g37.AllSet_OnAddonCompartmentClick("AllSet", "LeftButton")
 w37.deliver(); w37.run(4)
-lst = w37.last(LEAD)
-check(lst is not None and lst["installed"] == 3, "the add-on menu still checks the group like /allset: %r" % (lst,))
+check(g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel) and w37.details(LEAD)["name"] == LEAD,
+      "add-on menu: left-click opens your own details panel")
+g37.AllSet_OnAddonCompartmentClick("AllSet", "LeftButton")
+check(not g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel), "add-on menu: left-click again closes it")
+check(len(w37.sent) == sent37 and w37.last(LEAD) is None, "add-on menu: a click no longer checks the group")
+g37.AllSet_OnAddonCompartmentClick("AllSet", "RightButton")
+w37.run(4)
+check(g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "add-on menu: right-click opens the party panel")
+g37.AllSet_OnAddonCompartmentClick("AllSet", "RightButton")
+check(not g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "add-on menu: right-click again closes it")
 # Drag: the cursor straight above the minimap's centre (1000, 700) puts the button at the top
 mb.sc.OnDragStart(mb)
 g37.CURSOR_X, g37.CURSOR_Y = 1000, 900

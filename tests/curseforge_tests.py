@@ -236,9 +236,9 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "or a slot they could fill is empty")
 # The party panel rework (9 Dec 2026): Highlight problems, the quests by level with Not on, the pointed quest
 _same["descriptionHtml"] = _same["descriptionHtml"].replace(
-    "(\"Dim what's fine\" turns it off). Their quests line up in Recently turned in, Ready to turn in and Open, "
-    "joined from player to player: at a glance",
-    "(\"Highlight problems\" turns it off). Each player's quests are listed by level under Recently turned in, "
+    "What's fine is dimmed, so what needs doing stands out (\"Dim what's fine\" turns it off). Their quests line up in "
+    "Recently turned in, Ready to turn in and Open, joined from player to player: at a glance",
+    "\"Highlight problems\" dims what's fine, so what needs doing stands out (off until you tick it). Each player's quests are listed by level under Recently turned in, "
     "Ready to turn in and Open, and under Not on the quests most of the party has that this player doesn't: at a glance"
     ).replace(
     "Point at a quest for where each player stands with it.",
@@ -257,10 +257,10 @@ _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "grey quests, and on request other continents and zones, and lists what it hides and why.")
 # The party panel's header, one hover (Holger's pick C, 11 Dec 2026)
 _same["descriptionHtml"] = _same["descriptionHtml"].replace(
-    "with the same rows as the details panel. What's fine",
+    "with the same rows as the details panel. \"Highlight problems\" dims",
     "with the same rows as the details panel. Point at a player's header for everything it doesn't show: their score "
     "and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and "
-    "rested, and their mail. What's fine")
+    "rested, and their mail. \"Highlight problems\" dims")
 # The quest panel (11 Dec 2026)
 _same["descriptionHtml"] = _same["descriptionHtml"].replace(
     "Point at a quest to light it in every column and see where each player stands with it.",
