@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "288-alpha", {
+        { "", "No change for players." },
+    } },
     { "287-alpha", {
         { "Quest lines in the party panel.", "The light on a quest line, wrapped titles too, covers exactly its own line and no longer reaches into the one above." },
     } },
