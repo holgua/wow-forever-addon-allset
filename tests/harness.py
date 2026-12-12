@@ -132,7 +132,7 @@ def check_eq(got, expected, name):
 
 
 def chat_plain(lines):
-    """Chat lines without their colour codes: AllSet-Tests' answers (Tests.Say) as a player reads them"""
+    """Chat lines without their colour codes: AllSet-Tests' answers (Tests.Reply) as a player reads them"""
     return [re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", l) for l in lines]
 
 

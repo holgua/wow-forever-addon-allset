@@ -5,7 +5,7 @@
 -- chat says only that it started (alone: which screens it skips), stopped or ended, and how (Holger, 9 Dec 2026).
 -- Since 12 Dec 2026 (Holger, refine/allset-tests-command) the run starts only with `/allset-tests screenshot`;
 -- `/allset-tests` alone shows the commands and what AllSet-Tests keeps, `purge` removes what it keeps, and every answer
--- in chat has one shape (Tests.Say): a title, then blocks of `key ... value` lines.
+-- in chat has one shape (Tests.Reply): a title, then blocks of `key ... value` lines.
 -- It opens your details panel, your bag window and your talent window and the changelog window for a moment, asks you
 -- to open the character window (it never opens or closes the game's windows itself: that taints them), reads back where
 -- the game put each frame, and checks what the test client can't: the game's own frames (group frames, the character
@@ -41,7 +41,7 @@ function Tests.ChatLines(title, blocks)
     end
     return lines
 end
-function Tests.Say(title, blocks)
+function Tests.Reply(title, blocks)
     for _, line in ipairs(Tests.ChatLines(title, blocks)) do DEFAULT_CHAT_FRAME:AddMessage(line) end
 end
 
@@ -643,7 +643,7 @@ end, after = function() if GameTooltip then GameTooltip:Hide() end end })
 Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
     prepare = function()
         if CharacterFrame and not CharacterFrame:IsShown() then
-            Tests.Say("open your character window (C)", { { "run", {
+            Tests.Reply("open your character window (C)", { { "run", {
                 { "checks", "AllSet's tab on it" }, { "goes on", ("without it in %d s"):format(WAIT_FOR_WINDOW) } } } })
         end
     end,
@@ -2544,7 +2544,7 @@ local function Finish(stopped)
     result[#result + 1] = { "failed", tostring(counts.fail) }
     result[#result + 1] = { "skipped", tostring(counts.skip) }
     result[#result + 1] = { "written", "at your next /reload" }
-    Tests.Say(stopped and "self test stopped" or "self test done", { { "result", result } })
+    Tests.Reply(stopped and "self test stopped" or "self test done", { { "result", result } })
     if Tests.ShowSelfTestResults then Tests.ShowSelfTestResults(saved) end
 end
 
@@ -2561,9 +2561,9 @@ local function Clock() return debugprofilestop and debugprofilestop() or (GetTim
 
 local RESULTS_LINE = { "results", "a window opens at the end" }
 function Tests.SelfTest()
-    if run then return Tests.Say("self test still running", { { "run", { RESULTS_LINE } } }) end
+    if run then return Tests.Reply("self test still running", { { "run", { RESULTS_LINE } } }) end
     if InCombatLockdown and InCombatLockdown() then
-        return Tests.Say("no self test in combat", { { "run", { { "opens", "windows" }, { "again", "after the fight" } } } })
+        return Tests.Reply("no self test in combat", { { "run", { { "opens", "windows" }, { "again", "after the fight" } } } })
     end
     run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}),
             steps = {}, pairs = {}, met = {}, shotWatch = {} }
@@ -2594,7 +2594,7 @@ function Tests.SelfTest()
         end
     end
     lines[#lines + 1] = RESULTS_LINE
-    Tests.Say("self test started", { { "run", lines } })
+    Tests.Reply("self test started", { { "run", lines } })
     Tests.selfTestWatched = run.watched
     run.shots = 0
     run.header = Header()
@@ -2786,14 +2786,14 @@ end
 -- taken (shotTimes), so scripts/selftest_report.py --purge finds them after the next /reload too. A purge with only
 -- those times left removes them.
 function Tests.Purge()
-    if run then return Tests.Say("self test still running", { { "run", { RESULTS_LINE } } }) end
+    if run then return Tests.Reply("self test still running", { { "run", { RESULTS_LINE } } }) end
     local saved = type(AllSetTests) == "table" and AllSetTests or {}
     local _, left = Tests.RestoreWorldNames()
     local runs, times = RunsOf(saved), saved.shotTimes or {}
     local owed = left > 0 and AllSetTests.namesBefore or nil
     if #runs == 0 and #times == 0 then
         if not owed then AllSetTests = nil end
-        return Tests.Say("nothing to purge", { Tests.StateBlock(AllSetTests) })
+        return Tests.Reply("nothing to purge", { Tests.StateBlock(AllSetTests) })
     end
     local shots = Tests.ShotCount(saved)
     local removed, keep = {}, {}
@@ -2822,7 +2822,7 @@ function Tests.Purge()
     local blocks = { { "removed", removed } }
     if #notRemoved > 0 then blocks[#blocks + 1] = { "not removed", notRemoved } end
     blocks[#blocks + 1] = { "written", { { "AllSet-Tests.lua", "at your next /reload" } } }
-    Tests.Say("purged", blocks)
+    Tests.Reply("purged", blocks)
 end
 
 -- /allset-tests, registered by AllSet-Tests itself (Holger, 8 Dec 2026: AllSet doesn't know it). It runs only on the
@@ -2834,15 +2834,15 @@ SLASH_ALLSETTESTS1 = "/allset-tests"
 SlashCmdList.ALLSETTESTS = function(msg)
     local cmd, word, near = Tests.ParseCommand(msg)
     if cmd == "help" then
-        return Tests.Say(Tests.VERSION, { CommandsBlock(), Tests.StateBlock(AllSetTests) })
+        return Tests.Reply(Tests.VERSION, { CommandsBlock(), Tests.StateBlock(AllSetTests) })
     elseif not cmd then
-        return Tests.Say(('no command "%s"%s'):format(word:gsub("|", "||"), near and (". Did you mean %s?"):format(near) or ""),
+        return Tests.Reply(('no command "%s"%s'):format(word:gsub("|", "||"), near and (". Did you mean %s?"):format(near) or ""),
             { CommandsBlock() })
     elseif cmd == "purge" then
         return Tests.Purge()
     end
     if Tests.VERSION ~= AllSet.Version then
-        return Tests.Say(("no %s: versions differ"):format(cmd), { { "versions", {
+        return Tests.Reply(("no %s: versions differ"):format(cmd), { { "versions", {
             { "AllSet-Tests", Tests.VERSION }, { "AllSet", tostring(AllSet.Version) },
             { "install", "both from the same release" } } } })
     end

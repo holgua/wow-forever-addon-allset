@@ -444,12 +444,12 @@ function Tests.SimulateGroup(data)
     return true
 end
 
--- `/allset-tests simulate` (Holger, 12 Dec 2026: every answer formatted, Tests.Say): the four with class and level,
+-- `/allset-tests simulate` (Holger, 12 Dec 2026: every answer formatted, Tests.Reply): the four with class and level,
 -- when they leave; refused in a group in the same shape
 function Tests.SimulateCommand()
     if RealGroup() then
         local n = GetNumGroupMembers and GetNumGroupMembers() or 0
-        return Tests.Say("simulate works only alone", { { "party", { { "yours", ("%d players, a real group"):format(n) } } } })
+        return Tests.Reply("simulate works only alone", { { "party", { { "yours", ("%d players, a real group"):format(n) } } } })
     end
     local again = sim ~= nil
     Tests.SimulateGroup()
@@ -457,7 +457,7 @@ function Tests.SimulateCommand()
     for _, p in ipairs(sim and sim.players or {}) do
         party[#party + 1] = { p.display, ("%s %d%s"):format(p.class, p.level, p.allset and "" or ", no AllSet") }
     end
-    Tests.Say(again and "simulated party already here" or "simulated party joined",
+    Tests.Reply(again and "simulated party already here" or "simulated party joined",
         { { "party", party }, { "leaves", { { "after", ("%d s with no AllSet window"):format(IDLE_END) } } } })
 end
 
