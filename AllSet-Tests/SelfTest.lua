@@ -606,7 +606,7 @@ end })
 Step({ name = "Add-on menu hover", check = function()
     if not (GameTooltip and Windows.ShowTooltip and Minimap) then return Skip("Add-on menu hover: no tooltip or minimap") end
     GameTooltip:Hide()
-    Windows.ShowTooltip(Minimap, "ANCHOR_LEFT", false)
+    Windows.ShowTooltip(Minimap, "ANCHOR_LEFT")
     local lines = Places.TooltipLines()
     local ok = #lines >= 4 and lines[1].left == "AllSet" and lines[1].right == AllSet.Version
         and lines[3].left == "Left-click" and lines[3].right == "Your details"
@@ -693,13 +693,6 @@ local function Phrases(guid, who)
     if badge then
         places[#places + 1] = "the badge tooltip"
         if badge ~= header then bad[#bad + 1] = ("the badge tooltip \"%s\""):format(badge) end
-    end
-    if guid == Session.myGUID and Windows.ShowTooltip and GameTooltip then
-        Windows.ShowTooltip(UIParent, "ANCHOR_CURSOR", true)          -- the minimap button's hover, your readiness tooltip
-        local mm = Plain(_G.GameTooltipTextLeft1 and _G.GameTooltipTextLeft1:GetText() or "")
-        GameTooltip:Hide()
-        places[#places + 1] = "the minimap tooltip"
-        if mm ~= header then bad[#bad + 1] = ("the minimap tooltip \"%s\""):format(mm) end
     end
     Report(#bad == 0, #bad == 0 and ("Readiness phrase, %s: \"%s\" on %s"):format(who, header, table.concat(places, ", "))
         or ("Readiness phrase, %s: \"%s\" on the panel header, %s"):format(who, header, table.concat(bad, ", ")))

@@ -13,13 +13,12 @@ mb = g37.PR.MinimapButton()
 check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapButton().parent == Minimap"), "minimap: the button is on the minimap after login")
 check(saved(g37, "minimapAngle") is None and saved(g37, "minimapHidden") is None, "minimap: nothing saved until the button is moved or hidden")
 mb.sc.OnEnter(mb)
-# The readiness hover of your own panel, as it is (Holger, 8 Dec 2026): the phrase, Score, the closing explanation
+# The minimap button's hover is the add-on menu's (Holger, 12 Dec 2026): AllSet and the version, the two clicks
 tl = list(g37.GameTooltip.lines.values())
-me37 = g37.PR.ReadinessPhrase(w37.guid(LEAD))
-check(tl and tl[0] == me37.text and any(l.startswith("Score") or l == "Score" for l in tl)
-      and any(l.startswith("How ready this player is") for l in tl),
-      "minimap: tooltip: the readiness hover (phrase, Score, what Readiness is): %r" % tl)
-check(not any("Click" in l or "drag" in l.lower() for l in tl), "minimap: tooltip: no click or drag line")
+check(len(tl) == 4 and tl[2].startswith("Left-click") and tl[3].startswith("Right-click")
+      and not any("Score" in l or "Click" in l.replace("-click", "") or "drag" in l.lower() for l in tl),
+      "minimap: tooltip: the one hover, no readiness lines, no drag line: %r" % tl)
+mb.sc.OnLeave(mb)
 g37.AllSet_OnAddonCompartmentEnter(None, None)
 am = [g37.GameTooltip.doubles[i] for i in sorted(g37.GameTooltip.doubles)]
 check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", "Your details"),

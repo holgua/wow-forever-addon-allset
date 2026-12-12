@@ -364,14 +364,19 @@ roster_update(w); play(w, LEAD, 1)
 # Dimming: what's fine at 30 % while "Highlight problems" is on (the default), everything at full when off
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
-check(P.Setting("dimFine") is True, "dim: on by default")
+check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["alpha"].values()),
+      "dim: off by default (12 Dec 2026), everything at full")
+dim = g.AllSetPartyPanel.dim
+dim.sc.OnClick(dim, "LeftButton")
+play(w, LEAD, 1)                           # what dims or brightens fades there (0.4 s, Motion.KINDS.fade)
+s = snap(w, LEAD)
+check(P.Setting("dimFine") is True, "dim: on after a click")
 check(s[0]["alpha"][135] == 0.3 and s[2]["alpha"][65] == 1 and s[2]["alpha"][153] == 1,
       "dim: a quest the whole party shares at 30 %%, a quest some lack at full: %r" % s[2]["alpha"])
 check(s[0]["durability"] in (0.3, 1) and s[0]["fit"] in (0.3, 1) and any(c["addons"] == 0.3 for c in s[:3]),
       "dim: a green row dims: %r" % [c["addons"] for c in s[:3]])
-dim = g.AllSetPartyPanel.dim
 dim.sc.OnClick(dim, "LeftButton")
-play(w, LEAD, 1)                           # what dims or brightens fades there (0.4 s, Motion.KINDS.fade)
+play(w, LEAD, 1)
 s = snap(w, LEAD)
 check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["alpha"].values())
       and all(c["addons"] == 1 for c in s[:3]),
@@ -585,7 +590,8 @@ P.ShowDetailsPanel(B); play(w, LEAD, 2)
 start = len(w.sent)
 play(w, LEAD, 31, step=1)
 ws = watches(w, start)
-check(len(ws) == 1 and ws[0]["ids"] == B[-8:] + C[-8:], "watch: both panels open, one W for both: %r" % ws)
+# 31 s can hold a renewal and the next (30 s apart): each is one W naming both panels' players, never one per panel
+check(1 <= len(ws) <= 2 and all(x["ids"] == B[-8:] + C[-8:] for x in ws), "watch: both panels open, one W for both: %r" % ws)
 P.HideDetailsPanel(); play(w, LEAD, 1)
 # Borin's bags change: on the party panel within 3 s, no K
 start = len(w.sent)
@@ -694,9 +700,11 @@ check(sw.g(SOLO).AllSetPartyPanel.shown and not sw.g(SOLO).AllSetDetailsPanel.sh
       "minimap: right-click opens the party panel")
 mb.sc.OnClick(mb, "LeftButton")
 check(sw.g(SOLO).AllSetDetailsPanel.shown, "minimap: left-click still opens your details panel")
+sw.g(SOLO).GameTooltip.Hide(sw.g(SOLO).GameTooltip)
 mb.sc.OnEnter(mb)
 lines = tip(sw, SOLO)
-check(lines[-1] == "Right-click: the party panel", "minimap: the tooltip's last line names the right-click: %r" % lines)
+check(lines[-1].startswith("Right-click") and "Party panel" in lines[-1],
+      "minimap: the tooltip's last line names the right-click: %r" % lines)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Its tooltips say what its columns show (test coverage audit, 9 Dec 2026: the party panel's hovers were swept for how
@@ -1078,6 +1086,7 @@ mw.check(LEAD); mw.settle(); mw.run(70)
 mg = mw.g(LEAD)
 MP, MF, M = mg.PR, mg.AllSetPartyPanel, mg.PR.Motion
 starts = M.starts
+MP.SetSetting("dimFine", True)         # "Highlight problems" starts off (12 Dec 2026); these motion checks want it on
 MP.ShowPartyPanel()
 check(MP.MotionIdle() and M.starts == starts and MF.shown,
       "motion: opening the party panel draws what it knows in place, nothing moves (%d started)" % (M.starts - starts))

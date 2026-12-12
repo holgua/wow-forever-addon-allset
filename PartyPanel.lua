@@ -1562,7 +1562,7 @@ f:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 -- "Highlight problems" (Holger, 9 Dec 2026, renamed from "Dim what's fine"; the setting is still dimFine): a box with
--- a check mark, its label beside it, top left, on by default; on, what's fine is drawn at 30%
+-- a check mark, its label beside it, top left, off by default (12 Dec 2026), the last state saved; on, what's fine is drawn at 30%
 do
     local b = CreateFrame("Button", nil, f.cellLayer, BackdropTemplateMixin and "BackdropTemplate" or nil)
     b:SetSize(CHECK, CHECK)

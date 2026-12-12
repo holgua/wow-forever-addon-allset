@@ -249,9 +249,6 @@ check(score(B) is None, "no grades: no score")
 check([l[1] for l in g.PR.BadgeTooltipLines(B).values()] == ["Has AllSet"]
       and [l[1] for l in g.PR.BadgeTooltipLines(C).values()] == ["Has AllSet"],
       "no grades: no check judges, the badge says the state: %r" % [l[1] for l in g.PR.BadgeTooltipLines(C).values()])
-c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
-check(list(g.GameTooltip.lines.values()) == ["AllSet", "Right-click: the party panel"],
-      "no grades: the minimap button says AllSet, then its right-click (the party panel, 9 Dec 2026): %r" % list(g.GameTooltip.lines.values()))
 g.PR.ShowDetailsPanel(B)
 g.PR.RefreshDetailsPanel()
 check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
@@ -259,18 +256,11 @@ check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
 g.PR.HideDetailsPanel()
 c.execute("PR.Grade = _G.SAVED_GRADE")
 
-# 6. The minimap button: the panel's readiness hover, the same lines (Holger, 8 Dec 2026), then its right-click's hint
-# (9 Dec 2026)
-c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
+# 6. The minimap button's hover is no longer the readiness hover (Holger, 12 Dec 2026): AllSet, the version, the two clicks
+c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT')")
 mm = list(g.GameTooltip.lines.values())
-g.PR.ShowDetailsPanel(w.guid(LEAD))
-g.PR.RefreshDetailsPanel()
-g.GameTooltip.Hide(g.GameTooltip)
-c.execute("PR.DetailsTooltip(PR.READINESS_TIP, %r)" % w.guid(LEAD))
-panel_tip = list(g.GameTooltip.lines.values())
-g.PR.HideDetailsPanel()
-check(mm and mm == panel_tip + ["Right-click: the party panel"],
-      "minimap: the hover is the panel's readiness hover, then \"Right-click: the party panel\": %r vs %r" % (mm, panel_tip))
+check(len(mm) == 4 and "Left-click" in mm[2] and "Right-click" in mm[3] and not any("Score" in l for l in mm),
+      "minimap: the one hover, no readiness lines: %r" % mm)
 
 # 6a. Integration (Holger's pick C, 11 Dec 2026): Not ready with one red check (AddOns, weight 15) scores 57, "Kind of
 # ready", orange in all four places: the header, the phrase's hover (title and Score), the minimap button's tooltip and
@@ -296,11 +286,6 @@ check(ht[:2] == ["Kind of ready", "Score  57%"] and hc[0] == ORANGE and hc[1] ==
       and fix > 0 and hc[fix] == tuple(g.PR.GRADE_TEXT.bad.values()),
       "one red check: the hover's title and Score in orange, Fix these in red: %r %r" % (ht, hc))
 g.PR.HideDetailsPanel()
-g.GameTooltip.Hide(g.GameTooltip)
-c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT', true)")
-mt = [str(x) for x in g.GameTooltip.lines.values()]
-check(mt[:2] == ["Kind of ready", "Score  57%"] and rgb(1) == ORANGE and rgb(2) == ORANGE,
-      "one red check: the minimap button's tooltip in orange: %r" % mt)
 g.GameTooltip.Hide(g.GameTooltip)
 bl = [(l[1], tuple(l[2].values())) for l in g.PR.BadgeTooltipLines(ME).values()]
 check(bl == [("Kind of ready", ORANGE)], "one red check: the badge's line in orange: %r" % bl)

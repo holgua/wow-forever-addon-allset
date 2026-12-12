@@ -595,6 +595,7 @@ def run(ns):
     # The party panel (Holger, 9 Dec 2026, refine/group-panel): right-click on the minimap button; one column per player
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
     g.PR.HideDetailsPanel()
+    g.PR.SetSetting("dimFine", True)      # "Highlight problems" starts off (12 Dec 2026); these pictures show it on
     g.NOW = w.now
     mb.sc.OnClick(mb, "RightButton")
     w.run(4)
@@ -1237,7 +1238,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     n = len(g.PRINTS)
     g.LOAD_TESTS().selfTest = None
     w.selftest(LEAD)
-    w.run(3)
+    w.run(8)           # the add-on menu hover's screenshot comes first (12 Dec 2026)
     asked = [l for l in list(g.PRINTS.values())[n:] if "Open your character window (C)" in l]
     open_character()
     w.run(300)
