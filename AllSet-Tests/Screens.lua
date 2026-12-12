@@ -18,6 +18,7 @@ local Tests = ns.Tests
 Tests.SCREENS = {
     { name = "Group frames", step = "Badges", needs = "groupFrames", visual = { "party-group-frames" } },
     { name = "Minimap button", step = "Minimap button", visual = { "minimap-button" } },
+    { name = "Add-on menu hover", step = "Add-on menu hover", visual = { "tooltip-addon-menu" } },
     { name = "Minimap button hover", mouse = "hover", step = "Minimap button", visual = { "tooltip-minimap-button" } },
     { name = "Character window", step = "Character window", needs = "character", visual = { "character-window" } },
     { name = "Character window hover", mouse = "hover", step = "Character window", needs = "character", visual = {} },

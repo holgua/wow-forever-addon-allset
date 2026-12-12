@@ -248,7 +248,7 @@ end
 SLASH_ALLSET1 = "/allset"
 SlashCmdList.ALLSET = function(msg) PR.Slash(msg) end
 
-function AllSet_OnAddonCompartmentClick() PR.StartCheck(false) end
+function AllSet_OnAddonCompartmentClick(_, mouseButton) PR.AddonMenuClick(mouseButton) end
 function AllSet_OnAddonCompartmentEnter(_, button) PR.ShowTooltip(button, "ANCHOR_LEFT", false) end
 function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
 

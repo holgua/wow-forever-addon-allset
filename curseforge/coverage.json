@@ -152,6 +152,9 @@
   "tooltip-mail-unread": {
     "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
   },
+  "tooltip-addon-menu": {
+    "skip": "a small tooltip of the game's add-on menu; the gallery shows AllSet's own windows"
+  },
   "tooltip-minimap-button": {
     "skip": "the readiness tooltip the Readiness card shows, on the minimap button"
   },

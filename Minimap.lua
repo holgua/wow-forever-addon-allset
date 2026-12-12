@@ -61,10 +61,26 @@ function PR.ShowTooltip(owner, anchor, minimap)
         -- the right-click, as the panel's click hints say theirs (Holger, 9 Dec 2026)
         GameTooltip:AddLine(PR.PARTY_HINT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
     else
-        GameTooltip:SetText("AllSet")
-        GameTooltip:AddLine("Click: check who in the group has AllSet", 1, 1, 1)
+        -- Questie's hover (Holger, 12 Dec 2026, variant A): "AllSet" and the version in grey on the right, then
+        -- the two clicks, the key in light blue and what it does in white
+        GameTooltip:AddDoubleLine("AllSet", PR.VERSION or "", 1, 1, 1, 0.5, 0.5, 0.5)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Left-click", "Your details", 0.25, 0.75, 0.94, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Right-click", "Party panel", 0.25, 0.75, 0.94, 1, 1, 1)
     end
     GameTooltip:Show()
+end
+
+-- A click on AllSet's line in the game's add-on menu (Holger, 12 Dec 2026): left, your own details panel; right, the
+-- party panel; each closes again when it is open. The menu closes on the click, so the panels open by the minimap.
+function PR.AddonMenuClick(mouseButton)
+    if mouseButton == "RightButton" then
+        PR.TogglePartyPanel(Minimap)
+    else
+        local p = PR.detailsPanel
+        if p and p:IsShown() and p.guid == PR.myGUID then PR.HideDetailsPanel()
+        else PR.ShowOwnDetailsPanel(Minimap, true) end
+    end
 end
 
 local function Make()

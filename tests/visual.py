@@ -586,6 +586,11 @@ def run(ns):
         tooltip(w, LEAD))
     mb.sc.OnLeave(mb)
     g.GameTooltip.Hide(g.GameTooltip)
+    # The add-on menu line's hover (Holger, 12 Dec 2026): AllSet and the version, the two clicks
+    g.AllSet_OnAddonCompartmentEnter(g.UIParent, g.UIParent)
+    add("tooltip-addon-menu", "Tooltip: AllSet's line in the game's add-on menu, the version and its two clicks",
+        tooltip(w, LEAD))
+    g.AllSet_OnAddonCompartmentLeave()
 
     # The party panel (Holger, 9 Dec 2026, refine/group-panel): right-click on the minimap button; one column per player
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list

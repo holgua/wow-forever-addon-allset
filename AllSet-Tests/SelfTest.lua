@@ -601,6 +601,21 @@ Step({ name = "Minimap button", check = function()
     MouseShots("Minimap button", { b }, b, "own")
 end })
 
+-- AllSet's line in the game's add-on menu (Holger, 12 Dec 2026): its hover, "AllSet" and the version, the two clicks.
+-- The menu itself is the game's; the step calls what the game calls on entering the line, beside the minimap.
+Step({ name = "Add-on menu hover", check = function()
+    if not (GameTooltip and Windows.ShowTooltip and Minimap) then return Skip("Add-on menu hover: no tooltip or minimap") end
+    GameTooltip:Hide()
+    Windows.ShowTooltip(Minimap, "ANCHOR_LEFT", false)
+    local lines = Places.TooltipLines()
+    local ok = #lines >= 4 and lines[1].left == "AllSet" and lines[1].right == AllSet.Version
+        and lines[3].left == "Left-click" and lines[3].right == "Your details"
+        and lines[4].left == "Right-click" and lines[4].right == "Party panel"
+    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Your details, Right-click: Party panel"
+        or "Add-on menu hover: the lines are not AllSet, the version and the two clicks")
+    Screen("Add-on menu hover", Minimap, { GameTooltip }, { tip = true, place = Minimap })
+end, after = function() if GameTooltip then GameTooltip:Hide() end end })
+
 -- The character window: the player opens it. AllSet never shows or hides it itself: the game's own code it runs on
 -- show and hide then runs tainted by AllSet and fails on secret values (Holger in game, 4 Dec 2026: ToggleCharacter
 -- from here broke the player frame's health text).
