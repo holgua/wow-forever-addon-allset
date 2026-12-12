@@ -1,0 +1,139 @@
+"""`/allset-tests` and its commands (AllSet-Tests' SelfTest.lua, Holger, 12 Dec 2026, refine/allset-tests-command,
+mockup https://claude.ai/artifact/E2haKE3CbZJiCPC47QtgRs): alone it shows the commands and what AllSet-Tests keeps and
+starts nothing; a typo names the closest command; `screenshot` runs the self test; `purge` removes what AllSet-Tests
+keeps at once (the names over players put back first), only the screenshots' times kept for
+`scripts/selftest_report.py --purge`. Every answer has one shape: a title, then blocks of `key ... value` lines.
+The self test's own start, done and stopped answers are checked in screens.py (tests/visual.py); simulate's in
+simulate_group.py.
+
+Run alone: python tests/run_tests.py selftest_command   (the harness: tests/harness.py)
+"""
+from harness import *  # noqa: F401,F403
+
+WIDTH = 56      # the most characters an answer's line may have: no line wraps in the default chat frame (in game only)
+
+w = World(party())
+w.run(5)
+g = w.g(LEAD)
+T = w.tests(LEAD)
+c = w.clients[LEAD]
+
+
+def say(msg):
+    """The answer to `/allset-tests <msg>`, as a player reads it"""
+    n = len(w.prints(LEAD))
+    g.NOW = w.now
+    g.SlashCmdList.ALLSETTESTS(msg)
+    return chat_plain(w.prints(LEAD)[n:])
+
+
+# 1. The parser (unit): nothing or help, each command in any case, a typo with and without a command near it
+parse = c.eval("function(m) local a, b, d = TESTS.ParseCommand(m) return { a or false, b or false, d or false } end")
+cases = {"": ["help", False, False], "help": ["help", False, False], "  HELP ": ["help", False, False],
+         "screenshot": ["screenshot", False, False], "SCREENSHOT": ["screenshot", False, False],
+         "simulate": ["simulate", False, False], " Purge ": ["purge", False, False],
+         "screenshto": [False, "screenshto", "screenshot"], "screenshots": [False, "screenshots", "screenshot"],
+         "simulate-group": [False, "simulate-group", "simulate"], "sim": [False, "sim", "simulate"],
+         "prge": [False, "prge", "purge"], "xyzzy": [False, "xyzzy", False]}
+check_eq({k: list(parse(k).values()) for k in cases}, cases,
+         "/allset-tests parser: help, each command in any case, a typo's closest command only when near")
+check_eq([T.Distance("kitten", "sitting"), T.Distance("", "abc"), T.Distance("purge", "purge")], [3, 3, 0],
+         "/allset-tests parser: edit distance")
+
+# 2. The shape (unit): title, an empty line, a label line, two-space indented `key ... value` lines, an empty line
+# between two blocks
+lines = c.eval("""function() return TESTS.ChatLines("title", { { "first", { { "a", "1" }, { "b c", "2, 3" } } },
+                                                             { "second", { { "d", "4" } } } }) end""")()
+check_eq(chat_plain(list(lines.values())),
+         ["AllSet-Tests: title", " ", "first:", "  a ... 1", "  b c ... 2, 3", " ", "second:", "  d ... 4"],
+         "/allset-tests answers: a title, then blocks of indented key ... value lines, an empty line between")
+check(list(lines.values())[0].startswith("|cffffcc00AllSet-Tests|r: ") and "|cff8a8a8a...|r" in list(lines.values())[3],
+      "/allset-tests answers: AllSet-Tests in its yellow, the dots grey", list(lines.values()))
+
+# 3. Alone, `/allset-tests` starts nothing: the commands and what it keeps (nothing yet)
+out = say("")
+check_eq(out, ["AllSet-Tests: %s" % T.VERSION, " ", "commands:", "  screenshot ... runs the self test",
+               "  simulate ... adds four simulated players", "  purge ... removes everything in state", " ", "state:",
+               "  kept ... nothing"],
+         "/allset-tests: the commands and the state, nothing kept yet")
+w.run(5)
+check(T.selfTest is None and g.AllSetTests is None and not T.Simulating(),
+      "/allset-tests: starts no self test and no simulated party")
+check_eq(say("HELP"), out, "/allset-tests help: the same answer")
+
+# 4. A typo: the closest command, then the commands; nothing started
+out = say("screenshto")
+check_eq(out[:3] + out[-3:], ['AllSet-Tests: no command "screenshto". Did you mean screenshot?', " ", "commands:",
+                              "  screenshot ... runs the self test", "  simulate ... adds four simulated players",
+                              "  purge ... removes everything in state"],
+         "/allset-tests screenshto: did you mean screenshot, then the commands")
+check_eq(say("xyzzy")[0], 'AllSet-Tests: no command "xyzzy"', "/allset-tests xyzzy: no command, no guess")
+check_eq(say("a|b")[0], 'AllSet-Tests: no command "a||b"', "/allset-tests: a typed | can't start a chat code")
+w.run(5)
+check(T.selfTest is None, "/allset-tests typo: no self test started")
+
+# 5. After a run, the state block reads the saved run
+w.selftest(LEAD)
+w.run(300)
+saved = g.AllSetTests
+check(saved is not None and saved.header is not None and saved.counts is not None, "/allset-tests screenshot: a run is saved")
+shots = T.ShotCount(saved)
+when = c.eval("function(t) return ('%d %s'):format(tonumber(date('%d', t)), date('%b, %H:%M', t)) end")
+started, ended = when(saved.header.started), when(saved.ended)
+counts = saved.counts
+out = say("")
+check_eq(out[out.index("state:"):], ["state:", "  last run ... %s" % started,
+                                     "  results ... %d passed, %d failed, %d skipped" % (counts["pass"], counts["fail"], counts["skip"]),
+                                     "  sync report ... %s" % ended, "  character fingerprint ... %s" % ended,
+                                     "  screenshots taken ... %d" % shots],
+         "/allset-tests: the state names the last run, its results, the sync report, the fingerprint, the screenshots")
+check(shots > 10, "/allset-tests: the run's screenshots counted", shots)
+
+# 6. Purge: at once, no question; the names over players a run still owes put back first; AllSetTests keeps only the
+# screenshots' times for selftest_report.py --purge
+g.CVARS.UnitNameOwn = "0"
+c.execute("AllSetTests.namesBefore = { UnitNameOwn = '1' }")
+out = say("purge")
+check_eq(out, ["AllSet-Tests: purged", " ", "removed:", "  runs ... 1, the last %s" % started,
+               "  sync report ... %s" % ended, "  character fingerprint ... %s" % ended, " ", "not removed:",
+               "  screenshots ... %d files, in your Screenshots folder" % shots,
+               "  remove them ... selftest_report.py --purge", " ", "written:",
+               "  AllSet-Tests.lua ... at your next /reload"],
+         "/allset-tests purge: what it removed, the screenshots it can't, when the file is written")
+kept = g.AllSetTests
+check_eq(sorted(kept.keys()) if kept else None, ["shotTimes"], "/allset-tests purge: only the screenshots' times kept")
+times = kept and kept.shotTimes[1]
+check(times and times.date == saved.header.date and times.started == saved.header.started and len(times.at) == shots,
+      "/allset-tests purge: each run's date, start and screenshot times, as selftest_report.py matches them")
+check(g.CVARS.UnitNameOwn == "1" and T.selfTest is None, "/allset-tests purge: the names over players put back first")
+check_eq(say("")[-2:], ["state:", "  screenshots taken ... %d" % shots], "/allset-tests after a purge: only the screenshots")
+
+# a run after the purge keeps the purged times; a purge then holds both
+w.selftest(LEAD)
+w.run(300)
+both = T.ShotCount(g.AllSetTests)
+check(g.AllSetTests.shotTimes is not None and both > shots, "/allset-tests: a run after a purge keeps the purged times", both)
+say("purge")
+check(len(g.AllSetTests.shotTimes) == 2 and T.ShotCount(g.AllSetTests) == both,
+      "/allset-tests purge: the purged times and the new run's", list(g.AllSetTests.keys()))
+
+# a purge with only the times left removes them; then there is nothing to purge
+out = say("purge")
+check_eq(out[:4] + out[-4:], ["AllSet-Tests: purged", " ", "removed:", "  screenshot times ... %d files" % both,
+                              "  remove them ... by hand", " ", "written:", "  AllSet-Tests.lua ... at your next /reload"],
+         "/allset-tests purge: the times left removed")
+check(g.AllSetTests is None, "/allset-tests purge: nothing kept")
+check_eq(say("purge"), ["AllSet-Tests: nothing to purge", " ", "state:", "  kept ... nothing"],
+         "/allset-tests purge: nothing to purge says so with the state")
+
+# a purge while the self test runs is refused
+w.selftest(LEAD)
+w.run(2)
+check_eq(say("purge"), ["AllSet-Tests: self test still running", " ", "run:", "  results ... a window opens at the end"],
+         "/allset-tests purge: refused while the self test runs")
+w.run(300)
+
+# 7. Every answer's line fits the chat frame
+# (a typo's title holds what the player typed)
+long_ = [l for l in w.prints(LEAD) if (l.startswith("|cffffcc00AllSet-Tests|r") and "no command" not in l) or l.startswith("  ")]
+check_eq([l for l in chat_plain(long_) if len(l) > WIDTH], [], "/allset-tests answers: every line at most %d characters" % WIDTH)

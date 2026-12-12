@@ -131,6 +131,11 @@ def check_eq(got, expected, name):
     check(got == expected, name, None if got == expected else differences(got, expected))
 
 
+def chat_plain(lines):
+    """Chat lines without their colour codes: AllSet-Tests' answers (Tests.Reply) as a player reads them"""
+    return [re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", l) for l in lines]
+
+
 def check_all(name, **parts):
     """Every part must hold; a failure names the parts that didn't: check_all("bags: ...", free=f == 3, total=t == 16)"""
     false = [k for k, v in parts.items() if not v]
@@ -538,7 +543,7 @@ class World:
         if not g.IsInGroup():
             self.knows_simulated_party(name)
         g.NOW = self.now
-        g.SlashCmdList.ALLSETTESTS("")
+        g.SlashCmdList.ALLSETTESTS("screenshot")
         self.deliver()
 
     def sync(self, viewer):

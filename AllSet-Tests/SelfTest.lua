@@ -3,6 +3,9 @@
 -- it reaches AllSet only through AllSet's interface, _G.AllSet): AllSet's self test looks at AllSet's screens in the
 -- real game and says what is wrong, in its own results window (SelfTestWindow.lua), never in chat (Holger, 6 Dec 2026);
 -- chat says only that it started (alone: which screens it skips), stopped or ended, and how (Holger, 9 Dec 2026).
+-- Since 12 Dec 2026 (Holger, refine/allset-tests-command) the run starts only with `/allset-tests screenshot`;
+-- `/allset-tests` alone shows the commands and what AllSet-Tests keeps, `purge` removes what it keeps, and every answer
+-- in chat has one shape (Tests.Reply): a title, then blocks of `key ... value` lines.
 -- It opens your details panel, your bag window and your talent window and the changelog window for a moment, asks you
 -- to open the character window (it never opens or closes the game's windows itself: that taints them), reads back where
 -- the game put each frame, and checks what the test client can't: the game's own frames (group frames, the character
@@ -21,8 +24,26 @@ local Tests = ns.Tests
 local Checks, Data, Network, Performance = AllSet.Checks, AllSet.Data, AllSet.Network, AllSet.Performance
 local Places, Players, Session, Text, Windows = AllSet.Places, AllSet.Players, AllSet.Session, AllSet.Text, AllSet.Windows
 
--- AllSet-Tests' own lines in chat
-local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet-Tests|r: " .. tostring(msg)) end
+-- AllSet-Tests' answers in chat, every one in one shape (Holger, 12 Dec 2026, mockup
+-- https://claude.ai/artifact/E2haKE3CbZJiCPC47QtgRs): "AllSet-Tests: <title>", an empty line, then blocks, each a label
+-- line ("commands:") and one line per key, indented two spaces, "key ... value", an empty line between two blocks.
+-- blocks = { { label, { { key, value }, ... } }, ... }. Values stay short: no line wraps in the default chat frame.
+local CHAT_TITLE, CHAT_LABEL, CHAT_KEY, CHAT_DOTS, CHAT_VALUE = "ffffcc00", "ffffd100", "ffffff66", "ff8a8a8a", "ffffffff"
+local function Color(hex, text) return ("|c%s%s|r"):format(hex, text) end
+function Tests.ChatLines(title, blocks)
+    local lines = { Color(CHAT_TITLE, "AllSet-Tests") .. ": " .. title }
+    for _, b in ipairs(blocks or {}) do
+        lines[#lines + 1] = " "
+        lines[#lines + 1] = Color(CHAT_LABEL, b[1] .. ":")
+        for _, kv in ipairs(b[2]) do
+            lines[#lines + 1] = ("  %s %s %s"):format(Color(CHAT_KEY, kv[1]), Color(CHAT_DOTS, "..."), Color(CHAT_VALUE, kv[2]))
+        end
+    end
+    return lines
+end
+function Tests.Reply(title, blocks)
+    for _, line in ipairs(Tests.ChatLines(title, blocks)) do DEFAULT_CHAT_FRAME:AddMessage(line) end
+end
 
 local run                 -- the run in progress, nil between runs (state lives here, made fresh by every run)
 local STEP_LIMIT = 3      -- seconds a step waits for what it needs, unless it says otherwise
@@ -622,8 +643,8 @@ end, after = function() if GameTooltip then GameTooltip:Hide() end end })
 Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
     prepare = function()
         if CharacterFrame and not CharacterFrame:IsShown() then
-            Print(("Open your character window (C) to check AllSet's tab; the test goes on without it in %d s.")
-                :format(WAIT_FOR_WINDOW))
+            Tests.Reply("open your character window (C)", { { "run", {
+                { "checks", "AllSet's tab on it" }, { "goes on", ("without it in %d s"):format(WAIT_FOR_WINDOW) } } } })
         end
     end,
     ready = function() return not CharacterFrame or CharacterFrame:IsShown() end,
@@ -1942,6 +1963,62 @@ Step({ name = "Simulated party's names", limit = 5,
         Report(true, ("Simulated party's names: the game names all %d items, spells, quests and maps"):format(all))
     end })
 
+-- One quest in three states on the simulated party (Holger, 12 Dec 2026): The Defias Brotherhood [18] (135) ready to
+-- turn in for Aldric, in Brakka's log, not started by Maelwyn, on the party panel's lines and in the quest panel's list;
+-- the quest filters off for the step (a grey quest for a high level viewer is hidden) and put back after
+local THREE_QUEST, THREE_STATES = 135, { "ready", "", "open" }     -- Aldric, Maelwyn, Brakka
+local function ThreeStatesFault()
+    local f, sections = Windows.partyPanel, {}
+    for _, col in ipairs(f.columns) do
+        if col.guid then
+            local found = {}
+            for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
+                for _, q in ipairs(col.lines[sec]) do if q.quest == THREE_QUEST and q:IsShown() then found[#found + 1] = sec end end
+            end
+            sections[col.guid] = table.concat(found, ",")
+        end
+    end
+    local wrong = {}
+    for i, want in ipairs(THREE_STATES) do
+        local p = Tests.SIMULATED_PARTY.players[i]
+        if sections[p.guid] ~= want then
+            wrong[#wrong + 1] = ("%s %s"):format(p.display, sections[p.guid] == "" and "without it"
+                or ("in " .. tostring(sections[p.guid])))
+        end
+    end
+    if #wrong > 0 then return ("the party panel draws %s"):format(List(wrong)) end
+    local states = {}
+    for _, e in ipairs(Windows.QuestPanelModel(THREE_QUEST, Windows.PartyPanelPlayers()).states) do
+        states[#states + 1] = Plain(e.text)
+    end
+    local maelwyn = Tests.SIMULATED_PARTY.players[2].display
+    for _, t in ipairs(states) do if t:find(maelwyn, 1, true) and t:find(":", 1, true) then return nil end end
+    return ("the quest panel doesn't list %s (%s)"):format(maelwyn, table.concat(states, "; "))
+end
+Step({ name = "Simulated party's quest", limit = 5,
+    prepare = function()
+        if not Tests.Simulating() then return end
+        Windows.HideDetailsPanel()
+        run.filtersWere = {}
+        for _, id in ipairs(Checks.QUEST_FILTERS) do
+            run.filtersWere[id] = Checks.QuestFilterOn(id)
+            Checks.SetQuestFilter(id, false)
+        end
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+        Windows.RefreshPartyPanel()
+    end,
+    ready = function() return not Tests.Simulating() or (Visible(Windows.partyPanel) and ThreeStatesFault() == nil) end,
+    timeout = function() Report(false, ("Simulated party's quest: %s"):format(ThreeStatesFault() or "?")) end,
+    check = function()
+        if not Tests.Simulating() then return end
+        Report(true, "Simulated party's quest: The Defias Brotherhood ready for Aldric, in Brakka's log, Maelwyn not on it")
+    end,
+    after = function()
+        for id, on in pairs(run.filtersWere or {}) do Checks.SetQuestFilter(id, on) end
+        run.filtersWere = nil
+        Windows.HidePartyPanel()
+    end })
+
 -- Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the details
 -- panel set over the party panel's left side for this step only (it opens where it was left again next time); every
 -- frame of the panel in front on DIALOG, every frame of the one behind on HIGH, so no layer of one cuts through the
@@ -2451,17 +2528,23 @@ local function Finish(stopped)
     saved.earlier = Tests.EarlierScreens(AllSetTests, saved)
     saved.stoppedAt = stopped and (run.stepName or "the start") or nil
     saved.namesBefore = type(AllSetTests) == "table" and AllSetTests.namesBefore or nil    -- settings still waiting
+    saved.shotTimes = type(AllSetTests) == "table" and AllSetTests.shotTimes or nil        -- purged runs' screenshots
+    saved.ended = time and time() or nil
     AllSetTests = saved
     Tests.selfTest = saved
     local took = math.floor((GetTime and run.startedAt) and (GetTime() - run.startedAt) or 0)
     run = nil
-    -- One line in chat when it ends (Holger, 9 Dec 2026): the results stay in the window, chat says it ended and how
+    -- One answer in chat when it ends (Holger, 9 Dec 2026): the results stay in the window, chat says it ended and how
+    local result = { { "took", Tests.Duration(took) } }
     if stopped then
-        Print(("Self test stopped at %s: %s. The results so far are in its window."):format(saved.stoppedAt, stopped))
-    else
-        Print(("Self test done in %s: %d passed, %d failed, %d skipped. /reload or log out to write the run to "
-            .. "AllSet-Tests.lua."):format(Tests.Duration(took), counts.pass, counts.fail, counts.skip))
+        result[#result + 1] = { "at", saved.stoppedAt }
+        result[#result + 1] = { "why", stopped }
     end
+    result[#result + 1] = { "passed", tostring(counts.pass) }
+    result[#result + 1] = { "failed", tostring(counts.fail) }
+    result[#result + 1] = { "skipped", tostring(counts.skip) }
+    result[#result + 1] = { "written", "at your next /reload" }
+    Tests.Reply(stopped and "self test stopped" or "self test done", { { "result", result } })
     if Tests.ShowSelfTestResults then Tests.ShowSelfTestResults(saved) end
 end
 
@@ -2476,10 +2559,11 @@ function Tests.SelfTestStop(why) if run then Finish(why) end end
 
 local function Clock() return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0 end
 
+local RESULTS_LINE = { "results", "a window opens at the end" }
 function Tests.SelfTest()
-    if run then return Print("The self test is still running.") end
+    if run then return Tests.Reply("self test still running", { { "run", { RESULTS_LINE } } }) end
     if InCombatLockdown and InCombatLockdown() then
-        return Print("No self test in combat: it opens windows. Try again after the fight.")
+        return Tests.Reply("no self test in combat", { { "run", { { "opens", "windows" }, { "again", "after the fight" } } } })
     end
     run = { results = {}, screens = {}, probes = {}, blocked = {}, times = {}, watched = (Tests.selfTestWatched or {}),
             steps = {}, pairs = {}, met = {}, shotWatch = {} }
@@ -2497,20 +2581,20 @@ function Tests.SelfTest()
     -- about 85 screenshots alone, 125 in a party, 1.1 s apart (Holger, 8 Dec 2026: "how will I know in-game when
     -- a run is done?"); alone, the screens it skips are named (Holger, 9 Dec 2026)
     local members = Session.Roster and #Session.Roster() or 1
-    Print(("Self test started %s: 2 to 3 min. Keep your hands off mouse and keyboard; its results window opens when "
-        .. "it is done."):format(run.simulated and "alone, with a simulated party of " .. members
-            or members > 1 and ("in a party of " .. members) or "alone"))
+    local lines = { { "party", run.simulated and ("alone, %d simulated players"):format(members - 1)
+                               or members > 1 and ("a party of %d"):format(members) or "alone" },
+                    { "takes", "2 to 3 min, hands off" } }
     if alone then
         local skipped = 0
         for _, screen in ipairs(Tests.SCREENS or {}) do
             if screen.needs == "groupFrames" or (screen.needs == "party" and not run.simulated) then skipped = skipped + 1 end
         end
         if skipped > 0 then
-            Print(("Alone: %d %s a real group and %s skipped. Run it again in a group for %s."):format(skipped,
-                skipped == 1 and "screen needs" or "screens need", skipped == 1 and "is" or "are",
-                skipped == 1 and "it" or "them"))
+            lines[#lines + 1] = { "skipped", ("%d %s a group"):format(skipped, skipped == 1 and "screen needs" or "screens need") }
         end
     end
+    lines[#lines + 1] = RESULTS_LINE
+    Tests.Reply("self test started", { { "run", lines } })
     Tests.selfTestWatched = run.watched
     run.shots = 0
     run.header = Header()
@@ -2604,15 +2688,164 @@ local function OwnVersion()
 end
 Tests.VERSION = OwnVersion()
 
+-- What AllSet-Tests keeps (AllSetTests) and how to say it: "11 Dec, 21:40"
+local function When(t)
+    if not (t and date) then return "?" end
+    return ("%d %s"):format(tonumber(date("%d", t)) or 0, date("%b, %H:%M", t))
+end
+-- The runs AllSetTests holds: the last and the earlier runs' screens it carries
+local function RunsOf(saved)
+    if type(saved) ~= "table" or type(saved.header) ~= "table" then return {} end
+    local runs = { saved }
+    for _, e in ipairs(saved.earlier or {}) do runs[#runs + 1] = e end
+    return runs
+end
+-- Each run's screenshots as scripts/selftest_report.py --purge finds them: the run's date and start, and the time
+-- each screenshot was taken (the first screen of each shot), in the order taken
+local function ShotTimes(r)
+    local at, seen = {}, {}
+    for _, s in ipairs(r.screens or {}) do
+        if s.shot and s.at and not seen[s.shot] then seen[s.shot] = true; at[#at + 1] = { s.shot, s.at } end
+    end
+    table.sort(at, function(a, b) return a[1] < b[1] end)
+    local out = {}
+    for k, a in ipairs(at) do out[k] = a[2] end
+    return { date = r.header.date, started = r.header.started, at = out }
+end
+-- How many screenshot files AllSet-Tests knows of: the runs' and those of runs purged since
+function Tests.ShotCount(saved)
+    local n = 0
+    for _, r in ipairs(RunsOf(saved)) do n = n + #ShotTimes(r).at end
+    for _, r in ipairs(type(saved) == "table" and saved.shotTimes or {}) do n = n + #(r.at or {}) end
+    return n
+end
+local function Files(n) return ("%d %s"):format(n, n == 1 and "file" or "files") end
+function Tests.StateBlock(saved)
+    local items = {}
+    if #RunsOf(saved) > 0 then
+        local c = saved.counts or {}
+        items[#items + 1] = { "last run", When(saved.header.started) }
+        items[#items + 1] = { "results", ("%d passed, %d failed, %d skipped"):format(c.pass or 0, c.fail or 0, c.skip or 0) }
+        if saved.earlier and #saved.earlier > 0 then
+            items[#items + 1] = { "earlier runs", ("%d, their screens"):format(#saved.earlier) }
+        end
+        if saved.sync then items[#items + 1] = { "sync report", When(saved.ended or saved.header.started) } end
+        if saved.character then items[#items + 1] = { "character fingerprint", When(saved.ended or saved.header.started) } end
+    end
+    local shots = Tests.ShotCount(saved)
+    if shots > 0 then items[#items + 1] = { "screenshots taken", tostring(shots) } end
+    if type(saved) == "table" and type(saved.namesBefore) == "table" and next(saved.namesBefore) then
+        items[#items + 1] = { "names over players", "put back after the fight" }
+    end
+    if #items == 0 then items[1] = { "kept", "nothing" } end
+    return { "state", items }
+end
+
+-- The commands (Holger, 12 Dec 2026): only `screenshot` starts the self test; `simulate` was `simulate-group`
+Tests.COMMANDS = { { "screenshot", "runs the self test" }, { "simulate", "adds four simulated players" },
+                   { "purge", "removes everything in state" } }
+local function CommandsBlock()
+    local items = {}
+    for k, c in ipairs(Tests.COMMANDS) do items[k] = { c[1], c[2] } end
+    return { "commands", items }
+end
+-- Edit distance (Levenshtein): how many letters to add, remove or change to make one word the other
+function Tests.Distance(a, b)
+    local row = {}
+    for j = 0, #b do row[j] = j end
+    for i = 1, #a do
+        local prev = row[0]
+        row[0] = i
+        for j = 1, #b do
+            local here = row[j]
+            row[j] = math.min(row[j] + 1, row[j - 1] + 1, prev + (a:sub(i, i) == b:sub(j, j) and 0 or 1))
+            prev = here
+        end
+    end
+    return row[#b]
+end
+-- What was typed: "help" (nothing or help), a command's name, or nil, the word and the command closest to it (nil when
+-- none is near: at most 4 letters off, or the word starts with a command or a command with the word, from 3 letters)
+local NEAR = 4
+function Tests.ParseCommand(msg)
+    local word = tostring(msg or ""):lower():match("^%s*(.-)%s*$")
+    if word == "" or word == "help" then return "help" end
+    local best, bestD
+    for _, c in ipairs(Tests.COMMANDS) do
+        if word == c[1] then return c[1] end
+        local d = Tests.Distance(word, c[1])
+        if word:sub(1, #c[1]) == c[1] or (#word >= 3 and c[1]:sub(1, #word) == word) then d = 0 end
+        if d <= NEAR and (not bestD or d < bestD) then best, bestD = c[1], d end
+    end
+    return nil, word, best
+end
+
+-- `/allset-tests purge` (Holger, 12 Dec 2026: at once, no question, no /reload): the names over players put back first
+-- if a run still owes them, then AllSetTests emptied (the saved run, the earlier runs' screens, the sync report, the
+-- character fingerprint). Add-ons can't delete files: the screenshots stay, and AllSetTests keeps only when each was
+-- taken (shotTimes), so scripts/selftest_report.py --purge finds them after the next /reload too. A purge with only
+-- those times left removes them.
+function Tests.Purge()
+    if run then return Tests.Reply("self test still running", { { "run", { RESULTS_LINE } } }) end
+    local saved = type(AllSetTests) == "table" and AllSetTests or {}
+    local _, left = Tests.RestoreWorldNames()
+    local runs, times = RunsOf(saved), saved.shotTimes or {}
+    local owed = left > 0 and AllSetTests.namesBefore or nil
+    if #runs == 0 and #times == 0 then
+        if not owed then AllSetTests = nil end
+        return Tests.Reply("nothing to purge", { Tests.StateBlock(AllSetTests) })
+    end
+    local shots = Tests.ShotCount(saved)
+    local removed, keep = {}, {}
+    if #runs > 0 then
+        for _, r in ipairs(times) do keep[#keep + 1] = r end
+        for _, r in ipairs(runs) do
+            local t = ShotTimes(r)
+            if #t.at > 0 then keep[#keep + 1] = t end
+        end
+        removed[#removed + 1] = { "runs", ("%d, the last %s"):format(#runs, When(saved.header.started)) }
+        if saved.sync then removed[#removed + 1] = { "sync report", When(saved.ended or saved.header.started) } end
+        if saved.character then
+            removed[#removed + 1] = { "character fingerprint", When(saved.ended or saved.header.started) }
+        end
+    else
+        removed[#removed + 1] = { "screenshot times", Files(shots) }
+    end
+    local notRemoved = {}
+    if shots > 0 then
+        notRemoved[#notRemoved + 1] = { "screenshots", Files(shots) .. ", in your Screenshots folder" }
+        notRemoved[#notRemoved + 1] = { "remove them", #keep > 0 and "selftest_report.py --purge" or "by hand" }
+    end
+    if owed then notRemoved[#notRemoved + 1] = { "names over players", "put back after the fight" } end
+    AllSetTests = (#keep > 0 or owed) and { shotTimes = #keep > 0 and keep or nil, namesBefore = owed } or nil
+    Tests.selfTest = nil
+    local blocks = { { "removed", removed } }
+    if #notRemoved > 0 then blocks[#blocks + 1] = { "not removed", notRemoved } end
+    blocks[#blocks + 1] = { "written", { { "AllSet-Tests.lua", "at your next /reload" } } }
+    Tests.Reply("purged", blocks)
+end
+
 -- /allset-tests, registered by AllSet-Tests itself (Holger, 8 Dec 2026: AllSet doesn't know it). It runs only on the
 -- AllSet version it was built with: the two zips of one release carry the same version.
 SLASH_ALLSETTESTS1 = "/allset-tests"
--- `/allset-tests simulate-group` fills your party with four simulated players (SimulateGroup.lua).
+-- `/allset-tests` (or help): the commands and what AllSet-Tests keeps; a typo: the closest command and the commands;
+-- screenshot runs the self test, simulate fills your party with four simulated players (SimulateGroup.lua), purge
+-- removes what AllSet-Tests keeps. The two that run AllSet's code refuse another AllSet version.
 SlashCmdList.ALLSETTESTS = function(msg)
-    if Tests.VERSION ~= AllSet.Version then
-        return Print(("AllSet-Tests is %s and AllSet is %s. No self test: install both from the same release.")
-            :format(Tests.VERSION, tostring(AllSet.Version)))
+    local cmd, word, near = Tests.ParseCommand(msg)
+    if cmd == "help" then
+        return Tests.Reply(Tests.VERSION, { CommandsBlock(), Tests.StateBlock(AllSetTests) })
+    elseif not cmd then
+        return Tests.Reply(('no command "%s"%s'):format(word:gsub("|", "||"), near and (". Did you mean %s?"):format(near) or ""),
+            { CommandsBlock() })
+    elseif cmd == "purge" then
+        return Tests.Purge()
     end
-    if (msg or ""):lower():match("^%s*simulate%-group%s*$") then return Tests.SimulateGroup() end
+    if Tests.VERSION ~= AllSet.Version then
+        return Tests.Reply(("no %s: versions differ"):format(cmd), { { "versions", {
+            { "AllSet-Tests", Tests.VERSION }, { "AllSet", tostring(AllSet.Version) },
+            { "install", "both from the same release" } } } })
+    end
+    if cmd == "simulate" then return Tests.SimulateCommand() end
     Tests.SelfTest()
 end

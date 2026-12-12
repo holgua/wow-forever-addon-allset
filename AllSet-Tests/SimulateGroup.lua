@@ -1,8 +1,8 @@
 -- Layer: tools
--- `/allset-tests simulate-group` (Holger, 9 Dec 2026, refine/simulate-group/task.md): alone, your party fills with four
--- simulated players (SimulatedParty.lua) until no AllSet window has shown for 10 s, you join a group or you /reload;
--- AllSet draws them exactly as real ones. It is for testers looking at five players in the real game, and for the self
--- test's party steps when you are alone (SelfTest.lua holds the party while it runs).
+-- `/allset-tests simulate` (Holger, 9 Dec 2026, refine/simulate-group/task.md; `simulate-group` until 12 Dec 2026):
+-- alone, your party fills with four simulated players (SimulatedParty.lua) until no AllSet window has shown for 10 s,
+-- you join a group or you /reload; AllSet draws them exactly as real ones. It is for testers looking at five players in
+-- the real game, and for the self test's party steps when you are alone (SelfTest.lua holds the party while it runs).
 --
 -- How (way B): AllSet reaches the game's group and unit functions, the add-on send, portraits and a model's unit only
 -- through its game seam (AllSet.Game, Util.lua's PR.GameAPI). AllSet-Tests puts a stand-in in for every function on the
@@ -20,8 +20,6 @@
 local _, ns = ...
 local Tests = ns.Tests
 local Data, Game, Network, Players, Windows = AllSet.Data, AllSet.Game, AllSet.Network, AllSet.Players, AllSet.Windows
-
-local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet-Tests|r: " .. tostring(msg)) end
 
 local IDLE_END = 10           -- seconds with no AllSet window shown before the party leaves
 local HEARTBEAT = 60          -- a hello from each of the four every this many seconds
@@ -422,10 +420,10 @@ local function Party(data)
     return players
 end
 
--- /allset-tests simulate-group. Refused in a group (one line); typed again while the party is there, the party panel
--- opens again; starting writes nothing and opens the party panel
+-- The four in your party, writing nothing (the self test starts them too); refused in a group (false); called again
+-- while the party is there, the party panel opens again; starting opens the party panel
 function Tests.SimulateGroup(data)
-    if RealGroup() then return Print("simulate-group works only when you're alone.") end
+    if RealGroup() then return false end
     if sim then
         if Windows.ShowPartyPanel then Windows.ShowPartyPanel() end
         return true
@@ -444,6 +442,23 @@ function Tests.SimulateGroup(data)
     Game.GameEvent("GROUP_ROSTER_UPDATE")
     if Windows.ShowPartyPanel then Windows.ShowPartyPanel() end
     return true
+end
+
+-- `/allset-tests simulate` (Holger, 12 Dec 2026: every answer formatted, Tests.Reply): the four with class and level,
+-- when they leave; refused in a group in the same shape
+function Tests.SimulateCommand()
+    if RealGroup() then
+        local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+        return Tests.Reply("simulate works only alone", { { "party", { { "yours", ("%d players, a real group"):format(n) } } } })
+    end
+    local again = sim ~= nil
+    Tests.SimulateGroup()
+    local party = {}
+    for _, p in ipairs(sim and sim.players or {}) do
+        party[#party + 1] = { p.display, ("%s %d%s"):format(p.class, p.level, p.allset and "" or ", no AllSet") }
+    end
+    Tests.Reply(again and "simulated party already here" or "simulated party joined",
+        { { "party", party }, { "leaves", { { "after", ("%d s with no AllSet window"):format(IDLE_END) } } } })
 end
 
 -- Whether the party is there

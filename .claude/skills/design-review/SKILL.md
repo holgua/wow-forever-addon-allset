@@ -15,7 +15,7 @@ This skill carries the method only. It holds no examples of findings, no list of
 
 ## 1. Get the run
 
-Holger runs `/allset-tests` alone and then in a party (each about 2 to 3 minutes, hands off), then `/reload` so the game writes the run. A run alone keeps the party run's screenshots of the screens it lacks (`earlier`), so both runs are read together.
+Holger runs `/allset-tests screenshot` alone and then in a party (each about 2 to 3 minutes, hands off), then `/reload` so the game writes the run. A run alone keeps the party run's screenshots of the screens it lacks (`earlier`), so both runs are read together.
 
 - `list_devices`; his `_forever_` folder, approved once, is used again (ask for folder access with `device_request_folder_access` only when none is approved). Nothing else on his computer is read.
 - Stage `WTF/Account/<account>/SavedVariables/AllSet-Tests.lua`. List `Screenshots/` (and `Screenshots/AllSet-Tests/*/`, where earlier reviews moved runs) with `device_list_dir`, write the names to a file, run `python scripts/selftest_report.py <staged AllSet-Tests.lua> --names <names file>` and stage only the names it prints. Staging keeps the folders, so the staged `_forever_` copy has `WTF/` and `Screenshots/` side by side.

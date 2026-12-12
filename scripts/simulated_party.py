@@ -1,7 +1,7 @@
 """The simulated party's data (Holger, 9 Dec 2026, refine/simulate-group/task.md, pick B): the Python tests build the
 party on the fake client (tests/harness.py), with real item, spell, quest and map IDs and their facts put into it; each
 simulated player's own AllSet reads its rows there; this script saves them, with the four players' game facts and a
-recording of ten minutes of their changes, into AllSet-Tests/SimulatedParty.lua, which `/allset-tests simulate-group`
+recording of ten minutes of their changes, into AllSet-Tests/SimulatedParty.lua, which `/allset-tests simulate`
 replays (AllSet-Tests/SimulateGroup.lua). A test (tests/areas/simulate_group.py) fails when the saved file differs from
 what the tests build now; one command writes it again:
 
@@ -10,7 +10,8 @@ Run:  python scripts/simulated_party.py           write AllSet-Tests/SimulatedPa
 
 The party (picture: still-party.png in the project files): you stay yourself, the four are made up.
   Aldric Thornwood, Warrior 20, Tank, has AllSet: everything green, same zone, far, Pawn without upgrades, rested,
-      unread mail, Hearthstone ready.
+      unread mail, Hearthstone ready, The Defias Brotherhood [18] ready to turn in (Brakka has it in the log, Maelwyn
+      hasn't started it: one quest in three states, Holger, 12 Dec 2026).
   Maelwyn Silverbrook-Featherstone, Druid 19, Healer, has AllSet: every check red at once, Hearthstone on cooldown,
       inbox full, quests ready to turn in, a Druid class quest, another zone, far. The long name tests wrapping.
   Brakka Ironhide, Hunter at the maximum level, Damage, has AllSet: in between, golden experience bar, pet food and
@@ -59,7 +60,7 @@ DEFIAS = dict(summary="Kill 15 Defias Trappers and 15 Defias Smugglers, then ret
               text="The Defias Brotherhood has moved into the farmsteads of Westfall. Thin out their numbers and "
                    "report back to me.", choices=[(2000, 1), (2001, 1)], rewards=[], xp=1450, money=1200)
 QUEST_DATA = {
-    ALDRIC: dict(objs={135: [("Defias Trapper slain", 9, 15), ("Defias Smuggler slain", 15, 15)],
+    ALDRIC: dict(objs={135: [("Defias Trapper slain", 15, 15), ("Defias Smuggler slain", 15, 15)],
                        153: [("Red Leather Bandana", 6, 15)], 88: [("Princess slain", 0, 1)]},
                  pages={135: DEFIAS,
                         153: dict(summary="Bring 15 Red Leather Bandanas to Scout Riell at the Sentinel Hill tower.",
@@ -245,7 +246,7 @@ def members():
         trainer_visit=dict(level=20, spells=trainer("Heroic Strike Rank 3", "Rend Rank 3", "Cleave Rank 1",
                                                     "Execute Rank 2")),
         talent_tree=791, talent_tabs=WARRIOR_TABS, talent_nodes=WARRIOR_NODES,
-        quests=["Westfall", (135, 18, False), (153, 18, False), (103, 19, False), (9, 14, True), (116, 16, False),
+        quests=["Westfall", (135, 18, True), (153, 18, False), (103, 19, False), (9, 14, True), (116, 16, False),
                 "Elwynn Forest", (88, 12, False), "Stormwind City", (386, 25, False)],
         quest_objs=QUEST_DATA[ALDRIC]["objs"], quest_pages=QUEST_DATA[ALDRIC]["pages"],
         turned_in=[(132, 17, -70), (65, 17, -420), (12, 16, -1500)],
@@ -581,9 +582,9 @@ def _script(h, w):
         (330, lambda: wear(MAELWYN, 16, 40)),
         (360, lambda: flag(BRAKKA, "afk", True)),                            # Brakka goes AFK again
         (420, lambda: wear(ALDRIC, 16, 70)),
-        (170, lambda: kill(ALDRIC, 135, 1, 10)),                             # Aldric kills a Defias Trapper
-        (250, lambda: kill(BRAKKA, 135, 2, 12)),                             # Brakka a Defias Smuggler
-        (560, lambda: [kill(ALDRIC, 135, 1, 9), kill(BRAKKA, 135, 2, 11)]),  # the cycle ends where it starts
+        (170, lambda: kill(ALDRIC, 153, 1, 7)),                              # Aldric takes a Red Leather Bandana
+        (250, lambda: kill(BRAKKA, 135, 2, 12)),                             # Brakka kills a Defias Smuggler
+        (560, lambda: [kill(ALDRIC, 153, 1, 6), kill(BRAKKA, 135, 2, 11)]),  # the cycle ends where it starts
         (540, lambda: [wear(n, s, cur) for n in (ALDRIC, MAELWYN, BRAKKA) for s, cur in start[n].items()]),  # repair
         (555, lambda: [sell(ALDRIC, 1), sell(ALDRIC, 0), stack(ALDRIC, 0, 2, 20), stack(ALDRIC, 0, 3, 5),
                        sell(BRAKKA, 0), ammo(BRAKKA, 1200)]),                # loot sold, food and arrows bought
@@ -651,7 +652,7 @@ def lua_value(v):
 def lua_text(players, start, changes, pages_of=None):
     """AllSet-Tests/SimulatedParty.lua: the four, their rows at the start, the recording"""
     out = ["-- Layer: tools",
-           "-- The simulated party (AllSet-Tests' simulate-group, Holger, 9 Dec 2026): written by scripts/simulated_party.py",
+           "-- The simulated party (AllSet-Tests' simulate, Holger, 9 Dec 2026): written by scripts/simulated_party.py",
            "-- from the party the Python tests build on the fake client; never edit by hand (python scripts/simulated_party.py",
            "-- writes it again, and a test fails when it differs from what the tests build now). players: the four as the game",
            "-- shows them (map \"same\": your own zone), with the rows their own AllSet read (Items.lua's order; {t:...} and",
