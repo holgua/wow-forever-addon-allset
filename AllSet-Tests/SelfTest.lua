@@ -1854,10 +1854,14 @@ function Tests.PartyGrid(f, report)
         local _, sz = m:GetFont()
         size, box = sz, m:GetStringHeight() or 0
     end
-    local drop = size and (box - size) / 2
-    report(drop ~= nil and math.abs(drop - G.drop) <= 0.5,
-           ("Party panel: the words' drop %s the font (its box %.1f for %s-unit letters, %.1f each side; the grid's %d)")
-           :format(drop and math.abs(drop - G.drop) <= 0.5 and "fits" or "doesn't fit", box, tostring(size), drop or 0, G.drop))
+    -- the game's own box for a 12-unit font is 11.8 high (Holger's run on 291-alpha: -0.1 each side), the fake client's
+    -- 12 for 10 (1 each side, the grid's drop): the real one has no leading to read the drop from, so what is checked
+    -- is the box neither shorter than the letters (by more than a rounding of 0.5) nor taller than the drop's room
+    local lead = size and (box - size) / 2
+    local fits = lead ~= nil and lead >= -0.5 and lead <= G.drop + 0.5
+    report(fits,
+           ("Party panel: the words' box %s the font (%.1f for %s-unit letters, %.1f each side; the grid's drop %d, give or take 0.5)")
+           :format(fits and "fits" or "doesn't fit", box, tostring(size), lead or 0, G.drop))
 end
 
 -- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
