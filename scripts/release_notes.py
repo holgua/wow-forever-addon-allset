@@ -14,6 +14,13 @@ and deletes the fragments, so two pull requests never touch the same line.
                                                       it is the same as that one. A stable version whose stage has
                                                       more than 8 changes and no summaries/<version>.md is refused,
                                                       and nothing is written
+  python scripts/release_notes.py place <version> <CHANGELOG.md>
+                                                      copies the heading of <version> and its lines from another
+                                                      CHANGELOG.md into this one, placed by version number, then
+                                                      writes Changelog.lua: main's copy of a stable version tagged on
+                                                      an older alpha's code (291 below 292-alpha, Holger, 12 Dec 2026)
+  python scripts/release_notes.py --root <dir> ...    any command on the repository checked out in <dir> (the played
+                                                      alpha's code, for the Release workflow) instead of this one
   python scripts/release_notes.py lua                 writes Changelog.lua from CHANGELOG.md
   python scripts/release_notes.py unship <version>    takes a promoted stable version that never shipped (its
                                                       release run failed, so it has no zip) out of CHANGELOG.md, then
@@ -31,6 +38,7 @@ CURSEFORGE_NOTES.md (the CurseForge file page's notes, .pkgmeta's manual-changel
 Changelog.lua. The newest version's summary, when it has one, then every change since the stable version before it;
 the code janitor's lines, "No change for players.", "The same as ..." and the self test's lines left out.
 """
+import importlib.util
 import os
 import re
 import sys
@@ -86,9 +94,38 @@ def same_as(version, earlier):
     return "- The same as %s, now as %s." % (earlier, phase)
 
 
+def _version_key():
+    spec = importlib.util.spec_from_file_location("version", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                          "version.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.key
+
+
+def place(changelog, version, body):
+    """CHANGELOG.md with a new heading for version and its lines (body) placed by version number, newest first: above
+    the first version heading older than it (Holger, 12 Dec 2026: 291 promoted while 292-alpha is out goes below
+    292-alpha, above 291-alpha). Headings that aren't versions are passed over."""
+    key = _version_key()
+    mine = key(version)
+    section = "## %s\n\n%s\n\n" % (version, body.strip("\n"))
+    for m in re.finditer(r"^## (\S+)[ \t]*$", changelog, re.M):
+        k = key(m.group(1))
+        if k is not None and mine is not None and k < mine:
+            return changelog[:m.start()] + section + changelog[m.start():]
+    return changelog.rstrip("\n") + "\n\n" + section.rstrip("\n") + "\n"
+
+
+def section(changelog, version):
+    """The lines under version's heading in CHANGELOG.md, None without one"""
+    m = re.search(r"^## %s[ \t]*\n(.*?)(?=^## |\Z)" % re.escape(version), changelog, re.S | re.M)
+    return m.group(1).strip("\n") if m else None
+
+
 def release(changelog, fragments, version, promoted_from=None):
-    """CHANGELOG.md with the fragments ([(name, text)]) under a new heading for version, on top of the older ones.
-    A heading for this version already on top (written by hand) takes the fragments below its own lines.
+    """CHANGELOG.md with the fragments ([(name, text)]) under a new heading for version, placed by version number
+    (on top for a new version; a stable version promoted from an older alpha goes below the newer ones). A heading
+    for this version already on top (written by hand) takes the fragments below its own lines.
     promoted_from: the version this one was promoted from (a stable version made by hand from main)."""
     texts = dict(fragments)
     body = "\n".join(entry(texts[n]) for n in order(texts)) or (same_as(version, promoted_from) if promoted_from
@@ -104,7 +141,7 @@ def release(changelog, fragments, version, promoted_from=None):
         if texts:
             mine = mine.rstrip("\n") + "\n" + body + "\n"
         return head + mine.rstrip("\n") + "\n\n" + older if older else head + mine
-    return head + "## %s\n\n%s\n\n" % (version, body) + rest
+    return place(changelog, version, body)
 
 
 def unship(changelog, version):
@@ -341,6 +378,11 @@ def write_lua():
 
 
 def main(argv):
+    global ROOT, CHANGES, SUMMARIES
+    if argv[:1] == ["--root"] and len(argv) >= 3:
+        ROOT = os.path.abspath(argv[1])
+        CHANGES, SUMMARIES = os.path.join(ROOT, "changes"), os.path.join(ROOT, "summaries")
+        argv = argv[2:]
     names = order(os.listdir(CHANGES)) if os.path.isdir(CHANGES) else []
     texts = [(n, open(os.path.join(CHANGES, n), encoding="utf-8").read()) for n in names]
     if argv[:1] == ["check"]:
@@ -376,6 +418,21 @@ def main(argv):
             f.write(changelog)
         write_lua()
         print("%s taken out of CHANGELOG.md, %s written." % (argv[1], LUA))
+        return 0
+    if argv[:1] == ["place"] and len(argv) == 3:
+        body = section(open(argv[2], encoding="utf-8").read(), argv[1])
+        path = os.path.join(ROOT, "CHANGELOG.md")
+        changelog = open(path, encoding="utf-8").read()
+        if body is None:
+            print("%s has no heading %s." % (argv[2], argv[1]))
+            return 1
+        if section(changelog, argv[1]) is not None:
+            print("CHANGELOG.md already has %s." % argv[1])
+            return 1
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(place(changelog, argv[1], body))
+        write_lua()
+        print("%s placed in CHANGELOG.md by its number, %s and %s written." % (argv[1], LUA, NOTES))
         return 0
     if argv[:1] == ["lua"]:
         write_lua()

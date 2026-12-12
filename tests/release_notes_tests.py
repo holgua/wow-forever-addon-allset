@@ -45,6 +45,20 @@ check(rn.release(LOG, [("1-a.md", "- New.\n\nNotes: reread\n")], "0.93-alpha")
 check(rn.release("# AllSet\n", [("1-a.md", GOOD)], "0.1-alpha") == "# AllSet\n\n## 0.1-alpha\n\n- **Bag window.** Click a Bags row.\n",
       "release notes: the first version in an empty CHANGELOG.md")
 
+# Any alpha can be promoted (Holger, 12 Dec 2026): 291 from 291-alpha while 292-alpha is out goes below 292-alpha
+_NEWER = "# AllSet\n\n## 292-alpha\n\n- **Two.** t\n\n## 291-alpha\n\n- **One.** o\n\n## 290\n\n- **Old.** o\n"
+_291 = rn.release(_NEWER, [], "291", "291-alpha")
+check(_291 == "# AllSet\n\n## 292-alpha\n\n- **Two.** t\n\n## 291\n\n- The same as 291-alpha, now as a stable version.\n\n"
+      "## 291-alpha\n\n- **One.** o\n\n## 290\n\n- **Old.** o\n",
+      "release notes: a stable version promoted from an older alpha gets its heading by number, below the newer alpha: %r" % _291)
+check([v for v, _ in rn.entries(_291)] == ["292-alpha", "291", "291-alpha", "290"]
+      and len(rn.stage_changes(_291, "291")) == 1 and len(rn.stage_changes(_291, "292-alpha")) == 1,
+      "release notes: with 291 below 292-alpha, 291's stage is 291-alpha's changes and 292-alpha starts the next one")
+check(rn.place("# AllSet\n\n## 3-alpha\n\n- c\n", "1", "- a") == "# AllSet\n\n## 3-alpha\n\n- c\n\n## 1\n\n- a\n",
+      "release notes: a version older than every heading goes last")
+check(rn.section(_291, "291") == "- The same as 291-alpha, now as a stable version." and rn.section(_291, "289") is None,
+      "release notes: a version's lines are read from its heading, none for a version not in the changelog")
+
 # A promotion that never shipped (204-beta, 7 Dec 2026: tagged, then its release run failed) is taken out again
 _PROMO = "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204\n\n- The same as 204-alpha, now as a stable version.\n\n## 204-alpha\n\n- Four.\n"
 check(rn.unship(_PROMO, "204") == "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204-alpha\n\n- Four.\n",
@@ -161,6 +175,31 @@ try:
     check(_code == 0 and "summary = {" in open(os.path.join(_tmp, "Changelog.lua")).read()
           and open(os.path.join(_tmp, "CURSEFORGE_NOTES.md")).read().startswith("# AllSet 19\n\n- **Head.**"),
           "summaries: with its summary it is released, Changelog.lua and CURSEFORGE_NOTES.md written")
+finally:
+    rn.ROOT, rn.CHANGES, rn.SUMMARIES = _keep
+
+# The Release workflow on a promotion from an older alpha: release on the played alpha's code (--root), then place
+# its heading in main's CHANGELOG.md by number
+_tag, _main = _tf.mkdtemp(), _tf.mkdtemp()
+for _d, _text in ((_tag, "# AllSet\n\n## 291-alpha\n\n- **One.** o\n"), (_main, _NEWER)):
+    open(os.path.join(_d, "CHANGELOG.md"), "w").write(_text)
+os.makedirs(os.path.join(_main, "changes"))
+open(os.path.join(_main, "changes", "300-later.md"), "w").write(GOOD)
+try:
+    with _cx.redirect_stdout(_io.StringIO()):
+        _c1 = rn.main(["--root", _tag, "release", "291", "291-alpha"])
+        _c2 = rn.main(["--root", _main, "place", "291", os.path.join(_tag, "CHANGELOG.md")])
+        _c3 = rn.main(["--root", _main, "place", "291", os.path.join(_tag, "CHANGELOG.md")])
+        _c4 = rn.main(["--root", _main, "place", "289", os.path.join(_tag, "CHANGELOG.md")])
+    check(_c1 == 0 and open(os.path.join(_tag, "CHANGELOG.md")).read().startswith("# AllSet\n\n## 291\n\n- The same as 291-alpha")
+          and open(os.path.join(_tag, "CURSEFORGE_NOTES.md")).read().startswith("# AllSet 291\n"),
+          "release notes: --root releases on another checkout (the played alpha's code), its notes for 291")
+    check(_c2 == 0 and open(os.path.join(_main, "CHANGELOG.md")).read() == _291
+          and os.path.exists(os.path.join(_main, "changes", "300-later.md"))
+          and "\"291\"" in open(os.path.join(_main, "Changelog.lua")).read(),
+          "release notes: place copies 291's heading into main's CHANGELOG.md by number, writes Changelog.lua and "
+          "leaves main's waiting fragments for the next alpha")
+    check(_c3 == 1 and _c4 == 1, "release notes: place refuses a version already there and one the other changelog lacks")
 finally:
     rn.ROOT, rn.CHANGES, rn.SUMMARIES = _keep
 
