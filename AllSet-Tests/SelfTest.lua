@@ -58,8 +58,8 @@ local Rect = Places.ScreenRect
 -- edges that meet can differ by a pixel (Holger's run on 290-alpha, UI scale 0.64: the experience bar's foot and the
 -- inset's top 1 unit and a fraction apart, 0.0 below by a rounding)
 local function Pixel()
-    local ph
-    if GetPhysicalScreenSize then _, ph = GetPhysicalScreenSize() end
+    local ph = 0
+    if GetPhysicalScreenSize then ph = select(2, GetPhysicalScreenSize()) or 0 end
     local top = UIParent and UIParent.GetHeight and UIParent:GetHeight()
     local es = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
     if not (ph and ph > 0 and top and es) then return 1 end
