@@ -13,6 +13,17 @@ PR.CHANGELOG = {
     { "292-alpha", {
         { "", "No change for players." },
     } },
+    { "291", {
+        { "", "The same as 291-alpha, now as a stable version." },
+    }, summary = {
+        { "The whole party at once.", "Right-click the minimap button for the party panel: every player side by side, the same rows for each, problems highlighted on request." },
+        { "The party's quests lined up.", "Who lacks a quest or still has one to hand in; click a quest for every player's progress, with Abandon, Share and Track for yours." },
+        { "Durability and Fit.", "Worn gear and outleveled gear apart, a repair hammer on each worn item, and the readiness hover says what to repair, replace, fill or equip." },
+        { "Experience, Hearthstone and mail.", "Each player's experience bar, where their Hearthstone is set and its cooldown, and an envelope for unread mail or a full inbox." },
+        { "Panels that move.", "Bars glide, numbers count and quests fly to their new section while a panel is open; the readiness phrase is coloured by its score." },
+        { "No more chat lines.", "The badges and panels show every result; AllSet writes to chat only when a command answers." },
+        { "The game's item tooltips.", "Point at a slot for the item as the game describes it, then its Durability, Fit, Age and Pawn." },
+    } },
     { "291-alpha", {
         { "", "No change for players." },
     } },
