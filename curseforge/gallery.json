@@ -8,6 +8,8 @@
   },
   {
     "file": "images/09-party.png",
+    "liveId": 2386508,
+    "liveFrom": "291-alpha",
     "madeFrom": "291-alpha",
     "title": "The whole party at once",
     "description": "Every player of your party side by side, row by row: who needs what, at a glance.",
@@ -20,8 +22,8 @@
   },
   {
     "file": "images/06-readiness.png",
-    "liveId": 2361803,
-    "liveFrom": "229-alpha",
+    "liveId": 2386509,
+    "liveFrom": "291-alpha",
     "madeFrom": "291-alpha",
     "title": "How ready, and why not",
     "description": "Point at a player's readiness phrase for their score and every reason they aren't ready.",
@@ -34,6 +36,8 @@
   },
   {
     "file": "images/10-party-quests.png",
+    "liveId": 2386510,
+    "liveFrom": "291-alpha",
     "madeFrom": "291-alpha",
     "title": "The party's quests lined up",
     "description": "Who still has a quest to hand in, who already did. Point at a quest to light it in every column that has it.",
@@ -46,8 +50,8 @@
   },
   {
     "file": "images/03-why.png",
-    "liveId": 2358436,
-    "liveFrom": "229-alpha",
+    "liveId": 2386515,
+    "liveFrom": "291-alpha",
     "madeFrom": "291-alpha",
     "title": "Why isn't someone ready?",
     "description": "Any player's gear, talents, add-ons, food and bags in one panel.",
@@ -74,8 +78,8 @@
   },
   {
     "file": "images/04-talents.png",
-    "liveId": 2361787,
-    "liveFrom": "229-alpha",
+    "liveId": 2386532,
+    "liveFrom": "291-alpha",
     "madeFrom": "291-alpha",
     "title": "Talents and the trainer",
     "description": "Unspent talent points and the trees as the game draws them.",
@@ -88,8 +92,8 @@
   },
   {
     "file": "images/05-bags.png",
-    "liveId": 2361789,
-    "liveFrom": "229-alpha",
+    "liveId": 2386528,
+    "liveFrom": "291-alpha",
     "madeFrom": "291-alpha",
     "title": "What's in their bags",
     "description": "Click a Bags row to see what a player carries.",
