@@ -1,5 +1,9 @@
 # AllSet
 
+## 292-alpha
+
+- No change for players.
+
 ## 291-alpha
 
 - No change for players.
