@@ -161,6 +161,10 @@ start = len(w.sent)
 g.PR.ToggleQuestPanel(214)
 check_eq(model(w, 214).status, "Checking...", "another's quest: Checking... until the page is here")
 check(not model(w, 214).buttons.on, "another's quest: the buttons greyed out")
+# Abandon, Share and Track show no tooltip: the list says so, so the self test's hover sweep doesn't expect one
+qpf = g.AllSetQuestPanel
+check(all(g.PR.mouseListed[b].tip(b) is False for b in (qpf.abandon, qpf.share, qpf.track)),
+      "quest panel: Abandon, Share and Track are listed with no tooltip")
 play(w, LEAD, 4)
 ws = [t.get("page") for _, k, t in sent_by(w, start, LEAD, "W") if t.get("page")]
 bshort = gb.PR.ShortId(gb.PR.myGUID)

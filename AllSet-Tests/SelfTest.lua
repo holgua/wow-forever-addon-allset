@@ -54,6 +54,17 @@ local function Report(ok, text) run.results[#run.results + 1] = { status = ok an
 local function Skip(text) run.results[#run.results + 1] = { status = "skip", text = text } end
 
 local Rect = Places.ScreenRect
+-- One physical screen pixel in Rect's coordinates (at most 1): an edge sits on the pixel the game snaps it to, so two
+-- edges that meet can differ by a pixel (Holger's run on 290-alpha, UI scale 0.64: the experience bar's foot and the
+-- inset's top 1 unit and a fraction apart, 0.0 below by a rounding)
+local function Pixel()
+    local ph = 0
+    if GetPhysicalScreenSize then ph = select(2, GetPhysicalScreenSize()) or 0 end
+    local top = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+    local es = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    if not (ph and ph > 0 and top and es) then return 1 end
+    return math.min(1, es * top / ph)
+end
 local function Overlap(a, b, slack)
     return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
 end
@@ -768,8 +779,9 @@ Step({ name = "Details panel",
             local ir = f.window and f.Inset and Rect(f.Inset)
             if er and ir then
                 local off = (er[2] - ir[4]) / s
-                Report(math.abs(off) <= 1, ("Details panel header: the experience bar's lowest pixel %s the inset's top"
-                    .. " (%.1f off)"):format(math.abs(off) <= 1 and "on" or "not on", off))
+                local slack = 1 + Pixel() / s              -- the 1 unit it is placed on, and the pixel it snaps to
+                Report(math.abs(off) <= slack, ("Details panel header: the experience bar's lowest pixel %s the inset's top"
+                    .. " (%.1f off)"):format(math.abs(off) <= slack and "on" or "not on", off))
             end
         end
         -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
@@ -1233,7 +1245,9 @@ Step({ name = "Party panel",
                 for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                     local word = col.status[sec]
                     local said = word:IsShown() and (word.text:GetText() or "") ~= ""
-                    if #col.lines[sec] == 0 and not said and not checking then bare = name .. "'s " .. sec end
+                    -- Not on has no row (key faded, band 0 high) while no player misses a quest the party is on
+                    local shown = sec ~= "noton" or f.notOnShown
+                    if shown and #col.lines[sec] == 0 and not said and not checking then bare = name .. "'s " .. sec end
                 end
                 if #col.others == 0 and not col.otherNone:IsShown() then bare = name .. "'s Others" end
             end
@@ -1749,7 +1763,7 @@ function Tests.PartyHeaderGround(f, report)
             end
         end
     end
-    local above = low ~= nil and low >= insetTop
+    local above = low ~= nil and low >= insetTop - Pixel()   -- a pixel the game snaps an edge by
     report(above, above and "Party panel: every header on the bright ground, above the inset"
            or ("Party panel: a header's %s on the inset, %.1f below its top"):format(lowName or "?",
                                                                                     (insetTop - (low or insetTop)) / s))
@@ -1820,12 +1834,26 @@ function Tests.PartyGrid(f, report)
     end
     report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' 160 units, on 0, 55, 84 or 110"):format(cells)
            or ("Party panel: off the columns' grid: " .. table.concat(off, "; ")))
-    local m = Tests.gridMeasure or UIParent:CreateFontString(nil, "BACKGROUND", "GameFontHighlightSmall")
-    Tests.gridMeasure = m
-    m:Hide()
-    m:SetText("Ag")
-    local _, size = m:GetFont()
-    local box = m:GetStringHeight() or 0
+    -- measured on a key the panel itself draws, shown and placed, in the font it uses (Holger's run on 290-alpha: a
+    -- hidden probe string "Ag" in GameFontHighlightSmall gave a box of 10.2 for 10-unit letters, which isn't how the panel's
+    -- own texts are laid out): the first one-line key of a shown band
+    local size, box
+    for _, b in ipairs(f.bands) do
+        local fs = b.key and b.label and b.label:IsVisible() and b.label
+        if fs then
+            local _, sz = fs:GetFont()
+            local h = fs:GetStringHeight() or 0
+            if sz and sz > 0 and h > 0 and h < 1.5 * sz then size, box = sz, h; break end
+        end
+    end
+    if not size then
+        local m = Tests.gridMeasure or UIParent:CreateFontString(nil, "BACKGROUND", "GameFontHighlightSmall")
+        Tests.gridMeasure = m
+        m:Hide()
+        m:SetText("Ag")
+        local _, sz = m:GetFont()
+        size, box = sz, m:GetStringHeight() or 0
+    end
     local drop = size and (box - size) / 2
     report(drop ~= nil and math.abs(drop - G.drop) <= 0.5,
            ("Party panel: the words' drop %s the font (its box %.1f for %s-unit letters, %.1f each side; the grid's %d)")
