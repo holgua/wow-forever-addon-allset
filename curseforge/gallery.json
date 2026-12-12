@@ -7,52 +7,22 @@
     "description": "Know who in your group isn't ready, and why, without asking. For leveling groups and dungeons in WoW Forever."
   },
   {
-    "file": "images/03-why.png",
-    "liveId": 2358436,
-    "liveFrom": "229-alpha",
-    "madeFrom": "229-alpha",
-    "title": "Why isn't someone ready?",
-    "description": "Any player's gear, talents, add-ons, food and bags in one panel.",
+    "file": "images/09-party.png",
+    "madeFrom": "291-alpha",
+    "title": "The whole party at once",
+    "description": "Every player of your party side by side, row by row: who needs what, at a glance.",
     "card": {
-      "kicker": "Why",
-      "headline": "Why isn't someone ready?",
-      "lead": "Open any player's panel for their gear, talents, add-ons, food and bags.",
-      "shot": "Details panel"
-    }
-  },
-  {
-    "file": "images/04-talents.png",
-    "liveId": 2361787,
-    "liveFrom": "229-alpha",
-    "madeFrom": "229-alpha",
-    "title": "Talents and the trainer",
-    "description": "Unspent talent points and the trees as the game draws them.",
-    "card": {
-      "kicker": "Why: talents",
-      "headline": "Unspent talent points",
-      "lead": "See a player's talent trees as the game draws them, with the points they haven't spent.",
-      "shot": "Talent window"
-    }
-  },
-  {
-    "file": "images/05-bags.png",
-    "liveId": 2361789,
-    "liveFrom": "229-alpha",
-    "madeFrom": "229-alpha",
-    "title": "What's in their bags",
-    "description": "Click a Bags row to see what a player carries.",
-    "card": {
-      "kicker": "Why: bags",
-      "headline": "What's in their bags",
-      "lead": "Click a Bags row to see every bag and what is in it.",
-      "shot": "Bag window"
+      "kicker": "Who and why",
+      "headline": "The whole party at once",
+      "lead": "Right-click the minimap button: every player of your party side by side, the same rows for each.",
+      "shot": "Party panel"
     }
   },
   {
     "file": "images/06-readiness.png",
     "liveId": 2361803,
     "liveFrom": "229-alpha",
-    "madeFrom": "229-alpha",
+    "madeFrom": "291-alpha",
     "title": "How ready, and why not",
     "description": "Point at a player's readiness phrase for their score and every reason they aren't ready.",
     "card": {
@@ -60,6 +30,32 @@
       "headline": "How ready, and why not",
       "lead": "Point at a player's readiness phrase: their score, and every row that keeps them from Ready.",
       "shot": "Readiness hover"
+    }
+  },
+  {
+    "file": "images/10-party-quests.png",
+    "madeFrom": "291-alpha",
+    "title": "The party's quests lined up",
+    "description": "Who still has a quest to hand in, who already did. Point at a quest to light it in every column that has it.",
+    "card": {
+      "kicker": "Quests",
+      "headline": "The party's quests lined up",
+      "lead": "Who still has a quest to hand in, who already did. Point at a quest to light it in every column that has it.",
+      "shot": "Party panel, a quest pointed"
+    }
+  },
+  {
+    "file": "images/03-why.png",
+    "liveId": 2358436,
+    "liveFrom": "229-alpha",
+    "madeFrom": "291-alpha",
+    "title": "Why isn't someone ready?",
+    "description": "Any player's gear, talents, add-ons, food and bags in one panel.",
+    "card": {
+      "kicker": "Why",
+      "headline": "Why isn't someone ready?",
+      "lead": "Open any player's panel for their gear, talents, add-ons, food and bags.",
+      "shot": "Details panel"
     }
   },
   {
@@ -74,6 +70,34 @@
       "headline": "A badge on every group frame",
       "lead": "Green with AllSet, grey without, right below each player's role icon. Point at it: how ready. Clicks still reach the player.",
       "shot": "Group frames"
+    }
+  },
+  {
+    "file": "images/04-talents.png",
+    "liveId": 2361787,
+    "liveFrom": "229-alpha",
+    "madeFrom": "291-alpha",
+    "title": "Talents and the trainer",
+    "description": "Unspent talent points and the trees as the game draws them.",
+    "card": {
+      "kicker": "Why: talents",
+      "headline": "Unspent talent points",
+      "lead": "See a player's talent trees as the game draws them, with the points they haven't spent.",
+      "shot": "Talent window"
+    }
+  },
+  {
+    "file": "images/05-bags.png",
+    "liveId": 2361789,
+    "liveFrom": "229-alpha",
+    "madeFrom": "291-alpha",
+    "title": "What's in their bags",
+    "description": "Click a Bags row to see what a player carries.",
+    "card": {
+      "kicker": "Why: bags",
+      "headline": "What's in their bags",
+      "lead": "Click a Bags row to see every bag and what is in it.",
+      "shot": "Bag window"
     }
   },
   {

@@ -2,7 +2,7 @@
   "projectId": 1846214,
   "name": "AllSet",
   "slug": "allset",
-  "summary": "The ready check that knows: who in your group isn't ready, and why, without asking anyone.",
+  "summary": "Your whole party side by side: who isn't ready, and why, without asking anyone.",
   "mainCategory": "Guild",
   "additionalCategories": ["Bags & Inventory", "Chat & Communication", "Quests & Leveling"],
   "license": "MIT License",
