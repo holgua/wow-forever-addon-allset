@@ -102,25 +102,9 @@ PR.Stacked(f)                              -- DIALOG; behind another window of A
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
-if not window and f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                    edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
-    f:SetBackdropBorderColor(0.62, 0.52, 0.30)
-end
+if not window then PR.WindowBackdrop(f, 0.05, 0.05, 0.07, 0.96) end
 tinsert(UISpecialFrames, "AllSetPartyPanel")     -- Esc closes it
-f:SetMovable(true)
-f:RegisterForDrag("LeftButton")
-PR.Mouse(f, { dragStart = function(self) self:StartMoving() end,
-              dragStop = function(self)
-                  self:StopMovingOrSizing()
-                  local left, top = self:GetLeft(), self:GetTop()
-                  if not (left and top) then return end
-                  local x, y = math.floor(left + 0.5), math.floor(top + 0.5)
-                  PR.SetSetting("partyPanelPos", { x = x, y = y })
-                  self:ClearAllPoints()
-                  self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-              end, does = "drag", name = function() return "the window" end })
+PR.MouseDragSaved(f, "partyPanelPos")
 if window and f.CloseButton then
     f.close = f.CloseButton
 else
@@ -139,15 +123,7 @@ f.title = f.titleLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 f.title:SetPoint("TOP", f, "TOP", 0, -5)
 f.title:SetText("Party")
 
-local function Text(parent, font, width, justify)
-    local fs = parent:CreateFontString(nil, "OVERLAY", font)
-    if width then fs:SetWidth(width) end
-    fs:SetJustifyH(justify or "LEFT")
-    fs:SetJustifyV("TOP")
-    fs:SetWordWrap(true)
-    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end   -- wrap between words only, never inside one
-    return fs
-end
+local Text = PR.WrapText
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 
 -- Motion: an alpha (a cell's dimming, a column coming and going, a quest line), a text and its colour
