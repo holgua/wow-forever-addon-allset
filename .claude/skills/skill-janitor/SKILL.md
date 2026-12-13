@@ -135,7 +135,7 @@ Nothing kept: reset the edit's commits (`git reset --hard <the scenario commit, 
 
 ## 8. The pull request
 
-Write the log `docs/skill-janitor/<date>.md` in the shape of `docs/skill-janitor/README.md`. No changelog fragment and no version: nothing in the add-on changes. Then `python tests/run_tests.py` (it picks the doc checks for `.claude/`, `docs/` and `CLAUDE.md`). Keep the scenario commit and the edit as separate commits, push, and open the pull request on `main` with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -f body=...`:
+Write the log `docs/skill-janitor/<date>-<skill>.md` in the shape of `docs/skill-janitor/README.md`. No changelog fragment and no version: nothing in the add-on changes. Then `python tests/run_tests.py` (it picks the doc checks for `.claude/`, `docs/` and `CLAUDE.md`). Keep the scenario commit and the edit as separate commits, push, and open the pull request on `main` with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -f body=...`:
 
 - Title: "Skill janitor, <skill>: <what changed>"; label `janitor` (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor'`).
 - Body, in the template's headings (`.github/pull_request_template.md`): words before and after; the ledger result (entries, every one kept; the planted entry and that the judge named it); each scenario's old and new score; scenario changes and why; `CLAUDE.md` cuts made, each with both judges' "low", and proposed; tried and dropped. Tests: documentation only, no test change.

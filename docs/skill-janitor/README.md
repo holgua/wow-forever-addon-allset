@@ -1,6 +1,6 @@
 # The skill janitor's log
 
-The nightly skill janitor (`.claude/skills/skill-janitor/SKILL.md`) writes one file here per run that opens a pull request: `<YYYY-MM-DD>.md`. A run never edits another run's file. Its step 1 reads the newest file per skill (its `Skill` and `Started from` lines) to pick the night's skill; its step 2 reads the skill's last file for what was dropped and for the old text's scores.
+The nightly skill janitor (`.claude/skills/skill-janitor/SKILL.md`) writes one file here per run that opens a pull request: `<YYYY-MM-DD>-<skill>.md` (the skill is the night's, e.g. `2026-12-13-design-review.md`; two runs on one date never share a file). A run never edits another run's file. Its step 1 reads the newest file per skill (its `Skill` and `Started from` lines) to pick the night's skill; its step 2 reads the skill's last file for what was dropped and for the old text's scores.
 
 A run's file, in this shape (the values are invented):
 
