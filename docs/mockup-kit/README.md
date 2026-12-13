@@ -26,6 +26,8 @@ The quest panel's pieces (11 Dec 2026): `.wow-quest-sheet` (the parchment, with 
 
 The party panel's folded categories (13 Dec 2026): `.wow-lamp` (`.good`, `.warn`, `.bad`, `.none`), `.wow-num` (a quest number, `.zero` grey), `.wow-chev` (the fold arrow; inside `.shut` it points right), a tooltip's `.wow-strip` (the scale under Durability and Fit: `<b>` bands, `<em>` words, a `<u>` mark), and the designer's guides every mock-up offers, `.wow-guide` (`.v`, `.h`, `.grid`, `.box`, `.label`, `.label.off`).
 
+The one hover (Hover.lua, 13 Dec 2026, look A): every AllSet hover is built from these pieces, inside `.wow-tooltip`: `.wow-hv-head` (the title and, on its right, `.wow-hv-badge` with `.warn` or `.bad`, or `.wow-hv-wait` with three `<i>.</i>` dots lighting up one after another), `.wow-hv-gap6` and `.wow-hv-gap8` (the gaps), `.wow-hv-h` (a gold heading), `.wow-hv-row` (`.k`, `.dots`, `.v`, a small grey `.d` detail; `.part` small and indented 10), `.wow-hv-small`, the one scale `.wow-hv-scale` (`<b>` bands, `<em>` words under them, a `<u>` mark) and `.wow-hv-foot` (the footer). The older `.wow-strip` is the scale before 13 Dec 2026.
+
 ## What it doesn't do
 
 - **No game art, no game font.** The game's textures may not be extracted from its files and changed, and Friz

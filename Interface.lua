@@ -58,8 +58,9 @@ local groups = {
                       "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
                       "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt", "BAR_H" }),
     -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
-    -- game's tooltip as drawn
-    Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "ScreenRect", "TooltipLines", "TooltipTextRect" }),
+    -- tooltips as drawn (the game's and AllSet's own, the hovers' overlay and measurements)
+    Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "ScreenRect", "TooltipLines", "TooltipTextRect",
+                     "ShownTip", "HideTips", "TipOwnedBy", "HoverTip", "HoverOverlay", "HoverFonts", "HOVER" }),
     -- This client's framerate and latency
     Performance = Group({ "PerfReport" }),
     -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, the game's slot frames

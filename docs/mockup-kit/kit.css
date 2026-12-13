@@ -41,6 +41,9 @@
   --grade-text-bad: #ff4d4d;     /* Badges.lua GRADE_TEXT.bad  1, 0.3, 0.3 */
   --wow-gold: #ffd100;           /* GameFontNormal 1, 0.82, 0 */
   --wow-grey: #808080;           /* GameFontDisable */
+  --wow-green: #40e640;          /* PR.GRADE_TEXT.good 0.25, 0.9, 0.25 */
+  --wow-orange: #ff9933;         /* PR.GRADE_TEXT.warn 1, 0.6, 0.2 */
+  --wow-red: #ff4d4d;            /* PR.GRADE_TEXT.bad 1, 0.3, 0.3 */
 }
 
 /* ---- Text: the game's font objects (sizes in units, as in the game) ---- */
@@ -262,6 +265,32 @@
 .wow-tooltip .wow-strip b{position:absolute;bottom:0;height:calc(var(--u) * 6)}
 .wow-tooltip .wow-strip em{position:absolute;bottom:calc(var(--u) * 8);font-style:normal;font-size:calc(var(--u) * 10 * var(--wow-font-scale));transform:translateX(-50%);color:var(--wow-grey)}
 .wow-tooltip .wow-strip u{position:absolute;bottom:calc(var(--u) * -2);width:calc(var(--u) * 2);height:calc(var(--u) * 10);background:#fff}
+/* The one hover (Hover.lua, 13 Dec 2026, look A): header (title, the number on a badge of its grade's colour with dark
+   text, or a waiting word), content (gold headings, rows with leader dots, parts small and indented 10, small grey
+   details), the one scale (the text box's width, a 6 bar, its words 2 below, 22 in all), the footer (small, grey .66,
+   after a gap of 8). Gaps in game units: 6 after the header and before a section and the scale, 8 before the footer */
+.wow-hv-head{display:flex;justify-content:space-between;align-items:center;gap:calc(var(--u) * 14)}
+.wow-hv-badge{font-size:calc(var(--u) * 10 * var(--wow-font-scale));font-weight:700;color:#0d0a0f;padding:0 calc(var(--u) * 5);
+  height:calc(var(--u) * 14);line-height:calc(var(--u) * 14);border-radius:calc(var(--u) * 1.5);background:var(--wow-green)}
+.wow-hv-badge.warn{background:var(--wow-orange)}.wow-hv-badge.bad{background:var(--wow-red)}
+.wow-hv-wait{color:#808080}
+.wow-hv-wait i{font-style:normal;opacity:.35;animation:wow-hv-dot 1.05s infinite steps(1)}
+.wow-hv-wait i:nth-child(2){animation-delay:.35s}.wow-hv-wait i:nth-child(3){animation-delay:.7s}
+@keyframes wow-hv-dot{0%{opacity:1}33%{opacity:.35}}
+.wow-hv-gap6{height:calc(var(--u) * 6)}.wow-hv-gap8{height:calc(var(--u) * 8)}
+.wow-hv-h{color:var(--wow-gold)}
+.wow-hv-row{display:flex;align-items:baseline;gap:calc(var(--u) * 4)}
+.wow-hv-row .k{white-space:nowrap}
+.wow-hv-row .dots{flex:1;min-width:calc(var(--u) * 6);border-bottom:calc(var(--u) * 1.5) dotted rgba(255,255,255,.22);margin:0 calc(var(--u) * 4);transform:translateY(calc(var(--u) * -3))}
+.wow-hv-row .v{text-align:right}
+.wow-hv-row .d{color:#a8a8a8;font-size:calc(var(--u) * 8.5 * var(--wow-font-scale))}
+.wow-hv-row.part{padding-left:calc(var(--u) * 10);font-size:calc(var(--u) * 8.5 * var(--wow-font-scale))}
+.wow-hv-small{font-size:calc(var(--u) * 8.5 * var(--wow-font-scale))}
+.wow-hv-foot{color:#a8a8a8;font-size:calc(var(--u) * 8.5 * var(--wow-font-scale))}
+.wow-hv-scale{position:relative;height:calc(var(--u) * 22)}
+.wow-hv-scale b{position:absolute;top:0;height:calc(var(--u) * 6)}
+.wow-hv-scale em{position:absolute;top:calc(var(--u) * 8);font-style:normal;font-size:calc(var(--u) * 8.5 * var(--wow-font-scale));transform:translateX(-50%)}
+.wow-hv-scale u{position:absolute;top:calc(var(--u) * -2);width:calc(var(--u) * 2);height:calc(var(--u) * 10);background:#fff}
 /* The designer's guides every mock-up offers (project instructions): an element's box and width label, a row's centre,
    the 12-unit grid; absolute inside the mock-up's positioned frame, never taking the mouse */
 .wow-guide{position:absolute;pointer-events:none;z-index:5}

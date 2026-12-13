@@ -90,6 +90,9 @@ function PR.RefreshGameRows(guid, unit)
     Put(guid, "game.healthMax", health == KEEP and KEEP or (type(health) == "number" and health > 0 and health or nil))
     local mana = PR.GameAPI.UnitPowerMax and Known(PR.GameAPI.UnitPowerMax(unit, Enum and Enum.PowerType and Enum.PowerType.Mana or 0))
     Put(guid, "game.manaMax", mana == KEEP and KEEP or (type(mana) == "number" and mana > 0 and mana or nil))
+    -- whether the game hides them now (secret, in combat or an encounter): a potion's tooltip says "Unknown in combat"
+    -- where it would name its share of a maximum this client never got (Hover.lua, the one hover, 13 Dec 2026)
+    Put(guid, "game.maximaHidden", (health == KEEP or mana == KEEP) or nil)
     -- this player's own durability, exact (the group gets it in 5% steps: the durability row, Equipment.lua); text, so
     -- that an unchanged one is no change
     if unit == "player" then

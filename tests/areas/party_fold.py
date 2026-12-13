@@ -87,18 +87,14 @@ def col(guid):
 
 
 def tip_lines():
-    T_ = g.GameTooltip
-    out = []
-    for i, left in T_.lines.items():
-        d = T_.doubles[i]
-        out.append(left + ("  " + d[2] if d is not None else ""))
-    return out
+    T_ = g.SHOWN_TIP()             # AllSet's own tooltip or the game's, whichever shows (the one hover, 13 Dec 2026)
+    return [T_.lines[i] for i in range(1, len(T_.lines) + 1)]
 
 
 def hover(c):
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     c.sc.OnEnter(c)
-    t = tip_lines() if g.GameTooltip.IsShown(g.GameTooltip) else None
+    t = tip_lines() if g.TIP_SHOWN() else None
     c.sc.OnLeave(c)
     return t
 

@@ -160,6 +160,10 @@ local function TimeFor(owner, kind)
     return k.duration, k
 end
 
+-- Whether something of this owner may move now (the hovers' waiting dots, Hover.lua): motion on, the owner not held
+-- and shown; the same gates as a change's
+function Motion.Moves(owner) return (TimeFor(owner, "fade")) > 0 end
+
 -- Screen pixels per UI unit, read once per frame (the UI scale can change)
 local perUnit = 1
 local function ReadScale()

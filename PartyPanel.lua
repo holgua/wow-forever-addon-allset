@@ -292,27 +292,31 @@ f.grid = GRID              -- the grid, for the tests (every cell on it)
 -- Every cell's hover is the details panel's for its value (Holger, 13 Dec 2026: "always the bigger hovers. cleaner,
 -- simpler"; a narrow cell's short hover, its key and full words, went), a lamp's the hover of the value it stands for;
 -- an Others bar's is the Others tooltip, a folded quest number's its own (QuestCountTooltip, below)
-local function TipFill(self)
-    local T = GameTooltip
+-- AllSet's own tooltip (Hover.lua) for the details panel's hovers and the Others bar's; the game's for a folded quest
+-- number's and the header's (step 2 of the one hover)
+local function TipFrame(self)
+    if self.qcount then return GameTooltip end
+    if self.other then return PR.HoverTip() end
+    return PR.DetailsTipFrame(self.tip)
+end
+local function TipFill(self, T)
     if self.qcount then FOLD.Tooltip(self)
-    elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor)
+    elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor, T)
     else PR.DetailsTooltip(self.tip, self.guid, f) end
-    T:Show()
-    PR.FitTooltip()
 end
 local function TipEnter(self)
     if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.qcount)) then return end
     -- beside the cell, left of it where the screen has no room right of it (the header's one overlay too, Holger's
     -- pick C, 11 Dec 2026)
-    PR.TooltipBeside(self, TipFill)
+    PR.TooltipBeside(self, TipFill, TipFrame(self))
     if self.tip ~= nil then self.stampA, self.stampB = PR.DetailsTipStamp(self.tip, self.guid) end
 end
-local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
+local function TipLeave() PR.HideTips() end
 local function Click(self, button)
     if not (self.click and self.guid and (button == nil or button == "LeftButton")) then return end
     self.click(self.guid)
     f.Refresh()
-    if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end
+    if PR.TipOwnedBy(self) then TipEnter(self) end
 end
 local function HasTip(self)
     return self.guid ~= nil and (self.tip ~= nil or self.other ~= nil or self.qcount ~= nil)
@@ -1806,7 +1810,8 @@ end
 
 -- A tooltip of ours still open: filled again when what it shows changed (a row fetched on hover arrived)
 local function CheckTip()
-    local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner()
+    local T = PR.ShownTip()
+    local owner = T and T:IsShown() and T:GetOwner()
     if not (owner and owner.allsetPanel == f and owner:IsShown() and owner.guid) then return end
     if owner.tip ~= nil then
         local a, b = PR.DetailsTipStamp(owner.tip, owner.guid)

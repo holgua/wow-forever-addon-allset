@@ -386,6 +386,8 @@ check(words(dd.slots[1]) == "0%" and words(dd.slots[2]) == "less than 5%" and wo
       "durability decoded: broken 0%%, the edges in words, - none, ? unknown, slot by slot")
 check(not gb37.PR.ITEM_BY_NAME.durability.decode("unknown").known and words(w37.clients["Arin Lightbringer"].eval("{45, 50}")) == "90%",
       "durability: unknown, and your own exact value without about")
+check(words(dd.slots[3], True) == "50%" and words(dd.slots[2], True) == "less than 5%",
+      "durability: plain (the Durability hover's list of slots): the step without about, the edges still in words")
 w38 = World(party()[:3])
 w38.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'equipment' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
 w38.check(LEAD)

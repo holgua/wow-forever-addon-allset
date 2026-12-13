@@ -200,7 +200,8 @@ local CAT_H = 24                             -- the smallest height of a header 
 --   stamp         function(guid) -> up to five values that change whenever anything the model shows does: f.Tick
 --                 builds and draws only when they moved (without it, on every tick); the model's tabsStamp does the
 --                 same for the side tabs
---   tooltip       function(tip, guid) that fills GameTooltip for a row or paper doll slot the mouse is on (p.KeyTip,
+--   tipFrame      function(tip): the tooltip a hover goes on (AllSet's own, PR.HoverTip, or the game's GameTooltip)
+--   tooltip       function(tip, guid) that fills that tooltip for a row or paper doll slot the mouse is on (p.KeyTip,
 --                 p.Cell; a bar row's KeyTip is on its bar too)
 --   tipStamp      function(tip, guid) -> two values that change when that tooltip's content does: on every redraw
 --                 while the mouse stays on it, the tooltip is filled again when they changed (a row fetched on hover)
@@ -413,24 +414,29 @@ function PR.NewTreePanel(o)
         return d[n]
     end
 
-    -- Tooltips: the game's GameTooltip, filled by o.tooltip with what the model handed over (self.tip)
+    -- Tooltips: AllSet's own (Hover.lua) or the game's, as o.tipFrame names it for what the model handed over
+    -- (self.tip; the game's GameTooltip without o.tipFrame), filled by o.tooltip; the other one hides
+    local function TipFrame(tip) return o.tipFrame and o.tipFrame(tip) or GameTooltip end
     local function TipEnter(self)
         if not (o.tooltip and self.tip ~= nil and GameTooltip) then return end
-        GameTooltip:SetOwner(self, self.place and "ANCHOR_NONE" or self.anchor or "ANCHOR_RIGHT")
+        local T = TipFrame(self.tip)
+        PR.HideTips()
+        T:SetOwner(self, self.place and "ANCHOR_NONE" or self.anchor or "ANCHOR_RIGHT")
         if o.tipStamp then self.stampA, self.stampB = o.tipStamp(self.tip, f.guid) end
         o.tooltip(self.tip, f.guid)
-        GameTooltip:Show()
-        PR.FitTooltip()       -- the game sizes a wrapped line's box a few px short of its text (Ranged slot, 223-alpha)
-        if self.place then self.place(GameTooltip) end      -- placed once it is filled: its size decides where
+        T:Show()
+        PR.FitTooltip(T)       -- the game sizes a wrapped line's box a few px short of its text (Ranged slot, 223-alpha)
+        if self.place then self.place(T) end      -- placed once it is filled: its size decides where
+        PR.HoverLayout(T)
     end
     f.TipEnter = TipEnter
-    local function TipLeave() if GameTooltip then GameTooltip:Hide() end end
+    local function TipLeave() PR.HideTips() end
     -- A left click on a row with a tooltip: handed to o.click with what the model handed over
     local function RowClick(self, button)
         if not (o.click and self.tip ~= nil and (button == nil or button == "LeftButton")) then return end
         o.click(self.tip, f.guid)
         f.Refresh()                     -- what the click opened or closed: its outline (o.selected) is no stamp's
-        if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end   -- what it says now
+        if PR.TipOwnedBy(self) then TipEnter(self) end   -- what it says now
     end
     f.RowClick = RowClick
     -- On AllSet's list of what takes the mouse (Mouse.lua): a row's tooltip, and its click when the model opens
@@ -1360,13 +1366,17 @@ function PR.NewTreePanel(o)
     local function TabEnter(b)
         if not b.name then return end
         local c = RAID_CLASS_COLORS and b.class and RAID_CLASS_COLORS[b.class]
-        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-        GameTooltip:SetText(b.name, c and c.r or 1, c and c.g or 1, c and c.b or 1)
+        local T = TT and PR.HoverTip() or GameTooltip
+        PR.HideTips()
+        T:SetOwner(b, "ANCHOR_RIGHT")
         if TT and b.guid then
             b.tabStamp = TT.stamp and TT.stamp(b.guid)
-            TT.show(b.guid)
+            TT.show(b.guid, b.name, c and { c.r, c.g, c.b } or nil, T)
+        else
+            local d = PR.HoverNew(b.name, c and { c.r, c.g, c.b } or nil)
+            PR.Hover(T, d)
         end
-        GameTooltip:Show()
+        PR.HoverShow(T)
     end
     -- The tooltip checks for the open player's tab only: its hover against the rows the panel draws for them
     -- (o.tabTip.kind(guid): what they compare it by, nil for a hover they don't read)
@@ -1466,7 +1476,7 @@ function PR.NewTreePanel(o)
     -- A tooltip of ours still open: filled again when what it shows changed (a row fetched on hover arrived). Looked at
     -- on every tick, also when nothing else is redrawn: a tip stamp may ask for its row (PR.AskOnDemand).
     local function CheckTip()
-        local tip = GameTooltip
+        local tip = PR.ShownTip()
         local owner = o.tipStamp and tip and tip.GetOwner and tip:IsShown() and tip:GetOwner()
         if owner and owner.allsetPanel == f and owner.tip ~= nil and owner:IsShown() then
             local a, b2 = o.tipStamp(owner.tip, f.guid)
@@ -1582,80 +1592,3 @@ function PR.NewTreePanel(o)
     return f
 end
 
--- A picture laid over empty lines at the bottom of GameTooltip (review PR 4, 5 Dec 2026: written once for the item
--- scale, the bars' scales, the Condition strip, which each had their own copy). w: its width.
--- It draws with font strings and textures it keeps and reuses (f.Text, f.Rect; f.Reset hides them all before a new
--- drawing), then f.Place(height, lines) makes the room: that many empty lines
--- (by default one per 12 px), the tooltip at least w wide, the picture anchored 10 px in and 8 px up from its bottom
--- left corner. Not GameTooltip_InsertFrame: the game's code does arithmetic on the tooltip's lines, which can be secret
--- values, and errors once AllSet called it (Holger, in game, 3 Dec 2026). Nothing is written to GameTooltip itself, so
--- the game's tooltip stays untainted. It goes with the tooltip (hidden, or cleared for the next one), and gives back
--- the minimum width it set, so the next tooltip, AllSet's or the game's, isn't kept that wide.
-local FONT_RGB = { GameFontNormal = { 1, 0.82, 0 }, GameFontNormalSmall = { 1, 0.82, 0 },
-                   GameFontDisableSmall = { 0.5, 0.5, 0.5 } }
-local WHITE_RGB = { 1, 1, 1 }
-function PR.TooltipOverlay(w)
-    local f = CreateFrame("Frame", nil, GameTooltip)
-    f:SetSize(w, 20)
-    f.allsetOverlay = true             -- AllSet's drawing in the tooltip: the tooltip checks find it
-    -- c: the text's colour; without, the font's own (also for a font string that had another colour last time)
-    local labels, tused = {}, 0
-    function f.Text(font, x, y, text, point, width, c)
-        tused = tused + 1
-        local t = labels[tused]
-        if not t then t = f:CreateFontString(nil, "OVERLAY", font); labels[tused] = t end
-        if t.SetFontObject then t:SetFontObject(font) end
-        if c or t.coloured then
-            local rgb = c or FONT_RGB[font] or WHITE_RGB
-            t:SetTextColor(rgb[1], rgb[2], rgb[3])
-            t.coloured = c ~= nil
-        end
-        t:SetWidth(width or 0)
-        t:SetJustifyH(point and point:find("RIGHT") and "RIGHT" or point and not point:find("LEFT") and "CENTER" or "LEFT")
-        t:SetWordWrap(width ~= nil)
-        t:ClearAllPoints(); t:SetPoint(point or "TOPLEFT", f, "TOPLEFT", x, y)
-        t:SetText(text); t:Show()
-        return t
-    end
-    local rects, rused = {}, 0
-    function f.Rect(x, y, rw, rh, c, layer)
-        rused = rused + 1
-        local t = rects[rused]
-        if not t then t = f:CreateTexture(nil, layer or "ARTWORK"); rects[rused] = t end
-        t:SetDrawLayer(layer or "ARTWORK")
-        t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
-        t:ClearAllPoints(); t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y); t:SetSize(rw, rh); t:Show()
-        return t
-    end
-    function f.Reset()
-        for i = 1, tused do labels[i]:Hide() end
-        for i = 1, rused do rects[i]:Hide() end
-        tused, rused = 0, 0
-    end
-    -- inline: the picture sits where its empty lines are, with more tooltip text below it (Holger, 13 Dec 2026: the
-    -- Durability and Fit hovers' strip between the list and the explanation), not at the tooltip's bottom
-    function f.Place(height, n, inline)
-        f:SetSize(w, height)
-        local first = GameTooltip:NumLines() + 1
-        for _ = 1, n or math.ceil(height / 12) do GameTooltip:AddLine(" ") end
-        if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(w) end
-        f.widened = true
-        f:SetParent(GameTooltip)
-        f:ClearAllPoints()
-        local line = inline and _G["GameTooltipTextLeft" .. first]
-        if line then f:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 2)
-        else f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8) end
-        f:Show()
-    end
-    local function Off()
-        f:Hide()
-        if f.widened then
-            f.widened = false
-            if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(0) end
-        end
-    end
-    GameTooltip:HookScript("OnHide", Off)
-    GameTooltip:HookScript("OnTooltipCleared", Off)
-    f:Hide()
-    return f
-end

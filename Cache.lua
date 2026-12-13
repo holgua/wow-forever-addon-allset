@@ -36,7 +36,7 @@ PR.KEYS = {
     ["game.displayName"] = "Game.lua", ["game.class"] = "Game.lua", ["game.classFile"] = "Game.lua",
     ["game.faction"] = "Game.lua", ["game.level"] = "Game.lua", ["game.role"] = "Game.lua", ["game.zone"] = "Game.lua",
     ["game.frameOrder"] = "Game.lua",
-    ["game.status"] = "Game.lua", ["game.visible"] = "Game.lua", ["game.healthMax"] = "Game.lua",
+    ["game.status"] = "Game.lua", ["game.visible"] = "Game.lua", ["game.healthMax"] = "Game.lua", ["game.maximaHidden"] = "Game.lua",
     ["game.manaMax"] = "Game.lua", ["game.items"] = "Game.lua",
     ["game.spellIcons"] = "Game.lua", ["game.questTitles"] = "Game.lua",
     ["game.spellNames"] = "Game.lua", ["game.talentNames"] = "Game.lua",

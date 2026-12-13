@@ -1038,7 +1038,33 @@ def details_party():
 def tip_now(w, viewer):
     """The tooltip as it is now, after the panel's next redraw"""
     w.details(viewer)
-    return list(w.g(viewer).GameTooltip.lines.values())
+    return list(w.g(viewer).SHOWN_TIP().lines.values())
+
+
+def tip_scale(g):
+    """The scale the hover shown now draws (Hover.lua): (kind, value, its words) or None"""
+    f = g.PR.HoverOverlay(g.SHOWN_TIP())
+    if not (f and f.shown and f.scaleKind):
+        return None
+    return f.scaleKind, f.scaleValue, list(f.scaleTicks.values()) if f.scaleTicks else []
+
+
+def tip_details(g):
+    """The small grey details the hover shown now draws after names (Hover.lua's overlay: "Rank 4")"""
+    f = g.PR.HoverOverlay(g.SHOWN_TIP())
+    if not (f and f.shown):
+        return []
+    sec = tuple(g.PR.HOVER.SECONDARY.values())
+    return [f.texts[i].text for i in range(1, f.tused + 1)
+            if f.texts[i].shown and (f.texts[i].r, f.texts[i].g, f.texts[i].b) == sec]
+
+
+def tip_badge(g):
+    """The header's badge on the hover shown now: (text, (r, g, b)) or None"""
+    f = g.PR.HoverOverlay(g.SHOWN_TIP())
+    if not (f and f.shown and f.badge):
+        return None
+    return f.badgeText.text, (round(f.badge.r, 2), round(f.badge.g, 2), round(f.badge.b, 2))
 
 
 def kinds_sent(w, start, item=None):

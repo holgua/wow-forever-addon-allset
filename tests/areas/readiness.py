@@ -122,9 +122,9 @@ check(hov.shown and c.eval("AllSetDetailsPanel.sub3Hover.tip == PR.READINESS_TIP
 # the game's see-through tooltip): above the whole window when the screen has room, else beside it, never over it
 def place(top, left, tip_h=120, tip_w=220):
     c.execute("AllSetDetailsPanel.GetRect = function() return %d, %d - 600, 340, 600 end; "
-              "GameTooltip.h, GameTooltip.w = %d, %d" % (left, top, tip_h, tip_w))
+              "local T = PR.HoverTip(); T.h, T.w = %d, %d" % (left, top, tip_h, tip_w))
     hov.sc.OnEnter(hov)
-    pts = c.eval("(rawget(GameTooltip, 'point') or '') .. ' ' .. (rawget(GameTooltip, 'relPoint') or '')")
+    pts = c.eval("(rawget(AllSetTooltip, 'point') or '') .. ' ' .. (rawget(AllSetTooltip, 'relPoint') or '')")
     hov.sc.OnLeave(hov)
     return hov.placed, pts
 
@@ -134,16 +134,16 @@ check(place(850, 400) == ("right", "TOPLEFT TOPRIGHT"),
       "readiness tooltip: no room above: right of the window and its tabs %r" % (place(850, 400),))
 check(place(850, 1250) == ("left", "TOPRIGHT TOPLEFT"),
       "readiness tooltip: no room above or right: left of the window %r" % (place(850, 1250),))
-c.execute("AllSetDetailsPanel.GetRect = nil; GameTooltip.h, GameTooltip.w = nil, nil")
+c.execute("AllSetDetailsPanel.GetRect = nil; AllSetTooltip.h, AllSetTooltip.w = nil, nil")
 
 
 def phrase_tip(guid):
     g.PR.ShowDetailsPanel(guid)
     g.NOW = w.now
     g.PR.RefreshDetailsPanel()
-    c.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+    c.execute("CLEAR_TIPS()")
     hov.sc.OnEnter(hov)
-    lines = [str(x) for x in g.GameTooltip.lines.values()]
+    lines = [str(x) for x in g.SHOWN_TIP().lines.values()]
     hov.sc.OnLeave(hov)
     return lines
 
@@ -179,10 +179,11 @@ phr = g.PR.ReadinessPhraseFor(score(C)).text
 # then the orange rows under "Improve these"; a long value (the paper doll's slots) goes on over the next lines
 n_red = len([1 for _, gr in fc if gr == "bad"])
 have_, all_ = dc["rows"]["System/AddOns"].split("/")
-check(TIP.reasons == "Fix these" and tc[:4] == [phr, "Score  %d%%" % score(C), " ", "Fix these"]
-      and tc[4:6] == ["Required AddOns  %d missing" % (int(all_) - int(have_)),
+# The unified hover (Holger, 13 Dec 2026): the score on the title's badge, the explanation in the footer
+check(TIP.reasons == "Fix these" and tc[:3] == ["%s  %d%%" % (phr, score(C)), " ", "Fix these"]
+      and tc[3:5] == ["Required AddOns  %d missing" % (int(all_) - int(have_)),
                       "Talent points  %s" % dc["rows"]["Talents/Unspent talent points"]]
-      and n_red == 2 and tc[6:8] == [" ", "Improve these"] and tc[-2:] == [" ", ABOUT],
+      and n_red == 2 and tc[5:7] == [" ", "Improve these"] and tc[-2:] == [" ", ABOUT],
       "tooltip: Cira: the phrase, Score, her two reasons as the hover says them (AddOns missing, Talent points), then "
       "the rows to improve, what it is: %r" % tc)
 check(ABOUT.startswith("How ready this player is for a dungeon run: 100% when every row in their details panel is green. "
@@ -190,27 +191,27 @@ check(ABOUT.startswith("How ready this player is for a dungeon run: 100% when ev
       "tooltip: the explanation says a red row makes the player not ready: %r" % ABOUT)
 # By category (Holger, 9 Dec 2026): Consumables a heading over its four rows, indented; Fit alone in Equipment says it,
 # "Equipment Fit", its slots to fill as a sentence going on over the next line, three to a line
-improve = tc[8:-2]
+improve = tc[7:-2]
 check(improve == ["Consumables", "    Buff food  0 left", "    Drinks  0 left", "    Healing potions  0 left",
-                  "    Mana potions  0 left", "Equipment Fit  Fill Finger 1, Finger 2, Back,", "   Off Hand."],
+                  "    Mana potions  0 left", "Equipment Fit  Fill Finger 1, Finger 2, Back,", "   Off Hand"],
       "tooltip: by category, Consumables over its rows, Fit alone as Equipment Fit with its slots to fill: %r" % improve)
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
 # panel colours yellow or red is a line
 LABEL_KEY = {"Required AddOns": "AddOns", "Talent points": "Unspent talent points", "Repair All Items": "Durability",
              "Equipment Fit": "Fit"}
-fails_lines = [l.strip() for l in tc[4:6] + improve if "  " in l.strip() and not l.startswith("   O")]
+fails_lines = [l.strip() for l in tc[3:5] + improve if "  " in l.strip() and not l.startswith("   O")]
 rows_c = {k.split("/", 1)[1]: v for k, v in dc["rows"].items()}
 check(all(rows_c.get(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0])) == l.split("  ", 1)[1]
           for l in fails_lines if l.split("  ")[0] not in ("Required AddOns", "Equipment Fit")),
       "tooltip: each line is the panel's row, key and value: %r" % fails_lines)
 # The explanation in the game's small font; the line gets its own font back once the tooltip is cleared or hidden
-c.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+c.execute("CLEAR_TIPS()")
 hov.sc.OnEnter(hov)
-n_about = c.eval("GameTooltip:NumLines()")
-small = c.eval("GameTooltipTextLeft%d:GetFontObject() == GameTooltipTextSmall" % n_about)
+n_about = c.eval("SHOWN_TIP():NumLines()")
+small = c.eval("TIP_LINE(%d):GetFontObject() == GameTooltipTextSmall" % n_about)
 hov.sc.OnLeave(hov)
 c.execute("if GameTooltip.sc.OnHide then GameTooltip.sc.OnHide(GameTooltip) end")
-back = c.eval("GameTooltipTextLeft%d:GetFontObject() == GameTooltipText" % n_about)
+back = c.eval("TIP_LINE(%d):GetFontObject() == GameTooltipText" % n_about)
 check(small and back, "tooltip: the explanation in the small font, the line back to the normal one after: %r %r"
       % (small, back))
 counted = {x.id for x in g.PR.CHECKS.values() if x.weight > 0 and x.id not in ("pawn",)}
@@ -223,7 +224,7 @@ c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'good' end")
 tb = phrase_tip(B)
 all_good = score(B)
 c.execute("PR.Grade = _G.SAVED_GRADE")
-check(tb == [g.PR.ReadinessPhraseFor(all_good).text, "Score  %d%%" % all_good, " ", ABOUT],
+check(tb == ["%s  %d%%" % (g.PR.ReadinessPhraseFor(all_good).text, all_good), " ", ABOUT],
       "tooltip: nothing fails: the phrase, the score and what it is, no heading: %r" % tb)
 # Dax (no AllSet): no phrase, nothing to hover
 g.PR.ShowDetailsPanel(D)
@@ -258,7 +259,7 @@ c.execute("PR.Grade = _G.SAVED_GRADE")
 
 # 6. The minimap button's hover is no longer the readiness hover (Holger, 12 Dec 2026): AllSet, the version, the two clicks
 c.execute("PR.ShowTooltip(UIParent, 'ANCHOR_LEFT')")
-mm = list(g.GameTooltip.lines.values())
+mm = list(g.SHOWN_TIP().lines.values())
 check(len(mm) == 4 and "Left-click" in mm[2] and "Right-click" in mm[3] and not any("Score" in l for l in mm),
       "minimap: the one hover, no readiness lines: %r" % mm)
 
@@ -269,24 +270,25 @@ ME = w.guid(LEAD)
 c.execute("_G.SAVED_CG6 = PR.CheckGrade; PR.CheckGrade = function(g, id) return id == 'required' and 'bad' or 'good' end; "
           "_G.SAVED_NR6 = PR.NotReady; PR.NotReady = function() return true end")
 ORANGE = tuple(g.PR.GRADE_TEXT.warn.values())
-rgb = lambda i: tuple(round(x, 2) for x in g.GameTooltip.colors[i].values())[:3]
+rgb = lambda i: tuple(round(x, 2) for x in g.SHOWN_TIP().colors[i].values())[:3]
 check(score(ME) == 57 and g.PR.ReadinessPhrase(ME).text == "Kind of ready", "one red check: 57, Kind of ready")
 g.PR.ShowDetailsPanel(ME)
 g.NOW = w.now
 g.PR.RefreshDetailsPanel()
 check(w.details(LEAD)["sub3"] == "%sKind of ready|r" % hexc("warn"),
       "one red check: the header's phrase in orange: %r" % w.details(LEAD)["sub3"])
-c.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+c.execute("CLEAR_TIPS()")
 hov.sc.OnEnter(hov)
-ht = [str(x) for x in g.GameTooltip.lines.values()]
+ht = [str(x) for x in g.SHOWN_TIP().lines.values()]
 hc = [rgb(i) for i in range(1, len(ht) + 1)]
+badge_ = tip_badge(g)
 hov.sc.OnLeave(hov)
 fix = ht.index("Fix these") if "Fix these" in ht else -1
-check(ht[:2] == ["Kind of ready", "Score  57%"] and hc[0] == ORANGE and hc[1] == ORANGE
-      and fix > 0 and hc[fix] == tuple(g.PR.GRADE_TEXT.bad.values()),
-      "one red check: the hover's title and Score in orange, Fix these in red: %r %r" % (ht, hc))
+check(ht[:1] == ["Kind of ready  57%"] and hc[0] == ORANGE and badge_ == ("57%", tuple(round(x, 2) for x in ORANGE))
+      and fix > 0 and hc[fix] == (1, 0.82, 0) and hc[fix + 1] == tuple(g.PR.GRADE_TEXT.bad.values()),
+      "one red check: the hover's title and score in orange, Fix these gold (a heading), its row in red: %r %r %r" % (ht, hc, badge_))
 g.PR.HideDetailsPanel()
-g.GameTooltip.Hide(g.GameTooltip)
+g.HIDE_TIPS()
 bl = [(l[1], tuple(l[2].values())) for l in g.PR.BadgeTooltipLines(ME).values()]
 check(bl == [("Kind of ready", ORANGE)], "one red check: the badge's line in orange: %r" % bl)
 c.execute("PR.CheckGrade, PR.NotReady = _G.SAVED_CG6, _G.SAVED_NR6")
@@ -297,18 +299,22 @@ c.execute("PR.CheckGrade, PR.NotReady = _G.SAVED_CG6, _G.SAVED_NR6")
 g.PR.ShowDetailsPanel(B)
 g.PR.RefreshDetailsPanel()
 tab_of = lambda guid: [t for t in list(c.eval("AllSetDetailsPanel.tabs").values()) if t.shown and t.guid == guid][0]
-g.GameTooltip.Hide(g.GameTooltip)
-c.execute("PR.DetailsTooltip(PR.READINESS_TIP, %r)" % C)
-cira_tip = list(g.GameTooltip.lines.values())
-g.GameTooltip.Hide(g.GameTooltip)
+g.HIDE_TIPS()
+c.execute("PR.HoverTip():SetOwner(UIParent, 'ANCHOR_NONE'); PR.DetailsTooltip(PR.READINESS_TIP, %r)" % C)
+cira_tip = list(g.AllSetTooltip.lines.values())
+g.HIDE_TIPS()
 tc_ = tab_of(C)
 tc_.sc.OnEnter(tc_)
-tab_tip = list(g.GameTooltip.lines.values())
-check(tab_tip == ["Cira Moonwhisper"] + cira_tip and len(cira_tip) > 3 and ABOUT in tab_tip,
+tab_tip = list(g.SHOWN_TIP().lines.values())
+# one hover (13 Dec 2026): her name with the score on its badge, the phrase under it, then the phrase's hover below
+# its header line
+phr_c = g.PR.ReadinessPhrase(C).text
+check(tab_tip == ["Cira Moonwhisper  %d%%" % score(C), phr_c] + cira_tip[1:] and len(cira_tip) > 3 and ABOUT in tab_tip
+      and cira_tip[0] == "%s  %d%%" % (phr_c, score(C)),
       "side tab: Cira's name, then her readiness hover as her phrase shows it: %r vs %r" % (tab_tip, cira_tip))
 cc = g.RAID_CLASS_COLORS["DRUID"]
-check(c.eval("GameTooltip:GetOwner().guid") == C
-      and tuple(round(x, 2) for x in g.GameTooltip.colors[1].values())[:3] == tuple(round(x, 2) for x in (cc.r, cc.g, cc.b)),
+check(c.eval("TIP_OWNER().guid") == C
+      and tuple(round(x, 2) for x in list(g.SHOWN_TIP().doubles[1].values())[2:5]) == tuple(round(x, 2) for x in (cc.r, cc.g, cc.b)),
       "side tab: the hover belongs to the tab, the name in the class colour")
 # her state moves while the pointer stays on the tab: the panel's tick fills the hover again
 c.execute("PR.Put(%r, 'game.level', (PR.Get(%r, 'game.level') or 1) + 1, 'local')" % (C, C))
@@ -319,8 +325,8 @@ check(c.eval("TAB_TIP_FILLS") == 1, "side tab: her cache moved: the hover is fil
 tc_.sc.OnLeave(tc_)
 td_ = tab_of(D)
 td_.sc.OnEnter(td_)
-check(list(g.GameTooltip.lines.values()) == ["Dax Ironfoot", "No AllSet"],
-      "side tab: no AllSet, no score: the name and the badge's line: %r" % list(g.GameTooltip.lines.values()))
+check(list(g.SHOWN_TIP().lines.values()) == ["Dax Ironfoot", " ", "No AllSet"],
+      "side tab: no AllSet, no score: the name and the badge's line: %r" % list(g.SHOWN_TIP().lines.values()))
 td_.sc.OnLeave(td_)
 g.PR.HideDetailsPanel()
 
@@ -414,7 +420,7 @@ c.execute("_G.SAVED_ROW = PR.Row; PR.Row = function(g, item) if g == %r and item
           "return _G.SAVED_ROW(g, item) end; PR.ForgetCheckGrades()" % C)
 pv = list(c.eval("PR.ReadinessTipValue(%r, { key = 'pawn', check = PR.Check('pawn'), grade = 'warn' })" % C).values())
 c.execute("PR.Row = _G.SAVED_ROW; PR.ForgetCheckGrades()")
-check(pv == ["Fill Finger 1, Finger 2, Back,", "Off Hand. Equip Legs, Main Hand."],
+check(pv == ["Fill Finger 1, Finger 2, Back,", "Off Hand. Equip Legs, Main Hand"],
       "pawn: Fit's value names the slots with an upgrade as Equip, after Fill, three slots a line: %r" % pv)
 
 # 10. Red means not ready, and not ready means red (Holger, 7 Dec 2026: "red means not ready, and not ready has to mean
@@ -455,11 +461,11 @@ def red_or_not(who):
     # a red phrase always names its reasons (Holger's screenshot, 7 Dec 2026: "Ready-adjacent" in red with no reason
     # in the hover): the hover's "Not ready because of" with a line for each, exactly when the player is Not ready
     hv_ = gr.AllSetDetailsPanel.sub3Hover
-    cr.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+    cr.execute("CLEAR_TIPS()")
     hv_.sc.OnEnter(hv_)
-    tip_ = [str(x) for x in gr.GameTooltip.lines.values()]
-    hv_.sc.OnLeave(hv_); gr.GameTooltip.Hide(gr.GameTooltip)
-    named = tip_[4:tip_.index(" ", 4)] if "Fix these" in tip_ and " " in tip_[4:] else []
+    tip_ = [str(x) for x in gr.SHOWN_TIP().lines.values()]
+    hv_.sc.OnLeave(hv_); gr.HIDE_TIPS()
+    named = tip_[3:tip_.index(" ", 3)] if "Fix these" in tip_ and " " in tip_[3:] else []
     # the phrase is the exception (Holger's pick C, 11 Dec 2026): red exactly when its score is below 50, Not ready or not
     sc_ = gr.PR.Readiness(guid)
     phrase_ok = phrase_red == (sc_ is not None and gr.PR.ReadinessGradeFor(sc_) == "bad")
@@ -489,14 +495,14 @@ check(_vb == [("buff-food", "Buff food", 0, 5), ("healing-potions", "Healing pot
 # paper doll's empty slots as "Equipment", under "Not ready because of" with the others
 hv = gr.AllSetDetailsPanel.sub3Hover
 gr.PR.ShowDetailsPanel(B_); gr.NOW = wr.now; gr.PR.RefreshDetailsPanel()
-cr.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+cr.execute("CLEAR_TIPS()")
 hv.sc.OnEnter(hv)
-btip = [str(x) for x in gr.GameTooltip.lines.values()]
+btip = [str(x) for x in gr.SHOWN_TIP().lines.values()]
 hv.sc.OnLeave(hv)
-gr.GameTooltip.Hide(gr.GameTooltip)
+gr.HIDE_TIPS()
 at = btip.index("Fix these") if "Fix these" in btip else -1
-check(at == 3 and btip[at + 1:at + 5] == ["Consumables", "    Buff food  0 left", "    Healing potions  0 left",
-                                          "Equipment Fit  Fill Finger 1, Finger 2, Back."],
+check(at == 2 and btip[at + 1:at + 5] == ["Consumables", "    Buff food  0 left", "    Healing potions  0 left",
+                                          "Equipment Fit  Fill Finger 1, Finger 2, Back"],
       "red means not ready: the hover names Borin's reasons, the empty slots to fill under Equipment Fit: %r" % btip)
 # One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red
 steps = []
@@ -629,10 +635,10 @@ def lia(dur=None, req=None):
     gd.PR.ShowDetailsPanel(LG); gd.NOW = wd.now; gd.PR.RefreshDetailsPanel()
     d = wd.details(LIA)
     hv_ = gd.AllSetDetailsPanel.sub3Hover
-    cd_.execute("GameTooltip.lines, GameTooltip.colors = {}, {}")
+    cd_.execute("CLEAR_TIPS()")
     hv_.sc.OnEnter(hv_)
-    tip_ = [str(x) for x in gd.GameTooltip.lines.values()]
-    hv_.sc.OnLeave(hv_); gd.GameTooltip.Hide(gd.GameTooltip)
+    tip_ = [str(x) for x in gd.SHOWN_TIP().lines.values()]
+    hv_.sc.OnLeave(hv_); gd.HIDE_TIPS()
     rules = sorted(v.rule for v in gd.PR.Violations(LG).values() if v.rule != "has-allset")
     hammers = {s: x["hammer"] for s, x in d["doll"].items() if x.get("hammer")}
     return d, tip_, rules, hammers
@@ -679,6 +685,6 @@ d4, t4, r4, h4 = lia(req={50006: 18, 50007: 18})
 reds4 = sorted(s for s, x in d4["doll"].items() if tuple(round(v, 2) for v in (x.get("barColor") or ())) == BAR_RGB["bad"])
 check(reds4 == [6, 7] and "items" in r4 and set(r4) <= {"items", "fit"} and gd.PR.NotReady(LG)
       and d4["rows"]["Equipment/Durability"] == "100%" and not h4
-      and any("Replace Waist, Legs." in l for l in under(t4, "Fix these")),
+      and any("Replace Waist, Legs" in l for l in under(t4, "Fix these")),
       "durability and fit: legs and waist 12 levels behind: their Fit red, Not ready by Fit's checks only, Durability "
       "green, the hover says Replace Waist, Legs.: %r" % ((reds4, r4, d4["rows"].get("Equipment/Durability"), t4),))

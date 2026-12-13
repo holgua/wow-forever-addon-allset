@@ -195,12 +195,13 @@ check(d["groups"][0] == "System: AddOns = 1/1; Framerate = 57 fps; Network = 85 
       and d["textColors"]["System/Framerate"] == GREEN_T and d["textColors"]["System/Network"] == GREEN_T,
       "perf: the Avg in its grade's colour: %r %r" % (d["groups"][0], d["textColors"].get("System/Framerate")))
 t = w.hover(LEAD, "System/Framerate", 0)
-check(t is not None and t[0] == ["Framerate, last 3 min", "Min  9 fps", "Avg  57 fps", "Max  61 fps"]
-      and t[1][1:] == [RED_T, GREEN_T, GREEN_T],
+# one hover (13 Dec 2026): Avg on the title's badge, the set of three, the minutes in the footer
+check(t is not None and t[0] == ["Framerate  57 fps", " ", "Min  9 fps", "Avg  57 fps", "Max  61 fps", " ", "Min, Avg and Max over the last 3 min."]
+      and t[1][2:5] == [RED_T, GREEN_T, GREEN_T],
       "perf: the Framerate tooltip: the minutes sampled, Min, Avg and Max, each in its colour: %r" % (t,))
 t = w.hover(LEAD, "System/Network", 0)
-check(t is not None and t[0] == ["Network, last 3 min", "Min  62 ms", "Avg  85 ms", "Max  310 ms"]
-      and t[1][3] == ORANGE_T, "perf: the Network tooltip, 310 ms orange: %r" % (t,))
+check(t is not None and t[0] == ["Network  85 ms", " ", "Min  62 ms", "Avg  85 ms", "Max  310 ms", " ", "Min, Avg and Max over the last 3 min."]
+      and t[1][4] == ORANGE_T, "perf: the Network tooltip, 310 ms orange: %r" % (t,))
 w.open(LEAD, "Cira Moonwhisper")
 d = w.details(LEAD)
 check(d["rows"]["System/Framerate"] == "24 fps" and d["textColors"]["System/Framerate"] == ORANGE_T
@@ -220,7 +221,7 @@ w.open(LEAD, "Cira Moonwhisper"); play(w, LEAD, 3)
 w.g("Cira Moonwhisper").FPS = 45
 w.run(18)
 t = w.hover(LEAD, "System/Framerate", 0)
-check(t is not None and t[0][3] == "Max  45 fps", "perf: the shown player's new framerate reaches the open panel: %r" % (t,))
+check(t is not None and t[0][4] == "Max  45 fps", "perf: the shown player's new framerate reaches the open panel: %r" % (t,))
 
 # ---------------------------------------------------------------------------
 # Live while a window shows you (Holger, 9 Dec 2026: fps and latency moved every 30 s on his own open panel)

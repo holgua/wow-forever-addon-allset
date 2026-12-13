@@ -147,13 +147,9 @@ def picture(w, viewer):
 
 
 def tip(w, viewer):
-    """The game's tooltip as drawn: a double line's two halves joined by two spaces"""
-    T = w.g(viewer).GameTooltip
-    out = []
-    for i, left in T.lines.items():
-        d = T.doubles[i]
-        out.append(left + ("  " + d[2] if d is not None else ""))
-    return out
+    """The tooltip shown (AllSet's own or the game's) as drawn: a double line's two halves joined by two spaces"""
+    T = w.g(viewer).SHOWN_TIP()
+    return [T.lines[i] for i in range(1, len(T.lines) + 1)]
 
 
 def watches(w, start, sender=LEAD):
@@ -500,7 +496,7 @@ for q_ in pf.columns[1].lines["ready"].values():
 check(line is not None, "point: the leader's ready quest 153 drawn")
 qband = next(b for b in pf.bands.values() if b.id == "quests")
 if line is not None:
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     texts_before = sorted(t for t in w.clients[LEAD].eval("""function()
         local out = {}
         for _, c in ipairs(AllSetPartyPanel.columns) do
@@ -512,7 +508,7 @@ if line is not None:
     line.sc.OnEnter(line)
     play(w, LEAD, 1)
     s = snap(w, LEAD)
-    check(not g.GameTooltip.IsShown(g.GameTooltip), "point: a quest line shows no tooltip")
+    check(not g.TIP_SHOWN(), "point: a quest line shows no tooltip")
     check(s[0]["lit"] == [153] and s[1]["lit"] == [153] and s[2]["lit"] == [153],
           "point: quest 153 lit in every column that shows it, Borin's Not on line too: %r" % [c["lit"] for c in s])
     texts_after = sorted(t for t in w.clients[LEAD].eval("""function()
@@ -710,7 +706,7 @@ check(sw.g(SOLO).AllSetPartyPanel.shown and not sw.g(SOLO).AllSetDetailsPanel.sh
       "minimap: right-click opens the party panel")
 mb.sc.OnClick(mb, "LeftButton")
 check(sw.g(SOLO).AllSetDetailsPanel.shown, "minimap: left-click still opens your details panel")
-sw.g(SOLO).GameTooltip.Hide(sw.g(SOLO).GameTooltip)
+sw.g(SOLO).HIDE_TIPS()
 mb.sc.OnEnter(mb)
 lines = tip(sw, SOLO)
 check(lines[-1].startswith("Right-click") and "Party panel" in lines[-1],
@@ -797,10 +793,10 @@ check(hv_.tip.head == "header", "header hover: its tooltip is the header's overl
 
 def head_lines(guid):
     c_ = cols_[guid].hd.hover
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     c_.sc.OnEnter(c_)
-    out_ = list(g.GameTooltip.lines.values())
-    owner_ok = same_(g.GameTooltip.GetOwner(g.GameTooltip), c_)
+    out_ = list(g.SHOWN_TIP().lines.values())
+    owner_ok = same_(g.TIP_OWNER(), c_)
     c_.sc.OnLeave(c_)
     return out_, owner_ok
 
@@ -810,7 +806,7 @@ keys_ = [ln.split("  ")[0] for ln in bl_]
 check(owned_ and bl_[0] == BORIN and keys_[1] == "Score" and bl_[1].endswith("%"),
       "header overlay: the name first, then the Score %r" % bl_[:2])
 cc_ = g.RAID_CLASS_COLORS[P.Get(B, "game.classFile")]
-c1_ = g.GameTooltip.colors[1]
+c1_ = g.SHOWN_TIP().colors[1]
 check(abs(c1_[1] - cc_.r) < 0.01 and abs(c1_[2] - cc_.g) < 0.01 and abs(c1_[3] - cc_.b) < 0.01,
       "header overlay: the name in its class colour %r" % list(c1_.values()))
 at_ = {k: i for i, k in enumerate(keys_)}
@@ -833,13 +829,13 @@ check(dl_ == [DAX, "No AllSet"], "header overlay: a player without AllSet, the n
 # the overlay fills again while open: Borin's mail arrives while the pointer stays on his header
 c_ = cols_[B].hd.hover
 c_.sc.OnEnter(c_)
-before_ = list(g.GameTooltip.lines.values())
+before_ = list(g.SHOWN_TIP().lines.values())
 gb_ = w.g(BORIN)
 gb_.NEW_MAIL = not gb_.NEW_MAIL
 w.fire(BORIN, "UPDATE_PENDING_MAIL"); play(w, LEAD, 4)
-after_ = list(g.GameTooltip.lines.values())
+after_ = list(g.SHOWN_TIP().lines.values())
 mail_ = [ln for ln in after_ if ln.startswith("Unread mail")]
-check(g.GameTooltip.IsShown(g.GameTooltip) and same_(g.GameTooltip.GetOwner(g.GameTooltip), c_) and mail_
+check(g.TIP_SHOWN() and same_(g.TIP_OWNER(), c_) and mail_
       and mail_ != [ln for ln in before_ if ln.startswith("Unread mail")],
       "header overlay: filled again while open when the mail row changes %r -> %r" % (before_[-3:], after_[-3:]))
 c_.sc.OnLeave(c_)
@@ -1024,7 +1020,7 @@ gb_.BAGS[0].free = gb_.BAGS[0].free - 3; cw.fire(BORIN, "BAG_UPDATE_DELAYED")
 play(cw, LEAD, 4)
 after = tip(cw, LEAD)
 free_ = gb_.BAGS[0].free
-check(cg.GameTooltip.IsShown(cg.GameTooltip) and any(l.startswith("Backpack") and "%d/" % (free_ + 3) in l for l in before)
+check(cg.TIP_SHOWN() and any(l.startswith("Backpack") and "%d/" % (free_ + 3) in l for l in before)
       and any(l.startswith("Backpack") and "%d/" % free_ in l for l in after),
       "hover: the tooltip of a cell under the pointer fills again when its row changes %r -> %r" % (before[:3], after[:3]))
 bags.sc.OnLeave(bags)
@@ -1437,13 +1433,13 @@ bcol_ = next(col for col in sg.AllSetPartyPanel.columns.values() if col.guid == 
 un_ = bcol_.unspent
 un_.sc.OnEnter(un_)
 t_ = tip(sw, LEAD)
-check(sg.GameTooltip.IsShown(sg.GameTooltip) and t_[0] == "Talent trees" and t_[-1] == sg.PR.TALENTS_CLICK_TEXT,
+check(sg.TIP_SHOWN() and t_[0].startswith("Unspent talent points") and t_[-1].rstrip(".") == sg.PR.TALENTS_CLICK_TEXT.rstrip("."),
       "short words: the hover is the details panel's, its click hint last: %r" % t_)
 un_.sc.OnLeave(un_)
-sg.GameTooltip.Hide(sg.GameTooltip)
+sg.HIDE_TIPS()
 sp_ = bcol_.spells
 sp_.sc.OnEnter(sp_)
-check(not sg.GameTooltip.IsShown(sg.GameTooltip), "short words: Spells to learn with no trainer visit: no hover, "
+check(not sg.TIP_SHOWN(), "short words: Spells to learn with no trainer visit: no hover, "
       "as in the details panel: %r" % tip(sw, LEAD))
 sp_.sc.OnLeave(sp_)
 # the details panel keeps its words
@@ -1619,7 +1615,7 @@ FP.PartyQuests(fguids)
 fn_ = FPF.funnel
 check(fn_.gold == 1 and fn_.rows[1].r == 1 and abs(fn_.rows[1].g - 0.82) < 1e-6,
       "funnel: gold with the default filters ticked")
-fg.GameTooltip.Hide(fg.GameTooltip)
+fg.HIDE_TIPS()
 fn_.sc.OnEnter(fn_)
 check(tip(fw, AL) == ["Filter quests", "8 quests hidden"], "funnel: its tooltip: Filter quests, 8 quests hidden: %r"
       % tip(fw, AL))
@@ -1657,7 +1653,7 @@ check(m_["count"] == "Hidden: 8 quests"
                           "[55] A Plague Upon Thee|Red for " + AL, "[58] Winterfall Activity|Red for " + AL],
       "menu: Hidden: 8 quests, each by level with why: %r" % m_)
 fn_.sc.OnEnter(fn_)
-check(not fg.GameTooltip.IsShown(fg.GameTooltip), "funnel: no tooltip while the menu is open")
+check(not fg.TIP_SHOWN(), "funnel: no tooltip while the menu is open")
 fn_.sc.OnLeave(fn_)
 
 # A tick: the quests it hid come back in their columns, the menu stays open; the funnel stays gold
