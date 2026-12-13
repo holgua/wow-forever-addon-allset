@@ -5,13 +5,11 @@ description: The nightly code janitor - unattended, one area of AllSet's add-on 
 
 # The code janitor
 
-Unattended, one run a night (Holger, 7 Dec 2026; three were planned the same day): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**: fewer lines of code, a quicker test suite, fewer luacheck warnings, fewer functions no test calls. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges like every pull request. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing.
-
-Decided with Holger on 7 Dec 2026: it merges by itself (through the coordinator's merge queue when there is one), one Opus run a night, its log goes into the changelog. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
+Unattended, one Opus run a night (Holger, 7 Dec 2026, instead of the three planned that day): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**: fewer lines of code, a quicker test suite, fewer luacheck warnings, fewer functions no test calls. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges it by itself (Holger, 7 Dec 2026), through the coordinator's merge queue when there is one. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
 
 ## Two kinds of run
 
-The area decides the kind, and a run never mixes them:
+The area decides the kind; a run never mixes them:
 
 - **An add-on run** (an area of `.lua` files) changes the add-on. Every recording `compare` makes must stay exactly the same: the tests are the fixed yardstick. Under `tests/` it may change only what names something the run renamed or removed (a `PR.` name, a file name), never a scenario, a wait or a check.
 - **A test run** (a tests area) changes no add-on file (`compare` checks the add-on's hash). Its tests may record other things than before (a merged scenario sends other messages), but no check may go or change (its name, numbers included) without the check that still tests the same thing, no test file may go, no add-on function may lose the last test that calls it, and the tests must still catch every planted fault they caught before (`CANARIES` in `scripts/janitor.py`: six small faults across the layers, each run against the whole suite on a copy of the add-on).
@@ -51,7 +49,7 @@ decides whether tonight has work (Holger, 8 Dec 2026) and prints either `skip: <
 - Otherwise it walks the areas (one layer of the add-on, the details panel, the other screens, or half of the tests) in rotation order from tonight's (`area --night` prints tonight's alone; an extra run 2 starts at the next night's) and takes the first that changed since its last visit: its newest run log in `docs/janitor/` and that log's `Started from` commit. Commits starting `Code janitor` or `Release ` are no change. An area with no log, a log whose commit git doesn't know, or whose Result is "kept, more left" counts as changed. An area every file of which an open janitor pull request changes is passed over.
 - `skip: no area changed`: nothing to clean tonight.
 
-A skip ends the run: no branch, no pull request, no log; the final message says the skip and why.
+A skip ends the run: no branch, pull request or log; the final message says the skip and why.
 
 Then take out every file an open pull request changes (but `docs/CODEMAP.md` and `docs/TESTING.md`; after a skip for open pull requests this is only the janitor's own):
 
@@ -66,13 +64,13 @@ gh api 'repos/holgua/wow-forever-addon-allset/pulls/<n>/files?per_page=100' --jq
 mkdir -p /tmp/janitor && python scripts/janitor.py snapshot /tmp/janitor/before.json --coverage --repeat 2 [--canaries]
 ```
 
-It runs every test file twice, the slow ones included, records everything players would notice (step 4) and every number the stop rule uses, stops with "Can't measure" when the two runs recorded anything differently (the proof would be noise), then lists the add-on functions no test calls (about 9 minutes in all), and for a test run (`--canaries`) which planted faults the tests catch (3 minutes more; all six on 7 Dec 2026). It must end with `N passed, 0 failed` and `golden pictures match`. Anything else means `main` is red: stop, and say which file fails; a janitor never cleans on top of a failure. The janitor's whole test runs are its proof, so it runs the whole suite more often than `CLAUDE.md`'s "at most twice per pull request" (an agreed exception: no one waits for a night run).
+It runs every test file twice, the slow ones included, records everything players would notice (step 4) and every number the stop rule uses, stops with "Can't measure" when the two runs recorded anything differently (the proof would be noise), then lists the add-on functions no test calls (about 9 minutes in all), and for a test run (`--canaries`) which planted faults the tests catch (3 minutes more; all six on 7 Dec 2026). It must end with `N passed, 0 failed` and `golden pictures match`. Anything else means `main` is red: stop, and say which file fails; a janitor never cleans on top of a failure. Its whole test runs are its proof: it runs the whole suite more often than `CLAUDE.md`'s "at most twice per pull request" (agreed exception: no one waits for a night run).
 
 ## 3. Read, then clean
 
-Read before touching anything, in this order: `CLAUDE.md` (the layers, the one judge, everything through the cache, the design rules); the `docs/CODEMAP.md` row of every file in the area; every "Tried and dropped" and "Too big for one night" in `docs/janitor/` (`grep -h -A30 -e "## Tried and dropped" -e "## Too big" docs/janitor/*.md`: a dropped idea stays dropped unless the reason it gives no longer holds, and then the pull request says so); the area's files in full; for the add-on, the tests that cover them (`grep -ln <file or PR. name> tests/`); for tests, the add-on code they test and their entry in `docs/TESTING.md`.
+Read first, in this order: `CLAUDE.md` (the layers, the one judge, everything through the cache, the design rules); the `docs/CODEMAP.md` row of every file in the area; every "Tried and dropped" and "Too big for one night" in `docs/janitor/` (`grep -h -A30 -e "## Tried and dropped" -e "## Too big" docs/janitor/*.md`: a dropped idea stays dropped unless the reason it gives no longer holds, and then the pull request says so); the area's files in full; for the add-on, the tests that cover them (`grep -ln <file or PR. name> tests/`); for tests, the add-on code they test and their entry in `docs/TESTING.md`.
 
-What to look for, in the order it usually pays:
+What to look for, in no order:
 
 - **Dead code**: functions in the baseline's `uncovered` list that nothing calls (`grep -rn` the name in the add-on, the tests and `SelfTest.lua`; a function the game calls by name, an event handler, a hook or a slash command is not dead), locals never read, branches no input reaches, guards for something that is always there.
 - **Duplicates**: the same helper or the same few lines in two files of one layer, or in two layers where the lower one can own it (moved down, never up); a constant copied instead of read from its one home.
@@ -114,8 +112,8 @@ Squash the run's local commits into one (`git reset --soft origin/main` and comm
 **The changelog fragment** `changes/code-janitor-<date>-run<n>-<area slug>.md` (no pull request number needed; by this name the lines sort by night and run in `CHANGELOG.md`), one or two lines, each headed `**Code janitor...**` so the game's changelog window shows them only as "No change for players." (`JANITOR` in `scripts/release_notes.py`):
 
 ```
-- **Code janitor: rules.** No change for players. Add-on 11,574 to 11,530 lines of code (-44), tests' Lua work 3,777 to 3,702 million instructions, 2,174 checks; Grades.lua's two colour tables made one, PR.GradeEdge removed (nothing called it).
-- **Code janitor, tried and dropped.** Moving Wear.lua's slot list into GameData.lua: the details panel's screens changed.
+- **Code janitor: <area>.** No change for players. Add-on <before> to <after> lines of code (-<n>), tests' Lua work <before> to <after> million instructions, <n> checks; <what was cleaned, in the code's own names>.
+- **Code janitor, tried and dropped.** <idea>: <what compare or the tests said>.
 
 Notes: reread
 ```
@@ -134,7 +132,7 @@ Open it with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f
 
 ## 6. Nothing kept
 
-Put the branch back (`git reset --hard origin/main`). A night with nothing kept and nothing tried opens no pull request. When ideas were tried and dropped, they are worth remembering: write the run's log (Result "nothing kept") and open a pull request with only that file, no fragment, label `janitor`, and merge it as in step 7. It changes no add-on file, so it makes no release.
+Put the branch back (`git reset --hard origin/main`). A night with nothing kept and nothing tried opens no pull request. When ideas were tried and dropped, write the run's log (Result "nothing kept") and open a pull request with only that file, no fragment, label `janitor`, and merge it as in step 7. It changes no add-on file, so it makes no release.
 
 ## 7. CI and the merge
 
@@ -159,11 +157,11 @@ Tell the coordinator the merge is done when it gave the go. The Release workflow
 
 ## The final message
 
-The summary for Holger, every night, skipped nights included, under 80 words for him skimming the morning after: the area (and the areas passed over as clean, in one line), the result (merged pull request with its link, left open and why, nothing kept, or stopped and why; or the skip and why), what was kept and what was tried and dropped, the lines of code and the tests' Lua work before and after, and anything new under "Too big for one night". The scheduled task posts it.
+The summary for Holger, every night, skipped nights included, under 80 words: the area (and the areas passed over as clean, in one line), the result (merged pull request with its link, left open and why, nothing kept, or stopped and why; or the skip and why), what was kept and what was tried and dropped, the lines of code and the tests' Lua work before and after, and anything new under "Too big for one night". The scheduled task posts it.
 
 ## Scheduling
 
-Holger, 8 Dec 2026: one scheduled task a night at 02:00 his time (01:00 UTC) on Opus, with this repository, prompt "Run the code janitor skill for the night that began yesterday (date -u -d yesterday +%F), run 1, then post the summary of the final message." Step 1's `next` decides whether the night has work; there is no forced run.
+Holger, 8 Dec 2026: one scheduled task a night at 02:00 his time (01:00 UTC) on Opus, with this repository, prompt "Run the code janitor skill for the night that began yesterday (date -u -d yesterday +%F), run 1, then post the summary of the final message." There is no forced run (step 1).
 
 ## Changing this skill
 
