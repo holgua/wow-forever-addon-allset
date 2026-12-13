@@ -68,6 +68,16 @@ PR.PerfStats = function(values, now)          -- the tests: Stats over a list of
     return Stats(r, now)
 end
 
+-- Stats, and when the last 15 minutes hold no sample (the game in the background, AFK or a long loading screen the whole
+-- time), the last 15 minutes in which there were some, as of the newest sample: a row that had numbers doesn't fall back
+-- to "Not measured yet" (Holger, 13 Dec 2026: the party panel's Framerate said "Not yet" with data there before)
+local function KeptStats(r, now)
+    local lo, mid, hi, minutes = Stats(r, now)
+    if lo or r.n == 0 then return lo, mid, hi, minutes end
+    local newest = r.t[(r.n - 1) % r.cap + 1]
+    return Stats(r, newest)
+end
+
 local B = PR.ToBase36
 local function Encode(lo, mid, hi, minutes)
     if not lo then return "-" end
@@ -171,8 +181,8 @@ end
 -- and, while a group member's panel shows this player, out within 2 s (PR.OwnRowsChanged); otherwise with the next hello
 local function Update()
     local now = GetTime()
-    value.framerate = Encode(Stats(fps, now))
-    value.network = Encode(Stats(net, now))
+    value.framerate = Encode(KeptStats(fps, now))
+    value.network = Encode(KeptStats(net, now))
     PR.OwnRowsChanged("framerate", "network")    -- RowSync.lua
 end
 

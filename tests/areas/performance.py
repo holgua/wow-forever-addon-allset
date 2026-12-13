@@ -91,6 +91,19 @@ check(gb.PR.PerfReport().kept == n1 + 5 and gb.PR.PerfReport().skipped.loading >
       "perf: a loading screen and the seconds after it don't count")
 w.run(5)
 check(gb.PR.PerfReport().kept > n1 + 5, "perf: after the loading screen, samples count again")
+# Nothing counted for over 15 minutes (AFK, the game in the background): the row keeps its last numbers, not "Not measured
+# yet" (Holger, 13 Dec 2026: the party panel's Framerate said "Not yet" with data there before)
+p = party()[:2]
+p[1]["fps"] = 60
+w = World(p)
+w.run(60)
+gb = w.g(B)
+before = gb.PR.OwnRow("framerate").value
+w.members[1]["afk"] = True; w.sync_roster(frames=False)
+w.run(1000)
+check(before != "-" and gb.PR.OwnRow("framerate").value == before and gb.PR.OwnRow("network").value != "-",
+      "perf: 15 minutes with no counted sample keep the last Framerate, not 'Not measured yet' (%s, then %s)"
+      % (before, gb.PR.OwnRow("framerate").value))
 # A framerate the game makes secret (as in an encounter): skipped; never one read: unknown-secret
 p = party()[:2]
 p[1]["fps"] = "secret"
