@@ -440,6 +440,9 @@ function VISUAL_TOOLTIP(atL, atT)
     for i, t in ipairs(lines) do
         local size, c, d = sizes[i], GameTooltip.colors[i], GameTooltip.doubles[i]
         local top, bottom = y, y - heights[i]
+        -- the line's place for what is anchored to it (an inline strip, TreePanel.lua's f.Place)
+        local fsL = _G["GameTooltipTextLeft" .. i]
+        if fsL then fsL.left, fsL.bottom, fsL.right, fsL.top = L + TIP_PAD, bottom, L + TIP_PAD + width, top end
         if d then
             out[#out + 1] = { t = "text", text = d[1], size = size, color = { d[3], d[4], d[5], 1 }, justify = "LEFT",
                               rect = { L + TIP_PAD, bottom, L + TIP_PAD + #PLAIN(d[1]) * size * CHAR_W, top },
