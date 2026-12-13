@@ -14,7 +14,7 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 
 ## The whole party at once
 
-Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. "Highlight problems" dims what's fine, so what needs doing stands out (off until you tick it).
+Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. "Highlight problems" dims what's fine, so what needs doing stands out (off until you tick it). Click a category's name to fold it into one row: a small green, yellow or red lamp per value for each player, and for the quests three numbers, the quests a player shares with the party, has alone and misses. Point at a lamp or a number for the details.
 
 ## How ready, and why not
 

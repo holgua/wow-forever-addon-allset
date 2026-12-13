@@ -24,6 +24,8 @@ them from the code. `--u` is one unit in CSS pixels (1 by default, game units; 1
 
 The quest panel's pieces (11 Dec 2026): `.wow-quest-sheet` (the parchment, with `.q-title`, `.q-soft`, `.q-from`), `.wow-quest-player` (name, `.wow-quest-bar` with an `<i>` fill, `.q-count`; `.done` dims it), `.wow-quest-plate` (the dark Rewards plate, its `.q-band` header, `.wow-quest-boxes` of `.wow-quest-box`, the icon a `<b>` in the item's quality colour) and `.wow-redbutton` (the game's button, `disabled` greyed out).
 
+The party panel's folded categories (13 Dec 2026): `.wow-lamp` (`.good`, `.warn`, `.bad`, `.none`), `.wow-num` (a quest number, `.zero` grey), `.wow-chev` (the fold arrow; inside `.shut` it points right), a tooltip's `.wow-strip` (the scale under Durability and Fit: `<b>` bands, `<em>` words, a `<u>` mark), and the designer's guides every mock-up offers, `.wow-guide` (`.v`, `.h`, `.grid`, `.box`, `.label`, `.label.off`).
+
 ## What it doesn't do
 
 - **No game art, no game font.** The game's textures may not be extracted from its files and changed, and Friz

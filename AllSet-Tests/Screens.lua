@@ -56,6 +56,11 @@ Tests.SCREENS = {
     { name = "Party panel hover", mouse = "hover", step = "Party panel", visual = { "tooltip-party-others",
                                                                                        "tooltip-party-header" } },
     { name = "Party panel, a quest pointed", step = "Party panel quest pointed", visual = { "party-panel-pointed" } },
+    -- the categories folded (13 Dec 2026): lamps and the Quests' numbers, a lamp's hover, a quest number's
+    { name = "Party panel, folded", step = "Party panel folded", visual = { "party-panel-folded" } },
+    { name = "Party panel, a lamp's hover", step = "Party panel folded", visual = { "tooltip-party-lamp" } },
+    { name = "Party panel, a quest number's hover", step = "Party panel folded",
+      visual = { "tooltip-party-quest-count" } },
     -- the quest panel (11 Dec 2026): a quest line clicked, your own quest and a party member's
     { name = "Quest panel, your quest", step = "Quest panel", needs = "quest",
       visual = { "quest-panel-own", "party-panel-quest-lit" } },
