@@ -1,5 +1,9 @@
 # AllSet
 
+## 296-alpha
+
+- **Framerate keeps its numbers.** After 15 minutes with no counted sample (away, or the game in the background) the Framerate row shows its last Min, Avg and Max instead of going back to "Not measured yet".
+
 ## 295-alpha
 
 - **Code janitor: other screens.** No change for players. Add-on 19,612 to 19,568 lines of code (-44), tests' Lua work 6,302 million instructions before and after, 2,949 checks; one PR.WrapText for the wrapping texts of the header, the party panel and the quest panel, one PR.WindowBackdrop for five windows' dark frames, one PR.MouseDragSaved for the changelog window's and the party panel's saved drag, one Toggle in ChangelogWindow.lua.

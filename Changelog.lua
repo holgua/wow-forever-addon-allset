@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "296-alpha", {
+        { "Framerate keeps its numbers.", "After 15 minutes with no counted sample (away, or the game in the background) the Framerate row shows its last Min, Avg and Max instead of going back to \"Not measured yet\"." },
+    } },
     { "295-alpha", {
         { "", "No change for players." },
     } },
