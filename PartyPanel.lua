@@ -40,7 +40,9 @@ local PAD, TOP = 12, 30                  -- the window's edge to the body; the t
 local TITLE_H = 21
 local HEAD_TOP = 7
 local INSET_IN = 10
-local CHECK = 18                         -- the "Highlight problems" box, centred on the bright ground
+-- The View dropdown (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): its button, centred on the bright
+-- ground at the keys' left edge, and its menu's smallest width
+local VIEW = { w = 90, h = 22, arrow = 9, minW = 120 }
 local KEY_X, KEY_W = 10, 110             -- the keys
 local COL0, COL_W = 120, 175             -- where the first column starts, a column's width
 local COL_IN = 5                         -- a column's content box: its left edge inside the column
@@ -1407,7 +1409,7 @@ local function ApplyHeight(_, h)
     f:SetHeight(TOP + h + PAD)
 end
 -- The template's darker inset from the experience bars' lowest pixel to the window's foot (the details panel does the
--- same, TreePanel.lua), and the "Highlight problems" box in the middle of the bright ground above it
+-- same, TreePanel.lua), and the View button in the middle of the bright ground above it
 local function ApplyInset(_, top)
     if f.window and f.Inset then
         f.Inset:ClearAllPoints()
@@ -1415,8 +1417,8 @@ local function ApplyInset(_, top)
         f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
     end
     f.insetTop = top
-    f.dim:ClearAllPoints()
-    f.dim:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -math.floor((TITLE_H + top - CHECK) / 2 + 0.5))
+    f.view:ClearAllPoints()
+    f.view:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -math.floor((TITLE_H + top - VIEW.h) / 2 + 0.5))
 end
 
 -- The headers' lines on one line across the columns (Holger, 9 Dec 2026: "align ... so that text wrap still makes for
@@ -1768,6 +1770,7 @@ local function Redraw(force)
         f.redraws = f.redraws + 1
     end
     if f.PaintFilter then f.PaintFilter() end
+    if f.PaintView then f.PaintView() end
 end
 
 -- The outline of what a click opened, and the light of quests that moved: looked at on every tick (and every frame
@@ -1873,44 +1876,31 @@ f:SetScript("OnUpdate", function(_, elapsed)
     elseif f.lighting then Lights() end            -- a moved quest's light fades between the ticks
 end)
 
--- "Highlight problems" (Holger, 9 Dec 2026, renamed from "Dim what's fine"; the setting is still dimFine): a box with
--- a check mark, its label beside it, top left, off by default (12 Dec 2026), the last state saved; on, what's fine is drawn at 30%
+-- The View button (Holger, 13 Dec 2026, variant D; "Highlight problems" was a box here from 9 Dec 2026): the game's dark
+-- dropdown button, "View" in gold on its left, a down arrow on its right; a click opens the View menu below it (built
+-- with the quest filter's menu, below), a click again closes it; no tooltip, its word says what it is
 do
     local b = CreateFrame("Button", nil, f.cellLayer, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    b:SetSize(CHECK, CHECK)
+    b:SetSize(VIEW.w, VIEW.h)
     b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -TOP)     -- snap: its first place; Layout centres it (ApplyInset)
     if b.SetBackdrop then
         b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        b:SetBackdropColor(0.06, 0.05, 0.04, 1)
-        b:SetBackdropBorderColor(0.62, 0.52, 0.30, 1)
+        b:SetBackdropColor(0.10, 0.08, 0.06, 1)
+        b:SetBackdropBorderColor(0.42, 0.35, 0.24, 1)
     end
-    b.check = {}
-    for k, pts in ipairs({ { 4, -9, 7, -13 }, { 7, -13, 14, -4 } }) do
-        local l = b:CreateLine(nil, "OVERLAY")
-        l:SetThickness(2)
-        l:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
-        l:SetStartPoint("TOPLEFT", b, pts[1], pts[2])
-        l:SetEndPoint("TOPLEFT", b, pts[3], pts[4])
-        b.check[k] = l
-    end
-    b.label = Text(b, "GameFontNormalSmall", KEY_W - 24)
-    b.label:SetPoint("LEFT", b, "RIGHT", 4, 0)
+    b.light = b:CreateTexture(nil, "HIGHLIGHT")
+    b.light:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    b.light:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    b.light:SetColorTexture(1, 0.82, 0, 0.12)
+    b.label = Text(b, "GameFontNormalSmall")
+    b.label:SetPoint("LEFT", b, "LEFT", 8, 0)
     b.label:SetJustifyV("MIDDLE")
-    b.label:SetText("Highlight problems")
-    function b.Paint()
-        local on = PR.Setting("dimFine") and true or false
-        for _, l in ipairs(b.check) do l:SetShown(on) end
-    end
-    PR.Mouse(b, { click = function()
-                      PR.SetSetting("dimFine", not PR.Setting("dimFine"))
-                      b.Paint()
-                      f.Refresh()
-                  end,
-                  does = "toggle", tip = function() return false end,
-                  state = function() return PR.Setting("dimFine") and true or false end,
-                  name = function() return "Highlight problems" end })
-    f.dim = b
+    b.label:SetText("View")
+    b.arrow = FOLD.Arrow(b)                                        -- the categories' arrow, pointing down
+    b.arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+    f.view = b
 end
+
 
 ---------------------------------------------------------------------------
 -- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; the design page's last round): the funnel on
@@ -1987,9 +1977,10 @@ local NO_MENU_TIP = function() return false end
 PR.Mouse(menu, { does = "press", tip = NO_MENU_TIP, name = function() return "the quest filter menu" end })
 PR.Popup(menu, f.funnel)
 
--- A filter's line: a tick box (the "Highlight problems" box, smaller) and its label, both on the line's middle
-local function MenuItem(id)
-    local b = CreateFrame("Button", nil, menu)
+-- A menu's tick line: a tick box and its label, both on the line's middle; on(self) says whether it is ticked,
+-- flip(self) ticks or unticks it (the quest filter's six, the View menu's "Highlight problems")
+local function MenuItem(id, parent, label, on, flip)
+    local b = CreateFrame("Button", nil, parent)
     b:SetHeight(ITEM_H)
     b.light = b:CreateTexture(nil, "HIGHLIGHT")
     b.light:SetAllPoints()
@@ -2014,20 +2005,19 @@ local function MenuItem(id)
     b.label = Text(b, "GameFontHighlightSmall")
     b.label:SetPoint("LEFT", b.box, "RIGHT", BOX_GAP, 0)
     b.label:SetJustifyV("MIDDLE")
-    b.label:SetText(FILTER_LABEL[id])
-    b.id = id
-    PR.Mouse(b, { click = function(self)
-                      PR.SetQuestFilter(self.id, not PR.QuestFilterOn(self.id))
-                      f.Refresh()
-                  end,
+    b.label:SetText(label)
+    b.id, b.on = id, on
+    PR.Mouse(b, { click = function(self) flip(self); f.Refresh() end,
                   does = "toggle", tip = NO_MENU_TIP,
-                  state = function(self) return PR.QuestFilterOn(self.id) end,
-                  name = function(self) return FILTER_LABEL[self.id] end })
+                  state = function(self) return self.on(self) and true or false end,
+                  name = function() return label end })
     return b
 end
+local function FilterOn(self) return PR.QuestFilterOn(self.id) end
+local function FilterFlip(self) PR.SetQuestFilter(self.id, not PR.QuestFilterOn(self.id)) end
 menu.items = {}
 for i, id in ipairs(PR.QUEST_FILTERS) do
-    local b = MenuItem(id)
+    local b = MenuItem(id, menu, FILTER_LABEL[id], FilterOn, FilterFlip)
     b:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD, -(MENU_PAD + (i - 1) * ITEM_H))
     menu.items[i] = b
 end
@@ -2061,7 +2051,7 @@ local hiddenPool, NO_HIDDEN = {}, {}
 -- its size follows its words
 local function PaintMenu()
     for _, b in ipairs(menu.items) do
-        local on = PR.QuestFilterOn(b.id)
+        local on = b.on(b)
         for _, l in ipairs(b.check) do l:SetShown(on) end
     end
     for k = #hiddenList, 1, -1 do hiddenList[k] = nil end
@@ -2152,6 +2142,121 @@ PR.Mouse(f.funnel, { click = function(self)
                      end,
                      name = function() return "the quest filter" end })
 f:HookScript("OnHide", function() menu:Hide() end)
+
+---------------------------------------------------------------------------
+-- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; the game's Filter menus): below the
+-- View button, in the quest filter menu's look: "Highlight problems" with its tick (the setting dimFine: what's fine at
+-- 30%, off at first, the last state saved), a line, then "Expand all" (every category open) and "Collapse all" (every
+-- category folded; the setting partyFolded, as a category's own click, Motion moving it the same way). The one that
+-- would change nothing is grey and takes no click. It stays open after a click, as the quest filter's; a click on View
+-- again, a press anywhere else or Esc (closing the panel) closes it.
+---------------------------------------------------------------------------
+VIEW.menu = CreateFrame("Frame", "AllSetViewMenu", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+do
+    local m = VIEW.menu
+    f.viewMenu = m
+    m:SetFrameLevel(f.titleLayer:GetFrameLevel() + 10)
+    m:SetClampedToScreen(true)
+    m:EnableMouse(true)
+    m:Hide()
+    if m.SetBackdrop then
+        m:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        m:SetBackdropColor(0.05, 0.05, 0.07, 1)
+        m:SetBackdropBorderColor(0.62, 0.62, 0.62)
+    end
+    m:SetPoint("TOPLEFT", f.view, "BOTTOMLEFT", -MENU_PAD + 2, -2)
+    PR.Mouse(m, { does = "press", tip = NO_MENU_TIP, name = function() return "the View menu" end })
+    PR.Popup(m, f.view)
+    m.dim = MenuItem("dim", m, "Highlight problems", function() return PR.Setting("dimFine") and true or false end,
+                     function() PR.SetSetting("dimFine", not PR.Setting("dimFine")) end)
+    m.sep = m:CreateTexture(nil, "ARTWORK")
+    m.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
+    m.sep:SetHeight(1)
+end
+-- Whether any category is folded, and whether any is open
+function VIEW.Folded()
+    local saved, any, open = PR.Setting("partyFolded"), false, false
+    for _, k in ipairs(FOLD.ids) do
+        if type(saved) == "table" and saved[k] == true then any = true else open = true end
+    end
+    return any, open
+end
+-- Every category folded (true) or open
+function VIEW.FoldAll(on)
+    local out
+    if on then out = {}; for _, k in ipairs(FOLD.ids) do out[k] = true end end
+    PR.SetSetting("partyFolded", out)
+    f.Refresh()
+end
+-- A command line: its label where the tick lines' labels start; grey and no click while it would change nothing
+function VIEW.Command(id, label, fold)
+    local m = VIEW.menu
+    local b = CreateFrame("Button", nil, m)
+    b:SetHeight(ITEM_H)
+    b.light = b:CreateTexture(nil, "HIGHLIGHT")
+    b.light:SetAllPoints()
+    b.light:SetColorTexture(0.31, 0.47, 0.78, 0.35)
+    b.label = Text(b, "GameFontHighlightSmall")
+    b.label:SetPoint("LEFT", b, "LEFT", 4 + BOX + BOX_GAP, 0)
+    b.label:SetJustifyV("MIDDLE")
+    b.label:SetText(label)
+    b.id = id
+    -- it would change something: Expand all while any is folded, Collapse all while any is open
+    function b.Live()
+        local any, open = VIEW.Folded()
+        if fold then return open end
+        return any
+    end
+    PR.Mouse(b, { click = function(self) if self.Live() then VIEW.FoldAll(fold) end end,
+                  does = "press", tip = NO_MENU_TIP,
+                  clickable = function(self) return self.Live() end,
+                  name = function() return label end })
+    m[id] = b
+    return b
+end
+VIEW.Command("expand", "Expand all", false)
+VIEW.Command("collapse", "Collapse all", true)
+-- The menu drawn again: the tick, the commands white or grey; its size follows its words
+function f.PaintView()
+    local m = VIEW.menu
+    if not m:IsShown() then return end
+    local on = m.dim.on(m.dim)
+    for _, l in ipairs(m.dim.check) do l:SetShown(on) end
+    local w = 4 + BOX + BOX_GAP + (m.dim.label:GetStringWidth() or 0) + 4
+    for _, b in ipairs({ m.expand, m.collapse }) do
+        local live = b.Live()
+        local c = live and WHITE or MENU_GREY
+        b.label:SetTextColor(c[1], c[2], c[3])      -- snap: a menu's line, drawn at once as the game's
+        b.light:SetShown(live)
+        w = math.max(w, 4 + BOX + BOX_GAP + (b.label:GetStringWidth() or 0) + 4)
+    end
+    w = math.max(VIEW.minW, math.ceil(w))
+    local y = MENU_PAD
+    m.dim:ClearAllPoints()
+    m.dim:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD, -y)       -- snap: the menu's first line
+    m.dim:SetWidth(w)                                           -- snap: as wide as the menu
+    y = y + ITEM_H
+    m.sep:ClearAllPoints()
+    m.sep:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD + 4, -(y + 5))   -- snap: below the tick
+    m.sep:SetWidth(w - 8)                                             -- snap: as wide as the menu's lines
+    y = y + 11
+    for _, b in ipairs({ m.expand, m.collapse }) do
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD, -y)       -- snap: the commands, one below the other
+        b:SetWidth(w)                                           -- snap: as wide as the menu
+        y = y + ITEM_H
+    end
+    m:SetSize(w + 2 * MENU_PAD, y + MENU_PAD)                   -- snap: as large as what it lists
+end
+PR.Mouse(f.view, { click = function()
+                       local m = VIEW.menu
+                       if m:IsShown() then m:Hide() else m:Show(); f.PaintView() end
+                   end,
+                   does = "toggle", tip = NO_MENU_TIP,
+                   state = function() return VIEW.menu:IsShown() end,
+                   name = function() return "View" end })
+f:HookScript("OnHide", function() VIEW.menu:Hide() end)
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
 ---------------------------------------------------------------------------
@@ -2248,7 +2353,6 @@ function PR.ShowPartyPanel(anchor)
     else f:SetPoint("CENTER") end
     f:Show()
     PR.ToFront(f)
-    f.dim.Paint()
     panel[1] = nil
     -- what it already knows is drawn in place: nothing moves while it opens
     Motion.Hold(f, true)
