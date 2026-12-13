@@ -516,17 +516,22 @@ function agree.header(ctx, Fault)
     if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
--- A party panel cell showing short words (Holger's pick A, 9 Dec 2026): its tooltip names the row's key first, then
--- says the details panel's words the cell left out; the cell's own words are shorter, on one line
-function agree.short(ctx, Fault)
-    local row, lines = ctx.row, ctx.lines
-    if not (row and ctx.full) then Fault("short words, but no cell or no full words to compare"); return end
-    if not (lines[1] and lines[1].left == row.key) then
-        Fault(("the first line is \"%s\", not the row's key \"%s\""):format(lines[1] and lines[1].left or "", row.key))
+-- A folded quest number of the party panel (Holger, 13 Dec 2026): its title is its name and the number drawn
+-- ("Missing: 2"); it lists that many quests, at most 10, then "And N more"
+function agree.questcount(ctx, Fault)
+    local lines, n = ctx.lines, ctx.count
+    if not (ctx.label and n) then Fault("no number drawn to compare"); return end
+    local want = ("%s: %d"):format(ctx.label, n)
+    if not (lines[1] and lines[1].left == want) then
+        Fault(("the title is \"%s\", the cell says %d"):format(lines[1] and lines[1].left or "", n))
     end
-    if not Find(lines, ctx.full) then Fault(("doesn't say \"%s\""):format(ctx.full)) end
-    if #row.text >= #ctx.full then
-        Fault(("the cell says \"%s\", not shorter than \"%s\""):format(row.text, ctx.full))
+    local quests, more = 0, nil
+    for _, ln in ipairs(lines) do
+        if ln.left:find("^%[%d+%] ") then quests = quests + 1 end
+        more = more or tonumber(ln.left:match("^And (%d+) more$") or "")
+    end
+    if quests ~= math.min(n, 10) or (n > 10) ~= (more ~= nil) or (more and quests + more ~= n) then
+        Fault(("lists %d quests%s for %d"):format(quests, more and (" and " .. more .. " more") or "", n))
     end
 end
 

@@ -29,12 +29,12 @@ ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on
 # is judged by its own name, and the factory's own lines are a builder's.
 PARTY = {
     "builders": {"Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell",
-                 "QuestLine", "Funnel", "MenuItem", "MenuLine", "do"},
+                 "QuestLine", "Funnel", "MenuItem", "MenuLine", "FOLD.Arrow", "FOLD.Lamp", "FOLD.Number", "do"},
     "exempt": {
         "TipEnter": "the game's tooltip, placed beside what it describes",
         "Lights": "the moved quest's gold light: its own 3 s light and 1 s fade, timed there",
         "PR.ShowPartyPanel": "where the window opens",
-        "ShortTooltip": "the game's tooltip's lines",
+        "FOLD.Tooltip": "the game's tooltip's lines",
         "FunnelTip": "the game's tooltip's lines",
     },
     "factories": set(),
@@ -162,6 +162,10 @@ ROWS = """function()
     end
     -- the quest panel's (QuestPanel.lua): the kinds its lines move by
     for _, key in ipairs(PR.QUEST_PANEL_ROWS) do
+        out[#out + 1] = { key = key, kind = PR.RowMotion(key) or false, text = PR.TextMotion(key) }
+    end
+    -- the party panel's folded rows (PartyPanel.lua): a lamp, a quest number
+    for _, key in ipairs(PR.PARTY_FOLD_ROWS) do
         out[#out + 1] = { key = key, kind = PR.RowMotion(key) or false, text = PR.TextMotion(key) }
     end
     return out

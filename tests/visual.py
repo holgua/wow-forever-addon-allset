@@ -774,6 +774,28 @@ def run(ns):
         add("tooltip-party-others", "Tooltip: an Others icon on the party panel", tooltip(w, LEAD))
         other.sc.OnLeave(other)
     g.GameTooltip.Hide(g.GameTooltip)
+    # Every category folded (Holger, 13 Dec 2026, party-collapse): lamps per player, the Quests' three numbers; a lamp's
+    # hover is its value's (the details panel's), a quest number's lists the quests it counts
+    fold_bands = [b_ for b_ in pp.bands.values() if b_.toggle]
+    for b_ in fold_bands:
+        b_.toggle.sc.OnClick(b_.toggle, "LeftButton")
+    land(w, LEAD)
+    add("party-panel-folded", "Party panel with every category folded: Basics, Consumables and Equipment as lamps in "
+        "their values' colours, the Quests as in common, only theirs and missing", dump(w, LEAD, pp))
+    bcol = next(c_ for c_ in pp.columns.values() if c_.guid == w.guid("Borin Stonehand"))
+    lamp_ = bcol.lamps["AddOns"]
+    lamp_.sc.OnEnter(lamp_)
+    add("tooltip-party-lamp", "Tooltip: Borin's AddOns lamp, the details panel's AddOns hover", tooltip(w, LEAD))
+    lamp_.sc.OnLeave(lamp_)
+    num_ = bcol.nums[3]
+    num_.sc.OnEnter(num_)
+    add("tooltip-party-quest-count", "Tooltip: Borin's Missing number, each quest he misses with who is on it, what "
+        "it counts and who isn't counted", tooltip(w, LEAD))
+    num_.sc.OnLeave(num_)
+    g.GameTooltip.Hide(g.GameTooltip)
+    for b_ in fold_bands:
+        b_.toggle.sc.OnClick(b_.toggle, "LeftButton")
+    land(w, LEAD)
     rect = g.PR.ScreenRect(pp)
     box_ = _box(rect) if rect is not None else None
     # 1020 wide; its height follows the longest quest log (here 13 quests): at most 900
@@ -1024,7 +1046,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # sweeps' shots of the funnel and the menu's ticks (186 s and 1533 KB before)
     # 200 s since the quest panel (11 Dec 2026): its step's two screenshots, your quest and another's, and its click
     # sweep's (197 s and 1712 KB with them)
-    ok(t_[-1] - t_[0] < 200 and size_ < 1750000,
+    # 206 s and 1.9 MB since the folding categories (13 Dec 2026): the fold step's three screenshots (the folded panel,
+    # a lamp's hover, a quest number's) and their pieces, and the Basics line on every party panel screenshot
+    ok(t_[-1] - t_[0] < 206 and size_ < 1900000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1632,12 +1656,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             slot_colour = AGREE({ kind = "slot", fill = 0.15, fillColor = G.good, lines = {
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             none = AGREE({ kind = "talents", lines = {} }),
-            short_ok = AGREE({ kind = "short", full = "No trainer visit seen",
-                row = { key = "Spells to learn", text = "No visit" },
-                lines = { L("Spells to learn"), L("No trainer visit seen") } }),
-            short_bad = AGREE({ kind = "short", full = "No trainer visit seen",
-                row = { key = "Spells to learn", text = "No trainer visit seen" },
-                lines = { L("Talent trees"), L("Not yet") } }),
+            count_ok = AGREE({ kind = "questcount", label = "Missing", count = 2, lines = {
+                L("Missing: 2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira"), L(" "),
+                L("[18] Red Leather Bandanas"), L("    Arin, Cira"), L(" "), L("Quests someone else ...") } }),
+            count_bad = AGREE({ kind = "questcount", label = "Missing", count = 3, lines = {
+                L("Missing: 2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira") } }),
         }
     """)
     A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
@@ -1689,13 +1712,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["slot_colour"] == ["Built tooltip: its bar is green, Fit in the tooltip red"],
        "tooltips agree: a slot's bar in the colour of the Fit its tooltip says %r" % A["slot_colour"])
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
-    ok(A["short_ok"] == [], "tooltips agree: a party panel cell's short words, its tooltip the key and the full words %r"
-       % A["short_ok"])
-    ok(A["short_bad"] == ['Built tooltip: the first line is "Talent trees", not the row\'s key "Spells to learn"',
-                          'Built tooltip: doesn\'t say "No trainer visit seen"',
-                          'Built tooltip: the cell says "No trainer visit seen", not shorter than "No trainer visit seen"'],
-       "tooltips agree: short words whose tooltip lacks the key or the full words, or that aren't short, are faults %r"
-       % A["short_bad"])
+    ok(A["count_ok"] == [], "tooltips agree: a folded quest number, its title the number drawn, that many quests %r"
+       % A["count_ok"])
+    ok(A["count_bad"] == ['Built tooltip: the title is "Missing: 2", the cell says 3', 'Built tooltip: lists 1 quests for 3'],
+       "tooltips agree: a quest number whose title or list doesn't match the number drawn is a fault %r" % A["count_bad"])
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)
