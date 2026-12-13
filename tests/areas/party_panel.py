@@ -26,8 +26,8 @@ SNAP = """function()
                         durabilityText = col.equip[1].shown and col.rows.Durability and col.rows.Durability.text or nil,
                         fitText = col.equip[2].shown and col.rows.Fit and col.rows.Fit.text or nil,
                         bagsText = col.bags.shown and col.rows.Bags and col.rows.Bags.text or nil,
-                        quests = {}, glow = {}, alpha = {}, status = col.status.turnedIn.shown
-                            and col.status.turnedIn.text:GetText() or nil, words = {},
+                        quests = {}, glow = {}, alpha = {}, status = col.status.ready.shown
+                            and col.status.ready.text:GetText() or nil, words = {},
                         otherNone = col.otherNone.shown and col.otherNone.text:GetText() or nil,
                         stage = col.stage, lit = {} }
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
@@ -679,7 +679,7 @@ check(s[2]["content"] and s[2]["status"] == "Checking...",
       "stale: Cira's quest list on its way: her quests say \"Checking...\": %r" % s[2]["status"])
 fw.resume(CIRA); play(fw, LEAD, 4)
 s = snap(fw, LEAD)
-check(s[2]["status"] == (None if s[2]["quests"]["turnedIn"] else "None") and s[2]["quests"]["ready"],
+check(s[2]["status"] == (None if s[2]["quests"]["ready"] else "None") and s[2]["quests"]["ready"],
       "stale: the list here, her quests drawn (\"None\" under a section with none): %r" % s[2]["status"])
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1604,6 +1604,7 @@ COLORS = """function()
                     local r, g, b = q.text:GetTextColor()
                     local want = PR.QUEST_COLOR[PR.QuestDifficulty(PR.PartyQuests({ col.guid }).quests[q.quest].level,
                                                                   PR.Get(col.guid, "game.level"))]
+                    if sec == "turnedIn" then want = { 0.81, 0.81, 0.81 } end   -- light grey, #cfcfcf
                     out[#out + 1] = sec .. " " .. q.quest .. " " .. tostring(want and math.abs(want[1] - r) < 1e-6
                                     and math.abs(want[2] - g) < 1e-6 and math.abs(want[3] - b) < 1e-6)
                 end
@@ -1614,7 +1615,11 @@ COLORS = """function()
 end"""
 cols_ = fw.clients[AL].eval(COLORS)()
 check(cols_ and "false" not in cols_ and "nil" not in cols_ and "turnedIn 116 true" in cols_,
-      "filter: every quest line in its column's player's difficulty colour, turned in too (no white): %s" % cols_)
+      "filter: every quest line in its column's player's difficulty colour, the turned in ones light grey: %s" % cols_)
+# The order of the quest sections (Holger, 13 Dec 2026): Recently turned in last, below Open and Not on
+order_ = [b.id for b in FPF.bands.values() if b.quests]
+check(order_ == ["ready", "open", "noton", "turnedIn"],
+      "quest sections: Ready to turn in, Open, Not on, Recently turned in last: %r" % order_)
 FP.PartyQuests(fguids)
 
 # The funnel: gold with a filter ticked; its tooltip says how many are hidden
@@ -1828,6 +1833,6 @@ ow.check(AL); ow.settle(); ow.run(10)
 ow.g(AL).PR.ShowPartyPanel()
 play(ow, AL, 8)
 os_ = {c["guid"]: c for c in snap(ow, AL)}
-check(os_[ow.guid(TO)]["words"]["turnedIn"].startswith("Unknown") and os_[ow.guid(MA)]["quests"]["open"]
+check(os_[ow.guid(TO)]["words"]["ready"].startswith("Unknown") and os_[ow.guid(MA)]["quests"]["open"]
       and not ow.g(AL).PR.Row(ow.guid(TO), "questList"),
       "older AllSet: Tobin's quests (key z) say Unknown, the others' show: %r" % os_[ow.guid(TO)]["words"])

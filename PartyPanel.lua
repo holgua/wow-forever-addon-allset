@@ -83,6 +83,7 @@ local GOLD = { 1, 0.82, 0 }
 local QUEST_TEXT_DOWN = 1
 local WHITE = { 1, 1, 1 }
 local STATE_GREY = { 0.62, 0.62, 0.62 }
+local TURNED_IN_GREY = { 0.81, 0.81, 0.81 }   -- #cfcfcf: the turned-in quest lines (Holger, 13 Dec 2026, mockup round 2, A)
 local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Others for a player with neither
 -- Not on for a player who is on every quest the party is on, while another isn't (Holger, 10 Dec 2026); with no player
 -- missing one, the Not on row doesn't show (f.notOnShown)
@@ -187,10 +188,10 @@ local BANDS = {
     { id = "food", key = "Food & Drinks" }, { id = "potions", key = "Potions" },
     { id = "others", key = "Others" },
     { id = "quests", cat = "Quests" },
-    { id = "turnedIn", key = "Recently turned in", quests = true },
     { id = "ready", key = "Ready to turn in", quests = true },
     { id = "open", key = "Open", quests = true },
     { id = "noton", key = "Not on", quests = true },
+    { id = "turnedIn", key = "Recently turned in", quests = true },   -- last, in light grey (Holger, 13 Dec 2026)
     { id = "equipment", cat = "Equipment" },
     { id = "equip", key = "Durability & Fit" }, { id = "doll", doll = true },
 }
@@ -1336,9 +1337,10 @@ local function DrawColumn(col, now)
             if not first and Motion.Target(f, qk, "alpha") == nil then Motion.To(f, qk, "alpha", 0, "enter", ApplyAlpha, q) end
             q.leaving = nil
             -- every quest in its difficulty's colour for this player (the details panel's), Not on and turned in too
-            -- (Holger, 9 Dec 2026: "follow the other quests coloring"; 10 Dec 2026: turned in too, no white); white
+            -- (Holger, 9 Dec 2026: "follow the other quests coloring"); turned in quests light grey (13 Dec 2026); white
             -- only for a level not known
             local c = PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
+            if sec == "turnedIn" then c = TURNED_IN_GREY end         -- Holger, 13 Dec 2026: turned in last, light grey
             Say(q.text, qk, LineText(e), "text", c)
             q.guid, q.quest, q.sec = guid, e.id, sec
             local h = Steps(H(q.text)) * GRID.unit                  -- whole steps of the grid
@@ -1353,7 +1355,7 @@ local function DrawColumn(col, now)
         local status = col.status[sec]
         local word, wc, fine
         if content and why then
-            if sec == "turnedIn" then word, wc = why, WHITE end
+            if sec == "ready" then word, wc = why, WHITE end
         elseif content and n == 0 and sec ~= "noton" then
             word, wc, fine = NONE, STATE_GREY, true
         elseif content and n == 0 and f.notOnShown then
@@ -1506,7 +1508,7 @@ function FOLD.PlaceLamps(col)
         if shut then n:Show() end
         local key = Key(col, n.qcount .. " quests")
         if shut then FOLD.To(n, key, GRID.thirds[k], FOLD.top, GRID.third, FOLD.h, 1)
-        else FOLD.To(n, key, 0, bandTop.turnedIn - bandTop.quests + QUEST_Y, CELL_W, LINE_H, 0) end
+        else FOLD.To(n, key, 0, bandTop.ready - bandTop.quests + QUEST_Y, CELL_W, LINE_H, 0) end
     end
 end
 
